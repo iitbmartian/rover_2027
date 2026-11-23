@@ -3,9 +3,8 @@
 Software for the IITB Mars Rover Team: autonomy, electronics and controls, comms, sensors,
 simulation and user interfaces, in one repository.
 
-> **Status: scaffold.** The structure, tooling and CI are in place. Packages are being ported from
-> the four old repositories one at a time, see [docs/migration.md](docs/migration.md).
-> Name and license are not decided yet.
+> **Status: scaffold.** The structure, tooling and CI are in place and packages are being added
+> one at a time, see [docs/status.md](docs/status.md). Name and license are not decided yet.
 
 ## Layout
 
@@ -25,7 +24,7 @@ simulation and user interfaces, in one repository.
 | [`contract`](contract) | one file per package listing the topics it publishes and subscribes |
 | [`deps`](deps) | third-party sources pinned for `vcs import` |
 | [`docker`](docker) | CI and development images, amd64 and arm64 |
-| [`docs`](docs) | MkDocs site: architecture, design guide, setup, migration |
+| [`docs`](docs) | MkDocs site: architecture, design guide, setup, package status |
 | [`hardware`](hardware) | CAD exports and notes |
 | [`tests`](tests) | cross-package integration and simulation tests |
 | [`tools`](tools) | repo scripts: new package template, dependency lint, contract check |

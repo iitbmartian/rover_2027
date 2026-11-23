@@ -7,4 +7,4 @@ nav:
   - Setup: setup.md
   - Architecture: architecture.md
   - Design guide: design_guide.md
-  - Migration: migration.md
+  - Status: status.md
