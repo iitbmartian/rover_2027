@@ -1,0 +1,31 @@
+# colcon
+build/
+install/
+log/
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+# vcstool checkouts (pinned in deps/, never committed)
+/src/third_party/
+# docs
+/site/
+# node (web UI)
+node_modules/
+# editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+# ros bags stay out of git, store them in cloud storage
+*.bag
+*.db3
+*.mcap
+# local secrets
+.env
+*.pem

@@ -1,0 +1,9 @@
+# One line per directory. Ownership is assigned later, until then Ram owns everything.
+* @ramsinghal08
+# /src/interfaces/ @owner
+# /src/electronics/ @owner
+# /src/autonomy/ @owner
+# /src/comms/ @owner
+# /src/simulation/ @owner
+# /docker/ @owner
+# /.github/ @owner

@@ -1,0 +1,9 @@
+package: cmd_vel_to_drive
+status: planned
+subscribes:
+  - topic: cmd_vel
+    type: geometry_msgs/msg/Twist
+    frame: base_footprint
+publishes:
+  - topic: drive_command
+    type: rover_msgs/msg/DriveCommand

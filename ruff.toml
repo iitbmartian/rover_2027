@@ -1,0 +1,13 @@
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/third_party"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "C90", "PLR0915"]
+
+[lint.mccabe]
+# rough guard for the single responsibility rule, see docs/design_guide.md
+max-complexity = 12
+
+[lint.pylint]
+max-statements = 60

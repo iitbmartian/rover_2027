@@ -1,0 +1,10 @@
+site_name: Rover software
+docs_dir: docs
+theme:
+  name: readthedocs
+nav:
+  - Home: index.md
+  - Setup: setup.md
+  - Architecture: architecture.md
+  - Design guide: design_guide.md
+  - Migration: migration.md
