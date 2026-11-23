@@ -3,13 +3,25 @@
 
 usage: new_package.py <group> <name> [--type python|cpp|interface] [--owner NAME] [--desc TEXT]
 """
+
 import argparse
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-GROUPS = ["interfaces", "common", "electronics", "autonomy", "comms", "sensors", "payload",
-          "simulation", "ui", "bridges", "bringup"]
+GROUPS = [
+    "interfaces",
+    "common",
+    "electronics",
+    "autonomy",
+    "comms",
+    "sensors",
+    "payload",
+    "simulation",
+    "ui",
+    "bridges",
+    "bringup",
+]
 
 
 def write(path, text):
@@ -23,12 +35,16 @@ def package_xml(name, desc, owner, build_type, deps):
     if build_type == "ament_cmake":
         extra = "  <buildtool_depend>ament_cmake</buildtool_depend>\n"
     elif build_type == "interface":
-        extra = ("  <buildtool_depend>ament_cmake</buildtool_depend>\n"
-                 "  <buildtool_depend>rosidl_default_generators</buildtool_depend>\n"
-                 "  <exec_depend>rosidl_default_runtime</exec_depend>\n"
-                 "  <member_of_group>rosidl_interface_packages</member_of_group>\n")
-    test = ("  <test_depend>ament_lint_auto</test_depend>\n"
-            "  <test_depend>python3-pytest</test_depend>\n")
+        extra = (
+            "  <buildtool_depend>ament_cmake</buildtool_depend>\n"
+            "  <buildtool_depend>rosidl_default_generators</buildtool_depend>\n"
+            "  <exec_depend>rosidl_default_runtime</exec_depend>\n"
+            "  <member_of_group>rosidl_interface_packages</member_of_group>\n"
+        )
+    test = (
+        "  <test_depend>ament_lint_auto</test_depend>\n"
+        "  <test_depend>python3-pytest</test_depend>\n"
+    )
     btype = "ament_python" if build_type == "ament_python" else "ament_cmake"
     return f"""
 <?xml version="1.0"?>
@@ -70,7 +86,9 @@ publishes: []
 
 
 def make_python(pkg, name):
-    write(pkg / "setup.py", f"""
+    write(
+        pkg / "setup.py",
+        f"""
 from setuptools import find_packages, setup
 
 package_name = "{name}"
@@ -89,23 +107,32 @@ setup(
     zip_safe=True,
     entry_points={{"console_scripts": ["{name} = {name}.node:main"]}},
 )
-""")
-    write(pkg / "setup.cfg", f"""
+""",
+    )
+    write(
+        pkg / "setup.cfg",
+        f"""
 [develop]
 script_dir=$base/lib/{name}
 [install]
 install_scripts=$base/lib/{name}
-""")
+""",
+    )
     write(pkg / "resource" / name, "")
     write(pkg / name / "__init__.py", "")
-    write(pkg / name / "logic.py", '''
+    write(
+        pkg / name / "logic.py",
+        '''
 """Pure logic, no rclpy import, so it is unit tested without ROS."""
 
 
 def scale(value: float, gain: float) -> float:
     return value * gain
-''')
-    write(pkg / name / "node.py", f'''
+''',
+    )
+    write(
+        pkg / name / "node.py",
+        f'''
 """Thin ROS wrapper around logic.py."""
 import rclpy
 from rclpy.node import Node
@@ -126,26 +153,35 @@ def main():
     rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
-''')
-    write(pkg / "test" / "test_logic.py", f'''
+''',
+    )
+    write(
+        pkg / "test" / "test_logic.py",
+        f"""
 from {name}.logic import scale
 
 
 def test_scale():
     assert scale(2.0, 3.0) == 6.0
-''')
-    write(pkg / "launch" / f"{name}.launch.py", f'''
+""",
+    )
+    write(
+        pkg / "launch" / f"{name}.launch.py",
+        f"""
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
     return LaunchDescription([Node(package="{name}", executable="{name}")])
-''')
+""",
+    )
 
 
 def make_cpp(pkg, name):
-    write(pkg / "CMakeLists.txt", f"""
+    write(
+        pkg / "CMakeLists.txt",
+        f"""
 cmake_minimum_required(VERSION 3.8)
 project({name})
 find_package(ament_cmake REQUIRED)
@@ -156,22 +192,31 @@ if(BUILD_TESTING)
 endif()
 install(DIRECTORY include/ DESTINATION include)
 ament_package()
-""")
-    write(pkg / "include" / name / "logic.hpp", f"""
+""",
+    )
+    write(
+        pkg / "include" / name / "logic.hpp",
+        f"""
 #pragma once
 namespace {name} {{
 inline double scale(double value, double gain) {{ return value * gain; }}
 }}  // namespace {name}
-""")
-    write(pkg / "test" / "test_logic.cpp", f"""
+""",
+    )
+    write(
+        pkg / "test" / "test_logic.cpp",
+        f"""
 #include <gtest/gtest.h>
 #include "{name}/logic.hpp"
 TEST(Logic, Scale) {{ EXPECT_DOUBLE_EQ({name}::scale(2.0, 3.0), 6.0); }}
-""")
+""",
+    )
 
 
 def make_interface(pkg, name):
-    write(pkg / "CMakeLists.txt", f"""
+    write(
+        pkg / "CMakeLists.txt",
+        f"""
 cmake_minimum_required(VERSION 3.8)
 project({name})
 find_package(ament_cmake REQUIRED)
@@ -182,8 +227,12 @@ file(GLOB SRV_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} srv
 file(GLOB ACTION_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} action/*.action)
 rosidl_generate_interfaces(${{PROJECT_NAME}} ${{MSG_FILES}} ${{SRV_FILES}} ${{ACTION_FILES}})
 ament_package()
-""")
-    write(pkg / "msg" / "Example.msg", "# Replace with a real message. Messages that use other packages need DEPENDENCIES in CMakeLists.\nfloat64 value\n")
+""",
+    )
+    write(
+        pkg / "msg" / "Example.msg",
+        "# Replace with a real message. Messages that use other packages need DEPENDENCIES in CMakeLists.\nfloat64 value\n",
+    )
 
 
 def main():
@@ -200,7 +249,9 @@ def main():
     for stale in ("COLCON_IGNORE",):
         if (pkg / stale).exists():
             (pkg / stale).unlink()
-    base_deps = [] if a.type == "interface" else (["rclpy", "rover_msgs"] if a.type == "python" else [])
+    base_deps = (
+        [] if a.type == "interface" else (["rclpy", "rover_msgs"] if a.type == "python" else [])
+    )
     if a.group == "interfaces" or a.name == "rover_msgs":
         base_deps = [d for d in base_deps if d != "rover_msgs"]
     btype = {"python": "ament_python", "cpp": "ament_cmake", "interface": "interface"}[a.type]

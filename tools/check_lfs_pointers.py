@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fail if a file that git-lfs should hold is still a pointer file (git-lfs not installed)."""
+
 import subprocess
 import sys
 from pathlib import Path

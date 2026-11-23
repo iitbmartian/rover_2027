@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check contract/*.yaml files: required keys, valid status, and a matching package if active."""
+
 import sys
 from pathlib import Path
 

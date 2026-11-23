@@ -5,6 +5,7 @@ Layers: interfaces and common are the base. Subsystem groups may depend on the b
 in their own group, never on another group. bringup may depend on anything. Exceptions go in
 tools/dep_lint_allow.yaml as "package: [dependency, ...]" and need a reason in the PR.
 """
+
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path

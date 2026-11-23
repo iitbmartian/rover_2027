@@ -11,3 +11,7 @@ max-complexity = 12
 
 [lint.pylint]
 max-statements = 60
+
+[lint.per-file-ignores]
+# the template strings hold generated code, long lines there are fine
+"tools/new_package.py" = ["E501"]

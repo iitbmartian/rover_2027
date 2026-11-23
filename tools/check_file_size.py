@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fail on tracked files over the size limit that are not stored in git-lfs."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +22,8 @@ def main():
     ).stdout.split("\n")
     lfs = lfs_files()
     bad = [
-        f for f in tracked
+        f
+        for f in tracked
         if f and f not in lfs and (REPO / f).is_file() and (REPO / f).stat().st_size > LIMIT
     ]
     for f in bad:
