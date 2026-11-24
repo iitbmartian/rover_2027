@@ -16,6 +16,7 @@ one approval and green checks.
 ```bash
 pre-commit run --all-files
 python3 .claude/tools/dep_lint.py && python3 .claude/tools/contract_check.py
+python3 .claude/tools/test_check.py
 colcon build --symlink-install --packages-up-to <package>
 colcon test --packages-select <package> && colcon test-result --verbose
 ```
@@ -32,7 +33,7 @@ colcon test --packages-select <package> && colcon test-result --verbose
   and then aborts the process, or sends wrong values in a release build.
 - Put logic in plain classes and keep nodes thin, so it can be tested without ROS or hardware. Pass dependencies in
   through the constructor.
-- New logic comes with tests. Meshes and other large binaries go through Git LFS, anything else over 2 MB is
+- New logic comes with tests, see Tests below. Meshes and other large binaries go through Git LFS, anything else over 2 MB is
   rejected by CI. Rosbags are not committed.
 - No credentials in the repository.
 
@@ -42,7 +43,23 @@ request description.
 ## Adding a package
 
 ```bash
-python3 .claude/tools/new_package.py <group> <name> --type python|cpp|interface
+python3 .claude/tools/new_package.py <group> <name> --type python|library|cpp|interface
 ```
 
-It creates the package with a passing test and, for non-interface packages, a `contract.yaml`.
+It creates the package with passing tests and, for `python`, a `contract.yaml`.
+
+## Tests
+
+Each package keeps its tests in `test/`, and every test file carries a layer marker (`unit`, `ros`, `rostest`, `sim`).
+The helpers are in `src/common/rover_test_utils`, see its README.
+
+`python3 .claude/tools/test_check.py` fails when a package lacks what its contents call for:
+
+| The package has | It needs |
+|---|---|
+| anything | at least one test |
+| `contract.yaml` | a test that calls `contract_problems` |
+| `launch/*.launch.py` | a launch test (`generate_test_description`) |
+| a parameter file | a test that calls `unknown_parameters` |
+
+A package that cannot follow a rule is listed in `.claude/tools/test_check_allow.yaml` with the reason.
