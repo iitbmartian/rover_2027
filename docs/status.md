@@ -5,7 +5,8 @@
 | rover_msgs | interfaces | ported |
 | rover_can_ids, rover_frames | common | planned |
 | rover_description | simulation | ported |
-| rover_gazebo, rover_unity | simulation | planned |
+| rover_gazebo | simulation | ported |
+| rover_unity | simulation | planned |
 | rover_ekf, rover_slam, rover_nav2, rover_strategy, rover_perception | autonomy | planned |
 | rover_bringup | bringup | planned |
 | can_controller, joy_teleop, arm_control, gripper | electronics | planned |
