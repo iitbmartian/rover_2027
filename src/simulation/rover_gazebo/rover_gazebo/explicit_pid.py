@@ -1,12 +1,8 @@
-"""Eight independent joint loops for explicit_pid mode. No ROS import.
+"""Eight independent joint loops for explicit_pid mode, joint order FL, FR, BL, BR. No ROS imports.
 
-Four steering joints are position loops and four wheel joints are velocity loops, each with its own
-PID, so nothing assumes the four joints of a group move alike. Joint order is FL, FR, BL, BR.
-
-Two optional terms are off by default because they were measured to add nothing once the steering
-holds its angle: gang sync pulls each joint toward the average of its group, and chassis yaw damping
-subtracts a share of the measured chassis yaw rate from every steering effort. Sync is computed in a
-sign-normalised frame, a wheel mounted mirrored has the opposite raw sign even when in step.
+Steering joints run position loops and wheel joints run velocity loops, each with its own PID.
+Gang sync and chassis yaw damping are optional and off by default. Sync works on sign-normalised
+values because one wheel is mounted mirrored.
 """
 
 import math

@@ -1,7 +1,5 @@
 # biobox
 
-**Status:** placeholder, not yet ported or written.
+ROS package for the biobox.
 
-biobox ROS package, planned
-
-Owner: to be assigned.
+Not implemented yet.

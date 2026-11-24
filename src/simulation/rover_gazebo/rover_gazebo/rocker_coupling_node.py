@@ -1,16 +1,8 @@
-"""Hold the rocker suspension on its kinematic constraints using joint torques.
+"""Hold the rocker suspension on its kinematic constraints with joint torques (suspension:=torque).
 
-Used when suspension is torque, the default, on every physics engine except Bullet-Featherstone.
-Gazebo has no solver-level way to enforce these constraints there, so this is the only mechanism.
-The torque maths is in suspension.py. This node reads joint states, captures the rest pose once
-the rover has settled, and publishes the torques.
-
-Rest capture matters: a small residual survives from the moment the rover settles onto the ground,
-because the wheels hold still, and a pure CAD-pose reference would push against it forever.
-Capturing the pose once settled zeroes that standing push, and leaves the coupling to resist
-changes.
-
-On shutdown the torques are left as they are. Zero torque would let the suspension fold.
+The maths is in suspension.py. The rest pose is captured once the rover has settled, so the
+coupling resists changes and does not push against the residual left by settling. Torques are
+left as they are on exit.
 """
 
 import math

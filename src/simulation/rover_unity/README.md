@@ -1,7 +1,5 @@
 # rover_unity
 
-**Status:** placeholder, not yet ported or written.
+Unity simulation environment.
 
-Unity simulation
-
-Owner: to be assigned.
+Not implemented yet.

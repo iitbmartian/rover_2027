@@ -1,25 +1,9 @@
-"""Four-wheel-steer kinematics: a body command in, steering angles and wheel speeds out.
+"""Four-wheel-steer kinematics: body command in, steering angles and wheel speeds out.
 
-Three of the four driving modes ask for a body motion and solve for the wheels. All three reduce to
-the same two lines: give every wheel the ground velocity its station would have under the commanded
-body motion, then point the wheel along it and roll it at that speed.
-
-    v_wheel = v_body + omega x r
-
-  ackermann  the body moves forward and yaws, so the rover follows an arc. Front and rear wheels
-             counter-steer, which roughly halves the turning circle.
-  crab       the body translates without yawing, linear y is the sideways part.
-  spot       the body yaws with no translation, the rover spins in place.
-  explicit   not a body motion. angular z is a steering rate, integrated into one angle shared by
-             all four wheels, and linear x is handed to every wheel as its own speed.
-  explicit_pid  the same movement, but the result is a target for a per-joint controller to track
-             and not a command for the ideal controllers.
-
-Writing it as one velocity field means there is no singularity at zero speed, and spot mode is just
-the case where linear x is zero. Only the speed is ramped, the wheel angle is rate limited too, so a
-command that flips direction sweeps the wheels instead of snapping them.
-
-No ROS import, the node is a thin wrapper around this class.
+Each wheel points along the ground velocity of its station, v_wheel = v_body + omega x r, and
+rolls at that speed. Modes: ackermann (arc), crab (translate), spot (turn in place), explicit
+(one shared steering angle, wheel speed from linear x) and explicit_pid (explicit, with targets
+for per-joint controllers). Speed and wheel angle are rate limited. No ROS imports.
 """
 
 import math

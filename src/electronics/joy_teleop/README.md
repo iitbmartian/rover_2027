@@ -1,7 +1,5 @@
 # joy_teleop
 
-**Status:** placeholder, not yet ported or written.
+Joystick to command translation.
 
-joystick to command translation
-
-Owner: to be assigned.
+Not implemented yet.

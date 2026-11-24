@@ -1,7 +1,5 @@
 # cameras
 
-**Status:** placeholder, not yet ported or written.
+Camera packages.
 
-camera packages, planned
-
-Owner: to be assigned.
+Not implemented yet.

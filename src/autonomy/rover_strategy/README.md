@@ -1,7 +1,5 @@
 # rover_strategy
 
-**Status:** placeholder, not yet ported or written.
+Exploration, task allocation and recovery behaviours.
 
-exploration, task allocation, recovery
-
-Owner: to be assigned.
+Not implemented yet.

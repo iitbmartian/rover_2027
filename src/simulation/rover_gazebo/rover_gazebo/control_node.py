@@ -1,15 +1,8 @@
-"""Independently PID-control the 8 explicit-drive joints, one loop per joint.
+"""Run an independent PID on each of the 8 steering and wheel joints in explicit_pid mode.
 
-This is explicit_pid mode's counterpart to explicit mode's ideal group controllers. The same
-movement: A and D sweep a shared aim, W and S roll the wheels along it. But each of the 4 steering
-joints and 4 wheel joints is closed over its own torque loop here, so nothing assumes the
-four joints of a group move alike. The maths is in explicit_pid.py and pid.py.
-
-rover_kinematics_node owns the driving logic and only publishes targets. This node does nothing
-until explicit_pid is the mode, and its joint-state and odometry subscriptions and its timer exist
-only then, because a subscription and a 200 Hz timer are themselves a measurable cost.
-
-On shutdown the torques are left as they are.
+Targets come from rover_kinematics_node, the maths is in explicit_pid.py. The joint-state and
+odometry subscriptions and the timer exist only while explicit_pid is the mode. Torques are left
+as they are on exit.
 """
 
 import os

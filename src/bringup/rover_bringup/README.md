@@ -1,7 +1,5 @@
 # rover_bringup
 
-**Status:** placeholder, not yet ported or written.
+Launch files and per-machine profiles for the Jetson, the NUC, laptops and simulation.
 
-launch files and the jetson, nuc, laptop and sim profiles
-
-Owner: to be assigned.
+Not implemented yet.

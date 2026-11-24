@@ -1,16 +1,9 @@
-"""Torque helpers that stand in for the suspension's closed kinematic loops. No ROS import.
+"""Torque helpers that stand in for the suspension's closed kinematic loops. No ROS imports.
 
-URDF cannot express the loops, so each constraint a - ratio * b = rest becomes a stiff virtual
-spring and damper between two rocker joints: equal and opposite torques, so no net work is done.
-
-    e   = (a - ratio * b) - rest      the residual, zero when the constraint holds
-    g   = stiffness * e + damping * edot
-    tau_a -= g,  tau_b += g * ratio
-
-RockerHolder is the single-joint case, used when the other three rockers are held by the physics
-engine and only the leader needs a spring. Both limit the torque and how fast it may change, and
-both ignore a joint sample that is not a finite number, because a NaN clamped with min and max
-becomes the full torque limit.
+Each constraint a - ratio * b = rest becomes a spring and damper between two rocker joints, with
+equal and opposite torques: g = stiffness * e + damping * edot, tau_a -= g, tau_b += g * ratio.
+RockerHolder is the single-joint case. Torque and torque rate are limited, and joint samples
+that are not finite are ignored.
 """
 
 import math

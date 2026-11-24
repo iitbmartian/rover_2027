@@ -1,7 +1,5 @@
 # base_station
 
-**Status:** placeholder, not yet ported or written.
+Base station side of the radio link.
 
-base station side of the link
-
-Owner: to be assigned.
+Not implemented yet.

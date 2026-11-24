@@ -1,7 +1,5 @@
 # arm_control
 
-**Status:** placeholder, not yet ported or written.
+Arm kinematics and joint control.
 
-arm kinematics and joint control
-
-Owner: to be assigned.
+Not implemented yet.

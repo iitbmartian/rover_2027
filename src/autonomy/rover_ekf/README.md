@@ -1,7 +1,5 @@
 # rover_ekf
 
-**Status:** placeholder, not yet ported or written.
+Sensor fusion for the rover pose.
 
-sensor fusion
-
-Owner: to be assigned.
+Not implemented yet.

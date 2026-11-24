@@ -1,6 +1,6 @@
 line-length = 100
 target-version = "py312"
-extend-exclude = ["src/third_party"]
+extend-exclude = ["src/third_party", ".claude/skills"]
 
 [lint]
 select = ["E", "F", "W", "I", "B", "C90", "PLR0915"]
@@ -14,6 +14,6 @@ max-statements = 60
 
 [lint.per-file-ignores]
 # the template strings hold generated code, long lines there are fine
-"tools/new_package.py" = ["E501"]
+".claude/tools/new_package.py" = ["E501"]
 # simulation test harness ported as it was, long scenario functions, to be split when it is next touched
 "src/simulation/rover_gazebo/rover_gazebo/stability_test.py" = ["C901", "PLR0915"]

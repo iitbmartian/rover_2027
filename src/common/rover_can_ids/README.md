@@ -1,7 +1,5 @@
 # rover_can_ids
 
-**Status:** placeholder, not yet ported or written.
+CAN arbitration ids shared by every package that talks on the bus.
 
-CAN arbitration ids, one source of truth
-
-Owner: to be assigned.
+Not implemented yet.

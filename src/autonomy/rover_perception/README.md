@@ -1,7 +1,5 @@
 # rover_perception
 
-**Status:** placeholder, not yet ported or written.
+Object detection, classification and AR tag detection.
 
-object detection, classification, AR tags
-
-Owner: to be assigned.
+Not implemented yet.

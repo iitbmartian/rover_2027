@@ -1,8 +1,7 @@
 # What was measured, and what was not
 
-> **Provenance.** Every measurement below was taken on an earlier version of this simulation, before the code was
-> restructured into pure classes and thin nodes. None of it has been re-run in this repository yet. The steering,
-> suspension and PID maths is covered by unit tests, the physics results below still need a simulator run.
+> These measurements were taken on an earlier version of this simulation and have not been repeated since
+> the code was restructured.
 
 ## Why there is only one coupling path
 

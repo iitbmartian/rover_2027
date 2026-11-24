@@ -1,11 +1,7 @@
-"""Turn a TwistStamped into steering angles and wheel speeds for a four-wheel-steer rover.
+"""Turn cmd_vel into steering angles and wheel speeds. The maths is in kinematics.py.
 
-A thin wrapper: the maths is in kinematics.py. This node reads parameters, feeds the command in,
-publishes the result, and hands the 8 steer and drive joints between the ideal group controllers
-and the per-joint PID controllers when the mode crosses explicit_pid.
-
-On shutdown it publishes zero wheel speeds. The group controllers hold their last command, so a
-node that simply exits would leave the wheels turning.
+Also hands the 8 steering and drive joints between the ideal controllers and the per-joint PID
+controllers when the mode crosses explicit_pid. Sends zero wheel speeds on exit.
 """
 
 import math

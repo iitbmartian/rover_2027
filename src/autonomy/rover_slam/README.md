@@ -1,7 +1,5 @@
 # rover_slam
 
-**Status:** placeholder, not yet ported or written.
+RTAB-Map mapping and localisation.
 
-RTAB-Map and related mapping
-
-Owner: to be assigned.
+Not implemented yet.

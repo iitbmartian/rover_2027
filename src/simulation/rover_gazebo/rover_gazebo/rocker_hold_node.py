@@ -1,15 +1,7 @@
-"""Hold FLS_joint, the suspension's one free coordinate, near its rest pose.
+"""Hold FLS_joint, the one free rocker coordinate, near its rest pose (suspension:=mimic).
 
-Used when suspension is mimic, Bullet-Featherstone only. Then BLS, BRS and FRS are held by
-<mimic> tags on the joints, enforced by the physics solver to the CAD ratios. Mimic constrains the
-three followers relative to FLS, and nothing constrains FLS itself, so it needs this spring.
-
-Until the rest pose is captured the same hold runs toward zero, because a free joint was measured
-to crawl toward its limit under mimic: it reflects all four rockers' inertia through the constraint.
-Zero is a safe provisional target because the measured rest position under the torque suspension
-is -0.0007 deg. The maths is in suspension.py.
-
-On shutdown the torque is left as it is.
+The other three rockers follow it through <mimic> joints. Until the rest pose is captured the
+joint is held toward zero. The maths is in suspension.py. Torque is left as it is on exit.
 """
 
 import math

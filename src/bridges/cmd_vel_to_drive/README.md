@@ -1,7 +1,5 @@
 # cmd_vel_to_drive
 
-**Status:** placeholder, not yet ported or written.
+Converts the `cmd_vel` from Nav2 into drive commands for the wheels.
 
-converts /cmd_vel from Nav2 to DriveCommand (planned)
-
-Owner: to be assigned.
+Not implemented yet.

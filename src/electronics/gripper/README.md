@@ -1,7 +1,5 @@
 # gripper
 
-**Status:** placeholder, not yet ported or written.
+Gripper control over CAN.
 
-gripper over CAN
-
-Owner: to be assigned.
+Not implemented yet.

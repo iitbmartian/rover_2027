@@ -1,9 +1,6 @@
-# Large binary assets go through Git LFS. See docs/setup.md, install git-lfs first.
+# Meshes and other large binaries are stored with Git LFS.
 *.STL filter=lfs diff=lfs merge=lfs -text
 *.stl filter=lfs diff=lfs merge=lfs -text
 *.dae filter=lfs diff=lfs merge=lfs -text
 *.obj filter=lfs diff=lfs merge=lfs -text
-hardware/**/*.png filter=lfs diff=lfs merge=lfs -text
-docs/screenshots/** filter=lfs diff=lfs merge=lfs -text
-# Keep shell scripts on LF
 *.sh text eol=lf

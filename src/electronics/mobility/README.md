@@ -1,7 +1,5 @@
 # mobility
 
-**Status:** placeholder, not yet ported or written.
+Drive and steering controllers for the real rover.
 
-drive and steering controllers (waiting for the updated code)
-
-Owner: to be assigned.
+Not implemented yet.

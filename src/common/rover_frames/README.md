@@ -1,7 +1,5 @@
 # rover_frames
 
-**Status:** placeholder, not yet ported or written.
+Frame and topic name constants.
 
-frame and topic name constants
-
-Owner: to be assigned.
+Not implemented yet.
