@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
+from rover_test_utils.frames import tree_problems
 
 pytestmark = pytest.mark.unit
 
@@ -65,6 +66,14 @@ def test_every_mesh_the_model_uses_exists(default_urdf):
         match = re.fullmatch(r"file://(.+)", uri)
         assert match, uri
         assert Path(match.group(1)).is_file(), uri
+
+
+def test_the_link_tree_is_sound_with_base_footprint_as_root(default_urdf):
+    edges = [
+        (j.find("parent").get("link"), j.find("child").get("link"))
+        for j in default_urdf.findall("joint")
+    ]
+    assert tree_problems(edges, root="base_footprint") == []
 
 
 def test_no_link_shares_a_name_with_a_joint(default_urdf):
