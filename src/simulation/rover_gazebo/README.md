@@ -65,6 +65,23 @@ The sensor definitions are in `rover_description`, the bridge map in `config/bri
 controller manager, a real-process test for the shutdown path (SIGINT and SIGTERM), and data tests for config, worlds,
 the generated marsyard and the resource hook. The simulation stability suite is separate, see below.
 
+## Simulation stability suite, status at the time of the port
+
+`stability_test.py` drives every steering mode in a running simulation and checks shake, tracking, motion and the suspension residual.
+Last run on Gazebo Harmonic 8.11.0, ROS 2 Jazzy, headless:
+
+| World and suite | Result |
+|---|---|
+| `ledge.sdf`, obstacle | all checks pass |
+| `bars.sdf`, obstacle | 3 checks fail: `ackermann_over` shake and progress, `explicit_pid_back_over` steer tracking |
+| `flat.sdf`, flat | 15 checks fail, see below |
+| `flat.sdf` with `suspension:=mimic` on Bullet-Featherstone | 60 checks fail, mimic is not usable yet |
+
+On the flat world the Ackermann arcs show a shake (`acc_z std` 2.4 to 3.0 against 0.02 when calm), the explicit mode shows a suspension
+residual of 5 to 10 degrees, and after leaving explicit_pid the wheels do not respond to commands although the controller switch reports success.
+The arc and residual failures vary from run to run, the hand-off failure is constant. These failures are known and are not new,
+they are the open items of this package.
+
 ## Not checked, needs a simulator or the rover
 
 - `tools/run_stability_suite.sh` and `stability_test.py` launch the simulation through the bringup package. They were not

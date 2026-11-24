@@ -23,7 +23,7 @@ from nav_msgs.msg import Odometry
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64MultiArray, String
+from std_msgs.msg import Float64, Float64MultiArray, String
 
 # an isolated ROS domain, so tests never talk to anything else on the machine or each other
 os.environ["ROS_DOMAIN_ID"] = str(40 + os.getpid() % 50)
@@ -37,6 +37,7 @@ from rover_gazebo import (  # noqa: E402
 )
 from rover_gazebo.geometry import ROCKER_ORDER, STEER_JOINTS, WHEEL_JOINTS  # noqa: E402
 from rover_gazebo.qos import MODE_QOS  # noqa: E402
+from rover_gazebo.teleop_common import MODE_KEYS, TeleopCore  # noqa: E402
 
 NAN = float("nan")
 
@@ -357,3 +358,102 @@ def test_pid_node_nan_joint_state_does_not_command_full_effort(ros, which):
         wait(1.0)
         e = efforts(p)
     assert peak(e) < 1.0
+
+
+# ------------------------------------------------------------------ teleop key logic
+def teleop_probe():
+    p = Probe()
+    p.listen("cmd_vel", TwistStamped)
+    p.listen("rover/steer_mode", String, MODE_QOS)
+    p.aim_pub = p.create_publisher(Float64, "rover/steer_aim", 10)
+    return p
+
+
+def last_twist(p):
+    return p.rx["cmd_vel"][-1][1]
+
+
+def teleop_drive(ros, mode, fwd, turn, boost=False, aim=None, recentre=False):
+    p = teleop_probe()
+    core = TeleopCore()
+    with running(ros, core, p):
+        core.set_mode(mode)
+        if aim is not None:
+            core.aim = aim
+        if recentre:
+            core.recentre_on()
+        core.drive(fwd, turn, boost)
+        wait(0.4)
+        return last_twist(p), core
+
+
+def test_mode_keys_map_one_to_five():
+    assert MODE_KEYS == {
+        "1": "ackermann",
+        "2": "crab",
+        "3": "spot",
+        "4": "explicit",
+        "5": "explicit_pid",
+    }
+
+
+def test_set_mode_announces_the_mode_on_the_latched_topic(ros):
+    p = teleop_probe()
+    core = TeleopCore()
+    with running(ros, core, p):
+        core.set_mode("crab")
+        wait(0.4)
+        assert p.rx["rover/steer_mode"][-1][1].data == "crab"
+
+
+def test_ackermann_keys_give_forward_speed_and_yaw_rate(ros):
+    t, _ = teleop_drive(ros, "ackermann", 1.0, 0.5)
+    assert t.twist.linear.x == pytest.approx(1.0)
+    assert t.twist.angular.z == pytest.approx(0.5)
+    assert t.header.frame_id == "base_footprint"
+    assert t.header.stamp.sec >= 0
+
+
+def test_boost_multiplies_speed_but_not_the_yaw_rate(ros):
+    t, _ = teleop_drive(ros, "ackermann", 1.0, 0.5, boost=True)
+    assert t.twist.linear.x == pytest.approx(2.5)
+    assert t.twist.angular.z == pytest.approx(0.5)
+
+
+def test_reverse_gives_negative_speed(ros):
+    t, _ = teleop_drive(ros, "ackermann", -1.0, 0.0)
+    assert t.twist.linear.x == pytest.approx(-1.0)
+
+
+def test_crab_keys_give_forward_and_sideways_speed(ros):
+    t, _ = teleop_drive(ros, "crab", 1.0, -0.5)
+    assert t.twist.linear.x == pytest.approx(1.0)
+    assert t.twist.linear.y == pytest.approx(-0.5)
+    assert t.twist.angular.z == 0.0
+
+
+def test_spot_keys_only_spin_and_forward_does_nothing(ros):
+    t, _ = teleop_drive(ros, "spot", 1.0, 1.0)
+    assert t.twist.linear.x == 0.0
+    assert t.twist.angular.z == pytest.approx(0.7854)
+    boosted, _ = teleop_drive(ros, "spot", 0.0, 1.0, boost=True)
+    assert boosted.twist.angular.z == pytest.approx(0.7854 * 2.5)
+
+
+@pytest.mark.parametrize("mode", ["explicit", "explicit_pid"])
+def test_explicit_keys_roll_the_wheels_and_sweep_at_a_fixed_rate(ros, mode):
+    t, _ = teleop_drive(ros, mode, 1.0, 1.0, boost=True)
+    assert t.twist.linear.x == pytest.approx(2.5)  # boost speeds the wheels
+    assert t.twist.angular.z == pytest.approx(0.2618)  # and never the aiming rate
+
+
+def test_recentre_sweeps_back_toward_straight_at_the_sweep_rate(ros):
+    t, core = teleop_drive(ros, "explicit", 0.0, 0.0, aim=0.5, recentre=True)
+    assert t.twist.angular.z == pytest.approx(-0.2618)
+    assert core.recentre is True
+
+
+def test_recentre_ends_when_the_aim_is_close_enough_to_zero(ros):
+    t, core = teleop_drive(ros, "explicit", 0.0, 0.0, aim=0.003, recentre=True)
+    assert t.twist.angular.z == 0.0
+    assert core.recentre is False
