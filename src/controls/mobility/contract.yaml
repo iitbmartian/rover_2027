@@ -1,4 +1,4 @@
-package: cmd_vel_to_drive
+package: mobility
 status: planned
 subscribes:
   - topic: cmd_vel

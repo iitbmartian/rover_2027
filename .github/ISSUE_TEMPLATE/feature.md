@@ -6,6 +6,6 @@ labels: enhancement
 
 **What and why:**
 
-**Which group** (electronics, autonomy, comms, sensors, biobox, simulation, ui, bridges):
+**Which group** (interfaces, autonomy, simulation, hardware, controls, bringup):
 
 **New topics or messages it needs:**

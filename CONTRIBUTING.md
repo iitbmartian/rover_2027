@@ -24,7 +24,8 @@ colcon test --packages-select <package> && colcon test-result --verbose
 ## Rules
 
 - Keep a change inside one package where you can.
-- A package depends on `rover_msgs`, `src/common` and packages of its own group, nothing else in `src/`.
+- A package depends on the base packages in `src/interfaces` (`rover_msgs`, `rover_frames`, `rover_test_utils`) and on
+  packages of its own group, nothing else in `src/`.
   `dep_lint.py` checks this.
 - Every package that publishes or subscribes has a `contract.yaml` next to its `package.xml` listing its
   topics, services and actions with their types. Use relative topic names and remap them in launch files.
@@ -51,7 +52,7 @@ It creates the package with passing tests and, for `python`, a `contract.yaml`.
 ## Tests
 
 Each package keeps its tests in `test/`, and every test file carries a layer marker (`unit`, `ros`, `rostest`, `sim`).
-The helpers are in `src/common/rover_test_utils`, see its README.
+The helpers are in `src/interfaces/rover_test_utils`, see its README.
 
 `python3 .claude/tools/test_check.py` fails when a package lacks what its contents call for:
 

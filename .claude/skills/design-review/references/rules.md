@@ -5,12 +5,12 @@ The checklist `design-review` uses. The same rules are in the monorepo's `CONTRI
 
 ## Layering
 
-Dependencies point one way: `rover_msgs` and `src/common`, then subsystem packages, then
+Dependencies point one way: `src/interfaces` (apart from `rover_dashboard`), then subsystem packages, then
 `src/bringup`.
 
 | Rule | Break looks like |
 |---|---|
-| R1 A subsystem package depends only on `rover_msgs`, `src/common` and its own group | `package.xml` or an import names a package from another group |
+| R1 A subsystem package depends only on `src/interfaces` (apart from `rover_dashboard`) and its own group | `package.xml` or an import names a package from another group |
 | R2 One interfaces package | message or service defined outside `rover_msgs` |
 | R3 No node imports another node's module | `from other_pkg.some_node import ...`, or shared constants taken from a node |
 | R4 Shared constants live in a library | CAN ids, frame names, wheel order copied in several files |

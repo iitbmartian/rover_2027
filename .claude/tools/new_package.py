@@ -8,8 +8,7 @@ library   plain Python code with no node
 cpp       a header library with a gtest
 interface messages
 
-Each type comes with the tests that .claude/tools/test_check.py asks for. bringup and biobox are
-single packages directly under src, so their name is the group name.
+Each type comes with the tests that .claude/tools/test_check.py asks for.
 """
 
 import argparse
@@ -19,20 +18,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-GROUPS = [
-    "interfaces",
-    "common",
-    "electronics",
-    "autonomy",
-    "comms",
-    "sensors",
-    "simulation",
-    "ui",
-    "bridges",
-    "bringup",
-    "biobox",
-]
-SINGLE = {"bringup", "biobox"}
+GROUPS = ["interfaces", "autonomy", "simulation", "hardware", "controls", "bringup"]
 
 
 def write(path, text):
@@ -409,15 +395,13 @@ def main():
     ap.add_argument("--owner", default="TBD")
     ap.add_argument("--desc", default="TODO: one line scope")
     a = ap.parse_args()
-    if a.group in SINGLE and a.name != a.group:
-        sys.exit(f"{a.group} is a single package, use the name {a.group}")
-    pkg = REPO / "src" / a.group if a.group in SINGLE else REPO / "src" / a.group / a.name
+    pkg = REPO / "src" / a.group / a.name
     if pkg.exists() and (pkg / "package.xml").exists():
         sys.exit(f"{pkg} already has a package.xml")
     if (pkg / "COLCON_IGNORE").exists():
         (pkg / "COLCON_IGNORE").unlink()
     deps = ["rclpy", "rover_msgs"] if a.type == "python" else []
-    if a.group == "interfaces" or a.name == "rover_msgs":
+    if a.name == "rover_msgs":
         deps = [d for d in deps if d != "rover_msgs"]
     xml = package_xml(
         a.name, a.desc, a.owner, BUILD_TYPES[a.type], deps, with_node=a.type == "python"

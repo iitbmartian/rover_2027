@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fail if a package depends on something the layering rules forbid.
 
-Layers: interfaces and common are the base. Subsystem groups may depend on the base and on packages
-in their own group, never on another group. bringup may depend on anything. Exceptions go in
+Layers: the interfaces group is the base, apart from rover_dashboard, which is an application. Other
+groups may depend on the base and on packages in their own group, never on another group.
+bringup may depend on anything. Exceptions go in
 .claude/tools/dep_lint_allow.yaml as "package: [dependency, ...]" and need a reason in the PR.
 """
 
@@ -14,7 +15,8 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
-BASE = {"interfaces", "common"}
+BASE_GROUP = "interfaces"
+NOT_BASE = {"rover_dashboard"}
 FREE = {"bringup"}
 TAGS = ["depend", "build_depend", "exec_depend", "build_export_depend", "test_depend"]
 
@@ -44,7 +46,11 @@ def main():
         deps = {d.text.strip() for tag in TAGS for d in root.findall(tag)}
         for dep in sorted(deps & set(pkgs)):
             dep_group = pkgs[dep][0]
-            ok = dep_group in BASE or dep_group == group or dep in allow.get(name, [])
+            ok = (
+                (dep_group == BASE_GROUP and dep not in NOT_BASE)
+                or dep_group == group
+                or dep in allow.get(name, [])
+            )
             if not ok:
                 errors.append(f"{name} ({group}) depends on {dep} ({dep_group}), not allowed")
     for e in errors:

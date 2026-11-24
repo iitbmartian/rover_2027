@@ -1,7 +1,7 @@
 # rover_2027
 
-ROS 2 software for the IITB Mars Rover Team: autonomy, electronics and controls, communications, sensors,
-simulation and user interfaces.
+ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
+operator interfaces.
 
 Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC and development laptops.
 
@@ -13,13 +13,13 @@ Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC an
 | [`rover_description`](src/simulation/rover_description) | simulation | done |
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
-| `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_strategy`, `rover_perception` | autonomy | planned |
-| `bringup` | bringup | planned |
-| `can_controller`, `joy_teleop`, `arm_control`, `gripper`, `mobility` | electronics | planned |
-| `luckfox_multicam`, `base_station` | comms | planned |
-| `cmd_vel_to_drive` | bridges | planned |
-| `rover_can_ids`, `rover_frames` | common | planned |
-| `cameras`, `rover_unity` | sensors, simulation | planned |
+| `rover_dashboard`, `rover_frames` | interfaces | planned |
+| `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_perception` | autonomy | planned |
+| `cameras`, `sensors`, `rover_can`, `rover_joy`, `rover_comms`, `rover_actuation` | hardware | planned |
+| `mobility`, `arm`, `bio` | controls | planned |
+| `rover_unity` | simulation | planned |
+| `rover_bringup` | bringup | planned |
+| [`rover_test_utils`](src/interfaces/rover_test_utils) | interfaces | done |
 
 Planned packages are folders with a short README and a `COLCON_IGNORE`. Remove the `COLCON_IGNORE` when the
 package is added.
@@ -28,23 +28,19 @@ package is added.
 
 ```
 src/
-  interfaces/   messages, services, actions (rover_msgs)
-  common/       small shared libraries
-  electronics/  CAN, mobility, arm, gripper, joystick
-  autonomy/     navigation, SLAM, estimation, strategy, perception
-  comms/        camera streaming, base station link
-  sensors/      camera and sensor packages
+  interfaces/   rover_msgs, rover_frames, rover_test_utils, rover_dashboard
+  autonomy/     navigation, SLAM, estimation, perception
   simulation/   robot description, Gazebo
-  bridges/      glue between subsystems
-  bringup/      launch files per machine (a single package)
-  biobox/       biobox (a single package)
-  ui/           user interfaces
+  hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
+  controls/     mobility, arm, bio
+  bringup/      rover_bringup, the launch files per machine
 deps/           third-party sources for vcstool
 docker/         CI and development image
 .claude/        repository tools and skills
 ```
 
-Packages depend on `rover_msgs` and `src/common`, not on each other. Only `src/bringup` ties packages together.
+Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other groups. Only
+`src/bringup` ties groups together.
 
 ## Build and test
 

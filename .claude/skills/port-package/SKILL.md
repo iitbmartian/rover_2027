@@ -1,6 +1,6 @@
 ---
 name: port-package
-description: Port a ROS 2 package from the cloned source code into the rover_2027 monorepo, restructured to follow its rules. Use this whenever the user says to port, bring in, move, migrate, import or add a package (rover_gazebo, rover_ekf, rover_slam, rover_nav2, bringup, can_controller, luckfox_multicam, or any other), or to "make it fit the monorepo". Creates the package from the template, moves logic into pure libraries with thin nodes, moves constants to parameters, adds the contract file and tests, applies the clear fixes from the review and bug reports, sends vendored third-party code to deps, and commits locally. Asks only on design changes and shared areas.
+description: Port a ROS 2 package from the cloned source code into the rover_2027 monorepo, restructured to follow its rules. Use this whenever the user says to port, bring in, move, migrate, import or add a package (rover_gazebo, rover_ekf, rover_slam, rover_nav2, rover_bringup, can_controller, luckfox_multicam, or any other), or to "make it fit the monorepo". Creates the package from the template, moves logic into pure libraries with thin nodes, moves constants to parameters, adds the contract file and tests, applies the clear fixes from the review and bug reports, sends vendored third-party code to deps, and commits locally. Asks only on design changes and shared areas.
 ---
 
 # port-package
@@ -44,7 +44,7 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
    then say so.
 2. **Settle the design in a short note** at `porting/<package>/design.md`: target group and name, which
    logic becomes which pure class, what the node wraps, parameters, topics and their contract entries,
-   which messages are used from `rover_msgs`, which shared code moves to `src/common`, what goes to
+   which messages are used from `rover_msgs`, which shared code moves to `src/interfaces`, what goes to
    `deps/`. If any item is a design change as defined above, ask now.
 3. **Scaffold.**
    `python3 .claude/tools/new_package.py <group> <name> --type python|cpp|interface --desc "<one line>"`
@@ -57,7 +57,7 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
      the constructor, as small interfaces only when there are two implementations or a test needs a fake.
    - The node is a thin wrapper: create endpoints with relative topic names, read parameters, call the
      logic, publish.
-   - One extraction per duplicate decision in `duplication.md`, to `src/common` when two or more
+   - One extraction per duplicate decision in `duplication.md`, to `src/interfaces` when two or more
      packages use it.
    - Constants that are wheel order, CAN ids or frame names come from the shared library or parameters.
 5. **Config and launch.** Parameters in a YAML file with the same defaults as the old code, unless a
