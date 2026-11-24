@@ -14,12 +14,12 @@ Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC an
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
 | `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_strategy`, `rover_perception` | autonomy | planned |
-| `rover_bringup` | bringup | planned |
+| `bringup` | bringup | planned |
 | `can_controller`, `joy_teleop`, `arm_control`, `gripper`, `mobility` | electronics | planned |
 | `luckfox_multicam`, `base_station` | comms | planned |
 | `cmd_vel_to_drive` | bridges | planned |
 | `rover_can_ids`, `rover_frames` | common | planned |
-| `cameras`, `biobox`, `rover_unity` | sensors, payload, simulation | planned |
+| `cameras`, `rover_unity` | sensors, simulation | planned |
 
 Planned packages are folders with a short README and a `COLCON_IGNORE`. Remove the `COLCON_IGNORE` when the
 package is added.
@@ -34,10 +34,10 @@ src/
   autonomy/     navigation, SLAM, estimation, strategy, perception
   comms/        camera streaming, base station link
   sensors/      camera and sensor packages
-  payload/      biobox
   simulation/   robot description, Gazebo
   bridges/      glue between subsystems
-  bringup/      launch files per machine
+  bringup/      launch files per machine (a single package)
+  biobox/       biobox (a single package)
   ui/           user interfaces
 deps/           third-party sources for vcstool
 docker/         CI and development image

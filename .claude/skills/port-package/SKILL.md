@@ -1,6 +1,6 @@
 ---
 name: port-package
-description: Port a ROS 2 package from the cloned source code into the rover_2027 monorepo, restructured to follow its rules. Use this whenever the user says to port, bring in, move, migrate, import or add a package (rover_gazebo, rover_ekf, rover_slam, rover_nav2, rover_bringup, can_controller, luckfox_multicam, or any other), or to "make it fit the monorepo". Creates the package from the template, moves logic into pure libraries with thin nodes, moves constants to parameters, adds the contract file and tests, applies the clear fixes from the review and bug reports, sends vendored third-party code to deps, and commits locally. Asks only on design changes and shared areas.
+description: Port a ROS 2 package from the cloned source code into the rover_2027 monorepo, restructured to follow its rules. Use this whenever the user says to port, bring in, move, migrate, import or add a package (rover_gazebo, rover_ekf, rover_slam, rover_nav2, bringup, can_controller, luckfox_multicam, or any other), or to "make it fit the monorepo". Creates the package from the template, moves logic into pure libraries with thin nodes, moves constants to parameters, adds the contract file and tests, applies the clear fixes from the review and bug reports, sends vendored third-party code to deps, and commits locally. Asks only on design changes and shared areas.
 ---
 
 # port-package

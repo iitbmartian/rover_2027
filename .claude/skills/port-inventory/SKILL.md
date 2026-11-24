@@ -1,6 +1,6 @@
 ---
 name: port-inventory
-description: Inventory a ROS 2 source package before it is ported into the rover_2027 monorepo. Use this whenever the user says to port, bring in, import, migrate, analyze, audit or "look at" a package (for example rover_gazebo, rover_ekf, rover_slam, rover_nav2, rover_bringup, can_controller), or asks what a package depends on, which topics it uses, or what is hardcoded in it, even if they do not say "inventory". Clones the source fresh, records its commit, runs a scan, reads the code, and writes a report to the local porting folder. Read-only on the source.
+description: Inventory a ROS 2 source package before it is ported into the rover_2027 monorepo. Use this whenever the user says to port, bring in, import, migrate, analyze, audit or "look at" a package (for example rover_gazebo, rover_ekf, rover_slam, rover_nav2, bringup, can_controller), or asks what a package depends on, which topics it uses, or what is hardcoded in it, even if they do not say "inventory". Clones the source fresh, records its commit, runs a scan, reads the code, and writes a report to the local porting folder. Read-only on the source.
 ---
 
 # port-inventory

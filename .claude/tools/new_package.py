@@ -2,6 +2,8 @@
 """Create a new package from a template, green in CI from the first commit.
 
 usage: new_package.py <group> <name> [--type python|cpp|interface] [--owner NAME] [--desc TEXT]
+
+bringup and biobox are single packages directly under src, so their name is the group name.
 """
 
 import argparse
@@ -16,12 +18,13 @@ GROUPS = [
     "autonomy",
     "comms",
     "sensors",
-    "payload",
     "simulation",
     "ui",
     "bridges",
     "bringup",
+    "biobox",
 ]
+SINGLE = {"bringup", "biobox"}
 
 
 def write(path, text):
@@ -243,7 +246,9 @@ def main():
     ap.add_argument("--owner", default="TBD")
     ap.add_argument("--desc", default="TODO: one line scope")
     a = ap.parse_args()
-    pkg = REPO / "src" / a.group / a.name
+    if a.group in SINGLE and a.name != a.group:
+        sys.exit(f"{a.group} is a single package, use the name {a.group}")
+    pkg = REPO / "src" / a.group if a.group in SINGLE else REPO / "src" / a.group / a.name
     if pkg.exists() and (pkg / "package.xml").exists():
         sys.exit(f"{pkg} already has a package.xml")
     for stale in ("COLCON_IGNORE",):
