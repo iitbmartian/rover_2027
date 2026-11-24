@@ -10,6 +10,8 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 
+pytestmark = pytest.mark.unit
+
 SHARE = Path(get_package_share_directory("rover_description"))
 XACRO = str(SHARE / "urdf" / "rover.urdf.xacro")
 CONTROLLERS = "controllers_file:=/tmp/controllers.yaml"

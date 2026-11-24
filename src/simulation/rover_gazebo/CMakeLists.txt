@@ -38,8 +38,9 @@ install(DIRECTORY ${GENERATED}/worlds ${GENERATED}/models DESTINATION share/${PR
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/resource_paths.dsv.in")
 
 if(BUILD_TESTING)
-  find_package(ament_cmake_pytest REQUIRED)
-  ament_add_pytest_test(test_logic test
+  find_package(ament_cmake_ros REQUIRED)
+  # Each test gets its own ROS domain, so tests running in parallel never see each other.
+  ament_add_ros_isolated_pytest_test(test_logic test
     TIMEOUT 300
     APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR})
 endif()

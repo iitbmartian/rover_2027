@@ -5,6 +5,8 @@ import math
 import pytest
 from rover_gazebo.limits import angle_ramp, ramp
 
+pytestmark = pytest.mark.unit
+
 
 def test_ramp_moves_toward_target_by_at_most_max_delta():
     assert ramp(0.0, 1.0, 0.1) == pytest.approx(0.1)

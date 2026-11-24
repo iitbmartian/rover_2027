@@ -6,106 +6,31 @@ Covers normal behavior and the failure cases: a non-finite command or joint samp
 a full speed or a full torque, the wheels must stop when the node exits, a bad rate must say so.
 """
 
-import os
 import signal
-import subprocess
 import sys
-import threading
-import time
-from collections import defaultdict
-from contextlib import contextmanager
 
 import pytest
-import rclpy
-from controller_manager_msgs.srv import SwitchController
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rclpy.executors import SingleThreadedExecutor
-from rclpy.node import Node
-from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64, Float64MultiArray, String
-
-# an isolated ROS domain, so tests never talk to anything else on the machine or each other
-os.environ["ROS_DOMAIN_ID"] = str(40 + os.getpid() % 50)
-os.environ["ROS_LOCALHOST_ONLY"] = "1"
-
-from rover_gazebo import (  # noqa: E402
+from rover_gazebo import (
     control_node,
     rocker_coupling_node,
     rocker_hold_node,
     rover_kinematics_node,
 )
-from rover_gazebo.geometry import ROCKER_ORDER, STEER_JOINTS, WHEEL_JOINTS  # noqa: E402
-from rover_gazebo.qos import MODE_QOS  # noqa: E402
-from rover_gazebo.teleop_common import MODE_KEYS, TeleopCore  # noqa: E402
+from rover_gazebo.geometry import ROCKER_ORDER, STEER_JOINTS, WHEEL_JOINTS
+from rover_gazebo.qos import MODE_QOS
+from rover_gazebo.teleop_common import MODE_KEYS, TeleopCore
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Float64, Float64MultiArray, String
+
+pytestmark = pytest.mark.ros
 
 NAN = float("nan")
 
 
-# ------------------------------------------------------------------ harness
-class Probe(Node):
-    """Fake neighbours: records what a node publishes and publishes what a test asks for."""
-
-    def __init__(self):
-        super().__init__("probe")
-        self.rx = defaultdict(list)
-
-    def listen(self, topic, msg_type, qos=10):
-        self.create_subscription(
-            msg_type, topic, lambda m, t=topic: self.rx[t].append((time.monotonic(), m)), qos
-        )
-
-    def every(self, period, fn, msg_type, topic, qos=10):
-        pub = self.create_publisher(msg_type, topic, qos)
-        self.create_timer(period, lambda: pub.publish(fn()))
-        return pub
-
-    def data(self, topic, last=None):
-        rows = [list(m.data) for _, m in self.rx[topic]]
-        return rows[-last:] if last else rows
-
-
-class FakeControllerManager(Node):
-    def __init__(self):
-        super().__init__("fake_controller_manager")
-        self.create_service(SwitchController, "/controller_manager/switch_controller", self.cb)
-
-    def cb(self, request, response):
-        response.ok = True
-        return response
-
-
-@pytest.fixture(scope="session")
-def ros():
-    rclpy.init(args=["--ros-args", "-p", "rest_capture_delay:=0.2"])
-    ex = SingleThreadedExecutor()
-    fake = FakeControllerManager()
-    ex.add_node(fake)
-    thread = threading.Thread(target=ex.spin, daemon=True)
-    thread.start()
-    yield ex
-    ex.shutdown()
-    thread.join(timeout=5)
-    fake.destroy_node()
-    rclpy.shutdown()
-
-
-@contextmanager
-def running(ex, *nodes):
-    for n in nodes:
-        ex.add_node(n)
-    try:
-        yield
-    finally:
-        for n in nodes:
-            ex.remove_node(n)
-            n.destroy_node()
-
-
-def wait(seconds):
-    time.sleep(seconds)
-
-
+# ------------------------------------------------------------------ helpers
 def drive_probe(vx=0.0, vy=0.0, wz=0.0):
     """A probe that publishes a stamped cmd_vel at 20 Hz from a mutable dict."""
     cmd = {"vx": vx, "vy": vy, "wz": wz, "on": True}
@@ -134,8 +59,8 @@ def test_finite_forward_command_gives_expected_wheel_speed(ros):
     # control case: 0.5 m/s over a 0.14985 m wheel radius is about 3.34 rad/s
     p, cmd = drive_probe(vx=0.5)
     node = rover_kinematics_node.RoverKinematicsNode()
-    with running(ros, node, p):
-        wait(3.0)
+    with ros.running(node, p):
+        settle(3.0)
         speeds = p.data("wheel_controller/commands", last=10)
     assert speeds
     assert peak(speeds) == pytest.approx(0.5 / 0.14985, rel=0.05)
@@ -145,10 +70,10 @@ def test_silence_stops_the_rover(ros):
     # control case: the 0.5 s command timeout must bring the wheels to rest
     p, cmd = drive_probe(vx=0.5)
     node = rover_kinematics_node.RoverKinematicsNode()
-    with running(ros, node, p):
-        wait(2.0)
+    with ros.running(node, p):
+        settle(2.0)
         cmd["on"] = False
-        wait(3.0)
+        settle(3.0)
         speeds = p.data("wheel_controller/commands", last=5)
     assert peak(speeds) < 0.2
 
@@ -156,8 +81,8 @@ def test_silence_stops_the_rover(ros):
 def test_nan_forward_speed_command_does_not_drive(ros):
     p, cmd = drive_probe(vx=NAN)
     node = rover_kinematics_node.RoverKinematicsNode()
-    with running(ros, node, p):
-        wait(3.0)
+    with ros.running(node, p):
+        settle(3.0)
         speeds = p.data("wheel_controller/commands", last=10)
     assert peak(speeds) < 0.05
 
@@ -165,8 +90,8 @@ def test_nan_forward_speed_command_does_not_drive(ros):
 def test_nan_yaw_command_does_not_steer(ros):
     p, cmd = drive_probe(vx=0.5, wz=NAN)
     node = rover_kinematics_node.RoverKinematicsNode()
-    with running(ros, node, p):
-        wait(3.5)
+    with ros.running(node, p):
+        settle(3.5)
         angles = p.data("steer_controller/commands", last=10)
     assert peak(angles) < 0.05
 
@@ -174,27 +99,12 @@ def test_nan_yaw_command_does_not_steer(ros):
 def test_nan_steering_rate_in_explicit_mode_does_not_sweep(ros):
     p, cmd = drive_probe(vx=0.0, wz=NAN)
     node = rover_kinematics_node.RoverKinematicsNode()
-    with running(ros, node, p):
-        wait(0.5)
+    with ros.running(node, p):
+        settle(0.5)
         p.mode_pub.publish(String(data="explicit"))
-        wait(3.0)
+        settle(3.0)
         angles = p.data("steer_controller/commands", last=10)
     assert peak(angles) < 0.05
-
-
-def run_node_process(code, seconds_alive, sig=None):
-    """Start a node in its own process, return the process after it has been signalled."""
-    proc = subprocess.Popen(
-        [sys.executable, "-c", code],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        env=dict(os.environ),
-    )
-    time.sleep(seconds_alive)
-    if sig is not None:
-        proc.send_signal(sig)
-    return proc
 
 
 KIN_MAIN = "from rover_gazebo.rover_kinematics_node import main; main()"
@@ -203,31 +113,33 @@ KIN_MAIN = "from rover_gazebo.rover_kinematics_node import main; main()"
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
 def test_exit_sends_zero_wheel_speeds(ros, sig):
     p, cmd = drive_probe(vx=0.5)
-    with running(ros, p):
-        proc = run_node_process(KIN_MAIN, 4.0, sig)
-        wait(1.0)
-        try:
-            proc.wait(timeout=15)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            pytest.fail("node did not exit after the signal")
-        wait(0.5)
+    with ros.running(p):
+        node = NodeProcess([sys.executable, "-c", KIN_MAIN])
+        wait_for(
+            lambda: p.count("wheel_controller/commands") >= 40, 30, "the node to start driving"
+        )
+        node.stop(sig)
+        settle(0.5)
         rows = p.data("wheel_controller/commands")
     assert peak(rows[:-3]) > 1.0  # it really was driving
     assert peak(rows[-1:]) < 0.05  # and the last thing it said was stop
 
 
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_exits_on_a_signal_when_simulated_time_has_stopped(sig):
+    # with use_sim_time and no /clock the timers never fire, the node must still leave
+    node = NodeProcess([sys.executable, "-c", KIN_MAIN, "--ros-args", "-p", "use_sim_time:=true"])
+    wait_for(lambda: "wheelbase" in node.output(), 30, "the node to start")
+    assert_clean_exit(node.stop(sig, timeout=8), node.output())
+
+
 def test_zero_update_rate_refuses_to_start_with_a_clear_message():
-    out = subprocess.run(
-        [sys.executable, "-c", KIN_MAIN, "--ros-args", "-p", "update_rate:=0.0"],
-        capture_output=True,
-        text=True,
-        timeout=60,
-        env=dict(os.environ),
-    )
-    assert out.returncode != 0
-    assert "update_rate must be greater than zero" in out.stderr
-    assert "ZeroDivisionError" not in out.stderr
+    node = NodeProcess([sys.executable, "-c", KIN_MAIN, "--ros-args", "-p", "update_rate:=0.0"])
+    code = node.wait_exit(60)
+    out = node.output()
+    assert code not in (None, 0)
+    assert "update_rate must be greater than zero" in out
+    assert "ZeroDivisionError" not in out
 
 
 # ------------------------------------------------------------------ rocker nodes
@@ -255,8 +167,8 @@ def make_state_probe(names):
 def test_coupling_holds_zero_torque_at_rest(ros):
     p, state = make_state_probe(ROCKER_ORDER)
     node = rocker_coupling_node.RockerCouplingNode()
-    with running(ros, node, p):
-        wait(1.5)
+    with ros.running(node, p):
+        settle(1.5)
         tau = p.data("rocker_coupling_controller/commands", last=20)
     assert tau and peak(tau) < 1.0
 
@@ -264,10 +176,10 @@ def test_coupling_holds_zero_torque_at_rest(ros):
 def test_coupling_nan_joint_position_does_not_command_full_torque(ros):
     p, state = make_state_probe(ROCKER_ORDER)
     node = rocker_coupling_node.RockerCouplingNode()
-    with running(ros, node, p):
-        wait(1.5)
+    with ros.running(node, p):
+        settle(1.5)
         state["pos"][0] = NAN
-        wait(1.0)
+        settle(1.0)
         tau = p.data("rocker_coupling_controller/commands", last=20)
     assert peak(tau) < 1.0
 
@@ -275,10 +187,10 @@ def test_coupling_nan_joint_position_does_not_command_full_torque(ros):
 def test_hold_nan_joint_position_does_not_command_full_torque(ros):
     p, state = make_state_probe([rocker_hold_node.JOINT])
     node = rocker_hold_node.RockerHoldNode()
-    with running(ros, node, p):
-        wait(1.5)
+    with ros.running(node, p):
+        settle(1.5)
         state["pos"][0] = NAN
-        wait(1.0)
+        settle(1.0)
         tau = p.data("rocker_coupling_controller/commands", last=20)
     assert peak(tau) < 1.0
 
@@ -322,10 +234,10 @@ def efforts(p, last=20):
 def test_pid_node_is_quiet_with_zero_targets_and_zero_state(ros):
     p, state, odom, names = pid_probe()
     node = control_node.ExplicitPidControlNode()
-    with running(ros, node, p):
-        wait(0.5)
+    with ros.running(node, p):
+        settle(0.5)
         p.mode_pub.publish(String(data="explicit_pid"))
-        wait(1.5)
+        settle(1.5)
         e = efforts(p)
     assert e and peak(e) < 1.0
 
@@ -334,12 +246,12 @@ def test_pid_node_ignores_nan_odometry_yaw_rate(ros):
     # the one case the authors already guarded, kept as a control
     p, state, odom, names = pid_probe()
     node = control_node.ExplicitPidControlNode()
-    with running(ros, node, p):
-        wait(0.5)
+    with ros.running(node, p):
+        settle(0.5)
         p.mode_pub.publish(String(data="explicit_pid"))
-        wait(0.8)
+        settle(0.8)
         odom["wz"] = NAN
-        wait(1.0)
+        settle(1.0)
         e = efforts(p)
     assert e and peak(e) < 1.0
 
@@ -350,12 +262,12 @@ def test_pid_node_nan_joint_state_does_not_command_full_effort(ros, which):
     node = control_node.ExplicitPidControlNode()
     index = {"steer_velocity": 0, "steer_position": 0, "wheel_velocity": 4}[which]
     key = "vel" if which.endswith("velocity") else "pos"
-    with running(ros, node, p):
-        wait(0.5)
+    with ros.running(node, p):
+        settle(0.5)
         p.mode_pub.publish(String(data="explicit_pid"))
-        wait(1.0)
+        settle(1.0)
         state[key][index] = NAN
-        wait(1.0)
+        settle(1.0)
         e = efforts(p)
     assert peak(e) < 1.0
 
@@ -376,14 +288,14 @@ def last_twist(p):
 def teleop_drive(ros, mode, fwd, turn, boost=False, aim=None, recentre=False):
     p = teleop_probe()
     core = TeleopCore()
-    with running(ros, core, p):
+    with ros.running(core, p):
         core.set_mode(mode)
         if aim is not None:
             core.aim = aim
         if recentre:
             core.recentre_on()
         core.drive(fwd, turn, boost)
-        wait(0.4)
+        settle(0.4)
         return last_twist(p), core
 
 
@@ -400,9 +312,9 @@ def test_mode_keys_map_one_to_five():
 def test_set_mode_announces_the_mode_on_the_latched_topic(ros):
     p = teleop_probe()
     core = TeleopCore()
-    with running(ros, core, p):
+    with ros.running(core, p):
         core.set_mode("crab")
-        wait(0.4)
+        settle(0.4)
         assert p.rx["rover/steer_mode"][-1][1].data == "crab"
 
 

@@ -5,6 +5,8 @@ import math
 import pytest
 from rover_gazebo.suspension import RockerCoupler, RockerHolder
 
+pytestmark = pytest.mark.unit
+
 ORDER = ["FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint"]
 CONSTRAINTS = [
     ("BLS_joint", "FLS_joint", -0.577165),

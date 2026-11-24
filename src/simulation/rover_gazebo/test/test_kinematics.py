@@ -12,6 +12,8 @@ import math
 import pytest
 from rover_gazebo.kinematics import DriveLimits, FourWheelSteer, Station
 
+pytestmark = pytest.mark.unit
+
 RADIUS = 0.14985
 STATIONS = [
     Station(x=0.372365, y=0.218, steer_sign=-1.0, drive_sign=1.0),  # FL

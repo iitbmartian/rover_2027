@@ -5,6 +5,8 @@ import math
 import pytest
 from rover_gazebo.explicit_pid import ExplicitPidController, PidGains
 
+pytestmark = pytest.mark.unit
+
 DT = 0.005
 SIGNS_STEER = [-1.0] * 4
 SIGNS_DRIVE = [1.0, 1.0, 1.0, -1.0]

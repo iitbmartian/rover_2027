@@ -5,6 +5,8 @@ import math
 import pytest
 from rover_gazebo.pid import JointPID
 
+pytestmark = pytest.mark.unit
+
 DT = 0.005
 
 

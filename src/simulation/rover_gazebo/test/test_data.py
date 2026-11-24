@@ -9,6 +9,8 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_gazebo.kinematics import DriveLimits
 
+pytestmark = pytest.mark.unit
+
 SHARE = Path(get_package_share_directory("rover_gazebo"))
 WORLDS = sorted(p.name for p in (SHARE / "worlds").glob("*.sdf"))
 

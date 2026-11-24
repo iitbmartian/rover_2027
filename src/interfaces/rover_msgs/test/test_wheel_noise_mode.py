@@ -8,6 +8,8 @@ import pytest
 from rclpy.serialization import deserialize_message, serialize_message
 from rover_msgs.msg import WheelNoiseMode as Msg
 
+pytestmark = pytest.mark.unit
+
 
 def test_default_message_means_normal_operation():
     m = Msg()
