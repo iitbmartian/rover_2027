@@ -25,6 +25,7 @@ from std_msgs.msg import Float64MultiArray
 
 from rover_gazebo.geometry import ROCKER_ORDER, load_geometry
 from rover_gazebo.params import bind_live, require_positive
+from rover_gazebo.runner import spin_until_shutdown
 from rover_gazebo.suspension import RockerCoupler
 
 
@@ -131,12 +132,4 @@ class RockerCouplingNode(Node):
 
 def main():
     rclpy.init()
-    node = RockerCouplingNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+    spin_until_shutdown(RockerCouplingNode())

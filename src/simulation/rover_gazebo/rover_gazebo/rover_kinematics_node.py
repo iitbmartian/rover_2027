@@ -25,6 +25,7 @@ from rover_gazebo.geometry import load_geometry
 from rover_gazebo.kinematics import MODES, DriveLimits, FourWheelSteer
 from rover_gazebo.params import bind_live, declare_from, read_into, require_positive
 from rover_gazebo.qos import MODE_QOS
+from rover_gazebo.runner import spin_until_shutdown
 
 # Exactly one pair is active on the 8 joints at a time, so the two never have authority together.
 IDEAL_CONTROLLERS = ("steer_controller", "wheel_controller")
@@ -165,16 +166,8 @@ def terminate(signum, frame):
 
 
 def main():
-    # rclpy would shut its context down on Ctrl-C before the finally block could publish the stop
+    # rclpy would shut its context down on Ctrl-C before the stop could be published
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     signal.signal(signal.SIGTERM, terminate)
     node = RoverKinematicsNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.stop()
-        rclpy.spin_once(node, timeout_sec=0.1)  # let the middleware send it
-        node.destroy_node()
-        rclpy.shutdown()
+    spin_until_shutdown(node, on_exit=node.stop)

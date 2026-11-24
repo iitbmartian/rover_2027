@@ -25,6 +25,7 @@ from rover_gazebo.explicit_pid import ExplicitPidController, PidGains
 from rover_gazebo.geometry import STEER_JOINTS, WHEEL_JOINTS, load_geometry
 from rover_gazebo.params import bind_live, declare_from, read_into, require_positive
 from rover_gazebo.qos import MODE_QOS
+from rover_gazebo.runner import spin_until_shutdown
 
 
 class ExplicitPidControlNode(Node):
@@ -134,12 +135,4 @@ class ExplicitPidControlNode(Node):
 
 def main():
     rclpy.init()
-    node = ExplicitPidControlNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+    spin_until_shutdown(ExplicitPidControlNode())

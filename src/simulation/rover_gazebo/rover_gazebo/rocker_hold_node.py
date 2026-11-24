@@ -21,6 +21,7 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
 from rover_gazebo.params import bind_live, require_positive
+from rover_gazebo.runner import spin_until_shutdown
 from rover_gazebo.suspension import RockerHolder
 
 JOINT = "FLS_joint"
@@ -122,12 +123,4 @@ class RockerHoldNode(Node):
 
 def main():
     rclpy.init()
-    node = RockerHoldNode()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+    spin_until_shutdown(RockerHoldNode())
