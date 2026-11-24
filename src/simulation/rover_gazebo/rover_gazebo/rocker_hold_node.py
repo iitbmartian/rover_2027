@@ -6,14 +6,13 @@ joint is held toward zero. The maths is in suspension.py. Torque is left as it i
 
 import math
 
-import rclpy
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
 from rover_gazebo.params import bind_live, require_positive
-from rover_gazebo.runner import spin_until_shutdown
+from rover_gazebo.runner import run_node
 from rover_gazebo.suspension import RockerHolder
 
 JOINT = "FLS_joint"
@@ -114,5 +113,4 @@ class RockerHoldNode(Node):
 
 
 def main():
-    rclpy.init()
-    spin_until_shutdown(RockerHoldNode())
+    run_node(RockerHoldNode)

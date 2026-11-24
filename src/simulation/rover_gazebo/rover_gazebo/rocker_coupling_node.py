@@ -8,7 +8,6 @@ left as they are on exit.
 import math
 import os
 
-import rclpy
 from ament_index_python.packages import get_package_share_directory
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
@@ -17,7 +16,7 @@ from std_msgs.msg import Float64MultiArray
 
 from rover_gazebo.geometry import ROCKER_ORDER, load_geometry
 from rover_gazebo.params import bind_live, require_positive
-from rover_gazebo.runner import spin_until_shutdown
+from rover_gazebo.runner import run_node
 from rover_gazebo.suspension import RockerCoupler
 
 
@@ -123,5 +122,4 @@ class RockerCouplingNode(Node):
 
 
 def main():
-    rclpy.init()
-    spin_until_shutdown(RockerCouplingNode())
+    run_node(RockerCouplingNode)

@@ -7,7 +7,6 @@ as they are on exit.
 
 import os
 
-import rclpy
 from ament_index_python.packages import get_package_share_directory
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
@@ -18,7 +17,7 @@ from rover_gazebo.explicit_pid import ExplicitPidController, PidGains
 from rover_gazebo.geometry import STEER_JOINTS, WHEEL_JOINTS, load_geometry
 from rover_gazebo.params import bind_live, declare_from, read_into, require_positive
 from rover_gazebo.qos import MODE_QOS
-from rover_gazebo.runner import spin_until_shutdown
+from rover_gazebo.runner import run_node
 
 
 class ExplicitPidControlNode(Node):
@@ -127,5 +126,4 @@ class ExplicitPidControlNode(Node):
 
 
 def main():
-    rclpy.init()
-    spin_until_shutdown(ExplicitPidControlNode())
+    run_node(ExplicitPidControlNode)
