@@ -1,0 +1,89 @@
+import pytest
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rover_test_utils import Probe, contract_problems
+from rover_test_utils.graph import parse_qos
+from std_msgs.msg import Float64, String
+
+CONTRACT = {
+    "publishes": [{"topic": "chatter", "type": "std_msgs/msg/String"}],
+    "subscribes": [{"topic": "cmd", "type": "std_msgs/msg/Float64"}],
+}
+
+
+class Demo(Node):
+    def __init__(self, qos=10, extra_topic=None):
+        super().__init__("demo")
+        self.create_publisher(String, "chatter", qos)
+        self.create_subscription(Float64, "cmd", lambda m: None, 10)
+        if extra_topic:
+            self.create_publisher(String, extra_topic, 10)
+
+
+@pytest.mark.unit
+def test_parse_qos():
+    got = parse_qos("reliable, transient local, depth 1")
+    assert got == {
+        "reliability": ReliabilityPolicy.RELIABLE,
+        "durability": DurabilityPolicy.TRANSIENT_LOCAL,
+        "depth": 1,
+    }
+    with pytest.raises(ValueError):
+        parse_qos("reliable, sparkly")
+
+
+@pytest.fixture
+def watcher(ros):
+    p = Probe("watcher")
+    with ros.running(p):
+        yield p
+
+
+@pytest.mark.ros
+def test_a_matching_contract_has_no_problems(ros, watcher):
+    with ros.running(Demo()):
+        assert contract_problems(watcher, CONTRACT, ["demo"], timeout=5) == []
+
+
+@pytest.mark.ros
+def test_a_wrong_type_is_reported(ros, watcher):
+    bad = {**CONTRACT, "publishes": [{"topic": "chatter", "type": "std_msgs/msg/Float64"}]}
+    with ros.running(Demo()):
+        problems = contract_problems(watcher, bad, ["demo"], timeout=1)
+    assert any("chatter" in p and "type" in p for p in problems)
+
+
+@pytest.mark.ros
+def test_a_missing_topic_is_reported(ros, watcher):
+    extra = {
+        **CONTRACT,
+        "publishes": CONTRACT["publishes"] + [{"topic": "ghost", "type": "std_msgs/msg/String"}],
+    }
+    with ros.running(Demo()):
+        problems = contract_problems(watcher, extra, ["demo"], timeout=1)
+    assert any("ghost" in p for p in problems)
+
+
+@pytest.mark.ros
+def test_an_undeclared_topic_is_reported(ros, watcher):
+    with ros.running(Demo(extra_topic="secret")):
+        problems = contract_problems(watcher, CONTRACT, ["demo"], timeout=1)
+    assert any("secret" in p and "not in the contract" in p for p in problems)
+
+
+@pytest.mark.ros
+def test_a_qos_mismatch_is_reported(ros, watcher):
+    wanted = {
+        **CONTRACT,
+        "publishes": [
+            {
+                "topic": "chatter",
+                "type": "std_msgs/msg/String",
+                "qos": "reliable, transient local, depth 1",
+            }
+        ],
+    }
+    volatile = QoSProfile(depth=10, durability=DurabilityPolicy.VOLATILE)
+    with ros.running(Demo(qos=volatile)):
+        problems = contract_problems(watcher, wanted, ["demo"], timeout=1)
+    assert any("durability" in p for p in problems)

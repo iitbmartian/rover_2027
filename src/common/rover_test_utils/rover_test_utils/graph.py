@@ -1,0 +1,102 @@
+"""Compare what running nodes really publish and subscribe with the package's contract.yaml."""
+
+import time
+
+import yaml
+from rclpy.qos import DurabilityPolicy, ReliabilityPolicy
+
+# Topics every node has for free, not worth listing in a contract.
+IMPLICIT = {"/rosout", "/parameter_events", "/clock"}
+SIDES = ("publishes", "subscribes")
+
+
+def load_contract(path):
+    with open(path) as f:
+        return yaml.safe_load(f)
+
+
+def parse_qos(text):
+    """'reliable, transient local, depth 1' -> a dict of reliability, durability and depth."""
+    out = {}
+    for part in (p.strip().lower() for p in text.split(",")):
+        if part == "reliable":
+            out["reliability"] = ReliabilityPolicy.RELIABLE
+        elif part == "best effort":
+            out["reliability"] = ReliabilityPolicy.BEST_EFFORT
+        elif part == "transient local":
+            out["durability"] = DurabilityPolicy.TRANSIENT_LOCAL
+        elif part == "volatile":
+            out["durability"] = DurabilityPolicy.VOLATILE
+        elif part.startswith("depth "):
+            out["depth"] = int(part.split()[1])
+        else:
+            raise ValueError(f"unknown qos word {part!r} in {text!r}")
+    return out
+
+
+def _absolute(topic):
+    return "/" + topic.lstrip("/")
+
+
+def _qos_problems(topic, wanted, info):
+    got = info.qos_profile
+    problems = []
+    for key, value in parse_qos(wanted).items():
+        if key == "depth":
+            continue  # discovery does not carry the queue depth, so the graph cannot show it
+        actual = getattr(got, key)
+        if actual != value:
+            problems.append(f"{topic}: qos {key} is {actual}, contract says {value}")
+    return problems
+
+
+def _endpoints(node, topic, side, node_names):
+    lookup = (
+        node.get_publishers_info_by_topic
+        if side == "publishes"
+        else node.get_subscriptions_info_by_topic
+    )
+    infos = lookup(topic)
+    return [i for i in infos if node_names is None or i.node_name in node_names]
+
+
+def _check_once(node, contract, node_names):
+    problems = []
+    listed = {s: {_absolute(e["topic"]) for e in contract.get(s) or []} for s in SIDES}
+    for side in SIDES:
+        for entry in contract.get(side) or []:
+            topic = _absolute(entry["topic"])
+            infos = _endpoints(node, topic, side, node_names)
+            if not infos:
+                problems.append(f"{topic}: contract says it is {side[:-1]}ed, nothing does")
+                continue
+            if not any(i.topic_type == entry["type"] for i in infos):
+                found = sorted({i.topic_type for i in infos})
+                problems.append(f"{topic}: type is {found}, contract says {entry['type']}")
+            if "qos" in entry:
+                if not any(not _qos_problems(topic, entry["qos"], i) for i in infos):
+                    problems.extend(_qos_problems(topic, entry["qos"], infos[0]))
+        if node_names:
+            # a topic listed on the opposite side is an internal link between the package's nodes
+            allowed = listed["publishes"] | listed["subscribes"]
+            for topic, _ in node.get_topic_names_and_types():
+                if topic in allowed or topic in IMPLICIT:
+                    continue
+                if _endpoints(node, topic, side, node_names):
+                    problems.append(f"{topic}: {side[:-1]}ed by the nodes but not in the contract")
+    return problems
+
+
+def contract_problems(node, contract, node_names=None, timeout=8.0):
+    """Return a list of differences between the contract and the live graph, empty when they agree.
+
+    node is any running rclpy node, used to look at the graph. node_names are the nodes under test.
+    With node_names, topics the nodes use but the contract does not list are reported too.
+    Discovery takes a moment, so the check repeats until it is clean or timeout passes.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        problems = _check_once(node, contract, node_names)
+        if not problems or time.monotonic() >= deadline:
+            return problems
+        time.sleep(0.25)
