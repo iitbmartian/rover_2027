@@ -19,7 +19,7 @@ Tests
     explicit    aim the wheels at --aim degrees, then drive; does the body actually
                 travel along them, and does the heading hold
     explicit_pid  identical procedure to explicit, but in explicit_pid mode (teleop
-                key 5) -- control_node.py's independent per-joint PID drives the
+                key 5), control_node.py's independent per-joint PID drives the
                 joints instead of the ideal steer_controller/wheel_controller
     obstacle    drive straight over whatever the world puts in the way
 
@@ -214,7 +214,7 @@ class Measure(Node):
         """Aim the wheels, then drive along them, and see whether the rover agrees.
 
         This is the only test that needs two phases, because explicit mode (and
-        explicit_pid, which shares the exact same procedure -- only what actually
+        explicit_pid, which shares the exact same procedure, only what actually
         drives the joints underneath differs) separates aiming from driving. The
         wheels are swept first with the drive at zero, and the start pose is taken
         again afterwards, so whatever the steering scrubs on its way round is not

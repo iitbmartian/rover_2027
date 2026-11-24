@@ -2,7 +2,7 @@
 
 Both teleop_rover.py (raw terminal) and teleop_rover_gui.py (Tkinter window) subclass
 TeleopCore from here. Everything that is *not* specific to how a frontend reads the
-keyboard lives in this one place -- the mode/aim/recentre state, the publishers and the
+keyboard lives in this one place, the mode/aim/recentre state, the publishers and the
 rover/steer_aim subscription, and drive(), which is the exact mode-branching logic that
 used to live directly in teleop_rover.py's step(). A frontend's only job is to turn
 whatever it reads (a raw terminal byte stream, or real Tk key press/release events) into
@@ -53,7 +53,7 @@ class TeleopCore(Node):
     # -- actions, called by a frontend in response to its own key handling ----------
     def set_mode(self, name):
         """Switch driving mode and announce it. `name` must already be a valid mode
-        (e.g. via MODE_KEYS) -- this mirrors rover_kinematics_node's own state, it does
+        (e.g. via MODE_KEYS), this mirrors rover_kinematics_node's own state, it does
         not validate against it."""
         self.mode = name
         self.recentre = False
@@ -95,7 +95,7 @@ class TeleopCore(Node):
         elif self.mode == "spot":
             t.angular.z = turn * p("max_spin_rate").value * boost
         elif self.mode in ("explicit", "explicit_pid"):
-            # Same movement either way -- explicit_pid only changes what happens
+            # Same movement either way, explicit_pid only changes what happens
             # downstream, in rover_kinematics_node/control_node.py, not what a key
             # does here. Shift boosts W/S only, never the aiming rate, which stays
             # fixed so you can stop where you meant to.

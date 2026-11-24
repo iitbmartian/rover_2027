@@ -77,7 +77,7 @@ def fractal_noise(size: int, octaves: int, rng: np.random.Generator) -> np.ndarr
     """Tileable multi-octave value noise in [0, 1].
 
     Each octave is a small lattice of random values resized up with wraparound, so the
-    result tiles seamlessly. np.roll-based blending keeps the seam continuous without
+    result tiles. np.roll-based blending keeps the seam continuous without
     needing a real Perlin implementation.
     """
     out = np.zeros((size, size), dtype=np.float64)

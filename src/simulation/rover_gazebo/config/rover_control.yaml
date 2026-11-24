@@ -39,7 +39,7 @@ teleop_rover:
     # keypresses (hold_time expiry, boost) against its own clock, and a sim-time clock
     # sits pinned at exactly zero until /clock arrives and afterward can only run at
     # or below wall-clock speed, so hold_time would stretch or, if /clock is ever
-    # absent, never expire at all -- a key once boosted would stay boosted.
+    # absent, never expire at all, a key once boosted would stay boosted.
     use_sim_time: false
     max_speed: 1.0             # m/s
     max_yaw_rate: 1.0          # rad/s, what A/D ask for in Ackermann
@@ -52,13 +52,9 @@ teleop_rover:
     hold_time: 0.4             # s a key stays live after its last repeat
     update_rate: 50.0          # Hz
 
-# The Tkinter window (teleop_gui:=true). A separate block because its node name is
-# "teleop_rover_gui", not "teleop_rover" -- a ROS params file only applies to a node
-# whose name matches its block, so without this the window would silently run on
-# nothing but its script defaults (they happen to match the block above, but future
-# edits here wouldn't reach it). use_sim_time is left at the rclpy default (false):
-# unlike teleop_rover this frontend has no hold_time-style guess to age out against the
-# wrong clock, since it reads real key press/release events, not repeat timing.
+# Window frontend. Its node name is teleop_rover_gui, so it needs its own block: a params file only
+# applies to the node whose name matches. use_sim_time stays at the default (false), it reads real key
+# press and release events, so there is nothing to age out against the wrong clock.
 teleop_rover_gui:
   ros__parameters:
     max_speed: 1.0             # m/s
@@ -67,32 +63,17 @@ teleop_rover_gui:
     max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode A/D
     boost: 2.5                 # Shift multiplier, drive speed only
     update_rate: 50.0          # Hz
-    key_release_debounce_ms: 250  # ms a KeyRelease is held pending before it's treated
-                               # as real, so a same-key autorepeat KeyPress arriving
-                               # within that window cancels it instead of the key
-                               # falsely reading as let go. Needs to comfortably exceed
-                               # both the OS's key-repeat interval (~33-40 ms typically)
-                               # and whatever scheduling delay the machine itself adds
-                               # under load, since Tk's after() timers and the real key
-                               # events race against the same pressure -- 150 ms was not
-                               # enough on a loaded machine. If a held key still drops
-                               # occasionally, raise this further; if release feels
-                               # laggy on a machine that never has the problem, it can
-                               # come back down.
+    key_release_debounce_ms: 250  # ms a key release waits before it counts, so an autorepeat press arriving
+                                  # right after is not read as a release. 150 was not enough on a loaded
+                                  # machine. Raise it if a held key still drops.
 
 explicit_pid_control:
   ros__parameters:
     use_sim_time: true
-    # Retuned 2026-10-12 from headless Gazebo runs (doc/VERIFICATION.md, "Explicit_PID
-    # stability"). The earlier values (steer kp=1/kd=3, wheel kp=0.4/ki=0.4, plus sync
-    # and chassis-yaw terms) were tuned while rocker_coupling was in a sustained
-    # oscillation, which dithered the joints and hid two real problems: steer kp=1
-    # commands 0.5 N m at 30 deg of error, which is below the knuckle's own 0.5 N m
-    # joint friction plus tyre scrub, so on a calm rover the steering never moved at
-    # all; and the wheel PI settled ~19% fast and rang for seconds after a stop. The
-    # chassis "spin" those extra terms were added for was the steering failing to hold
-    # its angle, not a separate loop -- with these gains yaw drift is <2 deg per run
-    # with chassis_yaw_kd and both sync terms at 0, so they ship disabled.
+    # Retuned from headless Gazebo runs (docs/VERIFICATION.md, "Explicit_PID stability"). The earlier gains
+    # could not move the steering on a calm rover (0.5 N m at 30 deg of error, below the knuckle's own
+    # friction) and the wheel loop settled 19% fast and rang after a stop. With these gains yaw drift is
+    # under 2 deg per run, so gang sync and chassis yaw damping ship disabled.
     steer_kp: 60.0               # N m / rad. Must beat 0.5 N m friction + scrub with
                                   # well under a degree of error
     steer_ki: 20.0               # N m / (rad s); removes the last ~0.5-1 deg the
@@ -127,12 +108,9 @@ rocker_coupling:
   ros__parameters:
     use_sim_time: true
     stiffness: 8000.0          # N m per rad of constraint residual
-    damping: 50.0              # N m per rad/s. Was 250: with the steer/drive joints
-                               # torque-driven (explicit_pid) 250 broke into a
-                               # self-sustaining ~2-3 g pitch shake within seconds,
-                               # and 800 was worse -- this loop closes over a ROS
-                               # topic, so its D term acts on stale data. 50 was
-                               # calm in every mode; see doc/VERIFICATION.md
+    damping: 50.0              # N m per rad/s. 250 broke into a 2-3 g pitch shake with torque-driven steer
+                               # and drive joints, and 800 was worse: the loop closes over a ROS topic, so
+                               # the D term acts on stale data. 50 was calm in every mode.
     max_torque: 400.0          # N m per joint. Enough to hold the suspension, and
                                # deliberately no more: whatever residual the coupling
                                # cannot correct becomes a fore-aft shove that a
@@ -148,37 +126,25 @@ rocker_coupling:
                                # unlimited here. Tuning it down measurably cuts the
                                # Gazebo Harmonic jitter, but costs real residual
                                # (settled error roughly 3x to 8x worse in testing,
-                               # not free) -- see doc/VERIFICATION.md before touching
+                               # not free), see docs/VERIFICATION.md before touching
     velocity_filter_tau: 0.0   # s, one-pole low-pass time constant on the D term's
                                # velocity. 0 disables it. Tested at 0.02 s alone and
                                # made both the jitter and the residual worse, not
-                               # better -- leave at 0 unless re-measured yourself,
-                               # see doc/VERIFICATION.md
+                               # better, leave at 0 unless re-measured yourself,
+                               # see docs/VERIFICATION.md
 
-# suspension:=mimic only (Bullet-Featherstone) -- rocker_hold_node.py, holding only
-# FLS_joint now that BLS/BRS/FRS are held by <mimic> tags instead. Gains are carried
-# over from rocker_coupling's own four-joint tuning above as a starting point only:
-# live-measured to hold FLS bounded rather than drifting to its hard stop, but with
-# real jitter (roughly +/-5 deg around the captured rest pose) that this single-joint
-# case has not yet been retuned for. See doc/VERIFICATION.md.
+# suspension:=mimic only (Bullet-Featherstone): holds FLS_joint, the other rockers follow it through <mimic>.
+# Gains start from the coupling's tuning above. FLS stays bounded but jitters about +/-5 deg around the
+# captured rest pose, and has not been retuned for the single joint. See docs/VERIFICATION.md.
 rocker_hold:
   ros__parameters:
     use_sim_time: true
     stiffness: 8000.0          # N m per rad of residual
     damping: 1000.0            # N m per rad/s
-    max_torque: 8000.0         # N m. Raised again from an earlier fix's 2000: at
-                               # 2000, idle on a fresh launch could still saturate
-                               # solid and chatter -- measured live, FLS oscillating
-                               # 13 to 24 deg, commands pinned at -2000 repeatedly,
-                               # not converging. 8000 removes that saturating
-                               # chatter (converges to a stable point instead), but
-                               # does NOT fix the deeper problem -- see
-                               # rocker_hold_node.py's module docstring: under real
-                               # driving loads (a spot turn, measured), FLS/FRS still
-                               # reach their hard limits regardless of this value,
-                               # because <mimic>'s rigid constraint enforcement
-                               # itself, not insufficient torque, is what's forcing
-                               # the large excursion. Known unresolved limitation.
+    max_torque: 8000.0         # N m. At 2000 an idle rover could still saturate and chatter (FLS swung
+                               # 13 to 24 deg). 8000 removes the chatter, but under driving loads such as a
+                               # spot turn FLS and FRS still reach their hard limits, because the <mimic>
+                               # constraint, not a lack of torque, forces the excursion. Unresolved.
     update_rate: 400.0         # Hz
     capture_rest: true         # same rationale as rocker_coupling's own: hold
                                # against wherever FLS actually settles, not a
@@ -190,16 +156,7 @@ rocker_hold:
     velocity_filter_tau: 0.0   # s, 0 disables the one-pole low-pass on the D term's
                                # velocity; not yet re-measured for this single-joint
                                # case either
-    pre_capture_hold: true     # apply the same stiffness+damping PD as the
-                               # post-capture hold, targeting 0.0, while waiting out
-                               # rest_capture_delay, instead of leaving FLS_joint
-                               # fully free. Needed here and not on
-                               # rocker_coupling_node's own four independent rockers:
-                               # this joint reflects all four rockers' inertia through
-                               # the mimic constraint from the first physics step, and
-                               # measured live, it never actually settles left free or
-                               # damping-only -- it crawls steadily (confirmed for a
-                               # full 40 s) toward its hard limit instead. Safe to
-                               # anchor at 0.0 because suspension:=torque's own
-                               # measured rest position on this rover is -0.0007 deg.
-                               # See rocker_hold_node.py.
+    pre_capture_hold: true     # hold toward 0.0 with the same PD while waiting for rest_capture_delay.
+                               # Left free, this joint crawls toward its hard limit (seen for 40 s),
+                               # because it carries all four rockers' inertia through the mimic constraint.
+                               # 0.0 is safe: the rest position measured under suspension:=torque is -0.0007 deg.

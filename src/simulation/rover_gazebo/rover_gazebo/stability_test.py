@@ -15,7 +15,7 @@ targets the mode publishes. Every scenario is then checked for:
                RMS. The Harmonic rocker-coupling oscillation shows up here as ~27 m/s^2
                and ~0.85 rad/s; a calm rover is ~0.02 and ~0.0002.
     tracking   every steering joint within tolerance of its target and every wheel at
-               its commanded speed -- in *every* mode, so joints left limp by a
+               its commanded speed, in *every* mode, so joints left limp by a
                controller hand-off (doc/VERIFICATION.md) fail here, not just PID error.
     motion     the body did what the mode promises: speed, yaw rate, crab heading,
                spot spin, explicit track angle, a hold that stays put.

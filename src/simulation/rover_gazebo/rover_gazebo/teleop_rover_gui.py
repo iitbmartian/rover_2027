@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Keyboard driving for the rover, windowed version.
 
-Same keys and modes as teleop_rover.py -- see its docstring for the full mode
+Same keys and modes as teleop_rover.py, see its docstring for the full mode
 explanation. W/S forward-reverse, A/D left-right (meaning depends on mode), C sweep
 to straight (explicit/explicit_pid only), Space stop, Shift boost, 1/2/3/4/5 pick the
 mode, Q or Escape quit.
@@ -11,13 +11,13 @@ real, independent press and release events per key from the OS (X11/Wayland), ra
 than raw terminal bytes. A raw terminal only reliably auto-repeats one held key at a
 time and never sends a release event at all, so holding two keys together (e.g. W+A
 to drive an arc) can silently drop one of them. This window doesn't have that
-problem -- W and A each stay genuinely held for exactly as long as each is
+problem, W and A each stay genuinely held for exactly as long as each is
 physically down.
 
 Click into this window once to give it keyboard focus (it tries to take focus on
 its own when it opens, but some window managers require the click anyway), then
 drive. Publishes geometry_msgs/TwistStamped on cmd_vel and std_msgs/String on
-rover/steer_mode, and subscribes to std_msgs/Float64 on rover/steer_aim -- the same
+rover/steer_mode, and subscribes to std_msgs/Float64 on rover/steer_aim, the same
 topics teleop_rover.py uses, and the exact same driving logic
 (teleop_common.TeleopCore), so the two are interchangeable from anywhere else's
 point of view; run either, or both.
@@ -36,7 +36,7 @@ DRIVE_KEYS = ("w", "a", "s", "d")
 
 # Fallback if key_release_debounce_ms isn't reachable yet (see __init__). Raised again
 # from an earlier 150 ms: still not generous enough on a loaded machine, where Tk's
-# after() timers -- and the real KeyPress/KeyRelease events they're racing against --
+# after() timers, and the real KeyPress/KeyRelease events they're racing against --
 # can both be delayed by the same scheduling pressure, not just the raw OS repeat rate
 # this was originally sized against. 250 ms is a deliberately large margin; see
 # key_release_debounce_ms in config/rover_control.yaml to tune it down once it's
@@ -212,7 +212,7 @@ class TeleopGUI(TeleopCore):
             return
         self.has_focus = False
         # Once focus is gone we can no longer trust a release event to ever arrive for
-        # whatever's currently held -- a key let go while looking at, say, the Gazebo
+        # whatever's currently held, a key let go while looking at, say, the Gazebo
         # window would otherwise leave this window's state stuck on. Treat losing focus
         # as an immediate, full release of everything, the same as Space, rather than
         # let held state silently go stale.
@@ -222,7 +222,7 @@ class TeleopGUI(TeleopCore):
         self._suppressed.clear()
         for k in self.keys:
             self.keys[k] = False
-        self.focus_var.set("NOT FOCUSED -- click here to drive")
+        self.focus_var.set("NOT FOCUSED, click here to drive")
         self.focus_label.configure(fg="#cc4444")
 
     def _on_focus_in(self, event):

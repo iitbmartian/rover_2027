@@ -1,7 +1,7 @@
 # ros2_control setup for suspension:=mimic (rover.urdf.xacro), Bullet-Featherstone
 # only. Identical to controllers.yaml except rocker_coupling_controller: BLS/BRS/FRS
 # are held by <mimic> tags now (rover_body.xacro), not commanded, so only FLS_joint,
-# the suspension's one genuinely free coordinate, needs a controller here -- see
+# the suspension's one genuinely free coordinate, needs a controller here, see
 # rover_ros2_control.xacro and rocker_hold_node.py. Loaded by the gz_ros2_control
 # system plugin, which runs the controller manager inside the simulator so commands
 # land at the physics rate.
@@ -20,7 +20,7 @@ controller_manager:
     wheel_controller:
       type: velocity_controllers/JointGroupVelocityController
 
-    # Only FLS_joint -- see the file header.
+    # Only FLS_joint, see the file header.
     rocker_coupling_controller:
       type: effort_controllers/JointGroupEffortController
 
@@ -29,7 +29,7 @@ controller_manager:
     # per-joint PID instead of this controller's own ideal setpoint tracking.
     # Spawned --inactive (see launch/rover_sim.launch.py) and only activated, with
     # steer_controller/wheel_controller deactivated in the same call, while
-    # explicit_pid mode is selected -- rover_kinematics_node makes that switch, so
+    # explicit_pid mode is selected, rover_kinematics_node makes that switch, so
     # exactly one of the two pairs is ever active on a given joint.
     steer_pid_controller:
       type: effort_controllers/JointGroupEffortController
@@ -52,7 +52,7 @@ rocker_coupling_controller:
     joints: [FLS_joint]
     interface_name: effort
 
-# Same joint order as steer_controller/wheel_controller above -- control_node.py's
+# Same joint order as steer_controller/wheel_controller above, control_node.py's
 # command arrays are index-aligned with these lists.
 steer_pid_controller:
   ros__parameters:

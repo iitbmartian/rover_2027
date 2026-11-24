@@ -23,7 +23,7 @@ What A and D do in each mode:
                Expect to overshoot the angle you wanted by roughly hold_time times the
                sweep rate, about six degrees at the defaults, because a terminal key
                lapses rather than releasing. Trim it with a tap of the opposite key.
-    Explicit_PID  every key does exactly what it does in explicit mode above -- same
+    Explicit_PID  every key does exactly what it does in explicit mode above, same
                A/D/W/S/C/Space, same aim readout. The only difference is invisible from
                here: rover_kinematics_node hands the solved angle/speed to
                control_node.py's own independent per-joint PID loops (one per steering
@@ -37,7 +37,7 @@ subscribes to std_msgs/Float64 on rover/steer_aim to show and recentre the expli
 angle. In explicit/explicit_pid modes angular.z carries a steering rate rather than a
 body yaw rate, which rover_kinematics_node integrates, which is why the angle survives
 a key release. Terminal keyboards send no key-release event, so a key is held for
-hold_time seconds after the last repeat and then lapses -- and, since most terminals
+hold_time seconds after the last repeat and then lapses, and, since most terminals
 only auto-repeat one held key at a time, holding two keys together (e.g. W+A for an
 arc) can drop one of them early. teleop_rover_gui.py reads real per-key press/release
 events instead and does not have either limitation; use it if that shows up for you.
