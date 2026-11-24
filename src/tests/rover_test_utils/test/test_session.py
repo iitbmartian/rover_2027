@@ -1,11 +1,14 @@
 import signal
 import sys
+import time
 
 import pytest
+from rclpy.node import Node
 from rosgraph_msgs.msg import Clock
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
 from rover_test_utils.clock import ClockPublisher
 from std_msgs.msg import String
+from std_srvs.srv import Trigger
 
 SLEEPER = "import time\nprint('up', flush=True)\ntime.sleep(60)\n"
 STUBBORN = (
@@ -60,3 +63,33 @@ def test_assert_clean_exit_rejects_a_traceback():
         assert_clean_exit(0, "Traceback (most recent call last)")
     with pytest.raises(AssertionError):
         assert_clean_exit(1, "")
+
+
+class SlowListener(Node):
+    """Handles a message slowly, and uses a client at the end, as a node under test may."""
+
+    def __init__(self):
+        super().__init__("slow_listener")
+        self.client = self.create_client(Trigger, "no_such_service")
+        self.create_subscription(String, "poke", self.on_poke, 10)
+
+    def on_poke(self, msg):
+        time.sleep(0.02)
+        self.client.service_is_ready()
+
+
+@pytest.mark.ros
+def test_removing_a_node_inside_a_callback_does_not_break_the_session(ros):
+    # the test leaves the with block while the node is still handling the message it was sent
+    for _ in range(40):
+        sender = Probe("poker")
+        pub = sender.create_publisher(String, "poke", 10)
+        with ros.running(SlowListener(), sender):
+            wait_for(lambda p=pub: p.get_subscription_count() > 0, 5, "the listener")
+            pub.publish(String(data="go"))
+            time.sleep(0.005)
+    probe_a, probe_b = Probe("after_a"), Probe("after_b")
+    probe_a.every(0.02, lambda: String(data="alive"), String, "after")
+    probe_b.listen("after", String)
+    with ros.running(probe_a, probe_b):
+        assert probe_b.wait_for_messages("after", n=3, timeout=10)[0].data == "alive"
