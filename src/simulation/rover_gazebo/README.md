@@ -61,9 +61,9 @@ ros2 run rover_gazebo stability_test.py --suite flat       # flat.sdf
 ros2 run rover_gazebo stability_test.py --suite obstacle   # ledge.sdf, bars.sdf
 ```
 
-Last results on Gazebo Harmonic 8.11 with ROS 2 Jazzy: `ledge` passes, `bars` fails 3 checks, `flat` fails 15,
+Last results on Gazebo Harmonic 8.11 with ROS 2 Jazzy: `ledge` passes, `bars` fails 3 checks, `flat` fails 14,
 `suspension:=mimic` fails 60. The flat failures are Ackermann arcs that shake, a suspension residual of 5 to 10
-degrees in explicit mode, and wheels that stop responding after leaving `explicit_pid`. See `docs/VERIFICATION.md`
+degrees in explicit mode, and wheels that stop responding after leaving `explicit_pid` late in the full suite. See `docs/VERIFICATION.md`
 for the measurements and their history.
 
 ## Docs

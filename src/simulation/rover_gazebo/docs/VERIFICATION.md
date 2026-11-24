@@ -308,7 +308,7 @@ ripple 0.01; kp 10-20 also tracked but the four wheels fought through the ground
 | explicit 45 deg | suspension residual ~5 deg (limit 3) |
 | ackermann arcs | residual 8-9 deg, accel std 2.3-2.8 m/s^2 (limit 1) |
 | spot ccw | accel std 1.1 m/s^2 (limit 1) |
-| after leaving explicit_pid: explicit 20 deg, explicit_pid, ackermann, spot | fail with stock gz_ros2_control, pass with the patch (below) |
+| after leaving explicit_pid: explicit 20 deg, explicit_pid, ackermann, spot | pass when run alone, fail inside the full flat suite (below) |
 
 Crab/spot are held to a 20 deg residual on purpose: at the damping the main modes need,
 their residual is ~8-18 deg, accepted as low priority.
@@ -317,19 +317,24 @@ their residual is ~8-18 deg, accepted as low priority.
 bars.sdf: ackermann stalls at the 0.12 m bar (1.2 m progress) and shakes at 16 m/s^2
 while jammed; explicit_pid reverses back over it but at 6.6 m/s^2 (limit 6). Open.
 
-**Leaving explicit_pid leaves the joints limp (open here, cause known).** gz_ros2_control
+**Leaving explicit_pid leaves the joints limp (partly fixed).** The stock gz_ros2_control
 creates a `JointForceCmd` component the first time effort mode runs and never removes
 it. gz-sim's Physics system applies `JointForceCmd` in preference to `JointVelocityCmd`
 ("Only set joint velocity if joint force is not set"), so every later position or
 velocity command on the 8 steer and drive joints is ignored until the sim restarts,
-while the controller switch itself reports success. With the stock `/opt/ros/jazzy`
-package, after leaving explicit_pid (key 5) `wheel_controller/commands` carries speed and
-every wheel joint stays at 0 rad/s.
+while the controller switch itself reports success. The `gz_ros2_control` package in this
+repository (`src/simulation/gz_ros2_control`, see its README) removes the other mode's stale
+command component on each write.
 
-The previous repository fixed this with a one-function patch to
-`GazeboSimSystem::write()` in gz_ros2_control 1.2.20, which removes the command component
-of the other mode on each write. With it all four `after_pid_*` scenarios passed. The
-patch is not in this repository yet, so these scenarios fail here.
+With it, the four `after_pid_*` scenarios run on their own on the flat world pass
+(6 windows, 0 failed checks). Run as part of the full flat suite, after the explicit_pid
+scenarios before them, three of the four still fail: the wheels stay at 0.0 rad/s against
+3.3 rad/s targets. The flat suite then has 14 failed checks. Cause not found yet.
+
+> Build the whole workspace and source `install/setup.bash`. Run against the stock
+> `/opt/ros/jazzy` gz_ros2_control and the bug is back: after leaving explicit_pid (key 5)
+> `wheel_controller/commands` carries speed, and every wheel joint stays at 0 rad/s until
+> Gazebo restarts.
 
 ## The suspension, with the coupling and without
 

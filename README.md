@@ -12,6 +12,7 @@ Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC an
 | [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
 | [`rover_description`](src/simulation/rover_description) | simulation | done |
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
+| [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
 | `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_strategy`, `rover_perception` | autonomy | planned |
 | `rover_bringup` | bringup | planned |
 | `can_controller`, `joy_teleop`, `arm_control`, `gripper`, `mobility` | electronics | planned |
