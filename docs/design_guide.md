@@ -19,3 +19,6 @@ class MobilityNode(Node):                 # wiring only
 - **Dependency inversion.** The node depends on the interface. `src/bringup` picks the implementation.
 
 Only add an interface when there are two implementations or a test needs a fake.
+
+Python publishers pass floats to float message fields (`0.0`, not `0`). The generated Python type accepts an
+integer, then publishing aborts the process, and in a release build it sends wrong values with no error.

@@ -2,7 +2,7 @@
 
 | Package | Group | Status |
 |---|---|---|
-| rover_msgs | interfaces | planned |
+| rover_msgs | interfaces | ported |
 | rover_can_ids, rover_frames | common | planned |
 | rover_description, rover_gazebo, rover_unity | simulation | planned |
 | rover_ekf, rover_slam, rover_nav2, rover_strategy, rover_perception | autonomy | planned |
