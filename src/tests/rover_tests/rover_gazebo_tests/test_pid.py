@@ -1,4 +1,4 @@
-"""JointPID: one joint, error and measured rate in, effort out."""
+"""JointPID: one joint, with the error and measured rate in, effort out."""
 
 import math
 
