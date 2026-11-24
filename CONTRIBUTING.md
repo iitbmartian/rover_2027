@@ -18,6 +18,7 @@ pre-commit run --all-files
 python3 .claude/tools/dep_lint.py && python3 .claude/tools/contract_check.py
 python3 .claude/tools/test_check.py
 colcon build --symlink-install --packages-up-to <package>
+python3 .claude/tools/run_layer.py unit --packages <package>    # then ros, then rostest
 colcon test --packages-select <package> && colcon test-result --verbose
 ```
 
@@ -48,6 +49,19 @@ python3 .claude/tools/new_package.py <group> <name> --type python|library|cpp|in
 ```
 
 It creates the package with passing tests and, for `python`, a `contract.yaml`.
+
+## Checks on GitHub
+
+Every pull request and every push to `main` runs `.github/workflows/ci.yml`:
+
+| Job | What it runs |
+|---|---|
+| `lint` | pre-commit: ruff, format, yaml and xml, gitleaks, large files |
+| `rules` | `dep_lint`, `contract_check`, `test_check`, LFS pointers, file size |
+| `test` | build, then the layers in order: unit, ROS, launch, then `colcon test`. A failed layer stops the rest. |
+
+A pull request builds and tests only the packages it touches and the packages that depend on them. Pushes to
+`main` and the nightly run (20:00 UTC) cover everything. Test results and logs are attached to each run.
 
 ## Tests
 

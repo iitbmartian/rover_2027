@@ -28,3 +28,4 @@ venv/
 
 # local Claude Code settings
 .claude/settings.local.json
+/test-results/
