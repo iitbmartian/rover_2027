@@ -30,7 +30,7 @@ the maintainer: fix the clear things, ask only on design changes.
    a default that alters how the rover drives, choosing between stopping and holding the last command,
    changing a message, topic or package boundary.
 3. **Put the test in place.** Move the failing test from `porting/<package>/bug_tests/` into the
-   package's `test/` folder, or use the one already there. Name it for the behavior, not the bug id,
+   package's suite, `src/tests/rover_tests/<package>_tests/`, or use the one already there. Name it for the behavior, not the bug id,
    for example `test_nan_throttle_commands_zero`. Run it and confirm it fails for the stated reason.
 4. **Make the smallest fix** that removes the cause, not only the symptom. For input faults, validate at
    the boundary where bad data enters and choose the fail-safe result (zero command, refuse to start,

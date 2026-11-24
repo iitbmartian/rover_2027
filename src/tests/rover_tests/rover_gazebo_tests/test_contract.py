@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_share_directory
 from rover_gazebo.control_node import ExplicitPidControlNode
 from rover_gazebo.qos import MODE_QOS
 from rover_gazebo.rocker_coupling_node import RockerCouplingNode
@@ -11,7 +12,7 @@ from rover_gazebo.rover_kinematics_node import RoverKinematicsNode
 from rover_test_utils import Probe, contract_problems, load_contract
 from std_msgs.msg import String
 
-CONTRACT = load_contract(Path(__file__).resolve().parents[1] / "contract.yaml")
+CONTRACT = load_contract(Path(get_package_share_directory("rover_gazebo")) / "contract.yaml")
 # Gazebo bridges topics in, the nodes do not publish them
 SIM_ONLY = {"bridged_from_gazebo"}
 

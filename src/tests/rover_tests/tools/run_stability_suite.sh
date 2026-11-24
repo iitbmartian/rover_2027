@@ -1,8 +1,8 @@
 #!/bin/bash
 # Launch a headless sim per world, run stability_test.py's suite against it, shut it down.
 #
-#   ros2 run rover_gazebo run_stability_suite.sh            # flat, ledge, bars
-#   ros2 run rover_gazebo run_stability_suite.sh flat.sdf   # just one world
+#   ros2 run rover_tests run_stability_suite.sh            # flat, ledge, bars
+#   ros2 run rover_tests run_stability_suite.sh flat.sdf   # just one world
 #
 # Needs this workspace (and nothing else providing rover_gazebo) sourced. Results land in
 # $OUT_DIR (default /tmp/rover_stability), one JSON + sim log per world. Exits non-zero
@@ -34,7 +34,7 @@ for world in "${WORLDS[@]}"; do
     sleep 1
   done
   if [ $ready -eq 1 ]; then
-    ros2 run rover_gazebo stability_test.py --suite "$suite" \
+    ros2 run rover_tests stability_test.py --suite "$suite" \
       --out "$OUT_DIR/${world%.sdf}.json" || status=1
   else
     echo "sim for $world never became ready; see $log"; status=1

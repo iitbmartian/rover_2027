@@ -1,7 +1,7 @@
 # rover_test_utils
 
-Helpers shared by the ROS tests of every package. A package lists it as a `test_depend`.
-Its pytest plugin loads by itself, so a package needs no setup.
+Helpers shared by the ROS tests of every package. The tests are in `../rover_tests`, which lists this package as a
+`test_depend`. Its pytest plugin loads by itself, so a suite needs no setup.
 
 ## Test layers
 

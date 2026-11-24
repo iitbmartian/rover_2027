@@ -12,7 +12,6 @@ nodes that run them. The robot model is in `rover_description`.
 | `rocker_hold_node.py` | holds the front-left rocker, used with `suspension:=mimic` |
 | `control_node.py` | per-joint PID for `explicit_pid` mode |
 | `teleop_rover.py`, `teleop_rover_gui.py` | keyboard driving in a terminal or a window |
-| `measure_rover.py`, `stability_test.py` | test drives against a running simulation |
 
 Topics are listed in [`contract.yaml`](contract.yaml). The nodes need `/clock` (`use_sim_time: true` in
 `config/rover_control.yaml`), which the sensor bridge provides in Gazebo.
@@ -47,26 +46,21 @@ are generated during the build by `tools/make_marsyard.py`, they are not in git.
 
 ## Tests
 
-```bash
-colcon test --packages-select rover_gazebo
-```
-
-Unit tests for the plain modules, node tests against fake publishers, a shutdown test that runs the node as a
-process, and tests of config, worlds and the generated world. They need no simulator.
-
-`stability_test.py` is the simulation test. It needs a running simulation with the rover spawned:
+The tests live in `src/tests/rover_tests/rover_gazebo_tests`: unit tests of the plain modules, node tests against
+fake publishers, a launch test that starts the real nodes and checks how they exit, and tests of the config,
+the worlds and the contract. None needs a simulator.
 
 ```bash
-ros2 run rover_gazebo stability_test.py --suite flat       # flat.sdf
-ros2 run rover_gazebo stability_test.py --suite obstacle   # ledge.sdf, bars.sdf
+colcon test --packages-select rover_tests
 ```
 
-Last results on Gazebo Harmonic 8.11 with ROS 2 Jazzy: `ledge` passes, `bars` fails 3 checks, `flat` fails 14,
-`suspension:=mimic` fails 60. The flat failures are Ackermann arcs that shake, a suspension residual of 5 to 10
-degrees in explicit mode, and wheels that stop responding after leaving `explicit_pid` late in the full suite. See `docs/VERIFICATION.md`
-for the measurements and their history.
+The simulator stability suite is in `rover_tests` as well, see its README. Last results on Gazebo Harmonic 8.11
+with ROS 2 Jazzy: `ledge` passes, `bars` fails 3 checks, `flat` fails 14, `suspension:=mimic` fails 60. The flat
+failures are Ackermann arcs that shake, a suspension residual of 5 to 10 degrees in explicit mode, and wheels that
+stop responding after leaving `explicit_pid` late in the full suite. The measurements and their history are in
+`src/tests/rover_tests/docs/rover_gazebo_verification.md`.
 
 ## Docs
 
 `docs/DESIGN.md` explains the suspension and how the CAD export was fixed. `docs/INTEGRATION.md` covers topics,
-frames and driving modes. `docs/VERIFICATION.md` lists what was measured and what was not.
+frames and driving modes. `src/tests/rover_tests/docs/rover_gazebo_verification.md` lists what was measured and what was not.

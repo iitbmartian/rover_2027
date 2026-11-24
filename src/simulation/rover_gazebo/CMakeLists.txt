@@ -14,12 +14,10 @@ install(PROGRAMS
   scripts/control_node.py
   scripts/teleop_rover.py
   scripts/teleop_rover_gui.py
-  scripts/measure_rover.py
-  scripts/stability_test.py
-  tools/run_stability_suite.sh
   DESTINATION lib/${PROJECT_NAME})
 
 install(DIRECTORY config worlds models docs DESTINATION share/${PROJECT_NAME})
+install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 
 # The marsyard world and its texture are generated, seeded, so every build gives the same yard.
 set(GENERATED ${CMAKE_CURRENT_BINARY_DIR}/generated)
@@ -36,13 +34,5 @@ install(DIRECTORY ${GENERATED}/worlds ${GENERATED}/models DESTINATION share/${PR
 
 # Gazebo needs the share folder and the models folder on its resource path.
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/resource_paths.dsv.in")
-
-if(BUILD_TESTING)
-  find_package(ament_cmake_ros REQUIRED)
-  # Each test gets its own ROS domain, so tests running in parallel never see each other.
-  ament_add_ros_isolated_pytest_test(test_logic test
-    TIMEOUT 300
-    APPEND_ENV PYTHONPATH=${CMAKE_CURRENT_SOURCE_DIR})
-endif()
 
 ament_package()

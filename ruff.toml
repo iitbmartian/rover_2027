@@ -16,4 +16,4 @@ max-statements = 60
 # the template strings hold generated code, long lines there are fine
 ".claude/tools/new_package.py" = ["E501"]
 # simulation test harness ported as it was, long scenario functions, to be split when it is next touched
-"src/simulation/rover_gazebo/rover_gazebo/stability_test.py" = ["C901", "PLR0915"]
+"src/tests/rover_tests/rover_tests/stability_test.py" = ["C901", "PLR0915"]

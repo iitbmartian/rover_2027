@@ -19,7 +19,7 @@ Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC an
 | `mobility`, `arm`, `bio` | controls | planned |
 | `rover_unity` | simulation | planned |
 | `rover_bringup` | bringup | planned |
-| [`rover_test_utils`](src/interfaces/rover_test_utils) | interfaces | done |
+| [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |
 
 Planned packages are folders with a short README and a `COLCON_IGNORE`. Remove the `COLCON_IGNORE` when the
 package is added.
@@ -28,19 +28,20 @@ package is added.
 
 ```
 src/
-  interfaces/   rover_msgs, rover_frames, rover_test_utils, rover_dashboard
+  interfaces/   rover_msgs, rover_frames, rover_dashboard
   autonomy/     navigation, SLAM, estimation, perception
   simulation/   robot description, Gazebo
   hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
   controls/     mobility, arm, bio
+  tests/        rover_tests (the tests of every package, the stability suite), rover_test_utils
   bringup/      rover_bringup, the launch files per machine
 deps/           third-party sources for vcstool
 docker/         CI and development image
 .claude/        repository tools and skills
 ```
 
-Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other groups. Only
-`src/bringup` ties groups together.
+Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other groups.
+Only `src/bringup` and `src/tests` reach across groups.
 
 ## Build and test
 

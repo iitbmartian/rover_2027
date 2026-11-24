@@ -70,7 +70,7 @@ teleop_rover_gui:
 explicit_pid_control:
   ros__parameters:
     use_sim_time: true
-    # Retuned from headless Gazebo runs (docs/VERIFICATION.md, "Explicit_PID stability"). The earlier gains
+    # Retuned from headless Gazebo runs (src/tests/rover_tests/docs/rover_gazebo_verification.md, "Explicit_PID stability"). The earlier gains
     # could not move the steering on a calm rover (0.5 N m at 30 deg of error, below the knuckle's own
     # friction) and the wheel loop settled 19% fast and rang after a stop. With these gains yaw drift is
     # under 2 deg per run, so gang sync and chassis yaw damping ship disabled.
@@ -126,16 +126,16 @@ rocker_coupling:
                                # unlimited here. Tuning it down measurably cuts the
                                # Gazebo Harmonic jitter, but costs real residual
                                # (settled error roughly 3x to 8x worse in testing,
-                               # not free), see docs/VERIFICATION.md before touching
+                               # not free), see src/tests/rover_tests/docs/rover_gazebo_verification.md before touching
     velocity_filter_tau: 0.0   # s, one-pole low-pass time constant on the D term's
                                # velocity. 0 disables it. Tested at 0.02 s alone and
                                # made both the jitter and the residual worse, not
                                # better, leave at 0 unless re-measured yourself,
-                               # see docs/VERIFICATION.md
+                               # see src/tests/rover_tests/docs/rover_gazebo_verification.md
 
 # suspension:=mimic only (Bullet-Featherstone): holds FLS_joint, the other rockers follow it through <mimic>.
 # Gains start from the coupling's tuning above. FLS stays bounded but jitters about +/-5 deg around the
-# captured rest pose, and has not been retuned for the single joint. See docs/VERIFICATION.md.
+# captured rest pose, and has not been retuned for the single joint. See src/tests/rover_tests/docs/rover_gazebo_verification.md.
 rocker_hold:
   ros__parameters:
     use_sim_time: true

@@ -21,7 +21,7 @@
   interface at all; they're held by real <mimic> joints instead
   (rover_body.xacro), physics-solver-enforced, and only FLS_joint, the mechanism's
   one genuinely free coordinate, keeps an effort interface, held by
-  rocker_hold_node.py's single-joint hold. See the rover_gazebo VERIFICATION.md for why DART
+  rocker_hold_node.py's single-joint hold. See the src/tests/rover_tests/docs/rover_gazebo_verification.md for why DART
   can't take the mimic path at all.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">

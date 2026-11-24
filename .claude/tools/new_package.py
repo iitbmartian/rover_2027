@@ -8,16 +8,19 @@ library   plain Python code with no node
 cpp       a header library with a gtest
 interface messages
 
-Each type comes with the tests that .claude/tools/test_check.py asks for.
+The tests of the package go to src/tests/rover_tests/<name>_tests, where .claude/tools/test_check.py
+looks for them, and the package is added to the test_depend lines of rover_tests/package.xml.
 """
 
 import argparse
+import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+TESTS = REPO / "src" / "tests" / "rover_tests"
 GROUPS = ["interfaces", "autonomy", "simulation", "hardware", "controls", "bringup"]
 
 
@@ -30,7 +33,7 @@ def class_name(name):
     return "".join(part.title() for part in name.split("_")) + "Node"
 
 
-def package_xml(name, desc, owner, build_type, deps, with_node=False):
+def package_xml(name, desc, owner, build_type, deps):
     dep_lines = "\n".join(f"  <depend>{d}</depend>" for d in deps)
     extra = ""
     if build_type == "ament_cmake":
@@ -41,17 +44,6 @@ def package_xml(name, desc, owner, build_type, deps, with_node=False):
             "  <buildtool_depend>rosidl_default_generators</buildtool_depend>\n"
             "  <exec_depend>rosidl_default_runtime</exec_depend>\n"
             "  <member_of_group>rosidl_interface_packages</member_of_group>\n"
-        )
-    test = "  <test_depend>python3-pytest</test_depend>\n  <test_depend>rover_test_utils</test_depend>\n"
-    if with_node:
-        test += (
-            "  <test_depend>launch_testing</test_depend>\n"
-            "  <test_depend>launch_testing_ros</test_depend>\n"
-        )
-    if build_type == "ament_cmake":
-        test += (
-            "  <test_depend>ament_cmake_gtest</test_depend>\n"
-            "  <test_depend>ament_cmake_ros</test_depend>\n"
         )
     btype = "ament_python" if build_type == "ament_python" else "ament_cmake"
     return f"""
@@ -64,7 +56,7 @@ def package_xml(name, desc, owner, build_type, deps, with_node=False):
   <maintainer email="software.mrt.iitb@gmail.com">{owner}</maintainer>
   <license>TODO</license>
 {extra}{dep_lines}
-{test}  <export>
+  <export>
     <build_type>{btype}</build_type>
   </export>
 </package>
@@ -79,7 +71,7 @@ def readme(name, desc):
 
 ```bash
 colcon build --packages-select {name}
-colcon test --packages-select {name}
+colcon test --packages-select rover_tests    # the tests are in src/tests/rover_tests/{name}_tests
 ```
 """
 
@@ -93,7 +85,19 @@ publishes: []
 """
 
 
+def register_suite(name):
+    """Add the package to the test_depend lines of rover_tests, which keep the packages sorted."""
+    xml = TESTS / "package.xml"
+    lines = xml.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if "<!-- One line per package" in line) + 1
+    end = next(i for i, line in enumerate(lines) if "ament_cmake_gtest" in line)
+    entry = f"  <test_depend>{name}</test_depend>"
+    block = sorted(set(lines[start:end]) | {entry})
+    xml.write_text("\n".join(lines[:start] + block + lines[end:]) + "\n")
+
+
 def setup_py(name, with_node):
+    share = '"package.xml", "contract.yaml"' if with_node else '"package.xml"'
     launch = (
         f'        ("share/" + package_name + "/launch", ["launch/{name}.launch.py"]),\n'
         if with_node
@@ -112,13 +116,12 @@ package_name = "{name}"
 setup(
     name=package_name,
     version="0.1.0",
-    packages=find_packages(exclude=["test"]),
+    packages=find_packages(),
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
-        ("share/" + package_name, ["package.xml"]),
+        ("share/" + package_name, [{share}]),
 {launch}    ],
     install_requires=["setuptools"],
-    tests_require=["pytest"],
     zip_safe=True,
 {entry})
 """
@@ -143,7 +146,7 @@ def scale(value: float, gain: float) -> float:
 ''',
     )
     write(
-        pkg / "test" / "test_logic.py",
+        TESTS / f"{name}_tests" / "test_logic.py",
         f"""
 import pytest
 
@@ -165,6 +168,7 @@ def make_library(pkg, name):
 def make_python(pkg, name):
     python_scaffold(pkg, name, with_node=True)
     cls = class_name(name)
+    suite = TESTS / f"{name}_tests"
     write(
         pkg / name / "node.py",
         f'''
@@ -207,7 +211,7 @@ def generate_launch_description():
 """,
     )
     write(
-        pkg / "test" / "test_node.py",
+        suite / "test_node.py",
         f"""
 import pytest
 
@@ -225,16 +229,17 @@ def test_the_node_starts_with_its_default_parameters(ros):
 """,
     )
     write(
-        pkg / "test" / "test_contract.py",
+        suite / "test_contract.py",
         f"""
 from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_share_directory
 
 from {name}.node import {cls}
 from rover_test_utils import Probe, contract_problems, load_contract
 
-CONTRACT = load_contract(Path(__file__).resolve().parents[1] / "contract.yaml")
+CONTRACT = load_contract(Path(get_package_share_directory("{name}")) / "contract.yaml")
 pytestmark = pytest.mark.ros
 
 
@@ -245,7 +250,7 @@ def test_the_node_matches_its_contract(ros):
 """,
     )
     write(
-        pkg / "test" / "test_launch.py",
+        suite / "test_launch.py",
         f"""
 # Starts the node from its launch file, then stops it and checks that it left cleanly.
 import unittest
@@ -288,13 +293,8 @@ def make_cpp(pkg, name):
 cmake_minimum_required(VERSION 3.8)
 project({name})
 find_package(ament_cmake REQUIRED)
-if(BUILD_TESTING)
-  find_package(ament_cmake_ros REQUIRED)
-  # Each test gets its own ROS domain, so tests running in parallel never see each other.
-  ament_add_ros_isolated_gtest(test_logic test/test_logic.cpp)
-  target_include_directories(test_logic PRIVATE include)
-endif()
 install(DIRECTORY include/ DESTINATION include)
+ament_export_include_directories(include)
 ament_package()
 """,
     )
@@ -307,8 +307,17 @@ inline double scale(double value, double gain) {{ return value * gain; }}
 }}  // namespace {name}
 """,
     )
+    suite = TESTS / f"{name}_tests"
     write(
-        pkg / "test" / "test_logic.cpp",
+        suite / "CMakeLists.txt",
+        f"""
+find_package({name} REQUIRED)
+ament_add_ros_isolated_gtest({name}_gtest test_logic.cpp)
+ament_target_dependencies({name}_gtest {name})
+""",
+    )
+    write(
+        suite / "test_logic.cpp",
         f"""
 #include <gtest/gtest.h>
 #include "{name}/logic.hpp"
@@ -330,10 +339,6 @@ file(GLOB MSG_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} msg
 file(GLOB SRV_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} srv/*.srv)
 file(GLOB ACTION_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} action/*.action)
 rosidl_generate_interfaces(${{PROJECT_NAME}} ${{MSG_FILES}} ${{SRV_FILES}} ${{ACTION_FILES}})
-if(BUILD_TESTING)
-  find_package(ament_cmake_pytest REQUIRED)
-  ament_add_pytest_test(test_messages test TIMEOUT 120)
-endif()
 ament_package()
 """,
     )
@@ -342,7 +347,7 @@ ament_package()
         "# Replace with a real message. Messages that use other packages need DEPENDENCIES in CMakeLists.\nfloat64 value\n",
     )
     write(
-        pkg / "test" / "test_messages.py",
+        TESTS / f"{name}_tests" / "test_messages.py",
         f"""
 import pytest
 from rclpy.serialization import deserialize_message, serialize_message
@@ -363,14 +368,15 @@ def test_round_trip_keeps_values():
     )
 
 
-def tidy(pkg):
-    """Sort imports and format like pre-commit does, so the new package is clean from the start."""
+def tidy(*folders):
+    """Sort imports and format like pre-commit does, so the new files are clean from the start."""
     ruff = shutil.which("ruff")
     if ruff is None:
         print("ruff not found, run: pre-commit run --all-files")
         return
-    subprocess.run([ruff, "check", "--fix", "--quiet", "--select", "I,F", str(pkg)], cwd=REPO)
-    subprocess.run([ruff, "format", "--quiet", str(pkg)], cwd=REPO)
+    paths = [str(f) for f in folders]
+    subprocess.run([ruff, "check", "--fix", "--quiet", "--select", "I,F", *paths], cwd=REPO)
+    subprocess.run([ruff, "format", "--quiet", *paths], cwd=REPO)
 
 
 MAKERS = {
@@ -395,6 +401,8 @@ def main():
     ap.add_argument("--owner", default="TBD")
     ap.add_argument("--desc", default="TODO: one line scope")
     a = ap.parse_args()
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", a.name):
+        sys.exit("a package name uses lowercase letters, digits and underscores")
     pkg = REPO / "src" / a.group / a.name
     if pkg.exists() and (pkg / "package.xml").exists():
         sys.exit(f"{pkg} already has a package.xml")
@@ -403,16 +411,14 @@ def main():
     deps = ["rclpy", "rover_msgs"] if a.type == "python" else []
     if a.name == "rover_msgs":
         deps = [d for d in deps if d != "rover_msgs"]
-    xml = package_xml(
-        a.name, a.desc, a.owner, BUILD_TYPES[a.type], deps, with_node=a.type == "python"
-    )
-    write(pkg / "package.xml", xml)
+    write(pkg / "package.xml", package_xml(a.name, a.desc, a.owner, BUILD_TYPES[a.type], deps))
     write(pkg / "README.md", readme(a.name, a.desc))
     if a.type == "python":
         write(pkg / "contract.yaml", contract(a.name))
     MAKERS[a.type](pkg, a.name)
-    tidy(pkg)
-    print(f"created {pkg.relative_to(REPO)}")
+    register_suite(a.name)
+    tidy(pkg, TESTS / f"{a.name}_tests")
+    print(f"created {pkg.relative_to(REPO)} and src/tests/rover_tests/{a.name}_tests")
 
 
 if __name__ == "__main__":

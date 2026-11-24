@@ -4,8 +4,8 @@
 Point it at an already-running simulation (tools/run_stability_suite.sh launches one per
 world for you) and pick a suite:
 
-    ros2 run rover_gazebo stability_test.py --suite flat       # worlds/flat.sdf
-    ros2 run rover_gazebo stability_test.py --suite obstacle   # worlds/ledge.sdf, bars.sdf
+    ros2 run rover_tests stability_test.py --suite flat       # worlds/flat.sdf
+    ros2 run rover_tests stability_test.py --suite obstacle   # worlds/ledge.sdf, bars.sdf
 
 Each scenario selects a mode, (for explicit/explicit_pid) sweeps the aim, then holds
 and/or drives, recording /joint_states (1 kHz), /odom, /imu/data and whichever joint
@@ -16,7 +16,8 @@ targets the mode publishes. Every scenario is then checked for:
                and ~0.85 rad/s; a calm rover is ~0.02 and ~0.0002.
     tracking   every steering joint within tolerance of its target and every wheel at
                its commanded speed, in *every* mode, so joints left limp by a
-               controller hand-off (doc/VERIFICATION.md) fail here, not just PID error.
+               controller hand-off (docs/rover_gazebo_verification.md) fail here, not just
+               PID error.
     motion     the body did what the mode promises: speed, yaw rate, crab heading,
                spot spin, explicit track angle, a hold that stays put.
     suspension the rocker constraints stay closed (settled residual).
@@ -39,9 +40,6 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Float64, Float64MultiArray, String
-
 from rover_gazebo.geometry import (
     BASE_FRAME,
     ROCKER_ORDER,
@@ -50,6 +48,8 @@ from rover_gazebo.geometry import (
     load_geometry,
 )
 from rover_gazebo.qos import MODE_QOS
+from sensor_msgs.msg import Imu, JointState
+from std_msgs.msg import Float64, Float64MultiArray, String
 
 STEER, WHEEL, ROCK = STEER_JOINTS, WHEEL_JOINTS, ROCKER_ORDER
 # a - ratio * b stays at zero, read from the geometry data so it cannot drift from it
@@ -123,7 +123,7 @@ def S(
 
 
 # Known limitation, accepted on purpose: with all four wheels turned across the chassis
-# the coupling's residual has nothing to roll against (doc/VERIFICATION.md, "Where the
+# the coupling's residual has nothing to roll against (docs/rover_gazebo_verification.md, "Where the
 # torque coupling falls down"), and the damping that keeps every other mode stable (50)
 # leaves crab/spot at ~8-18 deg. Crab/spot are low priority for this rover, so they are
 # held to "suspension does not come apart" rather than the 3 deg the main modes meet.
@@ -156,7 +156,7 @@ SUITES = {
         ),
         S("explicit_pid_long_hold_30", "explicit_pid", aim=30.0, hold=15.0, drive=0.0, kind="hold"),
         # Hand-offs back out of explicit_pid: every joint must respond to the ideal
-        # controllers again (the limp-joint failure mode, doc/VERIFICATION.md).
+        # controllers again (the limp-joint failure mode, docs/rover_gazebo_verification.md).
         S("after_pid_explicit_20", "explicit", vx=0.5, aim=20.0, hold=3.0, kind="explicit"),
         S("after_pid_explicit_pid_0", "explicit_pid", vx=0.5, aim=0.0, hold=3.0, kind="explicit"),
         S("after_pid_ackermann_forward", "ackermann", vx=0.5, kind="straight"),

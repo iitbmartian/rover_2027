@@ -1,41 +1,49 @@
 #!/usr/bin/env python3
 """Fail if a package lacks the tests that its contents call for.
 
-Every package needs tests. On top of that:
+The tests of a package <name> live in src/tests/rover_tests/<name>_tests. Every package needs a
+suite there, listed as a test_depend in rover_tests/package.xml. On top of that:
   contract.yaml          a test that calls contract_problems
   launch/*.launch.py     a launch test (generate_test_description)
   config with parameters a test that calls unknown_parameters
   every test_*.py        a layer marker: unit, ros, rostest or sim
-  setup.py               tests_require=["pytest"], or colcon finds no tests
-
-A package that cannot follow a rule is listed in .claude/tools/test_check_allow.yaml with a reason.
+A suite folder without a package is an error. The helpers in src/tests/rover_test_utils keep their
+own tests next to them. A package that cannot follow a rule is listed in
+.claude/tools/test_check_allow.yaml with a reason.
 """
 
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
+TESTS = SRC / "tests" / "rover_tests"
+HELPERS = "rover_test_utils"
+CONTAINER = "rover_tests"
 MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
 
 
 def packages():
+    found = {}
     for xml in sorted(SRC.glob("**/package.xml")):
         pkg = xml.parent
         if (pkg / "COLCON_IGNORE").exists() or "third_party" in pkg.parts:
             continue
-        yield pkg
+        found[ET.parse(xml).getroot().findtext("name").strip()] = pkg
+    return found
 
 
-def test_files(pkg):
-    test_dir = pkg / "test"
-    if not test_dir.is_dir():
+def test_files(folder):
+    if not folder.is_dir():
         return []
     return [
-        p for p in test_dir.rglob("*") if p.suffix in (".py", ".cpp") and p.name != "conftest.py"
+        p
+        for p in folder.rglob("*")
+        if p.suffix in (".py", ".cpp") and p.name != "conftest.py" and "__pycache__" not in p.parts
     ]
 
 
@@ -43,44 +51,69 @@ def uses(files, needle):
     return any(needle in f.read_text(errors="replace") for f in files)
 
 
-def problems_for(pkg):
-    files = test_files(pkg)
+def marker_problems(files, base):
+    found = []
+    for f in files:
+        if f.suffix == ".py" and f.name.startswith("test_"):
+            text = f.read_text()
+            if "generate_test_description" not in text and not MARKER.search(text):
+                found.append(
+                    f"{f.relative_to(base)} has no layer marker (unit, ros, rostest or sim)"
+                )
+    return found
+
+
+def content_problems(pkg, files):
+    found = []
+    if (pkg / "contract.yaml").exists() and not uses(files, "contract_problems"):
+        found.append("has a contract.yaml but no test calls contract_problems")
+    if list(pkg.glob("launch/*.launch.py")) and not uses(files, "generate_test_description"):
+        found.append("has launch files but no launch test (generate_test_description)")
+    configs = [c for c in pkg.glob("config/*.yaml") if "ros__parameters" in c.read_text()]
+    if configs and not uses(files, "unknown_parameters"):
+        found.append("has parameter files but no test calls unknown_parameters")
+    return found
+
+
+def suite_problems(name, pkg, listed):
+    suite = TESTS / f"{name}_tests"
+    files = test_files(suite)
+    if not files and not (suite / "CMakeLists.txt").exists():
+        return [f"has no tests, expected them in {suite.relative_to(REPO)}"]
+    found = content_problems(pkg, files) + marker_problems(files, suite)
+    if name not in listed:
+        found.append(f"is missing as a test_depend in {CONTAINER}/package.xml")
+    return found
+
+
+def helper_problems(pkg):
+    files = test_files(pkg / "test")
     if not files:
         return ["has no tests"]
-    found = []
+    found = marker_problems(files, pkg)
     setup = pkg / "setup.py"
     if setup.exists() and "tests_require" not in setup.read_text():
         found.append('setup.py has no tests_require=["pytest"], so colcon runs no tests')
-    if (pkg / "contract.yaml").exists() and not uses(files, "contract_problems"):
-        found.append("has a contract.yaml but no test calls contract_problems")
-    launches = list((pkg / "launch").glob("*.launch.py")) if (pkg / "launch").is_dir() else []
-    if launches and not uses(files, "generate_test_description"):
-        found.append("has launch files but no launch test (generate_test_description)")
-    configs = (
-        [c for c in (pkg / "config").glob("*.yaml") if "ros__parameters" in c.read_text()]
-        if (pkg / "config").is_dir()
-        else []
-    )
-    if configs and not uses(files, "unknown_parameters"):
-        found.append("has parameter files but no test calls unknown_parameters")
-    for f in files:
-        if f.suffix == ".py" and f.name.startswith("test_"):
-            if "generate_test_description" in f.read_text() or MARKER.search(f.read_text()):
-                continue
-            found.append(f"{f.relative_to(pkg)} has no layer marker (unit, ros, rostest or sim)")
     return found
 
 
 def main():
     allow_file = REPO / ".claude" / "tools" / "test_check_allow.yaml"
     allow = (yaml.safe_load(allow_file.read_text()) if allow_file.exists() else None) or {}
+    pkgs = packages()
+    root = ET.parse(pkgs[CONTAINER] / "package.xml").getroot()
+    listed = {d.text.strip() for d in root.findall("test_depend")}
     errors, checked = [], 0
-    for pkg in packages():
-        name = pkg.name
-        if name in allow:
+    for name, pkg in pkgs.items():
+        if name in allow or name == CONTAINER:
             continue
         checked += 1
-        errors += [f"test_check: {name}: {p}" for p in problems_for(pkg)]
+        found = helper_problems(pkg) if name == HELPERS else suite_problems(name, pkg, listed)
+        errors += [f"test_check: {name}: {p}" for p in found]
+    for suite in sorted(TESTS.glob("*_tests")):
+        owner = suite.name.removesuffix("_tests")
+        if suite.is_dir() and suite.name != CONTAINER and owner not in pkgs:
+            errors.append(f"test_check: {suite.relative_to(REPO)} has no package {owner}")
     print("\n".join(errors))
     print(f"test_check: checked {checked} packages, {len(errors)} problems")
     return 1 if errors else 0

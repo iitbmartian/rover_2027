@@ -107,7 +107,7 @@ instead. A different engine, Bullet-Featherstone, was confirmed on an isolated t
 model to enforce `<mimic>` correctly, to six decimal places, but it comes with real open
 questions for a model this shape (a free-floating chassis, four wheel branches, and
 wheel-ground contact this package's driving depends on), none of which have been
-checked. `VERIFICATION.md` has the detail.
+checked. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the detail.
 
 The four rockers get effort interfaces, and `rocker_coupling_node` applies each
 constraint as a stiff spring and damper, pushing equally and oppositely on the two
@@ -138,7 +138,7 @@ off. Neither turned out to be a clean fix when measured: a tight rate limit can 
 jitter to nearly nothing but pushes the settled residual up by roughly an order of
 magnitude, and one setting even let the suspension settle into a wrong pose that did not
 recover on its own; the velocity filter, at the one value tried, made both the jitter and
-the residual worse rather than better. `VERIFICATION.md` has the measured residuals,
+the residual worse rather than better. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the measured residuals,
 the jitter numbers, and the full tuning results.
 
 ## What became decoration

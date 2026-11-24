@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 """Drive the rover through one scripted manoeuvre and report what it did.
 
-This is the harness behind doc/VERIFICATION.md. Each run launches nothing itself: point
-it at an already-running simulation, name a test, and it commands the rover, records
+This is the harness behind docs/rover_gazebo_verification.md. Each run launches nothing itself:
+point it at an already-running simulation, name a test, and it commands the rover, records
 odometry and joint states, and prints a one-line JSON summary.
 
-    ros2 run rover_gazebo measure_rover.py --test forward --duration 5
+    ros2 run rover_tests measure_rover.py --test forward --duration 5
 
 Tests
 
@@ -42,11 +42,10 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
-from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64, String
-
 from rover_gazebo.geometry import BASE_FRAME, ROCKER_ORDER, load_geometry
 from rover_gazebo.qos import MODE_QOS
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Float64, String
 
 ROCKERS = ROCKER_ORDER
 

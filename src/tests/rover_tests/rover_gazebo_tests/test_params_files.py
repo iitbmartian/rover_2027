@@ -7,13 +7,14 @@ any message. These tests catch it.
 from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_share_directory
 from rover_gazebo.control_node import ExplicitPidControlNode
 from rover_gazebo.rocker_coupling_node import RockerCouplingNode
 from rover_gazebo.rocker_hold_node import RockerHoldNode
 from rover_gazebo.rover_kinematics_node import RoverKinematicsNode
 from rover_test_utils import unknown_parameters, yaml_parameters
 
-CONFIG = Path(__file__).resolve().parents[1] / "config" / "rover_control.yaml"
+CONFIG = Path(get_package_share_directory("rover_gazebo")) / "config" / "rover_control.yaml"
 
 pytestmark = pytest.mark.ros
 

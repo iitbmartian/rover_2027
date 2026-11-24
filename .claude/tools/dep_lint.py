@@ -3,7 +3,7 @@
 
 Layers: the interfaces group is the base, apart from rover_dashboard, which is an application. Other
 groups may depend on the base and on packages in their own group, never on another group.
-bringup may depend on anything. Exceptions go in
+bringup and tests may depend on anything. Exceptions go in
 .claude/tools/dep_lint_allow.yaml as "package: [dependency, ...]" and need a reason in the PR.
 """
 
@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
 BASE_GROUP = "interfaces"
 NOT_BASE = {"rover_dashboard"}
-FREE = {"bringup"}
+FREE = {"bringup", "tests"}
 TAGS = ["depend", "build_depend", "exec_depend", "build_export_depend", "test_depend"]
 
 

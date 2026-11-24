@@ -13,7 +13,7 @@
        (the default engine) has no solver-level way to enforce them (no <mimic>
        support). suspension:=mimic uses real <mimic> joints instead, enforced by the
        physics solver itself; Bullet-Featherstone only, see the suspension argument
-       below and the rover_gazebo package notes (VERIFICATION.md).
+       below and the rover_gazebo package notes (src/tests/rover_tests/docs/rover_gazebo_verification.md).
 
     2. The export is Y-up. Spawned as-is the rover lies on its side.
        Fixed below, by a rotated fixed joint under a ROS-convention base_link.
@@ -36,7 +36,7 @@
                                 BLS/BRS/FRS are held by real <mimic> joints instead and
                                 FLS by rocker_hold_node.py; Bullet-Featherstone only,
                                 since DART silently ignores <mimic> and would leave
-                                the suspension uncontrolled; see rover_gazebo VERIFICATION.md.
+                                the suspension uncontrolled; see src/tests/rover_tests/docs/rover_gazebo_verification.md.
 
     controllers_file  (empty)   path of the ros2_control parameters yaml. Required when
                                 ros2_control is true, the launch file that spawns the model

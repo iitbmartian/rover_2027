@@ -3,9 +3,9 @@
 
 usage: run_layer.py <unit|ros|rostest|sim> [--packages NAME ...] [--cov]
 
-Runs `pytest test -m <layer>` in each package that has a test folder. A package with no test in the
-layer is skipped. Needs the workspace sourced. Results go to test-results/ and, in CI, to the job
-summary.
+Runs `pytest -m <layer>` in the test suite of each package, which is
+src/tests/rover_tests/<package>_tests. A package with no test in the layer is skipped. Needs the
+workspace sourced. Results go to test-results/ and, in CI, to the job summary.
 """
 
 import argparse
@@ -21,14 +21,24 @@ RESULTS = REPO / "test-results"
 NO_TESTS = 5  # pytest exit code when nothing matched the marker
 
 
-def packages():
-    out = {}
-    for xml in sorted(SRC.glob("**/package.xml")):
-        pkg = xml.parent
-        if (pkg / "COLCON_IGNORE").exists() or not (pkg / "test").is_dir():
-            continue
-        out[ET.parse(xml).getroot().findtext("name").strip()] = pkg
-    return out
+def package_dirs():
+    return {
+        ET.parse(xml).getroot().findtext("name").strip(): xml.parent
+        for xml in sorted(SRC.glob("**/package.xml"))
+        if not (xml.parent / "COLCON_IGNORE").exists()
+    }
+
+
+def suites():
+    """Name of the tested package -> the folder with its tests."""
+    found = {}
+    for d in sorted((SRC / "tests" / "rover_tests").glob("*_tests")):
+        if d.is_dir() and d.name != "rover_tests":
+            found[d.name.removesuffix("_tests")] = d
+    own = SRC / "tests" / "rover_test_utils" / "test"
+    if own.is_dir():
+        found["rover_test_utils"] = own
+    return found
 
 
 def python_modules(pkg):
@@ -45,16 +55,16 @@ def counts(junit):
     return tests - bad - skipped, bad, skipped
 
 
-def run(name, pkg, layer, cov):
+def run(name, suite, source, layer, cov):
     junit = RESULTS / f"{name}-{layer}.xml"
-    cmd = [sys.executable, "-m", "pytest", "test", "-m", layer, "-q", "-p", "no:cacheprovider"]
+    cmd = [sys.executable, "-m", "pytest", ".", "-m", layer, "-q", "-p", "no:cacheprovider"]
     cmd += [f"--junitxml={junit}"]
     if cov:
-        mods = python_modules(pkg)
+        mods = python_modules(source)
         cmd += [f"--cov={m}" for m in mods] + ["--cov-report=term"]
         cmd += [f"--cov-report=xml:{RESULTS / f'{name}-{layer}-coverage.xml'}"] if mods else []
     print(f"\n=== {name} ({layer})", flush=True)
-    return subprocess.run(cmd, cwd=pkg).returncode, junit
+    return subprocess.run(cmd, cwd=suite).returncode, junit
 
 
 def main():
@@ -65,10 +75,11 @@ def main():
     a = ap.parse_args()
     RESULTS.mkdir(exist_ok=True)
     rows, failed = [], False
-    for name, pkg in packages().items():
+    sources = package_dirs()
+    for name, suite in suites().items():
         if a.packages is not None and name not in a.packages:
             continue
-        code, junit = run(name, pkg, a.layer, a.cov)
+        code, junit = run(name, suite, sources[name], a.layer, a.cov)
         if code == NO_TESTS:
             junit.unlink(missing_ok=True)
             continue

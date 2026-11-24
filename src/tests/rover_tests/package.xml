@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_tests</name>
+  <version>0.1.0</version>
+  <description>The tests of every package, and the simulator stability suite.</description>
+  <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
+  <license>TODO</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>rover_gazebo</exec_depend>
+  <!-- One line per package that has a suite here, kept sorted. new_package.py adds them. -->
+  <test_depend>rover_description</test_depend>
+  <test_depend>rover_gazebo</test_depend>
+  <test_depend>rover_msgs</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>ament_cmake_ros</test_depend>
+  <test_depend>controller_manager_msgs</test_depend>
+  <test_depend>launch_testing</test_depend>
+  <test_depend>launch_testing_ros</test_depend>
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>python3-yaml</test_depend>
+  <test_depend>rover_test_utils</test_depend>
+  <test_depend>urdfdom</test_depend>
+  <test_depend>xacro</test_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

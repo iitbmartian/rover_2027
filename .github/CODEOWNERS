@@ -5,5 +5,6 @@
 # /src/hardware/ @owner
 # /src/controls/ @owner
 # /src/simulation/ @owner
+# /src/tests/ @owner
 # /docker/ @owner
 # /.github/ @owner

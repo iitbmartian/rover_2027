@@ -25,7 +25,7 @@ colcon test --packages-select <package> && colcon test-result --verbose
 ## Rules
 
 - Keep a change inside one package where you can.
-- A package depends on the base packages in `src/interfaces` (`rover_msgs`, `rover_frames`, `rover_test_utils`) and on
+- A package depends on the base packages in `src/interfaces` (`rover_msgs`, `rover_frames`) and on
   packages of its own group, nothing else in `src/`.
   `dep_lint.py` checks this.
 - Every package that publishes or subscribes has a `contract.yaml` next to its `package.xml` listing its
@@ -65,14 +65,15 @@ A pull request builds and tests only the packages it touches and the packages th
 
 ## Tests
 
-Each package keeps its tests in `test/`, and every test file carries a layer marker (`unit`, `ros`, `rostest`, `sim`).
-The helpers are in `src/interfaces/rover_test_utils`, see its README.
+All tests live in `src/tests`, none inside a package. The tests of `<package>` are in
+`src/tests/rover_tests/<package>_tests/`, and every test file carries a layer marker (`unit`, `ros`, `rostest`,
+`sim`). The helpers they share are in `src/tests/rover_test_utils`, see its README.
 
 `python3 .claude/tools/test_check.py` fails when a package lacks what its contents call for:
 
 | The package has | It needs |
 |---|---|
-| anything | at least one test |
+| anything | a suite folder with at least one test, and a `test_depend` line in `rover_tests/package.xml` |
 | `contract.yaml` | a test that calls `contract_problems` |
 | `launch/*.launch.py` | a launch test (`generate_test_description`) |
 | a parameter file | a test that calls `unknown_parameters` |

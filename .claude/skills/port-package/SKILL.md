@@ -65,8 +65,9 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
    Launch files take the config path and use remaps, never absolute topic names.
 6. **Contract.** Fill `contract.yaml` in the package folder with every topic, service and action: name, type, frame,
    QoS, rate. Mark it `active`.
-7. **Tests.** Move the permanent tests from characterization into `test/`, using the helpers in
-   `rover_test_utils`. Mark each file with its layer (`unit`, `ros`, `rostest`, `sim`). A package with a
+7. **Tests.** Move the permanent tests from characterization into the package's suite,
+   `src/tests/rover_tests/<package>_tests/`, using the helpers in
+   `rover_test_utils`. Add the package to the `test_depend` lines of `src/tests/rover_tests/package.xml`. Mark each file with its layer (`unit`, `ros`, `rostest`, `sim`). A package with a
    `contract.yaml` needs a test that calls `contract_problems`, one with launch files a launch test, one
    with a parameter file a test that calls `unknown_parameters`. `python3 .claude/tools/test_check.py`
    enforces this. Port old tests that still make sense. Do not port lint-only boilerplate.
@@ -85,8 +86,8 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
 
 - Behavior first. If restructuring and preserving behavior conflict, preserve behavior, record the
   tension, and ask.
-- Simulation-only helpers (measurement tools, test harnesses) go in the package's `tools` or `test`
-  folders, not in the runtime path, and nothing on the rover depends on them.
+- Simulation-only helpers (measurement tools, test harnesses) go in `src/tests/rover_tests`, not in
+  the runtime path, and nothing on the rover depends on them.
 - Prefer a smaller faithful port plus a list of follow-ups over a larger port with hidden redesign.
 - If the old package does several unrelated jobs, say so and propose the split as a question instead of
   splitting silently.

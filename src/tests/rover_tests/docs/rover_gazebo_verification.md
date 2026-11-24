@@ -257,7 +257,7 @@ confirm the angle the node actually reached, and only then takes the start pose,
 whatever the steering scrubs on its way round is not charged to the run:
 
 ```bash
-ros2 run rover_gazebo measure_rover.py --test explicit --aim 45 --speed 0.5 --duration 5
+ros2 run rover_tests measure_rover.py --test explicit --aim 45 --speed 0.5 --duration 5
 ```
 
 Two numbers decide whether the mode works. `track_angle_deg` is the direction the body
@@ -282,7 +282,7 @@ This has nothing to do with the steering joint's own travel. Ninety degrees comm
 
 ## Explicit_PID stability (measured 2026-10-12)
 
-Run with `ros2 run rover_gazebo run_stability_suite.sh` (headless; `stability_test.py`
+Run with `ros2 run rover_tests run_stability_suite.sh` (headless; `stability_test.py`
 does the checking). Thresholds live at the top of `stability_test.py`.
 
 **What the jitter was.** Not the PID. With the steer/drive joints torque-driven, the
@@ -402,12 +402,12 @@ creep by four fifths, and the shipped default of 400 N m is that compromise.
 
 ## Reproducing this
 
-The harness is `rover_gazebo/measure_rover.py`. Point it at a running simulation, name a
+The harness is `rover_tests/measure_rover.py`. Point it at a running simulation, name a
 manoeuvre, and it prints a line of JSON:
 
 ```bash
 ros2 launch rover_bringup rover_sim.launch.py gui:=false &   # the launch file arrives with rover_bringup
-ros2 run rover_gazebo measure_rover.py --test forward --duration 5 --settle 6
+ros2 run rover_tests measure_rover.py --test forward --duration 5 --settle 6
 ```
 
 `--coupling-stiffness 0 --coupling-damping 0` turns the coupling off for the

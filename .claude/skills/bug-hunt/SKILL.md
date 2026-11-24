@@ -20,8 +20,8 @@ tested. The `bug-fix` skill then fixes the confirmed ones.
 - **Where results go.**
   - Report: `../porting/<package>/bugs.md`, local only.
   - Tests found on the source: `../porting/<package>/bug_tests/`, to be moved into the
-    ported package's `test/` by `bug-fix`.
-  - Tests found on ported code: the package's own `test/` folder, in the monorepo.
+    ported package's suite, `src/tests/rover_tests/<package>_tests/`, by `bug-fix`.
+  - Tests found on ported code: the package's suite in the monorepo, `src/tests/rover_tests/<package>_tests/`.
   - No source repo names, URLs or SHAs in the monorepo. No tool or author credit lines anywhere.
 - **Bound everything.** Give every test a timeout, run ROS processes with a hard cap, and stop any
   node or launch you started before finishing.
