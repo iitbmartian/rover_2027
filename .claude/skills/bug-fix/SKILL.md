@@ -40,7 +40,7 @@ the maintainer: fix the clear things, ask only on design changes.
    - the new test passes
    - the package's tests pass: `colcon test --packages-select <pkg>` then `colcon test-result --verbose`
    - lint is clean: `pre-commit run --all-files` (or the changed files), `python3 .claude/tools/dep_lint.py`,
-     `python3 .claude/tools/contract_check.py`
+     `python3 .claude/tools/contract_check.py`, `python3 .claude/tools/test_check.py`
    - **normal behavior is unchanged.** For logic with numbers, add or run a comparison test that feeds
      a grid of ordinary inputs to the old and new code and checks the outputs match. If they differ on
      normal inputs, the fix has gone too far, so narrow it or ask. A safety fix must never cost ordinary

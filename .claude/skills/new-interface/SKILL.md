@@ -63,7 +63,7 @@ a careless change breaks everything at once. This skill keeps the set small, con
 6. **Build and check.** `colcon build --packages-select rover_msgs`, then
    `ros2 interface show rover_msgs/msg/<Name>` for each. Add a small `pytest` that imports each message,
    builds an instance with defaults and checks field names and types, so an accidental change fails CI.
-   Run `pre-commit`, `.claude/tools/dep_lint.py` and `.claude/tools/contract_check.py`.
+   Run `pre-commit`, `.claude/tools/dep_lint.py`, `.claude/tools/contract_check.py` and `.claude/tools/test_check.py`.
 7. **Update the users.** Packages being ported use the new names. Update the `contract.yaml` next to the package
    types. Record in the map which package has been updated.
 8. **Commit locally** with a subject like `Add <Names> to rover_msgs`, a few lines on why, and the note

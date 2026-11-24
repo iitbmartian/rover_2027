@@ -23,7 +23,7 @@ result says what was run and what it returned, and anything not run is said to b
 
 1. **Standard checks** (needs Ubuntu 24.04 with ROS 2 Jazzy):
    `bash .claude/skills/port-verify/scripts/verify_package.sh <package> [repo_dir]`
-   It runs pre-commit, `.claude/tools/dep_lint.py`, `.claude/tools/contract_check.py`, the file size and LFS checks,
+   It runs pre-commit, `.claude/tools/dep_lint.py`, `.claude/tools/contract_check.py`, `.claude/tools/test_check.py`, the file size and LFS checks,
    `colcon build` for the package and what it depends on, `colcon test` for the package, and a build and
    test of everything that depends on it. It prints a table and exits 1 on any failure. A failure shows
    the last lines of output, so re-run the failing command by hand for the full text.

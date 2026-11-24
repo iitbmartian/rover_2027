@@ -23,6 +23,7 @@ if [ -x "$PRE" ] || command -v "$PRE" >/dev/null 2>&1; then
 else skip "pre-commit" "not installed"; fi
 check "dependency lint" python3 .claude/tools/dep_lint.py
 check "contract check" python3 .claude/tools/contract_check.py
+check "test check" python3 .claude/tools/test_check.py
 check "file size and LFS" bash -c 'python3 .claude/tools/check_file_size.py && python3 .claude/tools/check_lfs_pointers.py'
 
 if [ -f /opt/ros/jazzy/setup.bash ]; then

@@ -21,5 +21,6 @@ jobs:
       - run: pip install pyyaml
       - run: python3 .claude/tools/dep_lint.py
       - run: python3 .claude/tools/contract_check.py
+      - run: python3 .claude/tools/test_check.py
       - run: python3 .claude/tools/check_lfs_pointers.py
       - run: python3 .claude/tools/check_file_size.py

@@ -18,9 +18,11 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
   origin. The source commit lives only in the local `porting/<package>/` reports.
 - **Do not copy junk.** Skip `.pyc`, build and log folders, the reports and `track.md` style notes,
   IDE files, and anything `inventory.md` marked as junk.
-- **Third-party code does not go in `src/`.** Vendored upstream drivers and libraries become pinned
-  entries in `deps/<vendor>.repos` (a tag or full SHA, never a branch). If the version cannot be
-  determined from the vendored copy, ask.
+- **Upstream code stays out of `src/`.** Drivers and libraries become pinned entries in
+  `deps/<vendor>.repos` (a tag or full SHA, never a branch). If the version cannot be determined from
+  the vendored copy, ask. The exception is a copy that carries our own patch, such as
+  `src/simulation/gz_ros2_control`. It sits in the group that uses it and its README says what the
+  patch is and when to drop it.
 - **Large binaries** (meshes, models, images) are tracked by Git LFS through `.gitattributes`. Check
   `git lfs ls-files` after staging them.
 - **Ask only on design changes.** Ask before: changing a package boundary or splitting or merging
@@ -63,8 +65,11 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
    Launch files take the config path and use remaps, never absolute topic names.
 6. **Contract.** Fill `contract.yaml` in the package folder with every topic, service and action: name, type, frame,
    QoS, rate. Mark it `active`.
-7. **Tests.** Move the permanent tests from characterization into `test/`. Add a launch smoke test for
-   the node. Port old tests that still make sense. Do not port lint-only boilerplate, the template has it.
+7. **Tests.** Move the permanent tests from characterization into `test/`, using the helpers in
+   `rover_test_utils`. Mark each file with its layer (`unit`, `ros`, `rostest`, `sim`). A package with a
+   `contract.yaml` needs a test that calls `contract_problems`, one with launch files a launch test, one
+   with a parameter file a test that calls `unknown_parameters`. `python3 .claude/tools/test_check.py`
+   enforces this. Port old tests that still make sense. Do not port lint-only boilerplate.
 8. **Apply the fixes.** Take every `auto` item from `review.md` and every confirmed `auto` bug from
    `bugs.md`. For bugs use the `bug-fix` steps: failing test first, smallest fix, normal behavior
    unchanged. Record each applied item in the `design.md` log. Leave `ask` items open and listed.

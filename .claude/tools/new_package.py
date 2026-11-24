@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
 """Create a new package from a template, green in CI from the first commit.
 
-usage: new_package.py <group> <name> [--type python|cpp|interface] [--owner NAME] [--desc TEXT]
+usage: new_package.py <group> <name> [--type python|cpp|interface|library] [--owner NAME] [--desc TEXT]
 
-bringup and biobox are single packages directly under src, so their name is the group name.
+python    a node, a launch file and a contract.yaml
+library   plain Python code with no node
+cpp       a header library with a gtest
+interface messages
+
+Each type comes with the tests that .claude/tools/test_check.py asks for. bringup and biobox are
+single packages directly under src, so their name is the group name.
 """
 
 import argparse
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,7 +40,11 @@ def write(path, text):
     path.write_text(text.lstrip("\n"))
 
 
-def package_xml(name, desc, owner, build_type, deps):
+def class_name(name):
+    return "".join(part.title() for part in name.split("_")) + "Node"
+
+
+def package_xml(name, desc, owner, build_type, deps, with_node=False):
     dep_lines = "\n".join(f"  <depend>{d}</depend>" for d in deps)
     extra = ""
     if build_type == "ament_cmake":
@@ -44,10 +56,17 @@ def package_xml(name, desc, owner, build_type, deps):
             "  <exec_depend>rosidl_default_runtime</exec_depend>\n"
             "  <member_of_group>rosidl_interface_packages</member_of_group>\n"
         )
-    test = (
-        "  <test_depend>ament_lint_auto</test_depend>\n"
-        "  <test_depend>python3-pytest</test_depend>\n"
-    )
+    test = "  <test_depend>python3-pytest</test_depend>\n  <test_depend>rover_test_utils</test_depend>\n"
+    if with_node:
+        test += (
+            "  <test_depend>launch_testing</test_depend>\n"
+            "  <test_depend>launch_testing_ros</test_depend>\n"
+        )
+    if build_type == "ament_cmake":
+        test += (
+            "  <test_depend>ament_cmake_gtest</test_depend>\n"
+            "  <test_depend>ament_cmake_ros</test_depend>\n"
+        )
     btype = "ament_python" if build_type == "ament_python" else "ament_cmake"
     return f"""
 <?xml version="1.0"?>
@@ -88,10 +107,18 @@ publishes: []
 """
 
 
-def make_python(pkg, name):
-    write(
-        pkg / "setup.py",
-        f"""
+def setup_py(name, with_node):
+    launch = (
+        f'        ("share/" + package_name + "/launch", ["launch/{name}.launch.py"]),\n'
+        if with_node
+        else ""
+    )
+    entry = (
+        f'    entry_points={{"console_scripts": ["{name} = {name}.node:main"]}},\n'
+        if with_node
+        else ""
+    )
+    return f"""
 from setuptools import find_packages, setup
 
 package_name = "{name}"
@@ -103,30 +130,26 @@ setup(
     data_files=[
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml"]),
-        ("share/" + package_name + "/launch", ["launch/{name}.launch.py"]),
-    ],
+{launch}    ],
     install_requires=["setuptools"],
     tests_require=["pytest"],
     zip_safe=True,
-    entry_points={{"console_scripts": ["{name} = {name}.node:main"]}},
-)
-""",
-    )
+{entry})
+"""
+
+
+def python_scaffold(pkg, name, with_node):
+    write(pkg / "setup.py", setup_py(name, with_node))
     write(
         pkg / "setup.cfg",
-        f"""
-[develop]
-script_dir=$base/lib/{name}
-[install]
-install_scripts=$base/lib/{name}
-""",
+        f"[develop]\nscript_dir=$base/lib/{name}\n[install]\ninstall_scripts=$base/lib/{name}\n",
     )
     write(pkg / "resource" / name, "")
     write(pkg / name / "__init__.py", "")
     write(
         pkg / name / "logic.py",
         '''
-"""Pure logic, no rclpy import, so it is unit tested without ROS."""
+"""Pure logic with no rclpy import, so it is unit tested without ROS."""
 
 
 def scale(value: float, gain: float) -> float:
@@ -134,16 +157,40 @@ def scale(value: float, gain: float) -> float:
 ''',
     )
     write(
+        pkg / "test" / "test_logic.py",
+        f"""
+import pytest
+
+from {name}.logic import scale
+
+pytestmark = pytest.mark.unit
+
+
+def test_scale():
+    assert scale(2.0, 3.0) == 6.0
+""",
+    )
+
+
+def make_library(pkg, name):
+    python_scaffold(pkg, name, with_node=False)
+
+
+def make_python(pkg, name):
+    python_scaffold(pkg, name, with_node=True)
+    cls = class_name(name)
+    write(
         pkg / name / "node.py",
         f'''
 """Thin ROS wrapper around logic.py."""
+
 import rclpy
 from rclpy.node import Node
 
 from {name}.logic import scale
 
 
-class {"".join(p.title() for p in name.split("_"))}Node(Node):
+class {cls}(Node):
     def __init__(self):
         super().__init__("{name}")
         self.declare_parameter("gain", 1.0)
@@ -152,21 +199,15 @@ class {"".join(p.title() for p in name.split("_"))}Node(Node):
 
 def main():
     rclpy.init()
-    node = {"".join(p.title() for p in name.split("_"))}Node()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    node = {cls}()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
 ''',
-    )
-    write(
-        pkg / "test" / "test_logic.py",
-        f"""
-from {name}.logic import scale
-
-
-def test_scale():
-    assert scale(2.0, 3.0) == 6.0
-""",
     )
     write(
         pkg / "launch" / f"{name}.launch.py",
@@ -179,6 +220,79 @@ def generate_launch_description():
     return LaunchDescription([Node(package="{name}", executable="{name}")])
 """,
     )
+    write(
+        pkg / "test" / "test_node.py",
+        f"""
+import pytest
+
+from {name}.node import {cls}
+
+pytestmark = pytest.mark.ros
+
+
+def test_the_node_starts_with_its_default_parameters(ros):
+    node = {cls}()
+    try:
+        assert node.get_parameter("gain").value == 1.0
+    finally:
+        node.destroy_node()
+""",
+    )
+    write(
+        pkg / "test" / "test_contract.py",
+        f"""
+from pathlib import Path
+
+import pytest
+
+from {name}.node import {cls}
+from rover_test_utils import Probe, contract_problems, load_contract
+
+CONTRACT = load_contract(Path(__file__).resolve().parents[1] / "contract.yaml")
+pytestmark = pytest.mark.ros
+
+
+def test_the_node_matches_its_contract(ros):
+    watcher, node = Probe("contract_watcher"), {cls}()
+    with ros.running(watcher, node):
+        assert contract_problems(watcher, CONTRACT, [node.get_name()], timeout=5) == []
+""",
+    )
+    write(
+        pkg / "test" / "test_launch.py",
+        f"""
+# Starts the node from its launch file, then stops it and checks that it left cleanly.
+import unittest
+
+import launch
+import launch_ros.actions
+import launch_testing
+import launch_testing.actions
+import launch_testing.asserts
+import pytest
+
+from rover_test_utils import isolate_domain
+
+isolate_domain()
+
+
+@pytest.mark.rostest
+def generate_test_description():
+    node = launch_ros.actions.Node(package="{name}", executable="{name}", output="screen")
+    return launch.LaunchDescription([node, launch_testing.actions.ReadyToTest()])
+
+
+class TestStarts(unittest.TestCase):
+    def test_the_node_reports_that_it_started(self, proc_output):
+        proc_output.assertWaitFor("started", timeout=20)
+
+
+@launch_testing.post_shutdown_test()
+class TestShutdown(unittest.TestCase):
+    def test_every_process_exits_cleanly(self, proc_info):
+        launch_testing.asserts.assertExitCodes(proc_info)
+""",
+    )
 
 
 def make_cpp(pkg, name):
@@ -189,8 +303,9 @@ cmake_minimum_required(VERSION 3.8)
 project({name})
 find_package(ament_cmake REQUIRED)
 if(BUILD_TESTING)
-  find_package(ament_cmake_gtest REQUIRED)
-  ament_add_gtest(test_logic test/test_logic.cpp)
+  find_package(ament_cmake_ros REQUIRED)
+  # Each test gets its own ROS domain, so tests running in parallel never see each other.
+  ament_add_ros_isolated_gtest(test_logic test/test_logic.cpp)
   target_include_directories(test_logic PRIVATE include)
 endif()
 install(DIRECTORY include/ DESTINATION include)
@@ -229,6 +344,10 @@ file(GLOB MSG_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} msg
 file(GLOB SRV_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} srv/*.srv)
 file(GLOB ACTION_FILES CONFIGURE_DEPENDS RELATIVE ${{CMAKE_CURRENT_SOURCE_DIR}} action/*.action)
 rosidl_generate_interfaces(${{PROJECT_NAME}} ${{MSG_FILES}} ${{SRV_FILES}} ${{ACTION_FILES}})
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_messages test TIMEOUT 120)
+endif()
 ament_package()
 """,
     )
@@ -236,13 +355,57 @@ ament_package()
         pkg / "msg" / "Example.msg",
         "# Replace with a real message. Messages that use other packages need DEPENDENCIES in CMakeLists.\nfloat64 value\n",
     )
+    write(
+        pkg / "test" / "test_messages.py",
+        f"""
+import pytest
+from rclpy.serialization import deserialize_message, serialize_message
+
+from {name}.msg import Example
+
+pytestmark = pytest.mark.unit
+
+
+def test_default_message_is_zero():
+    assert Example().value == 0.0
+
+
+def test_round_trip_keeps_values():
+    sent = Example(value=0.25)
+    assert deserialize_message(serialize_message(sent), Example).value == 0.25
+""",
+    )
+
+
+def tidy(pkg):
+    """Sort imports and format like pre-commit does, so the new package is clean from the start."""
+    ruff = shutil.which("ruff")
+    if ruff is None:
+        print("ruff not found, run: pre-commit run --all-files")
+        return
+    subprocess.run([ruff, "check", "--fix", "--quiet", "--select", "I,F", str(pkg)], cwd=REPO)
+    subprocess.run([ruff, "format", "--quiet", str(pkg)], cwd=REPO)
+
+
+MAKERS = {
+    "python": make_python,
+    "library": make_library,
+    "cpp": make_cpp,
+    "interface": make_interface,
+}
+BUILD_TYPES = {
+    "python": "ament_python",
+    "library": "ament_python",
+    "cpp": "ament_cmake",
+    "interface": "interface",
+}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("group", choices=GROUPS)
     ap.add_argument("name")
-    ap.add_argument("--type", choices=["python", "cpp", "interface"], default="python")
+    ap.add_argument("--type", choices=sorted(MAKERS), default="python")
     ap.add_argument("--owner", default="TBD")
     ap.add_argument("--desc", default="TODO: one line scope")
     a = ap.parse_args()
@@ -251,20 +414,20 @@ def main():
     pkg = REPO / "src" / a.group if a.group in SINGLE else REPO / "src" / a.group / a.name
     if pkg.exists() and (pkg / "package.xml").exists():
         sys.exit(f"{pkg} already has a package.xml")
-    for stale in ("COLCON_IGNORE",):
-        if (pkg / stale).exists():
-            (pkg / stale).unlink()
-    base_deps = (
-        [] if a.type == "interface" else (["rclpy", "rover_msgs"] if a.type == "python" else [])
-    )
+    if (pkg / "COLCON_IGNORE").exists():
+        (pkg / "COLCON_IGNORE").unlink()
+    deps = ["rclpy", "rover_msgs"] if a.type == "python" else []
     if a.group == "interfaces" or a.name == "rover_msgs":
-        base_deps = [d for d in base_deps if d != "rover_msgs"]
-    btype = {"python": "ament_python", "cpp": "ament_cmake", "interface": "interface"}[a.type]
-    write(pkg / "package.xml", package_xml(a.name, a.desc, a.owner, btype, base_deps))
+        deps = [d for d in deps if d != "rover_msgs"]
+    xml = package_xml(
+        a.name, a.desc, a.owner, BUILD_TYPES[a.type], deps, with_node=a.type == "python"
+    )
+    write(pkg / "package.xml", xml)
     write(pkg / "README.md", readme(a.name, a.desc))
-    if a.type != "interface":
+    if a.type == "python":
         write(pkg / "contract.yaml", contract(a.name))
-    {"python": make_python, "cpp": make_cpp, "interface": make_interface}[a.type](pkg, a.name)
+    MAKERS[a.type](pkg, a.name)
+    tidy(pkg)
     print(f"created {pkg.relative_to(REPO)}")
 
 
