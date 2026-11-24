@@ -62,3 +62,5 @@ def test_non_finite_input_gives_zero_effort_and_keeps_state(error, rate):
     integral = pid.integral
     assert pid.step(error, rate, DT, 5.0, 2.0, 2.0, 60.0, True) == 0.0
     assert pid.integral == integral
+
+# throwaway
