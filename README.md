@@ -49,7 +49,7 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
 | [`rover_description`](src/interfaces/rover_description) | interfaces | done |
 | [`rover_kinematics`](src/interfaces/rover_kinematics), [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done |
-| [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | in progress |
+| [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
 | [`rover_teleop`](src/controls/rover_teleop) | controls | done |
 | [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator launch only |

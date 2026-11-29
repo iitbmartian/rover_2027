@@ -118,24 +118,33 @@ the code and behavior changes.
 
 ## Result
 
-Checkpoint after S1 to S6.
-
 | ID | State | Evidence |
 |---|---|---|
-| S1 | done | model expands in four variants, link tree sound, 9 tests |
-| S2 | done | driving matches the 36 behaviors recorded on the old code |
-| S3 | done | runner and latched profile, tests |
-| S4 | done | key logic, contract and parameter tests; both front ends start |
-| S5 | done | suspension, PID and mimic outputs match the recording |
-| S6 | done | spawn and drive test passes |
-| S9 | done, needed by S6 | |
-| S7, S8, C, B | not started | |
+| S1 | done | model expands, link tree sound, same model element for element after C1 |
+| S2 | done | driving matches the behaviors recorded on the old code |
+| S3, S4, S6, S7, S9 | done | tests, spawn and drive test in Gazebo |
+| S5 | done | unit tests; suspension and PID outputs match the recording |
+| S8 | done | stability suite and `measure_rover` in `rover_tests`; same results as before the split on made-up data |
+| C1 | done | `mimic` removed |
+| C4 to C7 | done | tests; controller manager name is a parameter |
+| B1 to B4, B6 | done | fault tests, which fail on the code before the fixes |
+| B5 | done | see C1 |
+| Removed | done | as listed; `DESIGN` and `INTEGRATION` trimmed |
 
-The old stability suite run against the new simulator: 7 failed checks on flat, 0 on the ledge, 3 on the bars,
-the same as the old code. Nothing was tried on hardware.
+Recorded behavior: 31 of 31 scenarios match. The 5 for `mimic` went with the mode.
 
-Added at the checkpoint, approved by Ram Singhal on 2026-11-29:
+Stability suite, failed checks, three runs each on flat ground:
 
-| ID | Change | Why | Risk | Check |
-|---|---|---|---|---|
-| B6 | Both teleop front ends send a stop when interrupted | on Ctrl-C the final command fails, so the last speed stays until the drive node times out | changes behavior | process test |
+| | flat | ledge | bars |
+|---|---|---|---|
+| old | 4, 8, 7 | 0 | 3 |
+| port | 4, 5, 5 | 0 | 3 |
+
+The sim test's pass mark for flat is 8, the old worst case, not the 7 of a single run.
+
+Beyond the items above: non-finite targets to the PID node are ignored too; on exit the PID node takes the
+torque off the wheels only, the steering holds and the suspension coupling is left as it was; the sync and
+chassis yaw gains may still be negative.
+
+Not done: nobody has watched the rover or driven it by keyboard, nothing was tried on hardware, the model
+generators were not run (they need the CAD export).

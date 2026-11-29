@@ -100,8 +100,9 @@ def test_the_rover_spawns_and_drives_forward(probe):
         assert abs(velocity[joint]) == pytest.approx(0.5 / WHEEL_RADIUS, rel=0.1), joint
 
 
-# failed checks the old implementation had in each world, the port must be no worse
-PASS_MARK = {("flat.sdf", "flat"): 7, ("ledge.sdf", "obstacle"): 0, ("bars.sdf", "obstacle"): 3}
+# the most failed checks the old implementation had in each world, the port must be no worse.
+# Flat ground varies between runs: 4 to 8 were seen.
+PASS_MARK = {("flat.sdf", "flat"): 8, ("ledge.sdf", "obstacle"): 0, ("bars.sdf", "obstacle"): 3}
 
 
 @pytest.mark.limit(900)
