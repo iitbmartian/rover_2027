@@ -1,0 +1,75 @@
+# Nodes and interfaces
+
+## What goes where
+
+| Code | Place |
+|---|---|
+| maths, state machines, protocol framing, filtering | plain module or class, no `rclpy`, time and input passed in |
+| device access | one class behind a small interface, so a fake can stand in |
+| parameters, publishers, subscribers, timers, message conversion | the node |
+| QoS profiles, frame names, joint order | one module shared by those who use them |
+| which nodes run, remaps, parameter files | launch files |
+
+A node callback converts the message, calls the logic, publishes the result. A rule you want to unit test does
+not belong in the node.
+
+## One node or several
+
+Make a separate node when it needs its own rate, can fail or restart alone, owns a device, runs on another
+machine, or must be swappable (real hardware and simulator, two planners). Keep it one node when the parts share
+state every cycle, since a topic between them adds delay and failure cases for nothing.
+
+- One owner per device, per output topic that commands an actuator, and per transform. Two command sources go
+  through one multiplexer node with stated priority.
+- The node that commands an actuator enforces the limits and the input timeout. Upstream nodes are not trusted
+  to do it.
+- On exit it commands the safe state. A node stops on SIGINT and SIGTERM even with no `/clock`.
+- High-bandwidth chains (images, point clouds) are C++ components in one container.
+- Hardware drivers that need configure and activate steps (camera, CAN bus) are lifecycle nodes. A plain node
+  is enough when start and stop is all there is.
+
+## Topic, service or action
+
+| Use | When |
+|---|---|
+| topic | a stream or a state anyone may read |
+| service | a short request with one answer, done well under a second |
+| action | takes longer, reports progress, can be cancelled |
+| parameter | a setting that rarely changes. Not a command channel |
+
+Prefer a standard message (`geometry_msgs`, `sensor_msgs`, `nav_msgs`, `diagnostic_msgs`) over a new one.
+Never call a service synchronously inside a callback.
+
+## Names
+
+- Node and topic names are lowercase with underscores. Topics are relative (`cmd_vel`, `arm/joint_command`),
+  prefixed with the subsystem when the name is not standard. Remap in launch.
+- Standard names stay standard: `cmd_vel`, `joint_states`, `odom`, `imu/data`, `/tf`, `/diagnostics`.
+- Units are SI, axes x forward, y left, z up (REP 103). Frames follow REP 105: `map`, `odom`, `base_link`.
+  Ours adds `base_footprint` below `base_link`.
+- A stamped message carries the node clock's time and a `frame_id`.
+
+## QoS
+
+| Data | Reliability | Durability | Depth |
+|---|---|---|---|
+| sensor streams | best effort | volatile | 5 |
+| commands | reliable | volatile | 1 to 10 |
+| state published only on change (mode, map) | reliable | transient local | 1 |
+
+State it in `contract.yaml` when it differs from the default, and share the profile object between publisher and
+subscriber. A mismatch connects nothing and says nothing.
+
+## Callbacks and time
+
+Callbacks return quickly. Periodic work runs on a timer whose rate is a parameter. Use more than the default
+single-threaded executor only with callback groups chosen for a reason, and say which state they share. Stale
+input is detected by receipt time on the node's clock. A hardware node that fails reports it on `/diagnostics`.
+
+## Launch
+
+- Each package may have a launch file that starts only its own nodes, for development and its launch test.
+- `rover_bringup` includes those and adds the cross-group wiring, one top-level file per machine and one for
+  simulation. Shared pieces are included, not copied.
+- What differs between runs is a launch argument with a default and a description. `use_sim_time` is one.
+- No logic in launch files beyond choosing and wiring.

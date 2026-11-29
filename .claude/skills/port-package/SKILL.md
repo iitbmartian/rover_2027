@@ -42,7 +42,8 @@ the old one did, minus its duplicates and defects, and follows `CONTRIBUTING.md`
    (`port-inventory`, `duplication-scan`, `design-review`, `bug-hunt`, `characterize`). A port without
    characterization tests is only allowed for packages with no logic (pure description or config), and
    then say so.
-2. **Settle the design in a short note** at `porting/<package>/design.md`: target group and name, which
+2. **Settle the design in a short note** at `porting/<package>/design.md`, following the
+   `ros2-structure` skill: target group and name, which
    logic becomes which pure class, what the node wraps, parameters, topics and their contract entries,
    which messages are used from `rover_msgs`, which shared code moves to `src/interfaces`, what goes to
    `deps/`. If any item is a design change as defined above, ask now.

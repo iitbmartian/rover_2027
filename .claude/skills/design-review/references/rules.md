@@ -1,7 +1,7 @@
 # Design rules for rover_2027
 
-The checklist `design-review` uses. The same rules are in the monorepo's `CONTRIBUTING.md` and
-`CONTRIBUTING.md`, and the layering is enforced by `.claude/tools/dep_lint.py`.
+The checklist `design-review` uses. The main rules are also in `CONTRIBUTING.md`, the layering is enforced by
+`.claude/tools/dep_lint.py`, and how to organise packages, nodes and parameters is in the `ros2-structure` skill.
 
 ## Layering
 
@@ -62,7 +62,7 @@ Safety and hardware
 Code quality
 - Bare `except`, swallowed errors, `print` instead of the logger, mutable default arguments.
 - Dead code, commented-out blocks, unused imports and dependencies, unreachable branches.
-- Tests: logic has unit tests, nodes have at least a launch smoke test, and tests do not need hardware.
+- Tests: logic has unit tests, nodes have at least a launch test, and tests do not need hardware.
   Lint boilerplate alone is not a test suite.
 - Generated files in the tree (`.pyc`, build output, logs) and large binaries not in LFS.
 - `package.xml` lists what the code really uses and nothing that does not exist.
