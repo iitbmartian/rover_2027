@@ -1,0 +1,33 @@
+# One steer_wheel_relay per wheel, each with its own block so noise can be set per wheel.
+# No noise is injected here. The radius comes from the geometry file; wheel_radius overrides it.
+#
+# noise_mean, noise_stddev  rad/s added to the drive rate
+# steer_noise_stddev        rad added to the steering angle
+
+wheel_fl:
+  ros__parameters:
+    wheel: wheel_fl
+    noise_mean: 0.0
+    noise_stddev: 0.0
+    steer_noise_stddev: 0.0
+
+wheel_fr:
+  ros__parameters:
+    wheel: wheel_fr
+    noise_mean: 0.0
+    noise_stddev: 0.0
+    steer_noise_stddev: 0.0
+
+wheel_rl:
+  ros__parameters:
+    wheel: wheel_rl
+    noise_mean: 0.0
+    noise_stddev: 0.0
+    steer_noise_stddev: 0.0
+
+wheel_rr:
+  ros__parameters:
+    wheel: wheel_rr
+    noise_mean: 0.0
+    noise_stddev: 0.0
+    steer_noise_stddev: 0.0

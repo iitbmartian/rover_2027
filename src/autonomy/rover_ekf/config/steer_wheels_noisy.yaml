@@ -1,0 +1,18 @@
+# Loaded over steer_wheels.yaml with noisy_wheels:=true, to test how the filter copes:
+# 3.3367 rad/s is 0.5 m/s of Gaussian noise on each wheel.
+
+wheel_fl:
+  ros__parameters:
+    noise_stddev: 3.3367
+
+wheel_fr:
+  ros__parameters:
+    noise_stddev: 3.3367
+
+wheel_rl:
+  ros__parameters:
+    noise_stddev: 3.3367
+
+wheel_rr:
+  ros__parameters:
+    noise_stddev: 3.3367
