@@ -8,6 +8,7 @@
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. new_package.py adds them. -->
+  <test_depend>rover_description</test_depend>
   <test_depend>rover_msgs</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_cmake_pytest</test_depend>

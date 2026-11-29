@@ -47,6 +47,7 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | Package | Group | Status |
 |---|---|---|
 | [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
+| [`rover_description`](src/interfaces/rover_description) | interfaces | done |
 | `rover_dashboard`, `rover_frames` | interfaces | planned |
 | `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_perception` | autonomy | planned |
 | `cameras`, `sensors`, `rover_can`, `rover_joy`, `rover_comms`, `rover_actuation` | hardware | planned |
