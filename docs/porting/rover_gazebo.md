@@ -134,8 +134,8 @@ Checkpoint after S1 to S6.
 The old stability suite run against the new simulator: 7 failed checks on flat, 0 on the ledge, 3 on the bars,
 the same as the old code. Nothing was tried on hardware.
 
-New item, not approved yet:
+Added at the checkpoint, approved by Ram Singhal on 2026-11-29:
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| B6 new | Both teleop front ends send a stop when interrupted | on Ctrl-C the final command fails, so the last speed stays until the drive node times out | changes behavior | process test |
+| B6 | Both teleop front ends send a stop when interrupted | on Ctrl-C the final command fails, so the last speed stays until the drive node times out | changes behavior | process test |
