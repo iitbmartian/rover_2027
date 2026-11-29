@@ -4,7 +4,7 @@
 The tests mirror src: those of src/<group>/<name> live in src/tests/<group>/<name>. Every package
 needs a suite there, listed as a test_depend in rover_tests/package.xml. On top of that:
   contract.yaml          a test that calls contract_problems
-  launch/*.launch.py     a launch test (generate_test_description)
+  launch/*.launch.py     a launch test (generate_test_description), or a sim test
   config with parameters a test that calls unknown_parameters
   every test_*.py        a layer marker: unit, ros, rostest or sim
 A suite folder without a package is an error. The helpers in src/tests/rover_test_utils keep their
@@ -68,8 +68,11 @@ def content_problems(pkg, files):
     found = []
     if (pkg / "contract.yaml").exists() and not uses(files, "contract_problems"):
         found.append("has a contract.yaml but no test calls contract_problems")
-    if list(pkg.glob("launch/*.launch.py")) and not uses(files, "generate_test_description"):
-        found.append("has launch files but no launch test (generate_test_description)")
+    launched = uses(files, "generate_test_description") or uses(files, "pytest.mark.sim")
+    if list(pkg.glob("launch/*.launch.py")) and not launched:
+        found.append(
+            "has launch files but no launch test (generate_test_description or a sim test)"
+        )
     configs = [c for c in pkg.glob("config/*.yaml") if "ros__parameters" in c.read_text()]
     if configs and not uses(files, "unknown_parameters"):
         found.append("has parameter files but no test calls unknown_parameters")
