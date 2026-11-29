@@ -29,7 +29,7 @@ Names are lowercase with underscores. Rover packages start with `rover_` unless 
 
 ## Files in a package
 
-Create a package with `.claude/tools/new_package.py`. Add a folder only when it has something in it.
+Create a package with `./rover new`. Add a folder only when it has something in it.
 
 ```
 <package>/

@@ -5,14 +5,14 @@ description: Decide how ROS 2 code in rover_2027 is organised, meaning which pac
 
 # ros2-structure
 
-Use this to decide the shape before writing code. `design-review` judges existing code against the rules,
+The rules are in `docs/structure`. Use this to decide the shape before writing code. `design-review` judges existing code against the rules,
 this says how to build it in the first place.
 
 | Question | Read |
 |---|---|
-| Which group, package, folder or file? | `references/layout.md` |
-| One node or several, topic or service or action, names, QoS, frames, launch? | `references/nodes.md` |
-| Where does a value live, how is it declared, checked and overridden? | `references/parameters.md` |
+| Which group, package, folder or file? | `docs/structure/layout.md` |
+| One node or several, topic or service or action, names, QoS, frames, launch? | `docs/structure/nodes.md` |
+| Where does a value live, how is it declared, checked and overridden? | `docs/structure/parameters.md` |
 
 ## Steps
 
@@ -23,7 +23,7 @@ this says how to build it in the first place.
 4. **Write the parameters**: names, units, defaults, limits and which file sets them (`parameters.md`).
 5. **Then code**: logic with no `rclpy`, a thin node around it, a launch file, the tests in
    `src/tests/<group>/<package>/`.
-6. Check with `python3 .claude/tools/dep_lint.py`, `contract_check.py` and `test_check.py`.
+6. Check with `./rover check`.
 
 Ask before: a new package or group, moving a package between groups, a change to `rover_msgs`, or a rule
 here that does not fit the case. Everything else, follow the rule and move on.

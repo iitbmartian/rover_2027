@@ -56,6 +56,11 @@ def main():
     for e in errors:
         print("dep_lint:", e)
     print(f"dep_lint: checked {len(pkgs)} packages, {len(errors)} violations")
+    if errors:
+        print(
+            "fix: move what two groups share to src/interfaces, or drop the dependency. "
+            "See docs/structure/layout.md"
+        )
     return 1 if errors else 0
 
 

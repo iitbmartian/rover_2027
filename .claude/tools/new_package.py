@@ -71,10 +71,20 @@ def readme(name, desc):
 
 {desc}
 
+## Run
+
 ```bash
-colcon build --packages-select {name}
-colcon test --packages-select rover_tests    # the tests are in src/tests, same group and name
+./rover build {name}
+./rover test {name}
 ```
+
+## Interfaces
+
+Topics are listed in `contract.yaml`. Delete this section if there is none.
+
+## Parameters
+
+Name, default, unit and meaning of what an operator may change. Delete if none.
 """
 
 

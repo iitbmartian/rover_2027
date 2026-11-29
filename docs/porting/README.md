@@ -54,4 +54,4 @@ Each with a recommendation.
 Filled after implementing: each ID, done or not, with the evidence. What is untested on hardware.
 ```
 
-Follow the `ros2-structure` rules for where things go, and prefer the least code that does the job.
+Follow [the structure rules](../structure/README.md) for where things go, and prefer the least code that does the job.

@@ -1,7 +1,7 @@
 # Design rules for rover_2027
 
 The checklist `design-review` uses. The main rules are also in `CONTRIBUTING.md`, the layering is enforced by
-`.claude/tools/dep_lint.py`, and how to organise packages, nodes and parameters is in the `ros2-structure` skill.
+`.claude/tools/dep_lint.py`, and how to organise packages, nodes and parameters is in `docs/structure`.
 
 ## Layering
 

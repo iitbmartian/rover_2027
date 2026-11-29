@@ -1,0 +1,9 @@
+# How the code is organised
+
+Read these before writing a package, node, launch file or config file.
+
+| Question | Read |
+|---|---|
+| Which group, package, folder or file? | [layout.md](layout.md) |
+| One node or several, topic or service or action, names, QoS, frames, launch? | [nodes.md](nodes.md) |
+| Where does a value live, how is it declared, checked and overridden? | [parameters.md](parameters.md) |

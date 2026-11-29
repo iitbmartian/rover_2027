@@ -29,6 +29,11 @@ def main():
     for f in bad:
         print("check_file_size: over 2 MB and not in LFS:", f)
     print(f"check_file_size: {len(bad)} files over the limit")
+    if bad:
+        print(
+            "fix: track the file type with git lfs track, then add the file again. "
+            "Rosbags are not committed"
+        )
     return 1 if bad else 0
 
 

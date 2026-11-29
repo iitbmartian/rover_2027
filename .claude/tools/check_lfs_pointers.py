@@ -20,6 +20,8 @@ def main():
     for f in bad:
         print("check_lfs_pointers: still a pointer file:", f)
     print(f"check_lfs_pointers: {len(bad)} pointer files")
+    if bad:
+        print("fix: git lfs install && git lfs pull")
     return 1 if bad else 0
 
 

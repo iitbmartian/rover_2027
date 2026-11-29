@@ -40,6 +40,11 @@ def main():
     for e in errors:
         print("contract_check:", e)
     print(f"contract_check: {len(files)} files, {len(errors)} errors")
+    if errors:
+        print(
+            "fix: edit the contract.yaml named above. Topics are relative names. "
+            "See docs/structure/nodes.md"
+        )
     return 1 if errors else 0
 
 

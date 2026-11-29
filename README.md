@@ -1,9 +1,48 @@
 # rover_2027
 
 ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
-operator interfaces.
+operator interfaces. It runs on the Jetson, the Intel NUC and development laptops.
 
-Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC and development laptops.
+## Start here
+
+You need Ubuntu 24.04 with [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation.html) and `git`.
+
+```bash
+git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
+./rover setup      # installs what the repo needs, asks for sudo
+./rover build
+./rover sim        # the rover in Gazebo
+```
+
+## Every day
+
+| Command | Does |
+|---|---|
+| `./rover build [package]` | build all, or one package and what it needs |
+| `./rover test [package]` | run all tests, or one package's |
+| `./rover check` | the style and repository checks CI runs |
+| `./rover new <group> <name>` | create a package with its tests |
+| `./rover sim [world]` | start the simulator: `flat`, `ledge`, `bars`, `marsyard` |
+
+`./rover` sources ROS itself. Add `--dry-run` to see the commands it runs.
+
+## Where things are
+
+```
+src/
+  interfaces/   rover_msgs, rover_frames, rover_dashboard
+  autonomy/     navigation, SLAM, estimation, perception
+  simulation/   robot description, Gazebo
+  hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
+  controls/     mobility, arm, bio
+  bringup/      rover_bringup, the launch files per machine
+  tests/        the tests, mirroring the groups above, plus rover_tests and rover_test_utils
+docs/           how the code is organised, how to port, port plans
+deps/           third-party sources for vcstool
+```
+
+Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other
+groups. Only `src/bringup` and `src/tests` reach across groups.
 
 ## Packages
 
@@ -21,44 +60,10 @@ Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic. Runs on the Jetson, the Intel NUC an
 | `rover_bringup` | bringup | planned |
 | [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |
 
-Planned packages are folders with a short README and a `COLCON_IGNORE`. Remove the `COLCON_IGNORE` when the
-package is added.
+Planned packages are folders with a short README and a `COLCON_IGNORE`.
 
-## Layout
+## More
 
-```
-src/
-  interfaces/   rover_msgs, rover_frames, rover_dashboard
-  autonomy/     navigation, SLAM, estimation, perception
-  simulation/   robot description, Gazebo
-  hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
-  controls/     mobility, arm, bio
-  tests/        the tests, mirroring the groups above, plus rover_tests (runner, simulator checks)
-                and rover_test_utils (helpers)
-  bringup/      rover_bringup, the launch files per machine
-deps/           third-party sources for vcstool
-docker/         CI and development image
-.claude/        repository tools and skills
-```
-
-Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other groups.
-Only `src/bringup` and `src/tests` reach across groups.
-
-## Build and test
-
-```bash
-sudo apt install git-lfs python3-vcstool python3-colcon-common-extensions python3-rosdep
-git lfs install
-git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
-vcs import src/third_party < deps/third_party.repos
-rosdep install --from-paths src --ignore-src -r -y
-colcon build --symlink-install
-source install/setup.bash
-colcon test && colcon test-result --verbose
-```
-
-Install `pre-commit` and run `pre-commit install` once. CI runs the same checks on every pull request.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md). To bring in existing code, see [docs/porting](docs/porting/README.md).
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to make a change
+- [docs/structure](docs/structure/README.md): where code goes
+- [docs/porting](docs/porting/README.md): bringing in existing code

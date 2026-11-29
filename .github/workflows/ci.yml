@@ -35,11 +35,7 @@ jobs:
         with:
           lfs: true
       - run: pip install pyyaml
-      - run: python3 .claude/tools/dep_lint.py
-      - run: python3 .claude/tools/contract_check.py
-      - run: python3 .claude/tools/test_check.py
-      - run: python3 .claude/tools/check_lfs_pointers.py
-      - run: python3 .claude/tools/check_file_size.py
+      - run: ./rover check --rules
 
   # Layers 3 and 4: build once, then run each test layer in order. A failed layer stops the rest.
   # A pull request builds and tests the packages it touches and the packages that depend on them.
@@ -51,15 +47,16 @@ jobs:
     timeout-minutes: 45
     container: ros:jazzy-ros-base
     steps:
-      - name: Install tools
+      - name: Tools the checkout needs
         run: |
           apt-get update
-          apt-get install -y git git-lfs python3-vcstool python3-colcon-common-extensions \
-            python3-rosdep python3-pytest python3-pytest-cov python3-yaml
+          apt-get install -y git git-lfs
       - uses: actions/checkout@v7
         with:
           lfs: true
           fetch-depth: 0
+      - name: Setup
+        run: ./rover setup --ci
       - name: Work out what changed
         id: scope
         run: |
@@ -70,54 +67,28 @@ jobs:
             packages=$(python3 .claude/tools/affected.py "origin/${{ github.base_ref }}")
           fi
           echo "changed packages: ${packages:-none}"
-          if [ "$packages" = all ] || [ -z "$packages" ]; then
-            echo "args=" >> "$GITHUB_OUTPUT"
-            echo "selection=" >> "$GITHUB_OUTPUT"
-          else
+          if [ "$packages" != all ] && [ -n "$packages" ]; then
             dependents=$(colcon list --names-only --packages-above $packages | tr '\n' ' ')
-            echo "args=--packages $dependents" >> "$GITHUB_OUTPUT"
+            echo "names=$dependents" >> "$GITHUB_OUTPUT"
             echo "selection=--packages-select $dependents" >> "$GITHUB_OUTPUT"
             echo "build=--packages-above-and-dependencies $packages" >> "$GITHUB_OUTPUT"
           fi
           echo "packages=${packages}" >> "$GITHUB_OUTPUT"
-      - name: Import external sources
-        run: |
-          mkdir -p src/third_party
-          for f in deps/*.repos; do vcs import src/third_party < "$f"; done
-      - name: rosdep
-        run: |
-          rosdep update || true
-          rosdep install --from-paths src --ignore-src -r -y --rosdistro jazzy
       - name: Build
         if: steps.scope.outputs.packages != ''
-        run: |
-          . /opt/ros/jazzy/setup.sh
-          colcon build --symlink-install --event-handlers console_cohesion+ ${{ steps.scope.outputs.build }}
+        run: ./rover build -- --event-handlers console_cohesion+ ${{ steps.scope.outputs.build }}
       - name: Layer 3, unit tests
         if: steps.scope.outputs.packages != ''
-        run: |
-          . /opt/ros/jazzy/setup.sh
-          . install/setup.sh
-          python3 .claude/tools/run_layer.py unit ${{ steps.scope.outputs.args }} --cov
+        run: ./rover test --layer unit --cov ${{ steps.scope.outputs.names }}
       - name: Layer 4, ROS tests (nodes, contracts, parameter files)
         if: steps.scope.outputs.packages != ''
-        run: |
-          . /opt/ros/jazzy/setup.sh
-          . install/setup.sh
-          python3 .claude/tools/run_layer.py ros ${{ steps.scope.outputs.args }} --cov
+        run: ./rover test --layer ros --cov ${{ steps.scope.outputs.names }}
       - name: Layer 4, launch tests (real processes)
         if: steps.scope.outputs.packages != ''
-        run: |
-          . /opt/ros/jazzy/setup.sh
-          . install/setup.sh
-          python3 .claude/tools/run_layer.py rostest ${{ steps.scope.outputs.args }}
+        run: ./rover test --layer rostest ${{ steps.scope.outputs.names }}
       - name: colcon test, the way developers run it
         if: steps.scope.outputs.packages != ''
-        run: |
-          . /opt/ros/jazzy/setup.sh
-          . install/setup.sh
-          colcon test ${{ steps.scope.outputs.selection }} --event-handlers console_direct+
-          colcon test-result --verbose
+        run: ./rover test -- ${{ steps.scope.outputs.selection }} --event-handlers console_direct+
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v7

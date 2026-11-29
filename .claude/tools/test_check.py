@@ -119,6 +119,11 @@ def main():
                 errors.append(f"test_check: src/tests/{where} has no package src/{where}")
     print("\n".join(errors))
     print(f"test_check: checked {checked} packages, {len(errors)} problems")
+    if errors:
+        print(
+            "fix: add what is named above in src/tests/<group>/<package>/. "
+            "See src/tests/rover_tests/README.md"
+        )
     return 1 if errors else 0
 
 

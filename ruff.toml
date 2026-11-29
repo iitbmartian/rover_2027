@@ -1,5 +1,6 @@
 line-length = 100
 target-version = "py312"
+include = ["*.py", "rover"]
 extend-exclude = ["src/third_party", ".claude/skills"]
 
 [lint]

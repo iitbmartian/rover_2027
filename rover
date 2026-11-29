@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""One entry point for working on this repository.
+
+  ./rover setup                     install everything the repo needs (asks for sudo)
+  ./rover build [package ...]       build all, or the packages and what they need
+  ./rover test [package ...]        test all, or the named packages
+  ./rover test --layer sim          one layer: unit, ros, rostest or sim
+  ./rover check                     style and repository rules, what CI checks
+  ./rover new <group> <name>        create a package with its tests
+  ./rover sim [world] [--headless]  start the simulator
+
+ROS does not need to be sourced first. Add --dry-run to see the commands without running them.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent
+DISTRO = "jazzy"
+ROS_HELP = f"install ROS 2 {DISTRO} first: https://docs.ros.org/en/{DISTRO}/Installation.html"
+ROS_SETUP = Path(f"/opt/ros/{DISTRO}/setup.bash")
+TOOLS = REPO / ".claude" / "tools"
+RULES = ["dep_lint", "contract_check", "test_check", "check_lfs_pointers", "check_file_size"]
+APT = [
+    "git-lfs",
+    "python3-vcstool",
+    "python3-colcon-common-extensions",
+    "python3-rosdep",
+    "python3-pytest",
+    "python3-pytest-cov",
+    "python3-yaml",
+]
+DRY_RUN = False
+
+
+def run(command, stdin=None, check=True):
+    shown = " ".join(str(c) for c in command) + (f" < {stdin}" if stdin else "")
+    print(f"$ {shown}", flush=True)
+    if DRY_RUN:
+        return 0
+    source = open(REPO / stdin) if stdin else None
+    try:
+        code = subprocess.run(command, cwd=REPO, stdin=source).returncode
+    finally:
+        if source:
+            source.close()
+    if check and code != 0:
+        sys.exit(code)
+    return code
+
+
+def ros(command, check=True):
+    """Run a command with ROS and, when built, this workspace sourced."""
+    if not ROS_SETUP.exists() and not DRY_RUN:
+        sys.exit(ROS_HELP)
+    sourced = f"source {ROS_SETUP}; [ -f install/setup.bash ] && source install/setup.bash"
+    script = f'{sourced}; exec "$@"'
+    print(f"$ {' '.join(str(c) for c in command)}", flush=True)
+    if DRY_RUN:
+        return 0
+    code = subprocess.run(["bash", "-c", script, "rover", *map(str, command)], cwd=REPO).returncode
+    if check and code != 0:
+        sys.exit(code)
+    return code
+
+
+def sudo(command):
+    return run(command if os.geteuid() == 0 else ["sudo", *command])
+
+
+def setup(a):
+    if not ROS_SETUP.exists() and not DRY_RUN:
+        sys.exit(ROS_HELP)
+    sudo(["apt-get", "update"])
+    sudo(["apt-get", "install", "-y", *APT, *([] if a.ci else ["pipx"])])
+    if not Path("/etc/ros/rosdep/sources.list.d/20-default.list").exists():
+        sudo(["rosdep", "init"])
+    run(["rosdep", "update"], check=False)
+    if not a.ci:
+        run(["git", "lfs", "install"])
+        run(["git", "lfs", "pull"])
+    if not DRY_RUN:
+        (REPO / "src" / "third_party").mkdir(exist_ok=True)
+    for repos in sorted((REPO / "deps").glob("*.repos")):
+        run(["vcs", "import", "src/third_party"], stdin=repos.relative_to(REPO))
+    options = ["--from-paths", "src", "--ignore-src", "-r", "-y", "--rosdistro", DISTRO]
+    ros(["rosdep", "install", *options])
+    if not a.ci:
+        run(["pipx", "install", "pre-commit"], check=False)
+        run([pre_commit() or "pre-commit", "install"])
+        print("\nReady. Next: ./rover build && ./rover sim")
+
+
+def build(a):
+    command = ["colcon", "build", "--symlink-install"]
+    if a.packages:
+        # a package's tests are run by rover_tests, so that is built with it
+        command += ["--packages-up-to", *a.packages, "rover_tests"]
+    ros([*command, *a.colcon])
+
+
+def test(a):
+    run_layer = ["python3", TOOLS / "run_layer.py"]
+    select = ["--packages", *a.packages] if a.packages else []
+    select += ["--cov"] if a.cov else []
+    if a.layer:
+        ros([*run_layer, a.layer, *select])
+    elif a.packages:
+        layers = ("unit", "ros", "rostest")
+        failed = [ros([*run_layer, layer, *select], check=False) for layer in layers]
+        sys.exit(1 if any(failed) else 0)
+    else:
+        default = ["--packages-select", "rover_tests", "rover_test_utils"]
+        chosen = [] if "--packages-select" in a.colcon else default
+        ros(["colcon", "test", *chosen, *a.colcon])
+        ros(["colcon", "test-result", "--verbose"])
+
+
+def pre_commit():
+    local = Path.home() / ".local" / "bin" / "pre-commit"
+    return shutil.which("pre-commit") or (str(local) if local.exists() else None)
+
+
+def check(a):
+    failed = []
+    if not a.rules:
+        tool = pre_commit()
+        if tool is None and not DRY_RUN:
+            failed.append("pre-commit is not installed, run ./rover setup")
+        elif run([tool or "pre-commit", "run", "--all-files"], check=False):
+            failed.append("pre-commit: it fixes most files itself, add them and run this again")
+    for rule in RULES:
+        if run(["python3", TOOLS / f"{rule}.py"], check=False):
+            failed.append(rule)
+    for item in failed:
+        print(f"failed: {item}")
+    sys.exit(1 if failed else 0)
+
+
+def new(a):
+    run(["python3", TOOLS / "new_package.py", *a.rest])
+
+
+def sim(a):
+    if not (REPO / "install" / "setup.bash").exists() and not DRY_RUN:
+        sys.exit("build first: ./rover build")
+    world = a.world if a.world.endswith(".sdf") else f"{a.world}.sdf"
+    gui = "false" if a.headless else "true"
+    ros(["ros2", "launch", "rover_tests", "sim.launch.py", f"world:={world}", f"gui:={gui}"])
+
+
+def parse(argv):
+    ap = argparse.ArgumentParser(
+        prog="./rover", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--dry-run", action="store_true", help="print the commands only")
+    commands = ap.add_subparsers(dest="command", required=True)
+
+    def command(name, handler, text):
+        sub = commands.add_parser(name, help=text)
+        sub.set_defaults(handler=handler)
+        return sub
+
+    s = command("setup", setup, "install what the repo needs")
+    s.add_argument("--ci", action="store_true", help="for the CI container: no git hooks")
+    command("build", build, "build").add_argument("packages", nargs="*")
+    t = command("test", test, "run tests")
+    t.add_argument("packages", nargs="*")
+    t.add_argument("--layer", choices=["unit", "ros", "rostest", "sim"])
+    t.add_argument("--cov", action="store_true", help="with a layer or packages: report coverage")
+    c = command("check", check, "style and repository rules")
+    c.add_argument("--rules", action="store_true", help="repository rules only")
+    command("new", new, "create a package").add_argument("rest", nargs=argparse.REMAINDER)
+    m = command("sim", sim, "start the simulator")
+    m.add_argument("world", nargs="?", default="flat")
+    m.add_argument("--headless", action="store_true")
+
+    # everything after -- goes to colcon
+    split = argv.index("--") if "--" in argv else len(argv)
+    args = ap.parse_args(argv[:split])
+    args.colcon = argv[split + 1 :]
+    return args
+
+
+def main():
+    global DRY_RUN
+    args = parse(sys.argv[1:])
+    DRY_RUN = args.dry_run
+    args.handler(args)
+
+
+if __name__ == "__main__":
+    main()
