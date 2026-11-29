@@ -60,4 +60,4 @@ Install `pre-commit` and run `pre-commit install` once. CI runs the same checks 
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). To bring in existing code, see [docs/porting](docs/porting/README.md).

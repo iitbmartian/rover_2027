@@ -42,6 +42,11 @@ colcon test --packages-select <package> && colcon test-result --verbose
 Changes to `src/interfaces/`, `docker/`, `deps/`, `.github/` and these root files affect everyone. Say so in the pull
 request description.
 
+## Porting a package
+
+Existing code comes in through an analysis, a plan that is approved before any code is written, then the
+implementation. See [docs/porting](docs/porting/README.md).
+
 ## Adding a package
 
 ```bash

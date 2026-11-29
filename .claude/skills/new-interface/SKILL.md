@@ -50,9 +50,10 @@ a careless change breaks everything at once. This skill keeps the set small, con
 3. **Propose the target set** in `porting/interfaces/message_map.md`: a table of old name, new name,
    change (kept, renamed, merged, split, dropped, newly defined), field differences, and the code that
    must be updated. Add the drafted `.msg` text for every new file. Mark each row `clear` (identical
-   meaning, only renamed or commented) or `ask` (anything that alters meaning, merges different
-   messages, drops a field in use, or defines a missing message by guessing). Put the `ask` rows to the maintainer
-   with a recommendation and the alternative.
+   meaning, only renamed or commented) or `question` (anything that alters meaning, merges different
+   messages, drops a field in use, or defines a missing message by guessing). Every row goes to the
+   person for approval (during a port, in the plan), each question with a recommendation and the
+   alternative.
 4. **After approval, create the files.** If `rover_msgs` does not exist yet:
    `python3 .claude/tools/new_package.py interfaces rover_msgs --type interface --desc "..."` and delete
    `msg/Example.msg` once a real message exists. Otherwise just add files, the CMake file picks them up
@@ -67,12 +68,12 @@ a careless change breaks everything at once. This skill keeps the set small, con
 7. **Update the users.** Packages being ported use the new names. Update the `contract.yaml` next to the package
    types. Record in the map which package has been updated.
 8. **Commit locally** with a subject like `Add <Names> to rover_msgs`, a few lines on why, and the note
-   that `src/interfaces/` changed. Report back with the table of `ask` rows still open.
+   that `src/interfaces/` changed. Report back with the table of `question` rows still open.
 
 ## Judgement calls
 
 - If old code imports a message that no file defines, do not guess its fields from one use. Find all uses,
-  infer the fields they need, propose them, and mark it `ask`.
+  infer the fields they need, propose them, and mark it `question`.
 - Fewer, well-named messages beat many near-copies, but only merge when the meaning is truly the same.
 - Think about the consumer. If the same two fields always travel together, make them one message. If
   readers need to ignore half of it, split it.

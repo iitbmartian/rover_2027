@@ -74,7 +74,7 @@ Tested: <source commit or monorepo commit>, date, how (commands)
 Severity: **critical** moves the robot wrongly or cannot be stopped (for example NaN becomes full
 throttle, no stop when input dies), **high** crashes or deadlocks a node, **medium** wrong output in a
 reachable case, **low** unlikely or cosmetic. The `handling` column uses the same rule as the review:
-`auto` for a clear fix, `ask` when the intended behavior or a default would change.
+`fix` for one obvious correction, `question` when the intended behavior or a default would change.
 
 ## Judgement calls
 

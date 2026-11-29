@@ -31,18 +31,17 @@ a ranked list that the port step can act on. The rules and the ROS-specific chec
    - **where**, as `path:line`
    - **what is wrong**, in one or two plain sentences, with the evidence
    - **fix**, concretely
-   - **handling**: `auto` (a clear fix the port step applies without asking) or `ask` (a design change)
-4. Apply the handling rule. the maintainer's instruction is: fix the clear things, ask only on design changes.
-   - `auto`: formatting, dead code, unused imports and dependencies, hardcoded device or frame names
-     moved to parameters with the same default, junk files, duplicated constants, missing tests that
-     only need characterization, a bug whose correct behavior is unambiguous.
-   - `ask`: moving or splitting a package, creating, renaming or changing a message or topic, changing
-     what a controller computes, a different algorithm or library, changing a default that alters
-     vehicle behavior, or a bug where the intended behavior is unclear.
+   - **handling**: `fix` (one obvious correction) or `question` (needs a decision)
+4. Set the handling. It is a recommendation for the plan, nothing is applied here and every change needs the
+   person's approval (`port-plan`).
+   - `fix`: formatting, dead code, unused imports and dependencies, hardcoded device or frame names, and bugs
+     with one correct behavior.
+   - `question`: moving or splitting a package, creating, renaming or changing a message or topic, changing
+     what the code computes or a default that alters vehicle behavior, anything with more than one answer.
 5. **Write the report**: a short summary (what the package is like, the three issues that matter most),
-   the findings table sorted by severity, then a list of `ask` items, each with a recommended answer and
+   the findings table sorted by severity, then a list of `question` items, each with a recommended answer and
    the alternative. Add a section "What is good here" with one or two lines, so the port keeps it.
-6. **Report back** in a few lines: counts by severity, the `ask` questions, where the report is.
+6. **Report back** in a few lines: counts by severity, the questions, where the report is.
 
 ## Judgement calls
 
@@ -51,6 +50,6 @@ a ranked list that the port step can act on. The rules and the ROS-specific chec
 - Do not demand an abstraction for its own sake. Recommend an interface only when there are two
   implementations, or a test needs a fake. Over-abstraction is also a defect.
 - Be honest about uncertainty. If you cannot tell whether behavior is a bug without hardware or a
-  simulation run, mark it `ask` and say what test would settle it.
+  simulation run, mark it `question` and say what test would settle it.
 - Simulation-only code (worlds, test harnesses, measurement tools) is judged less strictly than code
   that will run on the rover, but it still must not be depended on by rover code.

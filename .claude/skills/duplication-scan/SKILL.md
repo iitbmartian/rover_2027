@@ -39,10 +39,10 @@ decision for each copy. The scan finds leads. You decide what is real by reading
 | Copy with changed values | same structure, different constants | one implementation, constants into parameters |
 | Looks alike only | similar shape, different purpose | keep, write one line on why |
 
-5. **Decide or ask.** The project rule is: fix clear things, ask only on design changes.
+5. **Recommend or ask.** Nothing is decided here, every extraction goes into the plan (`port-plan`).
    - *Clear, so recommend as decided:* exact copies, junk, repeated constants, copy with only values
      changed.
-   - *Ask the maintainer:* diverged copies whose behavior differs (name what differs, and which side you would
+   - *Question for the plan:* diverged copies whose behavior differs (name what differs, and which side you would
      keep and why), anything that would change a package boundary, a message or a topic, and any case
      where choosing wrongly would change how the rover moves.
    Never pick a winner silently between two copies that behave differently. Show the behavioral

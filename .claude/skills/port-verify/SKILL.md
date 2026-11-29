@@ -47,14 +47,13 @@ result says what was run and what it returned, and anything not run is said to b
    - secrets and device-specific values: passwords, SSIDs, IP addresses, home paths, `/dev/` names that
      are not parameters
    - junk: `.pyc`, build output, logs, files over 2 MB not in LFS
-6. **Requirements still open.** List every `ask` item from the review and bug reports that is not
-   resolved, and every behavior that can only be checked on the real rover or with real sensors. This is
+6. **Requirements still open.** List every plan item not done (`docs/porting/<package>.md`), and every behavior that can only be checked on the real rover or with real sensors. This is
    the "untested on hardware" list, and it goes in the package README too.
 7. **Write `verify.md`:** package, monorepo commit, source commit, date, each check with the command and
    its result, the golden comparison summary, the launch and simulation results, leak check results, open
    items, untested on hardware. Facts and numbers only, from what you ran.
-8. **Record.** Set the package row in the root README to `done` (or leave it `in progress` if any `ask`
-   remains), then commit locally with a subject like `Mark <package> as ported`. If the port commit is not
+8. **Record.** Set the package row in the root README to `done` (or leave it `in progress` if a plan item
+   is open), then commit locally with a subject like `Mark <package> as ported`. If the port commit is not
    made yet, include the status change in it.
 9. **Report back** in a few lines: pass or fail, anything not run and why, open items, and the commit
    hashes waiting for a push.

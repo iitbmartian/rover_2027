@@ -5,8 +5,8 @@ description: Fix confirmed bugs in rover_2027 code, each with a regression test,
 
 # bug-fix
 
-Turn confirmed bugs into fixed code with a test that would catch the bug coming back. The rule from
-the maintainer: fix the clear things, ask only on design changes.
+Turn confirmed bugs into fixed code with a test that would catch the bug coming back. The person
+asking for the fix has approved clear fixes. During a port, only what the approved plan lists is fixed.
 
 ## Ground rules
 
@@ -25,7 +25,7 @@ the maintainer: fix the clear things, ask only on design changes.
 ## Steps, per bug
 
 1. **Read the entry** in `bugs.md`: the failing test, the cause, the proposed fix, the handling.
-2. **Handling check.** If it says `ask`, or you now doubt the intended behavior, stop and put the
+2. **Handling check.** If it says `question`, or you now doubt the intended behavior, stop and put the
    question to the maintainer with a recommended answer and the alternative. Examples that need asking: changing
    a default that alters how the rover drives, choosing between stopping and holding the last command,
    changing a message, topic or package boundary.
@@ -61,5 +61,5 @@ the maintainer: fix the clear things, ask only on design changes.
   test was wrong, and say why.
 - If a fix cannot be verified without hardware, make it anyway when it is clearly safe, mark it
   "unverified on hardware" in `bugs.md`, and keep it on the list for the real rover tests.
-- Keep going through the list. Stop only for an `ask` item, a failing check you cannot resolve after
+- Keep going through the list. Stop only for a `question` item, a failing check you cannot resolve after
   genuinely different approaches, or a push.
