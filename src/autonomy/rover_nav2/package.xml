@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_nav2</name>
+  <version>0.1.0</version>
+  <description>Nav2 settings, behavior trees and launch file.</description>
+  <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
+  <license>TODO</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <!-- The metapackage brings every server and plugin named in config/. nav2_bringup is left out
+       on purpose: it depends on Gazebo, RViz and slam_toolbox. -->
+  <exec_depend>navigation2</exec_depend>
+  <exec_depend>nav2_common</exec_depend>
+  <exec_depend>nav2_lifecycle_manager</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <test_depend>lifecycle_msgs</test_depend>
+  <test_depend>rover_description</test_depend>
+  <test_depend>rover_kinematics</test_depend>
+  <test_depend>rover_ros_utils</test_depend>
+  <test_depend>rtabmap_util</test_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
