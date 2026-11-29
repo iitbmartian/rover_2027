@@ -5,8 +5,7 @@ The rover in Gazebo: worlds, bridge and controller settings, and the nodes that 
 | Node | Does |
 |---|---|
 | `rover_kinematics_node.py` | `cmd_vel` and steering mode to steering angles and wheel speeds |
-| `rocker_coupling_node.py` | holds the rockers with joint torques (`suspension:=torque`, the default) |
-| `rocker_hold_node.py` | holds the front left rocker (`suspension:=mimic`) |
+| `rocker_coupling_node.py` | holds the rockers with joint torques |
 | `control_node.py` | per joint PID in `explicit_pid` mode |
 
 The driving maths is in `rover_kinematics`, the control laws in `suspension.py`, `pid.py` and

@@ -3,7 +3,6 @@
 
 rover_kinematics:
   ros__parameters:
-    use_sim_time: true
     max_speed: 1.0             # m/s
     min_turn_radius: 0.8       # m, tightest Ackermann arc measured from the rover centre
     max_steer_angle: 1.5708    # rad, leave at a quarter turn so spot mode can reach it
@@ -34,7 +33,6 @@ rover_kinematics:
 
 explicit_pid_control:
   ros__parameters:
-    use_sim_time: true
     # Retuned 2026-10-12 from headless Gazebo runs (doc/VERIFICATION.md, "Explicit_PID
     # stability"). The earlier values (steer kp=1/kd=3, wheel kp=0.4/ki=0.4, plus sync
     # and chassis-yaw terms) were tuned while rocker_coupling was in a sustained
@@ -77,7 +75,6 @@ explicit_pid_control:
 
 rocker_coupling:
   ros__parameters:
-    use_sim_time: true
     stiffness: 8000.0          # N m per rad of constraint residual
     damping: 50.0              # N m per rad/s. Was 250: with the steer/drive joints
                                # torque-driven (explicit_pid) 250 broke into a
@@ -106,52 +103,3 @@ rocker_coupling:
                                # made both the jitter and the residual worse, not
                                # better -- leave at 0 unless re-measured yourself,
                                # see doc/VERIFICATION.md
-
-# suspension:=mimic only (Bullet-Featherstone) -- rocker_hold_node.py, holding only
-# FLS_joint now that BLS/BRS/FRS are held by <mimic> tags instead. Gains are carried
-# over from rocker_coupling's own four-joint tuning above as a starting point only:
-# live-measured to hold FLS bounded rather than drifting to its hard stop, but with
-# real jitter (roughly +/-5 deg around the captured rest pose) that this single-joint
-# case has not yet been retuned for. See doc/VERIFICATION.md.
-rocker_hold:
-  ros__parameters:
-    use_sim_time: true
-    stiffness: 8000.0          # N m per rad of residual
-    damping: 1000.0            # N m per rad/s
-    max_torque: 8000.0         # N m. Raised again from an earlier fix's 2000: at
-                               # 2000, idle on a fresh launch could still saturate
-                               # solid and chatter -- measured live, FLS oscillating
-                               # 13 to 24 deg, commands pinned at -2000 repeatedly,
-                               # not converging. 8000 removes that saturating
-                               # chatter (converges to a stable point instead), but
-                               # does NOT fix the deeper problem -- see
-                               # rocker_hold_node.py's module docstring: under real
-                               # driving loads (a spot turn, measured), FLS/FRS still
-                               # reach their hard limits regardless of this value,
-                               # because <mimic>'s rigid constraint enforcement
-                               # itself, not insufficient torque, is what's forcing
-                               # the large excursion. Known unresolved limitation.
-    update_rate: 400.0         # Hz
-    capture_rest: true         # same rationale as rocker_coupling's own: hold
-                               # against wherever FLS actually settles, not a
-                               # CAD-nominal pose it may never rest at
-    rest_capture_delay: 2.5    # s of settling before that reference is taken
-    max_torque_rate: 1000000.0 # N m/s, effectively unlimited; not yet re-measured
-                               # for this single-joint case the way rocker_coupling's
-                               # own value above was
-    velocity_filter_tau: 0.0   # s, 0 disables the one-pole low-pass on the D term's
-                               # velocity; not yet re-measured for this single-joint
-                               # case either
-    pre_capture_hold: true     # apply the same stiffness+damping PD as the
-                               # post-capture hold, targeting 0.0, while waiting out
-                               # rest_capture_delay, instead of leaving FLS_joint
-                               # fully free. Needed here and not on
-                               # rocker_coupling_node's own four independent rockers:
-                               # this joint reflects all four rockers' inertia through
-                               # the mimic constraint from the first physics step, and
-                               # measured live, it never actually settles left free or
-                               # damping-only -- it crawls steadily (confirmed for a
-                               # full 40 s) toward its hard limit instead. Safe to
-                               # anchor at 0.0 because suspension:=torque's own
-                               # measured rest position on this rover is -0.0007 deg.
-                               # See rocker_hold_node.py.

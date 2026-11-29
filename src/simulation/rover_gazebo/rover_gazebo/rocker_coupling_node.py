@@ -1,4 +1,4 @@
-"""Hold the rocker suspension with joint torques (suspension:=torque), law in suspension.py."""
+"""Hold the rocker suspension with joint torques, by the law in suspension.py."""
 
 import math
 

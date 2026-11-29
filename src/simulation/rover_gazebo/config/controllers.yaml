@@ -17,8 +17,7 @@ controller_manager:
 
     # Gives the rockers effort commands; rocker_coupling_node drives them to hold
     # the suspension's closed-loop constraints, since Gazebo has no solver-level
-    # way to enforce them itself. suspension:=mimic (Bullet-Featherstone only) uses
-    # config/controllers_mimic.yaml instead -- see rover.urdf.xacro.
+    # way to enforce them itself.
     rocker_coupling_controller:
       type: effort_controllers/JointGroupEffortController
 

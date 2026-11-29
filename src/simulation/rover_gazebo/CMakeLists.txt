@@ -8,7 +8,6 @@ ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/rover_kinematics_node.py
   scripts/rocker_coupling_node.py
-  scripts/rocker_hold_node.py
   scripts/control_node.py
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config worlds models docs DESTINATION share/${PROJECT_NAME})

@@ -4,7 +4,9 @@ Run with: python3 .claude/tools/run_layer.py sim
 """
 
 import os
+import re
 import signal
+import subprocess
 
 import pytest
 from controller_manager_msgs.srv import ListControllers
@@ -96,3 +98,26 @@ def test_the_rover_spawns_and_drives_forward(probe):
     assert moved > 1.5, f"moved {moved:.2f} m"
     for joint in WHEEL_JOINTS:
         assert abs(velocity[joint]) == pytest.approx(0.5 / WHEEL_RADIUS, rel=0.1), joint
+
+
+# failed checks the old implementation had in each world, the port must be no worse
+PASS_MARK = {("flat.sdf", "flat"): 7, ("ledge.sdf", "obstacle"): 0, ("bars.sdf", "obstacle"): 3}
+
+
+@pytest.mark.limit(900)
+@pytest.mark.parametrize("world,suite", PASS_MARK)
+def test_the_stability_suite_is_no_worse_than_the_old_implementation(probe, world, suite):
+    sim = start_sim(world)
+    try:
+        wait_until_ready(probe, sim)
+        result = subprocess.run(
+            ["ros2", "run", "rover_tests", "stability_test.py", "--suite", suite],
+            capture_output=True,
+            text=True,
+            timeout=780,
+        )
+    finally:
+        stop_sim(sim)
+    summary = re.findall(r"^(\d+) failed check", result.stdout, re.M)
+    assert summary, result.stdout[-3000:] + result.stderr[-2000:]
+    assert int(summary[-1]) <= PASS_MARK[(world, suite)], result.stdout[-4000:]

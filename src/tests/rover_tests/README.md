@@ -5,6 +5,15 @@ Builds and runs the tests of every package.
 `src/tests` mirrors `src`: the tests of `src/<group>/<package>` are in `src/tests/<group>/<package>`. The helpers
 the tests share are in `../rover_test_utils`.
 
+It also holds the simulator checks: `rover_tests/stability_test.py` drives the rover through every steering
+mode and checks shaking, tracking, motion and the suspension, and `rover_tests/measure_rover.py` measures one
+manoeuvre. Measurements and their history are in `docs/rover_gazebo_verification.md`.
+
+```bash
+ros2 run rover_tests stability_test.py --suite flat      # against a running simulator
+ros2 run rover_tests run_stability_suite.sh              # starts one per world and runs the suite
+```
+
 ## Run
 
 ```bash

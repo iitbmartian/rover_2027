@@ -6,7 +6,6 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_gazebo.control_node import ExplicitPidControlNode
 from rover_gazebo.rocker_coupling_node import RockerCouplingNode
-from rover_gazebo.rocker_hold_node import RockerHold
 from rover_gazebo.rover_kinematics_node import RoverKinematicsNode
 from rover_ros_utils.qos import LATCHED
 from rover_test_utils import (
@@ -21,13 +20,12 @@ from std_msgs.msg import String
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_gazebo"))
-NODES = [RoverKinematicsNode, ExplicitPidControlNode, RockerCouplingNode, RockerHold]
+NODES = [RoverKinematicsNode, ExplicitPidControlNode, RockerCouplingNode]
 
 
-@pytest.mark.parametrize("holder", [RockerCouplingNode, RockerHold])
-def test_the_nodes_match_the_contract(ros, holder):
+def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [RoverKinematicsNode(), ExplicitPidControlNode(), holder()]
+    nodes = [RoverKinematicsNode(), ExplicitPidControlNode(), RockerCouplingNode()]
     names = [n.get_name() for n in nodes]
     with ros.running(watcher, *nodes):
         # the joint state and odometry subscriptions exist only in explicit_pid mode

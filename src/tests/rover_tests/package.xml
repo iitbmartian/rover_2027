@@ -7,6 +7,17 @@
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>rover_ros_utils</exec_depend>
+  <exec_depend>rover_bringup</exec_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. new_package.py adds them. -->
   <test_depend>rover_bringup</test_depend>
   <test_depend>rover_description</test_depend>

@@ -13,16 +13,8 @@
   own steer_max_effort/wheel_max_effort parameters (config/rover_control.yaml) are
   the meaningful, software-side clamp and are set noticeably tighter than these.
 
-  The rockers depend on the suspension arg (rover.urdf.xacro). suspension:=torque
-  (default, every engine including DART): all four get an effort interface, and
-  rocker_coupling_node applies the suspension's closed-loop constraints through them
-  every cycle, since Gazebo has no solver-level way to enforce those constraints
-  itself. suspension:=mimic (Bullet-Featherstone only): BLS/BRS/FRS get no command
-  interface at all; they're held by real <mimic> joints instead
-  (rover_body.xacro), physics-solver-enforced, and only FLS_joint, the mechanism's
-  one genuinely free coordinate, keeps an effort interface, held by
-  rocker_hold_node.py's single-joint hold. See the rover_gazebo notes for why DART
-  can't take the mimic path at all.
+  All four rockers get an effort interface, and rocker_coupling_node applies the suspension's
+  closed loop constraints through them every cycle.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
 
@@ -90,26 +82,10 @@
         <state_interface name="effort"/>
       </joint>
     </xacro:macro>
-    <xacro:macro name="mimic_follower" params="name">
-      <joint name="${name}">
-        <state_interface name="position"/>
-        <state_interface name="velocity"/>
-        <state_interface name="effort"/>
-      </joint>
-    </xacro:macro>
-
-    <xacro:if value="${suspension == 'mimic'}">
-      <xacro:coupled_rocker name="FLS_joint"/>
-      <xacro:mimic_follower name="BLS_joint"/>
-      <xacro:mimic_follower name="BRS_joint"/>
-      <xacro:mimic_follower name="FRS_joint"/>
-    </xacro:if>
-    <xacro:unless value="${suspension == 'mimic'}">
-      <xacro:coupled_rocker name="FLS_joint"/>
-      <xacro:coupled_rocker name="BLS_joint"/>
-      <xacro:coupled_rocker name="BRS_joint"/>
-      <xacro:coupled_rocker name="FRS_joint"/>
-    </xacro:unless>
+    <xacro:coupled_rocker name="FLS_joint"/>
+    <xacro:coupled_rocker name="BLS_joint"/>
+    <xacro:coupled_rocker name="BRS_joint"/>
+    <xacro:coupled_rocker name="FRS_joint"/>
 
   </ros2_control>
 

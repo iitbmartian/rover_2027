@@ -14,7 +14,6 @@ pytestmark = pytest.mark.unit
 SHARE = Path(get_package_share_directory("rover_description"))
 VARIANTS = {
     "default": [],
-    "mimic": ["suspension:=mimic"],
     "no_ros2_control": ["ros2_control:=false"],
     "mesh_collision": ["mesh_collision:=true"],
 }

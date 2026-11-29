@@ -1,8 +1,6 @@
 """Start the rover in Gazebo with its controllers, nodes and, if asked, a keyboard teleop.
 
-    ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=false
-
-suspension:=mimic needs physics_engine:=gz-physics-bullet-featherstone-plugin as well.
+ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=false
 """
 
 import os
@@ -56,21 +54,6 @@ def generate_launch_description():
             "gz-physics-bullet-featherstone-plugin; "
             "empty keeps gz sim's own default (DART)",
         ),
-        DeclareLaunchArgument(
-            "suspension",
-            default_value="torque",
-            description="'torque' (default, every engine incl. "
-            "DART): rocker_coupling_node holds all "
-            "four rockers by constraint torque. "
-            "'mimic' (Bullet-Featherstone only, pair "
-            "with physics_engine:=gz-physics-bullet-"
-            "featherstone-plugin): BLS/BRS/FRS are "
-            "real <mimic> joints, rocker_hold_node "
-            "holds only FLS. DART silently ignores "
-            "<mimic> and leaves the suspension "
-            "uncontrolled -- do not use 'mimic' "
-            "without also setting physics_engine.",
-        ),
         DeclareLaunchArgument("mass_scale", default_value="1.0"),
         DeclareLaunchArgument("mesh_collision", default_value="false"),
         DeclareLaunchArgument("gui", default_value="true"),
@@ -88,23 +71,9 @@ def generate_launch_description():
         DeclareLaunchArgument("yaw", default_value="0.0"),
     ]
 
-    # suspension:=mimic needs controller_manager to load the fewer-joints
-    # rocker_coupling_controller block (config/controllers_mimic.yaml) instead of
-    # the four-joint default -- see rover_ros2_control.xacro. Resolved at runtime
-    # (PythonExpression), since LaunchConfiguration("suspension") isn't known yet
-    # while this launch description is only being built.
-    controllers_file = PythonExpression(
-        [
-            "'",
-            os.path.join(share, "config", "controllers_mimic.yaml"),
-            "' if '",
-            LaunchConfiguration("suspension"),
-            "' == 'mimic' else '",
-            os.path.join(share, "config", "controllers.yaml"),
-            "'",
-        ]
-    )
     control_params = os.path.join(share, "config", "rover_control.yaml")
+    controllers_file = os.path.join(share, "config", "controllers.yaml")
+    sim_time = {"use_sim_time": True}
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
 
     robot_description = ParameterValue(
@@ -118,8 +87,6 @@ def generate_launch_description():
                 LaunchConfiguration("mass_scale"),
                 " mesh_collision:=",
                 LaunchConfiguration("mesh_collision"),
-                " suspension:=",
-                LaunchConfiguration("suspension"),
                 " controllers_file:=",
                 controllers_file,
             ]
@@ -206,10 +173,6 @@ def generate_launch_description():
     jsb = spawner("joint_state_broadcaster")
     steer = spawner("steer_controller")
     wheel = spawner("wheel_controller")
-    # Same controller name either way; which joints it actually claims differs
-    # between config/controllers.yaml (all four rockers) and
-    # config/controllers_mimic.yaml (FLS only) -- see the controllers_file
-    # PythonExpression above.
     coupling_ctl = spawner("rocker_coupling_controller")
     # explicit_pid mode's (teleop key 5) controllers. Loaded and configured but left
     # inactive -- steer_controller/wheel_controller above are what's actually driving
@@ -224,25 +187,15 @@ def generate_launch_description():
         executable="rover_kinematics_node.py",
         name="rover_kinematics",
         output="screen",
-        parameters=[control_params],
+        parameters=[control_params, sim_time],
     )
 
-    # Exactly one of these two runs, chosen by suspension:= -- see the
-    # DeclareLaunchArgument above for what each does and why "mimic" needs
-    # physics_engine:=gz-physics-bullet-featherstone-plugin alongside it.
     coupling_node = Node(
         package=PKG,
         executable="rocker_coupling_node.py",
         name="rocker_coupling",
         output="screen",
-        parameters=[control_params],
-    )
-    hold_node = Node(
-        package=PKG,
-        executable="rocker_hold_node.py",
-        name="rocker_hold",
-        output="screen",
-        parameters=[control_params],
+        parameters=[control_params, sim_time],
     )
 
     # explicit_pid mode's independent per-joint PID, one loop per steer/drive joint.
@@ -254,7 +207,7 @@ def generate_launch_description():
         executable="control_node.py",
         name="explicit_pid_control",
         output="screen",
-        parameters=[control_params],
+        parameters=[control_params, sim_time],
     )
 
     # The params file carries the keyboard feel, including the explicit-mode sweep
@@ -287,7 +240,7 @@ def generate_launch_description():
     # Those actions only run once jsb exits, and when this file is included
     # from a scoped GroupAction the group's scope has been
     # popped by then: a LaunchConfiguration evaluated that late raises "launch
-    # configuration 'suspension' does not exist" and takes the launch down.
+    # configuration does not exist" and takes the launch down.
     def register_after_jsb(context):
         def arg(name):
             return LaunchConfiguration(name).perform(context).lower()
@@ -299,7 +252,7 @@ def generate_launch_description():
             steer_pid,
             wheel_pid,
             kinematics,
-            hold_node if arg("suspension") == "mimic" else coupling_node,
+            coupling_node,
             control_node,
         ]
         if arg("teleop") in ("true", "1"):
