@@ -10,7 +10,7 @@ did not change what it computes. This skill produces two things, with different 
 
 | Layer | What | Lives | Purpose |
 |---|---|---|---|
-| Permanent unit tests | 10 to 30 hand-checked cases per unit, self-contained | in the package's suite, `src/tests/rover_tests/<package>_tests/` | stay forever as the package's real tests |
+| Permanent unit tests | 10 to 30 hand-checked cases per unit, self-contained | in the package's suite, `src/tests/<group>/<package>/` | stay forever as the package's real tests |
 | One-off comparison | thousands of recorded outputs of the old code | `../porting/<package>/golden/`, local | prove old and new agree, then are done |
 
 ## Ground rules
@@ -46,7 +46,7 @@ did not change what it computes. This skill produces two things, with different 
    example a known wheel speed for a known stick position. Anything surprising is a question, or a bug
    for `bug-hunt`, not a fact to preserve.
 5. **Write the permanent tests** for the new package (draft in `porting/<package>/golden/` until the
-   package exists, then move them into its suite, `src/tests/rover_tests/<package>_tests/`). Use `pytest` and plain asserts, with fixed numbers
+   package exists, then move them into its suite, `src/tests/<group>/<package>/`). Use `pytest` and plain asserts, with fixed numbers
    and `pytest.approx` for floats. Cover: ordinary cases with hand-checked answers, the corners from
    step 2, one rollover or first-call case, and parameter changes. Test the logic directly, with no ROS
    import, so it runs anywhere.

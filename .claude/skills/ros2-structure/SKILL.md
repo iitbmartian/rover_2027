@@ -22,7 +22,7 @@ this says how to build it in the first place.
    goes through the `new-interface` skill.
 4. **Write the parameters**: names, units, defaults, limits and which file sets them (`parameters.md`).
 5. **Then code**: logic with no `rclpy`, a thin node around it, a launch file, the tests in
-   `src/tests/rover_tests/<package>_tests/`.
+   `src/tests/<group>/<package>/`.
 6. Check with `python3 .claude/tools/dep_lint.py`, `contract_check.py` and `test_check.py`.
 
 Ask before: a new package or group, moving a package between groups, a change to `rover_msgs`, or a rule

@@ -3,8 +3,8 @@
 
 usage: run_layer.py <unit|ros|rostest|sim> [--packages NAME ...] [--cov]
 
-Runs `pytest -m <layer>` in the test suite of each package, which is
-src/tests/rover_tests/<package>_tests. A package with no test in the layer is skipped. Needs the
+Runs `pytest -m <layer>` in the test suite of each package, which mirrors it:
+src/tests/<group>/<package>. A package with no test in the layer is skipped. Needs the
 workspace sourced. Results go to test-results/ and, in CI, to the job summary.
 """
 
@@ -30,12 +30,14 @@ def package_dirs():
 
 
 def suites():
-    """Name of the tested package -> the folder with its tests."""
+    """Name of the tested package -> the folder with its tests, which mirrors its place in src."""
+    tests = SRC / "tests"
     found = {}
-    for d in sorted((SRC / "tests" / "rover_tests").glob("*_tests")):
-        if d.is_dir() and d.name != "rover_tests":
-            found[d.name.removesuffix("_tests")] = d
-    own = SRC / "tests" / "rover_test_utils" / "test"
+    for name, pkg in package_dirs().items():
+        folder = tests / pkg.relative_to(SRC)
+        if folder.is_dir() and tests not in pkg.parents:
+            found[name] = folder
+    own = tests / "rover_test_utils" / "test"
     if own.is_dir():
         found["rover_test_utils"] = own
     return found
@@ -64,7 +66,8 @@ def run(name, suite, source, layer, cov):
         cmd += [f"--cov={m}" for m in mods] + ["--cov-report=term"]
         cmd += [f"--cov-report=xml:{RESULTS / f'{name}-{layer}-coverage.xml'}"] if mods else []
     print(f"\n=== {name} ({layer})", flush=True)
-    return subprocess.run(cmd, cwd=suite).returncode, junit
+    env = {**os.environ, "ROVER_SIM": "1"} if layer == "sim" else None
+    return subprocess.run(cmd, cwd=suite, env=env).returncode, junit
 
 
 def main():

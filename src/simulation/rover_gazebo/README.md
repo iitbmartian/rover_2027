@@ -46,7 +46,7 @@ are generated during the build by `tools/make_marsyard.py`, they are not in git.
 
 ## Tests
 
-The tests live in `src/tests/rover_tests/rover_gazebo_tests`: unit tests of the plain modules, node tests against
+The tests live in `src/tests/simulation/rover_gazebo`: unit tests of the plain modules, node tests against
 fake publishers, a launch test that starts the real nodes and checks how they exit, and tests of the config,
 the worlds and the contract. None needs a simulator.
 

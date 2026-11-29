@@ -61,7 +61,7 @@ The result is a package in `src/` that does what the old one did, with the appro
 6. **Contract.** Fill `contract.yaml` in the package folder with every topic, service and action: name, type, frame,
    QoS, rate. Mark it `active`.
 7. **Tests.** Move the permanent tests from characterization into the package's suite,
-   `src/tests/rover_tests/<package>_tests/`, using the helpers in
+   `src/tests/<group>/<package>/`, using the helpers in
    `rover_test_utils`. Add the package to the `test_depend` lines of `src/tests/rover_tests/package.xml`. Mark each file with its layer (`unit`, `ros`, `rostest`, `sim`). A package with a
    `contract.yaml` needs a test that calls `contract_problems`, one with launch files a launch test, one
    with a parameter file a test that calls `unknown_parameters`. `python3 .claude/tools/test_check.py`

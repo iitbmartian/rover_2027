@@ -33,7 +33,8 @@ src/
   simulation/   robot description, Gazebo
   hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
   controls/     mobility, arm, bio
-  tests/        rover_tests (the tests of every package, the stability suite), rover_test_utils
+  tests/        the tests, mirroring the groups above, plus rover_tests (runner, simulator checks)
+                and rover_test_utils (helpers)
   bringup/      rover_bringup, the launch files per machine
 deps/           third-party sources for vcstool
 docker/         CI and development image

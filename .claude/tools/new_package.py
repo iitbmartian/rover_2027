@@ -8,7 +8,7 @@ library   plain Python code with no node
 cpp       a header library with a gtest
 interface messages
 
-The tests of the package go to src/tests/rover_tests/<name>_tests, where .claude/tools/test_check.py
+The tests of the package go to src/tests/<group>/<name>, where .claude/tools/test_check.py
 looks for them, and the package is added to the test_depend lines of rover_tests/package.xml.
 """
 
@@ -20,7 +20,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-TESTS = REPO / "src" / "tests" / "rover_tests"
+TESTS = REPO / "src" / "tests"
+CONTAINER = TESTS / "rover_tests"
+SUITE = None  # set in main: src/tests/<group>/<name>
 GROUPS = ["interfaces", "autonomy", "simulation", "hardware", "controls", "bringup"]
 
 
@@ -71,7 +73,7 @@ def readme(name, desc):
 
 ```bash
 colcon build --packages-select {name}
-colcon test --packages-select rover_tests    # the tests are in src/tests/rover_tests/{name}_tests
+colcon test --packages-select rover_tests    # the tests are in src/tests, same group and name
 ```
 """
 
@@ -87,7 +89,7 @@ publishes: []
 
 def register_suite(name):
     """Add the package to the test_depend lines of rover_tests, which keep the packages sorted."""
-    xml = TESTS / "package.xml"
+    xml = CONTAINER / "package.xml"
     lines = xml.read_text().splitlines()
     start = next(i for i, line in enumerate(lines) if "<!-- One line per package" in line) + 1
     end = next(i for i, line in enumerate(lines) if "ament_cmake_gtest" in line)
@@ -146,7 +148,7 @@ def scale(value: float, gain: float) -> float:
 ''',
     )
     write(
-        TESTS / f"{name}_tests" / "test_logic.py",
+        SUITE / "test_logic.py",
         f"""
 import pytest
 
@@ -168,7 +170,7 @@ def make_library(pkg, name):
 def make_python(pkg, name):
     python_scaffold(pkg, name, with_node=True)
     cls = class_name(name)
-    suite = TESTS / f"{name}_tests"
+    suite = SUITE
     write(
         pkg / name / "node.py",
         f'''
@@ -307,7 +309,7 @@ inline double scale(double value, double gain) {{ return value * gain; }}
 }}  // namespace {name}
 """,
     )
-    suite = TESTS / f"{name}_tests"
+    suite = SUITE
     write(
         suite / "CMakeLists.txt",
         f"""
@@ -347,7 +349,7 @@ ament_package()
         "# Replace with a real message. Messages that use other packages need DEPENDENCIES in CMakeLists.\nfloat64 value\n",
     )
     write(
-        TESTS / f"{name}_tests" / "test_messages.py",
+        SUITE / "test_messages.py",
         f"""
 import pytest
 from rclpy.serialization import deserialize_message, serialize_message
@@ -408,6 +410,8 @@ def main():
         sys.exit(f"{pkg} already has a package.xml")
     if (pkg / "COLCON_IGNORE").exists():
         (pkg / "COLCON_IGNORE").unlink()
+    global SUITE
+    SUITE = TESTS / a.group / a.name
     deps = ["rclpy", "rover_msgs"] if a.type == "python" else []
     if a.name == "rover_msgs":
         deps = [d for d in deps if d != "rover_msgs"]
@@ -417,8 +421,8 @@ def main():
         write(pkg / "contract.yaml", contract(a.name))
     MAKERS[a.type](pkg, a.name)
     register_suite(a.name)
-    tidy(pkg, TESTS / f"{a.name}_tests")
-    print(f"created {pkg.relative_to(REPO)} and src/tests/rover_tests/{a.name}_tests")
+    tidy(pkg, SUITE)
+    print(f"created {pkg.relative_to(REPO)} and {SUITE.relative_to(REPO)}")
 
 
 if __name__ == "__main__":

@@ -37,20 +37,20 @@ def changed_files(base):
     return [Path(line) for line in out.stdout.splitlines() if line]
 
 
-TESTS = Path("src/tests/rover_tests")
+TESTS = Path("src/tests")
 
 
 def affected(files, packages):
-    """A suite folder <package>_tests counts as a change to <package>. The helpers affect all."""
+    """src/tests/<group>/<package> counts as a change to that package. The helpers affect all."""
     names = set()
-    known = set(packages.values())
     for f in files:
         if not f.parts or f.parts[0] != "src":
             return "all"
         if TESTS in f.parents:
-            suite = f.relative_to(TESTS).parts[0]
-            if suite.endswith("_tests") and suite.removesuffix("_tests") in known:
-                names.add(suite.removesuffix("_tests"))
+            mirrored = Path("src", *f.parts[2:])
+            tested = next((n for d, n in packages.items() if d in mirrored.parents), None)
+            if tested is not None:
+                names.add(tested)
                 continue
         owner = next((n for d, n in packages.items() if d == f or d in f.parents), None)
         if owner is None or owner == "rover_test_utils":

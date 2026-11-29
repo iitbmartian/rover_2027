@@ -71,8 +71,9 @@ A pull request builds and tests only the packages it touches and the packages th
 ## Tests
 
 All tests live in `src/tests`, none inside a package. The tests of `<package>` are in
-`src/tests/rover_tests/<package>_tests/`, and every test file carries a layer marker (`unit`, `ros`, `rostest`,
-`sim`). The helpers they share are in `src/tests/rover_test_utils`, see its README.
+`src/tests/<group>/<package>/`, and every test file carries a layer marker (`unit`, `ros`, `rostest`,
+`sim`). The `sim` tests start Gazebo and run only with `python3 .claude/tools/run_layer.py sim`.
+The helpers they share are in `src/tests/rover_test_utils`, see its README.
 
 `python3 .claude/tools/test_check.py` fails when a package lacks what its contents call for:
 

@@ -11,23 +11,25 @@ install(PROGRAMS
   scripts/measure_rover.py
   tools/run_stability_suite.sh
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY docs DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY docs launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_ros REQUIRED)
   find_package(ament_cmake_pytest REQUIRED)
   find_package(ament_cmake_gtest REQUIRED)
-  # Every folder named <package>_tests is the suite of that package. A suite with a CMakeLists.txt
-  # is built (gtest), any other suite is run with pytest. Each test gets its own ROS domain, so
-  # tests running in parallel never see each other.
-  file(GLOB SUITES CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} *_tests)
-  list(REMOVE_ITEM SUITES ${PROJECT_NAME})
-  foreach(suite ${SUITES})
-    if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${suite}/CMakeLists.txt)
-      add_subdirectory(${suite})
-    else()
-      ament_add_ros_isolated_pytest_test(${suite} ${suite} TIMEOUT 300)
-    endif()
+  # The tests mirror src: src/tests/<group>/<package>/ holds the suite of src/<group>/<package>.
+  # A suite with a CMakeLists.txt is built (gtest), any other is run with pytest. Each test gets its
+  # own ROS domain, so tests running in parallel never see each other.
+  foreach(group interfaces autonomy simulation hardware controls bringup)
+    file(GLOB SUITES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../${group}/*)
+    foreach(suite ${SUITES})
+      get_filename_component(name ${suite} NAME)
+      if(EXISTS ${suite}/CMakeLists.txt)
+        add_subdirectory(${suite} ${CMAKE_CURRENT_BINARY_DIR}/${name}_tests)
+      elseif(IS_DIRECTORY ${suite})
+        ament_add_ros_isolated_pytest_test(${name}_tests ${suite} TIMEOUT 300)
+      endif()
+    endforeach()
   endforeach()
 endif()
 

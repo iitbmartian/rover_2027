@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fail if a package lacks the tests that its contents call for.
 
-The tests of a package <name> live in src/tests/rover_tests/<name>_tests. Every package needs a
-suite there, listed as a test_depend in rover_tests/package.xml. On top of that:
+The tests mirror src: those of src/<group>/<name> live in src/tests/<group>/<name>. Every package
+needs a suite there, listed as a test_depend in rover_tests/package.xml. On top of that:
   contract.yaml          a test that calls contract_problems
   launch/*.launch.py     a launch test (generate_test_description)
   config with parameters a test that calls unknown_parameters
@@ -21,7 +21,8 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
-TESTS = SRC / "tests" / "rover_tests"
+TESTS = SRC / "tests"
+GROUPS = ("interfaces", "autonomy", "simulation", "hardware", "controls", "bringup")
 HELPERS = "rover_test_utils"
 CONTAINER = "rover_tests"
 MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
@@ -76,7 +77,7 @@ def content_problems(pkg, files):
 
 
 def suite_problems(name, pkg, listed):
-    suite = TESTS / f"{name}_tests"
+    suite = TESTS / pkg.relative_to(SRC)
     files = test_files(suite)
     if not files and not (suite / "CMakeLists.txt").exists():
         return [f"has no tests, expected them in {suite.relative_to(REPO)}"]
@@ -110,10 +111,12 @@ def main():
         checked += 1
         found = helper_problems(pkg) if name == HELPERS else suite_problems(name, pkg, listed)
         errors += [f"test_check: {name}: {p}" for p in found]
-    for suite in sorted(TESTS.glob("*_tests")):
-        owner = suite.name.removesuffix("_tests")
-        if suite.is_dir() and suite.name != CONTAINER and owner not in pkgs:
-            errors.append(f"test_check: {suite.relative_to(REPO)} has no package {owner}")
+    mirrored = {p.relative_to(SRC) for p in pkgs.values()}
+    for group in GROUPS:
+        for suite in sorted((TESTS / group).glob("*")):
+            if suite.is_dir() and suite.relative_to(TESTS) not in mirrored:
+                where = suite.relative_to(TESTS)
+                errors.append(f"test_check: src/tests/{where} has no package src/{where}")
     print("\n".join(errors))
     print(f"test_check: checked {checked} packages, {len(errors)} problems")
     return 1 if errors else 0
