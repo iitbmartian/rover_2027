@@ -1,0 +1,7 @@
+package: rover_teleop
+status: active
+subscribes:
+  - {topic: rover/steer_aim, type: std_msgs/msg/Float64, note: "shared steering angle in the explicit modes, rad"}
+publishes:
+  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_footprint}
+  - {topic: rover/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1"}
