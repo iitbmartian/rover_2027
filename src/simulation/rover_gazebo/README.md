@@ -7,6 +7,7 @@ The rover in Gazebo: worlds, bridge and controller settings, and the nodes that 
 | `rover_kinematics_node.py` | `cmd_vel` and steering mode to steering angles and wheel speeds |
 | `rocker_coupling_node.py` | holds the rockers with joint torques |
 | `control_node.py` | per joint PID in `explicit_pid` mode |
+| `gt_odom_tf.py` | ground truth odometry as the `odom` transform, for debugging SLAM |
 
 The driving maths is in `rover_kinematics`, the control laws in `suspension.py`, `pid.py` and
 `explicit_pid.py`, none of which import ROS.

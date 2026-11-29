@@ -18,7 +18,6 @@ from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Float64, Float64MultiArray, String
 
-
 # exactly one of the two pairs is active on the steering and wheel joints at a time
 IDEAL_CONTROLLERS = ("steer_controller", "wheel_controller")
 PID_CONTROLLERS = ("steer_pid_controller", "wheel_pid_controller")
