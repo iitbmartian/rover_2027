@@ -2,6 +2,7 @@
 
 from rclpy.node import Node
 from rover_kinematics.geometry import default_path
+from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 
@@ -13,6 +14,7 @@ class SteerWheelSplitterNode(Node):
     def __init__(self):
         super().__init__("steer_wheel_splitter")
         self.declare_parameter("kinematics_file", default_path())
+        guard_parameters(self, [], fixed=("kinematics_file",))
         _, stations = load_wheels(self.get_parameter("kinematics_file").value)
         self.splitter = EncoderSplitter(stations)
         self.warned = set()

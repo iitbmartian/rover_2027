@@ -5,6 +5,7 @@ import math
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from nav_msgs.msg import Odometry
+from rclpy.parameter import Parameter
 from rover_ekf.covariance_relay_node import CovarianceRelayNode
 from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
@@ -112,13 +113,14 @@ def test_lost_wheel_data_stops_the_body_velocity_and_is_reported(ros):
     probe.listen("wheel_odom/body", Odometry)
     probe.listen("/diagnostics", DiagnosticArray)
     pubs = {w: probe.create_publisher(Odometry, f"{w}/odom_relayed", 10) for w in WHEELS}
-    sending = set()
+    sending, bad, frozen = set(), set(), set()
 
     def send():
         for wheel in sorted(sending):
             msg = Odometry()
-            msg.header.stamp = probe.get_clock().now().to_msg()
-            msg.twist.twist.linear.x = 0.8
+            if wheel not in frozen:
+                msg.header.stamp = probe.get_clock().now().to_msg()
+            msg.twist.twist.linear.x = float("nan") if wheel in bad else 0.8
             msg.twist.covariance[0] = msg.twist.covariance[7] = 0.01
             pubs[wheel].publish(msg)
 
@@ -162,6 +164,25 @@ def test_lost_wheel_data_stops_the_body_velocity_and_is_reported(ros):
         count = probe.count("wheel_odom/body")
         probe.wait_for_messages("wheel_odom/body", count + 5)
         wait_for(lambda: says(DiagnosticStatus.OK, "all four wheels"), 10, "OK again")
+
+        # messages keep arriving from all four wheels, but nothing usable comes out
+        bad.add("wheel_fl")
+        unusable = "no body velocity: wheel stamps apart, values not finite, or clock stopped"
+        wait_for(lambda: says(DiagnosticStatus.ERROR, unusable), 10, "a NaN wheel")
+        assert quiet_after_loss()
+        bad.clear()
+        wait_for(lambda: says(DiagnosticStatus.OK, "all four wheels"), 10, "recovered")
+        frozen.add("wheel_rr")
+        wait_for(lambda: says(DiagnosticStatus.ERROR, unusable), 10, "a frozen stamp")
+
+
+def test_a_stopped_clock_is_still_reported(ros):
+    sim_time = [Parameter("use_sim_time", value=True)]
+    probe, node = Probe(), WheelBodyVelocityNode(parameter_overrides=sim_time)
+    probe.listen("/diagnostics", DiagnosticArray)
+    with ros.running(node, probe):
+        rows = probe.wait_for_messages("/diagnostics", 2, timeout=10)
+    assert rows[-1].status[0].level == DiagnosticStatus.ERROR
 
 
 @pytest.mark.parametrize(

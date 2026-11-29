@@ -47,7 +47,8 @@ class WheelVelocity:
         else:
             speed = (drive_rate + self.rng.gauss(noise_mean, noise_stddev)) * radius
             speed_stddev = noise_stddev * radius
-        variance = speed_stddev**2 + VELOCITY_VARIANCE_FLOOR
+        # a product, so a huge value gives inf instead of raising OverflowError
+        variance = speed_stddev * speed_stddev + VELOCITY_VARIANCE_FLOOR
         return speed * math.cos(steer_angle), speed * math.sin(steer_angle), variance
 
 

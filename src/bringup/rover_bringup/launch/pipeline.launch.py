@@ -34,6 +34,7 @@ from launch_ros.actions import Node
 ESTIMATORS_DELAY = 8.0  # s after launch
 NAV2_DELAY = 15.0
 
+FLAG = ["true", "false", "True", "False", "1", "0"]
 # name, default, choices, description
 ARGUMENTS = [
     ("world", "empty_world.sdf", None, "empty_world, flat, ledge, bars or marsyard (.sdf)"),
@@ -48,9 +49,9 @@ ARGUMENTS = [
     ("y", "0.0", None, "spawn position"),
     ("z", "0.02", None, "spawn position"),
     ("yaw", "0.0", None, "spawn heading"),
-    ("use_imu", "true", None, "also fuse the IMU into the filter"),
-    ("use_gps", "false", None, "fuse GPS, needs a NavSatFix source"),
-    ("noisy_wheels", "false", None, "inject test noise into the wheel measurements"),
+    ("use_imu", "true", FLAG, "also fuse the IMU into the filter"),
+    ("use_gps", "false", FLAG, "fuse GPS, needs a NavSatFix source"),
+    ("noisy_wheels", "false", FLAG, "inject test noise into the wheel measurements"),
     ("odom_source", "ekf", ["ekf", "visual", "lidar", "ground_truth"], "owner of odom"),
     ("localization", "false", ["true", "false"], "localise against database_path"),
     ("database_path", "~/.ros/rover_slam.db", None, "RTAB-Map database"),
@@ -58,7 +59,6 @@ ARGUMENTS = [
     ("viz", "true", ["true", "false"], "rtabmap_viz"),
     ("rviz", "false", ["true", "false"], "RViz with the SLAM layout"),
     ("dense_map", "false", ["true", "false"], "assemble a dense cloud map"),
-    ("nav2", "true", ["true", "false"], "start navigation"),
     ("nav_rviz", "false", ["true", "false"], "RViz with the Nav2 goal tool"),
 ]
 
@@ -92,7 +92,7 @@ def navigation(context):
             "pub",
             "--once",
             "--wait-matching-subscriptions",
-            "1",
+            "2",  # the drive node and the PID node
             "--qos-reliability",
             "reliable",
             "--qos-durability",
@@ -103,7 +103,8 @@ def navigation(context):
         ],  # fmt: skip
         output="screen",
     )
-    actions = [included("rover_nav2", "navigation.launch.py", sim="true"), set_mode]
+    navigate = included("rover_nav2", "navigation.launch.py", sim="true", use_sim_time="true")
+    actions = [navigate, set_mode]
     if on("teleop") or on("teleop_gui"):
         warning = (
             "WARNING: teleop and navigation both publish cmd_vel, and teleop is not checked "
@@ -136,7 +137,11 @@ def generate_launch_description():
         ["'true' if '", LaunchConfiguration("odom_source"), "' == 'ekf' else 'false'"]
     )
     ekf = included(
-        "rover_ekf", "ekf.launch.py", ["use_imu", "use_gps", "noisy_wheels"], publish_tf=owns_odom
+        "rover_ekf",
+        "ekf.launch.py",
+        ["use_imu", "use_gps", "noisy_wheels"],
+        publish_tf=owns_odom,
+        use_sim_time="true",
     )
     slam = included(
         "rover_slam",
@@ -150,6 +155,7 @@ def generate_launch_description():
             "rviz",
             "dense_map",
         ],  # fmt: skip
+        use_sim_time="true",
     )
 
     # Near field obstacle cloud for the local costmap, from the depth image: Gazebo stamps its
@@ -186,6 +192,6 @@ def generate_launch_description():
             sim,
             TimerAction(period=ESTIMATORS_DELAY, actions=[ekf, slam, depth_cloud]),
             nav_rviz,
-            OpaqueFunction(function=navigation, condition=IfCondition(LaunchConfiguration("nav2"))),
+            OpaqueFunction(function=navigation),
         ]
     )

@@ -106,4 +106,32 @@ Found, but they change tuning or need the real rover, so they are follow ups:
 
 ## Result
 
-Filled after implementing.
+| ID | State | Evidence |
+|---|---|---|
+| S1, S4, S6, S7 | done | unit, node, contract and parameter tests; recorded EKF outputs differ only where a B item says so |
+| S2 | done | pipeline wiring tests, end to end run |
+| S3 | done | the same nodes and declared parameters as before for every odometry source and localization |
+| S5 | done | node tests |
+| S8 | done | `./rover sim --autonomy`; goal check in `rover_tests`, sim test |
+| C1 to C3 | done | the Nav2 files differ from the old ones only by the two ignored keys; the behavior trees are identical |
+| B1 to B10 | done | a fault or process test for each, B9 and B10 on the launch description |
+| Removed | done | as listed |
+
+End to end in the simulator, three runs each, a goal 2.4 m ahead:
+
+| | reached | from the target | sim time | largest filter error |
+|---|---|---|---|---|
+| old | 3 of 3 | 0.108 to 0.117 m | 11.1 to 11.2 s | 0.019 m |
+| port | 3 of 3 | 0.112 to 0.119 m | 11.1 to 11.3 s | 0.019 m |
+
+Added beyond the list, to be confirmed in review:
+
+- `rtabmap_viz` was also given settings it never declares; they are removed under C2.
+- B1 also reports an error whenever no body velocity comes out although messages arrive (a value that is not
+  finite, a frozen stamp, a stopped clock).
+- `slam.launch.py` still starts `gt_odom_tf` from `rover_gazebo` for `odom_source:=ground_truth`, so
+  `rover_slam` relies on a simulation package it does not declare. Behavior is as before.
+
+Open: `gt_odom_tf` drops non-finite poses but not an all zero rotation. Nothing was run on hardware, GPS was not
+run with real fixes, RViz and the map quality were not looked at, localization against a saved database and the
+visual and lidar odometry sources were not driven. The follow ups under Not doing stand.
