@@ -118,4 +118,24 @@ the code and behavior changes.
 
 ## Result
 
-Filled after implementing.
+Checkpoint after S1 to S6.
+
+| ID | State | Evidence |
+|---|---|---|
+| S1 | done | model expands in four variants, link tree sound, 9 tests |
+| S2 | done | driving matches the 36 behaviors recorded on the old code |
+| S3 | done | runner and latched profile, tests |
+| S4 | done | key logic, contract and parameter tests; both front ends start |
+| S5 | done | suspension, PID and mimic outputs match the recording |
+| S6 | done | spawn and drive test passes |
+| S9 | done, needed by S6 | |
+| S7, S8, C, B | not started | |
+
+The old stability suite run against the new simulator: 7 failed checks on flat, 0 on the ledge, 3 on the bars,
+the same as the old code. Nothing was tried on hardware.
+
+New item, not approved yet:
+
+| ID | Change | Why | Risk | Check |
+|---|---|---|---|---|
+| B6 new | Both teleop front ends send a stop when interrupted | on Ctrl-C the final command fails, so the last speed stays until the drive node times out | changes behavior | process test |
