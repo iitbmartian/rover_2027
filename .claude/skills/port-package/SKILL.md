@@ -29,6 +29,7 @@ The result is a package in `src/` that does what the old one did, with the appro
   patch is and when to drop it.
 - **Large binaries** (meshes, models, images) are tracked by Git LFS through `.gitattributes`. Check
   `git lfs ls-files` after staging them.
+- **Never remove functionality to make code smaller.** Only what the approved plan's Removed section names.
 - **No code without an approved plan.** If `docs/porting/<package>.md` is missing or not marked approved, do
   phases 1 and 2 and stop. Anything the plan does not cover goes back through `port-plan`.
 - Commit locally with the configured identity, no tool or author credit lines, and do not push without

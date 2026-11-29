@@ -14,6 +14,8 @@ Phase 2 of porting. The process and the plan template are in `docs/porting/READM
 2. **Write `docs/porting/<package>.md`** from the template. Merge the findings, one row per change, so the
    person never has to open the working notes. Drop findings that lead to no change.
    - Every change is listed, including obvious fixes and deletions.
+   - Never propose removing a major functionality to make code smaller. Every removal goes in the Removed
+     section and needs approval by name. If you cannot tell whether something is used, it stays and you ask.
    - Anything the rover would do differently goes under Behavior, even when it is a bug fix.
    - "Check" names a real test or comparison. Say when something can only be checked on hardware.
    - Keep it to about two pages. Long reasoning stays in the working notes.

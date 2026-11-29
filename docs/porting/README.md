@@ -10,6 +10,12 @@ Code comes into this repo one package at a time. Nothing is written until a pers
 | 3. Implement | only the approved items, on a branch | code, tests, docs |
 | Final review | each item marked done or not, with evidence, then pull request | merged package |
 
+## Keep what works
+
+Making code smaller never removes functionality. A mode, node, tool, parameter or world that does something
+stays, unless the reviewer approves removing that item by name. What may go without that: duplicated code, dead
+code that nothing runs, and generated or history files. When unsure whether something is used, keep it and ask.
+
 ## Approval
 
 One approval covers the whole plan. Stop again only if something comes up that the plan does not cover, or the
@@ -45,6 +51,8 @@ Bugs, duplicates, dead code to delete, simplification. Same table, IDs C1, C2.
 ### Behavior
 Everything the rover would do differently. Same table, IDs B1, B2. "None" if none.
 
+## Removed
+Every feature, tool or file that goes, with what it did. "None" if none.
 ## Stays the same
 ## Not doing
 ## Questions
