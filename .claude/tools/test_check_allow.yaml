@@ -1,1 +1,2 @@
 # package: reason it cannot follow the test rules
+gz_ros2_control: copy of the upstream package, exercised through the simulator drive tests
