@@ -1,11 +1,11 @@
-# Fitting this into an existing pipeline
+# Using the simulation from your own code
 
 ## What the package puts on the graph
 
 | Topic | Type | Direction | Where it comes from |
 |---|---|---|---|
 | `/cmd_vel` | `geometry_msgs/TwistStamped` | in | you, teleop, or a nav stack |
-| `/rover/steer_mode` | `std_msgs/String` | in | `ackermann`, `crab`, `spot` or `explicit` |
+| `/rover/steer_mode` | `std_msgs/String` | in | `ackermann`, `crab`, `spot`, `explicit` or `explicit_pid` |
 | `/joint_states` | `sensor_msgs/JointState` | out | `joint_state_broadcaster` |
 | `/odom` | `nav_msgs/Odometry` | out | Gazebo, bridged. Ground truth |
 | `/tf`, `/tf_static` | | out | `robot_state_publisher` |
@@ -46,7 +46,7 @@ wall time, so the stamp cannot be compared against one clock. Stamp it anyway, w
 | `ackermann` | forward speed | ignored | yaw rate, capped by the tightest turn radius |
 | `crab` | forward speed | sideways speed | ignored |
 | `spot` | ignored | ignored | spin rate |
-| `explicit` | wheel speed, all four | ignored | steering sweep rate |
+| `explicit`, `explicit_pid` | wheel speed, all four | ignored | steering sweep rate |
 
 Ackermann is the mode a nav stack wants: it is ordinary differential-drive
 `TwistStamped`/`.twist` semantics, with the yaw rate limited so the turn stays inside
@@ -59,19 +59,18 @@ yaws at, and `rover_kinematics_node` integrates it into one angle shared by all 
 wheels. `twist.linear.x` is then handed to every wheel as its own speed, scaled only by
 that wheel's `drive_sign`. Nothing solves for where the rover will go.
 
-Two things follow from that. The aim persists: stop publishing (or let the last message's
-`header.stamp` age past it) and the 0.5 s `command_timeout` zeroes the rate, so the drive
-coasts down while the wheels stay pointed where you left them. And because the node owns
-the angle rather than the
-publisher, it echoes it on `/rover/steer_aim`, which is how you close the loop if you
-want to command an absolute angle rather than a rate. Switching into explicit mode
-sweeps the wheels back to straight ahead first, so you always start from a known pose.
+Two things follow from that. The aim persists: stop publishing and the 0.5 s `command_timeout` zeroes the rate, so
+the drive coasts down while the wheels stay pointed where you left them. And because the node owns the angle
+rather than the publisher, it echoes it on `/rover/steer_aim`, which is how you close the loop if you want to
+command an absolute angle rather than a rate. Switching into explicit mode sweeps the wheels back to straight
+ahead first, so you always start from a known pose. `explicit_pid` moves the same way, with the joints driven by
+torque from `control_node` instead of by the position and velocity controllers.
 
-One consequence follows you wherever the aim comes from, hand-driven or published by your own code: hold a large aim while driving and the chassis creeps and yaws on its own, worse the closer the aim sits to 90 degrees. This is not the steering joint running out of travel; at 90 degrees it still has ten degrees of margin before its hard stop. It is the suspension coupling's own residual, which exists at every aim and every mode, finding nothing to resist it once the wheels stop pointing along the chassis rather than across it. `doc/VERIFICATION.md` has the numbers, measured under crab mode, which reaches the same wheel geometry. Nothing here saturates, so a tighter aim clamp trades away range for less exposure to this, it does not remove a limit fight that was never happening.
+One consequence follows you wherever the aim comes from, hand-driven or published by your own code: hold a large aim while driving and the chassis creeps and yaws on its own, worse the closer the aim sits to 90 degrees. This is not the steering joint running out of travel; at 90 degrees it still has ten degrees of margin before its hard stop. It is the suspension coupling's own residual, which exists at every aim and every mode, finding nothing to resist it once the wheels stop pointing along the chassis rather than across it. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the numbers, measured under crab mode, which reaches the same wheel geometry. Nothing here saturates, so a tighter aim clamp trades away range for less exposure to this, it does not remove a limit fight that was never happening.
 
 To bypass the kinematics entirely, stop `rover_kinematics_node` and publish the two
 `Float64MultiArray` command topics yourself. Joint order is front-left, front-right,
-back-left, back-right in both. Signs are in `config/rover_kinematics.yaml`; one of the
+back-left, back-right in both. Signs are in `rover_description/config/rover_kinematics.yaml`; one of the
 four wheel joints turns the opposite way to the others because its drive axis is
 inverted in the CAD, so do not assume they are uniform.
 
@@ -104,12 +103,10 @@ undoes the export's Y-up convention. Point your nav stack at `base_link` or
 `base_footprint` and ignore the rest.
 
 Nothing publishes `odom` to `base_footprint`. That transform is your estimator's job.
-The `rover_ekf` package in the ROS workspace next door already consumes `/imu` and
-`/odom`, which is why both are bridged with those names.
 
 ## Adding sensors
 
-Sensors go in `urdf/rover_sensors.xacro` next to the IMU, as a `<gazebo reference=...>`
+Sensors go in `rover_description/urdf/rover_sensors.xacro` next to the IMU, as a `<gazebo reference=...>`
 block with a `<sensor>` inside, and then a line in `config/bridge.yaml` to carry the
 topic across. The worlds deliberately declare no plugins, so Gazebo loads its default
 system set, which already includes the sensor systems. If you write your own world,

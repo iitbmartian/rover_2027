@@ -1,5 +1,8 @@
 # What was measured, and what was not
 
+> History of measurements. Some sections describe `suspension:=mimic` and the layout before this package was
+> split, both gone now.
+
 ## Why there is only one coupling path
 
 Gazebo has no solver-level way to enforce the suspension's closed-loop constraints on the

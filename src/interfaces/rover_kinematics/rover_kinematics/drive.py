@@ -63,6 +63,7 @@ class DriveSolver:
 
         Angles are in rad and speeds in rad/s, in the order FL, FR, BL, BR, with each joint's sign.
         """
+        want = [v if math.isfinite(v) else 0.0 for v in want]
         top = limits.max_speed
         line_step = top / max(0.01, limits.speed_ramp_time) * dt
         # the yaw ramp covers the range of the mode that is driving

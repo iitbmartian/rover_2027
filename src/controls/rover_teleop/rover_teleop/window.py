@@ -27,6 +27,7 @@ import tkinter as tk
 
 import rclpy
 from geometry_msgs.msg import Twist
+from rover_ros_utils.runner import init_with_stop_event
 from std_msgs.msg import String
 
 from rover_teleop.core import MODE_KEYS, TeleopCore
@@ -60,6 +61,7 @@ LEGEND = (
 class TeleopGUI(TeleopCore):
     def __init__(self):
         super().__init__("teleop_rover_gui")
+        self.stop_requested = None  # set by main, from SIGINT and SIGTERM
         self.declare_parameter("key_release_debounce_ms", DEFAULT_RELEASE_DEBOUNCE_MS)
         self.keys = {k: False for k in DRIVE_KEYS}
         self.keys["shift"] = False
@@ -239,6 +241,9 @@ class TeleopGUI(TeleopCore):
         # loop cannot spend processing a real, already-arrived KeyPress/KeyRelease --
         # under load that delay is exactly what let a genuine key event sit unprocessed
         # long enough to look like a drop.
+        if self.stop_requested is not None and self.stop_requested.is_set():
+            self._quit()
+            return
         rclpy.spin_once(self, timeout_sec=0)
 
         fwd = (1.0 if self.keys["w"] else 0.0) - (1.0 if self.keys["s"] else 0.0)
@@ -256,6 +261,7 @@ class TeleopGUI(TeleopCore):
             self.root.after_cancel(self._tick_id)
             self._tick_id = None
         self.send(Twist())
+        rclpy.spin_once(self, timeout_sec=0.1)
         self.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
@@ -266,8 +272,9 @@ class TeleopGUI(TeleopCore):
 
 
 def main():
-    rclpy.init()
+    stop = init_with_stop_event()
     node = TeleopGUI()
+    node.stop_requested = stop
     node.mode_pub.publish(String(data="ackermann"))
     try:
         node.root.mainloop()

@@ -4,6 +4,7 @@ The maths is in rover_kinematics.drive. In explicit_pid mode the angles and spee
 control_node.py as targets, and this node switches which controllers drive the eight joints.
 """
 
+import math
 from dataclasses import fields
 
 from builtin_interfaces.msg import Duration
@@ -12,6 +13,7 @@ from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
 from rover_kinematics.drive import AIMED_MODES, MODES, DriveSolver, Limits
 from rover_kinematics.geometry import load_geometry
+from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Float64, Float64MultiArray, String
@@ -32,6 +34,13 @@ class RoverKinematicsNode(Node):
         self.declare_parameter("update_rate", 100.0)  # Hz
         self.declare_parameter("command_timeout", 0.5)  # s since the last cmd_vel
         self.declare_parameter("mode", "ackermann")
+        self.declare_parameter("controller_manager", "controller_manager")
+        guard_parameters(
+            self,
+            [f.name for f in fields(Limits)] + ["update_rate", "command_timeout"],
+            positive=("update_rate",),
+            fixed=("update_rate",),
+        )
 
         geometry = load_geometry(self.get_parameter("kinematics_file").value)
         self.get_logger().info(
@@ -53,9 +62,8 @@ class RoverKinematicsNode(Node):
         self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
         self.create_subscription(String, "rover/steer_mode", self.on_mode, LATCHED)
 
-        self.switch_cli = self.create_client(
-            SwitchController, "/controller_manager/switch_controller"
-        )
+        manager = self.get_parameter("controller_manager").value
+        self.switch_cli = self.create_client(SwitchController, f"{manager}/switch_controller")
         # waiting here is safe, the node is not spinning yet
         if not self.switch_cli.wait_for_service(timeout_sec=5.0):
             self.get_logger().warn(
@@ -63,11 +71,15 @@ class RoverKinematicsNode(Node):
             )
 
         self.dt = 1.0 / self.get_parameter("update_rate").value
-        self.create_timer(self.dt, self.step)
+        self.timer = self.create_timer(self.dt, self.step)
 
     def on_cmd(self, msg):
         t = msg.twist
-        self.want = [t.linear.x, t.linear.y, t.angular.z]
+        want = [t.linear.x, t.linear.y, t.angular.z]
+        if not all(math.isfinite(v) for v in want):
+            self.get_logger().warn("cmd_vel is not finite, ignored", throttle_duration_sec=2.0)
+            return
+        self.want = want
         self.last_cmd = self.get_clock().now()
 
     def on_mode(self, msg):
@@ -129,6 +141,13 @@ class RoverKinematicsNode(Node):
             self.steer_pub.publish(Float64MultiArray(data=angles))
             self.wheel_pub.publish(Float64MultiArray(data=speeds))
 
+    def stop(self):
+        """Command the wheels to zero, on the way out."""
+        self.timer.cancel()  # a late tick would send the old speed again
+        zeros = Float64MultiArray(data=[0.0] * 4)
+        self.wheel_pub.publish(zeros)
+        self.wheel_target_pub.publish(zeros)
+
 
 def main():
-    run_node(RoverKinematicsNode)
+    run_node(RoverKinematicsNode, on_exit=lambda node: node.stop())

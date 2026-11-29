@@ -99,15 +99,8 @@ namespace, and Gazebo refuses to load the model. Every joint therefore carries a
 
 ## How the constraints are enforced
 
-DART, the physics engine this package runs on, has no solver-level way to enforce a
-joint constraint like this: on Fortress sdformat's `<mimic>` element does not exist at
-all, and on Harmonic, where it does exist, DART explicitly refuses it and logs that it
-does not support mimic constraints. So this package enforces the coupling itself
-instead. A different engine, Bullet-Featherstone, was confirmed on an isolated two-joint
-model to enforce `<mimic>` correctly, to six decimal places, but it comes with real open
-questions for a model this shape (a free-floating chassis, four wheel branches, and
-wheel-ground contact this package's driving depends on), none of which have been
-checked. `doc/VERIFICATION.md` has the detail.
+DART, the physics engine this package runs on, cannot enforce a joint constraint like this in the solver: it does
+not support mimic constraints. So the package enforces the coupling itself.
 
 The four rockers get effort interfaces, and `rocker_coupling_node` applies each
 constraint as a stiff spring and damper, pushing equally and oppositely on the two
@@ -124,22 +117,11 @@ Pushing on both is the whole point. It is what makes load on a rear wheel show u
 the front rocker, the way a steel bar would. Holding only the followers would leave the
 front rockers carrying nothing.
 
-This closes a stiff loop over ROS topics at 500 Hz rather than inside the physics step,
-so the constraint is held to a degree or two rather than exactly, and the gains cannot
-be raised much before the loop delay makes it ring. On Gazebo Harmonic that same loop
-was isolated as the dominant cause of a continuous speed and yaw jitter, present even
-driving straight with no steering involved at all; zeroing its gains all but removes the
-jitter, at the cost of the suspension no longer being held together at all.
-
-Two more parameters, `max_torque_rate` and `velocity_filter_tau`, exist to try to tame
-that ringing without zeroing the gains outright: a ceiling on how fast the published
-torque may change, and a low-pass on the velocity feeding the D term. Both default to
-off. Neither turned out to be a clean fix when measured: a tight rate limit can crash
-jitter to nearly nothing but pushes the settled residual up by roughly an order of
-magnitude, and one setting even let the suspension settle into a wrong pose that did not
-recover on its own; the velocity filter, at the one value tried, made both the jitter and
-the residual worse rather than better. `doc/VERIFICATION.md` has the measured residuals,
-the jitter numbers, and the full tuning results.
+This closes a stiff loop over ROS topics at 500 Hz rather than inside the physics step, so the constraint is held
+to a few degrees rather than exactly, and the gains cannot be raised much before the loop delay makes it ring. On
+Gazebo Harmonic the same loop is the main cause of a continuous speed and yaw jitter, present even driving
+straight. `max_torque_rate` and `velocity_filter_tau` exist to tame it, both off by default: neither was a clean
+fix when measured. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the measured residuals and tuning results.
 
 ## What became decoration
 
@@ -171,7 +153,7 @@ primitives that match the meshes to a tenth of a millimetre:
 
 ## Numbers, and where they come from
 
-Nothing above is hand-measured. `tools/derive_ratios.py` reads the original export,
+Nothing above is hand-measured. `rover_description/tools/derive_ratios.py` reads the original export,
 solves the four-bars, derives the differential law, works out the wheel stations and
 every joint's sense, and writes `config/rover_kinematics.yaml`. Both the model generator
 and the two runtime nodes read that file. Re-run it after any CAD change and the ratios,

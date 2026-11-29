@@ -33,7 +33,7 @@ rover_kinematics:
 
 explicit_pid_control:
   ros__parameters:
-    # Retuned 2026-10-12 from headless Gazebo runs (doc/VERIFICATION.md, "Explicit_PID
+    # Tuned on headless Gazebo runs (rover_tests/docs/rover_gazebo_verification.md, "Explicit_PID
     # stability"). The earlier values (steer kp=1/kd=3, wheel kp=0.4/ki=0.4, plus sync
     # and chassis-yaw terms) were tuned while rocker_coupling was in a sustained
     # oscillation, which dithered the joints and hid two real problems: steer kp=1
@@ -81,7 +81,7 @@ rocker_coupling:
                                # self-sustaining ~2-3 g pitch shake within seconds,
                                # and 800 was worse -- this loop closes over a ROS
                                # topic, so its D term acts on stale data. 50 was
-                               # calm in every mode; see doc/VERIFICATION.md
+                               # calm in every mode; see rover_tests/docs/rover_gazebo_verification.md
     max_torque: 400.0          # N m per joint. Enough to hold the suspension, and
                                # deliberately no more: whatever residual the coupling
                                # cannot correct becomes a fore-aft shove that a
@@ -97,9 +97,9 @@ rocker_coupling:
                                # unlimited here. Tuning it down measurably cuts the
                                # Gazebo Harmonic jitter, but costs real residual
                                # (settled error roughly 3x to 8x worse in testing,
-                               # not free) -- see doc/VERIFICATION.md before touching
+                               # not free) -- see rover_tests/docs/rover_gazebo_verification.md before touching
     velocity_filter_tau: 0.0   # s, one-pole low-pass time constant on the D term's
                                # velocity. 0 disables it. Tested at 0.02 s alone and
                                # made both the jitter and the residual worse, not
                                # better -- leave at 0 unless re-measured yourself,
-                               # see doc/VERIFICATION.md
+                               # see rover_tests/docs/rover_gazebo_verification.md

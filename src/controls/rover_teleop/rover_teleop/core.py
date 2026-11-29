@@ -15,6 +15,7 @@ keys give it); boost is whether the frontend considers Shift down for this tick.
 
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
+from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
 from std_msgs.msg import Float64, String
 
@@ -32,6 +33,13 @@ class TeleopCore(Node):
         self.declare_parameter("boost", 2.5)
         self.declare_parameter("hold_time", 0.4)  # s, terminal frontend only
         self.declare_parameter("update_rate", 50.0)
+        guard_parameters(
+            self,
+            ["max_speed", "max_yaw_rate", "max_spin_rate", "max_steer_rate", "boost", "hold_time"]
+            + ["update_rate"],
+            positive=("update_rate",),
+            fixed=("update_rate",),
+        )
 
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode_pub = self.create_publisher(String, "rover/steer_mode", LATCHED)

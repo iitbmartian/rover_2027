@@ -21,6 +21,7 @@ class Geometry:
     wheelbase: float  # m
     track: float  # m
     stations: tuple  # Station, in the order of STATIONS
+    coupling: dict  # the suspension's closed loop block
 
 
 def load_geometry(path):
@@ -31,4 +32,6 @@ def load_geometry(path):
         for w in (rover["wheels"][name] for name in STATIONS)
     )
     shape = rover["geometry"]
-    return Geometry(shape["wheel_radius"], shape["wheelbase"], shape["track"], stations)
+    return Geometry(
+        shape["wheel_radius"], shape["wheelbase"], shape["track"], stations, rover["coupling"]
+    )

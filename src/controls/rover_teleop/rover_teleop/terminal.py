@@ -53,6 +53,7 @@ import tty
 
 import rclpy
 from geometry_msgs.msg import Twist
+from rover_ros_utils.runner import init_with_stop_event
 from std_msgs.msg import String
 
 from rover_teleop.core import MODE_KEYS, TeleopCore
@@ -129,7 +130,7 @@ class Teleop(TeleopCore):
 
 
 def main():
-    rclpy.init()
+    stop = init_with_stop_event()
     node = Teleop()
     print(HELP)
     node.mode_pub.publish(String(data="ackermann"))
@@ -140,7 +141,7 @@ def main():
     try:
         if interactive:
             tty.setraw(fd)
-        while rclpy.ok():
+        while rclpy.ok() and not stop.is_set():
             rclpy.spin_once(node, timeout_sec=0.01)
             if interactive and select.select([sys.stdin], [], [], 0.0)[0]:
                 ch = sys.stdin.read(1)
@@ -151,6 +152,7 @@ def main():
         if interactive:
             termios.tcsetattr(fd, termios.TCSADRAIN, old)
         node.send(Twist())
+        rclpy.spin_once(node, timeout_sec=0.1)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
