@@ -9,7 +9,7 @@ from dataclasses import fields
 
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_kinematics.geometry import load_geometry
+from rover_kinematics.geometry import default_path, load_geometry
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.runner import run_node
@@ -17,7 +17,6 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray, String
 
 from rover_gazebo.explicit_pid import STEER_JOINTS, WHEEL_JOINTS, ExplicitPid, Gains
-from rover_gazebo.geometry_file import default_path
 from rover_gazebo.joint_sample import read_joints
 
 

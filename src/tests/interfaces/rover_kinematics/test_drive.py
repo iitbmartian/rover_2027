@@ -28,6 +28,11 @@ def signed(speeds):
     return [v * s.drive_sign for v, s in zip(speeds, GEOMETRY.stations, strict=True)]
 
 
+def test_each_station_names_its_two_joints():
+    joints = [(s.steer_joint, s.drive_joint) for s in GEOMETRY.stations]
+    assert joints == [(f"{w}E_joint", f"{w}D_joint") for w in ("FL", "FR", "BL", "BR")]
+
+
 def test_ramp_and_angle_ramp():
     assert ramp(0.0, 1.0, 0.25) == 0.25
     assert ramp(0.0, -1.0, 0.25) == -0.25
