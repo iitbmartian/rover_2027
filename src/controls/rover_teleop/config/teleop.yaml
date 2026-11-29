@@ -1,0 +1,50 @@
+# Keyboard feel of the two front ends.
+
+# Keyboard feel. Read only when the sim is launched with teleop:=true; running
+# teleop_rover.py by hand uses the defaults declared in the script instead.
+teleop_rover:
+  ros__parameters:
+    # False on purpose, unlike the other two blocks in this file. Teleop times raw
+    # keypresses (hold_time expiry, boost) against its own clock, and a sim-time clock
+    # sits pinned at exactly zero until /clock arrives and afterward can only run at
+    # or below wall-clock speed, so hold_time would stretch or, if /clock is ever
+    # absent, never expire at all -- a key once boosted would stay boosted.
+    use_sim_time: false
+    max_speed: 1.0             # m/s
+    max_yaw_rate: 1.0          # rad/s, what A/D ask for in Ackermann
+    max_spin_rate: 0.7854      # rad/s, what A/D ask for in spot
+    max_steer_rate: 0.2618     # rad/s, ~15 deg/s. What A/D sweep at in explicit mode,
+                               # and the rate C sweeps back to straight at. Slow on
+                               # purpose: aiming is meant to be deliberate, and Shift
+                               # does not boost it
+    boost: 2.5                 # Shift multiplier, drive speed only
+    hold_time: 0.4             # s a key stays live after its last repeat
+    update_rate: 50.0          # Hz
+
+# The Tkinter window (teleop_gui:=true). A separate block because its node name is
+# "teleop_rover_gui", not "teleop_rover" -- a ROS params file only applies to a node
+# whose name matches its block, so without this the window would silently run on
+# nothing but its script defaults (they happen to match the block above, but future
+# edits here wouldn't reach it). use_sim_time is left at the rclpy default (false):
+# unlike teleop_rover this frontend has no hold_time-style guess to age out against the
+# wrong clock, since it reads real key press/release events, not repeat timing.
+teleop_rover_gui:
+  ros__parameters:
+    max_speed: 1.0             # m/s
+    max_yaw_rate: 1.0          # rad/s, what A/D ask for in Ackermann
+    max_spin_rate: 0.7854      # rad/s, what A/D ask for in spot
+    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode A/D
+    boost: 2.5                 # Shift multiplier, drive speed only
+    update_rate: 50.0          # Hz
+    key_release_debounce_ms: 250  # ms a KeyRelease is held pending before it's treated
+                               # as real, so a same-key autorepeat KeyPress arriving
+                               # within that window cancels it instead of the key
+                               # falsely reading as let go. Needs to comfortably exceed
+                               # both the OS's key-repeat interval (~33-40 ms typically)
+                               # and whatever scheduling delay the machine itself adds
+                               # under load, since Tk's after() timers and the real key
+                               # events race against the same pressure -- 150 ms was not
+                               # enough on a loaded machine. If a held key still drops
+                               # occasionally, raise this further; if release feels
+                               # laggy on a machine that never has the problem, it can
+                               # come back down.

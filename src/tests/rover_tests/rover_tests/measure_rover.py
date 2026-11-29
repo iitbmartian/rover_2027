@@ -1,4 +1,3 @@
-#!/usr/bin/python3
 """Drive the rover through one scripted manoeuvre and report what it did.
 
 This is the harness behind docs/rover_gazebo_verification.md. Each run launches nothing itself:
@@ -19,7 +18,7 @@ Tests
     explicit    aim the wheels at --aim degrees, then drive; does the body actually
                 travel along them, and does the heading hold
     explicit_pid  identical procedure to explicit, but in explicit_pid mode (teleop
-                key 5), control_node.py's independent per-joint PID drives the
+                key 5) -- control_node.py's independent per-joint PID drives the
                 joints instead of the ideal steer_controller/wheel_controller
     obstacle    drive straight over whatever the world puts in the way
 
@@ -31,32 +30,28 @@ but whether the suspension stayed together on the way.
 import argparse
 import json
 import math
-import os
 import sys
 import time
 
 import rclpy
-from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist, TwistStamped
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
-from rover_gazebo.geometry import BASE_FRAME, ROCKER_ORDER, load_geometry
-from rover_gazebo.qos import MODE_QOS
+from rover_ros_utils.qos import LATCHED
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 
-ROCKERS = ROCKER_ORDER
+ROCKERS = ("FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint")
 
-# The constraints the suspension is meant to satisfy, as (a, b, ratio) meaning a - ratio * b
-# should stay at zero, read from the geometry data so they cannot drift from it.
-CONSTRAINTS = tuple(
-    load_geometry(
-        os.path.join(
-            get_package_share_directory("rover_description"), "config", "rover_kinematics.yaml"
-        )
-    ).constraints
+
+# The constraints the suspension is meant to satisfy, as (a, b, ratio) meaning
+# a - ratio * b should stay at zero. Mirrors config/rover_kinematics.yaml.
+CONSTRAINTS = (
+    ("BLS_joint", "FLS_joint", -0.577165),
+    ("BRS_joint", "FRS_joint", -0.572734),
+    ("BLS_joint", "BRS_joint", -1.0),
 )
 
 
@@ -69,6 +64,79 @@ def rpy(q):
     sy = 2.0 * (q.w * q.z + q.x * q.y)
     cy = 1.0 - 2.0 * (q.y * q.y + q.z * q.z)
     return math.atan2(sr, cr), math.asin(sp), math.atan2(sy, cy)
+
+
+def degrees_mean(samples, get):
+    return round(math.degrees(sum(get(x) for x in samples) / len(samples)), 3)
+
+
+def path_figures(samples, start):
+    """Forward and sideways in the start heading, and the yaw turned in total."""
+    end = samples[-1]
+    dx, dy = end["x"] - start["x"], end["y"] - start["y"]
+    c, sn = math.cos(start["yaw"]), math.sin(start["yaw"])
+    yaw, prev = 0.0, start["yaw"]
+    for sample in samples:  # accumulate, so turns past 180 degrees count
+        d = sample["yaw"] - prev
+        yaw += math.atan2(math.sin(d), math.cos(d))
+        prev = sample["yaw"]
+    return c * dx + sn * dy, -sn * dx + c * dy, math.hypot(dx, dy), yaw
+
+
+def residual(sample, a, b, ratio):
+    ra, rb = sample["rockers"][a], sample["rockers"][b]
+    return abs(ra - ratio * rb) if ra == ra and rb == rb else 0.0
+
+
+def suspension_figures(samples, tail):
+    """Peak residual is dominated by the drop at spawn, so the settled one is reported too."""
+    worst, settled = {}, {}
+    for a, b, ratio in CONSTRAINTS:
+        key = f"{a}-{ratio:+.4f}x{b}"
+        worst[key] = round(math.degrees(max(residual(x, a, b, ratio) for x in samples)), 3)
+        mean = sum(residual(x, a, b, ratio) for x in tail) / len(tail)
+        settled[key] = round(math.degrees(mean), 3)
+    present = [j for j in ROCKERS if samples[0]["rockers"][j] == samples[0]["rockers"][j]]
+    travel = {}
+    for j in present:
+        values = [x["rockers"][j] for x in samples]
+        travel[j] = round(math.degrees(max(values) - min(values)), 3)
+    return {
+        "rocker_travel_deg": travel,
+        "worst_constraint_residual_deg": worst,
+        "settled_constraint_residual_deg": settled,
+        "settled_rocker_deg": {
+            j: degrees_mean(tail, lambda x, j=j: x["rockers"][j]) for j in present
+        },
+    }
+
+
+def attitude_figures(samples, tail):
+    return {
+        "peak_speed_mps": round(max(x["speed"] for x in samples), 4),
+        "peak_roll_deg": round(max(abs(math.degrees(x["roll"])) for x in samples), 3),
+        "peak_pitch_deg": round(max(abs(math.degrees(x["pitch"])) for x in samples), 3),
+        "peak_tilt_deg": round(
+            max(math.degrees(math.hypot(x["roll"], x["pitch"])) for x in samples), 3
+        ),
+        "peak_z_m": round(max(x["z"] for x in samples), 4),
+        "min_z_m": round(min(x["z"] for x in samples), 4),
+        "settled_z_m": round(sum(x["z"] for x in tail) / len(tail), 4),
+        "settled_roll_deg": degrees_mean(tail, lambda x: x["roll"]),
+        "settled_pitch_deg": degrees_mean(tail, lambda x: x["pitch"]),
+    }
+
+
+def aim_figures(forward, lateral, aim_commanded_deg, aim_at_start):
+    """Where the body went against where the wheels pointed, positive to the left."""
+    track = math.atan2(lateral, forward)
+    error = track - aim_at_start
+    return {
+        "aim_commanded_deg": round(aim_commanded_deg, 2),
+        "aim_reached_deg": round(math.degrees(aim_at_start), 2),
+        "track_angle_deg": round(math.degrees(track), 2),
+        "track_error_deg": round(math.degrees(math.atan2(math.sin(error), math.cos(error))), 2),
+    }
 
 
 class Measure(Node):
@@ -84,7 +152,7 @@ class Measure(Node):
         self.create_subscription(Odometry, "odom", self.on_odom, 20)
         self.create_subscription(JointState, "joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode = self.create_publisher(String, "rover/steer_mode", MODE_QOS)
+        self.mode = self.create_publisher(String, "rover/steer_mode", LATCHED)
 
     def on_aim(self, msg):
         self.aim = msg.data
@@ -102,7 +170,7 @@ class Measure(Node):
         """Publish on cmd_vel stamped, the type rover_kinematics subscribes to."""
         msg = TwistStamped()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = BASE_FRAME
+        msg.header.frame_id = "base_footprint"
         msg.twist = twist
         self.cmd.publish(msg)
 
@@ -142,7 +210,7 @@ class Measure(Node):
         return False
 
     def set_coupling_gains(self, stiffness, damping):
-        cli = self.create_client(SetParameters, "/rocker_coupling/set_parameters")
+        cli = self.create_client(SetParameters, "rocker_coupling/set_parameters")
         if not cli.wait_for_service(timeout_sec=5.0):
             self.get_logger().warn("no rocker_coupling node; stiffness left alone")
             return False
@@ -213,7 +281,7 @@ class Measure(Node):
         """Aim the wheels, then drive along them, and see whether the rover agrees.
 
         This is the only test that needs two phases, because explicit mode (and
-        explicit_pid, which shares the exact same procedure, only what actually
+        explicit_pid, which shares the exact same procedure -- only what actually
         drives the joints underneath differs) separates aiming from driving. The
         wheels are swept first with the drive at zero, and the start pose is taken
         again afterwards, so whatever the steering scrubs on its way round is not
@@ -289,87 +357,23 @@ class Measure(Node):
         return False
 
     def summarise(self, start, mode):
-        s = self.samples
-        end = s[-1]
-        dx, dy = end["x"] - start["x"], end["y"] - start["y"]
-
-        # Rotate the displacement into the heading the rover started with, so
-        # "forward" and "sideways" mean what they say.
-        c, sn = math.cos(start["yaw"]), math.sin(start["yaw"])
-        fwd = c * dx + sn * dy
-        lat = -sn * dx + c * dy
-
-        yaw = 0.0
-        prev = start["yaw"]
-        for smp in s:  # accumulate, so turns past 180 deg count
-            d = smp["yaw"] - prev
-            yaw += math.atan2(math.sin(d), math.cos(d))
-            prev = smp["yaw"]
-
-        # Peak residual is dominated by the drop onto the ground at spawn, so report
-        # the settled value alongside it. The settled value is what says whether the
-        # suspension is actually held together while driving.
-        tail = s[-max(1, len(s) // 10) :]
-        residuals, settled = {}, {}
-        for a_, b_, ratio in CONSTRAINTS:
-            key = f"{a_}-{ratio:+.4f}x{b_}"
-
-            def resid(smp, a_=a_, b_=b_, ratio=ratio):
-                ra, rb = smp["rockers"][a_], smp["rockers"][b_]
-                return abs(ra - ratio * rb) if ra == ra and rb == rb else 0.0
-
-            residuals[key] = round(math.degrees(max(resid(x) for x in s)), 3)
-            settled[key] = round(math.degrees(sum(resid(x) for x in tail) / len(tail)), 3)
-
+        samples = self.samples
+        tail = samples[-max(1, len(samples) // 10) :]
+        forward, lateral, distance, yaw = path_figures(samples, start)
         out = {
             "test": self.args.test,
             "mode": mode,
             "duration_s": self.args.duration,
-            "forward_m": round(fwd, 4),
-            "lateral_m": round(lat, 4),
-            "distance_m": round(math.hypot(dx, dy), 4),
+            "forward_m": round(forward, 4),
+            "lateral_m": round(lateral, 4),
+            "distance_m": round(distance, 4),
             "yaw_deg": round(math.degrees(yaw), 2),
-            "peak_speed_mps": round(max(x["speed"] for x in s), 4),
-            "peak_roll_deg": round(max(abs(math.degrees(x["roll"])) for x in s), 3),
-            "peak_pitch_deg": round(max(abs(math.degrees(x["pitch"])) for x in s), 3),
-            "peak_tilt_deg": round(
-                max(math.degrees(math.hypot(x["roll"], x["pitch"])) for x in s), 3
-            ),
-            "rocker_travel_deg": {
-                j: round(
-                    math.degrees(max(x["rockers"][j] for x in s) - min(x["rockers"][j] for x in s)),
-                    3,
-                )
-                for j in ROCKERS
-                if s[0]["rockers"][j] == s[0]["rockers"][j]
-            },
-            "worst_constraint_residual_deg": residuals,
-            "settled_constraint_residual_deg": settled,
-            "settled_rocker_deg": {
-                j: round(math.degrees(sum(x["rockers"][j] for x in tail) / len(tail)), 3)
-                for j in ROCKERS
-                if s[0]["rockers"][j] == s[0]["rockers"][j]
-            },
-            "peak_z_m": round(max(x["z"] for x in s), 4),
-            "min_z_m": round(min(x["z"] for x in s), 4),
-            "settled_z_m": round(sum(x["z"] for x in tail) / len(tail), 4),
-            "settled_roll_deg": round(math.degrees(sum(x["roll"] for x in tail) / len(tail)), 3),
-            "settled_pitch_deg": round(math.degrees(sum(x["pitch"] for x in tail) / len(tail)), 3),
-            "samples": len(s),
+            **attitude_figures(samples, tail),
+            **suspension_figures(samples, tail),
+            "samples": len(samples),
         }
-
         if mode in ("explicit", "explicit_pid"):
-            # Where the body actually went, against where the wheels were pointed.
-            # Both are in the rover's own start frame, positive to the left.
-            track = math.atan2(lat, fwd)
-            err = track - self.aim_at_start
-            out["aim_commanded_deg"] = round(self.args.aim, 2)
-            out["aim_reached_deg"] = round(math.degrees(self.aim_at_start), 2)
-            out["track_angle_deg"] = round(math.degrees(track), 2)
-            out["track_error_deg"] = round(
-                math.degrees(math.atan2(math.sin(err), math.cos(err))), 2
-            )
-
+            out.update(aim_figures(forward, lateral, self.args.aim, self.aim_at_start))
         print(json.dumps(out))
         return 0
 

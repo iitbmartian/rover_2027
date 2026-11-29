@@ -50,6 +50,9 @@ every file, line and sentence is there for a reason, said once, in plain words.
 
 ## What to keep
 
+- Every working feature, mode, node and tool. Trimming removes repetition and dead code, never a major
+  functionality. Removing one is a decision for the person, asked by name.
+
 - A comment that explains a surprising choice, a unit or a sign convention.
 - A test for each behavior and each bug that was fixed.
 - Warnings about real hazards, written once where the reader will hit them.

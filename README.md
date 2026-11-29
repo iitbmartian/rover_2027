@@ -11,7 +11,6 @@ You need Ubuntu 24.04 with [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installat
 git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 ./rover setup      # installs what the repo needs, asks for sudo
 ./rover build
-./rover sim        # the rover in Gazebo
 ```
 
 ## Every day
@@ -22,7 +21,6 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 | `./rover test [package]` | run all tests, or one package's |
 | `./rover check` | the style and repository checks CI runs |
 | `./rover new <group> <name>` | create a package with its tests |
-| `./rover sim [world]` | start the simulator: `flat`, `ledge`, `bars`, `marsyard` |
 
 `./rover` sources ROS itself. Add `--dry-run` to see the commands it runs.
 
@@ -49,15 +47,17 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | Package | Group | Status |
 |---|---|---|
 | [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
-| [`rover_description`](src/simulation/rover_description) | simulation | done |
+| [`rover_description`](src/interfaces/rover_description) | interfaces | done |
+| [`rover_kinematics`](src/interfaces/rover_kinematics), [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done |
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
+| [`rover_teleop`](src/controls/rover_teleop) | controls | done |
+| [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator launch only |
 | `rover_dashboard`, `rover_frames` | interfaces | planned |
+| `rover_unity` | simulation | planned |
 | `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_perception` | autonomy | planned |
 | `cameras`, `sensors`, `rover_can`, `rover_joy`, `rover_comms`, `rover_actuation` | hardware | planned |
 | `mobility`, `arm`, `bio` | controls | planned |
-| `rover_unity` | simulation | planned |
-| `rover_bringup` | bringup | planned |
 | [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |
 
 Planned packages are folders with a short README and a `COLCON_IGNORE`.

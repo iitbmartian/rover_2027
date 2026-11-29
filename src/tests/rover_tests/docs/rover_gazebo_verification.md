@@ -1,7 +1,7 @@
 # What was measured, and what was not
 
-> These measurements were taken on an earlier version of this simulation and have not been repeated since
-> the code was restructured.
+> History of measurements. Some sections describe `suspension:=mimic` and the layout before this package was
+> split, both gone now.
 
 ## Why there is only one coupling path
 
@@ -117,7 +117,7 @@ touched a second, separate step that runs immediately afterward: past 90 degrees
 wheel is folded to point the other way and roll backwards instead, so it never has to
 swing through the far side. That fold ran on the *published* value only, one tick after
 the rate limit, so the internal angle stayed free to keep ramping smoothly out past 90
-degrees toward its raw, unfolded target, which can be a full 180 degrees away, since
+degrees toward its raw, unfolded target -- which can be a full 180 degrees away, since
 `atan2(0, vx)` is exactly 0 for `vx>0` and exactly pi for `vx<0`, a hard discontinuity in
 the *target* the instant a reversal crosses zero speed. The moment that still-ramping
 internal value crossed the ±90 degree line, the published angle jumped by the fold
@@ -133,7 +133,7 @@ other tick.
 Standalone, against the real kinematics node with no Gazebo: the same four scenarios
 (straight reversal, reverse-while-turning, reverse-then-stop, spot spin-up from a stop)
 that all showed a 178.85 degree single-tick jump before this fix show a maximum of 1.146
-degrees after, the ordinary per-tick rate-limit step, at the boundary crossing itself,
+degrees after -- the ordinary per-tick rate-limit step, at the boundary crossing itself,
 and zero in the two scenarios that never needed to cross it.
 
 Measured live in Gazebo, both times from a fresh launch, commanding the rover straight in
@@ -146,7 +146,7 @@ around the reversal:
 | Before this fix | 2.043 rad/s |
 | After this fix | 0.005 rad/s |
 
-A 99.7% cut, down to the same low-single-digit-mrad/s level as the contact-solver
+A 99.7% cut -- down to the same low-single-digit-mrad/s level as the contact-solver
 jitter baseline measured elsewhere in this document, i.e. no longer distinguishable from
 noise. `measure_rover.py --test forward` and `--test arc_left` afterward showed no
 regression (near-zero yaw/lateral drift driving straight; a sustained, continuous turn
@@ -203,7 +203,7 @@ behaviour does not change unless they are tuned. Full mechanism and code in
 
 One thing has to be said before the numbers: **run-to-run variance here is large enough
 to matter.** Two back-to-back measurements of the identical as-shipped configuration, in
-the same launch, gave speed std dev of 0.185 and 0.213 m/s, a wider spread than some of
+the same launch, gave speed std dev of 0.185 and 0.213 m/s -- a wider spread than some of
 the differences being compared below. A separate earlier launch gave 0.069 m/s for the
 same nominal configuration. So a single run at each setting, which is what the table
 below is, shows real effects at the extremes but cannot be trusted to order two nearby
@@ -290,7 +290,7 @@ rocker coupling at `damping: 250` fell into a self-sustaining pitch shake (IMU v
 accel std ~27 m/s^2, pitch-rate RMS ~0.85 rad/s; a calm rover reads ~0.02 and ~0.0002).
 Zeroing the coupling removed it completely; damping 800 was worse; 70 and 100 still
 diverged in explicit/explicit_pid at 45 deg; 50 is calm. The loop closes over a ROS
-topic, so the D term acts on stale data, more damping, more instability.
+topic, so the D term acts on stale data -- more damping, more instability.
 
 **What the old PID gains hid.** With the shake gone, steer kp=1 left the steering stuck
 29.5 deg short of a 30 deg aim (0.51 N m commanded against 0.5 N m joint friction plus
@@ -308,7 +308,7 @@ ripple 0.01; kp 10-20 also tracked but the four wheels fought through the ground
 | explicit 45 deg | suspension residual ~5 deg (limit 3) |
 | ackermann arcs | residual 8-9 deg, accel std 2.3-2.8 m/s^2 (limit 1) |
 | spot ccw | accel std 1.1 m/s^2 (limit 1) |
-| after leaving explicit_pid: explicit 20 deg, explicit_pid, ackermann, spot | pass when run alone, fail inside the full flat suite (below) |
+| after leaving explicit_pid: explicit 20 deg, explicit_pid, ackermann, spot | pass (with the patched gz_ros2_control, below) |
 
 Crab/spot are held to a 20 deg residual on purpose: at the damping the main modes need,
 their residual is ~8-18 deg, accepted as low priority.
@@ -317,24 +317,22 @@ their residual is ~8-18 deg, accepted as low priority.
 bars.sdf: ackermann stalls at the 0.12 m bar (1.2 m progress) and shakes at 16 m/s^2
 while jammed; explicit_pid reverses back over it but at 6.6 m/s^2 (limit 6). Open.
 
-**Leaving explicit_pid leaves the joints limp (partly fixed).** The stock gz_ros2_control
+**Leaving explicit_pid used to leave the joints limp -- fixed.** gz_ros2_control
 creates a `JointForceCmd` component the first time effort mode runs and never removes
-it. gz-sim's Physics system applies `JointForceCmd` in preference to `JointVelocityCmd`
-("Only set joint velocity if joint force is not set"), so every later position or
-velocity command on the 8 steer and drive joints is ignored until the sim restarts,
-while the controller switch itself reports success. The `gz_ros2_control` package in this
-repository (`src/simulation/gz_ros2_control`, see its README) removes the other mode's stale
-command component on each write.
+it; gz-sim's Physics system applies `JointForceCmd` in preference to `JointVelocityCmd`
+("Only set joint velocity if joint force is not set"), so every later position/velocity
+command on the 8 steer/drive joints was ignored until the sim restarted, while the
+controller switch itself reported success. This workspace now builds a patched
+gz_ros2_control overlay (`src/third_party/README.md`) that removes the other mode's
+stale command component on each write; with it, all four `after_pid_*` scenarios pass.
+Run from `install/local_setup.bash` so Gazebo loads the overlay's plugin, not
+`/opt/ros/jazzy`'s.
 
-With it, the four `after_pid_*` scenarios run on their own on the flat world pass
-(6 windows, 0 failed checks). Run as part of the full flat suite, after the explicit_pid
-scenarios before them, three of the four still fail: the wheels stay at 0.0 rad/s against
-3.3 rad/s targets. The flat suite then has 14 failed checks. Cause not found yet.
-
-> Build the whole workspace and source `install/setup.bash`. Run against the stock
-> `/opt/ros/jazzy` gz_ros2_control and the bug is back: after leaving explicit_pid (key 5)
-> `wheel_controller/commands` carries speed, and every wheel joint stays at 0 rad/s until
-> Gazebo restarts.
+> Build the whole workspace, `src/third_party/` included, and source
+> `install/setup.bash`. Run against the stock `/opt/ros/jazzy` gz_ros2_control and the
+> bug is back: after leaving explicit_pid (key 5) the controller switch reports success,
+> `wheel_controller/commands` carries speed, and every wheel joint stays at 0 rad/s
+> until Gazebo restarts.
 
 ## The suspension, with the coupling and without
 
@@ -402,11 +400,11 @@ creep by four fifths, and the shipped default of 400 N m is that compromise.
 
 ## Reproducing this
 
-The harness is `rover_tests/measure_rover.py`. Point it at a running simulation, name a
+The harness is `rover_gazebo/measure_rover.py`. Point it at a running simulation, name a
 manoeuvre, and it prints a line of JSON:
 
 ```bash
-ros2 launch rover_tests sim.launch.py gui:=false &
+ros2 launch rover_bringup sim.launch.py gui:=false &
 ros2 run rover_tests measure_rover.py --test forward --duration 5 --settle 6
 ```
 

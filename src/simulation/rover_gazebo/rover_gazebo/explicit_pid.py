@@ -1,129 +1,96 @@
-"""Eight independent joint loops for explicit_pid mode, joint order FL, FR, BL, BR. No ROS imports.
+"""The control law of explicit PID mode: eight independent joint loops, no ROS.
 
-Steering joints run position loops and wheel joints run velocity loops, each with its own PID.
-Gang sync and chassis yaw damping are optional and off by default. Sync works on sign-normalised
-values because one wheel is mounted mirrored.
+On top of each loop, two optional corrections, both off by default. Gang sync pulls each joint
+toward the mean of the four, compared in a sign normalised frame because one wheel joint is mounted
+mirrored. Chassis yaw damping adds the same torque to all steering joints against the body's yaw
+rate.
 """
 
-import math
 from dataclasses import dataclass
 
-from rover_gazebo.limits import clamp, ramp
-from rover_gazebo.pid import JointPID
+from rover_gazebo.pid import JointPID, rate_limit
+
+STEER_JOINTS = ("FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint")
+WHEEL_JOINTS = ("FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint")
 
 
 @dataclass
-class PidGains:
+class Gains:
     steer_kp: float = 60.0  # N m / rad
     steer_ki: float = 20.0  # N m / (rad s)
-    steer_kd: float = 2.0  # N m / (rad/s), applied to the measured rate
+    steer_kd: float = 2.0  # N m / (rad/s)
     steer_max_effort: float = 60.0  # N m
     steer_max_effort_rate: float = 1.0e5  # N m/s, effectively off
     steer_sync_kp: float = 0.0  # N m / rad
-    chassis_yaw_kd: float = 0.0  # N m / (rad/s) of chassis yaw rate
-    chassis_yaw_ki: float = 0.0  # N m / rad of accumulated chassis yaw rate
+    chassis_yaw_kd: float = 0.0  # N m / (rad/s)
+    chassis_yaw_ki: float = 0.0  # N m / rad
     wheel_kp: float = 5.0  # N m / (rad/s)
     wheel_ki: float = 2.0  # N m / rad
-    wheel_kd: float = 0.0  # N m / (rad/s^2), off, the signal is noisy
+    wheel_kd: float = 0.0  # N m / (rad/s^2), the signal is noisy
     wheel_max_effort: float = 60.0  # N m
     wheel_max_effort_rate: float = 1000.0  # N m/s
     wheel_sync_kp: float = 0.0  # N m / (rad/s)
 
 
-class ExplicitPidController:
-    def __init__(self, steer_signs, drive_signs, gains, dt):
-        self.steer_signs = list(steer_signs)
-        self.drive_signs = list(drive_signs)
-        self.gains = gains
-        self.dt = dt
-        self.steer_pid = [JointPID() for _ in self.steer_signs]
-        self.wheel_pid = [JointPID() for _ in self.drive_signs]
-        self.prev_steer = [0.0] * len(self.steer_signs)
-        self.prev_wheel = [0.0] * len(self.drive_signs)
-        self.chassis_yaw_integral = 0.0
-        # last good samples, so one bad reading does not command the joint to its limit
-        self._steer_pos = [0.0] * 4
-        self._steer_vel = [0.0] * 4
-        self._wheel_vel = [0.0] * 4
+class ExplicitPid:
+    def __init__(self, steer_signs, drive_signs):
+        self.steer_signs = steer_signs
+        self.drive_signs = drive_signs
+        self.reset()
 
     def reset(self):
-        for pid in self.steer_pid + self.wheel_pid:
-            pid.reset()
-        self.prev_steer = [0.0] * len(self.steer_signs)
-        self.prev_wheel = [0.0] * len(self.drive_signs)
-        self.chassis_yaw_integral = 0.0
+        """Forget integrals and past efforts, so an earlier session cannot kick on re-entry."""
+        self.steer_pid = {j: JointPID() for j in STEER_JOINTS}
+        self.wheel_pid = {j: JointPID() for j in WHEEL_JOINTS}
+        self.prev_steer = dict.fromkeys(STEER_JOINTS, 0.0)
+        self.prev_wheel = dict.fromkeys(WHEEL_JOINTS, 0.0)
+        self.yaw_integral = 0.0
 
-    @staticmethod
-    def _good(new, old):
-        return [n if math.isfinite(n) else o for n, o in zip(new, old, strict=True)]
+    def _chassis_damping(self, yaw_rate, gains, dt):
+        self.yaw_integral += yaw_rate * dt
+        if gains.chassis_yaw_ki > 0.0:
+            bound = gains.steer_max_effort / gains.chassis_yaw_ki
+            self.yaw_integral = max(-bound, min(bound, self.yaw_integral))
+        return -(gains.chassis_yaw_kd * yaw_rate + gains.chassis_yaw_ki * self.yaw_integral)
 
-    def step(self, steer_target, wheel_target, steer_pos, steer_vel, wheel_vel, chassis_yaw_rate):
-        """Return (steer efforts, wheel efforts) in N m, order FL, FR, BL, BR."""
-        g, dt = self.gains, self.dt
-        self._steer_pos = self._good(steer_pos, self._steer_pos)
-        self._steer_vel = self._good(steer_vel, self._steer_vel)
-        self._wheel_vel = self._good(wheel_vel, self._wheel_vel)
-        if not math.isfinite(chassis_yaw_rate):
-            chassis_yaw_rate = 0.0
-        s_rate = g.steer_max_effort_rate * dt
-        w_rate = g.wheel_max_effort_rate * dt
+    def steer(self, targets, pos, vel, yaw_rate, gains, dt):
+        """Steering torques toward the target angles, in the order of STEER_JOINTS."""
+        damping = self._chassis_damping(yaw_rate, gains, dt)
+        norm = [s * pos[j] for j, s in zip(STEER_JOINTS, self.steer_signs, strict=True)]
+        mean = sum(norm) / len(norm)
+        limit = gains.steer_max_effort
+        out = []
+        rows = zip(STEER_JOINTS, targets, self.steer_signs, norm, strict=True)
+        for joint, target, sign, value in rows:
+            raw = self.steer_pid[joint].step(
+                target - pos[joint], vel[joint], dt,
+                gains.steer_kp, gains.steer_ki, gains.steer_kd, limit, True,
+            )  # fmt: skip
+            sync = gains.steer_sync_kp * sign * (mean - value)
+            combined = max(-limit, min(limit, raw + sync + damping))
+            step = gains.steer_max_effort_rate * dt
+            self.prev_steer[joint] = rate_limit(self.prev_steer[joint], combined, step)
+            out.append(self.prev_steer[joint])
+        return out
 
-        # Chassis yaw damping, the same for all four steering joints on purpose: the shared axis
-        # convention that lets their reactions add up into a chassis rotation is also what gives
-        # one shared correction real authority over it. Its integral is clamped so its own share
-        # alone can never exceed the effort limit.
-        self.chassis_yaw_integral += chassis_yaw_rate * dt
-        if g.chassis_yaw_ki > 0.0:
-            self.chassis_yaw_integral = clamp(
-                self.chassis_yaw_integral, g.steer_max_effort / g.chassis_yaw_ki
-            )
-        chassis_damp = -(
-            g.chassis_yaw_kd * chassis_yaw_rate + g.chassis_yaw_ki * self.chassis_yaw_integral
-        )
-
-        # Gang sync in a sign-normalised frame, converted back to each joint's own convention.
-        norm_steer = [s * p for s, p in zip(self.steer_signs, self._steer_pos, strict=True)]
-        norm_wheel = [s * v for s, v in zip(self.drive_signs, self._wheel_vel, strict=True)]
-        avg_steer = sum(norm_steer) / len(norm_steer)
-        avg_wheel = sum(norm_wheel) / len(norm_wheel)
-
-        steer_effort = []
-        for i, target in enumerate(steer_target):
-            error = target - self._steer_pos[i]
-            raw = self.steer_pid[i].step(
-                error,
-                self._steer_vel[i],
-                dt,
-                g.steer_kp,
-                g.steer_ki,
-                g.steer_kd,
-                g.steer_max_effort,
-                derivative_on_measurement=True,
-            )
-            sync = g.steer_sync_kp * self.steer_signs[i] * (avg_steer - norm_steer[i])
-            combined = clamp(raw + sync + chassis_damp, g.steer_max_effort)
-            self.prev_steer[i] = ramp(self.prev_steer[i], combined, s_rate)
-            steer_effort.append(self.prev_steer[i])
-
-        wheel_effort = []
-        for i, target in enumerate(wheel_target):
-            error = target - self._wheel_vel[i]
+    def wheels(self, targets, vel, gains, dt):
+        """Wheel torques toward the target speeds, in the order of WHEEL_JOINTS."""
+        norm = [s * vel[j] for j, s in zip(WHEEL_JOINTS, self.drive_signs, strict=True)]
+        mean = sum(norm) / len(norm)
+        limit = gains.wheel_max_effort
+        out = []
+        rows = zip(WHEEL_JOINTS, targets, self.drive_signs, norm, strict=True)
+        for joint, target, sign, value in rows:
             if target == 0.0:
-                # A stopped wheel holds on P alone. Left integrating, four independent loops
-                # wind up against the suspension's small creep and squeeze the chassis.
-                self.wheel_pid[i].integral = 0.0
-            raw = self.wheel_pid[i].step(
-                error,
-                self._wheel_vel[i],
-                dt,
-                g.wheel_kp,
-                g.wheel_ki,
-                g.wheel_kd,
-                g.wheel_max_effort,
-                derivative_on_measurement=False,
-            )
-            sync = g.wheel_sync_kp * self.drive_signs[i] * (avg_wheel - norm_wheel[i])
-            combined = clamp(raw + sync, g.wheel_max_effort)
-            self.prev_wheel[i] = ramp(self.prev_wheel[i], combined, w_rate)
-            wheel_effort.append(self.prev_wheel[i])
-        return steer_effort, wheel_effort
+                # a stopped wheel holds on P alone, or the four loops wind up against each other
+                self.wheel_pid[joint].integral = 0.0
+            raw = self.wheel_pid[joint].step(
+                target - vel[joint], vel[joint], dt,
+                gains.wheel_kp, gains.wheel_ki, gains.wheel_kd, limit, False,
+            )  # fmt: skip
+            sync = gains.wheel_sync_kp * sign * (mean - value)
+            combined = max(-limit, min(limit, raw + sync))
+            step = gains.wheel_max_effort_rate * dt
+            self.prev_wheel[joint] = rate_limit(self.prev_wheel[joint], combined, step)
+            out.append(self.prev_wheel[joint])
+        return out

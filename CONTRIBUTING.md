@@ -4,7 +4,8 @@ Run `./rover setup` once. The [README](README.md) has the commands.
 
 ## Make a change
 
-1. Branch from an up to date `main`: `<name>/<package>-<short-description>`.
+1. Work on the branch of the group you change: `simulation`, `autonomy`, `controls`, `hardware`, `interfaces` or
+   `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
 2. Keep the change inside one package where you can.
 3. `./rover check` and `./rover test <package>`.
 4. Commit with a gitmoji and the imperative: `✨ Add ...`, `🐛 Fix ...`, `✅ Add tests ...`, `♻️ Refactor ...`,

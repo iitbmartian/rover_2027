@@ -1,26 +1,26 @@
-"""Turn cmd_vel into steering angles and wheel speeds. The maths is in kinematics.py.
+"""cmd_vel and the steering mode in, steering angles and wheel speeds out.
 
-Also hands the 8 steering and drive joints between the ideal controllers and the per-joint PID
-controllers when the mode crosses explicit_pid. Sends zero wheel speeds on exit.
+The maths is in rover_kinematics.drive. In explicit_pid mode the angles and speeds go to
+control_node.py as targets, and this node switches which controllers drive the eight joints.
 """
 
 import math
-import os
+from dataclasses import fields
 
-from ament_index_python.packages import get_package_share_directory
 from builtin_interfaces.msg import Duration
 from controller_manager_msgs.srv import SwitchController
 from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
+from rover_kinematics.drive import AIMED_MODES, MODES, DriveSolver, Limits
+from rover_kinematics.geometry import load_geometry
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.runner import run_node
 from std_msgs.msg import Float64, Float64MultiArray, String
 
-from rover_gazebo.geometry import load_geometry
-from rover_gazebo.kinematics import MODES, DriveLimits, FourWheelSteer
-from rover_gazebo.params import bind_live, declare_from, read_into, require_positive
-from rover_gazebo.qos import MODE_QOS
-from rover_gazebo.runner import run_node
+from rover_gazebo.geometry_file import default_path
 
-# Exactly one pair is active on the 8 joints at a time, so the two never have authority together.
+# exactly one of the two pairs is active on the steering and wheel joints at a time
 IDEAL_CONTROLLERS = ("steer_controller", "wheel_controller")
 PID_CONTROLLERS = ("steer_pid_controller", "wheel_pid_controller")
 
@@ -28,127 +28,122 @@ PID_CONTROLLERS = ("steer_pid_controller", "wheel_pid_controller")
 class RoverKinematicsNode(Node):
     def __init__(self):
         super().__init__("rover_kinematics")
-        share = get_package_share_directory("rover_description")
-        self.declare_parameter(
-            "kinematics_file", os.path.join(share, "config", "rover_kinematics.yaml")
-        )
-        self.declare_parameter("controller_manager", "/controller_manager")
+        self.declare_parameter("kinematics_file", default_path())
+        for field in fields(Limits):
+            self.declare_parameter(field.name, field.default)
         self.declare_parameter("update_rate", 100.0)  # Hz
-        self.declare_parameter("command_timeout", 0.5)  # s before commands lapse
+        self.declare_parameter("command_timeout", 0.5)  # s since the last cmd_vel
         self.declare_parameter("mode", "ackermann")
-        declare_from(self, DriveLimits())
+        self.declare_parameter("controller_manager", "controller_manager")
+        guard_parameters(
+            self,
+            [f.name for f in fields(Limits)] + ["update_rate", "command_timeout"],
+            positive=("update_rate",),
+            fixed=("update_rate",),
+        )
 
         geometry = load_geometry(self.get_parameter("kinematics_file").value)
-        dt = 1.0 / require_positive(self, "update_rate")
-        mode = self.get_parameter("mode").value
-        self.sim = FourWheelSteer(
-            geometry.stations,
-            geometry.wheel_radius,
-            read_into(self, DriveLimits()),
-            dt,
-            mode=mode if mode in MODES else "ackermann",
-        )
-        bind_live(self, self.sim.limits)
         self.get_logger().info(
             f"wheelbase {geometry.wheelbase:.3f} m, track {geometry.track:.3f} m, "
             f"wheel radius {geometry.wheel_radius:.4f} m"
         )
-
-        self.want = (0.0, 0.0, 0.0)
+        self.solver = DriveSolver(geometry, self.get_parameter("mode").value)
+        self.want = [0.0, 0.0, 0.0]  # vx, vy, omega
         self.last_cmd = self.get_clock().now()
 
-        self.steer_pub = self.create_publisher(Float64MultiArray, "steer_controller/commands", 10)
-        self.wheel_pub = self.create_publisher(Float64MultiArray, "wheel_controller/commands", 10)
-        # targets for the per-joint controller to track, not commands for ros2_control
-        self.steer_target_pub = self.create_publisher(
-            Float64MultiArray, "explicit_pid_control/steer_target", 10
-        )
-        self.wheel_target_pub = self.create_publisher(
-            Float64MultiArray, "explicit_pid_control/wheel_target", 10
-        )
-        self.aim_pub = self.create_publisher(Float64, "rover/steer_aim", 10)
-        # stamped, to match Nav2, whose velocity chain runs with enable_stamped_cmd_vel
-        self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
-        self.create_subscription(String, "rover/steer_mode", self.on_mode, MODE_QOS)
+        def publisher(topic, kind=Float64MultiArray):
+            return self.create_publisher(kind, topic, 10)
 
-        service = self.get_parameter("controller_manager").value.rstrip("/") + "/switch_controller"
-        self.switch_cli = self.create_client(SwitchController, service)
-        # Waiting here, before the node spins, cannot deadlock against a callback.
+        self.steer_pub = publisher("steer_controller/commands")
+        self.wheel_pub = publisher("wheel_controller/commands")
+        self.steer_target_pub = publisher("explicit_pid_control/steer_target")
+        self.wheel_target_pub = publisher("explicit_pid_control/wheel_target")
+        self.aim_pub = publisher("rover/steer_aim", Float64)
+        self.create_subscription(TwistStamped, "cmd_vel", self.on_cmd, 10)
+        self.create_subscription(String, "rover/steer_mode", self.on_mode, LATCHED)
+
+        manager = self.get_parameter("controller_manager").value
+        self.switch_cli = self.create_client(SwitchController, f"{manager}/switch_controller")
+        # waiting here is safe, the node is not spinning yet
         if not self.switch_cli.wait_for_service(timeout_sec=5.0):
             self.get_logger().warn(
-                f"{service} not available yet, the explicit_pid hand-off may fail on first use"
+                "switch_controller is not available, the explicit_pid hand off may fail"
             )
 
-        self.step_timer = self.create_timer(dt, self.step)
+        self.dt = 1.0 / self.get_parameter("update_rate").value
+        self.timer = self.create_timer(self.dt, self.step)
 
     def on_cmd(self, msg):
         t = msg.twist
-        self.want = (t.linear.x, t.linear.y, t.angular.z)
+        want = [t.linear.x, t.linear.y, t.angular.z]
+        if not all(math.isfinite(v) for v in want):
+            self.get_logger().warn("cmd_vel is not finite, ignored", throttle_duration_sec=2.0)
+            return
+        self.want = want
         self.last_cmd = self.get_clock().now()
-        if not all(math.isfinite(v) for v in self.want):
-            self.get_logger().warn(
-                "cmd_vel is not a finite number, treated as stop", throttle_duration_sec=5.0
-            )
 
     def on_mode(self, msg):
         name = msg.data.strip().lower()
         if name not in MODES:
-            self.get_logger().warn(f"unknown steer mode '{msg.data}', keeping {self.sim.mode}")
+            self.get_logger().warn(f"unknown steer mode '{msg.data}', keeping {self.solver.mode}")
             return
-        if name != self.sim.mode:
-            self.get_logger().info(f"steer mode -> {name}")
-        if self.sim.set_mode(name):
-            self._switch_controllers(to_pid=name == "explicit_pid")
+        if name == self.solver.mode:
+            return
+        self.get_logger().info(f"steer mode -> {name}")
+        was_pid, now_pid = self.solver.mode == "explicit_pid", name == "explicit_pid"
+        self.solver.set_mode(name)
+        if was_pid != now_pid:
+            self.switch_controllers(to_pid=now_pid)
 
-    def _switch_controllers(self, to_pid):
-        """Hand the 8 joints between the ideal and the PID controllers.
+    def switch_controllers(self, to_pid):
+        """Move the joints between the group controllers and the PID ones.
 
-        Fire and forget: this runs in a subscription callback on a single-threaded executor, so
-        blocking for the answer would deadlock the node against itself.
+        Not waited for: this runs in a callback, and blocking would deadlock the node.
         """
         if not self.switch_cli.service_is_ready():
-            self.get_logger().warn(
-                f"switch_controller not ready, could not switch " f"for explicit_pid={to_pid}"
-            )
+            self.get_logger().warn(f"switch_controller not ready, explicit_pid={to_pid} not done")
             return
-        req = SwitchController.Request()
-        req.activate_controllers = list(PID_CONTROLLERS if to_pid else IDEAL_CONTROLLERS)
-        req.deactivate_controllers = list(IDEAL_CONTROLLERS if to_pid else PID_CONTROLLERS)
-        req.strictness = SwitchController.Request.BEST_EFFORT
-        req.activate_asap = True
-        req.timeout = Duration(sec=2, nanosec=0)
+        request = SwitchController.Request()
+        request.activate_controllers = list(PID_CONTROLLERS if to_pid else IDEAL_CONTROLLERS)
+        request.deactivate_controllers = list(IDEAL_CONTROLLERS if to_pid else PID_CONTROLLERS)
+        request.strictness = SwitchController.Request.BEST_EFFORT
+        request.activate_asap = True
+        request.timeout = Duration(sec=2, nanosec=0)
 
-        def done(fut):
+        def done(future):
             try:
-                res = fut.result()
-                log = self.get_logger().info if res.ok else self.get_logger().warn
-                log(f"controller switch (to_pid={to_pid}): ok={res.ok} {res.message}")
-            except Exception as exc:  # noqa: BLE001, a failed hand-off must not stop the node
-                self.get_logger().warn(f"controller switch (to_pid={to_pid}) failed: {exc}")
+                result = future.result()
+                log = self.get_logger().info if result.ok else self.get_logger().warn
+                log(f"controller switch (to_pid={to_pid}): ok={result.ok} {result.message}")
+            except Exception as error:
+                self.get_logger().warn(f"controller switch (to_pid={to_pid}) failed: {error}")
 
-        self.switch_cli.call_async(req).add_done_callback(done)
+        self.switch_cli.call_async(request).add_done_callback(done)
 
     def step(self):
-        timeout = self.get_parameter("command_timeout").value
+        def value(name):
+            return self.get_parameter(name).value
+
+        limits = Limits(**{f.name: value(f.name) for f in fields(Limits)})
+        want = list(self.want)
+        timeout = value("command_timeout")
         age = (self.get_clock().now() - self.last_cmd).nanoseconds * 1e-9
-        want = (0.0, 0.0, 0.0) if timeout > 0.0 and age > timeout else self.want
-        cmd = self.sim.step(want)
-        if cmd.kind == "pid_target":
-            self.steer_target_pub.publish(Float64MultiArray(data=cmd.steer))
-            self.wheel_target_pub.publish(Float64MultiArray(data=cmd.wheel))
+        if timeout > 0.0 and age > timeout:
+            want = [0.0, 0.0, 0.0]
+
+        angles, speeds = self.solver.step(want, limits, self.dt)
+        if self.solver.mode in AIMED_MODES:
+            self.aim_pub.publish(Float64(data=self.solver.steer_aim))
+        if self.solver.mode == "explicit_pid":
+            self.steer_target_pub.publish(Float64MultiArray(data=angles))
+            self.wheel_target_pub.publish(Float64MultiArray(data=speeds))
         else:
-            self.steer_pub.publish(Float64MultiArray(data=cmd.steer))
-            self.wheel_pub.publish(Float64MultiArray(data=cmd.wheel))
-        if cmd.aim is not None:
-            self.aim_pub.publish(Float64(data=cmd.aim))
+            self.steer_pub.publish(Float64MultiArray(data=angles))
+            self.wheel_pub.publish(Float64MultiArray(data=speeds))
 
     def stop(self):
-        """Zero the wheel speeds, on both paths. Torque nodes are deliberately left alone.
-
-        The timer is cancelled first, a tick that is already queued would otherwise publish the
-        old speed right after the stop.
-        """
-        self.step_timer.cancel()
+        """Command the wheels to zero, on the way out."""
+        self.timer.cancel()  # a late tick would send the old speed again
         zeros = Float64MultiArray(data=[0.0] * 4)
         self.wheel_pub.publish(zeros)
         self.wheel_target_pub.publish(zeros)

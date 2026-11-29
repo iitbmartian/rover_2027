@@ -1,51 +1,51 @@
-"""Run an independent PID on each of the 8 steering and wheel joints in explicit_pid mode.
+"""Explicit PID mode: track the steering angle and wheel speed targets with joint torques.
 
-Targets come from rover_kinematics_node, the maths is in explicit_pid.py. The joint-state and
-odometry subscriptions and the timer exist only while explicit_pid is the mode. Torques are left
-as they are on exit.
+The law is in explicit_pid.py. The joint state and odometry subscriptions and the timer exist only
+while the mode is active: running them idle costs most of a processor core.
 """
 
-import os
+import math
+from dataclasses import fields
 
-from ament_index_python.packages import get_package_share_directory
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rover_kinematics.geometry import load_geometry
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray, String
 
-from rover_gazebo.explicit_pid import ExplicitPidController, PidGains
-from rover_gazebo.geometry import STEER_JOINTS, WHEEL_JOINTS, load_geometry
-from rover_gazebo.params import bind_live, declare_from, read_into, require_positive
-from rover_gazebo.qos import MODE_QOS
-from rover_gazebo.runner import run_node
+from rover_gazebo.explicit_pid import STEER_JOINTS, WHEEL_JOINTS, ExplicitPid, Gains
+from rover_gazebo.geometry_file import default_path
+from rover_gazebo.joint_sample import read_joints
 
 
 class ExplicitPidControlNode(Node):
     def __init__(self):
         super().__init__("explicit_pid_control")
-        share = get_package_share_directory("rover_description")
-        self.declare_parameter(
-            "kinematics_file", os.path.join(share, "config", "rover_kinematics.yaml")
-        )
+        self.declare_parameter("kinematics_file", default_path())
+        for field in fields(Gains):
+            self.declare_parameter(field.name, field.default)
         self.declare_parameter("update_rate", 200.0)  # Hz
-        declare_from(self, PidGains())
 
-        geometry = load_geometry(self.get_parameter("kinematics_file").value)
-        self.dt = 1.0 / require_positive(self, "update_rate")
-        self.controller = ExplicitPidController(
-            [s.steer_sign for s in geometry.stations],
-            [s.drive_sign for s in geometry.stations],
-            read_into(self, PidGains()),
-            self.dt,
+        guard_parameters(
+            self,
+            [f.name for f in fields(Gains)] + ["update_rate"],
+            # the sign of these depends on the installation's axis convention
+            signed=("steer_sync_kp", "wheel_sync_kp", "chassis_yaw_kd", "chassis_yaw_ki"),
+            positive=("update_rate",),
+            fixed=("update_rate",),
         )
-        bind_live(self, self.controller.gains)
-
-        self.mode = "ackermann"  # the kinematics node's own default
-        self.pos = {}
-        self.vel = {}
-        self.steer_target = None  # rad, FL, FR, BL, BR
-        self.wheel_target = None  # rad/s
-        self.chassis_yaw_rate = 0.0
+        stations = load_geometry(self.get_parameter("kinematics_file").value).stations
+        self.control = ExplicitPid(
+            tuple(s.steer_sign for s in stations), tuple(s.drive_sign for s in stations)
+        )
+        self.mode = "ackermann"
+        self.pos, self.vel = {}, {}
+        self.steer_target = self.wheel_target = None
+        self.yaw_rate = 0.0
+        self.bad_sample = False
         self.joint_state_sub = self.odom_sub = self.step_timer = None
 
         self.steer_pub = self.create_publisher(
@@ -60,70 +60,84 @@ class ExplicitPidControlNode(Node):
         self.create_subscription(
             Float64MultiArray, "explicit_pid_control/wheel_target", self.on_wheel_target, 10
         )
-        self.create_subscription(String, "rover/steer_mode", self.on_mode, MODE_QOS)
+        self.create_subscription(String, "rover/steer_mode", self.on_mode, LATCHED)
+        self.dt = 1.0 / self.get_parameter("update_rate").value
 
     def on_mode(self, msg):
         name = msg.data.strip().lower()
-        entering = name == "explicit_pid" and self.mode != "explicit_pid"
-        leaving = name != "explicit_pid" and self.mode == "explicit_pid"
-        if entering:
-            self.controller.reset()
-            self.pos, self.vel = {}, {}
-            self.steer_target = self.wheel_target = None
-            self.chassis_yaw_rate = 0.0
-            self.joint_state_sub = self.create_subscription(
-                JointState, "joint_states", self.on_state, 10
-            )
-            self.odom_sub = self.create_subscription(Odometry, "odom", self.on_odom, 10)
-            self.step_timer = self.create_timer(self.dt, self.step)
-        elif leaving:
-            self.destroy_subscription(self.joint_state_sub)
-            self.destroy_subscription(self.odom_sub)
-            self.step_timer.cancel()
-            self.destroy_timer(self.step_timer)
-            self.joint_state_sub = self.odom_sub = self.step_timer = None
+        if name == "explicit_pid" and self.mode != "explicit_pid":
+            self.enter()
+        elif name != "explicit_pid" and self.mode == "explicit_pid":
+            self.leave()
         self.mode = name
 
+    def enter(self):
+        self.control.reset()
+        self.pos, self.vel = {}, {}
+        self.steer_target = self.wheel_target = None
+        self.yaw_rate = 0.0
+        self.bad_sample = False
+        self.joint_state_sub = self.create_subscription(
+            JointState, "joint_states", self.on_state, 10
+        )
+        self.odom_sub = self.create_subscription(Odometry, "odom", self.on_odom, 10)
+        self.step_timer = self.create_timer(self.dt, self.step)
+
+    def leave(self):
+        self.destroy_subscription(self.joint_state_sub)
+        self.destroy_subscription(self.odom_sub)
+        self.step_timer.cancel()
+        self.destroy_timer(self.step_timer)
+        self.joint_state_sub = self.odom_sub = self.step_timer = None
+
     def on_state(self, msg):
-        nan = float("nan")
-        for i, name in enumerate(msg.name):
-            if name in STEER_JOINTS or name in WHEEL_JOINTS:
-                self.pos[name] = msg.position[i] if i < len(msg.position) else nan
-                self.vel[name] = msg.velocity[i] if i < len(msg.velocity) else nan
+        sample, usable = read_joints(msg, STEER_JOINTS + WHEEL_JOINTS)
+        if not sample:
+            return
+        self.bad_sample = not usable
+        if self.bad_sample:
+            self.get_logger().warn("a joint reading is not finite", throttle_duration_sec=2.0)
+            return
+        for name, (position, velocity) in sample.items():
+            self.pos[name], self.vel[name] = position, velocity
 
     def on_odom(self, msg):
-        # A NaN here is passed on and zeroed by the controller. The Bullet-Featherstone engine
-        # was measured reporting NaN yaw rate on about 97 percent of messages.
-        self.chassis_yaw_rate = msg.twist.twist.angular.z
+        # under some physics engines most odometry samples carry NaN, which would resolve the
+        # torque clamp to full effort on all four steering joints
+        z = msg.twist.twist.angular.z
+        self.yaw_rate = z if math.isfinite(z) else 0.0
+
+    def checked(self, msg, joints, name):
+        if len(msg.data) == len(joints) and all(math.isfinite(v) for v in msg.data):
+            return list(msg.data)
+        self.get_logger().warn(f"{name} needs {len(joints)} finite values, ignored")
+        return None
 
     def on_steer_target(self, msg):
-        self.steer_target = self._four(msg, "steer_target", self.steer_target)
+        self.steer_target = self.checked(msg, STEER_JOINTS, "steer_target") or self.steer_target
 
     def on_wheel_target(self, msg):
-        self.wheel_target = self._four(msg, "wheel_target", self.wheel_target)
-
-    def _four(self, msg, what, old):
-        if len(msg.data) == 4:
-            return list(msg.data)
-        self.get_logger().warn(f"{what} has {len(msg.data)} values, want 4, ignored")
-        return old
+        self.wheel_target = self.checked(msg, WHEEL_JOINTS, "wheel_target") or self.wheel_target
 
     def step(self):
         if self.mode != "explicit_pid" or self.steer_target is None or self.wheel_target is None:
             return
-        if not all(j in self.pos for j in STEER_JOINTS + WHEEL_JOINTS):
-            return  # no joint states yet
-        steer, wheel = self.controller.step(
-            self.steer_target,
-            self.wheel_target,
-            [self.pos[j] for j in STEER_JOINTS],
-            [self.vel[j] for j in STEER_JOINTS],
-            [self.vel[j] for j in WHEEL_JOINTS],
-            self.chassis_yaw_rate,
+        if self.bad_sample or not all(j in self.pos for j in STEER_JOINTS + WHEEL_JOINTS):
+            return
+        gains = Gains(**{f.name: self.get_parameter(f.name).value for f in fields(Gains)})
+        steer = self.control.steer(
+            self.steer_target, self.pos, self.vel, self.yaw_rate, gains, self.dt
         )
+        wheels = self.control.wheels(self.wheel_target, self.vel, gains, self.dt)
         self.steer_pub.publish(Float64MultiArray(data=steer))
-        self.wheel_pub.publish(Float64MultiArray(data=wheel))
+        self.wheel_pub.publish(Float64MultiArray(data=wheels))
+
+    def stop(self):
+        """Take the torque off the wheels on the way out. The steering holds as it is."""
+        if self.step_timer is not None:
+            self.step_timer.cancel()
+            self.wheel_pub.publish(Float64MultiArray(data=[0.0] * 4))
 
 
 def main():
-    run_node(ExplicitPidControlNode)
+    run_node(ExplicitPidControlNode, on_exit=lambda node: node.stop())

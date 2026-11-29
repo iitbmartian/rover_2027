@@ -3,7 +3,6 @@
 
 rover_kinematics:
   ros__parameters:
-    use_sim_time: true
     max_speed: 1.0             # m/s
     min_turn_radius: 0.8       # m, tightest Ackermann arc measured from the rover centre
     max_steer_angle: 1.5708    # rad, leave at a quarter turn so spot mode can reach it
@@ -31,49 +30,19 @@ rover_kinematics:
                                # Nav2 stamps in sim time and the teleops in wall time
     mode: ackermann
 
-# Keyboard feel. Read only when the sim is launched with teleop:=true; running
-# teleop_rover.py by hand uses the defaults declared in the script instead.
-teleop_rover:
-  ros__parameters:
-    # False on purpose, unlike the other two blocks in this file. Teleop times raw
-    # keypresses (hold_time expiry, boost) against its own clock, and a sim-time clock
-    # sits pinned at exactly zero until /clock arrives and afterward can only run at
-    # or below wall-clock speed, so hold_time would stretch or, if /clock is ever
-    # absent, never expire at all, a key once boosted would stay boosted.
-    use_sim_time: false
-    max_speed: 1.0             # m/s
-    max_yaw_rate: 1.0          # rad/s, what A/D ask for in Ackermann
-    max_spin_rate: 0.7854      # rad/s, what A/D ask for in spot
-    max_steer_rate: 0.2618     # rad/s, ~15 deg/s. What A/D sweep at in explicit mode,
-                               # and the rate C sweeps back to straight at. Slow on
-                               # purpose: aiming is meant to be deliberate, and Shift
-                               # does not boost it
-    boost: 2.5                 # Shift multiplier, drive speed only
-    hold_time: 0.4             # s a key stays live after its last repeat
-    update_rate: 50.0          # Hz
-
-# Window frontend. Its node name is teleop_rover_gui, so it needs its own block: a params file only
-# applies to the node whose name matches. use_sim_time stays at the default (false), it reads real key
-# press and release events, so there is nothing to age out against the wrong clock.
-teleop_rover_gui:
-  ros__parameters:
-    max_speed: 1.0             # m/s
-    max_yaw_rate: 1.0          # rad/s, what A/D ask for in Ackermann
-    max_spin_rate: 0.7854      # rad/s, what A/D ask for in spot
-    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode A/D
-    boost: 2.5                 # Shift multiplier, drive speed only
-    update_rate: 50.0          # Hz
-    key_release_debounce_ms: 250  # ms a key release waits before it counts, so an autorepeat press arriving
-                                  # right after is not read as a release. 150 was not enough on a loaded
-                                  # machine. Raise it if a held key still drops.
 
 explicit_pid_control:
   ros__parameters:
-    use_sim_time: true
-    # Retuned from headless Gazebo runs (src/tests/rover_tests/docs/rover_gazebo_verification.md, "Explicit_PID stability"). The earlier gains
-    # could not move the steering on a calm rover (0.5 N m at 30 deg of error, below the knuckle's own
-    # friction) and the wheel loop settled 19% fast and rang after a stop. With these gains yaw drift is
-    # under 2 deg per run, so gang sync and chassis yaw damping ship disabled.
+    # Tuned on headless Gazebo runs (rover_tests/docs/rover_gazebo_verification.md, "Explicit_PID
+    # stability"). The earlier values (steer kp=1/kd=3, wheel kp=0.4/ki=0.4, plus sync
+    # and chassis-yaw terms) were tuned while rocker_coupling was in a sustained
+    # oscillation, which dithered the joints and hid two real problems: steer kp=1
+    # commands 0.5 N m at 30 deg of error, which is below the knuckle's own 0.5 N m
+    # joint friction plus tyre scrub, so on a calm rover the steering never moved at
+    # all; and the wheel PI settled ~19% fast and rang for seconds after a stop. The
+    # chassis "spin" those extra terms were added for was the steering failing to hold
+    # its angle, not a separate loop -- with these gains yaw drift is <2 deg per run
+    # with chassis_yaw_kd and both sync terms at 0, so they ship disabled.
     steer_kp: 60.0               # N m / rad. Must beat 0.5 N m friction + scrub with
                                   # well under a degree of error
     steer_ki: 20.0               # N m / (rad s); removes the last ~0.5-1 deg the
@@ -106,11 +75,13 @@ explicit_pid_control:
 
 rocker_coupling:
   ros__parameters:
-    use_sim_time: true
     stiffness: 8000.0          # N m per rad of constraint residual
-    damping: 50.0              # N m per rad/s. 250 broke into a 2-3 g pitch shake with torque-driven steer
-                               # and drive joints, and 800 was worse: the loop closes over a ROS topic, so
-                               # the D term acts on stale data. 50 was calm in every mode.
+    damping: 50.0              # N m per rad/s. Was 250: with the steer/drive joints
+                               # torque-driven (explicit_pid) 250 broke into a
+                               # self-sustaining ~2-3 g pitch shake within seconds,
+                               # and 800 was worse -- this loop closes over a ROS
+                               # topic, so its D term acts on stale data. 50 was
+                               # calm in every mode; see rover_tests/docs/rover_gazebo_verification.md
     max_torque: 400.0          # N m per joint. Enough to hold the suspension, and
                                # deliberately no more: whatever residual the coupling
                                # cannot correct becomes a fore-aft shove that a
@@ -126,37 +97,9 @@ rocker_coupling:
                                # unlimited here. Tuning it down measurably cuts the
                                # Gazebo Harmonic jitter, but costs real residual
                                # (settled error roughly 3x to 8x worse in testing,
-                               # not free), see src/tests/rover_tests/docs/rover_gazebo_verification.md before touching
+                               # not free) -- see rover_tests/docs/rover_gazebo_verification.md before touching
     velocity_filter_tau: 0.0   # s, one-pole low-pass time constant on the D term's
                                # velocity. 0 disables it. Tested at 0.02 s alone and
                                # made both the jitter and the residual worse, not
-                               # better, leave at 0 unless re-measured yourself,
-                               # see src/tests/rover_tests/docs/rover_gazebo_verification.md
-
-# suspension:=mimic only (Bullet-Featherstone): holds FLS_joint, the other rockers follow it through <mimic>.
-# Gains start from the coupling's tuning above. FLS stays bounded but jitters about +/-5 deg around the
-# captured rest pose, and has not been retuned for the single joint. See src/tests/rover_tests/docs/rover_gazebo_verification.md.
-rocker_hold:
-  ros__parameters:
-    use_sim_time: true
-    stiffness: 8000.0          # N m per rad of residual
-    damping: 1000.0            # N m per rad/s
-    max_torque: 8000.0         # N m. At 2000 an idle rover could still saturate and chatter (FLS swung
-                               # 13 to 24 deg). 8000 removes the chatter, but under driving loads such as a
-                               # spot turn FLS and FRS still reach their hard limits, because the <mimic>
-                               # constraint, not a lack of torque, forces the excursion. Unresolved.
-    update_rate: 400.0         # Hz
-    capture_rest: true         # same rationale as rocker_coupling's own: hold
-                               # against wherever FLS actually settles, not a
-                               # CAD-nominal pose it may never rest at
-    rest_capture_delay: 2.5    # s of settling before that reference is taken
-    max_torque_rate: 1000000.0 # N m/s, effectively unlimited; not yet re-measured
-                               # for this single-joint case the way rocker_coupling's
-                               # own value above was
-    velocity_filter_tau: 0.0   # s, 0 disables the one-pole low-pass on the D term's
-                               # velocity; not yet re-measured for this single-joint
-                               # case either
-    pre_capture_hold: true     # hold toward 0.0 with the same PD while waiting for rest_capture_delay.
-                               # Left free, this joint crawls toward its hard limit (seen for 40 s),
-                               # because it carries all four rockers' inertia through the mimic constraint.
-                               # 0.0 is safe: the rest position measured under suspension:=torque is -0.0007 deg.
+                               # better -- leave at 0 unless re-measured yourself,
+                               # see rover_tests/docs/rover_gazebo_verification.md

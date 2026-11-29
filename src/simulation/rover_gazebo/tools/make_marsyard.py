@@ -2,23 +2,22 @@
 """Generate marsyard.sdf and the regolith texture it needs.
 
 Every other world in this package is untextured: the ground planes carry a flat
-<diffuse> colour. That is fine for
+<diffuse> colour and husarion_logo.dae has no texture maps at all. That is fine for
 suspension and driving tests, which is what those worlds are for, but it makes the
 visual half of rover_slam untestable. rgbd_odometry needs 15 tracked features to
 initialise and finds about 8 against blank surfaces, and RTAB-Map's loop closure
 detector keys on the same features.
 
-The evidence is the link counts rtabmap-info reports. A mapping run on an untextured
-world ends with GlobalClosure 0, only geometry-based LocalSpaceClosure links. The same
-drive here closes visually. Do not read the "0 words" line as the
+The evidence is the link counts rtabmap-info reports. A mapping run on
+husarion_world.sdf ends with GlobalClosure 0, only geometry-based LocalSpaceClosure
+links. The same drive here closes visually. Do not read the "0 words" line as the
 symptom: the vocabulary is simply not persisted to the database, and it reads 0 on both
 worlds.
 
-This world exists to give both of them something to look at. The package build runs this
-script, so the world and the texture are never committed. To run it by hand after changing
-any constant below:
+This world exists to give both of them something to look at. Run it again after
+changing any constant below:
 
-    python3 make_marsyard.py --out <directory>
+    python3 make_marsyard.py
 
 Two things are deliberate.
 
@@ -77,7 +76,7 @@ def fractal_noise(size: int, octaves: int, rng: np.random.Generator) -> np.ndarr
     """Tileable multi-octave value noise in [0, 1].
 
     Each octave is a small lattice of random values resized up with wraparound, so the
-    result tiles. np.roll-based blending keeps the seam continuous without
+    result tiles seamlessly. np.roll-based blending keeps the seam continuous without
     needing a real Perlin implementation.
     """
     out = np.zeros((size, size), dtype=np.float64)
@@ -270,16 +269,14 @@ def world(texture_uri: str, rock_models: list[str]) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
-        "--out",
+        "--pkg",
         type=Path,
-        required=True,
-        help="directory that receives worlds/marsyard.sdf and the texture under "
-        "models/MarsyardGround/materials/textures",
+        default=Path(__file__).resolve().parent.parent,
+        help="rover_gazebo package root",
     )
     args = ap.parse_args()
 
-    texture = args.out / "models/MarsyardGround/materials/textures/regolith.png"
-    texture.parent.mkdir(parents=True, exist_ok=True)
+    texture = args.pkg / "models/MarsyardGround/materials/textures/regolith.png"
     regolith_texture(texture)
 
     # model:// resolves because hooks/resource_paths.dsv.in puts share/rover_gazebo/models
@@ -288,8 +285,7 @@ def main() -> None:
     uri = "model://MarsyardGround/materials/textures/regolith.png"
 
     sdf = world(uri, rocks(random.Random(SEED)))
-    out = args.out / "worlds/marsyard.sdf"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    out = args.pkg / "worlds/marsyard.sdf"
     out.write_text(sdf)
 
     print(f"texture -> {texture}  ({texture.stat().st_size // 1024} KB)")

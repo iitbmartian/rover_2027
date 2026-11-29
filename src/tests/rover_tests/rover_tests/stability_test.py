@@ -1,4 +1,3 @@
-#!/usr/bin/python3
 """Drive the rover through every steering mode and fail loudly if any of them is unstable.
 
 Point it at an already-running simulation (tools/run_stability_suite.sh launches one per
@@ -15,9 +14,8 @@ targets the mode publishes. Every scenario is then checked for:
                RMS. The Harmonic rocker-coupling oscillation shows up here as ~27 m/s^2
                and ~0.85 rad/s; a calm rover is ~0.02 and ~0.0002.
     tracking   every steering joint within tolerance of its target and every wheel at
-               its commanded speed, in *every* mode, so joints left limp by a
-               controller hand-off (docs/rover_gazebo_verification.md) fail here, not just
-               PID error.
+               its commanded speed -- in *every* mode, so joints left limp by a
+               controller hand-off (docs/rover_gazebo_verification.md) fail here.
     motion     the body did what the mode promises: speed, yaw rate, crab heading,
                spot spin, explicit track angle, a hold that stays put.
     suspension the rocker constraints stay closed (settled residual).
@@ -28,37 +26,28 @@ Prints one JSON line per scenario, a summary table, and exits non-zero if anythi
 import argparse
 import json
 import math
-import os
 import sys
 import time
 
 import numpy as np
 import rclpy
-from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import Twist, TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from rover_gazebo.geometry import (
-    BASE_FRAME,
-    ROCKER_ORDER,
-    STEER_JOINTS,
-    WHEEL_JOINTS,
-    load_geometry,
-)
-from rover_gazebo.qos import MODE_QOS
+from rover_ros_utils.qos import LATCHED
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Float64, Float64MultiArray, String
 
-STEER, WHEEL, ROCK = STEER_JOINTS, WHEEL_JOINTS, ROCKER_ORDER
-# a - ratio * b stays at zero, read from the geometry data so it cannot drift from it
-CONSTRAINTS = tuple(
-    load_geometry(
-        os.path.join(
-            get_package_share_directory("rover_description"), "config", "rover_kinematics.yaml"
-        )
-    ).constraints
+STEER = ("FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint")
+WHEEL = ("FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint")
+ROCK = ("FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint")
+# Mirrors measure_rover.py / config/rover_kinematics.yaml: a - ratio * b stays at zero.
+CONSTRAINTS = (
+    ("BLS_joint", "FLS_joint", -0.577165),
+    ("BRS_joint", "FRS_joint", -0.572734),
+    ("BLS_joint", "BRS_joint", -1.0),
 )
 
 # Pass thresholds. Calm-rover baselines measured 2026-10-12 are in the comments.
@@ -184,6 +173,139 @@ def rms(x):
     return float(np.sqrt(np.mean(np.square(x)))) if len(x) else float("nan")
 
 
+# -- judging, plain functions over the recorded arrays ------------------------------
+def shake_check(im, L):
+    if len(im) <= 20:
+        return False, "no /imu/data"
+    acc_std = float(np.std(im[:, 6]))
+    gyro = max(rms(im[:, 1] - im[:, 1].mean()), rms(im[:, 2] - im[:, 2].mean()))
+    detail = f"acc_z std {acc_std:.3f} m/s^2, roll/pitch rate rms {gyro:.4f} rad/s"
+    return acc_std < L["acc_std"] and gyro < L["gyro_rms"], detail
+
+
+def in_force(targets, times):
+    """The target in force at each sample time, as an array of four columns."""
+    tg = np.array(targets)
+    k = np.clip(np.searchsorted(tg[:, 0], times, side="right") - 1, 0, len(tg) - 1)
+    return tg[k, 1:5]
+
+
+def steer_check(targets, times, have, L, metrics):
+    if len(targets) < 5:
+        return False, "no targets published"
+    err = in_force(targets, times) - have
+    p95 = np.degrees(np.percentile(np.abs(err), 95, axis=0))
+    metrics["steer_err_p95_deg"] = np.round(p95, 2).tolist()
+    return np.all(p95 < L["steer_err_p95"]), f"p95 |err| deg {np.round(p95, 2).tolist()}"
+
+
+def wheel_check(targets, times, have, L, metrics):
+    if len(targets) < 5:
+        return False, "no targets published"
+    want = in_force(targets, times)
+    mean_err = np.abs((want - have).mean(0))
+    allowed = L["wheel_err_frac"] * np.abs(want.mean(0)) + L["wheel_err_abs"]
+    std = have.std(0)
+    metrics["wheel_target"] = np.round(want.mean(0), 3).tolist()
+    metrics["wheel_mean"] = np.round(have.mean(0), 3).tolist()
+    metrics["wheel_std"] = np.round(std, 3).tolist()
+    detail = (
+        f"target {metrics['wheel_target']} got {metrics['wheel_mean']} std {metrics['wheel_std']}"
+    )
+    return np.all(mean_err < allowed) and np.all(std < L["wheel_std"]), detail
+
+
+def body_motion(od):
+    """How the body moved, in the frame the rover started the window in."""
+    dur = od[-1, 0] - od[0, 0]
+    yaw = np.unwrap(od[:, 3])
+    dx, dy = od[-1, 1] - od[0, 1], od[-1, 2] - od[0, 2]
+    c, s = math.cos(yaw[0]), math.sin(yaw[0])
+    dist = math.hypot(dx, dy)
+    return {
+        "dur": dur,
+        "dyaw": math.degrees(yaw[-1] - yaw[0]),
+        "fwd": c * dx + s * dy,
+        "lat": -s * dx + c * dy,
+        "dist": dist,
+        "speed": dist / max(dur, 1e-6),
+        "tilt": round(float(np.degrees(np.max(np.hypot(od[:, 4], od[:, 5])))), 2),
+    }
+
+
+def straight_motion(m, tw, L, cmd_v):
+    want_dir = math.degrees(math.atan2(tw.linear.y, tw.linear.x))
+    got_dir = math.degrees(math.atan2(m["lat"], m["fwd"]))
+    dir_err = (got_dir - want_dir + 180.0) % 360.0 - 180.0
+    ok = (
+        abs(m["speed"] - cmd_v) < L["speed_frac"] * cmd_v
+        and abs(m["dyaw"]) < L["straight_yaw"]
+        and abs(dir_err) < L["track_err"]
+    )
+    detail = (
+        f"speed {m['speed']:.3f}/{cmd_v:.3f} m/s, heading err {dir_err:.1f} deg, "
+        f"yaw {m['dyaw']:.2f} deg"
+    )
+    return ok, detail
+
+
+def turning_motion(m, tw, L, spot):
+    rate = math.radians(m["dyaw"]) / max(m["dur"], 1e-6)
+    ok = abs(rate - tw.angular.z) < L["yaw_rate_frac"] * abs(tw.angular.z)
+    if spot:
+        ok = ok and m["dist"] < 0.15
+    return ok, f"yaw rate {rate:.3f}/{tw.angular.z:.3f} rad/s, moved {m['dist']:.3f} m"
+
+
+def explicit_motion(m, tw, L, cmd_v, aim):
+    got = math.degrees(math.atan2(m["lat"], m["fwd"]))
+    if tw.linear.x < 0.0:  # reversing: travel is opposite the aim
+        got = (got + 360.0) % 360.0 - 180.0
+    err = (got - aim + 180.0) % 360.0 - 180.0
+    ok = (
+        abs(err) < L["track_err"]
+        and abs(m["dyaw"]) < L["straight_yaw"]
+        and abs(m["speed"] - cmd_v) < L["speed_frac"] * cmd_v
+    )
+    detail = (
+        f"track {got:.1f} vs aim {aim:.1f} deg, yaw {m['dyaw']:.2f} deg, "
+        f"speed {m['speed']:.3f}/{cmd_v:.3f}"
+    )
+    return ok, detail
+
+
+def motion_check(kind, sc, tw, m, L):
+    """None for a kind with nothing to judge."""
+    cmd_v = math.hypot(tw.linear.x, tw.linear.y)
+    if kind == "hold":
+        ok = m["dist"] < L["hold_move"] and abs(m["dyaw"]) < L["hold_yaw"]
+        return ok, f"held: moved {m['dist']:.3f} m, yaw {m['dyaw']:.2f} deg"
+    if kind in ("straight", "crab"):
+        return straight_motion(m, tw, L, cmd_v)
+    if kind in ("arc", "spot"):
+        return turning_motion(m, tw, L, kind == "spot")
+    if kind == "explicit":
+        return explicit_motion(m, tw, L, cmd_v, sc["aim"])
+    if kind == "obstacle":
+        ok = (
+            abs(m["fwd"]) > 0.6 * cmd_v * m["dur"]
+            and abs(m["dyaw"]) < L["straight_yaw"]
+            and m["tilt"] < 35.0
+        )
+        detail = f"progress {m['fwd']:.2f} m, yaw {m['dyaw']:.2f} deg, max tilt {m['tilt']} deg"
+        return ok, detail
+    return None
+
+
+def suspension_check(pos, L):
+    column = {j: 8 + i for i, j in enumerate(ROCK)}
+    worst = max(
+        float(np.degrees(np.mean(np.abs(pos[:, column[a]] - r * pos[:, column[b]]))))
+        for a, b, r in CONSTRAINTS
+    )
+    return worst < L["residual"], f"mean constraint residual {worst:.2f} deg"
+
+
 class Tester(Node):
     def __init__(self):
         super().__init__("stability_test")
@@ -212,7 +334,7 @@ class Tester(Node):
                 Float64MultiArray, topic, lambda m, s=store: self.on_target(m, s), deep
             )
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode_pub = self.create_publisher(String, "rover/steer_mode", MODE_QOS)
+        self.mode_pub = self.create_publisher(String, "rover/steer_mode", LATCHED)
 
     # -- recording ------------------------------------------------------------
     def on_clock(self, m):
@@ -251,7 +373,7 @@ class Tester(Node):
         """Publish on cmd_vel stamped, the type rover_kinematics and Nav2 both use."""
         msg = TwistStamped()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = BASE_FRAME
+        msg.header.frame_id = "base_footprint"
         msg.twist = twist
         self.cmd.publish(msg)
 
@@ -318,134 +440,60 @@ class Tester(Node):
         if len(im):
             im = im[im[:, 0] >= t0]
         pos, vel = js[:, 1:13], js[:, 13:25]
-        checks, m = {}, {}
+        checks, metrics = {}, {}
 
-        def check(key, ok, detail):
-            checks[key] = [bool(ok), detail]
+        def check(key, result):
+            checks[key] = [bool(result[0]), result[1]]
 
-        # Shake.
-        if len(im) > 20:
-            acc_std = float(np.std(im[:, 6]))
-            gyro = max(rms(im[:, 1] - im[:, 1].mean()), rms(im[:, 2] - im[:, 2].mean()))
-            check(
-                "shake",
-                acc_std < L["acc_std"] and gyro < L["gyro_rms"],
-                f"acc_z std {acc_std:.3f} m/s^2, roll/pitch rate rms {gyro:.4f} rad/s",
-            )
-        else:
-            check("shake", False, "no /imu/data")
+        check("shake", shake_check(im, L))
+        times = js[:, 0]
+        check("steer_tracking", steer_check(self.steer_t, times, pos[:, 0:4], L, metrics))
+        check("wheel_tracking", wheel_check(self.wheel_t, times, vel[:, 4:8], L, metrics))
+        m = body_motion(od)
+        metrics.update(
+            fwd_m=round(m["fwd"], 3),
+            lat_m=round(m["lat"], 3),
+            yaw_deg=round(m["dyaw"], 2),
+            speed=round(m["speed"], 3),
+            max_tilt_deg=m["tilt"],
+        )
+        motion = motion_check(sc["kind"] if window == "drive" else "hold", sc, tw, m, L)
+        if motion is not None:
+            check("motion", motion)
+        check("suspension", suspension_check(pos, L))
+        return {"checks": checks, "metrics": metrics}
 
-        # Joint tracking, against the target in force at each joint sample.
-        for label, targets, cols, is_steer in (
-            ("steer", self.steer_t, slice(0, 4), True),
-            ("wheel", self.wheel_t, slice(4, 8), False),
-        ):
-            if len(targets) < 5:
-                check(f"{label}_tracking", False, "no targets published")
+
+def run_suite(node, args):
+    """Run the scenarios. Returns their results and one line for every failed check."""
+    limits = OBSTACLE_LIMITS if args.suite == "obstacle" else LIMITS
+    results, failed = [], []
+    for sc in SUITES[args.suite]:
+        if args.only and sc["name"] not in args.only:
+            continue
+        res = node.run(sc, dict(limits, **sc["limits"]))
+        results.append(res)
+        print(json.dumps(res), flush=True)
+        for window in ("hold", "drive"):
+            for key, (ok, detail) in res.get(window, {}).get("checks", {}).items():
+                if not ok:
+                    failed.append(f"{sc['name']}/{window}/{key}: {detail}")
+        if "error" in res:
+            failed.append(f"{sc['name']}: {res['error']}")
+    return results, failed
+
+
+def print_table(results):
+    columns = ("shake", "steer_tracking", "wheel_tracking", "motion", "suspension")
+    row = "%-28s %-6s %-6s %-6s %-6s %-6s %-6s"
+    print("\n" + row % ("scenario", "window", "shake", "steer", "wheel", "motion", "susp"))
+    for res in results:
+        for window in ("hold", "drive"):
+            checks = res.get(window, {}).get("checks")
+            if not checks:
                 continue
-            tg = np.array(targets)
-            k = np.clip(np.searchsorted(tg[:, 0], js[:, 0], side="right") - 1, 0, len(tg) - 1)
-            want = tg[k, 1:5]
-            have = pos[:, cols] if is_steer else vel[:, cols]
-            err = want - have
-            if is_steer:
-                p95 = np.degrees(np.percentile(np.abs(err), 95, axis=0))
-                m["steer_err_p95_deg"] = np.round(p95, 2).tolist()
-                check(
-                    "steer_tracking",
-                    np.all(p95 < L["steer_err_p95"]),
-                    f"p95 |err| deg {np.round(p95, 2).tolist()}",
-                )
-            else:
-                mean_err = np.abs(err.mean(0))
-                allowed = L["wheel_err_frac"] * np.abs(want.mean(0)) + L["wheel_err_abs"]
-                std = have.std(0)
-                m["wheel_target"] = np.round(want.mean(0), 3).tolist()
-                m["wheel_mean"] = np.round(have.mean(0), 3).tolist()
-                m["wheel_std"] = np.round(std, 3).tolist()
-                check(
-                    "wheel_tracking",
-                    np.all(mean_err < allowed) and np.all(std < L["wheel_std"]),
-                    f"target {m['wheel_target']} got {m['wheel_mean']} std {m['wheel_std']}",
-                )
-
-        # Body motion, in the frame the rover started this window in.
-        dur = od[-1, 0] - od[0, 0]
-        yaw = np.unwrap(od[:, 3])
-        dyaw = math.degrees(yaw[-1] - yaw[0])
-        dx, dy = od[-1, 1] - od[0, 1], od[-1, 2] - od[0, 2]
-        c, s = math.cos(yaw[0]), math.sin(yaw[0])
-        fwd, lat = c * dx + s * dy, -s * dx + c * dy
-        dist = math.hypot(dx, dy)
-        speed = dist / max(dur, 1e-6)
-        m.update(
-            fwd_m=round(fwd, 3),
-            lat_m=round(lat, 3),
-            yaw_deg=round(dyaw, 2),
-            speed=round(speed, 3),
-            max_tilt_deg=round(float(np.degrees(np.max(np.hypot(od[:, 4], od[:, 5])))), 2),
-        )
-        cmd_v = math.hypot(tw.linear.x, tw.linear.y)
-        kind = sc["kind"] if window == "drive" else "hold"
-        if kind == "hold":
-            check(
-                "motion",
-                dist < L["hold_move"] and abs(dyaw) < L["hold_yaw"],
-                f"held: moved {dist:.3f} m, yaw {dyaw:.2f} deg",
-            )
-        elif kind in ("straight", "crab"):
-            want_dir = math.degrees(math.atan2(tw.linear.y, tw.linear.x))
-            got_dir = math.degrees(math.atan2(lat, fwd))
-            dir_err = (got_dir - want_dir + 180.0) % 360.0 - 180.0
-            check(
-                "motion",
-                abs(speed - cmd_v) < L["speed_frac"] * cmd_v
-                and abs(dyaw) < L["straight_yaw"]
-                and abs(dir_err) < L["track_err"],
-                f"speed {speed:.3f}/{cmd_v:.3f} m/s, heading err {dir_err:.1f} deg, "
-                f"yaw {dyaw:.2f} deg",
-            )
-        elif kind in ("arc", "spot"):
-            rate = math.radians(dyaw) / max(dur, 1e-6)
-            ok = abs(rate - tw.angular.z) < L["yaw_rate_frac"] * abs(tw.angular.z)
-            if kind == "spot":
-                ok = ok and dist < 0.15
-            check(
-                "motion",
-                ok,
-                f"yaw rate {rate:.3f}/{tw.angular.z:.3f} rad/s, " f"moved {dist:.3f} m",
-            )
-        elif kind == "explicit":
-            aim = sc["aim"]
-            got = math.degrees(math.atan2(lat, fwd))
-            if tw.linear.x < 0.0:  # reversing: travel is opposite the aim
-                got = (got + 360.0) % 360.0 - 180.0
-            err = (got - aim + 180.0) % 360.0 - 180.0
-            check(
-                "motion",
-                abs(err) < L["track_err"]
-                and abs(dyaw) < L["straight_yaw"]
-                and abs(speed - cmd_v) < L["speed_frac"] * cmd_v,
-                f"track {got:.1f} vs aim {aim:.1f} deg, yaw {dyaw:.2f} deg, "
-                f"speed {speed:.3f}/{cmd_v:.3f}",
-            )
-        elif kind == "obstacle":
-            check(
-                "motion",
-                abs(fwd) > 0.6 * cmd_v * dur
-                and abs(dyaw) < L["straight_yaw"]
-                and m["max_tilt_deg"] < 35.0,
-                f"progress {fwd:.2f} m, yaw {dyaw:.2f} deg, max tilt {m['max_tilt_deg']} deg",
-            )
-
-        # Suspension.
-        name_col = {j: 8 + i for i, j in enumerate(ROCK)}
-        worst = max(
-            float(np.degrees(np.mean(np.abs(pos[:, name_col[a]] - r * pos[:, name_col[b]]))))
-            for a, b, r in CONSTRAINTS
-        )
-        check("suspension", worst < L["residual"], f"mean constraint residual {worst:.2f} deg")
-        return {"checks": checks, "metrics": m}
+            cells = [("ok" if checks[k][0] else "FAIL") if k in checks else "-" for k in columns]
+            print(row % (res["scenario"], window, *cells))
 
 
 def main():
@@ -462,46 +510,8 @@ def main():
         return 2
     node.spin_for(3.0)  # let the suspension bed in and the coupling capture rest
 
-    limits = OBSTACLE_LIMITS if args.suite == "obstacle" else LIMITS
-    results, failed = [], []
-    for sc in SUITES[args.suite]:
-        if args.only and sc["name"] not in args.only:
-            continue
-        res = node.run(sc, dict(limits, **sc["limits"]))
-        results.append(res)
-        print(json.dumps(res), flush=True)
-        for window in ("hold", "drive"):
-            for key, (ok, detail) in res.get(window, {}).get("checks", {}).items():
-                if not ok:
-                    failed.append(f"{sc['name']}/{window}/{key}: {detail}")
-        if "error" in res:
-            failed.append(f"{sc['name']}: {res['error']}")
-
-    print(
-        "\n%-28s %-6s %-6s %-6s %-6s %-6s %-6s"
-        % ("scenario", "window", "shake", "steer", "wheel", "motion", "susp")
-    )
-    for res in results:
-        for window in ("hold", "drive"):
-            ch = res.get(window, {}).get("checks")
-            if not ch:
-                continue
-
-            def cell(k, ch=ch):
-                return ("ok" if ch[k][0] else "FAIL") if k in ch else "-"
-
-            print(
-                "%-28s %-6s %-6s %-6s %-6s %-6s %-6s"
-                % (
-                    res["scenario"],
-                    window,
-                    cell("shake"),
-                    cell("steer_tracking"),
-                    cell("wheel_tracking"),
-                    cell("motion"),
-                    cell("suspension"),
-                )
-            )
+    results, failed = run_suite(node, args)
+    print_table(results)
     print(f"\n{len(failed)} failed check(s)")
     for f in failed:
         print("  FAIL " + f)

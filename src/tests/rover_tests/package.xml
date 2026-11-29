@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_tests</name>
   <version>0.1.0</version>
-  <description>The tests of every package, and the simulator stability suite.</description>
+  <description>Builds and runs the tests of every package.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -16,17 +16,16 @@
   <exec_depend>rosgraph_msgs</exec_depend>
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
-  <exec_depend>rover_gazebo</exec_depend>
-  <exec_depend>rover_description</exec_depend>
-  <exec_depend>controller_manager</exec_depend>
-  <exec_depend>robot_state_publisher</exec_depend>
-  <exec_depend>ros_gz_bridge</exec_depend>
-  <exec_depend>ros_gz_sim</exec_depend>
-  <exec_depend>xacro</exec_depend>
+  <exec_depend>rover_ros_utils</exec_depend>
+  <exec_depend>rover_bringup</exec_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. new_package.py adds them. -->
+  <test_depend>rover_bringup</test_depend>
   <test_depend>rover_description</test_depend>
   <test_depend>rover_gazebo</test_depend>
+  <test_depend>rover_kinematics</test_depend>
   <test_depend>rover_msgs</test_depend>
+  <test_depend>rover_ros_utils</test_depend>
+  <test_depend>rover_teleop</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>ament_cmake_ros</test_depend>
@@ -36,7 +35,6 @@
   <test_depend>python3-pytest</test_depend>
   <test_depend>python3-yaml</test_depend>
   <test_depend>rover_test_utils</test_depend>
-  <test_depend>urdfdom</test_depend>
   <export>
     <build_type>ament_cmake</build_type>
   </export>

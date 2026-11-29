@@ -1,34 +1,27 @@
-"""Hold the rocker suspension on its kinematic constraints with joint torques (suspension:=torque).
-
-The maths is in suspension.py. The rest pose is captured once the rover has settled, so the
-coupling resists changes and does not push against the residual left by settling. Torques are
-left as they are on exit.
-"""
+"""Hold the rocker suspension with joint torques, by the law in suspension.py."""
 
 import math
-import os
 
-from ament_index_python.packages import get_package_share_directory
-from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
+from rover_kinematics.geometry import load_geometry
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
-from rover_gazebo.geometry import ROCKER_ORDER, load_geometry
-from rover_gazebo.params import bind_live, require_positive
-from rover_gazebo.runner import run_node
-from rover_gazebo.suspension import RockerCoupler
+from rover_gazebo.geometry_file import default_path
+from rover_gazebo.joint_sample import read_joints
+from rover_gazebo.suspension import JOINTS, RockerCoupler, load_constraints
+
+GAINS = ("stiffness", "damping", "max_torque", "max_torque_rate", "velocity_filter_tau")
 
 
 class RockerCouplingNode(Node):
     def __init__(self):
         super().__init__("rocker_coupling")
-        share = get_package_share_directory("rover_description")
-        self.declare_parameter(
-            "kinematics_file", os.path.join(share, "config", "rover_kinematics.yaml")
-        )
-        # Stiff enough that a rocker carrying a quarter of a 107 kg rover on a 0.22 m arm, about
-        # 58 N m, deflects well under a degree.
+        self.declare_parameter("kinematics_file", default_path())
+        # a rocker carrying a quarter of a 107 kg rover on a 0.22 m arm, about 58 N m, must
+        # deflect well under a degree
         self.declare_parameter("stiffness", 8000.0)  # N m per rad of residual
         self.declare_parameter("damping", 1000.0)  # N m per rad/s of residual rate
         self.declare_parameter("max_torque", 400.0)  # N m, per joint
@@ -38,87 +31,78 @@ class RockerCouplingNode(Node):
         self.declare_parameter("max_torque_rate", 1.0e6)  # N m/s, effectively unlimited
         self.declare_parameter("velocity_filter_tau", 0.0)  # s, 0 disables the filter
 
-        geometry = load_geometry(self.get_parameter("kinematics_file").value)
-        for a, b, ratio in geometry.constraints:
-            self.get_logger().info(f"constraint  {a} = {ratio:+.6f} x {b}")
-        dt = 1.0 / require_positive(self, "update_rate")
-        get = lambda name: self.get_parameter(name).value  # noqa: E731
-        self.coupler = RockerCoupler(
-            ROCKER_ORDER,
-            geometry.constraints,
-            [0.0] * len(geometry.constraints),
-            get("stiffness"),
-            get("damping"),
-            get("max_torque"),
-            get("max_torque_rate"),
-            get("velocity_filter_tau"),
-            dt,
+        guard_parameters(
+            self,
+            [*GAINS, "update_rate", "rest_capture_delay"],
+            positive=("update_rate",),
+            fixed=("update_rate",),
         )
-        bind_live(self, self.coupler, ["stiffness", "damping", "max_torque", "max_torque_rate"])
-        self.add_on_set_parameters_callback(self._set_filter_tau)
-
-        self.rest_known = False
+        geometry = load_geometry(self.get_parameter("kinematics_file").value)
+        constraints = load_constraints(geometry.coupling)
+        for a, b, ratio in constraints:
+            self.get_logger().info(f"constraint  {a} = {ratio:+.6f} x {b}")
+        self.coupler = RockerCoupler(constraints)
         self.first_seen = None
         self.pos = {}
         self.vel = {}
+        self.bad_sample = False
+
         self.pub = self.create_publisher(
             Float64MultiArray, "rocker_coupling_controller/commands", 10
         )
         self.create_subscription(JointState, "joint_states", self.on_state, 10)
-        self.create_timer(dt, self.step)
+        self.create_timer(1.0 / self.get_parameter("update_rate").value, self.step)
         self.create_timer(2.0, self.report)
 
-    def _set_filter_tau(self, params):
-        for p in params:
-            if p.name == "velocity_filter_tau":
-                for f in self.coupler.filters.values():
-                    f.tau = p.value
-        return SetParametersResult(successful=True)
-
     def on_state(self, msg):
-        for i, name in enumerate(msg.name):
-            if name in ROCKER_ORDER:
-                # a missing entry is stored as NaN, which the coupler ignores
-                self.pos[name] = msg.position[i] if i < len(msg.position) else math.nan
-                self.vel[name] = msg.velocity[i] if i < len(msg.velocity) else math.nan
-
-    def step(self):
-        if not all(j in self.pos for j in ROCKER_ORDER):
+        sample, usable = read_joints(msg, JOINTS)
+        if not sample:
             return
-        if not self.rest_known and not self._capture_rest():
+        self.bad_sample = not usable
+        if self.bad_sample:
+            self.get_logger().warn("a rocker reading is not finite", throttle_duration_sec=2.0)
             return
-        torque = self.coupler.step(self.pos, self.vel)
-        self.pub.publish(Float64MultiArray(data=[torque[j] for j in ROCKER_ORDER]))
+        for name, (position, velocity) in sample.items():
+            self.pos[name], self.vel[name] = position, velocity
 
-    def _capture_rest(self):
-        """Capture the rest pose after a delay. Returns True once it is known."""
-        if self.get_parameter("capture_rest").value:
-            now = self.get_clock().now()
-            if self.first_seen is None:
-                self.first_seen = now
-                return False
-            if (now - self.first_seen).nanoseconds * 1e-9 < self.get_parameter(
-                "rest_capture_delay"
-            ).value:
-                return False
-            if not all(math.isfinite(self.pos[j]) for j in ROCKER_ORDER):
-                return False  # never capture a bad sample as the rest pose
-            self.coupler.rest = self.coupler.residuals_at(self.pos)
-            self.get_logger().info(
-                "rest pose captured: "
-                + ", ".join(f"{math.degrees(v):+.3f} deg" for v in self.coupler.rest)
-            )
-        self.rest_known = True
+    def ready_to_hold(self):
+        """Capture the rest pose once the rover has settled."""
+        if self.coupler.rest is not None:
+            return True
+        if not self.get_parameter("capture_rest").value:
+            self.coupler.rest = [0.0, 0.0, 0.0]
+            return True
+        now = self.get_clock().now()
+        if self.first_seen is None:
+            self.first_seen = now
+            return False
+        waited = (now - self.first_seen).nanoseconds * 1e-9
+        if waited < self.get_parameter("rest_capture_delay").value:
+            return False
+        self.coupler.capture(self.pos)
+        degrees = ", ".join(f"{math.degrees(v):+.3f} deg" for v in self.coupler.rest)
+        self.get_logger().info(f"rest pose captured: {degrees}")
         return True
 
-    def report(self):
-        if not self.rest_known:
-            self.get_logger().warn("waiting for rocker joints on /joint_states")
+    def step(self):
+        if self.bad_sample or not all(j in self.pos for j in JOINTS) or not self.ready_to_hold():
             return
-        deg = [math.degrees(e) for e in self.coupler.residuals]
-        self.get_logger().debug(
-            "residuals deg: left %.3f  right %.3f  differential %.3f" % tuple(deg)
+        gains = {name: self.get_parameter(name).value for name in GAINS}
+        torque = self.coupler.step(
+            self.pos,
+            self.vel,
+            1.0 / self.get_parameter("update_rate").value,
+            gains["stiffness"],
+            gains["damping"],
+            gains["max_torque"],
+            gains["max_torque_rate"],
+            gains["velocity_filter_tau"],
         )
+        self.pub.publish(Float64MultiArray(data=torque))
+
+    def report(self):
+        if self.coupler.rest is None:
+            self.get_logger().warn("waiting for rocker joints on /joint_states")
 
 
 def main():

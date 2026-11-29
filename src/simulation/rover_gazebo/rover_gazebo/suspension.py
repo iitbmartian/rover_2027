@@ -1,103 +1,60 @@
-"""Torque helpers that stand in for the suspension's closed kinematic loops. No ROS imports.
+"""Virtual constraint torques that hold the rocker suspension, no ROS.
 
-Each constraint a - ratio * b = rest becomes a spring and damper between two rocker joints, with
-equal and opposite torques: g = stiffness * e + damping * edot, tau_a -= g, tau_b += g * ratio.
-RockerHolder is the single-joint case. Torque and torque rate are limited, and joint samples
-that are not finite are ignored.
+Each constraint (a, b, ratio) asks for pos[a] - ratio * pos[b] to stay at its rest value, which is
+captured once the rover has settled. A CAD nominal reference would push against the residual that
+settling leaves behind and shove the rover along.
 """
 
-import math
+# the order of the joints list of rocker_coupling_controller
+JOINTS = ("FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint")
 
-from rover_gazebo.limits import FirstOrderFilter, clamp, ramp
+
+def load_constraints(coupling):
+    """The coupling block of the geometry file -> a list of (joint_a, joint_b, ratio)."""
+    four_bar = coupling["four_bar"]
+    return [
+        (four_bar["left"]["rear"], four_bar["left"]["front"], four_bar["left"]["ratio"]),
+        (four_bar["right"]["rear"], four_bar["right"]["front"], four_bar["right"]["ratio"]),
+        (coupling["differential"]["joints"][0], coupling["differential"]["joints"][1], -1.0),
+    ]
 
 
 class RockerCoupler:
-    """Four rockers, three constraints. Joint torques are returned in a dict keyed by joint name."""
+    def __init__(self, constraints):
+        self.constraints = constraints
+        self.rest = None
+        self.residuals = [0.0] * len(constraints)
+        self.prev_torque = dict.fromkeys(JOINTS, 0.0)
+        self.filtered = {}
 
-    def __init__(
-        self,
-        order,
-        constraints,
-        rest,
-        stiffness,
-        damping,
-        max_torque,
-        max_torque_rate,
-        filter_tau,
-        dt,
-    ):
-        self.order = list(order)
-        self.constraints = [tuple(c) for c in constraints]  # (joint_a, joint_b, ratio)
-        self.rest = list(rest)
-        self.stiffness = stiffness
-        self.damping = damping
-        self.max_torque = max_torque
-        self.max_torque_rate = max_torque_rate
-        self.dt = dt
-        self.filters = {j: FirstOrderFilter(filter_tau) for j in self.order}
-        self.prev_tau = dict.fromkeys(self.order, 0.0)
-        self.residuals = [0.0] * len(self.constraints)
-        self._pos = dict.fromkeys(self.order, 0.0)  # last good samples
-        self._vel = dict.fromkeys(self.order, 0.0)
+    def capture(self, pos):
+        self.rest = [pos[a] - r * pos[b] for a, b, r in self.constraints]
 
-    def residuals_at(self, pos):
-        """The residuals for a pose, used to capture the rest pose once the rover has settled."""
-        return [pos[a] - ratio * pos[b] for a, b, ratio in self.constraints]
+    def _velocities(self, vel, filter_tau, dt):
+        # once per joint per step: a joint in two constraints must not be filtered twice
+        if filter_tau <= 0.0:
+            return vel
+        alpha = dt / (filter_tau + dt)
+        out = {}
+        for name in JOINTS:
+            previous = self.filtered.get(name, vel[name])
+            out[name] = self.filtered[name] = previous + alpha * (vel[name] - previous)
+        return out
 
-    def step(self, pos, vel):
-        for j in self.order:
-            if math.isfinite(pos.get(j, math.nan)) and math.isfinite(vel.get(j, math.nan)):
-                self._pos[j], self._vel[j] = pos[j], vel[j]
-        # Filtered once per joint per cycle. Three joints sit in two constraints, and filtering
-        # inside the constraint loop would run their one-pole filter at double rate.
-        filtered = {j: self.filters[j].update(self._vel[j], self.dt) for j in self.order}
-
-        tau = dict.fromkeys(self.order, 0.0)
+    def step(self, pos, vel, dt, stiffness, damping, max_torque, max_torque_rate, filter_tau):
+        """One control step. Returns the torques in the order of JOINTS."""
+        vel = self._velocities(vel, filter_tau, dt)
+        torque = dict.fromkeys(JOINTS, 0.0)
         for i, (a, b, ratio) in enumerate(self.constraints):
-            e = (self._pos[a] - ratio * self._pos[b]) - self.rest[i]
-            edot = filtered[a] - ratio * filtered[b]
-            g = self.stiffness * e + self.damping * edot
-            self.residuals[i] = e
-            tau[a] -= g
-            tau[b] += g * ratio
-
-        max_delta = self.max_torque_rate * self.dt
-        for j in self.order:
-            wanted = clamp(tau[j], self.max_torque)
-            self.prev_tau[j] = ramp(self.prev_tau[j], wanted, max_delta)
-        return dict(self.prev_tau)
-
-
-class RockerHolder:
-    """One rocker joint held near its rest pose by a spring and damper."""
-
-    def __init__(self, rest, stiffness, damping, max_torque, max_torque_rate, filter_tau, dt):
-        self.rest = rest
-        self.stiffness = stiffness
-        self.damping = damping
-        self.max_torque = max_torque
-        self.max_torque_rate = max_torque_rate
-        self.dt = dt
-        self.filter = FirstOrderFilter(filter_tau)
-        self.prev_tau = 0.0
-        self.residual = 0.0
-        self._pos = 0.0
-        self._vel = 0.0
-
-    def step(self, pos, vel):
-        """Hold against the rest pose."""
-        return self._hold(pos, vel, self.rest)
-
-    def pre_capture_step(self, pos, vel):
-        """The same hold toward zero, while the rest pose is still being waited for."""
-        return self._hold(pos, vel, 0.0)
-
-    def _hold(self, pos, vel, target):
-        if math.isfinite(pos) and math.isfinite(vel):
-            self._pos, self._vel = pos, vel
-        velocity = self.filter.update(self._vel, self.dt)
-        e = self._pos - target
-        self.residual = e
-        wanted = clamp(-(self.stiffness * e + self.damping * velocity), self.max_torque)
-        self.prev_tau = ramp(self.prev_tau, wanted, self.max_torque_rate * self.dt)
-        return self.prev_tau
+            error = (pos[a] - ratio * pos[b]) - self.rest[i]
+            rate = vel[a] - ratio * vel[b]
+            gain = stiffness * error + damping * rate
+            self.residuals[i] = error
+            torque[a] -= gain
+            torque[b] += gain * ratio
+        max_delta = max_torque_rate * dt
+        for name in JOINTS:
+            wanted = max(-max_torque, min(max_torque, torque[name]))
+            delta = max(-max_delta, min(max_delta, wanted - self.prev_torque[name]))
+            self.prev_torque[name] += delta
+        return [self.prev_torque[name] for name in JOINTS]

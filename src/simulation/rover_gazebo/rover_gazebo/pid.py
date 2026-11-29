@@ -1,44 +1,35 @@
-"""PID loop for one joint. No ROS import."""
+"""One joint's PID loop and a rate limiter, no ROS."""
 
-import math
+
+def rate_limit(previous, target, max_delta):
+    """Move previous toward target by at most max_delta."""
+    return previous + max(-max_delta, min(max_delta, target - previous))
 
 
 class JointPID:
-    """One joint's independent PID loop, position or velocity mode.
+    """Independent loop for one joint.
 
-    It knows nothing of the other joints in its group, which is what makes four of them independent.
-    Anti-windup is conditional integration: the integral only grows while that would not push the
-    output past the limit, so a long saturated error leaves nothing to unwind afterwards.
+    The integral only grows while that does not push the output further past the limit, so a held
+    error cannot wind it up.
     """
 
     def __init__(self):
-        self.integral = 0.0
-        self.prev_error = 0.0
+        self.reset()
 
     def reset(self):
-        """Forget the past, so a stale integral cannot kick the joint on re-entry."""
         self.integral = 0.0
         self.prev_error = 0.0
 
     def step(self, error, measured_rate, dt, kp, ki, kd, limit, derivative_on_measurement):
-        """Return the effort, limited to plus or minus limit.
-
-        A non-finite error or rate returns zero and changes nothing: clamping would otherwise turn
-        a NaN into the full limit.
-        """
-        if not (math.isfinite(error) and math.isfinite(measured_rate)):
-            return 0.0
-        # Derivative on measurement avoids a kick when the target jumps. A velocity loop has no
-        # such jump to protect against, its target is ramped upstream, so it uses the error.
+        # steering takes the derivative from the joint's own velocity, so a target jump does not
+        # kick; the wheel speed target is already ramped, so its error derivative is used
         if derivative_on_measurement:
             d_term = -kd * measured_rate
         else:
             d_term = kd * (error - self.prev_error) / dt if dt > 0.0 else 0.0
         self.prev_error = error
-
         candidate = kp * error + ki * self.integral + d_term
         if abs(candidate) < limit or candidate * error < 0.0:
             self.integral += error * dt
-
         output = kp * error + ki * self.integral + d_term
         return max(-limit, min(limit, output))

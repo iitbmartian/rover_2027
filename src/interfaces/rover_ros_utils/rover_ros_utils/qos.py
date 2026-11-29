@@ -1,0 +1,11 @@
+"""QoS profiles that publishers and subscribers of one topic must share."""
+
+from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
+
+# For a state published only when it changes, such as rover/steer_mode. Without transient local a
+# subscriber that starts after the last change never learns it and stays on its default.
+LATCHED = QoSProfile(
+    depth=1,
+    reliability=QoSReliabilityPolicy.RELIABLE,
+    durability=QoSDurabilityPolicy.TRANSIENT_LOCAL,
+)

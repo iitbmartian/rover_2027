@@ -57,6 +57,13 @@ def test_node_process_reports_a_process_that_ignores_the_signal():
 
 
 @pytest.mark.unit
+def test_leaving_the_with_block_kills_the_process():
+    with NodeProcess([sys.executable, "-c", SLEEPER]) as proc:
+        wait_for(lambda: "up" in proc.output(), 5, "the process to start")
+    assert not proc.alive()
+
+
+@pytest.mark.unit
 def test_assert_clean_exit_rejects_a_traceback():
     assert_clean_exit(0, "all fine")
     with pytest.raises(AssertionError):

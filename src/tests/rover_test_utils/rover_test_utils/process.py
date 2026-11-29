@@ -20,6 +20,15 @@ class NodeProcess:
             start_new_session=True,
         )
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        """Never leave the process running, whatever the test did."""
+        if self.alive():
+            os.killpg(self.proc.pid, signal.SIGKILL)
+            self.proc.wait()
+
     def alive(self):
         return self.proc.poll() is None
 

@@ -5,12 +5,13 @@
 
   Based on Gazebo's stock empty.sdf, but that world is too bare for this rover. It has no
   Sensors or Imu system, so the lidar, cameras and IMU declared in the URDF would never publish.
-  Those two systems are added here, matching the other worlds.
+  Those two systems are added here, matching husarion_world.sdf.
 
-  Gazebo topic names embed the world name, and nothing in this repository uses a /world/ topic.
+  The world is deliberately named "husarion_world": config/joint_names_mobility urdf adaptation.yaml
+  bridges /world/husarion_world/model/rover/joint_state, and Gazebo topic names embed the world name.
 -->
 <sdf version="1.6">
-  <world name="empty_world">
+  <world name="husarion_world">
     <physics name="1ms" type="ignored">
       <max_step_size>0.001</max_step_size>
       <real_time_factor>1.0</real_time_factor>

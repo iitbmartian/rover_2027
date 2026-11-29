@@ -149,8 +149,9 @@ def sim(a):
     if not (REPO / "install" / "setup.bash").exists() and not DRY_RUN:
         sys.exit("build first: ./rover build")
     world = a.world if a.world.endswith(".sdf") else f"{a.world}.sdf"
-    gui = "false" if a.headless else "true"
-    ros(["ros2", "launch", "rover_tests", "sim.launch.py", f"world:={world}", f"gui:={gui}"])
+    windows = "false" if a.headless else "true"
+    launch = ["ros2", "launch", "rover_bringup", "sim.launch.py", f"world:={world}"]
+    ros([*launch, f"gui:={windows}", f"teleop_gui:={windows}"])
 
 
 def parse(argv):
@@ -175,6 +176,7 @@ def parse(argv):
     c = command("check", check, "style and repository rules")
     c.add_argument("--rules", action="store_true", help="repository rules only")
     command("new", new, "create a package").add_argument("rest", nargs=argparse.REMAINDER)
+
     m = command("sim", sim, "start the simulator")
     m.add_argument("world", nargs="?", default="flat")
     m.add_argument("--headless", action="store_true")
