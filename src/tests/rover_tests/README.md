@@ -12,6 +12,7 @@ manoeuvre. Measurements and their history are in `docs/rover_gazebo_verification
 ```bash
 ros2 run rover_tests stability_test.py --suite flat      # against a running simulator
 ros2 run rover_tests run_stability_suite.sh              # starts one per world and runs the suite
+ros2 run rover_tests autonomy_check.py                   # against a running pipeline: drives to one goal
 ```
 
 ## Run

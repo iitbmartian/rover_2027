@@ -7,7 +7,7 @@
   ./rover test --layer sim          one layer: unit, ros, rostest or sim
   ./rover check                     style and repository rules, what CI checks
   ./rover new <group> <name>        create a package with its tests
-  ./rover sim [world] [--headless]  start the simulator
+  ./rover sim [world] [--headless]  start the simulator, --autonomy adds the autonomy stack
 
 ROS does not need to be sourced first. Add --dry-run to see the commands without running them.
 """
@@ -150,8 +150,22 @@ def sim(a):
         sys.exit("build first: ./rover build")
     world = a.world if a.world.endswith(".sdf") else f"{a.world}.sdf"
     windows = "false" if a.headless else "true"
-    launch = ["ros2", "launch", "rover_bringup", "sim.launch.py", f"world:={world}"]
-    ros([*launch, f"gui:={windows}", f"teleop_gui:={windows}"])
+    file = "pipeline.launch.py" if a.autonomy else "sim.launch.py"
+    extra = (
+        [f"viz:={windows}", f"nav_rviz:={windows}"] if a.autonomy else [f"teleop_gui:={windows}"]
+    )
+    ros(
+        [
+            "ros2",
+            "launch",
+            "rover_bringup",
+            file,
+            f"world:={world}",
+            f"gui:={windows}",
+            *extra,
+            *a.colcon,
+        ]
+    )
 
 
 def parse(argv):
@@ -180,8 +194,9 @@ def parse(argv):
     m = command("sim", sim, "start the simulator")
     m.add_argument("world", nargs="?", default="flat")
     m.add_argument("--headless", action="store_true")
+    m.add_argument("--autonomy", action="store_true", help="also estimation, SLAM and navigation")
 
-    # everything after -- goes to colcon
+    # everything after -- goes to colcon, or for sim to the launch file
     split = argv.index("--") if "--" in argv else len(argv)
     args = ap.parse_args(argv[:split])
     args.colcon = argv[split + 1 :]

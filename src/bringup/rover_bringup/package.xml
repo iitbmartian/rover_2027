@@ -9,6 +9,13 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_gazebo</exec_depend>
+  <exec_depend>rover_ekf</exec_depend>
+  <exec_depend>rover_slam</exec_depend>
+  <exec_depend>rover_nav2</exec_depend>
+  <exec_depend>rtabmap_util</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>ros2topic</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
   <exec_depend>rover_teleop</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
