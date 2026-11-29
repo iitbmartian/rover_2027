@@ -7,7 +7,6 @@
   ./rover test --layer sim          one layer: unit, ros, rostest or sim
   ./rover check                     style and repository rules, what CI checks
   ./rover new <group> <name>        create a package with its tests
-  ./rover sim [world] [--headless]  start the simulator
 
 ROS does not need to be sourced first. Add --dry-run to see the commands without running them.
 """
@@ -92,7 +91,7 @@ def setup(a):
     if not a.ci:
         run(["pipx", "install", "pre-commit"], check=False)
         run([pre_commit() or "pre-commit", "install"])
-        print("\nReady. Next: ./rover build && ./rover sim")
+        print("\nReady. Next: ./rover build")
 
 
 def build(a):
@@ -145,14 +144,6 @@ def new(a):
     run(["python3", TOOLS / "new_package.py", *a.rest])
 
 
-def sim(a):
-    if not (REPO / "install" / "setup.bash").exists() and not DRY_RUN:
-        sys.exit("build first: ./rover build")
-    world = a.world if a.world.endswith(".sdf") else f"{a.world}.sdf"
-    gui = "false" if a.headless else "true"
-    ros(["ros2", "launch", "rover_tests", "sim.launch.py", f"world:={world}", f"gui:={gui}"])
-
-
 def parse(argv):
     ap = argparse.ArgumentParser(
         prog="./rover", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -175,9 +166,6 @@ def parse(argv):
     c = command("check", check, "style and repository rules")
     c.add_argument("--rules", action="store_true", help="repository rules only")
     command("new", new, "create a package").add_argument("rest", nargs=argparse.REMAINDER)
-    m = command("sim", sim, "start the simulator")
-    m.add_argument("world", nargs="?", default="flat")
-    m.add_argument("--headless", action="store_true")
 
     # everything after -- goes to colcon
     split = argv.index("--") if "--" in argv else len(argv)

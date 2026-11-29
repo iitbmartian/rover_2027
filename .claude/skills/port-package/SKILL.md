@@ -25,22 +25,21 @@ The result is a package in `src/` that does what the old one did, with the appro
   IDE files, and anything `inventory.md` marked as junk.
 - **Upstream code stays out of `src/`.** Drivers and libraries become pinned entries in
   `deps/<vendor>.repos` (a tag or full SHA, never a branch). If the version cannot be determined from
-  the vendored copy, ask. The exception is a copy that carries our own patch, such as
-  `src/simulation/gz_ros2_control`. It sits in the group that uses it and its README says what the
+  the vendored copy, ask. The exception is a copy that carries our own patch. It sits in the group that uses it and its README says what the
   patch is and when to drop it.
 - **Large binaries** (meshes, models, images) are tracked by Git LFS through `.gitattributes`. Check
   `git lfs ls-files` after staging them.
 - **No code without an approved plan.** If `docs/porting/<package>.md` is missing or not marked approved, do
   phases 1 and 2 and stop. Anything the plan does not cover goes back through `port-plan`.
 - Commit locally with the configured identity, no tool or author credit lines, and do not push without
-  the maintainer's approval. Work on one branch per package.
+  the maintainer's approval. Work on the group's branch (`simulation`, `autonomy`, ...), never on `main`.
 - Prose and comments use commas and periods, no em dashes. One-line comments say why.
 
 ## Steps
 
 1. **Check the approval.** Read `docs/porting/<package>.md`, status approved. A port without characterization
    tests is only allowed for packages with no logic (pure description or config), and the plan says so.
-2. **Create the branch** and commit the approved plan first.
+2. **Switch to the group branch** and commit the approved plan first.
 3. **Scaffold.**
    `python3 .claude/tools/new_package.py <group> <name> --type python|cpp|interface --desc "<one line>"`
    The template gives `package.xml`, setup, README, a passing test, a launch file and a contract file,

@@ -16,7 +16,7 @@ asking for the fix has approved clear fixes. During a port, only what the approv
 - **Start from evidence.** Use `../porting/<package>/bugs.md`. Fix only bugs that have a
   failing test. For a suspected bug, run `bug-hunt` first.
 - **Commit locally, do not push.** Pushing needs the maintainer's approval each time unless the maintainer has said otherwise
-  in this conversation. Small fixes go straight on `main`, with no branch per fix.
+  in this conversation. Work on the group's branch (`simulation`, `autonomy`, ...), never on `main`.
 - **Commit identity and wording.** Use the configured git identity. Commit messages carry no tool or
   author credit lines and never name or link the old source repos. Prose uses commas and periods, no
   em dashes.

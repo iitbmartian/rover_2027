@@ -16,7 +16,9 @@ def main():
     if out.returncode != 0:
         print("check_lfs_pointers: git-lfs is not available, run: sudo apt install git-lfs")
         return 1
-    bad = [f for f in out.stdout.split() if (REPO / f).read_bytes()[:41] == MAGIC]
+    # the list comes from the last commit, so a file may have been deleted since
+    files = [f for f in out.stdout.splitlines() if (REPO / f).is_file()]
+    bad = [f for f in files if (REPO / f).read_bytes()[:41] == MAGIC]
     for f in bad:
         print("check_lfs_pointers: still a pointer file:", f)
     print(f"check_lfs_pointers: {len(bad)} pointer files")

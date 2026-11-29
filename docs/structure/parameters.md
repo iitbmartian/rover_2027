@@ -15,7 +15,7 @@ A value has one home. A node does not keep a second copy of a limit another node
 ## Declaring
 
 - Declare every parameter in the node's constructor, with a safe default. Declaring from a dataclass keeps the
-  names, defaults and the logic object together (`rover_gazebo/params.py`, `declare_from`).
+  names, defaults and the logic object together.
 - Names are lowercase with underscores, grouped with dots (`pid.kp`).
 - The unit goes in the comment next to the value: `max_speed: 1.0  # m/s`.
 - Use a `ParameterDescriptor` for the description and range. Mark a parameter `read_only` when it is only read at

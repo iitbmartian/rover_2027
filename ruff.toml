@@ -7,7 +7,7 @@ extend-exclude = ["src/third_party", ".claude/skills"]
 select = ["E", "F", "W", "I", "B", "C90", "PLR0915"]
 
 [lint.mccabe]
-# rough guard for the single responsibility rule, see docs/design_guide.md
+# rough guard for the single responsibility rule, see docs/structure
 max-complexity = 12
 
 [lint.pylint]
@@ -16,5 +16,3 @@ max-statements = 60
 [lint.per-file-ignores]
 # the template strings hold generated code, long lines there are fine
 ".claude/tools/new_package.py" = ["E501"]
-# simulation test harness ported as it was, long scenario functions, to be split when it is next touched
-"src/tests/rover_tests/rover_tests/stability_test.py" = ["C901", "PLR0915"]

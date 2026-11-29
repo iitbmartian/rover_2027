@@ -2,16 +2,6 @@ cmake_minimum_required(VERSION 3.8)
 project(rover_tests)
 
 find_package(ament_cmake REQUIRED)
-find_package(ament_cmake_python REQUIRED)
-
-ament_python_install_package(${PROJECT_NAME})
-
-install(PROGRAMS
-  scripts/stability_test.py
-  scripts/measure_rover.py
-  tools/run_stability_suite.sh
-  DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY docs launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_cmake_ros REQUIRED)
