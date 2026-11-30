@@ -32,4 +32,7 @@ ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"   # the real
 ```
 
 Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
-`publish_odom`, `use_sim_time`, `extra_params`, `keyboard_prefix`, `fake_wheels`.
+`publish_odom`, `use_sim_time`, `extra_params`, `names`, `keyboard_prefix`, `fake_wheels`.
+
+Topic names are in `config/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
+[targets](../../../docs/structure/targets.md).

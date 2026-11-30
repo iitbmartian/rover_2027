@@ -4,8 +4,11 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
+from rover_drive_io import topics
+from rover_mobility import wheel_controller_node
 
 pytestmark = pytest.mark.unit
 
@@ -56,3 +59,38 @@ def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):
     extra.write_text("swerve_kinematics:\n  ros__parameters:\n    max_speed: 0.3\n")
     nodes = started(monkeypatch, "mock", extra_params=str(extra))
     assert files(nodes["swerve_kinematics"])[-1] == "slow.yaml"
+
+
+@pytest.mark.parametrize("domain", list(mobility.DOMAINS))
+def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
+    settings = mobility.DOMAINS[domain][3]
+    nodes = started(monkeypatch, domain, input="joy")
+    assert files(nodes["teleop_joy"]) == ["rover_limits.yaml", "teleop.yaml", settings]
+    assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}
+
+
+def test_the_names_file_lists_every_name_of_the_code():
+    names = Path(get_package_share_directory("rover_bringup")) / "config" / "names.yaml"
+    given = yaml.safe_load(names.read_text())["names"]
+    code = {v for k, v in vars(topics).items() if k.isupper() and isinstance(v, str)}
+    code |= {
+        wheel_controller_node.CONTROLLER_CONFIG,
+        wheel_controller_node.CONTROLLER_ENABLE,
+        "joy",
+    }
+    assert set(given) == code
+    assert all(old == new for old, new in given.items()), "the defaults rename nothing"
+
+
+def test_a_renamed_topic_is_remapped_on_every_node(monkeypatch, tmp_path):
+    names = tmp_path / "names.yaml"
+    names.write_text("names:\n  cmd_vel: rover/cmd_vel\n")
+    nodes = started(monkeypatch, "mock", names=str(names), input="keyboard")
+    assert all(n["remappings"] == [("cmd_vel", "rover/cmd_vel")] for n in nodes.values())
+
+
+def test_an_unknown_name_is_refused(monkeypatch, tmp_path):
+    names = tmp_path / "names.yaml"
+    names.write_text("names:\n  cmd_val: x\n")
+    with pytest.raises(RuntimeError, match="cmd_val"):
+        started(monkeypatch, "mock", names=str(names))
