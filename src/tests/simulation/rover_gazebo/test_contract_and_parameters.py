@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_gazebo.control_node import ExplicitPidControlNode
+from rover_gazebo.gt_odom_tf import GtOdomTfNode
 from rover_gazebo.rocker_coupling_node import RockerCouplingNode
 from rover_gazebo.rover_kinematics_node import RoverKinematicsNode
 from rover_ros_utils.qos import LATCHED
@@ -25,7 +26,12 @@ NODES = [RoverKinematicsNode, ExplicitPidControlNode, RockerCouplingNode]
 
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [RoverKinematicsNode(), ExplicitPidControlNode(), RockerCouplingNode()]
+    nodes = [
+        RoverKinematicsNode(),
+        ExplicitPidControlNode(),
+        RockerCouplingNode(),
+        GtOdomTfNode(),
+    ]
     names = [n.get_name() for n in nodes]
     with ros.running(watcher, *nodes):
         # the joint state and odometry subscriptions exist only in explicit_pid mode

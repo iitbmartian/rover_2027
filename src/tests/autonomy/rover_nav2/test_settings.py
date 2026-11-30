@@ -1,0 +1,136 @@
+"""The files alone: plugin names, behavior trees and the geometry the settings must fit."""
+
+import ast
+import math
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from rover_kinematics.drive import Limits
+from rover_kinematics.geometry import default_path, load_geometry
+
+pytestmark = pytest.mark.unit
+
+SHARE = Path(get_package_share_directory("rover_nav2"))
+PARAMS = ["nav2_params.yaml", "nav2_params_sim.yaml"]
+TREES = sorted((SHARE / "behavior_trees").glob("*.xml"))
+COSTMAPS = ["local_costmap", "global_costmap"]
+
+
+def load(name):
+    return yaml.safe_load((SHARE / "config" / name).read_text())
+
+
+def strings(tree):
+    if isinstance(tree, dict):
+        tree = list(tree.values())
+    if isinstance(tree, list):
+        return [s for item in tree for s in strings(item)]
+    return [tree] if isinstance(tree, str) else []
+
+
+def installed_plugins():
+    """The class names of every pluginlib description installed beside Nav2."""
+    index = Path(get_package_share_directory("nav2_core")).parent / "ament_index"
+    names = set()
+    for kind in (index / "resource_index").glob("*__pluginlib__plugin"):
+        for package in kind.iterdir():
+            for line in package.read_text().split():
+                xml = Path(get_package_share_directory("nav2_core")).parents[1] / line
+                for found in ET.parse(xml).getroot().iter("class"):
+                    names.add(found.get("name") or found.get("type"))
+    return names
+
+
+@pytest.mark.parametrize("name", PARAMS)
+def test_every_plugin_name_is_installed(name):
+    params = load(name)
+    wanted = {s for s in strings(params) if "::" in s}
+    critics = params["controller_server"]["ros__parameters"]["FollowPath"]["critics"]
+    wanted |= {f"mppi::critics::{c}" for c in critics}
+    assert wanted - installed_plugins() == set()
+
+
+@pytest.mark.parametrize("name", PARAMS)
+def test_every_listed_id_has_its_block(name):
+    params = load(name)
+    blocks = [params[n]["ros__parameters"] for n in params if n not in COSTMAPS]
+    blocks += [params[n][n]["ros__parameters"] for n in COSTMAPS]
+    suffixes = ("_plugins", "polygons", "navigators", "filters", "plugins", "critics")
+    for block in blocks:
+        for key, ids in block.items():
+            if key.endswith(suffixes) or key in ("operations", "edge_cost_functions"):
+                assert [i for i in ids if i not in block] == [], key
+            if key == "observation_sources":
+                ids = ids.split() if isinstance(ids, str) else ids
+                assert [i for i in ids if i not in block] == []
+        for layer in block.values():
+            if isinstance(layer, dict) and "observation_sources" in layer:
+                assert [i for i in layer["observation_sources"].split() if i not in layer] == []
+
+
+@pytest.mark.parametrize("name", PARAMS)
+@pytest.mark.parametrize("tree", TREES, ids=lambda p: p.stem)
+def test_the_ids_a_behavior_tree_uses_exist(name, tree):
+    params = load(name)
+
+    def listed(node, key):
+        return params[node]["ros__parameters"][key]
+
+    nodes = list(ET.parse(tree).getroot().iter())
+    for node in nodes:
+        if "default_controller" in node.attrib:
+            assert node.get("default_controller") in listed(
+                "controller_server", "controller_plugins"
+            )
+        if "default_planner" in node.attrib:
+            assert node.get("default_planner") in listed("planner_server", "planner_plugins")
+        if node.tag == "ClearEntireCostmap":
+            assert node.get("service_name").split("/")[0] in COSTMAPS
+    tags = {node.tag for node in nodes}
+    assert {"BackUp", "Wait"} <= tags and "Spin" not in tags
+    assert {"backup", "wait"} <= set(listed("behavior_server", "behavior_plugins"))
+
+
+def test_the_sim_file_names_both_installed_trees():
+    block = load("nav2_params_sim.yaml")["bt_navigator"]["ros__parameters"]
+    named = {
+        Path(block[key].replace("$(find-pkg-share rover_nav2)", str(SHARE)))
+        for key in ("default_nav_to_pose_bt_xml", "default_nav_through_poses_bt_xml")
+    }
+    assert named == set(TREES)
+
+
+def outline_half_extents():
+    """How far the wheels reach from the centre at any steering angle, along x and y."""
+    geometry = load_geometry(default_path())
+    with open(default_path()) as f:
+        width = yaml.safe_load(f)["rover"]["geometry"]["wheel_width"]
+    sweep = math.hypot(geometry.wheel_radius, width / 2)
+    return (
+        max(abs(s.x) for s in geometry.stations) + sweep,
+        max(abs(s.y) for s in geometry.stations) + sweep,
+    )
+
+
+@pytest.mark.parametrize("name", PARAMS)
+@pytest.mark.parametrize("costmap", COSTMAPS)
+def test_the_footprint_and_inflation_cover_the_rover(name, costmap):
+    block = load(name)[costmap][costmap]["ros__parameters"]
+    corners = ast.literal_eval(block["footprint"])
+    half_x, half_y = outline_half_extents()
+    assert min(x for x, _ in corners) <= -half_x and max(x for x, _ in corners) >= half_x
+    assert min(y for _, y in corners) <= -half_y and max(y for _, y in corners) >= half_y
+    padding = block["footprint_padding"]
+    radius = max(math.hypot(abs(x) + padding, abs(y) + padding) for x, y in corners)
+    assert block["inflation_layer"]["inflation_radius"] >= radius
+
+
+def test_the_sim_turning_radius_is_the_drives():
+    params = load("nav2_params_sim.yaml")
+    follow = params["controller_server"]["ros__parameters"]["FollowPath"]
+    planner = params["planner_server"]["ros__parameters"]["GridBased"]
+    assert follow["AckermannConstraints"]["min_turning_r"] == Limits().min_turn_radius
+    assert planner["minimum_turning_radius"] == Limits().min_turn_radius

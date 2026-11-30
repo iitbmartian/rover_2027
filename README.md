@@ -51,11 +51,12 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | [`rover_kinematics`](src/interfaces/rover_kinematics), [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done |
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
+| [`rover_ekf`](src/autonomy/rover_ekf), [`rover_slam`](src/autonomy/rover_slam), [`rover_nav2`](src/autonomy/rover_nav2) | autonomy | done in simulation |
 | [`rover_teleop`](src/controls/rover_teleop) | controls | done |
-| [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator launch only |
+| [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator and autonomy launch |
+| `rover_perception` | autonomy | planned |
 | `rover_dashboard`, `rover_frames` | interfaces | planned |
 | `rover_unity` | simulation | planned |
-| `rover_nav2`, `rover_ekf`, `rover_slam`, `rover_perception` | autonomy | planned |
 | `cameras`, `sensors`, `rover_can`, `rover_joy`, `rover_comms`, `rover_actuation` | hardware | planned |
 | `mobility`, `arm`, `bio` | controls | planned |
 | [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |

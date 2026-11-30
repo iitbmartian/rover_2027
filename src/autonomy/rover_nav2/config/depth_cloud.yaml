@@ -1,0 +1,11 @@
+# rtabmap_util/point_cloud_xyz as node "depth_cloud": the obstacle cloud of the
+# local costmap on camera/depth_points, built from the depth image.
+depth_cloud:
+  ros__parameters:
+    approx_sync: true
+    qos: 1               # reliable, as ros_gz_bridge publishes
+    qos_camera_info: 1
+    decimation: 4        # 640x360 -> 160x90, plenty for a 5 cm costmap
+    voxel_size: 0.05     # m
+    min_depth: 0.3       # m
+    max_depth: 4.5       # m

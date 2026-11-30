@@ -3,13 +3,12 @@
 import math
 
 from rclpy.node import Node
-from rover_kinematics.geometry import load_geometry
+from rover_kinematics.geometry import default_path, load_geometry
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
-from rover_gazebo.geometry_file import default_path
 from rover_gazebo.joint_sample import read_joints
 from rover_gazebo.suspension import JOINTS, RockerCoupler, load_constraints
 

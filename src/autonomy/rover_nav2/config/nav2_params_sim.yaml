@@ -1,0 +1,598 @@
+# Nav2 parameters — simulation (Gazebo).
+#
+# Written against Nav2 1.3.x (ROS 2 Jazzy), same as nav2_params.yaml.
+#
+# Differences from nav2_params.yaml (real rover):
+#   - use_sim_time: true throughout
+#   - obstacles come from rover_gazebo's own sensors: the 16-ring roof lidar on
+#     /lidar/points and a cloud rebuilt from the RGB-D depth image on
+#     /camera/depth_points (started by rover_bringup pipeline.launch.py; rover_gazebo's own
+#     /camera/points is mis-framed, see there). Not the fused /obstacle_cloud,
+#     which nothing in sim publishes.
+#     A collision_monitor source with no data zeroes /cmd_vel outright.
+#   - odom topic is /odom, Gazebo's ground truth, not /odometry/filtered. Nav2
+#     reads only its twist, for velocity feedback, so it is right whichever
+#     odom_source rover_slam runs with; the pose comes from TF.
+#   - base frame is base_footprint, not base_link. rover_gazebo's base_link sits
+#     0.7225 m up at the chassis origin, and rover_slam publishes
+#     odom -> base_footprint, so heights are measured from the ground here.
+#   - Ackermann: MPPI's Ackermann motion model and the Smac hybrid-A* planner,
+#     both at the 0.8 m min_turn_radius of rover_gazebo/config/rover_control.yaml.
+#     rover_kinematics runs in ackermann mode and turns a spin in place into no
+#     motion, so the Spin recovery is left out of the behaviour trees as well.
+#   - looser transform_tolerance: with odom_source:=lidar, odom -> base_footprint
+#     only arrives at the lidar's 5 Hz.
+#   - slower, tighter tuning matched to the simulator
+#
+# Selected by: ros2 launch rover_nav2 navigation.launch.py sim:=true
+# Full stack (Gazebo + EKF + RTAB-Map + Nav2): ros2 launch rover_bringup pipeline.launch.py
+amcl:
+  # Nothing launches amcl. It would read a 2D LaserScan on /scan.
+  ros__parameters:
+    use_sim_time: true
+    alpha1: 0.2
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+    base_frame_id: base_footprint
+    beam_skip_distance: 0.5
+    beam_skip_error_threshold: 0.9
+    beam_skip_threshold: 0.3
+    do_beamskip: false
+    global_frame_id: "map"
+    lambda_short: 0.1
+    laser_likelihood_max_dist: 2.0
+    laser_max_range: 100.0
+    laser_min_range: -1.0
+    laser_model_type: "likelihood_field"
+    max_beams: 60
+    max_particles: 2000
+    min_particles: 500
+    odom_frame_id: "odom"
+    pf_err: 0.05
+    pf_z: 0.99
+    recovery_alpha_fast: 0.0
+    recovery_alpha_slow: 0.0
+    resample_interval: 1
+    robot_model_type: "nav2_amcl::DifferentialMotionModel"
+    save_pose_rate: 0.5
+    sigma_hit: 0.2
+    tf_broadcast: true
+    transform_tolerance: 1.0
+    update_min_a: 0.2
+    update_min_d: 0.25
+    z_hit: 0.5
+    z_max: 0.05
+    z_rand: 0.5
+    z_short: 0.05
+    scan_topic: scan
+
+bt_navigator:
+  ros__parameters:
+    use_sim_time: true
+    global_frame: map
+    robot_base_frame: base_footprint
+    odom_topic: /odom
+    # Jazzy's default trees minus the Spin recovery; see the header of either file.
+    default_nav_to_pose_bt_xml: "$(find-pkg-share rover_nav2)/behavior_trees/navigate_to_pose_ackermann.xml"
+    default_nav_through_poses_bt_xml: "$(find-pkg-share rover_nav2)/behavior_trees/navigate_through_poses_ackermann.xml"
+    bt_loop_duration: 10
+    # 20 ms, the Nav2 default, is not always enough for planner_server to
+    # acknowledge while Smac and both costmaps share its process in sim; a goal
+    # then aborts before planning starts.
+    default_server_timeout: 100
+    # ms each BT node waits for its action server when the tree loads, at
+    # activation. 1 s is not always enough for planner_server while Smac and the
+    # global costmap initialise, and a miss aborts the entire Nav2 bringup.
+    wait_for_service_timeout: 5000
+    action_server_result_timeout: 900.0
+    navigators: ["navigate_to_pose", "navigate_through_poses"]
+    navigate_to_pose:
+      plugin: "nav2_bt_navigator::NavigateToPoseNavigator"
+    navigate_through_poses:
+      plugin: "nav2_bt_navigator::NavigateThroughPosesNavigator"
+    error_code_names:
+      - compute_path_error_code
+      - follow_path_error_code
+
+controller_server:
+  ros__parameters:
+    use_sim_time: true
+    controller_frequency: 20.0
+    costmap_update_timeout: 0.30
+    min_x_velocity_threshold: 0.001
+    min_y_velocity_threshold: 0.5
+    min_theta_velocity_threshold: 0.001
+    failure_tolerance: 0.3
+    # Publish geometry_msgs/TwistStamped for the drive node.
+    enable_stamped_cmd_vel: true
+    # Explicit for clarity: matches the "odom" default, but spelled out so it
+    # is obvious this and nav2_params.yaml deliberately differ.
+    odom_topic: /odom
+    speed_limit_topic: "speed_limit"
+    use_realtime_priority: false
+    progress_checker_plugins: ["progress_checker"]
+    goal_checker_plugins: ["general_goal_checker"]
+    controller_plugins: ["FollowPath"]
+
+    progress_checker:
+      plugin: "nav2_controller::SimpleProgressChecker"
+      # A rover on loose ground makes slow progress; allow more time for less
+      # motion than the defaults (0.5 m in 10 s).
+      required_movement_radius: 0.15
+      movement_time_allowance: 15.0
+
+    general_goal_checker:
+      stateful: true
+      plugin: "nav2_controller::SimpleGoalChecker"
+      # Looser than the 2-D robot: with a 1.1 x 0.9 m footprint, sub-decimetre
+      # goal accuracy is neither achievable nor useful outdoors.
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.25
+
+    FollowPath:
+      plugin: "nav2_mppi_controller::MPPIController"
+
+      time_steps: 25
+      model_dt: 0.05
+      batch_size: 1000
+      prune_distance: 1.7
+      transform_tolerance: 0.3
+
+      # Velocity limits of the simulated robot, not of the rover.
+      vx_max: 0.25
+      vx_min: -0.2
+      vy_max: 0.0
+      wz_max: 1.2
+
+      # Sampling noise. vy is zero: no sideways motion in ackermann mode.
+      vx_std: 0.1
+      vy_std: 0.0
+      wz_std: 0.6
+
+      # Acceleration limits. The simulated drive ramps at about 0.8 m/s2, below
+      # these.
+      ax_max: 2.0
+      ax_min: -2.0
+      az_max: 1.5
+
+      iteration_count: 1
+      temperature: 0.1
+      gamma: 0.015
+
+      # rover_kinematics' ackermann mode caps yaw rate at |vx| / min_turn_radius,
+      # so DiffDrive's spins in place would come out as no motion at all.
+      motion_model: "Ackermann"
+      AckermannConstraints:
+        min_turning_r: 0.8        # rover_gazebo/config/rover_control.yaml min_turn_radius
+      visualize: true             # cheap in sim, useful in RViz
+      regenerate_noises: true
+
+      TrajectoryVisualizer:
+        trajectory_step: 5
+        time_step: 3
+
+      critics:
+        [
+          "ConstraintCritic",
+          "CostCritic",
+          "GoalCritic",
+          "GoalAngleCritic",
+          "PathAlignCritic",
+          "PathFollowCritic",
+          "PathAngleCritic",
+          "PreferForwardCritic",
+        ]
+
+      ConstraintCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+
+      GoalCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 6.0
+        threshold_to_consider: 1.4
+
+      GoalAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.5
+
+      PreferForwardCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 5.0
+        threshold_to_consider: 0.5
+
+      CostCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 3.5
+        near_collision_cost: 253
+        critical_cost: 300.0
+        # The footprint is a 1.1 x 0.9 m box, not a circle. Checked at its centre
+        # point alone, as false does, MPPI accepts trajectories whose corners clip
+        # obstacles, runs the rover up against walls, and then has nowhere to go.
+        # Needs inflation_radius above the circumscribed radius, which it has.
+        consider_footprint: true
+        collision_cost: 1000000.0
+        near_goal_distance: 1.0
+        trajectory_point_step: 2
+
+      PathAlignCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 10.0
+        max_path_occupancy_ratio: 0.05
+        trajectory_point_step: 4
+        threshold_to_consider: 0.5
+        offset_from_furthest: 20
+        # Kept false: path orientations caused back-and-forth jerking on the 2-D robot.
+        use_path_orientations: false
+
+      PathFollowCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 15.0
+        offset_from_furthest: 5
+        threshold_to_consider: 1.4
+
+      PathAngleCritic:
+        enabled: true
+        cost_power: 1
+        cost_weight: 4.0
+        offset_from_furthest: 4
+        threshold_to_consider: 0.5
+        max_angle_to_furthest: 1.0
+        mode: 0
+
+local_costmap:
+  local_costmap:
+    ros__parameters:
+      use_sim_time: true
+      update_frequency: 5.0
+      publish_frequency: 2.0
+      global_frame: odom
+      robot_base_frame: base_footprint
+      rolling_window: true
+      width: 10
+      height: 10
+      resolution: 0.05
+      transform_tolerance: 0.5
+      footprint: "[[0.55, 0.45],
+             [0.55,-0.45],
+             [-0.55,-0.45],
+             [-0.55,0.45]]"
+      footprint_padding: 0.05
+      plugins: ["voxel_layer", "inflation_layer"]
+      filters: ["keepout_filter"]
+      keepout_filter:
+        plugin: "nav2_costmap_2d::KeepoutFilter"
+        enabled: false
+        filter_info_topic: "keepout_costmap_filter_info"
+        override_lethal_cost: true
+        lethal_override_cost: 200
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        cost_scaling_factor: 1.5
+        # At least the footprint's circumscribed radius (0.78 m), or Smac and
+        # MPPI fall back to slow full-footprint collision checks everywhere.
+        inflation_radius: 0.85
+      voxel_layer:
+        plugin: "nav2_costmap_2d::VoxelLayer"
+        enabled: true
+        publish_voxel_map: true
+        origin_z: 0.0
+        z_resolution: 0.05
+        z_voxels: 16
+        max_obstacle_height: 2.0
+        mark_threshold: 0
+        combination_method: 1
+        # Heights are in the odom frame, i.e. above the ground. 0.15 m is rover_slam's
+        # Grid/MaxGroundHeight: below it is ground, and without a floor every ground
+        # return would be marked lethal. 1.0 m is Grid/MaxObstacleHeight, to match.
+        observation_sources: lidar camera
+        lidar:
+          # Roof lidar, 16 rings over +/- 15 deg at 0.75 m. Its lowest ring only
+          # touches the ground 2.8 m out, so it misses low rocks up close.
+          topic: /lidar/points
+          data_type: "PointCloud2"
+          clearing: true
+          marking: true
+          min_obstacle_height: 0.15
+          max_obstacle_height: 1.0
+          raytrace_max_range: 8.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 7.5
+          obstacle_min_range: 0.5
+        camera:
+          # Depth-image cloud, which covers that near zone. From rover_bringup pipeline.launch.py,
+          # not rover_gazebo's /camera/points, which is mis-framed.
+          topic: /camera/depth_points
+          data_type: "PointCloud2"
+          clearing: true
+          marking: true
+          min_obstacle_height: 0.15
+          max_obstacle_height: 1.0
+          raytrace_max_range: 4.5
+          raytrace_min_range: 0.0
+          obstacle_max_range: 4.0
+          obstacle_min_range: 0.0
+      always_send_full_costmap: true
+
+global_costmap:
+  global_costmap:
+    ros__parameters:
+      use_sim_time: true
+      update_frequency: 1.0
+      publish_frequency: 1.0
+      global_frame: map
+      robot_base_frame: base_footprint
+      resolution: 0.05
+      track_unknown_space: true
+      transform_tolerance: 0.5
+      footprint: "[[0.55, 0.45],
+             [0.55,-0.45],
+             [-0.55,-0.45],
+             [-0.55,0.45]]"
+      footprint_padding: 0.05
+      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      filters: ["keepout_filter", "speed_filter"]
+      keepout_filter:
+        plugin: "nav2_costmap_2d::KeepoutFilter"
+        enabled: false
+        filter_info_topic: "keepout_costmap_filter_info"
+        override_lethal_cost: true
+        lethal_override_cost: 200
+      speed_filter:
+        plugin: "nav2_costmap_2d::SpeedFilter"
+        enabled: false
+        filter_info_topic: "speed_costmap_filter_info"
+        speed_limit_topic: "speed_limit"
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        combination_method: 1
+        # Lidar only. The static layer below already carries rover_slam's grid,
+        # which was built from the camera depth as well.
+        observation_sources: lidar
+        lidar:
+          topic: /lidar/points
+          data_type: "PointCloud2"
+          clearing: true
+          marking: true
+          min_obstacle_height: 0.15
+          max_obstacle_height: 1.0
+          raytrace_max_range: 8.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 7.5
+          obstacle_min_range: 0.5
+      static_layer:
+        plugin: "nav2_costmap_2d::StaticLayer"
+        # The squished grid from rover_slam.
+        map_topic: /map
+        map_subscribe_transient_local: true
+      inflation_layer:
+        plugin: "nav2_costmap_2d::InflationLayer"
+        # Low scaling factor keeps the plan near the centre of free space.
+        cost_scaling_factor: 1.5
+        # See the local costmap: above the 0.78 m circumscribed radius.
+        inflation_radius: 1.0
+      always_send_full_costmap: true
+
+map_server:
+  # Nothing launches map_server. Set yaml_filename to serve a saved map.
+  ros__parameters:
+    use_sim_time: true
+    yaml_filename: ""
+
+map_saver:
+  ros__parameters:
+    use_sim_time: true
+    save_map_timeout: 5.0
+    free_thresh_default: 0.25
+    occupied_thresh_default: 0.65
+    map_subscribe_transient_local: true
+
+planner_server:
+  ros__parameters:
+    use_sim_time: true
+    expected_planner_frequency: 5.0
+    planner_plugins: ["GridBased"]
+    costmap_update_timeout: 1.0
+    GridBased:
+      # Hybrid-A*, not NavFn: NavFn plans corners an Ackermann rover cannot turn.
+      plugin: "nav2_smac_planner::SmacPlannerHybrid"
+      tolerance: 0.5
+      allow_unknown: true
+      downsample_costmap: false
+      max_iterations: 1000000
+      max_planning_time: 2.0
+      # REEDS_SHEPP rather than DUBIN because MPPI's vx_min is negative, so the
+      # rover can reverse into a plan.
+      motion_model_for_search: "REEDS_SHEPP"
+      minimum_turning_radius: 0.8   # rover_gazebo/config/rover_control.yaml min_turn_radius
+      angle_quantization_bins: 72
+      analytic_expansion_ratio: 3.5
+      analytic_expansion_max_length: 3.0
+      reverse_penalty: 2.0
+      change_penalty: 0.0
+      non_straight_penalty: 1.2
+      cost_penalty: 2.0
+      retrospective_penalty: 0.015
+      lookup_table_size: 20.0
+      cache_obstacle_heuristic: false
+      smooth_path: true
+
+smoother_server:
+  ros__parameters:
+    use_sim_time: true
+    smoother_plugins: ["simple_smoother"]
+    simple_smoother:
+      plugin: "nav2_smoother::SimpleSmoother"
+      tolerance: 1.0e-10
+      max_its: 1000
+      refinement_num: 2
+      do_refinement: true
+
+behavior_server:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true
+    local_costmap_topic: local_costmap/costmap_raw
+    global_costmap_topic: global_costmap/costmap_raw
+    local_footprint_topic: local_costmap/published_footprint
+    global_footprint_topic: global_costmap/published_footprint
+    cycle_frequency: 10.0
+    behavior_plugins: ["spin", "backup", "drive_on_heading", "wait"]
+    spin:
+      plugin: "nav2_behaviors::Spin"
+    backup:
+      plugin: "nav2_behaviors::BackUp"
+    drive_on_heading:
+      plugin: "nav2_behaviors::DriveOnHeading"
+    wait:
+      plugin: "nav2_behaviors::Wait"
+    local_frame: odom
+    global_frame: map
+    robot_base_frame: base_footprint
+    transform_tolerance: 0.5
+    simulate_ahead_time: 2.0
+    max_rotational_vel: 1.0
+    min_rotational_vel: 0.4
+    rotational_acc_lim: 3.2
+
+waypoint_follower:
+  ros__parameters:
+    use_sim_time: true
+    loop_rate: 20
+    stop_on_failure: false
+    action_server_result_timeout: 900.0
+    waypoint_task_executor_plugin: "wait_at_waypoint"
+    wait_at_waypoint:
+      plugin: "nav2_waypoint_follower::WaitAtWaypoint"
+      enabled: true
+      # Milliseconds held at each waypoint.
+      waypoint_pause_duration: 200
+
+route_server:
+  ros__parameters:
+    use_sim_time: true
+    boundary_radius_to_achieve_node: 1.0
+    radius_to_achieve_node: 2.0
+    smooth_corners: true
+    operations: ["AdjustSpeedLimit", "ReroutingService", "CollisionMonitor"]
+    ReroutingService:
+      plugin: "nav2_route::ReroutingService"
+    AdjustSpeedLimit:
+      plugin: "nav2_route::AdjustSpeedLimit"
+    CollisionMonitor:
+      plugin: "nav2_route::CollisionMonitor"
+      max_collision_dist: 3.0
+    edge_cost_functions: ["DistanceScorer", "CostmapScorer"]
+    DistanceScorer:
+      plugin: "nav2_route::DistanceScorer"
+    CostmapScorer:
+      plugin: "nav2_route::CostmapScorer"
+
+velocity_smoother:
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true
+    smoothing_frequency: 20.0
+    scale_velocities: false
+    feedback: "OPEN_LOOP"
+    # Matches the MPPI limits above; [x, y, theta].
+    max_velocity: [0.25, 0.0, 1.2]
+    min_velocity: [-0.2, 0.0, -1.2]
+    max_accel: [2.0, 0.0, 2.0]
+    max_decel: [-2.0, 0.0, -2.0]
+    odom_topic: "odom"
+    odom_duration: 0.1
+    deadband_velocity: [0.0, 0.0, 0.0]
+    velocity_timeout: 1.0
+
+collision_monitor:
+  # Last link in the velocity chain: cmd_vel_smoothed -> cmd_vel. A source with
+  # no data for longer than source_timeout stops the rover: cmd_vel is zeroed.
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true
+    base_frame_id: base_footprint
+    odom_frame_id: "odom"
+    cmd_vel_in_topic: "cmd_vel_smoothed"
+    cmd_vel_out_topic: "cmd_vel"
+    state_topic: "collision_monitor_state"
+    transform_tolerance: 0.5
+    source_timeout: 1.0
+    base_shift_correction: true
+    stop_pub_timeout: 2.0
+    polygons: ["FootprintApproach"]
+    FootprintApproach:
+      type: "polygon"
+      action_type: "approach"
+      footprint_topic: "local_costmap/published_footprint"
+      time_before_collision: 1.2
+      simulation_time_step: 0.1
+      min_points: 6
+      visualize: false
+      enabled: true
+    # Must be a topic that actually publishes: a source with no data for longer
+    # than source_timeout makes collision_monitor zero /cmd_vel.
+    observation_sources: ["lidar"]
+    lidar:
+      type: "pointcloud"
+      topic: "/lidar/points"
+      # Measured in base_frame_id, base_footprint, so above the ground.
+      min_height: 0.15
+      max_height: 1.0
+      enabled: true
+
+docking_server:
+  # Not launched: nothing on the rover docks. Kept so that adding the node to
+  # navigation.launch.py is enough.
+  ros__parameters:
+    use_sim_time: true
+    enable_stamped_cmd_vel: true
+    controller_frequency: 50.0
+    initial_perception_timeout: 5.0
+    wait_charge_timeout: 5.0
+    dock_approach_timeout: 30.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
+    max_retries: 3
+    base_frame: base_footprint
+    fixed_frame: "odom"
+    dock_backwards: false
+    dock_prestaging_tolerance: 0.5
+    dock_plugins: ["simple_charging_dock"]
+    simple_charging_dock:
+      plugin: "opennav_docking::SimpleChargingDock"
+      docking_threshold: 0.05
+      staging_x_offset: -0.7
+      use_external_detection_pose: true
+      use_battery_status: false
+      use_stall_detection: false
+      external_detection_timeout: 1.0
+      external_detection_translation_x: -0.18
+      external_detection_translation_y: 0.0
+      external_detection_rotation_roll: -1.57
+      external_detection_rotation_pitch: -1.57
+      external_detection_rotation_yaw: 0.0
+      filter_coef: 0.1
+    controller:
+      k_phi: 3.0
+      k_delta: 2.0
+      v_linear_min: 0.15
+      v_linear_max: 0.15
+      use_collision_detection: true
+      costmap_topic: "local_costmap/costmap_raw"
+      footprint_topic: "local_costmap/published_footprint"
+      transform_tolerance: 0.1
+      projection_time: 5.0
+      simulation_time_step: 0.1
+      dock_collision_threshold: 0.3

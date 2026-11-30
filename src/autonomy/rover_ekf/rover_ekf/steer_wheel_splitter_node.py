@@ -1,0 +1,43 @@
+"""Split joint_states into one drive and steer stream per wheel, on <wheel>/steer_encoder."""
+
+from rclpy.node import Node
+from rover_kinematics.geometry import default_path
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.runner import run_node
+from sensor_msgs.msg import JointState
+
+from rover_ekf.stations import load_wheels
+from rover_ekf.wheel_split import EncoderSplitter
+
+
+class SteerWheelSplitterNode(Node):
+    def __init__(self):
+        super().__init__("steer_wheel_splitter")
+        self.declare_parameter("kinematics_file", default_path())
+        guard_parameters(self, [], fixed=("kinematics_file",))
+        _, stations = load_wheels(self.get_parameter("kinematics_file").value)
+        self.splitter = EncoderSplitter(stations)
+        self.warned = set()
+        self.pubs = {
+            wheel: self.create_publisher(JointState, f"{wheel}/steer_encoder", 10)
+            for wheel in stations
+        }
+        self.create_subscription(JointState, "joint_states", self.on_joints, 10)
+
+    def on_joints(self, msg):
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        wheels = self.splitter.step(msg.name, msg.position, msg.velocity, stamp)
+        for joint in sorted(self.splitter.missing - self.warned):
+            self.get_logger().warn(f"joint {joint} is not in joint_states")
+            self.warned.add(joint)
+        for wheel, (position, velocity) in wheels.items():
+            out = JointState(name=["drive", "steer"])
+            out.header.stamp = msg.header.stamp
+            out.header.frame_id = "base_footprint"
+            out.position = [float(v) for v in position]
+            out.velocity = [float(v) for v in velocity]
+            self.pubs[wheel].publish(out)
+
+
+def main():
+    run_node(SteerWheelSplitterNode)

@@ -9,6 +9,7 @@ ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/stability_test.py
   scripts/measure_rover.py
+  scripts/autonomy_check.py
   tools/run_stability_suite.sh
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY docs DESTINATION share/${PROJECT_NAME})

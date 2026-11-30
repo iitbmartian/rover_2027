@@ -1,0 +1,18 @@
+# Loaded over ekf_rover_gazebo.yaml with use_imu:=true. Fuses roll, pitch and the three rates from
+# imu_relay. Absolute yaw is not fused: the IMU has no magnetometer, so heading stays relative.
+#
+# The filter runs in 3D here. In two_d_mode, odom -> base_footprint has no roll or pitch, so a
+# pitching chassis makes the mapper take lidar rings that hit the ground for obstacles.
+ekf_filter_node:
+  ros__parameters:
+    two_d_mode: false
+
+    imu0: imu_relay
+    imu0_config: [false, false, false,
+                  true,  true,  false,
+                  false, false, false,
+                  true,  true,  true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative: false
+    imu0_queue_size: 10

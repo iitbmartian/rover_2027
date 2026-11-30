@@ -1,0 +1,150 @@
+# Settings of the RTAB-Map nodes, one block per node. Read by slam.launch.py, not with --params-file:
+# it uses YAML anchors and merge keys, which ROS cannot read.
+# RTAB-Map's own settings, the names with a slash, are strings and stay quoted. A real bool or number
+# there is mishandled without a word. The launch file adds use_sim_time and database_path.
+
+_shared:
+  input: &input
+    frame_id: base_footprint
+    # ros_gz_bridge publishes reliable. RTAB-Map's best effort default matches nothing it sends.
+    qos: 1  # 1 = reliable
+    # The default 0.1 s is tight when TF arrives late behind the simulated clock.
+    wait_for_transform: 0.2  # s
+  sync: &sync
+    approx_sync: true  # camera at 15 Hz and lidar at 5 Hz, so exact sync never fires
+    approx_sync_max_interval: 0.1  # s
+  motion: &motion
+    qos_imu: 1  # reliable
+    # Not 3DoF: on ledges and bars roll and pitch are signal.
+    Reg/Force3DoF: "false"
+  icp: &icp
+    Icp/PointToPlane: "true"
+    Icp/PointToPlaneK: "10"
+    Icp/VoxelSize: "0.1"  # m
+    Icp/Iterations: "10"
+    Icp/Epsilon: "0.001"
+    Icp/Strategy: "1"
+    Icp/OutlierRatio: "0.7"
+    Icp/MaxCorrespondenceDistance: "1.0"  # m, about 10 voxels
+    Icp/MaxTranslation: "1.0"  # m
+    Icp/RangeMin: "0.5"  # m, keeps hits on the rover itself out of the match
+    # 16 rings make a ring-like scan: flip ground normals up so point to plane works on flat ground.
+    Icp/PointToPlaneGroundNormalsUp: "0.9"
+
+rgbd_sync:
+  ros__parameters:
+    <<: *sync
+    qos: 1
+
+# odom_source:=visual
+rgbd_odometry:
+  ros__parameters:
+    <<: [*input, *sync, *motion]
+    subscribe_rgbd: true
+    odom_frame_id: odom
+    publish_tf: true
+    wait_imu_to_init: true  # the first pose is then already aligned with gravity
+    Odom/Strategy: "0"  # frame to map
+    Odom/GuessMotion: "true"
+    # Crab and spot turns do not fit the motion model: reset after 10 lost frames and carry on.
+    Odom/ResetCountdown: "10"
+    Vis/MinInliers: "15"  # the 640x360 image is small, 20 is too strict
+    Vis/EstimationType: "1"  # 3D to 2D (PnP)
+
+# odom_source:=lidar. ICP needs geometry: it drifts freely on a flat plane.
+icp_odometry:
+  ros__parameters:
+    <<: [*input, *motion, *icp]
+    odom_frame_id: odom
+    publish_tf: true
+    wait_imu_to_init: true
+    expected_update_rate: 6.0  # Hz, just above the 5 Hz lidar, so dropped scans are reported
+    scan_cloud_max_points: 5760  # 360 samples x 16 rings
+    Odom/ScanKeyFrameThr: "0.4"
+    OdomF2M/ScanSubtractRadius: "0.1"  # m, as Icp/VoxelSize
+    OdomF2M/ScanMaxSize: "15000"
+    OdomF2M/BundleAdjustment: "false"
+    Icp/CorrespondenceRatio: "0.01"  # the cloud is sparse, so little overlap is asked for
+
+rtabmap:
+  ros__parameters:
+    <<: [*input, *motion, *icp]
+    map_frame_id: map
+    approx_sync: true
+    subscribe_rgbd: true
+    subscribe_scan_cloud: true
+    subscribe_depth: false
+    subscribe_rgb: false
+    # No subscribe_odom_info: there is no sync of RGB-D, lidar and odometry info together.
+    odom_sensor_sync: true
+    # Off by default, and without it /map never appears.
+    RGBD/CreateOccupancyGrid: "true"
+    Grid/Sensor: "2"  # lidar and depth: the lidar for range, depth for ground close to the rover
+    # Gives the flat grid Nav2 plans on. "true" is too slow for the mapping loop, see
+    # docs/RTABMAP_PIPELINE.md. For a 3D cloud use dense_map:=true.
+    Grid/3D: "false"
+    Grid/CellSize: "0.05"  # m
+    Grid/RangeMin: "0.5"  # m
+    # Farther lidar rings turn into obstacles when the chassis pitches by a degree or less.
+    Grid/RangeMax: "8.0"  # m
+    Grid/RayTracing: "true"  # mark the space up to a hit as free
+    # By height, not by normals: a normals segmenter reads the face of a 10 cm ledge as a wall.
+    Grid/NormalsSegmentation: "false"
+    Grid/MaxGroundHeight: "0.15"  # m
+    Grid/MaxObstacleHeight: "1.0"  # m
+    # Keeps the rover's own wheels off the map.
+    Grid/FootprintLength: "1.0"  # m
+    Grid/FootprintWidth: "0.8"  # m
+    Grid/FootprintHeight: "0.5"  # m
+    Reg/Strategy: "2"  # visual registration, refined by ICP on the lidar cloud
+    RGBD/ProximityBySpace: "true"
+    RGBD/ProximityPathMaxNeighbors: "1"
+    RGBD/AngularUpdate: "0.05"  # rad
+    RGBD/LinearUpdate: "0.05"  # m
+    RGBD/OptimizeMaxError: "0.3"
+    Rtabmap/DetectionRate: "1"  # Hz
+    Optimizer/GravitySigma: "0.3"  # IMU gravity constraint, without it the map slowly tilts
+    Mem/NotLinkedNodesKept: "false"
+    Mem/DepthCompressionFormat: ".png"  # keeps 32 bit depth, the default only handles 16 bit
+
+# added to rtabmap with localization:=true: use the map, do not extend it
+rtabmap_localization:
+  ros__parameters:
+    Mem/IncrementalMemory: "false"
+    Mem/InitWMWithAllNodes: "true"
+
+# added to rtabmap and rtabmap_viz when the odometry is read from TF (ground_truth and ekf)
+odom_from_tf:
+  ros__parameters:
+    odom_frame_id: odom
+
+# added to rtabmap with odom_source:=ekf. TF carries no covariance and RTAB-Map would assume 0.001,
+# which leaves the graph no room to correct wheel odometry drift.
+odom_from_ekf:
+  ros__parameters:
+    odom_tf_linear_variance: 0.01
+    odom_tf_angular_variance: 0.005
+
+rtabmap_viz:
+  ros__parameters:
+    <<: *input
+    approx_sync: true
+    subscribe_rgbd: true
+    subscribe_scan_cloud: true
+    subscribe_depth: false
+    subscribe_rgb: false
+    subscribe_odom_info: false  # nothing publishes it with odometry from TF
+
+# dense_map:=true. Rebuilds the local grids in 3D from the raw scans, off the mapping loop.
+map_assembler:
+  ros__parameters:
+    regenerate_local_grids: true
+    Grid/3D: "true"
+    Grid/CellSize: "0.1"  # m, coarser than the mapper: it is only looked at
+    Grid/Sensor: "2"
+    Grid/RangeMin: "0.5"
+    Grid/RangeMax: "8.0"
+    Grid/RayTracing: "true"
+    Grid/NormalsSegmentation: "false"
+    Grid/MaxGroundHeight: "0.15"
+    Grid/MaxObstacleHeight: "2.0"  # m, higher than the mapper's, to show the whole obstacle

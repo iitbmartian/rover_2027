@@ -12,13 +12,11 @@ from controller_manager_msgs.srv import SwitchController
 from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
 from rover_kinematics.drive import AIMED_MODES, MODES, DriveSolver, Limits
-from rover_kinematics.geometry import load_geometry
+from rover_kinematics.geometry import default_path, load_geometry
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Float64, Float64MultiArray, String
-
-from rover_gazebo.geometry_file import default_path
 
 # exactly one of the two pairs is active on the steering and wheel joints at a time
 IDEAL_CONTROLLERS = ("steer_controller", "wheel_controller")
