@@ -166,3 +166,19 @@ bars 3 and 2, acceptance drive passed, no wheel oscillation under the full stack
 Still open: the CPU load (every Python node handles the 1 kHz simulator clock; the drive stack adds three such
 nodes), and why the estimate error stays larger than before even without the overload. Not to be merged until a
 goal run passes reliably at full speed.
+
+### After the relay fix
+
+The estimation relays no longer follow `/clock`, which freed much of the processor.
+
+| Check | Result |
+|---|---|
+| goal 2.4 m, three runs | 3 of 3 reached: 0.11 to 0.16 m, 14 to 16 s, largest estimate error 0.20 to 0.35 m (before the switch: 0.11 m, 11 s, 0.02 m) |
+| stability: flat, ledge | 6, 0 (pass marks 8, 0) |
+| stability: bars, three runs | 4, 4, 3 (pass mark 3) |
+| scripted drive | passed |
+| e-stop during a goal | goal cancelled, rover stopped, moved 2 mm after release |
+| tests | 494, none failing, 12 skipped |
+
+Open: bars is one check over in two of three runs; the estimate is less accurate and goals are slower than
+before the switch.

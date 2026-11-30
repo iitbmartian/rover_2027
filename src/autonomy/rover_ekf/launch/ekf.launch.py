@@ -39,13 +39,15 @@ def nodes(context):
         "use_sim_time": ParameterValue(LaunchConfiguration("use_sim_time"), value_type=bool)
     }
 
-    def own(executable, name, *files):
+    def own(executable, name, *files, uses_clock=False):
+        # The relays only copy the stamps of what they receive. Without simulated time they do
+        # not process the 1 kHz /clock, which saves a large part of a processor core each.
         return Node(
             package=PKG,
             executable=executable,
             name=name,
             output="screen",
-            parameters=[config("wheel_odometry.yaml"), *files, sim_time],
+            parameters=[config("wheel_odometry.yaml"), *files, *([sim_time] if uses_clock else [])],
         )
 
     wheel_files = [config("steer_wheels.yaml")]
@@ -69,7 +71,7 @@ def nodes(context):
         ),
         own("covariance_relay", "covariance_relay"),
         own("steer_wheel_splitter", "steer_wheel_splitter"),
-        own("wheel_body_velocity", "wheel_body_velocity"),
+        own("wheel_body_velocity", "wheel_body_velocity", uses_clock=True),
         *(own("steer_wheel_relay", wheel, *wheel_files) for wheel in WHEELS),
     ]
 
