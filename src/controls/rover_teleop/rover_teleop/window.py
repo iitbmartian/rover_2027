@@ -185,12 +185,16 @@ class TeleopGUI(TeleopCore):
         self._suppressed.discard(key)
 
     def _clear_drive_keys(self):
-        """Space and mode switches: stop driving now, and don't let a key that's
-        still physically down (and so still autorepeating) silently resume it --
-        only a genuine release-then-press does."""
+        """Space, mode switches and e-stop: stop driving now.
+
+        A key that is still held (and so still autorepeating) must not resume driving, so it is
+        ignored until it is really released. A key that is not held works at its next press.
+        """
         for k in DRIVE_KEYS:
+            held = self.keys[k] or k in self._release_timers
             self.keys[k] = False
-            self._suppressed.add(k)
+            if held:
+                self._suppressed.add(k)
             timer = self._release_timers.pop(k, None)
             if timer is not None:
                 self.root.after_cancel(timer)

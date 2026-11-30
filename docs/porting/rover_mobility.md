@@ -125,6 +125,8 @@ Added beyond the list, to be confirmed in review:
 - a release within 0.7 s of the last e-stop press is ignored, so a double click cannot release it
 - the joystick uses the teleop's speeds, so it aims slower than the source joystick did, and it offers spot
 - in this stage the old simulator drive node does not know the e-stop; it only gets zero from the teleop
+- found in review, fixed: the teleop window ignored the first press of a drive key after Space, a mode switch or
+  e-stop
 
 Not done: nothing on the real rover, no real joystick, nobody has watched it drive. CI has no electronics CAN
 messages, so four real rover tests are skipped there.
