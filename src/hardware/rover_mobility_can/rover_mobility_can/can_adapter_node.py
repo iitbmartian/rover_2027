@@ -29,13 +29,10 @@ from rover_mobility_can.protocol import (
     duty_to_dir_pwm,
     field,
     frame_has_data,
-    shape_duty,
 )
 
 DEFAULTS = {
     "pwm_max": 127,
-    "max_duty": 0.9,
-    "deadband": 0.05,
     "steer.mag_counts_per_rev": 256.0,
     "steer.quad_counts_per_rev": 256.0,
     "steer.imu_scale": 2.0 * math.pi / 256.0,
@@ -46,7 +43,6 @@ DEFAULTS = {
 }
 POSITIVE = (
     "pwm_max",
-    "max_duty",
     "steer.mag_counts_per_rev",
     "steer.quad_counts_per_rev",
     "steer.t_motor",
@@ -65,6 +61,8 @@ TOPICS = {
 
 class CanAdapterNode(AdapterNode):
     SOURCE = WheelFeedback.SOURCE_REAL
+    DEADBAND = 0.05
+    MAX_DUTY = 0.9
 
     def __init__(self, **node_kwargs):
         super().__init__(
@@ -86,10 +84,6 @@ class CanAdapterNode(AdapterNode):
         self._declare_checked(p)
         value = self._value
         self.pwm_max = int(value("pwm_max"))
-        self.max_duty = float(value("max_duty"))
-        self.deadband = {
-            j: float(p(f"joints.{j}.deadband", float(value("deadband")))) for j in JOINTS
-        }
         self.mag_cpr = float(value("steer.mag_counts_per_rev"))
         self.quad_cpr = float(value("steer.quad_counts_per_rev"))
         self.imu_scale = float(value("steer.imu_scale"))
@@ -147,15 +141,8 @@ class CanAdapterNode(AdapterNode):
         return self.get_parameter(name).value
 
     def _check_values(self):
-        if self.max_duty > 1.0:
-            raise ValueError(f"parameter max_duty must not be above 1, got {self.max_duty}")
         if self.pwm_max < 1:
             raise ValueError("parameter pwm_max must be at least 1")
-        for joint, value in self.deadband.items():
-            if not 0.0 <= value < 1.0:
-                raise ValueError(
-                    f"parameter joints.{joint}.deadband must be in [0, 1), got {value}"
-                )
         for kind, offsets in (("mag", self.mag_off), ("quad", self.quad_off)):
             for wheel, value in offsets.items():
                 if not math.isfinite(value):
@@ -335,9 +322,7 @@ class CanAdapterNode(AdapterNode):
         for wheel in self.order:
             for joint, (di, pi) in ((f"{wheel}_drive", (0, 1)), (f"{wheel}_steer", (2, 3))):
                 effort = 0.0 if self._cut() else u[joint]
-                duty = shape_duty(
-                    self.maps[joint].cmd_sign * effort, self.deadband[joint], self.max_duty
-                )
+                duty = self.duty(joint, self.maps[joint].cmd_sign * effort)
                 direction, pwm = duty_to_dir_pwm(duty, self.pwm_max)
                 out[di].append(direction)
                 out[pi].append(pwm)

@@ -98,7 +98,8 @@ class GazeboAdapterNode(AdapterNode):
 
     def apply(self):
         """Command the joint torques of the latest effort at the current joint speeds."""
-        u = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
+        effort = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
+        u = {joint: self.duty(joint, value) for joint, value in effort.items()}
         self.applied = dict(u)
         steer, drive = [], []
         for wheel in self.order:

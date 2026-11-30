@@ -4,11 +4,13 @@ ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 
 The nodes are the same everywhere. Only the adapter and its settings file change. Parameters load
-in the order mobility.yaml, the domain's file, extra_params.
+in the order rover_limits.yaml, mobility.yaml, the domain's file, extra_params. The teleop nodes
+take the domain's file and extra_params too. Topic names are remapped from config/names.yaml.
 """
 
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -43,6 +45,7 @@ ARGUMENTS = [  # name, default, choices, description
     ("publish_odom", "false", FLAG, "wheel odometry on mobility/wheel_odom"),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
     ("extra_params", "", None, "one more parameter file, loaded last"),
+    ("names", "", None, "a file renaming some topics of config/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
 ]
@@ -52,9 +55,47 @@ def share(package, *parts):
     return os.path.join(get_package_share_directory(package), *parts)
 
 
-def teleop(kind, prefix):
+def limits_file():
+    return share("rover_description", "config", "rover_limits.yaml")
+
+
+def raised_limits(limits, files):
+    """What the files set above the shared limits (below, for a turn radius)."""
+    with open(limits) as f:
+        shared = yaml.safe_load(f)["/**"]["ros__parameters"]
+    found = []
+    for path in files:
+        with open(path) as f:
+            blocks = yaml.safe_load(f) or {}
+        for node, block in blocks.items():
+            for name, value in ((block or {}).get("ros__parameters") or {}).items():
+                if name not in shared:
+                    continue
+                looser = value < shared[name] if name.startswith("min_") else value > shared[name]
+                if looser:
+                    found.append(f"{path}: {node} {name} {value}, the limit is {shared[name]}")
+    return found
+
+
+def remappings(extra=""):
+    """(name in the code, name to use) for what config/names.yaml, then extra, renames."""
+    names = {}
+    for path in [share("rover_bringup", "config", "names.yaml"), extra]:
+        if not path:
+            continue
+        with open(path) as f:
+            given = yaml.safe_load(f)["names"]
+        unknown = sorted(set(given) - set(names)) if names else []
+        if unknown:
+            raise RuntimeError(f"{path}: not a name of the drive stack: {', '.join(unknown)}")
+        names.update(given)
+    return [(old, new) for old, new in names.items() if old != new]
+
+
+def teleop(kind, prefix, overrides, remaps):
     """The operator input nodes. They run on wall time in every domain."""
-    files = [share("rover_teleop", "config", "teleop.yaml")]
+    files = [limits_file(), share("rover_teleop", "config", "teleop.yaml"), *overrides]
+    files.append({"use_sim_time": False})
 
     def node(package, executable, name, **extra):
         return Node(
@@ -63,6 +104,7 @@ def teleop(kind, prefix):
             name=name,
             output="screen",
             parameters=files,
+            remappings=remaps,
             **extra,
         )
 
@@ -90,12 +132,18 @@ def setup(context):
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
     params = [
+        limits_file(),
         share("rover_mobility", "config", "mobility.yaml"),
         share(package, "config", settings),
     ]
     if value("extra_params"):
         params.append(value("extra_params"))
+    raised = raised_limits(params[0], params[1:])
+    if raised:
+        raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
+    overrides = params[2:]  # the domain's file and extra_params
     params.append({"use_sim_time": sim_time})
+    remaps = remappings(value("names"))
 
     def node(package, executable, name):
         return Node(
@@ -104,6 +152,7 @@ def setup(context):
             name=name,
             output="screen",
             parameters=params,
+            remappings=remaps,
         )
 
     actions = []
@@ -126,7 +175,7 @@ def setup(context):
     actions.append(node("rover_mobility", "wheel_controller", "wheel_controller"))
     if on("publish_odom"):
         actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
-    return actions + teleop(value("input"), value("keyboard_prefix"))
+    return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
 
 
 def generate_launch_description():

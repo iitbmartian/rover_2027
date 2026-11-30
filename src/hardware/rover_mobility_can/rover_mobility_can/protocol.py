@@ -9,18 +9,6 @@ from rover_drive_io.motor import clamp
 from rover_kinematics.ramps import wrap
 
 
-def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
-    """u in -1 to 1 -> duty. A non zero command is lifted past the static friction duty.
-
-    A u that is not finite gives no duty.
-    """
-    if not math.isfinite(u) or abs(u) < zero_eps:
-        return 0.0
-    sign = 1.0 if u > 0 else -1.0
-    duty = deadband + (1.0 - deadband) * min(1.0, abs(u))
-    return sign * clamp(duty, 0.0, max_duty)
-
-
 def duty_to_dir_pwm(duty, pwm_max=127):
     """Signed duty -> (direction, pwm 0..pwm_max). Direction True is positive duty."""
     n = int(round(clamp(duty, -1.0, 1.0) * pwm_max))
