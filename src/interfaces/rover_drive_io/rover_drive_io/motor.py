@@ -18,6 +18,23 @@ def clamp(value, low, high):
     return low if value < low else high if value > high else value
 
 
+def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
+    """Effort -1 to 1 -> the duty of one target's actuator, -max_duty to max_duty.
+
+    A non zero effort is lifted past the static friction duty (deadband). With no deadband and
+    a max_duty of 1 the effort passes unchanged. An effort that is not finite gives no duty.
+    """
+    if not math.isfinite(u):
+        return 0.0
+    if deadband == 0.0 and max_duty >= 1.0:
+        return clamp(u, -1.0, 1.0)
+    if abs(u) < zero_eps:
+        return 0.0
+    sign = 1.0 if u > 0 else -1.0
+    duty = deadband + (1.0 - deadband) * min(1.0, abs(u))
+    return sign * clamp(duty, 0.0, max_duty)
+
+
 @dataclass
 class MotorParams:
     v_bus: float = 24.0  # V

@@ -11,6 +11,9 @@ mock_adapter:
     source_timeout: 0.15
     feedback_topic: joint_states
     publish_on_new_data: false
+    # how an effort of -1 to 1 becomes this target's actuator command
+    deadband: 0.0               # effort needed to overcome static friction
+    max_duty: 1.0               # largest duty
     vel_noise_std: 0.0          # rad/s, 0.2 is like encoder noise
     pos_noise_std: 0.0          # rad
     encoder_counts: 0           # counts per wheel turn, 0 is off

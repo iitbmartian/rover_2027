@@ -90,7 +90,8 @@ class GazeboAdapterNode(AdapterNode):
 
     def step(self):
         self.publish_feedback()
-        u = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
+        effort = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
+        u = {joint: self.duty(joint, value) for joint, value in effort.items()}
         self.applied = dict(u)
         steer, drive = [], []
         for wheel in self.order:
