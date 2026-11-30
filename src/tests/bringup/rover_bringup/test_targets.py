@@ -69,6 +69,16 @@ def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
     assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}
 
 
+def test_a_targets_top_speed_is_what_full_stick_means(monkeypatch, tmp_path):
+    extra = tmp_path / "slow.yaml"
+    extra.write_text("/**:\n  ros__parameters:\n    max_speed: 0.3\n")
+    nodes = started(monkeypatch, "mock", input="keyboard", extra_params=str(extra))
+    # the later file wins, for the teleop that sends and the solver that clips
+    for name in ("teleop_rover_gui", "swerve_kinematics"):
+        assert files(nodes[name])[-1] == "slow.yaml"
+        assert files(nodes[name])[0] == "rover_limits.yaml"
+
+
 def test_the_names_file_lists_every_name_of_the_code():
     names = Path(get_package_share_directory("rover_bringup")) / "config" / "names.yaml"
     given = yaml.safe_load(names.read_text())["names"]

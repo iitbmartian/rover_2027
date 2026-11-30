@@ -97,6 +97,8 @@ def generate_launch_description():
     control_params = os.path.join(share, "config", "rover_control.yaml")
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     sim_time = {"use_sim_time": True}
+    # the simulator's own settings, so that its teleop keeps to the same top speeds
+    target = os.path.join(share, "config", "gazebo_mobility.yaml")
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
     limits = os.path.join(get_package_share_directory(DESCRIPTION), "config", "rover_limits.yaml")
 
@@ -242,7 +244,8 @@ def generate_launch_description():
         rules = [part for old, new in remaps for part in ("-r", f"{old}:={new}")]
         return ExecuteProcess(
             cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args"]
-            + ["--params-file", limits, "--params-file", teleop_params, *rules],
+            + ["--params-file", limits, "--params-file", teleop_params]
+            + ["--params-file", target, *rules],
             output="screen",
         )
 
@@ -257,7 +260,7 @@ def generate_launch_description():
             executable="teleop_rover_gui",
             name="teleop_rover_gui",
             output="screen",
-            parameters=[limits, teleop_params],
+            parameters=[limits, teleop_params, target],
             remappings=remaps,
         )
 

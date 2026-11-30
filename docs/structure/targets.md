@@ -13,7 +13,7 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 
 | File | Holds |
 |---|---|
-| `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them |
+| `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
 | `rover_mobility/config/mobility.yaml`, `rover_teleop/config/teleop.yaml` | settings shared by every target |
 | the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `real.yaml`) | its adapter, and what it overrides |
 | `rover_bringup/config/names.yaml` | topic and service names, applied as remaps |
