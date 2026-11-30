@@ -11,7 +11,6 @@ mock_adapter:
     source_timeout: 0.15
     feedback_topic: joint_states
     publish_on_new_data: false
-    steer_limit: 1.5708         # rad, how far the simulated steering joints turn
     vel_noise_std: 0.0          # rad/s, 0.2 is like encoder noise
     pos_noise_std: 0.0          # rad
     encoder_counts: 0           # counts per wheel turn, 0 is off

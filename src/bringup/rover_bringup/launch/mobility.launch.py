@@ -4,11 +4,12 @@ ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 
 The nodes are the same everywhere. Only the adapter and its settings file change. Parameters load
-in the order mobility.yaml, the domain's file, extra_params.
+in the order rover_limits.yaml, mobility.yaml, the domain's file, extra_params.
 """
 
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -52,9 +53,31 @@ def share(package, *parts):
     return os.path.join(get_package_share_directory(package), *parts)
 
 
+def limits_file():
+    return share("rover_description", "config", "rover_limits.yaml")
+
+
+def raised_limits(limits, files):
+    """What the files set above the shared limits (below, for a turn radius)."""
+    with open(limits) as f:
+        shared = yaml.safe_load(f)["/**"]["ros__parameters"]
+    found = []
+    for path in files:
+        with open(path) as f:
+            blocks = yaml.safe_load(f) or {}
+        for node, block in blocks.items():
+            for name, value in ((block or {}).get("ros__parameters") or {}).items():
+                if name not in shared:
+                    continue
+                looser = value < shared[name] if name.startswith("min_") else value > shared[name]
+                if looser:
+                    found.append(f"{path}: {node} {name} {value}, the limit is {shared[name]}")
+    return found
+
+
 def teleop(kind, prefix):
     """The operator input nodes. They run on wall time in every domain."""
-    files = [share("rover_teleop", "config", "teleop.yaml")]
+    files = [limits_file(), share("rover_teleop", "config", "teleop.yaml")]
 
     def node(package, executable, name, **extra):
         return Node(
@@ -90,11 +113,15 @@ def setup(context):
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
     params = [
+        limits_file(),
         share("rover_mobility", "config", "mobility.yaml"),
         share(package, "config", settings),
     ]
     if value("extra_params"):
         params.append(value("extra_params"))
+    raised = raised_limits(params[0], params[1:])
+    if raised:
+        raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
     params.append({"use_sim_time": sim_time})
 
     def node(package, executable, name):

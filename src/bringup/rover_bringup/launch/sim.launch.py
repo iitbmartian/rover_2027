@@ -82,6 +82,7 @@ def generate_launch_description():
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     sim_time = {"use_sim_time": True}
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
+    limits = os.path.join(get_package_share_directory(DESCRIPTION), "config", "rover_limits.yaml")
 
     robot_description = ParameterValue(
         Command(
@@ -221,7 +222,8 @@ def generate_launch_description():
     # rate. Run teleop_rover.py by hand in a second terminal and it falls back to the
     # defaults declared in the script.
     teleop = ExecuteProcess(
-        cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args", "--params-file", teleop_params],
+        cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args"]
+        + ["--params-file", limits, "--params-file", teleop_params],
         output="screen",
     )
 
@@ -235,7 +237,7 @@ def generate_launch_description():
         executable="teleop_rover_gui",
         name="teleop_rover_gui",
         output="screen",
-        parameters=[teleop_params],
+        parameters=[limits, teleop_params],
     )
 
     # Controllers can only be spawned once the model, and with it the controller

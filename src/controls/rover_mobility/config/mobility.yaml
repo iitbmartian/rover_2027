@@ -1,3 +1,4 @@
+# Limits (speeds, turn radius, steering range) are in rover_description/config/rover_limits.yaml.
 # Settings shared by every target. The file of a target (mock, gazebo, real) is loaded after
 # this one and may override any key.
 
@@ -9,17 +10,12 @@ swerve_kinematics:
     cmd_vel_stamped: true       # TwistStamped, false reads Twist
     seed_from_feedback: true    # start from the measured steering angles
     feedback_msg: wheel_feedback   # or joint_states, the plain mirror
-    max_speed: 1.0              # m/s
-    max_yaw_rate: 1.0           # rad/s, ackermann and crab
-    max_spin_rate: 0.7854       # rad/s, spot
-    min_turn_radius: 0.8        # m, ackermann
     max_wheel_turn_rate: 2.0    # rad/s, how fast a steering setpoint may move
     speed_ramp_time: 1.2        # s, standstill to max_speed
     steer_ramp_time: 0.8        # s, yaw rate lock to lock
     explicit_max_steer_angle: 1.5708   # rad
     explicit_max_steer_rate: 1.0       # rad/s
     hold_epsilon: 0.001         # m/s, a slower wheel holds its angle
-    steer_limit: 1.5708         # rad, how far the steering joints may turn
 
 wheel_controller:
   ros__parameters:

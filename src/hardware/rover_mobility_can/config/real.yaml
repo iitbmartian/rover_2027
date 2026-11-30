@@ -79,7 +79,6 @@ elec_fake_wheels:
     initial_drive_count: 1000   # so the first real message is not all zeros
     boot_delay: 1.0             # s of all zero messages first
     sim_rate: 200.0             # Hz of the simulated motors
-    steer_limit: 1.5708         # rad
     mag_offset_fl: 0.0
     mag_offset_fr: 0.0
     mag_offset_bl: 0.0
