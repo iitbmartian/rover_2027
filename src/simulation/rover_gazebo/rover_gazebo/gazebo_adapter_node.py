@@ -1,9 +1,11 @@
 """The simulator adapter of the drive stack: joint states to feedback, efforts to joint torques.
 
 u goes through the DC motor model to a torque on steer_pid_controller/commands and
-wheel_pid_controller/commands. Joint names and signs come from the rover geometry. The simulator
-launch spawns those effort controllers active; switch_controllers:=true makes the adapter activate
-them itself and hold zero torque until then.
+wheel_pid_controller/commands. With back_emf_in_physics the torque sent is the one of the duty
+alone, and the back-EMF is the damping of the joint in the robot model: the physics applies it
+without delay, as a real motor does. Joint names and signs come from the rover geometry. The
+simulator launch spawns those effort controllers active; switch_controllers:=true makes the adapter
+activate them itself and hold zero torque until then.
 """
 
 from controller_manager_msgs.srv import SwitchController
@@ -44,6 +46,7 @@ class GazeboAdapterNode(AdapterNode):
 
         self.steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
         self.drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
+        self.back_emf_in_physics = bool(p("back_emf_in_physics", True))
         self.order = list(p("command_order", list(WHEELS)))
         if sorted(self.order) != sorted(WHEELS):
             raise ValueError(f"command_order must list fl, fr, bl, br once each, got {self.order}")
@@ -108,7 +111,8 @@ class GazeboAdapterNode(AdapterNode):
                 ("drive", self.drive_motor, drive),
             ):
                 joint = f"{wheel}_{kind}"
-                torque = motor_torque(motor, u[joint], self.vel.get(joint, 0.0))
+                speed = 0.0 if self.back_emf_in_physics else self.vel.get(joint, 0.0)
+                torque = motor_torque(motor, u[joint], speed)
                 out.append(self.maps[joint].cmd_sign * torque)
         self.steer_pub.publish(Float64MultiArray(data=steer))
         self.drive_pub.publish(Float64MultiArray(data=drive))

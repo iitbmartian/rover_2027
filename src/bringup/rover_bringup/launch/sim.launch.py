@@ -6,6 +6,7 @@ ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=f
 import importlib.util
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -28,6 +29,7 @@ from launch.substitutions import (
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from rover_drive_io.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_emf_damping
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
@@ -42,6 +44,24 @@ def remappings(extra):
     mobility = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mobility)
     return mobility.remappings(extra)
+
+
+def back_emf(settings):
+    """The xacro arguments that put the motors' back-EMF into the joints of the model."""
+    with open(settings) as f:
+        adapter = yaml.safe_load(f)["gazebo_adapter"]["ros__parameters"]
+    out = []
+    for name, defaults in (("drive", DRIVE_MOTOR), ("steer", STEER_MOTOR)):
+        motor = MotorParams(**{**vars(defaults), **adapter.get(f"{name}_motor", {})})
+        damping = back_emf_damping(motor) if adapter.get("back_emf_in_physics", True) else 0.0
+        out += [f" {name}_back_emf:={damping}"]
+    return out
+
+
+def rocker_damping(settings):
+    """The xacro argument for the damping of the suspension joints."""
+    with open(settings) as f:
+        return f" rocker_damping:={float(yaml.safe_load(f)['rocker_damping'])}"
 
 
 def generate_launch_description():
@@ -115,6 +135,8 @@ def generate_launch_description():
                 LaunchConfiguration("mesh_collision"),
                 " controllers_file:=",
                 controllers_file,
+                *back_emf(target),
+                rocker_damping(os.path.join(share, "config", "model.yaml")),
             ]
         ),
         value_type=str,

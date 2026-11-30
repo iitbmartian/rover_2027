@@ -31,6 +31,9 @@ gazebo_adapter:
     # how an effort of -1 to 1 becomes this target's actuator command
     deadband: 0.0               # effort needed to overcome static friction
     max_duty: 1.0               # largest duty
+    # true: the simulator model carries the back-EMF as joint damping (sim.launch.py), so it acts
+    # without the delay of this node. Computed here it makes the wheels oscillate on a busy computer.
+    back_emf_in_physics: true
     # the same motors as in mock, so gains carry over
     drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}
     steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}

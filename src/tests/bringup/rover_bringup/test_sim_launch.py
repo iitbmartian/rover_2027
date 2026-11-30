@@ -8,6 +8,7 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo
+from rover_drive_io.motor import DRIVE_MOTOR, back_emf_damping, motor_torque
 
 pytestmark = pytest.mark.unit
 
@@ -75,3 +76,19 @@ def test_the_drive_stack_group_can_read_what_its_include_needs():
             break
         action.visit(context)
     assert context.launch_configurations["names"] == "renamed.yaml"
+
+
+def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path):
+    settings = tmp_path / "gazebo.yaml"
+    settings.write_text(
+        "gazebo_adapter:\n  ros__parameters:\n"
+        "    drive_motor: {gear_ratio: 50.0, resistance: 0.5}\n"
+    )
+    sim = load("sim")
+    # N^2 kt ke / R, with the default motors where the file says nothing
+    values = [float(a.split(":=")[1]) for a in sim.back_emf(settings)]
+    assert values == pytest.approx([4.5, 18.0])
+    motor = DRIVE_MOTOR
+    assert motor_torque(motor, 0.0, 1.0) == pytest.approx(-back_emf_damping(motor))
+    settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")
+    assert [float(a.split(":=")[1]) for a in sim.back_emf(settings)] == [0.0, 0.0]

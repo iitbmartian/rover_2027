@@ -65,6 +65,11 @@ def motor_torque(p, u, omega):
     return clamp(torque, -p.max_torque, p.max_torque)
 
 
+def back_emf_damping(p):
+    """The back-EMF as a damping, N m s/rad: how much torque each rad/s of joint speed takes."""
+    return p.gear_ratio**2 * p.kt * p.ke * p.efficiency / p.resistance
+
+
 def _from_parameters(node, prefix, defaults, cls):
     """cls with the node's prefix.* parameters over the defaults."""
     values = dict(vars(defaults))

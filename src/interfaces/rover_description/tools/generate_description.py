@@ -195,7 +195,7 @@ class Gen:
             head("continuous")
             self.w(f'      <axis xyz="{vec(axis)}"/>')
             self.w(f'      <limit effort="{EFFORT}" velocity="30.0"/>')
-            self.w('      <dynamics damping="0.05" friction="0.1"/>')
+            self.w('      <dynamics damping="${0.05 + drive_back_emf}" friction="0.1"/>')
             self.w("  </joint>")
             self.w()
             return
@@ -203,7 +203,7 @@ class Gen:
         if raw in STEERS:
             head("revolute")
             limits(STEER_LIMIT)
-            self.w('      <dynamics damping="1.0" friction="0.5"/>')
+            self.w('      <dynamics damping="${1.0 + steer_back_emf}" friction="0.5"/>')
             self.w("  </joint>")
             self.w()
             return
@@ -212,7 +212,7 @@ class Gen:
             self.w("  <!-- the one free suspension coordinate; everything else mimics it -->")
             head("revolute")
             limits(ROCKER_LIMIT, ROCKER_EFFORT)
-            self.w('      <dynamics damping="5.0" friction="0.5"/>')
+            self.w('      <dynamics damping="${5.0 + rocker_damping}" friction="0.5"/>')
             self.w("  </joint>")
             self.w()
             return
@@ -224,7 +224,7 @@ class Gen:
             )
             head("revolute")
             limits(FOLLOWER_LIMIT, ROCKER_EFFORT)
-            self.w('      <dynamics damping="5.0" friction="0.5"/>')
+            self.w('      <dynamics damping="${5.0 + rocker_damping}" friction="0.5"/>')
             self.w("  </joint>")
             self.w()
             return

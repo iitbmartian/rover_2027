@@ -182,3 +182,28 @@ The estimation relays no longer follow `/clock`, which freed much of the process
 
 Open: bars is one check over in two of three runs; the estimate is less accurate and goals are slower than
 before the switch.
+
+### Fixes after that (2026-12-01)
+
+Root cause of the slow and failed goals: in Gazebo the motors' back-EMF was calculated in the adapter from a
+speed already some milliseconds old. On a busy computer this made the drive wheels oscillate, and the rover
+crept further than the wheels reported. The suspension hold, also over topics, shook the same way.
+
+- The back-EMF is now joint damping in the robot model, from the motor values in `gazebo_mobility.yaml`.
+- The suspension joints got extra damping (`rover_gazebo/config/model.yaml`).
+- State estimation reads `mobility/joint_states`, so it works on mock and the bench rover, not only Gazebo.
+- Estimators, navigation and teleop follow `names.yaml`. Every teleop keeps to its target's top speed.
+
+| Check | Result | Before the switch |
+|---|---|---|
+| goal 2.4 m | 8 of 8: 0.06 to 0.13 m in 10.6 to 11.0 s | 0.11 m, 11 s |
+| largest estimate error | 0.013 to 0.033 m | 0.019 m |
+| e-stop during a goal | twice: cancelled, stopped, no motion after release | no e-stop |
+| stability: flat, ledge | 7, 0 (pass marks 8, 0) | 4 to 5, 0 |
+| stability: bars, two runs | 4, 4 (pass mark 3) | 3 |
+| scripted drive, three runs | 2 passed; 1 failed on the left arc (steering 3.6 deg, limit 3) | passed |
+| tests | 498, none failing, 12 skipped | |
+
+Open: bars is one check over, and the left arc of the scripted drive is close to its limit. Both depend on the
+suspension damping: at 200 bars gave 3 and 3, but the arc failed. A suspension hold with less delay (a C++
+controller in place of the Python node) should remove the compromise; it needs its own approval.

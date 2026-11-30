@@ -72,7 +72,9 @@ def test_the_database_is_deleted_by_default_and_odometry_is_the_filter():
 
 def navigation_actions(**values):
     context = LaunchContext()
-    context.launch_configurations.update({"teleop": "false", "teleop_gui": "false", "names": "", **values})
+    context.launch_configurations.update(
+        {"teleop": "false", "teleop_gui": "false", "names": "", **values}
+    )
     (timer,) = pipeline.navigation(context)
     assert isinstance(timer, TimerAction) and timer.period == pipeline.NAV2_DELAY
     return timer.actions
@@ -90,9 +92,7 @@ def test_navigation_sets_the_steering_mode_to_ackermann():
 def test_renamed_topics_reach_navigation_and_the_estimators(tmp_path):
     names = tmp_path / "names.yaml"
     names.write_text("names: {mobility/steer_mode: mobility/mode, cmd_vel: rover/cmd_vel}\n")
-    (command,) = [
-        a for a in navigation_actions(names=str(names)) if isinstance(a, ExecuteProcess)
-    ]
+    (command,) = [a for a in navigation_actions(names=str(names)) if isinstance(a, ExecuteProcess)]
     words = ["".join(s.perform(LaunchContext()) for s in part) for part in command.cmd]
     assert "mobility/mode" in words
     context = LaunchContext()
