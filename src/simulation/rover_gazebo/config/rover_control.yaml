@@ -1,83 +1,10 @@
-# Driving limits and feel. These are the knobs worth touching; everything geometric
-# lives in rover_kinematics.yaml and is generated from the CAD.
-
-rover_kinematics:
-  ros__parameters:
-    max_speed: 1.0             # m/s
-    min_turn_radius: 0.8       # m, tightest Ackermann arc measured from the rover centre
-    max_steer_angle: 1.5708    # rad, leave at a quarter turn so spot mode can reach it
-    max_yaw_rate: 1.0          # rad/s, ackermann/crab yaw-rate range. Calibrates
-                               # steer_ramp_time for those modes; mirrors teleop_rover's
-                               # own max_yaw_rate below so the ramp time it documents
-                               # (lock to lock) is actually the range being ramped
-    max_spin_rate: 0.7854      # rad/s, 45 deg/s in spot mode
-    max_wheel_turn_rate: 2.0   # rad/s, ~115 deg/s. Caps how fast the solved wheel angle
-                               # may change in ackermann/crab/spot, so a command that
-                               # flips direction sweeps the wheels there instead of
-                               # snapping, which is what was kicking the chassis around
-                               # on a crab reversal
-    explicit_max_steer_angle: 1.5708  # rad, explicit mode's own clamp on the aim. Its
-                               # own knob so the aim can be opened up without loosening
-                               # what the other three modes may ask for. The joints stop
-                               # hard at 1.75, so leave margin or they chatter there
-    explicit_max_steer_rate: 1.0      # rad/s ceiling on an incoming sweep rate. Well
-                               # above the teleop's 0.2618, so it only catches a runaway
-    speed_ramp_time: 1.2       # s, standstill to full speed
-    steer_ramp_time: 0.8       # s, lock to lock
-    update_rate: 100.0         # Hz
-    command_timeout: 0.5       # s since the last cmd_vel arrived before the rover coasts
-                               # to a stop. Measured on receipt, not from header.stamp:
-                               # Nav2 stamps in sim time and the teleops in wall time
-    mode: ackermann
-
-
-explicit_pid_control:
-  ros__parameters:
-    # Tuned on headless Gazebo runs (rover_tests/docs/rover_gazebo_verification.md, "Explicit_PID
-    # stability"). The earlier values (steer kp=1/kd=3, wheel kp=0.4/ki=0.4, plus sync
-    # and chassis-yaw terms) were tuned while rocker_coupling was in a sustained
-    # oscillation, which dithered the joints and hid two real problems: steer kp=1
-    # commands 0.5 N m at 30 deg of error, which is below the knuckle's own 0.5 N m
-    # joint friction plus tyre scrub, so on a calm rover the steering never moved at
-    # all; and the wheel PI settled ~19% fast and rang for seconds after a stop. The
-    # chassis "spin" those extra terms were added for was the steering failing to hold
-    # its angle, not a separate loop -- with these gains yaw drift is <2 deg per run
-    # with chassis_yaw_kd and both sync terms at 0, so they ship disabled.
-    steer_kp: 60.0               # N m / rad. Must beat 0.5 N m friction + scrub with
-                                  # well under a degree of error
-    steer_ki: 20.0               # N m / (rad s); removes the last ~0.5-1 deg the
-                                  # friction would otherwise leave
-    steer_kd: 2.0                # N m / (rad/s), derivative on measured joint velocity
-    steer_max_effort: 60.0       # N m, well inside the xacro's 150 N m backstop
-    steer_max_effort_rate: 100000.0  # N m/s, effectively off. A slew limit inside the
-                                  # loop is pure phase lag; nothing measured needs it
-                                  # once the suspension is not oscillating
-    steer_sync_kp: 0.0           # N m / rad toward the other 3 joints' mean. Measured
-                                  # no benefit; kept as a knob, 0 disables
-    chassis_yaw_kd: 0.0          # N m / (rad/s) of /odom yaw rate on all 4 knuckles.
-                                  # +15/0/-15 measured within noise of each other once
-                                  # steering holds; 0 disables
-    chassis_yaw_ki: 0.0          # N m / rad of accumulated /odom yaw rate; same
-                                  # story as chassis_yaw_kd, 0 disables
-    wheel_kp: 5.0                 # N m / (rad/s). 0.4 ran 19% fast; 10+ tracked but
-                                  # made the 4 wheels fight each other through the
-                                  # ground (opposing +-14 N m) and doubled yaw drift
-    wheel_ki: 2.0                 # N m / rad. The integrator is cleared whenever the
-                                  # wheel target is zero (control_node.py), otherwise
-                                  # front and rear wound up against each other at a
-                                  # standstill (+-17 N m squeeze measured)
-    wheel_kd: 0.0                 # N m / (rad/s^2); off, differentiates a noisy velocity
-    wheel_max_effort: 60.0       # N m
-    wheel_sync_kp: 0.0            # N m / (rad/s) toward the other 3 wheels' mean;
-                                   # measured no benefit, 0 disables
-    wheel_max_effort_rate: 1000.0  # N m/s
-    update_rate: 200.0           # Hz
+# Suspension settings. The drive stack's are in gazebo_mobility.yaml and rover_mobility.
 
 rocker_coupling:
   ros__parameters:
     stiffness: 8000.0          # N m per rad of constraint residual
     damping: 50.0              # N m per rad/s. Was 250: with the steer/drive joints
-                               # torque-driven (explicit_pid) 250 broke into a
+                               # torque driven, 250 broke into a
                                # self-sustaining ~2-3 g pitch shake within seconds,
                                # and 800 was worse -- this loop closes over a ROS
                                # topic, so its D term acts on stale data. 50 was

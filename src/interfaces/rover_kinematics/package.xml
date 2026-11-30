@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_kinematics</name>
   <version>0.1.0</version>
-  <description>Four-wheel-steer driving maths for the rover's five steering modes, no ROS.</description>
+  <description>Four-wheel-steer driving maths for the rover's four steering modes, no ROS.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
 

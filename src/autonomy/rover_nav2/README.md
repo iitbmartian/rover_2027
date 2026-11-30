@@ -8,7 +8,7 @@ Nav2 settings, behavior trees and launch file: path planning, control and recove
 | `config/nav2_params.yaml` | real rover, **untested**, see [Real rover](#real-rover) |
 | `config/depth_cloud.yaml` | the node that turns the depth image into `camera/depth_points` |
 | `behavior_trees/*_ackermann.xml` | Jazzy's navigate to pose and through poses trees without Spin (sim) |
-| `launch/navigation.launch.py` | the Nav2 servers and their lifecycle manager |
+| `launch/navigation.launch.py` | the Nav2 servers, their lifecycle manager and `goal_cancel` |
 | `rviz/nav2_sim.rviz` | map, costmaps, plans, footprint, lidar, goal tool |
 
 ## Run
@@ -41,6 +41,11 @@ Topics and actions are in [`contract.yaml`](contract.yaml). Velocity leaves thro
 collision monitor `cmd_vel`.
 
 `odom_topic` is set separately for `bt_navigator`, `controller_server` and `velocity_smoother`. Change all three.
+
+## E-stop
+
+`goal_cancel` cancels every navigation goal when `mobility/estop` is on, and again at the release. Send a new
+goal to carry on.
 
 ## Choices
 
@@ -79,5 +84,5 @@ Why the sim file differs:
 - In simulation Nav2 reads the ground truth velocity on `odom`.
 - The collision monitor uses the lidar only, which cannot see obstacles lower than about 0.5 m at 0.6 to 0.9 m.
 - The acceleration limits are above what the drive delivers (about 0.8 m/s2).
-- Nav2 does not set `rover/steer_mode`. It expects `ackermann`.
+- Nav2 does not set `mobility/steer_mode`. It expects `ackermann`.
 - The rover can stall on the 8 cm bar of the `bars` world at crawl speed.

@@ -1,20 +1,13 @@
 package: rover_gazebo
 status: active
 subscribes:
-  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_footprint, note: zero after 0.5 s of silence}
-  - {topic: rover/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "ackermann, crab, spot, explicit or explicit_pid"}
   - {topic: joint_states, type: sensor_msgs/msg/JointState}
-  - {topic: odom, type: nav_msgs/msg/Odometry, note: "ground truth, for yaw damping in explicit_pid and for gt_odom_tf"}
+  - {topic: odom, type: nav_msgs/msg/Odometry, note: "ground truth, for gt_odom_tf"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, note: "gazebo_adapter"}
 publishes:
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "gazebo_adapter"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, note: "gazebo_adapter"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "odom -> base_footprint, only when gt_odom_tf.py runs"}
-  - {topic: steer_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "steering angles, rad, FL FR BL BR"}
-  - {topic: wheel_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "wheel speeds, rad/s"}
-  - {topic: explicit_pid_control/steer_target, type: std_msgs/msg/Float64MultiArray}
-  - {topic: explicit_pid_control/wheel_target, type: std_msgs/msg/Float64MultiArray}
-  - {topic: rover/steer_aim, type: std_msgs/msg/Float64, note: "shared steering angle in the explicit modes, rad"}
   - {topic: steer_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "joint torques, N m"}
   - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "joint torques, N m"}
   - {topic: rocker_coupling_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "rocker torques, N m"}

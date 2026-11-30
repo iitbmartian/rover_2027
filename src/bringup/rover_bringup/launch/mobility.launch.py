@@ -11,7 +11,12 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import (
+    DeclareLaunchArgument,
+    GroupAction,
+    IncludeLaunchDescription,
+    OpaqueFunction,
+)
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -41,11 +46,6 @@ ARGUMENTS = [  # name, default, choices, description
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
 ]
-# the teleop's names for what the drive stack calls mobility/...
-TELEOP_NAMES = [
-    ("rover/steer_mode", "mobility/steer_mode"),
-    ("rover/steer_aim", "mobility/steer_aim"),
-]
 
 
 def share(package, *parts):
@@ -63,7 +63,6 @@ def teleop(kind, prefix):
             name=name,
             output="screen",
             parameters=files,
-            remappings=TELEOP_NAMES,
             **extra,
         )
 
@@ -110,8 +109,16 @@ def setup(context):
     actions = []
     if domain == "gazebo" and on("include_sim"):
         source = PythonLaunchDescriptionSource(share("rover_bringup", "launch", "sim.launch.py"))
-        arguments = {"world": value("world"), "gui": value("gui"), "teleop_gui": "false"}
-        actions.append(IncludeLaunchDescription(source, launch_arguments=arguments.items()))
+        # the stack and the teleop are started here, so the simulator launch starts neither
+        arguments = {
+            "world": value("world"),
+            "gui": value("gui"),
+            "drive_stack": "false",
+            "teleop": "false",
+            "teleop_gui": "false",
+        }
+        include = IncludeLaunchDescription(source, launch_arguments=arguments.items())
+        actions.append(GroupAction(actions=[include], scoped=True, forwarding=False))
     actions.append(node(package, executable, adapter))
     if domain == "real" and on("fake_wheels"):
         actions.append(node("rover_mobility_can", "elec_fake_wheels", "elec_fake_wheels"))

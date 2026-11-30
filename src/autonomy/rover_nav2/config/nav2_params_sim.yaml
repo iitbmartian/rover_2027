@@ -17,8 +17,8 @@
 #     0.7225 m up at the chassis origin, and rover_slam publishes
 #     odom -> base_footprint, so heights are measured from the ground here.
 #   - Ackermann: MPPI's Ackermann motion model and the Smac hybrid-A* planner,
-#     both at the 0.8 m min_turn_radius of rover_gazebo/config/rover_control.yaml.
-#     rover_kinematics runs in ackermann mode and turns a spin in place into no
+#     both at the 0.8 m min_turn_radius of rover_mobility/config/mobility.yaml.
+#     swerve_kinematics runs in ackermann mode and turns a spin in place into no
 #     motion, so the Spin recovery is left out of the behaviour trees as well.
 #   - looser transform_tolerance: with odom_source:=lidar, odom -> base_footprint
 #     only arrives at the lidar's 5 Hz.
@@ -165,7 +165,7 @@ controller_server:
       # so DiffDrive's spins in place would come out as no motion at all.
       motion_model: "Ackermann"
       AckermannConstraints:
-        min_turning_r: 0.8        # rover_gazebo/config/rover_control.yaml min_turn_radius
+        min_turning_r: 0.8        # rover_mobility/config/mobility.yaml min_turn_radius
       visualize: true             # cheap in sim, useful in RViz
       regenerate_noises: true
 
@@ -415,7 +415,7 @@ planner_server:
       # REEDS_SHEPP rather than DUBIN because MPPI's vx_min is negative, so the
       # rover can reverse into a plan.
       motion_model_for_search: "REEDS_SHEPP"
-      minimum_turning_radius: 0.8   # rover_gazebo/config/rover_control.yaml min_turn_radius
+      minimum_turning_radius: 0.8   # rover_mobility/config/mobility.yaml min_turn_radius
       angle_quantization_bins: 72
       analytic_expansion_ratio: 3.5
       analytic_expansion_max_length: 3.0

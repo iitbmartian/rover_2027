@@ -4,7 +4,7 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 
 | Launch file | Starts |
 |---|---|
-| `sim.launch.py` | Gazebo, controllers, drive nodes, teleop |
+| `sim.launch.py` | Gazebo, controllers, suspension node, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
 | `mobility.launch.py` | the drive stack for `domain:=mock`, `gazebo` or `real` |
 
@@ -20,7 +20,7 @@ navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted 
 ./rover sim ledge --headless         # no windows
 ```
 
-`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `sim`, `x`, `y`, `z`, `yaw`.
+`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
 
 ## Drive stack
 

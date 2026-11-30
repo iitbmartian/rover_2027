@@ -108,6 +108,14 @@ def generate_launch_description():
                 default_value="true",
                 description="Have the lifecycle manager activate the nodes at start",
             ),
+            # cancels every goal on e-stop
+            Node(
+                package="rover_nav2",
+                executable="goal_cancel",
+                name="goal_cancel",
+                output="screen",
+                parameters=[{"use_sim_time": use_sim_time}],
+            ),
             server("nav2_controller", "controller_server", raw_velocity),
             server("nav2_smoother", "smoother_server", name="smoother_server"),
             server("nav2_planner", "planner_server", name="planner_server"),

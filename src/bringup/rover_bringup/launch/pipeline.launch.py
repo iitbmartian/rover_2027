@@ -92,12 +92,12 @@ def navigation(context):
             "pub",
             "--once",
             "--wait-matching-subscriptions",
-            "2",  # the drive node and the PID node
+            "1",  # swerve_kinematics
             "--qos-reliability",
             "reliable",
             "--qos-durability",
             "transient_local",
-            "rover/steer_mode",
+            "mobility/steer_mode",
             "std_msgs/msg/String",
             "{data: ackermann}",
         ],  # fmt: skip

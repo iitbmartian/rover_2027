@@ -141,7 +141,7 @@ class TeleopJoy(TeleopCore):
         t = Twist()
         t.linear.x = self.limiters[0].step(0.0 if self.mode == "spot" else vx * speed, self.dt)
         t.linear.y = self.limiters[1].step(vy * speed if self.mode == "crab" else 0.0, self.dt)
-        if self.mode in ("explicit", "explicit_pid"):
+        if self.mode == "explicit":
             # a steering rate: not ramped, the angle it integrates into is already smooth
             t.angular.z = wz * p("max_steer_rate").value
         else:

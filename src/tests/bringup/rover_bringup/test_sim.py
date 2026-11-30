@@ -14,13 +14,13 @@ from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
-from rover_gazebo.explicit_pid import WHEEL_JOINTS
+from rover_kinematics.geometry import default_path, load_geometry
 from rover_test_utils import NodeProcess, Probe, wait_for
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.sim
 
-ACTIVE = {"steer_controller", "wheel_controller", "rocker_coupling_controller"}
+ACTIVE = {"steer_pid_controller", "wheel_pid_controller", "rocker_coupling_controller"}
 WHEEL_RADIUS = 0.14985  # m
 
 
@@ -96,7 +96,8 @@ def test_the_rover_spawns_and_drives_forward(probe):
     finally:
         stop_sim(sim)
     assert moved > 1.5, f"moved {moved:.2f} m"
-    for joint in WHEEL_JOINTS:
+    for station in load_geometry(default_path()).stations:
+        joint = station.drive_joint
         assert abs(velocity[joint]) == pytest.approx(0.5 / WHEEL_RADIUS, rel=0.1), joint
 
 

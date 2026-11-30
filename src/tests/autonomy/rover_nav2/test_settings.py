@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_kinematics.drive import Limits
 from rover_kinematics.geometry import default_path, load_geometry
+from rover_kinematics.swerve import SwerveLimits
 
 pytestmark = pytest.mark.unit
 
@@ -132,5 +132,5 @@ def test_the_sim_turning_radius_is_the_drives():
     params = load("nav2_params_sim.yaml")
     follow = params["controller_server"]["ros__parameters"]["FollowPath"]
     planner = params["planner_server"]["ros__parameters"]["GridBased"]
-    assert follow["AckermannConstraints"]["min_turning_r"] == Limits().min_turn_radius
-    assert planner["minimum_turning_radius"] == Limits().min_turn_radius
+    assert follow["AckermannConstraints"]["min_turning_r"] == SwerveLimits().min_turn_radius
+    assert planner["minimum_turning_radius"] == SwerveLimits().min_turn_radius

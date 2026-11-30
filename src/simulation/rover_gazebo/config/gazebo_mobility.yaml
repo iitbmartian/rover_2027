@@ -19,9 +19,7 @@ gazebo_adapter:
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
     steer_command_topic: steer_pid_controller/commands
     drive_command_topic: wheel_pid_controller/commands
-    switch_controllers: true
-    activate_controllers: [steer_pid_controller, wheel_pid_controller]
-    deactivate_controllers: [steer_controller, wheel_controller]
+    switch_controllers: false           # the effort controllers are spawned active
     # the same motors as in mock, so gains carry over
     drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}
     steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}

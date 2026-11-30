@@ -1,9 +1,9 @@
 """The simulator adapter of the drive stack: joint states to feedback, efforts to joint torques.
 
 u goes through the DC motor model to a torque on steer_pid_controller/commands and
-wheel_pid_controller/commands. At start those effort controllers are switched on and the position
-and velocity controllers off, so one control law owns the eight joints. Joint names and signs come
-from the rover geometry.
+wheel_pid_controller/commands. Joint names and signs come from the rover geometry. The simulator
+launch spawns those effort controllers active; switch_controllers:=true makes the adapter activate
+them itself and hold zero torque until then.
 """
 
 from controller_manager_msgs.srv import SwitchController
@@ -55,12 +55,9 @@ class GazeboAdapterNode(AdapterNode):
         )
         self.start_joint_state_ingest(qos=qos_profile_sensor_data)
 
-        self.switched = not p("switch_controllers", True)
+        self.switched = not p("switch_controllers", False)
         self.activate = list(
             p("activate_controllers", ["steer_pid_controller", "wheel_pid_controller"])
-        )
-        self.deactivate = list(
-            p("deactivate_controllers", ["steer_controller", "wheel_controller"])
         )
         self.switch_client = self.create_client(
             SwitchController, p("switch_service", "controller_manager/switch_controller")
@@ -77,7 +74,6 @@ class GazeboAdapterNode(AdapterNode):
             return
         request = SwitchController.Request()
         request.activate_controllers = self.activate
-        request.deactivate_controllers = self.deactivate
         request.strictness = SwitchController.Request.STRICT  # retried until all exist
         request.activate_asap = True
         self.pending = self.switch_client.call_async(request)
@@ -88,7 +84,7 @@ class GazeboAdapterNode(AdapterNode):
         result = future.result()
         if result is not None and result.ok:
             self.switched = True
-            self.get_logger().info(f"controllers: +{self.activate} -{self.deactivate}")
+            self.get_logger().info(f"controllers active: {self.activate}")
         else:
             self.get_logger().warn("controller switch failed, retrying")
 

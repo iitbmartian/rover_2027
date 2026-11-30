@@ -1,4 +1,4 @@
-"""Start the rover in Gazebo with its controllers, nodes and, if asked, a keyboard teleop.
+"""Start the rover in Gazebo with its controllers, the drive stack and, if asked, a keyboard teleop.
 
 ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=false
 """
@@ -10,10 +10,12 @@ from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     ExecuteProcess,
+    GroupAction,
     IncludeLaunchDescription,
     OpaqueFunction,
     RegisterEventHandler,
 )
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (
@@ -64,6 +66,11 @@ def generate_launch_description():
             "teleop_gui",
             default_value="true",
             description="launch the Tkinter keyboard teleop window",
+        ),
+        DeclareLaunchArgument(
+            "drive_stack",
+            default_value="true",
+            description="start the gazebo drive stack, false when the caller starts it",
         ),
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
@@ -171,24 +178,10 @@ def generate_launch_description():
         )
 
     jsb = spawner("joint_state_broadcaster")
-    steer = spawner("steer_controller")
-    wheel = spawner("wheel_controller")
     coupling_ctl = spawner("rocker_coupling_controller")
-    # explicit_pid mode's (teleop key 5) controllers. Loaded and configured but left
-    # inactive -- steer_controller/wheel_controller above are what's actually driving
-    # the 8 joints at startup (default mode is ackermann). rover_kinematics_node
-    # activates these two and deactivates those two, and vice versa, whenever the
-    # mode crosses the explicit/explicit_pid boundary; see its on_mode().
-    steer_pid = spawner("steer_pid_controller", "--inactive")
-    wheel_pid = spawner("wheel_pid_controller", "--inactive")
-
-    kinematics = Node(
-        package=PKG,
-        executable="rover_kinematics_node.py",
-        name="rover_kinematics",
-        output="screen",
-        parameters=[control_params, sim_time],
-    )
+    # effort controllers: the drive stack's PIDs are the only control law of the driven joints
+    steer_pid = spawner("steer_pid_controller")
+    wheel_pid = spawner("wheel_pid_controller")
 
     coupling_node = Node(
         package=PKG,
@@ -198,16 +191,30 @@ def generate_launch_description():
         parameters=[control_params, sim_time],
     )
 
-    # explicit_pid mode's independent per-joint PID, one loop per steer/drive joint.
-    # Always launched, like coupling_node above -- harmless while
-    # steer_pid_controller/wheel_pid_controller are inactive, since ros2_control
-    # drops commands sent to an inactive controller.
-    control_node = Node(
-        package=PKG,
-        executable="control_node.py",
-        name="explicit_pid_control",
-        output="screen",
-        parameters=[control_params, sim_time],
+    # The suspension records its rest pose before anything drives the wheels: motor torque on a
+    # free suspension twists it, and that twisted pose would be held. It publishes only once it
+    # holds, so the first message is the signal to start the drive controllers.
+    suspension_holds = ExecuteProcess(
+        cmd=["ros2", "topic", "echo", "--once", "rocker_coupling_controller/commands"],
+        output="log",
+    )
+    drive_after_suspension = RegisterEventHandler(
+        OnProcessExit(target_action=suspension_holds, on_exit=[steer_pid, wheel_pid])
+    )
+
+    # forwarding=False: the drive stack declares arguments of the same names, such as gui
+    stack = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution(
+                [FindPackageShare("rover_bringup"), "launch", "mobility.launch.py"]
+            )
+        ),
+        launch_arguments={
+            "domain": "gazebo",
+            "include_sim": "false",
+            "input": "none",
+            "use_sim_time": "true",
+        }.items(),
     )
 
     # The params file carries the keyboard feel, including the explicit-mode sweep
@@ -245,16 +252,7 @@ def generate_launch_description():
         def arg(name):
             return LaunchConfiguration(name).perform(context).lower()
 
-        on_exit = [
-            steer,
-            wheel,
-            coupling_ctl,
-            steer_pid,
-            wheel_pid,
-            kinematics,
-            coupling_node,
-            control_node,
-        ]
+        on_exit = [coupling_ctl, coupling_node, suspension_holds]
         if arg("teleop") in ("true", "1"):
             on_exit.append(teleop)
         if arg("teleop_gui") in ("true", "1"):
@@ -263,4 +261,13 @@ def generate_launch_description():
 
     after_jsb = OpaqueFunction(function=register_after_jsb)
 
-    return LaunchDescription(args + [gz, rsp, bridge, spawn, after_spawn, after_jsb])
+    drive = GroupAction(
+        actions=[stack],
+        scoped=True,
+        forwarding=False,
+        condition=IfCondition(LaunchConfiguration("drive_stack")),
+    )
+
+    return LaunchDescription(
+        args + [gz, rsp, bridge, spawn, after_spawn, after_jsb, drive_after_suspension, drive]
+    )

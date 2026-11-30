@@ -102,7 +102,7 @@ None open.
 
 ## Result
 
-Stage 1 is done, stage 2 is not started.
+Stage 1 is done. Stage 2 is implemented but not accepted: navigation got worse, see below.
 
 | ID | State | Evidence |
 |---|---|---|
@@ -130,3 +130,19 @@ Added beyond the list, to be confirmed in review:
 
 Not done: nothing on the real rover, no real joystick, nobody has watched it drive. CI has no electronics CAN
 messages, so four real rover tests are skipped there.
+
+### Stage 2 checks
+
+| Check | Before | Stage 2 |
+|---|---|---|
+| tests | | 447, none failing, 12 skipped |
+| stability, failed checks: flat, ledge, bars (pass marks 8, 0, 3) | 4 to 5, 0, 3 | 2, 0, 2 to 3 |
+| acceptance drive in Gazebo | passed | passed |
+| goal 2.4 m ahead: distance, sim time, largest estimate error | 0.11 m, 11 s, 0.02 m | run 1: 0.40 m, 20 s, 0.26 m. Run 2: not reached, 1.47 m |
+| e-stop during a goal | | goal cancelled; the rover still moved at 0.39 m/s 4 s later (0.62 before) |
+
+Added beyond the plan, to be confirmed: the drive controllers start only after the suspension holds, otherwise the
+motors twist the free suspension and that pose is kept (9 failed checks on the bars in 3 of 4 runs).
+
+Open: why estimation and navigation got worse (not investigated), and whether e-stop should brake instead of
+cutting motor power.

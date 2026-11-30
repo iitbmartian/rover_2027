@@ -81,9 +81,9 @@ def navigation_actions(**values):
 def test_navigation_sets_the_steering_mode_to_ackermann():
     (command,) = [a for a in navigation_actions() if isinstance(a, ExecuteProcess)]
     words = ["".join(s.perform(LaunchContext()) for s in part) for part in command.cmd]
-    assert "rover/steer_mode" in words and "{data: ackermann}" in words
-    # both listeners, the drive node and the PID node, must be connected before it is sent
-    assert words[words.index("--wait-matching-subscriptions") + 1] == "2"
+    assert "mobility/steer_mode" in words and "{data: ackermann}" in words
+    # the steering node must be connected before it is sent
+    assert words[words.index("--wait-matching-subscriptions") + 1] == "1"
     assert "transient_local" in words
 
 

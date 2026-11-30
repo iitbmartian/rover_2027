@@ -135,7 +135,7 @@ def test_no_torque_until_the_effort_controllers_are_switched_on(ros):
             wait_for(lambda: any(probe.data(DRIVE)[-1]), 10, "torque")
             request = manager.requests[0]
     assert list(request.activate_controllers) == ["steer_pid_controller", "wheel_pid_controller"]
-    assert list(request.deactivate_controllers) == ["steer_controller", "wheel_controller"]
+    assert list(request.deactivate_controllers) == []
 
 
 @pytest.mark.parametrize(
