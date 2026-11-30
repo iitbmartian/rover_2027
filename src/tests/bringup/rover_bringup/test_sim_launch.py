@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, LogInfo
+from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo
 
 pytestmark = pytest.mark.unit
 
@@ -61,3 +61,17 @@ def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeyp
         "false",
         "false",
     )
+
+
+def test_the_drive_stack_group_can_read_what_its_include_needs():
+    sim = load("sim")
+    entities = sim.generate_launch_description().entities
+    (group,) = [a for a in entities if isinstance(a, GroupAction)]
+    context = LaunchContext()
+    context.launch_configurations.update(drive_stack="true", names="renamed.yaml")
+    # the group does not forward, so run what it does before its include
+    for action in group.execute(context):
+        if type(action).__name__ == "IncludeLaunchDescription":
+            break
+        action.visit(context)
+    assert context.launch_configurations["names"] == "renamed.yaml"

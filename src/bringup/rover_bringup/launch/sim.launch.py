@@ -292,6 +292,8 @@ def generate_launch_description():
         actions=[stack],
         scoped=True,
         forwarding=False,
+        # what the include reads from here, since nothing is forwarded
+        launch_configurations={"names": LaunchConfiguration("names")},
         condition=IfCondition(LaunchConfiguration("drive_stack")),
     )
 
