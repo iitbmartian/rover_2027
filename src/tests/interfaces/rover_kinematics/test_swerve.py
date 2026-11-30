@@ -1,0 +1,136 @@
+"""The drive stack's steering solver, with hand checked expectations."""
+
+import math
+
+import pytest
+from rover_kinematics.geometry import default_path, load_geometry
+from rover_kinematics.swerve import SwerveLimits, SwerveSolver, body_twist_from_wheels
+
+pytestmark = pytest.mark.unit
+
+GEO = load_geometry(default_path())
+DT = 0.01
+
+
+def settle(solver, want, seconds=3.0):
+    out = None
+    for _ in range(int(seconds / DT)):
+        out = solver.step(want, DT)
+    return out
+
+
+@pytest.mark.parametrize("speed", [0.5, -0.5])
+def test_straight_driving_keeps_the_wheels_straight(speed):
+    angles, speeds = settle(SwerveSolver(GEO), (speed, 0.0, 0.0))
+    assert angles == pytest.approx([0.0] * 4, abs=1e-6)
+    assert speeds == pytest.approx([speed / GEO.wheel_radius] * 4)
+
+
+@pytest.mark.parametrize("side", [0.5, -0.5])
+def test_crab_stays_within_the_steer_limit(side):
+    angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (0.0, side, 0.0))
+    assert [abs(a) for a in angles] == pytest.approx([math.pi / 2] * 4, abs=1e-3)
+    assert all(abs(a) <= SwerveLimits().steer_limit + 1e-9 for a in angles)
+    assert all(
+        math.copysign(1, v * math.sin(a)) == math.copysign(1, side)
+        for a, v in zip(angles, speeds, strict=True)
+    )
+
+
+def test_a_left_turn_counter_steers_the_rear():
+    (fl, fr, bl, br), _ = settle(SwerveSolver(GEO), (0.5, 0.0, 0.5))
+    assert fl > 0 and fr > 0 and bl < 0 and br < 0
+
+
+def test_ackermann_keeps_the_tightest_arc():
+    solver = SwerveSolver(GEO, SwerveLimits(min_turn_radius=0.8))
+    _, speeds = settle(solver, (0.2, 0.0, 5.0))
+    _, _, omega = body_twist_from_wheels(GEO, solver.wheel_angle, speeds)
+    assert abs(omega) <= 0.2 / 0.8 + 1e-3
+
+
+def test_spot_turns_about_the_centre():
+    solver = SwerveSolver(GEO, mode="spot")
+    angles, speeds = settle(solver, (0.0, 0.0, 0.5))
+    vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
+    assert (vx, vy) == pytest.approx((0.0, 0.0), abs=2e-3)
+    assert omega == pytest.approx(0.5, abs=2e-3)
+    for angle, station in zip(angles, GEO.stations, strict=True):
+        # each wheel points along the circle round the centre, forward or reversed
+        assert math.cos(angle) * station.x + math.sin(angle) * station.y == pytest.approx(
+            0.0, abs=2e-3
+        )
+
+
+def test_spot_ignores_forward_speed_and_clamps_the_rate():
+    solver = SwerveSolver(GEO, mode="spot")
+    angles, speeds = settle(solver, (1.0, 1.0, 9.0))
+    vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
+    assert (vx, vy) == pytest.approx((0.0, 0.0), abs=2e-3)
+    assert omega == pytest.approx(SwerveLimits().max_spin_rate, abs=2e-3)
+
+
+@pytest.mark.parametrize("mode", ["crab", "spot"])
+def test_a_zero_command_holds_the_wheel_angles(mode):
+    solver = SwerveSolver(GEO, mode=mode)
+    settle(solver, (0.3, 0.3, 0.5))
+    settle(solver, (0.0, 0.0, 0.0))
+    held = list(solver.wheel_angle)
+    angles, speeds = settle(solver, (0.0, 0.0, 0.0))
+    assert angles == pytest.approx(held)
+    assert speeds == pytest.approx([0.0] * 4, abs=1e-9)
+
+
+def test_steering_is_rate_limited():
+    solver = SwerveSolver(GEO, SwerveLimits(max_wheel_turn_rate=2.0), mode="crab")
+    previous = list(solver.wheel_angle)
+    for _ in range(100):
+        angles, _ = solver.step((0.0, 0.5, 0.0), DT)
+        assert all(abs(a - p) <= 2.0 * DT + 1e-9 for a, p in zip(angles, previous, strict=True))
+        previous = angles
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+@pytest.mark.parametrize("axis", [0, 1, 2])
+def test_a_command_that_is_not_finite_is_zero(axis, bad):
+    want = [0.3, 0.0, 0.0]
+    want[axis] = bad
+    _, speeds = SwerveSolver(GEO).step(want, DT)
+    assert speeds == [0.0] * 4
+
+
+def test_explicit_mode_integrates_the_aim_and_holds_it():
+    solver = SwerveSolver(GEO, mode="explicit")
+    settle(solver, (0.0, 0.0, 0.5), 1.0)
+    assert solver.aim == pytest.approx(0.5, abs=0.02)
+    angles, speeds = settle(solver, (0.4, 0.0, 0.0), 2.0)
+    assert angles == pytest.approx([solver.aim] * 4, abs=1e-6)
+    assert speeds == pytest.approx([0.4 / GEO.wheel_radius] * 4)
+
+
+def test_entering_explicit_sweeps_to_straight():
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, (0.0, 0.5, 0.0), 2.0)
+    solver.set_mode("explicit")
+    angles, _ = settle(solver, (0.0, 0.0, 0.0), 4.0)
+    assert angles == pytest.approx([0.0] * 4, abs=1e-3)
+
+
+def test_seeding_clamps_to_the_steer_limit():
+    solver = SwerveSolver(GEO)
+    solver.seed([3.0, -3.0, 0.2, 0.0])
+    assert solver.wheel_angle == pytest.approx([1.5708, -1.5708, 0.2, 0.0])
+
+
+@pytest.mark.parametrize("name", ["explicit_pid", "fly"])
+def test_an_unknown_mode_is_refused(name):
+    with pytest.raises(ValueError):
+        SwerveSolver(GEO).set_mode(name)
+
+
+def test_the_wheel_fit_returns_the_commanded_motion():
+    solver = SwerveSolver(GEO)
+    angles, speeds = settle(solver, (0.6, 0.0, 0.4), 4.0)
+    vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
+    assert (vx, vy) == pytest.approx((0.6, 0.0), abs=1e-3)
+    assert omega == pytest.approx(0.4, abs=1e-2)

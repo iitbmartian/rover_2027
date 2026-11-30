@@ -6,6 +6,9 @@ find_package(rosidl_default_generators REQUIRED)
 file(GLOB MSG_FILES CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} msg/*.msg)
 file(GLOB SRV_FILES CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} srv/*.srv)
 file(GLOB ACTION_FILES CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} action/*.action)
-rosidl_generate_interfaces(${PROJECT_NAME} ${MSG_FILES} ${SRV_FILES} ${ACTION_FILES})
+find_package(builtin_interfaces REQUIRED)
+find_package(std_msgs REQUIRED)
+rosidl_generate_interfaces(${PROJECT_NAME} ${MSG_FILES} ${SRV_FILES} ${ACTION_FILES}
+  DEPENDENCIES builtin_interfaces std_msgs)
 
 ament_package()
