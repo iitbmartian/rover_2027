@@ -182,3 +182,10 @@ def test_the_program_sends_zero_torque_and_exits_cleanly(ros, sig):
         last = probe.data(DRIVE)[-1]
     assert_clean_exit(code, node.output())
     assert last == [0.0] * 4
+
+
+def test_a_new_effort_is_applied_without_waiting_for_the_tick(ros):
+    # a tick far too slow to explain the command: only the effort itself can trigger it
+    with rig(ros, update_rate=0.1) as (_, probe, _joints, effort):
+        effort.publish(JointState(name=EFFORTS, effort=[0.0] * 8))
+        wait_for(lambda: probe.count(DRIVE) >= 1, 5, "a command right after the effort")

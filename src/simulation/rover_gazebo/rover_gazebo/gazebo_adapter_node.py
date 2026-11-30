@@ -88,8 +88,16 @@ class GazeboAdapterNode(AdapterNode):
         else:
             self.get_logger().warn("controller switch failed, retrying")
 
+    def on_effort(self, msg):
+        super().on_effort(msg)
+        self.apply()  # waiting for the next tick would be delay inside the wheel loops
+
     def step(self):
         self.publish_feedback()
+        self.apply()
+
+    def apply(self):
+        """Command the joint torques of the latest effort at the current joint speeds."""
         u = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
         self.applied = dict(u)
         steer, drive = [], []

@@ -144,5 +144,25 @@ messages, so four real rover tests are skipped there.
 Added beyond the plan, to be confirmed: the drive controllers start only after the suspension holds, otherwise the
 motors twist the free suspension and that pose is kept (9 failed checks on the bars in 3 of 4 runs).
 
-Open: why estimation and navigation got worse (not investigated), and whether e-stop should brake instead of
-cutting motor power.
+### Navigation investigation
+
+Cause 1, fixed: the wheel speed loop is unstable when its loop delay passes about 15 ms (wheel inertia 0.11 kg m2).
+With the autonomy stack loaded it oscillated after the first turn and went on with a zero command (rear wheels
++-6 rad/s, torque +-40 Nm), so wheel odometry was wrong and the wheels slipped. Fixed for the simulator: the
+controller runs on each feedback message, the adapter applies an effort as it arrives, drive kp 0.1 to 0.05.
+Under the full stack the wheels are then steady.
+
+Cause 2, open: the full stack overloads the 12 core test machine (load 22 to 35; joint data gaps over 150 ms).
+
+| Goal 2.4 m ahead, with fix 1 | Result |
+|---|---|
+| full speed, three runs (kp 0.05, ki 0.3) | 0.21 m passed, 0.61 m failed, timeout failed |
+| simulator at 0.4 of real time, one run | 0.08 m in 10.9 s (old 0.11 m, 11 s), estimate error up to 0.49 m (old 0.02 m) |
+
+With the final gains (kp 0.05, ki 0.6) the goal runs were not repeated. Measured with them: flat 3, ledge 0,
+bars 3 and 2, acceptance drive passed, no wheel oscillation under the full stack. Tests: 450, none failing,
+12 skipped. E-stop braking in the simulator: from 0.17 m/s stopped within 1 s, rolling 9 mm.
+
+Still open: the CPU load (every Python node handles the 1 kHz simulator clock; the drive stack adds three such
+nodes), and why the estimate error stays larger than before even without the overload. Not to be merged until a
+goal run passes reliably at full speed.
