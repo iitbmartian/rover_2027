@@ -6,6 +6,7 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 |---|---|
 | `sim.launch.py` | Gazebo, controllers, drive nodes, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
+| `mobility.launch.py` | the drive stack for `domain:=mock`, `gazebo` or `real` |
 
 `pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. Teleop together with
 navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted at every start unless
@@ -20,3 +21,15 @@ navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted 
 ```
 
 `launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `sim`, `x`, `y`, `z`, `yaw`.
+
+## Drive stack
+
+```bash
+ros2 launch rover_bringup mobility.launch.py domain:=mock
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
+ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"   # the real rover starts disarmed
+```
+
+Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
+`publish_odom`, `use_sim_time`, `extra_params`, `keyboard_prefix`, `fake_wheels`.
