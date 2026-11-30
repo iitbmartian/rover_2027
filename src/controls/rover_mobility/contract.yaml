@@ -1,0 +1,20 @@
+# With remote: true wheel_controller publishes mobility/controller_config (std_msgs/String, latched)
+# and mobility/controller_enable (std_msgs/Bool) instead of the effort. wheel_odometry publishes tf
+# only with publish_tf. wheel_controller serves mobility/arm (std_srvs/SetBool).
+package: rover_mobility
+status: active
+subscribes:
+  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_link, note: "zero after command_timeout; Twist with cmd_vel_stamped false"}
+  - {topic: mobility/steer_mode, type: std_msgs/msg/String, note: "ackermann, crab, spot or explicit"}
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, note: "effort per joint, -1 to 1"}
+  - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
+publishes:
+  - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
+  - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
+  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state and per joint error"}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from mock_adapter"}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, note: "mirror of wheel_feedback, from mock_adapter"}
+  - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}

@@ -7,6 +7,7 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from rover_ros_utils.qos import LATCHED
 from rover_teleop.core import TeleopCore
+from rover_teleop.joystick import TeleopJoy
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -14,6 +15,7 @@ from rover_test_utils import (
     unknown_parameters,
     yaml_parameters,
 )
+from sensor_msgs.msg import Joy
 from std_msgs.msg import Float64, String
 
 pytestmark = pytest.mark.ros
@@ -51,13 +53,17 @@ def test_the_node_matches_its_contract(ros):
     watcher, core = Probe("contract_watcher"), TeleopCore()
     watcher.create_subscription(String, "rover/steer_mode", lambda m: None, LATCHED)
     watcher.create_publisher(Float64, "rover/steer_aim", 10)
-    with ros.running(watcher, core):
+    watcher.create_publisher(Joy, "joy", 10)
+    joy = TeleopJoy()
+    with ros.running(watcher, core, joy):
         contract = load_contract(SHARE / "contract.yaml")
-        assert contract_problems(watcher, contract, [core.get_name()], timeout=10) == []
+        names = [core.get_name(), joy.get_name()]
+        assert contract_problems(watcher, contract, names, timeout=10) == []
 
 
-def test_every_key_of_the_parameter_file_is_declared(ros):
-    core = TeleopCore()
+@pytest.mark.parametrize("make", [TeleopCore, TeleopJoy])
+def test_every_key_of_the_parameter_file_is_declared(ros, make):
+    core = make()
     try:
         params = yaml_parameters(SHARE / "config" / "teleop.yaml", core.get_name())
         assert params

@@ -1,0 +1,258 @@
+"""Eight PID loops: wheel setpoints and wheel feedback to an effort u in [-1, 1] per joint.
+
+Gains are the parameters steer.* and drive.*; one joint can override them, as fl_drive.kp.
+With remote: true something else runs the loops. This node then only owns the gains and the
+safety states, and publishes mobility/controller_config and mobility/controller_enable.
+"""
+
+import json
+
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+from rcl_interfaces.msg import SetParametersResult
+from rclpy.node import Node
+from rover_drive_io.ages import fresh
+from rover_drive_io.estop import subscribe_estop
+from rover_drive_io.feedback import subscribe_feedback
+from rover_drive_io.params import OVERRIDABLE, group, param
+from rover_drive_io.topics import (
+    ARM_SRV,
+    DIAGNOSTICS,
+    DRIVE_JOINTS,
+    EFFORT_CMD,
+    JOINTS,
+    SETPOINTS,
+    STEER_JOINTS,
+    WHEELS,
+    joint_state_to_dicts,
+    make_joint_state,
+)
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.runner import run_node
+from sensor_msgs.msg import JointState
+from std_msgs.msg import Bool, String
+from std_srvs.srv import SetBool
+
+from rover_mobility.controller import WheelController
+from rover_mobility.pid import GAIN_FIELDS, PIDGains, check_gains
+
+CONTROLLER_CONFIG = "mobility/controller_config"
+CONTROLLER_ENABLE = "mobility/controller_enable"
+STEER_DEFAULTS = PIDGains(kp=3.0, ki=1.0, kd=0.1, i_limit=0.3, d_filter_tau=0.01, deadzone=0.002)
+DRIVE_DEFAULTS = PIDGains(kp=0.3, ki=1.0, kv=0.0625, ks=0.03, i_limit=0.5, hold_i_limit=0.3)
+GAIN_PREFIXES = ("steer", "drive", *JOINTS)
+
+
+class WheelControllerNode(Node):
+    def __init__(self, **node_kwargs):
+        super().__init__("wheel_controller", **OVERRIDABLE, **node_kwargs)
+        rate = param(self, "update_rate", 100.0)
+        self.fb_timeout = param(self, "feedback_timeout", 0.2)
+        self.sp_timeout = param(self, "setpoint_timeout", 0.3)
+        self.armed = bool(param(self, "auto_arm", False))
+        self.remote = bool(param(self, "remote", False))
+        # run the loops once per feedback message, instead of every tick on possibly old data
+        self.sync = bool(param(self, "sync_to_feedback", False))
+        self.sync_max_dt = float(param(self, "sync_max_dt", 0.25))
+        cos_scaling = bool(param(self, "cos_scaling", True))
+        steer_release = float(param(self, "steer_release", 0.0))
+        diagnostics_rate = param(self, "diagnostics_rate", 5.0)
+        numbers = ["update_rate", "feedback_timeout", "setpoint_timeout", "sync_max_dt"]
+        numbers += ["steer_release", "diagnostics_rate"]
+        guard_parameters(
+            self,
+            numbers,
+            positive=("update_rate", "diagnostics_rate"),
+            fixed=tuple(numbers),
+        )
+        self.dt = 1.0 / rate
+
+        steer = self._gains("steer", STEER_DEFAULTS)
+        drive = self._gains("drive", DRIVE_DEFAULTS)
+        overrides = {}
+        for joint in JOINTS:
+            if group(self, joint):
+                base = steer if joint in STEER_JOINTS else drive
+                overrides[joint] = self._gains(joint, base)
+        self.ctl = WheelController(
+            WHEELS,
+            steer,
+            drive,
+            cos_scaling=cos_scaling,
+            per_joint_gains=overrides,
+            steer_release=steer_release,
+        )
+        self.add_on_set_parameters_callback(self._refuse_gain_changes)
+
+        self.setpoints, self.sp_time, self.sp_rates = {}, None, {}
+        self.pos, self.vel = {}, {}
+        self.fb_time = {}  # joint -> when it last had a usable value
+        self.fb_stamp = None
+        self.last_ctl_time = None
+        self.estop = False
+        self.state = "init"
+        self.last_u = dict.fromkeys(JOINTS, 0.0)
+
+        self.create_subscription(JointState, SETPOINTS, self.on_setpoints, 10)
+        subscribe_feedback(self, self.on_feedback)
+        subscribe_estop(self, self.on_estop)
+        self.create_service(SetBool, ARM_SRV, self.on_arm)
+        self.effort_pub = self.create_publisher(JointState, EFFORT_CMD, 10)
+        self.diag_pub = self.create_publisher(DiagnosticArray, DIAGNOSTICS, 10)
+        self.create_timer(self.dt, self.step)
+        if self.remote:
+            self._start_remote()
+        self.create_timer(1.0 / diagnostics_rate, self.publish_diagnostics)
+        self.get_logger().info(f"wheel controller up, armed={self.armed}")
+
+    def _start_remote(self):
+        self.config_msg = String(data=json.dumps(self.ctl.config()))
+        self.config_pub = self.create_publisher(String, CONTROLLER_CONFIG, LATCHED)
+        self.enable_pub = self.create_publisher(Bool, CONTROLLER_ENABLE, 10)
+        self.config_pub.publish(self.config_msg)
+        # sent again, for a bridge that does not replay latched messages
+        self.create_timer(1.0, lambda: self.config_pub.publish(self.config_msg))
+        self.get_logger().info("remote mode: the wheel loops run elsewhere")
+
+    def _gains(self, prefix, base):
+        values = dict(vars(base))
+        for key, value in group(self, prefix).items():
+            if key not in GAIN_FIELDS:
+                raise ValueError(f"unknown gain parameter {prefix}.{key}")
+            values[key] = float(value)
+        gains = PIDGains(**values)
+        check_gains(prefix, gains)
+        return gains
+
+    def _refuse_gain_changes(self, parameters):
+        for p in parameters:
+            if p.name.split(".")[0] in GAIN_PREFIXES and "." in p.name:
+                return SetParametersResult(
+                    successful=False, reason=f"parameter {p.name} is only read at start"
+                )
+        return SetParametersResult(successful=True)
+
+    # -- inputs ------------------------------------------------------------
+    def on_setpoints(self, msg):
+        pos, vel, _ = joint_state_to_dicts(msg)
+        setpoints = {j: pos[j] for j in STEER_JOINTS if j in pos}
+        setpoints.update({j: vel[j] for j in DRIVE_JOINTS if j in vel})
+        self.sp_rates = {j: vel[j] for j in STEER_JOINTS if j in vel}
+        self.setpoints, self.sp_time = setpoints, self.get_clock().now()
+
+    def on_feedback(self, pos, vel, present, stamp):
+        self.pos.update(pos)
+        self.vel.update(vel)
+        now = self.get_clock().now()
+        for joint in present:
+            self.fb_time[joint] = now
+            if joint not in vel:
+                self.vel.pop(joint, None)  # the loop then works the rate out itself
+        self.fb_stamp = stamp if (stamp.sec or stamp.nanosec) else None
+        if self.sync and not self.remote:
+            self.step(from_feedback=True)
+
+    def on_estop(self, engaged):
+        if engaged != self.estop:
+            self.estop = engaged
+            self.get_logger().warn(f"e-stop {'ENGAGED' if engaged else 'released'}")
+
+    def on_arm(self, request, response):
+        self.armed = request.data
+        self.ctl.reset()
+        response.success, response.message = True, f"armed={self.armed}"
+        self.get_logger().info(response.message)
+        return response
+
+    # -- loop --------------------------------------------------------------
+    def _state(self):
+        now = self.get_clock().now()
+        if self.estop:
+            return "estop"
+        if not self.armed:
+            return "disarmed"
+        # all eight joints, so one dead wheel stops all of them
+        if not all(fresh(now, self.fb_time.get(j), self.fb_timeout) for j in JOINTS):
+            return "feedback_stale"
+        if not fresh(now, self.sp_time, self.sp_timeout):
+            return "setpoints_stale"
+        return "running"
+
+    def _change_state(self, state):
+        text = f"controller state: {self.state} -> {state}"
+        if state == "running":
+            self.get_logger().info(text)
+            self.ctl.reset()  # fresh integrators every time the loops start again
+            self.last_ctl_time = None
+        else:
+            self.get_logger().warn(text)
+        self.state = state
+
+    def _loop_dt(self):
+        if self.fb_stamp is not None:
+            now = self.fb_stamp.sec + self.fb_stamp.nanosec * 1e-9
+        else:
+            now = self.get_clock().now().nanoseconds * 1e-9
+        dt = self.dt
+        if self.last_ctl_time is not None:
+            dt = min(self.sync_max_dt, max(1e-3, now - self.last_ctl_time))
+        self.last_ctl_time = now
+        return dt
+
+    def step(self, from_feedback=False):
+        state = self._state()
+        if state != self.state:
+            self._change_state(state)
+        if self.remote:
+            self.enable_pub.publish(Bool(data=state == "running"))
+            return
+        if state != "running":
+            u = dict.fromkeys(JOINTS, 0.0)
+        else:
+            if self.sync and not from_feedback:
+                return  # hold the effort until the next measurement
+            dt = self._loop_dt() if self.sync else self.dt
+            u = self.ctl.update(self.setpoints, self.pos, self.vel, dt, self.sp_rates)
+        stamp = self.fb_stamp if from_feedback and self.fb_stamp is not None else None
+        self._send(u, stamp)
+
+    def _send(self, u, stamp=None):
+        self.last_u = u
+        stamp = stamp or self.get_clock().now().to_msg()
+        effort = [u.get(j, 0.0) for j in JOINTS]
+        self.effort_pub.publish(make_joint_state(stamp, JOINTS, effort=effort))
+
+    def publish_diagnostics(self):
+        array = DiagnosticArray()
+        array.header.stamp = self.get_clock().now().to_msg()
+        top = DiagnosticStatus(name="mobility/controller", hardware_id="mobility")
+        top.level = DiagnosticStatus.OK if self.state == "running" else DiagnosticStatus.WARN
+        top.message = self.state
+        top.values = [
+            KeyValue(key="armed", value=str(self.armed)),
+            KeyValue(key="estop", value=str(self.estop)),
+        ]
+        array.status.append(top)
+        for joint, (error, _, saturated) in self.ctl.status().items():
+            status = DiagnosticStatus(name=f"mobility/{joint}", hardware_id="mobility")
+            warn = saturated and self.state == "running"
+            status.level = DiagnosticStatus.WARN if warn else DiagnosticStatus.OK
+            status.message = "saturated" if saturated else "ok"
+            status.values = [
+                KeyValue(key="setpoint", value=f"{self.setpoints.get(joint, 0.0):.4f}"),
+                KeyValue(key="error", value=f"{error:.4f}"),
+                KeyValue(key="effort", value=f"{self.last_u.get(joint, 0.0):.3f}"),
+            ]
+            array.status.append(status)
+        self.diag_pub.publish(array)
+
+    def stop(self):
+        """Leave no effort behind."""
+        if self.remote:
+            self.enable_pub.publish(Bool(data=False))
+        else:
+            self._send(dict.fromkeys(JOINTS, 0.0))
+
+
+def main():
+    run_node(WheelControllerNode, on_exit=WheelControllerNode.stop)

@@ -1,0 +1,213 @@
+"""Safety states of the nodes: e-stop, stale and bad input, bad parameters."""
+
+import math
+
+import pytest
+from geometry_msgs.msg import Twist
+from rclpy.duration import Duration
+from rclpy.parameter import Parameter
+from rover_drive_io.topics import JOINTS, make_joint_state
+from rover_mobility.mock_adapter_node import MockAdapterNode
+from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
+from rover_mobility.wheel_controller_node import WheelControllerNode
+from rover_mobility.wheel_odometry_node import WheelOdometryNode
+from rover_ros_utils.qos import LATCHED
+from rover_test_utils import Probe, wait_for
+from std_msgs.msg import Bool
+
+pytestmark = pytest.mark.ros
+
+
+class Sink:
+    def __init__(self):
+        self.msgs = []
+
+    def publish(self, msg):
+        self.msgs.append(msg)
+
+
+@pytest.fixture
+def swerve(ros):
+    node = SwerveKinematicsNode()
+    node.setpoint_pub = Sink()
+    yield node
+    node.destroy_node()
+
+
+@pytest.fixture
+def controller(ros):
+    node = WheelControllerNode(parameter_overrides=[Parameter("auto_arm", value=True)])
+    node.effort_pub = Sink()
+    yield node
+    node.destroy_node()
+
+
+def command(vx):
+    t = Twist()
+    t.linear.x = vx
+    return t
+
+
+def wheel_speed(node):
+    node.step()
+    return node.setpoint_pub.msgs[-1].velocity[4]
+
+
+def drive(node, vx, steps=20):
+    out = 0.0
+    for _ in range(steps):
+        node.on_cmd(command(vx))
+        out = wheel_speed(node)
+    return out
+
+
+def test_after_an_estop_release_the_rover_waits_for_a_new_command(swerve):
+    assert drive(swerve, 0.5) > 0.1
+    swerve.on_estop(True)
+    assert drive(swerve, 0.5) == 0.0
+    swerve.on_estop(False)
+    assert drive(swerve, 0.5) == 0.0  # the old command is still being sent
+    drive(swerve, 0.0, 1)  # the sender lets go
+    assert drive(swerve, 0.5) > 0.0
+
+
+def test_a_new_stream_after_a_gap_also_counts_as_a_new_command(swerve):
+    drive(swerve, 0.5)
+    swerve.on_estop(True)
+    swerve.on_estop(False)
+    swerve.last_cmd = swerve.get_clock().now() - Duration(seconds=2)
+    assert drive(swerve, 0.5) > 0.0
+
+
+def test_a_release_that_was_never_engaged_holds_nothing(swerve):
+    swerve.on_estop(False)
+    assert drive(swerve, 0.5) > 0.0
+
+
+def test_a_clock_that_jumps_back_makes_the_command_stale(swerve):
+    drive(swerve, 0.5)
+    swerve.last_cmd = swerve.get_clock().now() + Duration(seconds=100)
+    for _ in range(200):
+        speed = wheel_speed(swerve)
+    assert speed == 0.0
+
+
+def test_spot_mode_is_accepted(swerve):
+    from std_msgs.msg import String
+
+    swerve.on_mode(String(data="spot"))
+    assert swerve.solver.mode == "spot"
+
+
+def feed(node, velocity=0.0, speed_setpoint=5.0):
+    stamp = node.get_clock().now().to_msg()
+    node.on_setpoints(
+        make_joint_state(
+            stamp,
+            JOINTS,
+            position=[0.0] * 4 + [math.nan] * 4,
+            velocity=[0.0] * 4 + [speed_setpoint] * 4,
+        )
+    )
+    pos = {j: 0.0 for j in JOINTS[:4]}
+    vel = {j: velocity for j in JOINTS}
+    node.on_feedback(pos, vel, list(JOINTS), stamp)
+
+
+def last_effort(node):
+    node.step()
+    return list(node.effort_pub.msgs[-1].effort)
+
+
+def test_the_controller_runs_with_fresh_input(controller):
+    feed(controller)
+    assert last_effort(controller)[4] > 0.0 and controller.state == "running"
+
+
+def test_nan_feedback_stops_the_controller(controller):
+    from rover_drive_io.feedback import make_wheel_feedback, wheel_feedback_to_dicts
+    from rover_drive_io.topics import WHEELS
+
+    feed(controller)
+    last_effort(controller)
+    controller.fb_time = {}
+    stamp = controller.get_clock().now().to_msg()
+    modules = [
+        {"wheel": w, "flags": 3, "steer_position": math.nan, "drive_velocity": math.nan}
+        for w in WHEELS
+    ]
+    pos, vel, present = wheel_feedback_to_dicts(make_wheel_feedback(stamp, 1, 1, modules))
+    controller.on_feedback(pos, vel, present, stamp)
+    assert last_effort(controller) == [0.0] * 8
+    assert controller.state == "feedback_stale"
+
+
+def test_a_clock_that_jumps_back_makes_the_feedback_stale(controller):
+    feed(controller)
+    later = controller.get_clock().now() + Duration(seconds=100)
+    controller.fb_time = dict.fromkeys(JOINTS, later)
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "feedback_stale"
+
+
+def test_estop_and_disarm_give_zero_effort(controller):
+    feed(controller)
+    controller.on_estop(True)
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
+    controller.on_estop(False)
+    controller.armed = False
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "disarmed"
+
+
+def test_the_shutdown_hook_leaves_no_effort(controller):
+    controller.stop()
+    assert list(controller.effort_pub.msgs[-1].effort) == [0.0] * 8
+
+
+@pytest.mark.parametrize("make", [SwerveKinematicsNode, WheelControllerNode])
+def test_a_restarted_node_learns_that_the_estop_is_on(ros, make):
+    sender = Probe("estop_sender")
+    sender.create_publisher(Bool, "mobility/estop", LATCHED).publish(Bool(data=True))
+    with ros.running(sender):
+        node = make()
+        with ros.running(node):
+            wait_for(lambda: node.estop, 10, "the e-stop")
+
+
+@pytest.mark.parametrize(
+    "make,name,value",
+    [
+        (SwerveKinematicsNode, "update_rate", 0.0),
+        (SwerveKinematicsNode, "max_speed", math.nan),
+        (SwerveKinematicsNode, "command_timeout", -1.0),
+        (WheelControllerNode, "update_rate", 0.0),
+        (WheelControllerNode, "diagnostics_rate", 0.0),
+        (WheelControllerNode, "feedback_timeout", math.nan),
+        (WheelControllerNode, "steer.kp", math.nan),
+        (WheelControllerNode, "drive.kp", -1.0),
+        (WheelControllerNode, "fl_drive.ki", math.inf),
+        (WheelControllerNode, "steer.kpp", 1.0),
+        (MockAdapterNode, "substeps", 0),
+        (MockAdapterNode, "update_rate", 0.0),
+        (MockAdapterNode, "drive_motor.resistance", 0.0),
+        (MockAdapterNode, "steer_plant.inertia", 0.0),
+    ],
+)
+def test_bad_parameters_are_refused_by_name(ros, make, name, value):
+    with pytest.raises(ValueError, match=name.replace(".", "\\.")):
+        make(parameter_overrides=[Parameter(name, value=value)]).destroy_node()
+
+
+def test_a_bad_covariance_is_refused(ros):
+    with pytest.raises(ValueError, match="twist_covariance"):
+        WheelOdometryNode(
+            parameter_overrides=[Parameter("twist_covariance", value=[0.1, math.nan, 0.1])]
+        )
+
+
+@pytest.mark.parametrize("name", ["steer.kp", "drive.ki", "feedback_timeout"])
+def test_settings_read_at_start_cannot_be_changed_later(ros, name):
+    node = WheelControllerNode(parameter_overrides=[Parameter("steer.kp", value=3.0)])
+    try:
+        assert not node.set_parameters([Parameter(name, value=1.0)])[0].successful
+    finally:
+        node.destroy_node()
