@@ -4,8 +4,9 @@ MIN_DT = 0.01  # s between two outputs of one wheel, joint states arrive much fa
 
 
 class EncoderSplitter:
-    def __init__(self, stations):
+    def __init__(self, stations, min_dt=MIN_DT):
         self.stations = stations  # {wheel: Station}
+        self.min_dt = min_dt
         self.missing = set()  # joints that were asked for and not there
         self._joint_last = {}  # joint -> (position, stamp), to difference when there is no velocity
         self._wheel_last = {}  # wheel -> stamp of its last output
@@ -21,7 +22,7 @@ class EncoderSplitter:
         for wheel, station in self.stations.items():
             last = self._wheel_last.get(wheel)
             # a time before the last one means the clock jumped back, which starts afresh
-            if last is not None and 0.0 <= stamp - last < MIN_DT:
+            if last is not None and 0.0 <= stamp - last < self.min_dt:
                 continue
             drive = self._joint(station.drive_joint, index, positions, velocities, stamp)
             steer = self._joint(station.steer_joint, index, positions, velocities, stamp)

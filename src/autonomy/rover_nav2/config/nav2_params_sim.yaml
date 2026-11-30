@@ -17,7 +17,7 @@
 #     0.7225 m up at the chassis origin, and rover_slam publishes
 #     odom -> base_footprint, so heights are measured from the ground here.
 #   - Ackermann: MPPI's Ackermann motion model and the Smac hybrid-A* planner,
-#     both at the 0.8 m min_turn_radius of rover_mobility/config/mobility.yaml.
+#     both filled in at launch from min_turn_radius in rover_limits.yaml.
 #     swerve_kinematics runs in ackermann mode and turns a spin in place into no
 #     motion, so the Spin recovery is left out of the behaviour trees as well.
 #   - looser transform_tolerance: with odom_source:=lidar, odom -> base_footprint
@@ -165,7 +165,7 @@ controller_server:
       # so DiffDrive's spins in place would come out as no motion at all.
       motion_model: "Ackermann"
       AckermannConstraints:
-        min_turning_r: 0.8        # rover_mobility/config/mobility.yaml min_turn_radius
+        min_turning_r: -1.0  # from rover_limits.yaml, filled in at launch
       visualize: true             # cheap in sim, useful in RViz
       regenerate_noises: true
 
@@ -263,10 +263,7 @@ local_costmap:
       height: 10
       resolution: 0.05
       transform_tolerance: 0.5
-      footprint: "[[0.55, 0.45],
-             [0.55,-0.45],
-             [-0.55,-0.45],
-             [-0.55,0.45]]"
+      footprint: "from rover_description"
       footprint_padding: 0.05
       plugins: ["voxel_layer", "inflation_layer"]
       filters: ["keepout_filter"]
@@ -335,10 +332,7 @@ global_costmap:
       resolution: 0.05
       track_unknown_space: true
       transform_tolerance: 0.5
-      footprint: "[[0.55, 0.45],
-             [0.55,-0.45],
-             [-0.55,-0.45],
-             [-0.55,0.45]]"
+      footprint: "from rover_description"
       footprint_padding: 0.05
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       filters: ["keepout_filter", "speed_filter"]
@@ -415,7 +409,7 @@ planner_server:
       # REEDS_SHEPP rather than DUBIN because MPPI's vx_min is negative, so the
       # rover can reverse into a plan.
       motion_model_for_search: "REEDS_SHEPP"
-      minimum_turning_radius: 0.8   # rover_mobility/config/mobility.yaml min_turn_radius
+      minimum_turning_radius: -1.0  # from rover_limits.yaml, filled in at launch
       angle_quantization_bins: 72
       analytic_expansion_ratio: 3.5
       analytic_expansion_max_length: 3.0

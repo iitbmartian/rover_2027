@@ -92,10 +92,8 @@ rtabmap:
     Grid/NormalsSegmentation: "false"
     Grid/MaxGroundHeight: "0.15"  # m
     Grid/MaxObstacleHeight: "1.0"  # m
-    # Keeps the rover's own wheels off the map.
-    Grid/FootprintLength: "1.0"  # m
-    Grid/FootprintWidth: "0.8"  # m
-    Grid/FootprintHeight: "0.5"  # m
+    # Grid/Footprint* keeps the rover's own wheels off the map. slam.launch.py fills it in from
+    # rover_description's rover_footprint.yaml.
     Reg/Strategy: "2"  # visual registration, refined by ICP on the lidar cloud
     RGBD/ProximityBySpace: "true"
     RGBD/ProximityPathMaxNeighbors: "1"

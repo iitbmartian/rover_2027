@@ -70,3 +70,4 @@ wheel_odometry:
     publish_tf: false           # the state estimate owns odom to base_link
     feedback_msg: wheel_feedback   # or joint_states, the plain mirror
     twist_covariance: [0.01, 0.01, 0.02]
+    max_integration_gap: 0.5    # s, feedback further apart than this is not integrated

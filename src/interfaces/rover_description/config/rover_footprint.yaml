@@ -1,0 +1,8 @@
+# The space the rover takes up, for navigation and mapping. m, centred on the rover.
+footprint:          # outline navigation keeps clear of obstacles
+  length: 1.1
+  width: 0.9
+mapping_box:        # box the mapper cuts out of its grid so the wheels are not mapped
+  length: 1.0       # smaller than the footprint today, kept as tuned
+  width: 0.8
+  height: 0.5

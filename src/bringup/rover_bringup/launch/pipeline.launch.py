@@ -15,6 +15,7 @@ Nav2 goes last, once /map and the transforms exist for its costmaps.
 
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -31,8 +32,17 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
-ESTIMATORS_DELAY = 8.0  # s after launch
-NAV2_DELAY = 15.0
+
+def delays():
+    """Start delays in s, from config/pipeline.yaml over the defaults here."""
+    values = {"estimators_delay": 8.0, "nav2_delay": 15.0}
+    share = get_package_share_directory("rover_bringup")
+    with open(os.path.join(share, "config", "pipeline.yaml")) as f:
+        values.update(yaml.safe_load(f) or {})
+    return values["estimators_delay"], values["nav2_delay"]
+
+
+ESTIMATORS_DELAY, NAV2_DELAY = delays()
 
 FLAG = ["true", "false", "True", "False", "1", "0"]
 # name, default, choices, description

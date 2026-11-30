@@ -7,16 +7,19 @@ from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 
 from rover_ekf.stations import load_wheels
-from rover_ekf.wheel_split import EncoderSplitter
+from rover_ekf.wheel_split import MIN_DT, EncoderSplitter
 
 
 class SteerWheelSplitterNode(Node):
     def __init__(self):
         super().__init__("steer_wheel_splitter")
         self.declare_parameter("kinematics_file", default_path())
-        guard_parameters(self, [], fixed=("kinematics_file",))
+        self.declare_parameter("min_dt", MIN_DT)  # s between two outputs of one wheel
+        self.declare_parameter("frame_id", "base_footprint")
+        guard_parameters(self, ["min_dt"], fixed=("kinematics_file", "min_dt", "frame_id"))
         _, stations = load_wheels(self.get_parameter("kinematics_file").value)
-        self.splitter = EncoderSplitter(stations)
+        self.splitter = EncoderSplitter(stations, self.get_parameter("min_dt").value)
+        self.frame_id = self.get_parameter("frame_id").value
         self.warned = set()
         self.pubs = {
             wheel: self.create_publisher(JointState, f"{wheel}/steer_encoder", 10)
@@ -33,7 +36,7 @@ class SteerWheelSplitterNode(Node):
         for wheel, (position, velocity) in wheels.items():
             out = JointState(name=["drive", "steer"])
             out.header.stamp = msg.header.stamp
-            out.header.frame_id = "base_footprint"
+            out.header.frame_id = self.frame_id
             out.position = [float(v) for v in position]
             out.velocity = [float(v) for v in velocity]
             self.pubs[wheel].publish(out)

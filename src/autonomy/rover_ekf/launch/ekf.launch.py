@@ -45,7 +45,7 @@ def nodes(context):
             executable=executable,
             name=name,
             output="screen",
-            parameters=[*files, sim_time],
+            parameters=[config("wheel_odometry.yaml"), *files, sim_time],
         )
 
     wheel_files = [config("steer_wheels.yaml")]

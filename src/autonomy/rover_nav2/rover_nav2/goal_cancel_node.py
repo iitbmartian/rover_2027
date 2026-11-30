@@ -12,9 +12,10 @@ class GoalCancelNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("goal_cancel", **node_kwargs)
         self.engaged = False
+        actions = self.declare_parameter("actions", list(ACTIONS)).value
         self.clients_by_action = {
             action: self.create_client(CancelGoal, f"{action}/_action/cancel_goal")
-            for action in ACTIONS
+            for action in actions
         }
         subscribe_estop(self, self.on_estop)
 

@@ -56,7 +56,7 @@ class TeleopJoy(TeleopCore):
         defaults.update({f"invert_{k}": False for k in AXES})
         defaults.update({f"button_{k}": v for k, v in BUTTONS.items()})
         numbers = {"accel": 1.0, "decel": 2.0, "yaw_accel": 2.0, "deadband": 0.08}
-        numbers.update({"expo": 0.3, "joy_timeout": 0.5})
+        numbers.update({"expo": 0.3, "joy_timeout": 0.5, "yaw_brake_factor": 2.0})
         defaults.update(numbers)
         defaults.update({"require_deadman": True, "initial_mode": "ackermann"})
         defaults["modes"] = ["ackermann", "crab", "spot", "explicit"]
@@ -74,7 +74,7 @@ class TeleopJoy(TeleopCore):
         self.limiters = [
             SlewLimiter(p["accel"], p["decel"]),
             SlewLimiter(p["accel"], p["decel"]),
-            SlewLimiter(p["yaw_accel"], 2.0 * p["yaw_accel"]),
+            SlewLimiter(p["yaw_accel"], p["yaw_brake_factor"] * p["yaw_accel"]),
         ]
         self.targets = (0.0, 0.0, 0.0)
         self.enabled = False
