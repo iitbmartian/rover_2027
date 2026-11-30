@@ -118,6 +118,7 @@ class CanAdapterNode(AdapterNode):
         self.zero_frames = dict.fromkeys(WHEELS, 0)
         self.last_step = None
         self.estop = False
+        self.estop_brake = bool(p("estop_brake", True))
 
         topics = {name: p(name, default) for name, default in TOPICS.items()}
         subscribe_estop(self, self.on_estop)
@@ -333,7 +334,7 @@ class CanAdapterNode(AdapterNode):
         out = ([], [], [], [])
         for wheel in self.order:
             for joint, (di, pi) in ((f"{wheel}_drive", (0, 1)), (f"{wheel}_steer", (2, 3))):
-                effort = 0.0 if self.estop else u[joint]
+                effort = 0.0 if self._cut() else u[joint]
                 duty = shape_duty(
                     self.maps[joint].cmd_sign * effort, self.deadband[joint], self.max_duty
                 )
@@ -343,7 +344,7 @@ class CanAdapterNode(AdapterNode):
         return out
 
     def send(self, u):
-        self.applied = {j: 0.0 if self.estop else u[j] for j in JOINTS}
+        self.applied = {j: 0.0 if self._cut() else u[j] for j in JOINTS}
         drive_dir, drive_pwm, steer_dir, steer_pwm = self.commands(u)
         if self.drive_command is None:
             self.get_logger().info(
@@ -356,6 +357,10 @@ class CanAdapterNode(AdapterNode):
         msg.drive_direction, msg.drive_pwm = drive_dir, drive_pwm
         msg.explicit_direction, msg.explicit_pwm = steer_dir, steer_pwm
         self.cmd_pub.publish(msg)
+
+    def _cut(self):
+        """With estop_brake the controller's braking effort passes, else an e-stop gives zero."""
+        return self.estop and not self.estop_brake
 
     def on_estop(self, engaged):
         self.estop = engaged

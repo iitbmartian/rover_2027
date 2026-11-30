@@ -51,6 +51,9 @@ class WheelControllerNode(Node):
         self.sp_timeout = param(self, "setpoint_timeout", 0.3)
         self.armed = bool(param(self, "auto_arm", False))
         self.remote = bool(param(self, "remote", False))
+        # on e-stop hold the wheels still with the motors, instead of only cutting the effort
+        self.estop_brake = bool(param(self, "estop_brake", True))
+        self.hold = {}  # the setpoints held while braking
         # run the loops once per feedback message, instead of every tick on possibly old data
         self.sync = bool(param(self, "sync_to_feedback", False))
         self.sync_max_dt = float(param(self, "sync_max_dt", 0.25))
@@ -167,12 +170,14 @@ class WheelControllerNode(Node):
     # -- loop --------------------------------------------------------------
     def _state(self):
         now = self.get_clock().now()
+        # all eight joints, so one dead wheel stops all of them
+        alive = all(fresh(now, self.fb_time.get(j), self.fb_timeout) for j in JOINTS)
         if self.estop:
-            return "estop"
+            # no braking without feedback or when disarmed, then the effort is cut
+            return "braking" if self.estop_brake and self.armed and alive else "estop"
         if not self.armed:
             return "disarmed"
-        # all eight joints, so one dead wheel stops all of them
-        if not all(fresh(now, self.fb_time.get(j), self.fb_timeout) for j in JOINTS):
+        if not alive:
             return "feedback_stale"
         if not fresh(now, self.sp_time, self.sp_timeout):
             return "setpoints_stale"
@@ -186,6 +191,12 @@ class WheelControllerNode(Node):
             self.last_ctl_time = None
         else:
             self.get_logger().warn(text)
+        if state == "braking":
+            self.ctl.reset()
+            self.last_ctl_time = None
+            # wheels stopped, steering where it is now
+            self.hold = {j: self.pos[j] for j in STEER_JOINTS if j in self.pos}
+            self.hold.update(dict.fromkeys(DRIVE_JOINTS, 0.0))
         self.state = state
 
     def _loop_dt(self):
@@ -206,13 +217,16 @@ class WheelControllerNode(Node):
         if self.remote:
             self.enable_pub.publish(Bool(data=state == "running"))
             return
-        if state != "running":
+        if state not in ("running", "braking"):
             u = dict.fromkeys(JOINTS, 0.0)
         else:
             if self.sync and not from_feedback:
                 return  # hold the effort until the next measurement
             dt = self._loop_dt() if self.sync else self.dt
-            u = self.ctl.update(self.setpoints, self.pos, self.vel, dt, self.sp_rates)
+            if state == "braking":
+                u = self.ctl.update(self.hold, self.pos, self.vel, dt)
+            else:
+                u = self.ctl.update(self.setpoints, self.pos, self.vel, dt, self.sp_rates)
         stamp = self.fb_stamp if from_feedback and self.fb_stamp is not None else None
         self._send(u, stamp)
 

@@ -26,6 +26,7 @@ wheel_controller:
     feedback_timeout: 0.2       # s, older feedback gives zero effort
     setpoint_timeout: 0.3       # s
     auto_arm: false             # arm with the service mobility/arm
+    estop_brake: true           # e-stop holds the wheels still, false only cuts the effort
     cos_scaling: true           # drive target times cos(steering error)
     steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
     diagnostics_rate: 5.0       # Hz
