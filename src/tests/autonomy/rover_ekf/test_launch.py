@@ -22,7 +22,7 @@ from tf2_msgs.msg import TFMessage
 
 SHARE = Path(get_package_share_directory("rover_ekf"))
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
-JOINTS = [f"{s}{k}_joint" for s in ("FL", "FR", "BL", "BR") for k in "DE"]
+JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer")]
 NODES = [
     "ekf_filter_node",
     "navsat_transform_node",
@@ -57,7 +57,7 @@ class TestEstimation(unittest.TestCase):
         cls.probe = Probe("launch_probe", context=cls.context)
         cls.probe.listen("odometry/filtered", Odometry)
         cls.probe.listen("tf", TFMessage)
-        cls.joints = cls.probe.create_publisher(JointState, "joint_states", 10)
+        cls.joints = cls.probe.create_publisher(JointState, "mobility/joint_states", 10)
         cls.modes = [
             cls.probe.create_publisher(WheelNoiseMode, f"{w}/noise_mode", 10) for w in WHEELS
         ]

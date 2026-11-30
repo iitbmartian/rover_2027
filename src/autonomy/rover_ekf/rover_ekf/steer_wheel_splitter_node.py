@@ -1,12 +1,16 @@
-"""Split joint_states into one drive and steer stream per wheel, on <wheel>/steer_encoder."""
+"""Split the drive stack's joint states into one drive and steer stream per wheel.
+
+mobility/joint_states is the same on every target, the outputs are <wheel>/steer_encoder.
+"""
 
 from rclpy.node import Node
+from rover_drive_io.topics import JOINT_STATES
 from rover_kinematics.geometry import default_path
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 
-from rover_ekf.stations import load_wheels
+from rover_ekf.stations import feedback_stations, load_wheels
 from rover_ekf.wheel_split import MIN_DT, EncoderSplitter
 
 
@@ -18,6 +22,7 @@ class SteerWheelSplitterNode(Node):
         self.declare_parameter("frame_id", "base_footprint")
         guard_parameters(self, ["min_dt"], fixed=("kinematics_file", "min_dt", "frame_id"))
         _, stations = load_wheels(self.get_parameter("kinematics_file").value)
+        stations = feedback_stations(stations)
         self.splitter = EncoderSplitter(stations, self.get_parameter("min_dt").value)
         self.frame_id = self.get_parameter("frame_id").value
         self.warned = set()
@@ -25,13 +30,13 @@ class SteerWheelSplitterNode(Node):
             wheel: self.create_publisher(JointState, f"{wheel}/steer_encoder", 10)
             for wheel in stations
         }
-        self.create_subscription(JointState, "joint_states", self.on_joints, 10)
+        self.create_subscription(JointState, JOINT_STATES, self.on_joints, 10)
 
     def on_joints(self, msg):
         stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
         wheels = self.splitter.step(msg.name, msg.position, msg.velocity, stamp)
         for joint in sorted(self.splitter.missing - self.warned):
-            self.get_logger().warn(f"joint {joint} is not in joint_states")
+            self.get_logger().warn(f"joint {joint} is not in {JOINT_STATES}")
             self.warned.add(joint)
         for wheel, (position, velocity) in wheels.items():
             out = JointState(name=["drive", "steer"])

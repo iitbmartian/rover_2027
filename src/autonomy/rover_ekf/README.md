@@ -5,7 +5,7 @@ Estimates the rover's motion from its four steered wheels, the IMU and optionall
 
 | Node | Does |
 |---|---|
-| `steer_wheel_splitter` | `joint_states` to one drive and steer stream per wheel |
+| `steer_wheel_splitter` | `mobility/joint_states` to one drive and steer stream per wheel |
 | `steer_wheel_relay` (as `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`) | wheel velocity in the body frame, with optional test noise |
 | `wheel_body_velocity` | one body velocity fitted to the four wheels, for the yaw rate |
 | `covariance_relay` | `imu/data` to `imu_relay` with the filter's covariances |
@@ -42,4 +42,5 @@ in `config/ekf_rover_gazebo*.yaml`. Wheel positions, radius and signs come from 
   predicting and its speed drifts, so the node that commands the wheels has to stop the rover.
 - A wheel is lost after 0.1 s without data, so its source has to be faster than 10 Hz.
 - `wheel_<name>/noise_mode` is a test input. Do not send it to a driving rover.
-- The wheel chain needs `joint_states`, which only the simulator publishes. GPS is untested.
+- The wheel chain reads the drive stack's `mobility/joint_states`, so a drive stack adapter has to run.
+  Outside the simulator pass `use_sim_time:=false`. Not run on the real rover. GPS is untested.

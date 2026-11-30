@@ -1,5 +1,7 @@
 """Pick each wheel's drive and steer joint out of the joint states, in the body convention."""
 
+import math
+
 MIN_DT = 0.01  # s between two outputs of one wheel, joint states arrive much faster
 
 
@@ -28,6 +30,8 @@ class EncoderSplitter:
             steer = self._joint(station.steer_joint, index, positions, velocities, stamp)
             if drive is None or steer is None:
                 continue
+            if not (math.isfinite(drive[1]) and math.isfinite(steer[0])):
+                continue  # the speed and the angle are what is used
             signs = (station.drive_sign, station.steer_sign)
             out[wheel] = (
                 (signs[0] * drive[0], signs[1] * steer[0]),
