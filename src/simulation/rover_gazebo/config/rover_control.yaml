@@ -30,3 +30,9 @@ rocker_coupling:
                                # made both the jitter and the residual worse, not
                                # better -- leave at 0 unless re-measured yourself,
                                # see rover_tests/docs/rover_gazebo_verification.md
+
+# Ground truth transform for debugging, started with odom_source:=ground_truth.
+gt_odom_tf:
+  ros__parameters:
+    odom_frame_id: odom
+    base_frame_id: base_footprint

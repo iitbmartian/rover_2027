@@ -16,6 +16,8 @@ can_adapter:
   ros__parameters:
     update_rate: 100.0         # [ELEC] commands at 100 Hz
     backend: elec              # elec, or dryrun (no can_interfaces needed, commands only logged)
+    publish_on_new_data: false
+    startup_guard: true        # ignore a wheel until it sends a message that is not all zero
     estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
     effort_timeout: 0.25
     source_timeout: 0.15       # s without data of a wheel, then it is dropped and the controller stops
@@ -73,4 +75,13 @@ elec_fake_wheels:
     quad_counts_per_rev: 256.0
     imu_scale: 0.0245437
     ticks_per_rev: 1024.0
+    initial_steer: 0.0          # rad, every wheel
+    initial_drive_count: 1000   # so the first real message is not all zeros
+    boot_delay: 1.0             # s of all zero messages first
+    sim_rate: 200.0             # Hz of the simulated motors
+    steer_limit: 1.5708         # rad
+    mag_offset_fl: 0.0
+    mag_offset_fr: 0.0
+    mag_offset_bl: 0.0
+    mag_offset_br: 0.0
     publish_rate: 20.0

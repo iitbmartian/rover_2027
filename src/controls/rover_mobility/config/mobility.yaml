@@ -8,6 +8,7 @@ swerve_kinematics:
     mode: ackermann             # ackermann, crab, spot or explicit
     cmd_vel_stamped: true       # TwistStamped, false reads Twist
     seed_from_feedback: true    # start from the measured steering angles
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
     max_speed: 1.0              # m/s
     max_yaw_rate: 1.0           # rad/s, ackermann and crab
     max_spin_rate: 0.7854       # rad/s, spot
@@ -30,6 +31,10 @@ wheel_controller:
     cos_scaling: true           # drive target times cos(steering error)
     steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
     diagnostics_rate: 5.0       # Hz
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
+    remote: false               # true: the loops run elsewhere, only publish their settings
+    sync_to_feedback: false     # true: run the loops once per feedback message
+    sync_max_dt: 0.25           # s, largest time step with sync_to_feedback
     # The effort is a PWM duty, so gains are duty per rad or per rad/s.
     steer:                      # position loop on the steering angle
       kp: 3.0
@@ -39,6 +44,9 @@ wheel_controller:
       i_limit: 0.3
       d_filter_tau: 0.01
       deadzone: 0.002           # rad, stops chatter on target
+      kv: 0.0                   # duty per unit of setpoint
+      ks: 0.0
+      zero_setpoint_eps: 0.001  # a smaller setpoint counts as zero
       slew_rate: 0.0            # 1/s, 0 is off
       out_limit: 1.0
     drive:                      # speed loop on the wheel
@@ -49,6 +57,10 @@ wheel_controller:
       ks: 0.03                  # duty to overcome static friction
       i_limit: 0.5
       hold_i_limit: 0.3         # bounded brake when parked
+      kr: 0.0                   # duty per unit of setpoint rate
+      d_filter_tau: 0.02        # s
+      deadzone: 0.0
+      zero_setpoint_eps: 0.001
       slew_rate: 0.0
       out_limit: 1.0
     # One joint can override any gain, for example:
@@ -60,4 +72,5 @@ wheel_odometry:
     odom_frame: odom
     base_frame: base_link
     publish_tf: false           # the state estimate owns odom to base_link
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
     twist_covariance: [0.01, 0.01, 0.02]
