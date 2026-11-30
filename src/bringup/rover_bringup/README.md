@@ -12,6 +12,8 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted at every start unless
 `delete_db_on_start:=false`.
 
+Topic names are in `config/names.yaml`. All three launch files take `names:=<file>` to rename some of them.
+
 ## Run
 
 ```bash

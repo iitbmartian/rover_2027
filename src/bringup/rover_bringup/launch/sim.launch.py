@@ -3,6 +3,7 @@
 ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=false
 """
 
+import importlib.util
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -31,6 +32,16 @@ from launch_ros.substitutions import FindPackageShare
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
 TELEOP = "rover_teleop"
+
+
+def remappings(extra):
+    """The renamed topics of the drive stack, as mobility.launch.py reads them."""
+    share = get_package_share_directory("rover_bringup")
+    path = os.path.join(share, "launch", "mobility.launch.py")
+    spec = importlib.util.spec_from_file_location("mobility_launch", path)
+    mobility = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mobility)
+    return mobility.remappings(extra)
 
 
 def generate_launch_description():
@@ -71,6 +82,11 @@ def generate_launch_description():
             "drive_stack",
             default_value="true",
             description="start the gazebo drive stack, false when the caller starts it",
+        ),
+        DeclareLaunchArgument(
+            "names",
+            default_value="",
+            description="a file renaming some topics of config/names.yaml",
         ),
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
@@ -215,30 +231,35 @@ def generate_launch_description():
             "include_sim": "false",
             "input": "none",
             "use_sim_time": "true",
+            "names": LaunchConfiguration("names"),
         }.items(),
     )
 
     # The params file carries the keyboard feel, including the explicit-mode sweep
     # rate. Run teleop_rover.py by hand in a second terminal and it falls back to the
     # defaults declared in the script.
-    teleop = ExecuteProcess(
-        cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args"]
-        + ["--params-file", limits, "--params-file", teleop_params],
-        output="screen",
-    )
+    def teleop(remaps):
+        rules = [part for old, new in remaps for part in ("-r", f"{old}:={new}")]
+        return ExecuteProcess(
+            cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args"]
+            + ["--params-file", limits, "--params-file", teleop_params, *rules],
+            output="screen",
+        )
 
     # The Tkinter alternative: a small keyboard-focused window instead of the
     # launching terminal. Unlike teleop above it needs no TTY, just a display, so it's
     # spawned as an ordinary Node rather than ExecuteProcess. Reads real per-key
     # press/release events, so holding two keys together (e.g. W+A for an arc) is
     # reliable -- see teleop_rover_gui.py's docstring.
-    teleop_gui = Node(
-        package=TELEOP,
-        executable="teleop_rover_gui",
-        name="teleop_rover_gui",
-        output="screen",
-        parameters=[limits, teleop_params],
-    )
+    def teleop_gui(remaps):
+        return Node(
+            package=TELEOP,
+            executable="teleop_rover_gui",
+            name="teleop_rover_gui",
+            output="screen",
+            parameters=[limits, teleop_params],
+            remappings=remaps,
+        )
 
     # Controllers can only be spawned once the model, and with it the controller
     # manager, exists inside the simulator.
@@ -255,10 +276,11 @@ def generate_launch_description():
             return LaunchConfiguration(name).perform(context).lower()
 
         on_exit = [coupling_ctl, coupling_node, suspension_holds]
+        remaps = remappings(LaunchConfiguration("names").perform(context))
         if arg("teleop") in ("true", "1"):
-            on_exit.append(teleop)
+            on_exit.append(teleop(remaps))
         if arg("teleop_gui") in ("true", "1"):
-            on_exit.append(teleop_gui)
+            on_exit.append(teleop_gui(remaps))
         return [RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=on_exit))]
 
     after_jsb = OpaqueFunction(function=register_after_jsb)

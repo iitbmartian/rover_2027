@@ -13,6 +13,7 @@ Everything after the simulator starts on a timer, so Gazebo can load the world a
 Nav2 goes last, once /map and the transforms exist for its costmaps.
 """
 
+import importlib.util
 import os
 
 import yaml
@@ -30,7 +31,7 @@ from launch.actions import (
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
-from launch_ros.actions import Node
+from launch_ros.actions import Node, SetRemap
 
 
 def delays():
@@ -43,6 +44,29 @@ def delays():
 
 
 ESTIMATORS_DELAY, NAV2_DELAY = delays()
+
+
+def renamed(context):
+    """{name in the code: name to use} of the drive stack, as mobility.launch.py reads them."""
+    share = get_package_share_directory("rover_bringup")
+    path = os.path.join(share, "launch", "mobility.launch.py")
+    spec = importlib.util.spec_from_file_location("mobility_launch", path)
+    mobility = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mobility)
+    return dict(mobility.remappings(LaunchConfiguration("names").perform(context)))
+
+
+def drive_stack_names(context):
+    """Apply the renamed mobility/ topics to the estimators and navigation too.
+
+    cmd_vel is not remapped here: inside Nav2 the same name is used before the smoother and the
+    collision monitor. Navigation is given its output topic instead.
+    """
+    return [
+        SetRemap(src=old, dst=new)
+        for old, new in renamed(context).items()
+        if old.startswith("mobility/")
+    ]
 
 FLAG = ["true", "false", "True", "False", "1", "0"]
 # name, default, choices, description
@@ -69,6 +93,7 @@ ARGUMENTS = [
     ("viz", "true", ["true", "false"], "rtabmap_viz"),
     ("rviz", "false", ["true", "false"], "RViz with the SLAM layout"),
     ("dense_map", "false", ["true", "false"], "assemble a dense cloud map"),
+    ("names", "", None, "a file renaming some topics of config/names.yaml"),
     ("nav_rviz", "false", ["true", "false"], "RViz with the Nav2 goal tool"),
 ]
 
@@ -95,6 +120,7 @@ def navigation(context):
 
     # Nav2 asks for a body motion. In an explicit steering mode the same command would sweep the
     # wheels instead, so the mode is set when navigation starts.
+    names = renamed(context)
     set_mode = ExecuteProcess(
         cmd=[
             "ros2",
@@ -107,13 +133,19 @@ def navigation(context):
             "reliable",
             "--qos-durability",
             "transient_local",
-            "mobility/steer_mode",
+            names.get("mobility/steer_mode", "mobility/steer_mode"),
             "std_msgs/msg/String",
             "{data: ackermann}",
         ],  # fmt: skip
         output="screen",
     )
-    navigate = included("rover_nav2", "navigation.launch.py", sim="true", use_sim_time="true")
+    navigate = included(
+        "rover_nav2",
+        "navigation.launch.py",
+        sim="true",
+        use_sim_time="true",
+        cmd_vel_topic=names.get("cmd_vel", "cmd_vel"),
+    )
     actions = [navigate, set_mode]
     if on("teleop") or on("teleop_gui"):
         warning = (
@@ -141,6 +173,7 @@ def generate_launch_description():
             "y",
             "z",
             "yaw",
+            "names",
         ],  # fmt: skip
     )
     owns_odom = PythonExpression(
@@ -199,6 +232,7 @@ def generate_launch_description():
     return LaunchDescription(
         [
             *arguments,
+            OpaqueFunction(function=drive_stack_names),
             sim,
             TimerAction(period=ESTIMATORS_DELAY, actions=[ekf, slam, depth_cloud]),
             nav_rviz,

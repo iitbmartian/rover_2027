@@ -48,7 +48,11 @@ def generate_launch_description():
         RewrittenYaml(
             source_file=params_file,
             root_key=namespace,
-            param_rewrites={"autostart": autostart, **rewrites()},
+            param_rewrites={
+                "autostart": autostart,
+                "cmd_vel_out_topic": LaunchConfiguration("cmd_vel_topic"),
+                **rewrites(),
+            },
             convert_types=True,
         ),
         allow_substs=True,
@@ -105,6 +109,11 @@ def generate_launch_description():
                 "params_file",
                 default_value=default_params_file,
                 description="Nav2 parameter file. Overrides the sim or real choice",
+            ),
+            DeclareLaunchArgument(
+                "cmd_vel_topic",
+                default_value="cmd_vel",
+                description="Where the collision monitor sends the velocity commands",
             ),
             DeclareLaunchArgument(
                 "autostart",
