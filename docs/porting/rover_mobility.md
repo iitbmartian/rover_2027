@@ -102,4 +102,29 @@ None open.
 
 ## Result
 
-Filled after implementing.
+Stage 1 is done, stage 2 is not started.
+
+| ID | State | Evidence |
+|---|---|---|
+| S1, S2, S7, S8 | done | build, repository rules, contract and parameter tests |
+| S3 | solver and geometry done, old solver removed in stage 2 | same outputs as the source for the other three modes |
+| S4 | options added, keyboard defaults unchanged | teleop tests |
+| S5, S6 | adapter works in the simulator; switching is stage 2 | acceptance drive |
+| C1, C2 | done | shutdown tests |
+| B1 to B7 | done | fault and node tests |
+| B8 | done for the drive stack; cancelling a navigation goal is stage 2 | node test, live check |
+| B9 | done | window tested hidden, not clicked by hand |
+| B10 | done | solver tests, demo segment in mock, bench and Gazebo |
+| B11 | stage 2 | |
+
+Tests: 467, none failing, 12 skipped. Acceptance drive passed in mock, with simulated real wheels, and twice in
+Gazebo on flat ground; the parked hold passed in mock.
+
+Added beyond the list, to be confirmed in review:
+
+- a release within 0.7 s of the last e-stop press is ignored, so a double click cannot release it
+- the joystick uses the teleop's speeds, so it aims slower than the source joystick did, and it offers spot
+- in this stage the old simulator drive node does not know the e-stop; it only gets zero from the teleop
+
+Not done: nothing on the real rover, no real joystick, nobody has watched it drive. CI has no electronics CAN
+messages, so four real rover tests are skipped there.
