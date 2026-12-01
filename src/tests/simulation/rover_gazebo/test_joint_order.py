@@ -6,7 +6,6 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_drive_io.topics import WHEELS
-from rover_gazebo.suspension import JOINTS
 from rover_kinematics.geometry import default_path, load_geometry
 
 pytestmark = pytest.mark.unit
@@ -23,7 +22,7 @@ ORDER = yaml.safe_load((CONFIG / "gazebo_mobility.yaml").read_text())["gazebo_ad
     [
         ("steer_pid_controller", [STATIONS[w].steer_joint for w in ORDER]),
         ("wheel_pid_controller", [STATIONS[w].drive_joint for w in ORDER]),
-        ("rocker_coupling_controller", list(JOINTS)),
+        ("rocker_coupling_controller", ["FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint"]),
     ],
 )
 def test_the_order_matches_the_controller(controller, joints):

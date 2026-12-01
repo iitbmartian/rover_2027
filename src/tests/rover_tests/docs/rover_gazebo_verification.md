@@ -21,7 +21,7 @@ been tried on the real rover: this version of Bullet-Featherstone refuses to att
 joint straight to `world` unless it is fixed, and it is unconfirmed whether it accepts a
 free-floating multi-branch chassis like this one's, or whether `gz_ros2_control`'s
 hardware interface and the wheel contact tuning would carry over unchanged. So the
-constraints are held entirely by `rocker_coupling_node`, applying them as joint torques,
+constraints are held entirely by the suspension hold (a Python node when this was measured, now the C++ `RockerHoldController`), applying them as joint torques,
 and everything below measures that path.
 
 Everything below the next section was run on **Gazebo Fortress**, ROS 2 Humble, 1 ms
@@ -197,13 +197,13 @@ correction loop closed over ROS topics than Fortress's did.
 
 ## Trying to tune the coupling loop itself out of ringing
 
-`rocker_coupling_node` gained two more parameters after the above, both aimed at the
+The suspension hold gained two more parameters after the above, both aimed at the
 loop itself rather than at wheel contact: `max_torque_rate`, a ceiling in N m per second
 on how fast the published torque may change regardless of its size, and
 `velocity_filter_tau`, a one-pole low-pass on the velocity feeding the D term. Both
 default to off (an effectively unlimited rate, and a zero time constant), so shipped
 behaviour does not change unless they are tuned. Full mechanism and code in
-`rover_gazebo/rocker_coupling_node.py`.
+the Python node of that time (now `include/rover_gazebo/rocker_coupler.hpp`).
 
 One thing has to be said before the numbers: **run-to-run variance here is large enough
 to matter.** Two back-to-back measurements of the identical as-shipped configuration, in
@@ -245,7 +245,7 @@ this one run, which given the noise caveat above may just be an unlucky draw rat
 a real reversal. Nothing tried here reached both a materially quieter ride and a residual
 still near one to two degrees at once.
 
-No change was kept from any of this: `rover_control.yaml` ships with both new parameters
+No change was kept from any of this: `controllers.yaml` (earlier `rover_control.yaml`) ships with both new parameters
 at their off defaults, exactly as before this investigation. Whether to accept a looser
 residual for a quieter ride, and by how much, was left as an open decision rather than
 picked here.
@@ -381,8 +381,9 @@ course.
 
 ## Where the torque coupling falls down
 
-It closes a stiff constraint loop over ROS topics at 500 Hz instead of inside the
-physics step. Two consequences, both measured.
+As measured, with the Python node of that time, it closed a stiff constraint loop over ROS
+topics at 500 Hz instead of inside the physics step. The C++ `RockerHoldController` now runs in
+the simulator's loop. Two consequences were measured then.
 
 **It cannot hold the constraint exactly.** A residual of one to two and a half degrees
 survives while driving. Raising the stiffness does not fix it and past about 20000 N m

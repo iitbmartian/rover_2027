@@ -10,7 +10,6 @@ publishes:
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "odom -> base_footprint, only when gt_odom_tf.py runs"}
   - {topic: steer_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "joint torques, N m"}
   - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "joint torques, N m"}
-  - {topic: rocker_coupling_controller/commands, type: std_msgs/msg/Float64MultiArray, note: "rocker torques, N m"}
 bridged_from_gazebo:
   - {topic: clock, type: rosgraph_msgs/msg/Clock}
   - {topic: odom, type: nav_msgs/msg/Odometry, note: ground truth}

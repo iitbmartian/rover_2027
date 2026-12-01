@@ -1,6 +1,6 @@
 # Values sim.launch.py puts into the robot model (not node parameters).
 #
-# The suspension is held over topics. On a busy computer those late torques shake it, which the
-# physics counters with joint damping, applied without delay. A compromise: more damping (200)
-# stops all shaking but the steering then misses its 3 deg limit entering an arc.
-rocker_damping: 30.0           # N m s/rad added on each suspension joint
+# The suspension is held by a controller inside the simulator's loop, so its torques are not late
+# and it needs no extra damping. Extra damping here is applied by the physics, and more of it slows
+# the steering entering an arc (200 made it miss its 3 deg limit).
+rocker_damping: 0.0            # N m s/rad added on each suspension joint

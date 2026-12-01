@@ -114,9 +114,7 @@ def generate_launch_description():
         DeclareLaunchArgument("yaw", default_value="0.0"),
     ]
 
-    control_params = os.path.join(share, "config", "rover_control.yaml")
     controllers_file = os.path.join(share, "config", "controllers.yaml")
-    sim_time = {"use_sim_time": True}
     # the simulator's own settings, so that its teleop keeps to the same top speeds
     target = os.path.join(share, "config", "gazebo_mobility.yaml")
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
@@ -224,19 +222,23 @@ def generate_launch_description():
     steer_pid = spawner("steer_pid_controller")
     wheel_pid = spawner("wheel_pid_controller")
 
-    coupling_node = Node(
-        package=PKG,
-        executable="rocker_coupling_node.py",
-        name="rocker_coupling",
-        output="screen",
-        parameters=[control_params, sim_time],
-    )
-
     # The suspension records its rest pose before anything drives the wheels: motor torque on a
     # free suspension twists it, and that twisted pose would be held. It publishes only once it
-    # holds, so the first message is the signal to start the drive controllers.
+    # holds, so the first message on `holding` is the signal to start the drive controllers.
     suspension_holds = ExecuteProcess(
-        cmd=["ros2", "topic", "echo", "--once", "rocker_coupling_controller/commands"],
+        cmd=[
+            "ros2",
+            "topic",
+            "echo",
+            "--once",
+            "--qos-durability",
+            "transient_local",
+            "--qos-reliability",
+            "reliable",
+            "/rocker_coupling_controller/holding",
+            # with the type it waits for the topic, without it the echo fails before it exists
+            "std_msgs/msg/Bool",
+        ],
         output="log",
     )
     drive_after_suspension = RegisterEventHandler(
@@ -300,7 +302,7 @@ def generate_launch_description():
         def arg(name):
             return LaunchConfiguration(name).perform(context).lower()
 
-        on_exit = [coupling_ctl, coupling_node, suspension_holds]
+        on_exit = [coupling_ctl, suspension_holds]
         remaps = remappings(LaunchConfiguration("names").perform(context))
         if arg("teleop") in ("true", "1"):
             on_exit.append(teleop(remaps))

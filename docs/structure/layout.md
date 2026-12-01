@@ -47,7 +47,7 @@ Create a package with `./rover new`. Add a folder only when it has something in 
 
 - Python only: `ament_python`. Python plus installed data folders or generated files: `ament_cmake` with
   `ament_python_install_package`. C++: `ament_cmake`.
-- One module per subject, named for what it holds (`suspension.py`), not `utils.py` or `helpers.py`.
+- One module per subject, named for what it holds (`wheel_split.py`), not `utils.py` or `helpers.py`.
 - A node file is `<what_it_does>_node.py` and its class `<WhatItDoes>Node`.
 - Everything a node reads at run time is installed and found with `get_package_share_directory`, never by a
   path into the source tree.

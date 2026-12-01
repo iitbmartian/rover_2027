@@ -1,0 +1,5 @@
+<library path="rover_gazebo_controllers">
+  <class name="rover_gazebo/RockerHoldController" type="rover_gazebo::RockerHoldController" base_class_type="controller_interface::ControllerInterface">
+    <description>Holds the rocker suspension with torques, inside the simulator's control loop.</description>
+  </class>
+</library>

@@ -120,7 +120,7 @@ model whose joint shares a name with a link, and the CAD export named them ident
 Link and frame names are unchanged.
 
 **The rocker joints already have an owner.** All four carry effort command interfaces,
-claimed by `rocker_coupling_controller` and driven by `rocker_coupling_node`. Do not
+claimed by `rocker_coupling_controller` (C++, `RockerHoldController`). Do not
 spawn a second controller against them.
 
 **The suspension has one degree of freedom, not four.** If you are reading

@@ -48,7 +48,7 @@ rover:
       drive_sign: -1.0
 
   # Suspension coupling. FLS is the single free coordinate; the rest are
-  # torque-driven followers, held by rocker_coupling_node.
+  # torque-driven followers, held by rocker_coupling_controller.
   # Positive rocker angle means that wheel moves down relative to the chassis.
   coupling:
     leader: FLS_joint
@@ -57,7 +57,7 @@ rover:
       BRS_joint: 0.577165
       FRS_joint: -1.007737
     # Raw pairwise relations, before they are chained onto the leader.
-    # rocker_coupling_node needs these, because it applies each constraint
+    # rocker_coupling_controller needs these, because it applies each constraint
     # as an equal and opposite torque pair on the two joints it ties together.
     four_bar:
       left:  {front: FLS_joint, rear: BLS_joint, ratio: -0.577165}
