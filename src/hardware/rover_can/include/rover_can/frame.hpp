@@ -1,0 +1,29 @@
+// One CAN frame and the packing of the 11 bit id. No ROS.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+namespace rover_can
+{
+
+constexpr std::size_t kMaxData = 8;
+constexpr uint16_t kMaxId = 0x7FF;
+
+struct Frame
+{
+  uint16_t id = 0;
+  uint8_t length = 0;
+  std::array<uint8_t, kMaxData> data{};
+  int64_t stamp_ns = 0;  // received frames: kernel time, ns since the epoch
+};
+
+// id = node << shift | type
+inline uint16_t make_id(uint8_t node, uint8_t type, int shift)
+{
+  return static_cast<uint16_t>(((node << shift) | (type & ((1 << shift) - 1))) & kMaxId);
+}
+inline uint8_t id_node(uint16_t id, int shift) {return static_cast<uint8_t>(id >> shift);}
+inline uint8_t id_type(uint16_t id, int shift) {return static_cast<uint8_t>(id & ((1 << shift) - 1));}
+
+}  // namespace rover_can

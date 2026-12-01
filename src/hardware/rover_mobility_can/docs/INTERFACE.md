@@ -13,6 +13,8 @@ Start `can_controller` and `mobility_can` of the electronics packages, check tha
 (not the virtual `vcan0`), then start the drive stack. Their own drive node must not run, it also publishes
 `drive_command`.
 
+Do not run `rover_can` next to `can_controller` and `mobility_can`: it would send zero PWM between their commands.
+
 | Topic | Type | Content |
 |---|---|---|
 | `drive_command` | `can_interfaces/DriveCommand` | `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 127 |

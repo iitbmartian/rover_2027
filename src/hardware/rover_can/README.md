@@ -1,5 +1,128 @@
 # rover_can
 
-CAN bus node that frames and forwards CAN messages, and the CAN arbitration ids shared by every package that talks on the bus.
+CAN bus driver for a Raspberry Pi 5 with an MCP2515, over SocketCAN. Frames from each board are published as
+they arrive, frames to send are checked and queued, and a command that stops gets its safe frame.
+It does not decode data bytes: that is for whoever reads or writes the topics.
+**Nothing here has been run on the hardware.**
 
-Not implemented yet.
+## Setup
+
+Once, on the Pi, in `/boot/firmware/config.txt`, then reboot:
+
+```
+dtparam=spi=on
+dtoverlay=mcp2515-can0,oscillator=<crystal Hz>,interrupt=<GPIO>
+```
+
+Read both values off the board and its wiring, do not copy them from elsewhere: `oscillator` is the frequency
+printed on the crystal next to the MCP2515 (a wrong one gives a wrong bit rate), `interrupt` the GPIO wired to
+INT. `/boot/firmware/overlays/README` lists the options. Check with `dmesg | grep mcp251x`.
+
+After every boot, and again after the interface was taken down:
+
+```bash
+sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh --dry-run   # shows the commands
+sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh
+```
+
+It reads `channel`, `bitrate`, `restart_ms`, `txqueuelen` and `irq_priority` from `config/can_bus.yaml`
+(`--params FILE` and `--channel NAME` override). For a virtual bus: `setup_can.sh --channel vcan0`.
+
+For `rx_priority` and `tx_priority` the user running the node needs a real-time priority limit (`rtprio` in
+`/etc/security/limits.d/`), otherwise it warns and runs at normal priority. A socket buffer of `rx_buffer`
+bytes needs `CAP_NET_ADMIN` or a `net.core.rmem_max` that large, otherwise it is smaller.
+
+## Run
+
+```bash
+./rover build rover_can
+ros2 launch rover_can can.launch.py                     # in a component container
+ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
+./rover test rover_can                                  # the Python tests only
+./rover test -- --packages-select rover_tests --ctest-args -R rover_can     # C++ and Python tests
+```
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `params` | `config/can_bus.yaml` | parameter file |
+| `channel` | from the file | CAN interface |
+| `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
+| `respawn` | `true` | restart a process that died |
+
+A component that decodes frames is added to the list in `can.launch.py`, with `use_intra_process_comms`, so it is
+loaded again after a respawn. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
+
+**Do not run it next to the electronics `can_controller` and `mobility_can` nodes** (the chain in
+`rover_mobility_can/docs/INTERFACE.md`): it would send zero PWM between their commands.
+
+`can_bus` is a lifecycle node. With `autostart` it configures and activates itself. A bad parameter, also one of
+the wrong type (`1` where `1.0` is meant), is logged by name and the node stays unconfigured. A missing or down interface is not an error: the node is active, reports
+disconnected and keeps trying.
+
+Safe frames are sent at start, when a command is silent for `command_timeout`, after the bus was reopened, and
+before the bus closes on deactivate, shutdown, SIGINT and SIGTERM. A killed or crashed process, or a Pi that
+loses power, sends nothing: **the boards need their own timeout.**
+
+## Stops and a lost bus
+
+A stop goes first and drops what still waits for the same board, so an earlier "enable" never follows it. A stop is
+retried until sent. One-off events are refused while the bus is lost and are not replayed afterwards. After a
+reconnect the safe frames are sent before new commands.
+
+## Interfaces
+
+Names are relative, types and the list of boards are in `contract.yaml`.
+
+| Topic | Type | Meaning |
+|---|---|---|
+| `can/rx/<device>` | `rover_msgs/CanFrame` | frames of one board, stamped with the time the kernel got them. Reliable, depth `rx_depth` |
+| `can/tx` | `rover_msgs/CanFrame` | frames to send. Reliable, depth `tx_depth` |
+| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, counters of lost and refused frames |
+
+Frames of boards that are not listed are ignored. A frame on `can/tx` is refused, with a warning, when its board
+is unknown, its type is not in the board's class or its length differs.
+
+Diagnostics are ERROR when disconnected, bus off or when configure or activate failed (the message says why),
+WARN when not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent. `adapter_lost` counts what the interface lost before the socket, since it was
+brought up.
+
+## Adding or changing a message
+
+The code knows no message, class or board: edit `config/can_bus.yaml` and restart the node. Nothing is rebuilt
+when the package was built with `./rover build` (the file is linked, not copied).
+
+A new message goes under its class, and its name into that class's `tx`:
+
+```yaml
+class:
+  wheel:
+    tx: [drive_pwm, steer_pwm, heartbeat, set_limit]
+    set_limit: {type: 9, kind: event, length: 4}
+```
+
+| Key | Meaning |
+|---|---|
+| `type` | message type, unique in the class, below `1 << id_shift` |
+| `kind` | `command`: only the newest waiting one is sent. `event`: all, in order. `stop`: goes first |
+| `length` | data bytes, 0 to 8. Other lengths are refused |
+| `safe` | optional, `command` or `stop` only: `length` bytes sent on silence and exit |
+| `at_start` | default `true`. `false`: the safe frame is sent only after the message was used |
+| `cancels` | optional list of messages of the same class: sending this one stops their safe frames on that board, e.g. `cancels: [input_vel]` |
+
+A message left out of `tx` is ignored without an error. A frame of length 0 cannot be a safe frame.
+A new class goes into `classes` with its `tx`. A new board goes into `devices` with `device.<name>.node_id` and
+`.class`, and its `can/rx/<name>` topic into `contract.yaml`. What the data bytes mean is only in the code that
+reads `can/rx/<device>` or writes `can/tx`, so change that too. Received frames of a listed board are published
+whatever their type and need no entry.
+
+## Parameters
+
+All are in `config/can_bus.yaml` with their meaning and units. They are read at start only.
+
+## Not tested on hardware
+
+- the MCP2515 itself: bit rate, bus-off and restart, how many frames it loses under load
+- `setup_can.sh` on the Pi, in particular finding the interrupt thread (check with `ps -eo pid,cls,rtprio,comm | grep irq/`).
+  Only that thread's priority is raised, not the driver's transmit work or the SPI controller's threads
+- the priority values and the buffer sizes
+- `id_shift` (5 or 6) against the boards' firmware

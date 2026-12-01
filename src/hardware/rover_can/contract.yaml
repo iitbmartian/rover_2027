@@ -1,0 +1,14 @@
+package: rover_can
+status: active
+subscribes:
+  - {topic: can/tx, type: rover_msgs/msg/CanFrame, note: "frames to send, checked against the class of the board"}
+publishes:
+  - {topic: can/rx/fr, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
+  - {topic: can/rx/fl, type: rover_msgs/msg/CanFrame}
+  - {topic: can/rx/br, type: rover_msgs/msg/CanFrame}
+  - {topic: can/rx/bl, type: rover_msgs/msg/CanFrame}
+  - {topic: can/rx/wrist, type: rover_msgs/msg/CanFrame}
+  - {topic: can/rx/shoulder, type: rover_msgs/msg/CanFrame}
+  - {topic: can/rx/elbow, type: rover_msgs/msg/CanFrame}
+  - {topic: can/rx/base, type: rover_msgs/msg/CanFrame}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}

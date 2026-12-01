@@ -1,0 +1,46 @@
+// The CAN bus behind a small interface, so a fake can stand in. No ROS.
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "rover_can/frame.hpp"
+
+namespace rover_can
+{
+
+enum class SendResult {kSent, kBusy, kLost};  // busy: retry soon. lost: reopen the bus
+
+class Bus
+{
+public:
+  virtual ~Bus() = default;
+
+  // Waits up to timeout_ms, then appends what is already waiting, at most max frames, without waiting
+  // for more. False when the bus is lost and has to be reopened.
+  virtual bool receive(std::vector<Frame> & out, std::size_t max, int timeout_ms) = 0;
+
+  virtual SendResult send(const Frame & frame) = 0;
+
+  virtual uint64_t dropped() const = 0;       // frames the kernel dropped, socket buffer full
+  virtual uint64_t error_frames() const = 0;  // CAN error frames seen
+  virtual bool bus_off() const = 0;
+};
+
+struct SocketOptions
+{
+  std::string channel;       // can0, vcan0
+  int rx_buffer = 4194304;   // bytes
+  std::vector<uint16_t> node_ids;  // only frames of these boards, empty: all
+  int id_shift = 5;
+};
+
+// nullptr when the interface cannot be opened, why says what failed.
+std::unique_ptr<Bus> open_socket_can(const SocketOptions & options, std::string & why);
+
+// Frames the adapter or its driver lost before the socket (rx_over_errors + rx_dropped +
+// rx_fifo_errors of /sys/class/net/<channel>/statistics). Zero if not readable.
+uint64_t adapter_lost(const std::string & channel);
+
+}  // namespace rover_can
