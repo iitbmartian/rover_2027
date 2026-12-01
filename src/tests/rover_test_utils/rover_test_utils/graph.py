@@ -68,7 +68,13 @@ def _check_once(node, contract, node_names):
             topic = _absolute(entry["topic"])
             infos = _endpoints(node, topic, side, node_names)
             if not infos:
-                problems.append(f"{topic}: contract says it is {side[:-1]}ed, nothing does")
+                seen = [
+                    (i.node_namespace, i.node_name) for i in _endpoints(node, topic, side, None)
+                ]
+                problems.append(
+                    f"{topic}: contract says it is {side[:-1]}ed, nothing does "
+                    f"(nodes under test {node_names}, seen on the topic {seen})"
+                )
                 continue
             if not any(i.topic_type == entry["type"] for i in infos):
                 found = sorted({i.topic_type for i in infos})
