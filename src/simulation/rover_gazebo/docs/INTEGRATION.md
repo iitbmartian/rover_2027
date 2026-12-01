@@ -5,13 +5,16 @@
 | Topic | Type | Direction | Where it comes from |
 |---|---|---|---|
 | `/cmd_vel` | `geometry_msgs/TwistStamped` | in | you, teleop, or a nav stack |
-| `/rover/steer_mode` | `std_msgs/String` | in | `ackermann`, `crab`, `spot`, `explicit` or `explicit_pid` |
+| `/mobility/steer_mode` | `std_msgs/String` | in | `ackermann`, `crab`, `spot` or `explicit` |
 | `/joint_states` | `sensor_msgs/JointState` | out | `joint_state_broadcaster` |
 | `/odom` | `nav_msgs/Odometry` | out | Gazebo, bridged. Ground truth |
 | `/tf`, `/tf_static` | | out | `robot_state_publisher` |
-| `/steer_controller/commands` | `std_msgs/Float64MultiArray` | in | four steering angles, radians |
-| `/wheel_controller/commands` | `std_msgs/Float64MultiArray` | in | four wheel speeds, rad/s |
-| `/rover/steer_aim` | `std_msgs/Float64` | out | explicit mode's shared wheel angle, radians |
+| `/steer_pid_controller/commands` | `std_msgs/Float64MultiArray` | in | four steering torques, N m |
+| `/wheel_pid_controller/commands` | `std_msgs/Float64MultiArray` | in | four wheel torques, N m |
+| `/mobility/steer_aim` | `std_msgs/Float64` | out | explicit mode's shared wheel angle, radians |
+
+The drive stack (`rover_mobility`, see its README) turns `cmd_vel` into the torques through the
+`gazebo_adapter` node.
 
 Onboard sensors, all bridged from Gazebo:
 
@@ -46,7 +49,7 @@ wall time, so the stamp cannot be compared against one clock. Stamp it anyway, w
 | `ackermann` | forward speed | ignored | yaw rate, capped by the tightest turn radius |
 | `crab` | forward speed | sideways speed | ignored |
 | `spot` | ignored | ignored | spin rate |
-| `explicit`, `explicit_pid` | wheel speed, all four | ignored | steering sweep rate |
+| `explicit` | wheel speed, all four | ignored | steering sweep rate |
 
 Ackermann is the mode a nav stack wants: it is ordinary differential-drive
 `TwistStamped`/`.twist` semantics, with the yaw rate limited so the turn stays inside
@@ -55,37 +58,34 @@ a planner might want them, not because anything needs them by default.
 
 Explicit is not a body-velocity mode at all, so read its row carefully. `twist.angular.z`
 is still rad/s, but it is the rate the steering sweeps at rather than the rate the body
-yaws at, and `rover_kinematics_node` integrates it into one angle shared by all four
+yaws at, and `swerve_kinematics` integrates it into one angle shared by all four
 wheels. `twist.linear.x` is then handed to every wheel as its own speed, scaled only by
-that wheel's `drive_sign`. Nothing solves for where the rover will go.
+that wheel's `drive_sign` in the adapter. Nothing solves for where the rover will go.
 
 Two things follow from that. The aim persists: stop publishing and the 0.5 s `command_timeout` zeroes the rate, so
 the drive coasts down while the wheels stay pointed where you left them. And because the node owns the angle
-rather than the publisher, it echoes it on `/rover/steer_aim`, which is how you close the loop if you want to
+rather than the publisher, it echoes it on `/mobility/steer_aim`, which is how you close the loop if you want to
 command an absolute angle rather than a rate. Switching into explicit mode sweeps the wheels back to straight
-ahead first, so you always start from a known pose. `explicit_pid` moves the same way, with the joints driven by
-torque from `control_node` instead of by the position and velocity controllers.
+ahead first, so you always start from a known pose.
 
 One consequence follows you wherever the aim comes from, hand-driven or published by your own code: hold a large aim while driving and the chassis creeps and yaws on its own, worse the closer the aim sits to 90 degrees. This is not the steering joint running out of travel; at 90 degrees it still has ten degrees of margin before its hard stop. It is the suspension coupling's own residual, which exists at every aim and every mode, finding nothing to resist it once the wheels stop pointing along the chassis rather than across it. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the numbers, measured under crab mode, which reaches the same wheel geometry. Nothing here saturates, so a tighter aim clamp trades away range for less exposure to this, it does not remove a limit fight that was never happening.
 
-To bypass the kinematics entirely, stop `rover_kinematics_node` and publish the two
-`Float64MultiArray` command topics yourself. Joint order is front-left, front-right,
-back-left, back-right in both. Signs are in `rover_description/config/rover_kinematics.yaml`; one of the
-four wheel joints turns the opposite way to the others because its drive axis is
-inverted in the CAD, so do not assume they are uniform.
+To bypass the drive stack, start the simulator with `drive_stack:=false` and publish the two
+torque topics yourself. Joint order is front-left, front-right, back-left, back-right in both.
+Signs are in `rover_description/config/rover_kinematics.yaml`; one of the four wheel joints turns the
+opposite way to the others because its drive axis is inverted in the CAD, so do not assume they are
+uniform.
 
 ## Swapping the controllers
 
-`config/controllers.yaml` is an ordinary ros2_control configuration. The steering
-controller is a position group controller and the wheel controller a velocity group
-controller, both plain forward controllers with no feedback of their own, since the
-feedback lives in the simulator's hardware interface.
+`config/controllers.yaml` is an ordinary ros2_control configuration. The steering and wheel
+controllers are effort group controllers, plain forward controllers with no feedback of their own:
+the loops are closed by the drive stack.
 
-If you would rather drive the joints from a trajectory controller, or add a
-diff-drive-style controller, replace the entries in that file and spawn yours instead.
-The hardware interface exports `position`, `velocity` and `effort` state on all eight
-driven joints, `position` command on the four steering joints and `velocity` command on
-the four wheels, so most controllers will find what they need.
+If you would rather drive the joints another way, replace the entries in that file and spawn yours
+instead. The hardware interface exports `position`, `velocity` and `effort` state on all eight driven
+joints, `position` and `effort` command on the four steering joints and `velocity` and `effort`
+command on the four wheels.
 
 ## Frames
 

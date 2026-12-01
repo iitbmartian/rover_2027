@@ -9,7 +9,13 @@ from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 
 from rover_ekf.stations import WHEELS, load_wheels
-from rover_ekf.wheel_velocity import WheelVelocity, twist_covariance
+from rover_ekf.wheel_velocity import (
+    NOISE_MODE_MAX_SPEED,
+    VELOCITY_VARIANCE_FLOOR,
+    VZ_VARIANCE,
+    WheelVelocity,
+    twist_covariance,
+)
 
 NOISE = ("noise_mean", "noise_stddev", "steer_noise_stddev")
 
@@ -25,19 +31,27 @@ class SteerWheelRelayNode(Node):
         self.declare_parameter("noise_stddev", 0.0)  # rad/s, added to the drive rate
         self.declare_parameter("steer_noise_stddev", 0.0)  # rad, added to the steering angle
         self.declare_parameter("child_frame_id", "base_footprint")
+        self.declare_parameter("odom_frame", "odom")
+        self.declare_parameter("velocity_variance_floor", VELOCITY_VARIANCE_FLOOR)  # (m/s)^2
+        self.declare_parameter("vz_variance", VZ_VARIANCE)  # (m/s)^2
+        self.declare_parameter("noise_mode_max_speed", NOISE_MODE_MAX_SPEED)  # m/s
+        own = ["velocity_variance_floor", "vz_variance", "noise_mode_max_speed"]
 
         guard_parameters(
             self,
-            [*NOISE, "wheel_radius"],
+            [*NOISE, "wheel_radius", *own],
             signed=("noise_mean",),
             positive=("wheel_radius",),
-            fixed=("wheel", "kinematics_file"),
+            fixed=("wheel", "kinematics_file", *own),
         )
         self.wheel = self.get_parameter("wheel").value
         if self.wheel not in WHEELS:
             raise ValueError(f"parameter wheel must be one of {list(WHEELS)}, got {self.wheel!r}")
 
-        self.model = WheelVelocity()
+        self.model = WheelVelocity(
+            variance_floor=self.get_parameter("velocity_variance_floor").value,
+            max_speed=self.get_parameter("noise_mode_max_speed").value,
+        )
         self.pub = self.create_publisher(Odometry, f"{self.wheel}/odom_relayed", 10)
         self.create_subscription(JointState, f"{self.wheel}/steer_encoder", self.on_encoder, 10)
         self.create_subscription(WheelNoiseMode, f"{self.wheel}/noise_mode", self.on_noise_mode, 10)
@@ -62,11 +76,11 @@ class SteerWheelRelayNode(Node):
         )
         out = Odometry()
         out.header.stamp = msg.header.stamp
-        out.header.frame_id = "odom"
+        out.header.frame_id = self.get_parameter("odom_frame").value
         out.child_frame_id = self.get_parameter("child_frame_id").value
         out.twist.twist.linear.x = vx
         out.twist.twist.linear.y = vy
-        out.twist.covariance = twist_covariance(variance)
+        out.twist.covariance = twist_covariance(variance, self.get_parameter("vz_variance").value)
         self.pub.publish(out)
 
 

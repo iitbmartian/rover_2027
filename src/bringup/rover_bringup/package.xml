@@ -8,6 +8,7 @@
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <exec_depend>rover_description</exec_depend>
+  <exec_depend>rover_drive_io</exec_depend>
   <exec_depend>rover_gazebo</exec_depend>
   <exec_depend>rover_ekf</exec_depend>
   <exec_depend>rover_slam</exec_depend>
@@ -20,6 +21,7 @@
   <exec_depend>rover_mobility</exec_depend>
   <exec_depend>rover_mobility_can</exec_depend>
   <exec_depend>joy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

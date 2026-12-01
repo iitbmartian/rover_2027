@@ -4,6 +4,7 @@ import math
 
 import pytest
 from rover_kinematics.geometry import default_path, load_geometry
+from rover_kinematics.ramps import angle_step, ramp
 from rover_kinematics.swerve import SwerveLimits, SwerveSolver, body_twist_from_wheels
 
 pytestmark = pytest.mark.unit
@@ -134,3 +135,17 @@ def test_the_wheel_fit_returns_the_commanded_motion():
     vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
     assert (vx, vy) == pytest.approx((0.6, 0.0), abs=1e-3)
     assert omega == pytest.approx(0.4, abs=1e-2)
+
+
+def test_each_station_names_its_two_joints():
+    joints = [(s.steer_joint, s.drive_joint) for s in GEO.stations]
+    assert joints == [(f"{w}E_joint", f"{w}D_joint") for w in ("FL", "FR", "BL", "BR")]
+
+
+def test_ramp_and_angle_step():
+    assert ramp(0.0, 1.0, 0.25) == 0.25
+    assert ramp(0.0, -1.0, 0.25) == -0.25
+    # the short way round, and not wrapped back
+    assert angle_step(math.radians(179), math.radians(-179), math.radians(1)) == pytest.approx(
+        math.pi
+    )

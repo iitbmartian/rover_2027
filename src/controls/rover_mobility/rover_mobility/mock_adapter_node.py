@@ -48,7 +48,7 @@ class MockAdapterNode(AdapterNode):
         return value + random.gauss(0.0, std) if std else value
 
     def step(self):
-        u = self.current_effort()
+        u = {j: self.duty(j, v) for j, v in self.current_effort().items()}
         self.applied = dict(u)
         h = self.dt / self.substeps
         for joint, plant in self.plants.items():

@@ -1,5 +1,9 @@
 # What was measured, and what was not
 
+The measurements below were made with the simulator's earlier drive programs, which had an `explicit_pid` mode
+and ideal position controllers. The simulator now uses the drive stack, where `explicit` is the PID driven mode
+and the former `explicit_pid` manoeuvres run in `explicit`.
+
 > History of measurements. Some sections describe `suspension:=mimic` and the layout before this package was
 > split, both gone now.
 

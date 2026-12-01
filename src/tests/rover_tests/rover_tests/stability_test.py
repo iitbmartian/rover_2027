@@ -6,16 +6,14 @@ world for you) and pick a suite:
     ros2 run rover_tests stability_test.py --suite flat       # worlds/flat.sdf
     ros2 run rover_tests stability_test.py --suite obstacle   # worlds/ledge.sdf, bars.sdf
 
-Each scenario selects a mode, (for explicit/explicit_pid) sweeps the aim, then holds
-and/or drives, recording /joint_states (1 kHz), /odom, /imu/data and whichever joint
-targets the mode publishes. Every scenario is then checked for:
+Each scenario selects a mode, (for explicit) sweeps the aim, then holds and/or drives, recording
+/joint_states (1 kHz), /odom, /imu/data and the drive stack's setpoints.
 
     shake      chassis vibration from the IMU: vertical-accel std and roll/pitch-rate
                RMS. The Harmonic rocker-coupling oscillation shows up here as ~27 m/s^2
                and ~0.85 rad/s; a calm rover is ~0.02 and ~0.0002.
     tracking   every steering joint within tolerance of its target and every wheel at
-               its commanded speed -- in *every* mode, so joints left limp by a
-               controller hand-off (docs/rover_gazebo_verification.md) fail here.
+               its commanded speed, in every mode.
     motion     the body did what the mode promises: speed, yaw rate, crab heading,
                spot spin, explicit track angle, a hold that stays put.
     suspension the rocker constraints stay closed (settled residual).
@@ -36,9 +34,18 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
+from rover_drive_io.topics import (
+    DRIVE_JOINTS,
+    SETPOINTS,
+    STEER_AIM,
+    STEER_JOINTS,
+    STEER_MODE,
+    joint_state_to_dicts,
+)
+from rover_kinematics.geometry import default_path, load_geometry
 from rover_ros_utils.qos import LATCHED
 from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Float64, Float64MultiArray, String
+from std_msgs.msg import Float64, String
 
 STEER = ("FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint")
 WHEEL = ("FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint")
@@ -132,33 +139,25 @@ SUITES = {
         S("spot_ccw", "spot", wz=0.5, kind="spot", limits=CRAB_SPOT),
         S("explicit_0", "explicit", vx=0.5, aim=0.0, hold=3.0, kind="explicit"),
         S("explicit_45", "explicit", vx=0.5, aim=45.0, hold=3.0, kind="explicit"),
-        S("explicit_pid_0", "explicit_pid", vx=0.5, aim=0.0, hold=4.0, kind="explicit"),
-        S("explicit_pid_45", "explicit_pid", vx=0.5, aim=45.0, hold=4.0, kind="explicit"),
-        S("explicit_pid_90", "explicit_pid", vx=0.4, aim=90.0, hold=4.0, kind="explicit"),
-        S(
-            "explicit_pid_-30_reverse",
-            "explicit_pid",
-            vx=-0.4,
-            aim=-30.0,
-            hold=4.0,
-            kind="explicit",
-        ),
-        S("explicit_pid_long_hold_30", "explicit_pid", aim=30.0, hold=15.0, drive=0.0, kind="hold"),
-        # Hand-offs back out of explicit_pid: every joint must respond to the ideal
-        # controllers again (the limp-joint failure mode, docs/rover_gazebo_verification.md).
-        S("after_pid_explicit_20", "explicit", vx=0.5, aim=20.0, hold=3.0, kind="explicit"),
-        S("after_pid_explicit_pid_0", "explicit_pid", vx=0.5, aim=0.0, hold=3.0, kind="explicit"),
-        S("after_pid_ackermann_forward", "ackermann", vx=0.5, kind="straight"),
-        S("after_pid_spot_cw", "spot", wz=-0.5, kind="spot", limits=CRAB_SPOT),
+        S("explicit_again_0", "explicit", vx=0.5, aim=0.0, hold=4.0, kind="explicit"),
+        S("explicit_again_45", "explicit", vx=0.5, aim=45.0, hold=4.0, kind="explicit"),
+        S("explicit_90", "explicit", vx=0.4, aim=90.0, hold=4.0, kind="explicit"),
+        S("explicit_-30_reverse", "explicit", vx=-0.4, aim=-30.0, hold=4.0, kind="explicit"),
+        S("explicit_long_hold_30", "explicit", aim=30.0, hold=15.0, drive=0.0, kind="hold"),
+        # after the long hold, everything must still respond
+        S("later_explicit_20", "explicit", vx=0.5, aim=20.0, hold=3.0, kind="explicit"),
+        S("later_explicit_0", "explicit", vx=0.5, aim=0.0, hold=3.0, kind="explicit"),
+        S("later_ackermann_forward", "ackermann", vx=0.5, kind="straight"),
+        S("later_spot_cw", "spot", wz=-0.5, kind="spot", limits=CRAB_SPOT),
     ],
     # Obstacles sit 1.6-2.75 m ahead of the spawn point in ledge.sdf/bars.sdf: drive
-    # forward over them in ackermann, then back over them in explicit_pid.
+    # forward over them in ackermann, then back over them in explicit.
     "obstacle": [
         S("settle", "ackermann", drive=0.0, hold=4.0, kind="hold"),
         S("ackermann_over", "ackermann", vx=0.4, drive=10.0, kind="obstacle"),
         S(
-            "explicit_pid_back_over",
-            "explicit_pid",
+            "explicit_back_over",
+            "explicit",
             vx=-0.4,
             aim=0.0,
             hold=3.0,
@@ -167,6 +166,17 @@ SUITES = {
         ),
     ],
 }
+
+
+def joint_targets(msg, stations):
+    """Setpoints of the drive stack as joint targets: (steering angles, wheel speeds) in the
+    order FL, FR, BL, BR with each joint's sign. None if a wheel is missing."""
+    pos, vel, _ = joint_state_to_dicts(msg)
+    if not all(j in pos for j in STEER_JOINTS) or not all(j in vel for j in DRIVE_JOINTS):
+        return None
+    steer = [st.steer_sign * pos[j] for st, j in zip(stations, STEER_JOINTS, strict=True)]
+    wheel = [st.drive_sign * vel[j] for st, j in zip(stations, DRIVE_JOINTS, strict=True)]
+    return steer, wheel
 
 
 def rms(x):
@@ -314,35 +324,30 @@ class Tester(Node):
         self.idx = None
         self.js, self.odom, self.imu, self.steer_t, self.wheel_t = [], [], [], [], []
         self.aim = None
+        self.driving = False  # the drive stack has published setpoints
+        self.stations = load_geometry(default_path()).stations
         deep = QoSProfile(depth=500)
         self.create_subscription(Clock, "clock", self.on_clock, deep)
         self.create_subscription(JointState, "joint_states", self.on_js, deep)
         self.create_subscription(Odometry, "odom", self.on_odom, deep)
         self.create_subscription(Imu, "imu/data", self.on_imu, qos_profile_sensor_data)
-        self.create_subscription(
-            Float64, "rover/steer_aim", lambda m: setattr(self, "aim", m.data), 10
-        )
-        # Whichever pair the active mode publishes: the ideal group controllers'
-        # commands, or the targets explicit_pid hands to control_node.py.
-        for topic, store in (
-            ("steer_controller/commands", self.steer_t),
-            ("explicit_pid_control/steer_target", self.steer_t),
-            ("wheel_controller/commands", self.wheel_t),
-            ("explicit_pid_control/wheel_target", self.wheel_t),
-        ):
-            self.create_subscription(
-                Float64MultiArray, topic, lambda m, s=store: self.on_target(m, s), deep
-            )
+        self.create_subscription(Float64, STEER_AIM, lambda m: setattr(self, "aim", m.data), 10)
+        self.create_subscription(JointState, SETPOINTS, self.on_setpoints, deep)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode_pub = self.create_publisher(String, "rover/steer_mode", LATCHED)
+        self.mode_pub = self.create_publisher(String, STEER_MODE, LATCHED)
 
     # -- recording ------------------------------------------------------------
     def on_clock(self, m):
         self.sim = m.clock.sec + m.clock.nanosec * 1e-9
 
-    def on_target(self, m, store):
-        if self.recording and len(m.data) == 4:
-            store.append((self.sim, *m.data))
+    def on_setpoints(self, m):
+        targets = joint_targets(m, self.stations)
+        if targets is None:
+            return
+        self.driving = True
+        if self.recording:
+            self.steer_t.append((self.sim, *targets[0]))
+            self.wheel_t.append((self.sim, *targets[1]))
 
     def on_js(self, m):
         if self.idx is None:
@@ -370,7 +375,7 @@ class Tester(Node):
             self.imu.append((t, w.x, w.y, w.z, a.x, a.y, a.z))
 
     def send(self, twist):
-        """Publish on cmd_vel stamped, the type rover_kinematics and Nav2 both use."""
+        """Publish on cmd_vel stamped, the type the drive stack and Nav2 use."""
         msg = TwistStamped()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = "base_footprint"
@@ -388,7 +393,7 @@ class Tester(Node):
         end = time.time() + timeout
         while time.time() < end and rclpy.ok():
             rclpy.spin_once(self, timeout_sec=0.05)
-            if self.idx is not None and self.sim > 0.0:
+            if self.idx is not None and self.sim > 0.0 and self.driving:
                 return True
         return False
 
@@ -396,12 +401,12 @@ class Tester(Node):
     def run(self, sc, limits):
         self.send(Twist())
         self.mode_pub.publish(String(data=sc["mode"]))
-        explicit = sc["mode"] in ("explicit", "explicit_pid")
+        explicit = sc["mode"] == "explicit"
         self.spin_for(3.0 if explicit else 2.5, Twist() if not explicit else None)
 
         if sc["aim"] is not None:
             if self.aim is None:
-                return {"error": "no rover/steer_aim from rover_kinematics"}
+                return {"error": "no mobility/steer_aim from swerve_kinematics"}
             target, end, tw = math.radians(sc["aim"]), time.time() + 30.0, Twist()
             while abs(target - self.aim) > 0.005 and time.time() < end:
                 tw.angular.z = math.copysign(0.5, target - self.aim)
@@ -506,7 +511,7 @@ def main():
     rclpy.init()
     node = Tester()
     if not node.wait_ready():
-        print(json.dumps({"error": "no /clock or /joint_states; is the sim running?"}))
+        print(json.dumps({"error": "no clock, joint states or setpoints; is the sim running?"}))
         return 2
     node.spin_for(3.0)  # let the suspension bed in and the coupling capture rest
 

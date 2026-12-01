@@ -1,0 +1,10 @@
+# Limits of the rover, shared by every node that commands motion, on every target.
+# The one home of these numbers. A target's settings file may only lower a limit (for
+# min_turn_radius: only raise it); mobility.launch.py refuses anything else.
+/**:
+  ros__parameters:
+    max_speed: 1.0              # m/s
+    max_yaw_rate: 1.0           # rad/s, ackermann and crab
+    max_spin_rate: 0.7854       # rad/s, spot
+    min_turn_radius: 0.8        # m, ackermann
+    steer_limit: 1.5708         # rad, how far the steering joints may turn

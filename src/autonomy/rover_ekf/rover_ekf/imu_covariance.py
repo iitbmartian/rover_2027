@@ -11,6 +11,6 @@ LINEAR_ACCELERATION = diagonal(0.01, 0.01, 0.01)
 NO_ORIENTATION = -1.0  # sensor_msgs/Imu: first covariance element of an IMU without orientation
 
 
-def orientation_covariance(received):
+def orientation_covariance(received, replacement=ORIENTATION):
     """The replacement, unless the IMU says it has no orientation, which has to stay said."""
-    return list(received) if received[0] == NO_ORIENTATION else list(ORIENTATION)
+    return list(received) if received[0] == NO_ORIENTATION else list(replacement)

@@ -8,6 +8,10 @@ A joint is mapped by the parameters joints.<joint>.*:
     topic     the topic that carries it, default feedback_topic
     sign, scale, offset    value = sign * scale * raw + offset (offset: steering only)
     cmd_sign  sign of the actuator, default sign
+    deadband  as the parameter deadband, for this joint only
+
+Every adapter takes the same effort, -1 to 1, and rescales it for its own actuators with deadband
+and max_duty from its settings file, so one controller works on every target.
     field     the JointState field with the main value
 """
 
@@ -20,7 +24,7 @@ from sensor_msgs.msg import JointState
 
 from rover_drive_io.ages import fresh
 from rover_drive_io.feedback import make_wheel_feedback
-from rover_drive_io.motor import clamp
+from rover_drive_io.motor import clamp, shape_duty
 from rover_drive_io.params import OVERRIDABLE, group, param
 from rover_drive_io.topics import (
     EFFORT_CMD,
@@ -61,6 +65,8 @@ class AdapterNode(Node):
     """
 
     SOURCE = WheelFeedback.SOURCE_UNKNOWN
+    DEADBAND = 0.0  # effort needed to overcome static friction
+    MAX_DUTY = 1.0  # largest duty the actuator may get
 
     def __init__(
         self,
@@ -83,12 +89,28 @@ class AdapterNode(Node):
             fixed=("update_rate", "effort_timeout", "source_timeout"),
         )
         default_topic = param(self, "feedback_topic", feedback_topic)
+        self.max_duty = float(param(self, "max_duty", self.MAX_DUTY))
+        base_deadband = float(param(self, "deadband", self.DEADBAND))
+        guard_parameters(
+            self,
+            ["max_duty", "deadband"],
+            positive=("max_duty",),
+            fixed=("max_duty", "deadband"),
+        )
+        if self.max_duty > 1.0:
+            raise ValueError(f"parameter max_duty must not be above 1, got {self.max_duty}")
+        self.deadband = {}
         self.maps = {}
         for joint in JOINTS:
             settings = {"name": joint, "topic": default_topic}
             settings.update((joint_defaults or {}).get(joint, {}))
             settings.update(group(self, f"joints.{joint}"))
-            settings.pop("deadband", None)  # used by the real adapter only
+            value = float(settings.pop("deadband", base_deadband))
+            if not 0.0 <= value < 1.0:
+                raise ValueError(
+                    f"parameter joints.{joint}.deadband must be in [0, 1), got {value}"
+                )
+            self.deadband[joint] = value
             for key in ("sign", "scale", "offset", "cmd_sign"):
                 if key in settings and not math.isfinite(float(settings[key])):
                     raise ValueError(f"parameter joints.{joint}.{key} must be a finite number")
@@ -121,6 +143,10 @@ class AdapterNode(Node):
         if not fresh(self.get_clock().now(), self.u_time, self.effort_timeout):
             return dict.fromkeys(JOINTS, 0.0)
         return dict(self.u)
+
+    def duty(self, joint, u):
+        """The effort rescaled for this target's actuator, still in the sense of the joint."""
+        return shape_duty(u, self.deadband[joint], self.max_duty)
 
     def start_joint_state_ingest(self, qos=10):
         topics = sorted({m.topic for m in self.maps.values()})

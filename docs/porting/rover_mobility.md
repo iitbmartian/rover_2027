@@ -102,7 +102,7 @@ None open.
 
 ## Result
 
-Stage 1 is done, stage 2 is not started.
+Stage 1 is done. Stage 2 is implemented but not accepted: navigation got worse, see below.
 
 | ID | State | Evidence |
 |---|---|---|
@@ -130,3 +130,80 @@ Added beyond the list, to be confirmed in review:
 
 Not done: nothing on the real rover, no real joystick, nobody has watched it drive. CI has no electronics CAN
 messages, so four real rover tests are skipped there.
+
+### Stage 2 checks
+
+| Check | Before | Stage 2 |
+|---|---|---|
+| tests | | 447, none failing, 12 skipped |
+| stability, failed checks: flat, ledge, bars (pass marks 8, 0, 3) | 4 to 5, 0, 3 | 2, 0, 2 to 3 |
+| acceptance drive in Gazebo | passed | passed |
+| goal 2.4 m ahead: distance, sim time, largest estimate error | 0.11 m, 11 s, 0.02 m | run 1: 0.40 m, 20 s, 0.26 m. Run 2: not reached, 1.47 m |
+| e-stop during a goal | | goal cancelled; the rover still moved at 0.39 m/s 4 s later (0.62 before) |
+
+Added beyond the plan, to be confirmed: the drive controllers start only after the suspension holds, otherwise the
+motors twist the free suspension and that pose is kept (9 failed checks on the bars in 3 of 4 runs).
+
+### Navigation investigation
+
+Cause 1, fixed: the wheel speed loop is unstable when its loop delay passes about 15 ms (wheel inertia 0.11 kg m2).
+With the autonomy stack loaded it oscillated after the first turn and went on with a zero command (rear wheels
++-6 rad/s, torque +-40 Nm), so wheel odometry was wrong and the wheels slipped. Fixed for the simulator: the
+controller runs on each feedback message, the adapter applies an effort as it arrives, drive kp 0.1 to 0.05.
+Under the full stack the wheels are then steady.
+
+Cause 2, open: the full stack overloads the 12 core test machine (load 22 to 35; joint data gaps over 150 ms).
+
+| Goal 2.4 m ahead, with fix 1 | Result |
+|---|---|
+| full speed, three runs (kp 0.05, ki 0.3) | 0.21 m passed, 0.61 m failed, timeout failed |
+| simulator at 0.4 of real time, one run | 0.08 m in 10.9 s (old 0.11 m, 11 s), estimate error up to 0.49 m (old 0.02 m) |
+
+With the final gains (kp 0.05, ki 0.6) the goal runs were not repeated. Measured with them: flat 3, ledge 0,
+bars 3 and 2, acceptance drive passed, no wheel oscillation under the full stack. Tests: 450, none failing,
+12 skipped. E-stop braking in the simulator: from 0.17 m/s stopped within 1 s, rolling 9 mm.
+
+Still open: the CPU load (every Python node handles the 1 kHz simulator clock; the drive stack adds three such
+nodes), and why the estimate error stays larger than before even without the overload. Not to be merged until a
+goal run passes reliably at full speed.
+
+### After the relay fix
+
+The estimation relays no longer follow `/clock`, which freed much of the processor.
+
+| Check | Result |
+|---|---|
+| goal 2.4 m, three runs | 3 of 3 reached: 0.11 to 0.16 m, 14 to 16 s, largest estimate error 0.20 to 0.35 m (before the switch: 0.11 m, 11 s, 0.02 m) |
+| stability: flat, ledge | 6, 0 (pass marks 8, 0) |
+| stability: bars, three runs | 4, 4, 3 (pass mark 3) |
+| scripted drive | passed |
+| e-stop during a goal | goal cancelled, rover stopped, moved 2 mm after release |
+| tests | 494, none failing, 12 skipped |
+
+Open: bars is one check over in two of three runs; the estimate is less accurate and goals are slower than
+before the switch.
+
+### Fixes after that (2026-12-01)
+
+Root cause of the slow and failed goals: in Gazebo the motors' back-EMF was calculated in the adapter from a
+speed already some milliseconds old. On a busy computer this made the drive wheels oscillate, and the rover
+crept further than the wheels reported. The suspension hold, also over topics, shook the same way.
+
+- The back-EMF is now joint damping in the robot model, from the motor values in `gazebo_mobility.yaml`.
+- The suspension joints got extra damping (`rover_gazebo/config/model.yaml`).
+- State estimation reads `mobility/joint_states`, so it works on mock and the bench rover, not only Gazebo.
+- Estimators, navigation and teleop follow `names.yaml`. Every teleop keeps to its target's top speed.
+
+| Check | Result | Before the switch |
+|---|---|---|
+| goal 2.4 m | 8 of 8: 0.06 to 0.13 m in 10.6 to 11.0 s | 0.11 m, 11 s |
+| largest estimate error | 0.013 to 0.033 m | 0.019 m |
+| e-stop during a goal | twice: cancelled, stopped, no motion after release | no e-stop |
+| stability: flat, ledge | 7, 0 (pass marks 8, 0) | 4 to 5, 0 |
+| stability: bars, two runs | 4, 4 (pass mark 3) | 3 |
+| scripted drive, three runs | 2 passed; 1 failed on the left arc (steering 3.6 deg, limit 3) | passed |
+| tests | 498, none failing, 12 skipped | |
+
+Open: bars is one check over, and the left arc of the scripted drive is close to its limit. Both depend on the
+suspension damping: at 200 bars gave 3 and 3, but the arc failed. A suspension hold with less delay (a C++
+controller in place of the Python node) should remove the compromise; it needs its own approval.

@@ -10,7 +10,7 @@ from rover_kinematics.geometry import default_path
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 
-from rover_ekf.body_fit import BodyFit, Sample
+from rover_ekf.body_fit import MAX_SAMPLE_AGE, BodyFit, Sample
 from rover_ekf.stations import load_wheels
 
 REPORT_PERIOD = 0.5  # s between diagnostics messages
@@ -23,14 +23,18 @@ class WheelBodyVelocityNode(Node):
         self.declare_parameter("kinematics_file", default_path())
         self.declare_parameter("publish_rate", 50.0)  # Hz
         self.declare_parameter("child_frame_id", "base_footprint")
+        self.declare_parameter("odom_frame", "odom")
+        self.declare_parameter("max_sample_age", MAX_SAMPLE_AGE)  # s
+        self.declare_parameter("report_period", REPORT_PERIOD)  # s between diagnostics messages
+        self.declare_parameter("max_output_gap", MAX_OUTPUT_GAP)  # s without output is an error
         guard_parameters(
             self,
-            ["publish_rate"],
-            positive=("publish_rate",),
-            fixed=("publish_rate", "kinematics_file"),
+            ["publish_rate", "max_sample_age", "report_period", "max_output_gap"],
+            positive=("publish_rate", "max_sample_age", "report_period", "max_output_gap"),
+            fixed=("publish_rate", "kinematics_file", "max_sample_age", "report_period"),
         )
         _, stations = load_wheels(self.get_parameter("kinematics_file").value)
-        self.fit = BodyFit(stations)
+        self.fit = BodyFit(stations, self.get_parameter("max_sample_age").value)
         self.stamps = {}  # wheel -> stamp message of its last sample
         self.published = None  # real time of the last body velocity
 
@@ -42,7 +46,11 @@ class WheelBodyVelocityNode(Node):
             )
         self.create_timer(1.0 / self.get_parameter("publish_rate").value, self.step)
         # real time, so that a stopped /clock is still reported
-        self.create_timer(REPORT_PERIOD, self.report, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        self.create_timer(
+            self.get_parameter("report_period").value,
+            self.report,
+            clock=Clock(clock_type=ClockType.STEADY_TIME),
+        )
 
     def now(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -69,7 +77,7 @@ class WheelBodyVelocityNode(Node):
             return
         out = Odometry()
         out.header.stamp = self.stamps[body.newest]
-        out.header.frame_id = "odom"
+        out.header.frame_id = self.get_parameter("odom_frame").value
         out.child_frame_id = self.get_parameter("child_frame_id").value
         out.twist.twist.linear.x = body.vx
         out.twist.twist.linear.y = body.vy
@@ -83,7 +91,10 @@ class WheelBodyVelocityNode(Node):
         silent = self.fit.silent(self.now())
         if silent:
             return f"no wheel data from {', '.join(silent)}"
-        if self.published is None or time.monotonic() - self.published > MAX_OUTPUT_GAP:
+        if (
+            self.published is None
+            or time.monotonic() - self.published > self.get_parameter("max_output_gap").value
+        ):
             return "no body velocity: wheel stamps apart, values not finite, or clock stopped"
         return None
 

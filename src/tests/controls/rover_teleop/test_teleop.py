@@ -39,7 +39,6 @@ def drive_once(ros, mode, fwd, turn, boost=False):
         ("crab", 1.0, 1.0, 0.0),
         ("spot", 0.0, 0.0, 0.7854),
         ("explicit", 1.0, 0.0, 0.2618),
-        ("explicit_pid", 1.0, 0.0, 0.2618),
     ],
 )
 def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z):
@@ -51,8 +50,8 @@ def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z)
 
 def test_the_node_matches_its_contract(ros):
     watcher, core = Probe("contract_watcher"), TeleopCore()
-    watcher.create_subscription(String, "rover/steer_mode", lambda m: None, LATCHED)
-    watcher.create_publisher(Float64, "rover/steer_aim", 10)
+    watcher.create_subscription(String, "mobility/steer_mode", lambda m: None, LATCHED)
+    watcher.create_publisher(Float64, "mobility/steer_aim", 10)
     watcher.create_publisher(Joy, "joy", 10)
     joy = TeleopJoy()
     with ros.running(watcher, core, joy):

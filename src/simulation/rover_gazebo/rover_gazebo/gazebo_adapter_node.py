@@ -1,9 +1,11 @@
 """The simulator adapter of the drive stack: joint states to feedback, efforts to joint torques.
 
 u goes through the DC motor model to a torque on steer_pid_controller/commands and
-wheel_pid_controller/commands. At start those effort controllers are switched on and the position
-and velocity controllers off, so one control law owns the eight joints. Joint names and signs come
-from the rover geometry.
+wheel_pid_controller/commands. With back_emf_in_physics the torque sent is the one of the duty
+alone, and the back-EMF is the damping of the joint in the robot model: the physics applies it
+without delay, as a real motor does. Joint names and signs come from the rover geometry. The
+simulator launch spawns those effort controllers active; switch_controllers:=true makes the adapter
+activate them itself and hold zero torque until then.
 """
 
 from controller_manager_msgs.srv import SwitchController
@@ -44,6 +46,7 @@ class GazeboAdapterNode(AdapterNode):
 
         self.steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
         self.drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
+        self.back_emf_in_physics = bool(p("back_emf_in_physics", True))
         self.order = list(p("command_order", list(WHEELS)))
         if sorted(self.order) != sorted(WHEELS):
             raise ValueError(f"command_order must list fl, fr, bl, br once each, got {self.order}")
@@ -55,12 +58,9 @@ class GazeboAdapterNode(AdapterNode):
         )
         self.start_joint_state_ingest(qos=qos_profile_sensor_data)
 
-        self.switched = not p("switch_controllers", True)
+        self.switched = not p("switch_controllers", False)
         self.activate = list(
             p("activate_controllers", ["steer_pid_controller", "wheel_pid_controller"])
-        )
-        self.deactivate = list(
-            p("deactivate_controllers", ["steer_controller", "wheel_controller"])
         )
         self.switch_client = self.create_client(
             SwitchController, p("switch_service", "controller_manager/switch_controller")
@@ -77,7 +77,6 @@ class GazeboAdapterNode(AdapterNode):
             return
         request = SwitchController.Request()
         request.activate_controllers = self.activate
-        request.deactivate_controllers = self.deactivate
         request.strictness = SwitchController.Request.STRICT  # retried until all exist
         request.activate_asap = True
         self.pending = self.switch_client.call_async(request)
@@ -88,13 +87,22 @@ class GazeboAdapterNode(AdapterNode):
         result = future.result()
         if result is not None and result.ok:
             self.switched = True
-            self.get_logger().info(f"controllers: +{self.activate} -{self.deactivate}")
+            self.get_logger().info(f"controllers active: {self.activate}")
         else:
             self.get_logger().warn("controller switch failed, retrying")
 
+    def on_effort(self, msg):
+        super().on_effort(msg)
+        self.apply()  # waiting for the next tick would be delay inside the wheel loops
+
     def step(self):
         self.publish_feedback()
-        u = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
+        self.apply()
+
+    def apply(self):
+        """Command the joint torques of the latest effort at the current joint speeds."""
+        effort = self.current_effort() if self.switched else dict.fromkeys(JOINTS, 0.0)
+        u = {joint: self.duty(joint, value) for joint, value in effort.items()}
         self.applied = dict(u)
         steer, drive = [], []
         for wheel in self.order:
@@ -103,7 +111,8 @@ class GazeboAdapterNode(AdapterNode):
                 ("drive", self.drive_motor, drive),
             ):
                 joint = f"{wheel}_{kind}"
-                torque = motor_torque(motor, u[joint], self.vel.get(joint, 0.0))
+                speed = 0.0 if self.back_emf_in_physics else self.vel.get(joint, 0.0)
+                torque = motor_torque(motor, u[joint], speed)
                 out.append(self.maps[joint].cmd_sign * torque)
         self.steer_pub.publish(Float64MultiArray(data=steer))
         self.drive_pub.publish(Float64MultiArray(data=drive))

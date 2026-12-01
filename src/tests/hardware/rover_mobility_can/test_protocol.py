@@ -4,12 +4,12 @@ import math
 from types import SimpleNamespace
 
 import pytest
+from rover_drive_io.motor import shape_duty
 from rover_mobility_can.protocol import (
     counts_to_rad,
     duty_to_dir_pwm,
     field,
     frame_has_data,
-    shape_duty,
 )
 
 pytestmark = pytest.mark.unit

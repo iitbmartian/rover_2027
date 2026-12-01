@@ -1,19 +1,23 @@
-"""Start the rover in Gazebo with its controllers, nodes and, if asked, a keyboard teleop.
+"""Start the rover in Gazebo with its controllers, the drive stack and, if asked, a keyboard teleop.
 
 ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=false
 """
 
+import importlib.util
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     ExecuteProcess,
+    GroupAction,
     IncludeLaunchDescription,
     OpaqueFunction,
     RegisterEventHandler,
 )
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import (
@@ -25,10 +29,39 @@ from launch.substitutions import (
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+from rover_drive_io.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_emf_damping
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
 TELEOP = "rover_teleop"
+
+
+def remappings(extra):
+    """The renamed topics of the drive stack, as mobility.launch.py reads them."""
+    share = get_package_share_directory("rover_bringup")
+    path = os.path.join(share, "launch", "mobility.launch.py")
+    spec = importlib.util.spec_from_file_location("mobility_launch", path)
+    mobility = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mobility)
+    return mobility.remappings(extra)
+
+
+def back_emf(settings):
+    """The xacro arguments that put the motors' back-EMF into the joints of the model."""
+    with open(settings) as f:
+        adapter = yaml.safe_load(f)["gazebo_adapter"]["ros__parameters"]
+    out = []
+    for name, defaults in (("drive", DRIVE_MOTOR), ("steer", STEER_MOTOR)):
+        motor = MotorParams(**{**vars(defaults), **adapter.get(f"{name}_motor", {})})
+        damping = back_emf_damping(motor) if adapter.get("back_emf_in_physics", True) else 0.0
+        out += [f" {name}_back_emf:={damping}"]
+    return out
+
+
+def rocker_damping(settings):
+    """The xacro argument for the damping of the suspension joints."""
+    with open(settings) as f:
+        return f" rocker_damping:={float(yaml.safe_load(f)['rocker_damping'])}"
 
 
 def generate_launch_description():
@@ -65,6 +98,16 @@ def generate_launch_description():
             default_value="true",
             description="launch the Tkinter keyboard teleop window",
         ),
+        DeclareLaunchArgument(
+            "drive_stack",
+            default_value="true",
+            description="start the gazebo drive stack, false when the caller starts it",
+        ),
+        DeclareLaunchArgument(
+            "names",
+            default_value="",
+            description="a file renaming some topics of config/names.yaml",
+        ),
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
         DeclareLaunchArgument("z", default_value="0.02"),
@@ -74,7 +117,10 @@ def generate_launch_description():
     control_params = os.path.join(share, "config", "rover_control.yaml")
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     sim_time = {"use_sim_time": True}
+    # the simulator's own settings, so that its teleop keeps to the same top speeds
+    target = os.path.join(share, "config", "gazebo_mobility.yaml")
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
+    limits = os.path.join(get_package_share_directory(DESCRIPTION), "config", "rover_limits.yaml")
 
     robot_description = ParameterValue(
         Command(
@@ -89,6 +135,8 @@ def generate_launch_description():
                 LaunchConfiguration("mesh_collision"),
                 " controllers_file:=",
                 controllers_file,
+                *back_emf(target),
+                rocker_damping(os.path.join(share, "config", "model.yaml")),
             ]
         ),
         value_type=str,
@@ -171,24 +219,10 @@ def generate_launch_description():
         )
 
     jsb = spawner("joint_state_broadcaster")
-    steer = spawner("steer_controller")
-    wheel = spawner("wheel_controller")
     coupling_ctl = spawner("rocker_coupling_controller")
-    # explicit_pid mode's (teleop key 5) controllers. Loaded and configured but left
-    # inactive -- steer_controller/wheel_controller above are what's actually driving
-    # the 8 joints at startup (default mode is ackermann). rover_kinematics_node
-    # activates these two and deactivates those two, and vice versa, whenever the
-    # mode crosses the explicit/explicit_pid boundary; see its on_mode().
-    steer_pid = spawner("steer_pid_controller", "--inactive")
-    wheel_pid = spawner("wheel_pid_controller", "--inactive")
-
-    kinematics = Node(
-        package=PKG,
-        executable="rover_kinematics_node.py",
-        name="rover_kinematics",
-        output="screen",
-        parameters=[control_params, sim_time],
-    )
+    # effort controllers: the drive stack's PIDs are the only control law of the driven joints
+    steer_pid = spawner("steer_pid_controller")
+    wheel_pid = spawner("wheel_pid_controller")
 
     coupling_node = Node(
         package=PKG,
@@ -198,38 +232,59 @@ def generate_launch_description():
         parameters=[control_params, sim_time],
     )
 
-    # explicit_pid mode's independent per-joint PID, one loop per steer/drive joint.
-    # Always launched, like coupling_node above -- harmless while
-    # steer_pid_controller/wheel_pid_controller are inactive, since ros2_control
-    # drops commands sent to an inactive controller.
-    control_node = Node(
-        package=PKG,
-        executable="control_node.py",
-        name="explicit_pid_control",
-        output="screen",
-        parameters=[control_params, sim_time],
+    # The suspension records its rest pose before anything drives the wheels: motor torque on a
+    # free suspension twists it, and that twisted pose would be held. It publishes only once it
+    # holds, so the first message is the signal to start the drive controllers.
+    suspension_holds = ExecuteProcess(
+        cmd=["ros2", "topic", "echo", "--once", "rocker_coupling_controller/commands"],
+        output="log",
+    )
+    drive_after_suspension = RegisterEventHandler(
+        OnProcessExit(target_action=suspension_holds, on_exit=[steer_pid, wheel_pid])
+    )
+
+    # forwarding=False: the drive stack declares arguments of the same names, such as gui
+    stack = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution(
+                [FindPackageShare("rover_bringup"), "launch", "mobility.launch.py"]
+            )
+        ),
+        launch_arguments={
+            "domain": "gazebo",
+            "include_sim": "false",
+            "input": "none",
+            "use_sim_time": "true",
+            "names": LaunchConfiguration("names"),
+        }.items(),
     )
 
     # The params file carries the keyboard feel, including the explicit-mode sweep
     # rate. Run teleop_rover.py by hand in a second terminal and it falls back to the
     # defaults declared in the script.
-    teleop = ExecuteProcess(
-        cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args", "--params-file", teleop_params],
-        output="screen",
-    )
+    def teleop(remaps):
+        rules = [part for old, new in remaps for part in ("-r", f"{old}:={new}")]
+        return ExecuteProcess(
+            cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args"]
+            + ["--params-file", limits, "--params-file", teleop_params]
+            + ["--params-file", target, *rules],
+            output="screen",
+        )
 
     # The Tkinter alternative: a small keyboard-focused window instead of the
     # launching terminal. Unlike teleop above it needs no TTY, just a display, so it's
     # spawned as an ordinary Node rather than ExecuteProcess. Reads real per-key
     # press/release events, so holding two keys together (e.g. W+A for an arc) is
     # reliable -- see teleop_rover_gui.py's docstring.
-    teleop_gui = Node(
-        package=TELEOP,
-        executable="teleop_rover_gui",
-        name="teleop_rover_gui",
-        output="screen",
-        parameters=[teleop_params],
-    )
+    def teleop_gui(remaps):
+        return Node(
+            package=TELEOP,
+            executable="teleop_rover_gui",
+            name="teleop_rover_gui",
+            output="screen",
+            parameters=[limits, teleop_params, target],
+            remappings=remaps,
+        )
 
     # Controllers can only be spawned once the model, and with it the controller
     # manager, exists inside the simulator.
@@ -245,22 +300,25 @@ def generate_launch_description():
         def arg(name):
             return LaunchConfiguration(name).perform(context).lower()
 
-        on_exit = [
-            steer,
-            wheel,
-            coupling_ctl,
-            steer_pid,
-            wheel_pid,
-            kinematics,
-            coupling_node,
-            control_node,
-        ]
+        on_exit = [coupling_ctl, coupling_node, suspension_holds]
+        remaps = remappings(LaunchConfiguration("names").perform(context))
         if arg("teleop") in ("true", "1"):
-            on_exit.append(teleop)
+            on_exit.append(teleop(remaps))
         if arg("teleop_gui") in ("true", "1"):
-            on_exit.append(teleop_gui)
+            on_exit.append(teleop_gui(remaps))
         return [RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=on_exit))]
 
     after_jsb = OpaqueFunction(function=register_after_jsb)
 
-    return LaunchDescription(args + [gz, rsp, bridge, spawn, after_spawn, after_jsb])
+    drive = GroupAction(
+        actions=[stack],
+        scoped=True,
+        forwarding=False,
+        # what the include reads from here, since nothing is forwarded
+        launch_configurations={"names": LaunchConfiguration("names")},
+        condition=IfCondition(LaunchConfiguration("drive_stack")),
+    )
+
+    return LaunchDescription(
+        args + [gz, rsp, bridge, spawn, after_spawn, after_jsb, drive_after_suspension, drive]
+    )

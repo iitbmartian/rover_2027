@@ -6,7 +6,7 @@ The drive stack on the real rover. `can_adapter` turns raw wheel counts into `mo
 
 | Node | Does |
 |---|---|
-| `can_adapter` | steering filter, wheel speed, PWM and direction. Zero on e-stop, silence and exit |
+| `can_adapter` | steering filter, wheel speed, PWM and direction. Zero on silence and exit, passes the braking effort on e-stop |
 | `elec_fake_wheels` | stands in for the wheel boards and the CAN node on a bench |
 
 The `elec` backend and the fake wheels need the `can_interfaces` messages of the electronics packages in a

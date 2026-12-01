@@ -75,3 +75,9 @@ def test_the_odometry_estimate_stays_off_the_ground_truth_topic():
     started = nodes(odom_source="lidar")
     assert started["icp_odometry"]["remaps"]["odom"] == "rtabmap/odom"
     assert started["rtabmap"]["remaps"]["odom"] == "rtabmap/odom"
+
+
+def test_the_rover_box_comes_from_the_description_and_is_the_tuned_one():
+    params = nodes()["rtabmap"]["params"]
+    box = {name: params[f"Grid/Footprint{name}"] for name in ("Length", "Width", "Height")}
+    assert box == {"Length": "1.0", "Width": "0.8", "Height": "0.5"}

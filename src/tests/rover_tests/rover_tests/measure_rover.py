@@ -17,9 +17,6 @@ Tests
     spot        spin in place; degrees turned and how far the body slid
     explicit    aim the wheels at --aim degrees, then drive; does the body actually
                 travel along them, and does the heading hold
-    explicit_pid  identical procedure to explicit, but in explicit_pid mode (teleop
-                key 5) -- control_node.py's independent per-joint PID drives the
-                joints instead of the ideal steer_controller/wheel_controller
     obstacle    drive straight over whatever the world puts in the way
 
 Every test also reports chassis roll and pitch, the free rocker's travel, and the
@@ -39,6 +36,7 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
+from rover_drive_io.topics import STEER_AIM, STEER_MODE
 from rover_ros_utils.qos import LATCHED
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
@@ -47,7 +45,7 @@ ROCKERS = ("FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint")
 
 
 # The constraints the suspension is meant to satisfy, as (a, b, ratio) meaning
-# a - ratio * b should stay at zero. Mirrors config/rover_kinematics.yaml.
+# a - ratio * b should stay at zero. Mirrors rover_description's rover_kinematics.yaml.
 CONSTRAINTS = (
     ("BLS_joint", "FLS_joint", -0.577165),
     ("BRS_joint", "FRS_joint", -0.572734),
@@ -146,13 +144,13 @@ class Measure(Node):
         self.odom = None
         self.joints = {}
         self.samples = []
-        self.aim = None  # rad, echoed by rover_kinematics in explicit mode
+        self.aim = None  # rad, echoed by swerve_kinematics in explicit mode
         self.aim_at_start = 0.0  # rad, what the aim actually was when driving began
-        self.create_subscription(Float64, "rover/steer_aim", self.on_aim, 10)
+        self.create_subscription(Float64, STEER_AIM, self.on_aim, 10)
         self.create_subscription(Odometry, "odom", self.on_odom, 20)
         self.create_subscription(JointState, "joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode = self.create_publisher(String, "rover/steer_mode", LATCHED)
+        self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
 
     def on_aim(self, msg):
         self.aim = msg.data
@@ -167,7 +165,7 @@ class Measure(Node):
 
     # -- helpers ----------------------------------------------------------
     def send(self, twist):
-        """Publish on cmd_vel stamped, the type rover_kinematics subscribes to."""
+        """Publish on cmd_vel stamped, the type the drive stack subscribes to."""
         msg = TwistStamped()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = "base_footprint"
@@ -244,8 +242,8 @@ class Measure(Node):
         self.record()
         start = dict(self.samples[0])
 
-        if a.test in ("explicit", "explicit_pid"):
-            return self.run_explicit(a.test)
+        if a.test == "explicit":
+            return self.run_explicit()
 
         t = Twist()
         mode = "ackermann"
@@ -277,31 +275,23 @@ class Measure(Node):
 
         return self.summarise(start, mode)
 
-    def run_explicit(self, mode):
+    def run_explicit(self):
         """Aim the wheels, then drive along them, and see whether the rover agrees.
 
-        This is the only test that needs two phases, because explicit mode (and
-        explicit_pid, which shares the exact same procedure -- only what actually
-        drives the joints underneath differs) separates aiming from driving. The
-        wheels are swept first with the drive at zero, and the start pose is taken
-        again afterwards, so whatever the steering scrubs on its way round is not
+        This is the only test that needs two phases, because explicit mode separates aiming
+        from driving. The wheels are swept first with the drive at zero, and the start pose
+        is taken again afterwards, so whatever the steering scrubs on its way round is not
         counted against the run.
         """
         a = self.args
+        mode = "explicit"
         self.mode.publish(String(data=mode))
 
         # Entering the mode sweeps the wheels to straight ahead. Publish nothing while
         # that runs, so the command timeout leaves the sweep alone to finish.
         self.spin(1.5)
         if self.aim is None:
-            print(
-                json.dumps(
-                    {
-                        "error": "no rover/steer_aim; is rover_kinematics running, "
-                        "and new enough to know this mode?"
-                    }
-                )
-            )
+            print(json.dumps({"error": "no mobility/steer_aim; is swerve_kinematics running?"}))
             return 1
 
         if not self.sweep_aim(math.radians(a.aim)):
@@ -372,7 +362,7 @@ class Measure(Node):
             **suspension_figures(samples, tail),
             "samples": len(samples),
         }
-        if mode in ("explicit", "explicit_pid"):
+        if mode == "explicit":
             out.update(aim_figures(forward, lateral, self.args.aim, self.aim_at_start))
         print(json.dumps(out))
         return 0

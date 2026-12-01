@@ -8,8 +8,11 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_kinematics.drive import Limits
+from launch import LaunchContext
+from nav2_common.launch import RewrittenYaml
 from rover_kinematics.geometry import default_path, load_geometry
+from rover_kinematics.swerve import SwerveLimits
+from rover_nav2.rover_values import rewrites
 
 pytestmark = pytest.mark.unit
 
@@ -19,8 +22,15 @@ TREES = sorted((SHARE / "behavior_trees").glob("*.xml"))
 COSTMAPS = ["local_costmap", "global_costmap"]
 
 
+def rendered(name):
+    """The parameter file as the launch file hands it to Nav2."""
+    return RewrittenYaml(
+        source_file=str(SHARE / "config" / name), param_rewrites=rewrites(), convert_types=True
+    ).perform(LaunchContext())
+
+
 def load(name):
-    return yaml.safe_load((SHARE / "config" / name).read_text())
+    return yaml.safe_load(Path(rendered(name)).read_text())
 
 
 def strings(tree):
@@ -128,9 +138,31 @@ def test_the_footprint_and_inflation_cover_the_rover(name, costmap):
     assert block["inflation_layer"]["inflation_radius"] >= radius
 
 
-def test_the_sim_turning_radius_is_the_drives():
+def test_the_filled_in_values_are_the_ones_tuned_with():
+    outline = [[0.55, 0.45], [0.55, -0.45], [-0.55, -0.45], [-0.55, 0.45]]
+    for name in PARAMS:
+        params = load(name)
+        for costmap in COSTMAPS:
+            assert (
+                ast.literal_eval(params[costmap][costmap]["ros__parameters"]["footprint"])
+                == outline
+            )
     params = load("nav2_params_sim.yaml")
     follow = params["controller_server"]["ros__parameters"]["FollowPath"]
     planner = params["planner_server"]["ros__parameters"]["GridBased"]
-    assert follow["AckermannConstraints"]["min_turning_r"] == Limits().min_turn_radius
-    assert planner["minimum_turning_radius"] == Limits().min_turn_radius
+    assert follow["AckermannConstraints"]["min_turning_r"] == 0.8
+    assert planner["minimum_turning_radius"] == 0.8
+    assert SwerveLimits().min_turn_radius == 0.8
+    # the real rover file has no turning radius and gets none
+    assert "minimum_turning_radius" not in Path(rendered("nav2_params.yaml")).read_text()
+
+
+@pytest.mark.parametrize("name,max_yaw", [("nav2_params.yaml", 1.0), ("nav2_params_sim.yaml", 1.2)])
+def test_navigation_asks_for_no_more_speed_than_the_rover_has(name, max_yaw):
+    """The sim file asks 1.2 rad/s of yaw, above the 1.0 limit, which the drive stack caps."""
+    params = load(name)
+    follow = params["controller_server"]["ros__parameters"]["FollowPath"]
+    smoother = params["velocity_smoother"]["ros__parameters"]
+    limits = SwerveLimits()
+    assert follow["vx_max"] <= limits.max_speed and smoother["max_velocity"][0] <= limits.max_speed
+    assert follow["wz_max"] <= max_yaw and smoother["max_velocity"][2] <= max_yaw

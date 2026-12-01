@@ -1,0 +1,3 @@
+# Start order of pipeline.launch.py, seconds after launch.
+estimators_delay: 8.0   # state estimation, SLAM and the depth cloud, after Gazebo and the bridge
+nav2_delay: 15.0        # navigation, once the map and the transforms exist

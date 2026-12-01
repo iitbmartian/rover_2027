@@ -9,6 +9,8 @@ The node list and the cmd_vel remap chain follow nav2_bringup's navigation_launc
 It is not included, since nav2_bringup depends on Gazebo, RViz and slam_toolbox.
 """
 
+import os
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -16,6 +18,7 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Pyth
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
 from nav2_common.launch import RewrittenYaml
+from rover_nav2.rover_values import rewrites
 
 
 def generate_launch_description():
@@ -45,7 +48,11 @@ def generate_launch_description():
         RewrittenYaml(
             source_file=params_file,
             root_key=namespace,
-            param_rewrites={"autostart": autostart},
+            param_rewrites={
+                "autostart": autostart,
+                "cmd_vel_out_topic": LaunchConfiguration("cmd_vel_topic"),
+                **rewrites(),
+            },
             convert_types=True,
         ),
         allow_substs=True,
@@ -104,9 +111,25 @@ def generate_launch_description():
                 description="Nav2 parameter file. Overrides the sim or real choice",
             ),
             DeclareLaunchArgument(
+                "cmd_vel_topic",
+                default_value="cmd_vel",
+                description="Where the collision monitor sends the velocity commands",
+            ),
+            DeclareLaunchArgument(
                 "autostart",
                 default_value="true",
                 description="Have the lifecycle manager activate the nodes at start",
+            ),
+            # cancels every goal on e-stop
+            Node(
+                package="rover_nav2",
+                executable="goal_cancel",
+                name="goal_cancel",
+                output="screen",
+                parameters=[
+                    os.path.join(pkg_share, "config", "goal_cancel.yaml"),
+                    {"use_sim_time": use_sim_time},
+                ],
             ),
             server("nav2_controller", "controller_server", raw_velocity),
             server("nav2_smoother", "smoother_server", name="smoother_server"),

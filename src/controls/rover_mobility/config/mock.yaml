@@ -1,3 +1,7 @@
+# Top speed of this target: full stick means this. To lower it, add
+#   /**:
+#     ros__parameters:
+#       max_speed: 0.5        # m/s, never above rover_limits.yaml
 # Motor model only, no simulator.
 wheel_controller:
   ros__parameters:
@@ -8,6 +12,12 @@ mock_adapter:
     update_rate: 200.0
     substeps: 5
     effort_timeout: 0.25
+    source_timeout: 0.15
+    feedback_topic: joint_states
+    publish_on_new_data: false
+    # how an effort of -1 to 1 becomes this target's actuator command
+    deadband: 0.0               # effort needed to overcome static friction
+    max_duty: 1.0               # largest duty
     vel_noise_std: 0.0          # rad/s, 0.2 is like encoder noise
     pos_noise_std: 0.0          # rad
     encoder_counts: 0           # counts per wheel turn, 0 is off

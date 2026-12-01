@@ -2,7 +2,7 @@
 
 Same keys and modes as terminal.py -- see its docstring for the full mode
 explanation. W/S forward-reverse, A/D left-right (meaning depends on mode), C sweep
-to straight (explicit/explicit_pid only), Space stop, Shift boost, 1/2/3/4/5 pick the
+to straight (explicit only), Space stop, Shift boost, 1/2/3/4 pick the
 mode, +/- change the speed scale, X or the button stops (e-stop) and releases, Q or Escape quit.
 
 The only real difference from terminal.py is how keys are read: this window gets
@@ -16,7 +16,7 @@ physically down.
 Click into this window once to give it keyboard focus (it tries to take focus on
 its own when it opens, but some window managers require the click anyway), then
 drive. Publishes geometry_msgs/TwistStamped on cmd_vel and std_msgs/String on
-rover/steer_mode, and subscribes to std_msgs/Float64 on rover/steer_aim -- the same
+mobility/steer_mode, and subscribes to std_msgs/Float64 on mobility/steer_aim -- the same
 topics terminal.py uses, and the exact same driving logic
 (core.TeleopCore), so the two are interchangeable from anywhere else's
 point of view; run either, or both.
@@ -39,7 +39,7 @@ DRIVE_KEYS = ("w", "a", "s", "d")
 # after() timers -- and the real KeyPress/KeyRelease events they're racing against --
 # can both be delayed by the same scheduling pressure, not just the raw OS repeat rate
 # this was originally sized against. 250 ms is a deliberately large margin; see
-# key_release_debounce_ms in config/rover_control.yaml to tune it down once it's
+# key_release_debounce_ms in config/teleop.yaml to tune it down once it's
 # confirmed reliable on a given machine.
 DEFAULT_RELEASE_DEBOUNCE_MS = 250
 
@@ -48,13 +48,12 @@ MODE_LABELS = {
     "crab": "Crab",
     "spot": "Spot",
     "explicit": "Explicit",
-    "explicit_pid": "Explicit (PID)",
 }
 
 LEGEND = (
     "W/S forward-reverse    A/D left-right (mode-dependent)\n"
-    "C sweep to straight (explicit/PID)    Space stop    Shift boost\n"
-    "1 Ackermann  2 Crab  3 Spot  4 Explicit  5 Explicit-PID\n"
+    "C sweep to straight (explicit)    Space stop    Shift boost\n"
+    "1 Ackermann  2 Crab  3 Spot  4 Explicit\n"
     "X e-stop / release    +/- speed    Q / Esc quit"
 )
 
@@ -160,7 +159,7 @@ class TeleopGUI(TeleopCore):
         self.mode_var.set(f"{label}   x{self.scale:.1f}{stopped}")
         for k, lbl in self.key_labels.items():
             lbl.configure(fg="#000000" if self.keys[k] else "#aaaaaa")
-        if self.mode in ("explicit", "explicit_pid"):
+        if self.mode == "explicit":
             self.aim_var.set(f"aim: {math.degrees(self.aim):+4.0f} deg")
         else:
             self.aim_var.set("")
@@ -270,7 +269,7 @@ class TeleopGUI(TeleopCore):
 
     # -- main loop --------------------------------------------------------------
     def _tick(self):
-        # One non-blocking spin is enough to drain the rover/steer_aim subscription in
+        # One non-blocking spin is enough to drain the mobility/steer_aim subscription in
         # the common case; this deliberately does not loop to drain a larger backlog,
         # because every extra spin_once() call is time the single-threaded Tk event
         # loop cannot spend processing a real, already-arrived KeyPress/KeyRelease --
