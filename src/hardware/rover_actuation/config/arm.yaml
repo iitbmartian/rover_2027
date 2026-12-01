@@ -24,6 +24,8 @@ wrist:
     rx_depth: 1000                # history of can/wrist/rx
     tx_depth: 100                 # history of can/wrist/tx
     state_depth: 100              # history of wrist_encoders
+    diagnostics_topic: diagnostics
+    diagnostics_rate: 2.0         # Hz, one status with the frame counts
 
 base:
   ros__parameters:
@@ -42,6 +44,8 @@ base:
     rx_depth: 1000
     tx_depth: 100
     state_depth: 100
+    diagnostics_topic: diagnostics
+    diagnostics_rate: 2.0         # Hz
 
 odrive:
   ros__parameters:
@@ -91,3 +95,5 @@ odrive:
     command_depth: 10             # history of arm_position_commands
     rx_depth: 1000                # history of each rx topic
     tx_depth: 100
+    diagnostics_topic: diagnostics
+    diagnostics_rate: 2.0         # Hz

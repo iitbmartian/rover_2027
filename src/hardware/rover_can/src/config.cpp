@@ -1,5 +1,7 @@
 #include "rover_can/config.hpp"
 
+#include "rover_can/cpu_affinity.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -106,6 +108,8 @@ void check_settings(const Settings & s)
   positive("reconnect_period", s.reconnect_period);
   in_range("rx_priority", s.rx_priority, 0, 99);
   in_range("tx_priority", s.tx_priority, 0, 99);
+  parse_cpu_list("rx_cpus", s.rx_cpus);
+  parse_cpu_list("tx_cpus", s.tx_cpus);
   in_range("rx_buffer", s.rx_buffer, 1, 1 << 30);
   in_range("rx_batch", s.rx_batch, 1, kMany);
   in_range("rx_depth", s.rx_depth, 1, kMany);

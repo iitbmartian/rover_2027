@@ -8,12 +8,16 @@
 #include <condition_variable>
 #include <utility>
 
+#include "rover_can/cpu_affinity.hpp"
+#include "rover_can/histogram.hpp"
+
 namespace rover_can
 {
 namespace
 {
 
 using Clock = std::chrono::steady_clock;
+using std::chrono::duration_cast;
 using std::chrono::nanoseconds;
 
 constexpr auto kRetryPause = std::chrono::microseconds(200);  // about one frame at 500 kbit/s
@@ -97,6 +101,17 @@ struct Driver::Impl
   std::atomic<uint64_t> reconnects{0};
   std::atomic<uint64_t> callback_errors{0};
   std::atomic<bool> rx_priority_refused{false};
+  std::atomic<bool> rx_pin_refused{false};
+  mutable std::mutex pinned_mutex;
+  std::vector<int> rx_pinned;  // what the threads managed to pin themselves to
+  std::vector<int> tx_pinned;
+
+  // Written by the receive thread only, read by stats().
+  Log2Histogram on_frame_ns;
+  Log2Histogram gap_ns;
+  Log2Histogram batch_sizes;
+  std::atomic<uint64_t> backlog_max{0};
+  std::atomic<uint64_t> batch_full{0};
 
   std::vector<Frame> pending_safe;  // not sent yet, see feed_mutex
 
@@ -280,8 +295,36 @@ struct Driver::Impl
     if (rx_priority_refused.exchange(false)) {
       warn("no permission for SCHED_FIFO, receive thread runs at normal priority");
     }
+    if (rx_pin_refused.exchange(false)) {
+      warn(
+        "receive thread could not be pinned to cpus " + cpu_list_text(options.rx_cpus) +
+        ", runs unpinned");
+    }
     if (said) {
       next_report = Clock::now() + kReportEvery;
+    }
+  }
+
+  static uint64_t since(Clock::time_point from)
+  {
+    return static_cast<uint64_t>(
+      std::max<int64_t>(0, duration_cast<nanoseconds>(Clock::now() - from).count()));
+  }
+
+  // Frames that waited when the thread came back to read: those it took, and more if the socket
+  // is still not empty (only asked when the batch was full, so it costs nothing otherwise).
+  void record_batch(const Bus & bus, std::size_t size, std::size_t most)
+  {
+    batch_sizes.record(size);
+    uint64_t waiting = size;
+    if (size >= most) {
+      ++batch_full;
+      if (bus.more_waiting()) {
+        ++waiting;
+      }
+    }
+    if (waiting > backlog_max.load(std::memory_order_relaxed)) {
+      backlog_max = waiting;
     }
   }
 
@@ -290,29 +333,55 @@ struct Driver::Impl
     if (options.rx_priority > 0 && !set_realtime_priority(options.rx_priority)) {
       rx_priority_refused = true;  // logged by the send thread
     }
+    if (!options.rx_cpus.empty()) {
+      if (set_thread_affinity(options.rx_cpus)) {
+        std::lock_guard<std::mutex> lock(pinned_mutex);
+        rx_pinned = options.rx_cpus;
+      } else {
+        rx_pin_refused = true;  // logged by the send thread
+      }
+    }
     const std::size_t batch_size = std::max<std::size_t>(options.rx_batch, 1);
     std::vector<Frame> batch;
     batch.reserve(batch_size);
+    Clock::time_point left;  // end of the last receive()
+    bool have_left = false;
     while (running) {
       std::shared_ptr<Link> from;
       {
         std::unique_lock<std::mutex> lock(link_mutex);
         if (!link || link->lost) {
           link_changed.wait_for(lock, std::chrono::milliseconds(10));
+          have_left = false;
           continue;
         }
         from = link;
       }
       batch.clear();
+      const bool timing = options.rx_timing;
+      if (timing && have_left) {
+        gap_ns.record(since(left));
+      }
       if (!from->bus->receive(batch, batch_size, kReceiveWaitMs)) {
         from->lost = true;
       }
+      if (timing) {
+        left = Clock::now();
+        have_left = true;
+        if (!batch.empty()) {
+          record_batch(*from->bus, batch.size(), batch_size);
+        }
+      }
       for (const Frame & frame : batch) {
         ++received;
+        const auto begun = timing ? Clock::now() : Clock::time_point{};
         try {
           on_frame(frame);
         } catch (...) {  // one bad frame must not end reception
           ++callback_errors;
+        }
+        if (timing) {
+          on_frame_ns.record(since(begun));
         }
       }
     }
@@ -322,6 +391,16 @@ struct Driver::Impl
   {
     if (options.tx_priority > 0 && !set_realtime_priority(options.tx_priority)) {
       warn("no permission for SCHED_FIFO, send thread runs at normal priority");
+    }
+    if (!options.tx_cpus.empty()) {
+      if (set_thread_affinity(options.tx_cpus)) {
+        std::lock_guard<std::mutex> lock(pinned_mutex);
+        tx_pinned = options.tx_cpus;
+      } else {
+        warn(
+          "send thread could not be pinned to cpus " + cpu_list_text(options.tx_cpus) +
+          ", runs unpinned");
+      }
     }
     // Often enough that a silent command is noticed well within its timeout.
     const nanoseconds tick(
@@ -425,6 +504,11 @@ void Driver::start()
   if (d.running) {
     return;
   }
+  {
+    std::lock_guard<std::mutex> lock(d.pinned_mutex);
+    d.rx_pinned.clear();
+    d.tx_pinned.clear();
+  }
   d.open_error.clear();
   d.next_report = Clock::time_point();
   d.next_open = Clock::now() + nanoseconds(d.options.reconnect_ns);
@@ -499,6 +583,23 @@ DriverStats Driver::stats() const
   stats.events_refused = d.events_refused;
   stats.reconnects = d.reconnects;
   stats.callback_errors = d.callback_errors;
+  const auto us = [](uint64_t ns) {return static_cast<double>(ns) / 1000.0;};
+  stats.rx.on_frame_us_p50 = us(d.on_frame_ns.percentile(0.5));
+  stats.rx.on_frame_us_p99 = us(d.on_frame_ns.percentile(0.99));
+  stats.rx.on_frame_us_p999 = us(d.on_frame_ns.percentile(0.999));
+  stats.rx.on_frame_us_max = us(d.on_frame_ns.max());
+  stats.rx.gap_us_p99 = us(d.gap_ns.percentile(0.99));
+  stats.rx.gap_us_max = us(d.gap_ns.max());
+  stats.rx.backlog_max = d.backlog_max;
+  stats.rx.batches = d.batch_sizes.count();
+  stats.rx.batch_full = d.batch_full;
+  stats.rx.batch_p50 = d.batch_sizes.percentile(0.5);
+  stats.rx.batch_p99 = d.batch_sizes.percentile(0.99);
+  {
+    std::lock_guard<std::mutex> lock(d.pinned_mutex);
+    stats.rx_cpus = d.rx_pinned;
+    stats.tx_cpus = d.tx_pinned;
+  }
   std::lock_guard<std::mutex> lock(d.link_mutex);
   stats.kernel_dropped = d.old_dropped;
   stats.error_frames = d.old_error_frames;

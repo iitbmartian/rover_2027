@@ -1,12 +1,15 @@
 // The two wrist motors: wrist_commands to the board, its readings on wrist_encoders.
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuation/arm_logic.hpp"
 #include "rover_actuation/arm_params.hpp"
+#include "rover_actuation/decoder_diagnostics.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/wrist_command.hpp"
 #include "rover_msgs/msg/wrist_encoders.hpp"
@@ -45,6 +48,7 @@ public:
     std::copy(bits.begin(), bits.end(), feedback_.up_bits.begin());
 
     const auto device = device_param(*this);
+    diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, std::vector<std::string>{device});
     tx_ = create_publisher<CanFrame>(
       device_topic(declare_parameter<std::string>("tx_topic", "can/{device}/tx"), device),
       depth_param(*this, "tx_depth", 100));
@@ -64,6 +68,7 @@ private:
   {
     const auto frame = wrist_command(command_, msg.vel_l, msg.vel_r);
     if (!frame) {
+      ++diagnostics_->board(0).refused;
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000,
         "command refused, not finite or out of range: vel_l %f vel_r %f", msg.vel_l, msg.vel_r);
@@ -79,10 +84,12 @@ private:
     }
     const auto reading = wrist_reading(feedback_, frame_data(msg), msg.length);
     if (!reading) {
+      ++diagnostics_->board(0).ignored;
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "sensor frame ignored, short or out of range");
       return;
     }
+    ++diagnostics_->board(0).decoded;
     WristEncoders out;
     out.header.stamp = msg.header.stamp;
     out.quad_1 = reading->quad_1;
@@ -93,6 +100,7 @@ private:
     encoders_->publish(out);
   }
 
+  std::unique_ptr<DecoderDiagnostics> diagnostics_;
   WristCommandLayout command_;
   WristFeedbackLayout feedback_;
   uint8_t feedback_type_ = 1;

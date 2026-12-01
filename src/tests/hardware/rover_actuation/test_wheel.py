@@ -139,9 +139,11 @@ def test_short_frames_are_ignored_and_counted(ros):
 
         def counted():
             rows = probe.statuses("fl")
-            return rows and {v.key: v.value for v in rows[-1].values}["short_frames"] == "4"
+            return rows and {v.key: v.value for v in rows[-1].values}["ignored"] == "4"
 
         wait_for(counted, 10.0, "four short frames in diagnostics")
+        values = {v.key: v.value for v in probe.statuses("fl")[-1].values}
+        assert values == {"board": "fl", "decoded": "1", "ignored": "4", "refused": "0"}
         settle(0.2)
         assert probe.count("encoder_data_FL") == 1
         assert probe.count("ls_fl") == 0 and probe.count("sensor_check_fl") == 0
@@ -184,7 +186,7 @@ def test_a_wrong_drive_command_sends_nothing(ros):
 
         def refused():
             rows = probe.statuses("fr")
-            return rows and {v.key: v.value for v in rows[-1].values}["commands_refused"] == "5"
+            return rows and {v.key: v.value for v in rows[-1].values}["refused"] == "5"
 
         wait_for(refused, 10.0, "five refused commands in diagnostics")
         assert probe.sent(DRIVE, STEER) == []

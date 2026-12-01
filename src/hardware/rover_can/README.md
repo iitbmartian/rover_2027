@@ -28,6 +28,12 @@ sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh
 It reads `channel`, `bitrate`, `restart_ms`, `txqueuelen` and `irq_priority` from `config/can_bus.yaml`
 (`--params FILE` and `--channel NAME` override). For a virtual bus: `setup_can.sh --channel vcan0`.
 
+`rx_cpus` and `tx_cpus` pin the receive and send thread to CPUs (empty: not pinned, needs no root). A CPU number
+below zero, not below the machine's CPU count, or listed twice is refused at configure, naming the parameter. If the
+system refuses the pinning the driver warns and runs unpinned. Diagnostics `rx.cpus` and `tx.cpus` show where the
+threads really are pinned (empty: not pinned). On the Pi 5 use `rx_cpus: [1]`, `tx_cpus: [2]` (CPU 0 takes the kernel's
+CAN interrupts); the values are in `config/can_bus.yaml`, commented.
+
 For `rx_priority` and `tx_priority` the user running the node needs a real-time priority limit (`rtprio` in
 `/etc/security/limits.d/`), otherwise it warns and runs at normal priority. A socket buffer of `rx_buffer`
 bytes needs `CAP_NET_ADMIN` or a `net.core.rmem_max` that large, otherwise it is smaller.
@@ -76,7 +82,7 @@ Names are relative, types and the list of boards are in `contract.yaml`.
 |---|---|---|
 | `can/<device>/rx` | `rover_msgs/CanFrame` | frames of one board, stamped with the time the kernel got them. Reliable, depth `rx_depth` |
 | `can/<device>/tx` | `rover_msgs/CanFrame` | frames to send to one board. Reliable, depth `tx_depth`, or `device.<name>.tx_depth` of that board |
-| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, counters of lost and refused frames |
+| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, counters of lost and refused frames, `rx.cpus`, `tx.cpus`, and with `rx_timing` the receive thread timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`) |
 
 Frames of boards that are not listed are ignored. A frame on `can/<device>/tx` is refused, with a warning, when its
 `node_id` is not that board's, its type is not in the board's class or its length differs. The topic names are the

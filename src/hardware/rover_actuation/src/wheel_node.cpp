@@ -12,6 +12,7 @@
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
+#include "rover_actuation/decoder_diagnostics.hpp"
 #include "rover_actuation/field_param.hpp"
 #include "rover_actuation/wheel_logic.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
@@ -94,10 +95,8 @@ private:
     rclcpp::Publisher<CanFrame>::SharedPtr tx;  // this board's can/<board>/tx
     rclcpp::Subscription<CanFrame>::SharedPtr frames;
     Heartbeat heartbeat;
-    uint64_t received = 0;
-    uint64_t short_frames = 0;
-    uint64_t bad_frames = 0;
-    uint64_t reported = 0;  // short and bad frames at the last diagnostics
+    DecodeCounts counts;    // refused is the node's, see refused_
+    uint64_t reported = 0;  // ignored frames at the last diagnostics
     std::string error;      // an exception while decoding: this board is no longer read
   };
 
@@ -257,16 +256,16 @@ private:
     if (message == nullptr) {
       return;  // a type we have no use for
     }
-    ++wheel.received;
     if (frame.length < message->length) {
-      ++wheel.short_frames;
+      ++wheel.counts.ignored;
       return;
     }
     const auto values = read(*message, frame.data, frame.length);
     if (!values) {
-      ++wheel.bad_frames;
+      ++wheel.counts.ignored;
       return;
     }
+    ++wheel.counts.decoded;
     const Values & v = *values;
     if (message == &reply_) {
       wheel.heartbeat.reply(v[0], steady_now());
@@ -354,19 +353,11 @@ private:
       DiagnosticStatus status;
       status.name = std::string(get_name()) + ": " + wheel.name;
       status.hardware_id = wheel.name;
-      const auto add = [&status](const std::string & key, uint64_t value) {
-          diagnostic_msgs::msg::KeyValue item;
-          item.key = key;
-          item.value = std::to_string(value);
-          status.values.push_back(item);
-        };
-      add("received", wheel.received);
-      add("short_frames", wheel.short_frames);
-      add("bad_frames", wheel.bad_frames);
-      add("commands_refused", refused_);
+      wheel.counts.refused = refused_;  // one drive command is refused for every board
+      add_decode_values(status, wheel.name, wheel.counts);
 
       const auto state = wheel.heartbeat.state(time);
-      const uint64_t unread = wheel.short_frames + wheel.bad_frames;
+      const uint64_t unread = wheel.counts.ignored.load();
       status.level = DiagnosticStatus::WARN;
       if (!wheel.error.empty()) {
         status.level = DiagnosticStatus::ERROR;

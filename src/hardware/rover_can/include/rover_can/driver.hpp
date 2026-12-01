@@ -31,11 +31,31 @@ struct DriverOptions
   int64_t reconnect_ns = 500000000;
   std::size_t event_queue = 256;
   std::size_t rx_batch = 64;
+  bool rx_timing = true;  // time the receive thread (steady_clock reads only), see DriverStats::rx
   int rx_priority = 0;  // SCHED_FIFO priority, 0: normal. Without permission a warning, no failure
   int tx_priority = 0;
+  std::vector<int> rx_cpus;  // the thread pins itself to these at start, empty: not pinned
+  std::vector<int> tx_cpus;
   int id_shift = 5;  // a stop drops what waits for its board: node = id >> id_shift
   // sending the key id makes the watchdog forget these ids, e.g. a change of control mode
   std::map<uint16_t, std::vector<uint16_t>> cancels;
+};
+
+// What the receive thread measured (all zero when rx_timing is off). Times in microseconds. The
+// percentiles are the top of a power-of-two bucket of nanoseconds: at most twice too high.
+struct RxTiming
+{
+  double on_frame_us_p50 = 0;
+  double on_frame_us_p99 = 0;
+  double on_frame_us_p999 = 0;
+  double on_frame_us_max = 0;   // time in on_frame per frame
+  double gap_us_p99 = 0;
+  double gap_us_max = 0;        // from the end of one receive() to the start of the next
+  uint64_t backlog_max = 0;     // most frames waiting when the thread came back to read
+  uint64_t batches = 0;         // receive() calls that returned frames
+  uint64_t batch_full = 0;      // of those, how many hit rx_batch
+  uint64_t batch_p50 = 0;
+  uint64_t batch_p99 = 0;
 };
 
 struct DriverStats
@@ -48,6 +68,9 @@ struct DriverStats
   uint64_t kernel_dropped = 0;
   uint64_t error_frames = 0;
   uint64_t callback_errors = 0;  // exceptions out of on_frame
+  RxTiming rx;
+  std::vector<int> rx_cpus;  // where the threads are pinned, empty: not pinned or refused
+  std::vector<int> tx_cpus;
   bool connected = false;
   bool bus_off = false;
 };

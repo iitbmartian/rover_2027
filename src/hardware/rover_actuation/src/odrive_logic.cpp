@@ -122,7 +122,8 @@ bool OdriveArm::all_active_ready(double now) const
   return true;
 }
 
-Change OdriveArm::heartbeat(std::size_t axis, const Data & data, int length, double now)
+Change OdriveArm::heartbeat(
+  std::size_t axis, const Data & data, int length, double now, bool * decoded)
 {
   if (axis >= kAxes || !config_.active[axis]) {
     return Change::kNone;
@@ -130,6 +131,9 @@ Change OdriveArm::heartbeat(std::size_t axis, const Data & data, int length, dou
   const auto error = unsigned_value(config_.heartbeat_error, data, length);
   const auto state = unsigned_value(config_.heartbeat_state, data, length);
   const auto result = unsigned_value(config_.heartbeat_result, data, length);
+  if (decoded != nullptr) {
+    *decoded = error && state && result;
+  }
   if (!error || !state || !result) {
     return Change::kNone;
   }

@@ -78,7 +78,9 @@ public:
   std::vector<OutFrame> start_frames();
 
   // A heartbeat of axis. Short frames and inactive axes are ignored.
-  Change heartbeat(std::size_t axis, const Data & data, int length, double now);
+  // *decoded (if given) tells whether the frame could be read
+  Change heartbeat(
+    std::size_t axis, const Data & data, int length, double now, bool * decoded = nullptr);
 
   // kLostReady once when the heartbeat of a ready axis has become too old.
   Change check(std::size_t axis, double now);

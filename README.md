@@ -73,3 +73,4 @@ Planned packages are folders with a short README and a `COLCON_IGNORE`.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to make a change
 - [docs/structure](docs/structure/README.md): where code goes
 - [docs/porting](docs/porting/README.md): bringing in existing code
+- [docs/can](docs/can/README.md): the CAN architecture

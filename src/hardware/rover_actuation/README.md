@@ -47,6 +47,11 @@ A restarted driver sends zero to the motors and waits for a new command.
 - Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
   `diagnostics` has one status `wheel: <w>` per board: WARN when silent, replying wrongly, sending short
   frames or when commands are refused.
+- Every decoder node (wheel, wrist, base, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
+  (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
+  reads that were used), `ignored` (those dropped as short or unreadable), `refused` (commands not sent because
+  a value was not finite or out of range; for the odrive and wheel the node's count, shown on each board). Frames
+  of a type it does not read are not counted.
 
 ## Changing a frame layout
 
