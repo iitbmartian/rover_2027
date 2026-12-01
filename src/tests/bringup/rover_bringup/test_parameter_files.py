@@ -21,6 +21,7 @@ from rover_mobility_can.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_teleop.core import TeleopCore
 from rover_teleop.joystick import TeleopJoy
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
+from rover_unity.unity_adapter_node import UnityAdapterNode
 
 pytestmark = pytest.mark.ros
 
@@ -54,6 +55,7 @@ CASES = [
     ),
     (GazeboAdapterNode, [config("rover_gazebo", "gazebo_mobility.yaml")], None),
     (GtOdomTfNode, [config("rover_gazebo", "rover_control.yaml")], None),
+    (UnityAdapterNode, [config("rover_unity", "unity.yaml")], config("rover_unity", "unity.yaml")),
     (TeleopCore, [TELEOP], TELEOP),
     (TeleopJoy, [TELEOP], None),
 ]

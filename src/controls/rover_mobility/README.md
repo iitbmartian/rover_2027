@@ -23,6 +23,9 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 - Zero effort when disarmed, or when any joint's feedback or the setpoints are old.
 - On e-stop the wheels are held still with the motors (`estop_brake`). Without feedback, or disarmed, the effort
   is cut instead.
+- With `remote: true` (the loops run elsewhere, as in Unity) the same states apply. `mobility/controller_enable` is true while running
+  and while braking, and false in every other state, so the loops elsewhere hold the wheels on the stopped
+  setpoints of `swerve_kinematics` during an e-stop and cut the effort when braking is not possible.
 - After an e-stop release the rover waits for a zero command or a new command stream.
 - The real rover starts disarmed: `ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"`.
 - The e-stop is software only.

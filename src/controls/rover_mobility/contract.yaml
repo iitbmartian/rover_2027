@@ -1,6 +1,7 @@
 # With remote: true wheel_controller publishes mobility/controller_config (std_msgs/String, latched)
-# and mobility/controller_enable (std_msgs/Bool) instead of the effort. wheel_odometry publishes tf
-# only with publish_tf. wheel_controller serves mobility/arm (std_srvs/SetBool).
+# and mobility/controller_enable (std_msgs/Bool, true while running or braking on an e-stop) instead of
+# the effort. wheel_odometry publishes tf only with publish_tf. wheel_controller serves mobility/arm
+# (std_srvs/SetBool).
 package: rover_mobility
 status: active
 subscribes:

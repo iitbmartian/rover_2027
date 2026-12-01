@@ -1,0 +1,60 @@
+"""The endpoint patch sets the socket options of every Unity connection, and the launch refuses a
+taken port."""
+
+import socket
+
+import pytest
+from launch import LaunchContext
+from rover_unity import endpoint
+
+pytestmark = pytest.mark.unit
+
+
+class Conn:
+    def __init__(self):
+        self.options = []
+
+    def setsockopt(self, level, name, value):
+        self.options.append((name, value))
+
+
+class FakeClientThread:
+    """The two methods of the stock ClientThread that the patch wraps."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    @staticmethod
+    def recvall(conn, size, flags=0):
+        return b"x" * size
+
+
+def test_every_connection_gets_nodelay_and_quickack_after_each_read():
+    endpoint.patch_client_thread(FakeClientThread)
+    conn = Conn()
+    thread = FakeClientThread(conn)
+    assert (socket.TCP_NODELAY, 1) in conn.options and thread.conn is conn
+    assert FakeClientThread.recvall(conn, 3) == b"xxx"
+    if hasattr(socket, "TCP_QUICKACK"):
+        assert (socket.TCP_QUICKACK, 1) in conn.options
+
+
+def test_the_launch_refuses_a_port_that_is_taken():
+    import importlib.util
+    from pathlib import Path
+
+    from ament_index_python.packages import get_package_share_directory
+
+    path = Path(get_package_share_directory("rover_unity")) / "launch" / "endpoint.launch.py"
+    spec = importlib.util.spec_from_file_location("endpoint_launch", path)
+    launch_file = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launch_file)
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+        context = LaunchContext()
+        context.launch_configurations.update(ros_ip="127.0.0.1", port=str(server.getsockname()[1]))
+        with pytest.raises(RuntimeError, match="is taken"):
+            launch_file.setup(context)
+        context.launch_configurations["port"] = "1"  # nothing listens there
+    assert len(launch_file.setup(context)) == 1

@@ -2,6 +2,7 @@
 
 ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
+ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 
 The nodes are the same everywhere. Only the adapter and its settings file change. Parameters load
 in the order rover_limits.yaml, mobility.yaml, the domain's file, extra_params. The teleop nodes
@@ -9,6 +10,7 @@ take the domain's file and extra_params too. Topic names are remapped from confi
 """
 
 import os
+import tempfile
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
@@ -34,7 +36,9 @@ DOMAINS = {
         True,
     ),
     "real": ("rover_mobility_can", "can_adapter", "can_adapter", "real.yaml", False),
+    "unity": ("rover_unity", "unity_adapter.py", "unity_adapter", "unity.yaml", False),
 }
+UNITY_MODES = ["setpoint", "effort", "twist"]
 FLAG = ["true", "false", "True", "False", "1", "0"]
 ARGUMENTS = [  # name, default, choices, description
     ("domain", "mock", list(DOMAINS), "what the stack drives"),
@@ -48,6 +52,15 @@ ARGUMENTS = [  # name, default, choices, description
     ("names", "", None, "a file renaming some topics of config/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
+    (
+        "unity_control",
+        "setpoint",
+        UNITY_MODES,
+        "unity: setpoint (Unity runs the wheel loops), effort (they run here) or twist (Unity "
+        "follows cmd_vel)",
+    ),
+    ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
+    ("ros_ip", "127.0.0.1", None, "unity: bind address of the endpoint"),
 ]
 
 
@@ -90,6 +103,13 @@ def remappings(extra=""):
             raise RuntimeError(f"{path}: not a name of the drive stack: {', '.join(unknown)}")
         names.update(given)
     return [(old, new) for old, new in names.items() if old != new]
+
+
+def node_file(node, values):
+    """A parameter file for one node. A node's own block of a file beats a "/**" block and -p."""
+    with tempfile.NamedTemporaryFile("w", prefix="mobility_", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump({node: {"ros__parameters": values}}, f)
+    return f.name
 
 
 def teleop(kind, prefix, overrides, remaps):
@@ -145,16 +165,19 @@ def setup(context):
     params.append({"use_sim_time": sim_time})
     remaps = remappings(value("names"))
 
-    def node(package, executable, name):
+    def node(package, executable, name, extra=None):
         return Node(
             package=package,
             executable=executable,
             name=name,
             output="screen",
-            parameters=params,
+            parameters=params + ([extra] if extra else []),
             remappings=remaps,
         )
 
+    # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
+    mode = value("unity_control") if domain == "unity" else "effort"
+    sent = node_file("unity_adapter", {"publish_effort": False}) if mode != "effort" else None
     actions = []
     if domain == "gazebo" and on("include_sim"):
         source = PythonLaunchDescriptionSource(share("rover_bringup", "launch", "sim.launch.py"))
@@ -168,11 +191,19 @@ def setup(context):
         }
         include = IncludeLaunchDescription(source, launch_arguments=arguments.items())
         actions.append(GroupAction(actions=[include], scoped=True, forwarding=False))
-    actions.append(node(package, executable, adapter))
+    if domain == "unity" and on("start_endpoint"):
+        source = PythonLaunchDescriptionSource(share("rover_unity", "launch", "endpoint.launch.py"))
+        actions.append(
+            IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
+        )
+    actions.append(node(package, executable, adapter, sent))
     if domain == "real" and on("fake_wheels"):
         actions.append(node("rover_mobility_can", "elec_fake_wheels", "elec_fake_wheels"))
+    if mode == "twist":
+        return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
     actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))
-    actions.append(node("rover_mobility", "wheel_controller", "wheel_controller"))
+    remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else None
+    actions.append(node("rover_mobility", "wheel_controller", "wheel_controller", remote))
     if on("publish_odom"):
         actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)

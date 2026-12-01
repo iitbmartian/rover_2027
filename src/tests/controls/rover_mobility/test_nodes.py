@@ -1,5 +1,6 @@
 """Safety states of the nodes: e-stop, stale and bad input, bad parameters."""
 
+import json
 import math
 
 import pytest
@@ -176,6 +177,62 @@ def test_there_is_no_braking_without_feedback_or_when_disarmed(controller):
 def test_the_shutdown_hook_leaves_no_effort(controller):
     controller.stop()
     assert list(controller.effort_pub.msgs[-1].effort) == [0.0] * 8
+
+
+@pytest.fixture
+def remote(ros):
+    node = WheelControllerNode(
+        parameter_overrides=[Parameter("auto_arm", value=True), Parameter("remote", value=True)]
+    )
+    node.effort_pub, node.enable_pub = Sink(), Sink()
+    yield node
+    node.destroy_node()
+
+
+def enabled(node):
+    node.step()
+    return node.enable_pub.msgs[-1].data
+
+
+def test_a_remote_controller_enables_the_loops_only_while_they_may_run(remote):
+    assert not enabled(remote) and remote.state == "feedback_stale"
+    feed(remote)
+    assert enabled(remote) and remote.state == "running"
+    remote.armed = False
+    assert not enabled(remote) and remote.state == "disarmed"
+    assert remote.effort_pub.msgs == []  # the loops elsewhere send the effort
+
+
+def test_a_remote_controller_keeps_the_loops_on_while_braking(remote):
+    feed(remote)
+    remote.on_estop(True)
+    assert enabled(remote) and remote.state == "braking"
+    remote.on_estop(False)
+    assert enabled(remote) and remote.state == "running"
+
+
+def test_a_remote_estop_cuts_the_loops_without_feedback_or_braking(remote):
+    remote.on_estop(True)
+    assert not enabled(remote) and remote.state == "estop"  # no feedback
+    feed(remote)
+    remote.estop_brake = False
+    assert not enabled(remote) and remote.state == "estop"
+    remote.estop_brake = True
+    remote.armed = False
+    assert not enabled(remote) and remote.state == "estop"  # disarmed
+
+
+def test_a_remote_controller_cuts_the_loops_when_the_setpoints_go_stale(remote):
+    feed(remote)
+    assert enabled(remote)
+    remote.sp_time = remote.get_clock().now() - Duration(seconds=2)
+    assert not enabled(remote) and remote.state == "setpoints_stale"
+
+
+def test_a_remote_controller_publishes_the_gains_and_disables_on_exit(remote):
+    assert json.loads(remote.config_msg.data) == remote.ctl.config()
+    remote.stop()
+    assert remote.enable_pub.msgs[-1].data is False
 
 
 @pytest.mark.parametrize("make", [SwerveKinematicsNode, WheelControllerNode])
