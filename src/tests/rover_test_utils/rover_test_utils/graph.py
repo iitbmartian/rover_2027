@@ -53,16 +53,20 @@ def _qos_problems(topic, wanted, info):
 UNKNOWN_NODE = "_NODE_NAME_UNKNOWN_"
 
 
-def _endpoints(node, topic, side, node_names):
+def _endpoints(node, topic, side, node_names, count_unknown=False):
     lookup = (
         node.get_publishers_info_by_topic
         if side == "publishes"
         else node.get_subscriptions_info_by_topic
     )
     infos = lookup(topic)
+    if node_names is None:
+        return list(infos)
     # the graph shows the name of a node only once its description has arrived, and on a slow
-    # machine an endpoint can stay without one: it is counted as the nodes under test's
-    return [i for i in infos if node_names is None or i.node_name in (*node_names, UNKNOWN_NODE)]
+    # machine an endpoint can stay without one. For a topic the contract lists it counts as the
+    # nodes under test's, but it is never used to call a topic undeclared.
+    names = (*node_names, UNKNOWN_NODE) if count_unknown else node_names
+    return [i for i in infos if i.node_name in names]
 
 
 def _check_once(node, contract, node_names):
@@ -71,7 +75,7 @@ def _check_once(node, contract, node_names):
     for side in SIDES:
         for entry in contract.get(side) or []:
             topic = _absolute(entry["topic"])
-            infos = _endpoints(node, topic, side, node_names)
+            infos = _endpoints(node, topic, side, node_names, count_unknown=True)
             if not infos:
                 seen = [
                     (i.node_namespace, i.node_name) for i in _endpoints(node, topic, side, None)
