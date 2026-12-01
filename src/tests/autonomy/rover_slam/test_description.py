@@ -71,6 +71,11 @@ def test_every_node_gets_use_sim_time(source, value):
     assert {n["params"]["use_sim_time"] for n in started.values()} == {value}
 
 
+def test_the_real_clock_is_the_default():
+    # the real rover has no /clock, simulator users pass use_sim_time:=true
+    assert {n["params"]["use_sim_time"] for n in nodes(rviz="true").values()} == {False}
+
+
 def test_the_odometry_estimate_stays_off_the_ground_truth_topic():
     started = nodes(odom_source="lidar")
     assert started["icp_odometry"]["remaps"]["odom"] == "rtabmap/odom"

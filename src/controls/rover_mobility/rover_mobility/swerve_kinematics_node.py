@@ -3,6 +3,7 @@
 import math
 
 from geometry_msgs.msg import Twist, TwistStamped
+from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.node import Node
 from rover_drive_io.ages import fresh
 from rover_drive_io.estop import subscribe_estop
@@ -20,6 +21,7 @@ from rover_drive_io.topics import (
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_kinematics.swerve import SwerveLimits, SwerveSolver
 from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
@@ -60,7 +62,10 @@ class SwerveKinematicsNode(Node):
             self.create_subscription(TwistStamped, CMD_VEL, lambda m: self.on_cmd(m.twist), 10)
         else:
             self.create_subscription(Twist, CMD_VEL, self.on_cmd, 10)
+        # as subscribe_estop: a latched mode sent before the start, and live only publishers
         self.create_subscription(String, STEER_MODE, self.on_mode, STATE_SUB)
+        quiet = SubscriptionEventCallbacks(use_default_callbacks=False)
+        self.create_subscription(String, STEER_MODE, self.on_mode, LATCHED, event_callbacks=quiet)
         subscribe_estop(self, self.on_estop)
         subscribe_feedback(self, self.on_feedback)
         self.setpoint_pub = self.create_publisher(JointState, SETPOINTS, 10)

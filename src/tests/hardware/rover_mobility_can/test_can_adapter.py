@@ -82,9 +82,9 @@ def test_commands_follow_the_order_and_the_deadband(ros):
         u = {f"{w}_{k}": 0.0 for w in WHEELS for k in ("steer", "drive")}
         u["fl_drive"], u["br_steer"] = 1.0, -0.5
         drive_dir, drive_pwm, steer_dir, steer_pwm = node.commands(u)
-        # order fr, fl, br, bl. 0.9 of 127 is 114, and 0.05 + 0.95 * 0.5 = 0.525 is 67
-        assert drive_pwm == [0, 114, 0, 0] and drive_dir == [False, True, False, False]
-        assert steer_pwm == [0, 0, 67, 0] and steer_dir == [False] * 4
+        # order fr, fl, br, bl. 0.9 of 255 is 230, and 0.05 + 0.95 * 0.5 = 0.525 is 134
+        assert drive_pwm == [0, 230, 0, 0] and drive_dir == [False, True, False, False]
+        assert steer_pwm == [0, 0, 134, 0] and steer_dir == [False] * 4
     finally:
         node.destroy_node()
 

@@ -1,6 +1,6 @@
 """Wheel odometry, IMU relay and the robot_localization filter. Needs a running robot or simulator.
 
-ros2 launch rover_ekf ekf.launch.py use_imu:=true
+ros2 launch rover_ekf ekf.launch.py use_imu:=true use_sim_time:=true    # against the simulator
 """
 
 import os
@@ -22,7 +22,7 @@ ARGUMENTS = (
     ("noisy_wheels", "false", "inject the filter test noise into the wheel readings"),
     ("use_gps", "false", "also fuse GPS position through navsat_transform_node"),
     ("gps_topic", "/gps/fix", "sensor_msgs/NavSatFix topic, used with use_gps"),
-    ("use_sim_time", "true", "take time from /clock"),
+    ("use_sim_time", "false", "take time from /clock, true in a simulator"),
 )
 
 

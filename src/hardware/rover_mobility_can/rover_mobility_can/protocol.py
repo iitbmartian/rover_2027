@@ -9,7 +9,7 @@ from rover_drive_io.motor import clamp
 from rover_kinematics.ramps import wrap
 
 
-def duty_to_dir_pwm(duty, pwm_max=127):
+def duty_to_dir_pwm(duty, pwm_max=255):
     """Signed duty -> (direction, pwm 0..pwm_max). Direction True is positive duty."""
     n = int(round(clamp(duty, -1.0, 1.0) * pwm_max))
     return n > 0, abs(n)

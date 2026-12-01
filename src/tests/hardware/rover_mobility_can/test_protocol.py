@@ -31,11 +31,11 @@ def test_an_effort_that_is_not_finite_gives_no_duty(bad):
 
 
 def test_duty_to_dir_pwm_matches_the_electronics_convention():
-    # count = round(duty * 127) clamped, sent as [count > 0, |count|]
-    assert duty_to_dir_pwm(1.0) == (True, 127)
-    assert duty_to_dir_pwm(-0.5) == (False, 64)
+    # count = round(duty * 255) clamped, sent as [count > 0, |count|]
+    assert duty_to_dir_pwm(1.0) == (True, 255)
+    assert duty_to_dir_pwm(-0.5) == (False, 128)
     assert duty_to_dir_pwm(0.0) == (False, 0)
-    assert duty_to_dir_pwm(2.0, pwm_max=255) == (True, 255)
+    assert duty_to_dir_pwm(2.0, pwm_max=127) == (True, 127)
 
 
 def test_counts_to_rad_wraps_and_offsets():

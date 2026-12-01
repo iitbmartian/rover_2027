@@ -76,7 +76,7 @@ def test_an_effort_turns_the_fake_wheels(ros):
     with ros.running(probe, adapter, fake):
         wait_for(moving, 20, "the wheels to turn")
         command = probe.messages("drive_command")[-1]
-    assert list(command.drive_pwm) == [67] * 4 and list(command.drive_direction) == [True] * 4
+    assert list(command.drive_pwm) == [134] * 4 and list(command.drive_direction) == [True] * 4
     assert list(command.explicit_pwm) == [0] * 4
 
 
