@@ -33,3 +33,28 @@ def unknown_parameters(node, params):
     """
     declared = set(node.get_parameters_by_prefix("").keys())
     return sorted(set(params) - declared)
+
+
+# declared by ROS itself, or a path found at run time
+NOT_IN_FILES = ("use_sim_time", "start_type_description_service", "kinematics_file")
+
+
+def missing_parameters(node, params, exempt=()):
+    """Names the node declared that the parameter files do not give."""
+    skip = set(NOT_IN_FILES) | set(exempt)
+    declared = set(node.get_parameters_by_prefix("").keys())
+    return sorted(n for n in declared - set(params) - skip if not n.startswith("qos_overrides."))
+
+
+def changed_defaults(node, params):
+    """{name: (default, file)} where a node started without files differs from the files."""
+    declared = node.get_parameters_by_prefix("")
+    out = {}
+    for name, value in params.items():
+        if name in declared:
+            default = declared[name].value
+            if not isinstance(default, (bool, int, float, str, type(None))):
+                default = list(default)
+            if default != value:
+                out[name] = (default, value)
+    return out

@@ -72,7 +72,9 @@ def test_the_database_is_deleted_by_default_and_odometry_is_the_filter():
 
 def navigation_actions(**values):
     context = LaunchContext()
-    context.launch_configurations.update({"teleop": "false", "teleop_gui": "false", **values})
+    context.launch_configurations.update(
+        {"teleop": "false", "teleop_gui": "false", "names": "", **values}
+    )
     (timer,) = pipeline.navigation(context)
     assert isinstance(timer, TimerAction) and timer.period == pipeline.NAV2_DELAY
     return timer.actions
@@ -81,10 +83,22 @@ def navigation_actions(**values):
 def test_navigation_sets_the_steering_mode_to_ackermann():
     (command,) = [a for a in navigation_actions() if isinstance(a, ExecuteProcess)]
     words = ["".join(s.perform(LaunchContext()) for s in part) for part in command.cmd]
-    assert "rover/steer_mode" in words and "{data: ackermann}" in words
-    # both listeners, the drive node and the PID node, must be connected before it is sent
-    assert words[words.index("--wait-matching-subscriptions") + 1] == "2"
+    assert "mobility/steer_mode" in words and "{data: ackermann}" in words
+    # the steering node must be connected before it is sent
+    assert words[words.index("--wait-matching-subscriptions") + 1] == "1"
     assert "transient_local" in words
+
+
+def test_renamed_topics_reach_navigation_and_the_estimators(tmp_path):
+    names = tmp_path / "names.yaml"
+    names.write_text("names: {mobility/steer_mode: mobility/mode, cmd_vel: rover/cmd_vel}\n")
+    (command,) = [a for a in navigation_actions(names=str(names)) if isinstance(a, ExecuteProcess)]
+    words = ["".join(s.perform(LaunchContext()) for s in part) for part in command.cmd]
+    assert "mobility/mode" in words
+    context = LaunchContext()
+    context.launch_configurations["names"] = str(names)
+    # cmd_vel is left alone, so that nothing in Nav2 skips the smoother and collision monitor
+    assert len(pipeline.drive_stack_names(context)) == 1
 
 
 @pytest.mark.parametrize("key", ["teleop", "teleop_gui"])

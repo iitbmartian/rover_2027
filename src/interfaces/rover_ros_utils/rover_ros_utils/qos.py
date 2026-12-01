@@ -2,7 +2,7 @@
 
 from rclpy.qos import QoSDurabilityPolicy, QoSProfile, QoSReliabilityPolicy
 
-# For a state published only when it changes, such as rover/steer_mode. Without transient local a
+# For a state published only when it changes, such as mobility/steer_mode. Without transient local a
 # subscriber that starts after the last change never learns it and stays on its default.
 LATCHED = QoSProfile(
     depth=1,

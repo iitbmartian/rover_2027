@@ -3,7 +3,7 @@
 Both terminal.py (raw terminal) and window.py (Tkinter window) subclass
 TeleopCore from here. Everything that is *not* specific to how a frontend reads the
 keyboard lives in this one place -- the mode/aim/recentre state, the publishers and the
-rover/steer_aim subscription, and drive(), which is the exact mode-branching logic that
+mobility/steer_aim subscription, and drive(), which is the exact mode-branching logic that
 used to live directly in teleop_rover.py's step(). A frontend's only job is to turn
 whatever it reads (a raw terminal byte stream, or real Tk key press/release events) into
 a (fwd, turn, boost) snapshot once per tick and call drive() with it, so the driving math
@@ -27,7 +27,7 @@ from rover_ros_utils.qos import LATCHED
 from std_msgs.msg import Bool, Float64, String
 
 # Key character -> mode name, shared so both frontends map 1/2/3/4/5 identically.
-MODE_KEYS = {"1": "ackermann", "2": "crab", "3": "spot", "4": "explicit", "5": "explicit_pid"}
+MODE_KEYS = {"1": "ackermann", "2": "crab", "3": "spot", "4": "explicit"}
 # +1 faster, -1 slower
 SCALE_KEYS = {"+": 1, "=": 1, "-": -1, "_": -1}
 MIN_SCALE = 0.1
@@ -60,8 +60,8 @@ class TeleopCore(Node):
             raise ValueError(f"parameter speed_scale must be at most 1, got {self.scale}")
 
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode_pub = self.create_publisher(String, "rover/steer_mode", LATCHED)
-        self.create_subscription(Float64, "rover/steer_aim", self._on_aim, 10)
+        self.mode_pub = self.create_publisher(String, "mobility/steer_mode", LATCHED)
+        self.create_subscription(Float64, "mobility/steer_aim", self._on_aim, 10)
         self.estop = False
         self._engaged_here = False  # this teleop stopped the rover, so it repeats it
         self._latched = False  # the last value this teleop published is True
@@ -72,7 +72,7 @@ class TeleopCore(Node):
 
         self.mode = "ackermann"
         self.aim = 0.0  # rad, echoed back by the kinematics node
-        self.recentre = False  # sweeping the aim to zero (explicit/explicit_pid)
+        self.recentre = False  # sweeping the aim to zero (explicit)
         self.dt = 1.0 / self.get_parameter("update_rate").value
 
     def _on_aim(self, msg: Float64):
@@ -130,7 +130,7 @@ class TeleopCore(Node):
     # -- actions, called by a frontend in response to its own key handling ----------
     def set_mode(self, name):
         """Switch driving mode and announce it. `name` must already be a valid mode
-        (e.g. via MODE_KEYS) -- this mirrors rover_kinematics_node's own state, it does
+        (e.g. via MODE_KEYS) -- this mirrors swerve_kinematics' own state, it does
         not validate against it."""
         self.mode = name
         self.recentre = False
@@ -142,7 +142,7 @@ class TeleopCore(Node):
         self.recentre = False
 
     def recentre_on(self):
-        """C, explicit/explicit_pid modes only: start sweeping the aim back to zero."""
+        """C, explicit mode only: start sweeping the aim back to zero."""
         self.recentre = True
 
     def send(self, twist):
@@ -174,11 +174,9 @@ class TeleopCore(Node):
             t.linear.y = turn * speed
         elif self.mode == "spot":
             t.angular.z = turn * p("max_spin_rate").value * self.scale * boost
-        elif self.mode in ("explicit", "explicit_pid"):
-            # Same movement either way -- explicit_pid only changes what happens
-            # downstream, in rover_kinematics_node/control_node.py, not what a key
-            # does here. Shift boosts W/S only, never the aiming rate, which stays
-            # fixed so you can stop where you meant to.
+        elif self.mode == "explicit":
+            # A and D sweep the shared aim. Shift boosts W/S only, never the aiming rate, which
+            # stays fixed so you can stop where you meant to.
             rate = p("max_steer_rate").value
             t.linear.x = fwd * speed
             if self.recentre:

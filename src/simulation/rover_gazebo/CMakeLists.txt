@@ -6,9 +6,7 @@ find_package(ament_cmake_python REQUIRED)
 
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
-  scripts/rover_kinematics_node.py
   scripts/rocker_coupling_node.py
-  scripts/control_node.py
   scripts/gt_odom_tf.py
   scripts/gazebo_adapter.py
   DESTINATION lib/${PROJECT_NAME})

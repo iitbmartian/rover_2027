@@ -2,7 +2,7 @@ package: rover_ekf
 status: active
 # "from: robot_localization" marks the topics of the filter nodes the launch files start
 subscribes:
-  - {topic: joint_states, type: sensor_msgs/msg/JointState}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState}
   - {topic: imu/data, type: sensor_msgs/msg/Imu}
   - {topic: wheel_fl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
   - {topic: wheel_fr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}

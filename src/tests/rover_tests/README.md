@@ -6,7 +6,7 @@ Builds and runs the tests of every package.
 the tests share are in `../rover_test_utils`.
 
 It also holds the simulator checks: `rover_tests/stability_test.py` drives the rover through every steering
-mode and checks shaking, tracking, motion and the suspension, and `rover_tests/measure_rover.py` measures one
+mode of the drive stack and checks shaking, tracking, motion and the suspension, and `rover_tests/measure_rover.py` measures one
 manoeuvre. Measurements and their history are in `docs/rover_gazebo_verification.md`.
 
 ```bash

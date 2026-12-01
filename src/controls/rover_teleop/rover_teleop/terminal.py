@@ -2,10 +2,10 @@
 
     W / S               forward / reverse
     A / D               left / right, meaning depends on the mode
-    C                   explicit/explicit_pid only: sweep the wheels back to straight
+    C                   explicit only: sweep the wheels back to straight
     Space               stop driving; the wheels stay pointed where they are
     Shift               boost, hold shift with a letter key
-    1 / 2 / 3 / 4 / 5    Ackermann / crab / spot / explicit / explicit_pid
+    1 / 2 / 3 / 4       Ackermann / crab / spot / explicit
     X                   e-stop; press again to release
     + / -               speed scale
     Q or Ctrl-C         quit
@@ -20,23 +20,15 @@ What A and D do in each mode:
                drive forward/reverse along wherever the wheels are currently pointed,
                and C sweeps them back to straight. Boost speeds up W/S only, not the
                A/D aiming rate, which is deliberately slow and un-boostable.
-               The live angle is shown on screen and read back from rover/steer_aim.
+               The live angle is shown on screen and read back from mobility/steer_aim.
                Expect to overshoot the angle you wanted by roughly hold_time times the
                sweep rate, about six degrees at the defaults, because a terminal key
                lapses rather than releasing. Trim it with a tap of the opposite key.
-    Explicit_PID  every key does exactly what it does in explicit mode above -- same
-               A/D/W/S/C/Space, same aim readout. The only difference is invisible from
-               here: rover_kinematics_node hands the solved angle/speed to
-               control_node.py's own independent per-joint PID loops (one per steering
-               joint, one per wheel joint) instead of straight to the ideal
-               steer_controller/wheel_controller, and switches which ros2_control
-               controllers are active to match. See rover_kinematics_node.py and
-               control_node.py.
 
-Publishes geometry_msgs/TwistStamped on cmd_vel and std_msgs/String on rover/steer_mode, and
-subscribes to std_msgs/Float64 on rover/steer_aim to show and recentre the explicit
-angle. In explicit/explicit_pid modes angular.z carries a steering rate rather than a
-body yaw rate, which rover_kinematics_node integrates, which is why the angle survives
+Publishes geometry_msgs/TwistStamped on cmd_vel and std_msgs/String on mobility/steer_mode, and
+subscribes to std_msgs/Float64 on mobility/steer_aim to show and recentre the explicit
+angle. In explicit mode angular.z carries a steering rate rather than a
+body yaw rate, which swerve_kinematics integrates, which is why the angle survives
 a key release. Terminal keyboards send no key-release event, so a key is held for
 hold_time seconds after the last repeat and then lapses -- and, since most terminals
 only auto-repeat one held key at a time, holding two keys together (e.g. W+A for an
@@ -117,7 +109,7 @@ class Teleop(TeleopCore):
         hold = p("hold_time").value
         self.held = {k: v for k, v in self.held.items() if now - v[0] < hold}
 
-        if self.mode in ("explicit", "explicit_pid"):
+        if self.mode == "explicit":
             # Shift is a drive boost only here, so it is taken from the W/S keys alone
             # rather than from any held key. The sweep rate is deliberately fixed.
             boost_active = any(b for k, (_, b) in self.held.items() if k in "ws")
@@ -128,7 +120,7 @@ class Teleop(TeleopCore):
         turn = (1.0 if "a" in self.held else 0.0) - (1.0 if "d" in self.held else 0.0)
 
         self.drive(fwd, turn, boost_active)
-        if self.mode in ("explicit", "explicit_pid"):
+        if self.mode == "explicit":
             self.report_aim()
 
     def report_aim(self):

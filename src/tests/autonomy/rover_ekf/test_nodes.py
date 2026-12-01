@@ -17,7 +17,7 @@ from sensor_msgs.msg import Imu, JointState
 pytestmark = pytest.mark.ros
 
 NAN = float("nan")
-JOINTS = [f"{s}{k}_joint" for s in ("FL", "FR", "BL", "BR") for k in "DE"]
+JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer")]
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 
 
@@ -34,7 +34,7 @@ def test_the_splitter_sends_each_wheel_and_survives_a_clock_reset(ros):
     probe, node = Probe(), SteerWheelSplitterNode()
     for wheel in WHEELS:
         probe.listen(f"{wheel}/steer_encoder", JointState)
-    pub = probe.create_publisher(JointState, "joint_states", 10)
+    pub = probe.create_publisher(JointState, "mobility/joint_states", 10)
     with ros.running(node, probe):
         wait_for(lambda: pub.get_subscription_count(), 10, "the splitter")
         wait_for(
@@ -49,8 +49,8 @@ def test_the_splitter_sends_each_wheel_and_survives_a_clock_reset(ros):
         probe.wait_for_messages("wheel_rr/steer_encoder", 2)
     assert first.header.frame_id == "base_footprint" and first.header.stamp.sec == 100
     assert list(first.name) == ["drive", "steer"]
-    assert list(first.position) == [-7.0, -8.0]
-    assert list(first.velocity) == [-70.0, -80.0]
+    assert list(first.position) == [7.0, 8.0]
+    assert list(first.velocity) == [70.0, 80.0]
 
 
 def encoder(drive, steer):

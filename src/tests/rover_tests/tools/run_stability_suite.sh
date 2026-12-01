@@ -25,12 +25,12 @@ for world in "${WORLDS[@]}"; do
   setsid ros2 launch rover_bringup sim.launch.py gui:=false teleop_gui:=false world:="$world" >"$log" 2>&1 &
   launch_pid=$!
 
-  # Wait for the PID controllers to be loaded (spawned last, --inactive).
+  # Wait until the effort controllers the drive stack uses are active.
   ready=0
   for _ in $(seq 1 90); do
     if ros2 service call /controller_manager/list_controllers \
         controller_manager_msgs/srv/ListControllers 2>/dev/null \
-        | grep -q "wheel_pid_controller"; then ready=1; break; fi
+        | grep -qE "name='wheel_pid_controller', state='active'"; then ready=1; break; fi
     sleep 1
   done
   if [ $ready -eq 1 ]; then

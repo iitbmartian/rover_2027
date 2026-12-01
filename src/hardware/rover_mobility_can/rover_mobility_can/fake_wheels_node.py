@@ -6,15 +6,26 @@ counter, no time stamps, and all zeros for the first boot_delay seconds.
 """
 
 import math
+from dataclasses import asdict
 
 from rclpy.node import Node
-from rover_drive_io.motor import DRIVE_MOTOR, STEER_MOTOR, JointPlant, PlantParams
+from rover_drive_io.motor import (
+    DRIVE_MOTOR,
+    STEER_MOTOR,
+    JointPlant,
+    PlantParams,
+    motor_params,
+    plant_params,
+)
 from rover_drive_io.topics import WHEELS
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Int8MultiArray
 
 ORDER = ("fr", "fl", "br", "bl")  # index i of drive_command, as the CAN node sends it
+STEER_PLANT = PlantParams(0.05, 2.0, 3.0)
+DRIVE_PLANT = PlantParams(0.3, 0.5, 2.0)
+_PLANT_KEYS = ("inertia", "viscous", "coulomb")
 PARAMETERS = {
     "pwm_max": 127,
     "mag_counts_per_rev": 256.0,
@@ -28,6 +39,12 @@ PARAMETERS = {
     "publish_rate": 20.0,
     "steer_limit": 1.5708,
     **{f"mag_offset_{w}": 0.0 for w in WHEELS},
+    "substeps": 5,  # motor model steps per simulation tick
+    # the simulated motors and what they drive
+    **{f"steer_motor.{k}": v for k, v in asdict(STEER_MOTOR).items()},
+    **{f"drive_motor.{k}": v for k, v in asdict(DRIVE_MOTOR).items()},
+    **{f"steer_plant.{k}": getattr(STEER_PLANT, k) for k in _PLANT_KEYS},
+    **{f"drive_plant.{k}": getattr(DRIVE_PLANT, k) for k in _PLANT_KEYS},
 }
 
 
@@ -39,7 +56,7 @@ class FakeWheelsNode(Node):
         for name, default in PARAMETERS.items():
             self.declare_parameter(name, default)
         positive = ("pwm_max", "mag_counts_per_rev", "quad_counts_per_rev", "imu_scale")
-        positive += ("ticks_per_rev", "sim_rate", "publish_rate", "steer_limit")
+        positive += ("ticks_per_rev", "sim_rate", "publish_rate", "steer_limit", "substeps")
         guard_parameters(
             self,
             list(PARAMETERS),
@@ -50,10 +67,14 @@ class FakeWheelsNode(Node):
         p = {n: self.get_parameter(n).value for n in PARAMETERS}
         self.p = p
         limit = p["steer_limit"] + 0.1
-        self.steer = {
-            w: JointPlant(STEER_MOTOR, PlantParams(0.05, 2.0, 3.0, -limit, limit)) for w in WHEELS
-        }
-        self.drive = {w: JointPlant(DRIVE_MOTOR, PlantParams(0.3, 0.5, 2.0)) for w in WHEELS}
+        steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
+        drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
+        ends = PlantParams(pos_min=-limit, pos_max=limit)
+        ends.inertia, ends.viscous, ends.coulomb = (getattr(STEER_PLANT, k) for k in _PLANT_KEYS)
+        steer_plant = plant_params(self, "steer_plant", ends)
+        drive_plant = plant_params(self, "drive_plant", DRIVE_PLANT)
+        self.steer = {w: JointPlant(steer_motor, steer_plant) for w in WHEELS}
+        self.drive = {w: JointPlant(drive_motor, drive_plant) for w in WHEELS}
         for w in WHEELS:
             self.steer[w].pos = p["initial_steer"]
         self.t_start = None
@@ -84,9 +105,9 @@ class FakeWheelsNode(Node):
             )
 
     def simulate(self):
-        h = self.dt / 5
+        h = self.dt / self.p["substeps"]
         for w in WHEELS:
-            for _ in range(5):
+            for _ in range(int(self.p["substeps"])):
                 self.steer[w].step(self.u[w][0], h)
                 self.drive[w].step(self.u[w][1], h)
 

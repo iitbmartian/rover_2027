@@ -32,6 +32,14 @@ def node(package, executable, parameters, **kwargs):
     )
 
 
+def rover_box():
+    """The mapper's Grid/Footprint* settings, from rover_description."""
+    share = get_package_share_directory("rover_description")
+    with open(os.path.join(share, "config", "rover_footprint.yaml")) as f:
+        box = yaml.safe_load(f)["mapping_box"]
+    return {f"Grid/Footprint{k.title()}": str(float(box[k])) for k in ("length", "width", "height")}
+
+
 def odometry_nodes(source, params, sim_time):
     """The node that publishes odom -> base_footprint. With ekf it is started elsewhere."""
     if source == "ground_truth":
@@ -52,6 +60,7 @@ def launch_setup(context):
     share = get_package_share_directory("rover_slam")
     with open(os.path.join(share, "config", "rtabmap.yaml")) as f:
         config = yaml.safe_load(f)
+    config["rtabmap"]["ros__parameters"].update(rover_box())
     sim_time = {"use_sim_time": arg("use_sim_time") == "true"}
 
     def params(*blocks, **extra):

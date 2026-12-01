@@ -23,8 +23,10 @@ def noise_mode_problem(mean, stddev):
 
 
 class WheelVelocity:
-    def __init__(self, rng=random):
+    def __init__(self, rng=random, variance_floor=None, max_speed=None):
         self.rng = rng
+        self.variance_floor = VELOCITY_VARIANCE_FLOOR if variance_floor is None else variance_floor
+        self.max_speed = NOISE_MODE_MAX_SPEED if max_speed is None else max_speed
         self.noise_mode = None  # (mean, stddev) in m/s while the reading is replaced by noise
 
     def set_noise_mode(self, on, mean, stddev):
@@ -43,19 +45,19 @@ class WheelVelocity:
         if self.noise_mode is not None:
             mean, speed_stddev = self.noise_mode
             speed = self.rng.gauss(mean, speed_stddev)
-            speed = max(-NOISE_MODE_MAX_SPEED, min(NOISE_MODE_MAX_SPEED, speed))
+            speed = max(-self.max_speed, min(self.max_speed, speed))
         else:
             speed = (drive_rate + self.rng.gauss(noise_mean, noise_stddev)) * radius
             speed_stddev = noise_stddev * radius
         # a product, so a huge value gives inf instead of raising OverflowError
-        variance = speed_stddev * speed_stddev + VELOCITY_VARIANCE_FLOOR
+        variance = speed_stddev * speed_stddev + self.variance_floor
         return speed * math.cos(steer_angle), speed * math.sin(steer_angle), variance
 
 
-def twist_covariance(variance):
+def twist_covariance(variance, vz_variance=VZ_VARIANCE):
     """The 6 x 6 row-major covariance of a wheel: vx and vy measured, vz zero, no rotation."""
     cov = [0.0] * 36
     cov[0] = cov[7] = variance
-    cov[14] = VZ_VARIANCE
+    cov[14] = vz_variance
     cov[21] = cov[28] = cov[35] = 1e3
     return cov

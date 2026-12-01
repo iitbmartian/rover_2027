@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_nav2.goal_cancel_node import main
+
+main()

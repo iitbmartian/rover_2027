@@ -4,13 +4,15 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 
 | Launch file | Starts |
 |---|---|
-| `sim.launch.py` | Gazebo, controllers, drive nodes, teleop |
+| `sim.launch.py` | Gazebo, controllers, suspension node, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
 | `mobility.launch.py` | the drive stack for `domain:=mock`, `gazebo` or `real` |
 
 `pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. Teleop together with
 navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted at every start unless
 `delete_db_on_start:=false`.
+
+Topic names are in `config/names.yaml`. All three launch files take `names:=<file>` to rename some of them.
 
 ## Run
 
@@ -20,7 +22,7 @@ navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted 
 ./rover sim ledge --headless         # no windows
 ```
 
-`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `sim`, `x`, `y`, `z`, `yaw`.
+`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
 
 ## Drive stack
 
@@ -32,4 +34,7 @@ ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"   # the real
 ```
 
 Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
-`publish_odom`, `use_sim_time`, `extra_params`, `keyboard_prefix`, `fake_wheels`.
+`publish_odom`, `use_sim_time`, `extra_params`, `names`, `keyboard_prefix`, `fake_wheels`.
+
+Topic names are in `config/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
+[targets](../../../docs/structure/targets.md).
