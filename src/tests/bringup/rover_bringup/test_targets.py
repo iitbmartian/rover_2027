@@ -33,7 +33,8 @@ def started(monkeypatch, domain, **arguments):
 
 
 def files(node):
-    return [Path(p).name for p in node["parameters"] if isinstance(p, str)]
+    names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
+    return [n for n in names if not n.startswith("mobility_")]  # not the mode's own file
 
 
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
@@ -104,3 +105,34 @@ def test_an_unknown_name_is_refused(monkeypatch, tmp_path):
     names.write_text("names:\n  cmd_val: x\n")
     with pytest.raises(RuntimeError, match="cmd_val"):
         started(monkeypatch, "mock", names=str(names))
+
+
+def given(node):
+    """The parameters of the node's own file, the last one when it is not a shared file."""
+    last = node["parameters"][-1]
+    if not isinstance(last, str) or not Path(last).name.startswith("mobility_"):
+        return {}
+    return yaml.safe_load(Path(last).read_text())[node["name"]]["ros__parameters"]
+
+
+def test_unity_setpoint_mode_lets_unity_run_the_wheel_loops(monkeypatch):
+    nodes = started(monkeypatch, "unity")
+    assert given(nodes["wheel_controller"]) == {"remote": True}
+    assert given(nodes["unity_adapter"]) == {"publish_effort": False}
+    assert given(nodes["swerve_kinematics"]) == {}
+
+
+def test_unity_effort_mode_runs_the_wheel_loops_here(monkeypatch):
+    nodes = started(monkeypatch, "unity", unity_control="effort")
+    assert given(nodes["wheel_controller"]) == {} and given(nodes["unity_adapter"]) == {}
+
+
+def test_unity_twist_mode_runs_no_drive_stack(monkeypatch):
+    nodes = started(monkeypatch, "unity", unity_control="twist", input="joy")
+    assert sorted(nodes) == ["joy_node", "teleop_joy", "unity_adapter"]
+    assert given(nodes["unity_adapter"]) == {"publish_effort": False}
+
+
+def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
+    nodes = started(monkeypatch, "mock", unity_control="twist")
+    assert sorted(nodes) == sorted(["mock_adapter", *CORE])

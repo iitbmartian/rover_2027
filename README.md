@@ -30,7 +30,7 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 src/
   interfaces/   rover_msgs, rover_frames, rover_dashboard
   autonomy/     navigation, SLAM, estimation, perception
-  simulation/   robot description, Gazebo
+  simulation/   robot description, Gazebo, Unity
   hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
   controls/     mobility, arm, bio
   bringup/      rover_bringup, the launch files per machine
@@ -61,7 +61,7 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator and autonomy launch |
 | `rover_perception` | autonomy | planned |
 | `rover_dashboard`, `rover_frames` | interfaces | planned |
-| `rover_unity` | simulation | planned |
+| [`rover_unity`](src/simulation/rover_unity) | simulation | Unity project, drive adapter and endpoint. No lidar or IMU yet |
 | `cameras`, `sensors`, `rover_joy`, `rover_comms` | hardware | planned |
 | `arm`, `bio` | controls | planned |
 | [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |

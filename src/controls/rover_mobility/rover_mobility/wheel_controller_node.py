@@ -2,7 +2,10 @@
 
 Gains are the parameters steer.* and drive.*; one joint can override them, as fl_drive.kp.
 With remote: true something else runs the loops. This node then only owns the gains and the
-safety states, and publishes mobility/controller_config and mobility/controller_enable.
+safety states, and publishes mobility/controller_config and mobility/controller_enable. The enable
+is true while running and while braking on an e-stop: the loops elsewhere then keep holding the
+wheels on the stopped setpoints that swerve_kinematics sends, and cut the effort only when it goes
+false.
 """
 
 import json
@@ -215,7 +218,7 @@ class WheelControllerNode(Node):
         if state != self.state:
             self._change_state(state)
         if self.remote:
-            self.enable_pub.publish(Bool(data=state == "running"))
+            self.enable_pub.publish(Bool(data=state in ("running", "braking")))
             return
         if state not in ("running", "braking"):
             u = dict.fromkeys(JOINTS, 0.0)

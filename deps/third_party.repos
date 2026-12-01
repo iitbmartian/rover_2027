@@ -1,3 +1,7 @@
 # Third-party sources, imported into src/third_party with: vcs import src/third_party < deps/third_party.repos
 # Pin each entry to a tag or commit, never a branch.
-repositories: {}
+repositories:
+  ROS-TCP-Endpoint:
+    type: git
+    url: https://github.com/Unity-Technologies/ROS-TCP-Endpoint.git
+    version: ROS2v0.7.0
