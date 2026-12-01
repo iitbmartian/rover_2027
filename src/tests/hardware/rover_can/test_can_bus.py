@@ -48,6 +48,21 @@ def frame(node, kind, data=(), length=None):
     )
 
 
+class TxTopics:
+    """One publisher per board, on can/<board>/tx. publish() picks the board from the node_id."""
+
+    def __init__(self, probe):
+        self.by_name = {n: probe.create_publisher(CanFrame, f"can/{n}/tx", 200) for n in DEVICES}
+        self.by_node = {node: self.by_name[n] for n, node in DEVICES.items()}
+
+    def publish(self, msg, board=None):
+        pub = self.by_name[board] if board else self.by_node.get(msg.node_id, self.by_name["fr"])
+        pub.publish(msg)
+
+    def all_heard(self):
+        return all(p.get_subscription_count() > 0 for p in self.by_name.values())
+
+
 def state_of(probe, client):
     if not client.service_is_ready():
         return None
@@ -59,7 +74,7 @@ def state_of(probe, client):
 @contextmanager
 def running_node(ros, probe, channel=CHANNEL, **params):
     """The node, active and connected to the probe."""
-    tx = probe.create_publisher(CanFrame, "can/tx", 200)
+    tx = TxTopics(probe)
     client = probe.create_client(GetState, "can_bus/get_state")
     with ros.running(probe), NodeProcess(node_argv(channel, **params)) as node:
 
@@ -68,7 +83,7 @@ def running_node(ros, probe, channel=CHANNEL, **params):
             return state_of(probe, client) == State.PRIMARY_STATE_ACTIVE
 
         wait_for(active, 15.0, "can_bus to become active")
-        wait_for(lambda: tx.get_subscription_count() > 0, 10.0, "can_bus to hear can/tx")
+        wait_for(tx.all_heard, 10.0, "can_bus to hear every can/<board>/tx")
         yield node, tx
 
 
@@ -82,7 +97,7 @@ def boards():
 
 def listen_rx(probe):
     for name in DEVICES:
-        probe.listen(f"can/rx/{name}", CanFrame, 5000)
+        probe.listen(f"can/{name}/rx", CanFrame, 5000)
 
 
 def wait_until_heard(probe, boards):
@@ -92,7 +107,7 @@ def wait_until_heard(probe, boards):
         for node in DEVICES.values():
             boards.send(can_id(node, 1))
         time.sleep(0.05)
-        return all(probe.count(f"can/rx/{name}") for name in DEVICES)
+        return all(probe.count(f"can/{name}/rx") for name in DEVICES)
 
     wait_for(all_heard, 10.0, "a frame on every can/rx topic")
     settle(0.2)  # let the warm up frames arrive before they are forgotten
@@ -116,11 +131,11 @@ def test_frames_reach_the_topic_of_their_board(ros, boards):
         for name, (kind, data) in sent.items():
             boards.send(can_id(DEVICES[name], kind), data)
         for name in sent:
-            probe.wait_for_messages(f"can/rx/{name}")
+            probe.wait_for_messages(f"can/{name}/rx")
         settle(0.2)
         after = time.time_ns()
         for name in DEVICES:
-            got = probe.messages(f"can/rx/{name}")
+            got = probe.messages(f"can/{name}/rx")
             if name not in sent:
                 assert got == [], name
                 continue
@@ -149,22 +164,22 @@ def test_a_burst_loses_nothing(ros, boards):
         def numbers(name):
             return [
                 int.from_bytes(bytes(m.data[:4]), "little")
-                for m in probe.messages(f"can/rx/{name}")
+                for m in probe.messages(f"can/{name}/rx")
                 if m.type == 9
             ]
 
         wait_for(
-            lambda: all(probe.count(f"can/rx/{n}") >= count for n in wheels),
+            lambda: all(probe.count(f"can/{n}/rx") >= count for n in wheels),
             15.0,
             f"{count} frames from each wheel, got "
-            f"{ {n: probe.count(f'can/rx/{n}') for n in wheels} }",
+            f"{ {n: probe.count(f'can/{n}/rx') for n in wheels} }",
         )
         for name in wheels:
             assert numbers(name) == list(range(count)), name
 
 
 @pytest.mark.limit(40)
-def test_frames_of_can_tx_appear_on_the_bus(ros, boards):
+def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
     probe = Probe()
     with running_node(ros, probe) as (_, tx):
         cases = [
@@ -201,12 +216,18 @@ def test_wrong_frames_are_refused(ros, boards):
             frame(6, 8, [9, 9]),  # a wheel type sent to an ODrive
         ):
             tx.publish(msg)
+        # a board's topic only takes frames of that board
+        tx.publish(frame(2, 8, [9, 9]), board="fr")
+        tx.publish(frame(5, 0, [9] * 8), board="base")
+        tx.publish(frame(1, 8, [9, 9]), board="elbow")
         tx.publish(frame(1, 2, [7, 7]))
         boards.wait_for_frame(HEARTBEAT_FR, bytes([7, 7]), since)
         settle(0.3)
         assert node.alive(), node.output()
         ours = {ident for _, ident, _ in list(boards.rows)}
         assert not ours & {can_id(1, 30), can_id(20, 8), can_id(6, 8)}, ours
+        # nothing sent on the wrong board's topic got out (safe frames hold no 9)
+        assert [i for _, i, d in list(boards.rows) if 9 in d] == []
         # 40 would wrap to type 8 of the same node
         bad = [d for _, i, d in list(boards.rows) if i < can_id(2, 0) and 9 in d]
         assert bad == []

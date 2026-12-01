@@ -116,6 +116,13 @@ TEST(BusMap, RefusesATypeUsedTwiceInAClass)
   expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.heartbeat.type");
 }
 
+TEST(Settings, NamesTheTopicsOfABoard)
+{
+  const Settings settings;
+  EXPECT_EQ(rover_can::topic_of(settings.rx_topic, "fr"), "can/fr/rx");
+  EXPECT_EQ(rover_can::topic_of(settings.tx_topic, "shoulder"), "can/shoulder/tx");
+}
+
 TEST(BusMap, RefusesBadDevices)
 {
   const auto with = [](auto && change, const std::string & parameter) {
@@ -126,6 +133,7 @@ TEST(BusMap, RefusesBadDevices)
   with([](auto & d) {d.clear();}, "devices");
   with([](auto & d) {d[1].name = "fr";}, "devices");
   with([](auto & d) {d[1].name = "Elbow/1";}, "devices");
+  with([](auto & d) {d[1].tx_depth = 0;}, "device.elbow.tx_depth");
   with([](auto & d) {d[1].node_id = 1;}, "device.elbow.node_id");
   with([](auto & d) {d[1].node_id = 64;}, "device.elbow.node_id");  // 6 bits with a shift of 5
   with([](auto & d) {d[1].node_id = -1;}, "device.elbow.node_id");
@@ -171,6 +179,9 @@ TEST(Settings, RefusesABadValueAndNamesTheParameter)
   with([](Settings & s) {s.command_timeout = 0.0;}, "command_timeout");
   with([](Settings & s) {s.rx_priority = 100;}, "rx_priority");
   with([](Settings & s) {s.rx_depth = 0;}, "rx_depth");
+  with([](Settings & s) {s.tx_topic = "can/tx";}, "tx_topic");
+  with([](Settings & s) {s.rx_topic = "can/{device}/{device}";}, "rx_topic");
+  with([](Settings & s) {s.tx_topic = s.rx_topic;}, "tx_topic");
   with([](Settings & s) {s.diagnostics_rate = -1.0;}, "diagnostics_rate");
 }
 

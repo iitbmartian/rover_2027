@@ -58,26 +58,26 @@ def frame(node_id, kind, data):
     return msg
 
 
-def connected(publisher, topic, probe):
+def connected(publisher, topic, probe, tx):
     wait_for(lambda: publisher.get_subscription_count() > 0, 10.0, f"a reader of {topic}")
-    wait_for(lambda: probe.count_publishers("can/tx") > 0, 10.0, "can/tx")
+    wait_for(lambda: probe.count_publishers(tx) > 0, 10.0, tx)
 
 
 def test_wrist(ros):
     probe = Probe("wrist_probe")
-    probe.listen("can/tx", CanFrame, 100)
+    probe.listen("can/wrist/tx", CanFrame, 100)
     probe.listen("wrist_encoders", WristEncoders, 100)
     commands = probe.create_publisher(WristCommand, "wrist_commands", 10)
-    boards = probe.create_publisher(CanFrame, "can/rx/wrist", 100)
+    boards = probe.create_publisher(CanFrame, "can/wrist/rx", 100)
     with ros.running(probe), node("wrist") as process:
-        connected(commands, "wrist_commands", probe)
-        connected(boards, "can/rx/wrist", probe)
+        connected(commands, "wrist_commands", probe, "can/wrist/tx")
+        connected(boards, "can/wrist/rx", probe, "can/wrist/tx")
         wait_for(lambda: probe.count_publishers("wrist_encoders") > 0)
         check_parameters(probe, "wrist")
 
         commands.publish(WristCommand(vel_l=math.nan, vel_r=0.0))
         commands.publish(WristCommand(vel_l=1.5, vel_r=-2.0))
-        sent = probe.wait_for_messages("can/tx")
+        sent = probe.wait_for_messages("can/wrist/tx")
         assert len(sent) == 1  # the NaN command sent nothing
         assert (sent[0].node_id, sent[0].type, sent[0].length) == (5, 0, 8)
         assert bytes(sent[0].data) == struct.pack("<ff", 1.5, -2.0)
@@ -94,19 +94,19 @@ def test_wrist(ros):
 
 def test_base(ros):
     probe = Probe("base_probe")
-    probe.listen("can/tx", CanFrame, 100)
+    probe.listen("can/base/tx", CanFrame, 100)
     probe.listen("base_position", BasePosition, 100)
     commands = probe.create_publisher(BaseCommand, "base_commands", 10)
-    boards = probe.create_publisher(CanFrame, "can/rx/base", 100)
+    boards = probe.create_publisher(CanFrame, "can/base/rx", 100)
     with ros.running(probe), node("base") as process:
-        connected(commands, "base_commands", probe)
-        connected(boards, "can/rx/base", probe)
+        connected(commands, "base_commands", probe, "can/base/tx")
+        connected(boards, "can/base/rx", probe, "can/base/tx")
         wait_for(lambda: probe.count_publishers("base_position") > 0)
         check_parameters(probe, "base")
 
         commands.publish(BaseCommand(velocity=math.inf))
         commands.publish(BaseCommand(velocity=-3.0, position=9.0))
-        sent = probe.wait_for_messages("can/tx")
+        sent = probe.wait_for_messages("can/base/tx")
         assert len(sent) == 1
         assert (sent[0].node_id, sent[0].type, sent[0].length) == (8, 0, 4)
         assert bytes(sent[0].data[:4]) == struct.pack("<f", -3.0)

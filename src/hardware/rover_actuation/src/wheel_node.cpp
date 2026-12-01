@@ -39,17 +39,19 @@ double steady_now()
   return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// "{w}" is the wheel in lower case, "{W}" in upper case.
+// "{w}" and "{device}" are the wheel in lower case, "{W}" in upper case.
 std::string for_wheel(std::string topic, const std::string & wheel)
 {
   std::string upper = wheel;
   for (char & c : upper) {
     c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
   }
-  for (const auto & [key, text] : {std::pair{"{w}", wheel}, std::pair{"{W}", upper}}) {
+  for (const auto & [key, text] :
+    {std::pair<std::string, std::string>{"{w}", wheel}, {"{W}", upper}, {"{device}", wheel}})
+  {
     const auto at = topic.find(key);
     if (at != std::string::npos) {
-      topic.replace(at, 3, text);
+      topic.replace(at, key.size(), text);
     }
   }
   return topic;
@@ -89,6 +91,7 @@ private:
     rclcpp::Publisher<WheelEncoders>::SharedPtr encoders;
     rclcpp::Publisher<Int8MultiArray>::SharedPtr health;
     rclcpp::Publisher<Int8MultiArray>::SharedPtr limit;
+    rclcpp::Publisher<CanFrame>::SharedPtr tx;  // this board's can/<board>/tx
     rclcpp::Subscription<CanFrame>::SharedPtr frames;
     Heartbeat heartbeat;
     uint64_t received = 0;
@@ -189,14 +192,15 @@ private:
     const auto topic = [this](const std::string & name, const std::string & fallback) {
         return declare_parameter<std::string>(name, fallback);
       };
-    const auto rx_topic = topic("rx_topic", "can/rx/{w}");
+    const auto rx_topic = topic("rx_topic", "can/{device}/rx");
     const auto encoder_topic = topic("encoder_topic", "encoder_data_{W}");
     const auto health_topic = topic("sensor_check_topic", "sensor_check_{w}");
     const auto limit_topic = topic("limit_switch_topic", "ls_{w}");
     const auto rx_qos = depth("rx_depth", 1000);
     const auto sensor_qos = depth("sensor_depth", 1000);
 
-    tx_ = create_publisher<CanFrame>(topic("tx_topic", "can/tx"), depth("tx_depth", 100));
+    const auto tx_topic = topic("tx_topic", "can/{device}/tx");
+    const auto tx_qos = depth("tx_depth", 100);
     diagnostics_ = create_publisher<DiagnosticArray>(
       topic("diagnostics_topic", "diagnostics"), rclcpp::QoS(10));
     for (std::size_t i = 0; i < kWheels; ++i) {
@@ -210,6 +214,7 @@ private:
         create_publisher<Int8MultiArray>(for_wheel(health_topic, wheel.name), sensor_qos);
       wheel.limit =
         create_publisher<Int8MultiArray>(for_wheel(limit_topic, wheel.name), sensor_qos);
+      wheel.tx = create_publisher<CanFrame>(for_wheel(tx_topic, wheel.name), tx_qos);
       wheel.heartbeat.start(steady_now(), timeout_);
       wheel.frames = create_subscription<CanFrame>(
         for_wheel(rx_topic, wheel.name), rx_qos,
@@ -286,22 +291,22 @@ private:
     }
   }
 
-  void send(uint8_t node_id, const Message & message, const std::vector<double> & values)
+  void send(Wheel & wheel, const Message & message, const std::vector<double> & values)
   {
     const auto data = write(message, values);
     if (!data) {
       RCLCPP_ERROR_THROTTLE(
         get_logger(), *get_clock(), kWarnPeriodMs, "node %u type %u: value does not fit",
-        node_id, message.type);
+        wheel.node_id, message.type);
       return;
     }
     auto frame = std::make_unique<CanFrame>();
     frame->header.stamp = now();
-    frame->node_id = node_id;
+    frame->node_id = wheel.node_id;
     frame->type = message.type;
     frame->length = message.length;
     frame->data = *data;
-    tx_->publish(std::move(frame));
+    wheel.tx->publish(std::move(frame));
   }
 
   void on_command(const DriveCommand & msg)
@@ -318,10 +323,10 @@ private:
     }
     for (std::size_t i = 0; i < kWheels; ++i) {
       send(
-        wheels_[i].node_id, drive_,
+        wheels_[i], drive_,
         {msg.drive_direction[i] ? 1.0 : 0.0, static_cast<double>(msg.drive_pwm[i])});
       send(
-        wheels_[i].node_id, steer_,
+        wheels_[i], steer_,
         {msg.explicit_direction[i] ? 1.0 : 0.0, static_cast<double>(msg.explicit_pwm[i])});
     }
   }
@@ -335,7 +340,7 @@ private:
       const int offset = static_cast<int>(i);  // each board gets its own numbers
       wheels_[i].heartbeat.sent(a + b + 2 * offset);
       send(
-        wheels_[i].node_id, beat_,
+        wheels_[i], beat_,
         {static_cast<double>(a + offset), static_cast<double>(b + offset)});
     }
   }
@@ -394,7 +399,6 @@ private:
   std::mt19937 random_;
   uint64_t refused_ = 0;
   uint64_t reported_refused_ = 0;
-  rclcpp::Publisher<CanFrame>::SharedPtr tx_;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
   rclcpp::Subscription<DriveCommand>::SharedPtr command_;
   rclcpp::TimerBase::SharedPtr heartbeat_timer_;

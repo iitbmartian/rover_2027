@@ -1,14 +1,21 @@
 package: rover_can
 status: active
 subscribes:
-  - {topic: can/tx, type: rover_msgs/msg/CanFrame, note: "frames to send, checked against the class of the board"}
+  - {topic: can/fr/tx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices: frames to send, node_id must be that board's and the type in its class"}
+  - {topic: can/fl/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/br/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/bl/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/wrist/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/base/tx, type: rover_msgs/msg/CanFrame}
 publishes:
-  - {topic: can/rx/fr, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
-  - {topic: can/rx/fl, type: rover_msgs/msg/CanFrame}
-  - {topic: can/rx/br, type: rover_msgs/msg/CanFrame}
-  - {topic: can/rx/bl, type: rover_msgs/msg/CanFrame}
-  - {topic: can/rx/wrist, type: rover_msgs/msg/CanFrame}
-  - {topic: can/rx/shoulder, type: rover_msgs/msg/CanFrame}
-  - {topic: can/rx/elbow, type: rover_msgs/msg/CanFrame}
-  - {topic: can/rx/base, type: rover_msgs/msg/CanFrame}
+  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
+  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}

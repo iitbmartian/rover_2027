@@ -4,6 +4,9 @@
 wrist:
   ros__parameters:
     node_id: 5
+    device: wrist                 # the board, in the topic patterns
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
     command:
       type: 0
       length: 8
@@ -18,13 +21,16 @@ wrist:
       up: {offset: 4, type: uint8, scale: 1.0}
       up_bits: [3, 2, 1, 0]       # bit of up for each of the four up_check flags
     command_depth: 10             # history of wrist_commands
-    rx_depth: 1000                # history of can/rx/wrist
-    tx_depth: 100                 # history of can/tx
+    rx_depth: 1000                # history of can/wrist/rx
+    tx_depth: 100                 # history of can/wrist/tx
     state_depth: 100              # history of wrist_encoders
 
 base:
   ros__parameters:
     node_id: 8
+    device: base
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
     command:
       type: 0
       length: 4
@@ -42,7 +48,9 @@ odrive:
     # Where the lists have two entries they are [shoulder, elbow].
     active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
     node_ids: [6, 7]
-    devices: [shoulder, elbow]    # read from can/rx/<device>
+    devices: [shoulder, elbow]    # the boards, in the topic patterns
+    rx_topic: can/{device}/rx     # each axis reads its board's rx and writes its board's tx
+    tx_topic: can/{device}/tx
     gear_ratios: [100.0, 50.0]    # motor turns per joint turn
     zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
     directions: [1.0, 1.0]        # 1 or -1, NOT VERIFIED
@@ -81,5 +89,5 @@ odrive:
     passthrough_input: 1
 
     command_depth: 10             # history of arm_position_commands
-    rx_depth: 1000                # history of can/rx/shoulder and elbow
+    rx_depth: 1000                # history of each rx topic
     tx_depth: 100

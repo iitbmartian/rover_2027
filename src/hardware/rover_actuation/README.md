@@ -1,15 +1,15 @@
 # rover_actuation
 
 The CAN boards we command: frame bytes to values and back. `rover_can` owns the bus, this package reads
-`can/rx/<device>` and writes `can/tx`. One component per kind of board, standalone executables of the same
+`can/<board>/rx` and writes `can/<board>/tx`. One component per kind of board, standalone executables of the same
 code. **Nothing here has been run on the hardware.**
 
 | Node | Boards | In | Out |
 |---|---|---|---|
-| `wheel` | the four wheel boards | `drive_command`, `can/rx/{fr,fl,br,bl}` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
-| `wrist` | wrist | `wrist_commands`, `can/rx/wrist` | `wrist_encoders` |
-| `base` | linear base | `base_commands`, `can/rx/base` | `base_position` |
-| `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/rx/{shoulder,elbow}` | |
+| `wheel` | the four wheel boards | `drive_command`, `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
+| `wrist` | wrist | `wrist_commands`, `can/wrist/rx` | `wrist_encoders` |
+| `base` | linear base | `base_commands`, `can/base/rx` | `base_position` |
+| `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/{shoulder,elbow}/rx` | |
 
 Types and QoS are in `contract.yaml`.
 

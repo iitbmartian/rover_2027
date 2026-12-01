@@ -18,13 +18,16 @@ can_bus:
     tx_priority: 70
     rx_buffer: 4194304          # bytes of socket receive buffer
     rx_batch: 64                # most frames taken in one read
-    rx_depth: 1000              # history of can/rx/<device>, nothing is thinned
-    tx_depth: 100               # history of can/tx
+    rx_depth: 1000              # history of each rx topic, nothing is thinned
+    tx_depth: 100               # history of each tx topic, unless the board sets its own
+    rx_topic: can/{device}/rx   # frames of a board, one topic per entry of devices
+    tx_topic: can/{device}/tx   # frames for a board, checked against that board's class
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz
 
-    # boards on the bus, each published on can/rx/<name>
+    # boards on the bus, each with can/<name>/rx and can/<name>/tx
+    # (a board may add tx_depth: its own history of its tx topic)
     devices: [fr, fl, br, bl, wrist, shoulder, elbow, base]
     device:
       fr: {node_id: 1, class: wheel}

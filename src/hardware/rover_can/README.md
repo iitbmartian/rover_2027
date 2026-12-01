@@ -74,12 +74,13 @@ Names are relative, types and the list of boards are in `contract.yaml`.
 
 | Topic | Type | Meaning |
 |---|---|---|
-| `can/rx/<device>` | `rover_msgs/CanFrame` | frames of one board, stamped with the time the kernel got them. Reliable, depth `rx_depth` |
-| `can/tx` | `rover_msgs/CanFrame` | frames to send. Reliable, depth `tx_depth` |
+| `can/<device>/rx` | `rover_msgs/CanFrame` | frames of one board, stamped with the time the kernel got them. Reliable, depth `rx_depth` |
+| `can/<device>/tx` | `rover_msgs/CanFrame` | frames to send to one board. Reliable, depth `tx_depth`, or `device.<name>.tx_depth` of that board |
 | `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, counters of lost and refused frames |
 
-Frames of boards that are not listed are ignored. A frame on `can/tx` is refused, with a warning, when its board
-is unknown, its type is not in the board's class or its length differs.
+Frames of boards that are not listed are ignored. A frame on `can/<device>/tx` is refused, with a warning, when its
+`node_id` is not that board's, its type is not in the board's class or its length differs. The topic names are the
+parameters `rx_topic` and `tx_topic`, with `{device}` for the board name.
 
 Diagnostics are ERROR when disconnected, bus off or when configure or activate failed (the message says why),
 WARN when not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent. `adapter_lost` counts what the interface lost before the socket, since it was
@@ -110,8 +111,8 @@ class:
 
 A message left out of `tx` is ignored without an error. A frame of length 0 cannot be a safe frame.
 A new class goes into `classes` with its `tx`. A new board goes into `devices` with `device.<name>.node_id` and
-`.class`, and its `can/rx/<name>` topic into `contract.yaml`. What the data bytes mean is only in the code that
-reads `can/rx/<device>` or writes `can/tx`, so change that too. Received frames of a listed board are published
+`.class`, and its `can/<name>/rx` and `can/<name>/tx` topics into `contract.yaml`. What the data bytes mean is only in the code that
+reads `can/<device>/rx` or writes `can/<device>/tx`, so change that too. Received frames of a listed board are published
 whatever their type and need no entry.
 
 ## Parameters

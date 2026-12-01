@@ -26,14 +26,18 @@ public:
     feedback_type_ = type_param(*this, "feedback.type", 1);
     position_ = field_param(*this, "feedback.position", 0, "float32");
 
-    tx_ = create_publisher<CanFrame>("can/tx", depth_param(*this, "tx_depth", 100));
+    const auto device = device_param(*this);
+    tx_ = create_publisher<CanFrame>(
+      device_topic(declare_parameter<std::string>("tx_topic", "can/{device}/tx"), device),
+      depth_param(*this, "tx_depth", 100));
     position_publisher_ = create_publisher<BasePosition>(
       "base_position", depth_param(*this, "state_depth", 100));
     commands_ = create_subscription<BaseCommand>(
       "base_commands", depth_param(*this, "command_depth", 10),
       [this](BaseCommand::ConstSharedPtr msg) {on_command(*msg);});
     rx_ = create_subscription<CanFrame>(
-      "can/rx/base", depth_param(*this, "rx_depth", 1000),
+      device_topic(declare_parameter<std::string>("rx_topic", "can/{device}/rx"), device),
+      depth_param(*this, "rx_depth", 1000),
       [this](CanFrame::ConstSharedPtr msg) {on_frame(*msg);});
   }
 

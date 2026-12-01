@@ -157,6 +157,8 @@ private:
   struct Board
   {
     std::string name;
+    uint8_t node_id = 0;
+    rclcpp::Subscription<CanFrame>::SharedPtr subscription;  // its tx topic
     rclcpp_lifecycle::LifecyclePublisher<CanFrame>::SharedPtr publisher;
     std::atomic<uint64_t> count{0};   // frames, written by the receive thread
     std::atomic<int64_t> last_ns{0};  // steady time of the newest frame
@@ -201,8 +203,10 @@ private:
     s.tx_priority = declare("tx_priority", s.tx_priority, "SCHED_FIFO, 0 is normal");
     s.rx_buffer = declare("rx_buffer", s.rx_buffer, "bytes of socket receive buffer");
     s.rx_batch = declare("rx_batch", s.rx_batch, "most frames taken in one read");
-    s.rx_depth = declare("rx_depth", s.rx_depth, "history of can/rx/<device>");
-    s.tx_depth = declare("tx_depth", s.tx_depth, "history of can/tx");
+    s.rx_depth = declare("rx_depth", s.rx_depth, "history of each rx topic");
+    s.tx_depth = declare("tx_depth", s.tx_depth, "default history of each tx topic");
+    s.rx_topic = declare("rx_topic", s.rx_topic, "topic of a board's frames, {device} is its name");
+    s.tx_topic = declare("tx_topic", s.tx_topic, "topic of frames for a board, {device} is its name");
     s.event_queue = declare("event_queue", s.event_queue, "one-off frames that may wait");
     s.silent_after = declare("silent_after", s.silent_after, "s without a frame: silent");
     s.diagnostics_rate = declare("diagnostics_rate", s.diagnostics_rate, "Hz");
@@ -214,6 +218,7 @@ private:
       const std::string key = "device." + name;
       device.node_id = declare(key + ".node_id", device.node_id, "board on the bus");
       device.board_class = declare(key + ".class", device.board_class, "one of classes");
+      device.tx_depth = declare(key + ".tx_depth", s.tx_depth, "history of its tx topic");
       devices_.push_back(device);
     }
     for (const auto & name : declare("classes", none, "classes of boards")) {
@@ -249,13 +254,17 @@ private:
     for (std::size_t i = 0; i < devices_.size(); ++i) {
       auto board = std::make_unique<Board>();
       board->name = devices_[i].name;
-      board->publisher = create_publisher<CanFrame>("can/rx/" + board->name, rx_qos);
-      by_node_[map_->node_ids()[i]] = board.get();
+      board->node_id = map_->node_ids()[i];
+      board->publisher = create_publisher<CanFrame>(
+        topic_of(settings_.rx_topic, board->name), rx_qos);
+      Board * raw = board.get();
+      board->subscription = create_subscription<CanFrame>(
+        topic_of(settings_.tx_topic, board->name),
+        rclcpp::QoS(rclcpp::KeepLast(devices_[i].tx_depth)).reliable(),
+        [this, raw](CanFrame::ConstSharedPtr msg) {on_tx(*raw, *msg);});
+      by_node_[board->node_id] = raw;
       boards_.push_back(std::move(board));
     }
-    subscription_ = create_subscription<CanFrame>(
-      "can/tx", rclcpp::QoS(rclcpp::KeepLast(settings_.tx_depth)).reliable(),
-      [this](CanFrame::ConstSharedPtr msg) {on_tx(*msg);});
   }
 
   // Call with mutex_ held.
@@ -309,7 +318,6 @@ private:
   void release()
   {
     stop_driver();
-    subscription_.reset();
     by_node_.fill(nullptr);
     boards_.clear();
     map_.reset();
@@ -335,21 +343,26 @@ private:
     board->publisher->publish(std::move(msg));
   }
 
-  void on_tx(const CanFrame & msg)
+  void on_tx(const Board & board, const CanFrame & msg)
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!driver_) {
       RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), kWarnPeriodMs, "not active, can/tx frame dropped");
+        get_logger(), *get_clock(), kWarnPeriodMs,
+        "not active, frame for %s dropped", board.name.c_str());
       return;
     }
-    const TxRule * rule = map_->find(msg.node_id, msg.type);
+    // the rule is looked up for this board only, so a board cannot send for another
+    const TxRule * rule =
+      msg.node_id == board.node_id ? map_->find(board.node_id, msg.type) : nullptr;
     if (rule == nullptr || msg.length != rule->length) {
       ++refused_;
       RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), kWarnPeriodMs, "refused node %u type %u: %s",
-        msg.node_id, msg.type,
-        rule == nullptr ? "not in the class of a board on the bus" : "wrong length");
+        get_logger(), *get_clock(), kWarnPeriodMs,
+        "refused on the tx topic of %s, node %u type %u: %s",
+        board.name.c_str(), msg.node_id, msg.type,
+        msg.node_id != board.node_id ? "node_id is not this board's" :
+        rule == nullptr ? "not in the class of this board" : "wrong length");
       return;
     }
     Frame frame;
@@ -428,7 +441,7 @@ private:
         status.message = "bus errors";
       } else if (refused_ > previous_refused_) {
         status.level = DiagnosticStatus::WARN;
-        status.message = "refusing frames on can/tx";
+        status.message = "refusing frames on the tx topics";
       } else if (!silent.empty()) {
         status.level = DiagnosticStatus::WARN;
         status.message = "silent: " + silent;
@@ -460,7 +473,6 @@ private:
   std::vector<std::unique_ptr<Board>> boards_;
   std::array<Board *, 256> by_node_{};
 
-  rclcpp::Subscription<CanFrame>::SharedPtr subscription_;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
   rclcpp::TimerBase::SharedPtr autostart_timer_;

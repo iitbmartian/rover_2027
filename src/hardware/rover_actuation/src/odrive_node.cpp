@@ -51,12 +51,17 @@ public:
       throw std::invalid_argument("parameter start_retry_period must be 0.001 to 60 s");
     }
 
-    tx_ = create_publisher<CanFrame>("can/tx", depth_param(*this, "tx_depth", 100));
+    node_ids_ = config.node_ids;
+    const auto rx_pattern = declare_parameter<std::string>("rx_topic", "can/{device}/rx");
+    const auto tx_pattern = declare_parameter<std::string>("tx_topic", "can/{device}/tx");
+    const auto tx_qos = depth_param(*this, "tx_depth", 100);
     const auto rx_qos = depth_param(*this, "rx_depth", 1000);
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (active_[i]) {
+        // each frame goes to the topic of its own board: the driver refuses another node's id
+        tx_[i] = create_publisher<CanFrame>(device_topic(tx_pattern, devices[i]), tx_qos);
         rx_[i] = create_subscription<CanFrame>(
-          "can/rx/" + devices[i], rx_qos,
+          device_topic(rx_pattern, devices[i]), rx_qos,
           [this, i](CanFrame::ConstSharedPtr msg) {on_frame(i, *msg);});
       }
     }
@@ -157,7 +162,11 @@ private:
   void send(const std::vector<OutFrame> & frames)
   {
     for (const OutFrame & frame : frames) {
-      tx_->publish(can_message(frame, now()));
+      for (std::size_t i = 0; i < kAxes; ++i) {
+        if (tx_[i] && frame.spec.node_id == node_ids_[i]) {
+          tx_[i]->publish(can_message(frame, now()));
+        }
+      }
     }
   }
 
@@ -212,7 +221,8 @@ private:
   std::unique_ptr<OdriveArm> arm_;
   std::array<bool, kAxes> active_{};
   uint8_t heartbeat_type_ = 1;
-  rclcpp::Publisher<CanFrame>::SharedPtr tx_;
+  std::array<rclcpp::Publisher<CanFrame>::SharedPtr, kAxes> tx_;
+  std::array<uint8_t, kAxes> node_ids_{};
   std::array<rclcpp::Subscription<CanFrame>::SharedPtr, kAxes> rx_;
   rclcpp::Subscription<ArmCommand>::SharedPtr commands_;
   rclcpp::TimerBase::SharedPtr timer_;
