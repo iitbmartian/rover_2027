@@ -97,4 +97,6 @@ def test_an_endpoint_whose_node_name_is_not_known_yet_counts_for_the_nodes_under
     info = SimpleNamespace(node_name=UNKNOWN_NODE)
     other = SimpleNamespace(node_name="stranger")
     node = SimpleNamespace(get_subscriptions_info_by_topic=lambda topic: [info, other])
-    assert _endpoints(node, "/joy", "subscribes", ["teleop_joy"]) == [info]
+    assert _endpoints(node, "/joy", "subscribes", ["teleop_joy"], count_unknown=True) == [info]
+    # but it never makes a topic look declared-or-not by itself
+    assert _endpoints(node, "/joy", "subscribes", ["teleop_joy"]) == []
