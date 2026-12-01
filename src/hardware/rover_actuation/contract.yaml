@@ -37,4 +37,4 @@ publishes:
   - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
   - {topic: wrist_encoders, type: rover_msgs/msg/WristEncoders}
   - {topic: base_position, type: rover_msgs/msg/BasePosition}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per wheel board"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every decoder (wheel, wrist, base, odrive): board, decoded, ignored, refused"}

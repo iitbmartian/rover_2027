@@ -329,6 +329,8 @@ def test_a_missing_channel_is_reported_and_survived(ros):
         ("id_shift", 12),
         ("device.fr.class", "rocket"),
         ("device.fr.node_id", 64),  # does not fit in an 11 bit id
+        ("rx_cpus", "[-1]"),
+        ("tx_cpus", "[0,0]"),  # listed twice
     ],
 )
 def test_a_bad_parameter_is_refused(ros, name, value):

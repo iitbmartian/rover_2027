@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import (
     BaseCommand,
@@ -58,6 +59,14 @@ def frame(node_id, kind, data):
     return msg
 
 
+def counts(probe, name, board):
+    """The counters of the last diagnostics status of a board, or None."""
+    rows = [
+        s for m in probe.messages("diagnostics") for s in m.status if s.name == f"{name}: {board}"
+    ]
+    return {v.key: v.value for v in rows[-1].values} if rows else None
+
+
 def connected(publisher, topic, probe, tx):
     wait_for(lambda: publisher.get_subscription_count() > 0, 10.0, f"a reader of {topic}")
     wait_for(lambda: probe.count_publishers(tx) > 0, 10.0, tx)
@@ -67,6 +76,7 @@ def test_wrist(ros):
     probe = Probe("wrist_probe")
     probe.listen("can/wrist/tx", CanFrame, 100)
     probe.listen("wrist_encoders", WristEncoders, 100)
+    probe.listen("diagnostics", DiagnosticArray, 100)
     commands = probe.create_publisher(WristCommand, "wrist_commands", 10)
     boards = probe.create_publisher(CanFrame, "can/wrist/rx", 100)
     with ros.running(probe), node("wrist") as process:
@@ -89,6 +99,9 @@ def test_wrist(ros):
         assert (got[0].quad_1, got[0].quad_2, got[0].acs_1, got[0].acs_2) == (10, 20, 30, 40)
         assert list(got[0].up_check) == [True, False, False, True]
         assert got[0].header.stamp.sec == 7
+        boards.publish(frame(5, 3, bytes(8)))  # a type nobody reads, not counted
+        want = {"board": "wrist", "decoded": "1", "ignored": "1", "refused": "1"}
+        wait_for(lambda: counts(probe, "wrist", "wrist") == want, 10.0, "the wrist counters")
         assert_clean_exit(process.stop(), process.output())
 
 
@@ -96,6 +109,7 @@ def test_base(ros):
     probe = Probe("base_probe")
     probe.listen("can/base/tx", CanFrame, 100)
     probe.listen("base_position", BasePosition, 100)
+    probe.listen("diagnostics", DiagnosticArray, 100)
     commands = probe.create_publisher(BaseCommand, "base_commands", 10)
     boards = probe.create_publisher(CanFrame, "can/base/rx", 100)
     with ros.running(probe), node("base") as process:
@@ -116,6 +130,9 @@ def test_base(ros):
         got = probe.wait_for_messages("base_position")
         assert len(got) == 1
         assert got[0].position == 12.5
+        boards.publish(frame(8, 3, bytes(8)))  # a type nobody reads, not counted
+        want = {"board": "base", "decoded": "1", "ignored": "1", "refused": "1"}
+        wait_for(lambda: counts(probe, "base", "base") == want, 10.0, "the base counters")
         assert_clean_exit(process.stop(), process.output())
 
 

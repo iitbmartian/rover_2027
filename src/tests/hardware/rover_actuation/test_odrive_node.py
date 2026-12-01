@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import ArmCommand, CanFrame
 from rover_test_utils import (
@@ -53,12 +54,20 @@ class ODrives:
             publisher.publish(msg)
 
 
+def board_counts(probe, board):
+    rows = [
+        s for m in probe.messages("diagnostics") for s in m.status if s.name == f"odrive: {board}"
+    ]
+    return {v.key: v.value for v in rows[-1].values} if rows else {}
+
+
 def test_start_commands_and_silence(ros):
     probe = Probe("odrive_probe")
     # one topic per board: a frame on the wrong one would be refused by the driver
     tx = {6: "can/shoulder/tx", 7: "can/elbow/tx"}
     for topic in tx.values():
         probe.listen(topic, CanFrame, 100)
+    probe.listen("diagnostics", DiagnosticArray, 100)
     commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
     odrives = ODrives(probe)
     program = Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation"
@@ -93,7 +102,20 @@ def test_start_commands_and_silence(ros):
         settle(0.3)
         assert all(k in (AXIS_STATE, CONTROLLER_MODE) for ks in sent().values() for k in ks)
 
+        # not ready: the command is refused, once on each board
+        shoulder = lambda: board_counts(probe, "shoulder")  # noqa: E731
+        wait_for(lambda: shoulder().get("refused") == "1", 10.0, "a refused command")
+        assert board_counts(probe, "elbow")["refused"] == "1"
+        short = CanFrame(node_id=6, type=1, length=3)  # heartbeat is 6 bytes
+        odrives.publishers[6].publish(short)
+        wait_for(lambda: shoulder().get("ignored") == "1", 10.0, "an ignored frame")
+        assert shoulder()["board"] == "shoulder"
+        assert board_counts(probe, "elbow")["ignored"] == "0"
+
         odrives.state = 8
+        wait_for(
+            lambda: int(board_counts(probe, "elbow")["decoded"]) >= 2, 10.0, "decoded heartbeats"
+        )
         settle(1.0)
         quiet = counts()
         settle(1.2)

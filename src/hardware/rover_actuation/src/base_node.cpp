@@ -1,8 +1,13 @@
 // The linear base: base_commands (velocity) to the board, its position on base_position.
+#include <memory>
+#include <string>
+#include <vector>
+
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuation/arm_logic.hpp"
 #include "rover_actuation/arm_params.hpp"
+#include "rover_actuation/decoder_diagnostics.hpp"
 #include "rover_msgs/msg/base_command.hpp"
 #include "rover_msgs/msg/base_position.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
@@ -27,6 +32,7 @@ public:
     position_ = field_param(*this, "feedback.position", 0, "float32");
 
     const auto device = device_param(*this);
+    diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, std::vector<std::string>{device});
     tx_ = create_publisher<CanFrame>(
       device_topic(declare_parameter<std::string>("tx_topic", "can/{device}/tx"), device),
       depth_param(*this, "tx_depth", 100));
@@ -47,6 +53,7 @@ private:
     // the position field of the command is not part of the board's frame
     const auto frame = base_command(command_, msg.velocity);
     if (!frame) {
+      ++diagnostics_->board(0).refused;
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000,
         "command refused, not finite or out of range: velocity %f", msg.velocity);
@@ -62,16 +69,19 @@ private:
     }
     const auto position = base_position(position_, frame_data(msg), msg.length);
     if (!position) {
+      ++diagnostics_->board(0).ignored;
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "position frame ignored, short or not finite");
       return;
     }
+    ++diagnostics_->board(0).decoded;
     BasePosition out;
     out.header.stamp = msg.header.stamp;
     out.position = *position;
     position_publisher_->publish(out);
   }
 
+  std::unique_ptr<DecoderDiagnostics> diagnostics_;
   BaseCommandLayout command_;
   Field position_;
   uint8_t feedback_type_ = 1;

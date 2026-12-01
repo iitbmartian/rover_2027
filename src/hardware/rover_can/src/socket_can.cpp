@@ -84,6 +84,12 @@ public:
     return true;
   }
 
+  bool more_waiting() const override
+  {
+    int next = 0;  // FIONREAD on a datagram socket: size of the next frame, 0 if none
+    return ioctl(fd_, FIONREAD, &next) == 0 && next > 0;
+  }
+
   SendResult send(const Frame & frame) override
   {
     can_frame raw{};

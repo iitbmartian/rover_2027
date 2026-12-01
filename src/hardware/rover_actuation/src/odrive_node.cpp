@@ -10,6 +10,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuation/arm_params.hpp"
+#include "rover_actuation/decoder_diagnostics.hpp"
 #include "rover_actuation/odrive_logic.hpp"
 #include "rover_msgs/msg/arm_command.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
@@ -46,6 +47,7 @@ public:
     if (devices.size() != kAxes) {
       throw std::invalid_argument("parameter devices must name two boards");
     }
+    diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, devices);
     const double retry = declare_parameter<double>("start_retry_period", 0.5);
     if (!(retry >= 0.001 && retry <= 60.0)) {
       throw std::invalid_argument("parameter start_retry_period must be 0.001 to 60 s");
@@ -195,8 +197,11 @@ private:
   void on_frame(std::size_t axis, const CanFrame & msg)
   {
     if (msg.type == heartbeat_type_) {
-      report(
-        axis, arm_->heartbeat(axis, frame_data(msg), msg.length, monotonic_now()), false);
+      bool decoded = false;
+      const Change change =
+        arm_->heartbeat(axis, frame_data(msg), msg.length, monotonic_now(), &decoded);
+      ++(decoded ? diagnostics_->board(axis).decoded : diagnostics_->board(axis).ignored);
+      report(axis, change, false);
     }
   }
 
@@ -208,6 +213,13 @@ private:
     target.velocity = {msg.vel1, msg.vel2};
     std::vector<OutFrame> frames;
     const Refusal refusal = arm_->command(target, monotonic_now(), frames);
+    if (refusal != Refusal::kNone) {
+      for (std::size_t i = 0; i < kAxes; ++i) {
+        if (active_[i]) {
+          ++diagnostics_->board(i).refused;
+        }
+      }
+    }
     if (refusal == Refusal::kNotReady) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "command dropped, not every active axis is ready");
@@ -218,6 +230,7 @@ private:
     send(frames);
   }
 
+  std::unique_ptr<DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;
   std::array<bool, kAxes> active_{};
   uint8_t heartbeat_type_ = 1;

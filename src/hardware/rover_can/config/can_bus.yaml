@@ -16,8 +16,15 @@ can_bus:
     reconnect_period: 0.5       # s between attempts to reopen a lost bus
     rx_priority: 80             # SCHED_FIFO, 0 is normal priority
     tx_priority: 70
+    # CPU pinning of the two threads (Linux). Empty: not pinned. Needs no root. A cpu this machine does not have
+    # is refused at configure, a cpu not allowed to the process only warns. Raspberry Pi 5: cpu 0 takes the kernel's
+    # CAN interrupts, so receive on 1, send on 2, the rest of the rover on 3 (porting/elec/rover_can_threading_plan.md).
+    # The default is empty (not pinned); ROS cannot read an empty list from a file, so the keys stay out until set.
+    # rx_cpus: [1]              # Raspberry Pi 5
+    # tx_cpus: [2]
     rx_buffer: 4194304          # bytes of socket receive buffer
     rx_batch: 64                # most frames taken in one read
+    rx_timing: true             # time the receive thread (diagnostics rx.*), on while measuring, see porting plan stage 1
     rx_depth: 1000              # history of each rx topic, nothing is thinned
     tx_depth: 100               # history of each tx topic, unless the board sets its own
     rx_topic: can/{device}/rx   # frames of a board, one topic per entry of devices

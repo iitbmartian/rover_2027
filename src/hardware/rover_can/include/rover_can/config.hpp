@@ -27,8 +27,11 @@ struct Settings
   double reconnect_period = 0.5;  // s
   int64_t rx_priority = 0;        // SCHED_FIFO, 0 is normal priority
   int64_t tx_priority = 0;
+  std::vector<int64_t> rx_cpus;   // receive thread runs on these cpus, empty: not pinned
+  std::vector<int64_t> tx_cpus;   // the same for the send thread
   int64_t rx_buffer = 4194304;    // bytes
   int64_t rx_batch = 64;          // frames
+  bool rx_timing = true;          // time the receive thread, shown in diagnostics (rx.*)
   int64_t rx_depth = 1000;
   int64_t tx_depth = 100;         // default depth of each board's tx topic
   std::string rx_topic = "can/{device}/rx";  // {device} is the name of the board

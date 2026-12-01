@@ -179,6 +179,8 @@ TEST(Settings, RefusesABadValueAndNamesTheParameter)
   with([](Settings & s) {s.command_timeout = 0.0;}, "command_timeout");
   with([](Settings & s) {s.rx_priority = 100;}, "rx_priority");
   with([](Settings & s) {s.rx_depth = 0;}, "rx_depth");
+  with([](Settings & s) {s.rx_cpus = {-1};}, "rx_cpus");
+  with([](Settings & s) {s.tx_cpus = {0, 0};}, "tx_cpus");
   with([](Settings & s) {s.tx_topic = "can/tx";}, "tx_topic");
   with([](Settings & s) {s.rx_topic = "can/{device}/{device}";}, "rx_topic");
   with([](Settings & s) {s.tx_topic = s.rx_topic;}, "tx_topic");

@@ -21,6 +21,7 @@ find_package(Threads REQUIRED)
 # Everything that needs no ROS.
 add_library(rover_can_core STATIC
   src/config.cpp
+  src/cpu_affinity.cpp
   src/driver.cpp
   src/socket_can.cpp
   src/tx_queue.cpp

@@ -12,6 +12,7 @@
 #include <stdexcept>
 #include <thread>
 
+#include "rover_can/cpu_affinity.hpp"
 #include "rover_can/driver.hpp"
 
 using namespace rover_can;  // NOLINT
@@ -33,6 +34,7 @@ struct Wire
   bool hold = false;  // send() blocks
   bool holding = false;
   bool down = false;  // lost and not openable
+  std::vector<int> send_affinity;  // cpus of the thread that last called send()
 
   template<class F>
   auto with(F f)
@@ -64,6 +66,7 @@ public:
   SendResult send(const Frame & frame) override
   {
     std::unique_lock<std::mutex> lock(wire_.mutex);
+    wire_.send_affinity = thread_affinity();
     if (wire_.hold) {
       wire_.holding = true;
       wire_.changed.wait(lock, [this] {return !wire_.hold;});
@@ -677,4 +680,106 @@ TEST(SocketCan, MissingInterfaceSaysWhy)
   EXPECT_FALSE(open_socket_can(options, why));
   EXPECT_NE(why.find("nocan9"), std::string::npos);
   EXPECT_EQ(adapter_lost("nocan9"), 0u);
+}
+
+TEST_F(DriverTest, ReceiveTimingCountsBatchesAndTimesOnFrame)
+{
+  options.rx_batch = 2;
+  std::atomic<int> got{0};
+  auto driver = make({}, [&got](const Frame &) {
+      std::this_thread::sleep_for(milliseconds(2));
+      ++got;
+    });
+  driver->start();
+  wire.with([this] {wire.incoming = {frame(1), frame(2), frame(3), frame(4), frame(5)};});
+  wire.changed.notify_all();
+  ASSERT_TRUE(eventually([&got] {return got == 5;}));
+  const RxTiming rx = driver->stats().rx;
+  EXPECT_GE(rx.batches, 1u);
+  EXPECT_GE(rx.batch_full, 1u);
+  EXPECT_LE(rx.batch_p99, 3u);
+  EXPECT_GE(rx.backlog_max, 2u);
+  EXPECT_GE(rx.on_frame_us_p50, 1000.0);
+  EXPECT_GE(rx.on_frame_us_max, rx.on_frame_us_p50);
+  EXPECT_GE(rx.gap_us_max, 1000.0);  // the two frames of a batch take 4 ms
+}
+
+TEST_F(DriverTest, ReceiveTimingOffMeasuresNothing)
+{
+  options.rx_timing = false;
+  std::atomic<int> got{0};
+  auto driver = make({}, [&got](const Frame &) {++got;});
+  driver->start();
+  wire.with([this] {wire.incoming = {frame(1), frame(2)};});
+  wire.changed.notify_all();
+  ASSERT_TRUE(eventually([&got] {return got == 2;}));
+  const RxTiming rx = driver->stats().rx;
+  EXPECT_EQ(rx.batches, 0u);
+  EXPECT_EQ(rx.on_frame_us_max, 0.0);
+  EXPECT_EQ(rx.gap_us_max, 0.0);
+}
+
+TEST_F(DriverTest, ReceiveThreadPinsItselfToTheCpusAsked)
+{
+  const auto allowed = thread_affinity();
+  ASSERT_FALSE(allowed.empty());
+  options.rx_cpus = {allowed.back()};
+  std::mutex m;
+  std::vector<int> seen;
+  auto driver = make({}, [&](const Frame &) {
+      std::lock_guard<std::mutex> lock(m);
+      seen = thread_affinity();
+    });
+  driver->start();
+  wire.with([this] {wire.incoming = {frame(1)};});
+  wire.changed.notify_all();
+  ASSERT_TRUE(eventually([&] {std::lock_guard<std::mutex> lock(m); return !seen.empty();}));
+  {
+    std::lock_guard<std::mutex> lock(m);
+    EXPECT_EQ(seen, (std::vector<int>{allowed.back()}));
+  }
+  EXPECT_EQ(driver->stats().rx_cpus, (std::vector<int>{allowed.back()}));
+  EXPECT_TRUE(driver->stats().tx_cpus.empty());
+  EXPECT_EQ(thread_affinity(), allowed);  // the caller was not pinned
+}
+
+TEST_F(DriverTest, SendThreadPinsItselfToTheCpusAsked)
+{
+  const auto allowed = thread_affinity();
+  ASSERT_FALSE(allowed.empty());
+  options.tx_cpus = {allowed.front()};
+  auto driver = make();
+  driver->start();
+  ASSERT_TRUE(driver->send(frame(1, 5), Kind::kEvent));
+  ASSERT_TRUE(eventually([this] {return !wire.sent_copy().empty();}));
+  EXPECT_EQ(wire.with([this] {return wire.send_affinity;}), (std::vector<int>{allowed.front()}));
+  EXPECT_EQ(driver->stats().tx_cpus, (std::vector<int>{allowed.front()}));
+  EXPECT_TRUE(driver->stats().rx_cpus.empty());
+}
+
+TEST_F(DriverTest, NoCpusMeansNoPinning)
+{
+  auto driver = make();
+  driver->start();
+  ASSERT_TRUE(driver->send(frame(1, 5), Kind::kEvent));
+  ASSERT_TRUE(eventually([this] {return !wire.sent_copy().empty();}));
+  EXPECT_EQ(wire.with([this] {return wire.send_affinity;}), thread_affinity());
+  EXPECT_TRUE(driver->stats().rx_cpus.empty());
+  EXPECT_TRUE(driver->stats().tx_cpus.empty());
+}
+
+TEST_F(DriverTest, RefusedPinningOnlyWarnsAndRunsUnpinned)
+{
+  options.rx_cpus = {cpu_count() + 1000};
+  options.tx_cpus = {cpu_count() + 1000};
+  std::atomic<int> got{0};
+  auto driver = make({}, [&got](const Frame &) {++got;});
+  driver->start();
+  wire.with([this] {wire.incoming = {frame(1)};});
+  wire.changed.notify_all();
+  ASSERT_TRUE(eventually([&got] {return got == 1;}));
+  ASSERT_TRUE(eventually([this] {return logged("receive thread could not be pinned");}));
+  EXPECT_TRUE(logged("send thread could not be pinned"));
+  EXPECT_TRUE(driver->stats().rx_cpus.empty());
+  EXPECT_TRUE(driver->stats().tx_cpus.empty());
 }

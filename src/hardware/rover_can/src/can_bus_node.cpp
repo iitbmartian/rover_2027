@@ -19,6 +19,7 @@
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "rover_can/bus.hpp"
 #include "rover_can/config.hpp"
+#include "rover_can/cpu_affinity.hpp"
 #include "rover_can/driver.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
@@ -201,8 +202,11 @@ private:
     s.reconnect_period = declare("reconnect_period", s.reconnect_period, "s between reopens");
     s.rx_priority = declare("rx_priority", s.rx_priority, "SCHED_FIFO, 0 is normal");
     s.tx_priority = declare("tx_priority", s.tx_priority, "SCHED_FIFO, 0 is normal");
+    s.rx_cpus = declare("rx_cpus", s.rx_cpus, "cpus of the receive thread, empty: not pinned");
+    s.tx_cpus = declare("tx_cpus", s.tx_cpus, "cpus of the send thread, empty: not pinned");
     s.rx_buffer = declare("rx_buffer", s.rx_buffer, "bytes of socket receive buffer");
     s.rx_batch = declare("rx_batch", s.rx_batch, "most frames taken in one read");
+    s.rx_timing = declare("rx_timing", s.rx_timing, "time the receive thread, diagnostics rx.*");
     s.rx_depth = declare("rx_depth", s.rx_depth, "history of each rx topic");
     s.tx_depth = declare("tx_depth", s.tx_depth, "default history of each tx topic");
     s.rx_topic = declare("rx_topic", s.rx_topic, "topic of a board's frames, {device} is its name");
@@ -275,8 +279,11 @@ private:
     options.reconnect_ns = to_ns(settings_.reconnect_period);
     options.event_queue = static_cast<std::size_t>(settings_.event_queue);
     options.rx_batch = static_cast<std::size_t>(settings_.rx_batch);
+    options.rx_timing = settings_.rx_timing;
     options.rx_priority = static_cast<int>(settings_.rx_priority);
     options.tx_priority = static_cast<int>(settings_.tx_priority);
+    options.rx_cpus = parse_cpu_list("rx_cpus", settings_.rx_cpus);
+    options.tx_cpus = parse_cpu_list("tx_cpus", settings_.tx_cpus);
     options.id_shift = static_cast<int>(settings_.id_shift);
     options.cancels = map_->cancels();
 
@@ -423,6 +430,22 @@ private:
       add("error_frames", std::to_string(stats.error_frames));
       add("reconnects", std::to_string(stats.reconnects));
       add("callback_errors", std::to_string(stats.callback_errors));
+      add("rx.cpus", cpu_list_text(stats.rx_cpus));
+      add("tx.cpus", cpu_list_text(stats.tx_cpus));
+      if (settings_.rx_timing) {
+        const RxTiming & rx = stats.rx;
+        add("rx.publish_us_p50", std::to_string(rx.on_frame_us_p50));
+        add("rx.publish_us_p99", std::to_string(rx.on_frame_us_p99));
+        add("rx.publish_us_p999", std::to_string(rx.on_frame_us_p999));
+        add("rx.publish_us_max", std::to_string(rx.on_frame_us_max));
+        add("rx.gap_us_p99", std::to_string(rx.gap_us_p99));
+        add("rx.gap_us_max", std::to_string(rx.gap_us_max));
+        add("rx.backlog_max", std::to_string(rx.backlog_max));
+        add("rx.batch_full", std::to_string(rx.batch_full));
+        add("rx.batches", std::to_string(rx.batches));
+        add("rx.batch_p50", std::to_string(rx.batch_p50));
+        add("rx.batch_p99", std::to_string(rx.batch_p99));
+      }
 
       // losing data: any of these grew since the last report
       const bool losing = stats.send_failed > previous_.send_failed ||

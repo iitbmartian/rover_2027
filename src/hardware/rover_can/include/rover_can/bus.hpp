@@ -21,6 +21,9 @@ public:
   // for more. False when the bus is lost and has to be reopened.
   virtual bool receive(std::vector<Frame> & out, std::size_t max, int timeout_ms) = 0;
 
+  // True when a frame is still waiting to be read. Only for timing, so a bus may always say false.
+  virtual bool more_waiting() const {return false;}
+
   virtual SendResult send(const Frame & frame) = 0;
 
   virtual uint64_t dropped() const = 0;       // frames the kernel dropped, socket buffer full
