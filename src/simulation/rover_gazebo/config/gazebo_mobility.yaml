@@ -1,0 +1,27 @@
+# The drive stack in Gazebo (rover_bringup/mobility.launch.py domain:=gazebo). Joint names and
+# signs come from the rover geometry.
+wheel_controller:
+  ros__parameters:
+    auto_arm: true
+    update_rate: 200.0
+    steer_release: 0.035        # rad: do not brake a parked wheel while it steers
+    # gains in effort per rad and per rad/s: the hand tuned N m gains over the motor stall torque
+    # (144 N m steering, 72 N m drive)
+    steer: {kp: 0.8, ki: 0.5, kd: 0.03, kr: 0.125, i_limit: 0.6, deadzone: 0.002}
+    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+
+gazebo_adapter:
+  ros__parameters:
+    update_rate: 200.0
+    effort_timeout: 0.25
+    source_timeout: 0.15        # s, a joint with no joint_states sample this long is dropped
+    feedback_topic: joint_states
+    command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
+    steer_command_topic: steer_pid_controller/commands
+    drive_command_topic: wheel_pid_controller/commands
+    switch_controllers: true
+    activate_controllers: [steer_pid_controller, wheel_pid_controller]
+    deactivate_controllers: [steer_controller, wheel_controller]
+    # the same motors as in mock, so gains carry over
+    drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}
+    steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}

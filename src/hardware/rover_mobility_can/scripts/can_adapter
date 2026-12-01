@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_mobility_can.can_adapter_node import main
+
+main()

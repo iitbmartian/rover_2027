@@ -1,0 +1,119 @@
+"""Bench stand in for the wheel boards and the electronics CAN node, to test without a rover.
+
+drive_command -> eight simulated motors -> encoder_data_<W> at publish_rate, with what the real
+chain hands over: 8 bit absolute angle, steering quadrature, a rate and a signed 16 bit drive
+counter, no time stamps, and all zeros for the first boot_delay seconds.
+"""
+
+import math
+
+from rclpy.node import Node
+from rover_drive_io.motor import DRIVE_MOTOR, STEER_MOTOR, JointPlant, PlantParams
+from rover_drive_io.topics import WHEELS
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.runner import run_node
+from std_msgs.msg import Int8MultiArray
+
+ORDER = ("fr", "fl", "br", "bl")  # index i of drive_command, as the CAN node sends it
+PARAMETERS = {
+    "pwm_max": 127,
+    "mag_counts_per_rev": 256.0,
+    "quad_counts_per_rev": 256.0,
+    "imu_scale": 2.0 * math.pi / 256.0,
+    "ticks_per_rev": 1024.0,
+    "initial_steer": 0.0,  # rad, every wheel
+    "initial_drive_count": 1000,  # so the first real message is not all zeros
+    "boot_delay": 1.0,  # s of all zero messages first
+    "sim_rate": 200.0,
+    "publish_rate": 20.0,
+    "steer_limit": 1.5708,
+    **{f"mag_offset_{w}": 0.0 for w in WHEELS},
+}
+
+
+class FakeWheelsNode(Node):
+    def __init__(self, **node_kwargs):
+        super().__init__("elec_fake_wheels", **node_kwargs)
+        import can_interfaces.msg as cim
+
+        for name, default in PARAMETERS.items():
+            self.declare_parameter(name, default)
+        positive = ("pwm_max", "mag_counts_per_rev", "quad_counts_per_rev", "imu_scale")
+        positive += ("ticks_per_rev", "sim_rate", "publish_rate", "steer_limit")
+        guard_parameters(
+            self,
+            list(PARAMETERS),
+            signed=["initial_steer", "initial_drive_count"] + [f"mag_offset_{w}" for w in WHEELS],
+            positive=positive,
+            fixed=tuple(PARAMETERS),
+        )
+        p = {n: self.get_parameter(n).value for n in PARAMETERS}
+        self.p = p
+        limit = p["steer_limit"] + 0.1
+        self.steer = {
+            w: JointPlant(STEER_MOTOR, PlantParams(0.05, 2.0, 3.0, -limit, limit)) for w in WHEELS
+        }
+        self.drive = {w: JointPlant(DRIVE_MOTOR, PlantParams(0.3, 0.5, 2.0)) for w in WHEELS}
+        for w in WHEELS:
+            self.steer[w].pos = p["initial_steer"]
+        self.t_start = None
+        self.u = dict.fromkeys(WHEELS, (0.0, 0.0))  # (steer, drive)
+        self.dt = 1.0 / p["sim_rate"]
+        self.msgs = {w: getattr(cim, f"MobilityData{w.upper()}") for w in WHEELS}
+        self.pubs = {
+            w: self.create_publisher(self.msgs[w], f"encoder_data_{w.upper()}", 10) for w in WHEELS
+        }
+        self.checks = {
+            w: self.create_publisher(Int8MultiArray, f"sensor_check_{w}", 10) for w in WHEELS
+        }
+        self.create_subscription(cim.DriveCommand, "drive_command", self.on_command, 10)
+        self.create_timer(self.dt, self.simulate)
+        self.create_timer(1.0 / p["publish_rate"], self.publish)
+        self.get_logger().info("fake wheels up: drive_command to encoder_data_*")
+
+    def on_command(self, msg):
+        def effort(directions, pwms, i):
+            if i >= len(pwms) or i >= len(directions):
+                return 0.0
+            return (1.0 if directions[i] else -1.0) * min(1.0, abs(pwms[i]) / self.p["pwm_max"])
+
+        for i, w in enumerate(ORDER):
+            self.u[w] = (
+                effort(msg.explicit_direction, msg.explicit_pwm, i),
+                effort(msg.drive_direction, msg.drive_pwm, i),
+            )
+
+    def simulate(self):
+        h = self.dt / 5
+        for w in WHEELS:
+            for _ in range(5):
+                self.steer[w].step(self.u[w][0], h)
+                self.drive[w].step(self.u[w][1], h)
+
+    def publish(self):
+        now = self.get_clock().now().nanoseconds * 1e-9
+        if self.t_start is None:
+            self.t_start = now
+        booting = now - self.t_start < self.p["boot_delay"]
+        for w in WHEELS:
+            self.pubs[w].publish(self.msgs[w]() if booting else self.encoder_data(w))
+            self.checks[w].publish(Int8MultiArray(data=[1, 1]))
+
+    def encoder_data(self, w):
+        p = self.p
+        steer, drive = self.steer[w], self.drive[w]
+        per_rev = p["mag_counts_per_rev"]
+        mag = int(round(steer.pos * per_rev / (2 * math.pi) + p[f"mag_offset_{w}"])) % int(per_rev)
+        quad = int(round(steer.pos * p["quad_counts_per_rev"] / (2 * math.pi)))
+        count = int(math.floor(drive.pos * p["ticks_per_rev"] / (2 * math.pi)))
+        count = (count + p["initial_drive_count"] + 32768) % 65536 - 32768  # signed 16 bit
+        msg = self.msgs[w]()
+        setattr(msg, f"explicit_mag_{w}", mag)
+        setattr(msg, f"explicit_quad_{w}", quad)
+        setattr(msg, f"explicit_imu_{w}", int(round(steer.vel / p["imu_scale"])))
+        setattr(msg, f"drive_quad_{w}", count)
+        return msg
+
+
+def main():
+    run_node(FakeWheelsNode)

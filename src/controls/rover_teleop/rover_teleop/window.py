@@ -3,7 +3,7 @@
 Same keys and modes as terminal.py -- see its docstring for the full mode
 explanation. W/S forward-reverse, A/D left-right (meaning depends on mode), C sweep
 to straight (explicit/explicit_pid only), Space stop, Shift boost, 1/2/3/4/5 pick the
-mode, Q or Escape quit.
+mode, +/- change the speed scale, X or the button stops (e-stop) and releases, Q or Escape quit.
 
 The only real difference from terminal.py is how keys are read: this window gets
 real, independent press and release events per key from the OS (X11/Wayland), rather
@@ -30,7 +30,7 @@ from geometry_msgs.msg import Twist
 from rover_ros_utils.runner import init_with_stop_event
 from std_msgs.msg import String
 
-from rover_teleop.core import MODE_KEYS, TeleopCore
+from rover_teleop.core import MODE_KEYS, SCALE_KEYS, TeleopCore
 
 DRIVE_KEYS = ("w", "a", "s", "d")
 
@@ -54,7 +54,8 @@ MODE_LABELS = {
 LEGEND = (
     "W/S forward-reverse    A/D left-right (mode-dependent)\n"
     "C sweep to straight (explicit/PID)    Space stop    Shift boost\n"
-    "1 Ackermann  2 Crab  3 Spot  4 Explicit  5 Explicit-PID   Q / Esc quit"
+    "1 Ackermann  2 Crab  3 Spot  4 Explicit  5 Explicit-PID\n"
+    "X e-stop / release    +/- speed    Q / Esc quit"
 )
 
 
@@ -73,7 +74,7 @@ class TeleopGUI(TeleopCore):
 
         self.root = tk.Tk()
         self.root.title("Rover teleop")
-        self.root.geometry("420x280")
+        self.root.geometry("420x370")
         self.root.resizable(False, False)
         self.root.protocol("WM_DELETE_WINDOW", self._quit)
 
@@ -92,6 +93,18 @@ class TeleopGUI(TeleopCore):
     # -- UI -------------------------------------------------------------------
     def _build_ui(self):
         pad = {"padx": 12, "pady": 4}
+
+        # takefocus=0 and no focus on click, so the drive keys keep working
+        self.estop_button = tk.Button(
+            self.root,
+            command=self.toggle_estop,
+            takefocus=0,
+            font=("TkDefaultFont", 14, "bold"),
+            fg="white",
+            activeforeground="white",
+        )
+        self.estop_button.pack(fill="x", padx=12, pady=(10, 2))
+        self._show_estop()
 
         self.mode_var = tk.StringVar(value=MODE_LABELS.get(self.mode, self.mode))
         tk.Label(self.root, textvariable=self.mode_var, font=("TkDefaultFont", 16, "bold")).pack(
@@ -132,8 +145,19 @@ class TeleopGUI(TeleopCore):
         )
         self.focus_label.pack(anchor="w", side="bottom", padx=12, pady=8)
 
+    def _show_estop(self):
+        text, colour = ("RELEASE", "#2e7d32") if self.estop else ("STOP", "#c62828")
+        self.estop_button.configure(text=text, bg=colour, activebackground=colour)
+
+    def estop_changed(self):
+        if self.estop:
+            self._clear_drive_keys()
+        self._show_estop()
+
     def _refresh_ui(self):
-        self.mode_var.set(MODE_LABELS.get(self.mode, self.mode))
+        label = MODE_LABELS.get(self.mode, self.mode)
+        stopped = "   E-STOP" if self.estop else ""
+        self.mode_var.set(f"{label}   x{self.scale:.1f}{stopped}")
         for k, lbl in self.key_labels.items():
             lbl.configure(fg="#000000" if self.keys[k] else "#aaaaaa")
         if self.mode in ("explicit", "explicit_pid"):
@@ -161,12 +185,16 @@ class TeleopGUI(TeleopCore):
         self._suppressed.discard(key)
 
     def _clear_drive_keys(self):
-        """Space and mode switches: stop driving now, and don't let a key that's
-        still physically down (and so still autorepeating) silently resume it --
-        only a genuine release-then-press does."""
+        """Space, mode switches and e-stop: stop driving now.
+
+        A key that is still held (and so still autorepeating) must not resume driving, so it is
+        ignored until it is really released. A key that is not held works at its next press.
+        """
         for k in DRIVE_KEYS:
+            held = self.keys[k] or k in self._release_timers
             self.keys[k] = False
-            self._suppressed.add(k)
+            if held:
+                self._suppressed.add(k)
             timer = self._release_timers.pop(k, None)
             if timer is not None:
                 self.root.after_cancel(timer)
@@ -189,6 +217,13 @@ class TeleopGUI(TeleopCore):
             return
         if low == "c":
             self.recentre_on()
+            return
+        if low == "x":
+            self.toggle_estop()
+            return
+        char = {"kp_add": "+", "kp_subtract": "-"}.get(low, event.char)
+        if char in SCALE_KEYS:
+            self.change_scale(SCALE_KEYS[char])
             return
         if low == "space":
             self._clear_drive_keys()

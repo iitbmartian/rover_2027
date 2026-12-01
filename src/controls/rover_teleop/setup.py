@@ -17,6 +17,7 @@ setup(
         "console_scripts": [
             "teleop_rover = rover_teleop.terminal:main",
             "teleop_rover_gui = rover_teleop.window:main",
+            "teleop_joy = rover_teleop.joystick:main",
         ]
     },
 )

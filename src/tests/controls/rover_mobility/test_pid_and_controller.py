@@ -1,0 +1,103 @@
+"""PID, the eight loops, and a closed loop with the solver and the motor model."""
+
+import math
+
+import pytest
+from rover_drive_io.motor import JointPlant, MotorParams, PlantParams
+from rover_drive_io.topics import WHEELS
+from rover_kinematics.geometry import default_path, load_geometry
+from rover_kinematics.swerve import SwerveSolver
+from rover_mobility.controller import WheelController
+from rover_mobility.pid import PID, PIDGains, check_gains
+
+pytestmark = pytest.mark.unit
+
+DT = 0.01
+STEER = PIDGains(kp=3.0, ki=1.0, kd=0.1, i_limit=0.3, d_filter_tau=0.01, deadzone=0.002)
+DRIVE = PIDGains(kp=0.3, ki=1.0, kv=1 / 16.0, ks=0.03, i_limit=0.5, hold_i_limit=0.3)
+
+
+def test_the_integrator_does_not_run_away_when_saturated():
+    pid = PID(PIDGains(kp=1.0, ki=10.0, i_limit=5.0))
+    for _ in range(500):
+        pid.update(100.0, 0.0, DT)
+    assert pid.integral < 1.0
+    assert pid.output == pytest.approx(1.0)
+
+
+def test_feedforward_alone():
+    pid = PID(PIDGains(kv=0.1, ks=0.05))
+    assert pid.update(5.0, 5.0, DT) == pytest.approx(0.55)
+    assert pid.update(0.0, 0.0, DT) == pytest.approx(0.0)
+
+
+def test_an_angular_error_takes_the_short_way():
+    pid = PID(PIDGains(kp=1.0, angular=True))
+    pid.update(math.pi - 0.1, -math.pi + 0.1, DT)
+    assert pid.error == pytest.approx(-0.2)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("which", ["setpoint", "measurement"])
+def test_an_input_that_is_not_finite_drops_the_effort(which, bad):
+    pid = PID(PIDGains(kp=1.0, ki=1.0))
+    assert pid.update(1.0, 0.0, DT) > 0.9
+    values = {"setpoint": 1.0, "measurement": 0.0, which: bad}
+    assert pid.update(values["setpoint"], values["measurement"], DT) == 0.0
+    assert pid.integral == 0.0
+
+
+def test_rates_that_are_not_finite_are_ignored():
+    pid = PID(PIDGains(kp=0.5, kd=0.1, kr=0.1))
+    u = pid.update(1.0, 0.0, DT, measured_rate=math.nan, setpoint_rate=math.nan)
+    assert u == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize(
+    "gains",
+    [PIDGains(kp=math.nan), PIDGains(ki=-1.0), PIDGains(out_limit=2.0), PIDGains(kv=math.inf)],
+)
+def test_bad_gains_are_refused_by_name(gains):
+    with pytest.raises(ValueError, match="parameter steer\\."):
+        check_gains("steer", gains)
+
+
+def test_wheel_without_feedback_gets_no_effort():
+    ctl = WheelController(WHEELS, STEER, DRIVE)
+    u = ctl.update({"fl_steer": 0.1, "fl_drive": 2.0}, {}, {}, DT)
+    assert set(u.values()) == {0.0}
+
+
+def test_a_parked_wheel_rolls_free_while_it_steers():
+    ctl = WheelController(["fl"], STEER, DRIVE, steer_release=0.1)
+    u = ctl.update({"fl_steer": 1.0, "fl_drive": 0.0}, {"fl_steer": 0.0}, {"fl_drive": 3.0}, DT)
+    assert u["fl_drive"] == 0.0 and u["fl_steer"] != 0.0
+
+
+def test_the_closed_loop_reaches_a_crab_command():
+    geometry = load_geometry(default_path())
+    drive_motor, steer_motor = MotorParams(gear_ratio=50), MotorParams(gear_ratio=100)
+    solver = SwerveSolver(geometry, mode="crab")
+    ctl = WheelController(WHEELS, STEER, DRIVE)
+    plants = {}
+    for w in WHEELS:
+        plants[f"{w}_steer"] = JointPlant(steer_motor, PlantParams(0.05, 2.0, 3.0, -1.75, 1.75))
+        plants[f"{w}_drive"] = JointPlant(drive_motor, PlantParams(0.3, 0.5, 2.0))
+    for _ in range(int(4.0 / DT)):
+        angles, speeds = solver.step((0.4, 0.4, 0.0), DT)
+        setpoints = {}
+        for i, w in enumerate(WHEELS):
+            setpoints[f"{w}_steer"], setpoints[f"{w}_drive"] = angles[i], speeds[i]
+        u = ctl.update(
+            setpoints,
+            {j: p.pos for j, p in plants.items()},
+            {j: p.vel for j, p in plants.items()},
+            DT,
+        )
+        for joint, plant in plants.items():
+            for _ in range(10):
+                plant.step(u[joint], DT / 10)
+    want = 0.4 * math.sqrt(2) / geometry.wheel_radius
+    for w in WHEELS:
+        assert abs(plants[f"{w}_steer"].pos - math.pi / 4) < math.radians(2)
+        assert abs(plants[f"{w}_drive"].vel - want) < 0.05 * want

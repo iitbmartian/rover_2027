@@ -6,6 +6,8 @@
     Space               stop driving; the wheels stay pointed where they are
     Shift               boost, hold shift with a letter key
     1 / 2 / 3 / 4 / 5    Ackermann / crab / spot / explicit / explicit_pid
+    X                   e-stop; press again to release
+    + / -               speed scale
     Q or Ctrl-C         quit
 
 What A and D do in each mode:
@@ -56,7 +58,7 @@ from geometry_msgs.msg import Twist
 from rover_ros_utils.runner import init_with_stop_event
 from std_msgs.msg import String
 
-from rover_teleop.core import MODE_KEYS, TeleopCore
+from rover_teleop.core import MODE_KEYS, SCALE_KEYS, TeleopCore
 
 HELP = __doc__.split("Publishes")[0]
 
@@ -91,10 +93,23 @@ class Teleop(TeleopCore):
         if low == "c":
             self.recentre_on()
             return
+        if low == "x":
+            self.toggle_estop()
+            return
+        if ch in SCALE_KEYS:
+            self.change_scale(SCALE_KEYS[ch])
+            print(f"\r  speed x{self.scale:.1f}          ")
+            return
         if low in "wasd":
             if low in "ad":
                 self.recentre = False  # aiming by hand overrides the sweep home
             self.held[low] = (now, boost)
+
+    def estop_changed(self):
+        self.held.clear()
+        self.shown = None
+        state = "E-STOP ON, X releases" if self.estop else "e-stop released"
+        print(f"\r  {state}          ")
 
     def step(self):
         p = self.get_parameter

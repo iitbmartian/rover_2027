@@ -5,6 +5,7 @@ from the repo, so a change here reaches everyone.
 
 | Message | Purpose |
 |---|---|
+| `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
 
 ## Rules

@@ -1,0 +1,130 @@
+"""Start the drive stack for one target: mock, the Gazebo simulator or the real rover.
+
+ros2 launch rover_bringup mobility.launch.py domain:=mock
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
+
+The nodes are the same everywhere. Only the adapter and its settings file change. Parameters load
+in the order mobility.yaml, the domain's file, extra_params.
+"""
+
+import os
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+# domain -> (package, adapter executable, adapter node, settings file, simulated time)
+DOMAINS = {
+    "mock": ("rover_mobility", "mock_adapter", "mock_adapter", "mock.yaml", False),
+    "gazebo": (
+        "rover_gazebo",
+        "gazebo_adapter.py",
+        "gazebo_adapter",
+        "gazebo_mobility.yaml",
+        True,
+    ),
+    "real": ("rover_mobility_can", "can_adapter", "can_adapter", "real.yaml", False),
+}
+FLAG = ["true", "false", "True", "False", "1", "0"]
+ARGUMENTS = [  # name, default, choices, description
+    ("domain", "mock", list(DOMAINS), "what the stack drives"),
+    ("input", "none", ["keyboard", "keyboard_terminal", "joy", "none"], "who drives"),
+    ("include_sim", "false", FLAG, "gazebo: also start the simulator"),
+    ("world", "empty_world.sdf", None, "world when include_sim is true"),
+    ("gui", "true", FLAG, "simulator window when include_sim is true"),
+    ("publish_odom", "false", FLAG, "wheel odometry on mobility/wheel_odom"),
+    ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
+    ("extra_params", "", None, "one more parameter file, loaded last"),
+    ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
+    ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
+]
+# the teleop's names for what the drive stack calls mobility/...
+TELEOP_NAMES = [
+    ("rover/steer_mode", "mobility/steer_mode"),
+    ("rover/steer_aim", "mobility/steer_aim"),
+]
+
+
+def share(package, *parts):
+    return os.path.join(get_package_share_directory(package), *parts)
+
+
+def teleop(kind, prefix):
+    """The operator input nodes. They run on wall time in every domain."""
+    files = [share("rover_teleop", "config", "teleop.yaml")]
+
+    def node(package, executable, name, **extra):
+        return Node(
+            package=package,
+            executable=executable,
+            name=name,
+            output="screen",
+            parameters=files,
+            remappings=TELEOP_NAMES,
+            **extra,
+        )
+
+    if kind == "keyboard":
+        return [node("rover_teleop", "teleop_rover_gui", "teleop_rover_gui")]
+    if kind == "keyboard_terminal":
+        return [node("rover_teleop", "teleop_rover", "teleop_rover", prefix=prefix or None)]
+    if kind == "joy":
+        return [
+            node("joy", "joy_node", "joy_node"),
+            node("rover_teleop", "teleop_joy", "teleop_joy"),
+        ]
+    return []
+
+
+def setup(context):
+    def value(name):
+        return LaunchConfiguration(name).perform(context)
+
+    def on(name):
+        return value(name).lower() in ("true", "1")
+
+    domain = value("domain")
+    package, executable, adapter, settings, sim_time = DOMAINS[domain]
+    if value("use_sim_time") != "auto":
+        sim_time = on("use_sim_time")
+    params = [
+        share("rover_mobility", "config", "mobility.yaml"),
+        share(package, "config", settings),
+    ]
+    if value("extra_params"):
+        params.append(value("extra_params"))
+    params.append({"use_sim_time": sim_time})
+
+    def node(package, executable, name):
+        return Node(
+            package=package,
+            executable=executable,
+            name=name,
+            output="screen",
+            parameters=params,
+        )
+
+    actions = []
+    if domain == "gazebo" and on("include_sim"):
+        source = PythonLaunchDescriptionSource(share("rover_bringup", "launch", "sim.launch.py"))
+        arguments = {"world": value("world"), "gui": value("gui"), "teleop_gui": "false"}
+        actions.append(IncludeLaunchDescription(source, launch_arguments=arguments.items()))
+    actions.append(node(package, executable, adapter))
+    if domain == "real" and on("fake_wheels"):
+        actions.append(node("rover_mobility_can", "elec_fake_wheels", "elec_fake_wheels"))
+    actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))
+    actions.append(node("rover_mobility", "wheel_controller", "wheel_controller"))
+    if on("publish_odom"):
+        actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
+    return actions + teleop(value("input"), value("keyboard_prefix"))
+
+
+def generate_launch_description():
+    arguments = [
+        DeclareLaunchArgument(name, default_value=default, choices=choices, description=text)
+        for name, default, choices, text in ARGUMENTS
+    ]
+    return LaunchDescription([*arguments, OpaqueFunction(function=setup)])

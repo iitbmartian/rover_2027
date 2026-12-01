@@ -1,0 +1,75 @@
+# The real rover, through the electronics CAN nodes. See docs/INTERFACE.md.
+# [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
+
+wheel_controller:
+  ros__parameters:
+    auto_arm: false            # arm by hand: ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
+    # [ELEC] encoder data is republished every 50 ms, so 0.2 s is four missed periods
+    feedback_timeout: 0.2
+    # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
+    # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
+    drive: {kp: 0.05, ki: 0.3}
+    # [OPEN Q23] above the noise of the 8 bit angle, or parked steering hunts between counts
+    steer: {deadzone: 0.007}
+
+can_adapter:
+  ros__parameters:
+    update_rate: 100.0         # [ELEC] commands at 100 Hz
+    backend: elec              # elec, or dryrun (no can_interfaces needed, commands only logged)
+    effort_timeout: 0.25
+    source_timeout: 0.15       # s without data of a wheel, then it is dropped and the controller stops
+
+    command_topic: drive_command           # [ELEC]
+    command_order: [fr, fl, br, bl]        # [ELEC] index i goes to node FR, FL, BR, BL
+    pwm_max: 127                           # [ELEC] [OPEN Q18]
+    max_duty: 0.9              # [OPEN Q3]
+    deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
+
+    feedback_topic: encoder_data_{W}       # [ELEC] {W} = FL.., {w} = fl..
+    feedback_type: MobilityData{W}         # [ELEC]
+    sensor_check_topic: sensor_check_{w}   # [ELEC] [mag_ok, imu_ok]
+    limit_switch_topic: ls_{w}             # [ELEC] [switch, reserved]
+
+    steer:
+      mag_counts_per_rev: 256.0            # [ELEC] 8 bit absolute encoder [OPEN Q19]
+      quad_counts_per_rev: 256.0           # [OPEN Q19]
+      imu_scale: 0.0245437                 # [OPEN Q19] raw to rad/s
+      use_mag: true
+      use_quad: true
+      use_imu: true
+      t_motor: 0.15                        # [ELEC] filter settings
+      q_diag: [0.001, 0.01]
+      r_diag: [0.05, 0.02, 0.01]
+    drive:
+      ticks_per_rev: 1024.0                # [OPEN Q3] counts per wheel turn
+      counter_bits: 16                     # [ELEC]
+      velocity_window: 0.1                 # s
+
+    # Raw counts with the wheel straight. Set with: ros2 param set /can_adapter zero_steer all
+    wheels:
+      fl: {mag_offset: 0.0, quad_offset: 0.0}
+      fr: {mag_offset: 0.0, quad_offset: 0.0}
+      bl: {mag_offset: 0.0, quad_offset: 0.0}
+      br: {mag_offset: 0.0, quad_offset: 0.0}
+
+    # sign: encoder to steering left and drive forward positive. cmd_sign if a motor is wired the
+    # other way round. [OPEN Q4, Q5] check each on a test stand.
+    joints:
+      fl_steer: {sign: 1.0, offset: 0.0}
+      fr_steer: {sign: 1.0, offset: 0.0}
+      bl_steer: {sign: 1.0, offset: 0.0}
+      br_steer: {sign: 1.0, offset: 0.0}
+      fl_drive: {sign: 1.0}
+      fr_drive: {sign: 1.0}
+      bl_drive: {sign: 1.0}
+      br_drive: {sign: 1.0}
+
+# Bench stand in for the wheel boards and the CAN node (fake_wheels:=true)
+elec_fake_wheels:
+  ros__parameters:
+    pwm_max: 127
+    mag_counts_per_rev: 256.0
+    quad_counts_per_rev: 256.0
+    imu_scale: 0.0245437
+    ticks_per_rev: 1024.0
+    publish_rate: 20.0

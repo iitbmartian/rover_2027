@@ -2,6 +2,9 @@ package: rover_teleop
 status: active
 subscribes:
   - {topic: rover/steer_aim, type: std_msgs/msg/Float64, note: "shared steering angle in the explicit modes, rad"}
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "follows a stop or release from anyone"}
+  - {topic: joy, type: sensor_msgs/msg/Joy, note: "teleop_joy only"}
 publishes:
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, qos: "reliable, transient local, depth 1", note: "only on a person's press"}
   - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_footprint}
   - {topic: rover/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1"}
