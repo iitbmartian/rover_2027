@@ -50,7 +50,7 @@ Topics and node names stay as they are.
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| C1 | Delete the `mimic` suspension mode: `rocker_hold_node`, its controller file and launch options | `rocker_coupling_node` does the job in the default mode, see Suspension modes | loses the tighter joint constraint | stability suite no worse than today |
+| C1 | Delete the `mimic` suspension mode: `rocker_hold_node`, its controller file and launch options | the suspension hold (`rocker_coupling_controller`, a Python node then) does the job in the default mode, see Suspension modes | loses the tighter joint constraint | stability suite no worse than today |
 | C4 | Split functions of 80 to 105 lines in the drive, PID and test code | hard to read and test | medium: could change behavior | recorded outputs |
 | C5 | One shared `main` and geometry loader instead of a copy in each node | duplication | low | node tests |
 | C6 | Relative service names, controller manager name as a parameter | hardcoded absolute names | low | contract test |
@@ -83,7 +83,7 @@ No other node, mode or tool is removed.
 
 Same drives, one run each.
 
-| | `torque` (default, `rocker_coupling_node`) | `mimic` (`rocker_hold_node`, Bullet engine) |
+| | `torque` (default, `rocker_coupling_controller`) | `mimic` (`rocker_hold_node`, Bullet engine) |
 |---|---|---|
 | failed checks, flat | 7 | 55 |
 | failed checks, ledge | 0 | 5 |

@@ -7,7 +7,7 @@ here, in one place, with a comment saying why:
 
   * the chassis link is renamed, so a ROS-convention base_link can sit above it
   * every joint gets real effort and velocity limits, because the export writes 0
-  * loop-closing joints get effort interfaces and are held by rocker_coupling_node,
+  * loop-closing joints get effort interfaces and are held by rocker_coupling_controller,
     since Gazebo has no solver-level way to enforce them
   * mesh collision is replaced by primitives on the wheels and chassis
   * the eight-millimetre ball links become fixed joints, so sdformat folds them away
@@ -220,7 +220,7 @@ class Gen:
         if raw in ROCKERS:
             self.w(
                 f"  <!-- follower: {raw} = {ratios[raw]:+.5f} x FLS, held there by "
-                f"rocker_coupling_node -->"
+                f"rocker_coupling_controller -->"
             )
             head("revolute")
             limits(FOLLOWER_LIMIT, ROCKER_EFFORT)
@@ -241,7 +241,7 @@ class Gen:
         self.w("  Links, masses and inertia tensors are transcribed from the SolidWorks")
         self.w("  export. The suspension's four closed loops, which URDF cannot express,")
         self.w("  are replaced by linear joint couplings derived in tools/derive_ratios.py")
-        self.w("  and held at runtime by rocker_coupling_node, which applies them as")
+        self.w("  and held at runtime by rocker_coupling_controller, which applies them as")
         self.w("  torques, since Gazebo has no solver-level way to enforce them:")
         self.w("")
         for k in ("BLS", "BRS", "FRS"):

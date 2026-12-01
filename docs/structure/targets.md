@@ -54,7 +54,6 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 
 ## Not done yet
 
-- State estimation reads the simulator's `joint_states`, so it works in Gazebo only.
-- Navigation and SLAM have their own copies of the turn radius and footprint, and do not read `names.yaml`.
-- Navigation's goal cancel and the steering mode the pipeline sets use the default names.
+- A `names:=` file reaches estimation and navigation only through `pipeline.launch.py`. Their own launch files
+  use the default names.
 - The real rover has no startup for its model, sensors or autonomy yet.

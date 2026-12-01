@@ -9,11 +9,10 @@ controller_manager:
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
 
-    # Gives the rockers effort commands; rocker_coupling_node drives them to hold
-    # the suspension's closed-loop constraints, since Gazebo has no solver-level
-    # way to enforce them itself.
+    # Holds the suspension's closed-loop constraints with rocker torques, since Gazebo has no
+    # solver-level way to enforce them itself. It runs here, in the simulator's loop, with no topic.
     rocker_coupling_controller:
-      type: effort_controllers/JointGroupEffortController
+      type: rover_gazebo/RockerHoldController
 
     # The driven joints take torques from the drive stack's Gazebo adapter.
     steer_pid_controller:
@@ -25,7 +24,18 @@ controller_manager:
 rocker_coupling_controller:
   ros__parameters:
     joints: [FLS_joint, BLS_joint, BRS_joint, FRS_joint]
-    interface_name: effort
+    stiffness: 8000.0          # N m per rad of constraint residual. A rocker carrying a quarter of
+                               # the rover (about 58 N m) must deflect well under a degree
+    damping: 50.0              # N m per rad/s of residual rate
+    max_torque: 400.0          # N m per joint. Enough to hold the suspension, and deliberately no
+                               # more: a residual the coupling cannot correct becomes a fore-aft
+                               # shove that a sideways wheel cannot resist, so a bigger ceiling
+                               # makes crab and spot drift
+    max_torque_rate: 1000000.0 # N m/s ceiling on how fast the torque may change. Effectively
+                               # unlimited. Lowering it costs residual (3x to 8x worse in testing)
+    velocity_filter_tau: 0.0   # s, low-pass on the velocity of the D term. 0 disables it
+    capture_rest: true         # hold the settled pose, not the CAD pose, so no standing push
+    rest_capture_delay: 2.5    # s of settling before that pose is taken
 
 # The adapter's command arrays are index aligned with these lists (command_order).
 steer_pid_controller:

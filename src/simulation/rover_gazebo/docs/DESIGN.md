@@ -102,7 +102,7 @@ namespace, and Gazebo refuses to load the model. Every joint therefore carries a
 DART, the physics engine this package runs on, cannot enforce a joint constraint like this in the solver: it does
 not support mimic constraints. So the package enforces the coupling itself.
 
-The four rockers get effort interfaces, and `rocker_coupling_node` applies each
+The four rockers get effort interfaces, and `rocker_coupling_controller` applies each
 constraint as a stiff spring and damper, pushing equally and oppositely on the two
 joints it ties together:
 
@@ -117,11 +117,12 @@ Pushing on both is the whole point. It is what makes load on a rear wheel show u
 the front rocker, the way a steel bar would. Holding only the followers would leave the
 front rockers carrying nothing.
 
-This closes a stiff loop over ROS topics at 500 Hz rather than inside the physics step, so the constraint is held
-to a few degrees rather than exactly, and the gains cannot be raised much before the loop delay makes it ring. On
-Gazebo Harmonic the same loop is the main cause of a continuous speed and yaw jitter, present even driving
-straight. `max_torque_rate` and `velocity_filter_tau` exist to tame it, both off by default: neither was a clean
-fix when measured. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the measured residuals and tuning results.
+`rocker_coupling_controller` is a C++ `ros2_control` controller, `RockerHoldController`. It runs in the simulator's
+own control loop (`update_rate` in `config/controllers.yaml`), reading the joints and writing the torques with no
+topic in between. It is still a spring and damper, not a solver constraint, so the coupling is not held exactly.
+Its settings are in the same file. `max_torque_rate` and `velocity_filter_tau` are off by default.
+`src/tests/rover_tests/docs/rover_gazebo_verification.md` has residuals and tuning results, measured with an
+earlier Python node that closed the loop over ROS topics.
 
 ## What became decoration
 
@@ -155,6 +156,7 @@ primitives that match the meshes to a tenth of a millimetre:
 
 Nothing above is hand-measured. `rover_description/tools/derive_ratios.py` reads the original export,
 solves the four-bars, derives the differential law, works out the wheel stations and
-every joint's sense, and writes `config/rover_kinematics.yaml`. Both the model generator
-and the two runtime nodes read that file. Re-run it after any CAD change and the ratios,
-the joint signs and the driving geometry all follow.
+every joint's sense, and writes `config/rover_kinematics.yaml`. The suspension controller reads
+the coupling ratios from that file, and the drive stack and estimation read the wheel geometry
+through `rover_kinematics`. The model generator uses the same derivation directly. After any CAD
+change, re-run both and the ratios, the joint signs and the driving geometry all follow.

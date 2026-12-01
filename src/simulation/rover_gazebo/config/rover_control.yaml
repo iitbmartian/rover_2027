@@ -1,35 +1,5 @@
-# Suspension settings. The drive stack's are in gazebo_mobility.yaml and rover_mobility.
-
-rocker_coupling:
-  ros__parameters:
-    stiffness: 8000.0          # N m per rad of constraint residual
-    damping: 50.0              # N m per rad/s. Was 250: with the steer/drive joints
-                               # torque driven, 250 broke into a
-                               # self-sustaining ~2-3 g pitch shake within seconds,
-                               # and 800 was worse -- this loop closes over a ROS
-                               # topic, so its D term acts on stale data. 50 was
-                               # calm in every mode; see rover_tests/docs/rover_gazebo_verification.md
-    max_torque: 400.0          # N m per joint. Enough to hold the suspension, and
-                               # deliberately no more: whatever residual the coupling
-                               # cannot correct becomes a fore-aft shove that a
-                               # sideways-pointing wheel cannot resist, so a bigger
-                               # ceiling makes crab and spot drift
-    update_rate: 500.0         # Hz
-    capture_rest: true         # zero the coupling against the settled pose,
-                               # not the CAD pose, so it applies no standing
-                               # push once the rover has bedded in
-    rest_capture_delay: 2.5    # s of settling before that reference is taken
-    max_torque_rate: 1000000.0 # N m/s ceiling on how fast the torque may change,
-                               # separate from how large it may get. Effectively
-                               # unlimited here. Tuning it down measurably cuts the
-                               # Gazebo Harmonic jitter, but costs real residual
-                               # (settled error roughly 3x to 8x worse in testing,
-                               # not free) -- see rover_tests/docs/rover_gazebo_verification.md before touching
-    velocity_filter_tau: 0.0   # s, one-pole low-pass time constant on the D term's
-                               # velocity. 0 disables it. Tested at 0.02 s alone and
-                               # made both the jitter and the residual worse, not
-                               # better -- leave at 0 unless re-measured yourself,
-                               # see rover_tests/docs/rover_gazebo_verification.md
+# Settings of the debugging nodes. The suspension's are in controllers.yaml, the drive stack's in
+# gazebo_mobility.yaml and rover_mobility.
 
 # Ground truth transform for debugging, started with odom_source:=ground_truth.
 gt_odom_tf:

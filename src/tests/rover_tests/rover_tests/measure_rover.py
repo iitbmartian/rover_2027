@@ -208,10 +208,12 @@ class Measure(Node):
         return False
 
     def set_coupling_gains(self, stiffness, damping):
-        cli = self.create_client(SetParameters, "rocker_coupling/set_parameters")
+        """None once every gain given is applied, else why not."""
+        if stiffness is None and damping is None:
+            return None
+        cli = self.create_client(SetParameters, "rocker_coupling_controller/set_parameters")
         if not cli.wait_for_service(timeout_sec=5.0):
-            self.get_logger().warn("no rocker_coupling node; stiffness left alone")
-            return False
+            return "no rocker_coupling_controller; coupling gains not set"
         req = SetParameters.Request()
         req.parameters = [
             Parameter(
@@ -223,7 +225,10 @@ class Measure(Node):
         ]
         fut = cli.call_async(req)
         rclpy.spin_until_future_complete(self, fut, timeout_sec=5.0)
-        return fut.done()
+        if not fut.done() or fut.result() is None:
+            return "no answer from rocker_coupling_controller; coupling gains unknown"
+        refused = [r.reason for r in fut.result().results if not r.successful]
+        return f"coupling gains rejected: {'; '.join(refused)}" if refused else None
 
     # -- the manoeuvres ---------------------------------------------------
     def run(self):
@@ -232,8 +237,10 @@ class Measure(Node):
             print(json.dumps({"error": "no odometry or joint states"}))
             return 1
 
-        if a.coupling_stiffness is not None or a.coupling_damping is not None:
-            self.set_coupling_gains(a.coupling_stiffness, a.coupling_damping)
+        error = self.set_coupling_gains(a.coupling_stiffness, a.coupling_damping)
+        if error:  # a run with other gains than asked for would mislead
+            print(json.dumps({"error": error}))
+            return 1
 
         # Let it bed in before anything is commanded, so settling is not counted
         # against the manoeuvre.
@@ -404,7 +411,7 @@ def main():
         "--coupling-stiffness",
         type=float,
         default=None,
-        help="override the coupling node's stiffness first; 0 turns the "
+        help="override the coupling controller's stiffness first; 0 turns the "
         "suspension coupling off, for a before-and-after comparison",
     )
     a = ap.parse_args(argv[1:])

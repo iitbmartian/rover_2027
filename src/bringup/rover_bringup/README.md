@@ -4,7 +4,7 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 
 | Launch file | Starts |
 |---|---|
-| `sim.launch.py` | Gazebo, controllers, suspension node, the drive stack, teleop |
+| `sim.launch.py` | Gazebo, controllers, suspension controller, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
 | `mobility.launch.py` | the drive stack for `domain:=mock`, `gazebo` or `real` |
 

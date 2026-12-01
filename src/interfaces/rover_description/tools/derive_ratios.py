@@ -5,7 +5,7 @@ The exported URDF describes a suspension with four closed kinematic loops that U
 cannot represent, so the loops were dropped on import and the suspension fell apart.
 This script recovers the constraints those loops imposed and expresses them as linear
 joint couplings. Gazebo has no solver-level way to enforce them, so they are applied at
-runtime, as torques, by rocker_coupling_node.
+runtime, as torques, by rocker_coupling_controller.
 
 Nothing here is hand-measured. Run it again after any CAD change:
 
@@ -431,7 +431,7 @@ def emit_yaml(d, out):
     lines += [
         "",
         "  # Suspension coupling. FLS is the single free coordinate; the rest are",
-        "  # torque-driven followers, held by rocker_coupling_node.",
+        "  # torque-driven followers, held by rocker_coupling_controller.",
         "  # Positive rocker angle means that wheel moves down relative to the chassis.",
         "  coupling:",
         f"    leader: {j(m['leader'])}",
@@ -440,7 +440,7 @@ def emit_yaml(d, out):
         f"      {j('BRS')}: {f(m['BRS'])}",
         f"      {j('FRS')}: {f(m['FRS'])}",
         "    # Raw pairwise relations, before they are chained onto the leader.",
-        "    # rocker_coupling_node needs these, because it applies each constraint",
+        "    # rocker_coupling_controller needs these, because it applies each constraint",
         "    # as an equal and opposite torque pair on the two joints it ties together.",
         "    four_bar:",
         "      left:  {front: FLS_joint, rear: BLS_joint, ratio: " + f(d["left"]["ratio"]) + "}",

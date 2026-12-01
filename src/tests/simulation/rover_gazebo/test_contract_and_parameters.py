@@ -6,7 +6,6 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_gazebo.gazebo_adapter_node import GazeboAdapterNode
 from rover_gazebo.gt_odom_tf import GtOdomTfNode
-from rover_gazebo.rocker_coupling_node import RockerCouplingNode
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -22,7 +21,7 @@ SHARE = Path(get_package_share_directory("rover_gazebo"))
 
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [RockerCouplingNode(), GtOdomTfNode(), GazeboAdapterNode()]
+    nodes = [GtOdomTfNode(), GazeboAdapterNode()]
     names = [n.get_name() for n in nodes]
     with ros.running(watcher, *nodes):
         contract = load_contract(SHARE / "contract.yaml")
@@ -30,7 +29,7 @@ def test_the_nodes_match_the_contract(ros):
 
 
 def test_every_key_of_the_parameter_file_is_declared(ros):
-    node = RockerCouplingNode()
+    node = GtOdomTfNode()
     try:
         params = yaml_parameters(SHARE / "config" / "rover_control.yaml", node.get_name())
         assert params

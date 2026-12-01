@@ -8,7 +8,7 @@
     1. The suspension contains four closed kinematic loops. URDF is a tree, so the
        loops cannot be written down and the suspension falls apart without them.
        Fixed by giving the loop closing joints effort interfaces and holding them together at
-       run time: rocker_coupling_node applies the constraints as torques, because DART cannot
+       run time: rocker_coupling_controller applies the constraints as torques, because DART cannot
        enforce them in the solver.
 
     2. The export is Y-up. Spawned as-is the rover lies on its side.

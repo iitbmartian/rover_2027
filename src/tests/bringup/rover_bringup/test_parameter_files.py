@@ -10,7 +10,7 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_gazebo.gazebo_adapter_node import GazeboAdapterNode
-from rover_gazebo.rocker_coupling_node import RockerCouplingNode
+from rover_gazebo.gt_odom_tf import GtOdomTfNode
 from rover_kinematics.swerve import SwerveLimits
 from rover_mobility.mock_adapter_node import MockAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
@@ -53,7 +53,7 @@ CASES = [
         config("rover_mobility", "mock.yaml"),
     ),
     (GazeboAdapterNode, [config("rover_gazebo", "gazebo_mobility.yaml")], None),
-    (RockerCouplingNode, [config("rover_gazebo", "rover_control.yaml")], None),
+    (GtOdomTfNode, [config("rover_gazebo", "rover_control.yaml")], None),
     (TeleopCore, [TELEOP], TELEOP),
     (TeleopJoy, [TELEOP], None),
 ]

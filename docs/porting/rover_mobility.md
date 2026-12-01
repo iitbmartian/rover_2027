@@ -102,20 +102,21 @@ None open.
 
 ## Result
 
-Stage 1 is done. Stage 2 is implemented but not accepted: navigation got worse, see below.
+Stages 1 and 2 are merged into main (PRs #13 and #16). The notes below are in the order they were written, so
+earlier open points may be closed further down.
 
 | ID | State | Evidence |
 |---|---|---|
 | S1, S2, S7, S8 | done | build, repository rules, contract and parameter tests |
-| S3 | solver and geometry done, old solver removed in stage 2 | same outputs as the source for the other three modes |
+| S3 | done, old solver removed | same outputs as the source for the other three modes |
 | S4 | options added, keyboard defaults unchanged | teleop tests |
-| S5, S6 | adapter works in the simulator; switching is stage 2 | acceptance drive |
+| S5, S6 | done: the simulator and navigation use the new stack | acceptance drive, stage 2 checks below |
 | C1, C2 | done | shutdown tests |
 | B1 to B7 | done | fault and node tests |
-| B8 | done for the drive stack; cancelling a navigation goal is stage 2 | node test, live check |
+| B8 | done, including cancelling a navigation goal | node test, live check |
 | B9 | done | window tested hidden, not clicked by hand |
 | B10 | done | solver tests, demo segment in mock, bench and Gazebo |
-| B11 | stage 2 | |
+| B11 | done | solver test |
 
 Tests: 467, none failing, 12 skipped. Acceptance drive passed in mock, with simulated real wheels, and twice in
 Gazebo on flat ground; the parked hold passed in mock.
@@ -207,3 +208,36 @@ crept further than the wheels reported. The suspension hold, also over topics, s
 Open: bars is one check over, and the left arc of the scripted drive is close to its limit. Both depend on the
 suspension damping: at 200 bars gave 3 and 3, but the arc failed. A suspension hold with less delay (a C++
 controller in place of the Python node) should remove the compromise; it needs its own approval.
+
+### Suspension hold in C++ (2026-12-01)
+
+The Python suspension node held the rockers over topics. On a busy computer its torques arrived late
+and shook the suspension, so I had added joint damping as a compromise (30), which cost the left arc
+and still left bars stability one check over.
+
+Now the hold is a C++ controller, `RockerHoldController` (`rocker_coupling_controller`), that runs
+inside the simulator's own control loop. It reads the rocker joints and writes the torques directly,
+with no topic between. The law is the same, in `include/rover_gazebo/rocker_coupler.hpp`, with unit
+tests in `test/test_rocker_coupler.cpp`.
+
+- Removed: `rocker_coupling_node.py`, `suspension.py`, `joint_sample.py` and their Python tests.
+- Settings moved from `rover_control.yaml` to `controllers.yaml`.
+- The topic `rocker_coupling_controller/commands` is gone. The controller publishes `holding` once the
+  rest pose is captured, and the launch file starts the drive controllers on it.
+- `stiffness`, `damping`, `max_torque`, `max_torque_rate` and `velocity_filter_tau` can be changed while it
+  runs. Changing a setting that is only read at start is refused.
+- A reading that is not finite keeps the last torque.
+
+Measured on this controller, laptop otherwise idle (pass marks unchanged):
+
+| Check | extra damping 0 (kept) | extra damping 30 |
+|---|---|---|
+| scripted drive, three runs | 2 passed, 1 failed on the left arc (3.6 deg, limit 3) | 3 failed on the left arc (3.5 to 4.0 deg) |
+| stability: bars | 4 failed checks (limit 3) | 4 |
+| goal 2.4 m | 0.09 m in 10.8 s, estimate error 0.029 m | 0.12 m in 10.7 s |
+| e-stop during a goal | passed | passed |
+
+It is about as good as the Python node with damping 30, not better: bars is still one check over, so the
+topic delay was not the only cause. The launch file's wait for `holding` failed when the topic did not
+exist yet and started the drive controllers early. It now names the message type and waits.
+The bars and goal runs at 30 predate that fix; the wait held in both.

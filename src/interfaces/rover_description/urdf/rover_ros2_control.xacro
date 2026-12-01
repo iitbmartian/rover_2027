@@ -8,7 +8,7 @@
   are claimed by no controller there. The effort limits below are a hard backstop, not a tuned value:
   the motor model of the drive stack gives the meaningful limit.
 
-  All four rockers get an effort interface, and rocker_coupling_node applies the suspension's
+  All four rockers get an effort interface, and rocker_coupling_controller applies the suspension's
   closed loop constraints through them every cycle.
 -->
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
