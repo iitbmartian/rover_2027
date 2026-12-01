@@ -13,7 +13,8 @@ def lfs_files():
     out = subprocess.run(
         ["git", "lfs", "ls-files", "--name-only"], cwd=REPO, capture_output=True, text=True
     )
-    return set(out.stdout.split()) if out.returncode == 0 else set()
+    # one path per line: a path may contain spaces
+    return set(out.stdout.splitlines()) if out.returncode == 0 else set()
 
 
 def main():

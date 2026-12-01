@@ -1,0 +1,1 @@
+controller_joint_names: ['', 'FLS', 'LCON', 'FLE', 'FLD', 'FRS', 'RCON', 'FRE', 'FRD', 'BRS', 'BRE', 'BRD', 'Rdifcon2', 'BLS', 'BLE', 'BLD', 'Ldiffcon2', 'Differential', 'Ldiff', 'Ldiffcon', 'Rdiff', 'Rdiffcon', ]

@@ -1,0 +1,7 @@
+extend = "../../../../ruff.toml"
+
+[lint.per-file-ignores]
+# Dataset tools and helpers brought over from the Unity project as they are: long, single purpose
+# scripts, run by hand. Only the mechanical findings are fixed.
+"Tools/Dataset/*.py" = ["E501", "E741", "F841", "C901", "PLR0915"]
+"inspect_dataset.py" = ["E501", "E741", "F841", "C901", "PLR0915"]

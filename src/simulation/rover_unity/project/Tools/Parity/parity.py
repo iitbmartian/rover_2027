@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Parity test: rover_mobility's Python WheelController against the C# port (MobilityPid.cs).
+
+Drives both with the same input sequences and fails if any output differs by more than 1e-9:
+  clean   4000 steps: setpoint sweeps, noisy feedback, holds, saturation, resets, with and without
+          a measured steering rate
+  faults  the same plus inputs that are not finite (NaN and infinite setpoints, measurements and
+          rates, a NaN, zero and negative dt); the loops must give zero effort exactly like pid.py
+  signs   negative zero setpoints with zero_setpoint_eps 0
+
+  python3 parity.py [path/to/MobilityPid.cs]
+
+Needs the Unity editor's bundled Roslyn compiler and .NET runtime: set UNITY_EDITOR to the editor
+folder (default ~/Unity/Hub/Editor/6000.1.17f1/Editor). The editor is not started.
+"""
+
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[5]
+for pkg in ("controls/rover_mobility", "interfaces/rover_drive_io", "interfaces/rover_kinematics"):
+    sys.path.insert(0, str(REPO / "src" / pkg))
+
+from rover_mobility.controller import WheelController  # noqa: E402
+from rover_mobility.pid import PIDGains  # noqa: E402
+
+UNITY = Path(os.environ.get("UNITY_EDITOR", Path.home() / "Unity/Hub/Editor/6000.1.17f1/Editor"))
+CS = (
+    Path(sys.argv[1])
+    if len(sys.argv) > 1
+    else HERE.parent.parent / "Assets/Scripts/CoupledDiff/MobilityPid.cs"
+)
+WHEELS = ["fl", "fr", "bl", "br"]
+NAMES = [f"{w}_steer" for w in WHEELS] + [f"{w}_drive" for w in WHEELS]
+NAN, INF = math.nan, math.inf
+
+
+def make_controller(zero_eps=1e-3):
+    steer = PIDGains(
+        kp=1.8,
+        ki=0.8,
+        kd=0.08,
+        kr=0.15,
+        i_limit=0.4,
+        deadzone=0.004,
+        d_filter_tau=0.01,
+        slew_rate=40.0,
+        zero_setpoint_eps=zero_eps,
+    )
+    drive = PIDGains(
+        kp=0.1,
+        ki=0.6,
+        kv=0.0625,
+        ks=0.03,
+        i_limit=0.4,
+        hold_i_limit=0.3,
+        zero_setpoint_eps=zero_eps,
+    )
+    over = {
+        "br_drive": PIDGains(
+            kp=0.35,
+            ki=0.5,
+            kv=0.06,
+            ks=0.02,
+            i_limit=0.4,
+            out_limit=0.8,
+            zero_setpoint_eps=zero_eps,
+        )
+    }
+    return WheelController(
+        WHEELS, steer, drive, cos_scaling=True, per_joint_gains=over, steer_release=0.035
+    )
+
+
+# (first step, last step excluded, field, index, value): faults of the "faults" case
+FAULTS = [
+    (600, 610, "pos", 1, NAN),
+    (1200, 1205, "vel", 2, NAN),
+    (1800, 1805, "pos", 0, INF),
+    (2000, 2005, "sp_s", 3, NAN),
+    (2400, 2410, "srate", 0, INF),
+    (2400, 2410, "srate", 1, NAN),
+    (2600, 2601, "dt", None, NAN),
+    (2601, 2602, "dt", None, 0.0),
+    (2602, 2603, "dt", None, -1.0),
+    (2800, 2805, "sp_d", 1, NAN),
+    (3000, 3003, "vel", 0, -INF),
+    (3300, 3305, "sp_s", 2, -INF),
+    (3500, 3503, "pos", 3, -INF),
+    (3500, 3503, "pos", 2, NAN),
+]
+
+
+def inject(k, step):
+    """Make step k of the fault case non finite where it falls in a window."""
+    for first, last, field, index, value in FAULTS:
+        if first <= k < last:
+            if index is None:
+                step[field] = value
+            else:
+                step[field][index] = value
+    if 2200 <= k < 2210:
+        step["sp_rate"][2] = NAN if k % 2 else INF
+
+
+def run_case(kind, n=4000, dt=0.005):
+    """Returns (config, steps, python outputs)."""
+    rnd = random.Random(7)
+    ctl = make_controller(0.0 if kind == "signs" else 1e-3)
+    cfg = ctl.config()
+    steps, out = [], []
+    th = [0.0] * 4
+    om = [0.0] * 4
+    for k in range(n):
+        t = k * dt
+        sweep = (k // 800) % 2 == 0
+        sp_s = [0.9 * math.sin(0.7 * t + i) if sweep else 0.0 for i in range(4)]
+        sp_rate = [0.63 * math.cos(0.7 * t + i) if sweep else 0.0 for i in range(4)]
+        sp_d = [6.0 * math.sin(0.3 * t) if (k // 500) % 3 else 0.0 for _ in range(4)]
+        if kind == "signs":
+            sp_s = [-0.0 if (k // 50) % 2 else 0.0 for _ in range(4)]
+            sp_d = [-0.0 if (k // 70) % 2 else 0.0 for _ in range(4)]
+        th = [a + 0.02 * (s - a) + rnd.gauss(0, 0.003) for a, s in zip(th, sp_s, strict=False)]
+        om = [w + 0.05 * (s - w) + rnd.gauss(0, 0.05) for w, s in zip(om, sp_d, strict=False)]
+        no_rate = (k // 1000) == 2  # exercise the finite difference
+        srate = [NAN if no_rate else r + rnd.gauss(0, 0.01) for r in sp_rate]
+        step = {
+            "sp_s": sp_s,
+            "sp_rate": sp_rate,
+            "sp_d": sp_d,
+            "pos": th,
+            "srate": srate,
+            "vel": om,
+            "reset": k in (1500, 3200),
+        }
+        if kind == "faults":
+            inject(k, step)
+        if step["reset"]:
+            ctl.reset()
+        sp = {f"{w}_steer": step["sp_s"][i] for i, w in enumerate(WHEELS)}
+        sp.update({f"{w}_drive": step["sp_d"][i] for i, w in enumerate(WHEELS)})
+        pos = {f"{w}_steer": step["pos"][i] for i, w in enumerate(WHEELS)}
+        vel = {f"{w}_drive": step["vel"][i] for i, w in enumerate(WHEELS)}
+        vel.update({f"{w}_steer": step["srate"][i] for i, w in enumerate(WHEELS)})
+        rates = {f"{w}_steer": step["sp_rate"][i] for i, w in enumerate(WHEELS)}
+        u = ctl.update(sp, pos, vel, step.get("dt", dt), rates)
+        out.append([u[j] for j in NAMES])
+        steps.append(step)
+    return cfg, steps, out
+
+
+def encode(x):
+    """JSON text of a nested value, with non finite numbers as strings."""
+    if isinstance(x, float) and not math.isfinite(x):
+        return json.dumps("nan" if math.isnan(x) else "inf" if x > 0 else "-inf")
+    if isinstance(x, dict):
+        return "{" + ",".join(f"{json.dumps(k)}:{encode(v)}" for k, v in x.items()) + "}"
+    if isinstance(x, (list, tuple)):
+        return "[" + ",".join(encode(v) for v in x) + "]"
+    return json.dumps(x)
+
+
+def build_and_run(cases_json):
+    work = Path(tempfile.mkdtemp(prefix="mobility_parity_"))
+    (work / "in.json").write_text(cases_json)
+    runtime = UNITY / "Data/NetCoreRuntime/shared/Microsoft.NETCore.App"
+    fw = runtime / sorted(os.listdir(runtime))[-1]
+    refs = [
+        f"-r:{fw / f}"
+        for f in os.listdir(fw)
+        if f.endswith(".dll")
+        and (f.startswith("System.") or f in ("netstandard.dll", "mscorlib.dll"))
+    ]
+    exe = work / "parity.dll"
+    (work / "csc.rsp").write_text(
+        "\n".join(
+            [
+                "-nologo",
+                "-nostdlib+",
+                "-target:exe",
+                "-nullable:disable",
+                f"-out:{exe}",
+                *refs,
+                str(CS),
+                str(HERE / "ParityMain.cs"),
+            ]
+        )
+    )
+    dotnet = UNITY / "Data/NetCoreRuntime/dotnet"
+    csc = UNITY / "Data/DotNetSdkRoslyn/csc.dll"
+    r = subprocess.run([dotnet, csc, f"@{work / 'csc.rsp'}"], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout, r.stderr)
+        sys.exit("C# build failed")
+    (work / "parity.runtimeconfig.json").write_text(
+        json.dumps(
+            {
+                "runtimeOptions": {
+                    "tfm": "net6.0",
+                    "framework": {"name": "Microsoft.NETCore.App", "version": fw.name},
+                }
+            }
+        )
+    )
+    r = subprocess.run([dotnet, exe, work / "in.json"], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout[-2000:], r.stderr[-2000:])
+        sys.exit("C# run failed")
+    return json.loads(r.stdout)
+
+
+def main():
+    kinds = ("clean", "faults", "signs")
+    cases, py = [], []
+    for kind in kinds:
+        cfg, steps, out = run_case(kind)
+        cases.append({"config": cfg, "dt": 0.005, "steps": steps})
+        py.append(out)
+    cs = build_and_run(encode({"cases": cases}))
+    failed = False
+    for kind, a_rows, b_rows in zip(kinds, py, cs, strict=False):
+        worst, where = 0.0, None
+        if len(a_rows) != len(b_rows):
+            failed = True
+        for k, (a, b) in enumerate(zip(a_rows, b_rows, strict=False)):
+            for i, (x, y) in enumerate(zip(a, b, strict=False)):
+                d = abs(x - y) if math.isfinite(y) else INF
+                if d > worst:
+                    worst, where = d, (k, i)
+        nonzero = sum(1 for row in a_rows for v in row if v != 0.0)
+        print(
+            f"{kind}: {len(a_rows)} steps x 8 joints, nonzero outputs {nonzero}, "
+            f"worst |python - C#| = {worst:.3g}"
+            + (f" at step {where[0]} {NAMES[where[1]]}" if where else "")
+        )
+        failed = failed or worst > 1e-9
+    if failed:
+        sys.exit("PARITY FAIL")
+    print("PARITY OK")
+
+
+if __name__ == "__main__":
+    main()
