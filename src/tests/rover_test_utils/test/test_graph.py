@@ -87,3 +87,14 @@ def test_a_qos_mismatch_is_reported(ros, watcher):
     with ros.running(Demo(qos=volatile)):
         problems = contract_problems(watcher, wanted, ["demo"], timeout=1)
     assert any("durability" in p for p in problems)
+
+
+def test_an_endpoint_whose_node_name_is_not_known_yet_counts_for_the_nodes_under_test():
+    from types import SimpleNamespace
+
+    from rover_test_utils.graph import UNKNOWN_NODE, _endpoints
+
+    info = SimpleNamespace(node_name=UNKNOWN_NODE)
+    other = SimpleNamespace(node_name="stranger")
+    node = SimpleNamespace(get_subscriptions_info_by_topic=lambda topic: [info, other])
+    assert _endpoints(node, "/joy", "subscribes", ["teleop_joy"]) == [info]
