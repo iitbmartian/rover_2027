@@ -281,7 +281,7 @@ class CanAdapterNode(AdapterNode):
         est = self.est[wheel]
         if self.est_time[wheel] is not None:
             est.predict(t - self.est_time[wheel])  # nothing for a stamp that went backwards
-        self.est_time[wheel] = t
+        self.est_time[wheel] = t if self.est_time[wheel] is None else max(t, self.est_time[wheel])
         mag_ok, imu_ok = self.health[wheel]
         trust = (self.use[0] and mag_ok, self.use[1], self.use[2] and imu_ok)
         # the quadrature angle counts from power on, so a trusted absolute angle starts the filter

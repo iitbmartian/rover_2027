@@ -71,10 +71,21 @@ TEST(Watchdog, ForgottenIdIsQuietUntilFedAgain)
   watchdog.forget(2);
   watchdog.forget(7);  // no rule
   EXPECT_EQ(ids(watchdog.due(1000)), "");
-  EXPECT_EQ(ids(watchdog.all_safe()), "1 ");  // at_start is still sent on exit and reconnect
+  EXPECT_EQ(ids(watchdog.all_safe()), "");  // forgotten ids get no safe frame, as in due()
   watchdog.fed(1, 1000);
   EXPECT_EQ(ids(watchdog.due(1100)), "1 ");
   watchdog.forget(1);
   watchdog.reset();
   EXPECT_EQ(ids(watchdog.due(2000)), "1 ");
+}
+
+TEST(Watchdog, AllSafeSkipsForgottenIds)
+{
+  auto watchdog = make();
+  watchdog.fed(2, 0);
+  watchdog.forget(1);
+  watchdog.forget(2);
+  EXPECT_EQ(ids(watchdog.all_safe()), "");
+  watchdog.fed(1, 0);
+  EXPECT_EQ(ids(watchdog.all_safe()), "1 ");
 }

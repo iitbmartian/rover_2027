@@ -147,6 +147,10 @@ private:
     if (!(c.heartbeat_timeout > 0.0 && c.heartbeat_timeout <= 60.0)) {
       throw std::invalid_argument("parameter heartbeat_timeout must be above 0, at most 60 s");
     }
+    c.mode_resend_period = declare_parameter<double>("mode_resend_period", 1.0);
+    if (!(c.mode_resend_period >= 0.0 && c.mode_resend_period <= 60.0)) {
+      throw std::invalid_argument("parameter mode_resend_period must be 0 to 60 s");
+    }
     return c;
   }
 

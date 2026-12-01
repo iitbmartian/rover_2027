@@ -221,7 +221,7 @@ TEST_F(DriverTest, SafeFramesAtStartAndOnStop)
   EXPECT_FALSE(driver->stats().connected);
 }
 
-TEST_F(DriverTest, StopSendsWaitingEventsButNoWaitingCommands)
+TEST_F(DriverTest, StopSendsNeitherWaitingEventsNorWaitingCommands)
 {
   auto driver = make({rule(10)});
   driver->start();
@@ -233,7 +233,7 @@ TEST_F(DriverTest, StopSendsWaitingEventsButNoWaitingCommands)
   std::this_thread::sleep_for(milliseconds(20));
   release();
   stopper.join();
-  EXPECT_EQ(text(wire.sent_copy()), "10:0 99:0 2:1 10:0 ");
+  EXPECT_EQ(text(wire.sent_copy()), "10:0 99:0 10:0 ");  // the event 2:1 is dropped on exit
 }
 
 TEST_F(DriverTest, SafeFrameWhenACommandGoesSilent)
@@ -502,12 +502,14 @@ TEST_F(DriverTest, CancelledIdsGetNoSafeFramesUntilCommandedAgain)
   driver->send(frame(11, 6), Kind::kCommand);
   EXPECT_TRUE(eventually([this] {return text(wire.sent_copy()).find("11:6 11:0 ") == 0;}))
     << text(wire.sent_copy());
-  // at_start rules are as before on a new bus
+  // a cancelled at_start id stays quiet on a new bus too, an id in use gets its safe frame
   set_down(true);
   ASSERT_TRUE(eventually([&] {return logged("cannot open");}));
   wire.with([this] {wire.sent.clear();});
   set_down(false);
-  EXPECT_TRUE(eventually([this] {return text(wire.sent_copy()).find("10:0 ") == 0;}));
+  EXPECT_TRUE(eventually([this] {return text(wire.sent_copy()).find("11:0 ") == 0;}))
+    << text(wire.sent_copy());
+  EXPECT_EQ(text(wire.sent_copy()).find("10:0"), std::string::npos);
 }
 
 TEST_F(DriverTest, CancelDropsAPendingSafeFrame)
@@ -595,6 +597,16 @@ TEST(SocketCan, FiltersStampsAndCarriesFrames)
   ASSERT_TRUE(filtered->receive(got, 16, 1000));
   ASSERT_EQ(got.size(), 10u);
   EXPECT_EQ(got.back().data[0], 9);
+}
+
+TEST(SocketCan, FrameWithoutKernelStampGetsTheClockNotZero)
+{
+  EXPECT_EQ(stamp_or_now(123456789), 123456789);
+  const auto before = std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::system_clock::now().time_since_epoch()).count();
+  const int64_t stamp = stamp_or_now(0);
+  EXPECT_GE(stamp, before);
+  EXPECT_LT(stamp - before, 1000000000);
 }
 
 TEST(SocketCan, CountsFramesDroppedByTheKernel)

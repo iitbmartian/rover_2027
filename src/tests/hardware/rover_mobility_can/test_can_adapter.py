@@ -180,6 +180,16 @@ def test_a_stamp_that_goes_backwards_does_no_harm(ros):
         node.destroy_node()
 
 
+def test_the_filter_time_never_moves_backwards(ros):
+    node = sinks()
+    try:
+        node._filter("fl", 10.0, (None, None, None))
+        node._filter("fl", 9.0, (None, None, None))
+        assert node.est_time["fl"] == 10.0
+    finally:
+        node.destroy_node()
+
+
 def test_one_feedback_per_complete_set_and_the_timer_takes_over_on_silence(ros):
     node = sinks(feedback_max_wait=0.05, source_timeout=1.0)
     try:

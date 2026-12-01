@@ -102,7 +102,8 @@ def test_start_commands_and_silence(ros):
         quiet = len(sent())
         commands.publish(command)
         settle(0.3)
-        assert sent(quiet) == []  # stale heartbeat: not ready, and not armed again
+        # stale heartbeat: not ready, so no setpoint, only the start sequence being retried
+        assert all(frame[1] != INPUT_POS for frame in sent(quiet))
         assert_clean_exit(process.stop(), process.output())
     assert "heartbeat stopped" in process.output()
 

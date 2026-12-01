@@ -1,5 +1,7 @@
 """The rover values Nav2's settings take from rover_description, for the launch file to fill in."""
 
+import atexit
+import contextlib
 import os
 import tempfile
 
@@ -64,12 +66,18 @@ def capped(params, rover):
     return params
 
 
+def _remove(path):
+    with contextlib.suppress(OSError):
+        os.remove(path)
+
+
 def capped_file(path, override=""):
     """A copy of the Nav2 parameter file with its speeds capped."""
     with open(path) as f:
         params = capped(yaml.safe_load(f), limits(override))
     with tempfile.NamedTemporaryFile("w", prefix="nav2_", suffix=".yaml", delete=False) as f:
         yaml.safe_dump(params, f, sort_keys=False)
+    atexit.register(_remove, f.name)  # no temp file is left behind when the launch ends
     return f.name
 
 

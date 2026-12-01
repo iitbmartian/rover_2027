@@ -20,6 +20,16 @@
 
 namespace rover_can
 {
+
+int64_t stamp_or_now(int64_t kernel_ns)
+{
+  if (kernel_ns > 0) {
+    return kernel_ns;
+  }
+  timespec now{};  // no kernel stamp: the realtime clock now, never 0
+  clock_gettime(CLOCK_REALTIME, &now);
+  return static_cast<int64_t>(now.tv_sec) * 1000000000 + now.tv_nsec;
+}
 namespace
 {
 
@@ -110,6 +120,8 @@ private:
         dropped_ = total;
       }
     }
+
+    stamp_ns = stamp_or_now(stamp_ns);
 
     const can_frame & raw = frames_[index];
     if (messages_[index].msg_len < sizeof(can_frame)) {

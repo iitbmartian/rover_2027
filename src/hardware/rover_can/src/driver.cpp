@@ -374,12 +374,13 @@ struct Driver::Impl
     leave();
   }
 
-  // Waiting stops and events, then every safe frame.
+  // Waiting stops, then every safe frame. Waiting events (e.g. a closed loop request) are dropped:
+  // nothing may start a board while the driver leaves.
   void leave()
   {
+    queue->clear_events();
     auto to = current();
     if (!to || to->lost) {
-      queue->clear_events();  // stale by now
       to = open();  // one more try, the boards should not be left running
       if (to) {
         set_link(to);

@@ -43,6 +43,9 @@ struct OdriveConfig
   uint32_t passthrough_input = 1;
 
   double heartbeat_timeout = 0.5;  // s, an older heartbeat does not make an axis ready
+  // s, the control mode is sent again this long after it was last sent, while commands flow: a
+  // dropped frame heals, repeating the same mode is harmless. 0 sends it only on a change.
+  double mode_resend_period = 1.0;
 };
 
 struct AxisStatus
@@ -70,8 +73,8 @@ public:
   : config_(config) {}
 
   // The start sequence for every active axis whose heartbeat has not confirmed it yet: closed loop,
-  // then position control. Call at the retry period. Empty once every axis was confirmed once: an
-  // axis that drops out later is not armed again.
+  // then position control. Call at the retry period. Empty while every axis is confirmed. An axis
+  // that loses readiness is started again.
   std::vector<OutFrame> start_frames();
 
   // A heartbeat of axis. Short frames and inactive axes are ignored.
@@ -97,12 +100,15 @@ private:
     AxisStatus status;
     std::optional<double> heard;  // time of the last heartbeat
     std::optional<uint32_t> mode;  // control mode the ODrive was last told, none: not known
+    double mode_sent = 0.0;  // time it was told
     bool start_sent = false;
     bool started = false;  // the heartbeat confirmed the start sequence
     bool was_ready = false;
   };
 
   OutFrame frame(const FrameSpec & spec, std::size_t axis) const;
+  void lose(Axis & a);
+  bool mode_due(std::size_t axis, uint32_t mode, double now) const;
   std::optional<OutFrame> mode_frame(std::size_t axis, uint32_t mode) const;
 
   OdriveConfig config_;

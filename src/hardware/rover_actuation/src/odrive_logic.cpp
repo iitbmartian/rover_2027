@@ -67,6 +67,21 @@ std::optional<OutFrame> OdriveArm::mode_frame(std::size_t axis, uint32_t mode) c
   return out;
 }
 
+// Readiness is gone: the start sequence has to run again and the mode be told again.
+void OdriveArm::lose(Axis & a)
+{
+  a.started = false;
+  a.start_sent = false;
+  a.mode.reset();
+}
+
+bool OdriveArm::mode_due(std::size_t axis, uint32_t mode, double now) const
+{
+  const Axis & a = axes_[axis];
+  return a.mode != mode ||
+         (config_.mode_resend_period > 0.0 && now - a.mode_sent >= config_.mode_resend_period);
+}
+
 std::vector<OutFrame> OdriveArm::start_frames()
 {
   std::vector<OutFrame> states;
@@ -134,6 +149,9 @@ Change OdriveArm::heartbeat(std::size_t axis, const Data & data, int length, dou
   if (was == after) {
     return Change::kNone;
   }
+  if (!after) {
+    lose(a);
+  }
   return after ? Change::kBecameReady : Change::kLostReady;
 }
 
@@ -144,7 +162,7 @@ Change OdriveArm::check(std::size_t axis, double now)
     return Change::kNone;
   }
   a.was_ready = false;
-  a.mode.reset();
+  lose(a);
   return Change::kLostReady;
 }
 
@@ -171,7 +189,7 @@ Refusal OdriveArm::command(const ArmTarget & target, double now, std::vector<Out
     if (!config_.active[i]) {
       continue;
     }
-    if (axes_[i].mode != mode) {
+    if (mode_due(i, mode, now)) {
       const auto change = mode_frame(i, mode);
       if (!change) {
         return Refusal::kBadValue;
@@ -197,6 +215,9 @@ Refusal OdriveArm::command(const ArmTarget & target, double now, std::vector<Out
   }
   for (std::size_t i = 0; i < kAxes; ++i) {
     if (config_.active[i]) {
+      if (mode_due(i, mode, now)) {
+        axes_[i].mode_sent = now;
+      }
       axes_[i].mode = mode;
     }
   }

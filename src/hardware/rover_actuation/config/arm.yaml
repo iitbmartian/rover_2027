@@ -47,6 +47,7 @@ odrive:
     zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
     directions: [1.0, 1.0]        # 1 or -1, NOT VERIFIED
     heartbeat_timeout: 0.5        # s, an older heartbeat does not make an axis ready (sent every 0.1 s)
+    mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off
     start_retry_period: 0.5       # s between start sequences until the heartbeat confirms
 
     heartbeat:

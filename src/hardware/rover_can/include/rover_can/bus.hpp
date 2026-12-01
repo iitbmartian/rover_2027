@@ -37,6 +37,9 @@ struct SocketOptions
 };
 
 // nullptr when the interface cannot be opened, why says what failed.
+// The kernel receive stamp, or the realtime clock now when the frame came without one (0).
+int64_t stamp_or_now(int64_t kernel_ns);
+
 std::unique_ptr<Bus> open_socket_can(const SocketOptions & options, std::string & why);
 
 // Frames the adapter or its driver lost before the socket (rx_over_errors + rx_dropped +

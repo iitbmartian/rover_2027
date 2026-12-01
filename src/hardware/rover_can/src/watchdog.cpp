@@ -52,7 +52,8 @@ std::vector<Frame> CommandWatchdog::all_safe() const
   std::lock_guard<std::mutex> lock(mutex_);
   std::vector<Frame> frames;
   for (const auto & entry : states_) {
-    if (entry.second.used || entry.second.rule.at_start) {
+    const State & state = entry.second;
+    if (state.used || (state.rule.at_start && !state.forgotten)) {  // as in due()
       frames.push_back(entry.second.rule.safe);
     }
   }

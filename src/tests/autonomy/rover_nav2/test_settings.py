@@ -203,3 +203,15 @@ def test_a_teleop_limit_does_not_slow_navigation(tmp_path):
     slow = tmp_path / "slow.yaml"
     slow.write_text("teleop_rover: {ros__parameters: {max_speed: 0.3}}\n")
     assert limits(str(slow)) == limits()
+
+
+def test_the_capped_file_is_deleted_when_the_launch_ends(monkeypatch):
+    import atexit
+
+    exits = []
+    monkeypatch.setattr(atexit, "register", lambda f, *a: exits.append((f, a)))
+    path = Path(capped_file(str(SHARE / "config" / PARAMS[0])))
+    assert path.exists() and exits
+    for func, args in exits:
+        func(*args)
+    assert not path.exists()

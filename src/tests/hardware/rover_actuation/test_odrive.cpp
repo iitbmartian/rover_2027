@@ -86,7 +86,7 @@ TEST(Odrive, StartSequenceIsClosedLoopThenPositionMode)
   EXPECT_EQ(frames[2].data, (Data{3, 0, 0, 0, 1, 0, 0, 0}));
 }
 
-TEST(Odrive, StartSequenceRepeatsUntilTheHeartbeatConfirmsAndNeverArmsAgain)
+TEST(Odrive, StartSequenceRepeatsUntilTheHeartbeatConfirms)
 {
   OdriveArm arm(config());
   both_ready(arm, 0.0);  // before the first send: not a confirmation of it
@@ -95,8 +95,6 @@ TEST(Odrive, StartSequenceRepeatsUntilTheHeartbeatConfirmsAndNeverArmsAgain)
   arm.heartbeat(1, beat(1), 8, 0.1);
   EXPECT_EQ(ids(arm.start_frames()), (std::vector<int>{707, 711}));
   arm.heartbeat(1, beat(8), 8, 0.2);
-  EXPECT_TRUE(arm.start_frames().empty());
-  arm.heartbeat(0, beat(1, 5), 8, 0.3);  // dropped out: not armed again
   EXPECT_TRUE(arm.start_frames().empty());
 }
 
@@ -221,4 +219,36 @@ TEST(Odrive, AnInactiveAxisIsNeitherStartedNorAwaitedNorCommanded)
   const double nan = std::numeric_limits<double>::quiet_NaN();
   ASSERT_EQ(arm.command(velocity_target(0.0, nan), 0.0, frames), Refusal::kNone);
   EXPECT_EQ(ids(frames), (std::vector<int>{611, 613}));
+}
+
+TEST(Odrive, AnAxisThatLeavesClosedLoopIsStartedAgain)
+{
+  OdriveArm arm(config());
+  both_ready(arm, 0.0);
+  arm.start_frames();
+  both_ready(arm, 0.1);  // confirmed
+  EXPECT_TRUE(arm.start_frames().empty());
+  arm.heartbeat(0, beat(1), 8, 0.2);  // reset, idle
+  EXPECT_EQ(ids(arm.start_frames()), (std::vector<int>{607, 611}));
+  arm.heartbeat(0, beat(8), 8, 0.3);
+  EXPECT_TRUE(arm.start_frames().empty());
+  // a silent loss seen only by the retry timer
+  EXPECT_EQ(arm.check(1, 5.0), Change::kLostReady);
+  EXPECT_EQ(ids(arm.start_frames()), (std::vector<int>{707, 711}));
+}
+
+TEST(Odrive, ControlModeIsSentAgainAfterThePeriodWhileCommandsFlow)
+{
+  OdriveArm arm(config());
+  both_ready(arm, 0.0);
+  std::vector<OutFrame> frames;
+  arm.command(velocity_target(0.0, 0.0), 0.0, frames);
+  both_ready(arm, 0.5);
+  arm.command(velocity_target(0.0, 0.0), 0.5, frames);
+  EXPECT_EQ(ids(frames), (std::vector<int>{613, 713}));
+  both_ready(arm, 1.0);
+  arm.command(velocity_target(0.0, 0.0), 1.0, frames);
+  EXPECT_EQ(ids(frames), (std::vector<int>{611, 613, 711, 713}));
+  arm.command(velocity_target(0.0, 0.0), 1.5, frames);
+  EXPECT_EQ(ids(frames), (std::vector<int>{613, 713}));
 }
