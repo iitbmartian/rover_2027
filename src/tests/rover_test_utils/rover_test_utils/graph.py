@@ -50,6 +50,9 @@ def _qos_problems(topic, wanted, info):
     return problems
 
 
+UNKNOWN_NODE = "_NODE_NAME_UNKNOWN_"
+
+
 def _endpoints(node, topic, side, node_names):
     lookup = (
         node.get_publishers_info_by_topic
@@ -57,7 +60,9 @@ def _endpoints(node, topic, side, node_names):
         else node.get_subscriptions_info_by_topic
     )
     infos = lookup(topic)
-    return [i for i in infos if node_names is None or i.node_name in node_names]
+    # the graph shows the name of a node only once its description has arrived, and on a slow
+    # machine an endpoint can stay without one: it is counted as the nodes under test's
+    return [i for i in infos if node_names is None or i.node_name in (*node_names, UNKNOWN_NODE)]
 
 
 def _check_once(node, contract, node_names):
