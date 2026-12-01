@@ -11,6 +11,7 @@
 | secrets | never in the repository |
 
 A value has one home. A node does not keep a second copy of a limit another node owns.
+For what differs between mock, simulator and the real rover, see [targets.md](targets.md).
 
 ## Declaring
 

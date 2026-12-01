@@ -149,12 +149,29 @@ def test_a_clock_that_jumps_back_makes_the_feedback_stale(controller):
     assert last_effort(controller) == [0.0] * 8 and controller.state == "feedback_stale"
 
 
-def test_estop_and_disarm_give_zero_effort(controller):
+def test_an_estop_brakes_a_turning_wheel(controller):
+    feed(controller)
+    controller.vel.update({j: 2.0 for j in JOINTS if j.endswith("_drive")})
+    controller.on_estop(True)
+    effort = last_effort(controller)
+    assert controller.state == "braking"
+    assert all(u < 0.0 for u in effort[4:]), effort  # against the motion
+
+
+def test_without_braking_an_estop_cuts_the_effort(controller):
+    controller.estop_brake = False
     feed(controller)
     controller.on_estop(True)
     assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
-    controller.on_estop(False)
+
+
+def test_there_is_no_braking_without_feedback_or_when_disarmed(controller):
+    controller.on_estop(True)
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
+    feed(controller)
     controller.armed = False
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
+    controller.on_estop(False)
     assert last_effort(controller) == [0.0] * 8 and controller.state == "disarmed"
 
 

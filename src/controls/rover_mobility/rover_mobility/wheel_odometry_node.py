@@ -28,6 +28,9 @@ class WheelOdometryNode(Node):
             math.isfinite(v) and v >= 0.0 for v in self.covariance
         ):
             raise ValueError("parameter twist_covariance needs three numbers, not negative")
+        self.max_gap = float(declare("max_integration_gap", 0.5).value)  # s
+        if not (math.isfinite(self.max_gap) and self.max_gap > 0.0):
+            raise ValueError("parameter max_integration_gap must be above zero")
         self.geometry = load_geometry(path)
         self.x = self.y = self.yaw = 0.0
         self.last_time = None
@@ -42,7 +45,7 @@ class WheelOdometryNode(Node):
     def _integrate(self, vx, vy, wz, now):
         if self.last_time is not None:
             dt = (now - self.last_time).nanoseconds * 1e-9
-            if 0.0 < dt < 0.5:
+            if 0.0 < dt < self.max_gap:  # a longer gap is not integrated
                 c, s = math.cos(self.yaw), math.sin(self.yaw)
                 self.x += (vx * c - vy * s) * dt
                 self.y += (vx * s + vy * c) * dt

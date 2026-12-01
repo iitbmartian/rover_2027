@@ -2,16 +2,11 @@
 <!--
   ros2_control interfaces.
 
-  Eight driven joints: four steering knuckles under position control and four wheels
-  under velocity control. Both also carry an effort command interface, unused by
-  steer_controller/wheel_controller but claimed by steer_pid_controller/
-  wheel_pid_controller (see controllers.yaml) when explicit_pid mode (control_node.py)
-  is active. Only one of the two controllers on a joint is ever *active* at a time,
-  since rover_kinematics_node switches between them via the controller_manager, so
-  this is never two control laws actually fighting over the joint, just two possible
-  ones. The effort limits below are a hard backstop, not a tuned value: control_node.py's
-  own steer_max_effort/wheel_max_effort parameters (config/rover_control.yaml) are
-  the meaningful, software-side clamp and are set noticeably tighter than these.
+  Eight driven joints: four steering knuckles and four wheels. In Gazebo they are driven through the
+  effort command interface (steer_pid_controller and wheel_pid_controller, see rover_gazebo's
+  controllers.yaml); the drive stack closes the loops. The position and velocity command interfaces
+  are claimed by no controller there. The effort limits below are a hard backstop, not a tuned value:
+  the motor model of the drive stack gives the meaningful limit.
 
   All four rockers get an effort interface, and rocker_coupling_node applies the suspension's
   closed loop constraints through them every cycle.

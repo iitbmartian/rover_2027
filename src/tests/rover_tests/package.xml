@@ -21,6 +21,7 @@
   <exec_depend>lifecycle_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>rover_kinematics</exec_depend>
   <exec_depend>rover_ros_utils</exec_depend>
   <exec_depend>rover_bringup</exec_depend>
   <exec_depend>rover_drive_io</exec_depend>

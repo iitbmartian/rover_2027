@@ -1,0 +1,4 @@
+# The actions whose goals an e-stop cancels.
+goal_cancel:
+  ros__parameters:
+    actions: [navigate_to_pose, navigate_through_poses, follow_waypoints]

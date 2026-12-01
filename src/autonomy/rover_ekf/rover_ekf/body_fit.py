@@ -36,8 +36,9 @@ class BodyVelocity:
 
 
 class BodyFit:
-    def __init__(self, stations):
+    def __init__(self, stations, max_sample_age=MAX_SAMPLE_AGE):
         """stations is {wheel: Station}."""
+        self.max_sample_age = max_sample_age
         self.wheels = tuple(stations)
         rows = []
         for station in stations.values():
@@ -54,12 +55,12 @@ class BodyFit:
         self._new = True
 
     def silent(self, now):
-        """Wheels with nothing received in the last MAX_SAMPLE_AGE, in wheel order."""
+        """Wheels with nothing received in the last max_sample_age, in wheel order."""
         return [
             wheel
             for wheel in self.wheels
             if wheel not in self.samples
-            or not 0.0 <= now - self.samples[wheel].received <= MAX_SAMPLE_AGE
+            or not 0.0 <= now - self.samples[wheel].received <= self.max_sample_age
         ]
 
     def step(self, now):
@@ -68,7 +69,7 @@ class BodyFit:
             return None
         samples = [self.samples[w] for w in self.wheels]
         stamps = [s.stamp for s in samples]
-        if max(stamps) - min(stamps) > MAX_SAMPLE_AGE:
+        if max(stamps) - min(stamps) > self.max_sample_age:
             return None
         measured = np.array([v for s in samples for v in (s.vx, s.vy)])
         solution = self._pinv @ measured

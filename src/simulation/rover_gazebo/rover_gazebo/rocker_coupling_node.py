@@ -22,9 +22,9 @@ class RockerCouplingNode(Node):
         # a rocker carrying a quarter of a 107 kg rover on a 0.22 m arm, about 58 N m, must
         # deflect well under a degree
         self.declare_parameter("stiffness", 8000.0)  # N m per rad of residual
-        self.declare_parameter("damping", 1000.0)  # N m per rad/s of residual rate
+        self.declare_parameter("damping", 50.0)  # N m per rad/s of residual rate
         self.declare_parameter("max_torque", 400.0)  # N m, per joint
-        self.declare_parameter("update_rate", 400.0)  # Hz
+        self.declare_parameter("update_rate", 500.0)  # Hz
         self.declare_parameter("capture_rest", True)
         self.declare_parameter("rest_capture_delay", 2.5)  # s after the first sample
         self.declare_parameter("max_torque_rate", 1.0e6)  # N m/s, effectively unlimited

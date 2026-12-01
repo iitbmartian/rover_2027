@@ -239,10 +239,7 @@ local_costmap:
       transform_tolerance: 0.3
       # A 1.1 m x 0.9 m box around base_link. The model with its wheels turned
       # reaches 1.08 m x 0.77 m.
-      footprint: "[[0.55, 0.45],
-             [0.55,-0.45],
-             [-0.55,-0.45],
-             [-0.55,0.45]]"
+      footprint: "from rover_description"
       footprint_padding: 0.05
       plugins: ["voxel_layer", "inflation_layer"]
       filters: ["keepout_filter"]
@@ -293,10 +290,7 @@ global_costmap:
       resolution: 0.05
       track_unknown_space: true
       transform_tolerance: 0.3
-      footprint: "[[0.55, 0.45],
-             [0.55,-0.45],
-             [-0.55,-0.45],
-             [-0.55,0.45]]"
+      footprint: "from rover_description"
       footprint_padding: 0.05
       plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
       filters: ["keepout_filter", "speed_filter"]

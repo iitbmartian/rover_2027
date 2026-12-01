@@ -108,6 +108,8 @@ def test_an_e_stop_sent_before_the_start_is_heard(ros):
         with ros.running(node):
             wait_for(lambda: node.estop, 10, "the earlier e-stop")
             u = {f"{w}_{k}": 1.0 for w in WHEELS for k in ("steer", "drive")}
+            assert node.commands(u)[1] != [0] * 4  # braking: the controller decides
+            node.estop_brake = False
             assert node.commands(u)[1] == [0] * 4
 
 

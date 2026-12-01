@@ -20,7 +20,9 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 
 ## Safety
 
-- Zero effort when disarmed, on e-stop, or when any joint's feedback or the setpoints are old.
+- Zero effort when disarmed, or when any joint's feedback or the setpoints are old.
+- On e-stop the wheels are held still with the motors (`estop_brake`). Without feedback, or disarmed, the effort
+  is cut instead.
 - After an e-stop release the rover waits for a zero command or a new command stream.
 - The real rover starts disarmed: `ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"`.
 - The e-stop is software only.

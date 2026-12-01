@@ -1,9 +1,29 @@
 """Which station of the rover geometry each wheel is."""
 
+from dataclasses import replace
+
 import yaml
 from rover_kinematics.geometry import STATIONS, load_geometry
 
 WHEELS = {"wheel_fl": "FL", "wheel_fr": "FR", "wheel_rl": "BL", "wheel_rr": "BR"}
+
+
+def feedback_stations(stations):
+    """The same stations as the drive stack's feedback names them, on every target.
+
+    Each adapter has already turned its own names and signs into <wheel>_drive and <wheel>_steer,
+    with positive rolling forward and pointing left.
+    """
+    return {
+        wheel: replace(
+            station,
+            drive_joint=f"{WHEELS[wheel].lower()}_drive",
+            steer_joint=f"{WHEELS[wheel].lower()}_steer",
+            drive_sign=1.0,
+            steer_sign=1.0,
+        )
+        for wheel, station in stations.items()
+    }
 
 
 def load_wheels(path):

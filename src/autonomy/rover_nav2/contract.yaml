@@ -4,6 +4,7 @@
 package: rover_nav2
 status: active
 subscribes:
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "every goal is cancelled on e-stop"}
   - {topic: map, type: nav_msgs/msg/OccupancyGrid, qos: "reliable, transient local, depth 1"}
   - {topic: odom, type: nav_msgs/msg/Odometry, note: only the velocity is used}
   - {topic: lidar/points, type: sensor_msgs/msg/PointCloud2}

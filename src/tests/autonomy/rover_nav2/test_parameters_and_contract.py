@@ -11,11 +11,14 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from geometry_msgs.msg import TwistStamped
+from launch import LaunchContext
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
+from nav2_common.launch import RewrittenYaml
 from nav2_transforms import send_transforms
 from rcl_interfaces.srv import ListParameters
 from rclpy.parameter import Parameter
+from rover_nav2.rover_values import rewrites
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -108,7 +111,7 @@ def stack(request, ros):
                 wait_for(lambda: is_active(probe), 60.0, "Nav2 to become active", interval=0.5)
             except AssertionError as error:
                 raise AssertionError(f"{error}\n{launch.output()[-5000:]}") from None
-            yield probe, SHARE / "config" / request.param
+            yield probe, rendered(request.param)
             launch.stop(timeout=30.0)
 
 
@@ -127,7 +130,7 @@ def test_the_launched_servers_declare_every_key(stack):
 @pytest.mark.limit(100)
 def test_the_graph_matches_the_contract(stack):
     probe, path = stack
-    if path.name != "nav2_params_sim.yaml":
+    if not sim_file(path):
         pytest.skip("the contract describes the sim file")
     nodes = {name for name, _ in probe.get_node_names_and_namespaces()} - {probe.get_name()}
     contract = load_contract(SHARE / "contract.yaml")
@@ -145,7 +148,7 @@ def test_the_graph_matches_the_contract(stack):
 def test_a_silent_obstacle_source_stops_the_rover(stack):
     """The comment on collision_monitor in the parameter files."""
     probe, path = stack
-    if path.name != "nav2_params_sim.yaml":
+    if not sim_file(path):
         pytest.skip("one file is enough")
 
     def command():
@@ -176,6 +179,19 @@ def test_a_silent_obstacle_source_stops_the_rover(stack):
     wait_for(lambda: speeds() == [pytest.approx(0.2)] * 5, 10.0, "the command to pass")
 
 
+def rendered(name):
+    """The parameter file as the launch file hands it to Nav2."""
+    source = str(SHARE / "config" / name)
+    filled = RewrittenYaml(source_file=source, param_rewrites=rewrites(), convert_types=True)
+    return Path(filled.perform(LaunchContext()))
+
+
+def sim_file(path):
+    """The sim file is the one with a base_footprint robot frame."""
+    params = yaml.safe_load(path.read_text())["bt_navigator"]["ros__parameters"]
+    return params["robot_base_frame"] == "base_footprint"
+
+
 def server_command(package, executable, node, params_file):
     path = Path(get_package_prefix(package)) / "lib" / package / executable
     return [str(path), "--ros-args", "-r", f"__node:={node}", "--params-file", str(params_file)]
@@ -202,7 +218,7 @@ def configure(probe, node):
 @pytest.mark.parametrize("name", ["nav2_params.yaml", "nav2_params_sim.yaml"])
 @pytest.mark.parametrize("node", NOT_LAUNCHED)
 def test_the_servers_that_are_not_launched_declare_every_key(ros, node, name):
-    path = SHARE / "config" / name
+    path = rendered(name)
     command = server_command(*NOT_LAUNCHED[node], node, path)
     probe = Probe("nav2_probe")
     with ros.running(ClockPublisher(), probe):

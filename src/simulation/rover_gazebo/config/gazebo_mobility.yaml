@@ -1,14 +1,19 @@
+# Top speed of this target: full stick means this. To lower it, add
+#   /**:
+#     ros__parameters:
+#       max_speed: 0.5        # m/s, never above rover_limits.yaml
 # The drive stack in Gazebo (rover_bringup/mobility.launch.py domain:=gazebo). Joint names and
 # signs come from the rover geometry.
 wheel_controller:
   ros__parameters:
     auto_arm: true
+    sync_to_feedback: true      # run the loops on each feedback message: a timer wait is loop delay
     update_rate: 200.0
     steer_release: 0.035        # rad: do not brake a parked wheel while it steers
     # gains in effort per rad and per rad/s: the hand tuned N m gains over the motor stall torque
     # (144 N m steering, 72 N m drive)
     steer: {kp: 0.8, ki: 0.5, kd: 0.03, kr: 0.125, i_limit: 0.6, deadzone: 0.002}
-    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
 gazebo_adapter:
   ros__parameters:
@@ -19,9 +24,16 @@ gazebo_adapter:
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
     steer_command_topic: steer_pid_controller/commands
     drive_command_topic: wheel_pid_controller/commands
-    switch_controllers: true
+    switch_controllers: false           # the effort controllers are spawned active
     activate_controllers: [steer_pid_controller, wheel_pid_controller]
-    deactivate_controllers: [steer_controller, wheel_controller]
+    switch_service: controller_manager/switch_controller
+    publish_on_new_data: false
+    # how an effort of -1 to 1 becomes this target's actuator command
+    deadband: 0.0               # effort needed to overcome static friction
+    max_duty: 1.0               # largest duty
+    # true: the simulator model carries the back-EMF as joint damping (sim.launch.py), so it acts
+    # without the delay of this node. Computed here it makes the wheels oscillate on a busy computer.
+    back_emf_in_physics: true
     # the same motors as in mock, so gains carry over
     drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}
     steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, max_torque: 150.0}

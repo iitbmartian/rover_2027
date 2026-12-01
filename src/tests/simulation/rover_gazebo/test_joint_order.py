@@ -5,24 +5,27 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_gazebo.explicit_pid import STEER_JOINTS, WHEEL_JOINTS
+from rover_drive_io.topics import WHEELS
 from rover_gazebo.suspension import JOINTS
+from rover_kinematics.geometry import default_path, load_geometry
 
 pytestmark = pytest.mark.unit
 
-CONTROLLERS = Path(get_package_share_directory("rover_gazebo")) / "config" / "controllers.yaml"
+CONFIG = Path(get_package_share_directory("rover_gazebo")) / "config"
+STATIONS = dict(zip(WHEELS, load_geometry(default_path()).stations, strict=True))
+ORDER = yaml.safe_load((CONFIG / "gazebo_mobility.yaml").read_text())["gazebo_adapter"][
+    "ros__parameters"
+]["command_order"]
 
 
 @pytest.mark.parametrize(
     "controller,joints",
     [
-        ("steer_controller", STEER_JOINTS),
-        ("steer_pid_controller", STEER_JOINTS),
-        ("wheel_controller", WHEEL_JOINTS),
-        ("wheel_pid_controller", WHEEL_JOINTS),
-        ("rocker_coupling_controller", JOINTS),
+        ("steer_pid_controller", [STATIONS[w].steer_joint for w in ORDER]),
+        ("wheel_pid_controller", [STATIONS[w].drive_joint for w in ORDER]),
+        ("rocker_coupling_controller", list(JOINTS)),
     ],
 )
 def test_the_order_matches_the_controller(controller, joints):
-    config = yaml.safe_load(CONTROLLERS.read_text())
-    assert tuple(config[controller]["ros__parameters"]["joints"]) == joints
+    config = yaml.safe_load((CONFIG / "controllers.yaml").read_text())
+    assert config[controller]["ros__parameters"]["joints"] == joints

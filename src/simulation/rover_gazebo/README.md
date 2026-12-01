@@ -1,17 +1,15 @@
 # rover_gazebo
 
-The rover in Gazebo: worlds, bridge and controller settings, and the nodes that drive it.
+The rover in Gazebo: worlds, bridge and controller settings, the drive stack's adapter and
+the suspension node. Driving itself is `rover_mobility`.
 
 | Node | Does |
 |---|---|
-| `rover_kinematics_node.py` | `cmd_vel` and steering mode to steering angles and wheel speeds |
 | `rocker_coupling_node.py` | holds the rockers with joint torques |
-| `control_node.py` | per joint PID in `explicit_pid` mode |
 | `gt_odom_tf.py` | ground truth odometry as the `odom` transform, for debugging SLAM |
 | `gazebo_adapter.py` | the drive stack's adapter: joint feedback in, motor model torques out |
 
-The driving maths is in `rover_kinematics`, the control laws in `suspension.py`, `pid.py` and
-`explicit_pid.py`, none of which import ROS.
+The suspension law is in `suspension.py`, which does not import ROS.
 
 ## Run
 
@@ -22,7 +20,7 @@ The driving maths is in `rover_kinematics`, the control laws in `suspension.py`,
 
 ## Interfaces
 
-Topics are listed in [`contract.yaml`](contract.yaml). Parameters are in `config/rover_control.yaml`, the
+Topics are listed in [`contract.yaml`](contract.yaml). Suspension parameters are in `config/rover_control.yaml`, the
 controllers in `config/controllers.yaml`, the drive
 stack's settings in `config/gazebo_mobility.yaml`, the bridged sensors in `config/bridge.yaml`.
 
