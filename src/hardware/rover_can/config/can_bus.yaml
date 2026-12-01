@@ -1,0 +1,63 @@
+# The CAN driver. Every value the driver uses is here. The bus bit rate is set when the interface is
+# brought up (scripts/setup_can.sh), which reads bitrate and restart_ms from this file.
+can_bus:
+  ros__parameters:
+    channel: can0               # vcan0 for tests
+    bitrate: 500000             # bit/s
+    restart_ms: 100             # the kernel restarts the controller this long after bus-off
+    # The adapter is an MCP2515 on SPI (Raspberry Pi 5). It holds only two received frames and sends one at
+    # a time, so the kernel's interrupt thread must run promptly or frames are lost inside the chip.
+    txqueuelen: 64              # frames the kernel queues for sending
+    irq_priority: 85            # SCHED_FIFO of the CAN interrupt thread, 0 leaves it alone
+    autostart: true             # configure and activate at start
+    id_shift: 5                 # bus id = node << id_shift | type [OPEN Q21: 5 or 6]
+
+    command_timeout: 0.2        # s without a command before its safe frame is sent
+    reconnect_period: 0.5       # s between attempts to reopen a lost bus
+    rx_priority: 80             # SCHED_FIFO, 0 is normal priority
+    tx_priority: 70
+    rx_buffer: 4194304          # bytes of socket receive buffer
+    rx_batch: 64                # most frames taken in one read
+    rx_depth: 1000              # history of can/rx/<device>, nothing is thinned
+    tx_depth: 100               # history of can/tx
+    event_queue: 256            # one-off frames that may wait
+    silent_after: 0.5           # s without a frame before a board is reported silent
+    diagnostics_rate: 2.0       # Hz
+
+    # boards on the bus, each published on can/rx/<name>
+    devices: [fr, fl, br, bl, wrist, shoulder, elbow, base]
+    device:
+      fr: {node_id: 1, class: wheel}
+      fl: {node_id: 2, class: wheel}
+      br: {node_id: 3, class: wheel}
+      bl: {node_id: 4, class: wheel}
+      wrist: {node_id: 5, class: wrist}
+      shoulder: {node_id: 6, class: odrive}
+      elbow: {node_id: 7, class: odrive}
+      base: {node_id: 8, class: base}
+
+    # What may be sent to each class of board. kind: command (newest only), event (all, in order),
+    # stop (goes first). safe: bytes sent when the command stops arriving and on exit. at_start: false
+    # sends them only after the command was used. A frame not listed here, or of another length, is refused.
+    # cancels: sending this message stops the safe frames of those messages of the same board.
+    classes: [wheel, wrist, odrive, base]
+    class:
+      wheel:
+        tx: [drive_pwm, steer_pwm, heartbeat]
+        drive_pwm: {type: 8, kind: command, length: 2, safe: [0, 0]}      # [direction, pwm]
+        steer_pwm: {type: 7, kind: command, length: 2, safe: [0, 0]}
+        heartbeat: {type: 2, kind: command, length: 2}
+      wrist:
+        tx: [velocity]
+        velocity: {type: 0, kind: command, length: 8, safe: [0, 0, 0, 0, 0, 0, 0, 0]}  # two float32
+      odrive:
+        tx: [estop, axis_state, controller_mode, input_pos, input_vel]
+        estop: {type: 2, kind: stop, length: 0, cancels: [input_vel]}
+        axis_state: {type: 7, kind: event, length: 4}
+        controller_mode: {type: 11, kind: event, length: 8, cancels: [input_vel]}
+        input_pos: {type: 12, kind: command, length: 8, cancels: [input_vel]}
+        # zero velocity only after velocity was used: in position control it would act on the arm
+        input_vel: {type: 13, kind: command, length: 8, safe: [0, 0, 0, 0, 0, 0, 0, 0], at_start: false}
+      base:
+        tx: [velocity]
+        velocity: {type: 0, kind: command, length: 4, safe: [0, 0, 0, 0]}   # float32

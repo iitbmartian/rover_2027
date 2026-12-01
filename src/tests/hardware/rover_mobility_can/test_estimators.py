@@ -35,6 +35,25 @@ def test_the_filter_follows_across_pi():
     assert abs(math.remainder(e.theta - (-math.pi + 0.05), 2 * math.pi)) < 0.02
 
 
+def test_the_prediction_noise_does_not_depend_on_the_sample_rate():
+    slow, fast = SteerEstimator(), SteerEstimator()
+    slow.reset(0.0)
+    fast.reset(0.0)
+    slow.predict(0.1)
+    for _ in range(40):
+        fast.predict(0.0025)
+    assert fast.P[0, 0] == pytest.approx(slow.P[0, 0], rel=0.1)
+    assert fast.P[1, 1] == pytest.approx(slow.P[1, 1], rel=0.1)
+
+
+def test_a_long_gap_does_not_run_away():
+    e = SteerEstimator()
+    e.reset(0.0, 1.0)
+    e.predict(60.0)
+    assert 0.0 < e.theta < 0.2
+    assert abs(e.theta_dot) < 2e-3
+
+
 def test_a_sensor_that_is_not_trusted_has_no_effect():
     a, b = SteerEstimator(), SteerEstimator()
     for _ in range(100):

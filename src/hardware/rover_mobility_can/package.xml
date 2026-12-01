@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_mobility_can</name>
   <version>0.1.0</version>
-  <description>The drive stack on the real rover: adapter to the electronics CAN nodes.</description>
+  <description>The drive stack on the real rover: adapter between drive_command and wheel encoders.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -16,8 +16,6 @@
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
-  <!-- The elec backend and the fake wheels also need can_interfaces, from the electronics
-       packages. It is imported only when used, so everything else builds and runs without it. -->
   <export>
     <build_type>ament_cmake</build_type>
   </export>

@@ -1,0 +1,406 @@
+// The four wheel boards: their frames to readings, drive_command to their frames, and a heartbeat.
+// Every frame is published as it arrives: nothing is stored, repeated or thinned.
+#include <array>
+#include <chrono>
+#include <memory>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "diagnostic_msgs/msg/diagnostic_array.hpp"
+#include "rclcpp/rclcpp.hpp"
+#include "rclcpp_components/register_node_macro.hpp"
+#include "rover_actuation/field_param.hpp"
+#include "rover_actuation/wheel_logic.hpp"
+#include "rover_msgs/msg/can_frame.hpp"
+#include "rover_msgs/msg/drive_command.hpp"
+#include "rover_msgs/msg/wheel_encoders.hpp"
+#include "std_msgs/msg/int8_multi_array.hpp"
+
+namespace rover_actuation
+{
+
+using diagnostic_msgs::msg::DiagnosticArray;
+using diagnostic_msgs::msg::DiagnosticStatus;
+using rover_msgs::msg::CanFrame;
+using rover_msgs::msg::DriveCommand;
+using rover_msgs::msg::WheelEncoders;
+using std_msgs::msg::Int8MultiArray;
+
+namespace
+{
+
+constexpr int kWarnPeriodMs = 1000;
+
+double steady_now()
+{
+  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// "{w}" is the wheel in lower case, "{W}" in upper case.
+std::string for_wheel(std::string topic, const std::string & wheel)
+{
+  std::string upper = wheel;
+  for (char & c : upper) {
+    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  }
+  for (const auto & [key, text] : {std::pair{"{w}", wheel}, std::pair{"{W}", upper}}) {
+    const auto at = topic.find(key);
+    if (at != std::string::npos) {
+      topic.replace(at, 3, text);
+    }
+  }
+  return topic;
+}
+
+Int8MultiArray flags(int32_t first, int32_t second)
+{
+  Int8MultiArray msg;
+  msg.data = {static_cast<int8_t>(first != 0), static_cast<int8_t>(second != 0)};
+  return msg;
+}
+
+}  // namespace
+
+class WheelNode : public rclcpp::Node
+{
+public:
+  explicit WheelNode(const rclcpp::NodeOptions & options)
+  : rclcpp::Node("wheel", options), random_(std::random_device{}())
+  {
+    declare_layouts();
+    declare_heartbeat();
+    pwm_max_ = static_cast<int32_t>(integer("pwm_max", 255, 0, 1 << 30));
+    for (const auto * message : {&drive_, &steer_}) {
+      if (!write(*message, {1.0, static_cast<double>(pwm_max_)})) {
+        throw std::invalid_argument("parameter pwm_max does not fit in a pwm field");
+      }
+    }
+    connect();
+  }
+
+private:
+  struct Wheel
+  {
+    std::string name;
+    uint8_t node_id = 0;
+    rclcpp::Publisher<WheelEncoders>::SharedPtr encoders;
+    rclcpp::Publisher<Int8MultiArray>::SharedPtr health;
+    rclcpp::Publisher<Int8MultiArray>::SharedPtr limit;
+    rclcpp::Subscription<CanFrame>::SharedPtr frames;
+    Heartbeat heartbeat;
+    uint64_t received = 0;
+    uint64_t short_frames = 0;
+    uint64_t bad_frames = 0;
+    uint64_t reported = 0;  // short and bad frames at the last diagnostics
+    std::string error;      // an exception while decoding: this board is no longer read
+  };
+
+  int64_t integer(const std::string & name, int64_t fallback, int64_t low, int64_t high)
+  {
+    const int64_t value = declare_parameter<int64_t>(name, fallback);
+    if (value < low || value > high) {
+      throw std::invalid_argument(
+              "parameter " + name + " must be " + std::to_string(low) + " to " +
+              std::to_string(high));
+    }
+    return value;
+  }
+
+  double positive(const std::string & name, double fallback)
+  {
+    const double value = declare_parameter<double>(name, fallback);
+    if (!(value > 0.0 && value <= 1e6)) {
+      throw std::invalid_argument("parameter " + name + " must be above zero");
+    }
+    return value;
+  }
+
+  struct Spec
+  {
+    const char * name;
+    int offset;
+    const char * type;
+  };
+
+  Message message(
+    const std::string & name, int type, int length, const std::vector<Spec> & fields)
+  {
+    Message message;
+    message.type = static_cast<uint8_t>(integer(name + ".type", type, 0, 255));
+    message.length = static_cast<uint8_t>(integer(name + ".length", length, 0, 8));
+    for (const auto & spec : fields) {
+      const std::string key = name + "." + spec.name;
+      const Field field = field_param(*this, key, spec.offset, spec.type);
+      if (field.offset + size_of(field.type) > message.length) {
+        throw std::invalid_argument(
+                "parameter " + key + ".offset puts the field outside " + name + ".length");
+      }
+      message.fields.push_back(field);
+    }
+    return message;
+  }
+
+  void declare_layouts()
+  {
+    motor_ = message(
+      "motor", 0, 8, {{"steer_quad", 0, "int16"}, {"drive_quad", 2, "int16"},
+        {"steer_current", 4, "int16"}, {"drive_current", 6, "int16"}});
+    sensor_ = message(
+      "sensor", 1, 6, {{"steer_mag", 0, "int16"}, {"imu_ok", 2, "uint8"},
+        {"steer_rate", 3, "int16"}, {"mag_ok", 5, "uint8"}});
+    limit_ = message("limit", 10, 2, {{"first", 0, "uint8"}, {"second", 1, "uint8"}});
+    reply_ = message("heartbeat_reply", 6, 2, {{"sum", 0, "uint16"}});
+    drive_ = message("drive_pwm", 8, 2, {{"direction", 0, "uint8"}, {"pwm", 1, "uint8"}});
+    steer_ = message("steer_pwm", 7, 2, {{"direction", 0, "uint8"}, {"pwm", 1, "uint8"}});
+    beat_ = message("heartbeat", 2, 2, {{"first", 0, "uint8"}, {"second", 1, "uint8"}});
+    const std::array<uint8_t, 4> types{motor_.type, sensor_.type, limit_.type, reply_.type};
+    for (std::size_t i = 0; i < types.size(); ++i) {
+      for (std::size_t j = i + 1; j < types.size(); ++j) {
+        if (types[i] == types[j]) {
+          throw std::invalid_argument(
+                  "parameters motor.type, sensor.type, limit.type and heartbeat_reply.type "
+                  "must differ");
+        }
+      }
+    }
+  }
+
+  void declare_heartbeat()
+  {
+    period_ = positive("heartbeat.period", 0.1);
+    timeout_ = positive("heartbeat.timeout", 0.5);
+    value_max_ = static_cast<int>(integer("heartbeat.value_max", 252, 0, 1 << 20));
+    const double top = value_max_ + kWheels - 1.0;
+    if (!write(beat_, {top, top})) {
+      throw std::invalid_argument("parameter heartbeat.value_max does not fit in the heartbeat");
+    }
+  }
+
+  rclcpp::QoS depth(const std::string & name, int fallback)
+  {
+    return rclcpp::QoS(rclcpp::KeepLast(integer(name, fallback, 1, 100000))).reliable();
+  }
+
+  void connect()
+  {
+    const auto topic = [this](const std::string & name, const std::string & fallback) {
+        return declare_parameter<std::string>(name, fallback);
+      };
+    const auto rx_topic = topic("rx_topic", "can/rx/{w}");
+    const auto encoder_topic = topic("encoder_topic", "encoder_data_{W}");
+    const auto health_topic = topic("sensor_check_topic", "sensor_check_{w}");
+    const auto limit_topic = topic("limit_switch_topic", "ls_{w}");
+    const auto rx_qos = depth("rx_depth", 1000);
+    const auto sensor_qos = depth("sensor_depth", 1000);
+
+    tx_ = create_publisher<CanFrame>(topic("tx_topic", "can/tx"), depth("tx_depth", 100));
+    diagnostics_ = create_publisher<DiagnosticArray>(
+      topic("diagnostics_topic", "diagnostics"), rclcpp::QoS(10));
+    for (std::size_t i = 0; i < kWheels; ++i) {
+      Wheel & wheel = wheels_[i];
+      wheel.name = kWheelNames[i];
+      wheel.node_id = static_cast<uint8_t>(
+        integer("node_id." + wheel.name, static_cast<int64_t>(i) + 1, 0, 255));
+      wheel.encoders =
+        create_publisher<WheelEncoders>(for_wheel(encoder_topic, wheel.name), sensor_qos);
+      wheel.health =
+        create_publisher<Int8MultiArray>(for_wheel(health_topic, wheel.name), sensor_qos);
+      wheel.limit =
+        create_publisher<Int8MultiArray>(for_wheel(limit_topic, wheel.name), sensor_qos);
+      wheel.heartbeat.start(steady_now(), timeout_);
+      wheel.frames = create_subscription<CanFrame>(
+        for_wheel(rx_topic, wheel.name), rx_qos,
+        [this, &wheel](CanFrame::ConstSharedPtr msg) {on_frame(wheel, *msg);});
+    }
+    command_ = create_subscription<DriveCommand>(
+      topic("command_topic", "drive_command"), depth("command_depth", 1),
+      [this](DriveCommand::ConstSharedPtr msg) {on_command(*msg);});
+
+    heartbeat_timer_ = create_wall_timer(
+      std::chrono::duration<double>(period_), [this]() {beat();});
+    diagnostics_timer_ = create_wall_timer(
+      std::chrono::duration<double>(1.0 / positive("diagnostics_rate", 2.0)),
+      [this]() {report();});
+  }
+
+  // A fault in one board's frames must not take the others, or the driver, down with it.
+  void on_frame(Wheel & wheel, const CanFrame & frame)
+  {
+    if (!wheel.error.empty()) {
+      return;
+    }
+    try {
+      decode_frame(wheel, frame);
+    } catch (const std::exception & error) {
+      wheel.error = error.what();
+      RCLCPP_ERROR(
+        get_logger(), "%s: no longer read after an error: %s", wheel.name.c_str(), error.what());
+    }
+  }
+
+  void decode_frame(Wheel & wheel, const CanFrame & frame)
+  {
+    const Message * message = nullptr;
+    for (const Message * known : {&motor_, &sensor_, &limit_, &reply_}) {
+      if (frame.type == known->type) {
+        message = known;
+      }
+    }
+    if (message == nullptr) {
+      return;  // a type we have no use for
+    }
+    ++wheel.received;
+    if (frame.length < message->length) {
+      ++wheel.short_frames;
+      return;
+    }
+    const auto values = read(*message, frame.data, frame.length);
+    if (!values) {
+      ++wheel.bad_frames;
+      return;
+    }
+    const Values & v = *values;
+    if (message == &reply_) {
+      wheel.heartbeat.reply(v[0], steady_now());
+    } else if (message == &limit_) {
+      wheel.limit->publish(flags(v[0], v[1]));
+    } else {
+      auto out = std::make_unique<WheelEncoders>();
+      out->header.stamp = frame.header.stamp;
+      if (message == &motor_) {
+        out->has_motor = true;
+        out->steer_quad = v[0];
+        out->drive_quad = v[1];
+        out->steer_current = v[2];
+        out->drive_current = v[3];
+      } else {
+        out->has_sensor = true;
+        out->steer_mag = v[0];
+        out->steer_rate = v[2];
+        wheel.health->publish(flags(v[3], v[1]));  // [mag_ok, imu_ok]
+      }
+      wheel.encoders->publish(std::move(out));
+    }
+  }
+
+  void send(uint8_t node_id, const Message & message, const std::vector<double> & values)
+  {
+    const auto data = write(message, values);
+    if (!data) {
+      RCLCPP_ERROR_THROTTLE(
+        get_logger(), *get_clock(), kWarnPeriodMs, "node %u type %u: value does not fit",
+        node_id, message.type);
+      return;
+    }
+    auto frame = std::make_unique<CanFrame>();
+    frame->header.stamp = now();
+    frame->node_id = node_id;
+    frame->type = message.type;
+    frame->length = message.length;
+    frame->data = *data;
+    tx_->publish(std::move(frame));
+  }
+
+  void on_command(const DriveCommand & msg)
+  {
+    std::string why = refusal("drive", msg.drive_direction.size(), msg.drive_pwm, pwm_max_);
+    if (why.empty()) {
+      why = refusal("steer", msg.explicit_direction.size(), msg.explicit_pwm, pwm_max_);
+    }
+    if (!why.empty()) {
+      ++refused_;  // nothing is sent: the driver stops the motors if no good command follows
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), kWarnPeriodMs, "drive command refused: %s", why.c_str());
+      return;
+    }
+    for (std::size_t i = 0; i < kWheels; ++i) {
+      send(
+        wheels_[i].node_id, drive_,
+        {msg.drive_direction[i] ? 1.0 : 0.0, static_cast<double>(msg.drive_pwm[i])});
+      send(
+        wheels_[i].node_id, steer_,
+        {msg.explicit_direction[i] ? 1.0 : 0.0, static_cast<double>(msg.explicit_pwm[i])});
+    }
+  }
+
+  void beat()
+  {
+    std::uniform_int_distribution<int> any(0, value_max_);
+    const int a = any(random_);
+    const int b = any(random_);
+    for (std::size_t i = 0; i < kWheels; ++i) {
+      const int offset = static_cast<int>(i);  // each board gets its own numbers
+      wheels_[i].heartbeat.sent(a + b + 2 * offset);
+      send(
+        wheels_[i].node_id, beat_,
+        {static_cast<double>(a + offset), static_cast<double>(b + offset)});
+    }
+  }
+
+  void report()
+  {
+    DiagnosticArray array;
+    array.header.stamp = now();
+    const double time = steady_now();
+    for (Wheel & wheel : wheels_) {
+      DiagnosticStatus status;
+      status.name = std::string(get_name()) + ": " + wheel.name;
+      status.hardware_id = wheel.name;
+      const auto add = [&status](const std::string & key, uint64_t value) {
+          diagnostic_msgs::msg::KeyValue item;
+          item.key = key;
+          item.value = std::to_string(value);
+          status.values.push_back(item);
+        };
+      add("received", wheel.received);
+      add("short_frames", wheel.short_frames);
+      add("bad_frames", wheel.bad_frames);
+      add("commands_refused", refused_);
+
+      const auto state = wheel.heartbeat.state(time);
+      const uint64_t unread = wheel.short_frames + wheel.bad_frames;
+      status.level = DiagnosticStatus::WARN;
+      if (!wheel.error.empty()) {
+        status.level = DiagnosticStatus::ERROR;
+        status.message = "disabled: " + wheel.error;
+      } else if (state == Heartbeat::State::kSilent) {
+        status.message = "silent: no heartbeat reply";
+      } else if (state == Heartbeat::State::kWrong) {
+        status.message = "wrong heartbeat reply";
+      } else if (unread > wheel.reported) {
+        status.message = "short or unreadable frames";
+      } else if (refused_ > reported_refused_) {
+        status.message = "refusing drive commands";
+      } else {
+        status.level = DiagnosticStatus::OK;
+        status.message = "ok";
+      }
+      wheel.reported = unread;
+      array.status.push_back(status);
+    }
+    reported_refused_ = refused_;
+    diagnostics_->publish(array);
+  }
+
+  Message motor_, sensor_, limit_, reply_, drive_, steer_, beat_;
+  std::array<Wheel, kWheels> wheels_;
+  int32_t pwm_max_ = 0;
+  double period_ = 0.0;
+  double timeout_ = 0.0;
+  int value_max_ = 0;
+  std::mt19937 random_;
+  uint64_t refused_ = 0;
+  uint64_t reported_refused_ = 0;
+  rclcpp::Publisher<CanFrame>::SharedPtr tx_;
+  rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
+  rclcpp::Subscription<DriveCommand>::SharedPtr command_;
+  rclcpp::TimerBase::SharedPtr heartbeat_timer_;
+  rclcpp::TimerBase::SharedPtr diagnostics_timer_;
+};
+
+}  // namespace rover_actuation
+
+RCLCPP_COMPONENTS_REGISTER_NODE(rover_actuation::WheelNode)

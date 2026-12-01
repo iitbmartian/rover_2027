@@ -12,7 +12,7 @@ from launch import LaunchContext
 from nav2_common.launch import RewrittenYaml
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_kinematics.swerve import SwerveLimits
-from rover_nav2.rover_values import rewrites
+from rover_nav2.rover_values import capped, capped_file, limits, rewrites
 
 pytestmark = pytest.mark.unit
 
@@ -157,12 +157,61 @@ def test_the_filled_in_values_are_the_ones_tuned_with():
     assert "minimum_turning_radius" not in Path(rendered("nav2_params.yaml")).read_text()
 
 
-@pytest.mark.parametrize("name,max_yaw", [("nav2_params.yaml", 1.0), ("nav2_params_sim.yaml", 1.2)])
-def test_navigation_asks_for_no_more_speed_than_the_rover_has(name, max_yaw):
-    """The sim file asks 1.2 rad/s of yaw, above the 1.0 limit, which the drive stack caps."""
-    params = load(name)
-    follow = params["controller_server"]["ros__parameters"]["FollowPath"]
-    smoother = params["velocity_smoother"]["ros__parameters"]
-    limits = SwerveLimits()
-    assert follow["vx_max"] <= limits.max_speed and smoother["max_velocity"][0] <= limits.max_speed
-    assert follow["wz_max"] <= max_yaw and smoother["max_velocity"][2] <= max_yaw
+@pytest.mark.parametrize("name", PARAMS)
+def test_navigation_asks_for_no_more_speed_than_the_rover_has(name, tmp_path):
+    slow = tmp_path / "slow.yaml"
+    slow.write_text("/**: {ros__parameters: {max_speed: 0.2, max_yaw_rate: 0.5}}\n")
+    for override, speed, yaw in (("", 1.0, 1.0), (str(slow), 0.2, 0.5)):
+        params = yaml.safe_load(
+            Path(capped_file(str(SHARE / "config" / name), override)).read_text()
+        )
+        follow = params["controller_server"]["ros__parameters"]["FollowPath"]
+        smoother = params["velocity_smoother"]["ros__parameters"]
+        assert follow["vx_max"] <= speed and -speed <= follow["vx_min"]
+        assert follow["wz_max"] <= yaw
+        assert smoother["max_velocity"][0] <= speed and -speed <= smoother["min_velocity"][0]
+        assert smoother["max_velocity"][2] <= yaw and -yaw <= smoother["min_velocity"][2]
+
+
+def test_a_target_can_only_tighten_the_limits(tmp_path):
+    fast = tmp_path / "fast.yaml"
+    fast.write_text("/**: {ros__parameters: {max_speed: 9.0, min_turn_radius: 0.1}}\n")
+    assert limits(str(fast)) == limits()
+
+
+@pytest.mark.parametrize("name", PARAMS)
+def test_behaviors_turn_no_faster_than_the_rover_spins(name):
+    params = yaml.safe_load(Path(capped_file(str(SHARE / "config" / name))).read_text())
+    behavior = params["behavior_server"]["ros__parameters"]
+    top = min(limits()["max_yaw_rate"], limits()["max_spin_rate"])
+    assert behavior["max_rotational_vel"] <= top and behavior["min_rotational_vel"] <= top
+
+
+@pytest.mark.parametrize("params", [{}, {"controller_server": {"ros__parameters": {}}}])
+def test_a_params_file_may_leave_blocks_out(params):
+    assert capped(dict(params), limits()) == params
+
+
+@pytest.mark.parametrize("node", ["/**", "swerve_kinematics"])
+def test_a_target_limit_on_the_driving_caps_navigation(node, tmp_path):
+    slow = tmp_path / "slow.yaml"
+    slow.write_text(f'"{node}": {{ros__parameters: {{max_speed: 0.3}}}}\n')
+    assert limits(str(slow))["max_speed"] == 0.3
+
+
+def test_a_teleop_limit_does_not_slow_navigation(tmp_path):
+    slow = tmp_path / "slow.yaml"
+    slow.write_text("teleop_rover: {ros__parameters: {max_speed: 0.3}}\n")
+    assert limits(str(slow)) == limits()
+
+
+def test_the_capped_file_is_deleted_when_the_launch_ends(monkeypatch):
+    import atexit
+
+    exits = []
+    monkeypatch.setattr(atexit, "register", lambda f, *a: exits.append((f, a)))
+    path = Path(capped_file(str(SHARE / "config" / PARAMS[0])))
+    assert path.exists() and exits
+    for func, args in exits:
+        func(*args)
+    assert not path.exists()

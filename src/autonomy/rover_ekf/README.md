@@ -19,7 +19,7 @@ import ROS.
 ```bash
 ./rover build
 ./rover sim                                   # in one terminal
-ros2 launch rover_ekf ekf.launch.py           # in another
+ros2 launch rover_ekf ekf.launch.py use_sim_time:=true   # in another
 ```
 
 | Argument | Default | Does |
@@ -29,7 +29,8 @@ ros2 launch rover_ekf ekf.launch.py           # in another
 | `gps_topic` | `/gps/fix` | `NavSatFix` input |
 | `publish_tf` | `true` | filter publishes `odom` to `base_footprint` |
 | `noisy_wheels` | `false` | 0.5 m/s of noise on each wheel |
-| `use_sim_time` | `true` | take time from `/clock` |
+| `high_rate` | `false` | use every wheel sample, for feedback faster than 100 Hz (`config/high_rate.yaml`) |
+| `use_sim_time` | `false` | take time from `/clock`, pass `true` in a simulator |
 
 ## Interfaces
 
@@ -43,4 +44,4 @@ in `config/ekf_rover_gazebo*.yaml`. Wheel positions, radius and signs come from 
 - A wheel is lost after 0.1 s without data, so its source has to be faster than 10 Hz.
 - `wheel_<name>/noise_mode` is a test input. Do not send it to a driving rover.
 - The wheel chain reads the drive stack's `mobility/joint_states`, so a drive stack adapter has to run.
-  Outside the simulator pass `use_sim_time:=false`. Not run on the real rover. GPS is untested.
+  Not run on the real rover. GPS is untested.

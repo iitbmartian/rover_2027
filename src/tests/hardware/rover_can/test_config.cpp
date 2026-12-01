@@ -1,0 +1,177 @@
+#include <gtest/gtest.h>
+
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "rover_can/config.hpp"
+
+namespace
+{
+
+using rover_can::BusMap;
+using rover_can::ClassSpec;
+using rover_can::DeviceSpec;
+using rover_can::Kind;
+using rover_can::MessageSpec;
+using rover_can::Settings;
+
+constexpr int kShift = 5;
+
+std::vector<ClassSpec> classes()
+{
+  const MessageSpec drive{"drive_pwm", 8, "command", 2, {0, 0}, true};
+  const MessageSpec heartbeat{"heartbeat", 2, "command", 2, {}, true};
+  const MessageSpec estop{"estop", 3, "stop", 0, {}, true};
+  const MessageSpec velocity{"input_vel", 13, "command", 4, {1, 2, 3, 255}, false};
+  return {{"wheel", {drive, heartbeat, estop}}, {"odrive", {velocity}}};
+}
+
+std::vector<DeviceSpec> devices()
+{
+  return {{"fr", 1, "wheel"}, {"elbow", 7, "odrive"}};
+}
+
+// The message names the parameter at fault.
+template<typename F>
+void expect_names(F && make, const std::string & parameter)
+{
+  try {
+    make();
+    ADD_FAILURE() << "accepted, expected an error on " << parameter;
+  } catch (const std::invalid_argument & error) {
+    EXPECT_EQ(std::string(error.what()).rfind(parameter + ":", 0), 0u) << error.what();
+  }
+}
+
+TEST(BusMap, FindsOnlyWhatTheClassListsForTheBoard)
+{
+  const BusMap map(kShift, classes(), devices());
+  ASSERT_NE(map.find(1, 8), nullptr);
+  EXPECT_EQ(map.find(1, 8)->kind, Kind::kCommand);
+  EXPECT_EQ(map.find(1, 8)->length, 2);
+  ASSERT_NE(map.find(1, 3), nullptr);
+  EXPECT_EQ(map.find(1, 3)->kind, Kind::kStop);
+  EXPECT_EQ(map.find(1, 13), nullptr);  // a type of another class
+  EXPECT_EQ(map.find(2, 8), nullptr);   // no such board
+  EXPECT_EQ(map.node_ids(), (std::vector<uint16_t>{1, 7}));
+}
+
+TEST(BusMap, MakesASafeRulePerBoardAndSafeMessage)
+{
+  const BusMap map(kShift, classes(), devices());
+  ASSERT_EQ(map.safe_rules().size(), 2u);
+  const auto & drive = map.safe_rules()[0];
+  EXPECT_EQ(drive.safe.id, (1 << kShift) | 8);
+  EXPECT_EQ(drive.safe.length, 2);
+  EXPECT_TRUE(drive.at_start);
+  const auto & velocity = map.safe_rules()[1];
+  EXPECT_EQ(velocity.safe.id, (7 << kShift) | 13);
+  EXPECT_EQ(velocity.safe.length, 4);
+  EXPECT_EQ(velocity.safe.data[3], 255);
+  EXPECT_FALSE(velocity.at_start);
+}
+
+// Messages change with the electronics: names, types and lengths are only what the file says.
+TEST(BusMap, TakesAMadeUpClassAndMessage)
+{
+  const MessageSpec spin{"flux_spin", 21, "command", 3, {9, 8, 7}, true};
+  const MessageSpec zap{"zap", 30, "event", 5, {}, true};
+  const BusMap map(kShift, {{"gizmo", {spin, zap}}}, {{"widget", 33, "gizmo"}});
+  ASSERT_NE(map.find(33, 21), nullptr);
+  EXPECT_EQ(map.find(33, 21)->kind, Kind::kCommand);
+  EXPECT_EQ(map.find(33, 21)->length, 3);
+  ASSERT_NE(map.find(33, 30), nullptr);
+  EXPECT_EQ(map.find(33, 30)->kind, Kind::kEvent);
+  EXPECT_EQ(map.find(33, 30)->length, 5);
+  ASSERT_EQ(map.safe_rules().size(), 1u);
+  EXPECT_EQ(map.safe_rules()[0].safe.id, (33 << kShift) | 21);
+  EXPECT_EQ(map.safe_rules()[0].safe.data[0], 9);
+  EXPECT_EQ(map.safe_rules()[0].safe.data[2], 7);
+}
+
+TEST(BusMap, RefusesABadMessageAndNamesTheParameter)
+{
+  const auto with = [](auto && change, const std::string & parameter) {
+      auto bad = classes();
+      change(bad[0].tx[0]);
+      expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.drive_pwm." + parameter);
+    };
+  with([](MessageSpec & m) {m.type = -1;}, "type");
+  with([](MessageSpec & m) {m.type = 32;}, "type");
+  with([](MessageSpec & m) {m.kind = "comand";}, "kind");
+  with([](MessageSpec & m) {m.kind = "event";}, "safe");
+  with([](MessageSpec & m) {m.length = 9;}, "length");
+  with([](MessageSpec & m) {m.length = -1;}, "length");
+  with([](MessageSpec & m) {m.safe = {0};}, "safe");
+  with([](MessageSpec & m) {m.safe = {0, 256};}, "safe");
+  with([](MessageSpec & m) {m.safe = {-1, 0};}, "safe");
+}
+
+TEST(BusMap, RefusesATypeUsedTwiceInAClass)
+{
+  auto bad = classes();
+  bad[0].tx[1].type = bad[0].tx[0].type;
+  expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.heartbeat.type");
+}
+
+TEST(BusMap, RefusesBadDevices)
+{
+  const auto with = [](auto && change, const std::string & parameter) {
+      auto bad = devices();
+      change(bad);
+      expect_names([&] {BusMap(kShift, classes(), bad);}, parameter);
+    };
+  with([](auto & d) {d.clear();}, "devices");
+  with([](auto & d) {d[1].name = "fr";}, "devices");
+  with([](auto & d) {d[1].name = "Elbow/1";}, "devices");
+  with([](auto & d) {d[1].node_id = 1;}, "device.elbow.node_id");
+  with([](auto & d) {d[1].node_id = 64;}, "device.elbow.node_id");  // 6 bits with a shift of 5
+  with([](auto & d) {d[1].node_id = -1;}, "device.elbow.node_id");
+  with([](auto & d) {d[1].board_class = "arm";}, "device.elbow.class");
+}
+
+// cancels names messages of the class, also later ones, and becomes ids of the same board.
+TEST(BusMap, ExpandsCancelsToTheIdsOfEachBoard)
+{
+  const MessageSpec halt{"halt", 3, "stop", 0, {}, true, {"spin", "creep"}};
+  const MessageSpec spin{"spin", 13, "command", 1, {0}, false};
+  const MessageSpec creep{"creep", 12, "command", 1, {}, true};
+  const BusMap map(kShift, {{"gizmo", {halt, spin, creep}}},
+    {{"a", 1, "gizmo"}, {"b", 2, "gizmo"}});
+  const auto id = [](int node, int type) {return static_cast<uint16_t>((node << kShift) | type);};
+  const std::map<uint16_t, std::vector<uint16_t>> expected{
+    {id(1, 3), {id(1, 13), id(1, 12)}}, {id(2, 3), {id(2, 13), id(2, 12)}}};
+  EXPECT_EQ(map.cancels(), expected);
+}
+
+TEST(BusMap, RefusesCancelsOfAMessageTheClassDoesNotHave)
+{
+  auto bad = classes();
+  bad[0].tx[0].cancels = {"input_vel"};  // a message of another class
+  expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.drive_pwm.cancels");
+}
+
+TEST(Settings, TheDefaultsPass)
+{
+  EXPECT_NO_THROW(rover_can::check_settings(Settings{}));
+}
+
+TEST(Settings, RefusesABadValueAndNamesTheParameter)
+{
+  const auto with = [](auto && change, const std::string & parameter) {
+      Settings bad;
+      change(bad);
+      expect_names([&] {rover_can::check_settings(bad);}, parameter);
+    };
+  with([](Settings & s) {s.channel = "";}, "channel");
+  with([](Settings & s) {s.id_shift = 2;}, "id_shift");
+  with([](Settings & s) {s.id_shift = 9;}, "id_shift");
+  with([](Settings & s) {s.command_timeout = 0.0;}, "command_timeout");
+  with([](Settings & s) {s.rx_priority = 100;}, "rx_priority");
+  with([](Settings & s) {s.rx_depth = 0;}, "rx_depth");
+  with([](Settings & s) {s.diagnostics_rate = -1.0;}, "diagnostics_rate");
+}
+
+}  // namespace

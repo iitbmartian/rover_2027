@@ -1,15 +1,18 @@
-"""The real rover adapter without can_interfaces (dryrun): feedback, commands, faults, exit."""
+"""The real rover adapter without the CAN side (dryrun): feedback, commands, faults, exit."""
 
 import math
 import signal
+import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
+from rclpy.time import Time
 from rover_mobility_can.can_adapter_node import CanAdapterNode
-from rover_msgs.msg import WheelModuleState
+from rover_mobility_can.estimators import SteerEstimator
+from rover_mobility_can.protocol import counts_to_rad
+from rover_msgs.msg import WheelEncoders, WheelModuleState
 from rover_ros_utils.qos import LATCHED
 from rover_test_utils import (
     NodeProcess,
@@ -48,30 +51,188 @@ class Sink:
         self.msgs.append(msg)
 
 
-def encoder(wheel, mag=64, quad=64, imu=0, drive=1000):
-    return SimpleNamespace(
-        **{
-            f"explicit_mag_{wheel}": mag,
-            f"explicit_quad_{wheel}": quad,
-            f"explicit_imu_{wheel}": imu,
-            f"drive_quad_{wheel}": drive,
-        }
-    )
+def encoder(node, parts="ms", mag=64, quad=64, imu=0, drive=1000, age=0.0, now=None):
+    """One WheelEncoders with the parts m (motor), s (sensor), stamped age s before now (ns)."""
+    msg = WheelEncoders(has_motor="m" in parts, has_sensor="s" in parts)
+    if msg.has_motor:
+        msg.steer_quad, msg.drive_quad = quad, drive
+    if msg.has_sensor:
+        msg.steer_mag, msg.steer_rate = mag, imu
+    stamp = (now or node.get_clock().now().nanoseconds) - int(age * 1e9)
+    msg.header.stamp = Time(nanoseconds=stamp).to_msg()
+    return msg
+
+
+def sinks(**values):
+    node = adapter(**values)
+    node.feedback_pub, node.joint_pub = Sink(), Sink()
+    return node
+
+
+def feed(node, parts="ms", wheels=WHEELS, **values):
+    for w in wheels:
+        node.on_encoder(w, encoder(node, parts, **values))
 
 
 def test_counts_become_feedback_and_zeros_at_start_are_ignored(ros):
-    node = adapter()
-    node.feedback_pub, node.joint_pub = Sink(), Sink()
+    node = sinks()
     try:
-        node.on_encoder("fl", encoder("fl", 0, 0, 0, 0))
+        feed(node, wheels=["fl"], mag=0, quad=0, imu=0, drive=0)
         node.step()
         assert node.feedback_pub.msgs == []
-        node.on_encoder("fl", encoder("fl"))
+        feed(node, wheels=["fl"])
         node.step()
         module = node.feedback_pub.msgs[-1].modules[0]
         assert module.wheel == "fl"
         assert module.flags & WheelModuleState.STEER_VALID
         assert module.steer_position == pytest.approx(math.pi / 2, abs=1e-6)
+    finally:
+        node.destroy_node()
+
+
+def test_the_parts_arrive_separately_and_the_absolute_angle_starts_the_filter(ros):
+    node = sinks()
+    try:
+        feed(node, "m", ["fl"], quad=5, age=0.03)
+        feed(node, "m", ["fl"], quad=5, age=0.02)
+        node.step()
+        module = node.feedback_pub.msgs[-1].modules[0]
+        assert module.flags & WheelModuleState.DRIVE_VALID
+        assert not module.flags & WheelModuleState.STEER_VALID
+        feed(node, "s", ["fl"], mag=64, age=0.01)
+        feed(node, "m", ["fl"], quad=64)
+        node.step()
+        module = node.feedback_pub.msgs[-1].modules[0]
+        assert module.flags & WheelModuleState.STEER_VALID
+        assert module.steer_position == pytest.approx(math.pi / 2, abs=0.01)
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("alive", ["m", "s"])
+def test_steering_is_dropped_when_one_of_its_parts_stops(ros, alive):
+    node = sinks()
+    try:
+        feed(node, wheels=["fl"], age=0.3)
+        feed(node, alive, ["fl"])
+        node.step()
+        rows = node.feedback_pub.msgs
+        flags = rows[-1].modules[0].flags if rows else 0
+        assert not flags & WheelModuleState.STEER_VALID
+        assert bool(flags & WheelModuleState.DRIVE_VALID) == (alive == "m")
+    finally:
+        node.destroy_node()
+
+
+def test_wheel_speed_uses_the_time_of_every_sample_not_its_arrival(ros):
+    node = sinks()
+    try:
+        # 10 samples 10 ms apart, 20 counts each, all delivered at once
+        now = node.get_clock().now().nanoseconds
+        for i in range(10):
+            feed(node, "m", ["fl"], drive=1000 + 20 * i, age=0.01 * (9 - i), now=now)
+        node.step()
+        module = node.feedback_pub.msgs[-1].modules[0]
+        assert module.drive_velocity == pytest.approx(2000 * 2 * math.pi / 1024, rel=1e-3)
+        assert module.drive_position == pytest.approx(180 * 2 * math.pi / 1024)
+    finally:
+        node.destroy_node()
+
+
+def test_every_sample_reaches_the_steering_filter_at_its_own_time(ros):
+    node, expected = sinks(), SteerEstimator()
+    try:
+        counts = [(64, 0.03), (68, 0.02), (72, 0.01)]
+        now = node.get_clock().now().nanoseconds
+        for mag, age in counts:
+            feed(node, "s", ["fl"], mag=mag, imu=3, age=age, now=now)
+        for i, (mag, _) in enumerate(counts):
+            if i:
+                expected.predict(0.01)
+            z = (counts_to_rad(mag, 256), None, 3 * node.imu_scale)
+            expected.update(z)
+        assert node.est["fl"].theta == pytest.approx(expected.theta, abs=1e-3)
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("age", [5.0, -5.0])
+def test_a_sample_stamped_far_from_the_clock_is_dropped(ros, age):
+    node = sinks()
+    try:
+        feed(node, wheels=["fl"], age=age)
+        node.step()
+        assert node.feedback_pub.msgs == [] and node.late == 1
+    finally:
+        node.destroy_node()
+
+
+def test_a_stamp_that_goes_backwards_does_no_harm(ros):
+    node = sinks()
+    try:
+        for age, drive in ((0.02, 1000), (0.04, 1010), (0.03, 1020), (0.01, 1040)):
+            feed(node, wheels=["fl"], drive=drive, age=age)
+        node.step()
+        module = node.feedback_pub.msgs[-1].modules[0]
+        assert module.steer_position == pytest.approx(math.pi / 2, abs=0.01)
+        assert math.isfinite(module.drive_velocity)
+    finally:
+        node.destroy_node()
+
+
+def test_the_filter_time_never_moves_backwards(ros):
+    node = sinks()
+    try:
+        node._filter("fl", 10.0, (None, None, None))
+        node._filter("fl", 9.0, (None, None, None))
+        assert node.est_time["fl"] == 10.0
+    finally:
+        node.destroy_node()
+
+
+def test_one_feedback_per_complete_set_and_the_timer_takes_over_on_silence(ros):
+    node = sinks(feedback_max_wait=0.05, source_timeout=1.0)
+    try:
+        sent = node.feedback_pub.msgs
+        feed(node, "m")
+        feed(node, "s", ["fl", "fr", "bl"])
+        assert sent == []  # br sensor still missing
+        feed(node, "s", ["br"])
+        assert len(sent) == 1 and len(sent[0].modules) == 4
+        feed(node, "m")
+        node.step()  # sets are arriving: the timer adds nothing
+        assert len(sent) == 1
+        feed(node, "s")
+        assert len(sent) == 2
+        time.sleep(0.07)
+        node.step()
+        assert len(sent) == 3
+    finally:
+        node.destroy_node()
+
+
+def test_without_publish_on_complete_only_the_timer_publishes(ros):
+    node = sinks(feedback_on_complete=False)
+    try:
+        feed(node)
+        assert node.feedback_pub.msgs == []
+        node.step()
+        assert len(node.feedback_pub.msgs) == 1
+    finally:
+        node.destroy_node()
+
+
+def test_the_steering_zero_needs_both_parts(ros):
+    node = sinks()
+    try:
+        feed(node, "m", ["fl"], quad=7)
+        node.pending_zero = {"fl"}
+        node.step()
+        assert node.mag_off["fl"] == 0.0
+        feed(node, "s", ["fl"], mag=100)
+        node.pending_zero = {"fl"}
+        node.step()
+        assert (node.mag_off["fl"], node.quad_off["fl"]) == (100.0, 7.0)
     finally:
         node.destroy_node()
 
@@ -82,9 +243,9 @@ def test_commands_follow_the_order_and_the_deadband(ros):
         u = {f"{w}_{k}": 0.0 for w in WHEELS for k in ("steer", "drive")}
         u["fl_drive"], u["br_steer"] = 1.0, -0.5
         drive_dir, drive_pwm, steer_dir, steer_pwm = node.commands(u)
-        # order fr, fl, br, bl. 0.9 of 127 is 114, and 0.05 + 0.95 * 0.5 = 0.525 is 67
-        assert drive_pwm == [0, 114, 0, 0] and drive_dir == [False, True, False, False]
-        assert steer_pwm == [0, 0, 67, 0] and steer_dir == [False] * 4
+        # order fr, fl, br, bl. 0.9 of 255 is 230, and 0.05 + 0.95 * 0.5 = 0.525 is 134
+        assert drive_pwm == [0, 230, 0, 0] and drive_dir == [False, True, False, False]
+        assert steer_pwm == [0, 0, 134, 0] and steer_dir == [False] * 4
     finally:
         node.destroy_node()
 
@@ -126,6 +287,10 @@ def test_an_e_stop_sent_before_the_start_is_heard(ros):
         ("drive.velocity_window", -0.1),
         ("steer.mag_counts_per_rev", 0.0),
         ("steer.t_motor", 0.0),
+        ("steer.q_period", 0.0),
+        ("feedback_max_wait", 0.0),
+        ("max_stamp_offset", math.nan),
+        ("sensor_depth", 0),
         ("wheels.fl.mag_offset", math.nan),
         ("joints.fl_drive.sign", math.nan),
     ],
@@ -145,7 +310,7 @@ def test_a_bad_value_cannot_be_set_while_running(ros):
         node.destroy_node()
 
 
-def test_the_node_matches_its_contract_without_can_interfaces(ros):
+def test_the_dry_run_matches_its_part_of_the_contract(ros):
     contract = load_contract(SHARE / "contract.yaml")
     own = {
         side: [e for e in contract[side] if e["topic"].startswith("mobility/")]

@@ -1,0 +1,482 @@
+// The CAN bus as a lifecycle component. Configure reads the parameters, activate opens the bus,
+// deactivate, shutdown and exit send the safe frames before the bus closes.
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "diagnostic_msgs/msg/diagnostic_array.hpp"
+#include "lifecycle_msgs/msg/state.hpp"
+#include "rclcpp/rclcpp.hpp"
+#include "rclcpp_components/register_node_macro.hpp"
+#include "rclcpp_lifecycle/lifecycle_node.hpp"
+#include "rover_can/bus.hpp"
+#include "rover_can/config.hpp"
+#include "rover_can/driver.hpp"
+#include "rover_msgs/msg/can_frame.hpp"
+
+namespace rover_can
+{
+
+using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn;
+using CanFrame = rover_msgs::msg::CanFrame;
+using diagnostic_msgs::msg::DiagnosticArray;
+using diagnostic_msgs::msg::DiagnosticStatus;
+using State = rclcpp_lifecycle::State;
+
+namespace
+{
+
+constexpr int kWarnPeriodMs = 1000;
+
+int64_t steady_ns()
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+int64_t to_ns(double seconds) {return static_cast<int64_t>(seconds * 1e9);}
+
+}  // namespace
+
+class CanBusNode : public rclcpp_lifecycle::LifecycleNode
+{
+public:
+  explicit CanBusNode(const rclcpp::NodeOptions & options)
+  : rclcpp_lifecycle::LifecycleNode("can_bus", options)
+  {
+    declare_parameters();
+
+    // here and not in configure: a node that is not configured or not active reports too, so this is
+    // not a lifecycle publisher either
+    diagnostics_ =
+      rclcpp::create_publisher<DiagnosticArray>(*this, "diagnostics", rclcpp::QoS(10));
+    double rate = settings_.diagnostics_rate;
+    if (!(rate > 0.0 && rate <= 1e6)) {
+      rate = Settings{}.diagnostics_rate;  // configure refuses it, report that at the default rate
+    }
+    diagnostics_timer_ = create_wall_timer(
+      std::chrono::nanoseconds(to_ns(1.0 / rate)), [this]() {report();});
+
+    // SIGINT and SIGTERM shut the context down: the safe frames go out before anything else ends.
+    shutdown_handle_ = get_node_base_interface()->get_context()->add_pre_shutdown_callback(
+      [this]() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        exiting_ = true;
+        driver_.reset();
+      });
+
+    if (autostart_) {
+      // from a timer, so that loading the component returns first
+      autostart_timer_ = create_wall_timer(
+        std::chrono::seconds(0), [this]() {
+          autostart_timer_->cancel();
+          if (configure().id() != lifecycle_msgs::msg::State::PRIMARY_STATE_INACTIVE ||
+          activate().id() != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE)
+          {
+            RCLCPP_ERROR(get_logger(), "autostart failed, the bus is not running");
+          }
+        });
+    }
+  }
+
+  ~CanBusNode() override
+  {
+    // waits for a running shutdown callback, so call it without holding mutex_
+    get_node_base_interface()->get_context()->remove_pre_shutdown_callback(shutdown_handle_);
+    stop_driver();
+  }
+
+  CallbackReturn on_configure(const State &) override
+  {
+    try {
+      configure_bus();
+    } catch (const std::exception & error) {
+      error_ = std::string("bad parameter ") + error.what();
+      RCLCPP_ERROR(get_logger(), "%s", error_.c_str());
+      release();
+      return CallbackReturn::FAILURE;
+    }
+    error_.clear();
+    return CallbackReturn::SUCCESS;
+  }
+
+  CallbackReturn on_activate(const State & state) override
+  {
+    // publishers first: the driver publishes from its first frame
+    LifecycleNode::on_activate(state);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (exiting_) {
+      return CallbackReturn::FAILURE;
+    }
+    try {
+      start_driver();
+    } catch (const std::exception & error) {
+      error_ = std::string("cannot start the driver: ") + error.what();
+      RCLCPP_ERROR(get_logger(), "%s", error_.c_str());
+      driver_.reset();
+      return CallbackReturn::ERROR;
+    }
+    error_.clear();
+    return CallbackReturn::SUCCESS;
+  }
+
+  CallbackReturn on_deactivate(const State & state) override
+  {
+    stop_driver();  // safe frames, then the receive thread ends
+    LifecycleNode::on_deactivate(state);
+    return CallbackReturn::SUCCESS;
+  }
+
+  CallbackReturn on_cleanup(const State &) override
+  {
+    release();
+    return CallbackReturn::SUCCESS;
+  }
+
+  CallbackReturn on_shutdown(const State &) override
+  {
+    release();
+    return CallbackReturn::SUCCESS;
+  }
+
+  CallbackReturn on_error(const State &) override
+  {
+    release();
+    return CallbackReturn::SUCCESS;
+  }
+
+private:
+  struct Board
+  {
+    std::string name;
+    rclcpp_lifecycle::LifecyclePublisher<CanFrame>::SharedPtr publisher;
+    std::atomic<uint64_t> count{0};   // frames, written by the receive thread
+    std::atomic<int64_t> last_ns{0};  // steady time of the newest frame
+    uint64_t reported = 0;            // count at the last diagnostics
+  };
+
+  template<typename T>
+  T declare(const std::string & name, const T & fallback, const std::string & description)
+  {
+    // a wrong type throws: kept for configure, so that the node still loads and can say why
+    try {
+      if (has_parameter(name)) {  // a name listed twice, reported by configure
+        return get_parameter(name).get_value<T>();
+      }
+      rcl_interfaces::msg::ParameterDescriptor descriptor;
+      descriptor.description = description;
+      descriptor.read_only = true;
+      return declare_parameter<T>(name, fallback, descriptor);
+    } catch (const std::exception & error) {
+      const std::string what = name + ": " + error.what();
+      RCLCPP_ERROR(get_logger(), "bad parameter %s", what.c_str());
+      if (parameter_error_.empty()) {
+        parameter_error_ = what;
+      }
+      return fallback;
+    }
+  }
+
+  void declare_parameters()
+  {
+    Settings & s = settings_;
+    autostart_ = declare("autostart", autostart_, "configure and activate at start");
+    s.channel = declare("channel", s.channel, "CAN interface");
+    s.bitrate = declare("bitrate", s.bitrate, "bit/s, set by setup_can.sh");
+    s.restart_ms = declare("restart_ms", s.restart_ms, "ms after bus-off, set by setup_can.sh");
+    s.txqueuelen = declare("txqueuelen", s.txqueuelen, "frames, set by setup_can.sh");
+    s.irq_priority = declare("irq_priority", s.irq_priority, "SCHED_FIFO, set by setup_can.sh");
+    s.id_shift = declare("id_shift", s.id_shift, "bus id = node << id_shift | type");
+    s.command_timeout = declare("command_timeout", s.command_timeout, "s, then the safe frame");
+    s.reconnect_period = declare("reconnect_period", s.reconnect_period, "s between reopens");
+    s.rx_priority = declare("rx_priority", s.rx_priority, "SCHED_FIFO, 0 is normal");
+    s.tx_priority = declare("tx_priority", s.tx_priority, "SCHED_FIFO, 0 is normal");
+    s.rx_buffer = declare("rx_buffer", s.rx_buffer, "bytes of socket receive buffer");
+    s.rx_batch = declare("rx_batch", s.rx_batch, "most frames taken in one read");
+    s.rx_depth = declare("rx_depth", s.rx_depth, "history of can/rx/<device>");
+    s.tx_depth = declare("tx_depth", s.tx_depth, "history of can/tx");
+    s.event_queue = declare("event_queue", s.event_queue, "one-off frames that may wait");
+    s.silent_after = declare("silent_after", s.silent_after, "s without a frame: silent");
+    s.diagnostics_rate = declare("diagnostics_rate", s.diagnostics_rate, "Hz");
+
+    const std::vector<std::string> none;
+    for (const auto & name : declare("devices", none, "boards on the bus")) {
+      DeviceSpec device;
+      device.name = name;
+      const std::string key = "device." + name;
+      device.node_id = declare(key + ".node_id", device.node_id, "board on the bus");
+      device.board_class = declare(key + ".class", device.board_class, "one of classes");
+      devices_.push_back(device);
+    }
+    for (const auto & name : declare("classes", none, "classes of boards")) {
+      ClassSpec board_class;
+      board_class.name = name;
+      const std::string key = "class." + name;
+      for (const auto & message : declare(key + ".tx", none, "what may be sent")) {
+        MessageSpec spec;
+        spec.name = message;
+        const std::string prefix = key + "." + message;
+        spec.type = declare(prefix + ".type", spec.type, "message type");
+        spec.kind = declare(prefix + ".kind", spec.kind, "command, event or stop");
+        spec.length = declare(prefix + ".length", spec.length, "bytes");
+        spec.safe = declare(prefix + ".safe", spec.safe, "bytes sent on silence and exit");
+        spec.at_start = declare(prefix + ".at_start", spec.at_start, "also before any command");
+        spec.cancels = declare(prefix + ".cancels", spec.cancels, "safe frames this one stops");
+        board_class.tx.push_back(spec);
+      }
+      classes_.push_back(board_class);
+    }
+  }
+
+  void configure_bus()
+  {
+    if (!parameter_error_.empty()) {
+      throw std::invalid_argument(parameter_error_);
+    }
+    check_settings(settings_);
+    map_.emplace(settings_.id_shift, classes_, devices_);
+
+    const auto rx_qos = rclcpp::QoS(rclcpp::KeepLast(settings_.rx_depth)).reliable();
+    by_node_.fill(nullptr);
+    for (std::size_t i = 0; i < devices_.size(); ++i) {
+      auto board = std::make_unique<Board>();
+      board->name = devices_[i].name;
+      board->publisher = create_publisher<CanFrame>("can/rx/" + board->name, rx_qos);
+      by_node_[map_->node_ids()[i]] = board.get();
+      boards_.push_back(std::move(board));
+    }
+    subscription_ = create_subscription<CanFrame>(
+      "can/tx", rclcpp::QoS(rclcpp::KeepLast(settings_.tx_depth)).reliable(),
+      [this](CanFrame::ConstSharedPtr msg) {on_tx(*msg);});
+  }
+
+  // Call with mutex_ held.
+  void start_driver()
+  {
+    DriverOptions options;
+    options.command_timeout_ns = to_ns(settings_.command_timeout);
+    options.reconnect_ns = to_ns(settings_.reconnect_period);
+    options.event_queue = static_cast<std::size_t>(settings_.event_queue);
+    options.rx_batch = static_cast<std::size_t>(settings_.rx_batch);
+    options.rx_priority = static_cast<int>(settings_.rx_priority);
+    options.tx_priority = static_cast<int>(settings_.tx_priority);
+    options.id_shift = static_cast<int>(settings_.id_shift);
+    options.cancels = map_->cancels();
+
+    SocketOptions socket;
+    socket.channel = settings_.channel;
+    socket.rx_buffer = static_cast<int>(settings_.rx_buffer);
+    socket.node_ids = map_->node_ids();
+    socket.id_shift = static_cast<int>(settings_.id_shift);
+
+    started_ns_ = last_report_ns_ = steady_ns();
+    for (auto & board : boards_) {
+      board->count = 0;
+      board->last_ns = 0;
+      board->reported = 0;
+    }
+    refused_ = 0;
+    previous_ = DriverStats{};
+    previous_refused_ = 0;
+    previous_adapter_lost_ = adapter_lost(settings_.channel);
+
+    driver_ = std::make_unique<Driver>(
+      options, map_->safe_rules(),
+      [socket](std::string & why) {return open_socket_can(socket, why);},
+      [this](const Frame & frame) {on_rx(frame);},
+      [logger = get_logger()](const std::string & text) {
+        RCLCPP_WARN(logger, "%s", text.c_str());
+      });
+    driver_->start();
+    RCLCPP_INFO(
+      get_logger(), "running on %s with %zu boards", settings_.channel.c_str(), boards_.size());
+  }
+
+  void stop_driver()
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    driver_.reset();  // stops it
+  }
+
+  void release()
+  {
+    stop_driver();
+    subscription_.reset();
+    by_node_.fill(nullptr);
+    boards_.clear();
+    map_.reset();
+  }
+
+  // The driver's receive thread. Must not take mutex_: stopping the driver holds it and joins us.
+  void on_rx(const Frame & frame)
+  {
+    const int shift = static_cast<int>(settings_.id_shift);
+    Board * board = by_node_[id_node(frame.id, shift)];
+    if (board == nullptr) {
+      return;  // not one of our boards
+    }
+    board->count.fetch_add(1, std::memory_order_relaxed);
+    board->last_ns.store(steady_ns(), std::memory_order_relaxed);
+
+    auto msg = std::make_unique<CanFrame>();  // handed over, not copied, within one process
+    msg->header.stamp = rclcpp::Time(frame.stamp_ns);
+    msg->node_id = id_node(frame.id, shift);
+    msg->type = id_type(frame.id, shift);
+    msg->length = static_cast<uint8_t>(std::min<std::size_t>(frame.length, kMaxData));
+    std::copy_n(frame.data.begin(), msg->length, msg->data.begin());
+    board->publisher->publish(std::move(msg));
+  }
+
+  void on_tx(const CanFrame & msg)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!driver_) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), kWarnPeriodMs, "not active, can/tx frame dropped");
+      return;
+    }
+    const TxRule * rule = map_->find(msg.node_id, msg.type);
+    if (rule == nullptr || msg.length != rule->length) {
+      ++refused_;
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), kWarnPeriodMs, "refused node %u type %u: %s",
+        msg.node_id, msg.type,
+        rule == nullptr ? "not in the class of a board on the bus" : "wrong length");
+      return;
+    }
+    Frame frame;
+    frame.id = make_id(msg.node_id, msg.type, static_cast<int>(settings_.id_shift));
+    frame.length = rule->length;
+    std::copy_n(msg.data.begin(), rule->length, frame.data.begin());
+    if (!driver_->send(frame, rule->kind)) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), kWarnPeriodMs,
+        "node %u type %u not taken, event queue full", msg.node_id, msg.type);
+    }
+  }
+
+  void report()
+  {
+    DiagnosticStatus status;
+    status.name = std::string(get_name()) + ": " + settings_.channel;
+    status.hardware_id = settings_.channel;
+    const auto add = [&status](const std::string & key, const std::string & value) {
+        diagnostic_msgs::msg::KeyValue item;
+        item.key = key;
+        item.value = value;
+        status.values.push_back(item);
+      };
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!driver_) {
+      status.level = error_.empty() ? DiagnosticStatus::WARN : DiagnosticStatus::ERROR;
+      status.message = !error_.empty() ? error_ : map_ ? "inactive" : "not configured";
+    } else {
+      const DriverStats stats = driver_->stats();
+      const uint64_t lost = adapter_lost(settings_.channel);
+      const int64_t now_ns = steady_ns();
+      const double elapsed = std::max(1e-9, (now_ns - last_report_ns_) * 1e-9);
+      const int64_t silent_ns = to_ns(settings_.silent_after);
+
+      std::string silent;
+      for (auto & board : boards_) {
+        const uint64_t count = board->count.load(std::memory_order_relaxed);
+        add("rate." + board->name, std::to_string((count - board->reported) / elapsed));
+        board->reported = count;
+        // a board never heard counts from the start
+        const int64_t heard = std::max(board->last_ns.load(), started_ns_);
+        if (now_ns - heard > silent_ns) {
+          silent += (silent.empty() ? "" : ", ") + board->name;
+        }
+      }
+      add("connected", stats.connected ? "true" : "false");
+      add("bus_off", stats.bus_off ? "true" : "false");
+      add("silent", silent);
+      add("received", std::to_string(stats.received));
+      add("sent", std::to_string(stats.sent));
+      add("send_failed", std::to_string(stats.send_failed));
+      add("refused", std::to_string(refused_));
+      add("events_refused", std::to_string(stats.events_refused));
+      add("kernel_dropped", std::to_string(stats.kernel_dropped));
+      add("adapter_lost", std::to_string(lost));
+      add("error_frames", std::to_string(stats.error_frames));
+      add("reconnects", std::to_string(stats.reconnects));
+      add("callback_errors", std::to_string(stats.callback_errors));
+
+      // losing data: any of these grew since the last report
+      const bool losing = stats.send_failed > previous_.send_failed ||
+        stats.events_refused > previous_.events_refused ||
+        stats.kernel_dropped > previous_.kernel_dropped ||
+        stats.callback_errors > previous_.callback_errors || lost > previous_adapter_lost_;
+
+      if (!stats.connected || stats.bus_off) {
+        status.level = DiagnosticStatus::ERROR;
+        status.message = stats.bus_off ? "bus off" : "not connected";
+      } else if (losing) {
+        status.level = DiagnosticStatus::WARN;
+        status.message = "losing frames";
+      } else if (stats.error_frames > previous_.error_frames) {
+        status.level = DiagnosticStatus::WARN;
+        status.message = "bus errors";
+      } else if (refused_ > previous_refused_) {
+        status.level = DiagnosticStatus::WARN;
+        status.message = "refusing frames on can/tx";
+      } else if (!silent.empty()) {
+        status.level = DiagnosticStatus::WARN;
+        status.message = "silent: " + silent;
+      } else {
+        status.level = DiagnosticStatus::OK;
+        status.message = "ok";
+      }
+      previous_ = stats;
+      previous_refused_ = refused_;
+      previous_adapter_lost_ = lost;
+      last_report_ns_ = now_ns;
+    }
+
+    DiagnosticArray array;
+    array.header.stamp = now();
+    array.status.push_back(status);
+    diagnostics_->publish(array);
+  }
+
+  Settings settings_;
+  bool autostart_ = false;
+  std::string parameter_error_;  // a parameter that could not be read
+  std::string error_;            // why configure or activate failed, for diagnostics
+  std::vector<DeviceSpec> devices_;
+  std::vector<ClassSpec> classes_;
+  std::optional<BusMap> map_;
+
+  // Fixed while a driver exists, so the receive thread reads them without a lock.
+  std::vector<std::unique_ptr<Board>> boards_;
+  std::array<Board *, 256> by_node_{};
+
+  rclcpp::Subscription<CanFrame>::SharedPtr subscription_;
+  rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
+  rclcpp::TimerBase::SharedPtr diagnostics_timer_;
+  rclcpp::TimerBase::SharedPtr autostart_timer_;
+  rclcpp::PreShutdownCallbackHandle shutdown_handle_;
+
+  std::mutex mutex_;  // driver_ and exiting_: the shutdown callback runs in another thread
+  bool exiting_ = false;
+  uint64_t refused_ = 0;  // unknown (node, type) or wrong length
+  uint64_t previous_refused_ = 0;
+  uint64_t previous_adapter_lost_ = 0;
+  DriverStats previous_;
+  int64_t started_ns_ = 0;
+  int64_t last_report_ns_ = 0;
+  std::unique_ptr<Driver> driver_;  // last: ends first, while all it uses still exists
+};
+
+}  // namespace rover_can
+
+RCLCPP_COMPONENTS_REGISTER_NODE(rover_can::CanBusNode)

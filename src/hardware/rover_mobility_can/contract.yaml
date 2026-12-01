@@ -4,10 +4,10 @@ status: active
 subscribes:
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
   - {topic: mobility/estop, type: std_msgs/msg/Bool}
-  - {topic: encoder_data_FL, type: can_interfaces/msg/MobilityDataFL}
-  - {topic: encoder_data_FR, type: can_interfaces/msg/MobilityDataFR}
-  - {topic: encoder_data_BL, type: can_interfaces/msg/MobilityDataBL}
-  - {topic: encoder_data_BR, type: can_interfaces/msg/MobilityDataBR}
+  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders}
+  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders}
+  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders}
+  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders}
   - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray}
   - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray}
   - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray}
@@ -17,6 +17,6 @@ subscribes:
   - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray}
   - {topic: ls_br, type: std_msgs/msg/Int8MultiArray}
 publishes:
-  - {topic: drive_command, type: can_interfaces/msg/DriveCommand}
+  - {topic: drive_command, type: rover_msgs/msg/DriveCommand}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState}

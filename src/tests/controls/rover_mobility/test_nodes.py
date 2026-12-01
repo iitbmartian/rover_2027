@@ -13,7 +13,7 @@ from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
 from rover_ros_utils.qos import LATCHED
 from rover_test_utils import Probe, wait_for
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, String
 
 pytestmark = pytest.mark.ros
 
@@ -93,8 +93,6 @@ def test_a_clock_that_jumps_back_makes_the_command_stale(swerve):
 
 
 def test_spot_mode_is_accepted(swerve):
-    from std_msgs.msg import String
-
     swerve.on_mode(String(data="spot"))
     assert swerve.solver.mode == "spot"
 
@@ -188,6 +186,21 @@ def test_a_restarted_node_learns_that_the_estop_is_on(ros, make):
         node = make()
         with ros.running(node):
             wait_for(lambda: node.estop, 10, "the e-stop")
+
+
+@pytest.mark.parametrize("qos", [LATCHED, 10], ids=["sent_before_the_start", "live_only"])
+def test_the_steer_mode_is_heard(ros, qos):
+    sender = Probe("mode_sender")
+    publisher = sender.create_publisher(String, "mobility/steer_mode", qos)
+    with ros.running(sender):
+        if qos == LATCHED:
+            publisher.publish(String(data="spot"))  # before the node exists
+        node = SwerveKinematicsNode()
+        with ros.running(node):
+            if qos != LATCHED:
+                wait_for(lambda: publisher.get_subscription_count() > 0, 10, "the subscription")
+                publisher.publish(String(data="spot"))
+            wait_for(lambda: node.solver.mode == "spot", 10, "the steer mode")
 
 
 @pytest.mark.parametrize(

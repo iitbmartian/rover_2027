@@ -34,7 +34,9 @@ def generate_launch_description():
                 description="sensor_msgs/Imu topic giving the heading",
             ),
             DeclareLaunchArgument(
-                "use_sim_time", default_value="true", description="take time from /clock"
+                "use_sim_time",
+                default_value="false",
+                description="take time from /clock, true in a simulator",
             ),
             Node(
                 package="robot_localization",

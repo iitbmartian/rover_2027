@@ -1,8 +1,9 @@
-"""Bench stand in for the wheel boards and the electronics CAN node, to test without a rover.
+"""Bench stand in for the wheel boards, rover_can and rover_actuation, to test without a rover.
 
 drive_command -> eight simulated motors -> encoder_data_<W> at publish_rate, with what the real
-chain hands over: 8 bit absolute angle, steering quadrature, a rate and a signed 16 bit drive
-counter, no time stamps, and all zeros for the first boot_delay seconds.
+chain hands over: per wheel one message for the motor frame (steering quadrature and a signed 16 bit
+drive counter) and one for the sensor frame (8 bit absolute angle and a rate), stamped, and all
+zeros for the first boot_delay seconds. Currents are not simulated.
 """
 
 import math
@@ -18,6 +19,7 @@ from rover_drive_io.motor import (
     plant_params,
 )
 from rover_drive_io.topics import WHEELS
+from rover_msgs.msg import DriveCommand, WheelEncoders
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Int8MultiArray
@@ -27,7 +29,7 @@ STEER_PLANT = PlantParams(0.05, 2.0, 3.0)
 DRIVE_PLANT = PlantParams(0.3, 0.5, 2.0)
 _PLANT_KEYS = ("inertia", "viscous", "coulomb")
 PARAMETERS = {
-    "pwm_max": 127,
+    "pwm_max": 255,
     "mag_counts_per_rev": 256.0,
     "quad_counts_per_rev": 256.0,
     "imu_scale": 2.0 * math.pi / 256.0,
@@ -51,8 +53,6 @@ PARAMETERS = {
 class FakeWheelsNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("elec_fake_wheels", **node_kwargs)
-        import can_interfaces.msg as cim
-
         for name, default in PARAMETERS.items():
             self.declare_parameter(name, default)
         positive = ("pwm_max", "mag_counts_per_rev", "quad_counts_per_rev", "imu_scale")
@@ -80,14 +80,13 @@ class FakeWheelsNode(Node):
         self.t_start = None
         self.u = dict.fromkeys(WHEELS, (0.0, 0.0))  # (steer, drive)
         self.dt = 1.0 / p["sim_rate"]
-        self.msgs = {w: getattr(cim, f"MobilityData{w.upper()}") for w in WHEELS}
         self.pubs = {
-            w: self.create_publisher(self.msgs[w], f"encoder_data_{w.upper()}", 10) for w in WHEELS
+            w: self.create_publisher(WheelEncoders, f"encoder_data_{w.upper()}", 10) for w in WHEELS
         }
         self.checks = {
             w: self.create_publisher(Int8MultiArray, f"sensor_check_{w}", 10) for w in WHEELS
         }
-        self.create_subscription(cim.DriveCommand, "drive_command", self.on_command, 10)
+        self.create_subscription(DriveCommand, "drive_command", self.on_command, 10)
         self.create_timer(self.dt, self.simulate)
         self.create_timer(1.0 / p["publish_rate"], self.publish)
         self.get_logger().info("fake wheels up: drive_command to encoder_data_*")
@@ -112,15 +111,21 @@ class FakeWheelsNode(Node):
                 self.drive[w].step(self.u[w][1], h)
 
     def publish(self):
-        now = self.get_clock().now().nanoseconds * 1e-9
+        stamp = self.get_clock().now()
+        now = stamp.nanoseconds * 1e-9
         if self.t_start is None:
             self.t_start = now
         booting = now - self.t_start < self.p["boot_delay"]
         for w in WHEELS:
-            self.pubs[w].publish(self.msgs[w]() if booting else self.encoder_data(w))
+            for msg in self.encoder_data(w):
+                if booting:
+                    msg = WheelEncoders(has_motor=msg.has_motor, has_sensor=msg.has_sensor)
+                msg.header.stamp = stamp.to_msg()
+                self.pubs[w].publish(msg)
             self.checks[w].publish(Int8MultiArray(data=[1, 1]))
 
     def encoder_data(self, w):
+        """(motor part, sensor part) of one wheel."""
         p = self.p
         steer, drive = self.steer[w], self.drive[w]
         per_rev = p["mag_counts_per_rev"]
@@ -128,12 +133,11 @@ class FakeWheelsNode(Node):
         quad = int(round(steer.pos * p["quad_counts_per_rev"] / (2 * math.pi)))
         count = int(math.floor(drive.pos * p["ticks_per_rev"] / (2 * math.pi)))
         count = (count + p["initial_drive_count"] + 32768) % 65536 - 32768  # signed 16 bit
-        msg = self.msgs[w]()
-        setattr(msg, f"explicit_mag_{w}", mag)
-        setattr(msg, f"explicit_quad_{w}", quad)
-        setattr(msg, f"explicit_imu_{w}", int(round(steer.vel / p["imu_scale"])))
-        setattr(msg, f"drive_quad_{w}", count)
-        return msg
+        rate = int(round(steer.vel / p["imu_scale"]))
+        return (
+            WheelEncoders(has_motor=True, steer_quad=quad, drive_quad=count),
+            WheelEncoders(has_sensor=True, steer_mag=mag, steer_rate=rate),
+        )
 
 
 def main():

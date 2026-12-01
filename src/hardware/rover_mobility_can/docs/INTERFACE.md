@@ -3,20 +3,21 @@
 ## Chain
 
 ```
-can_adapter  -- drive_command (can_interfaces/DriveCommand) -->  mobility_can
-mobility_can -- CAN frames -->  can_controller -- socketcan, 500 kbit -->  wheel boards -> motor drivers
-wheel boards -> can_controller -> mobility_can -- encoder_data_{FL,FR,BL,BR} --> can_adapter
-                                   mobility_can -- sensor_check_{fl..}, ls_{fl..} --> can_adapter
+can_adapter  -- drive_command (rover_msgs/DriveCommand) -->  rover_actuation
+rover_actuation -- can/tx -->  rover_can -- socketcan, 500 kbit -->  wheel boards -> motor drivers
+wheel boards -> rover_can -- can/rx/{fr,fl,br,bl} --> rover_actuation
+rover_actuation -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> can_adapter
 ```
 
-Start `can_controller` and `mobility_can` of the electronics packages, check that `can_controller` uses `can0`
-(not the virtual `vcan0`), then start the drive stack. Their own drive node must not run, it also publishes
-`drive_command`.
+Start both with `ros2 launch rover_actuation can_hardware.launch.py`, check that the channel is `can0`
+(not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
+are not used with this adapter: do not run them, they would drive the same bus. Their own drive node must not run
+either, it also publishes `drive_command`.
 
 | Topic | Type | Content |
 |---|---|---|
-| `drive_command` | `can_interfaces/DriveCommand` | `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 127 |
-| `encoder_data_FL` .. | `can_interfaces/MobilityDataFL` .. | `explicit_mag_fl` (absolute angle), `explicit_quad_fl`, `explicit_imu_fl` (steering rate), `drive_quad_fl` (signed 16 bit counter), republished at 20 Hz |
+| `drive_command` | `rover_msgs/DriveCommand` | stamped. `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 255 |
+| `encoder_data_FL` .. | `rover_msgs/WheelEncoders` | one message per CAN frame, stamped when the kernel got it. `has_motor`: `steer_quad`, `drive_quad` (16 bit counter), currents. `has_sensor`: `steer_mag` (absolute angle), `steer_rate` |
 | `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`. A sensor that is down is left out of the filter |
 | `ls_fl` .. | `std_msgs/Int8MultiArray` | `[limit switch, reserved]`, logged only |
 
@@ -32,27 +33,26 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
 
 ## Before every rover test
 
-`mobility_can` republishes stored values, so these failures are invisible to the software. Run with the wheels
-off the ground and the controller disarmed.
+Run with the wheels off the ground and the controller disarmed.
 
-1. **Every wheel board answers.** No `may be screwed` heartbeat message in `mobility_can`. Turn each wheel by
-   hand: only its `encoder_data` values change. A dead board keeps repeating its last values.
+1. **Every wheel board answers.** The `diagnostics` of `rover_can` and `rover_actuation` report no silent board. Turn each wheel by hand: only its
+   `encoder_data` values change.
 2. **No zeros at start.** `can_adapter` logs `first non zero data` for all four wheels. Do not switch
    `startup_guard` off to get past a wheel that sends zeros.
 3. **Angles are right.** After the steering zero, the angles in `mobility/wheel_feedback` follow the real
    wheels in direction and settle within about 0.2 s.
+4. **No dropped samples.** `can_adapter` does not warn about samples stamped far from the node clock.
 
 ## Steering zero
 
 Point the wheels straight, run `ros2 param set /can_adapter zero_steer all` (or `fl` ..), and copy the logged
 offsets into `config/real.yaml` under `wheels`.
 
-## Known gaps on the electronics side
+## Known gaps
 
-- No command watchdog in `mobility_can`, and it is not known whether the wheel firmware stops the motors.
-- Data has no time stamps and is republished at 20 Hz, so a dead board looks alive.
-- Zeros are published before the first frame (handled by `startup_guard`).
-- Motor currents are decoded but not published.
+- It is not known whether the wheel firmware stops the motors on silence. `rover_can` zeros them after its
+  `command_timeout`, but cannot once it is dead.
+- Motor currents are in `encoder_data` but not passed on to `mobility/wheel_feedback`.
 - There is no hardware e-stop in this software.
 
 ## Open questions
@@ -69,11 +69,10 @@ Each has a guess in `config/real.yaml` or the model, and is one setting to chang
 | Q7 | Real wheelbase, track and wheel radius. The electronics code assumes 0.90 by 0.70 m | model values, 0.745 by 0.436 m, radius 0.150 m |
 | Q8 | Is there a hardware e-stop, and should ROS see it? | software e-stop only |
 | Q15 | Gains on the rover | simulator gains, lower drive gains |
-| Q16 | Rate and delay of fresh feedback | 20 Hz data, 100 Hz control |
-| Q18 | Is 127 or 255 full duty, and is `direction` true forward on every motor? | 127, yes |
+| Q16 | Send rate of the motor and sensor frames, and their delay | 20 Hz or more, 100 Hz control |
+| Q18 | Is `direction` true forward on every motor? | yes |
 | Q19 | Units of the steering sensors, quadrature counts per turn, and is the full 12 bit angle sent? | 8 bit counts |
-| Q20 | Can `mobility_can` publish on receive, with a time stamp, and publish the heartbeat state? | no |
 | Q21 | Is the CAN node id shifted by 5 or 6 bits in the wheel firmware? | 5 |
 | Q22 | Real break away duty of each motor | 0.05 |
 | Q23 | Does parked steering hunt with the 8 bit angle? | steering deadzone 0.007 rad |
-| Q24 | Can the electronics side send nothing before the first frame, and publish currents and applied duty? | not yet |
+| Q24 | Do the boards send nothing before their first reading, and can they report the applied duty? | not yet |

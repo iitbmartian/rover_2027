@@ -8,7 +8,7 @@ Against the simulator, each in its own terminal:
 
 ```bash
 ./rover sim
-ros2 launch rover_slam slam.launch.py rviz:=true
+ros2 launch rover_slam slam.launch.py rviz:=true use_sim_time:=true
 ```
 
 **Mapping erases the database at every start** (`delete_db_on_start:=true` is the default). Pass
@@ -23,7 +23,7 @@ ros2 launch rover_slam slam.launch.py rviz:=true
 | `viz` | `true` | `rtabmap_viz`: camera, cloud, pose graph, loop closures. `false` without a display |
 | `rviz` | `false` | RViz with the map, clouds and TF |
 | `dense_map` | `false` | a 3D cloud on `/dense_map/cloud_map` |
-| `use_sim_time` | `true` | `false` without `/clock` (untried on the rover) |
+| `use_sim_time` | `false` | take time from `/clock`, pass `true` in a simulator. Untried on the rover |
 
 ## Odometry source
 

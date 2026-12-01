@@ -1,0 +1,394 @@
+"""The can_bus node as a real process, with fake boards on vcan0. Tests that need the bus are
+skipped where vcan0 does not exist."""
+
+import signal
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import pytest
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from can_boards import (
+    CHANNEL,
+    NO_CHANNEL,
+    NOT_AT_START,
+    SAFE_AT_START,
+    WHEEL_SAFE,
+    Boards,
+    can_id,
+    require_bus,
+    says_disconnected,
+)
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
+from lifecycle_msgs.msg import State, Transition
+from lifecycle_msgs.srv import ChangeState, GetState
+from rover_msgs.msg import CanFrame
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
+
+pytestmark = pytest.mark.ros
+
+DEVICES = {"fr": 1, "fl": 2, "br": 3, "bl": 4, "wrist": 5, "shoulder": 6, "elbow": 7, "base": 8}
+DRIVE_FR = can_id(1, 8)
+HEARTBEAT_FR = can_id(1, 2)
+
+
+def node_argv(channel, **params):
+    executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
+    config = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
+    argv = [str(executable), "--ros-args", "--params-file", str(config)]
+    for name, value in {"channel": channel, **params}.items():
+        argv += ["-p", f"{name}:={value}"]
+    return argv
+
+
+def frame(node, kind, data=(), length=None):
+    padded = [*data, *[0] * (8 - len(data))]
+    return CanFrame(
+        node_id=node, type=kind, length=len(data) if length is None else length, data=padded
+    )
+
+
+def state_of(probe, client):
+    if not client.service_is_ready():
+        return None
+    future = client.call_async(GetState.Request())
+    wait_for(future.done, 5.0, "the lifecycle state")
+    return future.result().current_state.id
+
+
+@contextmanager
+def running_node(ros, probe, channel=CHANNEL, **params):
+    """The node, active and connected to the probe."""
+    tx = probe.create_publisher(CanFrame, "can/tx", 200)
+    client = probe.create_client(GetState, "can_bus/get_state")
+    with ros.running(probe), NodeProcess(node_argv(channel, **params)) as node:
+
+        def active():
+            assert node.alive(), f"the node exited\n{node.output()}"
+            return state_of(probe, client) == State.PRIMARY_STATE_ACTIVE
+
+        wait_for(active, 15.0, "can_bus to become active")
+        wait_for(lambda: tx.get_subscription_count() > 0, 10.0, "can_bus to hear can/tx")
+        yield node, tx
+
+
+@pytest.fixture
+def boards():
+    require_bus()
+    fake = Boards()
+    yield fake
+    fake.close()
+
+
+def listen_rx(probe):
+    for name in DEVICES:
+        probe.listen(f"can/rx/{name}", CanFrame, 5000)
+
+
+def wait_until_heard(probe, boards):
+    """Send from every board until each topic has delivered, then forget those messages."""
+
+    def all_heard():
+        for node in DEVICES.values():
+            boards.send(can_id(node, 1))
+        time.sleep(0.05)
+        return all(probe.count(f"can/rx/{name}") for name in DEVICES)
+
+    wait_for(all_heard, 10.0, "a frame on every can/rx topic")
+    settle(0.2)  # let the warm up frames arrive before they are forgotten
+    probe.rx.clear()
+
+
+@pytest.mark.limit(40)
+def test_frames_reach_the_topic_of_their_board(ros, boards):
+    probe = Probe()
+    listen_rx(probe)
+    with running_node(ros, probe):
+        wait_until_heard(probe, boards)
+        sent = {
+            "fr": (9, bytes([1, 2, 3])),
+            "bl": (31, bytes(range(8))),
+            "shoulder": (1, b""),
+            "base": (0, bytes([255])),
+        }
+        boards.send(can_id(20, 1), b"\x07")  # no such board
+        before = time.time_ns()
+        for name, (kind, data) in sent.items():
+            boards.send(can_id(DEVICES[name], kind), data)
+        for name in sent:
+            probe.wait_for_messages(f"can/rx/{name}")
+        settle(0.2)
+        after = time.time_ns()
+        for name in DEVICES:
+            got = probe.messages(f"can/rx/{name}")
+            if name not in sent:
+                assert got == [], name
+                continue
+            kind, data = sent[name]
+            (msg,) = got
+            assert (msg.node_id, msg.type, msg.length) == (DEVICES[name], kind, len(data))
+            assert bytes(msg.data) == data.ljust(8, b"\0")
+            stamp = msg.header.stamp.sec * 10**9 + msg.header.stamp.nanosec
+            assert before - 10**8 <= stamp <= after, name
+
+
+@pytest.mark.limit(60)
+def test_a_burst_loses_nothing(ros, boards):
+    count = 1000  # per board, four boards
+    wheels = ("fr", "fl", "br", "bl")
+    probe = Probe()
+    listen_rx(probe)
+    with running_node(ros, probe):
+        wait_until_heard(probe, boards)
+        for i in range(count):
+            for name in wheels:
+                boards.send(can_id(DEVICES[name], 9), i.to_bytes(4, "little"))
+            if i % 10 == 9:
+                time.sleep(0.008)  # about 5000 frames/s, more than the real bus can carry
+
+        def numbers(name):
+            return [
+                int.from_bytes(bytes(m.data[:4]), "little")
+                for m in probe.messages(f"can/rx/{name}")
+                if m.type == 9
+            ]
+
+        wait_for(
+            lambda: all(probe.count(f"can/rx/{n}") >= count for n in wheels),
+            15.0,
+            f"{count} frames from each wheel, got "
+            f"{ {n: probe.count(f'can/rx/{n}') for n in wheels} }",
+        )
+        for name in wheels:
+            assert numbers(name) == list(range(count)), name
+
+
+@pytest.mark.limit(40)
+def test_frames_of_can_tx_appear_on_the_bus(ros, boards):
+    probe = Probe()
+    with running_node(ros, probe) as (_, tx):
+        cases = [
+            (frame(1, 8, [1, 100]), DRIVE_FR, bytes([1, 100])),
+            (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
+            (frame(5, 0, range(8)), can_id(5, 0), bytes(range(8))),
+            (frame(6, 2), can_id(6, 2), b""),  # estop
+            (frame(8, 0, [1, 2, 3, 4]), can_id(8, 0), bytes([1, 2, 3, 4])),
+        ]
+        for msg, ident, data in cases:
+            since = time.monotonic()
+            tx.publish(msg)
+            boards.wait_for_frame(ident, data, since)
+        # events are all sent, in order
+        since = time.monotonic()
+        for i in range(20):
+            tx.publish(frame(7, 7, [i, 0, 0, 0]))
+        boards.wait_for_frame(can_id(7, 7), bytes([19, 0, 0, 0]), since)
+        assert [d[0] for _, d in boards.frames(can_id(7, 7), since)] == list(range(20))
+
+
+@pytest.mark.limit(40)
+def test_wrong_frames_are_refused(ros, boards):
+    probe = Probe()
+    with running_node(ros, probe) as (node, tx):
+        since = time.monotonic()
+        for msg in (
+            frame(1, 8, [9, 9, 9]),  # too long
+            frame(1, 8, [9]),  # too short
+            frame(1, 8, [9, 9], length=9),  # more than a frame holds
+            frame(1, 30, [9, 9]),  # no such type
+            frame(1, 40, [9, 9]),  # type does not fit in the id
+            frame(20, 8, [9, 9]),  # no such board
+            frame(6, 8, [9, 9]),  # a wheel type sent to an ODrive
+        ):
+            tx.publish(msg)
+        tx.publish(frame(1, 2, [7, 7]))
+        boards.wait_for_frame(HEARTBEAT_FR, bytes([7, 7]), since)
+        settle(0.3)
+        assert node.alive(), node.output()
+        ours = {ident for _, ident, _ in list(boards.rows)}
+        assert not ours & {can_id(1, 30), can_id(20, 8), can_id(6, 8)}, ours
+        # 40 would wrap to type 8 of the same node
+        bad = [d for _, i, d in list(boards.rows) if i < can_id(2, 0) and 9 in d]
+        assert bad == []
+        assert all(len(d) == 2 for _, d in boards.frames(DRIVE_FR))
+
+
+@pytest.mark.limit(30)
+def test_safe_frames_are_sent_at_start(ros, boards):
+    with running_node(ros, Probe()):
+        for ident, data in SAFE_AT_START.items():
+            boards.wait_for_frame(ident, data)
+        settle(0.5)
+        for ident, data in SAFE_AT_START.items():
+            assert {d for _, d in boards.frames(ident)} == {data}, hex(ident)
+        # zero velocity only after velocity was used, and a heartbeat has no safe frame
+        for ident in (*NOT_AT_START, HEARTBEAT_FR):
+            assert boards.frames(ident) == [], hex(ident)
+
+
+@pytest.mark.limit(40)
+def test_a_silent_command_gets_its_safe_frame(ros, boards):
+    with running_node(ros, Probe()) as (_, tx):
+        command = bytes([1, 100])
+        tx.publish(frame(1, 8, command))
+        tx.publish(frame(6, 13, [1] * 8))  # ODrive velocity, so that its safe frame applies
+        start = boards.wait_for_frame(DRIVE_FR, command)
+        end = time.monotonic() + 0.8
+        while time.monotonic() < end:
+            tx.publish(frame(1, 8, command))
+            time.sleep(0.02)
+        boards.wait_for_frame(DRIVE_FR, bytes(2), since=start)
+        rows = boards.frames(DRIVE_FR, since=start)
+        first_zero = next(i for i, (_, d) in enumerate(rows) if d == bytes(2))
+        assert all(d == command for _, d in rows[:first_zero])
+        silence = rows[first_zero][0] - rows[first_zero - 1][0]
+        assert 0.15 <= silence <= 0.6, f"safe frame after {silence:.3f} s"
+        assert rows[first_zero - 1][0] - start > 0.6, "zeros while commands were still arriving"
+        boards.wait_for_frame(can_id(6, 13), bytes(8), since=start)
+        assert boards.frames(can_id(7, 13)) == []
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM], ids=["sigint", "sigterm"])
+def test_safe_frames_are_sent_on_exit(ros, boards, sig):
+    # a long timeout, so that only the exit can send the zeros
+    with running_node(ros, Probe(), command_timeout=30.0) as (node, tx):
+        boards.wait_for_frame(DRIVE_FR, bytes(2))
+        since = time.monotonic()
+        for ident in WHEEL_SAFE:
+            tx.publish(frame(ident >> 5, ident & 31, [1, 100]))
+        tx.publish(frame(7, 13, [1] * 8))
+        for ident in WHEEL_SAFE:
+            boards.wait_for_frame(ident, bytes([1, 100]), since)
+        boards.wait_for_frame(can_id(7, 13), bytes([1] * 8), since)
+        code = node.stop(sig)
+        assert_clean_exit(code, node.output())
+        for ident, data in {**WHEEL_SAFE, can_id(7, 13): bytes(8)}.items():
+            boards.wait_for_frame(ident, data, since)
+            assert boards.frames(ident)[-1][1] == data, hex(ident)
+        assert boards.frames(can_id(6, 13)) == []  # never used
+
+
+def diagnostics_of(probe):
+    return [s for m in probe.messages("diagnostics") for s in m.status]
+
+
+@pytest.mark.limit(30)
+def test_a_connected_bus_is_not_reported_disconnected(ros, boards):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    with running_node(ros, probe):
+        probe.rx.clear()
+        probe.wait_for_messages("diagnostics", 2)
+        assert not any(says_disconnected(s) for s in diagnostics_of(probe))
+
+
+@pytest.mark.limit(40)
+def test_a_missing_channel_is_reported_and_survived(ros):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    with running_node(ros, probe, channel=NO_CHANNEL) as (node, tx):
+        tx.publish(frame(1, 8, [1, 100]))
+        wait_for(
+            lambda: any(says_disconnected(s) for s in diagnostics_of(probe)),
+            10.0,
+            "diagnostics to say disconnected",
+        )
+        settle(1.2)  # two attempts to reopen
+        assert node.alive(), node.output()
+        code = node.stop(signal.SIGINT)
+        assert_clean_exit(code, node.output())
+
+
+@pytest.mark.limit(30)
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("command_timeout", -1.0),
+        ("id_shift", 12),
+        ("device.fr.class", "rocket"),
+        ("device.fr.node_id", 64),  # does not fit in an 11 bit id
+    ],
+)
+def test_a_bad_parameter_is_refused(ros, name, value):
+    probe = Probe()
+    client = probe.create_client(GetState, "can_bus/get_state")
+    argv = node_argv(NO_CHANNEL, **{name: value})
+    with ros.running(probe), NodeProcess(argv) as node:
+        wait_for(
+            lambda: name in node.output() or not node.alive(),
+            15.0,
+            f"a message about {name}",
+        )
+        settle(0.5)
+        assert name in node.output(), node.output()
+        if node.alive():
+            assert state_of(probe, client) != State.PRIMARY_STATE_ACTIVE, node.output()
+
+
+def reports(probe, level, text):
+    return any(s.level == level and text in s.message for s in diagnostics_of(probe))
+
+
+@pytest.mark.limit(30)
+@pytest.mark.parametrize(
+    "name,value",
+    [
+        ("command_timeout", 1),  # an integer where a double is declared
+        ("class.wheel.drive_pwm.length", "two"),
+        ("autostart", 1),
+    ],
+)
+def test_a_parameter_of_the_wrong_type_leaves_an_unconfigured_node(ros, name, value):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    client = probe.create_client(GetState, "can_bus/get_state")
+    with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, **{name: value})) as node:
+
+        def said():
+            assert node.alive(), f"the node exited\n{node.output()}"
+            # without autostart nothing tries to configure, so there is no error to report
+            level = DiagnosticStatus.WARN if name == "autostart" else DiagnosticStatus.ERROR
+            text = "not configured" if name == "autostart" else name
+            return name in node.output() and reports(probe, level, text)
+
+        wait_for(said, 15.0, f"a message and diagnostics about {name}")
+        assert state_of(probe, client) == State.PRIMARY_STATE_UNCONFIGURED, node.output()
+
+
+@pytest.mark.limit(30)
+def test_a_refused_parameter_is_in_diagnostics(ros):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, diagnostics_rate=-1.0)):
+        wait_for(
+            lambda: reports(probe, DiagnosticStatus.ERROR, "diagnostics_rate"),
+            15.0,
+            "diagnostics to name the parameter",
+        )
+
+
+@pytest.mark.limit(30)
+def test_a_node_that_is_not_active_reports(ros):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    client = probe.create_client(ChangeState, "can_bus/change_state")
+    with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, autostart="false")):
+
+        def change(transition):
+            wait_for(client.service_is_ready, 10.0, "can_bus/change_state")
+            request = ChangeState.Request()
+            request.transition.id = transition
+            future = client.call_async(request)
+            wait_for(future.done, 5.0, "the transition")
+            assert future.result().success
+
+        def wait_for_report(text):
+            probe.rx.clear()
+            wait_for(lambda: reports(probe, DiagnosticStatus.WARN, text), 10.0, text)
+
+        wait_for_report("not configured")
+        change(Transition.TRANSITION_CONFIGURE)
+        wait_for_report("inactive")
+        change(Transition.TRANSITION_CLEANUP)
+        wait_for_report("not configured")

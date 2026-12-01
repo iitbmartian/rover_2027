@@ -1,6 +1,6 @@
 """RTAB-Map SLAM. It needs the sensor topics of a running rover or simulator.
 
-ros2 launch rover_slam slam.launch.py odom_source:=lidar rviz:=true
+ros2 launch rover_slam slam.launch.py odom_source:=lidar rviz:=true use_sim_time:=true  # simulator
 
 The nodes run without a namespace, so the grid is on /map, where Nav2 looks for it.
 """
@@ -137,7 +137,7 @@ def generate_launch_description():
             flag("dense_map", "false", "publish a 3D cloud on /dense_map/cloud_map for RViz"),
             flag("viz", "true", "start rtabmap_viz"),
             flag("rviz", "false", "start RViz with the map, clouds and TF"),
-            flag("use_sim_time", "true", "take the time from /clock"),
+            flag("use_sim_time", "false", "take the time from /clock, true in a simulator"),
             OpaqueFunction(function=launch_setup),
         ]
     )
