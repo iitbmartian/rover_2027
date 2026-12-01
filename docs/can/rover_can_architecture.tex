@@ -1,0 +1,201 @@
+\documentclass[12pt]{article}
+\usepackage[a4paper,margin=18mm,bottom=16mm,footskip=8mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{helvet,tikz,titlesec,fancyhdr,xcolor}
+\renewcommand{\familydefault}{\sfdefault}
+\renewcommand{\ttdefault}{lmtt}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\definecolor{main}{HTML}{8C2D12}
+\definecolor{tint}{HTML}{FBEDE6}
+\definecolor{grey}{HTML}{666666}
+\definecolor{warn}{HTML}{B91C1C}
+\definecolor{warnbg}{HTML}{FDECEC}
+\definecolor{bus}{HTML}{555555}
+\definecolor{drv}{HTML}{1F5FAD}
+\definecolor{act}{HTML}{B35C00}
+\definecolor{drive}{HTML}{1E7A46}
+\definecolor{ker}{HTML}{8A8A8A}
+\titleformat{\section}{\Large\bfseries\color{main}}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{6pt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Rover CAN Architecture}
+\fancyhead[R]{\small 2 December 2026}
+\fancyfoot[R]{\small\thepage}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\tikzset{
+  every node/.style={font=\small},
+  b/.style={draw=main,line width=0.9pt,rounded corners=3pt,fill=tint,align=center,inner sep=6pt,minimum height=12mm},
+  w/.style={b,fill=white},
+  g/.style={b,draw=grey,fill=white},
+  r/.style={b,draw=warn,fill=warnbg},
+  a/.style={-{Stealth[length=2.8mm]},line width=1pt},
+  l/.style={font=\footnotesize,align=center,inner sep=2pt},
+  n/.style={circle,fill=main,text=white,font=\footnotesize\bfseries,inner sep=1.5pt},
+  ob/.style={draw=#1,line width=1pt,rounded corners=3pt,fill=#1!8,align=center,inner sep=6pt,font=\small},
+  othr/.style={draw=drv,line width=0.8pt,rounded corners=2pt,fill=white,align=center,inner sep=4pt,font=\footnotesize,text width=46mm},
+  oa/.style={-{Stealth[length=2.6mm]},line width=1pt},
+  ol/.style={font=\scriptsize,fill=white,inner sep=1.2pt,align=center},
+}
+\newcommand{\dia}[1]{\begin{center}#1\end{center}}
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+\begin{document}
+\begin{center}
+{\huge\bfseries Rover CAN Architecture}\\[2mm]
+{\color{grey} How the Raspberry Pi 5 talks to the motor and sensor boards}\\[1mm]
+{\small\color{warn}\bfseries Tested on a Pi 5 with a test bus. Not yet run with the real boards.}\\[1mm]
+{\footnotesize\color{grey} Code: branch \texttt{can-rx-measure}, commit \texttt{f5e40ce}}
+\end{center}
+
+\section{System overview}
+\dia{\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+
+\node[ob=bus,text width=36mm,minimum height=28mm] (boards) at (1.8,-1.6) {\textbf{Boards}\\[1mm]\footnotesize 4 wheel boards\\wrist, linear base\\2 arm motors};
+\node[ob=ker,text width=36mm,minimum height=30mm] (chip) at (1.8,-5.6) {\textbf{MCP2515 and Linux}\\[1mm]\footnotesize can0 (can1 free)\\250 kbit now, 500 later\\interrupt thread: core 0,\\priority 50\\4 MB receive buffer};
+
+\node[othr] (wd) at (8.6,-1.0) {\textbf{Silence watchdog}\\no command for 0.2 s:\\safe frame (zero PWM)};
+\node[othr] (tx) at (8.6,-3.4) {\textbf{Send thread}\\core 2, priority 70\\stop first, events in order,\\newest command only};
+\node[othr] (rx) at (8.6,-5.8) {\textbf{Receive thread}\\core 1, priority 80\\read, time stamp,\\route by board, publish};
+\begin{scope}[on background layer]
+  \node[ob=drv,fit=(wd)(tx)(rx),inner sep=7mm,label={[font=\small\bfseries,text=drv]above:rover\_can (C++ driver)}] (drvbox) {};
+\end{scope}
+
+\node[ob=act,text width=46mm] (acn) at (16.4,-4.6) {\textbf{rover\_actuation}\\[0.5mm]\footnotesize decoders in the same process:\\wheel (4 boards), wrist, base, arm\\bytes $\leftrightarrow$ values, counters};
+\begin{scope}[on background layer]
+  \node[draw=bus,dashed,rounded corners=4pt,inner xsep=4mm,inner ysep=11mm,fit=(drvbox)(acn),label={[font=\footnotesize,text=bus]above:one process, no copies between nodes}] (proc) {};
+\end{scope}
+
+\node[ob=drive,text width=46mm] (adapter) at (16.4,-9.6) {\textbf{rover\_mobility\_can}\\[0.5mm]\footnotesize drive adapter (Python)\\effort $\to$ PWM, counts $\to$ angle and speed};
+\node[ob=drive,text width=46mm] (stack) at (16.4,-12.8) {\textbf{Drive stack and EKF}\\[0.5mm]\footnotesize controllers, state estimation};
+
+\draw[oa,drv] (wd.south) -- node[ol,right=0.5mm]{safe frames} (tx.north);
+\draw[oa,bus,<->] ([xshift=-9mm]boards.south) -- node[ol,left=0.5mm]{CAN wires} ([xshift=-9mm]chip.north);
+\draw[oa,drv] (chip.east) -- node[ol,above=0.5mm]{frames} (rx.west);
+\draw[oa,drv] (tx.west) -| node[ol,pos=0.2,above=0.5mm]{frames} ([xshift=9mm]chip.north);
+\draw[oa] (rx.east) -- node[ol,above=0.5mm]{can/\textless board\textgreater/rx} (rx.east -| acn.west);
+\draw[oa] (acn.west |- tx.east) -- node[ol,above=0.5mm]{can/\textless board\textgreater/tx} (tx.east);
+\draw[oa] ([xshift=-12mm]acn.south) -- node[ol,left=0.5mm]{readings} ([xshift=-12mm]adapter.north);
+\draw[oa] ([xshift=12mm]adapter.north) -- node[ol,right=0.5mm]{commands} ([xshift=12mm]acn.south);
+\draw[oa] ([xshift=-12mm]adapter.south) -- node[ol,left=0.5mm]{feedback} ([xshift=-12mm]stack.north);
+\draw[oa] ([xshift=12mm]stack.north) -- node[ol,right=0.5mm]{effort} ([xshift=12mm]adapter.south);
+\end{tikzpicture}}}
+One process holds the driver and the decoders. The driver is the only part that opens the bus.
+
+\section{Threads, priority, cores}
+\dia{\begin{tikzpicture}
+\node[g,text width=36mm,minimum height=11mm] (c0) at (0,2.7) {\textbf{Core 0}\\kernel CAN interrupts};
+\node[b,text width=36mm,minimum height=11mm] (c1) at (0,0.9) {\textbf{Core 1}\\receive thread};
+\node[b,text width=36mm,minimum height=11mm] (c2) at (0,-0.9) {\textbf{Core 2}\\send thread};
+\node[g,text width=36mm,minimum height=11mm] (c3) at (0,-2.7) {\textbf{Core 3}\\the rest of the rover};
+\node[l,anchor=west,text width=100mm,align=left] at (4.2,2.7) {kernel interrupt thread, priority 50\\(seen on the Pi)};
+\node[l,anchor=west,text width=100mm,align=left] at (4.2,0.9) {\texttt{rx\_priority} 80, \texttt{rx\_cpus: [1]}};
+\node[l,anchor=west,text width=100mm,align=left] at (4.2,-0.9) {\texttt{tx\_priority} 70, \texttt{tx\_cpus: [2]}};
+\node[l,anchor=west,text width=100mm,align=left] at (4.2,-2.7) {decoders' neighbours: drive stack, EKF, SLAM};
+\end{tikzpicture}}
+Priority is real-time (SCHED\_FIFO). Pinning is optional: an empty list means not pinned.
+Without the real-time limit the driver warns and runs at normal priority.
+In the file, \texttt{rx\_cpus} and \texttt{tx\_cpus} are commented out until set.
+Diagnostics show where each thread really runs.
+
+\section{Topics and counters}
+\dia{\begin{tikzpicture}
+\node[g,text width=28mm,minimum height=24mm] (d) at (0,0) {\textbf{Driver}};
+\node[w,text width=40mm] (t1) at (6.5,0.9) {\texttt{can/<board>/rx}\\one per board};
+\node[w,text width=40mm] (t2) at (6.5,-0.9) {\texttt{can/<board>/tx}\\one per board};
+\node[b,text width=44mm,minimum height=24mm] (dec) at (13.6,0) {\textbf{Decoder nodes}\\wheel, wrist, base,\\odrive};
+\draw[a] ([yshift=9mm]d.east) -- (t1.west);
+\draw[a] (t2.west) -- ([yshift=-9mm]d.east);
+\draw[a] (t1.east) -- ([yshift=7mm]dec.west);
+\draw[a] ([yshift=-7mm]dec.west) -- (t2.east);
+\end{tikzpicture}}
+\textbf{Driver counters} (diagnostics): frames lost by the chip (\texttt{adapter\_lost}), dropped by the kernel,
+failed sends, refused frames, silent boards, and with timing on: publish time, gap between reads, backlog.\\
+\textbf{Decoder counters}, per board: \texttt{decoded}, \texttt{ignored} (short or unreadable), \texttt{refused} (command not sent).
+
+\section{Setting up the Pi}
+\dia{\begin{tikzpicture}[s/.style={w,text width=34mm,minimum height=24mm}]
+\node[s] (s1) at (0,0) {\textbf{1. Chips}\\two MCP2515 as \texttt{can0}, \texttt{can1}};
+\node[s] (s2) at (4.6,0) {\textbf{2. Bit rate}\\250 kbit now,\\500 later};
+\node[s] (s3) at (9.2,0) {\textbf{3. Real time}\\limit of 90 for the user};
+\node[s] (s4) at (13.8,0) {\textbf{4. Speed}\\governor\\\texttt{performance}};
+\foreach \i/\j in {s1/s2,s2/s3,s3/s4}{\draw[a] (\i) -- (\j);}
+\end{tikzpicture}}
+Overlay lines in the boot configuration, one per chip, with the crystal frequency and interrupt pin read off the board.
+Bring each interface up with \texttt{setup\_can.sh}. It reads the bit rate (\texttt{bitrate} in the YAML, set it to 250000 for now).
+The real-time limit is one line in \texttt{limits.d}, needs sudo. The test Pi used a limit of 90.
+The second bus (\texttt{can1}) is wired for tests only. The driver does not use it yet.
+
+\section{Results on the Pi 5}
+\dia{\begin{tikzpicture}[x=1mm,y=1mm]
+\node[anchor=west,font=\bfseries] at (0,0) {Worst gap between two reads (less is better)};
+\fill[grey!55] (0,-8) rectangle (90,-3.5);
+\node[anchor=west] at (92,-5.75) {3.8 ms, no priority};
+\fill[main] (0,-14.5) rectangle (6,-10);
+\node[anchor=west,font=\small\bfseries] at (8,-12.25) {0.25 ms, priority, pinning, performance governor};
+\end{tikzpicture}}
+\textbf{Real MCP2515} (can1 sends to can0, 250 kbit, 5000 frames per run): nothing lost in the chip,
+the kernel or the driver up to \textbf{1357 frames/s}.
+The sender limits it, so the chip's two buffers were not pushed hard.\\
+\textbf{Virtual bus on the Pi}: \textbf{12800 frames/s}, nothing lost, worst gap 0.23 ms.
+A full 500 kbit bus is about 3800 frames/s (estimate). The results are one test each.
+
+\section{Against the old Python code}
+\textbf{Caveats first.} Real MCP2515 on a test bus at 250 kbit, with fake boards, not the real ones.
+The old chain includes decoding, the new figures are the driver alone (decoders were not in this run), so it is not
+like for like. Delays were measured with a Python probe on the Pi, so they include the probe. One 10 s run each.
+\dia{\begin{tikzpicture}[x=1mm,y=1mm]
+\node[anchor=west,font=\small\bfseries] at (0,0) {Latest build against old code with its one-line fix};
+\foreach \y/\t/\v/\wd in {-9/{Command delay}/{5 to 14 times faster}/55,
+  -19/{Bus to ROS delay}/{4 to 44 times faster}/90,
+  -29/{Processor use}/{14 to 28 times less}/70}{
+  \node[anchor=west] at (0,\y) {\t};
+  \fill[main] (42,\y-2) rectangle (42+\wd*0.8,\y+2);
+  \node[anchor=west,font=\small\bfseries] at (44+\wd*0.8,\y) {\v};}
+\end{tikzpicture}}
+The ranges cover 20, 50 and 80 readings/s per wheel. At 80, only 24 percent of readings came out of the old
+chain decoded with the fix, and 14 percent without it. The new driver counted every frame sent, with no kernel
+drops and no failed sends.
+
+\section{Why there are no receive workers}
+\dia{\begin{tikzpicture}
+\node[g,text width=42mm] (k) at (0,0) {\textbf{Kernel interrupt threads}\\empty the chip};
+\node[b,text width=42mm] (s) at (7,0) {\textbf{4 MB socket buffer}\\holds frames};
+\node[b,text width=42mm] (t) at (14,0) {\textbf{Receive thread}\\12800 frames/s};
+\draw[a] (k) -- (s); \draw[a] (s) -- (t);
+\end{tikzpicture}}
+The chip holds two frames, so we first feared a late read of ours would lose frames. It does not:
+the kernel's interrupt threads empty the chip, not our thread. A late read only adds delay.
+One receive thread took 3.4 times a full bus. So publish workers are \textbf{not built}.
+We reopen it if real boards and decoders ever reach half of that, or if decoder outputs drop frames.
+
+\newpage
+\section{When something fails}
+\dia{\begin{tikzpicture}[e/.style={g,text width=48mm,minimum height=10mm},o/.style={b,text width=90mm,minimum height=10mm}]
+\foreach \i/\e/\o/\s in {
+ 0/{Commands stop for 0.2 s}/{Driver sends the \textbf{safe frame}, and repeats it}/b,
+ 1/{Normal exit, Ctrl-C}/{Safe frames sent, then the bus closes}/b,
+ 2/{Bus interface lost}/{Reconnects; safe frames go before new commands}/b,
+ 3/{Bus-off (too many errors)}/{Kernel restarts the CAN chip after 100 ms}/b,
+ 4/{Bad data from one wheel}/{That wheel is switched off and reported}/b,
+ 5/{Program crashes or is killed}/{Nothing is sent. Restarted after 2 s, then safe frames}/r,
+ 6/{Pi loses power}/{Nothing is sent. Only the boards can stop the motors}/r}{
+  \node[e] (e\i) at (0,{-1.4*\i}) {\e};
+  \node[o,\s] (o\i) at (9,{-1.4*\i}) {\o};
+  \draw[a] (e\i) -- (o\i);}
+\end{tikzpicture}}
+Safe frame: zero for wheels, wrist and base; zero velocity for the arm in velocity control;
+\textbf{none} for the arm in position control (the last target stays and the motors stay on).
+
+\section{Open items}
+\dia{\begin{tikzpicture}[s/.style={text width=160mm,align=left,inner sep=7pt}]
+\node[r,s] (a) {$\bullet$ Nothing has run with the real wheel boards.\\
+$\bullet$ Real captured frames are 2 bytes, ids 0x20 to 0x25, with a 12 bit angle. Our config assumes 8 byte frames.\\
+$\bullet$ Full PWM, 255 or 127, is unconfirmed (config says 255).\\
+$\bullet$ Unknown whether the boards stop their motors on silence.\\
+$\bullet$ Arm: no joint limits, and it is not set to idle on silence.\\
+$\bullet$ Second bus (\texttt{can1}) not driven yet.};
+\end{tikzpicture}}
+\end{document}
