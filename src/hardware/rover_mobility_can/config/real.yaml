@@ -2,13 +2,13 @@
 #   /**:
 #     ros__parameters:
 #       max_speed: 0.5        # m/s, never above rover_limits.yaml
-# The real rover, through the electronics CAN nodes. See docs/INTERFACE.md.
+# The real rover, through rover_can and rover_actuation. See docs/INTERFACE.md.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
 wheel_controller:
   ros__parameters:
     auto_arm: false            # arm by hand: ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
-    # [ELEC] encoder data is republished every 50 ms, so 0.2 s is four missed periods
+    # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
     feedback_timeout: 0.2
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
@@ -19,8 +19,12 @@ wheel_controller:
 can_adapter:
   ros__parameters:
     update_rate: 100.0         # [ELEC] commands at 100 Hz
-    backend: elec              # elec, or dryrun (no can_interfaces needed, commands only logged)
+    backend: elec              # elec, or dryrun (commands only logged, no feedback)
     publish_on_new_data: false
+    feedback_on_complete: true # publish as soon as every wheel has new motor and sensor data
+    feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
+    max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
+    sensor_depth: 1000         # history of the encoder_data subscriptions
     startup_guard: true        # ignore a wheel until it sends a message that is not all zero
     estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
     effort_timeout: 0.25
@@ -33,7 +37,6 @@ can_adapter:
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
 
     feedback_topic: encoder_data_{W}       # [ELEC] {W} = FL.., {w} = fl..
-    feedback_type: MobilityData{W}         # [ELEC]
     sensor_check_topic: sensor_check_{w}   # [ELEC] [mag_ok, imu_ok]
     limit_switch_topic: ls_{w}             # [ELEC] [switch, reserved]
 
@@ -46,6 +49,7 @@ can_adapter:
       use_imu: true
       t_motor: 0.15                        # [ELEC] filter settings
       q_diag: [0.001, 0.01]
+      q_period: 0.01                       # s that q_diag is the noise of
       r_diag: [0.05, 0.02, 0.01]
     drive:
       ticks_per_rev: 1024.0                # [OPEN Q3] counts per wheel turn
@@ -71,7 +75,7 @@ can_adapter:
       bl_drive: {sign: 1.0}
       br_drive: {sign: 1.0}
 
-# Bench stand in for the wheel boards and the CAN node (fake_wheels:=true)
+# Bench stand in for the wheel boards and the CAN side (fake_wheels:=true)
 elec_fake_wheels:
   ros__parameters:
     pwm_max: 255

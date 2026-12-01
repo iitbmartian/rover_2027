@@ -1,6 +1,6 @@
-"""The values of the electronics CAN interface, no ROS. The chain is in docs/INTERFACE.md.
+"""The raw values of the wheel boards, no ROS. The chain is in docs/INTERFACE.md.
 
-The CAN bus belongs to the electronics nodes, the drive stack never opens it.
+The CAN bus belongs to rover_can, the drive stack never opens it.
 """
 
 import math
@@ -15,20 +15,11 @@ def duty_to_dir_pwm(duty, pwm_max=255):
     return n > 0, abs(n)
 
 
-def field(msg, base, wheel):
-    """A field of MobilityData<W>, which carries the wheel suffix. The plain name works too."""
-    for name in (f"{base}_{wheel}", base, f"{base.replace('mag', 'magn')}_{wheel}"):
-        value = getattr(msg, name, None)
-        if value is not None:
-            return value
-    return None
-
-
 def frame_has_data(*values):
     """True if any raw field is non zero.
 
-    The CAN node publishes zeros from its start, so all zeros before the first other value means
-    nothing arrived from that wheel yet.
+    A board that is not ready yet sends zeros, so all zeros before the first other value means no
+    reading of that wheel yet.
     """
     return any(v is not None and int(v) != 0 for v in values)
 

@@ -27,6 +27,7 @@
   <exec_depend>rover_drive_io</exec_depend>
   <exec_depend>rover_msgs</exec_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. new_package.py adds them. -->
+  <test_depend>rover_actuation</test_depend>
   <test_depend>rover_bringup</test_depend>
   <test_depend>rover_can</test_depend>
   <test_depend>rover_description</test_depend>

@@ -1,0 +1,125 @@
+"""The CAN driver and the decoders of the boards we command, in one component container."""
+
+from pathlib import Path
+
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument,
+    OpaqueFunction,
+    RegisterEventHandler,
+    TimerAction,
+)
+from launch.event_handlers import OnProcessExit
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import ComposableNodeContainer, Node
+from launch_ros.descriptions import ComposableNode
+from launch_ros.parameter_descriptions import ParameterValue
+
+RESPAWN_DELAY = 2.0  # s
+
+# (package, plugin, executable, node name, parameter file argument). The driver is last, so that the
+# decoders are listening before it reads the first frame.
+NODES = (
+    ("rover_actuation", "rover_actuation::WheelNode", "wheel_node", "wheel", "wheel_params"),
+    ("rover_actuation", "rover_actuation::WristNode", "wrist_node", "wrist", "arm_params"),
+    ("rover_actuation", "rover_actuation::BaseNode", "base_node", "base", "arm_params"),
+    ("rover_actuation", "rover_actuation::OdriveNode", "odrive_node", "odrive", "arm_params"),
+    ("rover_can", "rover_can::CanBusNode", "can_bus", "can_bus", "can_params"),
+)
+
+
+def flag(context, name):
+    value = LaunchConfiguration(name).perform(context).lower()
+    if value not in ("true", "false"):
+        raise RuntimeError(f"{name} must be true or false, got '{value}'")
+    return value == "true"
+
+
+def parameters_of(context, name, argument):
+    parameters = [LaunchConfiguration(argument).perform(context)]
+    channel = LaunchConfiguration("channel").perform(context)
+    if name == "can_bus" and channel:
+        parameters.append({"channel": ParameterValue(channel, value_type=str)})
+    return parameters
+
+
+def container(respawn, restarts):
+    """The component container with every node, and what starts the next one when it dies."""
+
+    def build(context):
+        # A new name after each death: the dead container's services stay listed for a while, and a
+        # load request sent to them is never answered.
+        components = [
+            ComposableNode(
+                package=package,
+                plugin=plugin,
+                name=name,
+                parameters=parameters_of(context, name, argument),
+                extra_arguments=[{"use_intra_process_comms": True}],
+            )
+            for package, plugin, _, name, argument in NODES
+        ]
+        process = ComposableNodeContainer(
+            package="rclcpp_components",
+            executable="component_container",
+            name=f"can_container_{restarts}" if restarts else "can_container",
+            namespace="",
+            composable_node_descriptions=components,
+            output="screen",
+        )
+        if not respawn:
+            return [process]
+
+        def restart(event, context):
+            if context.is_shutdown:
+                return []
+            again = container(respawn, restarts + 1)
+            return [TimerAction(period=RESPAWN_DELAY, actions=[again])]
+
+        return [
+            RegisterEventHandler(OnProcessExit(target_action=process, on_exit=restart)),
+            process,
+        ]
+
+    return OpaqueFunction(function=build)
+
+
+def start(context):
+    respawn = flag(context, "respawn")
+    if flag(context, "composed"):
+        return [container(respawn, 0)]
+    return [
+        Node(
+            package=package,
+            executable=executable,
+            name=name,
+            parameters=parameters_of(context, name, argument),
+            output="screen",
+            respawn=respawn,
+            respawn_delay=RESPAWN_DELAY,
+        )
+        for package, _, executable, name, argument in NODES
+    ]
+
+
+def config(package, name):
+    return str(Path(get_package_share_directory(package)) / "config" / name)
+
+
+def generate_launch_description():
+    arguments = [
+        ("channel", "", "CAN interface, empty: the one in the driver's parameter file"),
+        ("composed", "true", "in one component container, false: a process for each node"),
+        ("respawn", "true", "restart a process when it dies"),
+        ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
+        ("wheel_params", config("rover_actuation", "wheels.yaml"), "wheel boards"),
+        ("arm_params", config("rover_actuation", "arm.yaml"), "wrist, base and ODrive boards"),
+    ]
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(name, default_value=value, description=text)
+            for name, value, text in arguments
+        ]
+        + [OpaqueFunction(function=start)]
+    )

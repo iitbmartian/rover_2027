@@ -1,0 +1,84 @@
+# Wrist, linear base and arm. Frame layouts: offset is the first byte, little endian, value = raw * scale.
+# Node ids, command types and lengths must agree with rover_can/config/can_bus.yaml, or the driver
+# refuses the frame. The safe frames sent on silence and exit are set there too.
+wrist:
+  ros__parameters:
+    node_id: 5
+    command:
+      type: 0
+      length: 8
+      vel_l: {offset: 0, type: float32, scale: 1.0}   # firmware units
+      vel_r: {offset: 4, type: float32, scale: 1.0}
+    feedback:
+      type: 1
+      quad_1: {offset: 0, type: uint8, scale: 1.0}    # wrist_encoders holds 0..255
+      quad_2: {offset: 1, type: uint8, scale: 1.0}
+      acs_1: {offset: 2, type: uint8, scale: 1.0}
+      acs_2: {offset: 3, type: uint8, scale: 1.0}
+      up: {offset: 4, type: uint8, scale: 1.0}
+      up_bits: [3, 2, 1, 0]       # bit of up for each of the four up_check flags
+    command_depth: 10             # history of wrist_commands
+    rx_depth: 1000                # history of can/rx/wrist
+    tx_depth: 100                 # history of can/tx
+    state_depth: 100              # history of wrist_encoders
+
+base:
+  ros__parameters:
+    node_id: 8
+    command:
+      type: 0
+      length: 4
+      velocity: {offset: 0, type: float32, scale: 1.0}   # firmware units
+    feedback:
+      type: 1
+      position: {offset: 0, type: float32, scale: 1.0}
+    command_depth: 10
+    rx_depth: 1000
+    tx_depth: 100
+    state_depth: 100
+
+odrive:
+  ros__parameters:
+    # Where the lists have two entries they are [shoulder, elbow].
+    active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
+    node_ids: [6, 7]
+    devices: [shoulder, elbow]    # read from can/rx/<device>
+    gear_ratios: [100.0, 50.0]    # motor turns per joint turn
+    zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
+    directions: [1.0, 1.0]        # 1 or -1, NOT VERIFIED
+    heartbeat_timeout: 0.5        # s, an older heartbeat does not make an axis ready (sent every 0.1 s)
+    start_retry_period: 0.5       # s between start sequences until the heartbeat confirms
+
+    heartbeat:
+      type: 1
+      axis_error: {offset: 0, type: uint32, scale: 1.0}
+      axis_state: {offset: 4, type: uint8, scale: 1.0}
+      procedure_result: {offset: 5, type: uint8, scale: 1.0}
+    axis_state:
+      type: 7
+      length: 4
+      state: {offset: 0, type: uint32, scale: 1.0}
+    controller_mode:
+      type: 11
+      length: 8
+      control_mode: {offset: 0, type: uint32, scale: 1.0}
+      input_mode: {offset: 4, type: uint32, scale: 1.0}
+    input_pos:                    # torque feed forward bytes stay zero
+      type: 12
+      length: 8
+      position: {offset: 0, type: float32, scale: 1.0}      # motor turns
+      velocity_ff: {offset: 4, type: int16, scale: 0.001}   # motor turns/s, limited to the field
+    input_vel:                    # torque feed forward bytes stay zero
+      type: 13
+      length: 8
+      velocity: {offset: 0, type: float32, scale: 1.0}      # motor turns/s
+
+    closed_loop_state: 8          # requested at start, and what ready means
+    success_result: 0             # procedure result of a ready axis
+    position_mode: 3
+    velocity_mode: 2
+    passthrough_input: 1
+
+    command_depth: 10             # history of arm_position_commands
+    rx_depth: 1000                # history of can/rx/shoulder and elbow
+    tx_depth: 100

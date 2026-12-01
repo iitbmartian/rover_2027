@@ -1,14 +1,12 @@
-"""Command encoding and raw values of the electronics interface, hand checked."""
+"""Command encoding and raw values of the wheel boards, hand checked."""
 
 import math
-from types import SimpleNamespace
 
 import pytest
 from rover_drive_io.motor import shape_duty
 from rover_mobility_can.protocol import (
     counts_to_rad,
     duty_to_dir_pwm,
-    field,
     frame_has_data,
 )
 
@@ -42,13 +40,6 @@ def test_counts_to_rad_wraps_and_offsets():
     assert counts_to_rad(64, 256) == pytest.approx(math.pi / 2)
     assert counts_to_rad(192, 256) == pytest.approx(-math.pi / 2)
     assert counts_to_rad(10, 256, offset_counts=10) == pytest.approx(0.0)
-
-
-def test_field_reads_suffixed_and_plain_names():
-    msg = SimpleNamespace(explicit_mag_fl=5, drive_quad=7)
-    assert field(msg, "explicit_mag", "fl") == 5
-    assert field(msg, "drive_quad", "fl") == 7
-    assert field(msg, "explicit_imu", "fl") is None
 
 
 def test_all_zero_data_does_not_count():

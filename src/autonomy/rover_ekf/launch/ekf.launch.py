@@ -22,6 +22,7 @@ ARGUMENTS = (
     ("noisy_wheels", "false", "inject the filter test noise into the wheel readings"),
     ("use_gps", "false", "also fuse GPS position through navsat_transform_node"),
     ("gps_topic", "/gps/fix", "sensor_msgs/NavSatFix topic, used with use_gps"),
+    ("high_rate", "false", "use every wheel sample, for feedback faster than 100 Hz"),
     ("use_sim_time", "false", "take time from /clock, true in a simulator"),
 )
 
@@ -47,9 +48,15 @@ def nodes(context):
             executable=executable,
             name=name,
             output="screen",
-            parameters=[config("wheel_odometry.yaml"), *files, *([sim_time] if uses_clock else [])],
+            parameters=[
+                config("wheel_odometry.yaml"),
+                *files,
+                *fast,
+                *([sim_time] if uses_clock else []),
+            ],
         )
 
+    fast = [config("high_rate.yaml")] if on("high_rate") else []
     wheel_files = [config("steer_wheels.yaml")]
     if on("noisy_wheels"):
         wheel_files.append(config("steer_wheels_noisy.yaml"))
@@ -60,7 +67,7 @@ def nodes(context):
     if on("use_gps"):
         filter_params.append(config("ekf_rover_gazebo_gps.yaml"))
     publish_tf = ParameterValue(LaunchConfiguration("publish_tf"), value_type=bool)
-    filter_params += [sim_time, {"publish_tf": publish_tf}]
+    filter_params += [*fast, sim_time, {"publish_tf": publish_tf}]
 
     return [
         Node(

@@ -49,11 +49,10 @@ ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
 | `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
 | `respawn` | `true` | restart a process that died |
 
-A component that decodes frames is added to the list in `can.launch.py`, with `use_intra_process_comms`, so it is
-loaded again after a respawn. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
+The decoders of `rover_actuation` run in the same process through its `can_hardware.launch.py`, which is the
+launch file to use on the rover. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
 
-**Do not run it next to the electronics `can_controller` and `mobility_can` nodes** (the chain in
-`rover_mobility_can/docs/INTERFACE.md`): it would send zero PWM between their commands.
+**Do not run it next to the electronics `can_controller` and `mobility_can` nodes**: it would send zero PWM between their commands.
 
 `can_bus` is a lifecycle node. With `autostart` it configures and activates itself. A bad parameter, also one of
 the wrong type (`1` where `1.0` is meant), is logged by name and the node stays unconfigured. A missing or down interface is not an error: the node is active, reports

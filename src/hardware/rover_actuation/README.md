@@ -1,5 +1,76 @@
 # rover_actuation
 
-Actuator drivers on the rover: motors, servos and other outputs, below the controllers in `controls`.
+The CAN boards we command: frame bytes to values and back. `rover_can` owns the bus, this package reads
+`can/rx/<device>` and writes `can/tx`. One component per kind of board, standalone executables of the same
+code. **Nothing here has been run on the hardware.**
 
-Not implemented yet.
+| Node | Boards | In | Out |
+|---|---|---|---|
+| `wheel` | the four wheel boards | `drive_command`, `can/rx/{fr,fl,br,bl}` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
+| `wrist` | wrist | `wrist_commands`, `can/rx/wrist` | `wrist_encoders` |
+| `base` | linear base | `base_commands`, `can/rx/base` | `base_position` |
+| `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/rx/{shoulder,elbow}` | |
+
+Types and QoS are in `contract.yaml`.
+
+## Run
+
+```bash
+./rover build rover_actuation
+ros2 launch rover_actuation can_hardware.launch.py                    # driver and every node above
+ros2 launch rover_actuation can_hardware.launch.py channel:=vcan0 composed:=false
+```
+
+The CAN interface has to be up first, see `rover_can`. Do not start `rover_can`'s own launch file as well,
+and do not run it next to the electronics `can_controller` and `mobility_can` nodes.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `channel` | from the driver's file | CAN interface |
+| `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
+| `respawn` | `true` | restart a process that died, a new container gets every component again |
+| `can_params` | `rover_can/config/can_bus.yaml` | driver |
+| `wheel_params` | `config/wheels.yaml` | wheel boards |
+| `arm_params` | `config/arm.yaml` | wrist, base, ODrives |
+
+A restarted driver sends zero to the motors and waits for a new command.
+
+## Wheel boards
+
+- Every motor, sensor and limit frame is published when it arrives, stamped (`encoder_data`) with the time
+  the kernel got it. Nothing is repeated, so a silent board gives silent topics. `has_motor` and
+  `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
+- `sensor_check_<w>` is `[mag_ok, imu_ok]`, `ls_<w>` is `[limit switch, reserved]`, each 0 or 1.
+- `drive_command` becomes `drive_pwm` and `steer_pwm` for each board, in the order FR, FL, BR, BL. A command
+  whose arrays are not four long, or with a pwm outside 0..`pwm_max`, sends nothing; the driver then stops
+  the motors after its `command_timeout`.
+- Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
+  `diagnostics` has one status `wheel: <w>` per board: WARN when silent, replying wrongly, sending short
+  frames or when commands are refused.
+
+## Changing a frame layout
+
+Edit `config/wheels.yaml` or `config/arm.yaml` and restart. Each field has `offset` (first byte), `type` and
+`scale` (value = raw * scale), each message `type` and, for wheels and for sent frames, `length`. Node ids,
+and types and lengths of **sent** frames, are also checked by the driver: change
+`rover_can/config/can_bus.yaml` too. A bad value stops the node with the parameter's name.
+
+## Parameters
+
+All are in `config/wheels.yaml` and `config/arm.yaml` with their meaning. Read at start only.
+
+## Test
+
+```bash
+./rover test -- --packages-select rover_tests --ctest-args -R rover_actuation
+```
+
+Tests that need a bus use `vcan0` and are skipped without it.
+
+## Not tested on hardware
+
+- every frame layout, scale and id against the board firmware, full PWM (255 or 127) and the meaning of
+  `direction`
+- whether the boards stop on their own when frames stop, and whether the wheel firmware answers the heartbeat
+- the ODrive start sequence, gear ratios, zero offsets and directions
+- zero loss on the real adapter: on `vcan0` nothing can be lost inside the CAN chip

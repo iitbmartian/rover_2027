@@ -29,6 +29,7 @@ ros2 launch rover_ekf ekf.launch.py use_sim_time:=true   # in another
 | `gps_topic` | `/gps/fix` | `NavSatFix` input |
 | `publish_tf` | `true` | filter publishes `odom` to `base_footprint` |
 | `noisy_wheels` | `false` | 0.5 m/s of noise on each wheel |
+| `high_rate` | `false` | use every wheel sample, for feedback faster than 100 Hz (`config/high_rate.yaml`) |
 | `use_sim_time` | `false` | take time from `/clock`, pass `true` in a simulator |
 
 ## Interfaces

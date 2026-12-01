@@ -1,35 +1,35 @@
 """The real rover: raw wheel counts to feedback, efforts to drive_command.
 
-The electronics CAN nodes own the bus (docs/INTERFACE.md). Their own drive node must not run at the
-same time, because it also publishes drive_command.
+rover_can and rover_actuation own the bus (docs/INTERFACE.md). Every encoder_data sample is used, at
+the time in its header. A set is complete when every wheel sent new data, and is then published at
+once. The timer sends the commands, and publishes the feedback when no set completes.
 
 Steering zero, with the wheels straight:
     ros2 param set /can_adapter zero_steer all        (or fl, fr, bl, br)
 The new offsets are logged, copy them into config/real.yaml.
 
-backend: elec needs can_interfaces. dryrun only logs the commands and has no feedback, so the
-controller stays in feedback_stale.
+backend: dryrun only logs the commands and has no feedback, so the controller stays in
+feedback_stale.
 """
 
 import math
 
 from rcl_interfaces.msg import SetParametersResult
+from rclpy.clock import ClockType
+from rclpy.qos import QoSProfile
+from rclpy.time import Time
 from rover_drive_io.adapter import AdapterNode
+from rover_drive_io.ages import fresh
 from rover_drive_io.estop import subscribe_estop
 from rover_drive_io.params import param
 from rover_drive_io.topics import JOINTS, WHEELS
-from rover_msgs.msg import WheelFeedback
+from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Int8MultiArray
 
 from rover_mobility_can.estimators import SteerEstimator, TickVelocity
-from rover_mobility_can.protocol import (
-    counts_to_rad,
-    duty_to_dir_pwm,
-    field,
-    frame_has_data,
-)
+from rover_mobility_can.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
 
 DEFAULTS = {
     "pwm_max": 255,
@@ -37,25 +37,32 @@ DEFAULTS = {
     "steer.quad_counts_per_rev": 256.0,
     "steer.imu_scale": 2.0 * math.pi / 256.0,
     "steer.t_motor": 0.15,
+    "steer.q_period": 0.01,
     "drive.ticks_per_rev": 1024.0,
     "drive.counter_bits": 16,
     "drive.velocity_window": 0.1,
+    "feedback_max_wait": 0.06,
+    "max_stamp_offset": 0.5,
+    "sensor_depth": 1000,
 }
 POSITIVE = (
     "pwm_max",
     "steer.mag_counts_per_rev",
     "steer.quad_counts_per_rev",
     "steer.t_motor",
+    "steer.q_period",
     "drive.ticks_per_rev",
     "drive.counter_bits",
     "drive.velocity_window",
+    "feedback_max_wait",
+    "max_stamp_offset",
+    "sensor_depth",
 )
 TOPICS = {
     "command_topic": "drive_command",
     "sensor_check_topic": "sensor_check_{w}",
     "limit_switch_topic": "ls_{w}",
     "feedback_topic": "encoder_data_{W}",
-    "feedback_type": "MobilityData{W}",
 }
 
 
@@ -92,24 +99,38 @@ class CanAdapterNode(AdapterNode):
             "t_motor": float(value("steer.t_motor")),
             "q_diag": list(p("steer.q_diag", [0.001, 0.01])),
             "r_diag": list(p("steer.r_diag", [0.05, 0.02, 0.01])),
+            "q_period": float(value("steer.q_period")),
         }
         self.ticks_per_rev = float(value("drive.ticks_per_rev"))
         bits = int(value("drive.counter_bits"))
         window = float(value("drive.velocity_window"))
+        self.on_complete = bool(value("feedback_on_complete"))
+        self.max_wait = float(value("feedback_max_wait"))
+        self.max_stamp_offset = float(value("max_stamp_offset"))
+        self.sensor_depth = int(value("sensor_depth"))
         self.mag_off = {w: float(p(f"wheels.{w}.mag_offset", 0.0)) for w in WHEELS}
         self.quad_off = {w: float(p(f"wheels.{w}.quad_offset", 0.0)) for w in WHEELS}
         self._check_values()
 
         self.est = {w: SteerEstimator(**ekf) for w in WHEELS}
         self.vel_est = {w: TickVelocity(bits, window, self.source_timeout) for w in WHEELS}
-        self.z = dict.fromkeys(WHEELS)  # newest (absolute, quadrature, rate), rad and rad/s
-        self.raw = dict.fromkeys(WHEELS)  # newest raw (absolute, quadrature) counts
+        # the parts (motor, sensor) a steering angle needs, and those a complete set needs
+        needed = {"motor": self.use[1], "sensor": self.use[0] or self.use[2]}
+        self.steer_parts = tuple(part for part, used in needed.items() if used)
+        self.set_parts = {"motor", *self.steer_parts}  # the motor part also carries the drive
+        self.part_ns = {w: {} for w in WHEELS}  # stamp of the newest sample of each part
+        self.new_parts = set()  # (wheel, part) since the last complete set
+        self.last_set = None  # when it was published
+        self.est_time = dict.fromkeys(WHEELS)  # s, the time of the filter state
+        self.raw_mag = dict.fromkeys(WHEELS)  # newest raw counts, for the steering zero
+        self.raw_quad = dict.fromkeys(WHEELS)
         self.health = {w: [1, 1] for w in WHEELS}  # [mag_ok, imu_ok]
         self.limit = dict.fromkeys(WHEELS, 0)
         self.pending_zero = set()
         self.startup_guard = bool(p("startup_guard", True))
         self.seen = set()  # wheels that sent a non zero message
         self.zero_frames = dict.fromkeys(WHEELS, 0)
+        self.late = 0  # samples dropped for their time stamp
         self.last_step = None
         self.estop = False
         self.estop_brake = bool(p("estop_brake", True))
@@ -129,12 +150,13 @@ class CanAdapterNode(AdapterNode):
     def _declare_checked(self, p):
         for name, default in DEFAULTS.items():
             p(name, default)
+        p("feedback_on_complete", True)
         guard_parameters(
             self,
             list(DEFAULTS),
             signed=("steer.imu_scale",),
             positive=POSITIVE,
-            fixed=tuple(DEFAULTS) + ("backend", "command_order"),
+            fixed=tuple(DEFAULTS) + ("backend", "command_order", "feedback_on_complete"),
         )
 
     def _value(self, name):
@@ -154,23 +176,17 @@ class CanAdapterNode(AdapterNode):
 
     # -- wiring ------------------------------------------------------------------
     def _connect_elec(self, topics):
-        try:
-            import can_interfaces.msg as cim
-        except ImportError as e:
-            raise RuntimeError(
-                "can_interfaces not found. Build it from the electronics packages and source that "
-                "workspace, or set can_adapter backend:=dryrun"
-            ) from e
-        self.drive_command = cim.DriveCommand
-        self.cmd_pub = self.create_publisher(self.drive_command, topics["command_topic"], 10)
+        self.drive_command = DriveCommand
+        self.cmd_pub = self.create_publisher(DriveCommand, topics["command_topic"], 10)
+        # reliable and deep, so a burst that waits for this process is not thinned
+        samples = QoSProfile(depth=self.sensor_depth)
         subscribed = []
         for wheel in WHEELS:
             names = {"W": wheel.upper(), "w": wheel}
-            kind = getattr(cim, topics["feedback_type"].format(**names), None)
-            if kind is None:
-                raise RuntimeError(f"can_interfaces has no message for wheel {wheel}")
             topic = topics["feedback_topic"].format(**names)
-            self.create_subscription(kind, topic, lambda m, w=wheel: self.on_encoder(w, m), 10)
+            self.create_subscription(
+                WheelEncoders, topic, lambda m, w=wheel: self.on_encoder(w, m), samples
+            )
             subscribed.append(topic)
             for key, callback in (
                 ("sensor_check_topic", self.on_health),
@@ -189,36 +205,89 @@ class CanAdapterNode(AdapterNode):
 
     # -- feedback ----------------------------------------------------------------
     def on_encoder(self, wheel, msg):
-        now = self.get_clock().now()
-        mag = field(msg, "explicit_mag", wheel)
-        quad = field(msg, "explicit_quad", wheel)
-        imu = field(msg, "explicit_imu", wheel)
-        drive = field(msg, "drive_quad", wheel)
-        if self.startup_guard and wheel not in self.seen:
-            if not frame_has_data(mag, quad, imu, drive):
-                self.zero_frames[wheel] += 1  # reported from step()
-                return
-            self.seen.add(wheel)
-            self.get_logger().info(
-                f"{wheel}: first non zero data after {self.zero_frames[wheel]} all zero messages"
+        """One CAN frame of one wheel: the motor part, the sensor part, or both."""
+        if not (msg.has_motor or msg.has_sensor):
+            return
+        now = self.get_clock().now().nanoseconds
+        stamp = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec
+        if abs(now - stamp) * 1e-9 > self.max_stamp_offset:
+            # too old to act on, or from another clock: dropped, so a lasting fault stops the rover
+            self.late += 1
+            self.get_logger().warn(
+                f"{wheel}: sample stamped {(now - stamp) * 1e-9:.2f} s from the node clock dropped "
+                f"({self.late} so far)",
+                throttle_duration_sec=5.0,
             )
-        got = []
-        if mag is not None and quad is not None:
-            self.raw[wheel] = (float(mag), float(quad))
-            self.z[wheel] = (
-                counts_to_rad(mag, self.mag_cpr, self.mag_off[wheel]),
-                counts_to_rad(quad, self.quad_cpr, self.quad_off[wheel]),
+            return
+        stamp = min(stamp, now)  # a stamp just ahead of the clock would not count as fresh
+        quad, drive = (msg.steer_quad, msg.drive_quad) if msg.has_motor else (None, None)
+        mag, imu = (msg.steer_mag, msg.steer_rate) if msg.has_sensor else (None, None)
+        if not self._started(wheel, (mag, quad, imu, drive)):
+            return
+        if mag is not None:
+            self.raw_mag[wheel] = float(mag)
+        if quad is not None:
+            self.raw_quad[wheel] = float(quad)
+        t = stamp * 1e-9
+        self._filter(
+            wheel,
+            t,
+            (
+                None if mag is None else counts_to_rad(mag, self.mag_cpr, self.mag_off[wheel]),
+                None if quad is None else counts_to_rad(quad, self.quad_cpr, self.quad_off[wheel]),
                 None if imu is None else float(imu) * self.imu_scale,
+            ),
+        )
+        parts = [p for p, has in (("motor", msg.has_motor), ("sensor", msg.has_sensor)) if has]
+        for part in parts:
+            self.part_ns[wheel][part] = stamp
+            if part in self.set_parts:
+                self.new_parts.add((wheel, part))
+        got = []
+        times = [self.part_ns[wheel].get(part) for part in self.steer_parts]
+        if times and None not in times and any(part in self.steer_parts for part in parts):
+            # as old as its oldest part, so the angle is dropped when either part stops
+            self.src_time[f"{wheel}_steer"] = Time(
+                nanoseconds=min(times), clock_type=ClockType.ROS_TIME
             )
-            self.src_time[f"{wheel}_steer"] = now
             got.append(f"{wheel}_steer")
         if drive is not None:
-            self.vel_est[wheel].add(now.nanoseconds * 1e-9, drive)
-            self.src_time[f"{wheel}_drive"] = now
+            self.vel_est[wheel].add(t, drive)
+            self.src_time[f"{wheel}_drive"] = Time(nanoseconds=stamp, clock_type=ClockType.ROS_TIME)
             got.append(f"{wheel}_drive")
         if got:
             self.new_data = True
             self.mark_new(got)
+        if self.on_complete and len(self.new_parts) == len(WHEELS) * len(self.set_parts):
+            self.new_parts.clear()
+            self.last_set = self.get_clock().now()
+            self._publish_state(self.last_set.nanoseconds * 1e-9)
+
+    def _started(self, wheel, values):
+        """The startup guard: false until the wheel sent something that is not all zero."""
+        if not self.startup_guard or wheel in self.seen:
+            return True
+        if not frame_has_data(*values):
+            self.zero_frames[wheel] += 1  # reported from step()
+            return False
+        self.seen.add(wheel)
+        self.get_logger().info(
+            f"{wheel}: first non zero data after {self.zero_frames[wheel]} all zero messages"
+        )
+        return True
+
+    def _filter(self, wheel, t, z):
+        """Advance the steering filter to the time of the sample and use it."""
+        est = self.est[wheel]
+        if self.est_time[wheel] is not None:
+            est.predict(t - self.est_time[wheel])  # nothing for a stamp that went backwards
+        self.est_time[wheel] = t
+        mag_ok, imu_ok = self.health[wheel]
+        trust = (self.use[0] and mag_ok, self.use[1], self.use[2] and imu_ok)
+        # the quadrature angle counts from power on, so a trusted absolute angle starts the filter
+        if not est.initialised and trust[0] and z[0] is None:
+            return
+        est.update(z, trust)
 
     def module_health(self, wheel):
         if self.drive_command is None:
@@ -255,13 +324,12 @@ class CanAdapterNode(AdapterNode):
 
     def _apply_zero(self):
         for wheel in sorted(self.pending_zero):
-            if self.raw[wheel] is None:
+            mag, quad = self.raw_mag[wheel], self.raw_quad[wheel]
+            if mag is None or quad is None:
                 self.get_logger().warn(f"{wheel}: no encoder data yet, zero ignored")
                 continue
-            mag, quad = self.raw[wheel]
             self.mag_off[wheel], self.quad_off[wheel] = mag, quad
             self.est[wheel].reset(0.0)
-            self.z[wheel] = None
             self.get_logger().info(
                 f"{wheel}: steering zeroed. Put in real.yaml: wheels.{wheel}: "
                 f"{{mag_offset: {mag:g}, quad_offset: {quad:g}}}"
@@ -279,16 +347,11 @@ class CanAdapterNode(AdapterNode):
                 throttle_duration_sec=5.0,
             )
 
-    def _estimate(self, wheel, dt, t):
+    def _output(self, wheel, t):
+        """The estimates of one wheel into the feedback state."""
         est = self.est[wheel]
-        est.predict(dt)
-        if self.z[wheel] is not None:
-            mag_ok, imu_ok = self.health[wheel]
-            trust = (self.use[0] and mag_ok, self.use[1], self.use[2] and imu_ok)
-            est.update(self.z[wheel], trust)
-            self.z[wheel] = None
         steer, drive = self.maps[f"{wheel}_steer"], self.maps[f"{wheel}_drive"]
-        if est.initialised:
+        if est.initialised and f"{wheel}_steer" in self.src_time:
             self.pos[steer.joint] = steer.value(est.theta)
             self.vel[steer.joint] = steer.rate(est.theta_dot)
             self.var[steer.joint] = steer.scale**2 * float(est.P[0, 0])
@@ -300,19 +363,24 @@ class CanAdapterNode(AdapterNode):
         if counter.unwrapped is not None:
             self.drive_pos[drive.joint] = drive.rate(counter.unwrapped * per_count)
 
+    def _publish_state(self, t):
+        for wheel in WHEELS:
+            self._output(wheel, t)
+        self.publish_feedback()
+
     def step(self):
-        t = self.get_clock().now().nanoseconds * 1e-9
-        dt = 0.0 if self.last_step is None else t - self.last_step
-        self.last_step = t
-        if dt < 0.0:
+        now = self.get_clock().now()
+        t = now.nanoseconds * 1e-9
+        if self.last_step is not None and t < self.last_step:
             for wheel in WHEELS:  # the clock jumped back: no wheel speed until two new samples
                 self.vel.pop(f"{wheel}_drive", None)
+        self.last_step = t
         if self.pending_zero:
             self._apply_zero()
         self._warn_waiting()
-        for wheel in WHEELS:
-            self._estimate(wheel, dt, t)
-        self.publish_feedback()
+        # while complete sets arrive they are the feedback, one each
+        if not (self.on_complete and fresh(now, self.last_set, self.max_wait)):
+            self._publish_state(t)
         self.send(self.current_effort())
 
     # -- actuation ------------------------------------------------------------------
@@ -339,6 +407,7 @@ class CanAdapterNode(AdapterNode):
             )
             return
         msg = self.drive_command()
+        msg.header.stamp = self.get_clock().now().to_msg()
         msg.drive_direction, msg.drive_pwm = drive_dir, drive_pwm
         msg.explicit_direction, msg.explicit_pwm = steer_dir, steer_pwm
         self.cmd_pub.publish(msg)

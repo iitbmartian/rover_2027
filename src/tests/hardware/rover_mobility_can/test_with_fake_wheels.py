@@ -1,4 +1,4 @@
-"""Adapter and fake wheels over the real message types. Skipped without can_interfaces."""
+"""Adapter and fake wheels together over the real message types."""
 
 import math
 import signal
@@ -9,7 +9,7 @@ from ament_index_python.packages import get_package_prefix, get_package_share_di
 from rclpy.parameter import Parameter
 from rover_mobility_can.can_adapter_node import CanAdapterNode
 from rover_mobility_can.fake_wheels_node import FakeWheelsNode
-from rover_msgs.msg import WheelFeedback
+from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -23,13 +23,7 @@ from rover_test_utils import (
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Int8MultiArray
 
-try:
-    import can_interfaces.msg as cim
-except ImportError:
-    cim = None
-
-# not pytest.importorskip: at module level it makes the launch_testing plugin skip the whole folder
-pytestmark = [pytest.mark.ros, pytest.mark.skipif(cim is None, reason="needs can_interfaces")]
+pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_mobility_can"))
 SCRIPT = str(
@@ -44,10 +38,10 @@ def fast_boot():
 
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    watcher.create_publisher(cim.DriveCommand, "unused", 1)
+    watcher.create_publisher(DriveCommand, "unused", 1)
     for w in ("fl", "fr", "bl", "br"):
         watcher.create_publisher(JointState, f"unused_{w}", 1)
-    # the limit switches come from the electronics node only
+    # the limit switches come from rover_actuation only
     for w in ("fl", "fr", "bl", "br"):
         watcher.create_publisher(Int8MultiArray, f"ls_{w}", 1)
     adapter, fake = CanAdapterNode(), fast_boot()
@@ -60,7 +54,7 @@ def test_the_nodes_match_the_contract(ros):
 def test_an_effort_turns_the_fake_wheels(ros):
     probe, adapter, fake = Probe("controller"), CanAdapterNode(), fast_boot()
     probe.listen("mobility/wheel_feedback", WheelFeedback, 100)
-    probe.listen("drive_command", cim.DriveCommand, 100)
+    probe.listen("drive_command", DriveCommand, 100)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
     u = [0.0] * 4 + [0.5] * 4
     probe.create_timer(0.02, lambda: effort.publish(JointState(name=JOINTS, effort=u)))
@@ -80,6 +74,17 @@ def test_an_effort_turns_the_fake_wheels(ros):
     assert list(command.explicit_pwm) == [0] * 4
 
 
+def test_the_fake_wheels_send_the_two_parts_separately(ros):
+    probe, fake = Probe("adapter_side"), fast_boot()
+    probe.listen("encoder_data_FL", WheelEncoders, 100)
+    with ros.running(probe, fake):
+        wait_for(lambda: any(m.drive_quad for m in probe.messages("encoder_data_FL")), 20, "data")
+        rows = probe.messages("encoder_data_FL")
+    assert all(m.has_motor != m.has_sensor for m in rows)
+    assert {m.has_motor for m in rows} == {True, False}
+    assert all(m.header.stamp.sec > 0 for m in rows)
+
+
 def test_the_fake_wheels_settings_are_declared_and_checked(ros):
     node = FakeWheelsNode()
     try:
@@ -94,8 +99,8 @@ def test_the_fake_wheels_settings_are_declared_and_checked(ros):
 
 
 def test_the_program_sends_zero_commands_on_exit(ros):
-    probe = Probe("electronics_side")
-    probe.listen("drive_command", cim.DriveCommand, 200)
+    probe = Probe("can_side")
+    probe.listen("drive_command", DriveCommand, 200)
     with ros.running(probe), NodeProcess([SCRIPT]) as node:
         wait_for(lambda: probe.count("drive_command") > 5, 40, "commands")
         before = probe.count("drive_command")

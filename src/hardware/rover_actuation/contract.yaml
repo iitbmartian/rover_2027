@@ -1,0 +1,33 @@
+package: rover_actuation
+status: active
+# the can/rx and can/tx topics are the other side of rover_can
+subscribes:
+  - {topic: can/rx/fr, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/fl, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/br, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/bl, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/wrist, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/base, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/shoulder, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/rx/elbow, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: drive_command, type: rover_msgs/msg/DriveCommand, qos: "reliable"}
+  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand}
+  - {topic: base_commands, type: rover_msgs/msg/BaseCommand}
+  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
+publishes:
+  - {topic: can/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
+  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
+  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
+  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
+  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
+  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
+  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
+  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
+  - {topic: wrist_encoders, type: rover_msgs/msg/WristEncoders}
+  - {topic: base_position, type: rover_msgs/msg/BasePosition}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per wheel board"}

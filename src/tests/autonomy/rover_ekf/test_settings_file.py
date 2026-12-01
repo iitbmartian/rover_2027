@@ -54,3 +54,13 @@ def test_the_real_clock_is_the_default(name):
         if isinstance(e, DeclareLaunchArgument) and e.name == "use_sim_time"
     ]
     assert perform_substitutions(LaunchContext(), default) == "false"
+
+
+def test_the_high_rate_file_passes_every_wheel_sample(ros):
+    node = SteerWheelSplitterNode()
+    try:
+        params = yaml_parameters(FILE.with_name("high_rate.yaml"), "steer_wheel_splitter")
+        assert unknown_parameters(node, params) == []
+        assert params == {"min_dt": 0.0}
+    finally:
+        node.destroy_node()
