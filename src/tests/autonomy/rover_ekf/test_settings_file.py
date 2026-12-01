@@ -1,9 +1,13 @@
 """wheel_odometry.yaml repeats the defaults in the code, and every key is declared."""
 
+import importlib.util
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
+from launch import LaunchContext
+from launch.actions import DeclareLaunchArgument
+from launch.utilities import perform_substitutions
 from rover_ekf.covariance_relay_node import CovarianceRelayNode
 from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
@@ -36,3 +40,17 @@ def test_the_file_repeats_the_defaults(ros, kind, name):
             assert (list(got) if isinstance(value, list) else got) == value, key
     finally:
         node.destroy_node()
+
+
+@pytest.mark.parametrize("name", ["ekf.launch.py", "gps_fusion.launch.py"])
+def test_the_real_clock_is_the_default(name):
+    # the real rover has no /clock, simulator users pass use_sim_time:=true
+    spec = importlib.util.spec_from_file_location("launch_file", FILE.parents[1] / "launch" / name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    (default,) = [
+        e.default_value
+        for e in module.generate_launch_description().entities
+        if isinstance(e, DeclareLaunchArgument) and e.name == "use_sim_time"
+    ]
+    assert perform_substitutions(LaunchContext(), default) == "false"

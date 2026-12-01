@@ -27,7 +27,7 @@ STEER_PLANT = PlantParams(0.05, 2.0, 3.0)
 DRIVE_PLANT = PlantParams(0.3, 0.5, 2.0)
 _PLANT_KEYS = ("inertia", "viscous", "coulomb")
 PARAMETERS = {
-    "pwm_max": 127,
+    "pwm_max": 255,
     "mag_counts_per_rev": 256.0,
     "quad_counts_per_rev": 256.0,
     "imu_scale": 2.0 * math.pi / 256.0,

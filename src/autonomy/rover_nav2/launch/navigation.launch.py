@@ -13,45 +13,34 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
 from nav2_common.launch import RewrittenYaml
-from rover_nav2.rover_values import rewrites
+from rover_nav2.rover_values import capped_file, rewrites
 
 
-def generate_launch_description():
+def servers(context):
+    """The Nav2 nodes, once the parameter file and the target's limits are known."""
     pkg_share = get_package_share_directory("rover_nav2")
 
     namespace = LaunchConfiguration("namespace")
-    sim = LaunchConfiguration("sim")
     use_sim_time = LaunchConfiguration("use_sim_time")
     params_file = LaunchConfiguration("params_file")
     autostart = LaunchConfiguration("autostart")
 
-    default_params_file = PathJoinSubstitution(
-        [
-            pkg_share,
-            "config",
-            PythonExpression(
-                [
-                    "'nav2_params_sim.yaml' if '",
-                    sim,
-                    "'.lower() in ('true', '1') else 'nav2_params.yaml'",
-                ]
-            ),
-        ]
-    )
+    override = LaunchConfiguration("limits_override").perform(context)
+    source = capped_file(params_file.perform(context), override)
 
     configured_params = ParameterFile(
         RewrittenYaml(
-            source_file=params_file,
+            source_file=source,
             root_key=namespace,
             param_rewrites={
                 "autostart": autostart,
                 "cmd_vel_out_topic": LaunchConfiguration("cmd_vel_topic"),
-                **rewrites(),
+                **rewrites(override),
             },
             convert_types=True,
         ),
@@ -87,6 +76,65 @@ def generate_launch_description():
         "waypoint_follower",
     ]
 
+    return [
+        # cancels every goal on e-stop
+        Node(
+            package="rover_nav2",
+            executable="goal_cancel",
+            name="goal_cancel",
+            output="screen",
+            parameters=[
+                os.path.join(pkg_share, "config", "goal_cancel.yaml"),
+                {"use_sim_time": use_sim_time},
+            ],
+        ),
+        server("nav2_controller", "controller_server", raw_velocity),
+        server("nav2_smoother", "smoother_server", name="smoother_server"),
+        server("nav2_planner", "planner_server", name="planner_server"),
+        server("nav2_route", "route_server", name="route_server"),
+        server("nav2_behaviors", "behavior_server", raw_velocity, name="behavior_server"),
+        server("nav2_bt_navigator", "bt_navigator", name="bt_navigator"),
+        server("nav2_waypoint_follower", "waypoint_follower", name="waypoint_follower"),
+        server(
+            "nav2_velocity_smoother",
+            "velocity_smoother",
+            raw_velocity,
+            name="velocity_smoother",
+        ),
+        server("nav2_collision_monitor", "collision_monitor", name="collision_monitor"),
+        Node(
+            package="nav2_lifecycle_manager",
+            executable="lifecycle_manager",
+            name="lifecycle_manager_navigation",
+            output="screen",
+            parameters=[
+                {
+                    "use_sim_time": use_sim_time,
+                    "autostart": autostart,
+                    "node_names": lifecycle_nodes,
+                }
+            ],
+        ),
+    ]
+
+
+def generate_launch_description():
+    pkg_share = get_package_share_directory("rover_nav2")
+    sim = LaunchConfiguration("sim")
+    default_params_file = PathJoinSubstitution(
+        [
+            pkg_share,
+            "config",
+            PythonExpression(
+                [
+                    "'nav2_params_sim.yaml' if '",
+                    sim,
+                    "'.lower() in ('true', '1') else 'nav2_params.yaml'",
+                ]
+            ),
+        ]
+    )
+
     return LaunchDescription(
         [
             DeclareLaunchArgument(
@@ -111,6 +159,11 @@ def generate_launch_description():
                 description="Nav2 parameter file. Overrides the sim or real choice",
             ),
             DeclareLaunchArgument(
+                "limits_override",
+                default_value="",
+                description="A target's settings file: its lower limits cap the speeds too",
+            ),
+            DeclareLaunchArgument(
                 "cmd_vel_topic",
                 default_value="cmd_vel",
                 description="Where the collision monitor sends the velocity commands",
@@ -120,43 +173,6 @@ def generate_launch_description():
                 default_value="true",
                 description="Have the lifecycle manager activate the nodes at start",
             ),
-            # cancels every goal on e-stop
-            Node(
-                package="rover_nav2",
-                executable="goal_cancel",
-                name="goal_cancel",
-                output="screen",
-                parameters=[
-                    os.path.join(pkg_share, "config", "goal_cancel.yaml"),
-                    {"use_sim_time": use_sim_time},
-                ],
-            ),
-            server("nav2_controller", "controller_server", raw_velocity),
-            server("nav2_smoother", "smoother_server", name="smoother_server"),
-            server("nav2_planner", "planner_server", name="planner_server"),
-            server("nav2_route", "route_server", name="route_server"),
-            server("nav2_behaviors", "behavior_server", raw_velocity, name="behavior_server"),
-            server("nav2_bt_navigator", "bt_navigator", name="bt_navigator"),
-            server("nav2_waypoint_follower", "waypoint_follower", name="waypoint_follower"),
-            server(
-                "nav2_velocity_smoother",
-                "velocity_smoother",
-                raw_velocity,
-                name="velocity_smoother",
-            ),
-            server("nav2_collision_monitor", "collision_monitor", name="collision_monitor"),
-            Node(
-                package="nav2_lifecycle_manager",
-                executable="lifecycle_manager",
-                name="lifecycle_manager_navigation",
-                output="screen",
-                parameters=[
-                    {
-                        "use_sim_time": use_sim_time,
-                        "autostart": autostart,
-                        "node_names": lifecycle_nodes,
-                    }
-                ],
-            ),
+            OpaqueFunction(function=servers),
         ]
     )

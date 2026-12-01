@@ -28,7 +28,7 @@ can_adapter:
 
     command_topic: drive_command           # [ELEC]
     command_order: [fr, fl, br, bl]        # [ELEC] index i goes to node FR, FL, BR, BL
-    pwm_max: 127                           # [ELEC] [OPEN Q18]
+    pwm_max: 255                           # [ELEC] full duty
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
 
@@ -74,7 +74,7 @@ can_adapter:
 # Bench stand in for the wheel boards and the CAN node (fake_wheels:=true)
 elec_fake_wheels:
   ros__parameters:
-    pwm_max: 127
+    pwm_max: 255
     mag_counts_per_rev: 256.0
     quad_counts_per_rev: 256.0
     imu_scale: 0.0245437

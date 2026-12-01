@@ -15,7 +15,7 @@ Start `can_controller` and `mobility_can` of the electronics packages, check tha
 
 | Topic | Type | Content |
 |---|---|---|
-| `drive_command` | `can_interfaces/DriveCommand` | `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 127 |
+| `drive_command` | `can_interfaces/DriveCommand` | `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 255 |
 | `encoder_data_FL` .. | `can_interfaces/MobilityDataFL` .. | `explicit_mag_fl` (absolute angle), `explicit_quad_fl`, `explicit_imu_fl` (steering rate), `drive_quad_fl` (signed 16 bit counter), republished at 20 Hz |
 | `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`. A sensor that is down is left out of the filter |
 | `ls_fl` .. | `std_msgs/Int8MultiArray` | `[limit switch, reserved]`, logged only |
@@ -70,7 +70,7 @@ Each has a guess in `config/real.yaml` or the model, and is one setting to chang
 | Q8 | Is there a hardware e-stop, and should ROS see it? | software e-stop only |
 | Q15 | Gains on the rover | simulator gains, lower drive gains |
 | Q16 | Rate and delay of fresh feedback | 20 Hz data, 100 Hz control |
-| Q18 | Is 127 or 255 full duty, and is `direction` true forward on every motor? | 127, yes |
+| Q18 | Is `direction` true forward on every motor? | yes |
 | Q19 | Units of the steering sensors, quadrature counts per turn, and is the full 12 bit angle sent? | 8 bit counts |
 | Q20 | Can `mobility_can` publish on receive, with a time stamp, and publish the heartbeat state? | no |
 | Q21 | Is the CAN node id shifted by 5 or 6 bits in the wheel firmware? | 5 |

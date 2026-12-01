@@ -32,7 +32,7 @@ from rover_mobility_can.protocol import (
 )
 
 DEFAULTS = {
-    "pwm_max": 127,
+    "pwm_max": 255,
     "steer.mag_counts_per_rev": 256.0,
     "steer.quad_counts_per_rev": 256.0,
     "steer.imu_scale": 2.0 * math.pi / 256.0,

@@ -146,6 +146,10 @@ def navigation(context):
         sim="true",
         use_sim_time="true",
         cmd_vel_topic=names.get("cmd_vel", "cmd_vel"),
+        # navigation keeps to the simulator's top speeds, like the drive stack and the teleop
+        limits_override=os.path.join(
+            get_package_share_directory("rover_gazebo"), "config", "gazebo_mobility.yaml"
+        ),
     )
     actions = [navigate, set_mode]
     if on("teleop") or on("teleop_gui"):
