@@ -6,19 +6,20 @@ wheel:
   ros__parameters:
     node_id: {fr: 1, fl: 2, br: 3, bl: 4}
 
-    # relative names, {w} is fr, fl, br or bl and {W} the same in capitals
-    rx_topic: can/rx/{w}
-    tx_topic: can/tx
+    # relative names, {w} and {device} are fr, fl, br or bl and {W} the same in capitals. Each wheel
+    # sends on its own board's tx topic: the driver refuses a frame with another board's node id.
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
     command_topic: drive_command
     encoder_topic: encoder_data_{W}
     sensor_check_topic: sensor_check_{w}
     limit_switch_topic: ls_{w}
     diagnostics_topic: diagnostics
 
-    rx_depth: 1000          # history of can/rx/<wheel>, nothing is thinned
+    rx_depth: 1000          # history of each can/<wheel>/rx, nothing is thinned
     sensor_depth: 1000      # history of encoder_data, sensor_check and ls
     command_depth: 1        # drive_command: only the newest counts
-    tx_depth: 100           # history of can/tx
+    tx_depth: 100           # history of each can/<wheel>/tx
     diagnostics_rate: 2.0   # Hz
 
     pwm_max: 255            # full duty [open: 255 or 127]; a command above it is refused

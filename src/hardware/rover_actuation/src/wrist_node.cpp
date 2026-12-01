@@ -44,14 +44,18 @@ public:
     }
     std::copy(bits.begin(), bits.end(), feedback_.up_bits.begin());
 
-    tx_ = create_publisher<CanFrame>("can/tx", depth_param(*this, "tx_depth", 100));
+    const auto device = device_param(*this);
+    tx_ = create_publisher<CanFrame>(
+      device_topic(declare_parameter<std::string>("tx_topic", "can/{device}/tx"), device),
+      depth_param(*this, "tx_depth", 100));
     encoders_ = create_publisher<WristEncoders>(
       "wrist_encoders", depth_param(*this, "state_depth", 100));
     commands_ = create_subscription<WristCommand>(
       "wrist_commands", depth_param(*this, "command_depth", 10),
       [this](WristCommand::ConstSharedPtr msg) {on_command(*msg);});
     rx_ = create_subscription<CanFrame>(
-      "can/rx/wrist", depth_param(*this, "rx_depth", 1000),
+      device_topic(declare_parameter<std::string>("rx_topic", "can/{device}/rx"), device),
+      depth_param(*this, "rx_depth", 1000),
       [this](CanFrame::ConstSharedPtr msg) {on_frame(*msg);});
   }
 

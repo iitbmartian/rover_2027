@@ -39,7 +39,7 @@ class ODrives:
     def __init__(self, probe):
         self.state = None
         self.publishers = {
-            node: probe.create_publisher(CanFrame, f"can/rx/{name}", 100)
+            node: probe.create_publisher(CanFrame, f"can/{name}/rx", 100)
             for node, name in ((6, "shoulder"), (7, "elbow"))
         }
         probe.create_timer(0.1, self.beat)
@@ -55,21 +55,34 @@ class ODrives:
 
 def test_start_commands_and_silence(ros):
     probe = Probe("odrive_probe")
-    probe.listen("can/tx", CanFrame, 100)
+    # one topic per board: a frame on the wrong one would be refused by the driver
+    tx = {6: "can/shoulder/tx", 7: "can/elbow/tx"}
+    for topic in tx.values():
+        probe.listen(topic, CanFrame, 100)
     commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
     odrives = ODrives(probe)
     program = Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation"
     argv = [str(program / "odrive_node"), "--ros-args", "--params-file", str(CONFIG)]
 
-    def sent(since=0):
-        return [(m.node_id, m.type) for m in probe.messages("can/tx")[since:]]
+    def sent(since=None):
+        """(node, type) of the frames of each board, in order; since is a count per board."""
+        since = since or {6: 0, 7: 0}
+        for node, topic in tx.items():
+            assert {m.node_id for m in probe.messages(topic)} <= {node}  # its own board's topic
+        return {n: [m.type for m in probe.messages(t)[since[n] :]] for n, t in tx.items()}
+
+    def total(since=None):
+        return sum(len(kinds) for kinds in sent(since).values())
+
+    def counts():
+        return {n: len(probe.messages(t)) for n, t in tx.items()}
 
     command = ArmCommand(pos_vel=True, pos1=math.pi, pos2=0.0, vel1=0.0, vel2=0.0)
-    start = [(6, AXIS_STATE), (7, AXIS_STATE), (6, CONTROLLER_MODE), (7, CONTROLLER_MODE)]
+    start = [AXIS_STATE, CONTROLLER_MODE]
     with ros.running(probe), NodeProcess(argv) as process:
         # no heartbeat: the start sequence repeats, commands are dropped
-        wait_for(lambda: len(sent()) >= 8, 10.0, "two start sequences")
-        assert sent()[:8] == start * 2
+        wait_for(lambda: total() >= 8, 10.0, "two start sequences")
+        assert all(kinds[:4] == start * 2 for kinds in sent().values())
         client = probe.create_client(ListParameters, "odrive/list_parameters")
         assert client.wait_for_service(timeout_sec=10.0)
         future = client.call_async(ListParameters.Request())
@@ -78,32 +91,27 @@ def test_start_commands_and_silence(ros):
         assert unknown_parameters(declared, yaml_parameters(CONFIG, "odrive")) == []
         commands.publish(command)
         settle(0.3)
-        assert all(kind in (AXIS_STATE, CONTROLLER_MODE) for _, kind in sent())
+        assert all(k in (AXIS_STATE, CONTROLLER_MODE) for ks in sent().values() for k in ks)
 
         odrives.state = 8
         settle(1.0)
-        quiet = len(sent())
+        quiet = counts()
         settle(1.2)
-        assert sent(quiet) == []  # confirmed: the start sequence stopped
+        assert total(quiet) == 0  # confirmed: the start sequence stopped
 
         commands.publish(command)
-        wait_for(lambda: len(sent(quiet)) >= 4, 5.0, "the setpoints")
-        assert sent(quiet) == [
-            (6, CONTROLLER_MODE),
-            (6, INPUT_POS),
-            (7, CONTROLLER_MODE),
-            (7, INPUT_POS),
-        ]
-        setpoint = probe.messages("can/tx")[quiet + 1]
+        wait_for(lambda: total(quiet) >= 4, 5.0, "the setpoints")
+        assert sent(quiet) == {6: [CONTROLLER_MODE, INPUT_POS], 7: [CONTROLLER_MODE, INPUT_POS]}
+        setpoint = probe.messages(tx[6])[quiet[6] + 1]
         assert struct.unpack("<fhh", bytes(setpoint.data)) == (50.0, 0, 0)
 
         odrives.state = None
         time.sleep(1.0)
-        quiet = len(sent())
+        quiet = counts()
         commands.publish(command)
         settle(0.3)
         # stale heartbeat: not ready, so no setpoint, only the start sequence being retried
-        assert all(frame[1] != INPUT_POS for frame in sent(quiet))
+        assert all(INPUT_POS not in kinds for kinds in sent(quiet).values())
         assert_clean_exit(process.stop(), process.output())
     assert "heartbeat stopped" in process.output()
 

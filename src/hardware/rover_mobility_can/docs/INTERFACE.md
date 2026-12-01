@@ -4,8 +4,8 @@
 
 ```
 can_adapter  -- drive_command (rover_msgs/DriveCommand) -->  rover_actuation
-rover_actuation -- can/tx -->  rover_can -- socketcan, 500 kbit -->  wheel boards -> motor drivers
-wheel boards -> rover_can -- can/rx/{fr,fl,br,bl} --> rover_actuation
+rover_actuation -- can/{fr,fl,br,bl}/tx -->  rover_can -- socketcan, 500 kbit -->  wheel boards -> motor drivers
+wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> rover_actuation
 rover_actuation -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> can_adapter
 ```
 

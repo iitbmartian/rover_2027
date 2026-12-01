@@ -39,13 +39,14 @@ pytestmark = pytest.mark.ros
 
 
 class Board(Probe):
-    """The CAN driver's side of the node: publishes can/rx, records can/tx."""
+    """The CAN driver's side of the node: publishes can/<w>/rx, records can/<w>/tx."""
 
     def __init__(self):
         super().__init__("wheel_probe")
-        self.rx_pub = {w: self.create_publisher(CanFrame, f"can/rx/{w}", 1000) for w in NODES}
+        self.rx_pub = {w: self.create_publisher(CanFrame, f"can/{w}/rx", 1000) for w in NODES}
         self.command = self.create_publisher(DriveCommand, "drive_command", 1)
-        self.listen("can/tx", CanFrame, 1000)
+        for w in NODES:
+            self.listen(f"can/{w}/tx", CanFrame, 1000)
         self.listen("diagnostics", DiagnosticArray)
         for w in NODES:
             self.listen(f"encoder_data_{w.upper()}", WheelEncoders, 1000)
@@ -65,11 +66,14 @@ class Board(Probe):
                 for base in ("sensor_check_", "ls_")
             )
             and all(self.count_publishers(f"encoder_data_{w.upper()}") for w in NODES)
-            and self.count("can/tx")
+            and all(self.count_publishers(f"can/{w}/tx") for w in NODES)
         )
 
     def sent(self, *kinds):
-        return [m for m in self.messages("can/tx") if m.type in kinds]
+        return [m for w in NODES for m in self.messages(f"can/{w}/tx") if m.type in kinds]
+
+    def sent_by(self, wheel):
+        return self.messages(f"can/{wheel}/tx")
 
     def statuses(self, wheel):
         return [
@@ -149,6 +153,8 @@ def test_a_drive_command_becomes_two_frames_per_board(ros):
     with running(ros) as (probe, _):
         probe.command.publish(command())
         wait_for(lambda: len(probe.sent(DRIVE, STEER)) >= 8, 10.0, "eight pwm frames")
+        for w, node in NODES.items():  # every frame is on its own board's topic
+            assert {m.node_id for m in probe.sent_by(w)} == {node}
         got = {(m.node_id, m.type): (m.length, list(m.data[:2])) for m in probe.sent(DRIVE, STEER)}
         assert got == {
             (1, DRIVE): (2, [1, 10]),

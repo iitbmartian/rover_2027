@@ -30,13 +30,18 @@ struct Settings
   int64_t rx_buffer = 4194304;    // bytes
   int64_t rx_batch = 64;          // frames
   int64_t rx_depth = 1000;
-  int64_t tx_depth = 100;
+  int64_t tx_depth = 100;         // default depth of each board's tx topic
+  std::string rx_topic = "can/{device}/rx";  // {device} is the name of the board
+  std::string tx_topic = "can/{device}/tx";
   int64_t event_queue = 256;      // frames
   double silent_after = 0.5;      // s
   double diagnostics_rate = 2.0;  // Hz
 };
 
 void check_settings(const Settings & settings);
+
+// The pattern with {device} replaced by the name.
+std::string topic_of(const std::string & pattern, const std::string & device);
 
 struct MessageSpec  // class.<class>.<name>
 {
@@ -60,6 +65,7 @@ struct DeviceSpec  // device.<name>
   std::string name;
   int64_t node_id = -1;
   std::string board_class;
+  int64_t tx_depth = 100;  // history of its tx topic
 };
 
 struct TxRule

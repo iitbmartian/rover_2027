@@ -11,6 +11,8 @@ namespace
 {
 
 constexpr int kIdBits = 11;
+constexpr int64_t kMany = 1000000;
+const std::string kDevice = "{device}";
 
 [[noreturn]] void fail(const std::string & parameter, const std::string & what)
 {
@@ -90,7 +92,6 @@ Message check_message(const std::string & key, const MessageSpec & spec, int64_t
 
 void check_settings(const Settings & s)
 {
-  constexpr int64_t kMany = 1000000;
   // an interface name has at most 15 characters
   if (s.channel.empty() || s.channel.size() > 15) {
     fail("channel", "'" + s.channel + "' is not an interface name");
@@ -109,6 +110,16 @@ void check_settings(const Settings & s)
   in_range("rx_batch", s.rx_batch, 1, kMany);
   in_range("rx_depth", s.rx_depth, 1, kMany);
   in_range("tx_depth", s.tx_depth, 1, kMany);
+  for (const auto * pattern : {&s.rx_topic, &s.tx_topic}) {
+    const std::string name = pattern == &s.rx_topic ? "rx_topic" : "tx_topic";
+    const auto at = pattern->find(kDevice);
+    if (at == std::string::npos || pattern->find(kDevice, at + 1) != std::string::npos) {
+      fail(name, "'" + *pattern + "' must contain " + kDevice + " once");
+    }
+  }
+  if (s.rx_topic == s.tx_topic) {
+    fail("tx_topic", "is the same as rx_topic");
+  }
   in_range("event_queue", s.event_queue, 1, kMany);
   positive("silent_after", s.silent_after);
   positive("diagnostics_rate", s.diagnostics_rate);
@@ -168,6 +179,7 @@ BusMap::BusMap(
       fail("devices", "'" + device.name + "' is listed twice");
     }
     in_range(key + ".node_id", device.node_id, 0, max_node);
+    in_range(key + ".tx_depth", device.tx_depth, 1, kMany);
     if (!ids.insert(device.node_id).second) {
       fail(key + ".node_id", std::to_string(device.node_id) + " is used by another device");
     }
@@ -196,6 +208,16 @@ BusMap::BusMap(
       safe_rules_.push_back(rule);
     }
   }
+}
+
+std::string topic_of(const std::string & pattern, const std::string & device)
+{
+  std::string topic = pattern;
+  const auto at = topic.find(kDevice);
+  if (at != std::string::npos) {
+    topic.replace(at, kDevice.size(), device);
+  }
+  return topic;
 }
 
 const TxRule * BusMap::find(uint8_t node_id, uint8_t type) const

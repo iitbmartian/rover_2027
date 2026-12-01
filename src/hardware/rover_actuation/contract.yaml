@@ -1,21 +1,28 @@
 package: rover_actuation
 status: active
-# the can/rx and can/tx topics are the other side of rover_can
+# the can/<board>/rx and can/<board>/tx topics are the other side of rover_can
 subscribes:
-  - {topic: can/rx/fr, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/fl, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/br, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/bl, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/wrist, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/base, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/shoulder, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/rx/elbow, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: drive_command, type: rover_msgs/msg/DriveCommand, qos: "reliable"}
   - {topic: wrist_commands, type: rover_msgs/msg/WristCommand}
   - {topic: base_commands, type: rover_msgs/msg/BaseCommand}
   - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
 publishes:
-  - {topic: can/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/fr/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/fl/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/br/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/bl/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/wrist/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/base/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
   - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
   - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}

@@ -27,6 +27,25 @@ inline int64_t int_param(
   return value;
 }
 
+// The board's name, from parameter "device", and a topic pattern with "{device}" filled in.
+inline std::string device_param(rclcpp::Node & node)
+{
+  const auto device = node.declare_parameter<std::string>("device", "");
+  if (device.empty()) {
+    throw std::invalid_argument("parameter device must name the board");
+  }
+  return device;
+}
+
+inline std::string device_topic(std::string topic, const std::string & device)
+{
+  const auto at = topic.find("{device}");
+  if (at != std::string::npos) {
+    topic.replace(at, 8, device);
+  }
+  return topic;
+}
+
 inline uint8_t node_id_param(rclcpp::Node & node, const std::string & name, int fallback)
 {
   return static_cast<uint8_t>(int_param(node, name, fallback, 0, 63));
