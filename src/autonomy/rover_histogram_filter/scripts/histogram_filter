@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_histogram_filter.histogram_node import main
+
+main()
