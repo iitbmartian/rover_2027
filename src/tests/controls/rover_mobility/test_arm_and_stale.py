@@ -5,8 +5,8 @@ import time
 import pytest
 from rclpy.duration import Duration
 from rclpy.parameter import Parameter
-from rover_drive_io.topics import DRIVE_JOINTS, JOINTS
 from rover_mobility.wheel_controller_node import WheelControllerNode
+from rover_ros_utils.topics import DRIVE_JOINTS, JOINTS
 from std_srvs.srv import SetBool
 from test_nodes import Sink, enabled, feed, last_effort
 
