@@ -53,9 +53,15 @@ install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_actuation_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-# the drive adapter and the bench stand in for the boards (Python)
+# the drive adapters of every target (real, Gazebo, Unity, mock) and the bench stand in for the boards (Python)
 ament_python_install_package(${PROJECT_NAME})
-install(PROGRAMS scripts/can_adapter scripts/elec_fake_wheels DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS
+  scripts/can_adapter
+  scripts/gazebo_adapter.py
+  scripts/unity_adapter.py
+  scripts/mock_adapter
+  scripts/elec_fake_wheels
+  DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch docs DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 

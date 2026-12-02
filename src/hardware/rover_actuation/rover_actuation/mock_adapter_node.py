@@ -6,8 +6,13 @@ Good for tests and pipeline checks, it is not physics of the rover.
 import math
 import random
 
-from rover_drive_io.adapter import AdapterNode
-from rover_drive_io.motor import (
+from rover_msgs.msg import WheelFeedback
+from rover_ros_utils.params import guard_parameters, param
+from rover_ros_utils.runner import run_node
+from rover_ros_utils.topics import DRIVE_JOINTS, STEER_JOINTS
+
+from rover_actuation.adapter import AdapterNode
+from rover_actuation.motor import (
     DRIVE_MOTOR,
     STEER_MOTOR,
     JointPlant,
@@ -15,11 +20,6 @@ from rover_drive_io.motor import (
     motor_params,
     plant_params,
 )
-from rover_drive_io.params import param
-from rover_drive_io.topics import DRIVE_JOINTS, STEER_JOINTS
-from rover_msgs.msg import WheelFeedback
-from rover_ros_utils.params import guard_parameters
-from rover_ros_utils.runner import run_node
 
 
 class MockAdapterNode(AdapterNode):

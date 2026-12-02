@@ -10,7 +10,13 @@ import math
 from dataclasses import asdict
 
 from rclpy.node import Node
-from rover_drive_io.motor import (
+from rover_msgs.msg import DriveCommand, WheelEncoders
+from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.runner import run_node
+from rover_ros_utils.topics import WHEELS
+from std_msgs.msg import Int8MultiArray
+
+from rover_actuation.motor import (
     DRIVE_MOTOR,
     STEER_MOTOR,
     JointPlant,
@@ -18,11 +24,6 @@ from rover_drive_io.motor import (
     motor_params,
     plant_params,
 )
-from rover_drive_io.topics import WHEELS
-from rover_msgs.msg import DriveCommand, WheelEncoders
-from rover_ros_utils.params import guard_parameters
-from rover_ros_utils.runner import run_node
-from std_msgs.msg import Int8MultiArray
 
 ORDER = ("fr", "fl", "br", "bl")  # index i of drive_command, as the CAN node sends it
 STEER_PLANT = PlantParams(0.05, 2.0, 3.0)

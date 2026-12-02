@@ -1,4 +1,0 @@
-#!/usr/bin/env python3
-from rover_mobility.mock_adapter_node import main
-
-main()

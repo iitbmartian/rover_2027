@@ -8,17 +8,19 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix
 from rclpy.parameter import Parameter
-from rover_drive_io.feedback import wheel_feedback_to_dicts
-from rover_drive_io.topics import JOINTS, make_joint_state
+from rover_actuation.unity_adapter_node import UnityAdapterNode
 from rover_msgs.msg import WheelFeedback
+from rover_ros_utils.feedback import wheel_feedback_to_dicts
+from rover_ros_utils.topics import JOINTS, make_joint_state
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
-from rover_unity.unity_adapter_node import UnityAdapterNode
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
 pytestmark = pytest.mark.ros
 
-SCRIPT = str(Path(get_package_prefix("rover_unity")) / "lib" / "rover_unity" / "unity_adapter.py")
+SCRIPT = str(
+    Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation" / "unity_adapter.py"
+)
 EFFORT = "unity/effort_cmd"
 
 

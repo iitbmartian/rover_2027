@@ -3,12 +3,9 @@
 # mobility/estop in setpoint mode, cmd_vel, mobility/steer_mode and mobility/estop in twist mode, and
 # publishes unity/controller_state. The names in the Unity project are the absolute ones, so
 # renaming a topic with names:= breaks the bridge.
+# The adapter (unity/joint_states in, unity/effort_cmd out) is unity_adapter in rover_actuation, its
+# entries there are marked by: unity. The endpoint only forwards what Unity subscribes to and publishes.
 package: rover_unity
 status: active
-subscribes:
-  - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s"}
-  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, note: "unity_adapter, effort -1 to 1 per joint"}
-publishes:
-  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "unity_adapter"}
-  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, note: "unity_adapter, mirror of wheel_feedback"}
-  - {topic: unity/effort_cmd, type: std_msgs/msg/Float64MultiArray, note: "unity_adapter with publish_effort, 8 efforts: steer fl fr bl br, drive fl fr bl br"}
+subscribes: []
+publishes: []

@@ -10,10 +10,10 @@ from rover_test_utils import yaml_parameters
 pytestmark = pytest.mark.ros
 
 FILES = [
-    ("rover_mobility", "mock.yaml"),
-    ("rover_gazebo", "gazebo_mobility.yaml"),
+    ("rover_actuation", "mock.yaml"),
+    ("rover_actuation", "gazebo_mobility.yaml"),
     ("rover_actuation", "real_drive.yaml"),
-    ("rover_unity", "unity.yaml"),
+    ("rover_actuation", "unity.yaml"),
 ]
 GAINS = (
     "kp ki kd kv ks kr out_limit i_limit hold_i_limit d_filter_tau slew_rate deadzone "

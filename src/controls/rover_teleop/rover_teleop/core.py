@@ -20,10 +20,10 @@ import time
 
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
-from rover_drive_io.estop import subscribe_estop
-from rover_drive_io.topics import ESTOP
+from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import ESTOP
 from std_msgs.msg import Bool, Float64, String
 
 # Key character -> mode name, shared so both frontends map 1/2/3/4/5 identically.

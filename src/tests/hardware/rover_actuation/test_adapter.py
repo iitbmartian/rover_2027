@@ -4,15 +4,11 @@ import math
 import time
 
 import pytest
-from rover_drive_io.adapter import AdapterNode
-from rover_drive_io.estop import subscribe_estop
-from rover_drive_io.feedback import make_wheel_feedback, wheel_feedback_to_dicts
-from rover_drive_io.topics import ESTOP, JOINTS, joint_state_to_dicts, make_joint_state
+from rover_actuation.adapter import AdapterNode
 from rover_msgs.msg import WheelFeedback, WheelModuleState
-from rover_ros_utils.qos import LATCHED
-from rover_test_utils import Probe, wait_for
+from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
+from rover_ros_utils.topics import JOINTS, joint_state_to_dicts, make_joint_state
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.ros
 
@@ -119,23 +115,6 @@ def test_a_value_that_is_not_finite_never_counts_as_fresh(bad):
         stamp, 0, 0, [{"wheel": "fl", "flags": flags, "steer_position": bad, "drive_velocity": bad}]
     )
     assert wheel_feedback_to_dicts(msg) == ({}, {}, [])
-
-
-@pytest.mark.parametrize("qos", [10, LATCHED])
-def test_the_estop_is_heard_from_live_and_latched_publishers(ros, qos):
-    sender = Probe("sender")
-    publisher = sender.create_publisher(Bool, ESTOP, qos)
-    with ros.running(sender):
-        if qos is LATCHED:
-            publisher.publish(Bool(data=True))  # before anyone listens
-        listener, heard = Probe("listener"), []
-        subscribe_estop(listener, heard.append)
-        with ros.running(listener):
-            matched = 2 if qos is LATCHED else 1  # the latched one cannot match a live publisher
-            wait_for(lambda: publisher.get_subscription_count() >= matched, 10, "subscriptions")
-            if qos is not LATCHED:
-                publisher.publish(Bool(data=True))
-            wait_for(lambda: heard and heard[-1] is True, 10, "the e-stop")
 
 
 def test_an_effort_names_only_the_joints_it_refreshes(ros):

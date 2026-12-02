@@ -10,14 +10,15 @@ activate them itself and hold zero torque until then.
 
 from controller_manager_msgs.srv import SwitchController
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_io.adapter import AdapterNode
-from rover_drive_io.motor import DRIVE_MOTOR, STEER_MOTOR, motor_params, motor_torque
-from rover_drive_io.params import param
-from rover_drive_io.topics import JOINTS, WHEELS
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_msgs.msg import WheelFeedback
+from rover_ros_utils.params import param
 from rover_ros_utils.runner import run_node
+from rover_ros_utils.topics import JOINTS, WHEELS
 from std_msgs.msg import Float64MultiArray
+
+from rover_actuation.adapter import AdapterNode
+from rover_actuation.motor import DRIVE_MOTOR, STEER_MOTOR, motor_params, motor_torque
 
 
 def joint_defaults(geometry):

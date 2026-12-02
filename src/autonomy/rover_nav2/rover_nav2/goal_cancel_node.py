@@ -2,7 +2,7 @@
 
 from action_msgs.srv import CancelGoal
 from rclpy.node import Node
-from rover_drive_io.estop import subscribe_estop
+from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.runner import run_node
 
 ACTIONS = ("navigate_to_pose", "navigate_through_poses", "follow_waypoints")

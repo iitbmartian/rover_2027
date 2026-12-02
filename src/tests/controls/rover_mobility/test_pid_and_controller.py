@@ -3,12 +3,12 @@
 import math
 
 import pytest
-from rover_drive_io.motor import JointPlant, MotorParams, PlantParams
-from rover_drive_io.topics import WHEELS
+from rover_actuation.motor import JointPlant, MotorParams, PlantParams
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_kinematics.swerve import SwerveSolver
 from rover_mobility.controller import WheelController
 from rover_mobility.pid import PID, PIDGains, check_gains
+from rover_ros_utils.topics import WHEELS
 
 pytestmark = pytest.mark.unit
 

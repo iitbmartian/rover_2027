@@ -1,7 +1,7 @@
 # Targets
 
 Mock, Gazebo, Unity and the real rover run the same drive stack. Only the adapter and its settings file
-differ.
+differ. Every adapter and its file is in `rover_actuation`.
 
 ```
 teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
@@ -34,7 +34,7 @@ the adapter depends on the target.
 
 ## Unity
 
-`domain:=unity` starts the ROS-TCP endpoint and `unity_adapter` (package `rover_unity`). `unity_control:=`
+`domain:=unity` starts the ROS-TCP endpoint (package `rover_unity`) and `unity_adapter` (package `rover_actuation`). `unity_control:=`
 says who closes the wheel loops:
 
 | Mode | Loops | Why |
@@ -51,11 +51,11 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
 
 ## Adding a target
 
-1. Make an adapter node from `rover_drive_io.adapter.AdapterNode`. It gets `mobility/effort_cmd` with a watchdog
+1. Make an adapter node in `rover_actuation` from `rover_actuation.adapter.AdapterNode`. It gets `mobility/effort_cmd` with a watchdog
    and publishes `mobility/wheel_feedback` and `mobility/joint_states`: steering angle positive to the left,
    wheel speed positive forward, rad and rad/s, joints `fl_steer` to `br_drive`. Fill `pos`, `vel`, then call
    `publish_feedback()`. Send `self.duty(joint, effort)` to the actuator and zero on exit.
-2. Write its settings file. An adapter belongs to one target, so the file lists every parameter of the adapter.
+2. Write its settings file in `rover_actuation/config`. An adapter belongs to one target, so the file lists every parameter of the adapter.
 3. Add one line to `DOMAINS` in `mobility.launch.py`.
 4. Add it to `test_parameter_files.py` and run the acceptance drive, `ros2 run rover_tests scripted_drive.py`.
 

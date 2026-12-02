@@ -4,9 +4,10 @@ ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 
-The nodes are the same everywhere. Only the adapter and its settings file change. Parameters load
-in the order rover_limits.yaml, mobility.yaml, the domain's file, extra_params. The teleop nodes
-take the domain's file and extra_params too. Topic names are remapped from config/names.yaml.
+The nodes are the same everywhere. Only the adapter and its settings file change, both in
+rover_actuation. Parameters load in the order rover_limits.yaml, mobility.yaml, the domain's file,
+extra_params. The teleop nodes take the domain's file and extra_params too. Topic names are
+remapped from config/names.yaml.
 """
 
 import os
@@ -25,18 +26,14 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-# domain -> (package, adapter executable, adapter node, settings file, simulated time)
+# every adapter is in rover_actuation, next to its settings file
+ADAPTERS = "rover_actuation"
+# domain -> (adapter executable, adapter node, settings file, simulated time)
 DOMAINS = {
-    "mock": ("rover_mobility", "mock_adapter", "mock_adapter", "mock.yaml", False),
-    "gazebo": (
-        "rover_gazebo",
-        "gazebo_adapter.py",
-        "gazebo_adapter",
-        "gazebo_mobility.yaml",
-        True,
-    ),
-    "real": ("rover_actuation", "can_adapter", "can_adapter", "real_drive.yaml", False),
-    "unity": ("rover_unity", "unity_adapter.py", "unity_adapter", "unity.yaml", False),
+    "mock": ("mock_adapter", "mock_adapter", "mock.yaml", False),
+    "gazebo": ("gazebo_adapter.py", "gazebo_adapter", "gazebo_mobility.yaml", True),
+    "real": ("can_adapter", "can_adapter", "real_drive.yaml", False),
+    "unity": ("unity_adapter.py", "unity_adapter", "unity.yaml", False),
 }
 UNITY_MODES = ["setpoint", "effort", "twist"]
 FLAG = ["true", "false", "True", "False", "1", "0"]
@@ -148,13 +145,13 @@ def setup(context):
         return value(name).lower() in ("true", "1")
 
     domain = value("domain")
-    package, executable, adapter, settings, sim_time = DOMAINS[domain]
+    executable, adapter, settings, sim_time = DOMAINS[domain]
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
     params = [
         limits_file(),
         share("rover_mobility", "config", "mobility.yaml"),
-        share(package, "config", settings),
+        share(ADAPTERS, "config", settings),
     ]
     if value("extra_params"):
         params.append(value("extra_params"))
@@ -196,7 +193,7 @@ def setup(context):
         actions.append(
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
-    actions.append(node(package, executable, adapter, sent))
+    actions.append(node(ADAPTERS, executable, adapter, sent))
     if domain == "real" and on("fake_wheels"):
         actions.append(node("rover_actuation", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":

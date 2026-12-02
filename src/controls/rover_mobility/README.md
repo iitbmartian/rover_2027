@@ -13,9 +13,8 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `swerve_kinematics` | `cmd_vel` and the steering mode to wheel angles and speeds |
 | `wheel_controller` | the eight loops, arming, e-stop and stale input checks |
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
-| `mock_adapter` | motors without a simulator |
 
-Adapters for the simulator and the real rover are in `rover_gazebo` and `rover_actuation`.
+The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuation`.
 Start it with `ros2 launch rover_bringup mobility.launch.py`.
 
 ## Safety
@@ -32,5 +31,5 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 
 ## Settings
 
-`config/mobility.yaml` for every target, `config/mock.yaml` for the mock. Topics are in
+`config/mobility.yaml` for every target, `rover_actuation/config/mock.yaml` for the mock. Topics are in
 `contract.yaml`.

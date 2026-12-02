@@ -78,7 +78,7 @@ static class ParityMain
             w.Write("]");
         }
         w.Write("]");
-        // duty shaping and freshness: the same inputs as the Python (rover_drive_io)
+        // duty shaping and freshness: the same inputs as the Python (rover_actuation)
         w.Write("\n");
         var shaped = new System.Collections.Generic.List<string>();
         foreach (var r in doc.GetProperty("shape").EnumerateArray())

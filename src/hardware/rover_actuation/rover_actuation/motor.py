@@ -11,11 +11,8 @@ The motor numbers are guesses until they are measured on the real motors.
 import math
 from dataclasses import dataclass
 
-from rover_drive_io.params import group
-
-
-def clamp(value, low, high):
-    return low if value < low else high if value > high else value
+from rover_ros_utils.numeric import clamp
+from rover_ros_utils.params import group
 
 
 def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
