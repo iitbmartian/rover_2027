@@ -19,7 +19,7 @@ STATE = (
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 # the sections every file for a filter has, and the switches of its `switches` section
 FILTER_SECTIONS = ("switches", "sources", "high_rate", "navsat")
-FILTER_SWITCHES = ("use_imu", "use_gps", "publish_tf", "high_rate", "use_sim_time")
+FILTER_SWITCHES = ("use_imu", "use_gps", "publish_tf", "wheel_chain", "high_rate", "use_sim_time")
 # keys of a source that are not passed on to robot_localization as they are
 SOURCE_OWN = ("topic", "fuse", "two_d_mode")
 

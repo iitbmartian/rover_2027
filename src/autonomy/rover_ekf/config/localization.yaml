@@ -15,6 +15,7 @@ switches:
   use_imu: false        # fuse the IMU (roll, pitch, rates, see sources.imu) and run the filter in 3D
   use_gps: false        # fuse GPS x, y through navsat_transform_node, needs a NavSatFix source
   publish_tf: true      # the filter publishes odom -> base_footprint
+  wheel_chain: true     # start the wheel chain, false when another filter already runs it
   high_rate: false      # use every wheel sample, for feedback faster than 100 Hz (see `high_rate`)
   use_sim_time: false   # take time from /clock, true in a simulator
   gps_topic: /gps/fix   # sensor_msgs/NavSatFix, used with use_gps

@@ -28,7 +28,7 @@ the wheel noise are shared by all localization filters and are in
 
 | Section | Sets |
 |---|---|
-| `switches` | `use_imu`, `use_gps`, `publish_tf`, `high_rate`, `use_sim_time`, `gps_topic` |
+| `switches` | `use_imu`, `use_gps`, `publish_tf`, `wheel_chain`, `high_rate`, `use_sim_time`, `gps_topic` |
 | `ekf` | filter rate, timeout, frames, `process_noise_diagonal` (Q), `initial_estimate_diagonal` (P0), and any other `robot_localization` parameter |
 | `sources` | the states each source fuses, its queue and `differential`, and `two_d_mode` with the IMU |
 | `high_rate` | filter rate and queue size of `high_rate` |
@@ -42,6 +42,8 @@ A launch argument wins over the file, an empty one does not. `config_file:=<path
 | `use_gps` | also fuse GPS, starts `gps_fusion.launch.py` |
 | `gps_topic` | `NavSatFix` input |
 | `publish_tf` | filter publishes `odom` to `base_footprint` |
+| `wheel_chain` | start the wheel chain, false when another filter already runs it |
+| `odom_topic` | topic of the estimate, `odometry/filtered` when empty |
 | `noisy_wheels` | passed to the wheel chain, the noise of its `wheels.noise`, 0.5 m/s |
 | `high_rate` | use every wheel sample, for feedback faster than 100 Hz |
 | `use_sim_time` | take time from `/clock`, pass `true` in a simulator |

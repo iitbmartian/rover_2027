@@ -1,0 +1,105 @@
+# Every setting of the filter and of the GPS conversion is here. The wheel chain and the IMU covariances,
+# which every localization filter shares, are in rover_localization_base/config/wheel_odometry.yaml.
+# The launch files read this file, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_ukf ukf.launch.py                       # as written here
+#   ros2 launch rover_ukf ukf.launch.py use_imu:=true         # a launch argument wins over `switches`
+#   ros2 launch rover_ukf ukf.launch.py noisy_wheels:=true    # passed on to the wheel chain
+#   ros2 launch rover_ukf ukf.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 15 (robot_localization):
+#   x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw  ax ay az
+
+# ---- Switches -------------------------------------------------------------------------------------
+switches:
+  use_imu: false        # fuse the IMU (roll, pitch, rates, see sources.imu) and run the filter in 3D
+  use_gps: false        # fuse GPS x, y through navsat_transform_node, needs a NavSatFix source
+  publish_tf: true      # the filter publishes odom -> base_footprint
+  wheel_chain: true     # start the wheel chain, false when another filter already runs it
+  high_rate: false      # use every wheel sample, for feedback faster than 100 Hz (see `high_rate`)
+  use_sim_time: false   # take time from /clock, true in a simulator
+  gps_topic: /gps/fix   # sensor_msgs/NavSatFix, used with use_gps
+
+# ---- The filter (ukf_filter_node) -----------------------------------------------------------------
+# Any robot_localization parameter can be added here as it is, it is passed to the filter unchanged.
+# alpha, kappa and beta set the sigma points of the unscented transform: alpha the spread around the mean
+# (1e-4 to 1), kappa a secondary spread (0 usually), beta the prior of the distribution (2 is exact for a
+# Gaussian). The values are those robot_localization starts with.
+ukf:
+  frequency: 50.0           # Hz
+  sensor_timeout: 0.2       # s without a measurement before the filter only predicts
+  two_d_mode: true          # sources.imu.two_d_mode replaces this when use_imu is on
+  map_frame: map
+  odom_frame: odom
+  base_link_frame: base_footprint  # TF root of the rover model, base_link hangs below it
+  world_frame: odom
+  publish_acceleration: false
+
+  alpha: 0.001
+  kappa: 0.0
+  beta: 2.0
+
+  # Q: how much the filter distrusts its own prediction, per state and per step. Larger follows the
+  # measurements faster and is noisier. Only the diagonal is set.
+  process_noise_diagonal: [
+    0.05, 0.05, 0.05,   # x y z
+    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+    0.05, 0.05, 0.05,   # ax ay az
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+
+# ---- What the filter fuses ------------------------------------------------------------------------
+# fuse: the states this source measures, from the state order at the top.
+# Any other key is passed to the filter as odomN_<key> or imu0_<key>, for example `differential`,
+# `relative`, `queue_size`, `pose_rejection_threshold`.
+sources:
+  wheels:               # the four wheels, odom0 to odom3, from wheel_X/odom_relayed
+    fuse: [vx, vy, vz]  # vz is always 0 (a ground vehicle), which holds the height in 3D
+    differential: false
+    queue_size: 10
+  body_yaw:             # odom4, the yaw rate fitted to all four wheels
+    topic: wheel_odom/body
+    fuse: [vyaw]        # vx and vy are left to the wheels
+    differential: false
+    queue_size: 10
+  imu:                  # imu0, only with use_imu
+    topic: imu_relay
+    fuse: [roll, pitch, vroll, vpitch, vyaw]  # not yaw: no magnetometer, so heading is relative
+    differential: false
+    relative: false
+    queue_size: 10
+    two_d_mode: false   # in two_d_mode the TF has no roll or pitch, which makes the mapper take
+                        # lidar rings that hit the ground for obstacles
+  gps:                  # odom5, only with use_gps, from navsat_transform_node
+    topic: odometry/gps
+    fuse: [x, y]        # GPS gives no velocity or heading
+    differential: false
+    queue_size: 10
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  frequency: 100.0      # Hz, filter rate
+  queue_size: 100       # of every source
+
+# ---- GPS conversion (navsat_transform_node), only with use_gps ------------------------------------
+navsat:
+  imu_topic: imu_relay  # sensor_msgs/Imu giving the heading
+  frequency: 30.0
+  # GPS altitude is not fused and the filter runs flat without the IMU, so keep the GPS odometry flat
+  zero_altitude: true
+  # no magnetic declination correction (simulator, and unset for real fields too)
+  magnetic_declination_radians: 0.0
+  yaw_offset: 0.0
+  use_odometry_yaw: false  # heading comes from the IMU, not from integrated odometry
+  wait_for_datum: false    # the first GPS + IMU + odometry fix sets the origin
+  broadcast_utm_transform: false
+  publish_filtered_gps: false

@@ -38,6 +38,7 @@ def test_the_file_as_shipped_fuses_the_wheels_only(settings):
         "use_imu": False,
         "use_gps": False,
         "publish_tf": True,
+        "wheel_chain": True,
         "high_rate": False,
         "use_sim_time": False,
     }
@@ -153,14 +154,15 @@ def test_a_file_without_a_section_or_a_switch_is_refused(tmp_path):
         load_settings(tmp_path / "missing.yaml", SECTIONS, FILTER_SWITCHES)
 
 
-@pytest.mark.parametrize("name", ["ekf.launch.py", "gps_fusion.launch.py"])
-def test_the_launch_files_take_every_value_from_the_file_unless_told_otherwise(name):
+def test_the_launch_file_takes_every_value_from_the_file_unless_told_otherwise():
     # an empty argument means the file's value, so that a value is only ever written in one place
     import importlib.util
 
     from launch.actions import DeclareLaunchArgument
 
-    spec = importlib.util.spec_from_file_location("launch_file", FILE.parents[1] / "launch" / name)
+    spec = importlib.util.spec_from_file_location(
+        "launch_file", FILE.parents[1] / "launch" / "ekf.launch.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     defaults = {

@@ -1,0 +1,44 @@
+# rover_ukf
+
+The same estimate as `rover_ekf`, with the unscented Kalman filter of `robot_localization` (`ukf_node`) in place
+of the extended one. The sigma points follow the motion model through its nonlinearity, so no Jacobian is used.
+
+| Part | Does |
+|---|---|
+| wheel chain | `rover_localization_base`: wheel velocities, the body velocity fit and the IMU covariances |
+| `ukf_filter_node`, `navsat_transform_node` | the filter and the GPS conversion of `robot_localization` |
+
+This package has no code of its own: the launch file wires the filter to the wheel chain and
+`config/localization.yaml` holds the settings, built by `rover_localization_base.rl_settings`.
+
+## Run
+
+```bash
+./rover build
+./rover sim                                   # in one terminal
+ros2 launch rover_ukf ukf.launch.py use_sim_time:=true   # in another
+```
+
+To run it next to `rover_ekf`, let one of them start the wheel chain and give each filter its own topic. Only one
+filter may own `odom` to `base_footprint`:
+
+```bash
+ros2 launch rover_ekf ekf.launch.py
+ros2 launch rover_ukf ukf.launch.py wheel_chain:=false publish_tf:=false odom_topic:=ukf/odometry/filtered
+```
+
+The settings are as in [`rover_ekf`](../rover_ekf/README.md), with three keys for the sigma points in the `ukf`
+section:
+
+| Key | Does | Default |
+|---|---|---|
+| `alpha` | spread of the sigma points around the mean, 1e-4 to 1 | 0.001 |
+| `kappa` | secondary spread | 0.0 |
+| `beta` | prior of the distribution, 2 is exact for a Gaussian | 2.0 |
+
+A launch argument wins over the file, an empty one does not: `use_imu`, `use_gps`, `gps_topic`, `publish_tf`,
+`wheel_chain`, `noisy_wheels`, `high_rate`, `use_sim_time`, `odom_topic` and `config_file`.
+
+## Limits
+
+See [`rover_localization_base`](../rover_localization_base/README.md) for the wheel chain. GPS is untested.
