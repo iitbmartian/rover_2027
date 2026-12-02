@@ -7,7 +7,8 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rover_actuation.mock_adapter_node import MockAdapterNode
+from rover_mobility.estop_node import EstopNode
+from rover_ros_utils.topics import DRIVE_JOINTS, JOINTS
 from rover_mobility.pid import GAIN_FIELDS
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
@@ -25,7 +26,7 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_mobility"))
-NODES = (SwerveKinematicsNode, WheelControllerNode, WheelOdometryNode)
+NODES = (SwerveKinematicsNode, WheelControllerNode, WheelOdometryNode, EstopNode)
 ADAPTERS = Path(get_package_share_directory("rover_actuation"))
 
 
@@ -49,7 +50,7 @@ def test_every_key_of_the_parameter_files_is_declared(ros, make):
 
 
 def test_every_parameter_file_block_belongs_to_a_node():
-    names = {"swerve_kinematics", "wheel_controller", "wheel_odometry", "mock_adapter"}
+    names = {"swerve_kinematics", "wheel_controller", "wheel_odometry", "mock_adapter", "estop"}
     for path in (SHARE / "config" / "mobility.yaml", ADAPTERS / "config" / "mock.yaml"):
         assert set(yaml.safe_load(path.read_text())) <= names
 

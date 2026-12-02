@@ -194,6 +194,9 @@ def setup(context):
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
     actions.append(node(ADAPTERS, executable, adapter, sent))
+    # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
+    # the hold-off is a person's timing
+    actions.append(node("rover_mobility", "estop", "estop", {"use_sim_time": False}))
     if domain == "real" and on("fake_wheels"):
         actions.append(node("rover_actuation", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":

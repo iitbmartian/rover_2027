@@ -16,6 +16,7 @@ from rover_actuation.mock_adapter_node import MockAdapterNode
 from rover_actuation.unity_adapter_node import UnityAdapterNode
 from rover_kinematics.swerve import SwerveLimits
 from rover_mobility.core import TeleopCore
+from rover_mobility.estop_node import EstopNode
 from rover_mobility.joystick import TeleopJoy
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
@@ -48,6 +49,7 @@ CASES = [
     (SwerveKinematicsNode, [MOBILITY], MOBILITY),
     (WheelControllerNode, [MOBILITY], MOBILITY),
     (WheelOdometryNode, [MOBILITY], MOBILITY),
+    (EstopNode, [MOBILITY], MOBILITY),
     (MockAdapterNode, [ACTUATION / "mock.yaml"], ACTUATION / "mock.yaml"),
     (GazeboAdapterNode, [ACTUATION / "gazebo_mobility.yaml"], None),
     (UnityAdapterNode, [ACTUATION / "unity.yaml"], ACTUATION / "unity.yaml"),

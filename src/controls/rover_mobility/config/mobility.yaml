@@ -17,6 +17,12 @@ swerve_kinematics:
     explicit_max_steer_rate: 1.0       # rad/s
     hold_epsilon: 0.001         # m/s, a slower wheel holds its angle
 
+estop:
+  ros__parameters:
+    holdoff: 0.7                # s, a release this soon after the last request is ignored (held key, double click)
+    publish_rate: 2.0           # Hz, the state is also published at every change
+    start_stopped: false        # true: start with the stop on, only a release request ends it
+
 wheel_controller:
   ros__parameters:
     update_rate: 100.0          # Hz

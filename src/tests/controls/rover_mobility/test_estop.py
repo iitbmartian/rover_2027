@@ -1,4 +1,4 @@
-"""The e-stop, the speed scale and the joystick."""
+"""The teleop side of the e-stop (requests, following the owner), speed scale and joystick."""
 
 import math
 import time
@@ -7,6 +7,8 @@ import pytest
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
 from rover_mobility.core import ESTOP_HOLDOFF, TeleopCore
+from rover_mobility.estop_node import EstopNode
+from rover_ros_utils.topics import STATE_SUB
 from rover_mobility.joystick import SlewLimiter, TeleopJoy, shape
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.topics import STATE_SUB
@@ -33,8 +35,16 @@ def listener(name="estop_listener"):
     return probe
 
 
+HOLDOFF = 0.3
+
+
+def owner():
+    """The node that owns the stop, with a short hold-off to keep the tests quick."""
+    return EstopNode(parameter_overrides=[Parameter("holdoff", value=HOLDOFF)])
+
+
 def later():
-    settle(ESTOP_HOLDOFF + 0.1)
+    settle(HOLDOFF + 0.1)
 
 
 def late_values(ros):
@@ -46,61 +56,82 @@ def late_values(ros):
         return {m.data for m in late.messages("mobility/estop")}
 
 
-def test_a_starting_teleop_publishes_nothing_on_the_estop(ros):
+def test_a_starting_teleop_publishes_nothing_on_the_estop_or_its_request(ros):
     probe = listener()
+    probe.listen("mobility/estop_request", Bool)
     with ros.running(probe):
         with ros.running(TeleopCore(), TeleopJoy()):
             settle(1.5)
         assert probe.messages("mobility/estop") == []
+        assert probe.messages("mobility/estop_request") == []
+
+
+def test_the_teleop_never_publishes_on_the_estop_topic(ros):
+    probe, core = listener(), TeleopCore()
+    with ros.running(probe, core):
+        core.toggle_estop()
+        settle(1.5)
+        assert probe.messages("mobility/estop") == []
 
 
 def test_a_starting_teleop_learns_the_stop_and_does_not_release_it(ros):
-    probe = listener()
-    pub = probe.create_publisher(Bool, "mobility/estop", LATCHED)
-    pub.publish(Bool(data=True))
-    core = TeleopCore()
-    with ros.running(probe, core):
+    probe, core = listener(), TeleopCore()
+    estop = EstopNode(parameter_overrides=[Parameter("start_stopped", value=True)])
+    with ros.running(probe, estop, core):
         wait_for(lambda: core.estop, 5, "the teleop to learn the stop")
         settle(1.0)
         assert all(m.data for m in probe.messages("mobility/estop"))
 
 
-def test_while_stopped_the_teleop_sends_zero_and_repeats_the_stop(ros):
-    probe, core = listener(), TeleopCore()
-    with ros.running(probe, core):
+def test_a_press_asks_the_owner_and_the_teleop_follows_its_answer(ros):
+    probe, core, estop = listener(), TeleopCore(), owner()
+    with ros.running(probe, estop, core):
         core.toggle_estop()
+        wait_for(lambda: core.estop, 5, "the teleop to follow the stop")
+        later()
+        core.toggle_estop()
+        wait_for(lambda: not core.estop, 5, "the teleop to follow the release")
+
+
+def test_while_stopped_the_teleop_sends_zero_and_the_owner_repeats_the_stop(ros):
+    probe, core, estop = listener(), TeleopCore(), owner()
+    with ros.running(probe, estop, core):
+        core.toggle_estop()
+        wait_for(lambda: core.estop, 5, "the stop")
         core.create_timer(0.05, lambda: core.drive(1.0, 1.0, True))
         settle(1.8)
         t = probe.messages("cmd_vel")[-1].twist
         assert (t.linear.x, t.linear.y, t.angular.z) == (0.0, 0.0, 0.0)
         values = [m.data for m in probe.messages("mobility/estop")]
-        assert len(values) >= 3 and all(values)
+        assert len(values) >= 3 and values[-1]
 
 
 def test_a_held_key_or_double_press_does_not_release(ros):
-    core = TeleopCore()
-    with ros.running(core):
+    core, estop = TeleopCore(), owner()
+    with ros.running(estop, core):
         for _ in range(5):
             core.toggle_estop()
-        assert core.estop
+            settle(0.05)
+        wait_for(lambda: core.estop, 5, "the stop")
+        for _ in range(3):
+            core.toggle_estop()
+            settle(0.05)
+        settle(0.3)
+        assert core.estop and estop.latch.engaged
         later()
         core.toggle_estop()
-        assert not core.estop
+        wait_for(lambda: not core.estop, 5, "the release")
 
 
-def test_a_release_by_another_teleop_ends_the_repeat_and_the_latched_stop(ros):
-    probe, first, second = listener(), TeleopCore(), Second()
-    with ros.running(probe, first, second):
+def test_a_release_by_another_teleop_reaches_the_first(ros):
+    probe, first, second, estop = listener(), TeleopCore(), Second(), owner()
+    with ros.running(probe, estop, first, second):
         first.toggle_estop()
         wait_for(lambda: second.estop, 5, "the second teleop to hear the stop")
         later()
         second.toggle_estop()
         wait_for(lambda: not first.estop, 5, "the first teleop to follow the release")
-        settle(1.5)
-        assert not first.estop and not second.estop
-        before = probe.count("mobility/estop")
-        settle(1.5)
-        assert probe.count("mobility/estop") == before, "the teleops keep talking"
+        assert not second.estop
         assert late_values(ros) == {False}
 
 
@@ -213,15 +244,15 @@ def test_an_old_or_future_joystick_message_is_not_used(ros, offset):
 
 
 def test_the_estop_button_stops_and_a_later_press_releases(ros):
-    node = TeleopJoy()
-    with ros.running(node):
+    node, estop = TeleopJoy(), owner()
+    with ros.running(estop, node):
         node.on_joy(joy(buttons=[0] * 6))
         node.on_joy(joy(buttons=ESTOP_BUTTON))
-        assert node.estop
+        wait_for(lambda: node.estop, 5, "the stop")
         node.on_joy(joy(buttons=[0] * 6))
-        time.sleep(ESTOP_HOLDOFF + 0.1)
+        time.sleep(HOLDOFF + 0.1)
         node.on_joy(joy(buttons=ESTOP_BUTTON))
-        assert not node.estop
+        wait_for(lambda: not node.estop, 5, "the release")
 
 
 def test_a_button_down_at_start_does_not_release(ros):

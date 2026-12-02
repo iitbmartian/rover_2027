@@ -1,4 +1,4 @@
-"""Joystick driving: joy in, cmd_vel, the steering mode and the e-stop out.
+"""Joystick driving: joy in, cmd_vel, the steering mode and e-stop requests out.
 
 Hold the dead man button to drive. The sticks are shaped by a deadband and expo, and the command is
 limited in how fast it may change. The e-stop button stops and releases, the mode button steps
