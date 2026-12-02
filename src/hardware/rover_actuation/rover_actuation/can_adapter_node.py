@@ -74,6 +74,10 @@ TOPICS = {
 
 
 class CanAdapterNode(AdapterNode):
+    # the gate of the duty (see AdapterNode): the same values as real_drive.yaml
+    DEFAULT_START_EFFORT = 0.01
+    DEFAULT_STOP_EFFORT = 0.005
+
     SOURCE = WheelFeedback.SOURCE_REAL
     DEADBAND = 0.05
     MAX_DUTY = 0.9

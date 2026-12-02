@@ -64,6 +64,10 @@ class AdapterNode(Node):
     src_time     when each joint last had a source sample
     """
 
+    # the duty gate (start_effort, stop_effort): a target may set its own default, a file wins
+    DEFAULT_START_EFFORT = 1e-3
+    DEFAULT_STOP_EFFORT = None  # None: the same as start
+
     SOURCE = WheelFeedback.SOURCE_UNKNOWN
     DEADBAND = 0.0  # effort needed to overcome static friction
     MAX_DUTY = 1.0  # largest duty the actuator may get
@@ -106,8 +110,10 @@ class AdapterNode(Node):
             )
         # an effort turns the actuator on from start_effort and off below stop_effort, so a small
         # noisy effort does not flip it between zero and the deadband duty
-        self.start_effort = float(param(self, "start_effort", 1e-3))
-        self.stop_effort = float(param(self, "stop_effort", self.start_effort))
+        self.start_effort = float(param(self, "start_effort", self.DEFAULT_START_EFFORT))
+        self.stop_effort = float(
+            param(self, "stop_effort", self.DEFAULT_STOP_EFFORT or self.start_effort)
+        )
         guard_parameters(
             self, ["start_effort", "stop_effort"], fixed=("start_effort", "stop_effort")
         )
