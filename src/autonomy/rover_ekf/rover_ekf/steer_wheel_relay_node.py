@@ -11,6 +11,7 @@ from sensor_msgs.msg import JointState
 from rover_ekf.stations import WHEELS, load_wheels
 from rover_ekf.wheel_velocity import (
     NOISE_MODE_MAX_SPEED,
+    STEER_VARIANCE_FLOOR,
     VELOCITY_VARIANCE_FLOOR,
     VZ_VARIANCE,
     WheelVelocity,
@@ -33,9 +34,15 @@ class SteerWheelRelayNode(Node):
         self.declare_parameter("child_frame_id", "base_footprint")
         self.declare_parameter("odom_frame", "odom")
         self.declare_parameter("velocity_variance_floor", VELOCITY_VARIANCE_FLOOR)  # (m/s)^2
+        self.declare_parameter("steer_variance_floor", STEER_VARIANCE_FLOOR)  # rad^2
         self.declare_parameter("vz_variance", VZ_VARIANCE)  # (m/s)^2
         self.declare_parameter("noise_mode_max_speed", NOISE_MODE_MAX_SPEED)  # m/s
-        own = ["velocity_variance_floor", "vz_variance", "noise_mode_max_speed"]
+        own = [
+            "velocity_variance_floor",
+            "steer_variance_floor",
+            "vz_variance",
+            "noise_mode_max_speed",
+        ]
 
         NodeParameters.guard(
             self,
@@ -51,6 +58,7 @@ class SteerWheelRelayNode(Node):
         self.model = WheelVelocity(
             variance_floor=self.get_parameter("velocity_variance_floor").value,
             max_speed=self.get_parameter("noise_mode_max_speed").value,
+            steer_variance_floor=self.get_parameter("steer_variance_floor").value,
         )
         self.pub = self.create_publisher(Odometry, f"{self.wheel}/odom_relayed", 10)
         self.create_subscription(JointState, f"{self.wheel}/steer_encoder", self.on_encoder, 10)
@@ -68,7 +76,7 @@ class SteerWheelRelayNode(Node):
         # name = ["drive", "steer"]
         if len(msg.velocity) < 1 or len(msg.position) < 2:
             return
-        vx, vy, variance = self.model.step(
+        vx, vy, var_x, var_y, cov_xy = self.model.step(
             msg.velocity[0],
             msg.position[1],
             self.get_parameter("wheel_radius").value,
@@ -80,7 +88,9 @@ class SteerWheelRelayNode(Node):
         out.child_frame_id = self.get_parameter("child_frame_id").value
         out.twist.twist.linear.x = vx
         out.twist.twist.linear.y = vy
-        out.twist.covariance = twist_covariance(variance, self.get_parameter("vz_variance").value)
+        out.twist.covariance = twist_covariance(
+            var_x, var_y, cov_xy, self.get_parameter("vz_variance").value
+        )
         self.pub.publish(out)
 
 

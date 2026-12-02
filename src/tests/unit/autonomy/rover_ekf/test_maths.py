@@ -1,7 +1,9 @@
 """The four plain modules against values worked out by hand."""
 
 import math
+import random
 
+import numpy as np
 import pytest
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.geometry.rover_geometry import Station
@@ -88,20 +90,57 @@ def test_a_missing_joint_drops_its_wheel_and_is_noted(splitter):
 
 def test_a_wheel_moves_along_its_steering_angle():
     model = WheelVelocity(NoNoise())
-    assert model.step(2.0, 0.0, 0.15, 0.0, 0.0, 0.0) == pytest.approx((0.3, 0.0, 0.01))
+    assert model.step(2.0, 0.0, 0.15, 0.0, 0.0, 0.0) == pytest.approx((0.3, 0.0, 0.01, 0.01, 0.0))
     assert model.step(2.0, math.pi / 2, 0.15, 0.0, 0.0, 0.0)[:2] == pytest.approx((0.0, 0.3))
-    # a mean of 1 rad/s adds 0.15 m/s, a stddev of 2 rad/s adds (0.3 m/s)^2 of variance
-    assert model.step(2.0, 0.0, 0.15, 1.0, 2.0, 0.0) == pytest.approx((0.45, 0.0, 0.1))
-    cov = twist_covariance(0.1)
-    assert cov[::7] == [0.1, 0.1, 0.01, 1000.0, 1000.0, 1000.0]
-    assert sum(1 for v in cov if v) == 6
+    # a mean of 1 rad/s adds 0.15 m/s, a stddev of 2 rad/s adds (0.3 m/s)^2 of variance along it
+    assert model.step(2.0, 0.0, 0.15, 1.0, 2.0, 0.0) == pytest.approx((0.45, 0.0, 0.1, 0.01, 0.0))
+    cov = twist_covariance(0.1, 0.2, 0.03)
+    assert cov[::7] == [0.1, 0.2, 0.01, 1000.0, 1000.0, 1000.0]
+    assert cov[1] == cov[6] == 0.03
+    assert sum(1 for v in cov if v) == 8
+
+
+def test_a_steering_error_moves_the_velocity_across_the_wheel():
+    # 0.3 m/s at 45 degrees with 0.1 rad of steering noise: (0.3 * 0.1)^2 = 9e-4 across the wheel,
+    # half of it on each axis, and the two axes move against each other
+    model = WheelVelocity(NoNoise())
+    got = model.step(2.0, math.pi / 4, 0.15, 0.0, 0.0, 0.1)
+    assert got == pytest.approx((0.3 * 0.5**0.5, 0.3 * 0.5**0.5, 0.01045, 0.01045, -4.5e-4))
+    # straight ahead the steering error is all in vy
+    assert model.step(2.0, 0.0, 0.15, 0.0, 0.0, 0.1)[2:] == pytest.approx((0.01, 0.0109, 0.0))
+    # a wheel that is not turning has no direction to be wrong about
+    assert model.step(0.0, 0.5, 0.15, 0.0, 0.0, 0.1)[2:] == pytest.approx((0.01, 0.01, 0.0))
+
+
+def test_the_steering_variance_floor_counts_like_steering_noise():
+    floor = WheelVelocity(NoNoise(), steer_variance_floor=0.01).step(2.0, 0.0, 0.15, 0, 0, 0)
+    noise = WheelVelocity(NoNoise()).step(2.0, 0.0, 0.15, 0.0, 0.0, 0.1)
+    assert floor == pytest.approx(noise[:2] + (0.01, 0.0109, 0.0))
+
+
+def test_the_reported_covariance_is_that_of_the_noisy_velocity():
+    # many readings of a wheel at 0.5 rad with noise on the speed and the angle: their sample
+    # covariance against the reported one (first order, so the angle noise is small)
+    rng = random.Random(7)
+    drive, angle, radius, drive_noise, steer_noise = 4.0, 0.5, 0.15, 1.0, 0.05
+    model = WheelVelocity(rng, variance_floor=0.0)
+    draws = np.array(
+        [model.step(drive, angle, radius, 0.0, drive_noise, steer_noise)[:2] for _ in range(40000)]
+    )
+    sample = np.cov(draws.T)
+    reported = WheelVelocity(NoNoise(), variance_floor=0.0).step(
+        drive, angle, radius, 0.0, drive_noise, steer_noise
+    )
+    assert sample[0, 0] == pytest.approx(reported[2], rel=0.05)
+    assert sample[1, 1] == pytest.approx(reported[3], rel=0.05)
+    assert sample[0, 1] == pytest.approx(reported[4], rel=0.08)
 
 
 @pytest.mark.parametrize("mean,speed", [(0.5, 0.5), (5.0, 2.0), (-5.0, -2.0)])
 def test_noise_mode_replaces_the_speed_within_2_m_per_s(mean, speed):
     model = WheelVelocity(NoNoise())
     assert model.set_noise_mode(True, mean, 0.1) is None
-    assert model.step(7.0, 0.0, 0.15, 0.0, 0.0, 0.0) == pytest.approx((speed, 0.0, 0.02))
+    assert model.step(7.0, 0.0, 0.15, 0.0, 0.0, 0.0) == pytest.approx((speed, 0.0, 0.02, 0.01, 0.0))
 
 
 @pytest.mark.parametrize("mean,stddev", [(NAN, 0.1), (0.0, NAN), (float("inf"), 0.0), (0.0, -0.1)])
