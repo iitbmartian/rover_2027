@@ -139,6 +139,20 @@ def test_wheel_speed_uses_the_time_of_every_sample_not_its_arrival(ros):
         node.destroy_node()
 
 
+def test_a_stale_wheel_speed_is_not_published_as_fresh(ros):
+    node = sinks()
+    try:
+        now = node.get_clock().now().nanoseconds
+        for i in range(3):
+            feed(node, "m", ["fl"], drive=1000 + 20 * i, age=0.01 * (2 - i), now=now)
+        node.step()
+        assert "fl_drive" in node.vel
+        node._output("fl", node.get_clock().now().nanoseconds * 1e-9 + 10.0)  # no new data for 10 s
+        assert "fl_drive" not in node.vel
+    finally:
+        node.destroy_node()
+
+
 def test_every_sample_reaches_the_steering_filter_at_its_own_time(ros):
     node, expected = sinks(), SteerEstimator()
     try:
@@ -279,6 +293,7 @@ def test_an_e_stop_sent_before_the_start_is_heard(ros):
     [
         ("update_rate", 0.0),
         ("pwm_max", 0),
+        ("pwm_max", 256),  # does not fit the 8 bit pwm field of the wheel boards
         ("max_duty", 1.5),
         ("deadband", 1.0),
         ("deadband", math.nan),

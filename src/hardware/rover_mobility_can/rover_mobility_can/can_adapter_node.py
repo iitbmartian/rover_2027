@@ -163,8 +163,8 @@ class CanAdapterNode(AdapterNode):
         return self.get_parameter(name).value
 
     def _check_values(self):
-        if self.pwm_max < 1:
-            raise ValueError("parameter pwm_max must be at least 1")
+        if not 1 <= self.pwm_max <= 255:  # the wheel boards' pwm field is one byte
+            raise ValueError("parameter pwm_max must be 1..255")
         for kind, offsets in (("mag", self.mag_off), ("quad", self.quad_off)):
             for wheel, value in offsets.items():
                 if not math.isfinite(value):
@@ -358,7 +358,11 @@ class CanAdapterNode(AdapterNode):
         counter = self.vel_est[wheel]
         per_count = 2.0 * math.pi / self.ticks_per_rev
         rate = counter.rate(t)
-        if rate is not None:
+        if rate is None:
+            self.vel.pop(
+                drive.joint, None
+            )  # no valid speed now: do not publish an old one as fresh
+        else:
             self.vel[drive.joint] = drive.rate(rate * per_count)
         if counter.unwrapped is not None:
             self.drive_pos[drive.joint] = drive.rate(counter.unwrapped * per_count)

@@ -221,13 +221,31 @@ def test_heartbeat_reports_silent_wrong_and_right_boards(ros):
                 level("fr")[0] == DiagnosticStatus.OK
                 and "wrong" in level("fl")[1]
                 and "silent" in level("br")[1]
-                and level("br")[0] == DiagnosticStatus.WARN
+                and level("br")[0] == DiagnosticStatus.ERROR
+                and level("fl")[0] == DiagnosticStatus.ERROR
             )
 
         wait_for(lambda: reported() and len(probe.sent(HEARTBEAT)) > 40, 20.0, "the three states")
         beats = [m for m in probe.sent(HEARTBEAT) if m.node_id == 1]
         assert all(m.length == 2 for m in beats)
         assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
+
+
+@pytest.mark.limit(40)
+def test_commands_to_a_silent_board_are_counted_as_refused(ros):
+    with running(ros) as (probe, _):
+
+        def refused(wheel):
+            rows = probe.statuses(wheel)
+            return int({v.key: v.value for v in rows[-1].values}["refused"]) if rows else 0
+
+        settle(0.8)  # past heartbeat.timeout: no board has answered
+        before = refused("fr")
+        for _ in range(3):
+            probe.command.publish(command(drive=(1, 2, 3, 4)))
+            settle(0.1)
+        wait_for(lambda: refused("fr") >= before + 3, 10.0, "commands to a silent board counted")
+        wait_for(lambda: len(probe.sent(DRIVE)) >= 12, 10.0, "the commands still sent")
 
 
 @pytest.mark.limit(30)
@@ -276,7 +294,6 @@ def test_every_parameter_of_the_file_is_declared(ros):
         ("motor.steer_quad.type", "int12"),
         ("motor.drive_current.offset", 7),
         ("sensor.type", 0),  # the same as motor.type
-        ("pwm_max", 300),  # does not fit the pwm byte
         ("heartbeat.period", 0.0),
         ("node_id.fr", 300),
     ],

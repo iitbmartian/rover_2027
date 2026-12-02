@@ -22,7 +22,8 @@ wheel:
     tx_depth: 100           # history of each can/<wheel>/tx
     diagnostics_rate: 2.0   # Hz
 
-    pwm_max: 255            # full duty [open: 255 or 127]; a command above it is refused
+    # pwm_max (full duty) is set once, in rover_mobility_can config/real.yaml (can_adapter.pwm_max).
+    # Here a pwm above the 8 bit field (255) refuses the whole drive command.
 
     # received
     motor:

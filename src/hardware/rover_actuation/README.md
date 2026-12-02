@@ -42,10 +42,10 @@ A restarted driver sends zero to the motors and waits for a new command.
   `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
 - `sensor_check_<w>` is `[mag_ok, imu_ok]`, `ls_<w>` is `[limit switch, reserved]`, each 0 or 1.
 - `drive_command` becomes `drive_pwm` and `steer_pwm` for each board, in the order FR, FL, BR, BL. A command
-  whose arrays are not four long, or with a pwm outside 0..`pwm_max`, sends nothing; the driver then stops
+  whose arrays are not four long, or with a pwm outside 0..255 (`pwm_max` is set once, in rover_mobility_can `real.yaml`), sends nothing; the driver then stops
   the motors after its `command_timeout`.
 - Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
-  `diagnostics` has one status `wheel: <w>` per board: WARN when silent, replying wrongly, sending short
+  `diagnostics` has one status `wheel: <w>` per board: ERROR when silent or replying wrongly (commands sent to it are counted in `refused`), WARN when sending short
   frames or when commands are refused.
 - Every decoder node (wheel, wrist, base, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
   (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
