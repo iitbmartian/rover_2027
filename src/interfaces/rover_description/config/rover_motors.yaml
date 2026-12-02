@@ -1,0 +1,17 @@
+# The motors, gearboxes and encoders of the rover, the one home of these numbers. Read through
+# rover_ros_utils.rover_config by the mock, Gazebo, Unity and real adapters, the fake wheels and
+# sim.launch.py. A target's settings file lists a key here only to change it for that target.
+# The motor numbers are guesses until they are measured on the real motors.
+rover_motors:
+  # motor and gearbox: torque = G * kt * (u * v_bus - ke * G * omega) / R, at the joint
+  drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, efficiency: 1.0, max_torque: 150.0}   # no load 16 rad/s, stall 72 N m
+  steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, efficiency: 1.0, max_torque: 150.0}  # no load 8 rad/s, stall 144 N m
+  # a joint with inertia and friction, for the simulated motors
+  drive_plant: {inertia: 0.3, viscous: 0.5, coulomb: 2.0}    # kg m^2, N m s/rad, N m
+  steer_plant: {inertia: 0.05, viscous: 2.0, coulomb: 3.0}
+  # the wheel boards' sensors, as the real adapter reads them and the fake wheels send them
+  encoders:
+    steer_mag_counts_per_rev: 256.0    # 8 bit absolute angle
+    steer_quad_counts_per_rev: 256.0
+    steer_imu_scale: 0.0245437         # rad/s per raw count of the steering rate
+    drive_ticks_per_rev: 1024.0        # counts per wheel turn

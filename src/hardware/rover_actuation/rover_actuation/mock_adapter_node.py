@@ -5,6 +5,7 @@ Good for tests and pipeline checks, it is not physics of the rover.
 
 import math
 import random
+from dataclasses import replace
 
 from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.params import guard_parameters, param
@@ -14,9 +15,10 @@ from rover_ros_utils.topics import DRIVE_JOINTS, STEER_JOINTS
 from rover_actuation.adapter import AdapterNode
 from rover_actuation.motor import (
     DRIVE_MOTOR,
+    DRIVE_PLANT,
     STEER_MOTOR,
+    STEER_PLANT,
     JointPlant,
-    PlantParams,
     motor_params,
     plant_params,
 )
@@ -36,8 +38,10 @@ class MockAdapterNode(AdapterNode):
         limit = float(param(self, "steer_limit", 1.5708)) + 0.1
         names = ["substeps", "vel_noise_std", "pos_noise_std", "encoder_counts", "steer_limit"]
         guard_parameters(self, names, positive=("substeps",), fixed=tuple(names))
-        steer = plant_params(self, "steer_plant", PlantParams(0.05, 2.0, 3.0, -limit, limit))
-        drive = plant_params(self, "drive_plant", PlantParams(0.3, 0.5, 2.0))
+        steer = plant_params(
+            self, "steer_plant", replace(STEER_PLANT, pos_min=-limit, pos_max=limit)
+        )
+        drive = plant_params(self, "drive_plant", DRIVE_PLANT)
         self.plants = {j: JointPlant(steer_motor, steer) for j in STEER_JOINTS}
         self.plants.update({j: JointPlant(drive_motor, drive) for j in DRIVE_JOINTS})
         self.dt = 1.0 / self.rate

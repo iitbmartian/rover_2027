@@ -33,6 +33,17 @@ def config(package, name):
 MOBILITY = config("rover_mobility", "mobility.yaml")
 ACTUATION = config("rover_actuation", "")
 LIMITS = config("rover_description", "rover_limits.yaml")
+# the sensor numbers of the real adapter and the fake wheels are in rover_motors.yaml
+ENCODER_NAMES = {
+    "steer.mag_counts_per_rev",
+    "steer.quad_counts_per_rev",
+    "steer.imu_scale",
+    "drive.ticks_per_rev",
+    "mag_counts_per_rev",
+    "quad_counts_per_rev",
+    "imu_scale",
+    "ticks_per_rev",
+}
 TELEOP = config("rover_mobility", "teleop.yaml")
 
 
@@ -80,14 +91,17 @@ def test_every_parameter_of_the_real_adapter_is_in_its_file(ros):
         params = merged("can_adapter", [config("rover_actuation", "real_drive.yaml")])
         missing = missing_parameters(node, params, EXEMPT)
         # joints.<joint>.* are optional per joint overrides
-        assert [n for n in missing if not n.startswith("joints.")] == []
+        assert [n for n in missing if not n.startswith("joints.") and n not in ENCODER_NAMES] == []
     finally:
         node.destroy_node()
 
 
 def test_every_parameter_of_the_simulated_wheels_is_in_the_file():
     params = merged("elec_fake_wheels", [config("rover_actuation", "real_drive.yaml")])
-    assert sorted(set(FAKE_WHEELS) - set(params)) == []
+    # the motors, plants and sensors are in rover_motors.yaml
+    wanted = {n for n in FAKE_WHEELS if n not in ENCODER_NAMES and "_motor." not in n}
+    wanted = {n for n in wanted if "_plant." not in n}
+    assert sorted(wanted - set(params)) == []
 
 
 def test_the_code_defaults_equal_the_shared_limits():

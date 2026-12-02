@@ -45,3 +45,58 @@ def test_the_cpp_node_has_the_can_order():
     hpp = (SRC / "hardware/rover_actuation/include/rover_actuation/wheel_logic.hpp").read_text()
     names = re.search(r"kWheelNames\{([^}]*)\}", hpp).group(1)
     assert re.findall(r'"(\w+)"', names) == list(CAN_ORDER)
+
+
+# the motors, plants and encoders: rover_motors.yaml is their one home
+
+
+def motors_yaml():
+    path = Path(get_package_share_directory("rover_description")) / "config" / "rover_motors.yaml"
+    return yaml.safe_load(path.read_text())["rover_motors"]
+
+
+def test_the_motor_constants_of_the_code_are_those_of_the_file():
+    from dataclasses import asdict
+
+    from rover_actuation.can_adapter_node import DEFAULTS
+    from rover_actuation.fake_wheels_node import PARAMETERS
+    from rover_actuation.motor import (
+        DRIVE_MOTOR,
+        DRIVE_PLANT,
+        STEER_MOTOR,
+        STEER_PLANT,
+        MotorParams,
+    )
+
+    file = motors_yaml()
+    assert asdict(DRIVE_MOTOR) == file["drive_motor"] == asdict(MotorParams())
+    assert asdict(STEER_MOTOR) == file["steer_motor"]
+    for plant, name in ((DRIVE_PLANT, "drive_plant"), (STEER_PLANT, "steer_plant")):
+        assert {k: getattr(plant, k) for k in file[name]} == file[name]
+    enc = file["encoders"]
+    assert DEFAULTS["steer.mag_counts_per_rev"] == enc["steer_mag_counts_per_rev"]
+    assert DEFAULTS["steer.quad_counts_per_rev"] == enc["steer_quad_counts_per_rev"]
+    assert DEFAULTS["steer.imu_scale"] == enc["steer_imu_scale"]
+    assert DEFAULTS["drive.ticks_per_rev"] == enc["drive_ticks_per_rev"]
+    assert PARAMETERS["mag_counts_per_rev"] == enc["steer_mag_counts_per_rev"]
+    assert PARAMETERS["quad_counts_per_rev"] == enc["steer_quad_counts_per_rev"]
+    assert PARAMETERS["imu_scale"] == enc["steer_imu_scale"]
+    assert PARAMETERS["ticks_per_rev"] == enc["drive_ticks_per_rev"]
+    assert PARAMETERS["steer_motor.gear_ratio"] == file["steer_motor"]["gear_ratio"]
+    assert PARAMETERS["drive_plant.coulomb"] == file["drive_plant"]["coulomb"]
+
+
+@pytest.mark.parametrize(
+    "name", ["mock.yaml", "gazebo_mobility.yaml", "unity.yaml", "real_drive.yaml"]
+)
+def test_a_target_file_does_not_repeat_the_motors(name):
+    text = (ACTUATION / "config" / name).read_text()
+    for key in (
+        "drive_motor:",
+        "steer_motor:",
+        "_plant:",
+        "counts_per_rev",
+        "ticks_per_rev",
+        "imu_scale:",
+    ):
+        assert not [ln for ln in text.splitlines() if key in ln and not ln.lstrip().startswith("#")]

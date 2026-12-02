@@ -29,16 +29,18 @@ from std_msgs.msg import Int8MultiArray
 
 from rover_actuation.adapter import AdapterNode
 from rover_actuation.estimators import SteerEstimator, TickVelocity
+from rover_actuation.motor import MOTORS
 from rover_actuation.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
 
+ENCODERS = MOTORS["encoders"]  # rover_description/config/rover_motors.yaml
 DEFAULTS = {
     "pwm_max": 255,
-    "steer.mag_counts_per_rev": 256.0,
-    "steer.quad_counts_per_rev": 256.0,
-    "steer.imu_scale": 2.0 * math.pi / 256.0,
+    "steer.mag_counts_per_rev": ENCODERS["steer_mag_counts_per_rev"],
+    "steer.quad_counts_per_rev": ENCODERS["steer_quad_counts_per_rev"],
+    "steer.imu_scale": ENCODERS["steer_imu_scale"],
     "steer.t_motor": 0.15,
     "steer.q_period": 0.01,
-    "drive.ticks_per_rev": 1024.0,
+    "drive.ticks_per_rev": ENCODERS["drive_ticks_per_rev"],
     "drive.counter_bits": 16,
     "drive.velocity_window": 0.1,
     "feedback_max_wait": 0.06,

@@ -42,9 +42,7 @@ can_adapter:
     limit_switch_topic: ls_{w}             # [ELEC] [switch, reserved]
 
     steer:
-      mag_counts_per_rev: 256.0            # [ELEC] 8 bit absolute encoder [OPEN Q19]
-      quad_counts_per_rev: 256.0           # [OPEN Q19]
-      imu_scale: 0.0245437                 # [OPEN Q19] raw to rad/s
+      # mag_counts_per_rev, quad_counts_per_rev and imu_scale: rover_motors.yaml (encoders) [OPEN Q19]
       use_mag: true
       use_quad: true
       use_imu: true
@@ -53,7 +51,7 @@ can_adapter:
       q_period: 0.01                       # s that q_diag is the noise of
       r_diag: [0.05, 0.02, 0.01]
     drive:
-      ticks_per_rev: 1024.0                # [OPEN Q3] counts per wheel turn
+      # ticks_per_rev: rover_motors.yaml (encoders) [OPEN Q3]
       counter_bits: 16                     # [ELEC]
       velocity_window: 0.1                 # s
 
@@ -80,10 +78,6 @@ can_adapter:
 elec_fake_wheels:
   ros__parameters:
     pwm_max: 255
-    mag_counts_per_rev: 256.0
-    quad_counts_per_rev: 256.0
-    imu_scale: 0.0245437
-    ticks_per_rev: 1024.0
     initial_steer: 0.0          # rad, every wheel
     initial_drive_count: 1000   # so the first real message is not all zeros
     boot_delay: 1.0             # s of all zero messages first
@@ -94,8 +88,5 @@ elec_fake_wheels:
     mag_offset_br: 0.0
     publish_rate: 20.0
     substeps: 5                 # motor model steps per tick
-    # the simulated motors, not measured on the real ones
-    steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, efficiency: 1.0, max_torque: 150.0}
-    drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, efficiency: 1.0, max_torque: 150.0}
-    steer_plant: {inertia: 0.05, viscous: 2.0, coulomb: 3.0}
-    drive_plant: {inertia: 0.3, viscous: 0.5, coulomb: 2.0}
+    # the sensors and the simulated motors (not measured on the real ones) are those of
+    # rover_description/config/rover_motors.yaml
