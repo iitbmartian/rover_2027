@@ -74,6 +74,8 @@ def _check_once(node, contract, node_names):
     listed = {s: {_absolute(e["topic"]) for e in contract.get(s) or []} for s in SIDES}
     for side in SIDES:
         for entry in contract.get(side) or []:
+            if "only" in entry:
+                continue  # exists only with an option the test does not turn on
             topic = _absolute(entry["topic"])
             infos = _endpoints(node, topic, side, node_names, count_unknown=True)
             if not infos:

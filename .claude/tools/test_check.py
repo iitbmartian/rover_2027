@@ -7,6 +7,7 @@ needs a suite there, listed as a test_depend in rover_tests/package.xml. On top 
   launch/*.launch.py     a launch test (generate_test_description), or a sim test
   config with parameters a test that calls unknown_parameters
   every test_*.py        a layer marker: unit, ros, rostest or sim
+  a suite CMakeLists.txt a COLCON_IGNORE next to it, or colcon sees a second package
 A suite folder without a package is an error. The helpers in src/tests/rover_test_utils keep their
 own tests next to them. A package that cannot follow a rule is listed in
 .claude/tools/test_check_allow.yaml with a reason.
@@ -101,6 +102,15 @@ def helper_problems(pkg):
     return found
 
 
+def colcon_ignore_problems():
+    """A suite with a CMakeLists.txt needs a COLCON_IGNORE, or colcon sees a second package."""
+    return [
+        f"test_check: {cmake.parent.relative_to(REPO)} has a CMakeLists.txt and no COLCON_IGNORE"
+        for cmake in sorted(TESTS.glob("*/*/CMakeLists.txt"))
+        if not (cmake.parent / "COLCON_IGNORE").exists()
+    ]
+
+
 def main():
     allow_file = REPO / ".claude" / "tools" / "test_check_allow.yaml"
     allow = (yaml.safe_load(allow_file.read_text()) if allow_file.exists() else None) or {}
@@ -114,6 +124,7 @@ def main():
         checked += 1
         found = helper_problems(pkg) if name == HELPERS else suite_problems(name, pkg, listed)
         errors += [f"test_check: {name}: {p}" for p in found]
+    errors += colcon_ignore_problems()
     mirrored = {p.relative_to(SRC) for p in pkgs.values()}
     for group in GROUPS:
         for suite in sorted((TESTS / group).glob("*")):

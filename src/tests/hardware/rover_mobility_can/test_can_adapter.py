@@ -333,10 +333,18 @@ def test_every_key_of_the_settings_file_is_declared(ros):
         node.destroy_node()
 
 
+# a slow machine needs up to READY_WITHIN to start the program and node.stop waits 15 s for the
+# exit, so the limit of each case has room for both
+READY_WITHIN = 60
+
+
+@pytest.mark.limit(READY_WITHIN + 30)
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
 def test_the_program_exits_cleanly(sig):
     command = [SCRIPT, "--ros-args", "-p", "backend:=dryrun"]
     with NodeProcess(command) as node:
-        wait_for(lambda: "drive_command" in node.output(), 40, "the first command")
+        # the first drive_command line comes from the node's timer, after run_node installed
+        # the handlers, so the signal can never arrive before the program is able to stop on it
+        wait_for(lambda: "drive_command" in node.output(), READY_WITHIN, "the node to be ready")
         code = node.stop(sig)
     assert_clean_exit(code, node.output())

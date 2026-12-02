@@ -1,5 +1,6 @@
 """Fake boards on a CAN bus, written with the standard library, and what the tests share."""
 
+import os
 import socket
 import struct
 import threading
@@ -36,8 +37,15 @@ def have_bus():
 
 
 def require_bus():
+    """Skip a bus test where there is no vcan0.
+
+    With BUS_TESTS_REQUIRED=1 that is a failure, so a machine that has the bus cannot skip them.
+    """
     if not have_bus():
-        pytest.skip(f"no {CHANNEL} interface")
+        message = f"no {CHANNEL} interface"
+        if os.environ.get("BUS_TESTS_REQUIRED") == "1":
+            pytest.fail(f"{message}, and BUS_TESTS_REQUIRED=1")
+        pytest.skip(message)
 
 
 class Boards:
