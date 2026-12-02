@@ -46,7 +46,7 @@ def test_the_nodes_match_the_contract(ros):
         watcher.create_publisher(Int8MultiArray, f"ls_{w}", 1)
     adapter, fake = CanAdapterNode(), fast_boot()
     with ros.running(watcher, adapter, fake):
-        contract = load_contract(SHARE / "contract.yaml")
+        contract = load_contract(SHARE / "contract.yaml", by="all")
         # the contract also lists the C++ decoders; the limit switches come from them
         own = {
             side: [e for e in contract[side] if e.get("by") == "adapter"]

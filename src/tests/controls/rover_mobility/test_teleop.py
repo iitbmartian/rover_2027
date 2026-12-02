@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
+from rover_mobility.core import TeleopCore
+from rover_mobility.joystick import TeleopJoy
 from rover_ros_utils.qos import LATCHED
-from rover_teleop.core import TeleopCore
-from rover_teleop.joystick import TeleopJoy
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -20,7 +20,7 @@ from std_msgs.msg import Float64, String
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_teleop"))
+SHARE = Path(get_package_share_directory("rover_mobility"))
 
 
 def drive_once(ros, mode, fwd, turn, boost=False):
@@ -55,7 +55,7 @@ def test_the_node_matches_its_contract(ros):
     watcher.create_publisher(Joy, "joy", 10)
     joy = TeleopJoy()
     with ros.running(watcher, core, joy):
-        contract = load_contract(SHARE / "contract.yaml")
+        contract = load_contract(SHARE / "contract.yaml", by="teleop")
         names = [core.get_name(), joy.get_name()]
         assert contract_problems(watcher, contract, names, timeout=10) == []
 

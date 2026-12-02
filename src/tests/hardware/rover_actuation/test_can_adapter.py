@@ -326,7 +326,7 @@ def test_a_bad_value_cannot_be_set_while_running(ros):
 
 
 def test_the_dry_run_matches_its_part_of_the_contract(ros):
-    contract = load_contract(SHARE / "contract.yaml")
+    contract = load_contract(SHARE / "contract.yaml", by="all")
     own = {
         side: [e for e in contract[side] if e["topic"].startswith("mobility/")]
         for side in ("subscribes", "publishes")
