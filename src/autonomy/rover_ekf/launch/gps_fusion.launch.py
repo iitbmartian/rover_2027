@@ -16,15 +16,23 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from rover_ekf.settings import gps_topic, load_settings, navsat_parameters, switches
+from rover_localization_base.rl_settings import (
+    FILTER_SECTIONS,
+    FILTER_SWITCHES,
+    gps_topic,
+    load_settings,
+    navsat_parameters,
+    switches,
+)
 
 
 def navsat(context):
     path = LaunchConfiguration("config_file").perform(context) or os.path.join(
         get_package_share_directory("rover_ekf"), "config", "localization.yaml"
     )
-    settings = load_settings(path)
-    on = switches(settings, {"use_sim_time": LaunchConfiguration("use_sim_time").perform(context)})
+    settings = load_settings(path, FILTER_SECTIONS, FILTER_SWITCHES)
+    given = {"use_sim_time": LaunchConfiguration("use_sim_time").perform(context)}
+    on = switches(settings, FILTER_SWITCHES, given)
     params, file_imu_topic = navsat_parameters(settings, on)
     imu_topic = LaunchConfiguration("imu_topic").perform(context) or file_imu_topic
     topic = gps_topic(settings, LaunchConfiguration("gps_topic").perform(context))

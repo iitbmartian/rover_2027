@@ -1,20 +1,24 @@
-"""localization.yaml gives the nodes only names they declare, with the values of their defaults."""
+"""wheel_odometry.yaml gives the nodes only names they declare, with their default values."""
 
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_ekf.covariance_relay_node import CovarianceRelayNode
-from rover_ekf.settings import load_settings, node_parameters, switches
-from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
-from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
-from rover_ekf.wheel_body_velocity_node import WheelBodyVelocityNode
+from rover_localization_base.covariance_relay_node import CovarianceRelayNode
+from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
+from rover_localization_base.steer_wheel_splitter_node import SteerWheelSplitterNode
+from rover_localization_base.wheel_body_velocity_node import WheelBodyVelocityNode
+from rover_localization_base.wheel_settings import (
+    load_wheel_settings,
+    node_parameters,
+    wheel_switches,
+)
 from rover_test_utils import unknown_parameters
 
 pytestmark = pytest.mark.ros
 
-LAUNCH = Path(get_package_share_directory("rover_ekf")) / "launch"
-FILE = LAUNCH.parent / "config" / "localization.yaml"
+LAUNCH = Path(get_package_share_directory("rover_localization_base")) / "launch"
+FILE = LAUNCH.parent / "config" / "wheel_odometry.yaml"
 NODES = [
     (CovarianceRelayNode, "covariance_relay"),
     (SteerWheelSplitterNode, "steer_wheel_splitter"),
@@ -29,8 +33,8 @@ NODES = [
 @pytest.mark.parametrize("noisy", [False, True])
 @pytest.mark.parametrize("kind,name", NODES, ids=[n for _, n in NODES])
 def test_the_file_repeats_the_defaults(ros, kind, name, noisy):
-    settings = load_settings(FILE)
-    params = node_parameters(settings, switches(settings, {"noisy_wheels": str(noisy)}))[name]
+    settings = load_wheel_settings(FILE)
+    params = node_parameters(settings, wheel_switches(settings, {"noisy_wheels": str(noisy)}))[name]
     node = kind()
     try:
         assert params
@@ -47,9 +51,9 @@ def test_the_file_repeats_the_defaults(ros, kind, name, noisy):
 
 
 def test_the_file_gives_the_wheel_relays_their_wheel_and_test_noise(ros):
-    settings = load_settings(FILE)
-    quiet = node_parameters(settings, switches(settings))
-    noisy = node_parameters(settings, switches(settings, {"noisy_wheels": "true"}))
+    settings = load_wheel_settings(FILE)
+    quiet = node_parameters(settings, wheel_switches(settings))
+    noisy = node_parameters(settings, wheel_switches(settings, {"noisy_wheels": "true"}))
     for wheel in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
         assert quiet[wheel]["wheel"] == wheel
         assert "noise_stddev" not in quiet[wheel]
@@ -61,14 +65,15 @@ def test_the_file_gives_the_wheel_relays_their_wheel_and_test_noise(ros):
         node.destroy_node()
 
 
-@pytest.mark.parametrize("name", ["ekf.launch.py", "gps_fusion.launch.py"])
-def test_the_launch_files_take_every_value_from_the_file_unless_told_otherwise(name):
+def test_the_launch_file_takes_every_value_from_the_file_unless_told_otherwise():
     # an empty argument means the file's value, so that a value is only ever written in one place
     import importlib.util
 
     from launch.actions import DeclareLaunchArgument
 
-    spec = importlib.util.spec_from_file_location("launch_file", LAUNCH / name)
+    spec = importlib.util.spec_from_file_location(
+        "launch_file", LAUNCH / "wheel_odometry.launch.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     defaults = {
@@ -81,4 +86,4 @@ def test_the_launch_files_take_every_value_from_the_file_unless_told_otherwise(n
         "".join(getattr(part, "text", "") for part in value) == "" for value in defaults.values()
     )
     # and the real clock is what the file says, the real rover has no /clock
-    assert load_settings(FILE)["switches"]["use_sim_time"] is False
+    assert load_wheel_settings(FILE)["switches"]["use_sim_time"] is False

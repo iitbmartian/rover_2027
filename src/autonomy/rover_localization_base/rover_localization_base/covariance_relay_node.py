@@ -7,7 +7,7 @@ from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import Imu
 
-from rover_ekf.imu_covariance import (
+from rover_localization_base.imu_covariance import (
     ANGULAR_VELOCITY,
     LINEAR_ACCELERATION,
     ORIENTATION,

@@ -4,15 +4,15 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_ekf.covariance_relay_node import CovarianceRelayNode
-from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
-from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
-from rover_ekf.wheel_body_velocity_node import WheelBodyVelocityNode
+from rover_localization_base.covariance_relay_node import CovarianceRelayNode
+from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
+from rover_localization_base.steer_wheel_splitter_node import SteerWheelSplitterNode
+from rover_localization_base.wheel_body_velocity_node import WheelBodyVelocityNode
 from rover_test_utils import Probe, contract_problems, load_contract
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_ekf"))
+SHARE = Path(get_package_share_directory("rover_localization_base"))
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 
 

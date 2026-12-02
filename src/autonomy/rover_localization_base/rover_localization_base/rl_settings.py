@@ -1,7 +1,8 @@
-"""Read config/localization.yaml and turn it into the parameters of every node of the launch.
+"""Turn a settings file into the parameters of a robot_localization filter (ekf_node or ukf_node).
 
-The file is the one place to tune the localization. The launch files only start the nodes, with what
-this module returns. It imports no ROS, so the file can be checked without a running system.
+The same builder serves every package that runs one of them, so what a source fuses, how Q and P0
+are written and what the switches mean is defined once. It imports no ROS, so a settings file can be
+checked without a running system.
 """
 
 import copy
@@ -16,35 +17,26 @@ STATE = (
     + ["ax", "ay", "az"]
 )
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
-SWITCHES = ("use_imu", "use_gps", "publish_tf", "noisy_wheels", "high_rate", "use_sim_time")
-SECTIONS = (
-    "switches",
-    "ekf",
-    "sources",
-    "high_rate",
-    "navsat",
-    "covariance_relay",
-    "steer_wheel_splitter",
-    "wheel_body_velocity",
-    "wheels",
-)
+# the sections every file for a filter has, and the switches of its `switches` section
+FILTER_SECTIONS = ("switches", "sources", "high_rate", "navsat")
+FILTER_SWITCHES = ("use_imu", "use_gps", "publish_tf", "high_rate", "use_sim_time")
 # keys of a source that are not passed on to robot_localization as they are
 SOURCE_OWN = ("topic", "fuse", "two_d_mode")
 
 
-def load_settings(path):
+def load_settings(path, sections, switch_names):
     """The file as a dict, checked for the sections and switches that are needed."""
     try:
         with open(path) as f:
             settings = yaml.safe_load(f)
     except (OSError, yaml.YAMLError) as why:
-        raise ValueError(f"cannot read the localization settings {path}: {why!r}") from why
+        raise ValueError(f"cannot read the settings {path}: {why!r}") from why
     if not isinstance(settings, dict):
         raise ValueError(f"{path} must hold a mapping of sections")
-    missing = [s for s in SECTIONS if not isinstance(settings.get(s), dict)]
+    missing = [s for s in sections if not isinstance(settings.get(s), dict)]
     if missing:
         raise ValueError(f"{path} lacks the sections {missing}")
-    absent = [s for s in SWITCHES if s not in settings["switches"]]
+    absent = [s for s in switch_names if s not in settings["switches"]]
     if absent:
         raise ValueError(f"{path}: switches lacks {absent}")
     return settings
@@ -60,11 +52,11 @@ def flag(value):
     raise ValueError(f"expected true or false, got {value!r}")
 
 
-def switches(settings, given=None):
+def switches(settings, names, given=None):
     """The switches of the file, those given as launch arguments (text, '' for none) win."""
-    out = {name: flag(settings["switches"][name]) for name in SWITCHES}
+    out = {name: flag(settings["switches"][name]) for name in names}
     for name, value in (given or {}).items():
-        if name not in SWITCHES:
+        if name not in names:
             raise ValueError(f"unknown switch {name}")
         if str(value).strip() != "":
             out[name] = flag(value)
@@ -98,10 +90,7 @@ def diagonal(values, where):
 def source_parameters(prefix, source, topic, queue_size=None):
     """odomN_*, or imu0_*, for one source of the filter."""
     where = f"sources.{prefix}"
-    out = {
-        prefix: topic,
-        f"{prefix}_config": fuse_flags(source["fuse"], where),
-    }
+    out = {prefix: topic, f"{prefix}_config": fuse_flags(source["fuse"], where)}
     for key, value in source.items():
         if key not in SOURCE_OWN:
             out[f"{prefix}_{key}"] = value
@@ -110,19 +99,19 @@ def source_parameters(prefix, source, topic, queue_size=None):
     return out
 
 
-def ekf_parameters(settings, on):
-    """Parameters of ekf_filter_node. on is the result of switches()."""
-    params = copy.deepcopy(settings["ekf"])
+def filter_parameters(settings, on, section="ekf"):
+    """Parameters of the filter node from `section`. on is the result of switches()."""
+    params = copy.deepcopy(settings[section])
     params["process_noise_covariance"] = diagonal(
-        params.pop("process_noise_diagonal"), "ekf.process_noise_diagonal"
+        params.pop("process_noise_diagonal"), f"{section}.process_noise_diagonal"
     )
     params["initial_estimate_covariance"] = diagonal(
-        params.pop("initial_estimate_diagonal"), "ekf.initial_estimate_diagonal"
+        params.pop("initial_estimate_diagonal"), f"{section}.initial_estimate_diagonal"
     )
     sources = settings["sources"]
     queue = settings["high_rate"]["queue_size"] if on["high_rate"] else None
-    for i in range(len(WHEELS)):
-        topic = f"{WHEELS[i]}/odom_relayed"
+    for i, wheel in enumerate(WHEELS):
+        topic = f"{wheel}/odom_relayed"
         params |= source_parameters(f"odom{i}", sources["wheels"], topic, queue)
     body = sources["body_yaw"]
     params |= source_parameters("odom4", body, body["topic"], queue)
@@ -146,26 +135,3 @@ def navsat_parameters(settings, on):
     imu_topic = params.pop("imu_topic")
     params["use_sim_time"] = on["use_sim_time"]
     return params, imu_topic
-
-
-def node_parameters(settings, on):
-    """{node name: parameters} of the nodes of this package."""
-    out = {
-        name: copy.deepcopy(settings[name])
-        for name in ("covariance_relay", "steer_wheel_splitter", "wheel_body_velocity")
-    }
-    if on["high_rate"]:
-        out["steer_wheel_splitter"]["min_dt"] = settings["high_rate"]["min_dt"]
-    # the relays only copy stamps, so they do not need the 1 kHz /clock of a simulator
-    out["wheel_body_velocity"]["use_sim_time"] = on["use_sim_time"]
-
-    wheels = settings["wheels"]
-    common = {k: copy.deepcopy(v) for k, v in wheels.items() if k not in ("noise", "per_wheel")}
-    if on["noisy_wheels"]:
-        common |= copy.deepcopy(wheels["noise"])
-    for wheel in WHEELS:
-        out[wheel] = {"wheel": wheel} | common | copy.deepcopy(wheels["per_wheel"].get(wheel, {}))
-    unknown = sorted(set(wheels["per_wheel"]) - set(WHEELS))
-    if unknown:
-        raise ValueError(f"wheels.per_wheel: unknown wheels {unknown}, use {list(WHEELS)}")
-    return out

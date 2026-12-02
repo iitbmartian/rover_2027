@@ -8,8 +8,8 @@ from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import JointState
 
-from rover_ekf.stations import WHEELS, load_wheels
-from rover_ekf.wheel_velocity import (
+from rover_localization_base.stations import WHEELS, load_wheels
+from rover_localization_base.wheel_velocity import (
     NOISE_MODE_MAX_SPEED,
     STEER_VARIANCE_FLOOR,
     VELOCITY_VARIANCE_FLOOR,

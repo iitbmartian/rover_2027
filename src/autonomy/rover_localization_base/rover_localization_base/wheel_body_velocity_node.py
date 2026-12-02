@@ -10,8 +10,8 @@ from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
 
-from rover_ekf.body_fit import MAX_SAMPLE_AGE, BodyFit, Sample
-from rover_ekf.stations import load_wheels
+from rover_localization_base.body_fit import MAX_SAMPLE_AGE, BodyFit, Sample
+from rover_localization_base.stations import load_wheels
 
 REPORT_PERIOD = 0.5  # s between diagnostics messages
 MAX_OUTPUT_GAP = 0.5  # s of real time without a body velocity before it is an error

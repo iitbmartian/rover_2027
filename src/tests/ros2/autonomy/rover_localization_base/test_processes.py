@@ -8,7 +8,7 @@ import pytest
 from ament_index_python.packages import get_package_prefix
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
-from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
+from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
 
 pytestmark = pytest.mark.ros
@@ -18,7 +18,12 @@ NODES = ["steer_wheel_splitter", "steer_wheel_relay", "wheel_body_velocity", "co
 
 def command(executable, *parameters):
     # the program itself, without ros2 run in between, so the exit code is the node's
-    program = Path(get_package_prefix("rover_ekf")) / "lib" / "rover_ekf" / executable
+    program = (
+        Path(get_package_prefix("rover_localization_base"))
+        / "lib"
+        / "rover_localization_base"
+        / executable
+    )
     argv = [sys.executable, str(program), "--ros-args"]
     for parameter in parameters:
         argv += ["-p", parameter]

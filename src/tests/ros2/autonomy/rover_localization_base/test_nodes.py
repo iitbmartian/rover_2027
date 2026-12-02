@@ -6,10 +6,10 @@ import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from nav_msgs.msg import Odometry
 from rclpy.parameter import Parameter
-from rover_ekf.covariance_relay_node import CovarianceRelayNode
-from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
-from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
-from rover_ekf.wheel_body_velocity_node import WheelBodyVelocityNode
+from rover_localization_base.covariance_relay_node import CovarianceRelayNode
+from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
+from rover_localization_base.steer_wheel_splitter_node import SteerWheelSplitterNode
+from rover_localization_base.wheel_body_velocity_node import WheelBodyVelocityNode
 from rover_msgs.msg import WheelNoiseMode
 from rover_test_utils import Probe, settle, wait_for
 from sensor_msgs.msg import Imu, JointState
