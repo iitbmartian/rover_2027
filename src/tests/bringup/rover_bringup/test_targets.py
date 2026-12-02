@@ -7,8 +7,8 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from rover_drive_io import topics
 from rover_mobility import wheel_controller_node
+from rover_ros_utils import topics
 
 pytestmark = pytest.mark.unit
 

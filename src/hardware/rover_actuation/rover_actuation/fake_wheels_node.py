@@ -18,10 +18,10 @@ from rover_drive_io.motor import (
     motor_params,
     plant_params,
 )
-from rover_drive_io.topics import WHEELS
 from rover_msgs.msg import DriveCommand, WheelEncoders
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
+from rover_ros_utils.topics import WHEELS
 from std_msgs.msg import Int8MultiArray
 
 ORDER = ("fr", "fl", "br", "bl")  # index i of drive_command, as the CAN node sends it

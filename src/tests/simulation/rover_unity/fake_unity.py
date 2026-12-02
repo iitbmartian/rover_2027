@@ -9,8 +9,8 @@ effort mode    follows unity/effort_cmd: wheel speed lags the effort, steering t
 import time
 
 from rclpy.node import Node
-from rover_drive_io.topics import DRIVE_JOINTS, JOINTS, STEER_JOINTS, make_joint_state
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import DRIVE_JOINTS, JOINTS, STEER_JOINTS, make_joint_state
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, Float64MultiArray, String
 

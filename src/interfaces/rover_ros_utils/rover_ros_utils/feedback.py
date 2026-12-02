@@ -5,8 +5,8 @@ import math
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from sensor_msgs.msg import JointState
 
-from rover_drive_io.params import param
-from rover_drive_io.topics import JOINT_STATES, WHEEL_FEEDBACK, joint_state_to_dicts
+from rover_ros_utils.params import param
+from rover_ros_utils.topics import JOINT_STATES, WHEEL_FEEDBACK, joint_state_to_dicts
 
 _FLOATS = (
     "steer_position",

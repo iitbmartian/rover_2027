@@ -10,10 +10,10 @@ from ament_index_python.packages import get_package_prefix, get_package_share_di
 from controller_manager_msgs.srv import SwitchController
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rover_drive_io.feedback import wheel_feedback_to_dicts
 from rover_gazebo.gazebo_adapter_node import GazeboAdapterNode, joint_defaults
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_msgs.msg import WheelFeedback
+from rover_ros_utils.feedback import wheel_feedback_to_dicts
 from rover_test_utils import (
     NodeProcess,
     Probe,

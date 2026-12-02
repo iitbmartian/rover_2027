@@ -4,9 +4,9 @@ import pytest
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
-from rover_drive_io.topics import DRIVE_JOINTS
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
+from rover_ros_utils.topics import DRIVE_JOINTS
 from rover_test_utils import Probe, wait_for
 from rover_unity.unity_adapter_node import UnityAdapterNode
 from std_msgs.msg import Bool, Float64MultiArray

@@ -1,11 +1,18 @@
 # rover_ros_utils
 
-Helpers shared by the rover's nodes: running a node and shared QoS profiles.
+Helpers shared by the rover's nodes: running a node, QoS profiles, topic names, wheel feedback, e-stop, input age and
+parameters, so every target behaves the same. An input that is not finite never becomes a command, and a time in
+the future is not fresh.
 
 | Module | Use |
 |---|---|
 | `runner.run_node` | spin a node until SIGINT or SIGTERM, `on_exit` can send a last message |
 | `params.guard_parameters` | refuse values that are not finite, negative or zero where that breaks a node |
+| `params.param`, `params.group`, `params.OVERRIDABLE` | declare and read, parameters under a prefix, nodes that take groups from a file |
+| `topics` | topic names, wheel and joint order, JointState builders |
+| `feedback` | the wheel feedback message and its JointState mirror |
+| `estop` | listening to `mobility/estop`, including one sent before the node started |
+| `ages` | input age and freshness |
 | `qos.LATCHED` | for a state published only when it changes |
 
 ## Run

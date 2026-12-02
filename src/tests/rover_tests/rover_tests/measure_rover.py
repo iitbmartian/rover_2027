@@ -36,8 +36,8 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
-from rover_drive_io.topics import STEER_AIM, STEER_MODE
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import STEER_AIM, STEER_MODE
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 

@@ -17,8 +17,8 @@ import socket
 
 import rclpy
 from rclpy.event_handler import SubscriptionEventCallbacks
-from rover_drive_io.topics import ESTOP
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import ESTOP
 
 
 def patch_client_thread(client_thread):

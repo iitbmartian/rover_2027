@@ -7,12 +7,12 @@ import pytest
 from geometry_msgs.msg import Twist
 from rclpy.duration import Duration
 from rclpy.parameter import Parameter
-from rover_drive_io.topics import JOINTS, STEER_JOINTS, make_joint_state
 from rover_mobility.mock_adapter_node import MockAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import JOINTS, STEER_JOINTS, make_joint_state
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool, String
 
@@ -124,8 +124,8 @@ def test_the_controller_runs_with_fresh_input(controller):
 
 
 def test_nan_feedback_stops_the_controller(controller):
-    from rover_drive_io.feedback import make_wheel_feedback, wheel_feedback_to_dicts
-    from rover_drive_io.topics import WHEELS
+    from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
+    from rover_ros_utils.topics import WHEELS
 
     feed(controller)
     last_effort(controller)
