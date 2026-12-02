@@ -118,6 +118,10 @@ public class MobilityBridge : MonoBehaviour
     public float max_duty = 1f;
     [Tooltip("unity_adapter effort_timeout, s: setpoints older than this give no effort.")]
     public float effort_timeout = 0.25f;
+    [Tooltip("unity_adapter start_effort: an effort from this size turns the duty on.")]
+    public float start_effort = 0.001f;
+    [Tooltip("unity_adapter stop_effort: one below this turns it off, in between it holds.")]
+    public float stop_effort = 0.001f;
 
     [Header("Steering joint friction (setpoint and effort modes), as in the URDF")]
     public bool modelSteerFriction = true;
@@ -138,6 +142,7 @@ public class MobilityBridge : MonoBehaviour
     RoverDriveController rc;
     ROSConnection ros;
     float cmdTime = -1e9f;                // realtimeSinceStartup of the last command
+    readonly bool[] dutyOn = new bool[8];   // per joint state of the effort hysteresis
     float effortTime = -1e9f, setpointTime = -1e9f, enableTime = -1e9f;
     Active active = Active.None;
 
@@ -686,8 +691,8 @@ public class MobilityBridge : MonoBehaviour
         ctl.Update(spUse, spRate, spD, pS, rS, vD, dt, uS, uD);
         for (int i = 0; i < 4; i++)
         {
-            u[i] = fresh ? (float)Mobility.DutyShape.Shape(uS[i], deadband, max_duty) : 0f;
-            u[4 + i] = fresh ? (float)Mobility.DutyShape.Shape(uD[i], deadband, max_duty) : 0f;
+            u[i] = fresh ? (float)Mobility.DutyShape.Hold(uS[i], ref dutyOn[i], deadband, max_duty, start_effort, stop_effort) : 0f;
+            u[4 + i] = fresh ? (float)Mobility.DutyShape.Hold(uD[i], ref dutyOn[4 + i], deadband, max_duty, start_effort, stop_effort) : 0f;
         }
     }
 

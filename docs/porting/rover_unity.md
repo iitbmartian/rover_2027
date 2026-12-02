@@ -74,7 +74,8 @@ No mode, node or tool that works is removed.
 - The C# copy of the PID for `setpoint` mode, kept on purpose, with a parity test against the Python PID.
 - Gains for Unity (steering kp 5.5), the topics `unity/joint_states` and `unity/effort_cmd`, the 8 value effort
   order (steering fl fr bl br, then drive).
-- Setpoint mode ignores `deadband` and `max_duty`, they stay 0 and 1 for Unity.
+- Setpoint mode applies the same shaping (`deadband`, `max_duty`, `effort_timeout`, `start_effort`, `stop_effort`)
+  from the MobilityBridge inspector fields, which Tools/Parity checks against `unity.yaml`.
 
 ## Not doing
 

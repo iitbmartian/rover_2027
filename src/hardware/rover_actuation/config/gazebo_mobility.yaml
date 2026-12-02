@@ -30,6 +30,8 @@ gazebo_adapter:
     publish_on_new_data: false
     # how an effort of -1 to 1 becomes this target's actuator command
     deadband: 0.0               # effort needed to overcome static friction
+    start_effort: 0.001          # an effort from this size turns the duty on
+    stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
     max_duty: 1.0               # largest duty
     # true: the simulator model carries the back-EMF as joint damping (sim.launch.py), so it acts
     # without the delay of this node. Computed here it makes the wheels oscillate on a busy computer.

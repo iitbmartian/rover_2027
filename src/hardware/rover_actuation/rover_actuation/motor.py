@@ -33,6 +33,31 @@ def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
     return sign * (deadband + (max_duty - deadband) * min(1.0, abs(u)))
 
 
+def effort_gate(u, on, start=1e-3, stop=1e-3):
+    """Hysteresis on the effort: True from |u| >= start, False below stop, else as before (on).
+
+    The caller keeps `on` per joint. With start == stop it is the plain cut at that size.
+    An effort of 0 or one that is not finite is always off.
+    """
+    if not math.isfinite(u) or u == 0.0:
+        return False
+    if abs(u) >= start:
+        return True
+    return on and abs(u) >= stop
+
+
+def shape_duty_held(u, on, deadband=0.0, max_duty=1.0, start=1e-3, stop=1e-3):
+    """shape_duty with the hysteresis of effort_gate: returns (duty, on) to keep for the next call.
+
+    A parked wheel with a small noisy effort holds one of the two, it does not flip between zero
+    and the deadband duty. With no deadband and a max_duty of 1 there is no step to hold.
+    """
+    if deadband == 0.0 and max_duty >= 1.0:
+        return shape_duty(u, deadband, max_duty), False
+    on = effort_gate(u, on, start, stop)
+    return (shape_duty(u, deadband, max_duty, 0.0) if on else 0.0), on
+
+
 @dataclass
 class MotorParams:
     v_bus: float = 24.0  # V

@@ -17,6 +17,8 @@ mock_adapter:
     publish_on_new_data: false
     # how an effort of -1 to 1 becomes this target's actuator command
     deadband: 0.0               # effort needed to overcome static friction
+    start_effort: 0.001          # an effort from this size turns the duty on
+    stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
     max_duty: 1.0               # largest duty
     vel_noise_std: 0.0          # rad/s, 0.2 is like encoder noise
     pos_noise_std: 0.0          # rad
