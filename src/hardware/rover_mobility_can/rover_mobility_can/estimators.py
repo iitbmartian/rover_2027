@@ -67,9 +67,12 @@ class SteerEstimator:
         if not any(use):
             return
         if not self.initialised:
-            # start from the first absolute angle instead of converging from 0
+            # start from the first angle, absolute or quadrature, instead of converging from 0.
+            # A rate alone says nothing about the angle: wait for one.
             first = next((z[i] for i in (0, 1) if use[i]), None)
-            self.reset(first if first is not None else 0.0)
+            if first is None:
+                return
+            self.reset(first)
         Heff = H * np.array(use).reshape(-1, 1)
         zz = [float(v) if u else 0.0 for v, u in zip(z, use, strict=True)]
         pred = Heff @ self.x
@@ -96,7 +99,11 @@ class SteerEstimator:
 
 
 def signed_tick_delta(new, old, modulus):
-    """new - old of a free running counter with `modulus` counts, across rollover."""
+    """new - old of a free running counter with `modulus` counts, across rollover.
+
+    A step of exactly half the range is as far forward as back. It is read as forward (positive),
+    the same whichever counter value is newer: a wheel does not turn half the range in one sample.
+    """
     d = (new - old) % modulus
     return d - modulus if d > modulus / 2 else d
 
@@ -116,6 +123,8 @@ class TickVelocity:
 
     def add(self, t, raw):
         raw = int(raw)
+        if self.samples and self.samples[0][0] <= t < self.samples[-1][0]:
+            return  # one late sample inside the window: drop it alone, the window stays valid
         if self.last_raw is None:
             self.unwrapped = 0
         else:

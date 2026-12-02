@@ -8,12 +8,17 @@ on the Unity connection:
     TCP_NODELAY   small writes go out at once
     TCP_QUICKACK  re-armed after every read, so Unity's own Nagle does not wait either
 
+The estop topic is also subscribed latched (patch_subscriber).
+
 ROS_IP and ROS_TCP_PORT are parameters, as in the stock launch.
 """
 
 import socket
 
 import rclpy
+from rclpy.event_handler import SubscriptionEventCallbacks
+from rover_drive_io.topics import ESTOP
+from rover_ros_utils.qos import LATCHED
 
 
 def patch_client_thread(client_thread):
@@ -38,12 +43,34 @@ def patch_client_thread(client_thread):
     client_thread.recvall = staticmethod(patched_recvall)
 
 
+def patch_subscriber(subscriber, latched_topics=(ESTOP,)):
+    """Also hear the latched value of these topics, as subscribe_estop does for the Python nodes.
+
+    Unity's connector cannot choose a QoS, and the stock subscriber is volatile only, so a stop sent
+    before Unity started Play would be missed. The extra subscription is latched and quiet: a
+    publisher that is not latched cannot feed it, which is expected.
+    """
+    init = subscriber.__init__
+
+    def patched_init(self, topic, message_class, tcp_server, *args, **kwargs):
+        init(self, topic, message_class, tcp_server, *args, **kwargs)
+        if topic.lstrip("/") in {t.lstrip("/") for t in latched_topics}:
+            quiet = SubscriptionEventCallbacks(use_default_callbacks=False)
+            self.latched_subscription = self.create_subscription(
+                message_class, topic, self.send, LATCHED, event_callbacks=quiet
+            )
+
+    subscriber.__init__ = patched_init
+
+
 def main(args=None):
     # imported here: it is a third party package, not needed to import the rest of this one
     from ros_tcp_endpoint import TcpServer
     from ros_tcp_endpoint.client import ClientThread
+    from ros_tcp_endpoint.subscriber import RosSubscriber
 
     patch_client_thread(ClientThread)
+    patch_subscriber(RosSubscriber)
     rclpy.init(args=args)
     server = TcpServer("UnityEndpoint")
     server.get_logger().info("Unity endpoint with TCP_NODELAY and TCP_QUICKACK")

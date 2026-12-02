@@ -115,3 +115,25 @@ def test_after_the_clock_jumps_back_old_data_is_stale():
     assert v.rate(now=10.0) is None  # one sample on the new time
     v.add(10.05, 200)
     assert v.rate(now=10.05) == pytest.approx(2000.0)
+
+
+def test_a_rate_only_first_sample_does_not_start_the_filter():
+    e = SteerEstimator()
+    e.update((None, None, 0.5))
+    assert not e.initialised
+    e.update((None, 0.8, 0.0))  # a quadrature angle may start it
+    assert e.initialised
+    assert e.theta == pytest.approx(0.8, abs=1e-6)
+
+
+def test_one_late_stamp_is_dropped_and_the_speed_window_is_kept():
+    v = TickVelocity(counter_bits=16, window=0.1)
+    for t, c in [(1.0, 0), (1.05, 100), (1.10, 200), (1.08, 150), (1.15, 300)]:
+        v.add(t, c)
+    assert v.rate(now=1.15) == pytest.approx(2000.0)
+
+
+def test_a_counter_step_of_exactly_half_the_range_counts_forward():
+    # 32768 is as far one way as the other: chosen as forward, the same in both directions
+    assert signed_tick_delta(32768, 0, 1 << 16) == 32768
+    assert signed_tick_delta(0, 32768, 1 << 16) == 32768

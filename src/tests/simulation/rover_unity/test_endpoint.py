@@ -58,3 +58,27 @@ def test_the_launch_refuses_a_port_that_is_taken():
             launch_file.setup(context)
         context.launch_configurations["port"] = "1"  # nothing listens there
     assert len(launch_file.setup(context)) == 1
+
+
+class FakeSubscriber:
+    """The constructor of the stock RosSubscriber, which makes one volatile subscription."""
+
+    def __init__(self, topic, message_class, tcp_server, queue_size=10):
+        self.topic, self.made = topic, []
+        self.made.append(("volatile", None))
+
+    def create_subscription(self, message_class, topic, callback, qos, **kwargs):
+        self.made.append(("latched", qos.durability))
+        return object()
+
+    def send(self, data):
+        pass
+
+
+def test_the_estop_is_also_heard_latched_and_other_topics_are_not():
+    from rclpy.qos import QoSDurabilityPolicy
+
+    endpoint.patch_subscriber(FakeSubscriber)
+    stop = FakeSubscriber("/mobility/estop", object, None)
+    assert stop.made == [("volatile", None), ("latched", QoSDurabilityPolicy.TRANSIENT_LOCAL)]
+    assert FakeSubscriber("/mobility/setpoints", object, None).made == [("volatile", None)]

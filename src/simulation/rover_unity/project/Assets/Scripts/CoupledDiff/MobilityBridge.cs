@@ -137,7 +137,7 @@ public class MobilityBridge : MonoBehaviour
     Mobility.WheelController ctl;
     string configJson;
     bool wasRunning;
-    double spStamp;                       // Time.timeAsDouble when the setpoints arrived
+    double spStamp;                       // Time.fixedTimeAsDouble when the setpoints arrived (the clock of their age)
     readonly double[] spS = new double[4], spRate = new double[4], spD = new double[4];
     readonly double[] spUse = new double[4], pS = new double[4], rS = new double[4], vD = new double[4];
     readonly double[] uS = new double[4], uD = new double[4];
@@ -217,6 +217,8 @@ public class MobilityBridge : MonoBehaviour
         ros = ROSConnection.GetOrCreateInstance();
         ros.RegisterPublisher<JointStateMsg>(jointStateTopic);
         // E-stop in every mode: setpoint mode zeroes u, twist mode holds the wheels still.
+        // The connector has no QoS: the volatile and the latched subscription (a stop sent before Play)
+        // are both made by the endpoint, see rover_unity/endpoint.py patch_subscriber.
         ros.Subscribe<BoolMsg>(estopTopic, m => estop = m.data);
         if (rosControl == RosControl.Auto)
         {
@@ -288,7 +290,7 @@ public class MobilityBridge : MonoBehaviour
                     spD[i] = m.velocity[k];
             }
         }
-        spStamp = Time.timeAsDouble;
+        spStamp = Time.fixedTimeAsDouble;   // the same clock as the age in RunController
         setpointTime = Time.realtimeSinceStartup;
         if (active != Active.Effort) { cmdTime = setpointTime; statCmds++; }
         NoteFirstCommand();

@@ -75,10 +75,11 @@ public:
   {
     declare_layouts();
     declare_heartbeat();
-    pwm_max_ = static_cast<int32_t>(integer("pwm_max", 255, 0, 1 << 30));
+    // pwm_max has one home, can_adapter.pwm_max in rover_mobility_can's real.yaml: the adapter
+    // scales duty to it. Here only what the pwm byte holds is checked, so the two cannot disagree.
     for (const auto * message : {&drive_, &steer_}) {
-      if (!write(*message, {1.0, static_cast<double>(pwm_max_)})) {
-        throw std::invalid_argument("parameter pwm_max does not fit in a pwm field");
+      if (!write(*message, {1.0, static_cast<double>(kPwmField)})) {
+        throw std::invalid_argument("the pwm field of drive_pwm or steer_pwm is not 8 bit");
       }
     }
     connect();
@@ -96,6 +97,7 @@ private:
     rclcpp::Subscription<CanFrame>::SharedPtr frames;
     Heartbeat heartbeat;
     DecodeCounts counts;    // refused is the node's, see refused_
+    uint64_t unanswered = 0;  // commands sent while the board's heartbeat was silent or wrong
     uint64_t reported = 0;  // ignored frames at the last diagnostics
     std::string error;      // an exception while decoding: this board is no longer read
   };
@@ -310,17 +312,24 @@ private:
 
   void on_command(const DriveCommand & msg)
   {
-    std::string why = refusal("drive", msg.drive_direction.size(), msg.drive_pwm, pwm_max_);
+    std::string why = refusal("drive", msg.drive_direction.size(), msg.drive_pwm, kPwmField);
     if (why.empty()) {
-      why = refusal("steer", msg.explicit_direction.size(), msg.explicit_pwm, pwm_max_);
+      why = refusal("steer", msg.explicit_direction.size(), msg.explicit_pwm, kPwmField);
     }
     if (!why.empty()) {
-      ++refused_;  // nothing is sent: the driver stops the motors if no good command follows
+      // The whole four wheel command is refused, not only the wheel that is out of range: sending
+      // three wheels and dropping one would drive the rover sideways. Nothing is sent and the
+      // driver stops the motors if no good command follows. The reason is logged and counted.
+      ++refused_;
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), kWarnPeriodMs, "drive command refused: %s", why.c_str());
       return;
     }
+    const double time = steady_now();
     for (std::size_t i = 0; i < kWheels; ++i) {
+      if (wheels_[i].heartbeat.state(time) != Heartbeat::State::kOk) {
+        ++wheels_[i].unanswered;  // still sent, but not to a board known to be alive
+      }
       send(
         wheels_[i], drive_,
         {msg.drive_direction[i] ? 1.0 : 0.0, static_cast<double>(msg.drive_pwm[i])});
@@ -353,7 +362,7 @@ private:
       DiagnosticStatus status;
       status.name = std::string(get_name()) + ": " + wheel.name;
       status.hardware_id = wheel.name;
-      wheel.counts.refused = refused_;  // one drive command is refused for every board
+      wheel.counts.refused = refused_ + wheel.unanswered;  // refused ones are for every board
       add_decode_values(status, wheel.name, wheel.counts);
 
       const auto state = wheel.heartbeat.state(time);
@@ -363,8 +372,10 @@ private:
         status.level = DiagnosticStatus::ERROR;
         status.message = "disabled: " + wheel.error;
       } else if (state == Heartbeat::State::kSilent) {
+        status.level = DiagnosticStatus::ERROR;  // commands to this board are not known to arrive
         status.message = "silent: no heartbeat reply";
       } else if (state == Heartbeat::State::kWrong) {
+        status.level = DiagnosticStatus::ERROR;
         status.message = "wrong heartbeat reply";
       } else if (unread > wheel.reported) {
         status.message = "short or unreadable frames";
@@ -383,7 +394,7 @@ private:
 
   Message motor_, sensor_, limit_, reply_, drive_, steer_, beat_;
   std::array<Wheel, kWheels> wheels_;
-  int32_t pwm_max_ = 0;
+  static constexpr int32_t kPwmField = 255;  // the largest value of the 8 bit pwm field
   double period_ = 0.0;
   double timeout_ = 0.0;
   int value_max_ = 0;
