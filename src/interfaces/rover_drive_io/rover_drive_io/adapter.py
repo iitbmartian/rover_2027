@@ -85,7 +85,7 @@ class AdapterNode(Node):
         guard_parameters(
             self,
             ["update_rate", "effort_timeout", "source_timeout"],
-            positive=("update_rate",),
+            positive=("update_rate", "effort_timeout", "source_timeout"),
             fixed=("update_rate", "effort_timeout", "source_timeout"),
         )
         default_topic = param(self, "feedback_topic", feedback_topic)
@@ -99,6 +99,11 @@ class AdapterNode(Node):
         )
         if self.max_duty > 1.0:
             raise ValueError(f"parameter max_duty must not be above 1, got {self.max_duty}")
+        if base_deadband >= self.max_duty:
+            # above max_duty every nonzero effort would give full duty
+            raise ValueError(
+                f"parameter deadband must be below max_duty {self.max_duty}, got {base_deadband}"
+            )
         self.deadband = {}
         self.maps = {}
         for joint in JOINTS:
@@ -110,13 +115,18 @@ class AdapterNode(Node):
                 raise ValueError(
                     f"parameter joints.{joint}.deadband must be in [0, 1), got {value}"
                 )
+            if value >= self.max_duty:
+                raise ValueError(
+                    f"parameter joints.{joint}.deadband must be below max_duty "
+                    f"{self.max_duty}, got {value}"
+                )
             self.deadband[joint] = value
             for key in ("sign", "scale", "offset", "cmd_sign"):
                 if key in settings and not math.isfinite(float(settings[key])):
                     raise ValueError(f"parameter joints.{joint}.{key} must be a finite number")
             self.maps[joint] = JointMap(joint, **settings)
         self.u = dict.fromkeys(JOINTS, 0.0)
-        self.u_time = None
+        self.u_time = {}  # joint -> when an effort message last named it
         self.pos, self.vel, self.drive_pos = {}, {}, {}
         self.var, self.applied, self.src_time = {}, {}, {}
         self.new_joints = set()
@@ -131,18 +141,21 @@ class AdapterNode(Node):
         self.feedback_pub = self.create_publisher(WheelFeedback, WHEEL_FEEDBACK, 10)
 
     def on_effort(self, msg):
+        now = self.get_clock().now()
         for i, joint in enumerate(msg.name):
             if joint in self.u and i < len(msg.effort):
                 value = msg.effort[i]
+                self.u_time[joint] = now  # only a joint the message names gets a new age
                 # a value that is not finite gives no effort, never the previous one
                 self.u[joint] = clamp(value, -1.0, 1.0) if math.isfinite(value) else 0.0
-        self.u_time = self.get_clock().now()
 
     def current_effort(self):
         """The last effort, or zeros when the controller went quiet."""
-        if not fresh(self.get_clock().now(), self.u_time, self.effort_timeout):
-            return dict.fromkeys(JOINTS, 0.0)
-        return dict(self.u)
+        now = self.get_clock().now()
+        return {
+            j: self.u[j] if fresh(now, self.u_time.get(j), self.effort_timeout) else 0.0
+            for j in JOINTS
+        }
 
     def duty(self, joint, u):
         """The effort rescaled for this target's actuator, still in the sense of the joint."""

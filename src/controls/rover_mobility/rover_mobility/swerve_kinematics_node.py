@@ -111,6 +111,7 @@ class SwerveKinematicsNode(Node):
         if not self.seeded and all(j in pos for j in STEER_JOINTS):
             self.solver.seed([pos[j] for j in STEER_JOINTS])
             self.seeded = True
+            self.prev_angles = list(self.solver.wheel_angle)  # so the first rate is not a spike
             self.get_logger().info("steer setpoints seeded from feedback")
 
     def step(self):

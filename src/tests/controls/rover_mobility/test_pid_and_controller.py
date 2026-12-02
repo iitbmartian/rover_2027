@@ -101,3 +101,24 @@ def test_the_closed_loop_reaches_a_crab_command():
     for w in WHEELS:
         assert abs(plants[f"{w}_steer"].pos - math.pi / 4) < math.radians(2)
         assert abs(plants[f"{w}_drive"].vel - want) < 0.05 * want
+
+
+@pytest.mark.parametrize("gap", ["no_position", "no_velocity", "nan_position", "nan_velocity"])
+def test_a_missing_measurement_resets_the_loop_state(gap):
+    ctl = WheelController(["fl"], STEER, DRIVE)
+    pos, vel = {"fl_steer": 0.0}, {"fl_drive": 0.0}
+    for _ in range(50):
+        ctl.update({"fl_steer": 0.1, "fl_drive": 1.0}, pos, vel, DT)
+    assert ctl.pids["fl_steer"].integral != 0.0 and ctl.pids["fl_drive"].integral != 0.0
+    if gap == "no_position":
+        pos = {}
+    elif gap == "no_velocity":
+        vel = {}
+    elif gap == "nan_position":
+        pos = {"fl_steer": math.nan}
+    else:
+        vel = {"fl_drive": math.nan}
+    ctl.update({"fl_steer": 0.1, "fl_drive": 1.0}, pos, vel, DT)
+    lost_drive = gap in ("no_velocity", "nan_velocity")
+    assert ctl.pids["fl_drive"].integral == 0.0
+    assert (ctl.pids["fl_steer"].integral == 0.0) == (not lost_drive)

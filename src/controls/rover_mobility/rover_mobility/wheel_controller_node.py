@@ -68,7 +68,7 @@ class WheelControllerNode(Node):
         guard_parameters(
             self,
             numbers,
-            positive=("update_rate", "diagnostics_rate"),
+            positive=("update_rate", "diagnostics_rate", "feedback_timeout", "setpoint_timeout"),
             fixed=tuple(numbers),
         )
         self.dt = 1.0 / rate

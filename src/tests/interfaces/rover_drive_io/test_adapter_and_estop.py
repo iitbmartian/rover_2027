@@ -1,6 +1,7 @@
 """The adapter base node, the feedback message round trip and the e-stop subscription."""
 
 import math
+import time
 
 import pytest
 from rover_drive_io.adapter import AdapterNode
@@ -135,3 +136,17 @@ def test_the_estop_is_heard_from_live_and_latched_publishers(ros, qos):
             if qos is not LATCHED:
                 publisher.publish(Bool(data=True))
             wait_for(lambda: heard and heard[-1] is True, 10, "the e-stop")
+
+
+def test_an_effort_names_only_the_joints_it_refreshes(ros):
+    node = make()
+    node.effort_timeout = 0.05
+    try:
+        effort(node, [0.8] * 8)
+        time.sleep(0.1)
+        effort(node, [0.5], names=["fl_drive"])
+        want = dict.fromkeys(JOINTS, 0.0)
+        want["fl_drive"] = 0.5
+        assert node.current_effort() == want  # the others kept their own age and lapsed
+    finally:
+        node.destroy_node()

@@ -149,3 +149,37 @@ def test_ramp_and_angle_step():
     assert angle_step(math.radians(179), math.radians(-179), math.radians(1)) == pytest.approx(
         math.pi
     )
+
+
+@pytest.mark.parametrize("mode", ["crab", "ackermann", "spot", "explicit"])
+@pytest.mark.parametrize("want", [(1.0, 1.0, 0.0), (2.5, 2.5, 0.0), (-1.0, 1.0, 0.0)])
+def test_no_mode_drives_faster_than_max_speed(mode, want):
+    solver = SwerveSolver(GEO, mode=mode)
+    angles, speeds = settle(solver, want)
+    vx, vy, _ = body_twist_from_wheels(GEO, angles, speeds)
+    assert math.hypot(vx, vy) <= SwerveLimits().max_speed + 1e-3
+
+
+def test_crab_keeps_the_direction_when_the_speed_is_clamped():
+    angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (2.5, 2.5, 0.0))
+    vx, vy, _ = body_twist_from_wheels(GEO, angles, speeds)
+    assert (vx, vy) == pytest.approx((math.sqrt(0.5), math.sqrt(0.5)), abs=2e-3)
+
+
+def test_a_mode_change_does_not_carry_the_ramp_of_an_ignored_axis():
+    solver = SwerveSolver(GEO, mode="spot")
+    settle(solver, (1.0, 0.0, 0.0))  # spot ignores vx, but the ramp used to run on
+    solver.set_mode("ackermann")
+    _, speeds = solver.step((1.0, 0.0, 0.0), DT)
+    ramp_step = SwerveLimits().max_speed / SwerveLimits().speed_ramp_time * DT
+    assert max(abs(s) for s in speeds) * GEO.wheel_radius <= ramp_step + 1e-9
+
+
+@pytest.mark.parametrize("dt", [math.nan, math.inf, 0.0, -0.01])
+def test_a_bad_dt_makes_no_step(dt):
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, (0.5, 0.5, 0.0), seconds=0.5)
+    have, angles = list(solver.have), list(solver.wheel_angle)
+    out = solver.step((0.5, 0.5, 0.0), dt)
+    assert solver.have == have and solver.wheel_angle == angles
+    assert all(math.isfinite(a) for a in out[0]) and all(math.isfinite(s) for s in out[1])
