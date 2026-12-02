@@ -13,6 +13,9 @@ from dataclasses import dataclass
 
 from rover_ros_utils.numeric import clamp
 from rover_ros_utils.params import group
+from rover_ros_utils.rover_config import rover_motors
+
+MOTORS = rover_motors()  # rover_description/config/rover_motors.yaml, the one home of the numbers
 
 
 def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
@@ -33,15 +36,41 @@ def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
     return sign * (deadband + (max_duty - deadband) * min(1.0, abs(u)))
 
 
+def effort_gate(u, on, start=1e-3, stop=1e-3):
+    """Hysteresis on the effort: True from |u| >= start, False below stop, else as before (on).
+
+    The caller keeps `on` per joint. With start == stop it is the plain cut at that size.
+    An effort of 0 or one that is not finite is always off.
+    """
+    if not math.isfinite(u) or u == 0.0:
+        return False
+    if abs(u) >= start:
+        return True
+    return on and abs(u) >= stop
+
+
+def shape_duty_held(u, on, deadband=0.0, max_duty=1.0, start=1e-3, stop=1e-3):
+    """shape_duty with the hysteresis of effort_gate: returns (duty, on) to keep for the next call.
+
+    A parked wheel with a small noisy effort holds one of the two, it does not flip between zero
+    and the deadband duty. With no deadband and a max_duty of 1 there is no step to hold.
+    """
+    if deadband == 0.0 and max_duty >= 1.0:
+        return shape_duty(u, deadband, max_duty), False
+    on = effort_gate(u, on, start, stop)
+    return (shape_duty(u, deadband, max_duty, 0.0) if on else 0.0), on
+
+
 @dataclass
 class MotorParams:
-    v_bus: float = 24.0  # V
-    gear_ratio: float = 50.0  # motor turns per joint turn
-    kt: float = 0.03  # N m / A at the motor shaft
-    ke: float = 0.03  # V s / rad at the motor shaft
-    resistance: float = 0.5  # ohm
-    efficiency: float = 1.0
-    max_torque: float = 150.0  # N m at the joint
+    # the defaults are the drive motor of rover_motors.yaml
+    v_bus: float = MOTORS["drive_motor"]["v_bus"]  # V
+    gear_ratio: float = MOTORS["drive_motor"]["gear_ratio"]  # motor turns per joint turn
+    kt: float = MOTORS["drive_motor"]["kt"]  # N m / A at the motor shaft
+    ke: float = MOTORS["drive_motor"]["ke"]  # V s / rad at the motor shaft
+    resistance: float = MOTORS["drive_motor"]["resistance"]  # ohm
+    efficiency: float = MOTORS["drive_motor"]["efficiency"]
+    max_torque: float = MOTORS["drive_motor"]["max_torque"]  # N m at the joint
 
     @property
     def no_load_speed(self):
@@ -52,8 +81,8 @@ class MotorParams:
         return self.gear_ratio * self.kt * self.v_bus / self.resistance * self.efficiency
 
 
-DRIVE_MOTOR = MotorParams(gear_ratio=50.0)  # no load 16 rad/s, stall 72 N m
-STEER_MOTOR = MotorParams(gear_ratio=100.0)  # no load 8 rad/s, stall 144 N m
+DRIVE_MOTOR = MotorParams(**MOTORS["drive_motor"])
+STEER_MOTOR = MotorParams(**MOTORS["steer_motor"])
 
 
 def motor_torque(p, u, omega):
@@ -96,6 +125,10 @@ class PlantParams:
     coulomb: float = 1.0  # N m, dry friction
     pos_min: float = -math.inf
     pos_max: float = math.inf
+
+
+DRIVE_PLANT = PlantParams(**MOTORS["drive_plant"])
+STEER_PLANT = PlantParams(**MOTORS["steer_plant"])
 
 
 def plant_params(node, prefix, defaults):

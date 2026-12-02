@@ -11,6 +11,17 @@
 | secrets | never in the repository |
 
 A value has one home. A node does not keep a second copy of a limit another node owns.
+
+## Where the shared values live
+
+| Value | Home | Others |
+|---|---|---|
+| wheel names and order (`fl fr bl br`), the CAN order (`fr fl br bl`) | `rover_ros_utils/wheels.py`: `WHEELS`, `CAN_ORDER`, `check_order`, `to_canonical`, `from_canonical` | `command_order` in the target files and the C++ `kWheelNames` are proved equal by `test_shared_values.py`. The EKF still has its own `wheel_rl`, `wheel_rr` (on hold) |
+| motor, gearbox, joint plant, encoder counts | `rover_description/config/rover_motors.yaml`, read by `rover_ros_utils.rover_config.rover_motors()` | mock, Gazebo, Unity, real adapter, fake wheels and `sim.launch.py` take their defaults from it. A target file lists a key only to change it |
+| PWM scale (255, the 8 bit field) | `rover_actuation/protocol.py`: `PWM_FIELD_MAX` | the adapter and fake wheels defaults use it. `can_adapter.pwm_max` and `elec_fake_wheels.pwm_max` in `real_drive.yaml` and `kPwmField` in `wheel_node.cpp` are compared with it by a test |
+| CAN node ids, board table, frame types and lengths | `rover_can/config/can_bus.yaml` (read by the driver) | `wheels.yaml` and `arm.yaml` repeat them because each C++ node reads its own file at start. `test_shared_values.py` fails if they differ |
+| speeds, yaw rates, turn radius, steering range | `rover_description/config/rover_limits.yaml`, read by `rover_config.rover_limits()` | `SwerveLimits`, `TeleopCore`, the mock adapter, fake wheels and Nav2 take their defaults from it. `test_limits_parity.py` checks that no settings file goes above it |
+| adapter defaults (rate, timeouts, duty) | in code, once per adapter | the target file lists them for the operator, `test_parameter_files.py` proves they are equal (mock, Gazebo, Unity, real) |
 For what differs between mock, simulator and the real rover, see [targets.md](targets.md).
 
 ## One rule
@@ -18,7 +29,7 @@ For what differs between mock, simulator and the real rover, see [targets.md](ta
 Every value an operator may tune is a YAML parameter and also has a safe default in code. A per-target file lists
 only what differs from the shared file, except the parameters of that target's own adapter, which no shared file
 holds, so it lists all of them. Where a code default and a YAML value exist for the same node, a test proves they
-are equal (`src/tests/bringup/rover_bringup/test_parameter_files.py`). It does not cover the Gazebo adapter yet.
+are equal (`src/tests/bringup/rover_bringup/test_parameter_files.py`, all four adapters).
 [targets.md](targets.md) applies this to the targets.
 
 ## Declaring

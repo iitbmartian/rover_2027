@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
+from rover_ros_utils.wheels import WHEELS
 
-STATIONS = ("FL", "FR", "BL", "BR")
+STATIONS = tuple(w.upper() for w in WHEELS)  # the key of each wheel in rover_kinematics.yaml
 
 
 @dataclass(frozen=True)

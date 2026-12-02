@@ -7,40 +7,42 @@ zeros for the first boot_delay seconds. Currents are not simulated.
 """
 
 import math
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from rclpy.node import Node
 from rover_msgs.msg import DriveCommand, WheelEncoders
 from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.rover_config import rover_limits
 from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import WHEELS
+from rover_ros_utils.wheels import CAN_ORDER, WHEELS
 from std_msgs.msg import Int8MultiArray
 
 from rover_actuation.motor import (
     DRIVE_MOTOR,
+    DRIVE_PLANT,
+    MOTORS,
     STEER_MOTOR,
+    STEER_PLANT,
     JointPlant,
-    PlantParams,
     motor_params,
     plant_params,
 )
+from rover_actuation.protocol import PWM_FIELD_MAX
 
-ORDER = ("fr", "fl", "br", "bl")  # index i of drive_command, as the CAN node sends it
-STEER_PLANT = PlantParams(0.05, 2.0, 3.0)
-DRIVE_PLANT = PlantParams(0.3, 0.5, 2.0)
+ENCODERS = MOTORS["encoders"]
 _PLANT_KEYS = ("inertia", "viscous", "coulomb")
 PARAMETERS = {
-    "pwm_max": 255,
-    "mag_counts_per_rev": 256.0,
-    "quad_counts_per_rev": 256.0,
-    "imu_scale": 2.0 * math.pi / 256.0,
-    "ticks_per_rev": 1024.0,
+    "pwm_max": PWM_FIELD_MAX,
+    "mag_counts_per_rev": ENCODERS["steer_mag_counts_per_rev"],
+    "quad_counts_per_rev": ENCODERS["steer_quad_counts_per_rev"],
+    "imu_scale": ENCODERS["steer_imu_scale"],
+    "ticks_per_rev": ENCODERS["drive_ticks_per_rev"],
     "initial_steer": 0.0,  # rad, every wheel
     "initial_drive_count": 1000,  # so the first real message is not all zeros
     "boot_delay": 1.0,  # s of all zero messages first
     "sim_rate": 200.0,
     "publish_rate": 20.0,
-    "steer_limit": 1.5708,
+    "steer_limit": rover_limits()["steer_limit"],
     **{f"mag_offset_{w}": 0.0 for w in WHEELS},
     "substeps": 5,  # motor model steps per simulation tick
     # the simulated motors and what they drive
@@ -70,8 +72,7 @@ class FakeWheelsNode(Node):
         limit = p["steer_limit"] + 0.1
         steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
         drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
-        ends = PlantParams(pos_min=-limit, pos_max=limit)
-        ends.inertia, ends.viscous, ends.coulomb = (getattr(STEER_PLANT, k) for k in _PLANT_KEYS)
+        ends = replace(STEER_PLANT, pos_min=-limit, pos_max=limit)
         steer_plant = plant_params(self, "steer_plant", ends)
         drive_plant = plant_params(self, "drive_plant", DRIVE_PLANT)
         self.steer = {w: JointPlant(steer_motor, steer_plant) for w in WHEELS}
@@ -98,7 +99,7 @@ class FakeWheelsNode(Node):
                 return 0.0
             return (1.0 if directions[i] else -1.0) * min(1.0, abs(pwms[i]) / self.p["pwm_max"])
 
-        for i, w in enumerate(ORDER):
+        for i, w in enumerate(CAN_ORDER):
             self.u[w] = (
                 effort(msg.explicit_direction, msg.explicit_pwm, i),
                 effort(msg.drive_direction, msg.drive_pwm, i),

@@ -28,12 +28,12 @@ from rover_ros_utils.topics import (
     JOINT_STATES,
     JOINTS,
     WHEEL_FEEDBACK,
-    WHEELS,
     make_joint_state,
 )
+from rover_ros_utils.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
-from rover_actuation.motor import shape_duty
+from rover_actuation.motor import shape_duty_held
 
 
 class JointMap:
@@ -63,6 +63,10 @@ class AdapterNode(Node):
     applied      the effort last sent to the actuator
     src_time     when each joint last had a source sample
     """
+
+    # the duty gate (start_effort, stop_effort): a target may set its own default, a file wins
+    DEFAULT_START_EFFORT = 1e-3
+    DEFAULT_STOP_EFFORT = None  # None: the same as start
 
     SOURCE = WheelFeedback.SOURCE_UNKNOWN
     DEADBAND = 0.0  # effort needed to overcome static friction
@@ -104,6 +108,21 @@ class AdapterNode(Node):
             raise ValueError(
                 f"parameter deadband must be below max_duty {self.max_duty}, got {base_deadband}"
             )
+        # an effort turns the actuator on from start_effort and off below stop_effort, so a small
+        # noisy effort does not flip it between zero and the deadband duty
+        self.start_effort = float(param(self, "start_effort", self.DEFAULT_START_EFFORT))
+        self.stop_effort = float(
+            param(self, "stop_effort", self.DEFAULT_STOP_EFFORT or self.start_effort)
+        )
+        guard_parameters(
+            self, ["start_effort", "stop_effort"], fixed=("start_effort", "stop_effort")
+        )
+        if not 0.0 <= self.stop_effort <= self.start_effort < 1.0:
+            raise ValueError(
+                "parameter stop_effort must be in [0, start_effort] and start_effort below 1, "
+                f"got stop {self.stop_effort} and start {self.start_effort}"
+            )
+        self.duty_on = dict.fromkeys(JOINTS, False)  # per joint, state of the hysteresis
         self.deadband = {}
         self.maps = {}
         for joint in JOINTS:
@@ -159,7 +178,15 @@ class AdapterNode(Node):
 
     def duty(self, joint, u):
         """The effort rescaled for this target's actuator, still in the sense of the joint."""
-        return shape_duty(u, self.deadband[joint], self.max_duty)
+        duty, self.duty_on[joint] = shape_duty_held(
+            u,
+            self.duty_on[joint],
+            self.deadband[joint],
+            self.max_duty,
+            self.start_effort,
+            self.stop_effort,
+        )
+        return duty
 
     def start_joint_state_ingest(self, qos=10):
         topics = sorted({m.topic for m in self.maps.values()})

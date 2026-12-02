@@ -21,10 +21,14 @@ unity_adapter:
     source_timeout: 0.15        # s, a joint with no sample from Unity this long is dropped
     feedback_topic: unity/joint_states
     effort_topic: unity/effort_cmd
-    command_order: [fl, fr, bl, br]     # the wheel order of the effort array Unity reads
+    command_order: [fl, fr, bl, br]     # the wheel order of the effort array Unity reads: fixed in
+                                        # MobilityPid.cs Wheels, Tools/Parity fails if this differs
     publish_effort: true        # the launch sets false for setpoint and twist mode
     publish_on_new_data: false
     # how an effort of -1 to 1 becomes Unity's command. Unity applies its own motor model to it, and
-    # in setpoint mode it ignores these two.
+    # in setpoint mode it runs the same shaping with the MobilityBridge inspector values, which
+    # Tools/Parity checks against this file (deadband, max_duty, effort_timeout, start/stop_effort).
     deadband: 0.0               # effort needed to overcome static friction
+    start_effort: 0.001          # an effort from this size turns the duty on
+    stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
     max_duty: 1.0               # largest duty

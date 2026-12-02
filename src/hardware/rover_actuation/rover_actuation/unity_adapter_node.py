@@ -16,7 +16,7 @@ from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.ages import fresh
 from rover_ros_utils.params import param
 from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import WHEELS
+from rover_ros_utils.wheels import WHEELS, check_order
 from std_msgs.msg import Float64MultiArray
 
 from rover_actuation.adapter import AdapterNode
@@ -33,9 +33,7 @@ class UnityAdapterNode(AdapterNode):
             **node_kwargs,
         )
         self.publish_effort = bool(param(self, "publish_effort", True))
-        self.order = list(param(self, "command_order", list(WHEELS)))
-        if sorted(self.order) != sorted(WHEELS):
-            raise ValueError(f"command_order must list fl, fr, bl, br once each, got {self.order}")
+        self.order = check_order(param(self, "command_order", list(WHEELS)), "command_order")
         self.effort_pub = self.create_publisher(
             Float64MultiArray, param(self, "effort_topic", "unity/effort_cmd"), 10
         )

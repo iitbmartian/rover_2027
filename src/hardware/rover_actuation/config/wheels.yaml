@@ -1,7 +1,8 @@
 # The four wheel boards. Read at start only. A field is <name>.offset (first byte), .type (uint8, int8,
 # uint16, int16, uint32, int32, float32, little endian) and .scale (value = raw * scale). Frames of a
 # message shorter than its length are not read. Types and lengths of what is sent (drive_pwm, steer_pwm,
-# heartbeat) and the node ids are also in rover_can's can_bus.yaml: change both.
+# heartbeat) and the node ids are also in rover_can's can_bus.yaml: change both, a test
+# (test_shared_values.py) compares them.
 wheel:
   ros__parameters:
     node_id: {fr: 1, fl: 2, br: 3, bl: 4}

@@ -124,7 +124,7 @@ def test_the_controller_runs_with_fresh_input(controller):
 
 def test_nan_feedback_stops_the_controller(controller):
     from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
-    from rover_ros_utils.topics import WHEELS
+    from rover_ros_utils.wheels import WHEELS
 
     feed(controller)
     last_effort(controller)

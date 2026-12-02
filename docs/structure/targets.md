@@ -14,6 +14,7 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 | File | Holds |
 |---|---|
 | `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
+| `rover_description/config/rover_motors.yaml` | gearbox, motor, joint plant and encoder numbers for every adapter and the fake wheels |
 | `rover_mobility/config/mobility.yaml`, `rover_mobility/config/teleop.yaml` | settings shared by every target |
 | the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `unity.yaml`, `real_drive.yaml`) | its adapter's parameters, and only what differs from the shared files for any other node |
 | `rover_bringup/config/names.yaml` | topic and service names, applied as remaps |
@@ -27,7 +28,8 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 | `mobility/effort_cmd` | -1 to 1 per joint, the same on every target |
 | actuator command | the target's own, made by its adapter from the effort |
 
-An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joints.<joint>.deadband`), then turns
+An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joints.<joint>.deadband`), with a
+hysteresis (`start_effort` on, `stop_effort` off, held per joint) so a small noisy effort does not chatter, then turns
 it into its own command: a motor model to joint torque in a simulator, direction and PWM on the rover. Encoder
 counts, signs and offsets (`joints.<joint>.sign`, `cmd_sign`, `offset`) are applied there too, so nothing above
 the adapter depends on the target.

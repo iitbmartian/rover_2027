@@ -32,10 +32,10 @@ from rover_ros_utils.topics import (
     JOINTS,
     SETPOINTS,
     STEER_JOINTS,
-    WHEELS,
     joint_state_to_dicts,
     make_joint_state,
 )
+from rover_ros_utils.wheels import WHEELS
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool

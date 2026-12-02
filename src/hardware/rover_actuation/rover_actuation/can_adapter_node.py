@@ -23,21 +23,29 @@ from rover_ros_utils.ages import fresh
 from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import guard_parameters, param
 from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import JOINTS, WHEELS
+from rover_ros_utils.topics import JOINTS
+from rover_ros_utils.wheels import CAN_ORDER, WHEELS, check_order
 from std_msgs.msg import Int8MultiArray
 
 from rover_actuation.adapter import AdapterNode
 from rover_actuation.estimators import SteerEstimator, TickVelocity
-from rover_actuation.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
+from rover_actuation.motor import MOTORS
+from rover_actuation.protocol import (
+    PWM_FIELD_MAX,
+    counts_to_rad,
+    duty_to_dir_pwm,
+    frame_has_data,
+)
 
+ENCODERS = MOTORS["encoders"]  # rover_description/config/rover_motors.yaml
 DEFAULTS = {
-    "pwm_max": 255,
-    "steer.mag_counts_per_rev": 256.0,
-    "steer.quad_counts_per_rev": 256.0,
-    "steer.imu_scale": 2.0 * math.pi / 256.0,
+    "pwm_max": PWM_FIELD_MAX,
+    "steer.mag_counts_per_rev": ENCODERS["steer_mag_counts_per_rev"],
+    "steer.quad_counts_per_rev": ENCODERS["steer_quad_counts_per_rev"],
+    "steer.imu_scale": ENCODERS["steer_imu_scale"],
     "steer.t_motor": 0.15,
     "steer.q_period": 0.01,
-    "drive.ticks_per_rev": 1024.0,
+    "drive.ticks_per_rev": ENCODERS["drive_ticks_per_rev"],
     "drive.counter_bits": 16,
     "drive.velocity_window": 0.1,
     "feedback_max_wait": 0.06,
@@ -66,6 +74,10 @@ TOPICS = {
 
 
 class CanAdapterNode(AdapterNode):
+    # the gate of the duty (see AdapterNode): the same values as real_drive.yaml
+    DEFAULT_START_EFFORT = 0.01
+    DEFAULT_STOP_EFFORT = 0.005
+
     SOURCE = WheelFeedback.SOURCE_REAL
     DEADBAND = 0.05
     MAX_DUTY = 0.9
@@ -84,9 +96,7 @@ class CanAdapterNode(AdapterNode):
         self.backend = p("backend", "elec")
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
-        self.order = [w.lower() for w in p("command_order", ["fr", "fl", "br", "bl"])]
-        if sorted(self.order) != sorted(WHEELS):
-            raise ValueError(f"command_order must list fl, fr, bl, br once each, got {self.order}")
+        self.order = check_order(p("command_order", list(CAN_ORDER)), "command_order")
         self._declare_checked(p)
         value = self._value
         self.pwm_max = int(value("pwm_max"))
@@ -162,8 +172,8 @@ class CanAdapterNode(AdapterNode):
         return self.get_parameter(name).value
 
     def _check_values(self):
-        if not 1 <= self.pwm_max <= 255:  # the wheel boards' pwm field is one byte
-            raise ValueError("parameter pwm_max must be 1..255")
+        if not 1 <= self.pwm_max <= PWM_FIELD_MAX:  # the wheel boards' pwm field is one byte
+            raise ValueError(f"parameter pwm_max must be 1..{PWM_FIELD_MAX}")
         for kind, offsets in (("mag", self.mag_off), ("quad", self.quad_off)):
             for wheel, value in offsets.items():
                 if not math.isfinite(value):
