@@ -28,7 +28,11 @@ def repo(tmp_path, monkeypatch):
     (tmp_path / "src" / "tests" / "rover_tests" / "package.xml").write_text(CONTAINER_XML)
     module = load("new_package")
     tests = tmp_path / "src" / "tests"
-    for key, value in {"REPO": tmp_path, "TESTS": tests, "CONTAINER": tests / "rover_tests"}.items():
+    for key, value in {
+        "REPO": tmp_path,
+        "TESTS": tests,
+        "CONTAINER": tests / "rover_tests",
+    }.items():
         monkeypatch.setattr(module, key, value)
     monkeypatch.setattr(module, "tidy", lambda *folders: None)
 
@@ -91,9 +95,14 @@ def test_the_contract_check_reads_services_and_actions(tmp_path, monkeypatch):
     (folder / "package.xml").write_text("")
     monkeypatch.setattr(check, "REPO", tmp_path)
     file = folder / "contract.yaml"
-    file.write_text("package: demo\nstatus: active\nservices:\n  - {name: arm}\nactions:\n  - {name: /go, type: a/action/Go}\n")
+    file.write_text(
+        "package: demo\nstatus: active\nservices:\n  - {name: arm}\n"
+        "actions:\n  - {name: /go, type: a/action/Go}\n"
+    )
     errors = " ".join(check.check(file))
     assert "services entries need name and type" in errors
     assert "relative action name" in errors
-    file.write_text("package: demo\nstatus: active\nservices:\n  - {name: arm, type: std_srvs/srv/SetBool}\n")
+    file.write_text(
+        "package: demo\nstatus: active\nservices:\n  - {name: arm, type: std_srvs/srv/SetBool}\n"
+    )
     assert check.check(file) == []
