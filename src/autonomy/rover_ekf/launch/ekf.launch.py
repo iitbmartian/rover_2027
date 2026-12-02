@@ -6,8 +6,8 @@ chain is started from rover_localization_base with its own settings, noisy_wheel
 ros2 launch rover_ekf ekf.launch.py use_imu:=true use_sim_time:=true    # against the simulator
 """
 
-from rover_localization_base.rl_launch import filter_launch_description
+from rover_localization_base.rl_launch import robot_localization_launch
 
 
 def generate_launch_description():
-    return filter_launch_description("rover_ekf", "ekf_node", "ekf_filter_node", "ekf")
+    return robot_localization_launch("rover_ekf", "ekf_node", "ekf_filter_node", "ekf")

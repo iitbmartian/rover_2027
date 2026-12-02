@@ -44,8 +44,36 @@ def include(package, launch_file, **arguments):
     )
 
 
-def filter_launch_description(package, executable, name, section):
-    """The filter `executable` as node `name`, set by `section` of the package's settings file."""
+def robot_localization_node(executable, name, section):
+    """The factory of the launch action of a robot_localization filter."""
+
+    def make(settings, on, odom_topic):
+        return Node(
+            package="robot_localization",
+            executable=executable,
+            name=name,
+            parameters=[filter_parameters(settings, on, section)],
+            remappings=[("odometry/filtered", odom_topic)] if odom_topic else [],
+        )
+
+    return make
+
+
+def robot_localization_launch(package, executable, name, section):
+    """The launch description of a robot_localization filter of `package`, set by its `section`."""
+    return filter_launch_description(
+        package,
+        robot_localization_node(executable, name, section),
+        (*FILTER_SECTIONS, section),
+    )
+
+
+def filter_launch_description(package, make_node, sections):
+    """A filter, the wheel chain and, with use_gps, the GPS conversion.
+
+    make_node(settings, on, odom_topic) returns the launch action of the filter. The package's
+    config/localization.yaml has to hold `sections`, and the switches of FILTER_SWITCHES.
+    """
 
     def nodes(context):
         def argument(key):
@@ -54,20 +82,12 @@ def filter_launch_description(package, executable, name, section):
         path = argument("config_file") or os.path.join(
             get_package_share_directory(package), "config", "localization.yaml"
         )
-        settings = load_settings(path, (*FILTER_SECTIONS, section), FILTER_SWITCHES)
+        settings = load_settings(path, sections, FILTER_SWITCHES)
         on = switches(settings, FILTER_SWITCHES, {k: argument(k) for k in FILTER_SWITCHES})
         text = {key: str(value).lower() for key, value in on.items()}
         odom_topic = argument("odom_topic")
 
-        actions = [
-            Node(
-                package="robot_localization",
-                executable=executable,
-                name=name,
-                parameters=[filter_parameters(settings, on, section)],
-                remappings=[("odometry/filtered", odom_topic)] if odom_topic else [],
-            )
-        ]
+        actions = [make_node(settings, on, odom_topic)]
         if on["wheel_chain"]:
             actions.append(
                 include(

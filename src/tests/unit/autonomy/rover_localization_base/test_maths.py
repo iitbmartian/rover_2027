@@ -5,22 +5,13 @@ import random
 
 import numpy as np
 import pytest
-<<<<<<<< HEAD:src/tests/unit/autonomy/rover_ekf/test_maths.py
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.geometry.rover_geometry import Station
-from rover_ekf.body_fit import BodyFit, Sample
-from rover_ekf.imu_covariance import orientation_covariance
-from rover_ekf.stations import load_wheels
-from rover_ekf.wheel_split import EncoderSplitter
-from rover_ekf.wheel_velocity import WheelVelocity, twist_covariance
-========
-from rover_drive_kinematics.geometry import Station, default_path
 from rover_localization_base.body_fit import BodyFit, Sample
 from rover_localization_base.imu_covariance import orientation_covariance
 from rover_localization_base.stations import load_wheels
 from rover_localization_base.wheel_split import EncoderSplitter
 from rover_localization_base.wheel_velocity import WheelVelocity, twist_covariance
->>>>>>>> 1fb4135 (♻️ Move the wheel chain of rover_ekf into rover_localization_base):src/tests/autonomy/rover_localization_base/test_maths.py
 
 pytestmark = pytest.mark.unit
 
