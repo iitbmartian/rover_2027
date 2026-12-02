@@ -14,6 +14,7 @@
   <exec_depend>rover_slam</exec_depend>
   <exec_depend>rover_nav2</exec_depend>
   <exec_depend>rtabmap_util</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>ros2topic</exec_depend>
   <exec_depend>std_msgs</exec_depend>

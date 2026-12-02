@@ -1,7 +1,5 @@
-# With remote: true wheel_controller publishes mobility/controller_config (std_msgs/String, latched)
-# and mobility/controller_enable (std_msgs/Bool, true while running or braking on an e-stop) instead of
-# the effort. wheel_odometry publishes tf only with publish_tf. wheel_controller serves mobility/arm
-# (std_srvs/SetBool).
+# An entry with only: <option> exists only when that option is on (remote: true, publish_tf: true).
+# The live contract test leaves those out.
 package: rover_mobility
 status: active
 subscribes:
@@ -19,3 +17,8 @@ publishes:
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from mock_adapter"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, note: "mirror of wheel_feedback, from mock_adapter"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
+  - {topic: mobility/controller_config, type: std_msgs/msg/String, qos: "reliable, transient local", only: "remote: true", note: "gains for the loops that run elsewhere"}
+  - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on an e-stop; replaces the effort"}
+  - {topic: tf, type: tf2_msgs/msg/TFMessage, only: "publish_tf: true", note: "wheel_odometry, only with publish_tf"}
+services:
+  - {name: mobility/arm, type: std_srvs/srv/SetBool, note: "wheel_controller; arms or disarms the drive"}

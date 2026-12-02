@@ -100,3 +100,14 @@ def test_an_endpoint_whose_node_name_is_not_known_yet_counts_for_the_nodes_under
     assert _endpoints(node, "/joy", "subscribes", ["teleop_joy"], count_unknown=True) == [info]
     # but it never makes a topic look declared-or-not by itself
     assert _endpoints(node, "/joy", "subscribes", ["teleop_joy"]) == []
+
+
+@pytest.mark.ros
+def test_an_entry_that_needs_an_option_is_left_out(ros, watcher):
+    optional = {
+        **CONTRACT,
+        "publishes": CONTRACT["publishes"]
+        + [{"topic": "ghost", "type": "std_msgs/msg/String", "only": "remote: true"}],
+    }
+    with ros.running(Demo()):
+        assert contract_problems(watcher, optional, ["demo"], timeout=2) == []

@@ -3,7 +3,7 @@
 
   ./rover setup                     install everything the repo needs (asks for sudo)
   ./rover build [package ...]       build all, or the packages and what they need
-  ./rover test [package ...]        test all, or the named packages
+  ./rover test [package ...]        test all, or the named packages (pytest layers and gtests)
   ./rover test --layer sim          one layer: unit, ros, rostest or sim
   ./rover check                     style and repository rules, what CI checks
   ./rover new <group> <name>        create a package with its tests
@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
@@ -103,7 +104,30 @@ def build(a):
     ros([*command, *a.colcon])
 
 
+def source_packages():
+    """Name of every package in src -> its folder."""
+    found = {}
+    for xml in (REPO / "src").glob("**/package.xml"):
+        if not (xml.parent / "COLCON_IGNORE").exists():
+            found[ET.parse(xml).getroot().findtext("name").strip()] = xml.parent
+    return found
+
+
+def gtest_packages(names):
+    """The named packages whose test suite has a CMakeLists.txt, so it holds C++ gtests."""
+    folders = source_packages()
+    tests = REPO / "src" / "tests"
+    return sorted(
+        n
+        for n in names
+        if (tests / folders[n].relative_to(REPO / "src") / "CMakeLists.txt").exists()
+    )
+
+
 def test(a):
+    unknown = sorted(set(a.packages) - set(source_packages()))
+    if unknown:
+        sys.exit(f"unknown package: {', '.join(unknown)}. See `colcon list --names-only`")
     run_layer = ["python3", TOOLS / "run_layer.py"]
     select = ["--packages", *a.packages] if a.packages else []
     select += ["--cov"] if a.cov else []
@@ -112,6 +136,17 @@ def test(a):
     elif a.packages:
         layers = ("unit", "ros", "rostest")
         failed = [ros([*run_layer, layer, *select], check=False) for layer in layers]
+        cpp = gtest_packages(a.packages)
+        if cpp:
+            print(f"C++ gtests of {', '.join(cpp)}: colcon test with a ctest filter", flush=True)
+            only = "^(" + "|".join(cpp) + ")_"
+            ctest = ["--ctest-args", "-R", only, "-E", "_tests$"]  # the pytest suites ran above
+            failed.append(
+                ros(["colcon", "test", "--packages-select", "rover_tests", *ctest], False)
+            )
+            failed.append(ros(["colcon", "test-result", "--verbose"], check=False))
+        else:
+            print("no C++ gtests in these packages, only the pytest layers ran")
         sys.exit(1 if any(failed) else 0)
     else:
         default = ["--packages-select", "rover_tests", "rover_test_utils"]

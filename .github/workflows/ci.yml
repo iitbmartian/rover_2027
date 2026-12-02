@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # a new push cancels the older run of a pull request, never a run on main
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 
@@ -45,7 +46,9 @@ jobs:
     needs: [lint, rules]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    container: ros:jazzy-ros-base
+    container:
+      image: ros:jazzy-ros-base
+      options: --cap-add NET_ADMIN
     steps:
       - name: Tools the checkout needs
         run: |
@@ -57,6 +60,16 @@ jobs:
           fetch-depth: 0
       - name: Setup
         run: ./rover setup --ci
+      - name: CAN bus for the safe-frame tests (vcan0)
+        id: bus
+        run: |
+          apt-get install -y iproute2 kmod
+          if (modprobe vcan || true) 2>/dev/null; ip link add dev vcan0 type vcan && ip link set up vcan0; then
+            echo "vcan0 is up, the bus tests run"
+            echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::vcan0 could not be created in this container, the CAN bus tests (safe frames at start, on exit, for a silent command) will be skipped"
+          fi
       - name: Work out what changed
         id: scope
         run: |
@@ -86,9 +99,18 @@ jobs:
       - name: Layer 4, launch tests (real processes)
         if: steps.scope.outputs.packages != ''
         run: ./rover test --layer rostest ${{ steps.scope.outputs.names }}
-      - name: colcon test, the way developers run it
+      # the pytest suites ran in the three layers above, so colcon test only adds the C++ gtests
+      - name: C++ gtests
         if: steps.scope.outputs.packages != ''
-        run: ./rover test -- ${{ steps.scope.outputs.selection }} --event-handlers console_direct+
+        run: ./rover test -- --packages-select rover_tests --ctest-args -E "_tests$" --event-handlers console_direct+
+      - name: Count the skipped CAN bus tests
+        if: always() && steps.scope.outputs.packages != ''
+        run: |
+          skipped=$(grep -ho 'no vcan0 interface' test-results/*.xml 2>/dev/null | wc -l)
+          if [ "$skipped" -gt 0 ]; then
+            echo "::warning::$skipped CAN bus tests were skipped, there is no vcan0 on this runner"
+            echo "### CAN bus tests skipped: $skipped (no vcan0)" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v7

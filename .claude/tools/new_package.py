@@ -23,6 +23,12 @@ REPO = Path(__file__).resolve().parents[2]
 TESTS = REPO / "src" / "tests"
 CONTAINER = TESTS / "rover_tests"
 SUITE = None  # set in main: src/tests/<group>/<name>
+# The one place a new package gets its licence and maintainer from. Set LICENSE once the project
+# has chosen one, and every package made after that carries it. TODO is kept until then.
+LICENSE = "TODO"
+MAINTAINER = "TBD"
+MAINTAINER_EMAIL = "software.mrt.iitb@gmail.com"
+DESCRIPTION = "TODO: one line scope"
 GROUPS = ["interfaces", "autonomy", "simulation", "hardware", "controls", "bringup"]
 
 
@@ -35,8 +41,9 @@ def class_name(name):
     return "".join(part.title() for part in name.split("_")) + "Node"
 
 
-def package_xml(name, desc, owner, build_type, deps):
+def package_xml(name, desc, owner, build_type, deps, exec_deps=()):
     dep_lines = "\n".join(f"  <depend>{d}</depend>" for d in deps)
+    dep_lines += "".join(f"\n  <exec_depend>{d}</exec_depend>" for d in exec_deps)
     extra = ""
     if build_type == "ament_cmake":
         extra = "  <buildtool_depend>ament_cmake</buildtool_depend>\n"
@@ -55,8 +62,8 @@ def package_xml(name, desc, owner, build_type, deps):
   <name>{name}</name>
   <version>0.1.0</version>
   <description>{desc}</description>
-  <maintainer email="software.mrt.iitb@gmail.com">{owner}</maintainer>
-  <license>TODO</license>
+  <maintainer email="{MAINTAINER_EMAIL}">{owner}</maintainer>
+  <license>{LICENSE}</license>
 {extra}{dep_lines}
   <export>
     <build_type>{btype}</build_type>
@@ -186,8 +193,8 @@ def make_python(pkg, name):
         f'''
 """Thin ROS wrapper around logic.py."""
 
-import rclpy
 from rclpy.node import Node
+from rover_ros_utils.runner import run_node
 
 from {name}.logic import scale
 
@@ -200,15 +207,7 @@ class {cls}(Node):
 
 
 def main():
-    rclpy.init()
-    node = {cls}()
-    try:
-        rclpy.spin(node)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
+    run_node({cls})  # stops cleanly on SIGINT and SIGTERM
 ''',
     )
     write(
@@ -320,6 +319,8 @@ inline double scale(double value, double gain) {{ return value * gain; }}
 """,
     )
     suite = SUITE
+    # colcon would take the suite's CMakeLists.txt for a second package of the same name
+    write(suite / "COLCON_IGNORE", "")
     write(
         suite / "CMakeLists.txt",
         f"""
@@ -410,8 +411,8 @@ def main():
     ap.add_argument("group", choices=GROUPS)
     ap.add_argument("name")
     ap.add_argument("--type", choices=sorted(MAKERS), default="python")
-    ap.add_argument("--owner", default="TBD")
-    ap.add_argument("--desc", default="TODO: one line scope")
+    ap.add_argument("--owner", default=MAINTAINER)
+    ap.add_argument("--desc", default=DESCRIPTION)
     a = ap.parse_args()
     if not re.fullmatch(r"[a-z][a-z0-9_]*", a.name):
         sys.exit("a package name uses lowercase letters, digits and underscores")
@@ -422,10 +423,13 @@ def main():
         (pkg / "COLCON_IGNORE").unlink()
     global SUITE
     SUITE = TESTS / a.group / a.name
-    deps = ["rclpy", "rover_msgs"] if a.type == "python" else []
-    if a.name == "rover_msgs":
-        deps = [d for d in deps if d != "rover_msgs"]
-    write(pkg / "package.xml", package_xml(a.name, a.desc, a.owner, BUILD_TYPES[a.type], deps))
+    # only what the template imports or launches: rclpy and run_node, and launch for its launch file
+    deps = ["rclpy", "rover_ros_utils"] if a.type == "python" else []
+    exec_deps = ["launch", "launch_ros"] if a.type == "python" else []
+    write(
+        pkg / "package.xml",
+        package_xml(a.name, a.desc, a.owner, BUILD_TYPES[a.type], deps, exec_deps),
+    )
     write(pkg / "README.md", readme(a.name, a.desc))
     if a.type == "python":
         write(pkg / "contract.yaml", contract(a.name))

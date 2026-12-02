@@ -58,6 +58,7 @@ A package needs:
 | `contract.yaml` | a test that calls `contract_problems` |
 | `launch/*.launch.py` | a launch test (`generate_test_description`) |
 | a parameter file | a test that calls `unknown_parameters` |
+| a suite with a `CMakeLists.txt` (C++ gtests) | a `COLCON_IGNORE` next to it, `./rover new --type cpp` writes it |
 
 An exception is listed in `.claude/tools/test_check_allow.yaml` with the reason.
 
@@ -73,3 +74,5 @@ it touches and those that depend on them. Results and logs are attached to each 
 | `test`, Setup | `./rover setup` | a dependency missing from a `package.xml` |
 | `test`, Build | `./rover build` | build error |
 | `test`, a layer | `./rover test --layer unit <package>` (or `ros`, `rostest`) | the table above the log names the package |
+| `test`, C++ gtests | `./rover test <package>` runs the pytest layers and the package's gtests | the gtest name in the log |
+| CAN bus tests skipped | `sudo ip link add vcan0 type vcan && sudo ip link set up vcan0`, then `BUS_TESTS_REQUIRED=1 ./rover test rover_can` | no `vcan0` on the machine; with `BUS_TESTS_REQUIRED=1` a missing bus fails the test |

@@ -13,6 +13,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 STATUSES = {"planned", "active", "deprecated"}
 SIDES = ("subscribes", "publishes", "bridged_from_gazebo")
+NAMED_SIDES = ("services", "actions")  # entries have a name and a type instead of a topic
 
 
 def check(path):
@@ -31,6 +32,12 @@ def check(path):
                 errors.append(f"{where}: {side} entries need topic and type")
             elif str(item["topic"]).startswith("/"):
                 errors.append(f"{where}: use a relative topic name, got {item['topic']}")
+    for side in NAMED_SIDES:
+        for item in data.get(side) or []:
+            if "name" not in item or "type" not in item:
+                errors.append(f"{where}: {side} entries need name and type")
+            elif str(item["name"]).startswith("/"):
+                errors.append(f"{where}: use a relative {side[:-1]} name, got {item['name']}")
     return errors
 
 
