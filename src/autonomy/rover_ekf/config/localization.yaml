@@ -1,0 +1,139 @@
+# Every setting of the localization is here. Nothing else needs editing to tune it.
+# The launch files read this file (see rover_ekf/settings.py), so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_ekf ekf.launch.py                       # as written here
+#   ros2 launch rover_ekf ekf.launch.py use_imu:=true         # a launch argument wins over `switches`
+#   ros2 launch rover_ekf ekf.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 15 (robot_localization):
+#   x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw  ax ay az
+
+# ---- Switches -------------------------------------------------------------------------------------
+switches:
+  use_imu: false        # fuse the IMU (roll, pitch, rates, see sources.imu) and run the filter in 3D
+  use_gps: false        # fuse GPS x, y through navsat_transform_node, needs a NavSatFix source
+  publish_tf: true      # the filter publishes odom -> base_footprint
+  noisy_wheels: false   # add the noise of `wheels.noise` to every wheel reading, a test of the filter
+  high_rate: false      # use every wheel sample, for feedback faster than 100 Hz (see `high_rate`)
+  use_sim_time: false   # take time from /clock, true in a simulator
+  gps_topic: /gps/fix   # sensor_msgs/NavSatFix, used with use_gps
+
+# ---- The filter (ekf_filter_node) -----------------------------------------------------------------
+# Any robot_localization parameter can be added here as it is, it is passed to the filter unchanged.
+ekf:
+  frequency: 50.0           # Hz
+  sensor_timeout: 0.2       # s without a measurement before the filter only predicts
+  two_d_mode: true          # sources.imu.two_d_mode replaces this when use_imu is on
+  map_frame: map
+  odom_frame: odom
+  base_link_frame: base_footprint  # TF root of the rover model, base_link hangs below it
+  world_frame: odom
+  publish_acceleration: false
+
+  # Q: how much the filter distrusts its own prediction, per state and per step. Larger follows the
+  # measurements faster and is noisier. Only the diagonal is set.
+  process_noise_diagonal: [
+    0.05, 0.05, 0.05,   # x y z
+    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+    0.05, 0.05, 0.05,   # ax ay az
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+
+# ---- What the filter fuses ------------------------------------------------------------------------
+# fuse: the states this source measures, from the state order at the top.
+# Any other key is passed to the filter as odomN_<key> or imu0_<key>, for example `differential`,
+# `relative`, `queue_size`, `pose_rejection_threshold`.
+sources:
+  wheels:               # the four wheels, odom0 to odom3, from wheel_X/odom_relayed
+    fuse: [vx, vy, vz]  # vz is always 0 (a ground vehicle), which holds the height in 3D
+    differential: false
+    queue_size: 10
+  body_yaw:             # odom4, the yaw rate fitted to all four wheels
+    topic: wheel_odom/body
+    fuse: [vyaw]        # vx and vy are left to the wheels
+    differential: false
+    queue_size: 10
+  imu:                  # imu0, only with use_imu
+    topic: imu_relay
+    fuse: [roll, pitch, vroll, vpitch, vyaw]  # not yaw: no magnetometer, so heading is relative
+    differential: false
+    relative: false
+    queue_size: 10
+    two_d_mode: false   # in two_d_mode the TF has no roll or pitch, which makes the mapper take
+                        # lidar rings that hit the ground for obstacles
+  gps:                  # odom5, only with use_gps, from navsat_transform_node
+    topic: odometry/gps
+    fuse: [x, y]        # GPS gives no velocity or heading
+    differential: false
+    queue_size: 10
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  frequency: 100.0      # Hz, filter rate
+  queue_size: 100       # of every source
+  min_dt: 0.0           # s between two outputs of one wheel in the splitter, 0 passes every sample
+
+# ---- GPS conversion (navsat_transform_node), only with use_gps ------------------------------------
+navsat:
+  imu_topic: imu_relay  # sensor_msgs/Imu giving the heading
+  frequency: 30.0
+  # GPS altitude is not fused and the filter runs flat without the IMU, so keep the GPS odometry flat
+  zero_altitude: true
+  # no magnetic declination correction (simulator, and unset for real fields too)
+  magnetic_declination_radians: 0.0
+  yaw_offset: 0.0
+  use_odometry_yaw: false  # heading comes from the IMU, not from integrated odometry
+  wait_for_datum: false    # the first GPS + IMU + odometry fix sets the origin
+  broadcast_utm_transform: false
+  publish_filtered_gps: false
+
+# ---- IMU relay: the covariances the filter is given in place of the ones the IMU sends ------------
+covariance_relay:
+  imu_topic: imu/data
+  orientation_variance: [0.1, 0.1, 0.05]           # rad^2 (roll, pitch, yaw), yaw more confident
+  angular_velocity_variance: [0.01, 0.01, 0.01]    # (rad/s)^2
+  linear_acceleration_variance: [0.01, 0.01, 0.01] # (m/s^2)^2
+
+# ---- Wheel chain ----------------------------------------------------------------------------------
+steer_wheel_splitter:
+  min_dt: 0.01             # s between two outputs of one wheel
+  frame_id: base_footprint
+
+wheel_body_velocity:
+  publish_rate: 50.0       # Hz
+  child_frame_id: base_footprint
+  odom_frame: odom
+  max_sample_age: 0.1      # s, older wheel data is lost input
+  report_period: 0.5       # s between diagnostics messages
+  max_output_gap: 0.5      # s of real time without an output before it is an error
+
+# The four wheel_X nodes. Everything but `noise` and `per_wheel` is given to all of them.
+# The wheel radius comes from the geometry file, `wheel_radius: <m>` here would override it.
+wheels:
+  odom_frame: odom
+  child_frame_id: base_footprint
+  # Variance of a wheel reading, vx and vy projected from a speed error along the wheel and an angle
+  # error across it. The floors are there even without injected noise.
+  velocity_variance_floor: 0.01   # (m/s)^2, slip and scrub, the same in every direction
+  steer_variance_floor: 0.0       # rad^2, error of the steering encoder
+  vz_variance: 0.01               # (m/s)^2 of the fused vz = 0
+  noise_mode_max_speed: 2.0       # m/s, limit on the speed drawn in noise mode (test input)
+
+  # Only with noisy_wheels. The filter is told about this noise in the variance of the reading.
+  noise:
+    noise_mean: 0.0               # rad/s added to the drive rate
+    noise_stddev: 3.3367          # rad/s added to the drive rate, 3.3367 is 0.5 m/s
+    steer_noise_stddev: 0.0       # rad added to the steering angle
+
+  # Any parameter of one wheel, over the above (also over `noise`). For example:
+  #   wheel_fl: {steer_noise_stddev: 0.05}
+  per_wheel: {}

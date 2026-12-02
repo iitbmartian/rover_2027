@@ -1,22 +1,20 @@
-"""wheel_odometry.yaml repeats the defaults in the code, and every key is declared."""
+"""localization.yaml gives the nodes only names they declare, with the values of their defaults."""
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument
-from launch.utilities import perform_substitutions
 from rover_ekf.covariance_relay_node import CovarianceRelayNode
+from rover_ekf.settings import load_settings, node_parameters, switches
 from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
 from rover_ekf.wheel_body_velocity_node import WheelBodyVelocityNode
-from rover_test_utils import unknown_parameters, yaml_parameters
+from rover_test_utils import unknown_parameters
 
 pytestmark = pytest.mark.ros
 
-FILE = Path(get_package_share_directory("rover_ekf")) / "config" / "wheel_odometry.yaml"
+LAUNCH = Path(get_package_share_directory("rover_ekf")) / "launch"
+FILE = LAUNCH.parent / "config" / "localization.yaml"
 NODES = [
     (CovarianceRelayNode, "covariance_relay"),
     (SteerWheelSplitterNode, "steer_wheel_splitter"),
@@ -28,39 +26,59 @@ NODES = [
 ]
 
 
+@pytest.mark.parametrize("noisy", [False, True])
 @pytest.mark.parametrize("kind,name", NODES, ids=[n for _, n in NODES])
-def test_the_file_repeats_the_defaults(ros, kind, name):
+def test_the_file_repeats_the_defaults(ros, kind, name, noisy):
+    settings = load_settings(FILE)
+    params = node_parameters(settings, switches(settings, {"noisy_wheels": str(noisy)}))[name]
     node = kind()
     try:
-        params = yaml_parameters(FILE, name)
         assert params
-        assert unknown_parameters(node, params) == []
+        assert unknown_parameters(node, {k: v for k, v in params.items() if k != "wheel"}) == []
         for key, value in params.items():
+            if key in ("use_sim_time", "noise_mean", "noise_stddev", "steer_noise_stddev") or (
+                key == "wheel"
+            ):
+                continue  # not in the node's defaults: the clock, test noise, the wheel of a relay
             got = node.get_parameter(key).value
             assert (list(got) if isinstance(value, list) else got) == value, key
     finally:
         node.destroy_node()
 
 
-@pytest.mark.parametrize("name", ["ekf.launch.py", "gps_fusion.launch.py"])
-def test_the_real_clock_is_the_default(name):
-    # the real rover has no /clock, simulator users pass use_sim_time:=true
-    spec = importlib.util.spec_from_file_location("launch_file", FILE.parents[1] / "launch" / name)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    (default,) = (
-        e.default_value
-        for e in module.generate_launch_description().entities
-        if isinstance(e, DeclareLaunchArgument) and e.name == "use_sim_time"
-    )
-    assert perform_substitutions(LaunchContext(), default) == "false"
-
-
-def test_the_high_rate_file_passes_every_wheel_sample(ros):
-    node = SteerWheelSplitterNode()
+def test_the_file_gives_the_wheel_relays_their_wheel_and_test_noise(ros):
+    settings = load_settings(FILE)
+    quiet = node_parameters(settings, switches(settings))
+    noisy = node_parameters(settings, switches(settings, {"noisy_wheels": "true"}))
+    for wheel in ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"):
+        assert quiet[wheel]["wheel"] == wheel
+        assert "noise_stddev" not in quiet[wheel]
+        assert noisy[wheel]["noise_stddev"] == 3.3367
+    node = SteerWheelRelayNode()
     try:
-        params = yaml_parameters(FILE.with_name("high_rate.yaml"), "steer_wheel_splitter")
-        assert unknown_parameters(node, params) == []
-        assert params == {"min_dt": 0.0}
+        assert node.get_parameter("wheel_radius").value == 0.14985
     finally:
         node.destroy_node()
+
+
+@pytest.mark.parametrize("name", ["ekf.launch.py", "gps_fusion.launch.py"])
+def test_the_launch_files_take_every_value_from_the_file_unless_told_otherwise(name):
+    # an empty argument means the file's value, so that a value is only ever written in one place
+    import importlib.util
+
+    from launch.actions import DeclareLaunchArgument
+
+    spec = importlib.util.spec_from_file_location("launch_file", LAUNCH / name)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    defaults = {
+        e.name: e.default_value
+        for e in module.generate_launch_description().entities
+        if isinstance(e, DeclareLaunchArgument)
+    }
+    assert "use_sim_time" in defaults
+    assert all(
+        "".join(getattr(part, "text", "") for part in value) == "" for value in defaults.values()
+    )
+    # and the real clock is what the file says, the real rover has no /clock
+    assert load_settings(FILE)["switches"]["use_sim_time"] is False

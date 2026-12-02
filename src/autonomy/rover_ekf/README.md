@@ -12,7 +12,7 @@ Estimates the rover's motion from its four steered wheels, the IMU and optionall
 | `ekf_filter_node`, `navsat_transform_node` | the filter and the GPS conversion of `robot_localization` |
 
 The maths is in `wheel_split.py`, `wheel_velocity.py`, `body_fit.py` and `imu_covariance.py`, none of which
-import ROS.
+import ROS. `settings.py` reads `config/localization.yaml` for the launch files, also without ROS.
 
 ## Run
 
@@ -23,20 +23,40 @@ ros2 launch rover_ekf ekf.launch.py use_sim_time:=true   # in another
 ros2 launch rover_ekf gps_fusion.launch.py                # GPS conversion alone, started by use_gps:=true
 ```
 
-| Argument | Default | Does |
-|---|---|---|
-| `use_imu` | `false` | also fuse the IMU, the filter then runs in 3D |
-| `use_gps` | `false` | also fuse GPS, starts `gps_fusion.launch.py` |
-| `gps_topic` | `/gps/fix` | `NavSatFix` input |
-| `publish_tf` | `true` | filter publishes `odom` to `base_footprint` |
-| `noisy_wheels` | `false` | 0.5 m/s of noise on each wheel |
-| `high_rate` | `false` | use every wheel sample, for feedback faster than 100 Hz (`config/high_rate.yaml`) |
-| `use_sim_time` | `false` | take time from `/clock`, pass `true` in a simulator |
+Every setting is in [`config/localization.yaml`](config/localization.yaml): the switches, the filter (rate,
+frames, Q and P0), what each source fuses, the GPS conversion, the IMU covariances and the wheel model and noise.
+No other file needs to be edited to tune the localization. Each section has its comments there.
+
+| Section | Sets |
+|---|---|
+| `switches` | `use_imu`, `use_gps`, `publish_tf`, `noisy_wheels`, `high_rate`, `use_sim_time`, `gps_topic` |
+| `ekf` | filter rate, timeout, frames, `process_noise_diagonal` (Q), `initial_estimate_diagonal` (P0), and any other `robot_localization` parameter |
+| `sources` | the states each source fuses, its queue and `differential`, and `two_d_mode` with the IMU |
+| `high_rate` | filter rate, queue size and splitter `min_dt` of `high_rate` |
+| `navsat` | `navsat_transform_node`, with the IMU topic for the heading |
+| `covariance_relay` | IMU topic and the covariances the filter is given |
+| `steer_wheel_splitter`, `wheel_body_velocity` | rates, frames, timeouts |
+| `wheels` | variance floors, `noise` of `noisy_wheels`, and `per_wheel` overrides |
+
+A launch argument wins over the file, an empty one does not. `config_file:=<path>` uses another copy of the file.
+
+| Argument | Does |
+|---|---|
+| `use_imu` | also fuse the IMU, the filter then runs in 3D |
+| `use_gps` | also fuse GPS, starts `gps_fusion.launch.py` |
+| `gps_topic` | `NavSatFix` input |
+| `publish_tf` | filter publishes `odom` to `base_footprint` |
+| `noisy_wheels` | the `wheels.noise` on each wheel, 0.5 m/s |
+| `high_rate` | use every wheel sample, for feedback faster than 100 Hz |
+| `use_sim_time` | take time from `/clock`, pass `true` in a simulator |
+| `config_file` | settings file, `config/localization.yaml` of the package when empty |
 
 ## Interfaces
 
-Topics are listed in [`contract.yaml`](contract.yaml). Wheel noise is in `config/steer_wheels.yaml`, the filter
-in `config/ekf_rover_gazebo*.yaml`. Wheel positions, radius and signs come from `rover_description`.
+Topics are listed in [`contract.yaml`](contract.yaml). Wheel positions, radius and signs come from
+`rover_description`. A wheel reading is reported with a covariance that includes the speed noise along the wheel
+and the steering noise across it, so `steer_noise_stddev` and `steer_variance_floor` change how much the filter
+trusts the wheels.
 
 ## Limits
 

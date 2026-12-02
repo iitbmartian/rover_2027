@@ -1,4 +1,4 @@
-"""The nodes match contract.yaml, and every key of the wheel files is declared."""
+"""The nodes match contract.yaml."""
 
 from pathlib import Path
 
@@ -8,13 +8,7 @@ from rover_ekf.covariance_relay_node import CovarianceRelayNode
 from rover_ekf.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_ekf.steer_wheel_splitter_node import SteerWheelSplitterNode
 from rover_ekf.wheel_body_velocity_node import WheelBodyVelocityNode
-from rover_test_utils import (
-    Probe,
-    contract_problems,
-    load_contract,
-    unknown_parameters,
-    yaml_parameters,
-)
+from rover_test_utils import Probe, contract_problems, load_contract
 
 pytestmark = pytest.mark.ros
 
@@ -47,23 +41,3 @@ def test_the_nodes_match_the_contract(ros):
     with ros.running(watcher, *nodes):
         names = [n.get_name() for n in nodes]
         assert contract_problems(watcher, contract, names, timeout=10) == []
-
-
-@pytest.mark.parametrize("noisy,stddev", [(False, 0.0), (True, 3.3367)])
-@pytest.mark.parametrize("wheel", WHEELS)
-def test_every_key_of_the_wheel_files_is_declared(ros, wheel, noisy, stddev):
-    node = SteerWheelRelayNode()
-    try:
-        params = yaml_parameters(SHARE / "config" / "steer_wheels.yaml", wheel)
-        if noisy:
-            params |= yaml_parameters(SHARE / "config" / "steer_wheels_noisy.yaml", wheel)
-        assert params == {
-            "wheel": wheel,
-            "noise_mean": 0.0,
-            "noise_stddev": stddev,
-            "steer_noise_stddev": 0.0,
-        }
-        assert unknown_parameters(node, params) == []
-        assert node.get_parameter("wheel_radius").value == 0.14985
-    finally:
-        node.destroy_node()
