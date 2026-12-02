@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
-from rover_drive_io.topics import STATE_SUB
 from rover_mobility.estop_node import EstopNode
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import STATE_SUB
 from rover_test_utils import Probe, load_contract, settle, wait_for
 from std_msgs.msg import Bool
 

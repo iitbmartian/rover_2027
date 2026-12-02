@@ -21,7 +21,6 @@ from rclpy.node import Node
 from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import ESTOP
 from std_msgs.msg import Bool, Float64, String
 
 from rover_mobility.estop_latch import ESTOP_REQUEST

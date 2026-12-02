@@ -6,9 +6,8 @@ import time
 import pytest
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
-from rover_mobility.core import ESTOP_HOLDOFF, TeleopCore
+from rover_mobility.core import TeleopCore
 from rover_mobility.estop_node import EstopNode
-from rover_ros_utils.topics import STATE_SUB
 from rover_mobility.joystick import SlewLimiter, TeleopJoy, shape
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.topics import STATE_SUB
