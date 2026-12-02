@@ -100,3 +100,28 @@ def test_a_target_file_does_not_repeat_the_motors(name):
         "imu_scale:",
     ):
         assert not [ln for ln in text.splitlines() if key in ln and not ln.lstrip().startswith("#")]
+
+
+# the PWM scale: the 8 bit field of the wheel boards, protocol.PWM_FIELD_MAX
+
+
+def test_the_pwm_scale_has_one_value_and_the_others_follow():
+    from rover_actuation.can_adapter_node import DEFAULTS
+    from rover_actuation.fake_wheels_node import PARAMETERS
+    from rover_actuation.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
+
+    assert PWM_FIELD_MAX == 255
+    assert DEFAULTS["pwm_max"] == PARAMETERS["pwm_max"] == PWM_FIELD_MAX
+    assert duty_to_dir_pwm(1.0) == (True, PWM_FIELD_MAX)
+    real = config("real_drive.yaml")
+    assert real["can_adapter"]["ros__parameters"]["pwm_max"] <= PWM_FIELD_MAX
+    assert (
+        real["elec_fake_wheels"]["ros__parameters"]["pwm_max"]
+        == real["can_adapter"]["ros__parameters"]["pwm_max"]
+    )
+    # the board's protocol: the pwm byte is uint8, and the C++ node checks the same width
+    wheel = params("wheels.yaml", "wheel")
+    for message in ("drive_pwm", "steer_pwm"):
+        assert wheel[message]["pwm"]["type"] == "uint8"
+    cpp = (SRC / "hardware/rover_actuation/src/wheel_node.cpp").read_text()
+    assert int(re.search(r"kPwmField = (\d+)", cpp).group(1)) == PWM_FIELD_MAX

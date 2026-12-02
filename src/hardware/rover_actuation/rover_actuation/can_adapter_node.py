@@ -30,11 +30,16 @@ from std_msgs.msg import Int8MultiArray
 from rover_actuation.adapter import AdapterNode
 from rover_actuation.estimators import SteerEstimator, TickVelocity
 from rover_actuation.motor import MOTORS
-from rover_actuation.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
+from rover_actuation.protocol import (
+    PWM_FIELD_MAX,
+    counts_to_rad,
+    duty_to_dir_pwm,
+    frame_has_data,
+)
 
 ENCODERS = MOTORS["encoders"]  # rover_description/config/rover_motors.yaml
 DEFAULTS = {
-    "pwm_max": 255,
+    "pwm_max": PWM_FIELD_MAX,
     "steer.mag_counts_per_rev": ENCODERS["steer_mag_counts_per_rev"],
     "steer.quad_counts_per_rev": ENCODERS["steer_quad_counts_per_rev"],
     "steer.imu_scale": ENCODERS["steer_imu_scale"],
@@ -163,8 +168,8 @@ class CanAdapterNode(AdapterNode):
         return self.get_parameter(name).value
 
     def _check_values(self):
-        if not 1 <= self.pwm_max <= 255:  # the wheel boards' pwm field is one byte
-            raise ValueError("parameter pwm_max must be 1..255")
+        if not 1 <= self.pwm_max <= PWM_FIELD_MAX:  # the wheel boards' pwm field is one byte
+            raise ValueError(f"parameter pwm_max must be 1..{PWM_FIELD_MAX}")
         for kind, offsets in (("mag", self.mag_off), ("quad", self.quad_off)):
             for wheel, value in offsets.items():
                 if not math.isfinite(value):

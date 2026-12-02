@@ -33,7 +33,7 @@ can_adapter:
 
     command_topic: drive_command           # [ELEC]
     command_order: [fr, fl, br, bl]        # [ELEC] index i goes to node FR, FL, BR, BL
-    pwm_max: 255                           # [ELEC] full duty
+    pwm_max: 255                           # [ELEC] full duty, at most the 8 bit field (protocol.PWM_FIELD_MAX)
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
 
@@ -77,7 +77,7 @@ can_adapter:
 # Bench stand in for the wheel boards and the CAN side (fake_wheels:=true)
 elec_fake_wheels:
   ros__parameters:
-    pwm_max: 255
+    pwm_max: 255                # the same as can_adapter.pwm_max (a test compares them)
     initial_steer: 0.0          # rad, every wheel
     initial_drive_count: 1000   # so the first real message is not all zeros
     boot_delay: 1.0             # s of all zero messages first

@@ -26,11 +26,12 @@ from rover_actuation.motor import (
     motor_params,
     plant_params,
 )
+from rover_actuation.protocol import PWM_FIELD_MAX
 
 ENCODERS = MOTORS["encoders"]
 _PLANT_KEYS = ("inertia", "viscous", "coulomb")
 PARAMETERS = {
-    "pwm_max": 255,
+    "pwm_max": PWM_FIELD_MAX,
     "mag_counts_per_rev": ENCODERS["steer_mag_counts_per_rev"],
     "quad_counts_per_rev": ENCODERS["steer_quad_counts_per_rev"],
     "imu_scale": ENCODERS["steer_imu_scale"],
