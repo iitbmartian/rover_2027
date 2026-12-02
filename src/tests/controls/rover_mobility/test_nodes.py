@@ -7,7 +7,7 @@ import pytest
 from geometry_msgs.msg import Twist
 from rclpy.duration import Duration
 from rclpy.parameter import Parameter
-from rover_drive_io.topics import JOINTS, make_joint_state
+from rover_drive_io.topics import JOINTS, STEER_JOINTS, make_joint_state
 from rover_mobility.mock_adapter_node import MockAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
@@ -298,3 +298,28 @@ def test_settings_read_at_start_cannot_be_changed_later(ros, name):
         assert not node.set_parameters([Parameter(name, value=1.0)])[0].successful
     finally:
         node.destroy_node()
+
+
+def test_the_steer_setpoint_rate_does_not_spike_when_the_seed_arrives(swerve):
+    swerve.step()  # the solver has stepped from angle 0 before the first feedback
+    swerve.on_feedback({j: 0.5 for j in STEER_JOINTS}, {}, set(), None)
+    swerve.step()
+    rates = swerve.setpoint_pub.msgs[-1].velocity[:4]
+    assert rates == pytest.approx([0.0] * 4)
+
+
+@pytest.mark.parametrize(
+    "make,name",
+    [
+        (WheelControllerNode, "feedback_timeout"),
+        (WheelControllerNode, "setpoint_timeout"),
+    ],
+)
+def test_a_zero_timeout_is_refused_by_name(ros, make, name):
+    with pytest.raises(ValueError, match=name):
+        make(parameter_overrides=[Parameter(name, value=0.0)]).destroy_node()
+
+
+def test_a_zero_command_timeout_still_means_off(ros):
+    node = SwerveKinematicsNode(parameter_overrides=[Parameter("command_timeout", value=0.0)])
+    node.destroy_node()

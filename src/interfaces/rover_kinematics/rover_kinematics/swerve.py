@@ -57,6 +57,8 @@ class SwerveSolver:
         name = name.strip().lower()
         if name not in MODES:
             raise ValueError(f"unknown steer mode '{name}', expected one of {MODES}")
+        if name != self.mode:
+            self.reset_motion()  # the ramp of an axis the old mode ignored must not leak in
         if name == "explicit" and self.mode != "explicit":
             # take over from the front left wheel, then sweep to straight
             self.aim = self.wheel_angle[0]
@@ -69,12 +71,19 @@ class SwerveSolver:
 
     def step(self, want, dt):
         """Advance by dt toward want = (vx, vy, omega). Returns (angles rad, speeds rad/s)."""
+        if not (math.isfinite(dt) and dt > 0.0):
+            # no time passed, or a clock that is broken: stand still and move nothing
+            return list(self.wheel_angle), [0.0] * len(self.wheel_angle)
         vx, vy, omega = (float(v) for v in want)
         if not all(math.isfinite(v) for v in (vx, vy, omega)):
             vx = vy = omega = 0.0
         lim = self.limits
         top = lim.max_speed
         line_step = top / max(0.01, lim.speed_ramp_time) * dt
+        if self.mode == "crab":
+            fast = math.hypot(vx, vy)
+            if fast > top:  # clamp the length, so a diagonal keeps its direction
+                vx, vy = vx * top / fast, vy * top / fast
         self.have[0] = ramp(self.have[0], _clamp(vx, top), line_step)
         self.have[1] = ramp(self.have[1], _clamp(vy, top), line_step)
         if self.mode == "explicit":

@@ -42,3 +42,16 @@ def test_one_joint_can_have_its_own_deadband(ros):
 def test_bad_scaling_is_refused_by_name(ros, name, value):
     with pytest.raises(ValueError, match=name):
         adapter(**{name: value})
+
+
+def test_a_deadband_at_or_above_max_duty_is_refused_by_name(ros):
+    with pytest.raises(ValueError, match="deadband"):
+        adapter(**{"max_duty": 0.4, "deadband": 0.4})
+    with pytest.raises(ValueError, match="joints.fl_drive.deadband"):
+        adapter(**{"max_duty": 0.4, "joints.fl_drive.deadband": 0.5})
+
+
+@pytest.mark.parametrize("name", ["effort_timeout", "source_timeout"])
+def test_a_zero_timeout_is_refused_by_name(ros, name):
+    with pytest.raises(ValueError, match=name):
+        adapter(**{name: 0.0})

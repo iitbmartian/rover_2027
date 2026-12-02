@@ -45,8 +45,11 @@ class WheelController:
         out = {}
         for w in self.wheels:
             s, d = f"{w}_steer", f"{w}_drive"
-            if s not in setpoints or s not in positions:
+            if s not in setpoints or not math.isfinite(positions.get(s, math.nan)):
+                # no usable steering measurement: no effort, and no state kept for later
                 out[s] = out[d] = 0.0
+                self.pids[s].reset()
+                self.pids[d].reset()
                 continue
             out[s] = self.pids[s].update(
                 setpoints[s],
@@ -66,10 +69,11 @@ class WheelController:
             if self.steer_release > 0.0 and abs(target) < 1e-6 and abs(error) > self.steer_release:
                 self.pids[d].reset()
                 out[d] = 0.0
-            elif d in velocities:
+            elif math.isfinite(velocities.get(d, math.nan)):
                 out[d] = self.pids[d].update(target, velocities[d], dt)
             else:
                 out[d] = 0.0
+                self.pids[d].reset()
         return out
 
     def config(self):

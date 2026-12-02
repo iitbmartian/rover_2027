@@ -55,6 +55,30 @@ from rover_teleop.core import MODE_KEYS, SCALE_KEYS, TeleopCore
 HELP = __doc__.split("Publishes")[0]
 
 
+class EscapeFilter:
+    """Drops escape sequences, such as the arrow keys' ESC [ A, so their letters are not keys."""
+
+    def __init__(self):
+        self.state = 0  # 0 plain, 1 after ESC, 2 inside a sequence
+
+    def feed(self, ch):
+        """The key to press for this character, or None."""
+        if self.state == 0:
+            if ch == "\x1b":
+                self.state = 1
+                return None
+            return ch
+        if self.state == 1:
+            if ch in "[O":
+                self.state = 2
+                return None
+            self.state = 0
+            return self.feed(ch)  # a lone ESC, the next key is a key
+        if "@" <= ch <= "~":  # the final byte ends the sequence
+            self.state = 0
+        return None
+
+
 class Teleop(TeleopCore):
     def __init__(self):
         super().__init__("teleop_rover")
@@ -145,13 +169,16 @@ def main():
     fd = sys.stdin.fileno()
     interactive = os.isatty(fd)
     old = termios.tcgetattr(fd) if interactive else None
+    keys = EscapeFilter()
     try:
         if interactive:
             tty.setraw(fd)
         while rclpy.ok() and not stop.is_set():
             rclpy.spin_once(node, timeout_sec=0.01)
             if interactive and select.select([sys.stdin], [], [], 0.0)[0]:
-                ch = sys.stdin.read(1)
+                ch = keys.feed(sys.stdin.read(1))
+                if ch is None:
+                    continue
                 if ch in ("\x03", "q", "Q"):
                     break
                 node.press(ch)
