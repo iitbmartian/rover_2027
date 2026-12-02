@@ -1,8 +1,0 @@
-# Settings of the debugging nodes. The suspension's are in controllers.yaml, the drive stack's in
-# gazebo_mobility.yaml and rover_mobility.
-
-# Ground truth transform for debugging, started with odom_source:=ground_truth.
-gt_odom_tf:
-  ros__parameters:
-    odom_frame_id: odom
-    base_frame_id: base_footprint

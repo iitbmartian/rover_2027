@@ -3,8 +3,8 @@
 Both terminal.py (raw terminal) and window.py (Tkinter window) subclass
 TeleopCore from here. Everything that is *not* specific to how a frontend reads the
 keyboard lives in this one place -- the mode/aim/recentre state, the publishers and the
-mobility/steer_aim subscription, and drive(), which is the exact mode-branching logic that
-used to live directly in teleop_rover.py's step(). A frontend's only job is to turn
+mobility/steer_aim subscription, and drive(), which is the exact mode-branching logic of the
+keyboard front ends (terminal.py and window.py). A frontend's only job is to turn
 whatever it reads (a raw terminal byte stream, or real Tk key press/release events) into
 a (fwd, turn, boost) snapshot once per tick and call drive() with it, so the driving math
 itself can never drift between the two.
@@ -156,9 +156,8 @@ class TeleopCore(Node):
     def drive(self, fwd, turn, boost_active):
         """Build and publish one cmd_vel tick from a (fwd, turn, boost) snapshot.
 
-        This is the entire mode branch that used to live in teleop_rover.py's step() --
-        moved here unchanged so both frontends drive identically. explicit mode's aim
-        readout is a rendering concern, not a driving one, so it stays with each
+        This is the entire mode branch, here so both frontends drive identically.
+        explicit mode's aim readout is a rendering concern, not a driving one, so it stays with each
         frontend: call report/update your own display right after this returns.
         """
         if self.estop:

@@ -32,7 +32,7 @@ body yaw rate, which swerve_kinematics integrates, which is why the angle surviv
 a key release. Terminal keyboards send no key-release event, so a key is held for
 hold_time seconds after the last repeat and then lapses -- and, since most terminals
 only auto-repeat one held key at a time, holding two keys together (e.g. W+A for an
-arc) can drop one of them early. teleop_rover_gui.py reads real per-key press/release
+arc) can drop one of them early. window.py (teleop_rover_gui) reads real per-key press/release
 events instead and does not have either limitation; use it if that shows up for you.
 Both share the exact same driving logic (core.TeleopCore), so the two never
 disagree about what a key does.

@@ -1,6 +1,6 @@
 # Port plan: rover_unity (ROS side)
 
-Status: approved by Ram on 2026-12-01, with the decisions listed under Changes, Removed and Not doing.
+Status: approved on 2026-12-01, with the decisions listed under Changes, Removed and Not doing.
 
 ## Summary
 
@@ -82,8 +82,8 @@ No mode, node or tool that works is removed.
   they were not trivial to carry over with checks.
 - Lidar in Unity. Navigation and SLAM need it, so they will not run on Unity yet.
 - Unity sensor topics on the Gazebo names (odometry, IMU, clock, camera names and frames).
-- The C#/Python PID parity test and the Unity side changes (e-stop in `twist` mode, e-stop in `setpoint` mode not
-  cutting effort): they come with the Unity project stage.
+- The Unity side changes (e-stop in `twist` mode, e-stop in `setpoint` mode not cutting effort). The PID parity
+  tool is in the Unity project (`Tools/Parity`).
 - Auto tuner. Licences of third party art in the Unity project are noted for later.
 
 ## Questions
@@ -92,6 +92,13 @@ None.
 
 ## Result
 
-To fill after review. Done and checked with a fake Unity (no Unity editor): S1 to S6, C1 to C4, B1 (ROS side),
-B3. Untested without Unity: B1 and B2 on the Unity side, frame rate behavior, the endpoint patch against the real
-upstream server.
+| ID | State | Evidence |
+|---|---|---|
+| S1 to S6 | done | `src/tests/simulation/rover_unity`: adapter, contract and parameters, endpoint, launch |
+| C1 to C4 | done | settings file test; `wheel_controller` remote tests |
+| B1 (ROS side), B3 | done | fake Unity (`fake_unity.py`): the wheels reach zero speed with the enable true; a not finite effort gives zero |
+| B1, B2 (Unity side) | not checked here | need the Unity editor: e-stop in `setpoint` and `twist` mode |
+
+All of this ran against a fake Unity process, not the Unity editor. The C# PID copy has a parity tool,
+`project/Tools/Parity/parity.py`, which compiles `MobilityPid.cs` and compares it with the Python PID. Untested
+without Unity: frame rate behavior, the endpoint patch against the real upstream server.

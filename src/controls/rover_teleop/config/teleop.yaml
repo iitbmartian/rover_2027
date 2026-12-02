@@ -2,7 +2,7 @@
 # rover_description/config/rover_limits.yaml.
 
 # Keyboard feel. Read only when the sim is launched with teleop:=true; running
-# teleop_rover.py by hand uses the defaults declared in the script instead.
+# teleop_rover by hand without --params-file uses the defaults declared in the node instead.
 teleop_rover:
   ros__parameters:
     # False on purpose, unlike the other two blocks in this file. Teleop times raw
