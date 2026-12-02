@@ -32,11 +32,12 @@ class SlewLimiter:
     def reset(self):
         self.value = 0.0
 
-    def step(self, target, dt):
+    def step(self, target, dt, brake_rate=None):
+        """brake_rate, when given, replaces the braking rate for this step."""
         if not math.isfinite(target):
             target = 0.0
         braking = abs(target) < abs(self.value) or target * self.value < 0.0
-        rate = self.decel_rate if braking else self.rate
+        rate = (self.decel_rate if brake_rate is None else brake_rate) if braking else self.rate
         self.value = target if rate <= 0.0 else ramp(self.value, target, rate * dt)
         return self.value
 
@@ -55,7 +56,13 @@ class TeleopJoy(TeleopCore):
         defaults = {f"axis_{k}": v for k, v in AXES.items()}
         defaults.update({f"invert_{k}": False for k in AXES})
         defaults.update({f"button_{k}": v for k, v in BUTTONS.items()})
-        numbers = {"accel": 1.0, "decel": 2.0, "yaw_accel": 2.0, "deadband": 0.08}
+        numbers = {
+            "accel": 1.0,
+            "decel": 2.0,
+            "stop_decel": 4.0,
+            "yaw_accel": 2.0,
+            "deadband": 0.08,
+        }
         numbers.update({"expo": 0.3, "joy_timeout": 0.5, "yaw_brake_factor": 2.0})
         defaults.update(numbers)
         defaults.update({"require_deadman": True, "initial_mode": "ackermann"})
@@ -136,11 +143,18 @@ class TeleopJoy(TeleopCore):
             return
         p = self.get_parameter
         live = fresh(self.get_clock().now(), self.last_joy, self.settings["joy_timeout"])
-        vx, vy, wz = self.targets if live and self.enabled else (0.0, 0.0, 0.0)
+        driving = live and self.enabled
+        vx, vy, wz = self.targets if driving else (0.0, 0.0, 0.0)
+        # dead man let go or joy lost: stop harder than easing the stick back
+        brake = None if driving else self.settings["stop_decel"]
         speed = p("max_speed").value * self.scale
         t = Twist()
-        t.linear.x = self.limiters[0].step(0.0 if self.mode == "spot" else vx * speed, self.dt)
-        t.linear.y = self.limiters[1].step(vy * speed if self.mode == "crab" else 0.0, self.dt)
+        t.linear.x = self.limiters[0].step(
+            0.0 if self.mode == "spot" else vx * speed, self.dt, brake
+        )
+        t.linear.y = self.limiters[1].step(
+            vy * speed if self.mode == "crab" else 0.0, self.dt, brake
+        )
         if self.mode == "explicit":
             # a steering rate: not ramped, the angle it integrates into is already smooth
             t.angular.z = wz * p("max_steer_rate").value

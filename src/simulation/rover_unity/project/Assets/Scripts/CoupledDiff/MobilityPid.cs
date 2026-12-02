@@ -191,4 +191,24 @@ namespace Mobility
             }
         }
     }
+
+    /// <summary>
+    /// Port of rover_drive_io motor.shape_duty and ages.fresh: how every target turns the effort
+    /// (-1 to 1) into its actuator's duty and when a command is too old. Tools/Parity checks them.
+    /// </summary>
+    public static class DutyShape
+    {
+        /// <summary>A non zero effort is scaled into [deadband, maxDuty], sign and zero kept.</summary>
+        public static double Shape(double u, double deadband, double maxDuty, double zeroEps = 1e-3)
+        {
+            if (double.IsNaN(u) || double.IsInfinity(u)) return 0.0;
+            if (deadband == 0.0 && maxDuty >= 1.0) return MathUtil.Clamp(u, -1.0, 1.0);
+            if (Math.Abs(u) < zeroEps) return 0.0;
+            double sign = u > 0 ? 1.0 : -1.0;
+            return sign * (deadband + (maxDuty - deadband) * Math.Min(1.0, Math.Abs(u)));
+        }
+
+        /// <summary>True within timeout; an age below zero (the clock jumped back) is not fresh.</summary>
+        public static bool Fresh(double age, double timeout) => age >= 0.0 && age <= timeout;
+    }
 }

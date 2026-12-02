@@ -111,6 +111,14 @@ public class MobilityBridge : MonoBehaviour
     public float steerMaxTorque = 150f;     // N m, joint side
     public float driveMaxTorque = 300f;     // N m, joint side
 
+    [Header("Setpoint mode: the same shaping and timeout as rover_drive_io; unity.yaml names")]
+    [Tooltip("unity_adapter deadband: effort needed to overcome static friction.")]
+    public float deadband = 0f;
+    [Tooltip("unity_adapter max_duty: the duty an effort of 1 gives.")]
+    public float max_duty = 1f;
+    [Tooltip("unity_adapter effort_timeout, s: setpoints older than this give no effort.")]
+    public float effort_timeout = 0.25f;
+
     [Header("Steering joint friction (setpoint and effort modes), as in the URDF")]
     public bool modelSteerFriction = true;
     public float steerCoulombFriction = 0.5f;    // N m
@@ -660,6 +668,8 @@ public class MobilityBridge : MonoBehaviour
             wasRunning = false;
             return;
         }
+        // like the adapter's effort_timeout: setpoints gone quiet give no effort
+        bool fresh = Mobility.DutyShape.Fresh(now - setpointTime, effort_timeout);
         if (!wasRunning) { ctl.Reset(); wasRunning = true; }   // fresh integrators, like wheel_controller
 
         // Setpoints arrive once per rendered frame; carry the steering setpoint along its
@@ -676,8 +686,8 @@ public class MobilityBridge : MonoBehaviour
         ctl.Update(spUse, spRate, spD, pS, rS, vD, dt, uS, uD);
         for (int i = 0; i < 4; i++)
         {
-            u[i] = (float)uS[i];
-            u[4 + i] = (float)uD[i];
+            u[i] = fresh ? (float)Mobility.DutyShape.Shape(uS[i], deadband, max_duty) : 0f;
+            u[4 + i] = fresh ? (float)Mobility.DutyShape.Shape(uD[i], deadband, max_duty) : 0f;
         }
     }
 

@@ -7,6 +7,8 @@ Drives both with the same input sequences and fails if any output differs by mor
   faults  the same plus inputs that are not finite (NaN and infinite setpoints, measurements and
           rates, a NaN, zero and negative dt); the loops must give zero effort exactly like pid.py
   signs   negative zero setpoints with zero_setpoint_eps 0
+  shape   rover_drive_io shape_duty (deadband, max_duty) and the effort timeout rule, which
+          MobilityBridge applies in setpoint mode
 
   python3 parity.py [path/to/MobilityPid.cs]
 
@@ -28,6 +30,7 @@ REPO = HERE.parents[5]
 for pkg in ("controls/rover_mobility", "interfaces/rover_drive_io", "interfaces/rover_kinematics"):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
+from rover_drive_io.motor import shape_duty  # noqa: E402
 from rover_mobility.controller import WheelController  # noqa: E402
 from rover_mobility.pid import PIDGains  # noqa: E402
 
@@ -167,6 +170,15 @@ def encode(x):
     return json.dumps(x)
 
 
+def shape_inputs():
+    """(u, deadband, max_duty) rows for shape_duty, and (age, timeout) rows for the timeout rule."""
+    us = [0.0, -0.0, 0.0004, 0.0011, 0.3, -0.5, 0.9, 0.9999, 1.0, -1.0, 1.7, -3.0, NAN, INF, -INF]
+    scalings = [(0.0, 1.0), (0.05, 0.9), (0.0, 0.4), (0.2, 1.0), (0.3, 0.35)]
+    shape = [[u, db, mx] for db, mx in scalings for u in us]
+    ages = [[a, 0.25] for a in (-1.0, 0.0, 0.1, 0.25, 0.2500001, 3.0)]
+    return shape, ages
+
+
 def build_and_run(cases_json):
     work = Path(tempfile.mkdtemp(prefix="mobility_parity_"))
     (work / "in.json").write_text(cases_json)
@@ -213,7 +225,8 @@ def build_and_run(cases_json):
     if r.returncode != 0:
         print(r.stdout[-2000:], r.stderr[-2000:])
         sys.exit("C# run failed")
-    return json.loads(r.stdout)
+    lines = r.stdout.strip().split("\n")
+    return [json.loads(x) for x in lines]
 
 
 def main():
@@ -223,7 +236,8 @@ def main():
         cfg, steps, out = run_case(kind)
         cases.append({"config": cfg, "dt": 0.005, "steps": steps})
         py.append(out)
-    cs = build_and_run(encode({"cases": cases}))
+    shape, ages = shape_inputs()
+    cs, cs_shape, cs_fresh = build_and_run(encode({"cases": cases, "shape": shape, "fresh": ages}))
     failed = False
     for kind, a_rows, b_rows in zip(kinds, py, cs, strict=False):
         worst, where = 0.0, None
@@ -241,6 +255,14 @@ def main():
             + (f" at step {where[0]} {NAMES[where[1]]}" if where else "")
         )
         failed = failed or worst > 1e-9
+    py_shape = [shape_duty(*row) for row in shape]
+    worst = max(abs(a - b) for a, b in zip(py_shape, cs_shape, strict=True))
+    nonzero = sum(1 for v in py_shape if v != 0.0)
+    print(f"shape: {len(shape)} efforts, nonzero {nonzero}, worst |python - C#| = {worst:.3g}")
+    failed = failed or worst > 1e-9 or len(cs_shape) != len(shape)
+    py_fresh = [0.0 <= a <= t for a, t in ages]
+    print(f"fresh: {len(ages)} ages, {'equal' if py_fresh == cs_fresh else 'DIFFERENT'}")
+    failed = failed or py_fresh != cs_fresh
     if failed:
         sys.exit("PARITY FAIL")
     print("PARITY OK")

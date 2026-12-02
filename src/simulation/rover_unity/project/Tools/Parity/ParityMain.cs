@@ -78,6 +78,16 @@ static class ParityMain
             w.Write("]");
         }
         w.Write("]");
+        // duty shaping and freshness: the same inputs as the Python (rover_drive_io)
+        w.Write("\n");
+        var shaped = new System.Collections.Generic.List<string>();
+        foreach (var r in doc.GetProperty("shape").EnumerateArray())
+            shaped.Add(DutyShape.Shape(Num(r[0]), Num(r[1]), Num(r[2])).ToString("R"));
+        w.Write("[" + string.Join(",", shaped) + "]\n");
+        var ages = new System.Collections.Generic.List<string>();
+        foreach (var r in doc.GetProperty("fresh").EnumerateArray())
+            ages.Add(DutyShape.Fresh(Num(r[0]), Num(r[1])) ? "true" : "false");
+        w.Write("[" + string.Join(",", ages) + "]\n");
         return 0;
     }
 }
