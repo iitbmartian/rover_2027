@@ -12,10 +12,10 @@ SIDES = ("publishes", "subscribes")
 
 def load_contract(path, by=None):
     """The contract. A package with several groups of nodes marks entries with `by: <group>`:
-    by=None keeps the entries without the mark, by="group" only that group's."""
+    by=None keeps the entries without the mark, by="group" only that group's, by="all" all."""
     with open(path) as f:
         contract = yaml.safe_load(f)
-    if not any("by" in e for side in SIDES for e in contract.get(side) or []):
+    if by == "all" or not any("by" in e for side in SIDES for e in contract.get(side) or []):
         return contract
     for side in SIDES:
         contract[side] = [e for e in contract.get(side) or [] if e.get("by") == by]
