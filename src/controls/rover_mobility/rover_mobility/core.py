@@ -21,6 +21,7 @@ from rclpy.node import Node
 from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.rover_config import rover_limits
 from std_msgs.msg import Bool, Float64, String
 
 from rover_mobility.estop_latch import ESTOP_REQUEST
@@ -35,9 +36,10 @@ MIN_SCALE = 0.1
 class TeleopCore(Node):
     def __init__(self, node_name="teleop_rover", speed_scale=1.0):
         super().__init__(node_name)
-        self.declare_parameter("max_speed", 1.0)
-        self.declare_parameter("max_yaw_rate", 1.0)  # rad/s, Ackermann
-        self.declare_parameter("max_spin_rate", 0.7854)  # rad/s, spot
+        limits = rover_limits()  # rover_description/config/rover_limits.yaml
+        self.declare_parameter("max_speed", limits["max_speed"])
+        self.declare_parameter("max_yaw_rate", limits["max_yaw_rate"])  # rad/s, Ackermann
+        self.declare_parameter("max_spin_rate", limits["max_spin_rate"])  # rad/s, spot
         self.declare_parameter("max_steer_rate", 0.2618)  # rad/s, ~15 deg/s, explicit A/D
         self.declare_parameter("boost", 2.5)
         self.declare_parameter("hold_time", 0.4)  # s, terminal frontend only

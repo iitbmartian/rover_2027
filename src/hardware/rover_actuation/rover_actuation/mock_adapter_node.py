@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.params import guard_parameters, param
+from rover_ros_utils.rover_config import rover_limits
 from rover_ros_utils.runner import run_node
 from rover_ros_utils.topics import DRIVE_JOINTS, STEER_JOINTS
 
@@ -35,7 +36,7 @@ class MockAdapterNode(AdapterNode):
         self.vel_noise = float(param(self, "vel_noise_std", 0.0))  # rad/s
         self.pos_noise = float(param(self, "pos_noise_std", 0.0))  # rad
         self.counts = int(param(self, "encoder_counts", 0))  # per wheel turn, 0 is off
-        limit = float(param(self, "steer_limit", 1.5708)) + 0.1
+        limit = float(param(self, "steer_limit", rover_limits()["steer_limit"])) + 0.1
         names = ["substeps", "vel_noise_std", "pos_noise_std", "encoder_counts", "steer_limit"]
         guard_parameters(self, names, positive=("substeps",), fixed=tuple(names))
         steer = plant_params(

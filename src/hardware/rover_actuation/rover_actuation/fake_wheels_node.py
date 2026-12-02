@@ -12,6 +12,7 @@ from dataclasses import asdict, replace
 from rclpy.node import Node
 from rover_msgs.msg import DriveCommand, WheelEncoders
 from rover_ros_utils.params import guard_parameters
+from rover_ros_utils.rover_config import rover_limits
 from rover_ros_utils.runner import run_node
 from rover_ros_utils.wheels import CAN_ORDER, WHEELS
 from std_msgs.msg import Int8MultiArray
@@ -41,7 +42,7 @@ PARAMETERS = {
     "boot_delay": 1.0,  # s of all zero messages first
     "sim_rate": 200.0,
     "publish_rate": 20.0,
-    "steer_limit": 1.5708,
+    "steer_limit": rover_limits()["steer_limit"],
     **{f"mag_offset_{w}": 0.0 for w in WHEELS},
     "substeps": 5,  # motor model steps per simulation tick
     # the simulated motors and what they drive

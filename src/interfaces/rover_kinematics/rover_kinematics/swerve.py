@@ -10,25 +10,27 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from rover_ros_utils.rover_config import rover_limits
 
 from rover_kinematics.ramps import angle_step, ramp, wrap
 
+LIMITS = rover_limits()  # rover_description/config/rover_limits.yaml, the one home
 MODES = ("ackermann", "crab", "spot", "explicit")
 
 
 @dataclass
 class SwerveLimits:
-    max_speed: float = 1.0  # m/s
-    max_yaw_rate: float = 1.0  # rad/s, ackermann and crab, sets the steer ramp
-    max_spin_rate: float = 0.7854  # rad/s, spot
-    min_turn_radius: float = 0.8  # m, tightest arc
+    max_speed: float = LIMITS["max_speed"]  # m/s
+    max_yaw_rate: float = LIMITS["max_yaw_rate"]  # rad/s, ackermann and crab, sets the steer ramp
+    max_spin_rate: float = LIMITS["max_spin_rate"]  # rad/s, spot
+    min_turn_radius: float = LIMITS["min_turn_radius"]  # m, tightest arc
     max_wheel_turn_rate: float = 2.0  # rad/s, how fast a solved wheel angle may change
     speed_ramp_time: float = 1.2  # s, standstill to full speed
     steer_ramp_time: float = 0.8  # s, lock to lock
-    explicit_max_steer_angle: float = 1.5708  # rad, clamp on the shared aim
+    explicit_max_steer_angle: float = LIMITS["steer_limit"]  # rad, clamp on the shared aim
     explicit_max_steer_rate: float = 1.0  # rad/s, ceiling on the sweep
     hold_epsilon: float = 1e-3  # m/s, below this a wheel holds its angle
-    steer_limit: float = 1.5708  # rad, how far the steering joints may turn
+    steer_limit: float = LIMITS["steer_limit"]  # rad, how far the steering joints may turn
 
 
 def _clamp(value, limit):
