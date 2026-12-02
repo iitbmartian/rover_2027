@@ -207,7 +207,9 @@ def test_a_remote_controller_keeps_the_loops_on_while_braking(remote):
     remote.on_estop(True)
     assert enabled(remote) and remote.state == "braking"
     remote.on_estop(False)
-    assert enabled(remote) and remote.state == "running"
+    assert not enabled(remote) and remote.state == "running"  # dropped, the loops reset
+    remote.reset_until = None
+    assert enabled(remote)
 
 
 def test_a_remote_estop_cuts_the_loops_without_feedback_or_braking(remote):

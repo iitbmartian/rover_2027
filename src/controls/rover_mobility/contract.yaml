@@ -25,7 +25,7 @@ publishes:
   - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state and per joint error"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
   - {topic: mobility/controller_config, type: std_msgs/msg/String, qos: "reliable, transient local", only: "remote: true", note: "gains for the loops that run elsewhere"}
-  - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on an e-stop; replaces the effort"}
+  - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on an e-stop, false for remote_reset_time when a brake ends; replaces the effort"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, only: "publish_tf: true", note: "wheel_odometry, only with publish_tf"}
 services:
-  - {name: mobility/arm, type: std_srvs/srv/SetBool, note: "wheel_controller; arms or disarms the drive"}
+  - {name: mobility/arm, type: std_srvs/srv/SetBool, note: "wheel_controller; arms or disarms the drive. Arming is refused (success false) while a wheel speed setpoint is above arm_max_speed"}

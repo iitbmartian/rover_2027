@@ -28,6 +28,14 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
   and while braking, and false in every other state, so the loops elsewhere hold the wheels on the stopped
   setpoints of `swerve_kinematics` during an e-stop and cut the effort when braking is not possible.
 - After an e-stop release the rover waits for a zero command or a new command stream.
+- `mobility/arm true` is refused while a wheel speed setpoint is above `arm_max_speed`: `swerve_kinematics` keeps
+  ramping while disarmed, so arming at once would start the loops at the full setpoint. Stop the command, then arm.
+  Without fresh setpoints it is accepted.
+- If the setpoints go stale while the feedback is fresh (the kinematics node died), the wheels are held still like on an
+  e-stop (state `braking_stale`, `stale_brake`). Not with `remote: true`, and never before the first setpoint came.
+- With `remote: true` the enable is dropped for `remote_reset_time` when a brake ends, so the loops elsewhere reset
+  their integrators like the local ones do. They keep them when braking starts, since cutting the loops there
+  would drop the brake.
 - The real rover starts disarmed: `ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"`.
 - The e-stop is software only.
 
