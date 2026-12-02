@@ -7,7 +7,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from rover_mobility import wheel_controller_node
+from rover_mobility import estop_latch, wheel_controller_node
 from rover_ros_utils import topics
 
 pytestmark = pytest.mark.unit
@@ -18,6 +18,7 @@ mobility = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mobility)
 
 CORE = ["swerve_kinematics", "wheel_controller", "wheel_odometry"]
+ESTOP = "estop"
 
 
 def started(monkeypatch, domain, **arguments):
@@ -41,7 +42,7 @@ def files(node):
 def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, domain):
     nodes = started(monkeypatch, domain)
     _, adapter, settings, _ = mobility.DOMAINS[domain]
-    assert sorted(nodes) == sorted([adapter, *CORE])
+    assert sorted(nodes) == sorted([adapter, ESTOP, *CORE])
     for name in CORE:
         assert files(nodes[name]) == ["rover_limits.yaml", "mobility.yaml", settings]
         assert nodes[name]["package"] == "rover_mobility"
@@ -88,6 +89,7 @@ def test_the_names_file_lists_every_name_of_the_code():
     code |= {
         wheel_controller_node.CONTROLLER_CONFIG,
         wheel_controller_node.CONTROLLER_ENABLE,
+        estop_latch.ESTOP_REQUEST,
         "joy",
     }
     assert set(given) == code
@@ -130,10 +132,19 @@ def test_unity_effort_mode_runs_the_wheel_loops_here(monkeypatch):
 
 def test_unity_twist_mode_runs_no_drive_stack(monkeypatch):
     nodes = started(monkeypatch, "unity", unity_control="twist", input="joy")
-    assert sorted(nodes) == ["joy_node", "teleop_joy", "unity_adapter"]
+    assert sorted(nodes) == ["estop", "joy_node", "teleop_joy", "unity_adapter"]
     assert given(nodes["unity_adapter"]) == {"publish_effort": False}
 
 
 def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
     nodes = started(monkeypatch, "mock", unity_control="twist")
-    assert sorted(nodes) == sorted(["mock_adapter", *CORE])
+    assert sorted(nodes) == sorted(["mock_adapter", ESTOP, *CORE])
+
+
+@pytest.mark.parametrize("domain", list(mobility.DOMAINS))
+def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domain):
+    nodes = started(monkeypatch, domain, input="none")
+    assert nodes["estop"]["package"] == "rover_mobility"
+    assert nodes["estop"]["executable"] == "estop"
+    assert nodes["estop"]["parameters"][-1] == {"use_sim_time": False}
+    assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "mobility.yaml"]

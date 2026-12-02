@@ -9,31 +9,27 @@ whatever it reads (a raw terminal byte stream, or real Tk key press/release even
 a (fwd, turn, boost) snapshot once per tick and call drive() with it, so the driving math
 itself can never drift between the two.
 
-The software e-stop lives here too. Stopping is immediate. Releasing takes a deliberate press, and
-only a person releases: a teleop that starts publishes nothing on mobility/estop.
+The e-stop is owned by the estop node (estop_node.py). A press here only sends a request on
+mobility/estop_request, and this class follows mobility/estop. A teleop that starts sends nothing.
 
 fwd and turn are each in [-1, 1] (forward-minus-back, left-minus-right, as the W/A/S/D
 keys give it); boost is whether the frontend considers Shift down for this tick.
 """
-
-import time
 
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
 from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import ESTOP
 from std_msgs.msg import Bool, Float64, String
+
+from rover_mobility.estop_latch import ESTOP_REQUEST
 
 # Key character -> mode name, shared so both frontends map 1/2/3/4/5 identically.
 MODE_KEYS = {"1": "ackermann", "2": "crab", "3": "spot", "4": "explicit"}
 # +1 faster, -1 slower
 SCALE_KEYS = {"+": 1, "=": 1, "-": -1, "_": -1}
 MIN_SCALE = 0.1
-# s. A release this soon after the last press is a held key, a double click or the echo of an
-# earlier release, so the stop stays on.
-ESTOP_HOLDOFF = 0.7
 
 
 class TeleopCore(Node):
@@ -62,13 +58,9 @@ class TeleopCore(Node):
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode_pub = self.create_publisher(String, "mobility/steer_mode", LATCHED)
         self.create_subscription(Float64, "mobility/steer_aim", self._on_aim, 10)
-        self.estop = False
-        self._engaged_here = False  # this teleop stopped the rover, so it repeats it
-        self._latched = False  # the last value this teleop published is True
-        self._last_press = float("-inf")
-        self.estop_pub = self.create_publisher(Bool, ESTOP, LATCHED)
-        subscribe_estop(self, self._on_estop)
-        self.create_timer(0.5, self._repeat_estop)
+        self.estop = False  # what the estop node says
+        self.request_pub = self.create_publisher(Bool, ESTOP_REQUEST, 10)
+        subscribe_estop(self, self._apply_estop)
 
         self.mode = "ackermann"
         self.aim = 0.0  # rad, echoed back by the kinematics node
@@ -80,39 +72,9 @@ class TeleopCore(Node):
 
     # -- e-stop and speed scale ------------------------------------------------------
     def toggle_estop(self):
-        """X, the STOP button or the joystick button: stop now, or release a stop."""
-        now = time.monotonic()
-        held = now - self._last_press < ESTOP_HOLDOFF
-        self._last_press = now
-        if not self.estop:
-            self.set_estop(True)
-        elif not held:
-            self.set_estop(False)
-
-    def set_estop(self, on):
-        """A person's choice, published for every node."""
-        self._engaged_here = on
-        self._publish_estop(on)
-        self._apply_estop(on)
-
-    def _publish_estop(self, on):
-        self._latched = on
-        self.estop_pub.publish(Bool(data=on))
-
-    def _on_estop(self, on):
-        if not on:
-            if self._engaged_here and time.monotonic() - self._last_press < ESTOP_HOLDOFF:
-                return  # keep repeating the stop that was just pressed
-            self._engaged_here = False
-            if self._latched:
-                # Another released it. Replace our latched True, or a node that starts later
-                # would still read a stop.
-                self._publish_estop(False)
-        self._apply_estop(on)
-
-    def _repeat_estop(self):
-        if self._engaged_here:
-            self._publish_estop(True)
+        """X, the STOP button or the joystick button: ask for a stop, or for a release of the stop.
+        The estop node decides, and this follows its answer on mobility/estop."""
+        self.request_pub.publish(Bool(data=not self.estop))
 
     def _apply_estop(self, on):
         if on != self.estop:

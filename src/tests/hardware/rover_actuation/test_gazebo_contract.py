@@ -15,7 +15,7 @@ SHARE = Path(get_package_share_directory("rover_actuation"))
 def test_the_adapter_matches_the_contract(ros):
     watcher, node = Probe("contract_watcher"), GazeboAdapterNode()
     with ros.running(watcher, node):
-        contract = load_contract(SHARE / "contract.yaml")
+        contract = load_contract(SHARE / "contract.yaml", by="all")
         own = {
             s: [e for e in contract[s] if e.get("by") == "gazebo"]
             for s in contract

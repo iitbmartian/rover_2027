@@ -13,6 +13,7 @@ names:
   mobility/wheel_feedback: mobility/wheel_feedback
   mobility/effort_cmd: mobility/effort_cmd
   mobility/estop: mobility/estop
+  mobility/estop_request: mobility/estop_request
   mobility/arm: mobility/arm
   mobility/wheel_odom: mobility/wheel_odom
   mobility/diagnostics: mobility/diagnostics
