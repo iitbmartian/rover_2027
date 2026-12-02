@@ -36,6 +36,8 @@ can_adapter:
     pwm_max: 255                           # [ELEC] full duty, at most the 8 bit field (protocol.PWM_FIELD_MAX)
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
+    start_effort: 0.01          # an effort from this size turns the duty on
+    stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
 
     feedback_topic: encoder_data_{W}       # [ELEC] {W} = FL.., {w} = fl..
     sensor_check_topic: sensor_check_{w}   # [ELEC] [mag_ok, imu_ok]

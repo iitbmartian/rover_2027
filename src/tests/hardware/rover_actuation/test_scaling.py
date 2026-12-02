@@ -63,3 +63,51 @@ def test_a_deadband_at_or_above_max_duty_is_refused_by_name(ros):
 def test_a_zero_timeout_is_refused_by_name(ros, name):
     with pytest.raises(ValueError, match=name):
         adapter(**{name: 0.0})
+
+
+def _toggles(duties):
+    return sum(1 for a, b in zip(duties, duties[1:], strict=False) if (a == 0.0) != (b == 0.0))
+
+
+NOISY = [0.0009, 0.0012, 0.0008, 0.0013, 0.0007, 0.0014] * 5
+
+
+def test_a_parked_wheel_with_a_noisy_small_effort_does_not_chatter(ros):
+    # the default thresholds are the plain cut at 1e-3: noise across it flips the duty every tick
+    node = adapter(deadband=0.05, max_duty=0.9, start_effort=0.002, stop_effort=0.0005)
+    try:
+        duties = [node.duty("fl_drive", u) for u in NOISY]
+        assert _toggles(duties) == 0
+        # a real effort starts it, a small one then keeps it, zero stops it
+        assert node.duty("fl_drive", 0.01) > 0.05
+        assert node.duty("fl_drive", 0.001) > 0.0
+        assert node.duty("fl_drive", 0.0003) == 0.0
+    finally:
+        node.destroy_node()
+
+
+def test_the_hysteresis_is_kept_per_joint(ros):
+    node = adapter(deadband=0.05, max_duty=0.9, start_effort=0.01, stop_effort=0.001)
+    try:
+        node.duty("fl_drive", 0.5)
+        assert node.duty("fl_drive", 0.005) > 0.0
+        assert node.duty("fr_drive", 0.005) == 0.0
+    finally:
+        node.destroy_node()
+
+
+def test_the_default_thresholds_keep_the_plain_cut(ros):
+    node = adapter(deadband=0.05, max_duty=0.9)
+    try:
+        for u in (0.0, 0.0005, 0.0011, -0.0011, 0.3, -1.0, 0.0):
+            assert node.duty("fl_drive", u) == shape_duty(u, 0.05, 0.9)
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize(
+    "values", [{"start_effort": 0.001, "stop_effort": 0.002}, {"stop_effort": -1.0}]
+)
+def test_bad_thresholds_are_refused_by_name(ros, values):
+    with pytest.raises(ValueError, match="stop_effort"):
+        adapter(**values)

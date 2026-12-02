@@ -88,6 +88,16 @@ static class ParityMain
         foreach (var r in doc.GetProperty("fresh").EnumerateArray())
             ages.Add(DutyShape.Fresh(Num(r[0]), Num(r[1])) ? "true" : "false");
         w.Write("[" + string.Join(",", ages) + "]\n");
+        // the hysteresis: each sequence of efforts keeps its own state, like one joint of the bridge
+        var held = new System.Collections.Generic.List<string>();
+        foreach (var seq in doc.GetProperty("hold").EnumerateArray())
+        {
+            var c = seq.GetProperty("cfg");
+            bool on = false;
+            foreach (var e in seq.GetProperty("us").EnumerateArray())
+                held.Add(DutyShape.Hold(Num(e), ref on, Num(c[0]), Num(c[1]), Num(c[2]), Num(c[3])).ToString("R"));
+        }
+        w.Write("[" + string.Join(",", held) + "]\n");
         return 0;
     }
 }

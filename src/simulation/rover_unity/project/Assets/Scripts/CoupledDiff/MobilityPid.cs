@@ -208,6 +208,26 @@ namespace Mobility
             return sign * (deadband + (maxDuty - deadband) * Math.Min(1.0, Math.Abs(u)));
         }
 
+        /// <summary>
+        /// Hysteresis of motor.effort_gate: on from |u| >= start, off below stop, else as before.
+        /// Zero and non finite are off. The caller keeps <paramref name="on"/> per joint.
+        /// </summary>
+        public static bool Gate(double u, bool on, double start = 1e-3, double stop = 1e-3)
+        {
+            if (double.IsNaN(u) || double.IsInfinity(u) || u == 0.0) return false;
+            if (Math.Abs(u) >= start) return true;
+            return on && Math.Abs(u) >= stop;
+        }
+
+        /// <summary>motor.shape_duty_held: Shape with the hysteresis, the new state in on.</summary>
+        public static double Hold(double u, ref bool on, double deadband, double maxDuty,
+                                  double start = 1e-3, double stop = 1e-3)
+        {
+            if (deadband == 0.0 && maxDuty >= 1.0) { on = false; return Shape(u, deadband, maxDuty); }
+            on = Gate(u, on, start, stop);
+            return on ? Shape(u, deadband, maxDuty, 0.0) : 0.0;
+        }
+
         /// <summary>True within timeout; an age below zero (the clock jumped back) is not fresh.</summary>
         public static bool Fresh(double age, double timeout) => age >= 0.0 && age <= timeout;
     }

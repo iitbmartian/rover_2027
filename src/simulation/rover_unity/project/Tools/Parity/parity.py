@@ -10,6 +10,10 @@ Drives both with the same input sequences and fails if any output differs by mor
   shape   rover_actuation shape_duty (deadband, max_duty) and the effort timeout rule, which
           MobilityBridge applies in setpoint mode
 
+  hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
+  values  the inspector defaults of MobilityBridge.cs (deadband, max_duty, effort_timeout,
+          start_effort, stop_effort) and the wheel order equal rover_actuation/config/unity.yaml
+
   python3 parity.py [path/to/MobilityPid.cs]
 
 Needs the Unity editor's bundled Roslyn compiler and .NET runtime: set UNITY_EDITOR to the editor
@@ -20,10 +24,13 @@ import json
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import yaml
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[5]
@@ -35,7 +42,7 @@ for pkg in (
 ):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
-from rover_actuation.motor import shape_duty  # noqa: E402
+from rover_actuation.motor import shape_duty, shape_duty_held  # noqa: E402
 from rover_mobility.controller import WheelController  # noqa: E402
 from rover_mobility.pid import PIDGains  # noqa: E402
 
@@ -184,6 +191,62 @@ def shape_inputs():
     return shape, ages
 
 
+def hold_inputs():
+    """Sequences of efforts, each with (deadband, max_duty, start, stop), state kept along one."""
+    rnd = random.Random(3)
+    noisy = [0.002 + rnd.gauss(0, 0.0008) for _ in range(300)]
+    ramp = [0.02 * math.sin(k / 15.0) for k in range(300)]
+    odd = [0.0, -0.0, NAN, 0.01, 0.0015, -0.0015, INF, 0.0004, -0.0004, 1.0, 0.0, 0.5, -0.003]
+    rows = []
+    for cfg in ([0.05, 0.9, 0.01, 0.005], [0.0, 0.4, 0.002, 0.0005], [0.2, 1.0, 1e-3, 1e-3]):
+        rows += [{"cfg": cfg, "us": us} for us in (noisy, ramp, odd)]
+    # no deadband and full duty: nothing to hold, the effort passes
+    rows.append({"cfg": [0.0, 1.0, 0.01, 0.005], "us": noisy})
+    return rows
+
+
+def run_hold(rows):
+    out = []
+    for row in rows:
+        on = False
+        for u in row["us"]:
+            duty, on = shape_duty_held(u, on, *row["cfg"])
+            out.append(duty)
+    return out
+
+
+def cs_defaults():
+    """The inspector defaults of the bridge, read from its source: they cannot be compiled here."""
+    text = (CS.parent / "MobilityBridge.cs").read_text()
+    found = {}
+    for name in ("deadband", "max_duty", "effort_timeout", "start_effort", "stop_effort"):
+        m = re.search(rf"public float {name}\s*=\s*([-0-9.eE]+)f;", text)
+        found[name] = float(m.group(1)) if m else None
+    return found
+
+
+def cs_wheels():
+    m = re.search(r"Wheels\s*=\s*\{([^}]*)\}", CS.read_text())
+    return re.findall(r'"(\w+)"', m.group(1)) if m else []
+
+
+def check_values():
+    """C# defaults and wheel order against unity.yaml; returns the problems found."""
+    path = REPO / "src/hardware/rover_actuation/config/unity.yaml"
+    yml = yaml.safe_load(path.read_text())["unity_adapter"]["ros__parameters"]
+    problems = []
+    for name, value in cs_defaults().items():
+        if name not in yml:
+            problems.append(f"{name} is not in unity.yaml")
+        elif value is None or abs(value - float(yml[name])) > 1e-6:
+            problems.append(f"{name}: C# {value}, unity.yaml {yml[name]}")
+    cs_order = cs_wheels()
+    if list(yml.get("command_order", [])) != cs_order:
+        # MobilityBridge reads the effort array in the order of MobilityPid Wheels
+        problems.append(f"command_order: C# {cs_order}, unity.yaml {yml.get('command_order')}")
+    return problems
+
+
 def build_and_run(cases_json):
     work = Path(tempfile.mkdtemp(prefix="mobility_parity_"))
     (work / "in.json").write_text(cases_json)
@@ -242,7 +305,10 @@ def main():
         cases.append({"config": cfg, "dt": 0.005, "steps": steps})
         py.append(out)
     shape, ages = shape_inputs()
-    cs, cs_shape, cs_fresh = build_and_run(encode({"cases": cases, "shape": shape, "fresh": ages}))
+    hold = hold_inputs()
+    cs, cs_shape, cs_fresh, cs_hold = build_and_run(
+        encode({"cases": cases, "shape": shape, "fresh": ages, "hold": hold})
+    )
     failed = False
     for kind, a_rows, b_rows in zip(kinds, py, cs, strict=False):
         worst, where = 0.0, None
@@ -268,6 +334,16 @@ def main():
     py_fresh = [0.0 <= a <= t for a, t in ages]
     print(f"fresh: {len(ages)} ages, {'equal' if py_fresh == cs_fresh else 'DIFFERENT'}")
     failed = failed or py_fresh != cs_fresh
+    py_hold = run_hold(hold)
+    worst = max(abs(a - b) for a, b in zip(py_hold, cs_hold, strict=True))
+    nonzero = sum(1 for v in py_hold if v != 0.0)
+    print(f"hold: {len(py_hold)} efforts, nonzero {nonzero}, worst |python - C#| = {worst:.3g}")
+    failed = failed or worst > 1e-9 or len(cs_hold) != len(py_hold)
+    problems = check_values()
+    print(f"values: {'equal to unity.yaml' if not problems else 'DIFFERENT'}")
+    for line in problems:
+        print("  " + line)
+    failed = failed or bool(problems)
     if failed:
         sys.exit("PARITY FAIL")
     print("PARITY OK")
