@@ -17,10 +17,18 @@ def test_a_neutral_scaling_passes_the_effort_unchanged(u):
 
 
 def test_a_deadband_and_a_cap_rescale_the_effort():
-    assert shape_duty(0.5, 0.05, 0.9) == pytest.approx(0.525)
+    assert shape_duty(0.5, 0.05, 0.9) == pytest.approx(0.475)
+    assert shape_duty(0.0011, 0.05, 0.9) == pytest.approx(0.05, abs=1e-3)
     assert shape_duty(-1.0, 0.05, 0.9) == pytest.approx(-0.9)
     assert shape_duty(0.0, 0.05, 0.9) == 0.0
     assert shape_duty(math.nan, 0.05, 0.9) == 0.0
+
+
+def test_the_cap_scales_the_effort_instead_of_clipping_it():
+    # with max_duty 0.4 an effort of 0.5 and of 1 must differ, so the controller sees headroom
+    assert shape_duty(0.5, 0.0, 0.4) == pytest.approx(0.2)
+    assert shape_duty(1.0, 0.0, 0.4) == pytest.approx(0.4)
+    assert shape_duty(0.9, 0.05, 0.9) < shape_duty(1.0, 0.05, 0.9)
 
 
 def adapter(**values):

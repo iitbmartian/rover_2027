@@ -21,8 +21,10 @@ def clamp(value, low, high):
 def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
     """Effort -1 to 1 -> the duty of one target's actuator, -max_duty to max_duty.
 
-    A non zero effort is lifted past the static friction duty (deadband). With no deadband and
-    a max_duty of 1 the effort passes unchanged. An effort that is not finite gives no duty.
+    A non zero effort is scaled into [deadband, max_duty]: the smallest one starts at the static
+    friction duty, an effort of 1 gives max_duty, so the controller still sees its full range.
+    With no deadband and a max_duty of 1 the effort passes unchanged.
+    An effort that is not finite gives no duty.
     """
     if not math.isfinite(u):
         return 0.0
@@ -31,8 +33,7 @@ def shape_duty(u, deadband=0.0, max_duty=1.0, zero_eps=1e-3):
     if abs(u) < zero_eps:
         return 0.0
     sign = 1.0 if u > 0 else -1.0
-    duty = deadband + (1.0 - deadband) * min(1.0, abs(u))
-    return sign * clamp(duty, 0.0, max_duty)
+    return sign * (deadband + (max_duty - deadband) * min(1.0, abs(u)))
 
 
 @dataclass
