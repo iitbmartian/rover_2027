@@ -90,7 +90,7 @@ def test_a_gap_in_the_data_a_gated_update_and_a_switch_off_leave_the_noise_alone
 
 
 def test_full_matrices_stay_positive_definite_when_diagonal_only_is_off():
-    law = PaperLaw(Adaptation(diagonal_only=False, r_floor=1e-6))
+    law = PaperLaw(Adaptation(diagonal_only=False, r_min_ratio=1e-3))
     source = Source("v2", (6, 7))
     p = np.eye(N) * 0.01
     k = np.zeros((N, 2))
@@ -120,3 +120,17 @@ def test_a_noise_ten_times_too_small_is_found_again():
     assert e.core.x[6] == pytest.approx(1.0, abs=0.1)
     assert np.isfinite(e.r["vx"][0, 0]) and e.r["vx"][0, 0] > 0.0004
     assert np.all(np.isfinite(e.q_rate))
+
+
+def test_a_sensor_that_always_reads_zero_cannot_drive_r_to_zero():
+    """The residual of such a sensor is 0, without a floor R falls until S is singular."""
+    zero = info(innovation=0.0, residual=0.0, prior=0.0)
+    r0 = np.array([[0.01]])
+    r = r0.copy()
+    for _ in range(500):
+        r = PaperLaw().adapt_r(zero, r, r0)
+    assert r[0, 0] == pytest.approx(1e-4)
+    r = r0.copy()
+    for _ in range(500):
+        r = PaperLaw(Adaptation(r_min_ratio=0.0)).adapt_r(zero, r, r0)
+    assert r[0, 0] < 1e-100  # the paper's law as written

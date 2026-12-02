@@ -51,6 +51,9 @@ grid:
 velocity:
   sensor_timeout: 0.5   # s without a message before a sensor is left out
   variance_floor: 1.0e-4  # (m/s)^2, the least variance of the fused velocity: four wheels share their errors
+  smoothing_time: 0.5   # s, time constant of the smoothing of each reading. The EKF smooths its velocity by
+                        # itself, a grid has none: without it the noise of the yaw rate, integrated, is a random
+                        # walk of the heading. Larger lags more at a change of speed, 0 uses the raw reading
   max_dt: 0.5           # s, a longer gap between predictions is skipped, not integrated
 
 # ---- What the filter listens to ---------------------------------------------------------------------

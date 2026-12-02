@@ -24,6 +24,7 @@ DEFAULTS = {
     **{f"grid.{f.name}": f.default for f in dataclasses.fields(GridSettings)},
     "velocity.sensor_timeout": 0.5,  # s
     "velocity.variance_floor": 1e-4,  # (m/s)^2
+    "velocity.smoothing_time": 0.5,  # s
     "velocity.max_dt": 0.5,  # s
     "sources.wheels.default_variance": 0.01,
     "sources.body_yaw.topic": "wheel_odom/body",

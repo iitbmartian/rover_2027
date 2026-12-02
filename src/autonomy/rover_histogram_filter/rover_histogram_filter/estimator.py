@@ -124,7 +124,9 @@ def localizer_from(p):
     """The Localizer for the parameters `p` of the node (names as in settings.DEFAULTS)."""
     names = GridSettings.__dataclass_fields__
     grid = HistogramFilter(GridSettings(**{n: p[f"grid.{n}"] for n in names}))
-    fusion = VelocityFusion(p["velocity.sensor_timeout"], p["velocity.variance_floor"])
+    fusion = VelocityFusion(
+        p["velocity.sensor_timeout"], p["velocity.variance_floor"], p["velocity.smoothing_time"]
+    )
     return Localizer(
         grid,
         fusion,

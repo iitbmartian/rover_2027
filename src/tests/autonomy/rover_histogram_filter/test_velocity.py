@@ -51,7 +51,33 @@ def test_axes_are_fused_separately():
     assert (v.vx, v.vy, v.vyaw) == pytest.approx((1.0, 0.2, 0.4))
 
 
-@pytest.mark.parametrize("timeout,floor", [(0.0, 0.0), (-1.0, 0.0), (1.0, -1.0)])
-def test_settings_that_cannot_work_are_refused(timeout, floor):
+def test_smoothing_follows_a_step_with_the_time_constant_and_averages_noise_out():
+    f = VelocityFusion(smoothing_time=0.5, variance_floor=0.0)
+    f.update("a", 0.0, {"vx": (0.0, 0.01)}, 1.0)
+    for k in range(1, 26):  # 0.5 s of a step to 1.0 at 50 Hz
+        f.update("a", 0.02 * k, {"vx": (1.0, 0.01)}, 1.0)
+    assert f.fused(0.5).vx == pytest.approx(1.0 - np.exp(-1.0), abs=0.03)
+    rng = np.random.default_rng(1)
+    g = VelocityFusion(smoothing_time=1.0, variance_floor=0.0)
+    out = []
+    for k in range(1000):
+        g.update("a", 0.02 * k, {"vyaw": (rng.normal(0.0, 0.1), 0.01)}, 1.0)
+        out.append(g.fused(0.02 * k).vyaw)
+    assert np.std(out[200:]) < 0.03  # the readings had 0.1
+    assert g.fused(19.98).var_yaw < 0.01
+
+
+def test_no_smoothing_uses_the_latest_reading():
+    f = VelocityFusion(smoothing_time=0.0)
+    f.update("a", 0.0, {"vx": (0.0, 0.01)}, 1.0)
+    f.update("a", 0.02, {"vx": (1.0, 0.01)}, 1.0)
+    assert f.fused(0.02).vx == 1.0
+
+
+@pytest.mark.parametrize(
+    "timeout,floor,smoothing",
+    [(0.0, 0.0, 0.0), (-1.0, 0.0, 0.0), (1.0, -1.0, 0.0), (1.0, 0.0, -1.0)],
+)
+def test_settings_that_cannot_work_are_refused(timeout, floor, smoothing):
     with pytest.raises(ValueError):
-        VelocityFusion(timeout, floor)
+        VelocityFusion(timeout, floor, smoothing)

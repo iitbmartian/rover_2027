@@ -1,9 +1,13 @@
 """The velocity of the rover from the sensors that give one, each value weighted by its variance.
 
 This is the input of the histogram filter's prediction, the part the EKF plays with its velocity
-states. A sensor that has not spoken for `timeout` seconds is left out. No ROS here.
+states. The EKF smooths the velocity by itself, a grid has no velocity state, so each reading is
+smoothed here with a time constant: the noise of a raw yaw rate, integrated, would otherwise be a
+random walk of the heading. A sensor that has not spoken for `timeout` seconds is left out.
+No ROS here.
 """
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -23,10 +27,13 @@ class Velocity:
 
 
 class VelocityFusion:
-    def __init__(self, timeout=0.5, variance_floor=1e-4):
-        if timeout <= 0.0 or variance_floor < 0.0:
-            raise ValueError("timeout must be above 0 and variance_floor not below 0")
+    def __init__(self, timeout=0.5, variance_floor=1e-4, smoothing_time=0.0):
+        if timeout <= 0.0 or variance_floor < 0.0 or smoothing_time < 0.0:
+            raise ValueError(
+                "timeout must be above 0, variance_floor and smoothing_time not below 0"
+            )
         self.timeout = timeout
+        self.smoothing_time = smoothing_time  # s, 0 uses the latest reading as it is
         self.variance_floor = variance_floor  # four wheels are not four independent sensors
         self.latest = {}  # sensor -> (time, {axis: (value, variance)})
 
@@ -44,8 +51,25 @@ class VelocityFusion:
             kept[axis] = (float(value), float(variance if usable else default_variance))
         if not kept or not np.isfinite(stamp):
             return False
+        previous = self.latest.get(sensor)
+        if previous is not None and self.smoothing_time > 0.0:
+            kept = self._smoothed(previous, stamp, kept)
         self.latest[sensor] = (stamp, kept)
         return True
+
+    def _smoothed(self, previous, stamp, values):
+        """The new readings blended into the smoothed ones, exponentially over `smoothing_time`."""
+        before, old = previous
+        weight = 1.0 - math.exp(-max(stamp - before, 0.0) / self.smoothing_time)
+        out = dict(values)
+        for axis, (value, variance) in values.items():
+            if axis in old:
+                v0, var0 = old[axis]
+                out[axis] = (
+                    v0 + weight * (value - v0),
+                    (1.0 - weight) ** 2 * var0 + weight**2 * variance,
+                )
+        return out
 
     def fused(self, now):
         """The Velocity at `now`. Without a fresh sensor the rover is taken as standing."""

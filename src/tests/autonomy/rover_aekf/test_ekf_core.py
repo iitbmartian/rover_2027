@@ -111,3 +111,11 @@ def test_a_state_that_is_not_finite_is_replaced():
     c.x[0] = np.nan
     c.predict(0.1, np.full(N, 0.01))
     assert np.all(np.isfinite(c.x))
+
+
+def test_a_measurement_that_makes_s_almost_singular_is_refused_not_inverted():
+    c = EkfCore([1e-30] * N, planar=False)
+    before = c.x.copy()
+    info = c.update(Source("vxy", (6, 7)), [1.0, 1.0], np.diag([1e-2, 1e-30]))
+    assert info.gated and np.array_equal(c.x, before) and c.skipped == 1
+    assert np.all(np.isfinite(c.P))

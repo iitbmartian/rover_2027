@@ -180,4 +180,4 @@ def test_the_launch_file_takes_every_value_from_the_file_unless_told_otherwise()
 
 def test_the_sigma_points_are_set_from_the_file(settings):
     params = filter_parameters(settings, switches(settings, FILTER_SWITCHES), "ukf")
-    assert (params["alpha"], params["kappa"], params["beta"]) == (0.001, 0.0, 2.0)
+    assert (params["alpha"], params["kappa"], params["beta"]) == (1.0, 0.0, 2.0)

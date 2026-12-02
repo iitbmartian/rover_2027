@@ -51,6 +51,14 @@ def symmetric(m):
     return 0.5 * (m + m.T)
 
 
+MAX_CONDITION = 1e12  # of S, beyond it the inverse is noise
+
+
+def conditioned(m):
+    """True when the matrix can be inverted with a result worth using."""
+    return bool(np.linalg.cond(m) < MAX_CONDITION)
+
+
 def positive_definite(m):
     """True for a finite symmetric matrix whose smallest eigenvalue is above zero."""
     if not np.all(np.isfinite(m)):
@@ -103,7 +111,7 @@ class EkfCore:
         innovation[angle] = wrap(innovation[angle])
         prior = self.P
         s = symmetric(h @ prior @ h.T + r)
-        if not positive_definite(s) or not np.all(np.isfinite(innovation)):
+        if not positive_definite(s) or not np.all(np.isfinite(innovation)) or not conditioned(s):
             self.skipped += 1
             return UpdateInfo(source, innovation, None, s, None, prior, prior, np.nan, True)
         s_inverse = np.linalg.inv(s)

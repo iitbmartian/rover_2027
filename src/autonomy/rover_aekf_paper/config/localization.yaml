@@ -82,7 +82,9 @@ adaptation:
   adapt_r: true
   adapt_q: true
   diagonal_only: true     # keep only the diagonal, false keeps the covariances
-  r_floor: 0.0            # smallest variance of R, 0 is the paper
+  r_min_ratio: 0.01       # each element of R stays above this fraction of its start. A state a sensor always
+                          # reads as 0 (wheel vz) has a residual of 0, so R falls and S turns singular.
+                          # 0.0 is the paper
   q_min_ratio: 0.1        # each diagonal element of Q stays above this fraction of its start. K d d' K'
                           # has low rank and is small when the filter is right, so without it Q falls
                           # towards zero and the filter stops listening. 0.0 is the paper

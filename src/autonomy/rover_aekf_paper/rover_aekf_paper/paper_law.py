@@ -11,10 +11,13 @@ Both are sums of positive semi-definite terms, so nothing is subtracted. The ord
 the paper (its Fig. 1) is kept: predict with Q_{k-1}, correct with R_{k-1}, then update R and Q.
 
 Two things the paper leaves open, both settings of `adaptation`:
-- K d d^T K^T has low rank, so a state no measurement touches would see its Q decay towards zero.
-  `q_min_ratio` keeps each Q above that fraction of where it started, and 0 gives the law exactly as
-  written. The law runs after every accepted measurement, five or six per time step, so with 0 the
-  filter stops listening within a second: the innovations are small, so Q falls, so the gain falls.
+- K d d^T K^T has low rank and is small when the filter is right, so Q falls and the filter stops
+  listening: the law runs after every accepted measurement, five or six per time step, and with 0 Q
+  was at its floor within a second. `q_min_ratio` keeps each Q above that fraction of where it
+  started, and 0 gives the law exactly as written.
+- The same holds for R. A state a sensor always reads as 0 (the wheel vz) has a residual of 0, R
+  falls towards 0, the filter trusts that sensor without limit and S becomes singular.
+  `r_min_ratio` holds R above that fraction of its start, and 0 is the paper.
 - Fig. 1 of the paper draws R_k before the gain, which needs the posterior: the gain uses R_{k-1}.
 Only the two laws are taken from the paper, the rover model is the one of rover_aekf.
 """
@@ -32,7 +35,7 @@ class Adaptation:
     adapt_r: bool = True
     adapt_q: bool = True
     diagonal_only: bool = True  # keep only the variances, false keeps the covariances
-    r_floor: float = 0.0  # smallest variance of R, 0 is the paper
+    r_min_ratio: float = 0.01  # R stays above this fraction of its start, 0 is the paper
     q_min_ratio: float = (
         0.1  # Q stays above this fraction of its start in each element, 0 is the paper
     )
@@ -40,14 +43,14 @@ class Adaptation:
 
 
 def hold(estimate, previous, floor, diagonal_only):
-    """The estimate held above `floor`, or `previous` if it is not finite."""
+    """The estimate held above `floor` (a number or one per diagonal element), or `previous`."""
     if not np.all(np.isfinite(estimate)):
         return previous
     estimate = symmetric(estimate)
     if diagonal_only:
         return np.diag(np.maximum(np.diag(estimate), floor))
     values, vectors = np.linalg.eigh(estimate)
-    return symmetric((vectors * np.maximum(values, max(floor, 0.0))) @ vectors.T)
+    return symmetric((vectors * np.maximum(values, max(np.min(floor), 0.0))) @ vectors.T)
 
 
 class PaperLaw:
@@ -65,7 +68,7 @@ class PaperLaw:
         estimate = s.alpha * r + (1.0 - s.alpha) * (
             np.outer(info.residual, info.residual) + h @ info.prior @ h.T
         )
-        return hold(estimate, r, s.r_floor, s.diagonal_only)
+        return hold(estimate, r, s.r_min_ratio * np.diag(r0), s.diagonal_only)
 
     def adapt_q(self, info, f, previous_posterior, q_step, dt, q0_step):
         """Eq. 15, the new process noise of the step (12 values), `q_step` when nothing may change.

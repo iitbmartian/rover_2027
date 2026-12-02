@@ -22,9 +22,11 @@ switches:
 
 # ---- The filter (ukf_filter_node) -----------------------------------------------------------------
 # Any robot_localization parameter can be added here as it is, it is passed to the filter unchanged.
-# alpha, kappa and beta set the sigma points of the unscented transform: alpha the spread around the mean
-# (1e-4 to 1), kappa a secondary spread (0 usually), beta the prior of the distribution (2 is exact for a
-# Gaussian). The values are those robot_localization starts with.
+# alpha, kappa and beta set the sigma points of the unscented transform: alpha the spread around the mean,
+# kappa a secondary spread, beta the prior of the distribution (2 is exact for a Gaussian).
+# robot_localization starts with alpha 0.001. With 15 states that makes the weight of the middle point
+# about -1e6, the rounding error of every step is magnified by it and the state reached NaN within 10 s
+# of a standing rover here. alpha 1.0 does not do that. alpha 0.5 also reached NaN, after longer.
 ukf:
   frequency: 50.0           # Hz
   sensor_timeout: 0.2       # s without a measurement before the filter only predicts
@@ -35,7 +37,7 @@ ukf:
   world_frame: odom
   publish_acceleration: false
 
-  alpha: 0.001
+  alpha: 1.0
   kappa: 0.0
   beta: 2.0
 

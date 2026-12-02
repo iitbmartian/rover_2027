@@ -61,8 +61,8 @@ Two points the paper leaves open, and what is done:
 
 The second is not hypothetical: here the law runs after every accepted measurement, five or six per time
 step, and with `q_min_ratio: 0` Q was at the floor within a second and the IMU roll no longer followed.
-Other settings: `alpha`, `adapt_r`, `adapt_q`, `diagonal_only` (the paper keeps full matrices), `r_floor`
-(default 0, the paper) and `max_dt` (a gap in the data freezes the adaptation of that update). A non-finite
+Other settings: `alpha`, `adapt_r`, `adapt_q`, `diagonal_only` (the paper keeps full matrices), `r_min_ratio`
+(default 0.01, `0.0` is the paper) and `max_dt` (a gap in the data freezes the adaptation of that update). A non-finite
 value, a refused (gated) measurement and a step without time change nothing.
 
 ## Limits

@@ -32,7 +32,7 @@ section:
 
 | Key | Does | Default |
 |---|---|---|
-| `alpha` | spread of the sigma points around the mean, 1e-4 to 1 | 0.001 |
+| `alpha` | spread of the sigma points around the mean, 1e-4 to 1. The 0.001 of robot_localization reached NaN within 10 s here, see below | 1.0 |
 | `kappa` | secondary spread | 0.0 |
 | `beta` | prior of the distribution, 2 is exact for a Gaussian | 2.0 |
 
@@ -41,4 +41,11 @@ A launch argument wins over the file, an empty one does not: `use_imu`, `use_gps
 
 ## Limits
 
-See [`rover_localization_base`](../rover_localization_base/README.md) for the wheel chain. GPS is untested.
+- With `alpha` 0.001 the weight of the middle sigma point is about -1e6 (15 states), the rounding error of each
+  step is magnified by it, and the estimate of a standing rover grew from 1e-15 to NaN in under 10 s. `alpha`
+  0.5 reached NaN too, after longer. 1.0 ran 60 s without it.
+- On a scripted 0.5 m/s drive (see the comparison in the commit that added the filters) the UKF with alpha 1.0
+  reports about 0.42 m/s, 15 % low, where the EKF on the same data is within 1 cm. The same happens with one wheel
+  and robot_localization's default noise, so it is not the settings of this package. The cause is not found.
+  Treat the UKF here as not tuned.
+- See [`rover_localization_base`](../rover_localization_base/README.md) for the wheel chain. GPS is untested.
