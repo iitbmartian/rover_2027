@@ -9,14 +9,14 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
+from rover_actuation.can_adapter_node import CanAdapterNode
+from rover_actuation.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_gazebo.gazebo_adapter_node import GazeboAdapterNode
 from rover_kinematics.swerve import SwerveLimits
 from rover_mobility.mock_adapter_node import MockAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
-from rover_mobility_can.can_adapter_node import CanAdapterNode
-from rover_mobility_can.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_teleop.core import TeleopCore
 from rover_teleop.joystick import TeleopJoy
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
@@ -78,7 +78,7 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
 def test_every_parameter_of_the_real_adapter_is_in_its_file(ros):
     node = CanAdapterNode(parameter_overrides=[Parameter("backend", value="dryrun")])
     try:
-        params = merged("can_adapter", [config("rover_mobility_can", "real.yaml")])
+        params = merged("can_adapter", [config("rover_actuation", "real_drive.yaml")])
         missing = missing_parameters(node, params, EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.")] == []
@@ -87,7 +87,7 @@ def test_every_parameter_of_the_real_adapter_is_in_its_file(ros):
 
 
 def test_every_parameter_of_the_simulated_wheels_is_in_the_file():
-    params = merged("elec_fake_wheels", [config("rover_mobility_can", "real.yaml")])
+    params = merged("elec_fake_wheels", [config("rover_actuation", "real_drive.yaml")])
     assert sorted(set(FAKE_WHEELS) - set(params)) == []
 
 

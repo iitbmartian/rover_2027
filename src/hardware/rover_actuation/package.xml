@@ -3,16 +3,23 @@
 <package format="3">
   <name>rover_actuation</name>
   <version>0.1.0</version>
-  <description>CAN boards we command: bytes to values and back</description>
+  <description>CAN boards we command: bytes to values and back, and the real rover drive adapter</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>diagnostic_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
+  <depend>rclpy</depend>
+  <depend>rover_drive_io</depend>
+  <depend>rover_kinematics</depend>
+  <depend>rover_ros_utils</depend>
   <depend>rover_msgs</depend>
   <depend>std_msgs</depend>
   <exec_depend>rover_can</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <test_depend>ament_cmake_gtest</test_depend>

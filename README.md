@@ -57,7 +57,6 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | [`rover_ekf`](src/autonomy/rover_ekf), [`rover_slam`](src/autonomy/rover_slam), [`rover_nav2`](src/autonomy/rover_nav2) | autonomy | done in simulation |
 | [`rover_teleop`](src/controls/rover_teleop) | controls | done |
 | [`rover_mobility`](src/controls/rover_mobility) | controls | drive stack, tested in mock and Gazebo |
-| [`rover_mobility_can`](src/hardware/rover_mobility_can) | hardware | real rover adapter, not tried on the rover |
 | [`rover_can`](src/hardware/rover_can) | hardware | CAN bus driver, not tried on hardware |
 | [`rover_actuation`](src/hardware/rover_actuation) | hardware | wheel, wrist, base and ODrive boards over CAN, not tried on hardware |
 | [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator and autonomy launch |

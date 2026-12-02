@@ -3,12 +3,12 @@
 import math
 
 import pytest
-from rover_drive_io.motor import shape_duty
-from rover_mobility_can.protocol import (
+from rover_actuation.protocol import (
     counts_to_rad,
     duty_to_dir_pwm,
     frame_has_data,
 )
+from rover_drive_io.motor import shape_duty
 
 pytestmark = pytest.mark.unit
 

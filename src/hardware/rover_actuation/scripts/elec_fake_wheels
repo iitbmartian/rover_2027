@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_actuation.fake_wheels_node import main
+
+main()

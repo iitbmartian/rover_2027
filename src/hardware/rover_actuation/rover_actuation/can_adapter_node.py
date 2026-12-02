@@ -6,7 +6,7 @@ once. The timer sends the commands, and publishes the feedback when no set compl
 
 Steering zero, with the wheels straight:
     ros2 param set /can_adapter zero_steer all        (or fl, fr, bl, br)
-The new offsets are logged, copy them into config/real.yaml.
+The new offsets are logged, copy them into config/real_drive.yaml.
 
 backend: dryrun only logs the commands and has no feedback, so the controller stays in
 feedback_stale.
@@ -28,8 +28,8 @@ from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
 from std_msgs.msg import Int8MultiArray
 
-from rover_mobility_can.estimators import SteerEstimator, TickVelocity
-from rover_mobility_can.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
+from rover_actuation.estimators import SteerEstimator, TickVelocity
+from rover_actuation.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
 
 DEFAULTS = {
     "pwm_max": 255,
@@ -331,7 +331,7 @@ class CanAdapterNode(AdapterNode):
             self.mag_off[wheel], self.quad_off[wheel] = mag, quad
             self.est[wheel].reset(0.0)
             self.get_logger().info(
-                f"{wheel}: steering zeroed. Put in real.yaml: wheels.{wheel}: "
+                f"{wheel}: steering zeroed. Put in real_drive.yaml: wheels.{wheel}: "
                 f"{{mag_offset: {mag:g}, quad_offset: {quad:g}}}"
             )
         self.pending_zero.clear()

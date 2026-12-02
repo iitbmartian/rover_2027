@@ -20,7 +20,7 @@ The auto tuner is not part of this port.
 | `interfaces/rover_drive_io` (new) | what every adapter shares: base node, topic helpers, motor model |
 | `controls/rover_mobility` (new) | PID and controller, steering, controller and odometry nodes, mock adapter |
 | `controls/rover_teleop` | the one teleop, with e-stop, speed scale and joystick |
-| `hardware/rover_mobility_can` (new) | real rover adapter, steering estimator, simulated wheels for bench tests |
+| `hardware/rover_actuation` (real adapter part) | real rover adapter, steering estimator, simulated wheels for bench tests |
 | `simulation/rover_gazebo` | Gazebo adapter, suspension node, worlds. No drive logic of its own |
 | `bringup/rover_bringup` | `mobility.launch.py`; the simulator and pipeline launches use it |
 

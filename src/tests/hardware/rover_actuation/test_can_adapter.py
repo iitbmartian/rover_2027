@@ -9,9 +9,9 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rclpy.time import Time
-from rover_mobility_can.can_adapter_node import CanAdapterNode
-from rover_mobility_can.estimators import SteerEstimator
-from rover_mobility_can.protocol import counts_to_rad
+from rover_actuation.can_adapter_node import CanAdapterNode
+from rover_actuation.estimators import SteerEstimator
+from rover_actuation.protocol import counts_to_rad
 from rover_msgs.msg import WheelEncoders, WheelModuleState
 from rover_ros_utils.qos import LATCHED
 from rover_test_utils import (
@@ -28,9 +28,9 @@ from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_mobility_can"))
+SHARE = Path(get_package_share_directory("rover_actuation"))
 SCRIPT = str(
-    Path(get_package_prefix("rover_mobility_can")) / "lib" / "rover_mobility_can" / "can_adapter"
+    Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation" / "can_adapter"
 )
 WHEELS = ("fl", "fr", "bl", "br")
 
@@ -339,7 +339,7 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
 def test_every_key_of_the_settings_file_is_declared(ros):
     node = adapter()
     try:
-        params = yaml_parameters(SHARE / "config" / "real.yaml", "can_adapter")
+        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "can_adapter")
         # joints.<joint>.sign and offset are read as a group by the shared adapter
         mapped = {k for k in params if k.startswith("joints.") and not k.endswith(".deadband")}
         assert mapped and all(k.split(".")[-1] in ("sign", "offset") for k in mapped)

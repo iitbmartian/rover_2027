@@ -42,7 +42,7 @@ A restarted driver sends zero to the motors and waits for a new command.
   `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
 - `sensor_check_<w>` is `[mag_ok, imu_ok]`, `ls_<w>` is `[limit switch, reserved]`, each 0 or 1.
 - `drive_command` becomes `drive_pwm` and `steer_pwm` for each board, in the order FR, FL, BR, BL. A command
-  whose arrays are not four long, or with a pwm outside 0..255 (`pwm_max` is set once, in rover_mobility_can `real.yaml`), sends nothing; the driver then stops
+  whose arrays are not four long, or with a pwm outside 0..255 (`pwm_max` is set once, in rover_actuation `config/real_drive.yaml`), sends nothing; the driver then stops
   the motors after its `command_timeout`.
 - Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
   `diagnostics` has one status `wheel: <w>` per board: ERROR when silent or replying wrongly (commands sent to it are counted in `refused`), WARN when sending short
@@ -79,3 +79,38 @@ Tests that need a bus use `vcan0` and are skipped without it.
 - whether the boards stop on their own when frames stop, and whether the wheel firmware answers the heartbeat
 - the ODrive start sequence, gear ratios, zero offsets and directions
 - zero loss on the real adapter: on `vcan0` nothing can be lost inside the CAN chip
+
+## Drive adapter for the real rover (formerly the package rover_mobility_can)
+
+The drive stack on the real rover. `can_adapter` turns raw wheel counts into `mobility/wheel_feedback`, and
+`mobility/effort_cmd` into `drive_command` for `rover_actuation`, which with `rover_can` owns the CAN bus. It never
+opens it.
+**Nothing here has been run on the rover.**
+
+| Node | Does |
+|---|---|
+| `can_adapter` | steering filter, wheel speed, PWM and direction. Zero on silence and exit, passes the braking effort on e-stop |
+| `elec_fake_wheels` | stands in for the wheel boards and the CAN side on a bench |
+
+Every `encoder_data` sample is used, at the time in its header. `backend:=dryrun` only logs the commands.
+
+### Feedback timing
+
+With `feedback_on_complete`, `wheel_feedback` is published once for every complete set: new motor and sensor data
+from all four wheels, so its rate follows the boards (the slower of the two frames). When no set completes for
+`feedback_max_wait`, the timer publishes what is fresh at `update_rate`. The timer always sends the commands.
+A steering angle is dropped when either part it needs is older than `source_timeout`. A sample stamped more than
+`max_stamp_offset` from the node clock is dropped and warned about.
+
+### Run
+
+```bash
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
+ros2 launch rover_bringup mobility.launch.py domain:=real fake_wheels:=true input:=keyboard   # bench
+ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"                           # starts disarmed
+```
+
+### Interfaces
+
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real.yaml`. The electronics side, the
+checks before every rover test and the open hardware questions are in [`docs/INTERFACE.md`](docs/INTERFACE.md).

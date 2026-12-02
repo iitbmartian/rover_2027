@@ -15,7 +15,7 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
 | `mock_adapter` | motors without a simulator |
 
-Adapters for the simulator and the real rover are in `rover_gazebo` and `rover_mobility_can`.
+Adapters for the simulator and the real rover are in `rover_gazebo` and `rover_actuation`.
 Start it with `ros2 launch rover_bringup mobility.launch.py`.
 
 ## Safety

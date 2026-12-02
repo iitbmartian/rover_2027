@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
-from rover_mobility_can.can_adapter_node import CanAdapterNode
-from rover_mobility_can.fake_wheels_node import FakeWheelsNode
+from rover_actuation.can_adapter_node import CanAdapterNode
+from rover_actuation.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
 from rover_test_utils import (
     NodeProcess,
@@ -25,9 +25,9 @@ from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_mobility_can"))
+SHARE = Path(get_package_share_directory("rover_actuation"))
 SCRIPT = str(
-    Path(get_package_prefix("rover_mobility_can")) / "lib" / "rover_mobility_can" / "can_adapter"
+    Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation" / "can_adapter"
 )
 JOINTS = [f"{w}_{k}" for k in ("steer", "drive") for w in ("fl", "fr", "bl", "br")]
 
@@ -47,8 +47,18 @@ def test_the_nodes_match_the_contract(ros):
     adapter, fake = CanAdapterNode(), fast_boot()
     with ros.running(watcher, adapter, fake):
         contract = load_contract(SHARE / "contract.yaml")
+        # the contract also lists the C++ decoders; the limit switches come from them
+        own = {
+            side: [e for e in contract[side] if e.get("by") == "adapter"]
+            for side in ("subscribes", "publishes")
+        }
+        own["publishes"] += [
+            e
+            for e in contract["publishes"]
+            if e["topic"].startswith(("encoder_data", "sensor_check"))
+        ]
         names = ["can_adapter", "elec_fake_wheels"]
-        assert contract_problems(watcher, contract, names, timeout=30) == []
+        assert contract_problems(watcher, own, names, timeout=30) == []
 
 
 def test_an_effort_turns_the_fake_wheels(ros):
@@ -88,7 +98,7 @@ def test_the_fake_wheels_send_the_two_parts_separately(ros):
 def test_the_fake_wheels_settings_are_declared_and_checked(ros):
     node = FakeWheelsNode()
     try:
-        params = yaml_parameters(SHARE / "config" / "real.yaml", "elec_fake_wheels")
+        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "elec_fake_wheels")
         assert params and unknown_parameters(node, params) == []
     finally:
         node.destroy_node()
