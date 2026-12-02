@@ -9,7 +9,8 @@ the future is not fresh.
 | `runner.run_node` | spin a node until SIGINT or SIGTERM, `on_exit` can send a last message |
 | `params.guard_parameters` | refuse values that are not finite, negative or zero where that breaks a node |
 | `params.param`, `params.group`, `params.OVERRIDABLE` | declare and read, parameters under a prefix, nodes that take groups from a file |
-| `topics` | topic names, wheel and joint order, JointState builders |
+| `topics` | topic names, joint order, JointState builders |
+| `wheels` | the wheel names and their one order, a helper for a list in another order |
 | `feedback` | the wheel feedback message and its JointState mirror |
 | `estop` | listening to `mobility/estop`, including one sent before the node started |
 | `ages` | input age and freshness |

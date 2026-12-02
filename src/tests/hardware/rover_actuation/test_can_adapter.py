@@ -14,6 +14,7 @@ from rover_actuation.estimators import SteerEstimator
 from rover_actuation.protocol import counts_to_rad
 from rover_msgs.msg import WheelEncoders, WheelModuleState
 from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -32,7 +33,6 @@ SHARE = Path(get_package_share_directory("rover_actuation"))
 SCRIPT = str(
     Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation" / "can_adapter"
 )
-WHEELS = ("fl", "fr", "bl", "br")
 
 
 def parameters(**values):

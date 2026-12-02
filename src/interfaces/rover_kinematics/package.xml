@@ -8,6 +8,7 @@
   <license>TODO</license>
 
   <exec_depend>rover_description</exec_depend>
+  <exec_depend>rover_ros_utils</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>python3-numpy</exec_depend>

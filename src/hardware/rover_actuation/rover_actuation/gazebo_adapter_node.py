@@ -14,7 +14,8 @@ from rover_kinematics.geometry import default_path, load_geometry
 from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.params import param
 from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import JOINTS, WHEELS
+from rover_ros_utils.topics import JOINTS
+from rover_ros_utils.wheels import WHEELS, check_order
 from std_msgs.msg import Float64MultiArray
 
 from rover_actuation.adapter import AdapterNode
@@ -48,9 +49,7 @@ class GazeboAdapterNode(AdapterNode):
         self.steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
         self.drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
         self.back_emf_in_physics = bool(p("back_emf_in_physics", True))
-        self.order = list(p("command_order", list(WHEELS)))
-        if sorted(self.order) != sorted(WHEELS):
-            raise ValueError(f"command_order must list fl, fr, bl, br once each, got {self.order}")
+        self.order = check_order(p("command_order", list(WHEELS)), "command_order")
         self.steer_pub = self.create_publisher(
             Float64MultiArray, p("steer_command_topic", "steer_pid_controller/commands"), 10
         )

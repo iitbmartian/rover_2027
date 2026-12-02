@@ -14,6 +14,7 @@ from rover_actuation.gazebo_adapter_node import GazeboAdapterNode, joint_default
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.feedback import wheel_feedback_to_dicts
+from rover_ros_utils.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -35,7 +36,7 @@ STEER = "steer_pid_controller/commands"
 DRIVE = "wheel_pid_controller/commands"
 SIM_STEER = ["FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint"]
 SIM_DRIVE = ["FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint"]
-EFFORTS = [f"{w}_{k}" for k in ("steer", "drive") for w in ("fl", "fr", "bl", "br")]
+EFFORTS = [f"{w}_{k}" for k in ("steer", "drive") for w in WHEELS]
 
 
 def parameters(**values):
@@ -44,10 +45,10 @@ def parameters(**values):
 
 def test_names_and_signs_come_from_the_geometry():
     maps = joint_defaults(load_geometry(default_path()))
-    assert [maps[f"{w}_steer"]["name"] for w in ("fl", "fr", "bl", "br")] == SIM_STEER
-    assert [maps[f"{w}_drive"]["name"] for w in ("fl", "fr", "bl", "br")] == SIM_DRIVE
-    assert [maps[f"{w}_steer"]["sign"] for w in ("fl", "fr", "bl", "br")] == [-1, -1, -1, -1]
-    assert [maps[f"{w}_drive"]["sign"] for w in ("fl", "fr", "bl", "br")] == [1, 1, 1, -1]
+    assert [maps[f"{w}_steer"]["name"] for w in WHEELS] == SIM_STEER
+    assert [maps[f"{w}_drive"]["name"] for w in WHEELS] == SIM_DRIVE
+    assert [maps[f"{w}_steer"]["sign"] for w in WHEELS] == [-1, -1, -1, -1]
+    assert [maps[f"{w}_drive"]["sign"] for w in WHEELS] == [1, 1, 1, -1]
 
 
 @contextmanager

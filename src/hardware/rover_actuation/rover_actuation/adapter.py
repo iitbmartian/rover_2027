@@ -28,9 +28,9 @@ from rover_ros_utils.topics import (
     JOINT_STATES,
     JOINTS,
     WHEEL_FEEDBACK,
-    WHEELS,
     make_joint_state,
 )
+from rover_ros_utils.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
 from rover_actuation.motor import shape_duty

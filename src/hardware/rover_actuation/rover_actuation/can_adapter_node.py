@@ -23,7 +23,8 @@ from rover_ros_utils.ages import fresh
 from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import guard_parameters, param
 from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import JOINTS, WHEELS
+from rover_ros_utils.topics import JOINTS
+from rover_ros_utils.wheels import CAN_ORDER, WHEELS, check_order
 from std_msgs.msg import Int8MultiArray
 
 from rover_actuation.adapter import AdapterNode
@@ -84,9 +85,7 @@ class CanAdapterNode(AdapterNode):
         self.backend = p("backend", "elec")
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
-        self.order = [w.lower() for w in p("command_order", ["fr", "fl", "br", "bl"])]
-        if sorted(self.order) != sorted(WHEELS):
-            raise ValueError(f"command_order must list fl, fr, bl, br once each, got {self.order}")
+        self.order = check_order(p("command_order", list(CAN_ORDER)), "command_order")
         self._declare_checked(p)
         value = self._value
         self.pwm_max = int(value("pwm_max"))

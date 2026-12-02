@@ -13,7 +13,7 @@ from rclpy.node import Node
 from rover_msgs.msg import DriveCommand, WheelEncoders
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import WHEELS
+from rover_ros_utils.wheels import CAN_ORDER, WHEELS
 from std_msgs.msg import Int8MultiArray
 
 from rover_actuation.motor import (
@@ -25,7 +25,6 @@ from rover_actuation.motor import (
     plant_params,
 )
 
-ORDER = ("fr", "fl", "br", "bl")  # index i of drive_command, as the CAN node sends it
 STEER_PLANT = PlantParams(0.05, 2.0, 3.0)
 DRIVE_PLANT = PlantParams(0.3, 0.5, 2.0)
 _PLANT_KEYS = ("inertia", "viscous", "coulomb")
@@ -98,7 +97,7 @@ class FakeWheelsNode(Node):
                 return 0.0
             return (1.0 if directions[i] else -1.0) * min(1.0, abs(pwms[i]) / self.p["pwm_max"])
 
-        for i, w in enumerate(ORDER):
+        for i, w in enumerate(CAN_ORDER):
             self.u[w] = (
                 effort(msg.explicit_direction, msg.explicit_pwm, i),
                 effort(msg.drive_direction, msg.drive_pwm, i),

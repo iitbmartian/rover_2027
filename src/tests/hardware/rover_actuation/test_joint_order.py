@@ -6,7 +6,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_kinematics.geometry import default_path, load_geometry
-from rover_ros_utils.topics import WHEELS
+from rover_ros_utils.wheels import WHEELS
 
 pytestmark = pytest.mark.unit
 

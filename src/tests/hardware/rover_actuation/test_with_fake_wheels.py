@@ -10,6 +10,7 @@ from rclpy.parameter import Parameter
 from rover_actuation.can_adapter_node import CanAdapterNode
 from rover_actuation.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
+from rover_ros_utils.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -29,7 +30,7 @@ SHARE = Path(get_package_share_directory("rover_actuation"))
 SCRIPT = str(
     Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation" / "can_adapter"
 )
-JOINTS = [f"{w}_{k}" for k in ("steer", "drive") for w in ("fl", "fr", "bl", "br")]
+JOINTS = [f"{w}_{k}" for k in ("steer", "drive") for w in WHEELS]
 
 
 def fast_boot():
@@ -39,10 +40,10 @@ def fast_boot():
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
     watcher.create_publisher(DriveCommand, "unused", 1)
-    for w in ("fl", "fr", "bl", "br"):
+    for w in WHEELS:
         watcher.create_publisher(JointState, f"unused_{w}", 1)
     # the limit switches come from rover_actuation only
-    for w in ("fl", "fr", "bl", "br"):
+    for w in WHEELS:
         watcher.create_publisher(Int8MultiArray, f"ls_{w}", 1)
     adapter, fake = CanAdapterNode(), fast_boot()
     with ros.running(watcher, adapter, fake):

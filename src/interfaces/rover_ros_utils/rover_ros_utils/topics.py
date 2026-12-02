@@ -5,6 +5,8 @@ import math
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import JointState
 
+from rover_ros_utils.wheels import WHEELS
+
 CMD_VEL = "cmd_vel"
 STEER_MODE = "mobility/steer_mode"
 STEER_AIM = "mobility/steer_aim"
@@ -17,7 +19,6 @@ ARM_SRV = "mobility/arm"
 WHEEL_ODOM = "mobility/wheel_odom"
 DIAGNOSTICS = "mobility/diagnostics"
 
-WHEELS = ("fl", "fr", "bl", "br")  # the order of rover_kinematics.geometry.STATIONS
 STEER_JOINTS = tuple(f"{w}_steer" for w in WHEELS)
 DRIVE_JOINTS = tuple(f"{w}_drive" for w in WHEELS)
 JOINTS = STEER_JOINTS + DRIVE_JOINTS
