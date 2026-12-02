@@ -62,7 +62,7 @@ CASES = [
     (WheelOdometryNode, [MOBILITY], MOBILITY),
     (EstopNode, [MOBILITY], MOBILITY),
     (MockAdapterNode, [ACTUATION / "mock.yaml"], ACTUATION / "mock.yaml"),
-    (GazeboAdapterNode, [ACTUATION / "gazebo_mobility.yaml"], None),
+    (GazeboAdapterNode, [ACTUATION / "gazebo_mobility.yaml"], ACTUATION / "gazebo_mobility.yaml"),
     (UnityAdapterNode, [ACTUATION / "unity.yaml"], ACTUATION / "unity.yaml"),
     (TeleopCore, [TELEOP], TELEOP),
     (TeleopJoy, [TELEOP], None),
@@ -108,3 +108,14 @@ def test_the_code_defaults_equal_the_shared_limits():
     limits = yaml_parameters(LIMITS, "swerve_kinematics")
     defaults = vars(SwerveLimits())
     assert {name: defaults[name] for name in limits} == limits
+
+
+# the test starts the node with the dry run backend, the file says elec
+def test_the_real_adapter_defaults_equal_its_file():
+    node = CanAdapterNode(parameter_overrides=[Parameter("backend", value="dryrun")])
+    try:
+        params = merged("can_adapter", [config("rover_actuation", "real_drive.yaml")])
+        changed = set(changed_defaults(node, params))
+        assert changed <= {"backend"}, changed_defaults(node, params)
+    finally:
+        node.destroy_node()

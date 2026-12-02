@@ -38,7 +38,7 @@ class GazeboAdapterNode(AdapterNode):
         geometry = load_geometry(default_path())
         super().__init__(
             "gazebo_adapter",
-            default_rate=100.0,
+            default_rate=200.0,
             joint_defaults=joint_defaults(geometry),
             **node_kwargs,
         )
