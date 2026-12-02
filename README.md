@@ -29,8 +29,8 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 
 ```
 src/
-  interfaces/   messages, robot description, the shared drive code and helpers (rover_msgs, rover_description,
-                rover_drive_io, rover_kinematics, rover_ros_utils); planned: rover_frames, rover_dashboard
+  interfaces/   messages, robot description, kinematics and the shared helpers (rover_msgs, rover_description,
+                rover_kinematics, rover_ros_utils); planned: rover_frames, rover_dashboard
   autonomy/     navigation, SLAM, estimation, perception
   simulation/   Gazebo, gz_ros2_control, Unity
   hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
@@ -49,20 +49,20 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | Package | Group | Status |
 |---|---|---|
 | [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
-| [`rover_drive_io`](src/interfaces/rover_drive_io) | interfaces | done: base of every adapter, topic names and helpers shared by the drive stack |
 | [`rover_description`](src/interfaces/rover_description) | interfaces | done |
-| [`rover_kinematics`](src/interfaces/rover_kinematics), [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done |
+| [`rover_kinematics`](src/interfaces/rover_kinematics) | interfaces | done |
+| [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done: topic names, wheel feedback, e-stop, parameters and node helpers shared by the drive stack |
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
 | [`rover_ekf`](src/autonomy/rover_ekf), [`rover_slam`](src/autonomy/rover_slam), [`rover_nav2`](src/autonomy/rover_nav2) | autonomy | done in simulation |
 | [`rover_teleop`](src/controls/rover_teleop) | controls | done |
 | [`rover_mobility`](src/controls/rover_mobility) | controls | drive stack, tested in mock and Gazebo |
 | [`rover_can`](src/hardware/rover_can) | hardware | CAN bus driver, not tried on hardware |
-| [`rover_actuation`](src/hardware/rover_actuation) | hardware | wheel, wrist, base and ODrive boards over CAN, not tried on hardware |
+| [`rover_actuation`](src/hardware/rover_actuation) | hardware | wheel, wrist, base and ODrive boards over CAN (not tried on hardware), and the drive adapters of every target: real, Gazebo, Unity, mock |
 | [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator and autonomy launch |
 | `rover_perception` | autonomy | planned |
 | `rover_dashboard`, `rover_frames` | interfaces | planned |
-| [`rover_unity`](src/simulation/rover_unity) | simulation | Unity project, drive adapter and endpoint. No lidar or IMU yet |
+| [`rover_unity`](src/simulation/rover_unity) | simulation | Unity project and endpoint. No lidar or IMU yet |
 | `cameras`, `sensors`, `rover_joy`, `rover_comms` | hardware | planned |
 | `arm`, `bio` | controls | planned |
 | [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |

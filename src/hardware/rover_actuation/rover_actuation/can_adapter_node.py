@@ -18,7 +18,6 @@ from rcl_interfaces.msg import SetParametersResult
 from rclpy.clock import ClockType
 from rclpy.qos import QoSProfile
 from rclpy.time import Time
-from rover_drive_io.adapter import AdapterNode
 from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
 from rover_ros_utils.ages import fresh
 from rover_ros_utils.estop import subscribe_estop
@@ -27,6 +26,7 @@ from rover_ros_utils.runner import run_node
 from rover_ros_utils.topics import JOINTS, WHEELS
 from std_msgs.msg import Int8MultiArray
 
+from rover_actuation.adapter import AdapterNode
 from rover_actuation.estimators import SteerEstimator, TickVelocity
 from rover_actuation.protocol import counts_to_rad, duty_to_dir_pwm, frame_has_data
 

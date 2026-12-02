@@ -21,6 +21,7 @@ from rclpy.node import Node
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_ros_utils.ages import fresh
 from rover_ros_utils.feedback import make_wheel_feedback
+from rover_ros_utils.numeric import clamp
 from rover_ros_utils.params import OVERRIDABLE, group, guard_parameters, param
 from rover_ros_utils.topics import (
     EFFORT_CMD,
@@ -32,7 +33,7 @@ from rover_ros_utils.topics import (
 )
 from sensor_msgs.msg import JointState
 
-from rover_drive_io.motor import clamp, shape_duty
+from rover_actuation.motor import shape_duty
 
 
 class JointMap:

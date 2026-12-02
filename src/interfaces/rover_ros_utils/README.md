@@ -13,6 +13,7 @@ the future is not fresh.
 | `feedback` | the wheel feedback message and its JointState mirror |
 | `estop` | listening to `mobility/estop`, including one sent before the node started |
 | `ages` | input age and freshness |
+| `numeric.clamp` | limit a value to a range |
 | `qos.LATCHED` | for a state published only when it changes |
 
 ## Run

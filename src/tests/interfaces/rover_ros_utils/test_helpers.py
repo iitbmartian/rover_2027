@@ -1,10 +1,11 @@
-"""Input age and freshness, and the JointState helpers."""
+"""Input age and freshness, clamp and the JointState helpers."""
 
 import math
 
 import pytest
 from rclpy.time import Time
 from rover_ros_utils.ages import age, fresh
+from rover_ros_utils.numeric import clamp
 from rover_ros_utils.topics import JOINTS, joint_state_to_dicts, make_joint_state
 from sensor_msgs.msg import JointState
 
@@ -33,3 +34,7 @@ def test_make_joint_state_checks_the_lengths():
     assert list(make_joint_state(Time().to_msg(), JOINTS, effort=[0.5] * 8).effort) == [0.5] * 8
     with pytest.raises(ValueError):
         make_joint_state(Time().to_msg(), JOINTS, effort=[0.5])
+
+
+def test_clamp_limits_a_value_to_the_range():
+    assert [clamp(v, -1.0, 1.0) for v in (-2.0, 0.5, 3.0)] == [-1.0, 0.5, 1.0]

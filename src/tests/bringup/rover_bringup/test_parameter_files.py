@@ -11,16 +11,16 @@ from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_actuation.can_adapter_node import CanAdapterNode
 from rover_actuation.fake_wheels_node import PARAMETERS as FAKE_WHEELS
-from rover_gazebo.gazebo_adapter_node import GazeboAdapterNode
+from rover_actuation.gazebo_adapter_node import GazeboAdapterNode
+from rover_actuation.mock_adapter_node import MockAdapterNode
+from rover_actuation.unity_adapter_node import UnityAdapterNode
 from rover_kinematics.swerve import SwerveLimits
-from rover_mobility.mock_adapter_node import MockAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
 from rover_teleop.core import TeleopCore
 from rover_teleop.joystick import TeleopJoy
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
-from rover_unity.unity_adapter_node import UnityAdapterNode
 
 pytestmark = pytest.mark.ros
 
@@ -30,6 +30,7 @@ def config(package, name):
 
 
 MOBILITY = config("rover_mobility", "mobility.yaml")
+ACTUATION = config("rover_actuation", "")
 LIMITS = config("rover_description", "rover_limits.yaml")
 TELEOP = config("rover_teleop", "teleop.yaml")
 
@@ -47,13 +48,9 @@ CASES = [
     (SwerveKinematicsNode, [MOBILITY], MOBILITY),
     (WheelControllerNode, [MOBILITY], MOBILITY),
     (WheelOdometryNode, [MOBILITY], MOBILITY),
-    (
-        MockAdapterNode,
-        [config("rover_mobility", "mock.yaml")],
-        config("rover_mobility", "mock.yaml"),
-    ),
-    (GazeboAdapterNode, [config("rover_gazebo", "gazebo_mobility.yaml")], None),
-    (UnityAdapterNode, [config("rover_unity", "unity.yaml")], config("rover_unity", "unity.yaml")),
+    (MockAdapterNode, [ACTUATION / "mock.yaml"], ACTUATION / "mock.yaml"),
+    (GazeboAdapterNode, [ACTUATION / "gazebo_mobility.yaml"], None),
+    (UnityAdapterNode, [ACTUATION / "unity.yaml"], ACTUATION / "unity.yaml"),
     (TeleopCore, [TELEOP], TELEOP),
     (TeleopJoy, [TELEOP], None),
 ]

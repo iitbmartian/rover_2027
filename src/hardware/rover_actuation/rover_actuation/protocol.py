@@ -5,8 +5,8 @@ The CAN bus belongs to rover_can, the drive stack never opens it.
 
 import math
 
-from rover_drive_io.motor import clamp
 from rover_kinematics.ramps import wrap
+from rover_ros_utils.numeric import clamp
 
 
 def duty_to_dir_pwm(duty, pwm_max=255):

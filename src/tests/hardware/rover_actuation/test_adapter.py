@@ -4,7 +4,7 @@ import math
 import time
 
 import pytest
-from rover_drive_io.adapter import AdapterNode
+from rover_actuation.adapter import AdapterNode
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
 from rover_ros_utils.topics import JOINTS, joint_state_to_dicts, make_joint_state

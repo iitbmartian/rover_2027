@@ -40,11 +40,12 @@ def files(node):
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
 def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, domain):
     nodes = started(monkeypatch, domain)
-    _, _, adapter, settings, _ = mobility.DOMAINS[domain]
+    _, adapter, settings, _ = mobility.DOMAINS[domain]
     assert sorted(nodes) == sorted([adapter, *CORE])
     for name in CORE:
         assert files(nodes[name]) == ["rover_limits.yaml", "mobility.yaml", settings]
         assert nodes[name]["package"] == "rover_mobility"
+    assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuation"
 
 
 @pytest.mark.parametrize("name,value", [("max_speed", 2.0), ("min_turn_radius", 0.5)])
@@ -64,7 +65,7 @@ def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
 def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
-    settings = mobility.DOMAINS[domain][3]
+    settings = mobility.DOMAINS[domain][2]
     nodes = started(monkeypatch, domain, input="joy")
     assert files(nodes["teleop_joy"]) == ["rover_limits.yaml", "teleop.yaml", settings]
     assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}

@@ -10,7 +10,7 @@ from ament_index_python.packages import get_package_prefix, get_package_share_di
 from controller_manager_msgs.srv import SwitchController
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rover_gazebo.gazebo_adapter_node import GazeboAdapterNode, joint_defaults
+from rover_actuation.gazebo_adapter_node import GazeboAdapterNode, joint_defaults
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.feedback import wheel_feedback_to_dicts
@@ -27,9 +27,9 @@ from std_msgs.msg import Float64MultiArray
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_gazebo"))
+SHARE = Path(get_package_share_directory("rover_actuation"))
 SCRIPT = str(
-    Path(get_package_prefix("rover_gazebo")) / "lib" / "rover_gazebo" / "gazebo_adapter.py"
+    Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation" / "gazebo_adapter.py"
 )
 STEER = "steer_pid_controller/commands"
 DRIVE = "wheel_pid_controller/commands"

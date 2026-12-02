@@ -7,7 +7,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rover_mobility.mock_adapter_node import MockAdapterNode
+from rover_actuation.mock_adapter_node import MockAdapterNode
 from rover_mobility.pid import GAIN_FIELDS
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
@@ -25,13 +25,14 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_mobility"))
-NODES = (SwerveKinematicsNode, WheelControllerNode, WheelOdometryNode, MockAdapterNode)
+NODES = (SwerveKinematicsNode, WheelControllerNode, WheelOdometryNode)
+ADAPTERS = Path(get_package_share_directory("rover_actuation"))
 
 
 def mock_parameters(name):
     out = {}
-    for file in ("mobility.yaml", "mock.yaml"):
-        out.update(yaml_parameters(SHARE / "config" / file, name))
+    for path in (SHARE / "config" / "mobility.yaml", ADAPTERS / "config" / "mock.yaml"):
+        out.update(yaml_parameters(path, name))
     return out
 
 
@@ -41,11 +42,6 @@ def test_every_key_of_the_parameter_files_is_declared(ros, make):
     try:
         params = mock_parameters(node.get_name())
         known = {f"{p}.{f}" for p in ("steer", "drive", *JOINTS) for f in GAIN_FIELDS}
-        motors = ("v_bus", "gear_ratio", "kt", "ke", "resistance", "efficiency", "max_torque")
-        known |= {f"{m}_motor.{f}" for m in ("steer", "drive") for f in motors}
-        known |= {
-            f"{p}_plant.{f}" for p in ("steer", "drive") for f in ("inertia", "viscous", "coulomb")
-        }
         assert params
         assert [n for n in unknown_parameters(node, params) if n not in known] == []
     finally:
@@ -54,8 +50,8 @@ def test_every_key_of_the_parameter_files_is_declared(ros, make):
 
 def test_every_parameter_file_block_belongs_to_a_node():
     names = {"swerve_kinematics", "wheel_controller", "wheel_odometry", "mock_adapter"}
-    for file in ("mobility.yaml", "mock.yaml"):
-        assert set(yaml.safe_load((SHARE / "config" / file).read_text())) <= names
+    for path in (SHARE / "config" / "mobility.yaml", ADAPTERS / "config" / "mock.yaml"):
+        assert set(yaml.safe_load(path.read_text())) <= names
 
 
 def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
@@ -75,7 +71,7 @@ def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     watcher.listen("mobility/wheel_odom", Odometry)
     with ros.running(watcher, *nodes):
         contract = load_contract(SHARE / "contract.yaml")
-        names = [n.get_name() for n in nodes]
+        names = [n.get_name() for n in nodes[:3]]  # the mock adapter is the neighbour
         assert contract_problems(watcher, contract, names, timeout=10) == []
 
         def moving():

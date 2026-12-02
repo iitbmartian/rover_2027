@@ -11,8 +11,9 @@ from rover_ros_utils.topics import WHEELS
 pytestmark = pytest.mark.unit
 
 CONFIG = Path(get_package_share_directory("rover_gazebo")) / "config"
+ADAPTER = Path(get_package_share_directory("rover_actuation")) / "config"
 STATIONS = dict(zip(WHEELS, load_geometry(default_path()).stations, strict=True))
-ORDER = yaml.safe_load((CONFIG / "gazebo_mobility.yaml").read_text())["gazebo_adapter"][
+ORDER = yaml.safe_load((ADAPTER / "gazebo_mobility.yaml").read_text())["gazebo_adapter"][
     "ros__parameters"
 ]["command_order"]
 

@@ -13,8 +13,8 @@ against a slope with a bounded effort.
 import math
 from dataclasses import dataclass, fields
 
-from rover_drive_io.motor import clamp
 from rover_kinematics.ramps import wrap
+from rover_ros_utils.numeric import clamp
 
 
 @dataclass

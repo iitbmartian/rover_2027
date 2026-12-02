@@ -34,7 +34,6 @@ ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/gt_odom_tf.py
-  scripts/gazebo_adapter.py
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config worlds models docs DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})

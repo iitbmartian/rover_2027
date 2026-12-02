@@ -1,9 +1,10 @@
-"""The running adapter matches contract.yaml, and every key of unity.yaml is read."""
+"""The Unity adapter matches its contract entries (by: unity), and reads every key of unity.yaml."""
 
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
+from rover_actuation.unity_adapter_node import UnityAdapterNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_test_utils import (
     Probe,
@@ -12,11 +13,12 @@ from rover_test_utils import (
     unknown_parameters,
     yaml_parameters,
 )
-from rover_unity.unity_adapter_node import UnityAdapterNode
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_unity"))
+SIDES = ("subscribes", "publishes")
+
+SHARE = Path(get_package_share_directory("rover_actuation"))
 SETTINGS = SHARE / "config" / "unity.yaml"
 
 
@@ -25,7 +27,8 @@ def test_the_adapter_matches_the_contract(ros):
     node = UnityAdapterNode()
     with ros.running(watcher, node):
         contract = load_contract(SHARE / "contract.yaml")
-        assert contract_problems(watcher, contract, [node.get_name()], timeout=10) == []
+        own = {s: [e for e in contract[s] if e.get("by") == "unity"] for s in SIDES}
+        assert contract_problems(watcher, own, [node.get_name()], timeout=10) == []
 
 
 def test_every_key_of_the_adapter_settings_is_declared(ros):

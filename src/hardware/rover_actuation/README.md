@@ -80,9 +80,11 @@ Tests that need a bus use `vcan0` and are skipped without it.
 - the ODrive start sequence, gear ratios, zero offsets and directions
 - zero loss on the real adapter: on `vcan0` nothing can be lost inside the CAN chip
 
-## Drive adapter for the real rover (formerly the package rover_mobility_can)
+## Drive adapters (formerly rover_mobility_can and rover_drive_io)
 
-The drive stack on the real rover. `can_adapter` turns raw wheel counts into `mobility/wheel_feedback`, and
+The one place that turns the drive stack's efforts into motor commands, for every target. `adapter.py` is the base
+(`AdapterNode`: effort in with a watchdog, joint mapping, feedback out), `motor.py` has `shape_duty` and the DC motor
+model the simulated targets use. On the real rover `can_adapter` turns raw wheel counts into `mobility/wheel_feedback`, and
 `mobility/effort_cmd` into `drive_command` for `rover_actuation`, which with `rover_can` owns the CAN bus. It never
 opens it.
 **Nothing here has been run on the rover.**
@@ -91,6 +93,9 @@ opens it.
 |---|---|
 | `can_adapter` | steering filter, wheel speed, PWM and direction. Zero on silence and exit, passes the braking effort on e-stop |
 | `elec_fake_wheels` | stands in for the wheel boards and the CAN side on a bench |
+| `gazebo_adapter.py` | Gazebo: joint feedback in, motor model torques out (`config/gazebo_mobility.yaml`) |
+| `unity_adapter.py` | Unity: joint states in, feedback out, efforts to Unity in effort mode (`config/unity.yaml`) |
+| `mock_adapter` | motors without a simulator: a motor model driving an inertia (`config/mock.yaml`) |
 
 Every `encoder_data` sample is used, at the time in its header. `backend:=dryrun` only logs the commands.
 
@@ -112,5 +117,5 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"              
 
 ### Interfaces
 
-Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real.yaml`. The electronics side, the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
 checks before every rover test and the open hardware questions are in [`docs/INTERFACE.md`](docs/INTERFACE.md).

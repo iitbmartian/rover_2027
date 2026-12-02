@@ -7,7 +7,6 @@ import pytest
 from geometry_msgs.msg import Twist
 from rclpy.duration import Duration
 from rclpy.parameter import Parameter
-from rover_mobility.mock_adapter_node import MockAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
@@ -273,10 +272,6 @@ def test_the_steer_mode_is_heard(ros, qos):
         (WheelControllerNode, "drive.kp", -1.0),
         (WheelControllerNode, "fl_drive.ki", math.inf),
         (WheelControllerNode, "steer.kpp", 1.0),
-        (MockAdapterNode, "substeps", 0),
-        (MockAdapterNode, "update_rate", 0.0),
-        (MockAdapterNode, "drive_motor.resistance", 0.0),
-        (MockAdapterNode, "steer_plant.inertia", 0.0),
     ],
 )
 def test_bad_parameters_are_refused_by_name(ros, make, name, value):

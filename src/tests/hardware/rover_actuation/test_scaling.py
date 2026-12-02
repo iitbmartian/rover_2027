@@ -4,8 +4,8 @@ import math
 
 import pytest
 from rclpy.parameter import Parameter
-from rover_drive_io.adapter import AdapterNode
-from rover_drive_io.motor import shape_duty
+from rover_actuation.adapter import AdapterNode
+from rover_actuation.motor import shape_duty
 from rover_ros_utils.topics import JOINTS
 
 pytestmark = pytest.mark.ros

@@ -1,14 +1,13 @@
 # rover_unity
 
-The rover in Unity. This package holds the ROS side: the drive stack's adapter, the endpoint Unity
-connects to and the target's settings. Driving itself is `rover_mobility`, the same stack as on every
+The rover in Unity. This package holds the ROS side: the endpoint Unity
+connects to. The adapter and the target's settings (`unity_adapter`, `config/unity.yaml`) are in
+`rover_actuation`. Driving itself is `rover_mobility`, the same stack as on every
 other target (see `docs/structure/targets.md`).
 
 | Part | Does |
 |---|---|
-| `unity_adapter.py` | Unity's joint states in, feedback out; in effort mode the efforts go to Unity |
 | `unity_endpoint.py` | the ROS-TCP server Unity connects to, with Nagle's algorithm off |
-| `config/unity.yaml` | the adapter's and the wheel controller's settings for Unity |
 | `launch/endpoint.launch.py` | starts the endpoint alone |
 
 The endpoint needs ROS-TCP-Endpoint, pinned in `deps/third_party.repos` and imported by `./rover setup`.
@@ -48,7 +47,7 @@ itself and stops following `cmd_vel`.
 
 ## Interfaces
 
-Topics are in [`contract.yaml`](contract.yaml), parameters in `config/unity.yaml`. Values are in the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `rover_actuation/config/unity.yaml`. Values are in the
 convention of the drive stack: steering angle positive to the left, wheel speed positive forward, rad and
 rad/s, effort -1 to 1. Unity sends its joints in that convention already, so no joint has a sign.
 

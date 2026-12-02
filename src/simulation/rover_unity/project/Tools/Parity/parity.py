@@ -7,7 +7,7 @@ Drives both with the same input sequences and fails if any output differs by mor
   faults  the same plus inputs that are not finite (NaN and infinite setpoints, measurements and
           rates, a NaN, zero and negative dt); the loops must give zero effort exactly like pid.py
   signs   negative zero setpoints with zero_setpoint_eps 0
-  shape   rover_drive_io shape_duty (deadband, max_duty) and the effort timeout rule, which
+  shape   rover_actuation shape_duty (deadband, max_duty) and the effort timeout rule, which
           MobilityBridge applies in setpoint mode
 
   python3 parity.py [path/to/MobilityPid.cs]
@@ -27,10 +27,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[5]
-for pkg in ("controls/rover_mobility", "interfaces/rover_drive_io", "interfaces/rover_kinematics"):
+for pkg in (
+    "controls/rover_mobility",
+    "hardware/rover_actuation",
+    "interfaces/rover_kinematics",
+    "interfaces/rover_ros_utils",
+):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
-from rover_drive_io.motor import shape_duty  # noqa: E402
+from rover_actuation.motor import shape_duty  # noqa: E402
 from rover_mobility.controller import WheelController  # noqa: E402
 from rover_mobility.pid import PIDGains  # noqa: E402
 

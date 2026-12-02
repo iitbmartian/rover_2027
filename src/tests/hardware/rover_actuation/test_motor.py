@@ -1,7 +1,7 @@
 """Motor model and joint plant."""
 
 import pytest
-from rover_drive_io.motor import JointPlant, MotorParams, PlantParams, motor_torque
+from rover_actuation.motor import JointPlant, MotorParams, PlantParams, motor_torque
 
 pytestmark = pytest.mark.unit
 
