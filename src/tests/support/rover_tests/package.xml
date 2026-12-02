@@ -29,6 +29,7 @@
   <!-- One line per package that has a suite in src/tests, kept sorted. `rover create` adds them. -->
   <test_depend>rover_actuators</test_depend>
   <test_depend>rover_aekf</test_depend>
+  <test_depend>rover_aekf_paper</test_depend>
   <test_depend>rover_bringup</test_depend>
   <test_depend>rover_can</test_depend>
   <test_depend>rover_configs</test_depend>
