@@ -93,12 +93,13 @@ class FakeUnity(Node):
 
 def main():
     import rclpy
+    from rclpy.executors import ExternalShutdownException
 
     rclpy.init()
     node = FakeUnity()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.destroy_node()
