@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 import pytest
-from rover_teleop.window import DRIVE_KEYS, TeleopGUI
+from rover_mobility.window import DRIVE_KEYS, TeleopGUI
 
 pytestmark = pytest.mark.unit
 

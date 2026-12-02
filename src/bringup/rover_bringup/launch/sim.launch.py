@@ -33,7 +33,7 @@ from rover_actuation.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_em
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
-TELEOP = "rover_teleop"
+TELEOP = "rover_mobility"
 
 
 def remappings(extra):

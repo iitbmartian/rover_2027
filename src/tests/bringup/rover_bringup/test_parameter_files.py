@@ -15,11 +15,11 @@ from rover_actuation.gazebo_adapter_node import GazeboAdapterNode
 from rover_actuation.mock_adapter_node import MockAdapterNode
 from rover_actuation.unity_adapter_node import UnityAdapterNode
 from rover_kinematics.swerve import SwerveLimits
+from rover_mobility.core import TeleopCore
+from rover_mobility.joystick import TeleopJoy
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
-from rover_teleop.core import TeleopCore
-from rover_teleop.joystick import TeleopJoy
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
 
 pytestmark = pytest.mark.ros
@@ -32,7 +32,7 @@ def config(package, name):
 MOBILITY = config("rover_mobility", "mobility.yaml")
 ACTUATION = config("rover_actuation", "")
 LIMITS = config("rover_description", "rover_limits.yaml")
-TELEOP = config("rover_teleop", "teleop.yaml")
+TELEOP = config("rover_mobility", "teleop.yaml")
 
 
 def merged(node_name, files):

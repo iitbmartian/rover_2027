@@ -9,7 +9,7 @@ from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait
 
 pytestmark = pytest.mark.ros
 
-TERMINAL = "from rover_teleop.terminal import main; main()"
+TERMINAL = "from rover_mobility.terminal import main; main()"
 
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])

@@ -111,7 +111,7 @@ def node_file(node, values):
 
 def teleop(kind, prefix, overrides, remaps):
     """The operator input nodes. They run on wall time in every domain."""
-    files = [limits_file(), share("rover_teleop", "config", "teleop.yaml"), *overrides]
+    files = [limits_file(), share("rover_mobility", "config", "teleop.yaml"), *overrides]
     files.append({"use_sim_time": False})
 
     def node(package, executable, name, **extra):
@@ -126,13 +126,13 @@ def teleop(kind, prefix, overrides, remaps):
         )
 
     if kind == "keyboard":
-        return [node("rover_teleop", "teleop_rover_gui", "teleop_rover_gui")]
+        return [node("rover_mobility", "teleop_rover_gui", "teleop_rover_gui")]
     if kind == "keyboard_terminal":
-        return [node("rover_teleop", "teleop_rover", "teleop_rover", prefix=prefix or None)]
+        return [node("rover_mobility", "teleop_rover", "teleop_rover", prefix=prefix or None)]
     if kind == "joy":
         return [
             node("joy", "joy_node", "joy_node"),
-            node("rover_teleop", "teleop_joy", "teleop_joy"),
+            node("rover_mobility", "teleop_joy", "teleop_joy"),
         ]
     return []
 

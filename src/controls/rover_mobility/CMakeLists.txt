@@ -9,6 +9,9 @@ install(PROGRAMS
   scripts/swerve_kinematics
   scripts/wheel_controller
   scripts/wheel_odometry
+  scripts/teleop_rover
+  scripts/teleop_rover_gui
+  scripts/teleop_joy
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})

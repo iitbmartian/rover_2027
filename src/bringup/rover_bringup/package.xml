@@ -19,7 +19,6 @@
   <exec_depend>rviz2</exec_depend>
   <exec_depend>ros2topic</exec_depend>
   <exec_depend>std_msgs</exec_depend>
-  <exec_depend>rover_teleop</exec_depend>
   <exec_depend>rover_mobility</exec_depend>
 
   <exec_depend>rover_unity</exec_depend>

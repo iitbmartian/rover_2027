@@ -16,7 +16,7 @@ from rover_ros_utils.runner import run_node
 from sensor_msgs.msg import Joy
 from std_msgs.msg import String
 
-from rover_teleop.core import MIN_SCALE, MODE_KEYS, TeleopCore
+from rover_mobility.core import MIN_SCALE, MODE_KEYS, TeleopCore
 
 AXES = {"vx": 1, "vy": 0, "wz": 3, "scale": -1}
 BUTTONS = {"deadman": 4, "estop": 1, "mode": 0, "scale_up": 5, "scale_down": -1}

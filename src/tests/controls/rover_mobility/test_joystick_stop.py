@@ -2,7 +2,7 @@
 
 import pytest
 from rclpy.duration import Duration
-from rover_teleop.joystick import TeleopJoy
+from rover_mobility.joystick import TeleopJoy
 from sensor_msgs.msg import Joy
 
 pytestmark = pytest.mark.ros

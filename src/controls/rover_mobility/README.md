@@ -13,6 +13,7 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `swerve_kinematics` | `cmd_vel` and the steering mode to wheel angles and speeds |
 | `wheel_controller` | the eight loops, arming, e-stop and stale input checks |
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
+| `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuation`.
 Start it with `ros2 launch rover_bringup mobility.launch.py`.
@@ -29,7 +30,28 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 - The real rover starts disarmed: `ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"`.
 - The e-stop is software only.
 
+## Teleop
+
+Keyboard: `W` `S` drive, `A` `D` steer, `1` to `4` pick ackermann, crab, spot or explicit, `+` `-` change the
+speed scale. The window reads real key presses and releases, so two keys can be held at once.
+Joystick: hold the dead man button to drive. The button and axis numbers are in `config/teleop.yaml` and are
+not confirmed on the real pad.
+
+```bash
+ros2 run rover_mobility teleop_rover --ros-args --params-file <share>/config/teleop.yaml
+ros2 run rover_mobility teleop_rover_gui --ros-args --params-file <share>/config/teleop.yaml
+ros2 run joy joy_node --ros-args --params-file <share>/config/teleop.yaml
+ros2 run rover_mobility teleop_joy --ros-args --params-file <share>/config/teleop.yaml
+```
+
+### E-stop
+
+`X`, the STOP button of the window, or the joystick e-stop button. While it is on, the teleop sends zero.
+The same control releases it. A press right after stopping is ignored, so a held key or a double click
+leaves the rover stopped. Only a person releases: starting a teleop changes nothing. It is a software stop over
+the network, on `mobility/estop`. It does not cut motor power and does not replace a stop switch on the rover.
+
 ## Settings
 
-`config/mobility.yaml` for every target, `rover_actuation/config/mock.yaml` for the mock. Topics are in
+`config/mobility.yaml` for every target, `rover_actuation/config/mock.yaml` for the mock, `config/teleop.yaml` for the teleop. Topics are in
 `contract.yaml`.

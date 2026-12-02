@@ -1,5 +1,7 @@
 # An entry with only: <option> exists only when that option is on (remote: true, publish_tf: true).
 # The live contract test leaves those out.
+# An entry with by: teleop belongs to the operator input nodes (teleop_rover, teleop_rover_gui, teleop_joy),
+# one without it to the drive stack. Each live test checks its own entries.
 package: rover_mobility
 status: active
 subscribes:
@@ -8,7 +10,13 @@ subscribes:
   - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuation)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
+  - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, by: teleop, note: "shared steering angle in the explicit modes, rad"}
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, by: teleop, note: "follows a stop or release from anyone"}
+  - {topic: joy, type: sensor_msgs/msg/Joy, by: teleop, note: "teleop_joy only"}
 publishes:
+  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_footprint, by: teleop}
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, qos: "reliable, transient local, depth 1", by: teleop, note: "only on a person's press"}
+  - {topic: mobility/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", by: teleop}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}

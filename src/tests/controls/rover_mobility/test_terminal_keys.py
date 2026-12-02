@@ -1,7 +1,7 @@
 """The terminal teleop reads arrow keys and other escape sequences as no key at all."""
 
 import pytest
-from rover_teleop.terminal import EscapeFilter
+from rover_mobility.terminal import EscapeFilter
 
 pytestmark = pytest.mark.unit
 
