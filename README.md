@@ -21,6 +21,7 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 | `./rover test [package]` | run all tests, or one package's |
 | `./rover check` | the style and repository checks CI runs |
 | `./rover new <group> <name>` | create a package with its tests |
+| `./rover sim [world]` | start the Gazebo simulator, `--headless` for no window, `--autonomy` adds the autonomy stack |
 
 `./rover` sources ROS itself. Add `--dry-run` to see the commands it runs.
 
@@ -28,9 +29,10 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 
 ```
 src/
-  interfaces/   rover_msgs, rover_frames, rover_dashboard
+  interfaces/   messages, robot description, the shared drive code and helpers (rover_msgs, rover_description,
+                rover_drive_io, rover_kinematics, rover_ros_utils); planned: rover_frames, rover_dashboard
   autonomy/     navigation, SLAM, estimation, perception
-  simulation/   robot description, Gazebo, Unity
+  simulation/   Gazebo, gz_ros2_control, Unity
   hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
   controls/     mobility, arm, bio
   bringup/      rover_bringup, the launch files per machine
@@ -47,7 +49,7 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | Package | Group | Status |
 |---|---|---|
 | [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
-| [`rover_drive_io`](src/interfaces/rover_drive_io) | interfaces | shared parts of the drive stack |
+| [`rover_drive_io`](src/interfaces/rover_drive_io) | interfaces | done: base of every adapter, topic names and helpers shared by the drive stack |
 | [`rover_description`](src/interfaces/rover_description) | interfaces | done |
 | [`rover_kinematics`](src/interfaces/rover_kinematics), [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done |
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |

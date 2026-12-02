@@ -12,6 +12,6 @@ only, and `JointVelocityCmd` when it is.
 ## Why
 
 The stock package creates a `JointForceCmd` the first time a joint runs in effort mode and never removes it.
-gz-sim applies it in preference to `JointVelocityCmd`. So after `explicit_pid` mode gives the joints back to the
-position and velocity controllers, the switch reports success but later commands are ignored until the simulator
+gz-sim applies it in preference to `JointVelocityCmd`. So after a controller that used effort mode gives the joints back to a
+position or velocity controller, the switch reports success but later commands are ignored until the simulator
 restarts. Remove this package once the stock one clears stale commands on a mode switch.

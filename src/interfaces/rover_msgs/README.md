@@ -7,6 +7,14 @@ from the repo, so a change here reaches everyone.
 |---|---|
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
+| `DriveCommand` | Raw commands of the four wheel boards, from the real drive adapter to `rover_actuation` |
+| `WheelEncoders` | Raw readings of one wheel board, published by `rover_actuation` |
+| `WristCommand`, `WristEncoders` | Speeds of the two wrist motors, and the raw wrist readings |
+| `ArmCommand` | Shoulder and elbow command, position or velocity |
+| `BaseCommand`, `BasePosition` | Command and position of the linear base (rail) |
+| `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
+
+There are no services or actions yet.
 
 ## Rules
 

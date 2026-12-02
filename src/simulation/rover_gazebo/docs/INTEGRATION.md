@@ -12,9 +12,11 @@
 | `/steer_pid_controller/commands` | `std_msgs/Float64MultiArray` | in | four steering torques, N m |
 | `/wheel_pid_controller/commands` | `std_msgs/Float64MultiArray` | in | four wheel torques, N m |
 | `/mobility/steer_aim` | `std_msgs/Float64` | out | explicit mode's shared wheel angle, radians |
+| `/mobility/effort_cmd` | `sensor_msgs/JointState` | in | the drive stack's efforts, -1 to 1 per joint, read by `gazebo_adapter` |
+| `/mobility/wheel_feedback`, `/mobility/joint_states` | `rover_msgs/WheelFeedback`, `sensor_msgs/JointState` | out | the wheel angles and speeds, published by `gazebo_adapter` |
 
-The drive stack (`rover_mobility`, see its README) turns `cmd_vel` into the torques through the
-`gazebo_adapter` node.
+The drive stack (`rover_mobility`, see its README) turns `cmd_vel` into efforts. The `gazebo_adapter` node turns
+the efforts into the joint torques on the two `*_pid_controller/commands` topics.
 
 Onboard sensors, all bridged from Gazebo:
 
@@ -71,7 +73,8 @@ ahead first, so you always start from a known pose.
 One consequence follows you wherever the aim comes from, hand-driven or published by your own code: hold a large aim while driving and the chassis creeps and yaws on its own, worse the closer the aim sits to 90 degrees. This is not the steering joint running out of travel; at 90 degrees it still has ten degrees of margin before its hard stop. It is the suspension coupling's own residual, which exists at every aim and every mode, finding nothing to resist it once the wheels stop pointing along the chassis rather than across it. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the numbers, measured under crab mode, which reaches the same wheel geometry. Nothing here saturates, so a tighter aim clamp trades away range for less exposure to this, it does not remove a limit fight that was never happening.
 
 To bypass the drive stack, start the simulator with `drive_stack:=false` and publish the two
-torque topics yourself. Joint order is front-left, front-right, back-left, back-right in both.
+torque topics yourself. Joint order is front-left, front-right, back-left, back-right in both (`steer_pid_controller` and
+`wheel_pid_controller` in `controllers.yaml`).
 Signs are in `rover_description/config/rover_kinematics.yaml`; one of the four wheel joints turns the
 opposite way to the others because its drive axis is inverted in the CAD, so do not assume they are
 uniform.
@@ -102,7 +105,9 @@ relative to the chassis origin. `base_link` to `chassis_link` is the rotation th
 undoes the export's Y-up convention. Point your nav stack at `base_link` or
 `base_footprint` and ignore the rest.
 
-Nothing publishes `odom` to `base_footprint`. That transform is your estimator's job.
+Nothing publishes `odom` to `base_footprint` by default. That transform is your estimator's job. For debugging,
+`gt_odom_tf` republishes the simulator's ground truth pose as that transform (SLAM starts it with
+`odom_source:=ground_truth`).
 
 ## Adding sensors
 

@@ -1,6 +1,6 @@
 # Port plan: rover_gazebo
 
-Status: approved by Ram Singhal on 2026-11-29
+Status: approved on 2026-11-29
 
 ## Summary
 
@@ -58,7 +58,7 @@ Topics and node names stay as they are.
 
 ### Behavior
 
-The faults B1 to B4 were reproduced on the old code today.
+The faults B1 to B4 were reproduced on the old code before the port.
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
@@ -74,7 +74,7 @@ The faults B1 to B4 were reproduced on the old code today.
 |---|---|---|
 | `mimic` suspension mode | a second way to hold the rockers, on the Bullet engine | approved after the comparison below |
 | the change log, 1,500 lines | history of edits | history, not functionality |
-| Husarion world and logo | an extra third-party world | you said no Husarion for now |
+| Husarion world and logo | an extra third-party world | not wanted for now: no third-party worlds |
 | out-of-date parts of `DESIGN` and `INTEGRATION` | notes | no longer true |
 
 No other node, mode or tool is removed.
@@ -104,7 +104,7 @@ model generators.
 ## Not doing
 
 - Navigation, SLAM and state estimation launch files: they come with those packages.
-- Fixing the stability failures of the old code. Measured today: 7 checks on flat ground (arcs shake and
+- Fixing the stability failures of the old code. Measured before the port: 7 checks on flat ground (arcs shake and
   suspension error, suspension error in explicit mode at 45 degrees, shake in spot after the PID mode), 3 on the
   bars, none on the ledge. The port must be no worse than this.
 - Running the model generators: they need the CAD export.

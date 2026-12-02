@@ -15,7 +15,7 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 |---|---|
 | `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
 | `rover_mobility/config/mobility.yaml`, `rover_teleop/config/teleop.yaml` | settings shared by every target |
-| the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `unity.yaml`, `real.yaml`) | its adapter, and what it overrides |
+| the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `unity.yaml`, `real.yaml`) | its adapter's parameters, and only what differs from the shared files for any other node |
 | `rover_bringup/config/names.yaml` | topic and service names, applied as remaps |
 
 ## Units
@@ -55,7 +55,7 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
    and publishes `mobility/wheel_feedback` and `mobility/joint_states`: steering angle positive to the left,
    wheel speed positive forward, rad and rad/s, joints `fl_steer` to `br_drive`. Fill `pos`, `vel`, then call
    `publish_feedback()`. Send `self.duty(joint, effort)` to the actuator and zero on exit.
-2. Write its settings file, listing every parameter of the adapter.
+2. Write its settings file. An adapter belongs to one target, so the file lists every parameter of the adapter.
 3. Add one line to `DOMAINS` in `mobility.launch.py`.
 4. Add it to `test_parameter_files.py` and run the acceptance drive, `ros2 run rover_tests scripted_drive.py`.
 
@@ -63,7 +63,7 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 
 ## Rules for new work
 
-- A value an operator may change is a parameter with a safe default in code, and is listed in a yaml file.
+- Parameters: one rule, in [parameters.md](parameters.md#one-rule).
 - A limit lives in `rover_limits.yaml` only.
 - Topic names are relative in code and renamed by remapping, not by a parameter per topic.
 - Anything that differs between targets belongs in the adapter or its file, not in a shared node.

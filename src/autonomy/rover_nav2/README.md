@@ -16,13 +16,13 @@ Nav2 settings, behavior trees and launch file: path planning, control and recove
 ```bash
 ./rover build
 ros2 launch rover_nav2 navigation.launch.py sim:=true     # Nav2 only, beside a simulator and SLAM
-ros2 launch rover_nav2 navigation.launch.py               # real rover file
+ros2 launch rover_nav2 navigation.launch.py               # loads nav2_params.yaml, which has never run on the rover, see Real rover
 ros2 launch rover_bringup pipeline.launch.py              # simulator, estimation, SLAM and Nav2
 ```
 
 | Argument | Default | Does |
 |---|---|---|
-| `sim` | `false` | picks the sim parameter file |
+| `sim` | `false` | `true` loads `nav2_params_sim.yaml`, else `nav2_params.yaml` (never run on the rover) |
 | `use_sim_time` | `sim` | use `/clock`. Pass `true` or `false` if `sim` is `1` |
 | `params_file` | by `sim` | another parameter file |
 | `autostart` | `true` | activate the nodes at start |

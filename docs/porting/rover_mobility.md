@@ -1,6 +1,6 @@
 # Port plan: mobility
 
-Status: approved by Ram Singhal on 2026-11-30
+Status: approved on 2026-11-30
 
 ## Summary
 
@@ -118,7 +118,7 @@ earlier open points may be closed further down.
 | B10 | done | solver tests, demo segment in mock, bench and Gazebo |
 | B11 | done | solver test |
 
-Tests: 467, none failing, 12 skipped. Acceptance drive passed in mock, with simulated real wheels, and twice in
+Tests: none failing. Acceptance drive passed in mock, with simulated real wheels, and twice in
 Gazebo on flat ground; the parked hold passed in mock.
 
 Added beyond the list, to be confirmed in review:
@@ -129,14 +129,15 @@ Added beyond the list, to be confirmed in review:
 - found in review, fixed: the teleop window ignored the first press of a drive key after Space, a mode switch or
   e-stop
 
-Not done: nothing on the real rover, no real joystick, nobody has watched it drive. CI has no electronics CAN
-messages, so four real rover tests are skipped there.
+Not done: nothing on the real rover, no real joystick, nobody has watched it drive. The CAN bus tests
+(`test_can_bus.py`, the wheel chain test) need a `vcan0` interface and skip where there is none. CI does not
+create one, so the safe frame tests of the real rover path do not run there, only on a machine with `vcan0`.
 
 ### Stage 2 checks
 
 | Check | Before | Stage 2 |
 |---|---|---|
-| tests | | 447, none failing, 12 skipped |
+| tests | | none failing |
 | stability, failed checks: flat, ledge, bars (pass marks 8, 0, 3) | 4 to 5, 0, 3 | 2, 0, 2 to 3 |
 | acceptance drive in Gazebo | passed | passed |
 | goal 2.4 m ahead: distance, sim time, largest estimate error | 0.11 m, 11 s, 0.02 m | run 1: 0.40 m, 20 s, 0.26 m. Run 2: not reached, 1.47 m |
@@ -161,8 +162,7 @@ Cause 2, open: the full stack overloads the 12 core test machine (load 22 to 35;
 | simulator at 0.4 of real time, one run | 0.08 m in 10.9 s (old 0.11 m, 11 s), estimate error up to 0.49 m (old 0.02 m) |
 
 With the final gains (kp 0.05, ki 0.6) the goal runs were not repeated. Measured with them: flat 3, ledge 0,
-bars 3 and 2, acceptance drive passed, no wheel oscillation under the full stack. Tests: 450, none failing,
-12 skipped. E-stop braking in the simulator: from 0.17 m/s stopped within 1 s, rolling 9 mm.
+bars 3 and 2, acceptance drive passed, no wheel oscillation under the full stack. Tests: none failing. E-stop braking in the simulator: from 0.17 m/s stopped within 1 s, rolling 9 mm.
 
 Still open: the CPU load (every Python node handles the 1 kHz simulator clock; the drive stack adds three such
 nodes), and why the estimate error stays larger than before even without the overload. Not to be merged until a
@@ -179,7 +179,7 @@ The estimation relays no longer follow `/clock`, which freed much of the process
 | stability: bars, three runs | 4, 4, 3 (pass mark 3) |
 | scripted drive | passed |
 | e-stop during a goal | goal cancelled, rover stopped, moved 2 mm after release |
-| tests | 494, none failing, 12 skipped |
+| tests | none failing |
 
 Open: bars is one check over in two of three runs; the estimate is less accurate and goals are slower than
 before the switch.
@@ -203,7 +203,7 @@ crept further than the wheels reported. The suspension hold, also over topics, s
 | stability: flat, ledge | 7, 0 (pass marks 8, 0) | 4 to 5, 0 |
 | stability: bars, two runs | 4, 4 (pass mark 3) | 3 |
 | scripted drive, three runs | 2 passed; 1 failed on the left arc (steering 3.6 deg, limit 3) | passed |
-| tests | 498, none failing, 12 skipped | |
+| tests | none failing | |
 
 Open: bars is one check over, and the left arc of the scripted drive is close to its limit. Both depend on the
 suspension damping: at 200 bars gave 3 and 3, but the arc failed. A suspension hold with less delay (a C++
@@ -212,7 +212,7 @@ controller in place of the Python node) should remove the compromise; it needs i
 ### Suspension hold in C++ (2026-12-01)
 
 The Python suspension node held the rockers over topics. On a busy computer its torques arrived late
-and shook the suspension, so I had added joint damping as a compromise (30), which cost the left arc
+and shook the suspension, so joint damping had been added as a compromise (30), which cost the left arc
 and still left bars stability one check over.
 
 Now the hold is a C++ controller, `RockerHoldController` (`rocker_coupling_controller`), that runs

@@ -46,7 +46,9 @@ Never call a service synchronously inside a callback.
   prefixed with the subsystem when the name is not standard. Remap in launch.
 - Standard names stay standard: `cmd_vel`, `joint_states`, `odom`, `imu/data`, `/tf`, `/diagnostics`.
 - Units are SI, axes x forward, y left, z up (REP 103). Frames follow REP 105: `map`, `odom`, `base_link`.
-  Ours adds `base_footprint` below `base_link`.
+  Ours adds `base_footprint` on the ground, 0.7225 m below `base_link`. The URDF hangs
+  `chassis_link`, the CAD frame (x back, y up, z left), below `base_link` by a fixed rotation, and the wheel,
+  steering and sensor links below that are in CAD frames, not REP 103 ones.
 - A stamped message carries the node clock's time and a `frame_id`.
 
 ## QoS
