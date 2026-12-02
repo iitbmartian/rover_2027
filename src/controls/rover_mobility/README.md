@@ -13,6 +13,8 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `swerve_kinematics` | `cmd_vel` and the steering mode to wheel angles and speeds |
 | `wheel_controller` | the eight loops, arming, e-stop and stale input checks |
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
+| `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request |
+| `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuation`.
 Start it with `ros2 launch rover_bringup mobility.launch.py`.
@@ -26,10 +28,44 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
   and while braking, and false in every other state, so the loops elsewhere hold the wheels on the stopped
   setpoints of `swerve_kinematics` during an e-stop and cut the effort when braking is not possible.
 - After an e-stop release the rover waits for a zero command or a new command stream.
+- `mobility/arm true` is refused while a wheel speed setpoint is above `arm_max_speed`: `swerve_kinematics` keeps
+  ramping while disarmed, so arming at once would start the loops at the full setpoint. Stop the command, then arm.
+  Without fresh setpoints it is accepted.
+- If the setpoints go stale while the feedback is fresh (the kinematics node died), the wheels are held still like on an
+  e-stop (state `braking_stale`, `stale_brake`). Not with `remote: true`, and never before the first setpoint came.
+- With `remote: true` the enable is dropped for `remote_reset_time` when a brake ends, so the loops elsewhere reset
+  their integrators like the local ones do. They keep them when braking starts, since cutting the loops there
+  would drop the brake.
 - The real rover starts disarmed: `ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"`.
 - The e-stop is software only.
 
+## Teleop
+
+Keyboard: `W` `S` drive, `A` `D` steer, `1` to `4` pick ackermann, crab, spot or explicit, `+` `-` change the
+speed scale. The window reads real key presses and releases, so two keys can be held at once.
+Joystick: hold the dead man button to drive. The button and axis numbers are in `config/teleop.yaml` and are
+not confirmed on the real pad.
+
+```bash
+ros2 run rover_mobility teleop_rover --ros-args --params-file <share>/config/teleop.yaml
+ros2 run rover_mobility teleop_rover_gui --ros-args --params-file <share>/config/teleop.yaml
+ros2 run joy joy_node --ros-args --params-file <share>/config/teleop.yaml
+ros2 run rover_mobility teleop_joy --ros-args --params-file <share>/config/teleop.yaml
+```
+
+### E-stop
+
+The `estop` node owns `mobility/estop` (reliable, transient local). Anyone asks on `mobility/estop_request`:
+true stops at once, false releases. A release closer than `holdoff` (0.7 s, `config/mobility.yaml`) to the
+previous request is ignored, so a held key or a double click leaves the rover stopped. Only a request
+releases it, and the node publishes the state at start, at every change and twice a second. It runs on every
+target and needs no teleop. `start_stopped: true` starts with the stop on.
+
+In the teleop, `X`, the STOP button of the window and the joystick e-stop button send a request, the teleop
+follows `mobility/estop` and sends zero while it is on. Starting a teleop changes nothing. It is a software stop
+over the network. It does not cut motor power and does not replace a stop switch on the rover.
+
 ## Settings
 
-`config/mobility.yaml` for every target, `rover_actuation/config/mock.yaml` for the mock. Topics are in
+`config/mobility.yaml` for every target, `rover_actuation/config/mock.yaml` for the mock, `config/teleop.yaml` for the teleop. Topics are in
 `contract.yaml`.

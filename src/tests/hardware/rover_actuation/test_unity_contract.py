@@ -26,7 +26,7 @@ def test_the_adapter_matches_the_contract(ros):
     watcher = Probe("contract_watcher")
     node = UnityAdapterNode()
     with ros.running(watcher, node):
-        contract = load_contract(SHARE / "contract.yaml")
+        contract = load_contract(SHARE / "contract.yaml", by="all")
         own = {s: [e for e in contract[s] if e.get("by") == "unity"] for s in SIDES}
         assert contract_problems(watcher, own, [node.get_name()], timeout=10) == []
 

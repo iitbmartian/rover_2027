@@ -50,7 +50,7 @@ from geometry_msgs.msg import Twist
 from rover_ros_utils.runner import init_with_stop_event
 from std_msgs.msg import String
 
-from rover_teleop.core import MODE_KEYS, SCALE_KEYS, TeleopCore
+from rover_mobility.core import MODE_KEYS, SCALE_KEYS, TeleopCore
 
 HELP = __doc__.split("Publishes")[0]
 

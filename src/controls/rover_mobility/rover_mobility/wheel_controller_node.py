@@ -5,7 +5,12 @@ With remote: true something else runs the loops. This node then only owns the ga
 safety states, and publishes mobility/controller_config and mobility/controller_enable. The enable
 is true while running and while braking on an e-stop: the loops elsewhere then keep holding the
 wheels on the stopped setpoints that swerve_kinematics sends, and cut the effort only when it goes
-false.
+false. When braking ends the enable is dropped for remote_reset_time, so those loops reset too.
+
+Arming is refused while the wheel setpoints are moving: kinematics keeps ramping while disarmed, and
+the loops would start at the full setpoint. With feedback fresh and the setpoints stale after having
+been fresh (a dead kinematics node), the wheels are held still like on an e-stop (stale_brake). Not
+with remote: true, where the loops elsewhere have no stopped setpoint to hold.
 """
 
 import json
@@ -35,6 +40,7 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
 
+from rover_mobility.arming import moving_joints, reset_window
 from rover_mobility.controller import WheelController
 from rover_mobility.pid import GAIN_FIELDS, PIDGains, check_gains
 
@@ -59,11 +65,15 @@ class WheelControllerNode(Node):
         # run the loops once per feedback message, instead of every tick on possibly old data
         self.sync = bool(param(self, "sync_to_feedback", False))
         self.sync_max_dt = float(param(self, "sync_max_dt", 0.25))
+        self.stale_brake = bool(param(self, "stale_brake", True))
+        self.arm_max_speed = float(param(self, "arm_max_speed", 0.05))  # rad/s
+        self.reset_time = float(param(self, "remote_reset_time", 0.1))  # s
+        self.reset_until = None
         cos_scaling = bool(param(self, "cos_scaling", True))
         steer_release = float(param(self, "steer_release", 0.0))
         diagnostics_rate = param(self, "diagnostics_rate", 5.0)
         numbers = ["update_rate", "feedback_timeout", "setpoint_timeout", "sync_max_dt"]
-        numbers += ["steer_release", "diagnostics_rate"]
+        numbers += ["steer_release", "diagnostics_rate", "arm_max_speed", "remote_reset_time"]
         guard_parameters(
             self,
             numbers,
@@ -163,6 +173,16 @@ class WheelControllerNode(Node):
             self.get_logger().warn(f"e-stop {'ENGAGED' if engaged else 'released'}")
 
     def on_arm(self, request, response):
+        if request.data and not self.armed and self._sp_fresh():
+            moving = moving_joints(self.setpoints, DRIVE_JOINTS, self.arm_max_speed)
+            if moving:
+                response.success = False
+                response.message = (
+                    f"not armed: the wheel setpoints are moving ({moving[0]} "
+                    f"{self.setpoints[moving[0]]:.2f} rad/s), stop the command first"
+                )
+                self.get_logger().warn(response.message)
+                return response
         self.armed = request.data
         self.ctl.reset()
         response.success, response.message = True, f"armed={self.armed}"
@@ -170,6 +190,9 @@ class WheelControllerNode(Node):
         return response
 
     # -- loop --------------------------------------------------------------
+    def _sp_fresh(self):
+        return fresh(self.get_clock().now(), self.sp_time, self.sp_timeout)
+
     def _state(self):
         now = self.get_clock().now()
         # all eight joints, so one dead wheel stops all of them
@@ -181,8 +204,10 @@ class WheelControllerNode(Node):
             return "disarmed"
         if not alive:
             return "feedback_stale"
-        if not fresh(now, self.sp_time, self.sp_timeout):
-            return "setpoints_stale"
+        if not self._sp_fresh():
+            # they were there before: whoever sends them has died, so hold the wheels still
+            held = self.stale_brake and not self.remote and self.sp_time is not None
+            return "braking_stale" if held else "setpoints_stale"
         return "running"
 
     def _change_state(self, state):
@@ -193,7 +218,13 @@ class WheelControllerNode(Node):
             self.last_ctl_time = None
         else:
             self.get_logger().warn(text)
-        if state == "braking":
+        if self.remote:
+            until = reset_window(
+                self.state, state, self.get_clock().now().nanoseconds * 1e-9, self.reset_time
+            )
+            if until is not None:
+                self.reset_until = until
+        if state in ("braking", "braking_stale"):
             self.ctl.reset()
             self.last_ctl_time = None
             # wheels stopped, steering where it is now
@@ -217,15 +248,17 @@ class WheelControllerNode(Node):
         if state != self.state:
             self._change_state(state)
         if self.remote:
-            self.enable_pub.publish(Bool(data=state in ("running", "braking")))
+            now = self.get_clock().now().nanoseconds * 1e-9
+            resetting = self.reset_until is not None and now < self.reset_until
+            self.enable_pub.publish(Bool(data=state in ("running", "braking") and not resetting))
             return
-        if state not in ("running", "braking"):
+        if state not in ("running", "braking", "braking_stale"):
             u = dict.fromkeys(JOINTS, 0.0)
         else:
             if self.sync and not from_feedback:
                 return  # hold the effort until the next measurement
             dt = self._loop_dt() if self.sync else self.dt
-            if state == "braking":
+            if state != "running":
                 u = self.ctl.update(self.hold, self.pos, self.vel, dt)
             else:
                 u = self.ctl.update(self.setpoints, self.pos, self.vel, dt, self.sp_rates)

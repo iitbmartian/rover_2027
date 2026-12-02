@@ -55,8 +55,7 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
 | [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
 | [`rover_ekf`](src/autonomy/rover_ekf), [`rover_slam`](src/autonomy/rover_slam), [`rover_nav2`](src/autonomy/rover_nav2) | autonomy | done in simulation |
-| [`rover_teleop`](src/controls/rover_teleop) | controls | done |
-| [`rover_mobility`](src/controls/rover_mobility) | controls | drive stack, tested in mock and Gazebo |
+| [`rover_mobility`](src/controls/rover_mobility) | controls | drive stack and the keyboard and joystick teleop, tested in mock and Gazebo |
 | [`rover_can`](src/hardware/rover_can) | hardware | CAN bus driver, not tried on hardware |
 | [`rover_actuation`](src/hardware/rover_actuation) | hardware | wheel, wrist, base and ODrive boards over CAN (not tried on hardware), and the drive adapters of every target: real, Gazebo, Unity, mock |
 | [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator and autonomy launch |
