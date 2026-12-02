@@ -12,7 +12,7 @@ pytestmark = pytest.mark.ros
 FILES = [
     ("rover_mobility", "mock.yaml"),
     ("rover_gazebo", "gazebo_mobility.yaml"),
-    ("rover_mobility_can", "real.yaml"),
+    ("rover_actuation", "real_drive.yaml"),
     ("rover_unity", "unity.yaml"),
 ]
 GAINS = (

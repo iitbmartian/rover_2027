@@ -96,7 +96,12 @@ class TestCanHardware(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
-        self.assertEqual(contract_problems(self.node, contract, list(DECODERS), 20.0), [])
+        # the drive adapter's entries are tested with the adapter
+        theirs = {
+            side: [e for e in contract[side] if not e.get("by")]
+            for side in ("subscribes", "publishes")
+        }
+        self.assertEqual(contract_problems(self.node, theirs, list(DECODERS), 20.0), [])
 
     def test_3_every_parameter_of_the_files_is_declared(self):
         for node, file in DECODERS.items():

@@ -35,7 +35,7 @@ DOMAINS = {
         "gazebo_mobility.yaml",
         True,
     ),
-    "real": ("rover_mobility_can", "can_adapter", "can_adapter", "real.yaml", False),
+    "real": ("rover_actuation", "can_adapter", "can_adapter", "real_drive.yaml", False),
     "unity": ("rover_unity", "unity_adapter.py", "unity_adapter", "unity.yaml", False),
 }
 UNITY_MODES = ["setpoint", "effort", "twist"]
@@ -198,7 +198,7 @@ def setup(context):
         )
     actions.append(node(package, executable, adapter, sent))
     if domain == "real" and on("fake_wheels"):
-        actions.append(node("rover_mobility_can", "elec_fake_wheels", "elec_fake_wheels"))
+        actions.append(node("rover_actuation", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":
         return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
     actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))

@@ -46,7 +46,7 @@ Run with the wheels off the ground and the controller disarmed.
 ## Steering zero
 
 Point the wheels straight, run `ros2 param set /can_adapter zero_steer all` (or `fl` ..), and copy the logged
-offsets into `config/real.yaml` under `wheels`.
+offsets into `config/real_drive.yaml` under `wheels`.
 
 ## Known gaps
 
@@ -57,7 +57,7 @@ offsets into `config/real.yaml` under `wheels`.
 
 ## Open questions
 
-Each has a guess in `config/real.yaml` or the model, and is one setting to change.
+Each has a guess in `config/real_drive.yaml` or the model, and is one setting to change.
 
 | # | Question | Guess now |
 |---|---|---|

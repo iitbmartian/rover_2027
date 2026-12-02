@@ -36,7 +36,6 @@
   <test_depend>rover_gazebo</test_depend>
   <test_depend>rover_kinematics</test_depend>
   <test_depend>rover_mobility</test_depend>
-  <test_depend>rover_mobility_can</test_depend>
   <test_depend>rover_msgs</test_depend>
   <test_depend>rover_nav2</test_depend>
   <test_depend>rover_ros_utils</test_depend>

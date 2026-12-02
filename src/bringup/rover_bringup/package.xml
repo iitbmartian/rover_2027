@@ -20,7 +20,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>rover_teleop</exec_depend>
   <exec_depend>rover_mobility</exec_depend>
-  <exec_depend>rover_mobility_can</exec_depend>
+
   <exec_depend>rover_unity</exec_depend>
   <exec_depend>joy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
