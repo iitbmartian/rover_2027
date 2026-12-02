@@ -125,3 +125,60 @@ def test_the_pwm_scale_has_one_value_and_the_others_follow():
         assert wheel[message]["pwm"]["type"] == "uint8"
     cpp = (SRC / "hardware/rover_actuation/src/wheel_node.cpp").read_text()
     assert int(re.search(r"kPwmField = (\d+)", cpp).group(1)) == PWM_FIELD_MAX
+
+
+# the CAN node ids and the board table: can_bus.yaml (rover_can) is read by the driver, the files of
+# rover_actuation by the decoders and the adapters. They are read separately at start, so they are
+# compared here
+
+
+def board_table():
+    bus = can_bus()
+    return {
+        name: (bus["device"][name]["node_id"], bus["device"][name]["class"])
+        for name in bus["devices"]
+    }
+
+
+def wire(bus_class, message):
+    spec = can_bus()["class"][bus_class][message]
+    return spec["type"], spec["length"]
+
+
+def test_the_wheel_node_ids_are_those_of_the_board_table():
+    table = board_table()
+    ids = params("wheels.yaml", "wheel")["node_id"]
+    assert {w: table[w][0] for w in CAN_ORDER} == ids
+    assert {table[w][1] for w in CAN_ORDER} == {"wheel"}
+    assert sorted(ids.values()) == [1, 2, 3, 4]
+
+
+def test_the_arm_node_ids_are_those_of_the_board_table():
+    table = board_table()
+    arm = config("arm.yaml")
+    assert arm["wrist"]["ros__parameters"]["node_id"] == table["wrist"][0]
+    assert arm["base"]["ros__parameters"]["node_id"] == table["base"][0]
+    odrive = arm["odrive"]["ros__parameters"]
+    assert odrive["node_ids"] == [table[d][0] for d in odrive["devices"]]
+    assert [table[d][1] for d in odrive["devices"]] == ["odrive", "odrive"]
+    assert len({node for node, _ in table.values()}) == len(table)  # no id twice
+
+
+def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
+    wheel = params("wheels.yaml", "wheel")
+    for message in ("drive_pwm", "steer_pwm", "heartbeat"):
+        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
+    arm = config("arm.yaml")
+    assert arm["wrist"]["ros__parameters"]["command"]["type"] == wire("wrist", "velocity")[0]
+    assert arm["wrist"]["ros__parameters"]["command"]["length"] == wire("wrist", "velocity")[1]
+    assert arm["base"]["ros__parameters"]["command"]["type"] == wire("base", "velocity")[0]
+    assert arm["base"]["ros__parameters"]["command"]["length"] == wire("base", "velocity")[1]
+    odrive = arm["odrive"]["ros__parameters"]
+    for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
+        assert (odrive[message]["type"], odrive[message]["length"]) == wire("odrive", message)
+
+
+def test_the_test_helpers_use_the_same_ids():
+    from wheel_common import NODES
+
+    assert NODES == params("wheels.yaml", "wheel")["node_id"]

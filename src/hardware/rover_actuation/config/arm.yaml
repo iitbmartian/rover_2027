@@ -1,6 +1,6 @@
 # Wrist, linear base and arm. Frame layouts: offset is the first byte, little endian, value = raw * scale.
 # Node ids, command types and lengths must agree with rover_can/config/can_bus.yaml, or the driver
-# refuses the frame. The safe frames sent on silence and exit are set there too.
+# refuses the frame (a test compares them). The safe frames sent on silence and exit are set there too.
 wrist:
   ros__parameters:
     node_id: 5
