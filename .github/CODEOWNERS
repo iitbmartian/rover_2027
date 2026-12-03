@@ -1,33 +1,24 @@
 # One line per package, its tests included. The last matching line wins.
 
-# everything else: repo files, tools, docker, empty placeholder packages
+# everything else: repo files, tools, docker, etc.
 *                          @ramsinghal08
 
-# interfaces
-/src/**/rover_msgs/          @ramsinghal08
-/src/**/rover_description/   @ramsinghal08
-/src/**/rover_kinematics/    @ramsinghal08
-/src/**/rover_ros_utils/     @ramsinghal08
+# autonomy
+/src/**/rover_ekf/           @NishantM747
+/src/**/rover_nav2/          @ramsinghal08
+/src/**/rover_slam/          @sohanchelekar276
 
 # hardware
-/src/**/rover_can/           @ramsinghal08
+/src/**/rover_can/           @ramsinghal08 @RitvikNainawatee1
 /src/**/rover_actuators/     @ramsinghal08
 /src/**/rover_sensors/       @ramsinghal08
 
 # controls
-/src/**/rover_mobility/      @ramsinghal08
-
-# autonomy
-/src/**/rover_ekf/           @ramsinghal08
-/src/**/rover_nav2/          @ramsinghal08
-/src/**/rover_slam/          @ramsinghal08
+/src/**/rover_mobility/      @ApratimAnand336 @emphiasarmlorn
 
 # simulation
-/src/**/rover_gazebo/        @ramsinghal08
-/src/**/rover_unity/         @ramsinghal08
-
-# bringup
-/src/**/rover_bringup/       @ramsinghal08
+/src/**/rover_gazebo/        @Pradyun-307
+/src/**/rover_unity/         @ApratimAnand336
 
 # microcontroller code
-/firmware/                   @ramsinghal08
+/firmware/                   @Saikiran-Guruprasad
