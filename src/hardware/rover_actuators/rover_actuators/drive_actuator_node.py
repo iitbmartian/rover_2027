@@ -138,10 +138,10 @@ class DriveActuatorNode(EffortInput, Node):
             self._arm(now)
 
     def _send_paced(self, repeat=False):
+        started = self._seconds()  # spacing and repeat count from start to start of the sends
         self.send(self.current_effort())
-        now = self._seconds()
-        self.pacer.sent(now, repeat)
-        self._arm(now)
+        self.pacer.sent(started, repeat)
+        self._arm(self._seconds())
 
     def _seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9
