@@ -1,3 +1,4 @@
+# An entry with only: <option> exists only when that option is on (dense_map: true).
 package: rover_slam
 status: active
 subscribes:
@@ -9,10 +10,10 @@ subscribes:
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "odom -> base_footprint, needed with ground_truth and ekf"}
 publishes:
   - {topic: rgbd_image, type: rtabmap_msgs/msg/RGBDImage}
-  - {topic: rtabmap/odom, type: nav_msgs/msg/Odometry, frame: odom, note: only with odom_source visual or lidar}
+  - {topic: rtabmap/odom, type: nav_msgs/msg/Odometry, frame: odom, only: "odom_source: visual or lidar"}
   - {topic: map, type: nav_msgs/msg/OccupancyGrid, frame: map}
   - {topic: cloud_map, type: sensor_msgs/msg/PointCloud2, frame: map}
   - {topic: mapData, type: rtabmap_msgs/msg/MapData}
   - {topic: info, type: rtabmap_msgs/msg/Info}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "map -> odom, and odom -> base_footprint with visual or lidar"}
-  - {topic: dense_map/cloud_map, type: sensor_msgs/msg/PointCloud2, note: only with dense_map}
+  - {topic: dense_map/cloud_map, type: sensor_msgs/msg/PointCloud2, only: "dense_map: true"}

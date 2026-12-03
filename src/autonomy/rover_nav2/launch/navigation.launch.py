@@ -25,7 +25,11 @@ def servers(context):
     """The Nav2 nodes, once the parameter file and the target's limits are known."""
     pkg_share = get_package_share_directory("rover_nav2")
 
-    namespace = LaunchConfiguration("namespace")
+    namespace = LaunchConfiguration("namespace").perform(context)
+    if namespace:
+        # the nodes and many topics of the parameter files are not namespaced: Nav2 would start
+        # with none of its settings
+        raise RuntimeError(f"namespace:={namespace} is not supported, leave it empty")
     use_sim_time = LaunchConfiguration("use_sim_time")
     params_file = LaunchConfiguration("params_file")
     autostart = LaunchConfiguration("autostart")
@@ -36,7 +40,7 @@ def servers(context):
     configured_params = ParameterFile(
         RewrittenYaml(
             source_file=source,
-            root_key=namespace,
+            root_key="",
             param_rewrites={
                 "autostart": autostart,
                 "cmd_vel_out_topic": LaunchConfiguration("cmd_vel_topic"),
@@ -140,7 +144,7 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "namespace",
                 default_value="",
-                description="Root key for the parameters. The nodes are not moved into it",
+                description="Not supported, anything but empty is refused",
             ),
             DeclareLaunchArgument(
                 "sim",
