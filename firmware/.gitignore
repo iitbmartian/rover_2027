@@ -1,0 +1,12 @@
+# build output
+build/
+Debug/
+Release/
+.pio/
+*.o
+*.elf
+*.bin
+*.hex
+*.map
+# passwords and keys never go into git
+secrets.h

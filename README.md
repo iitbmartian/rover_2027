@@ -40,6 +40,7 @@ src/
   tests/        the tests, mirroring the groups above, plus rover_tests and rover_test_utils
 docs/           how the code is organised, how to port, port plans
 deps/           third-party sources for vcstool
+firmware/       microcontroller code (STM32, ESP32) and its skills, not built by colcon
 ```
 
 Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other
