@@ -12,6 +12,7 @@ from the repo, so a change here reaches everyone.
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |
+| `OdriveStatus` | State of one ODrive axis from its heartbeat, and whether it is ready for commands |
 | `GripperCommand`, `GripperReadings` | Command (-1 to 1) of the gripper motor and servo, and its raw readings |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
