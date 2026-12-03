@@ -3,6 +3,7 @@
 CAN bus driver for a Raspberry Pi 5 with an MCP2515, over SocketCAN. Frames from each board are published as
 they arrive, frames to send are checked and queued, and a command that stops gets its safe frame.
 It does not decode data bytes: that is for whoever reads or writes the topics.
+Beside it, `can_manager` reports the health and traffic of the boards, see [CAN manager](#can-manager).
 **Nothing here has been run on the hardware.**
 
 ## Setup
@@ -92,6 +93,59 @@ Diagnostics are ERROR when disconnected, bus off or when configure or activate f
 WARN when not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent. `adapter_lost` counts what the interface lost before the socket, since it was
 brought up.
 
+## CAN manager
+
+`can_manager` runs in a process of its own with its own raw socket on the same interface, and **never sends**.
+Linux gives every socket its own copy of each frame, also of those the driver sends, so it sees both directions
+without subscribing to `can/<device>/rx|tx`, which would load the driver. Its settings are in
+`config/can_manager.yaml`.
+
+```bash
+ros2 run rover_can can_manager --ros-args --params-file \
+  $(ros2 pkg prefix rover_can)/share/rover_can/config/can_manager.yaml
+./rover can status                 # all boards, or: ./rover can status fr elbow
+./rover can stop                   # the whole stack: can_bus is deactivated, safe frames go out
+./rover can restart fr fl          # only these boards, the others keep running
+```
+
+| Health | Meaning |
+|---|---|
+| `unknown` | not judged yet: just started, or just let through again |
+| `healthy` | `good_before_healthy` right heartbeats (boards without one: frames) in a row |
+| `unhealthy` | frames arrive, but no right heartbeat for `heartbeat_timeout`. Only a missing heartbeat does this |
+| `lost` | no frame at all for `silent_after` |
+| `stopped` | stopped by command: the board is held back, or `can_bus` is deactivated |
+
+**Health is only reported, nothing acts on it.** A wheel board's heartbeat is its reply to the one the decoder
+sends (the reply must hold the sum of the bytes of the newest or the one before it), an ODrive sends its own,
+the wrist and base have none. Message, length and presence are set per class and may be changed per board.
+The direction of a frame is told by its type in the file, so a type is either received or sent on a board.
+
+| Command | Whole stack (no board named) | Boards |
+|---|---|---|
+| `stop` | lifecycle of `can_bus`: deactivate | `can_bus/set_boards` with `enable` false |
+| `start` | configure and activate as needed | `can_bus/set_boards` with `enable` true |
+| `restart` | stop, `restart_pause`, start | the same |
+
+Commands run one at a time and fail after `control_timeout` without an answer. The choice made for a board is
+kept while the manager runs and applied again when the driver's diagnostics key `stopped` says otherwise, as after
+a restart of `can_bus`. So change boards through the manager: a direct call of `can_bus/set_boards` that
+contradicts an earlier command is undone. A stop of the whole stack is not applied again to a restarted driver.
+
+| Name (parameter) | Type | Meaning |
+|---|---|---|
+| `can/health` (`health_topic`) | `rover_msgs/CanHealth` | latched, at `publish_rate` and at every change |
+| `diagnostics` (`diagnostics_topic`) | `diagnostic_msgs/DiagnosticArray` | one status for the bus and one for each board. Read for the driver and decoders |
+| `can/control` (`control_service`) | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` |
+| `can/health/reset` (`reset_service`) | `std_srvs/Trigger` | counters and gaps back to zero |
+
+Each change of health is also a log line. `log_dir/can_manager.csv` holds health changes, commands and, every
+`rate_period`, the frames and bytes of each board in that period. At `log_max_bytes` it is renamed to
+`can_manager.1.csv` and so on, `log_files` are kept.
+
+The bus load is an estimate from the frames seen. Not tested on hardware: that the MCP2515 echoes sent frames to
+the manager as expected (it should, when they were acknowledged), error frames and the bus state.
+
 ## Adding or changing a message
 
 The code knows no message, class or board: edit `config/can_bus.yaml` and restart the node. Nothing is rebuilt
@@ -117,7 +171,8 @@ class:
 
 A message left out of `tx` is ignored without an error. A frame of length 0 cannot be a safe frame.
 A new class goes into `classes` with its `tx`. A new board goes into `devices` with `device.<name>.node_id` and
-`.class`, and its `can/<name>/rx` and `can/<name>/tx` topics into `contract.yaml`. What the data bytes mean is only in the code that
+`.class`, and its `can/<name>/rx` and `can/<name>/tx` topics into `contract.yaml`. A new board or message goes into
+`config/can_manager.yaml` too, a test compares them. What the data bytes mean is only in the code that
 reads `can/<device>/rx` or writes `can/<device>/tx`, so change that too. Received frames of a listed board are published
 whatever their type and need no entry.
 

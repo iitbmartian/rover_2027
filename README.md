@@ -21,6 +21,7 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 | `./rover test [package]` | run all tests, or one package's |
 | `./rover check` | the style and repository checks CI runs |
 | `./rover new <group> <name>` | create a package with its tests |
+| `./rover can <action> [board ...]` | `start`, `stop`, `restart` or `status` of the CAN bus or of single boards |
 | `./rover sim [world]` | start the Gazebo simulator, `--headless` for no window, `--autonomy` adds the autonomy stack |
 
 `./rover` sources ROS itself. Add `--dry-run` to see the commands it runs.
