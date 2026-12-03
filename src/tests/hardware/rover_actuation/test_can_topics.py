@@ -254,7 +254,8 @@ def test_the_bench_wheels_follow_a_renamed_file(ros, tmp_path):
 def test_the_shell_command_reads_the_service_name_from_the_file(tmp_path, monkeypatch):
     (tmp_path / "config").mkdir()
     renamed(tmp_path / "config")
-    monkeypatch.setattr("ament_index_python.packages.get_package_share_directory",
-                        lambda package: str(tmp_path))
+    monkeypatch.setattr(
+        "ament_index_python.packages.get_package_share_directory", lambda package: str(tmp_path)
+    )
     script = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_control"
     assert runpy.run_path(str(script))["service_name"]() == "moved/can/control"
