@@ -13,7 +13,7 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `swerve_kinematics` | `cmd_vel` and the steering mode to wheel angles and speeds |
 | `wheel_controller` | the eight loops, arming, e-stop and stale input checks |
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
-| `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request |
+| `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request; the launch starts it again if it dies, without touching the rover, and it starts released |
 | `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuation`.
@@ -27,7 +27,9 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 - With `remote: true` (the loops run elsewhere, as in Unity) the same states apply. `mobility/controller_enable` is true while running
   and while braking, and false in every other state, so the loops elsewhere hold the wheels on the stopped
   setpoints of `swerve_kinematics` during an e-stop and cut the effort when braking is not possible.
-- After an e-stop release the rover waits for a zero command or a new command stream.
+- After an e-stop release the rover waits for a zero command or a new command stream. A zero in the first
+  `release_settle` seconds does not count: a teleop that has not heard the release yet still sends the zero of the
+  stop, and its held stick follows.
 - `mobility/arm true` is refused while a wheel speed setpoint is above `arm_max_speed`: `swerve_kinematics` keeps
   ramping while disarmed, so arming at once would start the loops at the full setpoint. Stop the command, then arm.
   Without fresh setpoints it is accepted.

@@ -14,12 +14,13 @@ controller_manager:
     rocker_coupling_controller:
       type: rover_gazebo/RockerHoldController
 
-    # The driven joints take torques from the drive stack's Gazebo adapter.
+    # The driven joints take torques from the drive stack's Gazebo adapter. When the commands stop,
+    # because the adapter or the clock bridge died, the torque goes to zero.
     steer_pid_controller:
-      type: effort_controllers/JointGroupEffortController
+      type: rover_gazebo/TimedEffortController
 
     wheel_pid_controller:
-      type: effort_controllers/JointGroupEffortController
+      type: rover_gazebo/TimedEffortController
 
 rocker_coupling_controller:
   ros__parameters:
@@ -42,8 +43,10 @@ steer_pid_controller:
   ros__parameters:
     joints: [FLE_joint, FRE_joint, BLE_joint, BRE_joint]
     interface_name: effort
+    command_timeout: 0.5       # s of simulated time without a command before the torque is zero
 
 wheel_pid_controller:
   ros__parameters:
     joints: [FLD_joint, FRD_joint, BLD_joint, BRD_joint]
     interface_name: effort
+    command_timeout: 0.5       # s of simulated time without a command before the torque is zero

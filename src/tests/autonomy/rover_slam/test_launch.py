@@ -49,7 +49,8 @@ class TestGraph(unittest.TestCase):
         rclpy.init(context=context)
         watcher = rclpy.create_node("contract_watcher", context=context)
         try:
-            contract = load_contract(os.path.join(SHARE, "contract.yaml"))
+            options = ("dense_map: true", "odom_source: visual or lidar")
+            contract = load_contract(os.path.join(SHARE, "contract.yaml"), on=options)
             self.assertEqual(contract_problems(watcher, contract, timeout=30), [])
             self.assertTrue(os.path.exists(database), "the mapper did not open its database")
         finally:

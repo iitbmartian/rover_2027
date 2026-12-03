@@ -12,7 +12,8 @@ using System;
 ///
 /// Keep it identical to the Python: Tools/Parity runs both on the same inputs, including
 /// inputs that are not finite, and fails on any difference (run it after changing either
-/// side). An input that is not finite never leaves an effort standing: zero, like pid.py.
+/// side). An input that is not finite, or so large that the loop overflows, never leaves an effort or
+/// a state standing: zero and a reset, like pid.py.
 /// No UnityEngine dependency on purpose, so that test can run it outside Unity.
 /// </summary>
 namespace Mobility
@@ -128,6 +129,11 @@ namespace Mobility
                 double step = g.slew_rate * dt;
                 u = MathUtil.Clamp(u, output - step, output + step);
             }
+            if (!double.IsFinite(e) || !double.IsFinite(dState) || !double.IsFinite(integral) || !double.IsFinite(u))
+            {
+                Reset();                      // finite but absurd inputs overflow: no effort, and no state kept
+                return 0.0;
+            }
             output = u;
             return u;
         }
@@ -178,8 +184,10 @@ namespace Mobility
             {
                 uSteer[i] = steer[i].Update(spSteer[i], posSteer[i], dt, steerRate[i], spSteerRate[i]);
                 double target = spDrive[i];
+                // as controller.py: without a steering measurement no drive state is kept either
+                if (!double.IsFinite(posSteer[i])) drive[i].Reset();
                 double err = MathUtil.WrapAngle(spSteer[i] - posSteer[i]);
-                if (!double.IsFinite(err)) { uDrive[i] = 0.0; continue; }   // as controller.py: no reset, no new target
+                if (!double.IsFinite(err)) { uDrive[i] = 0.0; continue; }   // no new target
                 if (cosScaling) target *= Math.Max(0.0, Math.Cos(err));   // don't push while turning
                 driveTarget[i] = target;
                 if (steerRelease > 0.0 && Math.Abs(target) < 1e-6 && Math.Abs(err) > steerRelease)

@@ -97,6 +97,15 @@ def is_active(probe):
     return ask(probe, Trigger, name, Trigger.Request(), timeout=60.0).success
 
 
+def test_a_namespace_is_refused(ros):
+    """The nodes are not moved into it, so they would start without their settings."""
+    command = ["ros2", "launch", "rover_nav2", "navigation.launch.py", "sim:=true", "namespace:=x"]
+    with NodeProcess(command) as launch:
+        code = launch.wait_exit(30.0)
+        assert code not in (None, 0), launch.output()[-5000:]
+        assert "namespace:=x is not supported" in launch.output()
+
+
 @pytest.fixture(scope="module", params=["nav2_params_sim.yaml", "nav2_params.yaml"])
 def stack(request, ros):
     """navigation.launch.py, active, on the clock its file asks for."""
@@ -133,7 +142,7 @@ def test_the_graph_matches_the_contract(stack):
     if not sim_file(path):
         pytest.skip("the contract describes the sim file")
     nodes = {name for name, _ in probe.get_node_names_and_namespaces()} - {probe.get_name()}
-    contract = load_contract(SHARE / "contract.yaml")
+    contract = load_contract(SHARE / "contract.yaml", on=("sim: true",))
     problems = contract_problems(probe, contract, nodes, timeout=2.0)
     # Topics internal to Nav2 are left out of the contract on purpose.
     assert [p for p in problems if not p.endswith("not in the contract")] == []

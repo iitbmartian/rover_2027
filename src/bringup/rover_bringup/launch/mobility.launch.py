@@ -30,6 +30,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 
 # every adapter is in rover_actuation, next to its settings file
 ADAPTERS = "rover_actuation"
+ESTOP_RESPAWN_DELAY = 1.0  # s
 # domain -> (adapter executable, adapter node, settings file, simulated time)
 DOMAINS = {
     "mock": ("mock_adapter", "mock_adapter", "mock.yaml", False),
@@ -165,7 +166,7 @@ def setup(context):
     params.append({"use_sim_time": sim_time})
     remaps = remappings(value("names"))
 
-    def node(package, executable, name, extra=None):
+    def node(package, executable, name, extra=None, **options):
         return Node(
             package=package,
             executable=executable,
@@ -173,6 +174,7 @@ def setup(context):
             output="screen",
             parameters=params + ([extra] if extra else []),
             remappings=remaps,
+            **options,
         )
 
     # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
@@ -199,8 +201,18 @@ def setup(context):
     actions += estimation(on("estimation"), domain, sim_time, remaps)
     actions.append(node(ADAPTERS, executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
-    # the hold-off is a person's timing
-    actions.append(node("rover_mobility", "estop", "estop", {"use_sim_time": False}))
+    # the hold-off is a person's timing. Started again if it dies, so that a stop can be asked for
+    # again. The rover is not touched meanwhile, and the new one starts released (no lock).
+    actions.append(
+        node(
+            "rover_mobility",
+            "estop",
+            "estop",
+            {"use_sim_time": False},
+            respawn=True,
+            respawn_delay=ESTOP_RESPAWN_DELAY,
+        )
+    )
     if domain == "real" and on("fake_wheels"):
         actions.append(node("rover_actuation", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":

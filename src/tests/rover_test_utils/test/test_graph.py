@@ -1,7 +1,7 @@
 import pytest
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rover_test_utils import Probe, contract_problems
+from rover_test_utils import Probe, contract_problems, load_contract
 from rover_test_utils.graph import parse_qos
 from std_msgs.msg import Float64, String
 
@@ -111,3 +111,10 @@ def test_an_entry_that_needs_an_option_is_left_out(ros, watcher):
     }
     with ros.running(Demo()):
         assert contract_problems(watcher, optional, ["demo"], timeout=2) == []
+
+
+def test_an_option_that_is_on_makes_its_entries_count(tmp_path):
+    path = tmp_path / "contract.yaml"
+    path.write_text('publishes:\n  - {topic: a, type: t, only: "x: true"}\n')
+    assert load_contract(path)["publishes"][0]["only"] == "x: true"
+    assert "only" not in load_contract(path, on=("x: true",))["publishes"][0]

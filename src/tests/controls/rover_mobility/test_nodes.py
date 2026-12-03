@@ -2,16 +2,21 @@
 
 import json
 import math
+import time
 
 import pytest
 from geometry_msgs.msg import Twist
 from rclpy.duration import Duration
 from rclpy.parameter import Parameter
+from rclpy.time import Time
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
+from rover_msgs.msg import WheelModuleState
+from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.topics import JOINTS, STEER_JOINTS, make_joint_state
+from rover_ros_utils.wheels import WHEELS
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool, String
 
@@ -67,8 +72,22 @@ def test_after_an_estop_release_the_rover_waits_for_a_new_command(swerve):
     assert drive(swerve, 0.5) == 0.0
     swerve.on_estop(False)
     assert drive(swerve, 0.5) == 0.0  # the old command is still being sent
+    settled(swerve)
     drive(swerve, 0.0, 1)  # the sender lets go
     assert drive(swerve, 0.5) > 0.0
+
+
+def test_a_zero_of_the_stop_still_on_its_way_does_not_end_the_wait(swerve):
+    drive(swerve, 0.5)
+    swerve.on_estop(True)
+    swerve.on_estop(False)
+    drive(swerve, 0.0, 1)  # sent by a teleop that had not heard the release yet
+    assert drive(swerve, 0.5) == 0.0  # its stick is still held
+
+
+def settled(node):
+    """The release is older than release_settle."""
+    node.released -= Duration(seconds=node.release_settle + 0.1)
 
 
 def test_a_new_stream_after_a_gap_also_counts_as_a_new_command(swerve):
@@ -123,9 +142,6 @@ def test_the_controller_runs_with_fresh_input(controller):
 
 
 def test_nan_feedback_stops_the_controller(controller):
-    from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
-    from rover_ros_utils.wheels import WHEELS
-
     feed(controller)
     last_effort(controller)
     controller.fb_time = {}
@@ -320,3 +336,31 @@ def test_a_zero_timeout_is_refused_by_name(ros, make, name):
 def test_a_zero_command_timeout_still_means_off(ros):
     node = SwerveKinematicsNode(parameter_overrides=[Parameter("command_timeout", value=0.0)])
     node.destroy_node()
+
+
+def absurd_feedback(value):
+    flags = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID
+    modules = [
+        {"wheel": w, "flags": flags, "steer_position": 0.0, "drive_velocity": value} for w in WHEELS
+    ]
+    return make_wheel_feedback(Time().to_msg(), 1, 1, modules)
+
+
+@pytest.mark.parametrize("bad", [1e308, -3.4e38, 1e30])
+def test_absurd_wheel_feedback_does_not_move_the_odometry_pose(ros, bad):
+    node = WheelOdometryNode()
+    node.pub = Sink()
+    try:
+        for value in (0.0, bad, bad, 0.0, 0.0):
+            pos, vel, present = wheel_feedback_to_dicts(absurd_feedback(value))
+            node.on_feedback(pos, vel, present, Time().to_msg())
+            time.sleep(0.01)
+        assert (node.x, node.y, node.yaw) == (0.0, 0.0, 0.0)
+    finally:
+        node.destroy_node()
+
+
+def test_absurd_setpoints_are_not_taken(controller):
+    msg = make_joint_state(Time().to_msg(), JOINTS, position=[1e308] * 8, velocity=[-1e308] * 8)
+    controller.on_setpoints(msg)
+    assert controller.setpoints == {} and controller.sp_rates == {}

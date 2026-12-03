@@ -40,6 +40,43 @@ def test_the_clock_publisher_advances_simulated_time(ros):
     assert stamps[-1] > stamps[0]
 
 
+# a launch that exits and leaves a child behind, as `ros2 launch` can leave a Gazebo server
+LAUNCHER = (
+    "import subprocess, sys, time\n"
+    f"child = subprocess.Popen([sys.executable, '-c', {STUBBORN!r}], stdout=subprocess.PIPE)\n"
+    "child.stdout.readline()\n"
+    "print(child.pid, flush=True)\n"
+    "{end}\n"
+)
+
+
+def running(pid):
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:
+        return False
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("end", ["sys.exit(0)", "time.sleep(60)"])
+def test_stopping_a_process_leaves_none_of_its_children(end):
+    with NodeProcess([sys.executable, "-c", LAUNCHER.replace("{end}", end)]) as proc:
+        child = int(wait_for(lambda: proc.output().split(), 10, "the child")[0])
+        if end == "sys.exit(0)":
+            proc.wait_exit()
+        proc.stop(signal.SIGINT)
+        assert not running(child)
+
+
+@pytest.mark.unit
+def test_leaving_the_with_block_kills_what_outlived_the_process():
+    with NodeProcess([sys.executable, "-c", LAUNCHER.replace("{end}", "sys.exit(0)")]) as proc:
+        child = int(wait_for(lambda: proc.output().split(), 10, "the child")[0])
+        proc.wait_exit()
+    assert not running(child)
+
+
 @pytest.mark.unit
 def test_node_process_stops_on_sigint():
     proc = NodeProcess([sys.executable, "-c", SLEEPER])

@@ -117,6 +117,29 @@ def test_entering_explicit_sweeps_to_straight():
     assert angles == pytest.approx([0.0] * 4, abs=1e-3)
 
 
+def test_entering_explicit_takes_over_the_angle_and_sweeps_at_the_explicit_rate():
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, (0.0, 0.5, 0.0), 2.0)
+    start = solver.wheel_angle[0]
+    solver.set_mode("explicit")
+    assert solver.aim == start
+    rate = SwerveLimits().explicit_max_steer_rate
+    angles, _ = settle(solver, (0.0, 0.0, 0.0), 0.5)
+    assert angles == pytest.approx([start - rate * 0.5] * 4, abs=2 * rate * DT)
+
+
+def test_steering_during_the_entry_sweep_continues_from_where_the_wheels_are():
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, (0.0, 0.5, 0.0), 2.0)
+    solver.set_mode("explicit")
+    settle(solver, (0.0, 0.0, 0.0), 0.5)
+    taken = solver.aim
+    assert taken == pytest.approx(math.pi / 2 - 0.5, abs=0.05)  # still far from straight
+    angles, _ = settle(solver, (0.0, 0.0, 0.2), 0.5)
+    assert solver.aim == pytest.approx(taken + 0.2 * 0.5, abs=0.01)
+    assert angles == pytest.approx([solver.aim] * 4, abs=1e-6)
+
+
 def test_seeding_clamps_to_the_steer_limit():
     solver = SwerveSolver(GEO)
     solver.seed([3.0, -3.0, 0.2, 0.0])

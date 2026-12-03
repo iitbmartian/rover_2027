@@ -1,8 +1,9 @@
 # rover_ros_utils
 
 Helpers shared by the rover's nodes: running a node, QoS profiles, topic names, wheel feedback, e-stop, input age and
-parameters, so every target behaves the same. An input that is not finite never becomes a command, and a time in
-the future is not fresh.
+parameters, so every target behaves the same. An input that is not finite never becomes a command, wheel feedback
+and setpoints beyond `rover_config.plausible_limits()` are left out the same way, and a time in the future is not
+fresh.
 
 | Module | Use |
 |---|---|

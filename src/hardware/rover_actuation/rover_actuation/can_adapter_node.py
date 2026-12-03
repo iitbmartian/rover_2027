@@ -244,7 +244,7 @@ class CanAdapterNode(AdapterNode):
             (
                 None if mag is None else counts_to_rad(mag, self.mag_cpr, self.mag_off[wheel]),
                 None if quad is None else counts_to_rad(quad, self.quad_cpr, self.quad_off[wheel]),
-                None if imu is None else float(imu) * self.imu_scale,
+                self._steer_rate(wheel, imu),
             ),
         )
         parts = [p for p, has in (("motor", msg.has_motor), ("sensor", msg.has_sensor)) if has]
@@ -271,6 +271,18 @@ class CanAdapterNode(AdapterNode):
             self.new_parts.clear()
             self.last_set = self.get_clock().now()
             self._publish_state(self.last_set.nanoseconds * 1e-9)
+
+    def _steer_rate(self, wheel, raw):
+        """The rate sensor in rad/s, or None when there is none or the value is implausible."""
+        if raw is None:
+            return None
+        rate = float(raw) * self.imu_scale
+        if abs(rate) <= self.max_speed:
+            return rate
+        self.get_logger().warn(
+            f"{wheel}: implausible steering rate {rate:g} rad/s dropped", throttle_duration_sec=5.0
+        )
+        return None
 
     def _started(self, wheel, values):
         """The startup guard: false until the wheel sent something that is not all zero."""
@@ -367,12 +379,12 @@ class CanAdapterNode(AdapterNode):
         counter = self.vel_est[wheel]
         per_count = 2.0 * math.pi / self.ticks_per_rev
         rate = counter.rate(t)
-        if rate is None:
-            self.vel.pop(
-                drive.joint, None
-            )  # no valid speed now: do not publish an old one as fresh
+        speed = None if rate is None else drive.rate(rate * per_count)
+        if speed is None or not abs(speed) <= self.max_speed:
+            # no valid speed now: do not publish an old or an implausible one as fresh
+            self.vel.pop(drive.joint, None)
         else:
-            self.vel[drive.joint] = drive.rate(rate * per_count)
+            self.vel[drive.joint] = speed
         if counter.unwrapped is not None:
             self.drive_pos[drive.joint] = drive.rate(counter.unwrapped * per_count)
 

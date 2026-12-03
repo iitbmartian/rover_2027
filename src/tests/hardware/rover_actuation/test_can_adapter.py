@@ -363,3 +363,29 @@ def test_the_program_exits_cleanly(sig):
         wait_for(lambda: "drive_command" in node.output(), READY_WITHIN, "the node to be ready")
         code = node.stop(sig)
     assert_clean_exit(code, node.output())
+
+
+@pytest.mark.parametrize("raw", [2**31 - 1, -(2**31), 65536])
+def test_an_out_of_range_steering_rate_does_not_reach_the_feedback(ros, raw):
+    node = sinks()
+    try:
+        for i in range(10):
+            feed(node, mag=64, quad=64, imu=raw, drive=1000 + i)
+        for msg in node.feedback_pub.msgs:
+            for m in msg.modules:
+                assert math.isnan(m.steer_velocity) or abs(m.steer_velocity) < 1.0
+        assert node.feedback_pub.msgs
+    finally:
+        node.destroy_node()
+
+
+def test_a_counter_jump_too_fast_for_any_wheel_gives_no_speed(ros):
+    node = sinks()
+    try:
+        now = node.get_clock().now().nanoseconds
+        for age, count in ((0.002, 1000), (0.001, 30000)):
+            node.on_encoder("fl", encoder(node, "m", drive=count, age=age, now=now))
+        node._publish_state(now * 1e-9)
+        assert "fl_drive" not in node.vel
+    finally:
+        node.destroy_node()

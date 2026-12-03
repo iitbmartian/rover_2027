@@ -26,7 +26,7 @@ ros2 launch rover_bringup pipeline.launch.py              # simulator, estimatio
 | `use_sim_time` | `sim` | use `/clock`. Pass `true` or `false` if `sim` is `1` |
 | `params_file` | by `sim` | another parameter file |
 | `autostart` | `true` | activate the nodes at start |
-| `namespace` | empty | does not work: it nests the parameters but does not move the nodes |
+| `namespace` | empty | not supported: anything but empty is refused |
 
 Nav2 activates once `map` to `odom` to base frame is on TF. It needs `map` from SLAM. Goals must lie inside the
 map built so far. `depth_cloud.yaml` is for `rtabmap_util/point_cloud_xyz`, which

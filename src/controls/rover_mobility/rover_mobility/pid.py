@@ -112,5 +112,12 @@ class PID:
         if g.slew_rate > 0.0:
             step = g.slew_rate * dt
             u = clamp(u, self.output - step, self.output + step)
+        return self._keep(u)
+
+    def _keep(self, u):
+        """u as the new output, unless finite but absurd inputs overflowed: then reset."""
+        if not all(math.isfinite(v) for v in (self.error, self.d_state, self.integral, u)):
+            self.reset()  # no effort, and no state kept
+            return 0.0
         self.output = u
         return u

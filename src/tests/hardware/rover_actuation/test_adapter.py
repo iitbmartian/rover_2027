@@ -129,3 +129,19 @@ def test_an_effort_names_only_the_joints_it_refreshes(ros):
         assert node.current_effort() == want  # the others kept their own age and lapsed
     finally:
         node.destroy_node()
+
+
+@pytest.mark.parametrize("bad", [1e308, -1e308, 1e30])
+def test_an_absurd_source_value_is_not_passed_on(ros, bad):
+    node = make()
+    try:
+        msg = JointState(name=["fl_steer"], position=[bad], velocity=[bad])
+        node.ingest("joint_states", msg)
+        node.ingest("joint_states", JointState(name=["fl_drive"], position=[bad], velocity=[bad]))
+        assert (node.pos, node.vel, node.drive_pos) == ({}, {}, {})
+        node.publish_feedback()
+        assert not node.feedback_pub.msgs
+        node.ingest("joint_states", JointState(name=["fl_drive"], position=[7e5], velocity=[16.0]))
+        assert (node.vel, node.drive_pos) == ({"fl_drive": 16.0}, {"fl_drive": 7e5})
+    finally:
+        node.destroy_node()
