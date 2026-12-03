@@ -8,5 +8,5 @@ int32 steer_quad        # counts
 int32 drive_quad        # counts, free running
 int32 steer_current     # raw
 int32 drive_current     # raw
-int32 steer_mag         # counts, absolute angle
+int32 steer_mag         # counts, absolute angle, 12 bit
 int32 steer_rate        # raw, steering rate sensor

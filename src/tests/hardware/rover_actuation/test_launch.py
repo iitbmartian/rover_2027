@@ -34,7 +34,13 @@ from can_boards import CHANNEL, NO_CHANNEL, have_bus  # noqa: E402
 isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuation"))
-DECODERS = {"wheel": "wheels.yaml", "wrist": "arm.yaml", "base": "arm.yaml", "odrive": "arm.yaml"}
+DECODERS = {
+    "wheel": "wheels.yaml",
+    "wrist": "arm.yaml",
+    "base": "arm.yaml",
+    "gripper": "arm.yaml",
+    "odrive": "arm.yaml",
+}
 
 
 # the layer marker has to be here: a module level pytestmark is not seen on a launch test

@@ -68,7 +68,8 @@ public:
       }
     }
     commands_ = create_subscription<ArmCommand>(
-      "arm_position_commands", depth_param(*this, "command_depth", 10),
+      declare_parameter<std::string>("command_topic", "arm_position_commands"),
+      depth_param(*this, "command_depth", 10),
       [this](ArmCommand::ConstSharedPtr msg) {on_command(*msg);});
     timer_ = create_wall_timer(std::chrono::duration<double>(retry), [this]() {tick();});
   }

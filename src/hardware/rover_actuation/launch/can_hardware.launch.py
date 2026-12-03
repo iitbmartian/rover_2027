@@ -26,6 +26,7 @@ NODES = (
     ("rover_actuation", "rover_actuation::WheelNode", "wheel_node", "wheel", "wheel_params"),
     ("rover_actuation", "rover_actuation::WristNode", "wrist_node", "wrist", "arm_params"),
     ("rover_actuation", "rover_actuation::BaseNode", "base_node", "base", "arm_params"),
+    ("rover_actuation", "rover_actuation::GripperNode", "gripper_node", "gripper", "arm_params"),
     ("rover_actuation", "rover_actuation::OdriveNode", "odrive_node", "odrive", "arm_params"),
     ("rover_can", "rover_can::CanBusNode", "can_bus", "can_bus", "can_params"),
 )
@@ -142,7 +143,11 @@ def generate_launch_description():
         ("manager", "true", "start can_manager, the health of the boards"),
         ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
         ("wheel_params", config("rover_actuation", "wheels.yaml"), "wheel boards"),
-        ("arm_params", config("rover_actuation", "arm.yaml"), "wrist, base and ODrive boards"),
+        (
+            "arm_params",
+            config("rover_actuation", "arm.yaml"),
+            "the arm: wrist, base, gripper, ODrives",
+        ),
         (
             "manager_params",
             config("rover_can", "can_manager.yaml"),

@@ -1,4 +1,4 @@
-// Parameters and messages shared by the wrist, base and ODrive nodes.
+// Parameters and messages shared by the wrist, base, gripper and ODrive nodes.
 #pragma once
 
 #include <algorithm>
@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rover_actuation/arm_logic.hpp"
@@ -18,11 +19,17 @@ namespace rover_actuation
 inline int64_t int_param(
   rclcpp::Node & node, const std::string & name, int64_t fallback, int64_t low, int64_t high)
 {
-  const int64_t value = node.declare_parameter<int64_t>(name, fallback);
-  if (value < low || value > high) {
+  return integer_param(node, name, fallback, low, high);
+}
+
+// A period or timeout in s: above zero, or with off also zero.
+inline double seconds_param(
+  rclcpp::Node & node, const std::string & name, double fallback, bool off = false)
+{
+  const double value = node.declare_parameter<double>(name, fallback);
+  if (!(value >= 0.0 && value <= 1e6) || (!off && value == 0.0)) {
     throw std::invalid_argument(
-            "parameter " + name + " must be " + std::to_string(low) + " to " +
-        std::to_string(high));
+            "parameter " + name + (off ? " must be 0 (off) or above" : " must be above zero"));
   }
   return value;
 }
@@ -77,6 +84,33 @@ inline Field command_field(
     throw std::invalid_argument("parameter " + name + ".offset puts the field outside the frame");
   }
   return field;
+}
+
+// <name>.direction, <name>.pwm and <name>.positive_direction of one motor of a command frame.
+inline MotorFields motor_param(
+  rclcpp::Node & node, const std::string & name, const FrameSpec & frame, int direction, int pwm,
+  int positive_direction)
+{
+  MotorFields motor;
+  motor.direction = command_field(node, name + ".direction", frame, direction, "uint8");
+  motor.pwm = command_field(node, name + ".pwm", frame, pwm, "uint8");
+  motor.positive_direction = static_cast<int>(
+    int_param(node, name + ".positive_direction", positive_direction, 0, 1));
+  return motor;
+}
+
+// <name>.pwm_max, the PWM of a command of 1: it has to fit every motor's pwm field.
+inline int pwm_max_param(
+  rclcpp::Node & node, const std::string & name, const std::vector<MotorFields> & motors)
+{
+  const auto value = static_cast<int>(int_param(node, name + ".pwm_max", 255, 1, 1 << 30));
+  for (const auto & motor : motors) {
+    Data data{};
+    if (!put_motor(data, motor, value, 1.0)) {
+      throw std::invalid_argument("parameter " + name + ".pwm_max does not fit the pwm field");
+    }
+  }
+  return value;
 }
 
 // Reliable, with the history length from the parameter <name>.

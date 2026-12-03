@@ -7,8 +7,9 @@ code. **Nothing here has been run on the hardware.**
 | Node | Boards | In | Out |
 |---|---|---|---|
 | `wheel` | the four wheel boards | `drive_command`, `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
-| `wrist` | wrist | `wrist_commands`, `can/wrist/rx` | `wrist_encoders` |
-| `base` | linear base | `base_commands`, `can/base/rx` | `base_position` |
+| `wrist` | wrist | `wrist_commands` (-1 to 1), `can/wrist/rx` | `wrist_readings`, `diagnostics` |
+| `base` | link base | `base_commands` (-1 to 1), `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
+| `gripper` | gripper | `gripper_commands` (-1 to 1), `can/gripper/rx` | `gripper_readings`, `diagnostics` |
 | `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/{shoulder,elbow}/rx` | |
 
 Types and QoS are in `contract.yaml`.
@@ -33,33 +34,45 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
 | `can_params` | `rover_can/config/can_bus.yaml` | driver |
 | `wheel_params` | `config/wheels.yaml` | wheel boards |
-| `arm_params` | `config/arm.yaml` | wrist, base, ODrives |
+| `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
 | `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
 
 A restarted driver sends zero to the motors and waits for a new command.
 
 ## Wheel boards
 
+- The steering sensors report their health only when asked: every `sensor_check_request.period` (0: never)
+  each board gets a sensor check, and its reply becomes `sensor_check_<w>` and shows in `diagnostics`.
 - Every motor, sensor and limit frame is published when it arrives, stamped (`encoder_data`) with the time
   the kernel got it. Nothing is repeated, so a silent board gives silent topics. `has_motor` and
   `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
-- `sensor_check_<w>` is `[mag_ok, imu_ok]`, `ls_<w>` is `[limit switch, reserved]`, each 0 or 1.
+- `sensor_check_<w>` is `[mag_ok, imu_ok]`, once per reply, `ls_<w>` is `[left, right]` limit switch, each 0 or 1.
 - `drive_command` becomes `drive_pwm` and `steer_pwm` for each board, in the order FR, FL, BR, BL. A command
   whose arrays are not four long, or with a pwm outside 0..255 (`pwm_max` is set once, in rover_actuation `config/real_drive.yaml`), sends nothing; the driver then stops
   the motors after its `command_timeout`.
 - Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
   `diagnostics` has one status `wheel: <w>` per board: ERROR when silent or replying wrongly (commands sent to it are counted in `refused`), WARN when sending short
   frames or when commands are refused.
-- Every decoder node (wheel, wrist, base, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
+- Every decoder node (wheel, wrist, base, gripper, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
   (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
   reads that were used), `ignored` (those dropped as short or unreadable), `refused` (commands not sent because
   a value was not finite or out of range; for the odrive and wheel the node's count, shown on each board). Frames
   of a type it does not read are not counted.
 
+## Wrist, link base and gripper
+
+- A command of -1 to 1 becomes direction and PWM: `|command| * command.pwm_max`, and `positive_direction` as the
+  direction byte of a positive command. A command outside -1..1 or not finite sends nothing and counts as `refused`.
+- Each board gets two random numbers every `heartbeat.period` and replies with their sum, cut to the width of
+  `heartbeat_reply.sum`. `diagnostics`: ERROR when silent or wrong.
+- The gripper is sent its start message every `start.period` until it streams. When `gripper_commands` stop, its
+  motor is stopped and the servo held (`hold`).
+- Frames are listed in [`docs/INTERFACE.md`](docs/INTERFACE.md), with what the firmware still has to change.
+
 ## Changing a frame layout
 
-Edit `config/wheels.yaml` or `config/arm.yaml` and restart. Each field has `offset` (first byte), `type` and
-`scale` (value = raw * scale), each message `type` and, for wheels and for sent frames, `length`. Node ids,
+Edit `config/wheels.yaml` or `config/arm.yaml` and restart. Each field has `offset` (first byte), `type`,
+`scale` (value = raw * scale) and optionally `mask` (bits of the raw bytes), each message `type` and `length`. Node ids,
 and types and lengths of **sent** frames, are also checked by the driver: change
 `rover_can/config/can_bus.yaml` too. A bad value stops the node with the parameter's name.
 
@@ -77,9 +90,9 @@ Tests that need a bus use `vcan0` and are skipped without it.
 
 ## Not tested on hardware
 
-- every frame layout, scale and id against the board firmware, full PWM (255 or 127) and the meaning of
-  `direction`
-- whether the boards stop on their own when frames stop, and whether the wheel firmware answers the heartbeat
+- every frame layout, scale and id: they were taken from reading the board firmware, and the tests use fake
+  boards written from it (`firmware_boards.py`)
+- the meaning of every `direction`, the servo range, and whether the boards stop on their own
 - the ODrive start sequence, gear ratios, zero offsets and directions
 - zero loss on the real adapter: on `vcan0` nothing can be lost inside the CAN chip
 

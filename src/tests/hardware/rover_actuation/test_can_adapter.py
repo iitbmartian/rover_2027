@@ -25,7 +25,7 @@ from rover_test_utils import (
     wait_for,
     yaml_parameters,
 )
-from std_msgs.msg import Bool
+from std_msgs.msg import Bool, Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
@@ -51,7 +51,7 @@ class Sink:
         self.msgs.append(msg)
 
 
-def encoder(node, parts="ms", mag=64, quad=64, imu=0, drive=1000, age=0.0, now=None):
+def encoder(node, parts="ms", mag=1024, quad=64, imu=0, drive=1000, age=0.0, now=None):
     """One WheelEncoders with the parts m (motor), s (sensor), stamped age s before now (ns)."""
     msg = WheelEncoders(has_motor="m" in parts, has_sensor="s" in parts)
     if msg.has_motor:
@@ -99,7 +99,7 @@ def test_the_parts_arrive_separately_and_the_absolute_angle_starts_the_filter(ro
         module = node.feedback_pub.msgs[-1].modules[0]
         assert module.flags & WheelModuleState.DRIVE_VALID
         assert not module.flags & WheelModuleState.STEER_VALID
-        feed(node, "s", ["fl"], mag=64, age=0.01)
+        feed(node, "s", ["fl"], mag=1024, age=0.01)
         feed(node, "m", ["fl"], quad=64)
         node.step()
         module = node.feedback_pub.msgs[-1].modules[0]
@@ -156,14 +156,14 @@ def test_a_stale_wheel_speed_is_not_published_as_fresh(ros):
 def test_every_sample_reaches_the_steering_filter_at_its_own_time(ros):
     node, expected = sinks(), SteerEstimator()
     try:
-        counts = [(64, 0.03), (68, 0.02), (72, 0.01)]
+        counts = [(1024, 0.03), (1088, 0.02), (1152, 0.01)]
         now = node.get_clock().now().nanoseconds
         for mag, age in counts:
             feed(node, "s", ["fl"], mag=mag, imu=3, age=age, now=now)
         for i, (mag, _) in enumerate(counts):
             if i:
                 expected.predict(0.01)
-            z = (counts_to_rad(mag, 256), None, 3 * node.imu_scale)
+            z = (counts_to_rad(mag, node.mag_cpr), None, 3 * node.imu_scale)
             expected.update(z)
         assert node.est["fl"].theta == pytest.approx(expected.theta, abs=1e-3)
     finally:
@@ -365,12 +365,12 @@ def test_the_program_exits_cleanly(sig):
     assert_clean_exit(code, node.output())
 
 
-@pytest.mark.parametrize("raw", [2**31 - 1, -(2**31), 65536])
+@pytest.mark.parametrize("raw", [2**31 - 1, -(2**31), 200_000])  # above 200 rad/s
 def test_an_out_of_range_steering_rate_does_not_reach_the_feedback(ros, raw):
     node = sinks()
     try:
         for i in range(10):
-            feed(node, mag=64, quad=64, imu=raw, drive=1000 + i)
+            feed(node, mag=1024, quad=64, imu=raw, drive=1000 + i)
         for msg in node.feedback_pub.msgs:
             for m in msg.modules:
                 assert math.isnan(m.steer_velocity) or abs(m.steer_velocity) < 1.0
@@ -387,5 +387,15 @@ def test_a_counter_jump_too_fast_for_any_wheel_gives_no_speed(ros):
             node.on_encoder("fl", encoder(node, "m", drive=count, age=age, now=now))
         node._publish_state(now * 1e-9)
         assert "fl_drive" not in node.vel
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("switches,hit", [([0, 0], 0), ([1, 0], 1), ([0, 1], 1)])
+def test_either_limit_switch_of_a_wheel_counts(ros, switches, hit):
+    node = adapter()
+    try:
+        node.on_limit("fl", Int8MultiArray(data=switches))
+        assert node.limit["fl"] == hit
     finally:
         node.destroy_node()

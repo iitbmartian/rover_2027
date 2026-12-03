@@ -35,16 +35,19 @@ can_bus:
 
     # boards on the bus, each with can/<name>/rx and can/<name>/tx
     # (a board may add tx_depth: its own history of its tx topic)
-    devices: [fr, fl, br, bl, wrist, shoulder, elbow, base]
+    devices: [fr, fl, br, bl, wrist, shoulder, elbow, base, gripper]
     device:
       fr: {node_id: 1, class: wheel}
       fl: {node_id: 2, class: wheel}
       br: {node_id: 3, class: wheel}
       bl: {node_id: 4, class: wheel}
-      wrist: {node_id: 5, class: wrist}
+      wrist: {node_id: 9, class: wrist}
       shoulder: {node_id: 6, class: odrive}
       elbow: {node_id: 7, class: odrive}
+      # the link base firmware today uses node 9, the same as the wrist: one of the two has to be
+      # changed on the board
       base: {node_id: 8, class: base}
+      gripper: {node_id: 10, class: gripper}
 
     # Boards running from the start, the others are stopped until can_bus/set_boards starts them: nothing
     # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a
@@ -55,16 +58,18 @@ can_bus:
     # stop (goes first). safe: bytes sent when the command stops arriving and on exit. at_start: false
     # sends them only after the command was used. A frame not listed here, or of another length, is refused.
     # cancels: sending this message stops the safe frames of those messages of the same board.
-    classes: [wheel, wrist, odrive, base]
+    classes: [wheel, wrist, odrive, base, gripper]
     class:
       wheel:
-        tx: [drive_pwm, steer_pwm, heartbeat]
+        tx: [drive_pwm, steer_pwm, heartbeat, sensor_check]
         drive_pwm: {type: 8, kind: command, length: 2, safe: [0, 0]}      # [direction, pwm]
         steer_pwm: {type: 7, kind: command, length: 2, safe: [0, 0]}
         heartbeat: {type: 2, kind: command, length: 2}
+        sensor_check: {type: 3, kind: command, length: 0}     # asks the board for its sensor health
       wrist:
-        tx: [velocity]
-        velocity: {type: 0, kind: command, length: 8, safe: [0, 0, 0, 0, 0, 0, 0, 0]}  # two float32
+        tx: [motors, heartbeat]
+        motors: {type: 18, kind: command, length: 4, safe: [0, 0, 0, 0]}   # [dir1, pwr1, dir2, pwr2]
+        heartbeat: {type: 0, kind: command, length: 2}
       odrive:
         tx: [estop, axis_state, controller_mode, input_pos, input_vel]
         estop: {type: 2, kind: stop, length: 0, cancels: [input_vel]}
@@ -74,5 +79,14 @@ can_bus:
         # zero velocity only after velocity was used: in position control it would act on the arm
         input_vel: {type: 13, kind: command, length: 8, safe: [0, 0, 0, 0, 0, 0, 0, 0], at_start: false}
       base:
-        tx: [velocity]
-        velocity: {type: 0, kind: command, length: 4, safe: [0, 0, 0, 0]}   # float32
+        tx: [motors, heartbeat]
+        motors: {type: 18, kind: command, length: 4, safe: [0, 0, 0, 0]}   # [dir1, pwr1, dir2, pwr2]
+        heartbeat: {type: 0, kind: command, length: 2}
+      gripper:
+        tx: [motors, heartbeat, start, sensor_check]
+        # [motor PWM, servo, motor direction]. Zero PWM; a servo byte has to be sent, 128 is its middle
+        # and the board's value at power on. The board has no command timeout of its own.
+        motors: {type: 18, kind: command, length: 3, safe: [0, 128, 0]}
+        heartbeat: {type: 0, kind: command, length: 2}
+        start: {type: 20, kind: command, length: 0}           # the board streams only after it
+        sensor_check: {type: 31, kind: command, length: 0}

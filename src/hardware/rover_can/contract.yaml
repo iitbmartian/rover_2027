@@ -9,6 +9,7 @@ subscribes:
   - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/base/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager, note: "can_manager: what the driver (<driver_node>: ...) and the decoders (hardware_id a board) report"}
 publishes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
@@ -19,6 +20,7 @@ publishes:
   - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame}
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame}
   - {topic: can/base/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}
   - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", by: manager, note: "can_manager: health and traffic, at publish_rate and at every change of health"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager}
