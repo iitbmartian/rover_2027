@@ -180,15 +180,15 @@ def test_a_wrong_drive_command_sends_nothing(ros):
             command(steer=(-1, 0, 0, 0)),
             DriveCommand(),
         ]
-        for msg in bad:
-            probe.command.publish(msg)
-            settle(0.1)
 
-        def refused():
+        def refused(count):
             rows = probe.statuses("fr")
-            return rows and {v.key: v.value for v in rows[-1].values}["refused"] == "5"
+            return rows and {v.key: v.value for v in rows[-1].values}["refused"] == str(count)
 
-        wait_for(refused, 10.0, "five refused commands in diagnostics")
+        # one at a time: the node keeps only the newest drive_command, a busy machine drops the rest
+        for count, msg in enumerate(bad, 1):
+            probe.command.publish(msg)
+            wait_for(lambda n=count: refused(n), 10.0, f"{count} refused commands in diagnostics")
         assert probe.sent(DRIVE, STEER) == []
         assert node.alive(), node.output()
         probe.command.publish(command(drive=(255, 0, 0, 0)))

@@ -23,6 +23,12 @@ def test_shape_duty_deadband_lift_sign_and_cap():
     assert shape_duty(1.0, max_duty=0.8) == pytest.approx(0.8)
 
 
+@pytest.mark.parametrize("u", [1.5, -3.0])
+def test_an_effort_beyond_one_stays_within_the_largest_duty(u):
+    assert shape_duty(u, deadband=0.1, max_duty=0.6) == pytest.approx(math.copysign(0.6, u))
+    assert shape_duty(u, max_duty=0.6) == pytest.approx(math.copysign(0.6, u))
+
+
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
 def test_an_effort_that_is_not_finite_gives_no_duty(bad):
     assert shape_duty(bad, deadband=0.1) == 0.0
