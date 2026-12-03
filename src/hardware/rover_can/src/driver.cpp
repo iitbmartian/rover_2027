@@ -107,7 +107,7 @@ struct Driver::Impl
   std::atomic<uint64_t> ignored_stopped{0};
   // One per board: odd while it is stopped, and different after every change, so that a frame being
   // retried can tell. Written with feed_mutex held, read without a lock.
-  std::array<std::atomic<uint32_t>, kMaxId + 1> gates{};
+  alignas(64) std::array<std::atomic<uint32_t>, kMaxId + 1> gates{};  // away from the counters
   std::atomic<bool> rx_priority_refused{false};
   std::atomic<bool> rx_pin_refused{false};
   mutable std::mutex pinned_mutex;
