@@ -201,6 +201,124 @@ def container_of(launch):
     return [int(p) for p in out.stdout.split()]
 
 
+def check_status():
+    text = cli("status")
+    assert "bus vcan0" in text and all(f"\n{n} " in text for n in BOARDS), text
+    text = cli("status", "fr", "wrist")
+    assert "\nfr " in text and "\nwrist " in text and "\nelbow " not in text, text
+    assert "no such board" in cli("stop", "nothing", ok=False)
+
+
+def check_one_board(watch, boards, before):
+    probe = watch.probe
+    since = time.monotonic()
+    cli("stop", "fr")
+    watch.wait_states({"fr": BoardHealth.STOPPED})
+    check_stopped(watch, boards, ["fr"], since)
+    assert_unchanged(before, rates(watch, boards), ["fr"])
+    watch.healthy([n for n in BOARDS if n != "fr"], 1.0)
+    since = time.monotonic()
+    cli("start", "fr")
+    watch.healthy()
+    count = probe.count("encoder_data_FR")
+    wait_for(lambda: probe.count("encoder_data_FR") > count, 5.0, "fr published again")
+    since = time.monotonic()
+    cli("restart", "fr")
+    watch.healthy()
+    # safe on the way down; on the way up a command may be quicker than the safe frame
+    for ident, data in safe_ids("fr").items():
+        assert data in [d for _, d in boards.frames(ident, since)], hex(ident)
+
+
+def check_several_boards(watch, boards, before):
+    several = ["wrist", "base", "gripper", "elbow"]
+    since = time.monotonic()
+    cli("stop", *several)
+    watch.wait_states(dict.fromkeys(several, BoardHealth.STOPPED))
+    check_stopped(watch, boards, several, since)
+    assert_unchanged(before, rates(watch, boards), several)
+    cli("start", *several)
+    watch.healthy()
+    cli("restart", "wrist,base")
+    watch.healthy()
+    assert_unchanged(before, rates(watch, boards), [])
+
+
+def check_missing_heartbeat(watch, boards):
+    # a missing heartbeat while frames go on, and its return
+    quiet = {"fl": 2, "wrist": WRIST, "base": BASE, "gripper": GRIPPER}
+    boards.mute = set(quiet.values())
+    watch.wait_states(dict.fromkeys(quiet, BoardHealth.UNHEALTHY))
+    assert all("heartbeat" in watch.boards()[n].reason for n in quiet)
+    watch.healthy(["fr", "br", "bl", "shoulder", "elbow"], 1.0)
+    boards.mute = set()
+    watch.healthy()
+    boards.silent = {6}  # an ODrive that is off
+    watch.wait_states({"shoulder": BoardHealth.LOST, "elbow": BoardHealth.HEALTHY})
+    boards.silent = set()
+    watch.healthy()
+
+
+def check_whole_stack(watch, boards, before):
+    # the whole stack: safe frames, then a quiet bus while the manager goes on
+    since = time.monotonic()
+    cli("stop")
+    watch.wait_states(dict.fromkeys(BOARDS, BoardHealth.STOPPED))
+    time.sleep(0.5)
+    quiet_from = time.monotonic()
+    cli("status")
+    time.sleep(1.5)
+    assert [r for r in boards.rows if r[0] >= quiet_from] == [], "sent while stopped"
+    for ident, data in SAFE_AT_START.items():
+        assert boards.frames(ident, since)[-1][1] == data, hex(ident)
+    cli("start")
+    watch.healthy()
+    since = time.monotonic()
+    cli("restart")
+    watch.healthy()
+    for ident, data in SAFE_AT_START.items():
+        assert data in [d for _, d in boards.frames(ident, since)], hex(ident)
+    assert_unchanged(before, rates(watch, boards), [])
+
+
+def check_a_dead_driver(watch, boards, launch, log):
+    # the driver dies and is started again: the choice of boards is applied to the new one
+    chosen = ["fr", "wrist"]
+    cli("stop", *chosen)
+    watch.wait_states(dict.fromkeys(chosen, BoardHealth.STOPPED))
+    (old,) = container_of(launch)
+    os.kill(old, signal.SIGKILL)
+    wait_for(lambda: container_of(launch) not in ([], [old]), 20.0, "a new component container")
+    died = time.monotonic()
+    watch.healthy([n for n in BOARDS if n not in chosen], 40.0)
+    wait_for(
+        lambda: any("applied again" in r["detail"] for r in log_rows(log)),
+        20.0,
+        "the choice applied again",
+    )
+    watch.wait_states(dict.fromkeys(chosen, BoardHealth.STOPPED))
+    time.sleep(1.0)
+    quiet_from = time.monotonic()
+    time.sleep(1.0)
+    for name in chosen:
+        assert boards.sent_to(name, quiet_from) == [], name
+    assert boards.sent_to("fl", quiet_from)
+    print(f"choice applied again {quiet_from - 1.0 - died:.1f} s after the new container")
+    cli("start", *chosen)
+    watch.healthy()
+
+
+def check_log(folder):
+    rows = log_rows(folder)
+    assert {r["event"] for r in rows} == {"health", "command", "counts"}
+    states = {r["state"] for r in rows if r["event"] == "health" and r["board"] == "fl"}
+    assert {"healthy", "unhealthy", "stopped"} <= states, states
+    details = [r["detail"] for r in rows if r["event"] == "command"]
+    assert "stop fr" in details and "restart all" in details and "restart wrist,base" in details
+    counted = [r for r in rows if r["event"] == "counts" and r["board"] == "base"]
+    assert any(int(r["rx_frames"]) > 50 and int(r["tx_frames"]) > 5 for r in counted)
+
+
 @pytest.mark.limit(240)
 def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
     boards = rover_boards
@@ -212,114 +330,15 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
         before = rates(watch, boards)
         assert min(before[0].values()) >= 3 and min(before[1].values()) >= 10, before
 
-        text = cli("status")
-        assert "bus vcan0" in text and all(f"\n{n} " in text for n in BOARDS), text
-        text = cli("status", "fr", "wrist")
-        assert "\nfr " in text and "\nwrist " in text and "\nelbow " not in text, text
-        assert "no such board" in cli("stop", "nothing", ok=False)
-
-        # one board
-        since = time.monotonic()
-        cli("stop", "fr")
-        watch.wait_states({"fr": BoardHealth.STOPPED})
-        check_stopped(watch, boards, ["fr"], since)
-        assert_unchanged(before, rates(watch, boards), ["fr"])
-        watch.healthy([n for n in BOARDS if n != "fr"], 1.0)
-        since = time.monotonic()
-        cli("start", "fr")
-        watch.healthy()
-        count = probe.count("encoder_data_FR")
-        wait_for(lambda: probe.count("encoder_data_FR") > count, 5.0, "fr published again")
-        since = time.monotonic()
-        cli("restart", "fr")
-        watch.healthy()
-        # safe on the way down; on the way up a command may be quicker than the safe frame
-        for ident, data in safe_ids("fr").items():
-            assert data in [d for _, d in boards.frames(ident, since)], hex(ident)
-
-        # several boards
-        several = ["wrist", "base", "gripper", "elbow"]
-        since = time.monotonic()
-        cli("stop", *several)
-        watch.wait_states(dict.fromkeys(several, BoardHealth.STOPPED))
-        check_stopped(watch, boards, several, since)
-        assert_unchanged(before, rates(watch, boards), several)
-        cli("start", *several)
-        watch.healthy()
-        cli("restart", "wrist,base")
-        watch.healthy()
-        assert_unchanged(before, rates(watch, boards), [])
-
-        # a missing heartbeat while frames go on, and its return
-        quiet = {"fl": 2, "wrist": WRIST, "base": BASE, "gripper": GRIPPER}
-        boards.mute = set(quiet.values())
-        watch.wait_states(dict.fromkeys(quiet, BoardHealth.UNHEALTHY))
-        assert all("heartbeat" in watch.boards()[n].reason for n in quiet)
-        watch.healthy(["fr", "br", "bl", "shoulder", "elbow"], 1.0)
-        boards.mute = set()
-        watch.healthy()
-        boards.silent = {6}  # an ODrive that is off
-        watch.wait_states({"shoulder": BoardHealth.LOST, "elbow": BoardHealth.HEALTHY})
-        boards.silent = set()
-        watch.healthy()
-
-        # the whole stack: safe frames, then a quiet bus while the manager goes on
-        since = time.monotonic()
-        cli("stop")
-        watch.wait_states(dict.fromkeys(BOARDS, BoardHealth.STOPPED))
-        time.sleep(0.5)
-        quiet_from = time.monotonic()
-        cli("status")
-        time.sleep(1.5)
-        assert [r for r in boards.rows if r[0] >= quiet_from] == [], "sent while stopped"
-        for ident, data in SAFE_AT_START.items():
-            assert boards.frames(ident, since)[-1][1] == data, hex(ident)
-        cli("start")
-        watch.healthy()
-        since = time.monotonic()
-        cli("restart")
-        watch.healthy()
-        for ident, data in SAFE_AT_START.items():
-            assert data in [d for _, d in boards.frames(ident, since)], hex(ident)
-        assert_unchanged(before, rates(watch, boards), [])
-
-        # the driver dies and is started again: the choice of boards is applied to the new one
-        chosen = ["fr", "wrist"]
-        cli("stop", *chosen)
-        watch.wait_states(dict.fromkeys(chosen, BoardHealth.STOPPED))
-        (old,) = container_of(launch)
-        os.kill(old, signal.SIGKILL)
-        wait_for(lambda: container_of(launch) not in ([], [old]), 20.0, "a new component container")
-        died = time.monotonic()
-        watch.healthy([n for n in BOARDS if n not in chosen], 40.0)
-        wait_for(
-            lambda: any(
-                "applied again" in r["detail"] for r in log_rows(tmp_path / ".ros/can_log")
-            ),
-            20.0,
-            "the choice applied again",
-        )
-        watch.wait_states(dict.fromkeys(chosen, BoardHealth.STOPPED))
-        time.sleep(1.0)
-        quiet_from = time.monotonic()
-        time.sleep(1.0)
-        for name in chosen:
-            assert boards.sent_to(name, quiet_from) == [], name
-        assert boards.sent_to("fl", quiet_from)
-        print(f"choice applied again {quiet_from - 1.0 - died:.1f} s after the new container")
-        cli("start", *chosen)
-        watch.healthy()
+        check_status()
+        check_one_board(watch, boards, before)
+        check_several_boards(watch, boards, before)
+        check_missing_heartbeat(watch, boards)
+        check_whole_stack(watch, boards, before)
+        check_a_dead_driver(watch, boards, launch, tmp_path / ".ros" / "can_log")
         assert launch.alive(), launch.output()
         launch.stop(signal.SIGINT, 20.0)
-
-    rows = log_rows(tmp_path / ".ros" / "can_log")
-    assert {r["event"] for r in rows} == {"health", "command", "counts"}
-    states = {r["state"] for r in rows if r["event"] == "health" and r["board"] == "fl"}
-    assert {"healthy", "unhealthy", "stopped"} <= states, states
-    details = [r["detail"] for r in rows if r["event"] == "command"]
-    assert "stop fr" in details and "restart all" in details and "restart wrist,base" in details
-    counted = [r for r in rows if r["event"] == "counts" and r["board"] == "base"]
-    assert any(int(r["rx_frames"]) > 50 and int(r["tx_frames"]) > 5 for r in counted)
+    check_log(tmp_path / ".ros" / "can_log")
 
 
 @pytest.mark.limit(90)
