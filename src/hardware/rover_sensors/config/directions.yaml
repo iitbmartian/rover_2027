@@ -3,6 +3,11 @@
 # config/directions.yaml: the two sides are set independently. Read at start only.
 # NOTHING HERE HAS BEEN VERIFIED on the rover. After a change try it with the wheels off the ground and
 # the e-stop in reach.
+# WARNING, steering: wheels.<w>.steer_* here and joints.<w>_steer.invert of rover_actuators
+# config/directions.yaml are set separately, and nothing can tell a wrong pair from a rewired board. A
+# wrong pair makes the steering loop run the wheel away from its target to its mechanical end, and
+# NOTHING IN SOFTWARE STOPS IT: a pressed steering limit switch only sets a flag in wheel_feedback and
+# writes a log line. Turn the three steer_* readings of a wheel together, they have to agree.
 # Which wheel is which board: node_id in wheels.yaml.
 
 drive_sensor:

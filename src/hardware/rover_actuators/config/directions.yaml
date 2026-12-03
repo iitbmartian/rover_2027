@@ -2,7 +2,12 @@
 # plugged where. false everywhere, but the gripper motor, is the default. The readings have their own
 # file, rover_sensors config/directions.yaml: the two sides are set independently. Read at start only.
 # NOTHING HERE HAS BEEN VERIFIED on the rover. After a change try it with the wheels off the ground and
-# the e-stop in reach: a steering motor set the opposite way to its sensors runs the wheel to its limit.
+# the e-stop in reach.
+# WARNING, steering: joints.<w>_steer.invert here and wheels.<w>.steer_* of rover_sensors
+# config/directions.yaml are set separately, and nothing can tell a wrong pair from a rewired board. A
+# wrong pair makes the steering loop run the wheel away from its target to its mechanical end, and
+# NOTHING IN SOFTWARE STOPS IT: a pressed steering limit switch only sets a flag in wheel_feedback and
+# writes a log line. Check one wheel at a time with a small steering command.
 # Which wheel is which board: command_order in real_drive.yaml and node_id in wheels.yaml.
 
 drive_actuator:

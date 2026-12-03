@@ -89,8 +89,14 @@ restart. The files as they are give the same bytes as before they existed.
 
 The old settings (`joints.<joint>.cmd_sign`, `command.<motor>.positive_direction`, `directions` of the ODrives,
 a servo `min_value` above `max_value`) stop the node with a message. Which wheel is which board stays
-`command_order` and `node_id`. **After any change: wheels off the ground, e-stop in reach.** A steering motor set
-the opposite way to its sensors runs the wheel to its limit instead of the target.
+`command_order` and `node_id`.
+
+**Warning, steering.** The motor's `invert` (`rover_actuators`) and the three `steer_*` readings
+(`rover_sensors`) are set separately, and a wrong pair cannot be told from a rewired board. The steering loop
+then drives the wheel away from its target to its mechanical end. **Nothing in software stops it**: a pressed
+steering limit switch only sets `LIMIT_SWITCH` in `mobility/wheel_feedback` and writes a log line, no node
+reacts to it. After any change: wheels off the ground, e-stop in reach, turn one wheel by hand and check that its
+angle counts up to the left, then give one small steering command and check that the wheel stops at the target.
 
 ## Changing a frame layout
 

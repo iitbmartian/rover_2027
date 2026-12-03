@@ -72,8 +72,14 @@ in `rover_actuators`). Change the file and restart; as it is, it changes nothing
 | `wheel_sensor`, `base_sensor` | `<w>.swap_limit_switches`, `swap_limit_switches` | `true`: left and right exchanged in `ls_<w>`, `ls_base` |
 | `wheel_sensor`, `base_sensor` | `<w>.limit_pressed_is_one`, `limit_pressed_is_one` | `false`: a pressed switch reads 0 |
 
-The old `joints.<joint>.sign` stops `drive_sensor` with a message. A steering reading set the opposite way to its
-motor runs the wheel to its limit: **after any change wheels off the ground, e-stop in reach.**
+The old `joints.<joint>.sign` stops `drive_sensor` with a message.
+
+**Warning, steering.** The motor's `invert` (`rover_actuators`) and the three `steer_*` readings
+(`rover_sensors`) are set separately, and a wrong pair cannot be told from a rewired board. The steering loop
+then drives the wheel away from its target to its mechanical end. **Nothing in software stops it**: a pressed
+steering limit switch only sets `LIMIT_SWITCH` in `mobility/wheel_feedback` and writes a log line, no node
+reacts to it. After any change: wheels off the ground, e-stop in reach, turn one wheel by hand and check that its
+angle counts up to the left, then give one small steering command and check that the wheel stops at the target.
 
 ## Layout
 
