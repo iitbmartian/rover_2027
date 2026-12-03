@@ -141,10 +141,11 @@ When `drive_actuator` sends (`config/real_drive.yaml`):
 |---|---|
 | a new effort | at once; two sends are at least `min_send_interval` (8 ms) apart, so a flood of efforts gives at most 125 commands a second, each with the newest effort |
 | an e-stop engages | at once, whatever the spacing |
-| no new effort for `repeat_after` (15 ms) | the last effort again, then at `update_rate` (100 Hz); zeros once `effort_timeout` passed |
+| no new effort for `repeat_after` (20 ms) | the last effort again, then at `update_rate` (100 Hz); zeros once `effort_timeout` passed |
 | `send_on_arrival: false` | only at `update_rate`, as before: an effort waits up to 10 ms |
 
-At the controller's 100 Hz every effort gives one command, so the bus carries what it did before.
+Up to 100 Hz of efforts there are never more than 100 commands a second, as before: at the controller's 100 Hz
+every effort gives one. An effort that comes within 8 ms of a repeat waits for the end of that spacing.
 
 `backend: dryrun` on `drive_actuator` only logs the commands. A motor wired the other way round:
 `joints.<joint>.invert` in `config/directions.yaml`; the readings are set separately, in `rover_sensors`. The

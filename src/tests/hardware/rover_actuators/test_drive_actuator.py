@@ -143,7 +143,7 @@ def test_a_new_effort_is_sent_at_once_and_inside_the_spacing_at_its_end(ros):
     node = paced()
     try:
         node.on_effort(effort(0.2))
-        assert sent(node) == [0.2] and node.timer.timer_period_ns == pytest.approx(15e6, abs=10)
+        assert sent(node) == [0.2] and node.timer.timer_period_ns == pytest.approx(20e6, abs=10)
         node.now += 0.003
         node.on_effort(effort(0.3))
         node.on_effort(effort(0.4))
@@ -154,7 +154,7 @@ def test_a_new_effort_is_sent_at_once_and_inside_the_spacing_at_its_end(ros):
         node.now += 0.005001
         node.step()
         assert sent(node) == [0.2, 0.4]
-        node.now += 0.0151
+        node.now += 0.0201
         node.step()  # the repeat
         assert sent(node) == [0.2, 0.4, 0.4] and node.timer.timer_period_ns <= 10e6
     finally:

@@ -5,7 +5,7 @@ from rover_actuators.pacer import SendPacer
 
 pytestmark = pytest.mark.unit
 
-MIN, PERIOD, AFTER = 0.008, 0.01, 0.015
+MIN, PERIOD, AFTER = 0.008, 0.01, 0.02
 
 
 class Clocked:
@@ -75,7 +75,7 @@ def test_a_burst_cannot_flood(rate):
     assert any(v == rate - 1 for _, v, _ in c.sends)
 
 
-@pytest.mark.parametrize("rate", [20, 50, 100])
+@pytest.mark.parametrize("rate", [10, 30, 45, 50, 62, 66, 90, 100])
 def test_effort_up_to_100_hz_is_sent_at_once_and_no_more_often_than_before(rate):
     c = Clocked()
     jitter = (0.0, 0.0015, -0.001, 0.002, -0.0005)

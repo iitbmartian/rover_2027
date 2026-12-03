@@ -101,7 +101,7 @@ class DriveActuatorNode(EffortInput, Node):
         if not isinstance(self.on_arrival, bool):
             raise ValueError("parameter send_on_arrival must be true or false")
         min_interval = float(p("min_send_interval", 0.8 * period))
-        repeat_after = float(p("repeat_after", 1.5 * period))
+        repeat_after = float(p("repeat_after", 2.0 * period))
         names = ["min_send_interval", "repeat_after"]
         guard_parameters(self, names, positive=names, fixed=(*names, "send_on_arrival"))
         if not 0.0 < min_interval <= period:
