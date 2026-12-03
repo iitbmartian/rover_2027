@@ -7,8 +7,8 @@ code. **Nothing here has been run on the hardware.**
 | Node | Boards | In | Out |
 |---|---|---|---|
 | `wheel` | the four wheel boards | `drive_command`, `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
-| `wrist` | wrist | `wrist_commands` (-1 to 1), `can/wrist/rx` | `wrist_readings`, `diagnostics` |
-| `base` | link base | `base_commands` (-1 to 1), `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
+| `wrist_actuator` | wrist | `wrist_commands` (-1 to 1) | `can/wrist/tx`, `diagnostics` |
+| `base_actuator` | link base | `base_commands` (-1 to 1) | `can/base/tx`, `diagnostics` |
 | `gripper` | gripper | `gripper_commands` (-1 to 1), `can/gripper/rx` | `gripper_readings`, `diagnostics` |
 | `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/{shoulder,elbow}/rx` | |
 
@@ -39,7 +39,7 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `wheel_params` | `config/wheels.yaml` | wheel boards |
 | `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
 | `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings (not used yet) |
-| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (not used yet) |
+| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (wrist, link base) |
 | `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
 
 A restarted driver sends zero to the motors and waits for a new command.
@@ -68,8 +68,11 @@ A restarted driver sends zero to the motors and waits for a new command.
 
 - A command of -1 to 1 becomes direction and PWM: `|command| * command.pwm_max`, and `positive_direction` as the
   direction byte of a positive command. A command outside -1..1 or not finite sends nothing and counts as `refused`.
-- Each board gets two random numbers every `heartbeat.period` and replies with their sum, cut to the width of
-  `heartbeat_reply.sum`. `diagnostics`: ERROR when silent or wrong.
+- The wrist and the link base are each two nodes: `<board>_actuator` here sends the commands and the heartbeat,
+  `<board>_sensor` of `rover_sensors` publishes the readings. Their replies to the heartbeat are judged by
+  `can_manager` of `rover_can` alone. `diagnostics`: `<board>_actuator: <board>` with `refused` and `heartbeat`.
+- Each board gets two random numbers every `heartbeat.period` and replies with their sum. For the gripper the
+  reply is cut to the width of `heartbeat_reply.sum`, and its `diagnostics` show ERROR when silent or wrong.
 - The gripper is sent its start message every `start.period` until it streams. When `gripper_commands` stop, its
   motor is stopped and the servo held (`hold`).
 - Frames are listed in [`docs/INTERFACE.md`](docs/INTERFACE.md), with what the firmware still has to change.

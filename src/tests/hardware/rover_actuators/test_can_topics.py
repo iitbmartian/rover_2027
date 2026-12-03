@@ -29,6 +29,7 @@ from can_boards import NO_CHANNEL, require_bus  # isort: skip
 
 CAN = Path(get_package_share_directory("rover_can"))
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
+SENSING = Path(get_package_share_directory("rover_sensors"))
 TOPICS_FILE = CAN / "config" / "can_topics.yaml"
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
 SHARED = TOPICS["/**"]["ros__parameters"]
@@ -37,12 +38,34 @@ NODES = [name for name in TOPICS if name != "/**"]
 FIXED = ("get_state_service", "change_state_service")
 WHEELS = ("fl", "fr", "bl", "br")
 
-# node -> (package, executable, settings file, reads the shared rx and tx patterns)
+# node -> (package, executable, settings file, the shared patterns it reads: True both, or one)
 CPP = {
     "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
     "wheel": ("rover_actuators", "wheel_node", ACTUATION / "config" / "wheels.yaml", True),
-    "wrist": ("rover_actuators", "wrist_node", ACTUATION / "config" / "arm.yaml", True),
-    "base": ("rover_actuators", "base_node", ACTUATION / "config" / "arm.yaml", True),
+    "wrist_sensor": (
+        "rover_sensors",
+        "wrist_sensor_node",
+        SENSING / "config" / "arm.yaml",
+        "rx_topic",
+    ),
+    "wrist_actuator": (
+        "rover_actuators",
+        "wrist_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        "tx_topic",
+    ),
+    "base_sensor": (
+        "rover_sensors",
+        "base_sensor_node",
+        SENSING / "config" / "arm.yaml",
+        "rx_topic",
+    ),
+    "base_actuator": (
+        "rover_actuators",
+        "base_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        "tx_topic",
+    ),
     "gripper": ("rover_actuators", "gripper_node", ACTUATION / "config" / "arm.yaml", True),
     "odrive": ("rover_actuators", "odrive_node", ACTUATION / "config" / "arm.yaml", True),
     "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
@@ -69,7 +92,7 @@ def test_every_can_node_has_a_block_and_only_names():
 
 @pytest.mark.unit
 def test_no_other_settings_file_holds_a_name():
-    files = [*(CAN / "config").glob("*.yaml"), *(ACTUATION / "config").glob("*.yaml")]
+    files = [p for d in (CAN, ACTUATION, SENSING) for p in (d / "config").glob("*.yaml")]
     for path in files:
         if path.name == TOPICS_FILE.name:
             continue
@@ -107,7 +130,8 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
     probe = Probe("names")
     with ros.running(probe):
         for node, (package, executable, settings, shared) in CPP.items():
-            wanted = {**(SHARED if shared else {}), **names_of(node)}
+            patterns = {k: v for k, v in SHARED.items() if shared is True or shared == k}
+            wanted = {**patterns, **names_of(node)}
             command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
             command += ["--ros-args", "--params-file", str(settings)]
             if node in ("can_bus", "can_manager"):

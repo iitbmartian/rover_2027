@@ -52,11 +52,16 @@ settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_can/config/can_bus.yam
 | `wrist_readings`, `base_readings`, `gripper_readings` | `rover_msgs/*Readings` | raw counts and currents |
 | `ls_base` | `std_msgs/Int8MultiArray` | `[left, right]`, 1: pressed |
 
+The wrist and the link base are each split: `wrist_actuator` and `base_actuator` (`rover_actuators`) take the
+commands and send the heartbeat, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the readings and
+`ls_base`. Received layouts are in `rover_sensors/config/arm.yaml`, sent ones in `config/arm.yaml` here.
+
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
 gripper's board has no command timeout of its own, so the `gripper` node stops the motor and keeps the servo
 where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
-moves the servo to its middle. Each decoder sends its board the heartbeat; `diagnostics` shows
-`heartbeat: ok, silent, wrong, paused` or `off`.
+moves the servo to its middle. Each board is sent its heartbeat by the node that commands it. The wrist and link
+base actuators show `heartbeat: sending, paused` or `off` in `diagnostics`, and `can_manager` reports a board that
+does not answer; the gripper node shows `ok, silent, wrong, paused` or `off`.
 
 ## What the board firmware still has to change
 

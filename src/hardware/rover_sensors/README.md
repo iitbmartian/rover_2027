@@ -6,6 +6,16 @@ others) come later and are not implemented yet.
 
 **Nothing here has been run on the hardware.**
 
+| Node | Board | In | Out |
+|---|---|---|---|
+| `wrist_sensor` | wrist | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
+| `base_sensor` | link base | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
+
+They send nothing to a bus; whether a board answers its heartbeat is reported by `can_manager` of `rover_can`.
+`diagnostics` has one status `<node>: <board>` with `decoded`, `ignored` (short or unreadable frames, WARN) and
+`refused` (always 0). Settings are in `config/arm.yaml`, the sending side's in `rover_actuators`. All start with
+`rover_actuators`' `can_hardware.launch.py` (argument `arm_sensor_params`).
+
 ## Layout
 
 | Folder | Holds |

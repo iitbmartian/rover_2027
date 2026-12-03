@@ -1,5 +1,12 @@
 package: rover_sensors
 status: active
-# the can/<board>/rx topics are the other side of rover_can; entries come with the nodes
-subscribes: []
-publishes: []
+# the can/<board>/rx topics are the other side of rover_can; by: names the board of an entry
+subscribes:
+  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wrist}
+  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: base}
+publishes:
+  - {topic: wrist_readings, type: rover_msgs/msg/WristReadings, by: wrist}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: wrist, note: "one status wrist_sensor: wrist: board, decoded, ignored, refused"}
+  - {topic: base_readings, type: rover_msgs/msg/BaseReadings, by: base}
+  - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, by: base, note: "[left, right], once per limit frame"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: base, note: "one status base_sensor: base: board, decoded, ignored, refused"}

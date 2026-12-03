@@ -6,8 +6,6 @@ subscribes:
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
@@ -61,9 +59,6 @@ publishes:
   - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
   - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
   - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
-  - {topic: wrist_readings, type: rover_msgs/msg/WristReadings}
-  - {topic: base_readings, type: rover_msgs/msg/BaseReadings}
-  - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, note: "[left, right], once per limit frame"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every decoder (wheel, wrist, base, gripper, odrive): board, decoded, ignored, refused, and the heartbeat state"}
   # the drive adapter

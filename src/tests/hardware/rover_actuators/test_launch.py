@@ -34,10 +34,13 @@ from can_boards import CHANNEL, NO_CHANNEL, have_bus  # noqa: E402
 isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
+SENSORS = Path(get_package_share_directory("rover_sensors"))
 DECODERS = {
     "wheel": "wheels.yaml",
-    "wrist": "arm.yaml",
-    "base": "arm.yaml",
+    "wrist_sensor": "arm.yaml",
+    "wrist_actuator": "arm.yaml",
+    "base_sensor": "arm.yaml",
+    "base_actuator": "arm.yaml",
     "gripper": "arm.yaml",
     "odrive": "arm.yaml",
 }
@@ -107,6 +110,9 @@ class TestCanHardware(unittest.TestCase):
             side: [e for e in contract[side] if not e.get("by")]
             for side in ("subscribes", "publishes")
         }
+        readings = load_contract(SENSORS / "contract.yaml", by="all")
+        for side, entries in theirs.items():
+            entries += readings[side] or []
         self.assertEqual(contract_problems(self.node, theirs, list(DECODERS), 20.0), [])
 
     def test_3_every_parameter_of_the_files_is_declared(self):
@@ -114,7 +120,8 @@ class TestCanHardware(unittest.TestCase):
             names = self.call(
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
             ).result.names
-            params = yaml_parameters(SHARE / "config" / file, node)
+            share = SENSORS if node.endswith("_sensor") else SHARE
+            params = yaml_parameters(share / "config" / file, node)
             self.assertTrue(params, node)
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 

@@ -24,18 +24,26 @@ wheel:
     diagnostics_topic: diagnostics
 
 # ---- wrist
-wrist:
+wrist_sensor:
   ros__parameters:
-    command_topic: wrist_commands
     readings_topic: wrist_readings
     diagnostics_topic: diagnostics
 
-# ---- link base
-base:
+wrist_actuator:
   ros__parameters:
-    command_topic: base_commands
+    command_topic: wrist_commands
+    diagnostics_topic: diagnostics
+
+# ---- link base
+base_sensor:
+  ros__parameters:
     readings_topic: base_readings
     limit_switch_topic: ls_base
+    diagnostics_topic: diagnostics
+
+base_actuator:
+  ros__parameters:
+    command_topic: base_commands
     diagnostics_topic: diagnostics
 
 # ---- ODrives

@@ -27,9 +27,35 @@ NODES = (
     # wheel boards
     ("rover_actuators", "rover_actuators::WheelNode", "wheel_node", "wheel", "wheel_params"),
     # wrist
-    ("rover_actuators", "rover_actuators::WristNode", "wrist_node", "wrist", "arm_params"),
+    (
+        "rover_sensors",
+        "rover_sensors::WristSensorNode",
+        "wrist_sensor_node",
+        "wrist_sensor",
+        "arm_sensor_params",
+    ),
+    (
+        "rover_actuators",
+        "rover_actuators::WristActuatorNode",
+        "wrist_actuator_node",
+        "wrist_actuator",
+        "arm_params",
+    ),
     # link base
-    ("rover_actuators", "rover_actuators::BaseNode", "base_node", "base", "arm_params"),
+    (
+        "rover_sensors",
+        "rover_sensors::BaseSensorNode",
+        "base_sensor_node",
+        "base_sensor",
+        "arm_sensor_params",
+    ),
+    (
+        "rover_actuators",
+        "rover_actuators::BaseActuatorNode",
+        "base_actuator_node",
+        "base_actuator",
+        "arm_params",
+    ),
     # gripper
     ("rover_actuators", "rover_actuators::GripperNode", "gripper_node", "gripper", "arm_params"),
     # ODrives
