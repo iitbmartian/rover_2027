@@ -2,4 +2,7 @@
   <class name="rover_gazebo/RockerHoldController" type="rover_gazebo::RockerHoldController" base_class_type="controller_interface::ControllerInterface">
     <description>Holds the rocker suspension with torques, inside the simulator's control loop.</description>
   </class>
+  <class name="rover_gazebo/TimedEffortController" type="rover_gazebo::TimedEffortController" base_class_type="controller_interface::ControllerInterface">
+    <description>Forwards joint efforts, and commands zero torque when the commands stop.</description>
+  </class>
 </library>
