@@ -135,10 +135,11 @@ ros2 run rover_can can_manager --ros-args --params-file \
 | `lost` | no frame at all for `silent_after` |
 | `stopped` | stopped by command: the board is held back, or `can_bus` is deactivated |
 
-**Health is only reported, nothing acts on it.** A wheel board's heartbeat is its reply to the one the decoder
-sends (the reply must hold the sum of the bytes of the newest or the one before it), an ODrive sends its own,
-the wrist and base have none. Message, length and presence are set per class and may be changed per board.
-The direction of a frame is told by its type in the file, so a type is either received or sent on a board.
+**Health is only reported, nothing acts on it.** A wheel board, the wrist, the base and the gripper answer a
+heartbeat that their decoder sends (the reply must hold the sum of the bytes of the newest or the one before it,
+cut to the reply's width), an ODrive sends its own. The gripper is sent one only while it streams. Message, length
+and presence are set per class and may be changed per board. The direction of a frame is told by its type in the
+file; a type listed both ways (the wheel's sensor check) is sent when the frame has the sent length.
 
 | Command | Whole stack (no board named) | Boards |
 |---|---|---|

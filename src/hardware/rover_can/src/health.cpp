@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <map>
 #include <stdexcept>
 
 namespace rover_can
@@ -70,7 +71,7 @@ void check_board(const BoardSpec & board, int64_t id_shift)
   }
   positive(key + ".heartbeat_timeout", board.heartbeat_timeout);
   positive(key + ".silent_after", board.silent_after);
-  std::set<int64_t> types;
+  std::array<std::map<int64_t, int64_t>, 2> types;  // received and sent: type -> length
   bool heartbeat = board.heartbeat.empty();
   bool request = board.heartbeat_request.empty();
   for (const auto & type : board.types) {
@@ -82,8 +83,14 @@ void check_board(const BoardSpec & board, int64_t id_shift)
     if (type.length < 0 || type.length > static_cast<int64_t>(kMaxData)) {
       fail(message + ".length", std::to_string(type.length) + " is not in 0 to 8");
     }
-    if (!types.insert(type.type).second) {
+    if (!types[type.sent ? 1 : 0].emplace(type.type, type.length).second) {
       fail(message + ".type", std::to_string(type.type) + " is used twice for this board");
+    }
+    // sent and received under one type: only the length tells the two apart
+    const auto other = types[type.sent ? 0 : 1].find(type.type);
+    if (other != types[type.sent ? 0 : 1].end() && other->second == type.length) {
+      fail(message + ".length", "type " + std::to_string(type.type) +
+        " is sent and received, so the two lengths must differ");
     }
     heartbeat = heartbeat || (!type.sent && type.name == board.heartbeat);
     request = request || (type.sent && type.name == board.heartbeat_request);
@@ -186,11 +193,21 @@ void BusMonitor::frame(const Frame & frame, double now)
   }
   BoardState & board = boards_[static_cast<std::size_t>(index)];
 
-  // The direction comes from the type: on one machine the socket cannot tell the two apart.
+  // The direction comes from the type: on one machine the socket cannot tell the two apart. A type
+  // listed both ways is sent when the length is the sent one.
   const int64_t number = id_type(frame.id, shift);
-  auto found = std::find_if(
-    board.types.begin(), board.types.end(),
-    [number](const TypeTally & t) {return t.type.type == number;});
+  const auto matches = [number](const TypeTally & t) {return t.type.type == number;};
+  auto found = std::find_if(board.types.begin(), board.types.end(), matches);
+  if (found != board.types.end()) {
+    const auto other = std::find_if(found + 1, board.types.end(), matches);
+    if (other != board.types.end()) {
+      const TypeTally & sent = found->type.sent ? *found : *other;
+      const bool is_sent = static_cast<int64_t>(frame.length) == sent.type.length;
+      if (found->type.sent != is_sent) {
+        found = other;
+      }
+    }
+  }
   const bool unknown = found == board.types.end() || found->type.name == "unknown";
   if (found == board.types.end()) {
     // taken as the board's: the driver sends only what its table lists

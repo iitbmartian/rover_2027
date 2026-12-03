@@ -43,43 +43,52 @@ can_manager:
     # boards, as in can_bus.yaml. A board takes its messages and heartbeat from its class and may
     # change them: heartbeat_timeout, silent_after, heartbeat and heartbeat_request ("" : none), and
     # message.<name>.type and .length, e.g.
-    #   wrist: {node_id: 5, class: wrist, heartbeat: feedback, message: {feedback: {length: 2}}}
-    devices: [fr, fl, br, bl, wrist, shoulder, elbow, base]
+    #   wrist: {node_id: 9, class: wrist, silent_after: 2.0, message: {feedback: {length: 6}}}
+    devices: [fr, fl, br, bl, wrist, shoulder, elbow, base, gripper]
     device:
       fr: {node_id: 1, class: wheel}
       fl: {node_id: 2, class: wheel}
       br: {node_id: 3, class: wheel}
       bl: {node_id: 4, class: wheel}
-      wrist: {node_id: 5, class: wrist}
+      wrist: {node_id: 9, class: wrist}
       shoulder: {node_id: 6, class: odrive}
       elbow: {node_id: 7, class: odrive}
       base: {node_id: 8, class: base}
+      gripper: {node_id: 10, class: gripper}
 
-    # rx: frames from the board (length: at least), tx: frames to it (length: exactly).
+    # rx: frames from the board (length: at least), tx: frames to it (length: exactly). A type may be
+    # in both, with different lengths: a frame of the tx length counts as sent.
     # heartbeat: the rx message that shows the board lives, left out: it has none.
     # heartbeat_request: the tx message it answers with the sum of its bytes (cut to the reply's
-    # length, 1 or 2 bytes). Left out: every heartbeat of the right length counts.
-    classes: [wheel, wrist, odrive, base]
+    # length, 1 or 2 bytes). Left out: every heartbeat of the right length counts. The requests are
+    # sent by the decoders of rover_actuation, the gripper's only while it streams.
+    classes: [wheel, wrist, odrive, base, gripper]
     class:
       wheel:
-        rx: [motor, sensor, limit, heartbeat_reply]
-        tx: [drive_pwm, steer_pwm, heartbeat]
+        rx: [motor, sensor, sensor_check_reply, limit, heartbeat_reply]
+        tx: [drive_pwm, steer_pwm, heartbeat, sensor_check]
         heartbeat: heartbeat_reply
         heartbeat_request: heartbeat
         message:
           motor: {type: 0, length: 8}
-          sensor: {type: 1, length: 6}
+          sensor: {type: 1, length: 4}
+          sensor_check_reply: {type: 3, length: 4}
           limit: {type: 10, length: 2}
           heartbeat_reply: {type: 6, length: 2}
           drive_pwm: {type: 8, length: 2}
           steer_pwm: {type: 7, length: 2}
           heartbeat: {type: 2, length: 2}
+          sensor_check: {type: 3, length: 0}
       wrist:
-        rx: [feedback]
-        tx: [velocity]
+        rx: [feedback, heartbeat_reply]
+        tx: [motors, heartbeat]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
         message:
-          feedback: {type: 1, length: 5}
-          velocity: {type: 0, length: 8}
+          feedback: {type: 2, length: 8}
+          heartbeat_reply: {type: 1, length: 2}
+          motors: {type: 18, length: 4}
+          heartbeat: {type: 0, length: 2}
       odrive:
         rx: [heartbeat]
         tx: [estop, axis_state, controller_mode, input_pos, input_vel]
@@ -92,8 +101,25 @@ can_manager:
           input_pos: {type: 12, length: 8}
           input_vel: {type: 13, length: 8}
       base:
-        rx: [feedback]
-        tx: [velocity]
+        rx: [feedback, limit, heartbeat_reply]
+        tx: [motors, heartbeat]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
         message:
-          feedback: {type: 1, length: 4}
-          velocity: {type: 0, length: 4}
+          feedback: {type: 2, length: 6}
+          limit: {type: 10, length: 2}
+          heartbeat_reply: {type: 1, length: 1}
+          motors: {type: 18, length: 4}
+          heartbeat: {type: 0, length: 2}
+      gripper:
+        rx: [feedback, heartbeat_reply]
+        tx: [motors, heartbeat, start, sensor_check]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback: {type: 2, length: 5}
+          heartbeat_reply: {type: 1, length: 1}
+          motors: {type: 18, length: 3}
+          heartbeat: {type: 0, length: 2}
+          start: {type: 20, length: 0}
+          sensor_check: {type: 31, length: 0}

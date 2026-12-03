@@ -21,13 +21,50 @@ def params(package, name, node):
 MANAGER = params("rover_can", "can_manager.yaml", "can_manager")
 BUS = params("rover_can", "can_bus.yaml", "can_bus")
 WHEEL = params("rover_actuation", "wheels.yaml", "wheel")
-WRIST = params("rover_actuation", "arm.yaml", "wrist")
-BASE = params("rover_actuation", "arm.yaml", "base")
+ARM = {n: params("rover_actuation", "arm.yaml", n) for n in ("wrist", "base", "gripper")}
 ODRIVE = params("rover_actuation", "arm.yaml", "odrive")
+DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
+
+# class -> side -> the manager's name of a message: its name in the decoder's file
+WHEEL_NAMES = {
+    "rx": {
+        "motor": "motor",
+        "sensor": "sensor",
+        "sensor_check_reply": "sensor_check",
+        "limit": "limit",
+        "heartbeat_reply": "heartbeat_reply",
+    },
+    "tx": {
+        "drive_pwm": "drive_pwm",
+        "steer_pwm": "steer_pwm",
+        "heartbeat": "heartbeat",
+        "sensor_check": "sensor_check_request",
+    },
+}
+ARM_NAMES = {
+    "wrist": {
+        "rx": {"feedback": "feedback", "heartbeat_reply": "heartbeat_reply"},
+        "tx": {"motors": "command", "heartbeat": "heartbeat"},
+    },
+    "base": {
+        "rx": {"feedback": "feedback", "limit": "limit", "heartbeat_reply": "heartbeat_reply"},
+        "tx": {"motors": "command", "heartbeat": "heartbeat"},
+    },
+    "gripper": {
+        "rx": {"feedback": "feedback", "heartbeat_reply": "heartbeat_reply"},
+        "tx": {
+            "motors": "command",
+            "heartbeat": "heartbeat",
+            "start": "start",
+            "sensor_check": "sensor_check",
+        },
+    },
+}
+NAMES = {"wheel": WHEEL_NAMES, **ARM_NAMES}
 
 
-def messages(bus_class, side):
-    spec = MANAGER["class"][bus_class]
+def messages(board_class, side):
+    spec = MANAGER["class"][board_class]
     return {name: spec["message"][name] for name in spec[side]}
 
 
@@ -35,15 +72,15 @@ def wire(message):
     return message["type"], message["length"]
 
 
-def fields_end(message):
-    """The bytes a decoder reads of a message of arm.yaml."""
-    fields = [v for v in message.values() if isinstance(v, dict) and "offset" in v]
-    return max(f["offset"] + SIZES[f["type"]] for f in fields)
+def decoder_messages(decoder):
+    """The messages a decoder's file describes: the entries with a type."""
+    return {k for k, v in decoder.items() if isinstance(v, dict) and "type" in v}
 
 
 def test_the_boards_are_those_of_the_driver():
     assert MANAGER["devices"] == BUS["devices"]
     assert MANAGER["classes"] == BUS["classes"]
+    assert set(MANAGER["classes"]) == set(DECODERS)
     for name in BUS["devices"]:
         mine, theirs = MANAGER["device"][name], BUS["device"][name]
         assert (mine["node_id"], mine["class"]) == (theirs["node_id"], theirs["class"]), name
@@ -53,49 +90,56 @@ def test_the_boards_are_those_of_the_driver():
 def test_the_node_ids_are_those_of_the_decoders():
     ids = {name: board["node_id"] for name, board in MANAGER["device"].items()}
     assert {w: ids[w] for w in WHEEL["node_id"]} == WHEEL["node_id"]
-    assert (ids["wrist"], ids["base"]) == (WRIST["node_id"], BASE["node_id"])
+    for name, decoder in ARM.items():
+        assert ids[decoder["device"]] == decoder["node_id"], name
     assert [ids[d] for d in ODRIVE["devices"]] == ODRIVE["node_ids"]
+    covered = [*WHEEL["node_id"], *(d["device"] for d in ARM.values()), *ODRIVE["devices"]]
+    assert sorted(covered) == sorted(MANAGER["devices"])
 
 
-@pytest.mark.parametrize("bus_class", BUS["classes"])
-def test_what_is_sent_is_what_the_driver_sends(bus_class):
-    spec = BUS["class"][bus_class]
-    assert {n: wire(m) for n, m in messages(bus_class, "tx").items()} == {
+@pytest.mark.parametrize("board_class", BUS["classes"])
+def test_what_is_sent_is_what_the_driver_sends(board_class):
+    spec = BUS["class"][board_class]
+    assert {n: wire(m) for n, m in messages(board_class, "tx").items()} == {
         n: wire(spec[n]) for n in spec["tx"]
     }
 
 
-def test_what_the_wheels_send_is_what_their_decoder_reads():
-    names = ("motor", "sensor", "limit", "heartbeat_reply")
-    assert {n: wire(m) for n, m in messages("wheel", "rx").items()} == {
-        n: wire(WHEEL[n]) for n in names
-    }
+@pytest.mark.parametrize("board_class", NAMES)
+def test_the_messages_are_those_of_the_decoder(board_class):
+    decoder, names = DECODERS[board_class], NAMES[board_class]
+    for side in ("rx", "tx"):
+        assert {n: wire(m) for n, m in messages(board_class, side).items()} == {
+            mine: wire(decoder[theirs]) for mine, theirs in names[side].items()
+        }, side
+    # every message of the decoder's file is known to the manager
+    assert decoder_messages(decoder) == {*names["rx"].values(), *names["tx"].values()}
 
 
-@pytest.mark.parametrize(
-    "bus_class, name, decoder",
-    [("wrist", "feedback", WRIST), ("base", "feedback", BASE), ("odrive", "heartbeat", ODRIVE)],
-)
-def test_what_the_arm_boards_send_is_what_their_decoder_reads(bus_class, name, decoder):
-    assert list(messages(bus_class, "rx")) == [name]
-    assert wire(messages(bus_class, "rx")[name]) == (
-        decoder[name]["type"],
-        fields_end(decoder[name]),
-    )
+def test_the_odrive_heartbeat_is_the_one_its_decoder_reads():
+    assert list(messages("odrive", "rx")) == ["heartbeat"]
+    heartbeat = ODRIVE["heartbeat"]
+    fields = [v for v in heartbeat.values() if isinstance(v, dict)]
+    end = max(f["offset"] + SIZES[f["type"]] for f in fields)
+    assert wire(messages("odrive", "rx")["heartbeat"]) == (heartbeat["type"], end)
+    for name, spec in BUS["class"]["odrive"].items():
+        if name in ODRIVE:  # the commands the decoder writes
+            assert wire(spec) == wire(ODRIVE[name]), name
 
 
 def test_the_heartbeats_are_those_of_the_decoders():
     classes = MANAGER["class"]
-    wheel = classes["wheel"]
-    assert (wheel["heartbeat"], wheel["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
-    assert wheel["message"]["heartbeat_reply"]["type"] == WHEEL["heartbeat_reply"]["type"]
-    assert wheel["message"]["heartbeat"]["type"] == WHEEL["heartbeat"]["type"]
+    for name in NAMES:
+        spec = classes[name]
+        assert (spec["heartbeat"], spec["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
+        assert MANAGER["heartbeat_timeout"] == DECODERS[name]["heartbeat"]["timeout"], name
+        assert DECODERS[name]["heartbeat"]["period"] < MANAGER["heartbeat_timeout"], name
+        # the reply is as wide as the sum the decoder reads
+        reply = DECODERS[name]["heartbeat_reply"]
+        assert SIZES[reply["sum"]["type"]] == spec["message"]["heartbeat_reply"]["length"], name
     odrive = classes["odrive"]
-    assert odrive["message"][odrive["heartbeat"]]["type"] == ODRIVE["heartbeat"]["type"]
+    assert odrive["heartbeat"] == "heartbeat"
     assert "heartbeat_request" not in odrive  # an ODrive sends it unasked
-    for name in ("wrist", "base"):
-        assert "heartbeat" not in classes[name]
-    assert MANAGER["heartbeat_timeout"] == WHEEL["heartbeat"]["timeout"]
     assert MANAGER["heartbeat_timeout"] == ODRIVE["heartbeat_timeout"]
 
 

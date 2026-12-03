@@ -65,7 +65,7 @@ def manager_argv(folder, channel=CHANNEL, **params):
 
 
 class FakeBoards:
-    """The three boards, and the heartbeat the host sends to the wheel, every 50 ms."""
+    """The three boards, and the heartbeats the host sends to the wheel and wrist, every 50 ms."""
 
     def __init__(self, bus):
         self.bus = bus
@@ -92,8 +92,10 @@ class FakeBoards:
                 if not self.no_reply:
                     total = a + b + (1 if self.wrong_reply else 0)
                     self.send(can_id(NODES["fr"], 6), total.to_bytes(2, "little"))
+            self.send(can_id(NODES["wrist"], 0), bytes([a, b]))  # the host's
             if "wrist" not in self.silent:
-                self.send(can_id(NODES["wrist"], 1), bytes(5))
+                self.send(can_id(NODES["wrist"], 2), bytes(8))
+                self.send(can_id(NODES["wrist"], 1), (a + b).to_bytes(2, "little"))
             if "elbow" not in self.silent:
                 self.send(can_id(NODES["elbow"], 1), bytes(8))
 

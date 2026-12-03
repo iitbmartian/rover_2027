@@ -5,6 +5,7 @@
 #include <initializer_list>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "rover_can/health.hpp"
@@ -296,6 +297,25 @@ TEST(Heartbeats, AOneByteReplyHoldsTheLowByteOfTheSum)
   EXPECT_EQ(monitor.boards()[0].wrong_heartbeats, 1u);
 }
 
+TEST(Directions, ATypeListedBothWaysIsToldByItsLength)
+{
+  for (const bool sent_first : {false, true}) {
+    BoardSpec board{"fr", 1, {{"status", 3, 4, false}, {"ask", 3, 0, true}}, "", "", 0.5, 1.0};
+    if (sent_first) {
+      std::swap(board.types[0], board.types[1]);
+    }
+    BusMonitor monitor(MonitorOptions{}, {board}, 0.0);
+    monitor.frame(zeros(1, 3, 0), 0.1);  // asked
+    monitor.frame(zeros(1, 3, 4), 0.2);  // answered
+    monitor.frame(zeros(1, 3, 2), 0.3);  // neither: a short answer
+    const auto & state = monitor.boards()[0];
+    EXPECT_EQ(state.tx.frames, 1u);
+    EXPECT_EQ(state.rx.frames, 2u);
+    EXPECT_EQ(state.wrong_lengths, 1u);
+    EXPECT_EQ(state.unknown_types, 0u);
+  }
+}
+
 TEST(Setup, BadBoardsAreRefusedByName)
 {
   const auto refused = [](std::vector<BoardSpec> boards, const std::string & word) {
@@ -314,8 +334,11 @@ TEST(Setup, BadBoardsAreRefusedByName)
   bad.heartbeat_request = "motor";  // received, not sent
   refused({bad}, "heartbeat_request");
   bad = wheel();
-  bad.types.push_back({"twice", 0, 1, true});
+  bad.types.push_back({"twice", 0, 1, false});  // received twice
   refused({bad}, "type");
+  bad = wheel();
+  bad.types.push_back({"echo", 0, 8, true});  // both ways with one length
+  refused({bad}, "length");
   bad = wheel();
   bad.silent_after = 0.0;
   refused({bad}, "silent_after");
