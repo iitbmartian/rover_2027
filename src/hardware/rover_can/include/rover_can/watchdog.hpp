@@ -35,6 +35,7 @@ public:
   std::vector<Frame> all_safe() const;
 
   void reset();  // forget all commands, after the bus was lost
+  void reset_board(int board, int id_shift);  // the same for the ids of one board (id >> id_shift)
 
 private:
   struct State
@@ -44,6 +45,7 @@ private:
     bool forgotten = false;
     int64_t next_ns = 0;  // when the safe frame is due
   };
+  static void reset(State & state);
   int64_t timeout_ns_;
   mutable std::mutex mutex_;
   std::map<uint16_t, State> states_;

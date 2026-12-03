@@ -39,6 +39,8 @@ public:
 
   bool has_stop();  // so a sender retrying another frame can let a stop pass
 
+  void drop_board(int board);  // forget its waiting commands and events, stops stay
+
   void close();           // wakes pop, frames still waiting can be taken
   void clear_commands();  // forget waiting commands, after the bus was lost
   std::size_t clear_events();  // forget waiting events and say how many
@@ -51,6 +53,7 @@ private:
     bool waiting = false;
     bool safe = false;  // from the watchdog
   };
+  void drop_waiting(int board);  // drop_board with mutex_ held
   bool any_command() const;
   bool stop_waiting(const Frame & frame) const;
 

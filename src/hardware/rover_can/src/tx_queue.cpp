@@ -21,17 +21,7 @@ bool TxQueue::push(const Frame & frame, Kind kind)
       events_.push_back(frame);
     } else {
       // Nothing accepted before the stop may reach its board after it.
-      const int board = frame.id >> id_shift_;
-      for (auto & entry : commands_) {
-        if (entry.first >> id_shift_ == board) {
-          entry.second.waiting = false;
-        }
-      }
-      events_.erase(
-        std::remove_if(
-          events_.begin(), events_.end(),
-          [this, board](const Frame & event) {return event.id >> id_shift_ == board;}),
-        events_.end());
+      drop_waiting(frame.id >> id_shift_);
       // A repeated stop adds nothing, and must not pile up while the bus is lost.
       if (!stop_waiting(frame)) {
         stops_.push_back(frame);
@@ -40,6 +30,26 @@ bool TxQueue::push(const Frame & frame, Kind kind)
   }
   ready_.notify_one();
   return true;
+}
+
+void TxQueue::drop_board(int board)
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  drop_waiting(board);
+}
+
+void TxQueue::drop_waiting(int board)
+{
+  for (auto & entry : commands_) {
+    if (entry.first >> id_shift_ == board) {
+      entry.second.waiting = false;
+    }
+  }
+  events_.erase(
+    std::remove_if(
+      events_.begin(), events_.end(),
+      [this, board](const Frame & event) {return event.id >> id_shift_ == board;}),
+    events_.end());
 }
 
 void TxQueue::push_safe(const Frame & frame)

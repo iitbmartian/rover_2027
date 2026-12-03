@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rover_msgs.msg import DriveCommand, WheelEncoders
+from rover_msgs.srv import CanBoards
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
 from wheel_common import (
     DRIVE,
@@ -131,6 +132,40 @@ def test_no_sample_is_lost_and_commands_reach_the_bus(ros, boards, composed):
             return all(latest.get(f"wheel: {n}") == DiagnosticStatus.OK for n in NODES)
 
         wait_for(healthy, 15.0, "every wheel board reported ok")
+        assert launch.alive(), launch.output()
+
+
+@pytest.mark.limit(90)
+def test_boards_left_off_at_launch_are_left_alone_until_started(ros, boards):
+    probe = Probe()
+    listen(probe)
+    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    since = time.monotonic()
+    with chain(ros, probe, "boards:=fr,fl", "manager:=false") as (launch, command_pub):
+
+        def levels():
+            boards.reply_to_heartbeats()
+            return {s.name: s.level for m in probe.messages("diagnostics") for s in m.status}
+
+        def running(*names):
+            latest = levels()
+            return all(
+                latest.get(f"wheel: {n}")
+                == (DiagnosticStatus.OK if n in names else DiagnosticStatus.ERROR)
+                for n in NODES
+            )
+
+        # the stopped wheels are silent to the wheel node, the others are fine
+        wait_for(lambda: running("fr", "fl"), 20.0, f"fr and fl ok, br and bl silent: {levels()}")
+        command_pub.publish(command())
+        boards.wait_for_frame(can_id(1, DRIVE), bytes([1, 10]), since)
+        assert {i >> 5 for _, i, _ in list(boards.rows)} == {1, 2}
+
+        wait_for(client.service_is_ready, 10.0, "can_bus/set_boards")
+        future = client.call_async(CanBoards.Request(boards=["br", "bl"], enable=True))
+        wait_for(future.done, 5.0, "can_bus/set_boards")
+        assert future.result().success, future.result().message
+        wait_for(lambda: running(*NODES), 20.0, f"every wheel ok: {levels()}")
         assert launch.alive(), launch.output()
 
 
