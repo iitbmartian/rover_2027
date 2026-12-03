@@ -7,6 +7,8 @@ Drives both with the same input sequences and fails if any output differs by mor
   faults  the same plus inputs that are not finite (NaN and infinite setpoints, measurements and
           rates, a NaN, zero and negative dt); the loops must give zero effort exactly like pid.py
   signs   negative zero setpoints with zero_setpoint_eps 0
+  huge    finite but absurd inputs (1e308 setpoints, measurements and rates, a huge and an infinite
+          dt) that overflow inside a loop; both must reset and carry on with finite outputs
   shape   rover_actuation shape_duty (deadband, max_duty) and the effort timeout rule, which
           MobilityBridge applies in setpoint mode
 
@@ -113,9 +115,30 @@ FAULTS = [
 ]
 
 
-def inject(k, step):
-    """Make step k of the fault case non finite where it falls in a window."""
-    for first, last, field, index, value in FAULTS:
+BIG = 1e308
+# the same for the "huge" case: finite values that overflow an error, a rate or a state
+HUGE = [
+    (300, 303, "sp_s", 0, BIG),
+    (300, 303, "pos", 0, -BIG),
+    (500, 501, "sp_d", 0, BIG),
+    (500, 501, "vel", 0, -BIG),
+    (700, 701, "vel", 1, BIG),
+    (900, 903, "vel", 3, -BIG),
+    (1100, 1101, "pos", 1, BIG),
+    (1300, 1305, "sp_d", 2, -BIG),
+    (1700, 1701, "srate", 2, BIG),
+    (1900, 1903, "sp_rate", 3, BIG),
+    (2100, 2101, "pos", 2, BIG),  # 2000 to 2999: no measured rate, so the finite difference
+    (2300, 2301, "sp_s", 1, -BIG),
+    (2600, 2601, "dt", None, INF),
+    (2700, 2701, "dt", None, BIG),
+    (2800, 2802, "pos", 3, 1e307),
+]
+
+
+def inject(k, step, faults=FAULTS):
+    """Put the bad values of a case into step k where it falls in a window."""
+    for first, last, field, index, value in faults:
         if first <= k < last:
             if index is None:
                 step[field] = value
@@ -150,13 +173,15 @@ def run_case(kind, n=4000, dt=0.005):
             "sp_s": sp_s,
             "sp_rate": sp_rate,
             "sp_d": sp_d,
-            "pos": th,
+            "pos": list(th),  # a copy: an injected value does not stay in the simulated wheel
             "srate": srate,
-            "vel": om,
+            "vel": list(om),
             "reset": k in (1500, 3200),
         }
         if kind == "faults":
             inject(k, step)
+        elif kind == "huge":
+            inject(k, step, HUGE)
         if step["reset"]:
             ctl.reset()
         sp = {f"{w}_steer": step["sp_s"][i] for i, w in enumerate(WHEELS)}
@@ -166,6 +191,8 @@ def run_case(kind, n=4000, dt=0.005):
         vel.update({f"{w}_steer": step["srate"][i] for i, w in enumerate(WHEELS)})
         rates = {f"{w}_steer": step["sp_rate"][i] for i, w in enumerate(WHEELS)}
         u = ctl.update(sp, pos, vel, step.get("dt", dt), rates)
+        if not all(math.isfinite(v) for v in u.values()):
+            sys.exit(f"PARITY FAIL: pid.py gave a value that is not finite at step {k} of {kind}")
         out.append([u[j] for j in NAMES])
         steps.append(step)
     return cfg, steps, out
@@ -298,7 +325,7 @@ def build_and_run(cases_json):
 
 
 def main():
-    kinds = ("clean", "faults", "signs")
+    kinds = ("clean", "faults", "signs", "huge")
     cases, py = [], []
     for kind in kinds:
         cfg, steps, out = run_case(kind)

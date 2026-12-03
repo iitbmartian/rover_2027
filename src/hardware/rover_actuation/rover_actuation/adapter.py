@@ -23,6 +23,7 @@ from rover_ros_utils.ages import fresh
 from rover_ros_utils.feedback import make_wheel_feedback
 from rover_ros_utils.numeric import clamp
 from rover_ros_utils.params import OVERRIDABLE, group, guard_parameters, param
+from rover_ros_utils.rover_config import plausible_limits
 from rover_ros_utils.topics import (
     EFFORT_CMD,
     JOINT_STATES,
@@ -81,6 +82,8 @@ class AdapterNode(Node):
         **node_kwargs,
     ):
         super().__init__(name, **OVERRIDABLE, **node_kwargs)
+        limits = plausible_limits()  # rover_description/config/rover_motors.yaml
+        self.max_angle, self.max_speed = limits["max_joint_angle"], limits["max_joint_speed"]
         self.rate = float(param(self, "update_rate", default_rate))
         self.effort_timeout = float(param(self, "effort_timeout", 0.25))
         # a joint silent this long is not published, so the controller stops instead of
@@ -199,26 +202,37 @@ class AdapterNode(Node):
         now = self.get_clock().now()
         got = []
 
-        def finite(values, i):
-            return i < len(values) and math.isfinite(values[i])
+        def take(out, joint, values, i, convert, limit):
+            """Store the mapped value, unless it is missing, not finite or implausible."""
+            if i >= len(values):
+                return False
+            value = convert(values[i])
+            if not abs(value) <= limit:  # also NaN
+                if not math.isnan(value):
+                    self.get_logger().warn(
+                        f"{joint}: implausible source value {value:g} dropped",
+                        throttle_duration_sec=5.0,
+                    )
+                return False
+            out[joint] = value
+            return True
 
         for m in self.maps.values():
             if m.topic != topic or m.name not in index:
                 continue
             i = index[m.name]
-            values = getattr(msg, m.field)
-            if finite(values, i):
-                if m.is_steer:
-                    self.pos[m.joint] = m.value(values[i])
-                else:
-                    self.vel[m.joint] = m.rate(values[i])
+            if m.is_steer:
+                main = (self.pos, m.joint, getattr(msg, m.field), i, m.value, self.max_angle)
+            else:
+                main = (self.vel, m.joint, getattr(msg, m.field), i, m.rate, self.max_speed)
+            if take(*main):
                 self.src_time[m.joint] = now
                 self.new_data = True
                 got.append(m.joint)
-            if not m.is_steer and m.field == "velocity" and finite(msg.position, i):
-                self.drive_pos[m.joint] = m.rate(msg.position[i])
-            if m.is_steer and m.field == "position" and finite(msg.velocity, i):
-                self.vel[m.joint] = m.rate(msg.velocity[i])
+            if not m.is_steer and m.field == "velocity":
+                take(self.drive_pos, m.joint, msg.position, i, m.rate, self.max_angle)
+            if m.is_steer and m.field == "position":
+                take(self.vel, m.joint, msg.velocity, i, m.rate, self.max_speed)
         self.mark_new(got)
 
     def mark_new(self, joints):

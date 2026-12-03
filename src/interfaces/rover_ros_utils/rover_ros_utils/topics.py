@@ -1,10 +1,11 @@
 """Names, QoS and JointState helpers of the drive stack. Names are relative, remap to move them."""
 
-import math
+import sys
 
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from sensor_msgs.msg import JointState
 
+from rover_ros_utils.rover_config import plausible_limits
 from rover_ros_utils.wheels import WHEELS
 
 CMD_VEL = "cmd_vel"
@@ -31,11 +32,18 @@ STATE_SUB = QoSProfile(
 
 
 def joint_state_to_dicts(msg):
-    """(positions, velocities, efforts) by joint name, leaving out missing and non finite values."""
+    """(positions, velocities, efforts) by joint name, leaving out missing and non finite values,
+    and angles and speeds beyond any plausible one (rover_config.plausible_limits)."""
+    limits = plausible_limits()
     pos, vel, eff = {}, {}, {}
+    fields = (
+        (msg.position, pos, limits["max_joint_angle"]),
+        (msg.velocity, vel, limits["max_joint_speed"]),
+        (msg.effort, eff, sys.float_info.max),
+    )
     for i, name in enumerate(msg.name):
-        for values, out in ((msg.position, pos), (msg.velocity, vel), (msg.effort, eff)):
-            if i < len(values) and math.isfinite(values[i]):
+        for values, out, limit in fields:
+            if i < len(values) and abs(values[i]) <= limit:  # false for NaN
                 out[name] = values[i]
     return pos, vel, eff
 

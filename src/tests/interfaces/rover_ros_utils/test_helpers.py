@@ -4,8 +4,11 @@ import math
 
 import pytest
 from rclpy.time import Time
+from rover_msgs.msg import WheelModuleState
 from rover_ros_utils.ages import age, fresh
+from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
 from rover_ros_utils.numeric import clamp
+from rover_ros_utils.rover_config import PLAUSIBLE_DEFAULTS, plausible_limits, rover_motors
 from rover_ros_utils.topics import JOINTS, joint_state_to_dicts, make_joint_state
 from sensor_msgs.msg import JointState
 
@@ -38,3 +41,26 @@ def test_make_joint_state_checks_the_lengths():
 
 def test_clamp_limits_a_value_to_the_range():
     assert [clamp(v, -1.0, 1.0) for v in (-2.0, 0.5, 3.0)] == [-1.0, 0.5, 1.0]
+
+
+def test_joint_state_helpers_drop_values_beyond_any_plausible_reading():
+    msg = JointState(
+        name=["a", "b", "c"],
+        position=[1e308, 5e5, -2e9],
+        velocity=[16.0, -1e30, 1e4],
+    )
+    # a drive wheel's angle accumulates, so a large angle is still a reading
+    assert joint_state_to_dicts(msg) == ({"b": 5e5}, {"a": 16.0}, {})
+
+
+@pytest.mark.parametrize("bad", [1e308, -1e308, 3.4e38, 1e30])
+def test_absurd_wheel_feedback_never_counts_as_fresh(bad):
+    flags = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID
+    module = {"wheel": "fl", "flags": flags, "steer_position": bad, "drive_velocity": bad}
+    msg = make_wheel_feedback(Time().to_msg(), 0, 0, [{**module, "steer_velocity": bad}])
+    assert wheel_feedback_to_dicts(msg) == ({}, {}, [])
+
+
+def test_the_plausibility_bounds_have_one_home_and_the_same_default_in_code():
+    assert rover_motors()["plausible"] == PLAUSIBLE_DEFAULTS
+    assert plausible_limits() == PLAUSIBLE_DEFAULTS

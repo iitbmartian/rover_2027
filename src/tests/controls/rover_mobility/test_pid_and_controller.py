@@ -122,3 +122,33 @@ def test_a_missing_measurement_resets_the_loop_state(gap):
     lost_drive = gap in ("no_velocity", "nan_velocity")
     assert ctl.pids["fl_drive"].integral == 0.0
     assert (ctl.pids["fl_steer"].integral == 0.0) == (not lost_drive)
+
+
+def state(pid):
+    values = (pid.integral, pid.d_state, pid.output, pid.error, pid.prev_meas)
+    return [v for v in values if v is not None]
+
+
+@pytest.mark.parametrize("gains", [DRIVE, STEER, PIDGains(kp=1.0, ki=1.0, angular=True, kd=0.1)])
+@pytest.mark.parametrize(
+    "setpoint, measurement, dt",
+    [
+        (1e308, -1e308, DT),
+        (-1e308, 1e308, DT),
+        (1.0, 1e308, DT),
+        (1e308, 0.0, DT),
+        (1.0, 0.0, math.inf),
+        (1.0, 0.0, 1e308),
+    ],
+)
+def test_absurd_finite_input_never_leaves_a_state_that_is_not_finite(
+    gains, setpoint, measurement, dt
+):
+    pid = PID(gains)
+    pid.update(1.0, 0.0, DT)
+    for args in ((setpoint, measurement, dt), (1.0, 0.0, DT), (setpoint, measurement, dt)):
+        assert math.isfinite(pid.update(*args))
+        assert all(math.isfinite(v) for v in state(pid))
+    for _ in range(3):
+        assert math.isfinite(pid.update(1.0, 0.0, DT))
+        assert all(math.isfinite(v) for v in state(pid))

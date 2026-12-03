@@ -15,3 +15,7 @@ rover_motors:
     steer_quad_counts_per_rev: 256.0
     steer_imu_scale: 0.0245437         # rad/s per raw count of the steering rate
     drive_ticks_per_rev: 1024.0        # counts per wheel turn
+  # a joint reading or setpoint beyond these is a fault, not a value: dropped like one that is not finite
+  plausible:
+    max_joint_speed: 200.0         # rad/s, steering or drive, far above the no load speeds
+    max_joint_angle: 1000000000.0  # rad, a drive wheel's angle accumulates
