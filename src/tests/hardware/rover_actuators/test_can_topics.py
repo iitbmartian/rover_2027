@@ -11,7 +11,7 @@ from ament_index_python.packages import get_package_prefix, get_package_share_di
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
-from rover_actuators.can_adapter_node import CanAdapterNode
+from rover_actuators.drive_actuator_node import DriveActuatorNode
 from rover_actuators.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
@@ -21,6 +21,7 @@ from rover_msgs.msg import (
     WristReadings,
 )
 from rover_msgs.srv import CanControl
+from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_test_utils import NodeProcess, Probe, wait_for, yaml_parameters
 from std_msgs.msg import Int8MultiArray
 
@@ -47,7 +48,12 @@ CPP = {
     "odrive": ("rover_actuators", "odrive_node", ACTUATION / "config" / "arm.yaml", True),
     "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
 }
-PYTHON = {"can_adapter": CanAdapterNode, "elec_fake_wheels": FakeWheelsNode}
+SENSORS = Path(get_package_share_directory("rover_sensors"))
+PYTHON = {
+    "drive_sensor": DriveSensorNode,
+    "drive_actuator": DriveActuatorNode,
+    "elec_fake_wheels": FakeWheelsNode,
+}
 
 
 def names_of(node):
@@ -70,6 +76,7 @@ def test_every_can_node_has_a_block_and_only_names():
 @pytest.mark.unit
 def test_no_other_settings_file_holds_a_name():
     files = [*(CAN / "config").glob("*.yaml"), *(ACTUATION / "config").glob("*.yaml")]
+    files += (SENSORS / "config").glob("*.yaml")
     for path in files:
         if path.name == TOPICS_FILE.name:
             continue
@@ -86,11 +93,14 @@ def test_the_two_ends_of_a_name_agree():
     def pick(node, key):
         return names_of(node)[key]
 
-    for other in ("can_adapter", "elec_fake_wheels"):
-        assert pick(other, "command_topic") == pick("wheel", "command_topic")
-        assert pick(other, "feedback_topic") == pick("wheel", "encoder_topic")
-        assert pick(other, "sensor_check_topic") == pick("wheel", "sensor_check_topic")
-    assert pick("can_adapter", "limit_switch_topic") == pick("wheel", "limit_switch_topic")
+    for sender in ("drive_actuator", "elec_fake_wheels"):
+        assert pick(sender, "command_topic") == pick("wheel", "command_topic")
+    for reader in ("drive_sensor", "elec_fake_wheels"):
+        assert pick(reader, "feedback_topic") == pick("wheel", "encoder_topic")
+        assert pick(reader, "sensor_check_topic") == pick("wheel", "sensor_check_topic")
+    assert pick("drive_sensor", "limit_switch_topic") == pick("wheel", "limit_switch_topic")
+    applied = "applied_effort_topic"
+    assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
     assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
     diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
     assert len(set(diagnostics.values())) == 1, diagnostics
@@ -127,7 +137,7 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
 @pytest.mark.parametrize("name", PYTHON)
 def test_the_defaults_of_the_python_nodes_are_those_of_the_file(ros, name):
     given = {"parameter_overrides": [Parameter("backend", value="dryrun")]}
-    node = PYTHON[name](**(given if name == "can_adapter" else {}))
+    node = PYTHON[name](**(given if name.startswith("drive_") else {}))
     try:
         got = {key: node.get_parameter(key).value for key in names_of(name)}
         assert got == names_of(name)
@@ -179,9 +189,17 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     launch.append(f"topics:={topics}")
     lib = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     limits = Path(get_package_share_directory("rover_description")) / "config" / "rover_limits.yaml"
-    adapter = [str(lib / "can_adapter"), "--ros-args"]
-    for path in (topics, limits, ACTUATION / "config" / "real_drive.yaml"):
-        adapter += ["--params-file", str(path)]
+    readers = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
+    drive_programs = []
+    for program, share in (
+        (lib / "drive_actuator", ACTUATION),
+        (readers / "drive_sensor", SENSORS),
+    ):
+        command = [str(program), "--ros-args"]
+        for path in (topics, limits, share / "config" / "real_drive.yaml"):
+            command += ["--params-file", str(path)]
+        drive_programs.append(command)
+    actuator, sensor = drive_programs
 
     probe = Probe("moved")
     probe.listen("moved/encoder_data_FL", WheelEncoders, 100)
@@ -195,7 +213,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     home = {"HOME": str(tmp_path)}
     try:
         with ros.running(probe), NodeProcess(launch, env=home) as stack:
-            with NodeProcess(adapter) as drive:
+            with NodeProcess(actuator) as drive, NodeProcess(sensor) as feedback:
                 for topic in ("moved/encoder_data_FL", "moved/sensor_check_fr"):
                     probe.wait_for_messages(topic, timeout=30.0)
                 for board in ("wrist", "base", "gripper"):
@@ -231,6 +249,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 missing = {n.replace("/", "/moved/", 1) for n in expanded()} - graph(probe)
                 assert sorted(missing) == []
                 assert drive.alive(), drive.output()
+                assert feedback.alive(), feedback.output()
             assert stack.alive(), stack.output()
             stack.stop(signal.SIGINT, 20.0)
     finally:

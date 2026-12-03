@@ -9,6 +9,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_actuators</exec_depend>
+  <exec_depend>rover_sensors</exec_depend>
   <exec_depend>rover_can</exec_depend>
   <exec_depend>rover_ros_utils</exec_depend>
   <exec_depend>rover_gazebo</exec_depend>

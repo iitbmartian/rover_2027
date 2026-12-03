@@ -2,7 +2,8 @@
 #   /**:
 #     ros__parameters:
 #       max_speed: 0.5        # m/s, never above rover_limits.yaml
-# The real rover, through rover_can and rover_actuators. See docs/INTERFACE.md.
+# The real rover, through rover_can, rover_actuators and rover_sensors. See docs/INTERFACE.md.
+# The reading half (drive_sensor) is in rover_sensors config/real_drive.yaml.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
 wheel_controller:
@@ -18,19 +19,12 @@ wheel_controller:
     # the angle was thought to be 8 bit, not retuned for the 12 bit one)
     steer: {deadzone: 0.007}
 
-can_adapter:
+drive_actuator:
   ros__parameters:
     update_rate: 100.0         # [ELEC] commands at 100 Hz
-    backend: elec              # elec, or dryrun (commands only logged, no feedback)
-    publish_on_new_data: false
-    feedback_on_complete: true # publish as soon as every wheel has new motor and sensor data
-    feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
-    max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
-    sensor_depth: 1000         # history of the encoder_data subscriptions
-    startup_guard: true        # ignore a wheel until it sends a message that is not all zero
+    backend: elec              # elec, or dryrun (commands only logged)
     estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
     effort_timeout: 0.25
-    source_timeout: 0.15       # s without data of a wheel, then it is dropped and the controller stops
 
     # topic names: rover_can config/can_topics.yaml [ELEC]
     command_order: [fr, fl, br, bl]        # [ELEC] index i goes to node FR, FL, BR, BL
@@ -40,44 +34,22 @@ can_adapter:
     start_effort: 0.01          # an effort from this size turns the duty on
     stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
 
-
-    steer:
-      # mag_counts_per_rev, quad_counts_per_rev and imu_scale: rover_motors.yaml (encoders) [OPEN Q19]
-      use_mag: true
-      use_quad: true
-      use_imu: true
-      t_motor: 0.15                        # [ELEC] filter settings
-      q_diag: [0.001, 0.01]
-      q_period: 0.01                       # s that q_diag is the noise of
-      r_diag: [0.05, 0.02, 0.01]
-    drive:
-      # ticks_per_rev: rover_motors.yaml (encoders) [OPEN Q3]
-      counter_bits: 16                     # [ELEC]
-      velocity_window: 0.1                 # s
-
-    # Raw counts with the wheel straight. Set with: ros2 param set /can_adapter zero_steer all
-    wheels:
-      fl: {mag_offset: 0.0, quad_offset: 0.0}
-      fr: {mag_offset: 0.0, quad_offset: 0.0}
-      bl: {mag_offset: 0.0, quad_offset: 0.0}
-      br: {mag_offset: 0.0, quad_offset: 0.0}
-
-    # sign: encoder to steering left and drive forward positive. cmd_sign if a motor is wired the
-    # other way round. [OPEN Q4, Q5] check each on a test stand.
+    # cmd_sign: -1.0 if positive duty moves the joint against the positive direction of its
+    # encoder (drive_sensor's joints.<joint>.sign). [OPEN Q4, Q5] check each on a test stand.
     joints:
-      fl_steer: {sign: 1.0, offset: 0.0}
-      fr_steer: {sign: 1.0, offset: 0.0}
-      bl_steer: {sign: 1.0, offset: 0.0}
-      br_steer: {sign: 1.0, offset: 0.0}
-      fl_drive: {sign: 1.0}
-      fr_drive: {sign: 1.0}
-      bl_drive: {sign: 1.0}
-      br_drive: {sign: 1.0}
+      fl_steer: {cmd_sign: 1.0}
+      fr_steer: {cmd_sign: 1.0}
+      bl_steer: {cmd_sign: 1.0}
+      br_steer: {cmd_sign: 1.0}
+      fl_drive: {cmd_sign: 1.0}
+      fr_drive: {cmd_sign: 1.0}
+      bl_drive: {cmd_sign: 1.0}
+      br_drive: {cmd_sign: 1.0}
 
 # Bench stand in for the wheel boards and the CAN side (fake_wheels:=true)
 elec_fake_wheels:
   ros__parameters:
-    pwm_max: 255                # the same as can_adapter.pwm_max (a test compares them)
+    pwm_max: 255                # the same as drive_actuator.pwm_max (a test compares them)
     initial_steer: 0.0          # rad, every wheel
     initial_drive_count: 1000   # so the first real message is not all zeros
     boot_delay: 1.0             # s of all zero messages first

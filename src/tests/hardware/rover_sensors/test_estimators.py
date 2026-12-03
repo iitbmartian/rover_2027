@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from rover_actuators.estimators import SteerEstimator, TickVelocity, signed_tick_delta
+from rover_sensors.estimators import SteerEstimator, TickVelocity, signed_tick_delta
 
 pytestmark = pytest.mark.unit
 

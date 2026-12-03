@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_sensors</name>
   <version>0.1.0</version>
-  <description>What the rover reads: CAN board frames to reading topics; IMU and GPS drivers later</description>
+  <description>What the rover reads: CAN board frames to reading topics and wheel feedback; IMU and GPS drivers later</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -11,6 +11,12 @@
   <depend>diagnostic_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
+  <depend>rclpy</depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <depend>rover_kinematics</depend>
+  <depend>rover_ros_utils</depend>
+  <exec_depend>sensor_msgs</exec_depend>
   <depend>rover_can</depend>
   <depend>rover_msgs</depend>
   <depend>std_msgs</depend>

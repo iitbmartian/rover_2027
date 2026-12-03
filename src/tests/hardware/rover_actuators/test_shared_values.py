@@ -34,6 +34,11 @@ def params(name, node):
     return config(name)[node]["ros__parameters"]
 
 
+def reading(name):
+    """The settings file of the reading half, in rover_sensors."""
+    return share_of("rover_sensors") / "config" / name
+
+
 def can_bus():
     return yaml.safe_load((CAN / "config" / "can_bus.yaml").read_text())["can_bus"][
         "ros__parameters"
@@ -43,7 +48,7 @@ def can_bus():
 def test_wheel_orders_of_the_targets():
     assert params("gazebo_mobility.yaml", "gazebo_adapter")["command_order"] == list(WHEELS)
     assert params("unity.yaml", "unity_adapter")["command_order"] == list(WHEELS)
-    assert params("real_drive.yaml", "can_adapter")["command_order"] == list(CAN_ORDER)
+    assert params("real_drive.yaml", "drive_actuator")["command_order"] == list(CAN_ORDER)
 
 
 def test_the_can_files_list_the_wheels_in_the_can_order():
@@ -69,7 +74,6 @@ def motors_yaml():
 def test_the_motor_constants_of_the_code_are_those_of_the_file():
     from dataclasses import asdict
 
-    from rover_actuators.can_adapter_node import DEFAULTS
     from rover_actuators.fake_wheels_node import PARAMETERS
     from rover_actuators.motor import (
         DRIVE_MOTOR,
@@ -78,6 +82,7 @@ def test_the_motor_constants_of_the_code_are_those_of_the_file():
         STEER_PLANT,
         MotorParams,
     )
+    from rover_sensors.drive_sensor_node import DEFAULTS
 
     file = motors_yaml()
     assert asdict(DRIVE_MOTOR) == file["drive_motor"] == asdict(MotorParams())
@@ -102,6 +107,8 @@ def test_the_motor_constants_of_the_code_are_those_of_the_file():
 )
 def test_a_target_file_does_not_repeat_the_motors(name):
     text = (ACTUATION / "config" / name).read_text()
+    if name == "real_drive.yaml":
+        text += "\n" + reading(name).read_text()
     for key in (
         "drive_motor:",
         "steer_motor:",
@@ -117,7 +124,7 @@ def test_a_target_file_does_not_repeat_the_motors(name):
 
 
 def test_the_pwm_scale_has_one_value_and_the_others_follow():
-    from rover_actuators.can_adapter_node import DEFAULTS
+    from rover_actuators.drive_actuator_node import DEFAULTS
     from rover_actuators.fake_wheels_node import PARAMETERS
     from rover_actuators.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
 
@@ -125,10 +132,10 @@ def test_the_pwm_scale_has_one_value_and_the_others_follow():
     assert DEFAULTS["pwm_max"] == PARAMETERS["pwm_max"] == PWM_FIELD_MAX
     assert duty_to_dir_pwm(1.0) == (True, PWM_FIELD_MAX)
     real = config("real_drive.yaml")
-    assert real["can_adapter"]["ros__parameters"]["pwm_max"] <= PWM_FIELD_MAX
+    assert real["drive_actuator"]["ros__parameters"]["pwm_max"] <= PWM_FIELD_MAX
     assert (
         real["elec_fake_wheels"]["ros__parameters"]["pwm_max"]
-        == real["can_adapter"]["ros__parameters"]["pwm_max"]
+        == real["drive_actuator"]["ros__parameters"]["pwm_max"]
     )
     # the board's protocol: the pwm byte is uint8, and the C++ node checks the same width
     wheel = params("wheels.yaml", "wheel")

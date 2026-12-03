@@ -3,15 +3,16 @@
 ## Chain
 
 ```
-can_adapter  -- drive_command (rover_msgs/DriveCommand) -->  rover_actuators
+drive_actuator -- drive_command (rover_msgs/DriveCommand) -->  rover_actuators
 rover_actuators -- can/{fr,fl,br,bl}/tx -->  rover_can -- socketcan, 250 kbit now, 500 later -->  wheel boards -> motor drivers
 wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> rover_actuators
-rover_actuators -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> can_adapter
+rover_actuators -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> drive_sensor (rover_sensors)
+drive_actuator -- mobility/applied_effort --> drive_sensor
 ```
 
 Start both with `ros2 launch rover_actuators can_hardware.launch.py`, check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
-are not used with this adapter: do not run them, they would drive the same bus. Their own drive node must not run
+are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
 either, it also publishes `drive_command`.
 
 | Topic | Type | Content |
@@ -64,7 +65,7 @@ Found by reading the firmware, none of it tried on hardware.
 
 | Boards | Change | Until then |
 |---|---|---|
-| wheels | motor and sensor frames every 50 ms or less instead of every 500 ms | the drive stack cannot drive the rover: `can_adapter` drops a wheel after `source_timeout` (0.15 s) and the controller stops. The timeouts are not loosened for this |
+| wheels | motor and sensor frames every 50 ms or less instead of every 500 ms | the drive stack cannot drive the rover: `drive_sensor` drops a wheel after `source_timeout` (0.15 s) and the controller stops. The timeouts are not loosened for this |
 | wrist, link base | give one of them another node id: both use 9 (here: wrist 9, base 8) | the base is not reached, and a base on the bus acts on the wrist's commands and answers its heartbeat |
 | gripper | do not block while waiting for the start message, or accept only its own ids: it takes every frame of the bus and reads one only every 0.7 s | on a busy bus the start message is mostly missed |
 | gripper | stop the motor when commands stop (as the others do after 200 ms): it only stops when the whole bus is silent | a lost Pi process leaves the motor running while other boards talk |
@@ -87,16 +88,16 @@ Run with the wheels off the ground and the controller disarmed.
 
 1. **Every wheel board answers.** The `diagnostics` of `rover_can` and `rover_actuators` report no silent board. Turn each wheel by hand: only its
    `encoder_data` values change.
-2. **No zeros at start.** `can_adapter` logs `first non zero data` for all four wheels. Do not switch
+2. **No zeros at start.** `drive_sensor` logs `first non zero data` for all four wheels. Do not switch
    `startup_guard` off to get past a wheel that sends zeros.
 3. **Angles are right.** After the steering zero, the angles in `mobility/wheel_feedback` follow the real
    wheels in direction and settle within about 0.2 s.
-4. **No dropped samples.** `can_adapter` does not warn about samples stamped far from the node clock.
+4. **No dropped samples.** `drive_sensor` does not warn about samples stamped far from the node clock.
 
 ## Steering zero
 
-Point the wheels straight, run `ros2 param set /can_adapter zero_steer all` (or `fl` ..), and copy the logged
-offsets into `config/real_drive.yaml` under `wheels`.
+Point the wheels straight, run `ros2 param set /drive_sensor zero_steer all` (or `fl` ..), and copy the logged
+offsets into `rover_sensors` `config/real_drive.yaml` under `wheels`.
 
 ## Known gaps
 
@@ -107,7 +108,7 @@ offsets into `config/real_drive.yaml` under `wheels`.
 
 ## Open questions
 
-Each has a guess in `config/real_drive.yaml` or the model, and is one setting to change.
+Each has a guess in a `config/real_drive.yaml` (here or `rover_sensors`) or the model, and is one setting to change.
 
 | # | Question | Guess now |
 |---|---|---|

@@ -1,0 +1,127 @@
+"""The real rover, command side: efforts to drive_command.
+
+rover_can and rover_actuators own the sent frames (docs/INTERFACE.md). The timer sends the
+commands. With every send the effort that went to the motors is published on
+mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
+
+backend: dryrun only logs the commands.
+"""
+
+from rclpy.node import Node
+from rover_msgs.msg import DriveCommand
+from rover_ros_utils.estop import subscribe_estop
+from rover_ros_utils.params import OVERRIDABLE, group, guard_parameters, param
+from rover_ros_utils.runner import run_node
+from rover_ros_utils.topics import JOINTS, make_joint_state
+from rover_ros_utils.wheels import CAN_ORDER, check_order
+from sensor_msgs.msg import JointState
+
+from rover_actuators.adapter import EffortInput
+from rover_actuators.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
+
+DEFAULTS = {"pwm_max": PWM_FIELD_MAX}
+TOPICS = {  # as in rover_can config/can_topics.yaml
+    "command_topic": "drive_command",
+    "applied_effort_topic": "mobility/applied_effort",
+}
+
+
+class DriveActuatorNode(EffortInput, Node):
+    # the gate of the duty (see EffortInput): the same values as real_drive.yaml
+    DEFAULT_START_EFFORT = 0.01
+    DEFAULT_STOP_EFFORT = 0.005
+    DEADBAND = 0.05
+    MAX_DUTY = 0.9
+
+    def __init__(self, **node_kwargs):
+        super().__init__("drive_actuator", **OVERRIDABLE, **node_kwargs)
+
+        def p(name, default):
+            return param(self, name, default)
+
+        self.rate = float(p("update_rate", 100.0))
+        guard_parameters(self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",))
+        joints = {j: group(self, f"joints.{j}") for j in JOINTS}
+        for joint, settings in joints.items():
+            for key in sorted(set(settings) - set(self.COMMAND_JOINT_KEYS)):
+                raise ValueError(f"parameter joints.{joint}.{key} is not a setting of this node")
+        self.cmd_sign = self.init_effort(joints, dict.fromkeys(JOINTS, 1.0))
+        self.backend = p("backend", "elec")
+        if self.backend not in ("elec", "dryrun"):
+            raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
+        self.order = check_order(p("command_order", list(CAN_ORDER)), "command_order")
+        for name, default in DEFAULTS.items():
+            p(name, default)
+        guard_parameters(
+            self,
+            list(DEFAULTS),
+            positive=tuple(DEFAULTS),
+            fixed=tuple(DEFAULTS) + ("backend", "command_order"),
+        )
+        self.pwm_max = int(self.get_parameter("pwm_max").value)
+        if not 1 <= self.pwm_max <= PWM_FIELD_MAX:  # the wheel boards' pwm field is one byte
+            raise ValueError(f"parameter pwm_max must be 1..{PWM_FIELD_MAX}")
+        self.estop = False
+        self.estop_brake = bool(p("estop_brake", True))
+        self.applied = {}  # the effort last sent to the motors
+
+        topics = {name: p(name, default) for name, default in TOPICS.items()}
+        subscribe_estop(self, self.on_estop)
+        self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
+        self.cmd_pub = None
+        if self.backend == "elec":
+            self.cmd_pub = self.create_publisher(DriveCommand, topics["command_topic"], 10)
+            self.get_logger().info(f"commands to {topics['command_topic']} in order {self.order}")
+        else:
+            self.get_logger().warn("backend = dryrun: commands are only logged")
+        self.create_timer(1.0 / self.rate, self.step)
+
+    def step(self):
+        self.send(self.current_effort())
+
+    def commands(self, u):
+        """(drive_dir, drive_pwm, steer_dir, steer_pwm), each in command_order."""
+        out = ([], [], [], [])
+        for wheel in self.order:
+            for joint, (di, pi) in ((f"{wheel}_drive", (0, 1)), (f"{wheel}_steer", (2, 3))):
+                effort = 0.0 if self._cut() else u[joint]
+                duty = self.duty(joint, self.cmd_sign[joint] * effort)
+                direction, pwm = duty_to_dir_pwm(duty, self.pwm_max)
+                out[di].append(direction)
+                out[pi].append(pwm)
+        return out
+
+    def send(self, u):
+        self.applied = {j: 0.0 if self._cut() else u[j] for j in JOINTS}
+        drive_dir, drive_pwm, steer_dir, steer_pwm = self.commands(u)
+        stamp = self.get_clock().now().to_msg()
+        if self.cmd_pub is None:
+            self.get_logger().info(
+                f"drive_command (order {self.order}) drive {drive_dir} {drive_pwm} "
+                f"steer {steer_dir} {steer_pwm}",
+                throttle_duration_sec=1.0,
+            )
+        else:
+            msg = DriveCommand()
+            msg.header.stamp = stamp
+            msg.drive_direction, msg.drive_pwm = drive_dir, drive_pwm
+            msg.explicit_direction, msg.explicit_pwm = steer_dir, steer_pwm
+            self.cmd_pub.publish(msg)
+        self.applied_pub.publish(
+            make_joint_state(stamp, JOINTS, effort=[self.applied[j] for j in JOINTS])
+        )
+
+    def _cut(self):
+        """With estop_brake the controller's braking effort passes, else an e-stop gives zero."""
+        return self.estop and not self.estop_brake
+
+    def on_estop(self, engaged):
+        self.estop = engaged
+
+    def stop_motors(self):
+        for _ in range(3):
+            self.send(dict.fromkeys(JOINTS, 0.0))
+
+
+def main():
+    run_node(DriveActuatorNode, on_exit=DriveActuatorNode.stop_motors)

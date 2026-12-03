@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
-from rover_actuators.can_adapter_node import CanAdapterNode
+from rover_actuators.drive_actuator_node import DriveActuatorNode
 from rover_actuators.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_actuators.gazebo_adapter_node import GazeboAdapterNode
 from rover_actuators.mock_adapter_node import MockAdapterNode
@@ -21,6 +21,7 @@ from rover_mobility.joystick import TeleopJoy
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_mobility.wheel_odometry_node import WheelOdometryNode
+from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
 
 pytestmark = pytest.mark.ros
@@ -87,10 +88,19 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
         node.destroy_node()
 
 
-def test_every_parameter_of_the_real_adapter_is_in_its_file(ros):
-    node = CanAdapterNode(parameter_overrides=[Parameter("backend", value="dryrun")])
+# the two halves of the real adapter: node, the package of its real_drive.yaml
+REAL = [(DriveActuatorNode, "rover_actuators"), (DriveSensorNode, "rover_sensors")]
+
+
+def real_node(make, package):
+    node = make(parameter_overrides=[Parameter("backend", value="dryrun")])
+    return node, merged(node.get_name(), [CAN_TOPICS, config(package, "real_drive.yaml")])
+
+
+@pytest.mark.parametrize("make,package", REAL, ids=[r[0].__name__ for r in REAL])
+def test_every_parameter_of_the_real_adapter_is_in_its_file(ros, make, package):
+    node, params = real_node(make, package)
     try:
-        params = merged("can_adapter", [CAN_TOPICS, config("rover_actuators", "real_drive.yaml")])
         missing = missing_parameters(node, params, EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.") and n not in ENCODER_NAMES] == []
@@ -113,10 +123,10 @@ def test_the_code_defaults_equal_the_shared_limits():
 
 
 # the test starts the node with the dry run backend, the file says elec
-def test_the_real_adapter_defaults_equal_its_file():
-    node = CanAdapterNode(parameter_overrides=[Parameter("backend", value="dryrun")])
+@pytest.mark.parametrize("make,package", REAL, ids=[r[0].__name__ for r in REAL])
+def test_the_real_adapter_defaults_equal_its_file(ros, make, package):
+    node, params = real_node(make, package)
     try:
-        params = merged("can_adapter", [CAN_TOPICS, config("rover_actuators", "real_drive.yaml")])
         changed = set(changed_defaults(node, params))
         assert changed <= {"backend"}, changed_defaults(node, params)
     finally:
