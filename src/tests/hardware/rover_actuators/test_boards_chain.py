@@ -50,7 +50,8 @@ def latest(probe):
     return {s.name: s for m in probe.messages("diagnostics") for s in m.status}
 
 
-STATUSES = [f"wheel: {w}" for w in NODES] + ["wrist: wrist", "base: base", "gripper: gripper"]
+STATUSES = [f"{n}: {w}" for w in NODES for n in ("wheel_sensor", "wheel_actuator", "can_manager")]
+STATUSES += ["wrist: wrist", "base: base", "gripper: gripper"]
 
 
 @pytest.mark.limit(90)
@@ -80,7 +81,9 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         boards.check = bytes([0x08, 5, 1, 0])  # no magnet
         wait_for(lambda: probe.data("sensor_check_fr")[-1] == [0, 1], 10.0, "no magnet")
         wait_for(
-            lambda: latest(probe)["wheel: fr"].message == "steering sensor fault", 10.0, "a warning"
+            lambda: latest(probe)["wheel_sensor: fr"].message == "steering sensor fault",
+            10.0,
+            "a warning",
         )
 
         sensor = [m for m in probe.wait_for_messages("encoder_data_FL", 2, 10.0) if m.has_sensor]

@@ -5,8 +5,8 @@
 ```
 can_adapter  -- drive_command (rover_msgs/DriveCommand) -->  rover_actuators
 rover_actuators -- can/{fr,fl,br,bl}/tx -->  rover_can -- socketcan, 250 kbit now, 500 later -->  wheel boards -> motor drivers
-wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> rover_actuators
-rover_actuators -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> can_adapter
+wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> rover_sensors
+rover_sensors -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> can_adapter
 ```
 
 Start both with `ros2 launch rover_actuators can_hardware.launch.py`, check that the channel is `can0`
@@ -18,11 +18,11 @@ either, it also publishes `drive_command`.
 |---|---|---|
 | `drive_command` | `rover_msgs/DriveCommand` | stamped. `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 255 |
 | `encoder_data_FL` .. | `rover_msgs/WheelEncoders` | one message per CAN frame, stamped when the kernel got it. `has_motor`: `steer_quad`, `drive_quad` (16 bit counter), currents. `has_sensor`: `steer_mag` (absolute angle, 12 bit, 4096 counts per turn), `steer_rate` (1/16 deg/s per count) |
-| `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`, once per reply to the sensor check the `wheel` node asks for every `sensor_check_request.period`. Until a board replies, and with the period 0, both sensors are trusted. A sensor that is down is left out of the filter |
+| `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`, once per reply to the sensor check the `wheel_actuator` node asks for every `sensor_check_request.period`. Until a board replies, and with the period 0, both sensors are trusted. A sensor that is down is left out of the filter |
 | `ls_fl` .. | `std_msgs/Int8MultiArray` | `[left, right]` limit switch, 1: pressed. Either one marks the wheel's limit, logged only otherwise |
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
-settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_can/config/can_bus.yaml`). "Out" is to the board.
+settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_sensors/config/wheels.yaml`, `rover_can/config/can_bus.yaml`). "Out" is to the board.
 
 | Boards (node) | Type | Direction | Bytes |
 |---|---|---|---|
@@ -85,7 +85,7 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
 
 Run with the wheels off the ground and the controller disarmed.
 
-1. **Every wheel board answers.** The `diagnostics` of `rover_can` and `rover_actuators` report no silent board. Turn each wheel by hand: only its
+1. **Every wheel board answers.** `./rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
    `encoder_data` values change.
 2. **No zeros at start.** `can_adapter` logs `first non zero data` for all four wheels. Do not switch
    `startup_guard` off to get past a wheel that sends zeros.

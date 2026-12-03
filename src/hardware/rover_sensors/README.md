@@ -6,6 +6,23 @@ others) come later and are not implemented yet.
 
 **Nothing here has been run on the hardware.**
 
+| Node | Boards | In | Out |
+|---|---|---|---|
+| `wheel_sensor` | the four wheel boards | `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
+
+Sensor nodes send nothing to a bus, and do not judge the heartbeat replies: `can_manager` of `rover_can` does.
+
+## Wheel boards
+
+- Every motor, sensor and limit frame is published when it arrives, stamped (`encoder_data`) with the time
+  the kernel got it. Nothing is repeated, so a silent board gives silent topics. `has_motor` and
+  `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
+- `sensor_check_<w>` is `[mag_ok, imu_ok]`, once per reply to the check `wheel_actuator` asks for, `ls_<w>` is
+  `[left, right]` limit switch, each 0 or 1.
+- `diagnostics` has one status `wheel_sensor: <w>` per board: `board`, `decoded`, `ignored` (short or
+  unreadable), `refused` (always 0) and the last sensor check. WARN on a steering sensor fault or new ignored
+  frames, ERROR `disabled: <error>` for a board no longer read after an error (the others go on).
+
 ## Layout
 
 | Folder | Holds |

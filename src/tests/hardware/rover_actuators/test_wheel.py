@@ -1,73 +1,45 @@
-"""The wheel node as a process, with frames published on can/rx. No bus needed."""
+"""The wheel_actuator node as a process: commands in, frames on can/tx. No bus needed."""
 
-import signal
+import time
 from contextlib import contextmanager
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
-from rover_msgs.msg import CanFrame, DriveCommand, WheelEncoders
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rover_msgs.msg import BoardHealth, CanFrame, CanHealth, DriveCommand
 from rover_test_utils import (
     NodeProcess,
     Probe,
-    assert_clean_exit,
     settle,
     unknown_parameters,
     wait_for,
     yaml_parameters,
 )
-from std_msgs.msg import Int8MultiArray
-from wheel_common import (
-    CHECK,
-    CONFIG,
-    DRIVE,
-    HEARTBEAT,
-    LIMIT,
-    MOTOR,
-    NODES,
-    REPLY,
-    SENSOR,
-    STEER,
-    answer,
-    argv,
-    command,
-    frame,
-    motor,
-    sensor,
-    sensor_check,
-)
+from wheel_common import CHECK, CONFIG, DRIVE, HEARTBEAT, NODES, STEER, argv, command
 
 pytestmark = pytest.mark.ros
 
+LATCHED = QoSProfile(
+    depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
+)
+
 
 class Board(Probe):
-    """The CAN driver's side of the node: publishes can/<w>/rx, records can/<w>/tx."""
+    """The CAN driver's side of the node: records can/<w>/tx. Also plays can_manager's report."""
 
     def __init__(self):
         super().__init__("wheel_probe")
-        self.rx_pub = {w: self.create_publisher(CanFrame, f"can/{w}/rx", 1000) for w in NODES}
         self.command = self.create_publisher(DriveCommand, "drive_command", 1)
+        self.health = self.create_publisher(CanHealth, "can/health", LATCHED)
         for w in NODES:
             self.listen(f"can/{w}/tx", CanFrame, 1000)
         self.listen("diagnostics", DiagnosticArray)
-        for w in NODES:
-            self.listen(f"encoder_data_{w.upper()}", WheelEncoders, 1000)
-            self.listen(f"sensor_check_{w}", Int8MultiArray, 1000)
-            self.listen(f"ls_{w}", Int8MultiArray, 1000)
-
-    def feed(self, wheel, kind, data, **kwargs):
-        self.rx_pub[wheel].publish(frame(kind, data, NODES[wheel], **kwargs))
 
     def ready(self):
         return (
-            all(p.get_subscription_count() for p in self.rx_pub.values())
-            and self.command.get_subscription_count()
-            and all(
-                self.count_publishers(f"{base}{w}")
-                for w in NODES
-                for base in ("sensor_check_", "ls_")
-            )
-            and all(self.count_publishers(f"encoder_data_{w.upper()}") for w in NODES)
+            self.command.get_subscription_count()
+            and self.health.get_subscription_count()
             and all(self.count_publishers(f"can/{w}/tx") for w in NODES)
         )
 
@@ -79,75 +51,32 @@ class Board(Probe):
 
     def statuses(self, wheel):
         return [
-            s for m in self.messages("diagnostics") for s in m.status if s.name == f"wheel: {wheel}"
+            s
+            for m in self.messages("diagnostics")
+            for s in m.status
+            if s.name == f"wheel_actuator: {wheel}"
         ]
+
+    def refused(self, wheel):
+        rows = self.statuses(wheel)
+        return int({v.key: v.value for v in rows[-1].values}["refused"]) if rows else None
 
 
 @contextmanager
 def running(ros, **params):
     probe = Board()
     with ros.running(probe), NodeProcess(argv(**params)) as node:
-        wait_for(probe.ready, 15.0, "the wheel node")
+        wait_for(probe.ready, 15.0, "the wheel actuator node")
         settle(0.3)  # discovery of the other direction
         yield probe, node
 
 
-@pytest.mark.limit(30)
-def test_every_frame_becomes_readings_with_its_time(ros):
-    with running(ros) as (probe, node):
-        for i, wheel in enumerate(NODES):
-            probe.feed(wheel, MOTOR, motor(-1 - i, 2, 3, -4), stamp=(7, i))
-            probe.feed(wheel, SENSOR, sensor(0x0ABC, -25), stamp=(8, i))
-            probe.feed(wheel, CHECK, sensor_check(as5600_status=0x37))  # magnet bit 5 set
-            probe.feed(wheel, LIMIT, bytes([200, 0]))
-        for i, wheel in enumerate(NODES):
-            topic = f"encoder_data_{wheel.upper()}"
-            first, second = probe.wait_for_messages(topic, 2)
-            assert (first.header.stamp.sec, first.header.stamp.nanosec) == (7, i)
-            assert (first.has_motor, first.has_sensor) == (True, False)
-            assert (first.steer_quad, first.drive_quad) == (-1 - i, 2)
-            assert (first.steer_current, first.drive_current) == (3, -4)
-            assert second.header.stamp.sec == 8
-            assert (second.has_motor, second.has_sensor) == (False, True)
-            assert (second.steer_mag, second.steer_rate) == (0x0ABC, -25)
-            probe.wait_for_messages(f"sensor_check_{wheel}")
-            assert probe.data(f"sensor_check_{wheel}") == [[1, 1]]  # [mag_ok, imu_ok]
-            probe.wait_for_messages(f"ls_{wheel}")
-            assert probe.data(f"ls_{wheel}") == [[1, 0]]
-        settle(0.5)
-        for wheel in NODES:  # nothing is repeated
-            assert probe.count(f"encoder_data_{wheel.upper()}") == 2
-            assert probe.count(f"sensor_check_{wheel}") == 1
-        assert_clean_exit(node.stop(signal.SIGINT), node.output())
-
-
 @pytest.mark.limit(40)
-def test_the_sensor_check_is_asked_for_and_its_reply_is_the_health(ros):
+def test_the_sensor_check_is_asked_for(ros):
     with running(ros, **{"sensor_check_request.period": 0.1}) as (probe, _):
         wait_for(lambda: all(probe.sent_by(w) and probe.sent(CHECK) for w in NODES), 10.0)
         wait_for(lambda: len(probe.sent(CHECK)) >= 12, 10.0, "periodic requests")
         assert {(m.node_id, m.length) for m in probe.sent(CHECK)} == {(n, 0) for n in range(1, 5)}
-        # a sensor frame says nothing about health: nothing is published before a reply
-        probe.feed("fr", SENSOR, sensor(0, 0))
-        probe.wait_for_messages("encoder_data_FR")
-        assert probe.count("sensor_check_fr") == 0
-        cases = [
-            (sensor_check(), [1, 1]),
-            (sensor_check(as5600_status=0x17), [0, 1]),  # bit 5 clear: no magnet
-            (sensor_check(bno_ok=0), [1, 0]),
-            (sensor_check(as5600_status=0, bno_status=0, bno_ok=0, i2c_errors=9), [0, 0]),
-        ]
-        for count, (data, health) in enumerate(cases, 1):
-            probe.feed("fr", CHECK, data)
-            probe.wait_for_messages("sensor_check_fr", count)
-            assert probe.data("sensor_check_fr")[-1] == health
-
-        def reported():
-            rows = probe.statuses("fr")
-            values = {v.key: v.value for v in rows[-1].values} if rows else {}
-            return values.get("i2c_errors") == "9" and values.get("magnet_detected") == "false"
-
-        wait_for(reported, 10.0, "the sensor check in diagnostics")
 
 
 @pytest.mark.limit(30)
@@ -155,38 +84,6 @@ def test_the_sensor_check_can_be_switched_off(ros):
     with running(ros, **{"sensor_check_request.period": 0.0}) as (probe, _):
         settle(1.5)
         assert probe.sent(CHECK) == []
-
-
-@pytest.mark.limit(30)
-def test_a_burst_is_published_whole(ros):
-    count = 500
-    with running(ros) as (probe, _):
-        for i in range(count):
-            probe.feed("br", MOTOR, motor(0, i, 0, 0))
-        probe.wait_for_messages("encoder_data_BR", count)
-        assert [m.drive_quad for m in probe.messages("encoder_data_BR")] == list(range(count))
-
-
-@pytest.mark.limit(30)
-def test_short_frames_are_ignored_and_counted(ros):
-    with running(ros) as (probe, node):
-        for kind, data in ((MOTOR, bytes(7)), (SENSOR, bytes(3)), (LIMIT, bytes(1)), (REPLY, b"")):
-            probe.feed("fl", kind, data)
-        probe.feed("fl", 4, bytes(1))  # a type nobody reads, not counted
-        probe.feed("fl", MOTOR, motor(5, 6))
-        probe.wait_for_messages("encoder_data_FL")
-
-        def counted():
-            rows = probe.statuses("fl")
-            return rows and {v.key: v.value for v in rows[-1].values}["ignored"] == "4"
-
-        wait_for(counted, 10.0, "four short frames in diagnostics")
-        values = {v.key: v.value for v in probe.statuses("fl")[-1].values}
-        assert values == {"board": "fl", "decoded": "1", "ignored": "4", "refused": "0"}
-        settle(0.2)
-        assert probe.count("encoder_data_FL") == 1
-        assert probe.count("ls_fl") == 0 and probe.count("sensor_check_fl") == 0
-        assert node.alive(), node.output()
 
 
 @pytest.mark.limit(30)
@@ -220,99 +117,103 @@ def test_a_wrong_drive_command_sends_nothing(ros):
             DriveCommand(),
         ]
 
-        def refused(count):
-            rows = probe.statuses("fr")
-            return rows and {v.key: v.value for v in rows[-1].values}["refused"] == str(count)
-
         # one at a time: the node keeps only the newest drive_command, a busy machine drops the rest
         for count, msg in enumerate(bad, 1):
             probe.command.publish(msg)
-            wait_for(lambda n=count: refused(n), 10.0, f"{count} refused commands in diagnostics")
+            wait_for(
+                lambda n=count: probe.refused("fr") == n,
+                10.0,
+                f"{count} refused commands in diagnostics",
+            )
         assert probe.sent(DRIVE, STEER) == []
         assert node.alive(), node.output()
         probe.command.publish(command(drive=(255, 0, 0, 0)))
         wait_for(lambda: len(probe.sent(DRIVE, STEER)) >= 8, 10.0, "eight pwm frames")
 
 
-@pytest.mark.limit(40)
-def test_heartbeat_reports_silent_wrong_and_right_boards(ros):
+@pytest.mark.limit(30)
+def test_the_heartbeat_numbers_are_random_and_one_apart_for_each_board(ros):
     with running(ros) as (probe, _):
-        answered = set()
+        wait_for(lambda: len(probe.sent(HEARTBEAT)) > 60, 15.0, "heartbeats")
+        beats = {w: [m for m in probe.sent_by(w) if m.type == HEARTBEAT] for w in NODES}
+        assert all(m.length == 2 for v in beats.values() for m in v)
+        assert len({tuple(m.data[:2]) for m in beats["fr"]}) > 1  # random
+        # one pair of random numbers for all, plus 0 (fr) to 3 (bl)
+        pairs = [tuple(m.data[:2]) for m in beats["fr"][:15]]
+        others = {tuple(m.data[:2]) for m in beats["bl"]}
+        assert sum((x + 3, y + 3) in others for x, y in pairs) >= 12
 
-        def respond():
-            for msg in probe.sent(HEARTBEAT):
-                key = (msg.node_id, msg.header.stamp.sec, msg.header.stamp.nanosec)
-                if key in answered:
-                    continue
-                answered.add(key)
-                if msg.node_id == NODES["fr"]:
-                    probe.feed("fr", REPLY, answer(msg.data))
-                elif msg.node_id == NODES["fl"]:
-                    probe.feed("fl", REPLY, bytes([255, 255]))  # a sum nobody asked for
 
-        def level(wheel):
-            rows = probe.statuses(wheel)
-            return (rows[-1].level, rows[-1].message) if rows else (None, "")
+@pytest.mark.limit(60)
+def test_commands_to_a_silent_board_are_counted_from_can_health(ros):
+    states = {
+        "fr": BoardHealth.UNHEALTHY,
+        "fl": BoardHealth.LOST,
+        "br": BoardHealth.STOPPED,
+        "bl": BoardHealth.HEALTHY,
+    }
 
-        def reported():
-            respond()
-            return (
-                level("fr")[0] == DiagnosticStatus.OK
-                and "wrong" in level("fl")[1]
-                and "silent" in level("br")[1]
-                and level("br")[0] == DiagnosticStatus.ERROR
-                and level("fl")[0] == DiagnosticStatus.ERROR
-            )
+    def report(probe, **changed):
+        boards = [BoardHealth(name=n, state=s) for n, s in {**states, **changed}.items()]
+        probe.health.publish(CanHealth(boards=boards))
+        settle(0.2)
 
-        wait_for(lambda: reported() and len(probe.sent(HEARTBEAT)) > 40, 20.0, "the three states")
-        beats = [m for m in probe.sent(HEARTBEAT) if m.node_id == 1]
-        assert all(m.length == 2 for m in beats)
-        assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
+    with running(ros, health_timeout=1.5) as (probe, _):
+
+        def three_commands():
+            before = len(probe.sent(DRIVE))
+            for i in range(3):
+                probe.command.publish(command(drive=(1, 2, 3, 4)))
+                wait_for(
+                    lambda n=before + 4 * (i + 1): len(probe.sent(DRIVE)) >= n, 5.0, "still sent"
+                )
+
+        def counts(expected):
+            seen = len(probe.messages("diagnostics"))
+            wait_for(lambda: len(probe.messages("diagnostics")) >= seen + 2, 5.0, "diagnostics")
+            assert {w: probe.refused(w) for w in NODES} == expected
+
+        three_commands()  # no report yet: nothing is counted
+        counts(dict.fromkeys(NODES, 0))
+        report(probe)
+        three_commands()
+        counts({"fr": 3, "fl": 3, "br": 3, "bl": 0})
+        report(probe, fr=BoardHealth.UNKNOWN, fl=BoardHealth.HEALTHY)
+        three_commands()
+        counts({"fr": 3, "fl": 3, "br": 6, "bl": 0})
+        time.sleep(1.8)  # the report is stale
+        three_commands()
+        counts({"fr": 3, "fl": 3, "br": 6, "bl": 0})
+        assert all(probe.statuses(w)[-1].level == DiagnosticStatus.OK for w in NODES)
 
 
 @pytest.mark.limit(40)
-def test_commands_to_a_silent_board_are_counted_as_refused(ros):
-    with running(ros) as (probe, _):
-
-        def refused(wheel):
-            rows = probe.statuses(wheel)
-            return int({v.key: v.value for v in rows[-1].values}["refused"]) if rows else 0
-
-        settle(0.8)  # past heartbeat.timeout: no board has answered
-        before = refused("fr")
-        for _ in range(3):
-            probe.command.publish(command(drive=(1, 2, 3, 4)))
-            settle(0.1)
-        wait_for(lambda: refused("fr") >= before + 3, 10.0, "commands to a silent board counted")
-        wait_for(lambda: len(probe.sent(DRIVE)) >= 12, 10.0, "the commands still sent")
+def test_a_report_made_before_the_start_is_received(ros):
+    probe = Board()
+    probe.health.publish(CanHealth(boards=[BoardHealth(name="fr", state=BoardHealth.LOST)]))
+    with ros.running(probe), NodeProcess(argv(health_timeout=60.0)):
+        wait_for(probe.ready, 15.0, "the wheel actuator node")
+        settle(0.5)
+        probe.command.publish(command())
+        wait_for(lambda: probe.refused("fr") == 1, 10.0, "the latched report")
 
 
 @pytest.mark.limit(30)
 def test_a_layout_change_needs_only_parameters(ros):
-    changes = {
-        "motor.type": 12,
-        "motor.length": 6,
-        "motor.drive_quad.offset": 0,
-        "motor.drive_quad.type": "int32",
-        "motor.drive_quad.scale": 2.0,
-        "motor.steer_quad.offset": 4,
-        "motor.drive_current.offset": 4,
-        "node_id.fr": 9,
-    }
+    changes = {"node_id.fr": 9, "drive_pwm.type": 12, "drive_pwm.direction.offset": 1,
+               "drive_pwm.pwm.offset": 0}  # fmt: skip
     with running(ros, **changes) as (probe, _):
-        probe.feed("fr", 12, (100000).to_bytes(4, "little") + (7).to_bytes(2, "little"))
-        (msg,) = probe.wait_for_messages("encoder_data_FR")
-        assert (msg.drive_quad, msg.steer_quad, msg.drive_current) == (200000, 7, 7)
         probe.command.publish(command())
-        wait_for(lambda: any(m.node_id == 9 for m in probe.sent(DRIVE)), 10.0, "node id 9")
+        wait_for(lambda: any(m.node_id == 9 for m in probe.sent(12)), 10.0, "node id 9")
+        assert list(next(m for m in probe.sent(12) if m.node_id == 9).data[:2]) == [10, 1]
 
 
 @pytest.mark.limit(30)
 def test_every_parameter_of_the_file_is_declared(ros):
     probe = Probe("parameter_probe")
-    client = probe.create_client(ListParameters, "wheel/list_parameters")
+    client = probe.create_client(ListParameters, "wheel_actuator/list_parameters")
     with ros.running(probe), NodeProcess(argv()):
-        wait_for(client.service_is_ready, 15.0, "wheel/list_parameters")
+        wait_for(client.service_is_ready, 15.0, "wheel_actuator/list_parameters")
         future = client.call_async(ListParameters.Request())
         wait_for(future.done, 10.0, "the parameter list")
         names = future.result().result.names
@@ -321,7 +222,7 @@ def test_every_parameter_of_the_file_is_declared(ros):
             def get_parameters_by_prefix(self, prefix):
                 return dict.fromkeys(names)
 
-        params = yaml_parameters(CONFIG, "wheel")
+        params = yaml_parameters(CONFIG, "wheel_actuator")
         assert params
         assert unknown_parameters(Declared(), params) == []
 
@@ -330,13 +231,12 @@ def test_every_parameter_of_the_file_is_declared(ros):
 @pytest.mark.parametrize(
     "name,value",
     [
-        ("motor.steer_quad.type", "int12"),
-        ("motor.drive_current.offset", 7),
-        ("sensor.type", 0),  # the same as motor.type
-        ("sensor_check.type", 10),  # the same as limit.type
-        ("sensor.steer_mag.mask", 0),
+        ("drive_pwm.pwm.type", "int12"),
+        ("steer_pwm.pwm.offset", 7),
         ("sensor_check_request.period", -1.0),
         ("heartbeat.period", 0.0),
+        ("heartbeat.value_max", 300),
+        ("health_timeout", 0.0),
         ("node_id.fr", 300),
     ],
 )

@@ -81,7 +81,7 @@ def flowing(probe, boards):
 def chain(ros, probe, *arguments):
     command_pub = probe.create_publisher(DriveCommand, "drive_command", 1)
     with ros.running(probe), NodeProcess([*LAUNCH, *arguments]) as launch:
-        wait_for(lambda: command_pub.get_subscription_count() > 0, 20.0, "the wheel node")
+        wait_for(lambda: command_pub.get_subscription_count() > 0, 20.0, "the wheel actuator")
         yield launch, command_pub
         launch.stop(signal.SIGINT, 20.0)
 
@@ -129,7 +129,11 @@ def test_no_sample_is_lost_and_commands_reach_the_bus(ros, boards, composed):
         def healthy():
             boards.reply_to_heartbeats()
             latest = {s.name: s.level for m in probe.messages("diagnostics") for s in m.status}
-            return all(latest.get(f"wheel: {n}") == DiagnosticStatus.OK for n in NODES)
+            return all(
+                latest.get(f"{node}: {n}") == DiagnosticStatus.OK
+                for n in NODES
+                for node in ("wheel_sensor", "wheel_actuator", "can_manager")
+            )
 
         wait_for(healthy, 15.0, "every wheel board reported ok")
         assert launch.alive(), launch.output()
@@ -142,30 +146,42 @@ def test_boards_left_off_at_launch_are_left_alone_until_started(ros, boards):
     client = probe.create_client(CanBoards, "can_bus/set_boards")
     since = time.monotonic()
     with chain(ros, probe, "boards:=fr,fl", "manager:=false") as (launch, command_pub):
+        flowing_from = ("fr", "fl")
 
-        def levels():
-            boards.reply_to_heartbeats()
-            return {s.name: s.level for m in probe.messages("diagnostics") for s in m.status}
+        def heard():
+            for name in flowing_from:
+                boards.send(can_id(NODES[name], MOTOR), motor(0, 0))
+            time.sleep(0.05)
+            return all(probe.count(f"encoder_data_{n.upper()}") for n in flowing_from)
 
-        def running(*names):
-            latest = levels()
-            return all(
-                latest.get(f"wheel: {n}")
-                == (DiagnosticStatus.OK if n in names else DiagnosticStatus.ERROR)
-                for n in NODES
-            )
-
-        # the stopped wheels are silent to the wheel node, the others are fine
-        wait_for(lambda: running("fr", "fl"), 20.0, f"fr and fl ok, br and bl silent: {levels()}")
+        wait_for(heard, 20.0, "encoder data of fr and fl")
         command_pub.publish(command())
         boards.wait_for_frame(can_id(1, DRIVE), bytes([1, 10]), since)
+        settle(0.5)
         assert {i >> 5 for _, i, _ in list(boards.rows)} == {1, 2}
+
+        def refused():
+            rows = [s for m in probe.messages("diagnostics") for s in m.status]
+            return {
+                s.name: {v.key: v.value for v in s.values}["refused"]
+                for s in rows
+                if s.name.startswith("wheel_actuator: ")
+            }
+
+        # without the manager there is no report, so no command is counted
+        probe.rx["diagnostics"].clear()
+        wait_for(lambda: len(refused()) == 4, 5.0, "the actuator's diagnostics")
+        assert set(refused().values()) == {"0"}, refused()
 
         wait_for(client.service_is_ready, 10.0, "can_bus/set_boards")
         future = client.call_async(CanBoards.Request(boards=["br", "bl"], enable=True))
         wait_for(future.done, 5.0, "can_bus/set_boards")
         assert future.result().success, future.result().message
-        wait_for(lambda: running(*NODES), 20.0, f"every wheel ok: {levels()}")
+        wait_for(
+            lambda: {i >> 5 for _, i, _ in list(boards.rows)} == {1, 2, 3, 4},
+            20.0,
+            "frames to every wheel",
+        )
         assert launch.alive(), launch.output()
 
 
@@ -198,7 +214,7 @@ def test_a_killed_container_comes_back_with_every_decoder(ros, boards):
         since = time.monotonic()
         # motors at zero again, and the whole chain works
         boards.wait_for_frame(can_id(1, DRIVE), bytes(2), since, 20.0)
-        wait_for(lambda: command_pub.get_subscription_count() > 0, 20.0, "the wheel node")
+        wait_for(lambda: command_pub.get_subscription_count() > 0, 20.0, "the wheel actuator")
         probe.rx.clear()
         flowing(probe, boards)
 
@@ -208,7 +224,8 @@ def test_a_killed_container_comes_back_with_every_decoder(ros, boards):
             return [d for _, d in boards.frames(can_id(1, DRIVE), since) if d == bytes([1, 10])]
 
         wait_for(commanded, 15.0, "drive_command on the bus again")
-        plugins = ("WheelNode", "WristNode", "BaseNode", "GripperNode", "OdriveNode", "CanBusNode")
+        plugins = ("WheelSensorNode", "WheelActuatorNode", "WristNode", "BaseNode", "GripperNode")
+        plugins += ("OdriveNode", "CanBusNode")
         for plugin in plugins:
             lines = launch.output().splitlines()
             loads = [x for x in lines if "Instantiate" in x and f"{plugin}>" in x]

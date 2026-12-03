@@ -29,6 +29,7 @@ from can_boards import NO_CHANNEL, require_bus  # isort: skip
 
 CAN = Path(get_package_share_directory("rover_can"))
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
+SENSORS = Path(get_package_share_directory("rover_sensors"))
 TOPICS_FILE = CAN / "config" / "can_topics.yaml"
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
 SHARED = TOPICS["/**"]["ros__parameters"]
@@ -40,7 +41,18 @@ WHEELS = ("fl", "fr", "bl", "br")
 # node -> (package, executable, settings file, reads the shared rx and tx patterns)
 CPP = {
     "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
-    "wheel": ("rover_actuators", "wheel_node", ACTUATION / "config" / "wheels.yaml", True),
+    "wheel_sensor": (
+        "rover_sensors",
+        "wheel_sensor_node",
+        SENSORS / "config" / "wheels.yaml",
+        True,
+    ),
+    "wheel_actuator": (
+        "rover_actuators",
+        "wheel_actuator_node",
+        ACTUATION / "config" / "wheels.yaml",
+        True,
+    ),
     "wrist": ("rover_actuators", "wrist_node", ACTUATION / "config" / "arm.yaml", True),
     "base": ("rover_actuators", "base_node", ACTUATION / "config" / "arm.yaml", True),
     "gripper": ("rover_actuators", "gripper_node", ACTUATION / "config" / "arm.yaml", True),
@@ -69,7 +81,7 @@ def test_every_can_node_has_a_block_and_only_names():
 
 @pytest.mark.unit
 def test_no_other_settings_file_holds_a_name():
-    files = [*(CAN / "config").glob("*.yaml"), *(ACTUATION / "config").glob("*.yaml")]
+    files = [f for share in (CAN, ACTUATION, SENSORS) for f in (share / "config").glob("*.yaml")]
     for path in files:
         if path.name == TOPICS_FILE.name:
             continue
@@ -87,10 +99,11 @@ def test_the_two_ends_of_a_name_agree():
         return names_of(node)[key]
 
     for other in ("can_adapter", "elec_fake_wheels"):
-        assert pick(other, "command_topic") == pick("wheel", "command_topic")
-        assert pick(other, "feedback_topic") == pick("wheel", "encoder_topic")
-        assert pick(other, "sensor_check_topic") == pick("wheel", "sensor_check_topic")
-    assert pick("can_adapter", "limit_switch_topic") == pick("wheel", "limit_switch_topic")
+        assert pick(other, "command_topic") == pick("wheel_actuator", "command_topic")
+        assert pick(other, "feedback_topic") == pick("wheel_sensor", "encoder_topic")
+        assert pick(other, "sensor_check_topic") == pick("wheel_sensor", "sensor_check_topic")
+    assert pick("can_adapter", "limit_switch_topic") == pick("wheel_sensor", "limit_switch_topic")
+    assert pick("wheel_actuator", "health_topic") == pick("can_manager", "health_topic")
     assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
     diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
     assert len(set(diagnostics.values())) == 1, diagnostics
@@ -107,7 +120,13 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
     probe = Probe("names")
     with ros.running(probe):
         for node, (package, executable, settings, shared) in CPP.items():
-            wanted = {**(SHARED if shared else {}), **names_of(node)}
+            patterns = dict(SHARED if shared else {})
+            # a node that only reads a board has no tx pattern, one that only sends no rx pattern
+            if node.endswith("_sensor"):
+                del patterns["tx_topic"]
+            if node.endswith("_actuator"):
+                del patterns["rx_topic"]
+            wanted = {**patterns, **names_of(node)}
             command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
             command += ["--ros-args", "--params-file", str(settings)]
             if node in ("can_bus", "can_manager"):

@@ -11,7 +11,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_ids_types_and_lengths_match_the_driver():
-    wheel = yaml.safe_load(CONFIG.read_text())["wheel"]["ros__parameters"]
+    wheel = yaml.safe_load(CONFIG.read_text())["wheel_actuator"]["ros__parameters"]
     path = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
     bus = yaml.safe_load(path.read_text())["can_bus"]["ros__parameters"]
     for name, node_id in NODES.items():

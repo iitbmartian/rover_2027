@@ -1,5 +1,23 @@
 package: rover_sensors
 status: active
-# the can/<board>/rx topics are the other side of rover_can; entries come with the nodes
-subscribes: []
-publishes: []
+# the can/<board>/rx topics are the other side of rover_can; each test takes the entries of the
+# node it runs (by:)
+subscribes:
+  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
+  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
+  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
+  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
+publishes:
+  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
+  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
+  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
+  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
+  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
+  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
+  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
+  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
+  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
+  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
+  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
+  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "wheel_sensor: one status per board: decoded, ignored, sensor check values, disabled after an error", by: wheel}

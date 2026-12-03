@@ -1,12 +1,13 @@
 # rover_actuators
 
 The CAN boards we command: frame bytes to values and back. `rover_can` owns the bus, this package reads
-`can/<board>/rx` and writes `can/<board>/tx`. One component per kind of board, standalone executables of the same
+`can/<board>/rx` and writes `can/<board>/tx`. The wheel boards are split: this package only sends to
+them, `rover_sensors` reads them (`wheel_sensor`). One component per kind of board, standalone executables of the same
 code. **Nothing here has been run on the hardware.**
 
 | Node | Boards | In | Out |
 |---|---|---|---|
-| `wheel` | the four wheel boards | `drive_command`, `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
+| `wheel_actuator` | the four wheel boards | `drive_command`, `can/health` | `can/{fr,fl,br,bl}/tx`, `diagnostics` |
 | `wrist` | wrist | `wrist_commands` (-1 to 1), `can/wrist/rx` | `wrist_readings`, `diagnostics` |
 | `base` | link base | `base_commands` (-1 to 1), `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
 | `gripper` | gripper | `gripper_commands` (-1 to 1), `can/gripper/rx` | `gripper_readings`, `diagnostics` |
@@ -36,9 +37,9 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
 | `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
 | `can_params` | `rover_can/config/can_bus.yaml` | driver |
-| `wheel_params` | `config/wheels.yaml` | wheel boards |
+| `wheel_params` | `config/wheels.yaml` | wheel boards, what is sent |
 | `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
-| `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings (not used yet) |
+| `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
 | `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (not used yet) |
 | `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
 
@@ -46,22 +47,22 @@ A restarted driver sends zero to the motors and waits for a new command.
 
 ## Wheel boards
 
+`wheel_actuator` sends; what the boards say is read by `wheel_sensor` of `rover_sensors`.
+
 - The steering sensors report their health only when asked: every `sensor_check_request.period` (0: never)
-  each board gets a sensor check, and its reply becomes `sensor_check_<w>` and shows in `diagnostics`.
-- Every motor, sensor and limit frame is published when it arrives, stamped (`encoder_data`) with the time
-  the kernel got it. Nothing is repeated, so a silent board gives silent topics. `has_motor` and
-  `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
-- `sensor_check_<w>` is `[mag_ok, imu_ok]`, once per reply, `ls_<w>` is `[left, right]` limit switch, each 0 or 1.
+  each board gets a sensor check.
 - `drive_command` becomes `drive_pwm` and `steer_pwm` for each board, in the order FR, FL, BR, BL. A command
   whose arrays are not four long, or with a pwm outside 0..255 (`pwm_max` is set once, in rover_actuators `config/real_drive.yaml`), sends nothing; the driver then stops
   the motors after its `command_timeout`.
-- Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
-  `diagnostics` has one status `wheel: <w>` per board: ERROR when silent or replying wrongly (commands sent to it are counted in `refused`), WARN when sending short
-  frames or when commands are refused.
-- Every decoder node (wheel, wrist, base, gripper, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
+- Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum. The replies
+  are judged by `can_manager` of `rover_can` only.
+- Commands to a board that `can/health` calls unhealthy, lost or stopped are still sent, and counted in
+  `refused`. Without a report younger than `health_timeout` (no manager, `manager:=false`) nothing is counted.
+- `diagnostics` has one status `wheel_actuator: <w>` per board: WARN while commands are refused.
+- Every board node (wheel_actuator, wrist, base, gripper, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
   (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
   reads that were used), `ignored` (those dropped as short or unreadable), `refused` (commands not sent because
-  a value was not finite or out of range; for the odrive and wheel the node's count, shown on each board). Frames
+  a value was not finite or out of range; for the odrive and wheel_actuator the node's count, shown on each board). Frames
   of a type it does not read are not counted.
 
 ## Wrist, link base and gripper

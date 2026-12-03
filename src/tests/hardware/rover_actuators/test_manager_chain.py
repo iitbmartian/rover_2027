@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+from diagnostic_msgs.msg import DiagnosticArray
 from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
@@ -110,6 +111,15 @@ class Watch:
             base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
+        probe.listen("diagnostics", DiagnosticArray, 100)
+
+    def counted(self, wheel):
+        """Commands wheel_actuator counted for a wheel."""
+        for message in reversed(self.probe.messages("diagnostics")):
+            for status in message.status:
+                if status.name == f"wheel_actuator: {wheel}":
+                    return int({v.key: v.value for v in status.values}["refused"])
+        return 0
 
     def boards(self):
         messages = self.probe.messages("can/health", 1)
@@ -251,6 +261,10 @@ def check_missing_heartbeat(watch, boards):
     watch.wait_states(dict.fromkeys(quiet, BoardHealth.UNHEALTHY))
     assert all("heartbeat" in watch.boards()[n].reason for n in quiet)
     watch.healthy(["fr", "br", "bl", "shoulder", "elbow"], 1.0)
+    # the wheel actuator counts the commands it still sends to the silent wheel, from can/health
+    before = {w: watch.counted(w) for w in ("fl", "fr")}
+    wait_for(lambda: watch.counted("fl") > before["fl"] + 10, 5.0, "commands to a silent fl")
+    assert watch.counted("fr") == before["fr"]
     boards.mute = set()
     watch.healthy()
     boards.silent = {6}  # an ODrive that is off

@@ -134,7 +134,7 @@ def test_the_pwm_scale_has_one_value_and_the_others_follow():
     wheel = params("wheels.yaml", "wheel")
     for message in ("drive_pwm", "steer_pwm"):
         assert wheel[message]["pwm"]["type"] == "uint8"
-    cpp = (SRC / "hardware/rover_actuators/src/wheel_node.cpp").read_text()
+    cpp = (SRC / "hardware/rover_actuators/src/wheel_actuator_node.cpp").read_text()
     assert int(re.search(r"kPwmField = (\d+)", cpp).group(1)) == PWM_FIELD_MAX
 
 

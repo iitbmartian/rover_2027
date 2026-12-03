@@ -1,4 +1,4 @@
-// What the wheel boards send and are sent, and whether they answer the heartbeat. No ROS.
+// What the wheel boards are sent. No ROS.
 #pragma once
 
 #include <cstdint>
@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "rover_can/codec/codec.hpp"
-#include "rover_can/codec/heartbeat_logic.hpp"
 #include "rover_can/codec/wheels.hpp"
 
 namespace rover_actuators

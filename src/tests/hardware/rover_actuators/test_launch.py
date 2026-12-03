@@ -35,12 +35,20 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 DECODERS = {
-    "wheel": "wheels.yaml",
+    "wheel_sensor": "wheels.yaml",
+    "wheel_actuator": "wheels.yaml",
     "wrist": "arm.yaml",
     "base": "arm.yaml",
     "gripper": "arm.yaml",
     "odrive": "arm.yaml",
 }
+
+
+SENSORS = Path(get_package_share_directory("rover_sensors"))
+
+
+def share_of(node):
+    return SENSORS if node.endswith("_sensor") else SHARE
 
 
 # the layer marker has to be here: a module level pytestmark is not seen on a launch test
@@ -102,9 +110,10 @@ class TestCanHardware(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
+        readings = load_contract(SENSORS / "contract.yaml", by="all")
         # the drive adapter's entries are tested with the adapter
         theirs = {
-            side: [e for e in contract[side] if not e.get("by")]
+            side: [e for e in contract[side] if not e.get("by")] + (readings[side] or [])
             for side in ("subscribes", "publishes")
         }
         self.assertEqual(contract_problems(self.node, theirs, list(DECODERS), 20.0), [])
@@ -114,7 +123,7 @@ class TestCanHardware(unittest.TestCase):
             names = self.call(
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
             ).result.names
-            params = yaml_parameters(SHARE / "config" / file, node)
+            params = yaml_parameters(share_of(node) / "config" / file, node)
             self.assertTrue(params, node)
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 

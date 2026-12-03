@@ -25,7 +25,20 @@ RESPAWN_DELAY = 2.0  # s
 # decoders are listening before it reads the first frame.
 NODES = (
     # wheel boards
-    ("rover_actuators", "rover_actuators::WheelNode", "wheel_node", "wheel", "wheel_params"),
+    (
+        "rover_sensors",
+        "rover_sensors::WheelSensorNode",
+        "wheel_sensor_node",
+        "wheel_sensor",
+        "wheel_sensor_params",
+    ),
+    (
+        "rover_actuators",
+        "rover_actuators::WheelActuatorNode",
+        "wheel_actuator_node",
+        "wheel_actuator",
+        "wheel_params",
+    ),
     # wrist
     ("rover_actuators", "rover_actuators::WristNode", "wrist_node", "wrist", "arm_params"),
     # link base
