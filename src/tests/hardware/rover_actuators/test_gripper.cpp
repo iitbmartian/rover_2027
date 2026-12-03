@@ -1,5 +1,4 @@
-// Gripper frames, byte for byte as the firmware reads and builds them, the stream it starts and the
-// servo that is held.
+// Gripper command frames, byte for byte as the firmware reads them, and the servo that is held.
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -16,8 +15,6 @@ namespace
 // 0x12 [N20 power, servo position, direction (0 forward)] to node 10
 const GripperLayout kCommand{{10, 18, 3}, {{2, Type::kUint8}, {0, Type::kUint8}, 0}, 255,
   {1, Type::kUint8}, 0, 255};
-const Message kReadings{2, 5, {{0, Type::kUint8}, {1, Type::kUint8}, {2, Type::kUint8},
-    {3, Type::kUint8}, {4, Type::kUint8}}};
 
 }  // namespace
 
@@ -49,13 +46,6 @@ TEST(Gripper, CommandsOutsideMinusOneToOneSendNothing)
   EXPECT_FALSE(gripper_command(kCommand, 0.0, nan));
   EXPECT_FALSE(gripper_command(kCommand, 1.1, 0.0));
   EXPECT_FALSE(gripper_command(kCommand, 0.0, -1.1));
-}
-
-TEST(Gripper, ReadingsAreLowBytesAndAZero)
-{
-  EXPECT_EQ(reading(kReadings, {0x34, 0xFF, 0xBC, 0x01, 0}, 5, UINT8_MAX),
-    (Values{0x34, 255, 0xBC, 1, 0}));
-  EXPECT_FALSE(reading(kReadings, {}, 4, UINT8_MAX));
 }
 
 TEST(GripperHold, StopsKeepTheServoAfterTheCommandsStop)

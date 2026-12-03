@@ -17,6 +17,15 @@ others) come later and are not implemented yet.
 
 The byte codec and the helpers shared with the sending side are `rover_can`'s `rover_can_codec`.
 
+## Nodes
+
+| Node | Boards | In | Out |
+|---|---|---|---|
+| `gripper_sensor` | gripper | `can/gripper/rx` | `gripper_readings`, `diagnostics`: ERROR while not streaming |
+| `odrive_sensor` | shoulder and elbow ODrives | `can/{shoulder,elbow}/rx` | `odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` |
+
+The CAN launch of `rover_actuators` starts them.
+
 ## Run
 
 ```bash

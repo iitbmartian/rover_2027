@@ -50,7 +50,12 @@ def latest(probe):
     return {s.name: s for m in probe.messages("diagnostics") for s in m.status}
 
 
-STATUSES = [f"wheel: {w}" for w in NODES] + ["wrist: wrist", "base: base", "gripper: gripper"]
+STATUSES = [f"wheel: {w}" for w in NODES] + [
+    "wrist: wrist",
+    "base: base",
+    "gripper_sensor: gripper",
+    "gripper_actuator: gripper",
+]
 
 
 @pytest.mark.limit(90)

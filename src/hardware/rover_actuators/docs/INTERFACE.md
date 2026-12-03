@@ -53,7 +53,7 @@ settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_can/config/can_bus.yam
 | `ls_base` | `std_msgs/Int8MultiArray` | `[left, right]`, 1: pressed |
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
-gripper's board has no command timeout of its own, so the `gripper` node stops the motor and keeps the servo
+gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo
 where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
 moves the servo to its middle. Each decoder sends its board the heartbeat; `diagnostics` shows
 `heartbeat: ok, silent, wrong, paused` or `off`.

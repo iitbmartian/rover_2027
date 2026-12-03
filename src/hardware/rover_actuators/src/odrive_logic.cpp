@@ -11,15 +11,6 @@ namespace
 
 constexpr double kTwoPi = 6.283185307179586476925286766559;
 
-std::optional<uint32_t> unsigned_value(const Field & field, const Data & data, int length)
-{
-  const auto value = decode(data, length, field);
-  if (!value || !(*value >= 0.0 && *value <= std::numeric_limits<uint32_t>::max())) {
-    return std::nullopt;
-  }
-  return static_cast<uint32_t>(*value);
-}
-
 template<typename T>
 double clamp_to(double raw)
 {
@@ -107,9 +98,7 @@ std::vector<OutFrame> OdriveArm::start_frames()
 bool OdriveArm::ready(std::size_t axis, double now) const
 {
   const Axis & a = axes_[axis];
-  return a.heard && now - *a.heard <= config_.heartbeat_timeout &&
-         a.status.state == config_.closed_loop_state && a.status.error == 0 &&
-         a.status.result == config_.success_result;
+  return a.heard && now - *a.heard <= config_.heartbeat_timeout && a.said_ready;
 }
 
 bool OdriveArm::all_active_ready(double now) const
@@ -122,24 +111,15 @@ bool OdriveArm::all_active_ready(double now) const
   return true;
 }
 
-Change OdriveArm::heartbeat(
-  std::size_t axis, const Data & data, int length, double now, bool * decoded)
+Change OdriveArm::status(std::size_t axis, const AxisStatus & status, bool said_ready, double now)
 {
   if (axis >= kAxes || !config_.active[axis]) {
     return Change::kNone;
   }
-  const auto error = unsigned_value(config_.heartbeat_error, data, length);
-  const auto state = unsigned_value(config_.heartbeat_state, data, length);
-  const auto result = unsigned_value(config_.heartbeat_result, data, length);
-  if (decoded != nullptr) {
-    *decoded = error && state && result;
-  }
-  if (!error || !state || !result) {
-    return Change::kNone;
-  }
   Axis & a = axes_[axis];
   const bool before = ready(axis, now);  // false also after a gap, e.g. a reboot
-  a.status = {*error, *state, *result};
+  a.status = status;
+  a.said_ready = said_ready;
   a.heard = now;
   const bool after = ready(axis, now);
   if (after) {

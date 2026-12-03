@@ -1,4 +1,5 @@
-// The shoulder and elbow ODrives: arm_position_commands (joint rad) to CANSimple frames.
+// The shoulder and elbow ODrives, the sending side: arm_position_commands (joint rad) to CANSimple
+// frames. Whether an axis is ready comes from odrive_status, which rover_sensors publishes.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -12,51 +13,48 @@
 #include "rover_actuators/arm_params.hpp"
 #include "rover_actuators/odrive_logic.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can/codec/odrive_params.hpp"
 #include "rover_msgs/msg/arm_command.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
+#include "rover_msgs/msg/odrive_status.hpp"
 
 namespace rover_actuators
 {
 
 using rover_msgs::msg::ArmCommand;
 using rover_msgs::msg::CanFrame;
+using rover_msgs::msg::OdriveStatus;
 
-class OdriveNode : public rclcpp::Node
+class OdriveActuatorNode : public rclcpp::Node
 {
 public:
-  explicit OdriveNode(const rclcpp::NodeOptions & options)
-  : rclcpp::Node("odrive", options)
+  explicit OdriveActuatorNode(const rclcpp::NodeOptions & options)
+  : rclcpp::Node("odrive_actuator", options)
   {
     const OdriveConfig config = read_config();
     arm_ = std::make_unique<OdriveArm>(config);
     active_ = config.active;
-    heartbeat_type_ = config.heartbeat_type;
 
-    const auto devices =
-      declare_parameter<std::vector<std::string>>("devices", {"shoulder", "elbow"});
-    if (devices.size() != kAxes) {
-      throw std::invalid_argument("parameter devices must name two boards");
-    }
-    diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, devices);
+    devices_ = axis_devices_param(*this);
+    diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, devices_);
     const double retry = declare_parameter<double>("start_retry_period", 0.5);
     if (!(retry >= 0.001 && retry <= 60.0)) {
       throw std::invalid_argument("parameter start_retry_period must be 0.001 to 60 s");
     }
 
     node_ids_ = config.node_ids;
-    const auto rx_pattern = declare_parameter<std::string>("rx_topic", "can/{device}/rx");
     const auto tx_pattern = declare_parameter<std::string>("tx_topic", "can/{device}/tx");
     const auto tx_qos = depth_param(*this, "tx_depth", 100);
-    const auto rx_qos = depth_param(*this, "rx_depth", 1000);
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (active_[i]) {
         // each frame goes to the topic of its own board: the driver refuses another node's id
-        tx_[i] = create_publisher<CanFrame>(device_topic(tx_pattern, devices[i]), tx_qos);
-        rx_[i] = create_subscription<CanFrame>(
-          device_topic(rx_pattern, devices[i]), rx_qos,
-          [this, i](CanFrame::ConstSharedPtr msg) {on_frame(i, *msg);});
+        tx_[i] = create_publisher<CanFrame>(device_topic(tx_pattern, devices_[i]), tx_qos);
       }
     }
+    status_ = create_subscription<OdriveStatus>(
+      declare_parameter<std::string>("status_topic", "odrive_status"),
+      depth_param(*this, "status_depth", 100),
+      [this](OdriveStatus::ConstSharedPtr msg) {on_status(*msg);});
     commands_ = create_subscription<ArmCommand>(
       declare_parameter<std::string>("command_topic", "arm_position_commands"),
       depth_param(*this, "command_depth", 10),
@@ -84,17 +82,7 @@ private:
   OdriveConfig read_config()
   {
     OdriveConfig c;
-    const auto axes = declare_parameter<std::vector<int64_t>>("active_axes", {1, 2});
-    c.active = {false, false};
-    for (const int64_t axis : axes) {
-      if (axis < 1 || axis > static_cast<int64_t>(kAxes)) {
-        throw std::invalid_argument("active_axes must contain 1 and/or 2");
-      }
-      c.active[axis - 1] = true;
-    }
-    if (axes.empty()) {
-      throw std::invalid_argument("active_axes must contain 1 and/or 2");
-    }
+    c.active = active_axes_param(*this);
 
     const auto ids = declare_parameter<std::vector<int64_t>>("node_ids", {6, 7});
     if (ids.size() != kAxes ||
@@ -117,11 +105,6 @@ private:
       }
     }
 
-    c.heartbeat_type = type_param(*this, "heartbeat.type", 1);
-    c.heartbeat_error = field_param(*this, "heartbeat.axis_error", 0, "uint32");
-    c.heartbeat_state = field_param(*this, "heartbeat.axis_state", 4, "uint8");
-    c.heartbeat_result = field_param(*this, "heartbeat.procedure_result", 5, "uint8");
-
     c.axis_state = frame_param(*this, "axis_state", 0, 7, 4);
     c.requested_state = command_field(*this, "axis_state.state", c.axis_state, 0, "uint32");
     c.controller_mode = frame_param(*this, "controller_mode", 0, 11, 8);
@@ -136,7 +119,6 @@ private:
     c.velocity = command_field(*this, "input_vel.velocity", c.input_vel, 0, "float32");
 
     c.closed_loop_state = value_param("closed_loop_state", 8);
-    c.success_result = value_param("success_result", 0);
     c.position_mode = value_param("position_mode", 3);
     c.velocity_mode = value_param("velocity_mode", 2);
     c.passthrough_input = value_param("passthrough_input", 1);
@@ -185,14 +167,14 @@ private:
     send(arm_->start_frames());
   }
 
-  void on_frame(std::size_t axis, const CanFrame & msg)
+  void on_status(const OdriveStatus & msg)
   {
-    if (msg.type == heartbeat_type_) {
-      bool decoded = false;
-      const Change change =
-        arm_->heartbeat(axis, frame_data(msg), msg.length, steady_seconds(), &decoded);
-      ++(decoded ? diagnostics_->board(axis).decoded : diagnostics_->board(axis).ignored);
-      report(axis, change, false);
+    for (std::size_t i = 0; i < kAxes; ++i) {
+      if (active_[i] && devices_[i] == msg.axis) {
+        const AxisStatus status{msg.axis_error, msg.axis_state, msg.procedure_result};
+        const bool ready = msg.ready && !msg.heartbeat_lost;
+        report(i, arm_->status(i, status, ready, steady_seconds()), msg.heartbeat_lost);
+      }
     }
   }
 
@@ -224,14 +206,14 @@ private:
   std::unique_ptr<DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;
   std::array<bool, kAxes> active_{};
-  uint8_t heartbeat_type_ = 1;
+  std::vector<std::string> devices_;
   std::array<rclcpp::Publisher<CanFrame>::SharedPtr, kAxes> tx_;
   std::array<uint8_t, kAxes> node_ids_{};
-  std::array<rclcpp::Subscription<CanFrame>::SharedPtr, kAxes> rx_;
+  rclcpp::Subscription<OdriveStatus>::SharedPtr status_;
   rclcpp::Subscription<ArmCommand>::SharedPtr commands_;
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
 }  // namespace rover_actuators
 
-RCLCPP_COMPONENTS_REGISTER_NODE(rover_actuators::OdriveNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(rover_actuators::OdriveActuatorNode)

@@ -9,8 +9,12 @@ code. **Nothing here has been run on the hardware.**
 | `wheel` | the four wheel boards | `drive_command`, `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
 | `wrist` | wrist | `wrist_commands` (-1 to 1), `can/wrist/rx` | `wrist_readings`, `diagnostics` |
 | `base` | link base | `base_commands` (-1 to 1), `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
-| `gripper` | gripper | `gripper_commands` (-1 to 1), `can/gripper/rx` | `gripper_readings`, `diagnostics` |
-| `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/{shoulder,elbow}/rx` | |
+| `gripper_actuator` | gripper | `gripper_commands` (-1 to 1), `gripper_readings` (does it stream) | `can/gripper/tx`, `diagnostics` |
+| `odrive_actuator` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `odrive_status` (is it ready) | `can/{shoulder,elbow}/tx`, `diagnostics` |
+
+The gripper and the ODrives are read by `gripper_sensor` and `odrive_sensor` of `rover_sensors`: an ODrive gets
+commands only while its newest `odrive_status` says ready and is younger than `heartbeat_timeout`, so without the
+reading side the arm refuses them, and the gripper is sent start messages and no heartbeat.
 
 Types and QoS are in `contract.yaml`.
 
@@ -58,7 +62,7 @@ A restarted driver sends zero to the motors and waits for a new command.
 - Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum.
   `diagnostics` has one status `wheel: <w>` per board: ERROR when silent or replying wrongly (commands sent to it are counted in `refused`), WARN when sending short
   frames or when commands are refused.
-- Every decoder node (wheel, wrist, base, gripper, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
+- Every decoder node (wheel, wrist, base, gripper_actuator, odrive_actuator) reports in `diagnostics`, one status `<node>: <board>` per board
   (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
   reads that were used), `ignored` (those dropped as short or unreadable), `refused` (commands not sent because
   a value was not finite or out of range; for the odrive and wheel the node's count, shown on each board). Frames

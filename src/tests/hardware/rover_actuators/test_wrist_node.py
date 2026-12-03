@@ -1,4 +1,4 @@
-"""The wrist, base and gripper nodes as processes, with arm.yaml and a fake CAN driver."""
+"""The wrist and base nodes as processes, with arm.yaml and a fake CAN driver."""
 
 import math
 import struct
@@ -12,8 +12,6 @@ from rover_msgs.msg import (
     BaseCommand,
     BaseReadings,
     CanFrame,
-    GripperCommand,
-    GripperReadings,
     WristCommand,
     WristReadings,
 )
@@ -31,7 +29,7 @@ from std_msgs.msg import Int8MultiArray
 pytestmark = pytest.mark.ros
 
 CONFIG = Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml"
-COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT, START, CHECK = 18, 0, 1, 2, 10, 20, 31
+COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT = 18, 0, 1, 2, 10
 
 
 def node(name, **params):
@@ -200,70 +198,6 @@ def test_base(ros):
         assert_clean_exit(process.stop(), process.output())
 
 
-@pytest.mark.limit(60)
-def test_gripper(ros):
-    probe = Board(
-        "gripper", GripperCommand, GripperReadings, ("gripper_commands", "gripper_readings")
-    )
-    with ros.running(probe), node("gripper") as process:
-        probe.connect()
-        check_parameters(probe, "gripper")
-
-        # not streaming: the start message is repeated and no heartbeat takes its place
-        wait_for(lambda: len(probe.sent(START)) >= 5, 10.0, "start messages")
-        assert {(m.node_id, m.length) for m in probe.sent(START)} == {(10, 0)}
-        assert probe.sent(HEARTBEAT) == [] and probe.sent(CHECK) == []
-        wait_for(lambda: probe.status()[2].get("streaming") == "false", 10.0, "not streaming")
-        assert probe.status()[:2] == (DiagnosticStatus.ERROR, "not streaming: no readings")
-        assert probe.sent(COMMAND) == []  # nothing to hold before the first command
-
-        def stream():
-            probe.board.publish(frame(10, READINGS, bytes([1, 255, 3, 4, 0])))
-            return probe.status()[2].get("streaming") == "true"
-
-        wait_for(stream, 10.0, "streaming")
-        timer = probe.create_timer(
-            0.05, lambda: probe.board.publish(frame(10, READINGS, bytes([1, 255, 3, 4, 0])))
-        )
-        got = probe.wait_for_messages("gripper_readings")[-1]
-        assert (got.quad_1, got.quad_2, got.current_1, got.current_2, got.status) == (
-            1,
-            255,
-            3,
-            4,
-            0,
-        )
-        wait_for(lambda: probe.sent(HEARTBEAT), 10.0, "heartbeats once it streams")
-        starts = len(probe.sent(START))
-        settle(0.5)
-        assert len(probe.sent(START)) == starts  # no more start messages
-
-        probe.commands.publish(GripperCommand(motor=0.0, servo=1.5))  # refused
-        probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
-        wait_for(lambda: len(probe.sent(COMMAND)) >= 4, 10.0, "the command and the holds")
-        data = [bytes(m.data[:3]) for m in probe.sent(COMMAND)]
-        assert data[0] == bytes([255, 255, 1])
-        assert set(data[1:]) == {bytes([0, 255, 0])}  # motor stopped, servo kept
-        assert {(m.node_id, m.length) for m in probe.sent(COMMAND)} == {(10, 3)}
-        check_heartbeat(probe, 10, 1)
-
-        probe.destroy_timer(timer)  # the stream stops: started again
-        starts = len(probe.sent(START))
-        wait_for(lambda: len(probe.sent(START)) > starts + 2, 10.0, "start messages again")
-        assert_clean_exit(process.stop(), process.output())
-
-
-@pytest.mark.limit(40)
-def test_the_gripper_sensor_check_asks_only_while_it_does_not_stream(ros):
-    probe = Board(
-        "gripper", GripperCommand, GripperReadings, ("gripper_commands", "gripper_readings")
-    )
-    with ros.running(probe), node("gripper", **{"sensor_check.period": 0.6}):
-        probe.connect()
-        wait_for(lambda: len(probe.sent(CHECK)) >= 2, 10.0, "sensor checks")
-        assert {(m.node_id, m.length) for m in probe.sent(CHECK)} == {(10, 0)}
-
-
 @pytest.mark.limit(40)
 def test_topic_names_are_settings(ros):
     probe = Board("wrist", WristCommand, WristReadings, ("a_command", "a_reading"))
@@ -282,8 +216,6 @@ def test_topic_names_are_settings(ros):
         ("wrist", {"feedback.type": 1}, "differ"),
         ("base", {"limit.type": 2}, "differ"),
         ("base", {"heartbeat.value_max": 300}, "value_max"),
-        ("gripper", {"command.servo.max_value": 256}, "servo"),
-        ("gripper", {"sensor_check.period": 0.2}, "sensor_check.period"),
     ],
 )
 def test_a_bad_parameter_stops_the_node(ros, name, params, word):
@@ -297,7 +229,7 @@ def test_the_frames_are_ones_the_driver_accepts():
     """arm.yaml and can_bus.yaml name the same boards, message types and lengths."""
     bus_file = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
     bus = yaml_parameters(bus_file, "can_bus")
-    names = ("wrist", "base", "gripper", "odrive")
+    names = ("wrist", "base", "gripper_actuator", "odrive_actuator")
     arm = {name: yaml_parameters(CONFIG, name) for name in names}
 
     def accepted(board, node_id, kind, length):
@@ -309,14 +241,14 @@ def test_the_frames_are_ones_the_driver_accepts():
         }
         assert rules.get(kind) == length, (board, kind)
 
-    for name in ("wrist", "base", "gripper"):
+    for name in ("wrist", "base", "gripper_actuator"):
         p = arm[name]
         sent = ["command", "heartbeat"]
-        if name == "gripper":
+        if name == "gripper_actuator":
             sent += ["start", "sensor_check"]
         for message in sent:
-            accepted(name, p["node_id"], p[f"{message}.type"], p[f"{message}.length"])
-    p = arm["odrive"]
+            accepted(p["device"], p["node_id"], p[f"{message}.type"], p[f"{message}.length"])
+    p = arm["odrive_actuator"]
     for board, node_id in zip(p["devices"], p["node_ids"], strict=True):
         for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
             accepted(board, node_id, p[f"{message}.type"], p[f"{message}.length"])

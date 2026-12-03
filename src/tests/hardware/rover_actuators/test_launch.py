@@ -38,9 +38,14 @@ DECODERS = {
     "wheel": "wheels.yaml",
     "wrist": "arm.yaml",
     "base": "arm.yaml",
-    "gripper": "arm.yaml",
-    "odrive": "arm.yaml",
+    "gripper_sensor": "arm.yaml",
+    "gripper_actuator": "arm.yaml",
+    "odrive_sensor": "arm.yaml",
+    "odrive_actuator": "arm.yaml",
 }
+SENSORS = Path(get_package_share_directory("rover_sensors"))
+# whose config/ holds a node's file
+SHARES = {n: SENSORS if n.endswith("_sensor") else SHARE for n in DECODERS}
 
 
 # the layer marker has to be here: a module level pytestmark is not seen on a launch test
@@ -102,6 +107,14 @@ class TestCanHardware(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
+        # and the reading side's, whose marks name the board and are all of this launch
+        sensors = load_contract(SENSORS / "contract.yaml", by="all")
+        for side in ("subscribes", "publishes"):
+            contract[side] = contract[side] + [
+                {k: v for k, v in e.items() if k != "by"}
+                for e in sensors[side] or []
+                if e.get("by") in (None, "gripper", "odrive")
+            ]
         # the drive adapter's entries are tested with the adapter
         theirs = {
             side: [e for e in contract[side] if not e.get("by")]
@@ -114,7 +127,7 @@ class TestCanHardware(unittest.TestCase):
             names = self.call(
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
             ).result.names
-            params = yaml_parameters(SHARE / "config" / file, node)
+            params = yaml_parameters(SHARES[node] / "config" / file, node)
             self.assertTrue(params, node)
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 

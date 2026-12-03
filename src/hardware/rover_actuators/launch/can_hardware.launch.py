@@ -31,9 +31,35 @@ NODES = (
     # link base
     ("rover_actuators", "rover_actuators::BaseNode", "base_node", "base", "arm_params"),
     # gripper
-    ("rover_actuators", "rover_actuators::GripperNode", "gripper_node", "gripper", "arm_params"),
+    (
+        "rover_sensors",
+        "rover_sensors::GripperSensorNode",
+        "gripper_sensor_node",
+        "gripper_sensor",
+        "arm_sensor_params",
+    ),
+    (
+        "rover_actuators",
+        "rover_actuators::GripperActuatorNode",
+        "gripper_actuator_node",
+        "gripper_actuator",
+        "arm_params",
+    ),
     # ODrives
-    ("rover_actuators", "rover_actuators::OdriveNode", "odrive_node", "odrive", "arm_params"),
+    (
+        "rover_sensors",
+        "rover_sensors::OdriveSensorNode",
+        "odrive_sensor_node",
+        "odrive_sensor",
+        "arm_sensor_params",
+    ),
+    (
+        "rover_actuators",
+        "rover_actuators::OdriveActuatorNode",
+        "odrive_actuator_node",
+        "odrive_actuator",
+        "arm_params",
+    ),
     # the driver, last
     ("rover_can", "rover_can::CanBusNode", "can_bus", "can_bus", "can_params"),
 )
