@@ -13,7 +13,7 @@ from rclpy.node import Node
 from rover_msgs.msg import DriveCommand
 from rover_ros_utils.estop import subscribe_estop
 from rover_ros_utils.params import OVERRIDABLE, group, guard_parameters, param
-from rover_ros_utils.runner import run_node
+from rover_ros_utils.runner import events_executor, run_node
 from rover_ros_utils.topics import JOINTS, make_joint_state
 from rover_ros_utils.wheels import CAN_ORDER, check_order
 from sensor_msgs.msg import JointState
@@ -204,4 +204,4 @@ class DriveActuatorNode(EffortInput, Node):
 
 
 def main():
-    run_node(DriveActuatorNode, on_exit=DriveActuatorNode.stop_motors)
+    run_node(DriveActuatorNode, DriveActuatorNode.stop_motors, events_executor)

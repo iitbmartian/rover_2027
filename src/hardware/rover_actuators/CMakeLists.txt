@@ -66,6 +66,7 @@ ament_export_dependencies(rover_can)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/drive_actuator
+  scripts/drive_adapter
   scripts/gazebo_adapter.py
   scripts/unity_adapter.py
   scripts/mock_adapter

@@ -42,24 +42,44 @@ def init_with_stop_event():
     return stop
 
 
-def run_node(make_node, on_exit=None):
+def events_executor():
+    """rclpy's C++ events executor: waking for a message or a timer costs a fraction of the CPU of
+    the single threaded executor. That one where rclpy does not have it."""
+    try:
+        from rclpy.experimental.events_executor import EventsExecutor
+    except ImportError:
+        return SingleThreadedExecutor()
+    return EventsExecutor()
+
+
+def run_node(make_node, on_exit=None, make_executor=SingleThreadedExecutor):
     """Create the node, spin it until a signal, call on_exit(node), then shut down.
 
     The node is spun in short slices, so a signal is seen even when nothing wakes the wait. With
     simulated time and no /clock no timer ever fires.
     """
+    run_nodes([(make_node, on_exit)], make_executor)
+
+
+def run_nodes(nodes, make_executor=SingleThreadedExecutor):
+    """run_node for several nodes in one process and executor. nodes: (make_node, on_exit) pairs.
+    A node that fails ends the process, with all of them."""
     stop = init_with_stop_event()
-    node = make_node()
-    executor = SingleThreadedExecutor()
-    executor.add_node(node)
+    made = [(make_node(), on_exit) for make_node, on_exit in nodes]
+    executor = make_executor()
+    for node, _ in made:
+        executor.add_node(node)
     try:
         while rclpy.ok() and not stop.is_set():
             executor.spin_once(timeout_sec=0.1)
-        if on_exit is not None and rclpy.ok():
-            on_exit(node)
+        exits = [(node, on_exit) for node, on_exit in made if on_exit is not None]
+        if exits and rclpy.ok():
+            for node, on_exit in exits:
+                on_exit(node)
             executor.spin_once(timeout_sec=0.1)
     finally:
         executor.shutdown()
-        node.destroy_node()
+        for node, _ in made:
+            node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

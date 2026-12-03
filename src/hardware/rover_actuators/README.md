@@ -125,6 +125,9 @@ command half (`EffortInput`: effort in with a watchdog, rescaled to a duty) and 
 `drive_actuator` here turns `mobility/effort_cmd` into `drive_command` for the CAN side, and `drive_sensor` of
 `rover_sensors` turns raw wheel counts into `mobility/wheel_feedback`. Neither opens the bus. The feedback's effort
 fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
+`mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` here (half the CPU and memory of
+two; a crash ends both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` or
+`drive_sensor` still starts one alone. Both use rclpy's events executor.
 **Nothing here has been run on the rover.**
 
 | Node | Does |

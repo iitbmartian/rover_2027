@@ -7,7 +7,7 @@ fresh.
 
 | Module | Use |
 |---|---|
-| `runner.run_node` | spin a node until SIGINT or SIGTERM, `on_exit` can send a last message |
+| `runner.run_node`, `run_nodes` | spin a node (or several in one process) until SIGINT or SIGTERM, `on_exit` can send a last message; `events_executor` for little CPU |
 | `params.guard_parameters` | refuse values that are not finite, negative or zero where that breaks a node |
 | `params.param`, `params.group`, `params.OVERRIDABLE` | declare and read, parameters under a prefix, nodes that take groups from a file |
 | `topics` | topic names, joint order, JointState builders |

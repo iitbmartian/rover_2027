@@ -9,7 +9,8 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in
 rover_actuators. The real rover's adapter is two nodes, drive_actuator there and drive_sensor in
-rover_sensors, each with the real_drive.yaml and directions.yaml of its package. Parameters load in
+rover_sensors, in one process (drive_adapter), each with the real_drive.yaml and directions.yaml of
+its package. Parameters load in
 the order rover_limits.yaml, mobility.yaml, the domain's file, (real) directions.yaml, extra_params.
 The teleop nodes take the domain's file, (real) directions.yaml and extra_params too. Topic names
 are remapped from config/names.yaml.
@@ -201,14 +202,14 @@ def setup(context):
     # real: the nodes at the CAN side take their topic names from the one file of them
     can_names = [share("rover_can", "config", "can_topics.yaml")] if domain == "real" else []
 
-    def node(package, executable, name, extra=None, files=None, **options):
-        names_file = can_names if name in (adapter, "drive_sensor", "elec_fake_wheels") else []
+    def node(package, executable, name, extra=None, **options):
+        names_file = can_names if name in (adapter, "elec_fake_wheels") else []
         return Node(
             package=package,
             executable=executable,
             name=name,
             output="screen",
-            parameters=names_file + (files or params) + ([extra] if extra else []),
+            parameters=names_file + params + ([extra] if extra else []),
             remappings=remaps,
             **options,
         )
@@ -233,8 +234,9 @@ def setup(context):
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
     actions += estimation(on("estimation"), domain, sim_time, remaps)
-    actions += reading_half(node, params, reading)
-    actions.append(node(ADAPTERS, executable, adapter, sent))
+    # the real rover's two adapter nodes are one process
+    both = real_adapter(can_names + params, reading, remaps) if reading else None
+    actions.append(both or node(ADAPTERS, executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing. Started again if it dies, so that a stop can be asked for
     # again. The rover is not touched meanwhile, and the new one starts released (no lock).
@@ -260,14 +262,22 @@ def setup(context):
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
 
 
-def reading_half(node, params, reading):
-    """The real adapter's reading node: the same files, its package's settings and directions files
-    in the place of the actuator's (reading). Nothing for a target whose adapter is one node."""
-    if not reading:
-        return []
-    # params also holds a dict (use_sim_time)
-    files = [reading.get(path, path) if isinstance(path, str) else path for path in params]
-    return [node(SENSORS, "drive_sensor", "drive_sensor", files=files)]
+def real_adapter(params, reading, remaps):
+    """The real adapter: drive_actuator and drive_sensor in one process (drive_adapter). Each of
+    the actuator's files is followed by rover_sensors' in its place (reading); their blocks name
+    one node each. No name here: it would rename both nodes."""
+    files = []
+    for path in params:  # params also holds a dict (use_sim_time)
+        files.append(path)
+        if isinstance(path, str) and path in reading:
+            files.append(reading[path])
+    return Node(
+        package=ADAPTERS,
+        executable="drive_adapter",
+        output="screen",
+        parameters=files,
+        remappings=remaps,
+    )
 
 
 def lockstep(wanted, domain, mode, link):

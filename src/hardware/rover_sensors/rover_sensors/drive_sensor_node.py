@@ -24,7 +24,7 @@ from rover_msgs.msg import WheelEncoders, WheelFeedback
 from rover_ros_utils.ages import fresh
 from rover_ros_utils.params import guard_parameters, param
 from rover_ros_utils.rover_config import rover_motors
-from rover_ros_utils.runner import run_node
+from rover_ros_utils.runner import events_executor, run_node
 from rover_ros_utils.wheels import WHEELS
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Int8MultiArray
@@ -428,4 +428,4 @@ class DriveSensorNode(FeedbackNode):
 
 
 def main():
-    run_node(DriveSensorNode)
+    run_node(DriveSensorNode, make_executor=events_executor)
