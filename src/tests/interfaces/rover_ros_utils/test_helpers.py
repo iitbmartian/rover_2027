@@ -33,6 +33,20 @@ def test_joint_state_helpers_drop_values_that_are_not_finite():
     assert joint_state_to_dicts(msg) == ({"a": 1.0}, {"b": 2.0}, {})
 
 
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
+def test_wheel_feedback_that_is_not_finite_never_counts_as_fresh(bad):
+    both = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID  # flagged valid anyway
+    modules = [
+        {"wheel": "fl", "flags": both, "steer_position": bad, "drive_velocity": 2.0},
+        {"wheel": "fr", "flags": both, "steer_position": 0.5, "drive_velocity": bad},
+    ]
+    msg = make_wheel_feedback(Time().to_msg(), 0, 0, modules)
+    pos, vel, fresh_joints = wheel_feedback_to_dicts(msg)
+    assert pos == {"fr_steer": 0.5}
+    assert vel == {"fl_drive": 2.0}
+    assert fresh_joints == ["fl_drive", "fr_steer"]
+
+
 def test_make_joint_state_checks_the_lengths():
     assert list(make_joint_state(Time().to_msg(), JOINTS, effort=[0.5] * 8).effort) == [0.5] * 8
     with pytest.raises(ValueError):
