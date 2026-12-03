@@ -74,6 +74,24 @@ A stop goes first and drops what still waits for the same board, so an earlier "
 retried until sent. One-off events are refused while the bus is lost and are not replayed afterwards. After a
 reconnect the safe frames are sent before new commands.
 
+## Stopping single boards
+
+```bash
+ros2 service call /can_bus/set_boards rover_msgs/srv/CanBoards "{boards: [fr, fl], enable: false}"
+ros2 service call /can_bus/set_boards rover_msgs/srv/CanBoards "{boards: [], enable: true}"   # all
+```
+
+| Stopping a board | Starting it again |
+|---|---|
+| its safe frames go out once (not one of an `at_start: false` message that was never used), stops already accepted still go out | its safe frames of `at_start` messages are sent |
+| then nothing is sent to it: commands, heartbeats, events, stops, safe frames | nothing sent to it while stopped is replayed |
+| its frames are not published | frames are published again, `silent_after` counts from the start |
+
+The other boards run on. An unknown name refuses the whole request. The choice holds across deactivate and activate,
+not across a restart of the process. Boards left out of the parameter `start_boards` (empty: all) are stopped from
+the start, so nothing is ever sent to them. **A stopped board gets no e-stop either**, and one that was holding a
+position goes on holding it. A stopped wheel board looks silent to the drive stack, which then does not drive.
+
 ## Interfaces
 
 Names are relative, types and the list of boards are in `contract.yaml`.
@@ -82,7 +100,8 @@ Names are relative, types and the list of boards are in `contract.yaml`.
 |---|---|---|
 | `can/<device>/rx` | `rover_msgs/CanFrame` | frames of one board, stamped with the time the kernel got them. Reliable, depth `rx_depth` |
 | `can/<device>/tx` | `rover_msgs/CanFrame` | frames to send to one board. Reliable, depth `tx_depth`, or `device.<name>.tx_depth` of that board |
-| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, counters of lost and refused frames, `rx.cpus`, `tx.cpus`, and with `rx_timing` the receive thread timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`) |
+| `can_bus/set_boards` (service) | `rover_msgs/CanBoards` | stops or starts boards, see above |
+| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, `stopped` boards (comma separated) with `refused_stopped` and `ignored_stopped`, counters of lost and refused frames, `rx.cpus`, `tx.cpus`, and with `rx_timing` the receive thread timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`) |
 
 Frames of boards that are not listed are ignored. A frame on `can/<device>/tx` is refused, with a warning, when its
 `node_id` is not that board's, its type is not in the board's class or its length differs. The topic names are the

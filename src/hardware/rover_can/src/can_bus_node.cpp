@@ -1,5 +1,6 @@
 // The CAN bus as a lifecycle component. Configure reads the parameters, activate opens the bus,
-// deactivate, shutdown and exit send the safe frames before the bus closes.
+// deactivate, shutdown and exit send the safe frames before the bus closes. The service
+// can_bus/set_boards stops and starts single boards, the choice holds while the process runs.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -7,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -22,11 +24,13 @@
 #include "rover_can/cpu_affinity.hpp"
 #include "rover_can/driver.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
+#include "rover_msgs/srv/can_boards.hpp"
 
 namespace rover_can
 {
 
 using CallbackReturn = rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn;
+using CanBoards = rover_msgs::srv::CanBoards;
 using CanFrame = rover_msgs::msg::CanFrame;
 using diagnostic_msgs::msg::DiagnosticArray;
 using diagnostic_msgs::msg::DiagnosticStatus;
@@ -54,6 +58,12 @@ public:
   : rclcpp_lifecycle::LifecycleNode("can_bus", options)
   {
     declare_parameters();
+    // in any state: a choice made while not active applies at the next activation
+    set_boards_ = create_service<CanBoards>(
+      "can_bus/set_boards",
+      [this](CanBoards::Request::ConstSharedPtr request, CanBoards::Response::SharedPtr response) {
+        set_boards(*request, *response);
+      });
 
     // here and not in configure: a node that is not configured or not active reports too, so this is
     // not a lifecycle publisher either
@@ -226,6 +236,17 @@ private:
       device.tx_depth = declare(key + ".tx_depth", s.tx_depth, "history of its tx topic");
       devices_.push_back(device);
     }
+    const auto at_start = declare(
+      "start_boards", none, "boards running from the start, the others are stopped, empty: all");
+    if (!at_start.empty()) {
+      const std::set<std::string> wanted(at_start.begin(), at_start.end());
+      unknown_at_start_ = unknown_boards(at_start);
+      for (const DeviceSpec & device : devices_) {
+        if (wanted.count(device.name) == 0) {
+          stopped_.insert(device.name);
+        }
+      }
+    }
     for (const auto & name : declare("classes", none, "classes of boards")) {
       ClassSpec board_class;
       board_class.name = name;
@@ -252,6 +273,9 @@ private:
       throw std::invalid_argument(parameter_error_);
     }
     check_settings(settings_);
+    if (!unknown_at_start_.empty()) {
+      throw std::invalid_argument("start_boards: unknown board " + unknown_at_start_);
+    }
     map_.emplace(settings_.id_shift, classes_, devices_);
 
     const auto rx_qos = rclcpp::QoS(rclcpp::KeepLast(settings_.rx_depth)).reliable();
@@ -312,6 +336,9 @@ private:
       [logger = get_logger()](const std::string & text) {
         RCLCPP_WARN(logger, "%s", text.c_str());
       });
+    for (const auto & board : boards_) {
+      driver_->set_board(board->node_id, stopped_.count(board->name) == 0);
+    }
     driver_->start();
     RCLCPP_INFO(
       get_logger(), "running on %s with %zu boards", settings_.channel.c_str(), boards_.size());
@@ -377,11 +404,85 @@ private:
     frame.id = make_id(msg.node_id, msg.type, static_cast<int>(settings_.id_shift));
     frame.length = rule->length;
     std::copy_n(msg.data.begin(), rule->length, frame.data.begin());
-    if (!driver_->send(frame, rule->kind)) {
+    // a stopped board refuses too, which the driver counts: not worth a warning
+    if (!driver_->send(frame, rule->kind) && driver_->board_enabled(board.node_id)) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), kWarnPeriodMs,
         "node %u type %u not taken, event queue full", msg.node_id, msg.type);
     }
+  }
+
+  static std::string joined(const std::vector<std::string> & names)
+  {
+    std::string out;
+    for (const auto & name : names) {
+      out += (out.empty() ? "" : ",") + name;
+    }
+    return out;
+  }
+
+  // Those of names that are no board of the parameter devices, comma separated.
+  std::string unknown_boards(const std::vector<std::string> & names) const
+  {
+    std::vector<std::string> unknown;
+    for (const auto & name : names) {
+      if (std::none_of(
+          devices_.begin(), devices_.end(),
+          [&name](const DeviceSpec & device) {return device.name == name;}))
+      {
+        unknown.push_back(name);
+      }
+    }
+    return joined(unknown);
+  }
+
+  // The stopped boards in the order of the devices, comma separated. Call with mutex_ held.
+  std::string stopped_list() const
+  {
+    std::vector<std::string> names;
+    for (const DeviceSpec & device : devices_) {
+      if (stopped_.count(device.name) != 0) {
+        names.push_back(device.name);
+      }
+    }
+    return joined(names);
+  }
+
+  void set_boards(const CanBoards::Request & request, CanBoards::Response & response)
+  {
+    const std::string unknown = unknown_boards(request.boards);
+    if (!unknown.empty()) {
+      response.success = false;
+      response.message = "unknown board: " + unknown + ", nothing changed";
+      return;
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::set<std::string> asked(request.boards.begin(), request.boards.end());
+    for (const DeviceSpec & device : devices_) {
+      if (!asked.empty() && asked.count(device.name) == 0) {
+        continue;
+      }
+      const bool changed = request.enable ?
+        stopped_.erase(device.name) > 0 : stopped_.insert(device.name).second;
+      if (!changed) {
+        continue;
+      }
+      RCLCPP_INFO(
+        get_logger(), "board %s %s", device.name.c_str(), request.enable ? "started" : "stopped");
+      for (auto & board : boards_) {
+        if (board->name == device.name) {
+          if (request.enable) {
+            board->last_ns = steady_ns();  // silent_after counts from now
+          }
+          if (driver_) {
+            driver_->set_board(board->node_id, request.enable);
+          }
+        }
+      }
+    }
+    const std::string stopped = stopped_list();
+    response.success = true;
+    response.message = stopped.empty() ? "all boards running" : "stopped: " + stopped;
   }
 
   void report()
@@ -397,6 +498,7 @@ private:
       };
 
     std::lock_guard<std::mutex> lock(mutex_);
+    add("stopped", stopped_list());
     if (!driver_) {
       status.level = error_.empty() ? DiagnosticStatus::WARN : DiagnosticStatus::ERROR;
       status.message = !error_.empty() ? error_ : map_ ? "inactive" : "not configured";
@@ -414,7 +516,7 @@ private:
         board->reported = count;
         // a board never heard counts from the start
         const int64_t heard = std::max(board->last_ns.load(), started_ns_);
-        if (now_ns - heard > silent_ns) {
+        if (stopped_.count(board->name) == 0 && now_ns - heard > silent_ns) {
           silent += (silent.empty() ? "" : ", ") + board->name;
         }
       }
@@ -426,6 +528,8 @@ private:
       add("send_failed", std::to_string(stats.send_failed));
       add("refused", std::to_string(refused_));
       add("events_refused", std::to_string(stats.events_refused));
+      add("refused_stopped", std::to_string(stats.refused_stopped));
+      add("ignored_stopped", std::to_string(stats.ignored_stopped));
       add("kernel_dropped", std::to_string(stats.kernel_dropped));
       add("adapter_lost", std::to_string(lost));
       add("error_frames", std::to_string(stats.error_frames));
@@ -491,12 +595,15 @@ private:
   std::string error_;            // why configure or activate failed, for diagnostics
   std::vector<DeviceSpec> devices_;
   std::vector<ClassSpec> classes_;
+  std::string unknown_at_start_;  // names of start_boards that are no board
+  std::set<std::string> stopped_;  // with mutex_ held, once the node is built
   std::optional<BusMap> map_;
 
   // Fixed while a driver exists, so the receive thread reads them without a lock.
   std::vector<std::unique_ptr<Board>> boards_;
   std::array<Board *, 256> by_node_{};
 
+  rclcpp::Service<CanBoards>::SharedPtr set_boards_;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
   rclcpp::TimerBase::SharedPtr autostart_timer_;

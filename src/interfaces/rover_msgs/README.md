@@ -14,7 +14,11 @@ from the repo, so a change here reaches everyone.
 | `BaseCommand`, `BasePosition` | Command and position of the linear base (rail) |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
 
-There are no services or actions yet.
+| Service | Purpose |
+|---|---|
+| `CanBoards` | Stops or starts boards on the CAN bus, served by `rover_can` |
+
+There are no actions yet.
 
 ## Rules
 

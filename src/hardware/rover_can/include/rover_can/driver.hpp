@@ -7,6 +7,12 @@
 // refused until it is back, while stop frames are kept. A safe frame that could not be sent is
 // retried until it is sent or a newer command of its id arrives. stop() sends every safe frame
 // before the threads end.
+//
+// A board (node = id >> id_shift) can be stopped and started while the others run. Stopping drops what
+// waits for it, then sends its safe frames once, as stop() would; stops already accepted still go
+// out. From then on nothing is sent to it and its frames are not handed to on_frame. Starting lets it
+// through again with its commands forgotten: the safe frames of at_start rules are sent first.
+// The choice holds over stop() and start(). Each thread checks it with one atomic read per frame.
 #pragma once
 
 #include <atomic>
@@ -68,6 +74,8 @@ struct DriverStats
   uint64_t kernel_dropped = 0;
   uint64_t error_frames = 0;
   uint64_t callback_errors = 0;  // exceptions out of on_frame
+  uint64_t refused_stopped = 0;  // send() for a stopped board
+  uint64_t ignored_stopped = 0;  // received from a stopped board, not handed to on_frame
   RxTiming rx;
   std::vector<int> rx_cpus;  // where the threads are pinned, empty: not pinned or refused
   std::vector<int> tx_cpus;
@@ -91,8 +99,13 @@ public:
   void stop();
 
   // kCommand and kStop feed the watchdog of that id; false when the frame was refused (event queue
-  // full or bus lost, or the driver is not running).
+  // full or bus lost, the board is stopped, or the driver is not running).
   bool send(const Frame & frame, Kind kind);
+
+  // Stops (false) or starts (true) one board, see above. Doing it twice changes nothing. Before
+  // start() it only records the choice: nothing at all is then sent to a stopped board.
+  void set_board(uint8_t node, bool enable);
+  bool board_enabled(uint8_t node) const;
 
   DriverStats stats() const;
 

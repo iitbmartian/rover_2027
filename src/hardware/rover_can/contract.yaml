@@ -19,3 +19,5 @@ publishes:
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame}
   - {topic: can/base/rx, type: rover_msgs/msg/CanFrame}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}
+services:
+  - {name: can_bus/set_boards, type: rover_msgs/srv/CanBoards, note: "stops and starts single boards"}

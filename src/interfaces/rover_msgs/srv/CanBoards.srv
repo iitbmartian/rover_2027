@@ -1,0 +1,6 @@
+# Stops or starts boards on the CAN bus, served by rover_can as can_bus/set_boards.
+string[] boards   # names from the driver's parameter devices, empty: all
+bool enable       # false: safe frames once, then nothing is sent to them or published from them
+---
+bool success      # false: an unknown name, nothing changed
+string message    # the stopped boards, or why it was refused

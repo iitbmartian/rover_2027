@@ -46,6 +46,11 @@ can_bus:
       elbow: {node_id: 7, class: odrive}
       base: {node_id: 8, class: base}
 
+    # Boards running from the start, the others are stopped until can_bus/set_boards starts them: nothing
+    # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a
+    # file, so the key stays out until set. Launch: boards:=fr,fl
+    # start_boards: [fr, fl, br, bl]
+
     # What may be sent to each class of board. kind: command (newest only), event (all, in order),
     # stop (goes first). safe: bytes sent when the command stops arriving and on exit. at_start: false
     # sends them only after the command was used. A frame not listed here, or of another length, is refused.
