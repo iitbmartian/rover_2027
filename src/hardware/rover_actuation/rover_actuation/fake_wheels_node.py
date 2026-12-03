@@ -2,7 +2,7 @@
 
 drive_command -> eight simulated motors -> encoder_data_<W> at publish_rate, with what the real
 chain hands over: per wheel one message for the motor frame (steering quadrature and a signed 16 bit
-drive counter) and one for the sensor frame (8 bit absolute angle and a rate), stamped, and all
+drive counter) and one for the sensor frame (12 bit absolute angle and a rate), stamped, and all
 zeros for the first boot_delay seconds. Currents are not simulated.
 """
 

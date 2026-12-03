@@ -27,7 +27,17 @@ from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait
 
 pytestmark = pytest.mark.ros
 
-DEVICES = {"fr": 1, "fl": 2, "br": 3, "bl": 4, "wrist": 5, "shoulder": 6, "elbow": 7, "base": 8}
+DEVICES = {
+    "fr": 1,
+    "fl": 2,
+    "br": 3,
+    "bl": 4,
+    "wrist": 9,
+    "shoulder": 6,
+    "elbow": 7,
+    "base": 8,
+    "gripper": 10,
+}
 DRIVE_FR = can_id(1, 8)
 HEARTBEAT_FR = can_id(1, 2)
 
@@ -185,9 +195,10 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
         cases = [
             (frame(1, 8, [1, 100]), DRIVE_FR, bytes([1, 100])),
             (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
-            (frame(5, 0, range(8)), can_id(5, 0), bytes(range(8))),
+            (frame(9, 18, range(4)), can_id(9, 18), bytes(range(4))),
             (frame(6, 2), can_id(6, 2), b""),  # estop
-            (frame(8, 0, [1, 2, 3, 4]), can_id(8, 0), bytes([1, 2, 3, 4])),
+            (frame(8, 18, [1, 2, 3, 4]), can_id(8, 18), bytes([1, 2, 3, 4])),
+            (frame(10, 20, []), can_id(10, 20), b""),  # the gripper's start message
         ]
         for msg, ident, data in cases:
             since = time.monotonic()
@@ -218,7 +229,7 @@ def test_wrong_frames_are_refused(ros, boards):
             tx.publish(msg)
         # a board's topic only takes frames of that board
         tx.publish(frame(2, 8, [9, 9]), board="fr")
-        tx.publish(frame(5, 0, [9] * 8), board="base")
+        tx.publish(frame(9, 18, [9] * 4), board="base")
         tx.publish(frame(1, 8, [9, 9]), board="elbow")
         tx.publish(frame(1, 2, [7, 7]))
         boards.wait_for_frame(HEARTBEAT_FR, bytes([7, 7]), since)

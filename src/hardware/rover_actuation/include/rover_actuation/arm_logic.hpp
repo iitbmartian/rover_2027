@@ -1,7 +1,7 @@
-// Wrist and linear base: values to frame bytes and back. No ROS.
+// Wrist, link base and gripper boards: commands -1..1 to direction and PWM bytes, readings back. No
+// ROS.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -24,41 +24,44 @@ struct OutFrame
   Data data{};
 };
 
-struct WristCommandLayout
+// Where one motor's direction and PWM go in a command frame.
+struct MotorFields
+{
+  Field direction, pwm;
+  int positive_direction = 1;  // the direction value of a positive command, 0 or 1
+};
+
+// The wrist and the link base: two motors in one frame.
+struct MotorPairLayout
 {
   FrameSpec frame;
-  Field vel_l, vel_r;
+  MotorFields first, second;
+  int pwm_max = 255;  // the PWM of a command of 1
 };
 
-struct WristFeedbackLayout
-{
-  Field quad_1, quad_2, acs_1, acs_2, up;
-  std::array<int, 4> up_bits{3, 2, 1, 0};  // bit of up for each flag
-};
-
-struct WristReading
-{
-  uint8_t quad_1 = 0, quad_2 = 0, acs_1 = 0, acs_2 = 0;
-  std::array<bool, 4> up_check{};
-};
-
-struct BaseCommandLayout
+// The gripper: one motor and one servo.
+struct GripperLayout
 {
   FrameSpec frame;
-  Field velocity;
+  MotorFields motor;
+  int pwm_max = 255;
+  Field servo;
+  int servo_min = 0;    // the servo value of a command of -1
+  int servo_max = 255;  // and of 1; below servo_min reverses the servo
 };
 
-// nullopt when a value is not finite or does not fit its field: nothing must be sent then.
-std::optional<OutFrame> wrist_command(
-  const WristCommandLayout & layout, double vel_l,
-  double vel_r);
-std::optional<OutFrame> base_command(const BaseCommandLayout & layout, double velocity);
+// A command -1..1 into the motor's two fields: |command| * pwm_max, and the direction value of its
+// sign (0 for no PWM). False when it is not finite, outside -1..1 or does not fit.
+bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double command);
 
-// nullopt when the frame is too short, or a value does not fit 0..255.
-std::optional<WristReading> wrist_reading(
-  const WristFeedbackLayout & layout, const Data & data, int length);
+// nullopt when a command is refused by put_motor: nothing must be sent then.
+std::optional<OutFrame> motor_pair_command(
+  const MotorPairLayout & layout, double first, double second);
+std::optional<OutFrame> gripper_command(const GripperLayout & layout, double motor, double servo);
 
-// nullopt when the frame is too short or the position is not a finite float32.
-std::optional<float> base_position(const Field & position, const Data & data, int length);
+// The fields of a received frame as whole numbers. nullopt when the frame is too short, or a value
+// does not fit 0..max.
+std::optional<Values> reading(
+  const Message & message, const Data & data, int length, int32_t max);
 
 }  // namespace rover_actuation

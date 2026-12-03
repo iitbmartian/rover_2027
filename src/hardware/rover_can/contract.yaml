@@ -9,6 +9,7 @@ subscribes:
   - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/base/tx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame}
 publishes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame}
@@ -18,4 +19,5 @@ publishes:
   - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame}
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame}
   - {topic: can/base/rx, type: rover_msgs/msg/CanFrame}
+  - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}

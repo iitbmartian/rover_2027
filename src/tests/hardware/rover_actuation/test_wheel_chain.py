@@ -97,7 +97,7 @@ def test_no_sample_is_lost_and_commands_reach_the_bus(ros, boards, composed):
         for i in range(count):
             for node in NODES.values():
                 if i % 2:
-                    boards.send(can_id(node, SENSOR), sensor(i, 1, -i, 1))
+                    boards.send(can_id(node, SENSOR), sensor(i, -i))
                 else:
                     boards.send(can_id(node, MOTOR), motor(1, i))
             time.sleep(max(0.0, start + i * 0.001 - time.monotonic()))  # about 4000 frames/s
@@ -173,7 +173,8 @@ def test_a_killed_container_comes_back_with_every_decoder(ros, boards):
             return [d for _, d in boards.frames(can_id(1, DRIVE), since) if d == bytes([1, 10])]
 
         wait_for(commanded, 15.0, "drive_command on the bus again")
-        for plugin in ("WheelNode", "WristNode", "BaseNode", "OdriveNode", "CanBusNode"):
+        plugins = ("WheelNode", "WristNode", "BaseNode", "GripperNode", "OdriveNode", "CanBusNode")
+        for plugin in plugins:
             lines = launch.output().splitlines()
             loads = [x for x in lines if "Instantiate" in x and f"{plugin}>" in x]
             assert len(loads) == 2, (plugin, loads)

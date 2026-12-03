@@ -9,7 +9,9 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
@@ -65,6 +67,10 @@ public:
 
   DecodeCounts & board(std::size_t i) {return counts_[i];}
 
+  // Called for each board's status before it is sent: more values, or a worse level.
+  using Extra = std::function<void (std::size_t, diagnostic_msgs::msg::DiagnosticStatus &)>;
+  void extra(Extra more) {extra_ = std::move(more);}
+
 private:
   struct Before
   {
@@ -96,11 +102,15 @@ private:
         status.message = "ok";
       }
       before_[i] = {ignored, refused};
+      if (extra_) {
+        extra_(i, status);
+      }
       array.status.push_back(status);
     }
     publisher_->publish(array);
   }
 
+  Extra extra_;
   rclcpp::Node & node_;
   std::vector<std::string> boards_;
   std::vector<DecodeCounts> counts_;

@@ -10,9 +10,11 @@ subscribes:
   - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: drive_command, type: rover_msgs/msg/DriveCommand, qos: "reliable"}
-  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand}
-  - {topic: base_commands, type: rover_msgs/msg/BaseCommand}
+  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "-1 to 1"}
+  - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "-1 to 1"}
+  - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "-1 to 1"}
   - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
   # the drive adapter (can_adapter) and the bench node elec_fake_wheels; they use drive_command, encoder_data_*, sensor_check_* above
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
@@ -46,21 +48,24 @@ publishes:
   - {topic: can/base/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
   - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
   - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
   - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
-  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
-  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
-  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
-  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor frame"}
-  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
-  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
-  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
-  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[limit switch, reserved], once per limit frame"}
-  - {topic: wrist_encoders, type: rover_msgs/msg/WristEncoders}
-  - {topic: base_position, type: rover_msgs/msg/BasePosition}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every decoder (wheel, wrist, base, odrive): board, decoded, ignored, refused"}
+  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: wrist_readings, type: rover_msgs/msg/WristReadings}
+  - {topic: base_readings, type: rover_msgs/msg/BaseReadings}
+  - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, note: "[left, right], once per limit frame"}
+  - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every decoder (wheel, wrist, base, gripper, odrive): board, decoded, ignored, refused, and the heartbeat state"}
   # the drive adapter
   - {topic: drive_command, type: rover_msgs/msg/DriveCommand, by: adapter}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: adapter}

@@ -9,7 +9,7 @@ from rover_msgs.msg import CanFrame, DriveCommand
 SHARE = Path(get_package_share_directory("rover_actuation"))
 CONFIG = SHARE / "config" / "wheels.yaml"
 NODES = {"fr": 1, "fl": 2, "br": 3, "bl": 4}
-MOTOR, SENSOR, HEARTBEAT, REPLY, STEER, DRIVE, LIMIT = 0, 1, 2, 6, 7, 8, 10
+MOTOR, SENSOR, HEARTBEAT, CHECK, REPLY, STEER, DRIVE, LIMIT = 0, 1, 2, 3, 6, 7, 8, 10
 
 
 def argv(**params):
@@ -31,8 +31,14 @@ def motor(steer_quad, drive_quad, steer_current=0, drive_current=0):
     return struct.pack("<hhhh", steer_quad, drive_quad, steer_current, drive_current)
 
 
-def sensor(steer_mag, imu_ok, steer_rate, mag_ok):
-    return struct.pack("<hBhB", steer_mag, imu_ok, steer_rate, mag_ok)
+def sensor(steer_mag, steer_rate):
+    """The board's 4 byte sensor frame: AS5600 angle, then BNO055 gyro X."""
+    return struct.pack("<Hh", steer_mag, steer_rate)
+
+
+def sensor_check(as5600_status=0x20, bno_status=5, bno_ok=1, i2c_errors=0):
+    """The board's reply to a sensor check request."""
+    return bytes([as5600_status, bno_status, bno_ok, i2c_errors])
 
 
 def command(drive=(10, 20, 30, 40), steer=(50, 60, 70, 80)):

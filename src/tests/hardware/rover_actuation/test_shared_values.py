@@ -156,26 +156,58 @@ def test_the_wheel_node_ids_are_those_of_the_board_table():
 def test_the_arm_node_ids_are_those_of_the_board_table():
     table = board_table()
     arm = config("arm.yaml")
-    assert arm["wrist"]["ros__parameters"]["node_id"] == table["wrist"][0]
-    assert arm["base"]["ros__parameters"]["node_id"] == table["base"][0]
+    for board in ("wrist", "base", "gripper"):
+        assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
     odrive = arm["odrive"]["ros__parameters"]
     assert odrive["node_ids"] == [table[d][0] for d in odrive["devices"]]
     assert [table[d][1] for d in odrive["devices"]] == ["odrive", "odrive"]
     assert len({node for node, _ in table.values()}) == len(table)  # no id twice
 
 
+def test_the_board_ids_are_those_of_the_boards():
+    table = board_table()
+    # the link base firmware also uses 9 today: one of the two has to change on the board
+    assert (table["wrist"][0], table["gripper"][0], table["base"][0]) == (9, 10, 8)
+    assert (table["shoulder"][0], table["elbow"][0]) == (6, 7)
+
+
 def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
     wheel = params("wheels.yaml", "wheel")
-    for message in ("drive_pwm", "steer_pwm", "heartbeat"):
-        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
+    for message, bus_name in (
+        ("drive_pwm", "drive_pwm"),
+        ("steer_pwm", "steer_pwm"),
+        ("heartbeat", "heartbeat"),
+        ("sensor_check_request", "sensor_check"),
+    ):
+        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", bus_name)
     arm = config("arm.yaml")
-    assert arm["wrist"]["ros__parameters"]["command"]["type"] == wire("wrist", "velocity")[0]
-    assert arm["wrist"]["ros__parameters"]["command"]["length"] == wire("wrist", "velocity")[1]
-    assert arm["base"]["ros__parameters"]["command"]["type"] == wire("base", "velocity")[0]
-    assert arm["base"]["ros__parameters"]["command"]["length"] == wire("base", "velocity")[1]
+    for board, messages in (
+        ("wrist", ("command", "heartbeat")),
+        ("base", ("command", "heartbeat")),
+        ("gripper", ("command", "heartbeat", "start", "sensor_check")),
+    ):
+        node = arm[board]["ros__parameters"]
+        for message in messages:
+            bus_name = "motors" if message == "command" else message
+            assert (node[message]["type"], node[message]["length"]) == wire(board, bus_name)
     odrive = arm["odrive"]["ros__parameters"]
     for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
         assert (odrive[message]["type"], odrive[message]["length"]) == wire("odrive", message)
+
+
+def test_the_gripper_holds_its_servo_before_the_driver_gives_up():
+    gripper = params("arm.yaml", "gripper")
+    hold, timeout = gripper["hold"], can_bus()["command_timeout"]
+    assert hold["after"] + hold["tick"] < timeout and hold["period"] + hold["tick"] < timeout
+
+
+def test_the_safe_frames_of_the_arm_boards_give_no_pwm():
+    arm = config("arm.yaml")
+    for board in ("wrist", "base", "gripper"):
+        command = arm[board]["ros__parameters"]["command"]
+        safe = can_bus()["class"][board]["motors"]["safe"]
+        motors = [v for v in command.values() if isinstance(v, dict) and "pwm" in v]
+        assert motors and all(safe[m["pwm"]["offset"]] == 0 for m in motors)
 
 
 def test_the_test_helpers_use_the_same_ids():
