@@ -241,9 +241,7 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         manager.wait_state("fr", BoardHealth.HEALTHY)
 
         fakes.wrong_reply = True
-        wait_for(
-            lambda: "wrong heartbeat" in manager.board("fr").reason, 8.0, "a wrong heartbeat"
-        )
+        wait_for(lambda: "wrong heartbeat" in manager.board("fr").reason, 8.0, "a wrong heartbeat")
         assert manager.board("fr").state == BoardHealth.UNHEALTHY
         fakes.wrong_reply = False
         manager.wait_state("fr", BoardHealth.HEALTHY)
@@ -314,7 +312,9 @@ def test_it_never_sends(ros, bus, tmp_path):
     for attempt in range(4):
         wait_for_quiet(bus, timeout=20.0)
         since = time.monotonic()
-        with running(ros, manager_argv(tmp_path / str(attempt)), Probe(f"probe{attempt}")) as manager:
+        with running(
+            ros, manager_argv(tmp_path / str(attempt)), Probe(f"probe{attempt}")
+        ) as manager:
             manager.wait_state("fr", BoardHealth.LOST)
             for action in ("status", "stop", "start", "restart"):
                 manager.command(action, ["fr"])
@@ -377,6 +377,24 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
     commands = [r["detail"] for r in rows(tmp_path) if r["event"] == "command"]
     assert "stop fr,elbow" in commands
     assert any("applied again" in c for c in commands)
+
+
+@pytest.mark.limit(60)
+def test_the_whole_stack_of_the_real_driver(ros, tmp_path):
+    """The real can_bus, on an interface that does not exist, so nothing goes on a bus."""
+    driver = [str(PREFIX / "can_bus"), "--ros-args", "--params-file"]
+    driver += [str(SHARE / "config" / "can_bus.yaml"), "-p", f"channel:={NO_CHANNEL}"]
+    with NodeProcess(driver) as can_bus:
+        with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL)) as manager:
+            wait_for(lambda: manager.health().driver_status == "not connected", 15.0, "can_bus")
+            for action, status in (("stop", "inactive"), ("start", "not connected")):
+                answer = manager.command(action)
+                assert answer.success, answer.message
+                wait_for(lambda: manager.health().driver_status == status, 5.0, status)
+                stopped = [b.state == BoardHealth.STOPPED for b in manager.health().boards]
+                assert all(stopped) if action == "stop" else not any(stopped)
+            assert manager.command("restart").success
+        assert_clean_exit(can_bus.stop(), can_bus.output())
 
 
 @pytest.mark.limit(40)

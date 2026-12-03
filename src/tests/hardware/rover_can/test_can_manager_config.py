@@ -78,7 +78,10 @@ def test_what_the_wheels_send_is_what_their_decoder_reads():
 )
 def test_what_the_arm_boards_send_is_what_their_decoder_reads(bus_class, name, decoder):
     assert list(messages(bus_class, "rx")) == [name]
-    assert wire(messages(bus_class, "rx")[name]) == (decoder[name]["type"], fields_end(decoder[name]))
+    assert wire(messages(bus_class, "rx")[name]) == (
+        decoder[name]["type"],
+        fields_end(decoder[name]),
+    )
 
 
 def test_the_heartbeats_are_those_of_the_decoders():

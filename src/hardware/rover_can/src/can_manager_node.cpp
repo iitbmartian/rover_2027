@@ -519,7 +519,7 @@ private:
         return static_cast<float>(last < 0.0 ? -1.0 : time - last);
       };
     CanHealth out;
-    out.header.stamp = const_cast<CanManagerNode *>(this)->now();
+    out.header.stamp = now();
     out.connected = static_cast<bool>(bus_);
     out.bus_state = bus_state();
     const BusCounts & bus = monitor_->bus();
