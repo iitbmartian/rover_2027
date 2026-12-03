@@ -29,9 +29,12 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `channel` | from the driver's file | CAN interface |
 | `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
 | `respawn` | `true` | restart a process that died, a new container gets every component again |
+| `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
+| `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
 | `can_params` | `rover_can/config/can_bus.yaml` | driver |
 | `wheel_params` | `config/wheels.yaml` | wheel boards |
 | `arm_params` | `config/arm.yaml` | wrist, base, ODrives |
+| `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
 
 A restarted driver sends zero to the motors and waits for a new command.
 

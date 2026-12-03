@@ -1,11 +1,13 @@
-"""The CAN driver and the decoders of the boards we command, in one component container."""
+"""The CAN driver and the decoders of the boards we command, in one component container, and beside
+it the CAN manager in a process of its own."""
 
 from pathlib import Path
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
+    LogInfo,
     OpaqueFunction,
     RegisterEventHandler,
     TimerAction,
@@ -39,8 +41,12 @@ def flag(context, name):
 def parameters_of(context, name, argument):
     parameters = [LaunchConfiguration(argument).perform(context)]
     channel = LaunchConfiguration("channel").perform(context)
-    if name == "can_bus" and channel:
+    if name in ("can_bus", "can_manager") and channel:
         parameters.append({"channel": ParameterValue(channel, value_type=str)})
+    boards = LaunchConfiguration("boards").perform(context)
+    names = [board.strip() for board in boards.split(",") if board.strip()]
+    if name == "can_bus" and names:
+        parameters.append({"start_boards": names})
     return parameters
 
 
@@ -85,11 +91,31 @@ def container(respawn, restarts):
     return OpaqueFunction(function=build)
 
 
+def manager(context, respawn):
+    """can_manager of rover_can, always a process of its own: it has to notice the driver dying."""
+    if not flag(context, "manager"):
+        return []
+    # left out, with a line saying so, in a build of rover_can that does not have it
+    if not (Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_manager").is_file():
+        return [LogInfo(msg="can_manager is not built in rover_can, starting without it")]
+    return [
+        Node(
+            package="rover_can",
+            executable="can_manager",
+            name="can_manager",
+            parameters=parameters_of(context, "can_manager", "manager_params"),
+            output="screen",
+            respawn=respawn,
+            respawn_delay=RESPAWN_DELAY,
+        )
+    ]
+
+
 def start(context):
     respawn = flag(context, "respawn")
     if flag(context, "composed"):
-        return [container(respawn, 0)]
-    return [
+        return [*manager(context, respawn), container(respawn, 0)]
+    return manager(context, respawn) + [
         Node(
             package=package,
             executable=executable,
@@ -112,9 +138,16 @@ def generate_launch_description():
         ("channel", "", "CAN interface, empty: the one in the driver's parameter file"),
         ("composed", "true", "in one component container, false: a process for each node"),
         ("respawn", "true", "restart a process when it dies"),
+        ("boards", "", "boards running from the start, e.g. fr,fl, empty: as in can_params"),
+        ("manager", "true", "start can_manager, the health of the boards"),
         ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
         ("wheel_params", config("rover_actuation", "wheels.yaml"), "wheel boards"),
         ("arm_params", config("rover_actuation", "arm.yaml"), "wrist, base and ODrive boards"),
+        (
+            "manager_params",
+            config("rover_can", "can_manager.yaml"),
+            "parameter file of can_manager",
+        ),
     ]
     return LaunchDescription(
         [
