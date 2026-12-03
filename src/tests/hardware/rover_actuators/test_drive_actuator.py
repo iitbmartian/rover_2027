@@ -307,13 +307,9 @@ def test_the_program_exits_cleanly(sig):
     assert_clean_exit(code, node.output())
 
 
-@pytest.mark.parametrize("rate", [40.0, 100.0, 200.0])
-def test_the_send_spacing_of_the_settings_file_follows_update_rate(ros, rate):
+@pytest.mark.parametrize("rate", [40.0, 200.0])
+def test_update_rate_alone_beside_the_settings_file_is_refused_by_name(ros, rate):
     path = Path(get_package_share_directory("rover_actuators")) / "config" / "real_drive.yaml"
     values = {**yaml_parameters(path, "drive_actuator"), "update_rate": rate, "backend": "dryrun"}
-    node = DriveActuatorNode(parameter_overrides=[Parameter(n, value=v) for n, v in values.items()])
-    try:
-        assert node.get_parameter("min_send_interval").value == pytest.approx(0.8 / rate)
-        assert node.get_parameter("repeat_after").value == pytest.approx(2.0 / rate)
-    finally:
-        node.destroy_node()
+    with pytest.raises(ValueError, match="min_send_interval|repeat_after"):
+        DriveActuatorNode(parameter_overrides=[Parameter(n, value=v) for n, v in values.items()])

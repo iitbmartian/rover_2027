@@ -25,9 +25,10 @@ drive_actuator:
     # true: a new mobility/effort_cmd (and an e-stop that engages) is sent at once, the timer only
     # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
     send_on_arrival: true
-    # Left out, they follow update_rate; at 100 Hz 0.008 and 0.02:
-    #   min_send_interval  s, smallest spacing of two sends (not for an engaging e-stop), 0.8 / update_rate
-    #   repeat_after       s without a new effort before the last one is repeated, 2 / update_rate
+    # The next two go with update_rate: a file that changes it changes them too, or the node does not
+    # start. min_send_interval at most 1/update_rate, repeat_after from 1/update_rate to effort_timeout.
+    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging e-stop)
+    repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     backend: elec              # elec, or dryrun (commands only logged)
     estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
     effort_timeout: 0.25
