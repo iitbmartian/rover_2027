@@ -17,12 +17,62 @@ either, it also publishes `drive_command`.
 | Topic | Type | Content |
 |---|---|---|
 | `drive_command` | `rover_msgs/DriveCommand` | stamped. `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 255 |
-| `encoder_data_FL` .. | `rover_msgs/WheelEncoders` | one message per CAN frame, stamped when the kernel got it. `has_motor`: `steer_quad`, `drive_quad` (16 bit counter), currents. `has_sensor`: `steer_mag` (absolute angle), `steer_rate` |
-| `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`. A sensor that is down is left out of the filter |
-| `ls_fl` .. | `std_msgs/Int8MultiArray` | `[limit switch, reserved]`, logged only |
+| `encoder_data_FL` .. | `rover_msgs/WheelEncoders` | one message per CAN frame, stamped when the kernel got it. `has_motor`: `steer_quad`, `drive_quad` (16 bit counter), currents. `has_sensor`: `steer_mag` (absolute angle, 12 bit, 4096 counts per turn), `steer_rate` (1/16 deg/s per count) |
+| `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`, once per reply to the sensor check the `wheel` node asks for every `sensor_check_request.period`. Until a board replies, and with the period 0, both sensors are trusted. A sensor that is down is left out of the filter |
+| `ls_fl` .. | `std_msgs/Int8MultiArray` | `[left, right]` limit switch, 1: pressed. Either one marks the wheel's limit, logged only otherwise |
 
-CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian, nodes FR 1, FL 2, BR 3, BL 4.
-Types: 0 motor data, 1 sensor data, 2 heartbeat, 6 heartbeat reply, 7 steering pwm, 8 drive pwm, 10 limit switch.
+CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
+settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_can/config/can_bus.yaml`). "Out" is to the board.
+
+| Boards (node) | Type | Direction | Bytes |
+|---|---|---|---|
+| wheels FR 1, FL 2, BR 3, BL 4 | 0 | in | 8: steering count, drive count, steering current, drive current, 16 bit each |
+| | 1 | in | 4: steering angle uint16 (12 bit), steering rate int16 |
+| | 2 / 6 | out / in | heartbeat [a, b] / their sum, uint16 |
+| | 3 / 3 | out / in | sensor check, no data / 4: AS5600 status (bit 5: magnet), BNO055 status, BNO055 ok, I2C errors |
+| | 7, 8 | out | 2: [direction, PWM], steering and drive |
+| | 10 | in | 2: [left, right] limit switch, on a change |
+| wrist 9, link base 8, gripper 10 | 0 / 1 | out / in | heartbeat [a, b] / their sum: wrist uint16, base and gripper one byte |
+| wrist, link base | 18 (0x12) | out | 4: [direction 1, PWM 1, direction 2, PWM 2] |
+| wrist | 2 | in | 8: count 1, count 2, current 1, current 2, uint16 |
+| link base | 2 | in | 6: count 1, count 2 (wraps at 5000), current, uint16 |
+| | 10 | in | 2: [left, right] limit switch, on a change |
+| gripper | 18 (0x12) | out | 3: [motor PWM, servo, motor direction (0: forward)] |
+| | 20 (0x14) | out | start, no data: the board streams only after it |
+| | 31 (0x1F) | out | sensor check, no data: a board not yet started answers with a readings frame. Off by default |
+| | 2 | in | 5: count 1, count 2, current 1, current 2 (low bytes only), 0 |
+
+## Wrist, link base and gripper
+
+| Topic | Type | Content |
+|---|---|---|
+| `wrist_commands` | `rover_msgs/WristCommand` | `vel_l`, `vel_r`: -1 to 1 of full PWM, motor 1 and 2 |
+| `base_commands` | `rover_msgs/BaseCommand` | `velocity`, `velocity_2`: -1 to 1, motor 1 and 2 |
+| `gripper_commands` | `rover_msgs/GripperCommand` | `motor`: -1 to 1, `servo`: -1 to 1 of its range |
+| `wrist_readings`, `base_readings`, `gripper_readings` | `rover_msgs/*Readings` | raw counts and currents |
+| `ls_base` | `std_msgs/Int8MultiArray` | `[left, right]`, 1: pressed |
+
+A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
+gripper's board has no command timeout of its own, so the `gripper` node stops the motor and keeps the servo
+where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
+moves the servo to its middle. Each decoder sends its board the heartbeat; `diagnostics` shows
+`heartbeat: ok, silent, wrong, paused` or `off`.
+
+## What the board firmware still has to change
+
+Found by reading the firmware, none of it tried on hardware.
+
+| Boards | Change | Until then |
+|---|---|---|
+| wheels | motor and sensor frames every 50 ms or less instead of every 500 ms | the drive stack cannot drive the rover: `can_adapter` drops a wheel after `source_timeout` (0.15 s) and the controller stops. The timeouts are not loosened for this |
+| wrist, link base | give one of them another node id: both use 9 (here: wrist 9, base 8) | the base is not reached, and a base on the bus acts on the wrist's commands and answers its heartbeat |
+| gripper | do not block while waiting for the start message, or accept only its own ids: it takes every frame of the bus and reads one only every 0.7 s | on a busy bus the start message is mostly missed |
+| gripper | stop the motor when commands stop (as the others do after 200 ms): it only stops when the whole bus is silent | a lost Pi process leaves the motor running while other boards talk |
+| gripper | send counts and currents whole, not only their low bytes | they wrap at 256 |
+| link base, gripper | retry a failed CAN start | a power cycle |
+| link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
+| all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
+| all | check the direction pins and signs on a test stand | every sign and polarity is a setting, none verified |
 
 ## Bench test without the rover
 
@@ -50,8 +100,8 @@ offsets into `config/real_drive.yaml` under `wheels`.
 
 ## Known gaps
 
-- It is not known whether the wheel firmware stops the motors on silence. `rover_can` zeros them after its
-  `command_timeout`, but cannot once it is dead.
+- By its code the wheel firmware stops the motors after 200 ms without a PWM command (not tried).
+  `rover_can` also zeros them after its `command_timeout`.
 - Motor currents are in `encoder_data` but not passed on to `mobility/wheel_feedback`.
 - There is no hardware e-stop in this software.
 
@@ -61,7 +111,7 @@ Each has a guess in `config/real_drive.yaml` or the model, and is one setting to
 
 | # | Question | Guess now |
 |---|---|---|
-| Q2 | Does the wheel firmware stop the motors when commands stop? | unknown |
+| Q2 | Does the wheel firmware stop the motors when commands stop? | its code does, after 200 ms; not tried |
 | Q3 | Drive encoder counts per wheel turn, gear ratios, motor constants, deadband, maximum duty, bus voltage | 1024 counts, 24 V, ratio 50 drive and 100 steering, deadband 0.05, maximum 0.9 |
 | Q4 | Real steering range, and which way positive counts turn | 90 degrees each way, left positive |
 | Q5 | For each motor: does positive duty move the joint the way its encoder counts up? | yes |
@@ -69,10 +119,10 @@ Each has a guess in `config/real_drive.yaml` or the model, and is one setting to
 | Q7 | Real wheelbase, track and wheel radius. The electronics code assumes 0.90 by 0.70 m | model values, 0.745 by 0.436 m, radius 0.150 m |
 | Q8 | Is there a hardware e-stop, and should ROS see it? | software e-stop only |
 | Q15 | Gains on the rover | simulator gains, lower drive gains |
-| Q16 | Send rate of the motor and sensor frames, and their delay | 20 Hz or more, 100 Hz control |
+| Q16 | Send rate of the motor and sensor frames, and their delay | 20 Hz or more, 100 Hz control. The firmware sends at 2 Hz today |
 | Q18 | Is `direction` true forward on every motor? | yes |
-| Q19 | Units of the steering sensors, quadrature counts per turn, and is the full 12 bit angle sent? | 8 bit counts |
+| Q19 | Steering quadrature counts per turn (the absolute angle is 12 bit, the rate 1/16 deg/s per count) | 256 counts |
 | Q21 | Is the CAN node id shifted by 5 or 6 bits in the wheel firmware? | 5 |
 | Q22 | Real break away duty of each motor | 0.05 |
-| Q23 | Does parked steering hunt with the 8 bit angle? | steering deadzone 0.007 rad |
+| Q23 | Does parked steering hunt on the noise of the absolute angle? | steering deadzone 0.007 rad |
 | Q24 | Do the boards send nothing before their first reading, and can they report the applied duty? | not yet |
