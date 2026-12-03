@@ -9,6 +9,8 @@ others) come later and are not implemented yet.
 | Node | Boards | In | Out |
 |---|---|---|---|
 | `wheel_sensor` | the four wheel boards | `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
+| `wrist_sensor` | wrist | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
+| `base_sensor` | link base | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
 
 Sensor nodes send nothing to a bus, and do not judge the heartbeat replies: `can_manager` of `rover_can` does.
 
@@ -22,6 +24,13 @@ Sensor nodes send nothing to a bus, and do not judge the heartbeat replies: `can
 - `diagnostics` has one status `wheel_sensor: <w>` per board: `board`, `decoded`, `ignored` (short or
   unreadable), `refused` (always 0) and the last sensor check. WARN on a steering sensor fault or new ignored
   frames, ERROR `disabled: <error>` for a board no longer read after an error (the others go on).
+
+## Wrist and link base
+
+They send nothing to a bus; whether a board answers its heartbeat is reported by `can_manager` of `rover_can`.
+`diagnostics` has one status `<node>: <board>` with `decoded`, `ignored` (short or unreadable frames, WARN) and
+`refused` (always 0). Settings are in `config/arm.yaml`, the sending side's in `rover_actuators`. All start with
+`rover_actuators`' `can_hardware.launch.py` (argument `arm_sensor_params`).
 
 ## Layout
 

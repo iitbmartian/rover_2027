@@ -2,8 +2,6 @@ package: rover_actuators
 status: active
 # the can/<board>/rx and can/<board>/tx topics are the other side of rover_can
 subscribes:
-  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
@@ -46,9 +44,6 @@ publishes:
   - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: wrist_readings, type: rover_msgs/msg/WristReadings}
-  - {topic: base_readings, type: rover_msgs/msg/BaseReadings}
-  - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, note: "[left, right], once per limit frame"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every board node (wheel_actuator, wrist, base, gripper, odrive): board, decoded, ignored, refused and, but for wheel_actuator, the heartbeat state"}
   # the drive adapter

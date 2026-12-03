@@ -3,8 +3,39 @@
 # One block per node, <board>_sensor.
 
 # ---- wrist
+wrist_sensor:
+  ros__parameters:
+    device: wrist                 # the board, in the topic patterns
+    feedback:                     # sent by the board every 200 ms
+      type: 2
+      length: 8
+      quad_1: {offset: 0, type: uint16, scale: 1.0}   # counts
+      quad_2: {offset: 2, type: uint16, scale: 1.0}
+      acs_1: {offset: 4, type: uint16, scale: 1.0}    # raw current, 12 bit ADC
+      acs_2: {offset: 6, type: uint16, scale: 1.0}
+    rx_depth: 1000                # history of can/<device>/rx
+    state_depth: 100              # history of the readings topic
+    diagnostics_rate: 2.0         # Hz, one status with the frame counts
 
 # ---- link base
+base_sensor:
+  ros__parameters:
+    device: base
+    feedback:                     # sent by the board every 10 ms
+      type: 2
+      length: 6
+      quad_1: {offset: 0, type: uint16, scale: 1.0}   # counts
+      quad_2: {offset: 2, type: uint16, scale: 1.0}   # counts, wraps at 5000 on the board
+      current: {offset: 4, type: uint16, scale: 1.0}  # raw, 12 bit ADC
+    limit:
+      type: 10
+      length: 2
+      left: {offset: 0, type: uint8, scale: 1.0}      # blocks motor 1 in direction 0
+      right: {offset: 1, type: uint8, scale: 1.0}     # blocks motor 2 in direction 1
+    limit_depth: 100
+    rx_depth: 1000                # history of can/<device>/rx
+    state_depth: 100              # history of the readings topic
+    diagnostics_rate: 2.0         # Hz, one status with the frame counts
 
 # ---- gripper
 

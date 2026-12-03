@@ -1,7 +1,7 @@
-"""The wrist, base and gripper nodes as processes, with arm.yaml and a fake CAN driver."""
+"""The wrist and base actuators and the gripper node as processes, with arm.yaml and a fake CAN
+driver. The wrist and base readings are tested in rover_sensors."""
 
 import math
-import struct
 from pathlib import Path
 
 import pytest
@@ -10,12 +10,10 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import (
     BaseCommand,
-    BaseReadings,
     CanFrame,
     GripperCommand,
     GripperReadings,
     WristCommand,
-    WristReadings,
 )
 from rover_test_utils import (
     NodeProcess,
@@ -26,7 +24,6 @@ from rover_test_utils import (
     wait_for,
     yaml_parameters,
 )
-from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
@@ -136,12 +133,47 @@ def check_heartbeat(probe, node_id, size):
     wait_for(wrong, 10.0, "a wrong reply in diagnostics")
 
 
+class Orders(Probe):
+    """The CAN driver's side of one actuator node."""
+
+    def __init__(self, board, command_type, command_topic):
+        super().__init__(f"{board}_probe")
+        self.board_name, self.command_topic = board, command_topic
+        self.listen(f"can/{board}/tx", CanFrame, 1000)
+        self.listen("diagnostics", DiagnosticArray, 100)
+        self.commands = self.create_publisher(command_type, command_topic, 10)
+
+    def connect(self):
+        wait_for(self.commands.get_subscription_count, 10.0, f"a reader of {self.command_topic}")
+        wait_for(lambda: self.count_publishers(f"can/{self.board_name}/tx"), 10.0, "tx")
+        settle(0.3)
+        assert self.count_subscribers(f"can/{self.board_name}/rx") == 0  # it reads no board
+
+    def sent(self, kind):
+        return [m for m in self.messages(f"can/{self.board_name}/tx") if m.type == kind]
+
+    def status(self):
+        name = f"{self.board_name}_actuator: {self.board_name}"
+        rows = [s for m in self.messages("diagnostics") for s in m.status if s.name == name]
+        if not rows:
+            return None, {}
+        return rows[-1].level, {v.key: v.value for v in rows[-1].values}
+
+
+def check_sent_heartbeat(probe, node_id):
+    wait_for(lambda: len(probe.sent(HEARTBEAT)) >= 3, 10.0, "heartbeats")
+    beats = probe.sent(HEARTBEAT)
+    assert {(m.node_id, m.length) for m in beats} == {(node_id, 2)}
+    assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
+    wait_for(lambda: probe.status()[1].get("heartbeat") == "sending", 10.0, "sending")
+
+
 @pytest.mark.limit(60)
 def test_wrist(ros):
-    probe = Board("wrist", WristCommand, WristReadings, ("wrist_commands", "wrist_readings"))
-    with ros.running(probe), node("wrist") as process:
+    probe = Orders("wrist", WristCommand, "wrist_commands")
+    with ros.running(probe), node("wrist_actuator") as process:
         probe.connect()
-        check_parameters(probe, "wrist")
+        check_parameters(probe, "wrist_actuator")
 
         probe.commands.publish(WristCommand(vel_l=math.nan, vel_r=0.0))
         probe.commands.publish(WristCommand(vel_l=1.5, vel_r=0.0))
@@ -151,35 +183,17 @@ def test_wrist(ros):
         (sent,) = probe.sent(COMMAND)  # the refused commands sent nothing
         assert (sent.node_id, sent.length) == (9, 4)
         assert bytes(sent.data[:4]) == bytes([1, 255, 0, 128])
-
-        probe.board.publish(frame(9, READINGS, bytes(7)))  # short
-        probe.board.publish(frame(9, READINGS, struct.pack("<HHHH", 65535, 0x1234, 4095, 7)))
-        (got,) = probe.wait_for_messages("wrist_readings")
-        assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (65535, 0x1234, 4095, 7)
-        assert got.header.stamp.sec == 7
-        probe.board.publish(frame(9, 5, bytes(8)))  # a type nobody reads, not counted
-
-        def counted():
-            values = probe.status()[2]
-            return (values.get("decoded"), values.get("ignored"), values.get("refused")) == (
-                "1",
-                "1",
-                "2",
-            )
-
-        wait_for(counted, 10.0, "the wrist counters")
-        check_heartbeat(probe, 9, 2)
+        wait_for(lambda: probe.status()[1].get("refused") == "2", 10.0, "the refused commands")
+        check_sent_heartbeat(probe, 9)
         assert_clean_exit(process.stop(), process.output())
 
 
 @pytest.mark.limit(60)
 def test_base(ros):
-    probe = Board("base", BaseCommand, BaseReadings, ("base_commands", "base_readings"))
-    probe.listen("ls_base", Int8MultiArray, 100)
-    with ros.running(probe), node("base") as process:
+    probe = Orders("base", BaseCommand, "base_commands")
+    with ros.running(probe), node("base_actuator") as process:
         probe.connect()
-        wait_for(lambda: probe.count_publishers("ls_base"), 10.0, "ls_base")
-        check_parameters(probe, "base")
+        check_parameters(probe, "base_actuator")
 
         probe.commands.publish(BaseCommand(velocity=math.inf))
         probe.commands.publish(BaseCommand(velocity=-1.0, position=9.0, velocity_2=0.4))
@@ -188,15 +202,7 @@ def test_base(ros):
         (sent,) = probe.sent(COMMAND)
         assert (sent.node_id, sent.length) == (8, 4)
         assert bytes(sent.data[:4]) == bytes([0, 255, 1, 102])
-
-        probe.board.publish(frame(8, READINGS, bytes(5)))  # short
-        probe.board.publish(frame(8, READINGS, struct.pack("<HHH", 1, 4999, 2748)))
-        (got,) = probe.wait_for_messages("base_readings")
-        assert (got.quad_1, got.quad_2, got.current) == (1, 4999, 2748)
-        probe.board.publish(frame(8, LIMIT, bytes([0, 1])))
-        probe.wait_for_messages("ls_base")
-        assert probe.data("ls_base") == [[0, 1]]
-        check_heartbeat(probe, 8, 1)
+        check_sent_heartbeat(probe, 8)
         assert_clean_exit(process.stop(), process.output())
 
 
@@ -266,8 +272,8 @@ def test_the_gripper_sensor_check_asks_only_while_it_does_not_stream(ros):
 
 @pytest.mark.limit(40)
 def test_topic_names_are_settings(ros):
-    probe = Board("wrist", WristCommand, WristReadings, ("a_command", "a_reading"))
-    with ros.running(probe), node("wrist", command_topic="a_command", readings_topic="a_reading"):
+    probe = Orders("wrist", WristCommand, "a_command")
+    with ros.running(probe), node("wrist_actuator", command_topic="a_command"):
         probe.connect()
         probe.commands.publish(WristCommand(vel_l=0.0, vel_r=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
@@ -277,11 +283,9 @@ def test_topic_names_are_settings(ros):
 @pytest.mark.parametrize(
     "name,params,word",
     [
-        ("wrist", {"command.pwm_max": 256}, "pwm_max"),
-        ("wrist", {"command.vel_l.positive_direction": 2}, "positive_direction"),
-        ("wrist", {"feedback.type": 1}, "differ"),
-        ("base", {"limit.type": 2}, "differ"),
-        ("base", {"heartbeat.value_max": 300}, "value_max"),
+        ("wrist_actuator", {"command.pwm_max": 256}, "pwm_max"),
+        ("wrist_actuator", {"command.vel_l.positive_direction": 2}, "positive_direction"),
+        ("base_actuator", {"heartbeat.value_max": 300}, "value_max"),
         ("gripper", {"command.servo.max_value": 256}, "servo"),
         ("gripper", {"sensor_check.period": 0.2}, "sensor_check.period"),
     ],
@@ -297,8 +301,9 @@ def test_the_frames_are_ones_the_driver_accepts():
     """arm.yaml and can_bus.yaml name the same boards, message types and lengths."""
     bus_file = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
     bus = yaml_parameters(bus_file, "can_bus")
+    blocks = {"wrist": "wrist_actuator", "base": "base_actuator"}
     names = ("wrist", "base", "gripper", "odrive")
-    arm = {name: yaml_parameters(CONFIG, name) for name in names}
+    arm = {name: yaml_parameters(CONFIG, blocks.get(name, name)) for name in names}
 
     def accepted(board, node_id, kind, length):
         assert bus[f"device.{board}.node_id"] == node_id

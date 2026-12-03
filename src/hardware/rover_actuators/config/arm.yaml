@@ -10,7 +10,7 @@
 #
 # Heartbeat: the board is sent two random numbers every heartbeat.period and replies with their sum,
 # cut to the width of heartbeat_reply.sum (uint8 or uint16, as the board adds them).
-wrist:
+wrist_actuator:
   ros__parameters:
     node_id: 9
     device: wrist                 # the board, in the topic patterns
@@ -26,32 +26,18 @@ wrist:
         direction: {offset: 2, type: uint8, scale: 1.0}
         pwm: {offset: 3, type: uint8, scale: 1.0}
         positive_direction: 1     # direction byte of a positive command
-    feedback:                     # sent by the board every 200 ms
-      type: 2
-      length: 8
-      quad_1: {offset: 0, type: uint16, scale: 1.0}   # counts
-      quad_2: {offset: 2, type: uint16, scale: 1.0}
-      acs_1: {offset: 4, type: uint16, scale: 1.0}    # raw current, 12 bit ADC
-      acs_2: {offset: 6, type: uint16, scale: 1.0}
     heartbeat:
       type: 0
       length: 2
       first: {offset: 0, type: uint8, scale: 1.0}
       second: {offset: 1, type: uint8, scale: 1.0}
       period: 0.1                 # s between heartbeats, 0: none
-      timeout: 0.5                # s without a right reply: the board is reported silent
       value_max: 255              # the two numbers are random up to this
-    heartbeat_reply:
-      type: 1
-      length: 2
-      sum: {offset: 0, type: uint16, scale: 1.0}
     command_depth: 10             # history of the command topic
-    rx_depth: 1000                # history of can/<device>/rx
     tx_depth: 100                 # history of can/<device>/tx
-    state_depth: 100              # history of the readings topic
-    diagnostics_rate: 2.0         # Hz, one status with the frame counts and the heartbeat state
+    diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
 
-base:
+base_actuator:
   ros__parameters:
     # The link base firmware today uses node 9, the same as the wrist: with both on the bus they act on
     # each other's commands. One of the two has to be changed on the board; here the base is node 8.
@@ -69,35 +55,16 @@ base:
         direction: {offset: 2, type: uint8, scale: 1.0}
         pwm: {offset: 3, type: uint8, scale: 1.0}
         positive_direction: 1     # direction byte of a positive command
-    feedback:                     # sent by the board every 10 ms
-      type: 2
-      length: 6
-      quad_1: {offset: 0, type: uint16, scale: 1.0}   # counts
-      quad_2: {offset: 2, type: uint16, scale: 1.0}   # counts, wraps at 5000 on the board
-      current: {offset: 4, type: uint16, scale: 1.0}  # raw, 12 bit ADC
-    limit:
-      type: 10
-      length: 2
-      left: {offset: 0, type: uint8, scale: 1.0}      # blocks motor 1 in direction 0
-      right: {offset: 1, type: uint8, scale: 1.0}     # blocks motor 2 in direction 1
-    limit_depth: 100
     heartbeat:
       type: 0
       length: 2
       first: {offset: 0, type: uint8, scale: 1.0}
       second: {offset: 1, type: uint8, scale: 1.0}
       period: 0.1                 # s between heartbeats, 0: none
-      timeout: 0.5                # s without a right reply: the board is reported silent
       value_max: 255              # the two numbers are random up to this
-    heartbeat_reply:
-      type: 1
-      length: 1
-      sum: {offset: 0, type: uint8, scale: 1.0}
     command_depth: 10             # history of the command topic
-    rx_depth: 1000                # history of can/<device>/rx
     tx_depth: 100                 # history of can/<device>/tx
-    state_depth: 100              # history of the readings topic
-    diagnostics_rate: 2.0         # Hz, one status with the frame counts and the heartbeat state
+    diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
 
 gripper:
   ros__parameters:

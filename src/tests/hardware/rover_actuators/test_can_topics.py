@@ -38,7 +38,7 @@ NODES = [name for name in TOPICS if name != "/**"]
 FIXED = ("get_state_service", "change_state_service")
 WHEELS = ("fl", "fr", "bl", "br")
 
-# node -> (package, executable, settings file, reads the shared rx and tx patterns)
+# node -> (package, executable, settings file, the shared patterns it reads: True both, or one)
 CPP = {
     "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
     "wheel_sensor": (
@@ -53,8 +53,30 @@ CPP = {
         ACTUATION / "config" / "wheels.yaml",
         True,
     ),
-    "wrist": ("rover_actuators", "wrist_node", ACTUATION / "config" / "arm.yaml", True),
-    "base": ("rover_actuators", "base_node", ACTUATION / "config" / "arm.yaml", True),
+    "wrist_sensor": (
+        "rover_sensors",
+        "wrist_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "wrist_actuator": (
+        "rover_actuators",
+        "wrist_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
+    "base_sensor": (
+        "rover_sensors",
+        "base_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "base_actuator": (
+        "rover_actuators",
+        "base_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
     "gripper": ("rover_actuators", "gripper_node", ACTUATION / "config" / "arm.yaml", True),
     "odrive": ("rover_actuators", "odrive_node", ACTUATION / "config" / "arm.yaml", True),
     "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),

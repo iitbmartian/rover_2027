@@ -6,9 +6,12 @@ import time
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
     BaseReadings,
+    BoardHealth,
+    CanHealth,
     GripperCommand,
     GripperReadings,
     WheelEncoders,
@@ -23,6 +26,10 @@ from wheel_common import NODES
 from can_boards import require_bus  # isort: skip
 
 pytestmark = pytest.mark.ros
+
+LATCHED = QoSProfile(
+    depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
+)
 
 LAUNCH = ["ros2", "launch", "rover_actuators", "can_hardware.launch.py", "channel:=vcan0"]
 
@@ -44,6 +51,7 @@ def listen(probe):
     probe.listen("gripper_readings", GripperReadings, 200)
     probe.listen("ls_base", Int8MultiArray, 100)
     probe.listen("diagnostics", DiagnosticArray, 100)
+    probe.listen("can/health", CanHealth, LATCHED)
 
 
 def latest(probe):
@@ -51,7 +59,13 @@ def latest(probe):
 
 
 STATUSES = [f"{n}: {w}" for w in NODES for n in ("wheel_sensor", "wheel_actuator", "can_manager")]
-STATUSES += ["wrist: wrist", "base: base", "gripper: gripper"]
+STATUSES += [
+    "wrist_sensor: wrist",
+    "wrist_actuator: wrist",
+    "base_sensor: base",
+    "base_actuator: base",
+    "gripper: gripper",
+]
 
 
 @pytest.mark.limit(90)
@@ -118,10 +132,12 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         # a board that is switched off is reported
         boards.silent.add(WRIST)
-        wait_for(
-            lambda: latest(probe)["wrist: wrist"].message == "silent: no heartbeat reply",
-            10.0,
-            "a silent wrist",
-        )
+
+        def wrist_is_gone():
+            messages = probe.messages("can/health", 1)
+            states = {b.name: b.state for b in messages[0].boards} if messages else {}
+            return states.get("wrist") in (BoardHealth.UNHEALTHY, BoardHealth.LOST)
+
+        wait_for(wrist_is_gone, 10.0, "a silent wrist")
         assert launch.alive(), launch.output()
         launch.stop(signal.SIGINT, 20.0)

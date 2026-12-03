@@ -1,12 +1,14 @@
 package: rover_sensors
 status: active
 # the can/<board>/rx topics are the other side of rover_can; each test takes the entries of the
-# node it runs (by:)
+# node it runs (by: the board)
 subscribes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
   - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
   - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
+  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wrist}
+  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: base}
 publishes:
   - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
   - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
@@ -21,3 +23,8 @@ publishes:
   - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
   - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "wheel_sensor: one status per board: decoded, ignored, sensor check values, disabled after an error", by: wheel}
+  - {topic: wrist_readings, type: rover_msgs/msg/WristReadings, by: wrist}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: wrist, note: "one status wrist_sensor: wrist: board, decoded, ignored, refused"}
+  - {topic: base_readings, type: rover_msgs/msg/BaseReadings, by: base}
+  - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, by: base, note: "[left, right], once per limit frame"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: base, note: "one status base_sensor: base: board, decoded, ignored, refused"}
