@@ -253,7 +253,7 @@ def generate_launch_description():
         ("composed", "true", "in one component container, false: a process for each node"),
         ("respawn", "true", "restart a process when it dies"),
         ("boards", "", "boards running from the start, e.g. fr,fl, empty: as in can_params"),
-        ("manager", "true", "start can_manager, the health of the boards"),
+        ("manager", "true", "start can_manager, without it nothing reports a silent or wrong board"),
         ("topics", config("rover_can", "can_topics.yaml"), "names of the CAN topics and services"),
         ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
         ("wheel_params", config("rover_actuators", "wheels.yaml"), "wheel boards"),
