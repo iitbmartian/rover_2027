@@ -163,11 +163,13 @@ def generate_launch_description():
         ("topics", config("rover_can", "can_topics.yaml"), "names of the CAN topics and services"),
         ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
         ("wheel_params", config("rover_actuators", "wheels.yaml"), "wheel boards"),
+        ("wheel_sensor_params", config("rover_sensors", "wheels.yaml"), "wheel boards, readings"),
         (
             "arm_params",
             config("rover_actuators", "arm.yaml"),
             "the arm: wrist, base, gripper, ODrives",
         ),
+        ("arm_sensor_params", config("rover_sensors", "arm.yaml"), "the arm, readings"),
         (
             "manager_params",
             config("rover_can", "can_manager.yaml"),

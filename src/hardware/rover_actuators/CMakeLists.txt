@@ -27,14 +27,20 @@ set_target_properties(rover_actuators_core PROPERTIES POSITION_INDEPENDENT_CODE 
 target_link_libraries(rover_actuators_core PUBLIC rover_can::rover_can_codec)
 
 # One component and one executable for each src/<name>_node.cpp. The class is
-# rover_actuators::<Name>Node, for example wheel_node.cpp -> rover_actuators::WheelNode.
+# rover_actuators::<Name>Node with every part of the name capitalised, for example
+# wheel_actuator_node.cpp -> rover_actuators::WheelActuatorNode.
 file(GLOB NODES CONFIGURE_DEPENDS src/*_node.cpp)
 foreach(source ${NODES})
   get_filename_component(file ${source} NAME_WE)
   string(REGEX REPLACE "_node$" "" name ${file})
-  string(SUBSTRING ${name} 0 1 first)
-  string(TOUPPER ${first} first)
-  string(SUBSTRING ${name} 1 -1 rest)
+  set(class "")
+  string(REPLACE "_" ";" parts ${name})
+  foreach(part ${parts})
+    string(SUBSTRING ${part} 0 1 first)
+    string(TOUPPER ${first} first)
+    string(SUBSTRING ${part} 1 -1 rest)
+    string(APPEND class "${first}${rest}")
+  endforeach()
   add_library(${name}_component SHARED ${source})
   target_link_libraries(${name}_component PRIVATE
     rover_actuators_core
@@ -44,7 +50,7 @@ foreach(source ${NODES})
     rclcpp::rclcpp
     rclcpp_components::component)
   rclcpp_components_register_node(${name}_component
-    PLUGIN "rover_actuators::${first}${rest}Node"
+    PLUGIN "rover_actuators::${class}Node"
     EXECUTABLE ${name}_node)
   install(TARGETS ${name}_component
     ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)

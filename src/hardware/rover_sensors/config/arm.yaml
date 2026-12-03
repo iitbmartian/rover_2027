@@ -1,0 +1,11 @@
+# Wrist, link base, gripper and ODrives: the frames RECEIVED from them. What is sent is in
+# rover_actuators config/arm.yaml. A value that stands in both has to be the same (a test compares).
+# One block per node, <board>_sensor.
+
+# ---- wrist
+
+# ---- link base
+
+# ---- gripper
+
+# ---- ODrives

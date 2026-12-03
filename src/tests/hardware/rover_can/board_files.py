@@ -25,7 +25,7 @@ def board_files(folder_of, name):
         path = folder_of(package) / "config" / name
         if not path.is_file():
             continue
-        for block, content in yaml.safe_load(path.read_text()).items():
+        for block, content in (yaml.safe_load(path.read_text()) or {}).items():
             board = block.removesuffix("_actuator").removesuffix("_sensor")
             merge(out.setdefault(board, {}), content, board)
     return out
