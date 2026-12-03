@@ -85,7 +85,7 @@ ros2 service call /can_bus/set_boards rover_msgs/srv/CanBoards "{boards: [], ena
 
 | Stopping a board | Starting it again |
 |---|---|
-| its safe frames go out once (not one of an `at_start: false` message that was never used), stops already accepted still go out | its safe frames of `at_start` messages are sent |
+| its safe frames go out once (not one of an `at_start: false` message that was never used), stops already accepted still go out | its safe frames of `at_start` messages are sent, unless a live command for that message arrives first and takes its place |
 | then nothing is sent to it: commands, heartbeats, events, stops, safe frames | nothing sent to it while stopped is replayed |
 | its frames are not published | frames are published again, `silent_after` counts from the start |
 
