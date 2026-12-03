@@ -51,6 +51,7 @@ ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
 
 | Argument | Default | Meaning |
 |---|---|---|
+| `topics` | `config/can_topics.yaml` | topic and service names |
 | `params` | `config/can_bus.yaml` | parameter file |
 | `channel` | from the file | CAN interface |
 | `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
@@ -105,8 +106,10 @@ Names are relative, types and the list of boards are in `contract.yaml`.
 | `diagnostics` | `diagnostic_msgs/DiagnosticArray` | state, rate per board, silent boards, `stopped` boards (comma separated) with `refused_stopped` and `ignored_stopped`, counters of lost and refused frames, `rx.cpus`, `tx.cpus`, and with `rx_timing` the receive thread timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`) |
 
 Frames of boards that are not listed are ignored. A frame on `can/<device>/tx` is refused, with a warning, when its
-`node_id` is not that board's, its type is not in the board's class or its length differs. The topic names are the
-parameters `rx_topic` and `tx_topic`, with `{device}` for the board name.
+`node_id` is not that board's, its type is not in the board's class or its length differs. Every topic and service name of
+the CAN nodes is a parameter, set once in `config/can_topics.yaml` (`{device}` is the board name): rename it there,
+in both blocks where two nodes share it. `contract.yaml` lists the names as that file sets them. The driver's
+lifecycle services follow its node name.
 
 Diagnostics are ERROR when disconnected, bus off or when configure or activate failed (the message says why),
 WARN when not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent. `adapter_lost` counts what the interface lost before the socket, since it was
@@ -120,8 +123,8 @@ without subscribing to `can/<device>/rx|tx`, which would load the driver. Its se
 `config/can_manager.yaml`.
 
 ```bash
-ros2 run rover_can can_manager --ros-args --params-file \
-  $(ros2 pkg prefix rover_can)/share/rover_can/config/can_manager.yaml
+C=$(ros2 pkg prefix rover_can)/share/rover_can/config
+ros2 run rover_can can_manager --ros-args --params-file $C/can_topics.yaml --params-file $C/can_manager.yaml
 ./rover can status                 # all boards, or: ./rover can status fr elbow
 ./rover can stop                   # the whole stack: can_bus is deactivated, safe frames go out
 ./rover can restart fr fl          # only these boards, the others keep running

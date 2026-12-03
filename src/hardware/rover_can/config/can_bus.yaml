@@ -27,8 +27,7 @@ can_bus:
     rx_timing: true             # time the receive thread (diagnostics rx.*), on while measuring, see porting plan stage 1
     rx_depth: 1000              # history of each rx topic, nothing is thinned
     tx_depth: 100               # history of each tx topic, unless the board sets its own
-    rx_topic: can/{device}/rx   # frames of a board, one topic per entry of devices
-    tx_topic: can/{device}/tx   # frames for a board, checked against that board's class
+    # the names of its topics and service are in can_topics.yaml
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz

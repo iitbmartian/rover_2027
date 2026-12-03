@@ -32,6 +32,7 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `respawn` | `true` | restart a process that died, a new container gets every component again |
 | `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
 | `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
+| `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
 | `can_params` | `rover_can/config/can_bus.yaml` | driver |
 | `wheel_params` | `config/wheels.yaml` | wheel boards |
 | `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
@@ -133,5 +134,6 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"              
 
 ### Interfaces
 
+The CAN side names of the real adapter and the fake wheels are in `rover_can/config/can_topics.yaml`.
 Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
 checks before every rover test and the open hardware questions are in [`docs/INTERFACE.md`](docs/INTERFACE.md).

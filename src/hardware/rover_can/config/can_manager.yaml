@@ -3,14 +3,7 @@
 # wheels.yaml and arm.yaml, because each node reads its own file: test_can_manager_config.py compares.
 can_manager:
   ros__parameters:
-    # names of topics and services
-    health_topic: can/health
-    diagnostics_topic: diagnostics            # published, and read from the driver and decoders
-    control_service: can/control
-    reset_service: can/health/reset
-    set_boards_service: can_bus/set_boards    # the driver's board gate
-    get_state_service: can_bus/get_state      # the driver's lifecycle
-    change_state_service: can_bus/change_state
+    # names of topics and services: can_topics.yaml
 
     # the bus
     channel: can0               # vcan0 for tests

@@ -1,7 +1,9 @@
 """The CAN driver alone, in a component container or as its own process."""
 
+import tempfile
 from pathlib import Path
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -14,7 +16,6 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
-from launch_ros.parameter_descriptions import ParameterValue
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -24,6 +25,14 @@ def flag(context, name):
     if value not in ("true", "false"):
         raise RuntimeError(f"{name} must be true or false, got '{value}'")
     return value == "true"
+
+
+def override(name, values):
+    """A parameter file with what launch arguments set. Only a block with the node's name beats
+    the settings file's block of that name: a plain dictionary would not, for a separate process."""
+    with tempfile.NamedTemporaryFile("w", prefix="can_", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump({name: {"ros__parameters": values}}, f)
+    return f.name
 
 
 def container(parameters, respawn, restarts):
@@ -62,10 +71,10 @@ def container(parameters, respawn, restarts):
 
 
 def start(context):
-    parameters = [LaunchConfiguration("params").perform(context)]
+    parameters = [LaunchConfiguration(name).perform(context) for name in ("topics", "params")]
     channel = LaunchConfiguration("channel").perform(context)
     if channel:
-        parameters.append({"channel": ParameterValue(channel, value_type=str)})
+        parameters.append(override("can_bus", {"channel": channel}))
     respawn = flag(context, "respawn")
 
     if flag(context, "composed"):
@@ -84,9 +93,10 @@ def start(context):
 
 
 def generate_launch_description():
-    config = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
+    config = Path(get_package_share_directory("rover_can")) / "config"
     arguments = [
-        ("params", str(config), "parameter file of the driver"),
+        ("topics", str(config / "can_topics.yaml"), "names of the CAN topics and services"),
+        ("params", str(config / "can_bus.yaml"), "parameter file of the driver"),
         ("channel", "", "CAN interface, empty: the one in the parameter file"),
         ("composed", "true", "in a component container, false: the can_bus executable"),
         ("respawn", "true", "restart the process when it dies"),

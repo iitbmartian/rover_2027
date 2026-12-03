@@ -1,8 +1,10 @@
 """The CAN driver and the decoders of the boards we command, in one component container, and beside
 it the CAN manager in a process of its own."""
 
+import tempfile
 from pathlib import Path
 
+import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
@@ -16,7 +18,6 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
-from launch_ros.parameter_descriptions import ParameterValue
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -39,15 +40,27 @@ def flag(context, name):
     return value == "true"
 
 
+def override(name, values):
+    """A parameter file with what launch arguments set. Only a block with the node's name beats
+    the settings file's block of that name: a plain dictionary would not, for a separate process."""
+    with tempfile.NamedTemporaryFile("w", prefix="can_", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump({name: {"ros__parameters": values}}, f)
+    return f.name
+
+
 def parameters_of(context, name, argument):
-    parameters = [LaunchConfiguration(argument).perform(context)]
+    # the names first, so that a node's own file may still set one
+    parameters = [LaunchConfiguration(a).perform(context) for a in ("topics", argument)]
     channel = LaunchConfiguration("channel").perform(context)
+    values = {}
     if name in ("can_bus", "can_manager") and channel:
-        parameters.append({"channel": ParameterValue(channel, value_type=str)})
+        values["channel"] = channel
     boards = LaunchConfiguration("boards").perform(context)
     names = [board.strip() for board in boards.split(",") if board.strip()]
     if name == "can_bus" and names:
-        parameters.append({"start_boards": names})
+        values["start_boards"] = names
+    if values:
+        parameters.append(override(name, values))
     return parameters
 
 
@@ -141,6 +154,7 @@ def generate_launch_description():
         ("respawn", "true", "restart a process when it dies"),
         ("boards", "", "boards running from the start, e.g. fr,fl, empty: as in can_params"),
         ("manager", "true", "start can_manager, the health of the boards"),
+        ("topics", config("rover_can", "can_topics.yaml"), "names of the CAN topics and services"),
         ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
         ("wheel_params", config("rover_actuation", "wheels.yaml"), "wheel boards"),
         (

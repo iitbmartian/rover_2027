@@ -33,6 +33,8 @@ def config(package, name):
 MOBILITY = config("rover_mobility", "mobility.yaml")
 ACTUATION = config("rover_actuation", "")
 LIMITS = config("rover_description", "rover_limits.yaml")
+# the topic names of the CAN side, loaded beside real_drive.yaml
+CAN_TOPICS = config("rover_can", "can_topics.yaml")
 # the sensor numbers of the real adapter and the fake wheels are in rover_motors.yaml
 ENCODER_NAMES = {
     "steer.mag_counts_per_rev",
@@ -88,7 +90,7 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
 def test_every_parameter_of_the_real_adapter_is_in_its_file(ros):
     node = CanAdapterNode(parameter_overrides=[Parameter("backend", value="dryrun")])
     try:
-        params = merged("can_adapter", [config("rover_actuation", "real_drive.yaml")])
+        params = merged("can_adapter", [CAN_TOPICS, config("rover_actuation", "real_drive.yaml")])
         missing = missing_parameters(node, params, EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.") and n not in ENCODER_NAMES] == []
@@ -114,7 +116,7 @@ def test_the_code_defaults_equal_the_shared_limits():
 def test_the_real_adapter_defaults_equal_its_file():
     node = CanAdapterNode(parameter_overrides=[Parameter("backend", value="dryrun")])
     try:
-        params = merged("can_adapter", [config("rover_actuation", "real_drive.yaml")])
+        params = merged("can_adapter", [CAN_TOPICS, config("rover_actuation", "real_drive.yaml")])
         changed = set(changed_defaults(node, params))
         assert changed <= {"backend"}, changed_defaults(node, params)
     finally:

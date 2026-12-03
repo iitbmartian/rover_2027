@@ -30,6 +30,11 @@ from rover_actuation.motor import (
 from rover_actuation.protocol import PWM_FIELD_MAX
 
 ENCODERS = MOTORS["encoders"]
+TOPICS = {  # as in rover_can config/can_topics.yaml
+    "command_topic": "drive_command",
+    "feedback_topic": "encoder_data_{W}",
+    "sensor_check_topic": "sensor_check_{w}",
+}
 _PLANT_KEYS = ("inertia", "viscous", "coulomb")
 PARAMETERS = {
     "pwm_max": PWM_FIELD_MAX,
@@ -67,6 +72,7 @@ class FakeWheelsNode(Node):
             positive=positive,
             fixed=tuple(PARAMETERS),
         )
+        topics = {n: self.declare_parameter(n, v).value for n, v in TOPICS.items()}
         p = {n: self.get_parameter(n).value for n in PARAMETERS}
         self.p = p
         limit = p["steer_limit"] + 0.1
@@ -82,13 +88,14 @@ class FakeWheelsNode(Node):
         self.t_start = None
         self.u = dict.fromkeys(WHEELS, (0.0, 0.0))  # (steer, drive)
         self.dt = 1.0 / p["sim_rate"]
-        self.pubs = {
-            w: self.create_publisher(WheelEncoders, f"encoder_data_{w.upper()}", 10) for w in WHEELS
-        }
-        self.checks = {
-            w: self.create_publisher(Int8MultiArray, f"sensor_check_{w}", 10) for w in WHEELS
-        }
-        self.create_subscription(DriveCommand, "drive_command", self.on_command, 10)
+
+        def publishers(message, pattern):
+            names = {w: pattern.format(w=w, W=w.upper()) for w in WHEELS}
+            return {w: self.create_publisher(message, names[w], 10) for w in WHEELS}
+
+        self.pubs = publishers(WheelEncoders, topics["feedback_topic"])
+        self.checks = publishers(Int8MultiArray, topics["sensor_check_topic"])
+        self.create_subscription(DriveCommand, topics["command_topic"], self.on_command, 10)
         self.create_timer(self.dt, self.simulate)
         self.create_timer(1.0 / p["publish_rate"], self.publish)
         self.get_logger().info("fake wheels up: drive_command to encoder_data_*")

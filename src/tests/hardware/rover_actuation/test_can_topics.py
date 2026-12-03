@@ -1,0 +1,260 @@
+"""Every topic and service name of the CAN nodes is in rover_can's can_topics.yaml, once: the code
+defaults are those of that file, and renaming a name there is enough."""
+
+import runpy
+import signal
+from pathlib import Path
+
+import pytest
+import yaml
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from firmware_boards import FirmwareBoards
+from rcl_interfaces.srv import GetParameters
+from rclpy.parameter import Parameter
+from rover_actuation.can_adapter_node import CanAdapterNode
+from rover_actuation.fake_wheels_node import FakeWheelsNode
+from rover_msgs.msg import (
+    BaseReadings,
+    CanHealth,
+    GripperReadings,
+    WheelEncoders,
+    WristReadings,
+)
+from rover_msgs.srv import CanControl
+from rover_test_utils import NodeProcess, Probe, wait_for, yaml_parameters
+from std_msgs.msg import Int8MultiArray
+
+# firmware_boards put the folder of the driver's tests on the path
+from can_boards import NO_CHANNEL, require_bus  # isort: skip
+
+CAN = Path(get_package_share_directory("rover_can"))
+ACTUATION = Path(get_package_share_directory("rover_actuation"))
+TOPICS_FILE = CAN / "config" / "can_topics.yaml"
+TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
+SHARED = TOPICS["/**"]["ros__parameters"]
+NODES = [name for name in TOPICS if name != "/**"]
+# ROS names the lifecycle services after the driver's node, so these follow it and not the file
+FIXED = ("get_state_service", "change_state_service")
+WHEELS = ("fl", "fr", "bl", "br")
+
+# node -> (package, executable, settings file, reads the shared rx and tx patterns)
+CPP = {
+    "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
+    "wheel": ("rover_actuation", "wheel_node", ACTUATION / "config" / "wheels.yaml", True),
+    "wrist": ("rover_actuation", "wrist_node", ACTUATION / "config" / "arm.yaml", True),
+    "base": ("rover_actuation", "base_node", ACTUATION / "config" / "arm.yaml", True),
+    "gripper": ("rover_actuation", "gripper_node", ACTUATION / "config" / "arm.yaml", True),
+    "odrive": ("rover_actuation", "odrive_node", ACTUATION / "config" / "arm.yaml", True),
+    "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
+}
+PYTHON = {"can_adapter": CanAdapterNode, "elec_fake_wheels": FakeWheelsNode}
+
+
+def names_of(node):
+    return TOPICS[node]["ros__parameters"]
+
+
+def is_name(key):
+    return key.endswith(("_topic", "_service"))
+
+
+@pytest.mark.unit
+def test_every_can_node_has_a_block_and_only_names():
+    assert sorted(NODES) == sorted([*CPP, *PYTHON])
+    assert sorted(SHARED) == ["rx_topic", "tx_topic"]
+    for node in NODES:
+        assert all(is_name(k) for k in names_of(node)), node
+        assert not set(SHARED) & set(names_of(node)), f"{node} repeats a shared pattern"
+
+
+@pytest.mark.unit
+def test_no_other_settings_file_holds_a_name():
+    files = [*(CAN / "config").glob("*.yaml"), *(ACTUATION / "config").glob("*.yaml")]
+    for path in files:
+        if path.name == TOPICS_FILE.name:
+            continue
+        blocks = yaml.safe_load(path.read_text())
+        for node in NODES:
+            if node not in blocks:
+                continue
+            given = yaml_parameters(path, node)
+            assert [k for k in given if is_name(k) and k != "joints"] == [], f"{path.name}: {node}"
+
+
+@pytest.mark.unit
+def test_the_two_ends_of_a_name_agree():
+    def pick(node, key):
+        return names_of(node)[key]
+
+    for other in ("can_adapter", "elec_fake_wheels"):
+        assert pick(other, "command_topic") == pick("wheel", "command_topic")
+        assert pick(other, "feedback_topic") == pick("wheel", "encoder_topic")
+        assert pick(other, "sensor_check_topic") == pick("wheel", "sensor_check_topic")
+    assert pick("can_adapter", "limit_switch_topic") == pick("wheel", "limit_switch_topic")
+    assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
+    diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
+    assert len(set(diagnostics.values())) == 1, diagnostics
+
+
+def value(v):
+    assert v.type == 4, "a name is a string parameter"
+    return v.string_value
+
+
+@pytest.mark.ros
+@pytest.mark.limit(120)
+def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
+    probe = Probe("names")
+    with ros.running(probe):
+        for node, (package, executable, settings, shared) in CPP.items():
+            wanted = {**(SHARED if shared else {}), **names_of(node)}
+            command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
+            command += ["--ros-args", "--params-file", str(settings)]
+            if node in ("can_bus", "can_manager"):
+                command += ["-p", f"channel:={NO_CHANNEL}"]
+            with NodeProcess(command, env={"HOME": str(tmp_path)}) as process:
+                client = probe.create_client(GetParameters, f"{node}/get_parameters")
+                assert client.wait_for_service(timeout_sec=15.0), process.output()
+                future = client.call_async(GetParameters.Request(names=list(wanted)))
+                wait_for(future.done, 10.0, f"the parameters of {node}")
+                got = dict(zip(wanted, map(value, future.result().values), strict=True))
+                probe.destroy_client(client)
+                process.stop()
+            assert got == wanted, node
+
+
+@pytest.mark.ros
+@pytest.mark.parametrize("name", PYTHON)
+def test_the_defaults_of_the_python_nodes_are_those_of_the_file(ros, name):
+    given = {"parameter_overrides": [Parameter("backend", value="dryrun")]}
+    node = PYTHON[name](**(given if name == "can_adapter" else {}))
+    try:
+        got = {key: node.get_parameter(key).value for key in names_of(name)}
+        assert got == names_of(name)
+    finally:
+        node.destroy_node()
+
+
+def renamed(folder, prefix="moved/"):
+    """A copy of the file with every name that can change moved under a prefix."""
+    tree = yaml.safe_load(TOPICS_FILE.read_text())
+    for block in tree.values():
+        values = block["ros__parameters"]
+        for key in values:
+            if key not in FIXED:
+                values[key] = prefix + values[key]
+    path = folder / "can_topics.yaml"
+    path.write_text(yaml.safe_dump(tree))
+    return path
+
+
+def expanded():
+    """Every topic and service name the file gives by default, patterns filled in."""
+    boards = yaml_parameters(CAN / "config" / "can_bus.yaml", "can_bus")["devices"]
+    out = set()
+    for block in TOPICS.values():
+        for key, name in block["ros__parameters"].items():
+            if key in FIXED:
+                continue
+            if "{device}" in name:
+                out |= {name.format(device=d) for d in boards}
+            elif "{" in name:
+                out |= {name.format(w=w, W=w.upper()) for w in WHEELS}
+            else:
+                out.add(name)
+    return {"/" + name for name in out}
+
+
+def graph(probe):
+    names = [*probe.get_topic_names_and_types(), *probe.get_service_names_and_types()]
+    return {name for name, _ in names}
+
+
+@pytest.mark.ros
+@pytest.mark.limit(110)
+def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
+    require_bus()
+    topics = renamed(tmp_path)
+    launch = ["ros2", "launch", "rover_actuation", "can_hardware.launch.py", "channel:=vcan0"]
+    launch.append(f"topics:={topics}")
+    lib = Path(get_package_prefix("rover_actuation")) / "lib" / "rover_actuation"
+    limits = Path(get_package_share_directory("rover_description")) / "config" / "rover_limits.yaml"
+    adapter = [str(lib / "can_adapter"), "--ros-args"]
+    for path in (topics, limits, ACTUATION / "config" / "real_drive.yaml"):
+        adapter += ["--params-file", str(path)]
+
+    probe = Probe("moved")
+    probe.listen("moved/encoder_data_FL", WheelEncoders, 100)
+    probe.listen("moved/sensor_check_fr", Int8MultiArray, 100)
+    probe.listen("moved/wrist_readings", WristReadings, 100)
+    probe.listen("moved/base_readings", BaseReadings, 100)
+    probe.listen("moved/gripper_readings", GripperReadings, 100)
+    probe.listen("moved/can/health", CanHealth, 10)
+    control = probe.create_client(CanControl, "moved/can/control")
+    boards = FirmwareBoards()
+    home = {"HOME": str(tmp_path)}
+    try:
+        with ros.running(probe), NodeProcess(launch, env=home) as stack:
+            with NodeProcess(adapter) as drive:
+                for topic in ("moved/encoder_data_FL", "moved/sensor_check_fr"):
+                    probe.wait_for_messages(topic, timeout=30.0)
+                for board in ("wrist", "base", "gripper"):
+                    probe.wait_for_messages(f"moved/{board}_readings", timeout=20.0)
+
+                # healthy needs the heartbeats to pass both ways on the moved rx and tx topics
+                def healthy():
+                    messages = probe.messages("moved/can/health", 1)
+                    states = {b.name: b.state for b in messages[0].boards} if messages else {}
+                    wanted = (*WHEELS, "wrist", "base", "gripper")
+                    return all(states.get(n) == 1 for n in wanted)
+
+                wait_for(healthy, 20.0, "every fake board healthy")
+
+                def command(action):
+                    assert control.wait_for_service(timeout_sec=10.0)
+                    future = control.call_async(CanControl.Request(action=action, boards=["fr"]))
+                    wait_for(future.done, 10.0, action)
+                    assert future.result().success, future.result().message
+
+                command("stop")  # through the moved gate service of the driver
+                command("start")
+
+                wait_for(
+                    lambda: probe.count_publishers("moved/drive_command") == 1,
+                    10.0,
+                    "the adapter",
+                )
+                assert probe.count_subscribers("moved/drive_command") == 1
+                for w in WHEELS:
+                    assert probe.count_subscribers(f"moved/encoder_data_{w.upper()}") >= 1
+                assert sorted(graph(probe) & expanded()) == [], "names that did not move"
+                missing = {n.replace("/", "/moved/", 1) for n in expanded()} - graph(probe)
+                assert sorted(missing) == []
+                assert drive.alive(), drive.output()
+            assert stack.alive(), stack.output()
+            stack.stop(signal.SIGINT, 20.0)
+    finally:
+        boards.close()
+
+
+@pytest.mark.ros
+def test_the_bench_wheels_follow_a_renamed_file(ros, tmp_path):
+    tree = yaml.safe_load(renamed(tmp_path).read_text())["elec_fake_wheels"]["ros__parameters"]
+    node = FakeWheelsNode(parameter_overrides=[Parameter(k, value=v) for k, v in tree.items()])
+    try:
+        assert node.count_publishers("moved/encoder_data_FL") == 1
+        assert node.count_publishers("moved/sensor_check_bl") == 1
+        assert node.count_subscribers("moved/drive_command") == 1
+        assert node.count_publishers("encoder_data_FL") == 0
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.unit
+def test_the_shell_command_reads_the_service_name_from_the_file(tmp_path, monkeypatch):
+    (tmp_path / "config").mkdir()
+    renamed(tmp_path / "config")
+    monkeypatch.setattr("ament_index_python.packages.get_package_share_directory",
+                        lambda package: str(tmp_path))
+    script = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_control"
+    assert runpy.run_path(str(script))["service_name"]() == "moved/can/control"

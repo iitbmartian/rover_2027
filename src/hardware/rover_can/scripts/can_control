@@ -15,7 +15,7 @@ ANSWER = 30.0  # s for its answer, the manager gives up on the driver long befor
 
 
 def service_name():
-    path = Path(get_package_share_directory("rover_can")) / "config" / "can_manager.yaml"
+    path = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
     return yaml.safe_load(path.read_text())["can_manager"]["ros__parameters"]["control_service"]
 
 
@@ -23,7 +23,7 @@ def main():
     parser = argparse.ArgumentParser(prog="can_control", description=__doc__)
     parser.add_argument("action", choices=["start", "stop", "restart", "status"])
     parser.add_argument("boards", nargs="*", help="none: the whole stack")
-    parser.add_argument("--service", help="default: control_service of can_manager.yaml")
+    parser.add_argument("--service", help="default: the one in can_topics.yaml")
     args = parser.parse_args()
     boards = [name for word in args.boards for name in word.split(",") if name]
     rclpy.init()

@@ -60,7 +60,7 @@ public:
     declare_parameters();
     // in any state: a choice made while not active applies at the next activation
     set_boards_ = create_service<CanBoards>(
-      "can_bus/set_boards",
+      set_boards_service_,
       [this](CanBoards::Request::ConstSharedPtr request, CanBoards::Response::SharedPtr response) {
         set_boards(*request, *response);
       });
@@ -68,7 +68,7 @@ public:
     // here and not in configure: a node that is not configured or not active reports too, so this is
     // not a lifecycle publisher either
     diagnostics_ =
-      rclcpp::create_publisher<DiagnosticArray>(*this, "diagnostics", rclcpp::QoS(10));
+      rclcpp::create_publisher<DiagnosticArray>(*this, diagnostics_topic_, rclcpp::QoS(10));
     double rate = settings_.diagnostics_rate;
     if (!(rate > 0.0 && rate <= 1e6)) {
       rate = Settings{}.diagnostics_rate;  // configure refuses it, report that at the default rate
@@ -222,6 +222,9 @@ private:
     s.tx_depth = declare("tx_depth", s.tx_depth, "default history of each tx topic");
     s.rx_topic = declare("rx_topic", s.rx_topic, "topic of a board's frames, {device} is its name");
     s.tx_topic = declare("tx_topic", s.tx_topic, "topic of frames for a board, {device} is its name");
+    set_boards_service_ =
+      declare("set_boards_service", set_boards_service_, "service that stops and starts boards");
+    diagnostics_topic_ = declare("diagnostics_topic", diagnostics_topic_, "topic of diagnostics");
     s.event_queue = declare("event_queue", s.event_queue, "one-off frames that may wait");
     s.silent_after = declare("silent_after", s.silent_after, "s without a frame: silent");
     s.diagnostics_rate = declare("diagnostics_rate", s.diagnostics_rate, "Hz");
@@ -590,6 +593,8 @@ private:
   }
 
   Settings settings_;
+  std::string set_boards_service_ = "can_bus/set_boards";
+  std::string diagnostics_topic_ = "diagnostics";
   bool autostart_ = false;
   std::string parameter_error_;  // a parameter that could not be read
   std::string error_;            // why configure or activate failed, for diagnostics

@@ -1,4 +1,5 @@
-# Wrist, link base, gripper and arm. Frame layouts: offset is the first byte, little endian,
+# Wrist, link base, gripper and arm. Topic names are in rover_can config/can_topics.yaml.
+# Frame layouts: offset is the first byte, little endian,
 # value = raw * scale, .mask (where given) the bits of the raw bytes that count. Node ids, command types
 # and lengths must agree with rover_can/config/can_bus.yaml, or the driver refuses the frame (a test
 # compares them). The safe frames sent on silence and exit are set there too.
@@ -13,10 +14,6 @@ wrist:
   ros__parameters:
     node_id: 9
     device: wrist                 # the board, in the topic patterns
-    rx_topic: can/{device}/rx
-    tx_topic: can/{device}/tx
-    command_topic: wrist_commands
-    readings_topic: wrist_readings
     command:
       type: 18
       length: 4
@@ -52,7 +49,6 @@ wrist:
     rx_depth: 1000                # history of can/<device>/rx
     tx_depth: 100                 # history of can/<device>/tx
     state_depth: 100              # history of the readings topic
-    diagnostics_topic: diagnostics
     diagnostics_rate: 2.0         # Hz, one status with the frame counts and the heartbeat state
 
 base:
@@ -61,11 +57,6 @@ base:
     # each other's commands. One of the two has to be changed on the board; here the base is node 8.
     node_id: 8
     device: base
-    rx_topic: can/{device}/rx
-    tx_topic: can/{device}/tx
-    command_topic: base_commands
-    readings_topic: base_readings
-    limit_switch_topic: ls_base   # [left, right], 1: pressed; sent by the board when one changes
     command:
       type: 18
       length: 4
@@ -106,17 +97,12 @@ base:
     rx_depth: 1000                # history of can/<device>/rx
     tx_depth: 100                 # history of can/<device>/tx
     state_depth: 100              # history of the readings topic
-    diagnostics_topic: diagnostics
     diagnostics_rate: 2.0         # Hz, one status with the frame counts and the heartbeat state
 
 gripper:
   ros__parameters:
     node_id: 10
     device: gripper
-    rx_topic: can/{device}/rx
-    tx_topic: can/{device}/tx
-    command_topic: gripper_commands
-    readings_topic: gripper_readings
     command:
       type: 18
       length: 3
@@ -171,7 +157,6 @@ gripper:
     rx_depth: 1000                # history of can/<device>/rx
     tx_depth: 100                 # history of can/<device>/tx
     state_depth: 100              # history of the readings topic
-    diagnostics_topic: diagnostics
     diagnostics_rate: 2.0         # Hz, one status with the frame counts and the heartbeat state
 
 odrive:
@@ -180,8 +165,6 @@ odrive:
     active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
     node_ids: [6, 7]
     devices: [shoulder, elbow]    # the boards, in the topic patterns
-    rx_topic: can/{device}/rx     # each axis reads its board's rx and writes its board's tx
-    tx_topic: can/{device}/tx
     gear_ratios: [100.0, 50.0]    # motor turns per joint turn
     zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
     directions: [1.0, 1.0]        # 1 or -1, NOT VERIFIED
@@ -219,9 +202,7 @@ odrive:
     velocity_mode: 2
     passthrough_input: 1
 
-    command_topic: arm_position_commands
     command_depth: 10             # history of arm_position_commands
     rx_depth: 1000                # history of each rx topic
     tx_depth: 100
-    diagnostics_topic: diagnostics
     diagnostics_rate: 2.0         # Hz
