@@ -150,8 +150,14 @@ class FakeDriver:
             message="ok" if active else "inactive",
             values=[KeyValue(key=k, value=v) for k, v in values.items()],
         )
-        decoder = DiagnosticStatus(name="wheel: fr", hardware_id="fr", message="ok")
-        array = DiagnosticArray(status=[driver, decoder])
+        sensor = DiagnosticStatus(name="wheel_sensor: fr", hardware_id="fr", message="ok")
+        actuator = DiagnosticStatus(
+            name="wheel_actuator: fr",
+            hardware_id="fr",
+            level=DiagnosticStatus.WARN,
+            message="refusing drive commands",
+        )
+        array = DiagnosticArray(status=[driver, sensor, actuator])
         array.header.stamp = self.clock.now().to_msg()
         self.pub.publish(array)
 
@@ -300,6 +306,39 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
     assert any(r["board"] == "fr" and int(r["rx_frames"] or 0) > 0 for r in log)
 
 
+@pytest.mark.limit(60)
+def test_a_silent_or_wrong_board_is_an_error_in_diagnostics(ros, bus, fakes, tmp_path):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray, 100)
+
+    def status(name):
+        for message in reversed(probe.messages("diagnostics")):
+            for item in message.status:
+                if item.name == f"can_manager: {name}":
+                    return item.level, item.message
+        return None, ""
+
+    def wait_level(name, level, text):
+        wait_for(
+            lambda: status(name)[0] == level and text in status(name)[1],
+            10.0,
+            f"{name} {text}",
+        )
+
+    with running(ros, manager_argv(tmp_path), probe):
+        wait_level("fr", DiagnosticStatus.OK, "healthy")
+        fakes.no_reply = True  # frames go on: unhealthy
+        wait_level("fr", DiagnosticStatus.ERROR, "unhealthy: no heartbeat")
+        fakes.no_reply = False
+        wait_level("fr", DiagnosticStatus.OK, "healthy")
+        fakes.wrong_reply = True
+        wait_level("fr", DiagnosticStatus.ERROR, "unhealthy: wrong heartbeat reply")
+        fakes.wrong_reply = False
+        fakes.silent = {"fr"}  # nothing at all: lost
+        wait_level("fr", DiagnosticStatus.ERROR, "lost")
+        assert status("wrist")[0] == DiagnosticStatus.OK
+
+
 def wait_for_quiet(bus, quiet=1.0, timeout=60.0):
     wait_for(
         lambda: not bus.rows or time.monotonic() - bus.rows[-1][0] > quiet,
@@ -348,7 +387,8 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
     driver = FakeDriver(probe)
     with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL), probe) as manager:
         wait_for(lambda: manager.health().driver_alive, 10.0, "the driver to be seen")
-        wait_for(lambda: manager.board("fr").decoder == "wheel: fr: ok", 5.0, "the decoder")
+        said = "wheel_actuator: fr: refusing drive commands; wheel_sensor: fr: ok"  # worst first
+        wait_for(lambda: manager.board("fr").decoder == said, 5.0, "both nodes of fr")
         assert manager.health().driver_send_failed == 7
 
         answer = manager.command("stop", ["fr", "elbow"])

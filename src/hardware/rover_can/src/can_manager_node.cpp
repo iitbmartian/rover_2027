@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -471,7 +472,8 @@ private:
       if (status.name.rfind(driver_node_ + ": ", 0) == 0) {
         on_driver(status, rclcpp::Time(array.header.stamp, RCL_ROS_TIME), time);
       } else if (monitor_->index_of(status.hardware_id) >= 0) {
-        decoders_[status.hardware_id] = {status.name + ": " + status.message, time};
+        // two nodes report a board, its sensor and its actuator side: the newest of each is kept
+        decoders_[status.hardware_id][status.name] = {status.message, status.level, time};
       }
     }
   }
@@ -571,13 +573,30 @@ private:
         stats.longest_gap = static_cast<float>(tally.longest_gap);
         item.types.push_back(stats);
       }
-      const auto decoder = decoders_.find(board.spec.name);
-      if (decoder != decoders_.end() && time - decoder->second.second <= driver_timeout_) {
-        item.decoder = decoder->second.first;
-      }
+      item.decoder = decoder_text(board.spec.name, time);
       out.boards.push_back(item);
     }
     return out;
+  }
+
+  // What the board's nodes say, worst level first: "<node>: <board>: <message>", joined with "; ".
+  std::string decoder_text(const std::string & board, double time) const
+  {
+    const auto found = decoders_.find(board);
+    if (found == decoders_.end()) {
+      return "";
+    }
+    std::multimap<int, std::string, std::greater<int>> worst;  // equal levels stay in name order
+    for (const auto & [name, said] : found->second) {
+      if (time - said.time <= driver_timeout_) {
+        worst.emplace(said.level, name + ": " + said.message);
+      }
+    }
+    std::string text;
+    for (const auto & [level, line] : worst) {
+      text += (text.empty() ? "" : "; ") + line;
+    }
+    return text;
   }
 
   std::string bus_line(const CanHealth & health) const
@@ -629,7 +648,8 @@ private:
       DiagnosticStatus status;
       status.name = std::string(get_name()) + ": " + board.name;
       status.hardware_id = board.name;
-      status.level = board.state == BoardHealth::LOST ? DiagnosticStatus::ERROR :
+      status.level = board.state == BoardHealth::LOST || board.state == BoardHealth::UNHEALTHY ?
+        DiagnosticStatus::ERROR :
         board.state == BoardHealth::HEALTHY || board.state == BoardHealth::STOPPED ?
         DiagnosticStatus::OK : DiagnosticStatus::WARN;
       status.message = std::string(health_name(static_cast<Health>(board.state))) + ": " +
@@ -705,7 +725,13 @@ private:
   uint64_t driver_send_failed_ = 0;
   uint64_t driver_refused_ = 0;
   uint64_t adapter_lost_ = 0;
-  std::map<std::string, std::pair<std::string, double>> decoders_;  // text and when
+  struct Said
+  {
+    std::string message;
+    int level = 0;
+    double time = 0.0;
+  };
+  std::map<std::string, std::map<std::string, Said>> decoders_;  // board -> status name
 
   rclcpp::Publisher<CanHealth>::SharedPtr health_;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
