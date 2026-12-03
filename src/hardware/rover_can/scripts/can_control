@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Ask can_manager to start, stop, restart or describe the CAN bus: ./rover can does this."""
+
+import argparse
+import sys
+from pathlib import Path
+
+import rclpy
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from rover_msgs.srv import CanControl
+
+WAIT = 5.0  # s for the manager to be found
+ANSWER = 30.0  # s for its answer, the manager gives up on the driver long before
+
+
+def service_name():
+    path = Path(get_package_share_directory("rover_can")) / "config" / "can_manager.yaml"
+    return yaml.safe_load(path.read_text())["can_manager"]["ros__parameters"]["control_service"]
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="can_control", description=__doc__)
+    parser.add_argument("action", choices=["start", "stop", "restart", "status"])
+    parser.add_argument("boards", nargs="*", help="none: the whole stack")
+    parser.add_argument("--service", help="default: control_service of can_manager.yaml")
+    args = parser.parse_args()
+    boards = [name for word in args.boards for name in word.split(",") if name]
+    rclpy.init()
+    node = rclpy.create_node("can_control")
+    try:
+        client = node.create_client(CanControl, args.service or service_name())
+        if not client.wait_for_service(timeout_sec=WAIT):
+            sys.exit(f"no service {client.srv_name}: is can_manager running?")
+        future = client.call_async(CanControl.Request(action=args.action, boards=boards))
+        rclpy.spin_until_future_complete(node, future, timeout_sec=ANSWER)
+        if not future.done():
+            sys.exit("can_manager did not answer")
+        print(future.result().message.rstrip())
+        sys.exit(0 if future.result().success else 1)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()
