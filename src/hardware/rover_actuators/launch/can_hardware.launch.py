@@ -24,11 +24,17 @@ RESPAWN_DELAY = 2.0  # s
 # (package, plugin, executable, node name, parameter file argument). The driver is last, so that the
 # decoders are listening before it reads the first frame.
 NODES = (
+    # wheel boards
     ("rover_actuators", "rover_actuators::WheelNode", "wheel_node", "wheel", "wheel_params"),
+    # wrist
     ("rover_actuators", "rover_actuators::WristNode", "wrist_node", "wrist", "arm_params"),
+    # link base
     ("rover_actuators", "rover_actuators::BaseNode", "base_node", "base", "arm_params"),
+    # gripper
     ("rover_actuators", "rover_actuators::GripperNode", "gripper_node", "gripper", "arm_params"),
+    # ODrives
     ("rover_actuators", "rover_actuators::OdriveNode", "odrive_node", "odrive", "arm_params"),
+    # the driver, last
     ("rover_can", "rover_can::CanBusNode", "can_bus", "can_bus", "can_params"),
 )
 

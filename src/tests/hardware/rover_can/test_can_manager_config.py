@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from board_files import board_files
 
 pytestmark = pytest.mark.unit
 
@@ -18,11 +19,15 @@ def params(package, name, node):
     return yaml.safe_load(path.read_text())[node]["ros__parameters"]
 
 
+def board(name, node):
+    return board_files(lambda package: HARDWARE / package, name)[node]["ros__parameters"]
+
+
 MANAGER = params("rover_can", "can_manager.yaml", "can_manager")
 BUS = params("rover_can", "can_bus.yaml", "can_bus")
-WHEEL = params("rover_actuators", "wheels.yaml", "wheel")
-ARM = {n: params("rover_actuators", "arm.yaml", n) for n in ("wrist", "base", "gripper")}
-ODRIVE = params("rover_actuators", "arm.yaml", "odrive")
+WHEEL = board("wheels.yaml", "wheel")
+ARM = {n: board("arm.yaml", n) for n in ("wrist", "base", "gripper")}
+ODRIVE = board("arm.yaml", "odrive")
 DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
 
 # class -> side -> the manager's name of a message: its name in the decoder's file
@@ -108,10 +113,17 @@ def test_what_is_sent_is_what_the_driver_sends(board_class):
 @pytest.mark.parametrize("board_class", NAMES)
 def test_the_messages_are_those_of_the_decoder(board_class):
     decoder, names = DECODERS[board_class], NAMES[board_class]
+    # the heartbeat reply is judged by the manager alone once a board's nodes no longer read it
+    if "heartbeat_reply" not in decoder:
+        names = {
+            s: {k: v for k, v in n.items() if k != "heartbeat_reply"} for s, n in names.items()
+        }
     for side in ("rx", "tx"):
-        assert {n: wire(m) for n, m in messages(board_class, side).items()} == {
+        known = messages(board_class, side)
+        assert {n: wire(known[n]) for n in known if n in names[side]} == {
             mine: wire(decoder[theirs]) for mine, theirs in names[side].items()
         }, side
+        assert set(known) - set(names[side]) <= {"heartbeat_reply"}, side
     # every message of the decoder's file is known to the manager
     assert decoder_messages(decoder) == {*names["rx"].values(), *names["tx"].values()}
 
@@ -132,11 +144,15 @@ def test_the_heartbeats_are_those_of_the_decoders():
     for name in NAMES:
         spec = classes[name]
         assert (spec["heartbeat"], spec["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
-        assert MANAGER["heartbeat_timeout"] == DECODERS[name]["heartbeat"]["timeout"], name
-        assert DECODERS[name]["heartbeat"]["period"] < MANAGER["heartbeat_timeout"], name
+        beat = DECODERS[name]["heartbeat"]
+        assert (
+            beat.get("timeout", MANAGER["heartbeat_timeout"]) == MANAGER["heartbeat_timeout"]
+        ), name
+        assert beat["period"] < MANAGER["heartbeat_timeout"], name
         # the reply is as wide as the sum the decoder reads
-        reply = DECODERS[name]["heartbeat_reply"]
-        assert SIZES[reply["sum"]["type"]] == spec["message"]["heartbeat_reply"]["length"], name
+        if "heartbeat_reply" in DECODERS[name]:
+            reply = DECODERS[name]["heartbeat_reply"]
+            assert SIZES[reply["sum"]["type"]] == spec["message"]["heartbeat_reply"]["length"], name
     odrive = classes["odrive"]
     assert odrive["heartbeat"] == "heartbeat"
     assert "heartbeat_request" not in odrive  # an ODrive sends it unasked

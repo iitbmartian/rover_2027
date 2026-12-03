@@ -14,6 +14,7 @@ can_bus:
     set_boards_service: can_bus/set_boards    # stops and starts single boards
     diagnostics_topic: diagnostics
 
+# ---- wheel boards
 wheel:
   ros__parameters:
     command_topic: drive_command
@@ -22,12 +23,14 @@ wheel:
     limit_switch_topic: ls_{w}
     diagnostics_topic: diagnostics
 
+# ---- wrist
 wrist:
   ros__parameters:
     command_topic: wrist_commands
     readings_topic: wrist_readings
     diagnostics_topic: diagnostics
 
+# ---- link base
 base:
   ros__parameters:
     command_topic: base_commands
@@ -35,17 +38,20 @@ base:
     limit_switch_topic: ls_base
     diagnostics_topic: diagnostics
 
+# ---- ODrives
 odrive:
   ros__parameters:
     command_topic: arm_position_commands
     diagnostics_topic: diagnostics
 
+# ---- gripper
 gripper:
   ros__parameters:
     command_topic: gripper_commands
     readings_topic: gripper_readings
     diagnostics_topic: diagnostics
 
+# ---- drive adapter
 can_adapter:                      # the drive adapter of the real rover
   ros__parameters:
     command_topic: drive_command              # to wheel

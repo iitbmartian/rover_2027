@@ -1,6 +1,7 @@
 """A value that two files must agree on has one home, and the other copy is proved equal to it."""
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,17 @@ CAN = Path(get_package_share_directory("rover_can"))
 SRC = Path(__file__).resolve().parents[3]  # the src folder of the repository
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rover_can"))
+from board_files import board_files  # noqa: E402
+
+
+def share_of(package):
+    return Path(get_package_share_directory(package))
+
+
 def config(name):
+    if name in ("wheels.yaml", "arm.yaml"):  # a board may be split over both packages
+        return board_files(share_of, name)
     return yaml.safe_load((ACTUATION / "config" / name).read_text())
 
 
