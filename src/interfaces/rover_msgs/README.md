@@ -13,8 +13,14 @@ from the repo, so a change here reaches everyone.
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BasePosition` | Command and position of the linear base (rail) |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
+| `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
 
-There are no services or actions yet.
+| Service | Purpose |
+|---|---|
+| `CanControl` | Start, stop, restart or ask about the CAN bus or single boards (`can_manager`) |
+| `CanBoards` | Let boards through the driver's gate or hold them back (`can_bus`) |
+
+There are no actions yet.
 
 ## Rules
 

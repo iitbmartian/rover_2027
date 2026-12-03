@@ -1,0 +1,6 @@
+# Lets boards through the gate of rover_can's driver or holds them back.
+string[] boards   # empty: all
+bool enable
+---
+bool success
+string message
