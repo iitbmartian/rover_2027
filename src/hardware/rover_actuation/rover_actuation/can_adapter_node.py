@@ -325,7 +325,7 @@ class CanAdapterNode(AdapterNode):
 
     def on_limit(self, wheel, msg):
         if msg.data:
-            value = int(msg.data[0])
+            value = int(any(msg.data[:2]))  # [left, right]
             if value and not self.limit[wheel]:
                 self.get_logger().info(f"{wheel}: steering limit switch triggered")
             self.limit[wheel] = value

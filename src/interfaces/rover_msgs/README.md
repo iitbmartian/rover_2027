@@ -9,12 +9,19 @@ from the repo, so a change here reaches everyone.
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
 | `DriveCommand` | Raw commands of the four wheel boards, from the real drive adapter to `rover_actuation` |
 | `WheelEncoders` | Raw readings of one wheel board, published by `rover_actuation` |
-| `WristCommand`, `WristEncoders` | Speeds of the two wrist motors, and the raw wrist readings |
+| `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
-| `BaseCommand`, `BasePosition` | Command and position of the linear base (rail) |
+| `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |
+| `GripperCommand`, `GripperReadings` | Command (-1 to 1) of the gripper motor and servo, and its raw readings |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
+| `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
 
-There are no services or actions yet.
+| Service | Purpose |
+|---|---|
+| `CanBoards` | Stops or starts boards on the CAN bus (the driver's gate), served by `rover_can`'s `can_bus` |
+| `CanControl` | Start, stop, restart or ask about the CAN bus or single boards (`can_manager`) |
+
+There are no actions yet.
 
 ## Rules
 

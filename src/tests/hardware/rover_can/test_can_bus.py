@@ -2,6 +2,7 @@
 skipped where vcan0 does not exist."""
 
 import signal
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -23,11 +24,22 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from rover_msgs.msg import CanFrame
+from rover_msgs.srv import CanBoards
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 
 pytestmark = pytest.mark.ros
 
-DEVICES = {"fr": 1, "fl": 2, "br": 3, "bl": 4, "wrist": 5, "shoulder": 6, "elbow": 7, "base": 8}
+DEVICES = {
+    "fr": 1,
+    "fl": 2,
+    "br": 3,
+    "bl": 4,
+    "wrist": 9,
+    "shoulder": 6,
+    "elbow": 7,
+    "base": 8,
+    "gripper": 10,
+}
 DRIVE_FR = can_id(1, 8)
 HEARTBEAT_FR = can_id(1, 2)
 
@@ -185,9 +197,10 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
         cases = [
             (frame(1, 8, [1, 100]), DRIVE_FR, bytes([1, 100])),
             (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
-            (frame(5, 0, range(8)), can_id(5, 0), bytes(range(8))),
+            (frame(9, 18, range(4)), can_id(9, 18), bytes(range(4))),
             (frame(6, 2), can_id(6, 2), b""),  # estop
-            (frame(8, 0, [1, 2, 3, 4]), can_id(8, 0), bytes([1, 2, 3, 4])),
+            (frame(8, 18, [1, 2, 3, 4]), can_id(8, 18), bytes([1, 2, 3, 4])),
+            (frame(10, 20, []), can_id(10, 20), b""),  # the gripper's start message
         ]
         for msg, ident, data in cases:
             since = time.monotonic()
@@ -218,7 +231,7 @@ def test_wrong_frames_are_refused(ros, boards):
             tx.publish(msg)
         # a board's topic only takes frames of that board
         tx.publish(frame(2, 8, [9, 9]), board="fr")
-        tx.publish(frame(5, 0, [9] * 8), board="base")
+        tx.publish(frame(9, 18, [9] * 4), board="base")
         tx.publish(frame(1, 8, [9, 9]), board="elbow")
         tx.publish(frame(1, 2, [7, 7]))
         boards.wait_for_frame(HEARTBEAT_FR, bytes([7, 7]), since)
@@ -454,3 +467,197 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
         per_cycle = (resident_kb(process.proc.pid) - before) / 300
         assert per_cycle < 5.0, f"{per_cycle:.1f} kB more per stop and start"
         wait_until_heard(probe, boards)  # and the topics still carry frames
+
+
+def set_boards(probe, client, names, enable):
+    wait_for(client.service_is_ready, 10.0, "can_bus/set_boards")
+    future = client.call_async(CanBoards.Request(boards=list(names), enable=enable))
+    wait_for(future.done, 5.0, "can_bus/set_boards")
+    return future.result()
+
+
+def values_of(probe):
+    """The values of the newest can_bus status."""
+    statuses = diagnostics_of(probe)
+    return {v.key: v.value for v in statuses[-1].values} if statuses else {}
+
+
+def wait_for_values(probe, condition, what):
+    probe.rx.clear()
+    wait_for(lambda: values_of(probe) and condition(values_of(probe)), 10.0, what)
+    return values_of(probe)
+
+
+def of_board(boards, node, since):
+    return [(i, d) for t, i, d in list(boards.rows) if i >> 5 == node and t >= since]
+
+
+class Traffic:
+    """Commands to the wheels fr and fl and frames from both, every 20 ms, in a thread."""
+
+    def __init__(self, tx, boards):
+        self.tx, self.boards = tx, boards
+        self.stop = threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def run(self):
+        while not self.stop.is_set():
+            for node in (1, 2):
+                self.tx.publish(frame(node, 8, [1, 100]))
+                self.tx.publish(frame(node, 2, [7, 7]))
+                self.boards.send(can_id(node, 1), b"\x01")
+            time.sleep(0.02)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop.set()
+        self.thread.join(timeout=5)
+
+
+@pytest.mark.limit(60)
+def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
+    probe = Probe()
+    listen_rx(probe)
+    probe.listen("diagnostics", DiagnosticArray)
+    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    with running_node(ros, probe) as (node, tx), Traffic(tx, boards):
+        wait_until_heard(probe, boards)
+        boards.wait_for_frame(DRIVE_FR, bytes([1, 100]))
+        settle(0.5)
+
+        before = time.monotonic()
+        settle(1.0)
+        normal = len(boards.frames(can_id(2, 8), before))
+
+        since = time.monotonic()
+        result = set_boards(probe, client, ["fr"], False)
+        assert result.success and result.message == "stopped: fr", result.message
+        for ident in (DRIVE_FR, can_id(1, 7)):
+            boards.wait_for_frame(ident, bytes(2), since)
+        settle(0.2)
+        quiet = time.monotonic()
+        probe.rx.clear()
+        settle(1.0)
+        # nothing at all to fr: no command, heartbeat or safe frame (type 1 is the fake board's own)
+        assert [i for i, _ in of_board(boards, 1, quiet) if i != can_id(1, 1)] == []
+        # its safe frames went out once: drive and steer zeros after the last command
+        last = [i for i, d in of_board(boards, 1, since) if d == bytes(2)]
+        assert sorted(last) == [can_id(1, 7), DRIVE_FR], last
+        assert probe.count("can/fr/rx") == 0
+        assert probe.count("can/fl/rx") > 20
+        during = len(boards.frames(can_id(2, 8), quiet))
+        assert during > 0.7 * normal, f"fl got {during} commands in 1 s, {normal} before"
+        assert bytes(2) not in [d for _, d in boards.frames(can_id(2, 8), since)]
+
+        values = wait_for_values(probe, lambda v: v["stopped"] == "fr", "stopped: fr")
+        assert int(values["refused_stopped"]) > 0 and int(values["ignored_stopped"]) > 0
+        assert "fr" not in values["silent"].split(", ")
+        assert values["events_refused"] == "0" and values["send_failed"] == "0"
+        assert values["refused"] == "0"
+
+        since = time.monotonic()
+        assert set_boards(probe, client, ["fr"], True).message == "all boards running"
+        boards.wait_for_frame(DRIVE_FR, bytes([1, 100]), since)
+        wait_for(lambda: probe.count("can/fr/rx") > 5, 5.0, "frames of fr again")
+        values = wait_for_values(probe, lambda v: v["stopped"] == "", "nothing stopped")
+        assert node.alive(), node.output()
+
+
+@pytest.mark.limit(40)
+def test_nothing_is_replayed_when_a_board_starts(ros, boards):
+    probe = Probe()
+    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    # a long timeout, so that only stop and start can send zeros
+    with running_node(ros, probe, command_timeout=30.0) as (_, tx):
+        boards.wait_for_frame(DRIVE_FR, bytes(2))
+        tx.publish(frame(6, 13, [1] * 8))  # velocity used on the shoulder only
+        boards.wait_for_frame(can_id(6, 13), bytes([1] * 8))
+        since = time.monotonic()
+        assert set_boards(probe, client, ["shoulder", "elbow"], False).success
+        boards.wait_for_frame(can_id(6, 13), bytes(8), since)
+        tx.publish(frame(1, 8, [1, 100]))
+        boards.wait_for_frame(DRIVE_FR, bytes([1, 100]), since)
+        assert set_boards(probe, client, ["fr"], False).success
+        boards.wait_for_frame(DRIVE_FR, bytes(2), boards.wait_for_frame(DRIVE_FR, bytes([1, 100])))
+        tx.publish(frame(1, 8, [1, 55]))  # refused
+        tx.publish(frame(6, 7, [8, 0, 0, 0]))  # refused
+        settle(0.5)
+        since = time.monotonic()
+        assert set_boards(probe, client, [], True).success
+        boards.wait_for_frame(DRIVE_FR, bytes(2), since)
+        settle(0.5)
+        assert [d for _, d in boards.frames(DRIVE_FR, since)] == [bytes(2)]
+        assert of_board(boards, 6, since) == [] and of_board(boards, 7, since) == []
+        assert boards.frames(can_id(7, 13)) == []  # never used, so no safe frame at all
+
+
+@pytest.mark.limit(60)
+def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
+    probe = Probe()
+    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    change = probe.create_client(ChangeState, "can_bus/change_state")
+    probe.listen("diagnostics", DiagnosticArray)
+
+    def transition(which):
+        request = ChangeState.Request()
+        request.transition.id = which
+        future = change.call_async(request)
+        wait_for(future.done, 5.0, "the transition")
+        assert future.result().success
+
+    with running_node(ros, probe):
+        boards.wait_for_frame(DRIVE_FR, bytes(2))
+        refused = set_boards(probe, client, ["fl", "nose", "tail"], False)
+        assert not refused.success
+        assert "nose" in refused.message and "tail" in refused.message, refused.message
+        wait_for_values(probe, lambda v: v["stopped"] == "", "nothing changed")
+        assert set_boards(probe, client, ["fr"], False).success
+        transition(Transition.TRANSITION_DEACTIVATE)
+        assert set_boards(probe, client, ["bl"], False).success  # while not active
+        wait_for_values(probe, lambda v: v["stopped"] == "fr,bl", "the choice while inactive")
+        settle(0.2)
+        since = time.monotonic()
+        transition(Transition.TRANSITION_ACTIVATE)
+        boards.wait_for_frame(can_id(2, 8), bytes(2), since)
+        settle(0.5)
+        transition(Transition.TRANSITION_DEACTIVATE)
+        settle(0.3)
+        assert of_board(boards, 1, since) == [] and of_board(boards, 4, since) == []
+        transition(Transition.TRANSITION_CLEANUP)
+        transition(Transition.TRANSITION_CONFIGURE)
+        transition(Transition.TRANSITION_ACTIVATE)
+        since = time.monotonic()
+        result = set_boards(probe, client, [], False)
+        assert result.message == "stopped: " + ",".join(DEVICES), result.message
+
+
+@pytest.mark.limit(40)
+def test_boards_left_out_of_start_boards_hear_nothing(ros, boards):
+    probe = Probe()
+    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    since = time.monotonic()
+    with running_node(ros, probe, start_boards="[fr,fl]") as (node, _):
+        boards.wait_for_frame(can_id(2, 8), bytes(2), since)
+        settle(0.5)
+        sent_to = {i >> 5 for _, i, _ in list(boards.rows)}
+        assert sent_to == {1, 2}, sent_to
+        since = time.monotonic()
+        assert set_boards(probe, client, ["base"], True).success
+        boards.wait_for_frame(can_id(8, 18), bytes(4), since)
+        code = node.stop(signal.SIGINT)
+        assert_clean_exit(code, node.output())
+
+
+@pytest.mark.limit(30)
+def test_an_unknown_board_in_start_boards_is_refused(ros):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, start_boards="[fr,nose]")):
+        wait_for(
+            lambda: reports(probe, DiagnosticStatus.ERROR, "start_boards: unknown board nose"),
+            15.0,
+            "diagnostics to name the board",
+        )

@@ -64,10 +64,25 @@ void CommandWatchdog::reset()
 {
   std::lock_guard<std::mutex> lock(mutex_);
   for (auto & entry : states_) {
-    entry.second.used = false;
-    entry.second.forgotten = false;
-    entry.second.next_ns = 0;
+    reset(entry.second);
   }
+}
+
+void CommandWatchdog::reset_board(int board, int id_shift)
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  for (auto & entry : states_) {
+    if (entry.first >> id_shift == board) {
+      reset(entry.second);
+    }
+  }
+}
+
+void CommandWatchdog::reset(State & state)
+{
+  state.used = false;
+  state.forgotten = false;
+  state.next_ns = 0;
 }
 
 }  // namespace rover_can

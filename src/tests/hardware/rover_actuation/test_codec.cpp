@@ -71,3 +71,11 @@ TEST(Codec, NeverWraps)
   EXPECT_TRUE(encode(data, {0, Type::kInt16}, -32768));
   EXPECT_TRUE(encode(data, {0, Type::kUint32}, 4294967295.0));
 }
+
+TEST(Codec, AMaskKeepsOnlyItsBitsOfTheRawBytes)
+{
+  const Data data{0xFF, 0xAB};
+  EXPECT_EQ(decode(data, 2, {0, Type::kUint16, 1.0, 0x0FFF}), 0x0BFF);
+  EXPECT_EQ(decode(data, 2, {1, Type::kUint8, 1.0, 0x20}), 0x20);
+  EXPECT_EQ(decode(data, 2, {1, Type::kUint8, 1.0, 0x04}), 0);
+}

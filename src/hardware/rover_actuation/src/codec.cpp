@@ -59,6 +59,7 @@ std::optional<double> decode(const Data & data, int length, const Field & field)
   for (int i = 0; i < size; ++i) {
     bits |= static_cast<uint32_t>(data[field.offset + i]) << (8 * i);
   }
+  bits &= field.mask;
   double raw = bits;
   if (field.type == Type::kFloat32) {
     float number;
@@ -101,6 +102,36 @@ bool encode(Data & data, const Field & field, double value)
     data[field.offset + i] = static_cast<uint8_t>(bits >> (8 * i));
   }
   return true;
+}
+
+std::optional<Values> read(const Message & message, const Data & data, int length)
+{
+  Values values{};
+  if (length < message.length || message.fields.size() > values.size()) {
+    return std::nullopt;
+  }
+  for (std::size_t i = 0; i < message.fields.size(); ++i) {
+    const auto value = decode(data, length, message.fields[i]);
+    if (!value || std::abs(*value) > std::numeric_limits<int32_t>::max()) {
+      return std::nullopt;
+    }
+    values[i] = static_cast<int32_t>(std::llround(*value));
+  }
+  return values;
+}
+
+std::optional<Data> write(const Message & message, const std::vector<double> & values)
+{
+  if (values.size() != message.fields.size()) {
+    return std::nullopt;
+  }
+  Data data{};
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    if (!encode(data, message.fields[i], values[i])) {
+      return std::nullopt;
+    }
+  }
+  return data;
 }
 
 }  // namespace rover_actuation

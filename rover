@@ -8,6 +8,7 @@
   ./rover check                     style and repository rules, what CI checks
   ./rover new <group> <name>        create a package with its tests
   ./rover sim [world] [--headless]  start the simulator, --autonomy adds the autonomy stack
+  ./rover can <action> [board ...]  start, stop, restart or status of the CAN bus or single boards
 
 ROS does not need to be sourced first. Add --dry-run to see the commands without running them.
 """
@@ -203,6 +204,10 @@ def sim(a):
     )
 
 
+def can(a):
+    ros(["ros2", "run", "rover_can", "can_control", a.action, *a.boards])
+
+
 def parse(argv):
     ap = argparse.ArgumentParser(
         prog="./rover", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -230,6 +235,10 @@ def parse(argv):
     m.add_argument("world", nargs="?", default="flat")
     m.add_argument("--headless", action="store_true")
     m.add_argument("--autonomy", action="store_true", help="also estimation, SLAM and navigation")
+
+    n = command("can", can, "start, stop, restart or status of the CAN bus")
+    n.add_argument("action", choices=["start", "stop", "restart", "status"])
+    n.add_argument("boards", nargs="*", help="none: the whole stack")
 
     # everything after -- goes to colcon, or for sim to the launch file
     split = argv.index("--") if "--" in argv else len(argv)

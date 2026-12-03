@@ -18,6 +18,7 @@ from rover_test_utils import (
 )
 from std_msgs.msg import Int8MultiArray
 from wheel_common import (
+    CHECK,
     CONFIG,
     DRIVE,
     HEARTBEAT,
@@ -33,6 +34,7 @@ from wheel_common import (
     frame,
     motor,
     sensor,
+    sensor_check,
 )
 
 pytestmark = pytest.mark.ros
@@ -95,7 +97,8 @@ def test_every_frame_becomes_readings_with_its_time(ros):
     with running(ros) as (probe, node):
         for i, wheel in enumerate(NODES):
             probe.feed(wheel, MOTOR, motor(-1 - i, 2, 3, -4), stamp=(7, i))
-            probe.feed(wheel, SENSOR, sensor(-300, 1, 25, 0), stamp=(8, i))
+            probe.feed(wheel, SENSOR, sensor(0x0ABC, -25), stamp=(8, i))
+            probe.feed(wheel, CHECK, sensor_check(as5600_status=0x37))  # magnet bit 5 set
             probe.feed(wheel, LIMIT, bytes([200, 0]))
         for i, wheel in enumerate(NODES):
             topic = f"encoder_data_{wheel.upper()}"
@@ -106,9 +109,9 @@ def test_every_frame_becomes_readings_with_its_time(ros):
             assert (first.steer_current, first.drive_current) == (3, -4)
             assert second.header.stamp.sec == 8
             assert (second.has_motor, second.has_sensor) == (False, True)
-            assert (second.steer_mag, second.steer_rate) == (-300, 25)
+            assert (second.steer_mag, second.steer_rate) == (0x0ABC, -25)
             probe.wait_for_messages(f"sensor_check_{wheel}")
-            assert probe.data(f"sensor_check_{wheel}") == [[0, 1]]  # [mag_ok, imu_ok]
+            assert probe.data(f"sensor_check_{wheel}") == [[1, 1]]  # [mag_ok, imu_ok]
             probe.wait_for_messages(f"ls_{wheel}")
             assert probe.data(f"ls_{wheel}") == [[1, 0]]
         settle(0.5)
@@ -116,6 +119,42 @@ def test_every_frame_becomes_readings_with_its_time(ros):
             assert probe.count(f"encoder_data_{wheel.upper()}") == 2
             assert probe.count(f"sensor_check_{wheel}") == 1
         assert_clean_exit(node.stop(signal.SIGINT), node.output())
+
+
+@pytest.mark.limit(40)
+def test_the_sensor_check_is_asked_for_and_its_reply_is_the_health(ros):
+    with running(ros, **{"sensor_check_request.period": 0.1}) as (probe, _):
+        wait_for(lambda: all(probe.sent_by(w) and probe.sent(CHECK) for w in NODES), 10.0)
+        wait_for(lambda: len(probe.sent(CHECK)) >= 12, 10.0, "periodic requests")
+        assert {(m.node_id, m.length) for m in probe.sent(CHECK)} == {(n, 0) for n in range(1, 5)}
+        # a sensor frame says nothing about health: nothing is published before a reply
+        probe.feed("fr", SENSOR, sensor(0, 0))
+        probe.wait_for_messages("encoder_data_FR")
+        assert probe.count("sensor_check_fr") == 0
+        cases = [
+            (sensor_check(), [1, 1]),
+            (sensor_check(as5600_status=0x17), [0, 1]),  # bit 5 clear: no magnet
+            (sensor_check(bno_ok=0), [1, 0]),
+            (sensor_check(as5600_status=0, bno_status=0, bno_ok=0, i2c_errors=9), [0, 0]),
+        ]
+        for count, (data, health) in enumerate(cases, 1):
+            probe.feed("fr", CHECK, data)
+            probe.wait_for_messages("sensor_check_fr", count)
+            assert probe.data("sensor_check_fr")[-1] == health
+
+        def reported():
+            rows = probe.statuses("fr")
+            values = {v.key: v.value for v in rows[-1].values} if rows else {}
+            return values.get("i2c_errors") == "9" and values.get("magnet_detected") == "false"
+
+        wait_for(reported, 10.0, "the sensor check in diagnostics")
+
+
+@pytest.mark.limit(30)
+def test_the_sensor_check_can_be_switched_off(ros):
+    with running(ros, **{"sensor_check_request.period": 0.0}) as (probe, _):
+        settle(1.5)
+        assert probe.sent(CHECK) == []
 
 
 @pytest.mark.limit(30)
@@ -131,9 +170,9 @@ def test_a_burst_is_published_whole(ros):
 @pytest.mark.limit(30)
 def test_short_frames_are_ignored_and_counted(ros):
     with running(ros) as (probe, node):
-        for kind, data in ((MOTOR, bytes(7)), (SENSOR, bytes(5)), (LIMIT, bytes(1)), (REPLY, b"")):
+        for kind, data in ((MOTOR, bytes(7)), (SENSOR, bytes(3)), (LIMIT, bytes(1)), (REPLY, b"")):
             probe.feed("fl", kind, data)
-        probe.feed("fl", 3, bytes(1))  # a type nobody reads, not counted
+        probe.feed("fl", 4, bytes(1))  # a type nobody reads, not counted
         probe.feed("fl", MOTOR, motor(5, 6))
         probe.wait_for_messages("encoder_data_FL")
 
@@ -294,6 +333,9 @@ def test_every_parameter_of_the_file_is_declared(ros):
         ("motor.steer_quad.type", "int12"),
         ("motor.drive_current.offset", 7),
         ("sensor.type", 0),  # the same as motor.type
+        ("sensor_check.type", 10),  # the same as limit.type
+        ("sensor.steer_mag.mask", 0),
+        ("sensor_check_request.period", -1.0),
         ("heartbeat.period", 0.0),
         ("node_id.fr", 300),
     ],

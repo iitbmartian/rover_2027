@@ -16,6 +16,9 @@ struct Frame
   uint8_t length = 0;
   std::array<uint8_t, kMaxData> data{};
   int64_t stamp_ns = 0;  // received frames: kernel time, ns since the epoch
+  // frames to send: goes out even to a stopped board. Set by the driver on stops and on the safe
+  // frames that stop a board.
+  bool passes_gate = false;
 };
 
 // id = node << shift | type

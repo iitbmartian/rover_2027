@@ -4,8 +4,11 @@
 #include <sched.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
+#include <iterator>
 #include <utility>
 
 #include "rover_can/cpu_affinity.hpp"
@@ -100,6 +103,11 @@ struct Driver::Impl
   std::atomic<uint64_t> events_refused{0};
   std::atomic<uint64_t> reconnects{0};
   std::atomic<uint64_t> callback_errors{0};
+  std::atomic<uint64_t> refused_stopped{0};
+  std::atomic<uint64_t> ignored_stopped{0};
+  // One per board: odd while it is stopped, and different after every change, so that a frame being
+  // retried can tell. Written with feed_mutex held, read without a lock.
+  alignas(64) std::array<std::atomic<uint32_t>, kMaxId + 1> gates{};  // away from the counters
   std::atomic<bool> rx_priority_refused{false};
   std::atomic<bool> rx_pin_refused{false};
   mutable std::mutex pinned_mutex;
@@ -123,6 +131,45 @@ struct Driver::Impl
   uint64_t reported_failed = 0;
   uint64_t reported_refused = 0;
   uint64_t reported_errors = 0;
+
+  uint16_t board_of(uint16_t id) const
+  {
+    return static_cast<uint16_t>((id & kMaxId) >> options.id_shift);
+  }
+
+  uint32_t gate(uint16_t id) const {return gates[board_of(id)].load(std::memory_order_relaxed);}
+
+  static bool closed(uint32_t gate) {return (gate & 1U) != 0;}
+
+  // The watchdog's safe frames of the boards that run.
+  std::vector<Frame> open_safe() const
+  {
+    auto frames = watchdog.all_safe();
+    frames.erase(
+      std::remove_if(
+        frames.begin(), frames.end(), [this](const Frame & f) {return closed(gate(f.id));}),
+      frames.end());
+    return frames;
+  }
+
+  // With feed_mutex held, the board's gate just closed: what waits for it goes, its safe frames (and
+  // stops given up on a busy bus) are queued as stops that pass the gate.
+  void say_goodbye(uint8_t node)
+  {
+    const auto of_board = [this, node](const Frame & f) {return board_of(f.id) == node;};
+    std::vector<Frame> last = watchdog.all_safe();
+    last.erase(std::remove_if(last.begin(), last.end(), std::not_fn(of_board)), last.end());
+    std::vector<Frame> waiting;
+    std::copy_if(pending_safe.begin(), pending_safe.end(), std::back_inserter(waiting), of_board);
+    merge(last, waiting);
+    pending_safe.erase(
+      std::remove_if(pending_safe.begin(), pending_safe.end(), of_board), pending_safe.end());
+    queue->drop_board(node);
+    for (Frame & frame : last) {
+      frame.passes_gate = true;
+      queue->push(frame, Kind::kStop);
+    }
+  }
 
   std::shared_ptr<Link> current() const
   {
@@ -182,7 +229,7 @@ struct Driver::Impl
     {
       std::lock_guard<std::mutex> lock(feed_mutex);
       // The boards may have heard nothing for a while: forget old commands and start safe.
-      merge(pending_safe, watchdog.all_safe());
+      merge(pending_safe, open_safe());
       watchdog.reset();
       watchdog.due(now_ns());  // starts the timers, the frames are already pending
       queue->clear_commands();
@@ -194,10 +241,12 @@ struct Driver::Impl
   }
 
   // Sends one frame, waiting out a full transmit queue. False when it was given up. A droppable
-  // frame (command or event) is discarded when a stop for its board passes it.
+  // frame (command or event) is discarded when a stop for its board passes it. A frame for a board
+  // that is stopped, or was meanwhile, is discarded too unless it passes the gate.
   bool transmit(Link & to, const Frame & frame, bool droppable, bool let_stops_pass = true)
   {
     const auto give_up = Clock::now() + kRetryFor;
+    const uint32_t at_entry = gate(frame.id);
     while (!to.lost) {
       Frame stop;
       if (let_stops_pass && queue->has_stop() && queue->pop(stop, nanoseconds(0))) {
@@ -209,6 +258,9 @@ struct Driver::Impl
           return stopped;  // the stop replaces it
         }
         continue;
+      }
+      if (!frame.passes_gate && (closed(at_entry) || gate(frame.id) != at_entry)) {
+        return true;
       }
       const SendResult result = to.bus->send(frame);
       if (result == SendResult::kSent) {
@@ -374,6 +426,10 @@ struct Driver::Impl
       }
       for (const Frame & frame : batch) {
         ++received;
+        if (closed(gate(frame.id))) {
+          ++ignored_stopped;
+          continue;
+        }
         const auto begun = timing ? Clock::now() : Clock::time_point{};
         try {
           on_frame(frame);
@@ -441,7 +497,9 @@ struct Driver::Impl
       {
         std::lock_guard<std::mutex> lock(feed_mutex);
         for (const Frame & safe : watchdog.due(now_ns())) {
-          queue->push_safe(safe);
+          if (!closed(gate(safe.id))) {
+            queue->push_safe(safe);
+          }
         }
       }
       Frame frame;
@@ -474,7 +532,7 @@ struct Driver::Impl
           break;  // a stuck bus: do not spend the time on a full queue
         }
       }
-      merge(pending_safe, watchdog.all_safe());
+      merge(pending_safe, open_safe());
       for (const Frame & safe : pending_safe) {
         transmit(*to, safe, false);
       }
@@ -519,7 +577,7 @@ void Driver::start()
     d.queue = std::make_unique<TxQueue>(d.options.event_queue, d.options.id_shift);
     d.next_safe = Clock::time_point();
     d.watchdog.reset();
-    d.pending_safe = d.current() ? d.watchdog.all_safe() : std::vector<Frame>();
+    d.pending_safe = d.current() ? d.open_safe() : std::vector<Frame>();
     d.watchdog.due(now_ns());
     d.running = true;
   }
@@ -552,8 +610,14 @@ bool Driver::send(const Frame & frame, Kind kind)
   if (!d.running) {
     return false;
   }
+  if (Impl::closed(d.gate(frame.id))) {
+    ++d.refused_stopped;
+    return false;
+  }
+  Frame accepted = frame;
+  accepted.passes_gate = kind == Kind::kStop;  // a stop accepted is never thrown away
   // A one-off event is not kept for a later bus, the caller has to know it did not go out.
-  if ((kind == Kind::kEvent && !d.connected()) || !d.queue->push(frame, kind)) {
+  if ((kind == Kind::kEvent && !d.connected()) || !d.queue->push(accepted, kind)) {
     ++d.events_refused;
     return false;
   }
@@ -573,6 +637,30 @@ bool Driver::send(const Frame & frame, Kind kind)
   return true;
 }
 
+void Driver::set_board(uint8_t node, bool enable)
+{
+  Impl & d = *impl_;
+  std::lock_guard<std::mutex> lock(d.feed_mutex);
+  std::atomic<uint32_t> & gate = d.gates[node];
+  if (Impl::closed(gate.load()) != enable) {
+    return;  // already so
+  }
+  if (enable) {
+    d.watchdog.reset_board(node, d.options.id_shift);  // old commands are forgotten
+    ++gate;
+    return;
+  }
+  ++gate;
+  if (d.running) {
+    d.say_goodbye(node);
+  }
+}
+
+bool Driver::board_enabled(uint8_t node) const
+{
+  return !Impl::closed(impl_->gates[node].load(std::memory_order_relaxed));
+}
+
 DriverStats Driver::stats() const
 {
   const Impl & d = *impl_;
@@ -583,6 +671,8 @@ DriverStats Driver::stats() const
   stats.events_refused = d.events_refused;
   stats.reconnects = d.reconnects;
   stats.callback_errors = d.callback_errors;
+  stats.refused_stopped = d.refused_stopped;
+  stats.ignored_stopped = d.ignored_stopped;
   const auto us = [](uint64_t ns) {return static_cast<double>(ns) / 1000.0;};
   stats.rx.on_frame_us_p50 = us(d.on_frame_ns.percentile(0.5));
   stats.rx.on_frame_us_p99 = us(d.on_frame_ns.percentile(0.99));

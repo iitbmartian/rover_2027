@@ -1,0 +1,118 @@
+# can_manager: health and traffic of the boards, and start, stop and restart. It only listens on the
+# bus. Node ids, message types, lengths, id_shift, bitrate and heartbeat_timeout repeat can_bus.yaml,
+# wheels.yaml and arm.yaml, because each node reads its own file: test_can_manager_config.py compares.
+can_manager:
+  ros__parameters:
+    # names of topics and services: can_topics.yaml
+
+    # the bus
+    channel: can0               # vcan0 for tests
+    bitrate: 500000             # bit/s, for the load estimate
+    stuff_factor: 1.1           # added bits of bit stuffing, 1 is none
+    id_shift: 5                 # bus id = node << id_shift | type
+    reconnect_period: 0.5       # s between attempts to open a lost interface
+    poll_period: 0.005          # s between reads of the socket
+    rx_buffer: 4194304          # bytes of socket receive buffer
+
+    # health
+    heartbeat_timeout: 0.5      # s without a right heartbeat: unhealthy (a board may set its own)
+    silent_after: 1.0           # s without any frame: lost (a board may set its own)
+    good_before_healthy: 3      # right heartbeats, or frames, in a row
+    publish_rate: 2.0           # Hz, health is also published at every change
+    rate_period: 1.0            # s over which rates, load and the counts in the log are taken
+
+    # the driver and control
+    driver_node: can_bus        # its diagnostics status is "<driver_node>: <channel>"
+    driver_timeout: 2.0         # s without diagnostics: the driver is taken as gone
+    control_timeout: 3.0        # s for one answer of the driver
+    restart_pause: 0.5          # s between the stop and the start of a restart
+    reapply_period: 1.0         # s between attempts to apply the choice of boards again
+
+    # log file can_manager.csv: health changes, commands, counts of each board every rate_period
+    log_dir: ~/.ros/can_log     # empty: no log file
+    log_max_bytes: 5000000      # a full file is renamed to can_manager.1.csv and so on
+    log_files: 5                # files kept, the one being written included
+
+    # boards, as in can_bus.yaml. A board takes its messages and heartbeat from its class and may
+    # change them: heartbeat_timeout, silent_after, heartbeat and heartbeat_request ("" : none), and
+    # message.<name>.type and .length, e.g.
+    #   wrist: {node_id: 9, class: wrist, silent_after: 2.0, message: {feedback: {length: 6}}}
+    devices: [fr, fl, br, bl, wrist, shoulder, elbow, base, gripper]
+    device:
+      fr: {node_id: 1, class: wheel}
+      fl: {node_id: 2, class: wheel}
+      br: {node_id: 3, class: wheel}
+      bl: {node_id: 4, class: wheel}
+      wrist: {node_id: 9, class: wrist}
+      shoulder: {node_id: 6, class: odrive}
+      elbow: {node_id: 7, class: odrive}
+      base: {node_id: 8, class: base}
+      gripper: {node_id: 10, class: gripper}
+
+    # rx: frames from the board (length: at least), tx: frames to it (length: exactly). A type may be
+    # in both, with different lengths: a frame of the tx length counts as sent.
+    # heartbeat: the rx message that shows the board lives, left out: it has none.
+    # heartbeat_request: the tx message it answers with the sum of its bytes (cut to the reply's
+    # length, 1 or 2 bytes). Left out: every heartbeat of the right length counts. The requests are
+    # sent by the decoders of rover_actuation, the gripper's only while it streams.
+    classes: [wheel, wrist, odrive, base, gripper]
+    class:
+      wheel:
+        rx: [motor, sensor, sensor_check_reply, limit, heartbeat_reply]
+        tx: [drive_pwm, steer_pwm, heartbeat, sensor_check]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          motor: {type: 0, length: 8}
+          sensor: {type: 1, length: 4}
+          sensor_check_reply: {type: 3, length: 4}
+          limit: {type: 10, length: 2}
+          heartbeat_reply: {type: 6, length: 2}
+          drive_pwm: {type: 8, length: 2}
+          steer_pwm: {type: 7, length: 2}
+          heartbeat: {type: 2, length: 2}
+          sensor_check: {type: 3, length: 0}
+      wrist:
+        rx: [feedback, heartbeat_reply]
+        tx: [motors, heartbeat]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback: {type: 2, length: 8}
+          heartbeat_reply: {type: 1, length: 2}
+          motors: {type: 18, length: 4}
+          heartbeat: {type: 0, length: 2}
+      odrive:
+        rx: [heartbeat]
+        tx: [estop, axis_state, controller_mode, input_pos, input_vel]
+        heartbeat: heartbeat
+        message:
+          heartbeat: {type: 1, length: 6}
+          estop: {type: 2, length: 0}
+          axis_state: {type: 7, length: 4}
+          controller_mode: {type: 11, length: 8}
+          input_pos: {type: 12, length: 8}
+          input_vel: {type: 13, length: 8}
+      base:
+        rx: [feedback, limit, heartbeat_reply]
+        tx: [motors, heartbeat]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback: {type: 2, length: 6}
+          limit: {type: 10, length: 2}
+          heartbeat_reply: {type: 1, length: 1}
+          motors: {type: 18, length: 4}
+          heartbeat: {type: 0, length: 2}
+      gripper:
+        rx: [feedback, heartbeat_reply]
+        tx: [motors, heartbeat, start, sensor_check]
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback: {type: 2, length: 5}
+          heartbeat_reply: {type: 1, length: 1}
+          motors: {type: 18, length: 3}
+          heartbeat: {type: 0, length: 2}
+          start: {type: 20, length: 0}
+          sensor_check: {type: 31, length: 0}

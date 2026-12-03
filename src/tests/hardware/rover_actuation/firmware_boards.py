@@ -1,0 +1,88 @@
+"""Fake boards on vcan0 that behave as the board firmware does: what they answer, when they send,
+and their quirks. Frame bytes are built the way the firmware builds them."""
+
+import struct
+import sys
+import threading
+import time
+from pathlib import Path
+
+# the raw socket of the driver's tests
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rover_can"))
+from can_boards import Boards, can_id  # noqa: E402
+
+WHEELS = (1, 2, 3, 4)
+WRIST, BASE, GRIPPER = 9, 8, 10  # the base: the id our files give it, see arm.yaml
+PERIODS = {"wheel": 0.5, "wrist": 0.2, "base": 0.01, "gripper": 0.05}  # s
+
+
+class FirmwareBoards(Boards):
+    def __init__(self):
+        self.started = False  # the gripper streams only after its start message
+        self.angle, self.gyro = 0x0ABC, -16
+        self.check = bytes([0x20, 5, 1, 0])  # magnet, fusion running, IMU ok, no I2C errors
+        self.silent = set()  # nodes that are off
+        self._done = threading.Event()
+        super().__init__()
+        self._seen = 0
+        self._worker = threading.Thread(target=self._run, daemon=True)
+        self._worker.start()
+
+    def close(self):
+        self._done.set()
+        self._worker.join(timeout=2)
+        super().close()
+
+    def _put(self, node, kind, data):
+        if node not in self.silent:
+            self.send(can_id(node, kind), data)
+
+    def _answer(self, ident, data):
+        node, kind = ident >> 5, ident & 31
+        total = (data[0] + data[1]) if len(data) >= 2 else 0
+        if node in WHEELS:
+            if kind == 2:  # heartbeat: uint16 sum in type 6
+                self._put(node, 6, struct.pack("<H", total))
+            elif kind == 3:  # sensor check, only when asked
+                self._put(node, 3, self.check)
+        elif node == WRIST and kind == 0:
+            self._put(node, 1, struct.pack("<H", total))
+        elif node == BASE and kind == 0:
+            self._put(node, 1, bytes([total & 0xFF]))  # a uint8 sum
+        elif node == GRIPPER:
+            if kind == 0:
+                self._put(node, 1, bytes([total & 0xFF]))
+            elif kind == 20:
+                self.started = True
+            elif kind == 31 and not self.started:
+                self._readings("gripper")  # answered with a readings frame
+
+    def _readings(self, board):
+        if board == "wheel":
+            for node in WHEELS:
+                self._put(node, 0, struct.pack("<HHHH", 0xFFFF, 100 + node, 11, 12))
+                self._put(node, 1, struct.pack("<Hh", self.angle, self.gyro))
+        elif board == "wrist":
+            self._put(WRIST, 2, struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513))
+        elif board == "base":
+            self._put(BASE, 2, struct.pack("<HHH", 0xBEEF, 4999, 2748))
+        else:
+            self._put(GRIPPER, 2, bytes([0x34, 0xFF, 0xBC, 0x01, 0]))
+
+    def limit(self, left, right):
+        """The base reports a limit switch change."""
+        self._put(BASE, 10, bytes([left, right]))
+
+    def _run(self):
+        due = dict.fromkeys(PERIODS, 0.0)
+        while not self._done.wait(0.002):
+            rows = self.rows[self._seen :]
+            self._seen += len(rows)
+            for _, ident, data in rows:
+                self._answer(ident, data)
+            now = time.monotonic()
+            for board, period in PERIODS.items():
+                if now >= due[board]:
+                    due[board] = now + period
+                    if board != "gripper" or self.started:
+                        self._readings(board)

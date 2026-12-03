@@ -1,68 +1,74 @@
 #include "rover_actuation/arm_logic.hpp"
 
 #include <cmath>
-#include <limits>
 
 namespace rover_actuation
 {
 namespace
 {
 
-std::optional<uint8_t> byte_value(const Field & field, const Data & data, int length)
+bool normalised(double command)
 {
-  const auto value = decode(data, length, field);
-  if (!value || !(std::round(*value) >= 0.0 && std::round(*value) <= 255.0)) {
-    return std::nullopt;
-  }
-  return static_cast<uint8_t>(std::round(*value));
+  return std::isfinite(command) && std::abs(command) <= 1.0;
 }
 
 }  // namespace
 
-std::optional<OutFrame> wrist_command(const WristCommandLayout & layout, double vel_l, double vel_r)
+bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double command)
+{
+  if (!normalised(command)) {
+    return false;
+  }
+  const double pwm = std::round(std::abs(command) * pwm_max);
+  int direction = 0;
+  if (pwm > 0.0) {
+    direction = command > 0.0 ? motor.positive_direction : 1 - motor.positive_direction;
+  }
+  Data out = data;
+  if (!encode(out, motor.direction, direction) || !encode(out, motor.pwm, pwm)) {
+    return false;
+  }
+  data = out;
+  return true;
+}
+
+std::optional<OutFrame> motor_pair_command(
+  const MotorPairLayout & layout, double first, double second)
 {
   OutFrame out{layout.frame, {}};
-  if (!encode(out.data, layout.vel_l, vel_l) || !encode(out.data, layout.vel_r, vel_r)) {
+  if (!put_motor(out.data, layout.first, layout.pwm_max, first) ||
+    !put_motor(out.data, layout.second, layout.pwm_max, second))
+  {
     return std::nullopt;
   }
   return out;
 }
 
-std::optional<OutFrame> base_command(const BaseCommandLayout & layout, double velocity)
+std::optional<OutFrame> gripper_command(const GripperLayout & layout, double motor, double servo)
 {
   OutFrame out{layout.frame, {}};
-  if (!encode(out.data, layout.velocity, velocity)) {
+  const double position =
+    layout.servo_min + (servo + 1.0) / 2.0 * (layout.servo_max - layout.servo_min);
+  if (!normalised(servo) || !put_motor(out.data, layout.motor, layout.pwm_max, motor) ||
+    !encode(out.data, layout.servo, position))
+  {
     return std::nullopt;
   }
   return out;
 }
 
-std::optional<WristReading> wrist_reading(
-  const WristFeedbackLayout & layout, const Data & data, int length)
+std::optional<Values> reading(const Message & message, const Data & data, int length, int32_t max)
 {
-  const auto quad_1 = byte_value(layout.quad_1, data, length);
-  const auto quad_2 = byte_value(layout.quad_2, data, length);
-  const auto acs_1 = byte_value(layout.acs_1, data, length);
-  const auto acs_2 = byte_value(layout.acs_2, data, length);
-  const auto up = decode(data, length, layout.up);
-  if (!quad_1 || !quad_2 || !acs_1 || !acs_2 || !up) {
+  const auto values = read(message, data, length);
+  if (!values) {
     return std::nullopt;
   }
-  WristReading reading{*quad_1, *quad_2, *acs_1, *acs_2, {}};
-  const auto bits = static_cast<uint64_t>(static_cast<int64_t>(*up));
-  for (std::size_t i = 0; i < reading.up_check.size(); ++i) {
-    reading.up_check[i] = (bits >> layout.up_bits[i]) & 1U;
+  for (std::size_t i = 0; i < message.fields.size(); ++i) {
+    if ((*values)[i] < 0 || (*values)[i] > max) {
+      return std::nullopt;
+    }
   }
-  return reading;
-}
-
-std::optional<float> base_position(const Field & position, const Data & data, int length)
-{
-  const auto value = decode(data, length, position);
-  if (!value || !(std::abs(*value) <= std::numeric_limits<float>::max())) {
-    return std::nullopt;
-  }
-  return static_cast<float>(*value);
+  return values;
 }
 
 }  // namespace rover_actuation

@@ -166,13 +166,17 @@ def setup(context):
     params.append({"use_sim_time": sim_time})
     remaps = remappings(value("names"))
 
+    # real: the nodes at the CAN side take their topic names from the one file of them
+    can_names = [share("rover_can", "config", "can_topics.yaml")] if domain == "real" else []
+
     def node(package, executable, name, extra=None, **options):
+        names_file = can_names if name in (adapter, "elec_fake_wheels") else []
         return Node(
             package=package,
             executable=executable,
             name=name,
             output="screen",
-            parameters=params + ([extra] if extra else []),
+            parameters=names_file + params + ([extra] if extra else []),
             remappings=remaps,
             **options,
         )
