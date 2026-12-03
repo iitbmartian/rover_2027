@@ -58,6 +58,12 @@ where it was last commanded (`hold`); the driver's safe frame, used when that no
 moves the servo to its middle. Each decoder sends its board the heartbeat; `diagnostics` shows
 `heartbeat: ok, silent, wrong, paused` or `off`.
 
+The gripper and the ODrives are split: `gripper_sensor` and `odrive_sensor` (`rover_sensors`) read the boards,
+`gripper_actuator` and `odrive_actuator` send to them. `gripper_actuator` shows `heartbeat: sending, paused` or
+`off` (`can_manager` judges the replies) and `gripper_sensor` whether the gripper is `streaming`. `odrive_status`
+(`rover_msgs/OdriveStatus`) carries each ODrive's heartbeat and whether the axis is ready; without a ready status
+younger than `heartbeat_timeout` the arm's commands are refused.
+
 ## What the board firmware still has to change
 
 Found by reading the firmware, none of it tried on hardware.

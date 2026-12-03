@@ -43,7 +43,7 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `wheel_params` | `config/wheels.yaml` | wheel boards |
 | `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
 | `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings (not used yet) |
-| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (not used yet) |
+| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (gripper, ODrives) |
 | `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
 
 A restarted driver sends zero to the motors and waits for a new command.
