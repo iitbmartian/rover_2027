@@ -108,7 +108,9 @@ def positions(ros, params):
 
     def ready():
         for name in ("shoulder", "elbow"):
-            status.publish(OdriveStatus(axis=name, axis_state=8, ready=True))
+            msg = OdriveStatus(axis=name, axis_state=8, ready=True)
+            msg.header.stamp = probe.get_clock().now().to_msg()
+            status.publish(msg)
 
     def sent(name):
         return [m for m in probe.messages(f"can/{name}/tx") if m.type == INPUT_POS]

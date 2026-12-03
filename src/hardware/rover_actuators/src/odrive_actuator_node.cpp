@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -33,6 +34,7 @@ public:
   {
     const OdriveConfig config = read_config();
     arm_ = std::make_unique<OdriveArm>(config);
+    heartbeat_timeout_ = config.heartbeat_timeout;
     active_ = config.active;
 
     devices_ = axis_devices_param(*this);
@@ -60,6 +62,7 @@ public:
       depth_param(*this, "command_depth", 10),
       [this](ArmCommand::ConstSharedPtr msg) {on_command(*msg);});
     timer_ = create_wall_timer(std::chrono::duration<double>(retry), [this]() {tick();});
+    started_ = steady_seconds();
   }
 
 private:
@@ -159,6 +162,23 @@ private:
     }
   }
 
+  // Once for every active axis that never had a status: no command moves the arm then.
+  void warn_unheard()
+  {
+    if (steady_seconds() - started_ < kStatusExpected) {
+      return;
+    }
+    for (std::size_t i = 0; i < kAxes; ++i) {
+      if (active_[i] && !heard_[i] && !warned_[i]) {
+        warned_[i] = true;
+        RCLCPP_WARN(
+          get_logger(), "no %s for active axis '%s' yet, arm commands stay refused: is its ODrive "
+          "silent, or do active_axes or devices differ between arm.yaml of rover_actuators and of "
+          "rover_sensors?", status_->get_topic_name(), devices_[i].c_str());
+      }
+    }
+  }
+
   void tick()
   {
     for (std::size_t i = 0; i < kAxes; ++i) {
@@ -166,17 +186,35 @@ private:
         report(i, arm_->check(i, steady_seconds()), true);
       }
     }
+    warn_unheard();
     send(arm_->start_frames());
   }
 
   void on_status(const OdriveStatus & msg)
   {
+    // from the stamp, not the arrival: a status that waited while this process stalled is old
+    const double age =
+      (now() - rclcpp::Time(msg.header.stamp, get_clock()->get_clock_type())).seconds();
+    bool known = false;
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (active_[i] && devices_[i] == msg.axis) {
+        known = heard_[i] = true;
+        if (age > heartbeat_timeout_) {
+          RCLCPP_WARN_THROTTLE(
+            get_logger(), *get_clock(), 5000, "odrive_status of '%s' is stamped %.2f s ago, it "
+            "does not count as fresh", msg.axis.c_str(), age);
+        }
         const AxisStatus status{msg.axis_error, msg.axis_state, msg.procedure_result};
         const bool ready = msg.ready && !msg.heartbeat_lost;
-        report(i, arm_->status(i, status, ready, steady_seconds()), msg.heartbeat_lost);
+        report(
+          i, arm_->status(i, status, ready, steady_seconds(), age), msg.heartbeat_lost);
       }
+    }
+    if (!known && unknown_.size() < kAxes * 2 && unknown_.insert(msg.axis).second) {
+      RCLCPP_WARN(
+        get_logger(), "%s names axis '%s', which is not an active axis here: active_axes or "
+        "devices differ between arm.yaml of rover_actuators and of rover_sensors",
+        status_->get_topic_name(), msg.axis.c_str());
     }
   }
 
@@ -205,6 +243,13 @@ private:
     send(frames);
   }
 
+  static constexpr double kStatusExpected = 5.0;  // s after the start
+
+  double heartbeat_timeout_ = 0.0;
+  double started_ = 0.0;
+  std::array<bool, kAxes> heard_{};
+  std::array<bool, kAxes> warned_{};
+  std::set<std::string> unknown_;  // axis names already warned about
   std::unique_ptr<DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;
   std::array<bool, kAxes> active_{};

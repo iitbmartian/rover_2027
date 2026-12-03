@@ -10,7 +10,8 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
-from rover_msgs.msg import ArmCommand, CanFrame
+from rclpy.duration import Duration
+from rover_msgs.msg import ArmCommand, CanFrame, OdriveStatus
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -40,6 +41,7 @@ class ODrives:
     """Sends the heartbeats of the shoulder and elbow while `state` is not None."""
 
     def __init__(self, probe):
+        self.clock = probe.get_clock()
         self.state = None
         self.publishers = {
             node: probe.create_publisher(CanFrame, f"can/{name}/rx", 100)
@@ -52,6 +54,7 @@ class ODrives:
             return
         for node, publisher in self.publishers.items():
             msg = CanFrame(node_id=node, type=1, length=8)
+            msg.header.stamp = self.clock.now().to_msg()  # as the driver does
             msg.data = list(struct.pack("<IBBBB", 0, self.state, 0, 0, 0))
             publisher.publish(msg)
 
@@ -185,6 +188,49 @@ def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
         assert all(AXIS_STATE in kinds for kinds in since(before))  # started again
         assert_clean_exit(process.stop(), process.output())
     assert process.output().count("no longer ready, heartbeat stopped") == 2
+
+
+def test_an_old_status_does_not_count_and_a_mismatch_of_the_files_is_said(ros):
+    probe = Probe("odrive_probe")
+    probe.listen("can/shoulder/tx", CanFrame, 100)
+    status = probe.create_publisher(OdriveStatus, "odrive_status", 100)
+    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
+
+    def say(axis, age):
+        msg = OdriveStatus(axis=axis, axis_state=8, ready=True)
+        past = probe.get_clock().now() - Duration(seconds=age)
+        msg.header.stamp = past.to_msg()
+        status.publish(msg)
+
+    def setpoints():
+        return [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_POS]
+
+    argv = [*command_line("actuator", CONFIG), "-p", "active_axes:=[1]"]
+    with ros.running(probe), NodeProcess(argv) as process:
+        wait_for(status.get_subscription_count, 15.0, "the actuator")
+        wait_for(commands.get_subscription_count, 10.0, "the actuator")
+        unheard = "no /odrive_status for active axis 'shoulder'"
+        wait_for(lambda: unheard in process.output(), 10.0, "the warning of the silence")
+        say("elbow", 0.0)  # active on the reading side only
+        wait_for(lambda: "names axis 'elbow'" in process.output(), 10.0, "the unknown axis")
+        for _ in range(5):  # what queued up while the process stood still
+            say("shoulder", 2.0)
+            settle(0.05)
+            commands.publish(ArmCommand(pos_vel=True, pos1=1.0))
+        settle(0.3)
+        assert setpoints() == []
+        assert "does not count as fresh" in process.output()
+
+        def commanded():
+            say("shoulder", 0.0)
+            settle(0.05)
+            commands.publish(ArmCommand(pos_vel=True, pos1=1.0))
+            settle(0.05)
+            return setpoints()
+
+        wait_for(commanded, 10.0, "a setpoint after a fresh status")
+        assert process.output().count(unheard) == 1
+        assert_clean_exit(process.stop(), process.output())
 
 
 @pytest.mark.parametrize(

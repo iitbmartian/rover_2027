@@ -111,7 +111,8 @@ bool OdriveArm::all_active_ready(double now) const
   return true;
 }
 
-Change OdriveArm::status(std::size_t axis, const AxisStatus & status, bool said_ready, double now)
+Change OdriveArm::status(
+  std::size_t axis, const AxisStatus & status, bool said_ready, double now, double age)
 {
   if (axis >= kAxes || !config_.active[axis]) {
     return Change::kNone;
@@ -120,7 +121,7 @@ Change OdriveArm::status(std::size_t axis, const AxisStatus & status, bool said_
   const bool before = ready(axis, now);  // false also after a gap, e.g. a reboot
   a.status = status;
   a.said_ready = said_ready;
-  a.heard = now;
+  a.heard = now - std::max(age, 0.0);  // a stamp ahead of the clock gains nothing
   const bool after = ready(axis, now);
   if (after) {
     if (!before) {

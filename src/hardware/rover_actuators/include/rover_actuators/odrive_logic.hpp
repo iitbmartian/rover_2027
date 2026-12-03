@@ -69,8 +69,10 @@ public:
   // that loses readiness is started again.
   std::vector<OutFrame> start_frames();
 
-  // A status of axis, received now. ready: what the reading side said. Inactive axes are ignored.
-  Change status(std::size_t axis, const AxisStatus & status, bool ready, double now);
+  // A status of axis, received now. ready: what the reading side said. age: s since its stamp, an
+  // old status (one that waited in a queue) counts from then. Inactive axes are ignored.
+  Change status(
+    std::size_t axis, const AxisStatus & status, bool ready, double now, double age = 0.0);
 
   // kLostReady once when the newest status of a ready axis has become too old.
   Change check(std::size_t axis, double now);

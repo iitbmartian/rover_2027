@@ -66,6 +66,9 @@ A restarted driver sends zero to the motors and waits for a new command.
 - The gripper is sent its start message every `start.period` until it streams (judged from `gripper_readings`;
   until then its heartbeat is paused, so a dead `gripper_sensor` also leaves `can_manager` reporting the gripper). When `gripper_commands` stop, its
   motor is stopped and the servo held (`hold`).
+- A status counts from its `header.stamp`, so one that waited while `odrive_actuator` stalled is not fresh.
+  `active_axes` and `devices` stand in the `arm.yaml` of both packages and must agree: `odrive_actuator` warns
+  once about an active axis it has had no status for after 5 s, and about a status of an axis it does not know.
 - Frames are listed in [`docs/INTERFACE.md`](docs/INTERFACE.md), with what the firmware still has to change.
 
 ## Directions and swaps

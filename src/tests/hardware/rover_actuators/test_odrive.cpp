@@ -118,6 +118,19 @@ TEST(Odrive, ReadyNeedsAStatusThatSaysSoAndIsRecent)
   EXPECT_EQ(arm.status(0).error, 1U);
 }
 
+TEST(Odrive, AnOldStatusCountsFromItsStampNotItsArrival)
+{
+  OdriveArm arm(config());
+  arm.status(0, {0, 8, 0}, true, 10.0, 0.6);  // waited longer than heartbeat_timeout
+  EXPECT_FALSE(arm.ready(0, 10.0));
+  arm.status(0, {0, 8, 0}, true, 10.0, 0.4);
+  EXPECT_TRUE(arm.ready(0, 10.05));
+  EXPECT_FALSE(arm.ready(0, 10.15));  // 0.4 s of its 0.5 s were gone
+  arm.status(0, {0, 8, 0}, true, 20.0, -3.0);  // a stamp from the future gains nothing
+  EXPECT_TRUE(arm.ready(0, 20.5));
+  EXPECT_FALSE(arm.ready(0, 20.51));
+}
+
 TEST(Odrive, NoCommandUntilEveryActiveAxisIsReady)
 {
   OdriveArm arm(config());
