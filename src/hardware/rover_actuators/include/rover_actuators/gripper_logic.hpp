@@ -1,27 +1,15 @@
-// What the gripper needs besides its frames: whether it is streaming, and holding the servo while the
-// motor is stopped. No ROS. Times in s.
+// What the gripper needs besides its frames: holding the servo while the motor is stopped, and (from
+// rover_can) whether it is streaming. No ROS. Times in s.
 #pragma once
 
 #include <optional>
 
+#include "rover_can/codec/stream.hpp"
+
 namespace rover_actuators
 {
 
-// The board streams readings only after it was sent its start message. It counts as streaming while
-// its last two readings are no further apart than the timeout and the newer one no older: a single
-// answer to a sensor check is not a stream.
-class Stream
-{
-public:
-  explicit Stream(double timeout = 0.5)
-  : timeout_(timeout) {}
-  void reading(double now);
-  bool running(double now) const;
-
-private:
-  double timeout_;
-  std::optional<double> last_, before_;
-};
+using rover_can::codec::Stream;
 
 // After the commands stop for `after` s, a stop that keeps the servo where it was last commanded is
 // due every `period` s.

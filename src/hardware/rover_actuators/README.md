@@ -14,6 +14,8 @@ code. **Nothing here has been run on the hardware.**
 
 Types and QoS are in `contract.yaml`.
 
+The byte codec and the helpers shared with the reading side are `rover_can`'s `rover_can_codec` library.
+
 ## Run
 
 ```bash

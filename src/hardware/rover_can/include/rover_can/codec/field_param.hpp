@@ -8,9 +8,9 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_actuators/codec.hpp"
+#include "rover_can/codec/codec.hpp"
 
-namespace rover_actuators
+namespace rover_can::codec
 {
 
 // Works for a node and a lifecycle node. Throws std::invalid_argument naming the parameter.
@@ -84,4 +84,4 @@ Message message_param(
   return message;
 }
 
-}  // namespace rover_actuators
+}  // namespace rover_can::codec

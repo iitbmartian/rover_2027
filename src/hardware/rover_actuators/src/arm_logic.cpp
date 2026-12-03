@@ -57,18 +57,4 @@ std::optional<OutFrame> gripper_command(const GripperLayout & layout, double mot
   return out;
 }
 
-std::optional<Values> reading(const Message & message, const Data & data, int length, int32_t max)
-{
-  const auto values = read(message, data, length);
-  if (!values) {
-    return std::nullopt;
-  }
-  for (std::size_t i = 0; i < message.fields.size(); ++i) {
-    if ((*values)[i] < 0 || (*values)[i] > max) {
-      return std::nullopt;
-    }
-  }
-  return values;
-}
-
 }  // namespace rover_actuators

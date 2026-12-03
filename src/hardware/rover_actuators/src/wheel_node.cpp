@@ -14,9 +14,10 @@
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
-#include "rover_actuators/decoder_diagnostics.hpp"
-#include "rover_actuators/field_param.hpp"
 #include "rover_actuators/wheel_logic.hpp"
+#include "rover_can/codec/board_params.hpp"
+#include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can/codec/field_param.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/drive_command.hpp"
 #include "rover_msgs/msg/wheel_encoders.hpp"
@@ -36,29 +37,6 @@ namespace
 {
 
 constexpr int kWarnPeriodMs = 1000;
-
-double steady_now()
-{
-  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-// "{w}" and "{device}" are the wheel in lower case, "{W}" in upper case.
-std::string for_wheel(std::string topic, const std::string & wheel)
-{
-  std::string upper = wheel;
-  for (char & c : upper) {
-    c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-  }
-  for (const auto & [key, text] :
-    {std::pair<std::string, std::string>{"{w}", wheel}, {"{W}", upper}, {"{device}", wheel}})
-  {
-    const auto at = topic.find(key);
-    if (at != std::string::npos) {
-      topic.replace(at, key.size(), text);
-    }
-  }
-  return topic;
-}
 
 Int8MultiArray flags(int32_t first, int32_t second)
 {
@@ -200,7 +178,7 @@ private:
       wheel.limit =
         create_publisher<Int8MultiArray>(for_wheel(limit_topic, wheel.name), sensor_qos);
       wheel.tx = create_publisher<CanFrame>(for_wheel(tx_topic, wheel.name), tx_qos);
-      wheel.heartbeat.start(steady_now(), timeout_);
+      wheel.heartbeat.start(steady_seconds(), timeout_);
       wheel.frames = create_subscription<CanFrame>(
         for_wheel(rx_topic, wheel.name), rx_qos,
         [this, &wheel](CanFrame::ConstSharedPtr msg) {on_frame(wheel, *msg);});
@@ -262,7 +240,7 @@ private:
     ++wheel.counts.decoded;
     const Values & v = *values;
     if (message == &reply_) {
-      wheel.heartbeat.reply(v[0], steady_now());
+      wheel.heartbeat.reply(v[0], steady_seconds());
     } else if (message == &check_) {
       wheel.check = v;
       wheel.health->publish(flags(v[0], v[2]));  // [mag_ok, imu_ok]
@@ -324,7 +302,7 @@ private:
         get_logger(), *get_clock(), kWarnPeriodMs, "drive command refused: %s", why.c_str());
       return;
     }
-    const double time = steady_now();
+    const double time = steady_seconds();
     for (std::size_t i = 0; i < kWheels; ++i) {
       if (wheels_[i].heartbeat.state(time) != Heartbeat::State::kOk) {
         ++wheels_[i].unanswered;  // still sent, but not to a board known to be alive
@@ -356,7 +334,7 @@ private:
   {
     DiagnosticArray array;
     array.header.stamp = now();
-    const double time = steady_now();
+    const double time = steady_seconds();
     for (Wheel & wheel : wheels_) {
       DiagnosticStatus status;
       status.name = std::string(get_name()) + ": " + wheel.name;

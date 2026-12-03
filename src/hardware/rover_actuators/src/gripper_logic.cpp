@@ -3,17 +3,6 @@
 namespace rover_actuators
 {
 
-void Stream::reading(double now)
-{
-  before_ = last_;
-  last_ = now;
-}
-
-bool Stream::running(double now) const
-{
-  return before_ && now - *last_ <= timeout_ && *last_ - *before_ <= timeout_;
-}
-
 void ServoHold::command(double servo, double now)
 {
   servo_ = servo;

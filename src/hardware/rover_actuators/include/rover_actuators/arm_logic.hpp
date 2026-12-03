@@ -1,14 +1,15 @@
-// Wrist, link base and gripper boards: commands -1..1 to direction and PWM bytes, readings back. No
-// ROS.
+// Wrist, link base and gripper boards: commands -1..1 to direction and PWM bytes. No ROS.
 #pragma once
 
 #include <cstdint>
 #include <optional>
 
-#include "rover_actuators/codec.hpp"
+#include "rover_can/codec/codec.hpp"
 
 namespace rover_actuators
 {
+
+using namespace rover_can::codec;  // NOLINT
 
 // One frame: of a board, of a message type, with this many bytes.
 struct FrameSpec
@@ -58,10 +59,5 @@ bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double comma
 std::optional<OutFrame> motor_pair_command(
   const MotorPairLayout & layout, double first, double second);
 std::optional<OutFrame> gripper_command(const GripperLayout & layout, double motor, double servo);
-
-// The fields of a received frame as whole numbers. nullopt when the frame is too short, or a value
-// does not fit 0..max.
-std::optional<Values> reading(
-  const Message & message, const Data & data, int length, int32_t max);
 
 }  // namespace rover_actuators

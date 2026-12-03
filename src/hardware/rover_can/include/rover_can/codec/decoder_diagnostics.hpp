@@ -17,7 +17,7 @@
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "rclcpp/rclcpp.hpp"
 
-namespace rover_actuators
+namespace rover_can::codec
 {
 
 struct DecodeCounts
@@ -119,4 +119,4 @@ private:
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
-}  // namespace rover_actuators
+}  // namespace rover_can::codec

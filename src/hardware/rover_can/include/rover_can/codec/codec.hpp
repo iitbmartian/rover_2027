@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace rover_actuators
+namespace rover_can::codec
 {
 
 using Data = std::array<uint8_t, 8>;
@@ -47,8 +47,13 @@ std::optional<Values> read(const Message & message, const Data & data, int lengt
 // The data of a message holding these values, one per field. nullopt when one does not fit.
 std::optional<Data> write(const Message & message, const std::vector<double> & values);
 
+// The fields of a received frame as whole numbers. nullopt when the frame is too short, or a value
+// does not fit 0..max.
+std::optional<Values> reading(
+  const Message & message, const Data & data, int length, int32_t max);
+
 // False, leaving data alone, when the value is not finite or does not fit the field: never wrapped.
 // Integer fields are rounded to the nearest raw value.
 bool encode(Data & data, const Field & field, double value);
 
-}  // namespace rover_actuators
+}  // namespace rover_can::codec

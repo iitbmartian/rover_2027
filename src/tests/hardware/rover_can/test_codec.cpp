@@ -2,14 +2,14 @@
 #include <limits>
 
 #include "gtest/gtest.h"
-#include "rover_actuators/codec.hpp"
+#include "rover_can/codec/codec.hpp"
 
-using rover_actuators::Data;
-using rover_actuators::decode;
-using rover_actuators::encode;
-using rover_actuators::Field;
-using rover_actuators::Type;
-using rover_actuators::type_from_name;
+using rover_can::codec::Data;
+using rover_can::codec::decode;
+using rover_can::codec::encode;
+using rover_can::codec::Field;
+using rover_can::codec::Type;
+using rover_can::codec::type_from_name;
 
 TEST(Codec, TypeNames)
 {

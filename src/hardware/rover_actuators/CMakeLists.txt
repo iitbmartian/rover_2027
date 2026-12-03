@@ -14,15 +14,17 @@ find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
+find_package(rover_can REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
-# Logic without ROS: every src/*_logic.cpp and the codec.
-file(GLOB LOGIC CONFIGURE_DEPENDS src/codec.cpp src/*_logic.cpp)
+# Logic without ROS: every src/*_logic.cpp.
+file(GLOB LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 add_library(rover_actuators_core STATIC ${LOGIC})
 target_include_directories(rover_actuators_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 set_target_properties(rover_actuators_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(rover_actuators_core PUBLIC rover_can::rover_can_codec)
 
 # One component and one executable for each src/<name>_node.cpp. The class is
 # rover_actuators::<Name>Node, for example wheel_node.cpp -> rover_actuators::WheelNode.
@@ -53,6 +55,7 @@ install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_actuators_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
+ament_export_dependencies(rover_can)
 # the drive adapters of every target (real, Gazebo, Unity, mock) and the bench stand in for the boards (Python)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS

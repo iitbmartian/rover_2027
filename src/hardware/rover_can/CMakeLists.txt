@@ -32,6 +32,16 @@ target_include_directories(rover_can_core PUBLIC
 target_link_libraries(rover_can_core PUBLIC Threads::Threads)
 set_target_properties(rover_can_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# What the nodes that read or send the boards' frames share: the byte codec and the heartbeat sum, and
+# header only parameter and diagnostics helpers (include/rover_can/codec, those need rclcpp). The
+# driver decodes nothing and does not use it.
+add_library(rover_can_codec STATIC
+  src/codec/codec.cpp
+  src/codec/heartbeat_logic.cpp)
+target_include_directories(rover_can_codec PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+set_target_properties(rover_can_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(can_bus_component SHARED src/can_bus_node.cpp)
 target_link_libraries(can_bus_component PRIVATE
   rover_can_core
@@ -68,11 +78,11 @@ install(PROGRAMS scripts/can_control DESTINATION lib/${PROJECT_NAME})
 
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
-install(TARGETS rover_can_core rover_can_manager_core EXPORT export_${PROJECT_NAME}
+install(TARGETS rover_can_core rover_can_manager_core rover_can_codec EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(Threads)
+ament_export_dependencies(Threads diagnostic_msgs rclcpp rover_msgs)
 
 install(TARGETS can_bus_component
   ARCHIVE DESTINATION lib

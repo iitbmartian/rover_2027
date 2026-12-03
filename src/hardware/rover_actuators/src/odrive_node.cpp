@@ -10,8 +10,8 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuators/arm_params.hpp"
-#include "rover_actuators/decoder_diagnostics.hpp"
 #include "rover_actuators/odrive_logic.hpp"
+#include "rover_can/codec/decoder_diagnostics.hpp"
 #include "rover_msgs/msg/arm_command.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
@@ -20,16 +20,6 @@ namespace rover_actuators
 
 using rover_msgs::msg::ArmCommand;
 using rover_msgs::msg::CanFrame;
-
-namespace
-{
-
-double monotonic_now()
-{
-  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-}  // namespace
 
 class OdriveNode : public rclcpp::Node
 {
@@ -189,7 +179,7 @@ private:
   {
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (active_[i]) {
-        report(i, arm_->check(i, monotonic_now()), true);
+        report(i, arm_->check(i, steady_seconds()), true);
       }
     }
     send(arm_->start_frames());
@@ -200,7 +190,7 @@ private:
     if (msg.type == heartbeat_type_) {
       bool decoded = false;
       const Change change =
-        arm_->heartbeat(axis, frame_data(msg), msg.length, monotonic_now(), &decoded);
+        arm_->heartbeat(axis, frame_data(msg), msg.length, steady_seconds(), &decoded);
       ++(decoded ? diagnostics_->board(axis).decoded : diagnostics_->board(axis).ignored);
       report(axis, change, false);
     }
@@ -213,7 +203,7 @@ private:
     target.position = {msg.pos1, msg.pos2};
     target.velocity = {msg.vel1, msg.vel2};
     std::vector<OutFrame> frames;
-    const Refusal refusal = arm_->command(target, monotonic_now(), frames);
+    const Refusal refusal = arm_->command(target, steady_seconds(), frames);
     if (refusal != Refusal::kNone) {
       for (std::size_t i = 0; i < kAxes; ++i) {
         if (active_[i]) {

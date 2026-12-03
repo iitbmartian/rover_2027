@@ -1,6 +1,6 @@
-#include "rover_actuators/heartbeat_logic.hpp"
+#include "rover_can/codec/heartbeat_logic.hpp"
 
-namespace rover_actuators
+namespace rover_can::codec
 {
 
 int64_t reply_sum(int64_t sum, const Field & reply)
@@ -43,4 +43,4 @@ Heartbeat::State Heartbeat::state(double now) const
   return now - good_ > timeout_ ? State::kSilent : State::kOk;
 }
 
-}  // namespace rover_actuators
+}  // namespace rover_can::codec

@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <optional>
 
-#include "rover_actuators/codec.hpp"
+#include "rover_can/codec/codec.hpp"
 
-namespace rover_actuators
+namespace rover_can::codec
 {
 
 // The sum as the board can put it into the reply field: an unsigned field keeps the low bytes, as
@@ -31,4 +31,4 @@ private:
   bool wrong_ = false;  // the last answer was wrong
 };
 
-}  // namespace rover_actuators
+}  // namespace rover_can::codec

@@ -42,7 +42,7 @@ def test_the_can_files_list_the_wheels_in_the_can_order():
 
 
 def test_the_cpp_node_has_the_can_order():
-    hpp = (SRC / "hardware/rover_actuators/include/rover_actuators/wheel_logic.hpp").read_text()
+    hpp = (SRC / "hardware/rover_can/include/rover_can/codec/wheels.hpp").read_text()
     names = re.search(r"kWheelNames\{([^}]*)\}", hpp).group(1)
     assert re.findall(r'"(\w+)"', names) == list(CAN_ORDER)
 

@@ -1,10 +1,10 @@
-#include "rover_actuators/codec.hpp"
+#include "rover_can/codec/codec.hpp"
 
 #include <cmath>
 #include <cstring>
 #include <limits>
 
-namespace rover_actuators
+namespace rover_can::codec
 {
 
 namespace
@@ -120,6 +120,20 @@ std::optional<Values> read(const Message & message, const Data & data, int lengt
   return values;
 }
 
+std::optional<Values> reading(const Message & message, const Data & data, int length, int32_t max)
+{
+  const auto values = read(message, data, length);
+  if (!values) {
+    return std::nullopt;
+  }
+  for (std::size_t i = 0; i < message.fields.size(); ++i) {
+    if ((*values)[i] < 0 || (*values)[i] > max) {
+      return std::nullopt;
+    }
+  }
+  return values;
+}
+
 std::optional<Data> write(const Message & message, const std::vector<double> & values)
 {
   if (values.size() != message.fields.size()) {
@@ -134,4 +148,4 @@ std::optional<Data> write(const Message & message, const std::vector<double> & v
   return data;
 }
 
-}  // namespace rover_actuators
+}  // namespace rover_can::codec

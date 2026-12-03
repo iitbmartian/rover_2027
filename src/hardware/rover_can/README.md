@@ -3,6 +3,9 @@
 CAN bus driver for a Raspberry Pi 5 with an MCP2515, over SocketCAN. Frames from each board are published as
 they arrive, frames to send are checked and queued, and a command that stops gets its safe frame.
 It does not decode data bytes: that is for whoever reads or writes the topics.
+What those readers and writers share is here too, apart from the driver: the exported library
+`rover_can_codec` and the headers in `include/rover_can/codec` (namespace `rover_can::codec`): byte layout codec,
+field and board parameters, heartbeat sum, stream check, wheel names and the decoders' diagnostics counts.
 Beside it, `can_manager` reports the health and traffic of the boards, see [CAN manager](#can-manager).
 **Nothing here has been run on the hardware.**
 

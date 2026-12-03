@@ -13,16 +13,11 @@
 #include <vector>
 
 #include "rover_actuators/arm_params.hpp"
-#include "rover_actuators/decoder_diagnostics.hpp"
-#include "rover_actuators/heartbeat_logic.hpp"
+#include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can/codec/heartbeat_logic.hpp"
 
 namespace rover_actuators
 {
-
-inline double steady_seconds()
-{
-  return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
 
 class BoardLink
 {
