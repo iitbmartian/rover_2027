@@ -22,7 +22,7 @@ from rclpy.qos import QoSProfile
 from rclpy.time import Time
 from rover_msgs.msg import WheelEncoders, WheelFeedback
 from rover_ros_utils.ages import fresh
-from rover_ros_utils.params import guard_parameters, param
+from rover_ros_utils.params import group, guard_parameters, param
 from rover_ros_utils.rover_config import rover_motors
 from rover_ros_utils.runner import events_executor, run_node
 from rover_ros_utils.wheels import WHEELS
@@ -113,6 +113,7 @@ class DriveSensorNode(FeedbackNode):
         self._check_values()
         # -1 or 1 for every reading, each on its own
         self.turn = self._turns(p)
+        self._refuse_unknown_wheel_settings()
 
         self.est = {w: SteerEstimator(**ekf) for w in WHEELS}
         self.vel_est = {w: TickVelocity(bits, window, self.source_timeout) for w in WHEELS}
@@ -173,6 +174,14 @@ class DriveSensorNode(FeedbackNode):
                 names.append(name)
         guard_parameters(self, [], fixed=tuple(names))
         return turns
+
+    def _refuse_unknown_wheel_settings(self):
+        """A misspelt wheel or reading would otherwise turn or zero nothing without a word."""
+        known = {f"{w}.{k}_offset" for w in WHEELS for k in ("mag", "quad")}
+        known |= {f"{w}.{r}.invert" for w in WHEELS for r in READINGS}
+        unknown = sorted(set(group(self, "wheels")) - known)
+        if unknown:
+            raise ValueError(f"parameter wheels.{unknown[0]} is not a setting of this node")
 
     def _value(self, name):
         return self.get_parameter(name).value

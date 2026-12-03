@@ -396,3 +396,11 @@ def test_either_limit_switch_of_a_wheel_counts(ros, switches, hit):
         assert node.limit["fl"] == hit
     finally:
         node.destroy_node()
+
+
+@pytest.mark.parametrize(
+    "name", ["wheels.fl.steer_magent.invert", "wheels.fx.steer_gyro.invert", "wheels.fl.mag_ofset"]
+)
+def test_a_wheel_setting_that_does_not_exist_is_refused(ros, name):
+    with pytest.raises(ValueError, match=name):
+        adapter(**{name: True})

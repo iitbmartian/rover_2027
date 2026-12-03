@@ -191,3 +191,8 @@ def test_an_old_setting_stops_the_node(ros, node, params, word):
 def test_the_old_sign_of_a_drive_motor_is_refused(ros):
     with pytest.raises(ValueError, match="invert"):
         drive_node(**{"joints.fl_drive.cmd_sign": -1.0})
+
+
+def test_a_joint_that_does_not_exist_is_refused(ros):
+    with pytest.raises(ValueError, match="fl_stear"):
+        drive_node(**{"joints.fl_stear.invert": True})

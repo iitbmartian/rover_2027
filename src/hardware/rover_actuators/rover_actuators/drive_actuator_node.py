@@ -48,6 +48,9 @@ class DriveActuatorNode(EffortInput, Node):
         guard_parameters(self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",))
         for joint in JOINTS:
             p(f"joints.{joint}.invert", False)  # directions.yaml
+        for name in sorted(group(self, "joints")):
+            if name.split(".")[0] not in JOINTS:
+                raise ValueError(f"parameter joints.{name}: no such joint, one of {list(JOINTS)}")
         joints = {j: group(self, f"joints.{j}") for j in JOINTS}
         signs = {}
         for joint, settings in joints.items():
