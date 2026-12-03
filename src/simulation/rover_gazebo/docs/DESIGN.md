@@ -160,3 +160,11 @@ every joint's sense, and writes `config/rover_kinematics.yaml`. The suspension c
 the coupling ratios from that file, and the drive stack and estimation read the wheel geometry
 through `rover_kinematics`. The model generator uses the same derivation directly. After any CAD
 change, re-run both and the ratios, the joint signs and the driving geometry all follow.
+
+## Known issue: steering sticks on a left arc
+
+With the wheels' true 0.14 m collision cylinder, the back left steering joint sticks and jumps on a left arc
+(steering error 2.3 to 4.6 deg against a limit of 3), and the bars stability drive has 4 to 5 failed checks
+against a mark of 3, so those simulator checks fail. A 0.01 m cylinder removes it, which points at ground
+contact on the rims of the wide cylinder (inferred, not inspected). The true shape is kept until the steering
+has been looked at on the real rover.
