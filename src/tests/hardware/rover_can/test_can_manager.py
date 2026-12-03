@@ -390,7 +390,7 @@ def test_the_whole_stack_of_the_real_driver(ros, tmp_path):
             for action, status in (("stop", "inactive"), ("start", "not connected")):
                 answer = manager.command(action)
                 assert answer.success, answer.message
-                wait_for(lambda: manager.health().driver_status == status, 5.0, status)
+                wait_for(lambda s=status: manager.health().driver_status == s, 5.0, status)
                 stopped = [b.state == BoardHealth.STOPPED for b in manager.health().boards]
                 assert all(stopped) if action == "stop" else not any(stopped)
             assert manager.command("restart").success

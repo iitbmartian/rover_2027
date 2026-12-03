@@ -1,4 +1,4 @@
-"""can_manager.yaml repeats what other files hold, because each node reads its own: compared here."""
+"""can_manager.yaml repeats what other files hold, because each node reads its own: compared."""
 
 import subprocess
 import sys
