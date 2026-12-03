@@ -38,16 +38,11 @@
   <xacro:arg name="steer_back_emf" default="0.0"/>
   <!-- more damping on the suspension joints, for the node that holds them over a topic -->
   <xacro:arg name="rocker_damping" default="0.0"/>
-  <!-- width of the wheels' collision cylinder, m. The real wheel's by default. The simulator launch
-       narrows it: DART touches the ground at the rims of a wide cylinder, which twists the
-       steering joint. -->
-  <xacro:arg name="wheel_collision_width" default="0.14"/>
 
   <xacro:property name="sim"            value="$(arg sim)"/>
   <xacro:property name="drive_back_emf" value="$(arg drive_back_emf)"/>
   <xacro:property name="steer_back_emf" value="$(arg steer_back_emf)"/>
   <xacro:property name="rocker_damping" value="$(arg rocker_damping)"/>
-  <xacro:property name="wheel_collision_width" value="$(arg wheel_collision_width)"/>
   <xacro:property name="mass_scale"     value="$(arg mass_scale)"/>
   <xacro:property name="mesh_collision" value="$(arg mesh_collision)"/>
 

@@ -112,10 +112,10 @@
       <geometry><mesh filename="${mesh_uri}/FLD.STL"/></geometry>
       <material name="rover_grey"/>
     </visual>
-    <!-- the radius matches the STL to a tenth of a millimetre, see wheel_collision_width -->
+    <!-- cylinder matches the STL to a tenth of a millimetre -->
     <collision>
       <origin xyz="0 0 0.07" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.14985" length="${wheel_collision_width}"/></geometry>
+      <geometry><cylinder radius="0.14985" length="0.14"/></geometry>
     </collision>
   </link>
 
@@ -189,10 +189,10 @@
       <geometry><mesh filename="${mesh_uri}/FRD.STL"/></geometry>
       <material name="rover_grey"/>
     </visual>
-    <!-- the radius matches the STL to a tenth of a millimetre, see wheel_collision_width -->
+    <!-- cylinder matches the STL to a tenth of a millimetre -->
     <collision>
       <origin xyz="0 0 -0.07" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.14985" length="${wheel_collision_width}"/></geometry>
+      <geometry><cylinder radius="0.14985" length="0.14"/></geometry>
     </collision>
   </link>
 
@@ -251,10 +251,10 @@
       <geometry><mesh filename="${mesh_uri}/BRD.STL"/></geometry>
       <material name="rover_grey"/>
     </visual>
-    <!-- the radius matches the STL to a tenth of a millimetre, see wheel_collision_width -->
+    <!-- cylinder matches the STL to a tenth of a millimetre -->
     <collision>
       <origin xyz="0 0 -0.07" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.14985" length="${wheel_collision_width}"/></geometry>
+      <geometry><cylinder radius="0.14985" length="0.14"/></geometry>
     </collision>
   </link>
 
@@ -328,10 +328,10 @@
       <geometry><mesh filename="${mesh_uri}/BLD.STL"/></geometry>
       <material name="rover_grey"/>
     </visual>
-    <!-- the radius matches the STL to a tenth of a millimetre, see wheel_collision_width -->
+    <!-- cylinder matches the STL to a tenth of a millimetre -->
     <collision>
       <origin xyz="0 0 -0.07" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.14985" length="${wheel_collision_width}"/></geometry>
+      <geometry><cylinder radius="0.14985" length="0.14"/></geometry>
     </collision>
   </link>
 

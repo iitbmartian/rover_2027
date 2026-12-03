@@ -114,14 +114,11 @@ class Gen:
             # The wheel STL is a plain cylinder with no tread, so a primitive loses
             # nothing and gives the contact solver something it can handle well.
             sign = 1.0 if raw == "FLD" else -1.0
-            self.w(
-                "    <!-- the radius matches the STL to a tenth of a millimetre, see wheel_collision_width -->"
-            )
+            self.w("    <!-- cylinder matches the STL to a tenth of a millimetre -->")
             self.w("    <collision>")
             self.w(f'      <origin xyz="0 0 {fmt(sign * h / 2.0, 6)}" rpy="0 0 0"/>')
             self.w(
-                f'      <geometry><cylinder radius="{fmt(r, 6)}"'
-                ' length="${wheel_collision_width}"/></geometry>'
+                f'      <geometry><cylinder radius="{fmt(r, 6)}" length="{fmt(h, 6)}"/></geometry>'
             )
             self.w("    </collision>")
             return

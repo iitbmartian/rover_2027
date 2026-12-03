@@ -92,11 +92,3 @@ def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path
     assert motor_torque(motor, 0.0, 1.0) == pytest.approx(-back_emf_damping(motor))
     settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")
     assert [float(a.split(":=")[1]) for a in sim.back_emf(settings)] == [0.0, 0.0]
-
-
-def test_the_simulator_model_takes_its_values_from_model_yaml():
-    settings = Path(get_package_share_directory("rover_gazebo")) / "config" / "model.yaml"
-    arguments = load("sim").model_arguments(settings)
-    # a wide wheel cylinder twists the steering joint in this physics engine
-    assert " wheel_collision_width:=0.01" in arguments
-    assert " rocker_damping:=0.0" in arguments
