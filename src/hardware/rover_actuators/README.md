@@ -129,11 +129,22 @@ fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
 
 | Node | Does |
 |---|---|
-| `drive_actuator` | PWM and direction from the effort. Zero on silence and exit, passes the braking effort on e-stop, says the applied effort |
+| `drive_actuator` | PWM and direction from the effort, sent as the effort arrives. Zero on silence and exit, passes the braking effort on e-stop, says the applied effort |
 | `elec_fake_wheels` | stands in for the wheel boards and the CAN side on a bench |
 | `gazebo_adapter.py` | Gazebo: joint feedback in, motor model torques out (`config/gazebo_mobility.yaml`) |
 | `unity_adapter.py` | Unity: joint states in, feedback out, efforts to Unity in effort mode (`config/unity.yaml`) |
 | `mock_adapter` | motors without a simulator: a motor model driving an inertia (`config/mock.yaml`) |
+
+When `drive_actuator` sends (`config/real_drive.yaml`):
+
+| Event | `drive_command` goes out |
+|---|---|
+| a new effort | at once; two sends are at least `min_send_interval` (8 ms) apart, so a flood of efforts gives at most 125 commands a second, each with the newest effort |
+| an e-stop engages | at once, whatever the spacing |
+| no new effort for `repeat_after` (15 ms) | the last effort again, then at `update_rate` (100 Hz); zeros once `effort_timeout` passed |
+| `send_on_arrival: false` | only at `update_rate`, as before: an effort waits up to 10 ms |
+
+At the controller's 100 Hz every effort gives one command, so the bus carries what it did before.
 
 `backend: dryrun` on `drive_actuator` only logs the commands. A motor wired the other way round:
 `joints.<joint>.invert` in `config/directions.yaml`; the readings are set separately, in `rover_sensors`. The

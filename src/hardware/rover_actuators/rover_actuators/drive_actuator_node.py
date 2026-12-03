@@ -1,8 +1,10 @@
 """The real rover, command side: efforts to drive_command.
 
-rover_can and rover_actuators own the sent frames (docs/INTERFACE.md). The timer sends the
-commands. With every send the effort that went to the motors is published on
-mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
+rover_can and rover_actuators own the sent frames (docs/INTERFACE.md). With send_on_arrival a new
+effort is sent at once, two sends at least min_send_interval apart, and the last effort is repeated
+at update_rate once none arrived for repeat_after. An e-stop that engages is sent at once. Without
+send_on_arrival only the timer sends, at update_rate. With every send the effort that went to the
+motors is published on mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
 
 backend: dryrun only logs the commands.
 """
@@ -17,6 +19,7 @@ from rover_ros_utils.wheels import CAN_ORDER, check_order
 from sensor_msgs.msg import JointState
 
 from rover_actuators.adapter import EffortInput
+from rover_actuators.pacer import SendPacer
 from rover_actuators.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
 
 DEFAULTS = {"pwm_max": PWM_FIELD_MAX}
@@ -78,6 +81,9 @@ class DriveActuatorNode(EffortInput, Node):
         self.estop_brake = bool(p("estop_brake", True))
         self.applied = {}  # the effort last sent to the motors
 
+        self.stopped = False  # exiting: nothing but zeros from now on
+        self._init_pacing(p)
+
         topics = {name: p(name, default) for name, default in TOPICS.items()}
         subscribe_estop(self, self.on_estop)
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
@@ -87,10 +93,62 @@ class DriveActuatorNode(EffortInput, Node):
             self.get_logger().info(f"commands to {topics['command_topic']} in order {self.order}")
         else:
             self.get_logger().warn("backend = dryrun: commands are only logged")
-        self.create_timer(1.0 / self.rate, self.step)
+        self.timer = self.create_timer(1.0 / self.rate, self.step)
+
+    def _init_pacing(self, p):
+        period = 1.0 / self.rate
+        self.on_arrival = p("send_on_arrival", True)
+        if not isinstance(self.on_arrival, bool):
+            raise ValueError("parameter send_on_arrival must be true or false")
+        min_interval = float(p("min_send_interval", 0.8 * period))
+        repeat_after = float(p("repeat_after", 1.5 * period))
+        names = ["min_send_interval", "repeat_after"]
+        guard_parameters(self, names, positive=names, fixed=(*names, "send_on_arrival"))
+        if not 0.0 < min_interval <= period:
+            raise ValueError(f"parameter min_send_interval must be above 0, at most {period:g} s")
+        if not period <= repeat_after <= self.effort_timeout:
+            raise ValueError(
+                f"parameter repeat_after must be {period:g} s to effort_timeout "
+                f"{self.effort_timeout:g} s"
+            )
+        self.pacer = SendPacer(min_interval, period, repeat_after)
 
     def step(self):
+        """The timer: the repeat, or with send_on_arrival an effort that waited for the spacing."""
+        if not self.on_arrival:
+            self.send(self.current_effort())
+            return
+        now = self._seconds()
+        if self.pacer.expired(now):
+            self._send_paced(repeat=not self.pacer.pending)
+        else:
+            self._arm(now)  # it had become ready before a new effort moved it
+
+    def on_effort(self, msg):
+        super().on_effort(msg)
+        if self.on_arrival:
+            self._request()
+
+    def _request(self):
+        now = self._seconds()
+        waiting = self.pacer.pending
+        if self.pacer.offer(now):
+            self._send_paced()
+        elif not waiting:
+            self._arm(now)
+
+    def _send_paced(self, repeat=False):
         self.send(self.current_effort())
+        now = self._seconds()
+        self.pacer.sent(now, repeat)
+        self._arm(now)
+
+    def _seconds(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def _arm(self, now):
+        self.timer.timer_period_ns = int(self.pacer.wait(now) * 1e9)
+        self.timer.reset()
 
     def commands(self, u):
         """(drive_dir, drive_pwm, steer_dir, steer_pwm), each in command_order."""
@@ -105,6 +163,8 @@ class DriveActuatorNode(EffortInput, Node):
         return out
 
     def send(self, u):
+        if self.stopped:
+            u = dict.fromkeys(JOINTS, 0.0)
         self.applied = {j: 0.0 if self._cut() else u[j] for j in JOINTS}
         drive_dir, drive_pwm, steer_dir, steer_pwm = self.commands(u)
         stamp = self.get_clock().now().to_msg()
@@ -129,9 +189,16 @@ class DriveActuatorNode(EffortInput, Node):
         return self.estop and not self.estop_brake
 
     def on_estop(self, engaged):
-        self.estop = engaged
+        changed, self.estop = engaged != self.estop, engaged
+        if changed and self.on_arrival:
+            if engaged:
+                self._send_paced()  # at once, whatever the spacing
+            else:
+                self._request()
 
     def stop_motors(self):
+        """Zeros, and only zeros afterwards: the node may be spun once more before it ends."""
+        self.stopped = True
         for _ in range(3):
             self.send(dict.fromkeys(JOINTS, 0.0))
 

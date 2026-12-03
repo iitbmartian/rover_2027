@@ -15,6 +15,10 @@ Start both with `ros2 launch rover_bringup can_hardware.launch.py`, check that t
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
 either, it also publishes `drive_command`.
 
+`drive_command` is eight frames of 2 bytes, each about 0.15 ms on a 500 kbit/s bus (0.3 ms at 250). At
+100 commands a second that is about 12 % of a 500 kbit/s bus (24 % of 250). A flood of efforts is held to
+one command per `drive_actuator.min_send_interval` (8 ms): at most 15 % (30 %).
+
 | Topic | Type | Content |
 |---|---|---|
 | `drive_command` | `rover_msgs/DriveCommand` | stamped. `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 255 |

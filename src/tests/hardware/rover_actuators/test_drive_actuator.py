@@ -2,12 +2,14 @@
 
 import math
 import signal
+import time
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_actuators.drive_actuator_node import DriveActuatorNode
+from rover_msgs.msg import DriveCommand
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.topics import JOINTS
 from rover_ros_utils.wheels import WHEELS
@@ -21,6 +23,7 @@ from rover_test_utils import (
     wait_for,
     yaml_parameters,
 )
+from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.ros
@@ -106,16 +109,135 @@ def test_every_send_says_the_applied_effort(ros, brake, expected):
         assert list(msg.name) == list(JOINTS) and list(msg.effort) == [expected] * 8
         assert msg.header.stamp.sec > 0
         node.stop_motors()
-        assert len(node.applied_pub.msgs) == 4
+        assert len(node.applied_pub.msgs) == 5  # the e-stop's own send, this one, 3 zeros
         assert list(node.applied_pub.msgs[-1].effort) == [0.0] * 8
     finally:
         node.destroy_node()
+
+
+class FakeTimer:
+    def __init__(self):
+        self.timer_period_ns, self.resets = 0, 0
+
+    def reset(self):
+        self.resets += 1
+
+
+def paced(**values):
+    """An adapter on a fake clock: node.now is in seconds, its sends are in node.applied_pub."""
+    node = adapter(**values)
+    node.applied_pub, node.timer, node.now = Sink(), FakeTimer(), 100.0
+    node._seconds = lambda: node.now
+    return node
+
+
+def effort(value):
+    return JointState(name=list(JOINTS), effort=[value] * len(JOINTS))
+
+
+def sent(node):
+    return [m.effort[0] for m in node.applied_pub.msgs]
+
+
+def test_a_new_effort_is_sent_at_once_and_inside_the_spacing_at_its_end(ros):
+    node = paced()
+    try:
+        node.on_effort(effort(0.2))
+        assert sent(node) == [0.2] and node.timer.timer_period_ns == pytest.approx(15e6, abs=10)
+        node.now += 0.003
+        node.on_effort(effort(0.3))
+        node.on_effort(effort(0.4))
+        assert sent(node) == [0.2]
+        assert node.timer.timer_period_ns == pytest.approx(5e6, abs=10) and node.timer.resets == 2
+        node.step()  # a stale firing, before its time
+        assert sent(node) == [0.2]
+        node.now += 0.005001
+        node.step()
+        assert sent(node) == [0.2, 0.4]
+        node.now += 0.0151
+        node.step()  # the repeat
+        assert sent(node) == [0.2, 0.4, 0.4] and node.timer.timer_period_ns <= 10e6
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("brake,expected", [(True, 0.5), (False, 0.0)])
+def test_an_e_stop_that_engages_is_sent_at_once(ros, brake, expected):
+    node = paced(estop_brake=brake)
+    try:
+        node.on_effort(effort(0.5))
+        node.now += 0.001  # well inside the spacing
+        node.on_estop(True)
+        assert sent(node) == [0.5, expected]
+        node.on_estop(True)  # heard again, on the second subscription
+        node.on_estop(False)  # a release waits for the spacing
+        assert sent(node) == [0.5, expected]
+        node.now += 0.0081
+        node.step()
+        assert sent(node) == [0.5, expected, 0.5]
+    finally:
+        node.destroy_node()
+
+
+def test_without_send_on_arrival_only_the_timer_sends(ros):
+    node = paced(send_on_arrival=False)
+    try:
+        node.on_effort(effort(0.5))
+        node.on_estop(True)
+        assert sent(node) == []
+        node.step()
+        node.step()
+        assert sent(node) == [0.5, 0.5] and node.timer.resets == 0
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("on_arrival", [True, False])
+def test_after_the_zeros_of_the_exit_nothing_else_is_sent(ros, on_arrival):
+    node = paced(send_on_arrival=on_arrival)
+    try:
+        node.on_effort(effort(0.5))
+        node.stop_motors()
+        node.applied_pub.msgs.clear()
+        # what the spin after the zeros may still run
+        node.now += 1.0
+        node.on_effort(effort(0.7))
+        node.on_estop(True)
+        node.step()
+        assert sent(node) and set(sent(node)) == {0.0}
+    finally:
+        node.destroy_node()
+
+
+def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
+    """Real timer and executor."""
+    source, sink = Probe("effort_source"), Probe("command_sink")
+    pub = source.create_publisher(JointState, "mobility/effort_cmd", 10)
+    sink.listen("drive_command", DriveCommand, 1000)
+    node = DriveActuatorNode()
+    with ros.running(source, sink, node):
+        wait_for(lambda: pub.get_subscription_count() and sink.count("drive_command"), 10, "up")
+        start, before = time.monotonic(), sink.count("drive_command")
+        while time.monotonic() - start < 1.0:
+            pub.publish(effort(0.5))
+            time.sleep(0.001)
+        pub.publish(effort(1.0))
+        wait_for(lambda: sink.messages("drive_command")[-1].drive_pwm[0] == 230, 5, "the last")
+        elapsed = time.monotonic() - start
+        count = sink.count("drive_command") - before
+    # 0.008 s apart at most, and no fewer than the repeat alone would give
+    assert 50 * elapsed < count <= elapsed / 0.008 + 3
 
 
 @pytest.mark.parametrize(
     "name,value",
     [
         ("update_rate", 0.0),
+        ("send_on_arrival", 1.0),
+        ("min_send_interval", 0.0),
+        ("min_send_interval", 0.02),  # above the period
+        ("repeat_after", 0.005),
+        ("repeat_after", 0.5),  # above effort_timeout
         ("effort_timeout", 0.0),
         ("pwm_max", 0),
         ("pwm_max", 256),  # does not fit the 8 bit pwm field of the wheel boards
