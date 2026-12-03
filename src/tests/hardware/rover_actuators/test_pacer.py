@@ -3,6 +3,8 @@
 import pytest
 from rover_actuators.pacer import SendPacer
 
+pytestmark = pytest.mark.unit
+
 MIN, PERIOD, AFTER = 0.008, 0.01, 0.015
 
 
