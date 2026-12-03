@@ -18,6 +18,7 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
+from rover_ros_utils.param_files import refuse_renamed_nodes, refuse_unknown_settings
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -200,7 +201,31 @@ def manager(context, respawn):
     ]
 
 
+# the launch arguments that name a parameter file
+FILES = (
+    "topics",
+    "can_params",
+    "wheel_params",
+    "wheel_sensor_params",
+    "arm_params",
+    "arm_sensor_params",
+    "actuator_directions",
+    "sensor_directions",
+    "manager_params",
+)
+# directions argument -> its package, whose shipped file lists every setting
+DIRECTIONS = {"actuator_directions": "rover_actuators", "sensor_directions": "rover_sensors"}
+
+
+def check_files(context):
+    refuse_renamed_nodes(LaunchConfiguration(name).perform(context) for name in FILES)
+    for argument, package in DIRECTIONS.items():
+        path = LaunchConfiguration(argument).perform(context)
+        refuse_unknown_settings(path, config(package, "directions.yaml"))
+
+
 def start(context):
+    check_files(context)
     respawn = flag(context, "respawn")
     if flag(context, "composed"):
         return [*manager(context, respawn), container(respawn, 0)]
