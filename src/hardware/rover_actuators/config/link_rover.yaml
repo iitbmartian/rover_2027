@@ -14,7 +14,7 @@ unity_adapter:
       cmd_delay: 0.0024
       cmd_jitter: 0.005
       cmd_drop: 0.0
-      steer_quant: 0.0245437    # rad, the 8 bit steering sensor (rover_motors.yaml)
+      steer_quant: 0.00153398   # rad, the 12 bit steering sensor (rover_motors.yaml)
       drive_vel_mode: diff
       vel_noise: 0.0
       seed: 1
