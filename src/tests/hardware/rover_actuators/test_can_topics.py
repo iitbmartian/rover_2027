@@ -326,8 +326,8 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 for w in WHEELS:
                     assert probe.count_subscribers(f"moved/encoder_data_{w.upper()}") >= 1
                 assert sorted(graph(probe) & expanded()) == [], "names that did not move"
-                missing = {n.replace("/", "/moved/", 1) for n in expanded()} - graph(probe)
-                assert sorted(missing) == []
+                moved = {n.replace("/", "/moved/", 1) for n in expanded()}
+                wait_for(lambda: moved <= graph(probe), 10.0, "every moved name")
                 assert drive.alive(), drive.output()
                 assert feedback.alive(), feedback.output()
             assert stack.alive(), stack.output()
