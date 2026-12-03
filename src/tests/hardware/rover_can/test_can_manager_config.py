@@ -20,9 +20,9 @@ def params(package, name, node):
 
 MANAGER = params("rover_can", "can_manager.yaml", "can_manager")
 BUS = params("rover_can", "can_bus.yaml", "can_bus")
-WHEEL = params("rover_actuation", "wheels.yaml", "wheel")
-ARM = {n: params("rover_actuation", "arm.yaml", n) for n in ("wrist", "base", "gripper")}
-ODRIVE = params("rover_actuation", "arm.yaml", "odrive")
+WHEEL = params("rover_actuators", "wheels.yaml", "wheel")
+ARM = {n: params("rover_actuators", "arm.yaml", n) for n in ("wrist", "base", "gripper")}
+ODRIVE = params("rover_actuators", "arm.yaml", "odrive")
 DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
 
 # class -> side -> the manager's name of a message: its name in the decoder's file

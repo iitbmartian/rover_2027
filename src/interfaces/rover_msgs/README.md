@@ -7,8 +7,8 @@ from the repo, so a change here reaches everyone.
 |---|---|
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
-| `DriveCommand` | Raw commands of the four wheel boards, from the real drive adapter to `rover_actuation` |
-| `WheelEncoders` | Raw readings of one wheel board, published by `rover_actuation` |
+| `DriveCommand` | Raw commands of the four wheel boards, from the real drive adapter to `rover_actuators` |
+| `WheelEncoders` | Raw readings of one wheel board, published by `rover_actuators` |
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |

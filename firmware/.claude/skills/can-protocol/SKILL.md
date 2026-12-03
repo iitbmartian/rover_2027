@@ -10,8 +10,8 @@ The bus id is `node << id_shift | type`. The ROS side is set in YAML:
 | What | File |
 |---|---|
 | boards, node ids, what may be sent, safe frames | `src/hardware/rover_can/config/can_bus.yaml` |
-| wheel frame layouts and heartbeat | `src/hardware/rover_actuation/config/wheels.yaml` |
-| the other boards' layouts | the other files in `src/hardware/rover_actuation/config/` |
+| wheel frame layouts and heartbeat | `src/hardware/rover_actuators/config/wheels.yaml` |
+| the other boards' layouts | the other files in `src/hardware/rover_actuators/config/` |
 | scales shared by targets | `src/interfaces/rover_description/config/rover_motors.yaml` |
 
 ## Steps

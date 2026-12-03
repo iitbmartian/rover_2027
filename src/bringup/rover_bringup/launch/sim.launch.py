@@ -29,7 +29,7 @@ from launch.substitutions import (
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
-from rover_actuation.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_emf_damping
+from rover_actuators.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_emf_damping
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
@@ -117,7 +117,7 @@ def generate_launch_description():
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     # the simulator's own settings, so that its teleop keeps to the same top speeds
     target = os.path.join(
-        get_package_share_directory("rover_actuation"), "config", "gazebo_mobility.yaml"
+        get_package_share_directory("rover_actuators"), "config", "gazebo_mobility.yaml"
     )
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
     limits = os.path.join(get_package_share_directory(DESCRIPTION), "config", "rover_limits.yaml")

@@ -201,7 +201,7 @@ namespace Mobility
     }
 
     /// <summary>
-    /// Port of rover_actuation motor.shape_duty and ages.fresh: how every target turns the effort
+    /// Port of rover_actuators motor.shape_duty and ages.fresh: how every target turns the effort
     /// (-1 to 1) into its actuator's duty and when a command is too old. Tools/Parity checks them.
     /// </summary>
     public static class DutyShape

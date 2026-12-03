@@ -14,7 +14,7 @@ SHARE = Path(get_package_share_directory("rover_gazebo"))
 
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [GtOdomTfNode()]  # the drive adapter is in rover_actuation
+    nodes = [GtOdomTfNode()]  # the drive adapter is in rover_actuators
     names = [n.get_name() for n in nodes]
     with ros.running(watcher, *nodes):
         contract = load_contract(SHARE / "contract.yaml")

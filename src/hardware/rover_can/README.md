@@ -57,7 +57,7 @@ ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
 | `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
 | `respawn` | `true` | restart a process that died |
 
-The decoders of `rover_actuation` run in the same process through its `can_hardware.launch.py`, which is the
+The decoders of `rover_actuators` run in the same process through its `can_hardware.launch.py`, which is the
 launch file to use on the rover. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
 
 **Do not run it next to the electronics `can_controller` and `mobility_can` nodes**: it would send zero PWM between their commands.

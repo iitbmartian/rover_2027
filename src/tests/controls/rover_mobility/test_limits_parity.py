@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_actuation.fake_wheels_node import PARAMETERS as FAKE_WHEELS
+from rover_actuators.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_kinematics.swerve import SwerveLimits
 from rover_mobility.core import TeleopCore
 from rover_ros_utils.rover_config import rover_limits
@@ -18,10 +18,10 @@ CONFIGS = [
     for pkg, name in [
         ("rover_mobility", "mobility.yaml"),
         ("rover_mobility", "teleop.yaml"),
-        ("rover_actuation", "mock.yaml"),
-        ("rover_actuation", "gazebo_mobility.yaml"),
-        ("rover_actuation", "unity.yaml"),
-        ("rover_actuation", "real_drive.yaml"),
+        ("rover_actuators", "mock.yaml"),
+        ("rover_actuators", "gazebo_mobility.yaml"),
+        ("rover_actuators", "unity.yaml"),
+        ("rover_actuators", "real_drive.yaml"),
     ]
 ]
 

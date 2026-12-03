@@ -46,7 +46,7 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
     for name in CORE:
         assert files(nodes[name]) == ["rover_limits.yaml", "mobility.yaml", settings]
         assert nodes[name]["package"] == "rover_mobility"
-    assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuation"
+    assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuators"
 
 
 @pytest.mark.parametrize("name,value", [("max_speed", 2.0), ("min_turn_radius", 0.5)])

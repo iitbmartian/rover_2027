@@ -1,4 +1,4 @@
-# Raw gripper readings, published by rover_actuation on gripper_readings. The board sends only the low
+# Raw gripper readings, published by rover_actuators on gripper_readings. The board sends only the low
 # byte of each value, so they wrap at 256.
 
 std_msgs/Header header  # when the kernel got the frame

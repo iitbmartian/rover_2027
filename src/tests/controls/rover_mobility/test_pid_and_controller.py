@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from rover_actuation.motor import JointPlant, MotorParams, PlantParams
+from rover_actuators.motor import JointPlant, MotorParams, PlantParams
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_kinematics.swerve import SwerveSolver
 from rover_mobility.controller import WheelController

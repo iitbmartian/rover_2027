@@ -8,7 +8,7 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort
     lockstep:=true link:=rover
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in
-rover_actuation. Parameters load in the order rover_limits.yaml, mobility.yaml, the domain's file,
+rover_actuators. Parameters load in the order rover_limits.yaml, mobility.yaml, the domain's file,
 extra_params. The teleop nodes take the domain's file and extra_params too. Topic names are
 remapped from config/names.yaml.
 """
@@ -30,8 +30,8 @@ from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
 
-# every adapter is in rover_actuation, next to its settings file
-ADAPTERS = "rover_actuation"
+# every adapter is in rover_actuators, next to its settings file
+ADAPTERS = "rover_actuators"
 ESTOP_RESPAWN_DELAY = 1.0  # s
 # domain -> (adapter executable, adapter node, settings file, simulated time)
 DOMAINS = {
@@ -66,7 +66,7 @@ ARGUMENTS = [  # name, default, choices, description
         "link",
         "",
         None,
-        "lockstep: the rover link to emulate, rover_actuation config/link_<name>.yaml",
+        "lockstep: the rover link to emulate, rover_actuators config/link_<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
@@ -229,7 +229,7 @@ def setup(context):
         )
     )
     if domain == "real" and on("fake_wheels"):
-        actions.append(node("rover_actuation", "elec_fake_wheels", "elec_fake_wheels"))
+        actions.append(node("rover_actuators", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":
         return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
     actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))

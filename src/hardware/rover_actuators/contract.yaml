@@ -1,0 +1,86 @@
+package: rover_actuators
+status: active
+# the can/<board>/rx and can/<board>/tx topics are the other side of rover_can
+subscribes:
+  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: drive_command, type: rover_msgs/msg/DriveCommand, qos: "reliable"}
+  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "-1 to 1"}
+  - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "-1 to 1"}
+  - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "-1 to 1"}
+  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
+  # the drive adapter (can_adapter) and the bench node elec_fake_wheels; they use drive_command, encoder_data_*, sensor_check_* above
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, by: adapter}
+  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, by: adapter}
+  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, by: adapter}
+  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, by: adapter}
+  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, by: adapter}
+  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  # the adapters of the other targets; each test takes the entries of the adapter it runs (by:)
+  - {topic: joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: gazebo}
+  - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s"}
+  - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps"}
+  - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: unity, note: "effort -1 to 1 per joint"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock}
+publishes:
+  - {topic: can/fr/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/fl/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/br/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/bl/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/wrist/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/base/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
+  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame"}
+  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply"}
+  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame"}
+  - {topic: wrist_readings, type: rover_msgs/msg/WristReadings}
+  - {topic: base_readings, type: rover_msgs/msg/BaseReadings}
+  - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, note: "[left, right], once per limit frame"}
+  - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every decoder (wheel, wrist, base, gripper, odrive): board, decoded, ignored, refused, and the heartbeat state"}
+  # the drive adapter
+  - {topic: drive_command, type: rover_msgs/msg/DriveCommand, by: adapter}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: adapter}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: adapter}
+  # the adapters of the other targets
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: gazebo}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: gazebo}
+  - {topic: steer_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
+  - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: unity}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "mirror of wheel_feedback"}
+  - {topic: imu/data, type: sensor_msgs/msg/Imu, frame: imu_link, by: unity, note: "unity/imu with ROS time"}
+  - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
+  - {topic: unity/step_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, only: lockstep, note: "answer to a state: t, duration, 8 efforts"}
+  - {topic: clock, type: rosgraph_msgs/msg/Clock, by: unity, only: lockstep, note: "Unity's physics time"}
+  - {topic: unity/effort_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, note: "with publish_effort, 8 efforts: steer fl fr bl br, drive fl fr bl br"}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: mock}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "mirror of wheel_feedback"}

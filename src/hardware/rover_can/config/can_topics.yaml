@@ -3,7 +3,7 @@
 # To rename, change it here. A name that two nodes share stands in both blocks: change both (a test
 # compares them). The code holds the same names as defaults (a test compares those too).
 # Names are relative. {device} is a board of can_bus.yaml; {w} is fr, fl, br or bl and {W} the same
-# in capitals. contract.yaml of rover_can and rover_actuation list the names as set here.
+# in capitals. contract.yaml of rover_can and rover_actuators list the names as set here.
 /**:
   ros__parameters:
     rx_topic: can/{device}/rx     # frames of a board, from can_bus to its decoder

@@ -1,4 +1,4 @@
-# Command of the link base, published on base_commands. rover_actuation turns each motor's value into
+# Command of the link base, published on base_commands. rover_actuators turns each motor's value into
 # the board's direction and PWM.
 
 std_msgs/Header header

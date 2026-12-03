@@ -1,4 +1,4 @@
-# Raw link base readings, published by rover_actuation on base_readings.
+# Raw link base readings, published by rover_actuators on base_readings.
 
 std_msgs/Header header  # when the kernel got the frame
 uint16 quad_1           # counts of encoder 1, free running 16 bit counter
