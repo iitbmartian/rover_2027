@@ -64,7 +64,8 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | `rover_perception` | autonomy | planned |
 | `rover_dashboard` | interfaces | planned |
 | [`rover_unity`](src/simulation/rover_unity) | simulation | Unity project and endpoint. No lidar or IMU yet |
-| `cameras`, `sensors`, `rover_joy`, `rover_comms` | hardware | planned |
+| `rover_sensors` | hardware | what the rover reads: board frames to reading topics, sensor drivers later |
+| `cameras`, `rover_joy`, `rover_comms` | hardware | planned |
 | `arm`, `bio` | controls | planned |
 | [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |
 

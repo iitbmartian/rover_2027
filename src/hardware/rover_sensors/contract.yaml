@@ -1,0 +1,5 @@
+package: rover_sensors
+status: active
+# the can/<board>/rx topics are the other side of rover_can; entries come with the nodes
+subscribes: []
+publishes: []

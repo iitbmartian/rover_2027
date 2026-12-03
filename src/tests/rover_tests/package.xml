@@ -37,6 +37,7 @@
   <test_depend>rover_msgs</test_depend>
   <test_depend>rover_nav2</test_depend>
   <test_depend>rover_ros_utils</test_depend>
+  <test_depend>rover_sensors</test_depend>
   <test_depend>rover_slam</test_depend>
   <test_depend>rover_unity</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>
