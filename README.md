@@ -46,28 +46,34 @@ firmware/       microcontroller code (STM32, ESP32) and its skills, not built by
 Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other
 groups. Only `src/bringup` and `src/tests` reach across groups.
 
-## Packages
+## Maintainers
 
-| Package | Group | Status |
-|---|---|---|
-| [`rover_msgs`](src/interfaces/rover_msgs) | interfaces | done |
-| [`rover_description`](src/interfaces/rover_description) | interfaces | done |
-| [`rover_kinematics`](src/interfaces/rover_kinematics) | interfaces | done |
-| [`rover_ros_utils`](src/interfaces/rover_ros_utils) | interfaces | done: topic names, wheel feedback, e-stop, parameters and node helpers shared by the drive stack |
-| [`rover_gazebo`](src/simulation/rover_gazebo) | simulation | done |
-| [`gz_ros2_control`](src/simulation/gz_ros2_control) | simulation | patched copy used by `rover_gazebo` |
-| [`rover_ekf`](src/autonomy/rover_ekf), [`rover_slam`](src/autonomy/rover_slam), [`rover_nav2`](src/autonomy/rover_nav2) | autonomy | done in simulation |
-| [`rover_mobility`](src/controls/rover_mobility) | controls | drive stack and the keyboard and joystick teleop, tested in mock and Gazebo |
-| [`rover_can`](src/hardware/rover_can) | hardware | CAN bus driver, not tried on hardware |
-| [`rover_actuators`](src/hardware/rover_actuators) | hardware | wheel, wrist, base and ODrive boards over CAN (not tried on hardware), and the drive adapters of every target: real, Gazebo, Unity, mock |
-| [`rover_bringup`](src/bringup/rover_bringup) | bringup | simulator and autonomy launch |
-| `rover_perception` | autonomy | planned |
-| `rover_dashboard` | interfaces | planned |
-| [`rover_unity`](src/simulation/rover_unity) | simulation | Unity project and endpoint. No lidar or IMU yet |
-| `rover_sensors` | hardware | what the rover reads: board frames to reading topics, sensor drivers later |
-| `cameras`, `rover_joy`, `rover_comms` | hardware | planned |
-| `arm`, `bio` | controls | planned |
-| [`rover_tests`](src/tests/rover_tests), [`rover_test_utils`](src/tests/rover_test_utils) | tests | done |
+As in [`.github/CODEOWNERS`](.github/CODEOWNERS):
+
+```
+# everything else: repo files, tools, docker, etc.
+*                          @ramsinghal08
+
+# autonomy
+/src/**/rover_ekf/           @NishantM747
+/src/**/rover_nav2/          @ramsinghal08
+/src/**/rover_slam/          @sohanchelekar276
+
+# hardware
+/src/**/rover_can/           @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_actuators/     @ramsinghal08
+/src/**/rover_sensors/       @ramsinghal08
+
+# controls
+/src/**/rover_mobility/      @ApratimAnand336 @emphiasarmlorn
+
+# simulation
+/src/**/rover_gazebo/        @Pradyun-307
+/src/**/rover_unity/         @ApratimAnand336
+
+# microcontroller code
+/firmware/                   @Saikiran-Guruprasad
+```
 
 Planned packages are folders with a short README and a `COLCON_IGNORE`.
 
