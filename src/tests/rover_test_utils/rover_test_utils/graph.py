@@ -10,11 +10,16 @@ IMPLICIT = {"/rosout", "/parameter_events", "/clock"}
 SIDES = ("publishes", "subscribes")
 
 
-def load_contract(path, by=None):
+def load_contract(path, by=None, on=()):
     """The contract. A package with several groups of nodes marks entries with `by: <group>`:
-    by=None keeps the entries without the mark, by="group" only that group's, by="all" all."""
+    by=None keeps the entries without the mark, by="group" only that group's, by="all" all.
+    on names the options that are on, as written after `only:`: their entries are checked too."""
     with open(path) as f:
         contract = yaml.safe_load(f)
+    for side in SIDES:
+        for entry in contract.get(side) or []:
+            if entry.get("only") in on:
+                del entry["only"]
     if by == "all" or not any("by" in e for side in SIDES for e in contract.get(side) or []):
         return contract
     for side in SIDES:

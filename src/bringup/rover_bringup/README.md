@@ -12,6 +12,9 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted at every start unless
 `delete_db_on_start:=false`.
 
+Do not run the pipeline with `ROS_LOCALHOST_ONLY=1` or a localhost discovery range: it has more processes than Fast
+DDS finds that way, and navigation can fail to come up.
+
 Topic names are in `config/names.yaml`. All three launch files take `names:=<file>` to rename some of them.
 
 ## Run

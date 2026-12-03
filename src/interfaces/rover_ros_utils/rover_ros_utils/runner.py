@@ -1,19 +1,41 @@
 """Run a node until it is told to stop, and leave cleanly. Shared by every node."""
 
+import atexit
 import signal
-import threading
 
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 
 
+class StopFlag:
+    """Set by a signal handler, read by the spin loop.
+
+    Not a threading.Event: its lock is not reentrant, so a second signal handled while the first
+    one is inside set() would hang the process.
+    """
+
+    def __init__(self):
+        self._set = False
+
+    def set(self):
+        self._set = True
+
+    def is_set(self):
+        return self._set
+
+
 def init_with_stop_event():
-    """Start rclpy and return an Event that SIGINT or SIGTERM sets.
+    """Start rclpy and return a StopFlag that SIGINT or SIGTERM sets.
 
     rclpy's own handler would close the context before a last message could be published.
+
+    Ctrl-C under ros2 launch reaches a node twice, from the terminal and from launch. Python
+    drops its handlers while it exits, so a late SIGINT is ignored from then on and the exit code
+    stays that of the program.
     """
-    stop = threading.Event()
+    stop = StopFlag()
+    atexit.register(signal.signal, signal.SIGINT, signal.SIG_IGN)
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda signum, frame: stop.set())

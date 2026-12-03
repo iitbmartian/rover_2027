@@ -1,14 +1,15 @@
 # What navigation.launch.py uses and offers with sim:=true. Topics internal to Nav2 are not
 # listed. With nav2_params.yaml the odometry is odometry/filtered and the obstacle cloud
 # obstacle_cloud, see README.md.
+# An entry with only: <option> exists only when that option is on (sim: true).
 package: rover_nav2
 status: active
 subscribes:
   - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "every goal is cancelled on e-stop"}
   - {topic: map, type: nav_msgs/msg/OccupancyGrid, qos: "reliable, transient local, depth 1"}
-  - {topic: odom, type: nav_msgs/msg/Odometry, note: only the velocity is used}
-  - {topic: lidar/points, type: sensor_msgs/msg/PointCloud2}
-  - {topic: camera/depth_points, type: sensor_msgs/msg/PointCloud2, note: local costmap only}
+  - {topic: odom, type: nav_msgs/msg/Odometry, only: "sim: true", note: only the velocity is used}
+  - {topic: lidar/points, type: sensor_msgs/msg/PointCloud2, only: "sim: true"}
+  - {topic: camera/depth_points, type: sensor_msgs/msg/PointCloud2, only: "sim: true", note: local costmap only}
   - {topic: goal_pose, type: geometry_msgs/msg/PoseStamped}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: map to odom to base_footprint}
   - {topic: tf_static, type: tf2_msgs/msg/TFMessage}
