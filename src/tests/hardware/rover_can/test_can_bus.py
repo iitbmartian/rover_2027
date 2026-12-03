@@ -415,3 +415,42 @@ def test_a_node_that_is_not_active_reports(ros):
         wait_for_report("inactive")
         change(Transition.TRANSITION_CLEANUP)
         wait_for_report("not configured")
+
+
+def resident_kb(pid):
+    status = Path(f"/proc/{pid}/status").read_text()
+    return int(status.split("VmRSS:")[1].split()[0])
+
+
+@pytest.mark.limit(150)
+def test_reconfiguring_does_not_grow_the_memory(ros, boards):
+    """Stop and start the driver many times. Publishers made again at every configure were kept
+    for good by rclcpp_lifecycle, about 9 kB a cycle; what is left is the middleware's."""
+    probe = Probe()
+    listen_rx(probe)
+    client = probe.create_client(ChangeState, "can_bus/change_state")
+    cycle = (
+        Transition.TRANSITION_DEACTIVATE,
+        Transition.TRANSITION_CLEANUP,
+        Transition.TRANSITION_CONFIGURE,
+        Transition.TRANSITION_ACTIVATE,
+    )
+    with running_node(ros, probe) as running:
+        process = running[0] if isinstance(running, tuple) else running
+
+        def cycles(count):
+            for _ in range(count):
+                for transition in cycle:
+                    request = ChangeState.Request()
+                    request.transition.id = transition
+                    future = client.call_async(request)
+                    wait_for(future.done, 5.0, "the transition", interval=0.001)
+                    assert future.result().success
+
+        wait_for(client.service_is_ready, 10.0, "can_bus/change_state")
+        cycles(60)  # warm up: pools and tables reach their size
+        before = resident_kb(process.proc.pid)
+        cycles(300)
+        per_cycle = (resident_kb(process.proc.pid) - before) / 300
+        assert per_cycle < 5.0, f"{per_cycle:.1f} kB more per stop and start"
+        wait_until_heard(probe, boards)  # and the topics still carry frames

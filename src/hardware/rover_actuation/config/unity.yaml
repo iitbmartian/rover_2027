@@ -21,6 +21,10 @@ unity_adapter:
     source_timeout: 0.15        # s, a joint with no sample from Unity this long is dropped
     feedback_topic: unity/joint_states
     effort_topic: unity/effort_cmd
+    imu_topic_in: unity/imu             # Unity's simulated IMU (RoverImu.cs), republished with ROS time
+    imu_topic_out: imu/data
+    odom_topic_in: unity/odom           # ground truth, for judging estimation only
+    odom_topic_out: odom
     command_order: [fl, fr, bl, br]     # the wheel order of the effort array Unity reads: fixed in
                                         # MobilityPid.cs Wheels, Tools/Parity fails if this differs
     publish_effort: true        # the launch sets false for setpoint and twist mode

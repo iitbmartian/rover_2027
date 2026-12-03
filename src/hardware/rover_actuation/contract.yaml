@@ -33,6 +33,8 @@ subscribes:
   - {topic: joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: gazebo}
   - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s"}
+  - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps"}
+  - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: unity, note: "effort -1 to 1 per joint"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock}
 publishes:
@@ -70,6 +72,8 @@ publishes:
   - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: unity}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "mirror of wheel_feedback"}
+  - {topic: imu/data, type: sensor_msgs/msg/Imu, frame: imu_link, by: unity, note: "unity/imu with ROS time"}
+  - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
   - {topic: unity/effort_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, note: "with publish_effort, 8 efforts: steer fl fr bl br, drive fl fr bl br"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: mock}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "mirror of wheel_feedback"}

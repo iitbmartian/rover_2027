@@ -3,6 +3,7 @@
 ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
+ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in
 rover_actuation. Parameters load in the order rover_limits.yaml, mobility.yaml, the domain's file,
@@ -23,8 +24,9 @@ from launch.actions import (
     OpaqueFunction,
 )
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch.substitutions import Command, LaunchConfiguration
+from launch_ros.actions import Node, SetRemap
+from launch_ros.parameter_descriptions import ParameterValue
 
 # every adapter is in rover_actuation, next to its settings file
 ADAPTERS = "rover_actuation"
@@ -56,6 +58,7 @@ ARGUMENTS = [  # name, default, choices, description
         "unity: setpoint (Unity runs the wheel loops), effort (they run here) or twist (Unity "
         "follows cmd_vel)",
     ),
+    ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
     ("ros_ip", "127.0.0.1", None, "unity: bind address of the endpoint"),
 ]
@@ -193,6 +196,7 @@ def setup(context):
         actions.append(
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
+    actions += estimation(on("estimation"), domain, sim_time, remaps)
     actions.append(node(ADAPTERS, executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing
@@ -207,6 +211,32 @@ def setup(context):
     if on("publish_odom"):
         actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
+
+
+def estimation(wanted, domain, sim_time, remaps):
+    """The position filter beside the drive stack. Gazebo has it in pipeline.launch.py; Unity
+    needs the model's fixed frames (base_footprint to imu_link) published here."""
+    if not wanted:
+        return []
+    if domain != "unity":
+        raise RuntimeError("estimation:=true is for domain:=unity, Gazebo uses pipeline.launch.py")
+    model = share("rover_description", "urdf", "rover.urdf.xacro")
+    frames = Node(
+        package="robot_state_publisher",
+        executable="robot_state_publisher",
+        parameters=[
+            {
+                "robot_description": ParameterValue(Command(["xacro ", model]), value_type=str),
+                "use_sim_time": sim_time,
+            }
+        ],
+        output="screen",
+    )
+    source = PythonLaunchDescriptionSource(share("rover_ekf", "launch", "ekf.launch.py"))
+    arguments = {"use_imu": "true", "use_sim_time": "true" if sim_time else "false"}
+    filtered = IncludeLaunchDescription(source, launch_arguments=arguments.items())
+    renames = [SetRemap(src=old, dst=new) for old, new in remaps]
+    return [frames, GroupAction(actions=[*renames, filtered], scoped=True)]
 
 
 def generate_launch_description():

@@ -12,6 +12,8 @@
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>rclpy</depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
   <depend>rover_kinematics</depend>
   <depend>rover_ros_utils</depend>
   <depend>rover_msgs</depend>
