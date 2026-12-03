@@ -646,7 +646,7 @@ def test_boards_left_out_of_start_boards_hear_nothing(ros, boards):
         assert sent_to == {1, 2}, sent_to
         since = time.monotonic()
         assert set_boards(probe, client, ["base"], True).success
-        boards.wait_for_frame(can_id(8, 0), bytes(4), since)
+        boards.wait_for_frame(can_id(8, 18), bytes(4), since)
         code = node.stop(signal.SIGINT)
         assert_clean_exit(code, node.output())
 

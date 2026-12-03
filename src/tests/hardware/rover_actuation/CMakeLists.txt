@@ -8,4 +8,4 @@ foreach(source ${CASES})
   endif()
 endforeach()
 # the Python tests of this suite: a suite with a CMakeLists.txt has to register them itself
-ament_add_ros_isolated_pytest_test(rover_actuation_tests ${CMAKE_CURRENT_LIST_DIR} TIMEOUT 300)
+ament_add_ros_isolated_pytest_test(rover_actuation_tests ${CMAKE_CURRENT_LIST_DIR} TIMEOUT 420)

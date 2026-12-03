@@ -267,8 +267,10 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         )
         health = manager.health()
         assert health.connected and health.bus_state == "ok" and health.bus_load > 0
+        # a whole rate window after the silence
+        wait_for(lambda: manager.board("fr").rx_rate > 10, 5.0, "the rate of fr")
         fr = manager.board("fr")
-        assert fr.rx_frames > 20 and fr.tx_frames > 10 and fr.rx_rate > 10
+        assert fr.rx_frames > 20 and fr.tx_frames > 10
         assert 0 <= fr.heartbeat_delay < 0.1 and fr.wrong_heartbeats > 0
         types = {t.name: t for t in fr.types}
         assert types["motor"].frames > 10 and types["heartbeat"].sent
