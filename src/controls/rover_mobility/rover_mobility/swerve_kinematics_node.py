@@ -36,25 +36,28 @@ class SwerveKinematicsNode(Node):
         declare("kinematics_file", default_path())
         declare("update_rate", 100.0)  # Hz
         declare("command_timeout", 0.5)  # s without cmd_vel before commanding zero, 0 is off
+        declare("release_settle", 0.2)  # s after an e-stop release in which a zero does not count
         declare("mode", "ackermann")
         declare("cmd_vel_stamped", True)
         declare("seed_from_feedback", True)
         limit_names = list(vars(SwerveLimits()))
         for name, value in vars(SwerveLimits()).items():
             declare(name, float(value))
-        names = ["update_rate", "command_timeout", *limit_names]
+        names = ["update_rate", "command_timeout", "release_settle", *limit_names]
         guard_parameters(self, names, positive=("update_rate",), fixed=tuple(names))
         value = self._value
         limits = SwerveLimits(**{n: float(value(n)) for n in limit_names})
         geometry = load_geometry(value("kinematics_file"))
         self.solver = SwerveSolver(geometry, limits, mode=value("mode"))
         self.timeout = float(value("command_timeout"))
+        self.release_settle = float(value("release_settle"))
         self.dt = 1.0 / value("update_rate")
 
         self.want = (0.0, 0.0, 0.0)
         self.last_cmd = None
         self.estop = False
         self.hold = False  # after an e-stop release, until a new command
+        self.released = None  # when the e-stop was last released
         self.seeded = not value("seed_from_feedback")
         self.prev_angles = None
 
@@ -85,7 +88,11 @@ class SwerveKinematicsNode(Node):
             self.get_logger().warn("dropping non-finite cmd_vel", throttle_duration_sec=2.0)
             return
         now = self.get_clock().now()
-        if self.hold and (all(abs(v) <= ZERO for v in cmd) or self._timed_out(now)):
+        # a teleop that has not heard the release yet still sends the zero of the e-stop: that one
+        # is not the sender letting go, and its held stick follows right after
+        zero = all(abs(v) <= ZERO for v in cmd)
+        let_go = zero and not fresh(now, self.released, self.release_settle)
+        if self.hold and (let_go or self._timed_out(now)):
             self.hold = False  # the sender let go, or this is a new stream
         self.want = cmd
         self.last_cmd = now
@@ -105,6 +112,7 @@ class SwerveKinematicsNode(Node):
         elif self.estop:
             self.estop = False
             self.hold = True
+            self.released = self.get_clock().now()
             self.get_logger().info("e-stop released, waiting for a new command")
 
     def on_feedback(self, pos, _vel, _present, _stamp):
