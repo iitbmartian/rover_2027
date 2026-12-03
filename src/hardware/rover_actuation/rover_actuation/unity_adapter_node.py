@@ -10,16 +10,33 @@ wheel loops:
 
 The effort array is [steer fl fr bl br, drive fl fr bl br] in command_order, rescaled with deadband
 and max_duty like on every other target.
+
+Unity's IMU and ground truth (unity/imu, unity/odom) go out as imu/data and odom with the ROS time.
 """
 
+import math
+
+from nav_msgs.msg import Odometry
 from rover_msgs.msg import WheelFeedback
 from rover_ros_utils.ages import fresh
 from rover_ros_utils.params import param
 from rover_ros_utils.runner import run_node
 from rover_ros_utils.wheels import WHEELS, check_order
+from sensor_msgs.msg import Imu
 from std_msgs.msg import Float64MultiArray
 
 from rover_actuation.adapter import AdapterNode
+
+
+def finite_message(value):
+    """Every float in a message part (nested messages and arrays) is finite."""
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if hasattr(value, "get_fields_and_field_types"):
+        return all(finite_message(getattr(value, f)) for f in value.get_fields_and_field_types())
+    if hasattr(value, "__len__") and not isinstance(value, str):
+        return all(finite_message(float(v)) for v in value)
+    return True
 
 
 class UnityAdapterNode(AdapterNode):
@@ -37,10 +54,33 @@ class UnityAdapterNode(AdapterNode):
         self.effort_pub = self.create_publisher(
             Float64MultiArray, param(self, "effort_topic", "unity/effort_cmd"), 10
         )
+        self.sensor_pubs = []
+        self.relay(Imu, "imu", "unity/imu", "imu/data", ("angular_velocity", "linear_acceleration"))
+        self.relay(Odometry, "odom", "unity/odom", "odom", ("pose", "twist"))
         self.linked = False
         self.start_joint_state_ingest()
         self.create_timer(1.0 / self.rate, self.step)
         self.create_timer(1.0, self.report_link)
+
+    def relay(self, kind, name, source, target, checked):
+        """Unity's own sensors, stamped here with the ROS time like the joint states: Unity's
+        stamps are its physics time and it sends no clock. A message with a value that is not
+        finite is dropped."""
+        source = param(self, f"{name}_topic_in", source)
+        target = param(self, f"{name}_topic_out", target)
+        pub = self.create_publisher(kind, target, 50)
+        self.sensor_pubs.append(pub)
+
+        def forward(msg):
+            if not all(finite_message(getattr(msg, field)) for field in checked):
+                self.get_logger().warn(
+                    f"{source}: dropped a value that is not finite", throttle_duration_sec=5.0
+                )
+                return
+            msg.header.stamp = self.get_clock().now().to_msg()
+            pub.publish(msg)
+
+        self.create_subscription(kind, source, forward, 50)
 
     def step(self):
         self.publish_feedback()

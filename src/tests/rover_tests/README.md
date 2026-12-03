@@ -32,3 +32,8 @@ with `./rover test --layer sim`, and CI does not run them.
 `./rover new` creates the suite with the package. For an existing package make the folder
 `src/tests/<group>/<package>/`, add the package to the `test_depend` lines of `package.xml`, and run
 `./rover check` to see what the package's contents require.
+
+## Estimation check
+
+`ros2 run rover_tests estimation_check.py [seconds]` judges `imu/data` and `odometry/filtered` against the ground
+truth `odom` while the rover drives, in Gazebo or in Unity with `estimation:=true`.

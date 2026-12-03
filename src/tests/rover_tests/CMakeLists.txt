@@ -11,6 +11,7 @@ install(PROGRAMS
   scripts/measure_rover.py
   scripts/autonomy_check.py
   scripts/scripted_drive.py
+  scripts/estimation_check.py
   scripts/check_wheel_feedback.py
   tools/run_stability_suite.sh
   DESTINATION lib/${PROJECT_NAME})

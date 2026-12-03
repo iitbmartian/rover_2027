@@ -37,6 +37,20 @@ Unity renders at about 10 frames per second in the editor and handles ROS messag
 `effort` mode the delay inside the loop makes the steering oscillate. `setpoint` mode is the one to use
 there. `effort` is for high frame rates, such as a headless run.
 
+## IMU and position estimate
+
+`RoverImu.cs` attaches itself to the rover and sends `unity/imu` (Gazebo's IMU: mount, rate and noise,
+checked against the model by a test) and the ground truth `unity/odom`. `unity_adapter` republishes them as
+`imu/data` and `odom` with the ROS time, as it does for the joints, since Unity sends no clock.
+
+```bash
+ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true input:=keyboard
+ros2 run rover_tests estimation_check.py 60     # while driving
+```
+
+ROS-TCP delivers Unity's messages once per rendered frame, so at editor frame rates the IMU stamps come in
+bunches. Not tried in the Unity editor here; roll and pitch signs on a slope are not tested.
+
 ## E-stop
 
 `mobility/estop` holds the wheels still on every target. In `setpoint` mode `wheel_controller` keeps its
@@ -53,6 +67,6 @@ rad/s, effort -1 to 1. Unity sends its joints in that convention already, so no 
 
 ## Not here yet
 
-Lockstep (Unity steps physics only when ROS answers) with a link emulator, lidar, the sensor topics of
-the Gazebo target (odometry, IMU, clock, camera names) and the auto tuner.
+Lockstep (Unity steps physics only when ROS answers) with a link emulator, lidar, clock and camera
+topics, and the auto tuner.
 Nothing in this package has run against Unity itself, only against a fake one.
