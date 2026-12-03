@@ -80,7 +80,7 @@ def test_no_other_settings_file_holds_a_name():
     for path in files:
         if path.name == TOPICS_FILE.name:
             continue
-        blocks = yaml.safe_load(path.read_text())
+        blocks = yaml.safe_load(path.read_text()) or {}  # a skeleton holds comments only
         for node in NODES:
             if node not in blocks:
                 continue
