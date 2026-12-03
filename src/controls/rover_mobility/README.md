@@ -13,7 +13,7 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `swerve_kinematics` | `cmd_vel` and the steering mode to wheel angles and speeds |
 | `wheel_controller` | the eight loops, arming, e-stop and stale input checks |
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
-| `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request |
+| `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request; the launch starts it again if it dies, without touching the rover, and it starts released |
 | `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuation`.
