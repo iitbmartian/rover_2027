@@ -27,7 +27,9 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 - With `remote: true` (the loops run elsewhere, as in Unity) the same states apply. `mobility/controller_enable` is true while running
   and while braking, and false in every other state, so the loops elsewhere hold the wheels on the stopped
   setpoints of `swerve_kinematics` during an e-stop and cut the effort when braking is not possible.
-- After an e-stop release the rover waits for a zero command or a new command stream.
+- After an e-stop release the rover waits for a zero command or a new command stream. A zero in the first
+  `release_settle` seconds does not count: a teleop that has not heard the release yet still sends the zero of the
+  stop, and its held stick follows.
 - `mobility/arm true` is refused while a wheel speed setpoint is above `arm_max_speed`: `swerve_kinematics` keeps
   ramping while disarmed, so arming at once would start the loops at the full setpoint. Stop the command, then arm.
   Without fresh setpoints it is accepted.

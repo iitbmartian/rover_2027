@@ -67,8 +67,22 @@ def test_after_an_estop_release_the_rover_waits_for_a_new_command(swerve):
     assert drive(swerve, 0.5) == 0.0
     swerve.on_estop(False)
     assert drive(swerve, 0.5) == 0.0  # the old command is still being sent
+    settled(swerve)
     drive(swerve, 0.0, 1)  # the sender lets go
     assert drive(swerve, 0.5) > 0.0
+
+
+def test_a_zero_of_the_stop_still_on_its_way_does_not_end_the_wait(swerve):
+    drive(swerve, 0.5)
+    swerve.on_estop(True)
+    swerve.on_estop(False)
+    drive(swerve, 0.0, 1)  # sent by a teleop that had not heard the release yet
+    assert drive(swerve, 0.5) == 0.0  # its stick is still held
+
+
+def settled(node):
+    """The release is older than release_settle."""
+    node.released -= Duration(seconds=node.release_settle + 0.1)
 
 
 def test_a_new_stream_after_a_gap_also_counts_as_a_new_command(swerve):

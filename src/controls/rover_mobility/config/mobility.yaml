@@ -6,6 +6,7 @@ swerve_kinematics:
   ros__parameters:
     update_rate: 100.0          # Hz
     command_timeout: 0.5        # s without cmd_vel before commanding zero
+    release_settle: 0.2         # s after an e-stop release in which a zero command does not end the wait for a new one
     mode: ackermann             # ackermann, crab, spot or explicit
     cmd_vel_stamped: true       # TwistStamped, false reads Twist
     seed_from_feedback: true    # start from the measured steering angles
