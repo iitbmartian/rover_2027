@@ -529,6 +529,208 @@ TEST_F(DriverTest, CancelDropsAPendingSafeFrame)
   EXPECT_EQ(text(wire.sent_copy()), "20:1 ");
 }
 
+// --- the gate of single boards: node = id >> 5, so 33.. are board 1 and 65.. board 2
+
+class GateTest : public DriverTest
+{
+protected:
+  GateTest() {options.id_shift = 5;}
+
+  // How often the id was sent.
+  int count(uint16_t id)
+  {
+    const auto sent = wire.sent_copy();
+    return static_cast<int>(std::count_if(
+             sent.begin(), sent.end(), [id](const Frame & f) {return f.id == id;}));
+  }
+
+  void clear() {wire.with([this] {wire.sent.clear();});}
+
+  void receive(std::vector<Frame> frames)
+  {
+    wire.with([&] {wire.incoming = frames;});
+    wire.changed.notify_all();
+  }
+};
+
+TEST_F(GateTest, StoppingSendsTheSafeFramesOnceAndThenNothingToThatBoard)
+{
+  options.command_timeout_ns = 30000000;
+  // 33 at start, 34 used, 35 never used, 65 another board
+  auto driver = make({rule(33), rule(34, false), rule(35, false), rule(65)});
+  driver->start();
+  ASSERT_TRUE(driver->send(frame(34, 7), Kind::kCommand));
+  ASSERT_TRUE(eventually([this] {return count(34) >= 1 && count(33) >= 1;}));
+  EXPECT_TRUE(driver->board_enabled(1));
+  driver->set_board(1, false);
+  driver->set_board(1, false);  // twice changes nothing
+  EXPECT_FALSE(driver->board_enabled(1));
+  std::this_thread::sleep_for(milliseconds(20));
+  clear();
+  std::this_thread::sleep_for(milliseconds(200));
+  EXPECT_EQ(count(33) + count(34) + count(35), 0) << text(wire.sent_copy());
+  EXPECT_GE(count(65), 4);  // the other board keeps getting its safe frame
+
+  EXPECT_FALSE(driver->send(frame(34, 9), Kind::kCommand));
+  EXPECT_FALSE(driver->send(frame(36, 9), Kind::kEvent));
+  EXPECT_FALSE(driver->send(frame(37, 9), Kind::kStop));
+  EXPECT_TRUE(driver->send(frame(66, 9), Kind::kEvent));
+  EXPECT_TRUE(eventually([this] {return count(66) == 1;}));
+  EXPECT_EQ(driver->stats().refused_stopped, 3u);
+  EXPECT_EQ(driver->stats().events_refused, 0u);
+  EXPECT_EQ(driver->stats().send_failed, 0u);
+  clear();
+  driver->stop();  // no safe frames for the stopped board on the way out
+  EXPECT_EQ(count(33) + count(34) + count(35) + count(36) + count(37), 0);
+  EXPECT_GE(count(65), 1);
+}
+
+TEST_F(GateTest, WhatWaitsForAStoppedBoardIsDroppedAndItsStopsGoFirst)
+{
+  auto driver = make({rule(33), rule(34, false), rule(35, false), rule(65)});
+  driver->start();
+  ASSERT_TRUE(sent_is("33:0 65:0 "));
+  driver->send(frame(34, 5), Kind::kCommand);
+  ASSERT_TRUE(sent_is("33:0 65:0 34:5 "));
+  clear();
+  hold(*driver);
+  driver->send(frame(34, 6), Kind::kCommand);
+  driver->send(frame(66, 1), Kind::kCommand);
+  driver->send(frame(36, 1), Kind::kStop);
+  driver->send(frame(37, 1), Kind::kEvent);
+  driver->set_board(1, false);
+  release();
+  // the accepted stop and the safe frames of the board (not 35, never used) in any order, as all
+  // are stops, then the others; the waiting command and event of the board are gone
+  ASSERT_TRUE(eventually([this] {return wire.sent_copy().size() >= 5;}));
+  std::this_thread::sleep_for(milliseconds(150));
+  auto sent = wire.sent_copy();
+  ASSERT_EQ(sent.size(), 5u) << text(sent);
+  std::sort(sent.begin() + 1, sent.end(), [](const Frame & a, const Frame & b) {return a.id < b.id;});
+  EXPECT_EQ(text(sent), "99:0 33:0 34:0 36:1 66:1 ");
+  EXPECT_EQ(wire.sent_copy().back().id, 66);
+}
+
+TEST_F(GateTest, AFrameBeingRetriedIsDroppedWhenItsBoardStops)
+{
+  auto driver = make();  // no safe frames: only the gate can drop it
+  driver->start();
+  wire.with([this] {wire.busy_ids = {33};});
+  driver->send(frame(33, 1), Kind::kEvent);
+  ASSERT_TRUE(eventually([this] {return wire.with([this] {return wire.busy_seen > 0;});}));
+  driver->set_board(1, false);
+  driver->set_board(1, true);  // even started again at once it is not sent
+  wire.with([this] {wire.busy_ids.clear();});
+  std::this_thread::sleep_for(milliseconds(50));
+  EXPECT_EQ(text(wire.sent_copy()), "");
+}
+
+TEST_F(GateTest, SafeFramesOfAStopWaitOutABusyBusAndAreSentOnce)
+{
+  auto driver = make({rule(34, false)});
+  driver->start();
+  driver->send(frame(34, 5), Kind::kCommand);
+  ASSERT_TRUE(sent_is("34:5 "));
+  wire.with([this] {wire.busy_ids = {34};});
+  driver->set_board(1, false);
+  ASSERT_TRUE(eventually([&] {return driver->stats().send_failed >= 2;}));
+  wire.with([this] {wire.busy_ids.clear();});
+  EXPECT_TRUE(sent_is("34:5 34:0 ")) << text(wire.sent_copy());
+  std::this_thread::sleep_for(milliseconds(250));
+  EXPECT_EQ(text(wire.sent_copy()), "34:5 34:0 ");
+}
+
+TEST_F(GateTest, StoppedWhileTheBusIsGoneGetsItsSafeFramesOnceOnTheNextOne)
+{
+  auto driver = make({rule(33), rule(34, false), rule(65)});
+  driver->start();
+  driver->send(frame(34, 5), Kind::kCommand);
+  ASSERT_TRUE(eventually([this] {return count(34) == 1;}));
+  set_down(true);
+  ASSERT_TRUE(eventually([&] {return logged("cannot open");}));
+  driver->set_board(1, false);
+  clear();
+  set_down(false);
+  ASSERT_TRUE(eventually([this] {return count(33) == 1 && count(34) == 1 && count(65) == 1;}));
+  set_down(true);
+  ASSERT_TRUE(eventually([&] {return !driver->stats().connected;}));
+  clear();
+  set_down(false);
+  ASSERT_TRUE(eventually([this] {return count(65) == 1;}));
+  std::this_thread::sleep_for(milliseconds(150));
+  EXPECT_EQ(count(33) + count(34), 0) << text(wire.sent_copy());
+}
+
+TEST_F(GateTest, StartingReplaysNothingAndSendsTheAtStartSafeFramesFirst)
+{
+  options.command_timeout_ns = 50000000;
+  auto driver = make({rule(33), rule(34, false)});
+  driver->start();
+  driver->send(frame(34, 5), Kind::kCommand);
+  ASSERT_TRUE(eventually([this] {return count(34) >= 1;}));
+  driver->set_board(1, false);
+  driver->send(frame(34, 6), Kind::kCommand);  // refused, not kept
+  std::this_thread::sleep_for(milliseconds(30));
+  clear();
+  driver->set_board(1, true);
+  driver->set_board(1, true);
+  ASSERT_TRUE(eventually([this] {return count(33) >= 2;}));
+  EXPECT_EQ(count(34), 0) << text(wire.sent_copy());  // not used since the start
+  EXPECT_TRUE(driver->send(frame(34, 7), Kind::kCommand));
+  EXPECT_TRUE(eventually([this] {return text(wire.sent_copy()).find("34:7 ") != std::string::npos;}));
+  EXPECT_TRUE(eventually([this] {return count(34) >= 2;}));  // watched again
+}
+
+TEST_F(GateTest, AStopAndAStartAtOnceStillSendTheSafeFrames)
+{
+  auto driver = make({rule(34, false)});
+  driver->start();
+  driver->send(frame(34, 5), Kind::kCommand);
+  ASSERT_TRUE(sent_is("34:5 "));
+  hold(*driver);
+  driver->set_board(1, false);
+  driver->set_board(1, true);
+  driver->send(frame(34, 8), Kind::kCommand);
+  release();
+  EXPECT_TRUE(sent_is("34:5 99:0 34:0 34:8 ")) << text(wire.sent_copy());
+}
+
+TEST_F(GateTest, FramesOfAStoppedBoardAreNotHandedOn)
+{
+  std::mutex m;
+  std::vector<Frame> got;
+  auto driver = make({}, [&](const Frame & f) {
+      std::lock_guard<std::mutex> lock(m);
+      got.push_back(f);
+    });
+  const auto seen = [&] {std::lock_guard<std::mutex> lock(m); return text(got);};
+  driver->start();
+  driver->set_board(1, false);
+  receive({frame(33, 1), frame(65, 2), frame(34, 3)});
+  EXPECT_TRUE(eventually([&] {return driver->stats().received == 3;}));
+  EXPECT_TRUE(eventually([&] {return seen() == "65:2 ";})) << seen();
+  EXPECT_EQ(driver->stats().ignored_stopped, 2u);
+  driver->set_board(1, true);
+  receive({frame(33, 4)});
+  EXPECT_TRUE(eventually([&] {return seen() == "65:2 33:4 ";})) << seen();
+}
+
+TEST_F(GateTest, ABoardStoppedBeforeTheStartHearsNothingAtAll)
+{
+  auto driver = make({rule(33), rule(65)});
+  driver->set_board(1, false);
+  driver->start();
+  ASSERT_TRUE(sent_is("65:0 "));
+  driver->stop();
+  driver->start();  // the choice holds
+  ASSERT_TRUE(sent_is("65:0 65:0 65:0 "));
+  driver->stop();
+  EXPECT_EQ(count(33), 0);
+  driver->set_board(1, true);
+  driver->start();
+  EXPECT_TRUE(eventually([this] {return count(33) == 1;}));
+}
+
 // for the thread and address sanitizers
 TEST_F(DriverTest, SendingFromSeveralThreadsThroughOutages)
 {
@@ -548,6 +750,14 @@ TEST_F(DriverTest, SendingFromSeveralThreadsThroughOutages)
   std::thread commands(sender, Kind::kCommand);
   std::thread events(sender, Kind::kEvent);
   std::thread stops(sender, Kind::kStop);
+  std::thread gates([&] {
+      for (int i = 0; !done; ++i) {
+        driver->set_board(1, i % 2 != 0);
+        driver->board_enabled(1);
+        driver->stats();
+        std::this_thread::sleep_for(milliseconds(3));
+      }
+    });
   for (int i = 0; i < 20; ++i) {
     const auto busy = i % 3 == 0 ? std::set<uint16_t>{33, 35} : std::set<uint16_t>{};
     wire.with([&] {wire.busy_ids = busy;});
@@ -558,6 +768,7 @@ TEST_F(DriverTest, SendingFromSeveralThreadsThroughOutages)
   commands.join();
   events.join();
   stops.join();
+  gates.join();
   driver->stop();
   EXPECT_GT(driver->stats().sent, 0u);
 }
