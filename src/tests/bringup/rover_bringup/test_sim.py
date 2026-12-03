@@ -7,15 +7,18 @@ import os
 import re
 import signal
 import subprocess
+from pathlib import Path
 
 import pytest
 from controller_manager_msgs.srv import ListControllers
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
+from rclpy.clock import Clock, ClockType
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils.waiting import settle
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.sim
@@ -30,16 +33,6 @@ def start_sim(world):
     command = ["ros2", "launch", "rover_bringup", "sim.launch.py", f"world:={world}"]
     command += ["gui:=false", "teleop_gui:=false"]
     return NodeProcess(command, env=env)
-
-
-def stop_sim(sim):
-    try:
-        sim.stop(signal.SIGINT, timeout=30)
-    finally:
-        try:
-            os.killpg(sim.proc.pid, signal.SIGKILL)  # a Gazebo server can outlive its launch
-        except ProcessLookupError:
-            pass
 
 
 @pytest.fixture
@@ -94,11 +87,66 @@ def test_the_rover_spawns_and_drives_forward(probe):
         joints = probe.messages("joint_states")[-1]
         velocity = dict(zip(joints.name, joints.velocity, strict=True))
     finally:
-        stop_sim(sim)
+        sim.stop(signal.SIGINT, timeout=30)
     assert moved > 1.5, f"moved {moved:.2f} m"
     for station in load_geometry(default_path()).stations:
         joint = station.drive_joint
         assert abs(velocity[joint]) == pytest.approx(0.5 / WHEEL_RADIUS, rel=0.1), joint
+
+
+def processes_of(sim, program):
+    """The ids of the simulator's processes that run this program."""
+    found = []
+    for folder in Path("/proc").glob("[0-9]*"):
+        try:
+            argv = (folder / "cmdline").read_bytes().decode().split("\0")
+            group = os.getpgid(int(folder.name))
+        except (OSError, UnicodeDecodeError):
+            continue  # gone meanwhile
+        if group == sim.proc.pid and any(Path(a).name.startswith(program) for a in argv[:2]):
+            found.append(int(folder.name))
+    return found
+
+
+# the adapter commands the torques, and without the bridge it gets no clock to do it by
+@pytest.mark.limit(240)
+@pytest.mark.parametrize("victim", ["gazebo_adapter", "parameter_bridge"])
+def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
+    # published by the controller manager inside the simulator, so neither victim carries it
+    probe.listen("joint_states", JointState, qos_profile_sensor_data)
+    pub = probe.create_publisher(TwistStamped, "cmd_vel", 10)
+
+    def drive():
+        msg = TwistStamped()
+        msg.header.stamp = probe.get_clock().now().to_msg()
+        msg.twist.linear.x = 0.4
+        pub.publish(msg)
+
+    joints = [station.drive_joint for station in load_geometry(default_path()).stations]
+
+    def fastest():
+        latest = probe.messages("joint_states")[-1]
+        velocity = dict(zip(latest.name, latest.velocity, strict=True))
+        return max(abs(velocity[joint]) for joint in joints)
+
+    sim = start_sim("flat.sdf")
+    try:
+        wait_until_ready(probe, sim)
+        probe.wait_for_messages("joint_states", timeout=30)
+        # a wall clock, as of an operator who goes on sending when the simulated clock is gone
+        probe.create_timer(0.05, drive, clock=Clock(clock_type=ClockType.STEADY_TIME))
+        wait_for(lambda: fastest() > 2.0, 60, "the wheels to turn", interval=0.1)
+        # kill in steady driving: the torque of the start is not the one that keeps a wheel turning
+        settle(5.0)
+        assert fastest() > 2.0
+        pids = processes_of(sim, victim)
+        assert len(pids) == 1, pids
+        os.kill(pids[0], signal.SIGKILL)
+        wait_for(lambda: fastest() < 0.2, 20, "the wheels to stop", interval=0.1)
+        settle(2.0)
+        assert fastest() < 0.2
+    finally:
+        sim.stop(signal.SIGINT, timeout=30)
 
 
 # the most failed checks the old implementation had in each world, the port must be no worse.
@@ -119,7 +167,7 @@ def test_the_stability_suite_is_no_worse_than_the_old_implementation(probe, worl
             timeout=780,
         )
     finally:
-        stop_sim(sim)
+        sim.stop(signal.SIGINT, timeout=30)
     summary = re.findall(r"^(\d+) failed check", result.stdout, re.M)
     assert summary, result.stdout[-3000:] + result.stderr[-2000:]
     assert int(summary[-1]) <= PASS_MARK[(world, suite)], result.stdout[-4000:]

@@ -10,6 +10,10 @@ the suspension controller. The drive stack's adapter, `gazebo_adapter`, is in `r
 The suspension is held by `RockerHoldController` (C++), which runs inside the simulator's control loop,
 so its torques have no topic delay. Its law is in `include/rover_gazebo/rocker_coupler.hpp`, which does not import ROS.
 
+The driven joints take torques through `TimedEffortController` (C++). A plain forward controller applies the last
+command for ever, so this one commands zero torque once none has arrived for `command_timeout` seconds of simulated
+time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
+
 ## Run
 
 ```bash

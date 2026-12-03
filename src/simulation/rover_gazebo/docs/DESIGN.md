@@ -145,8 +145,9 @@ torque coupling on the rockers themselves:
 The export used the full mesh for collision on every link. That is replaced by
 primitives that match the meshes to a tenth of a millimetre:
 
-- wheels become cylinders, radius 0.14985 and length 0.140, read off the STL bounding
-  box. The wheel mesh is a bare cylinder with no tread, so nothing is lost
+- wheels become cylinders, radius 0.14985, read off the STL bounding box. The wheel mesh is a bare cylinder
+  with no tread. In the simulator the cylinder is narrower than the 0.140 wheel (`wheel_collision_width` in
+  `config/model.yaml`), as DART puts the contact of a wide one on its rims and that twists the steering
 - the chassis becomes a 0.4 m box, which is exactly what its mesh is
 - rockers, knuckles and the whole decorative chain have no collision at all
 

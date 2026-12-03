@@ -73,7 +73,8 @@ ahead first, so you always start from a known pose.
 One consequence follows you wherever the aim comes from, hand-driven or published by your own code: hold a large aim while driving and the chassis creeps and yaws on its own, worse the closer the aim sits to 90 degrees. This is not the steering joint running out of travel; at 90 degrees it still has ten degrees of margin before its hard stop. It is the suspension coupling's own residual, which exists at every aim and every mode, finding nothing to resist it once the wheels stop pointing along the chassis rather than across it. `src/tests/rover_tests/docs/rover_gazebo_verification.md` has the numbers, measured under crab mode, which reaches the same wheel geometry. Nothing here saturates, so a tighter aim clamp trades away range for less exposure to this, it does not remove a limit fight that was never happening.
 
 To bypass the drive stack, start the simulator with `drive_stack:=false` and publish the two
-torque topics yourself. Joint order is front-left, front-right, back-left, back-right in both (`steer_pid_controller` and
+torque topics yourself, without pause: a torque lasts `command_timeout` (0.5 s of simulated time).
+Joint order is front-left, front-right, back-left, back-right in both (`steer_pid_controller` and
 `wheel_pid_controller` in `controllers.yaml`).
 Signs are in `rover_description/config/rover_kinematics.yaml`; one of the four wheel joints turns the
 opposite way to the others because its drive axis is inverted in the CAD, so do not assume they are
@@ -82,8 +83,8 @@ uniform.
 ## Swapping the controllers
 
 `config/controllers.yaml` is an ordinary ros2_control configuration. The steering and wheel
-controllers are effort group controllers, plain forward controllers with no feedback of their own:
-the loops are closed by the drive stack.
+controllers are effort group controllers (`rover_gazebo/TimedEffortController`), forward controllers with a
+command timeout and no feedback of their own: the loops are closed by the drive stack.
 
 If you would rather drive the joints another way, replace the entries in that file and spawn yours
 instead. The hardware interface exports `position`, `velocity` and `effort` state on all eight driven
