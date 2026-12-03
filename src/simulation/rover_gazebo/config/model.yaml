@@ -4,3 +4,9 @@
 # and it needs no extra damping. Extra damping here is applied by the physics, and more of it slows
 # the steering entering an arc (200 made it miss its 3 deg limit).
 rocker_damping: 0.0            # N m s/rad added on each suspension joint
+
+# Width of the wheels' collision cylinder, m (the real wheel is 0.14). The physics engine (DART)
+# puts the contact of a wide cylinder on its rims, 0.07 m beside the steering axis. That torque made
+# the steering stick and jump (3 to 4.6 deg error on an arc, limit 3) and the flat and bar stability
+# checks fail. A narrow cylinder touches under the axis.
+wheel_collision_width: 0.01

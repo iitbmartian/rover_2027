@@ -24,7 +24,7 @@
        Wheel contact.
 
        The wheel STL is a bare cylinder, so the collision primitive in
-       rover_body.xacro is exact. Friction is isotropic on purpose: crab and
+       rover_body.xacro has its radius. Its width is wheel_collision_width. Friction is isotropic on purpose: crab and
        spot modes slide the contact patch sideways, and a lower lateral
        coefficient would make those modes behave differently from forward
        driving for no physical reason.

@@ -58,10 +58,11 @@ def back_emf(settings):
     return out
 
 
-def rocker_damping(settings):
-    """The xacro argument for the damping of the suspension joints."""
+def model_arguments(settings):
+    """The xacro arguments of the simulator's own model values."""
     with open(settings) as f:
-        return f" rocker_damping:={float(yaml.safe_load(f)['rocker_damping'])}"
+        values = yaml.safe_load(f)
+    return [f" {name}:={float(value)}" for name, value in values.items()]
 
 
 def generate_launch_description():
@@ -136,7 +137,7 @@ def generate_launch_description():
                 " controllers_file:=",
                 controllers_file,
                 *back_emf(target),
-                rocker_damping(os.path.join(share, "config", "model.yaml")),
+                *model_arguments(os.path.join(share, "config", "model.yaml")),
             ]
         ),
         value_type=str,

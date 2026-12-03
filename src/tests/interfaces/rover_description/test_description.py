@@ -71,3 +71,25 @@ def test_the_geometry_joints_exist_in_the_model(model):
 
 def test_the_geometry_file_names_no_home_folder():
     assert "/home/" not in (SHARE / "config" / "rover_kinematics.yaml").read_text()
+
+
+def wheel_cylinders(root):
+    """{wheel link: (width of its collision cylinder, its offset along the axle)}"""
+    out = {}
+    for name in ("FLD", "FRD", "BLD", "BRD"):
+        collision = root.find(f"link[@name='{name}']/collision")
+        length = float(collision.find("geometry/cylinder").get("length"))
+        out[name] = (length, float(collision.find("origin").get("xyz").split()[2]))
+    return out
+
+
+def test_the_wheel_collision_is_as_wide_as_the_wheel_unless_told_otherwise(model):
+    width = yaml.safe_load((SHARE / "config" / "rover_kinematics.yaml").read_text())["rover"][
+        "geometry"
+    ]["wheel_width"]
+    wide = wheel_cylinders(model)
+    narrow = wheel_cylinders(expand("wheel_collision_width:=0.01"))
+    for name, (length, centre) in wide.items():
+        assert length == pytest.approx(width)
+        # a narrower one stays in the middle of the wheel, so the track does not change
+        assert narrow[name] == (pytest.approx(0.01), centre)
