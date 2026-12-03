@@ -4,6 +4,8 @@ ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
+ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
+    lockstep:=true link:=rover
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in
 rover_actuation. Parameters load in the order rover_limits.yaml, mobility.yaml, the domain's file,
@@ -58,6 +60,13 @@ ARGUMENTS = [  # name, default, choices, description
         UNITY_MODES,
         "unity: setpoint (Unity runs the wheel loops), effort (they run here) or twist (Unity "
         "follows cmd_vel)",
+    ),
+    ("lockstep", "false", FLAG, "unity effort mode: Unity steps only when answered, /clock is its"),
+    (
+        "link",
+        "",
+        None,
+        "lockstep: the rover link to emulate, rover_actuation config/link_<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
@@ -150,6 +159,10 @@ def setup(context):
 
     domain = value("domain")
     executable, adapter, settings, sim_time = DOMAINS[domain]
+    # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
+    mode = value("unity_control") if domain == "unity" else "effort"
+    stepped, synced = lockstep(on("lockstep"), domain, mode, value("link"))
+    sim_time = sim_time or stepped is not None
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
     params = [
@@ -181,9 +194,7 @@ def setup(context):
             **options,
         )
 
-    # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
-    mode = value("unity_control") if domain == "unity" else "effort"
-    sent = node_file("unity_adapter", {"publish_effort": False}) if mode != "effort" else None
+    sent = node_file("unity_adapter", {"publish_effort": False}) if mode != "effort" else stepped
     actions = []
     if domain == "gazebo" and on("include_sim"):
         source = PythonLaunchDescriptionSource(share("rover_bringup", "launch", "sim.launch.py"))
@@ -222,11 +233,31 @@ def setup(context):
     if mode == "twist":
         return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
     actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))
-    remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else None
+    remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
     actions.append(node("rover_mobility", "wheel_controller", "wheel_controller", remote))
     if on("publish_odom"):
         actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
+
+
+def lockstep(wanted, domain, mode, link):
+    """The adapter's and the controller's settings files for lockstep, (None, None) without."""
+    if not wanted:
+        if link:
+            raise RuntimeError("link:= needs lockstep:=true")
+        return None, None
+    if domain != "unity" or mode != "effort":
+        raise RuntimeError("lockstep:=true is for domain:=unity unity_control:=effort")
+    values = {}
+    if link:
+        path = share(ADAPTERS, "config", f"link_{link}.yaml")
+        if not os.path.exists(path):
+            raise RuntimeError(f"link:={link}: no such file {path}")
+        with open(path) as f:
+            values = yaml.safe_load(f)["unity_adapter"]["ros__parameters"]
+    # the adapter makes /clock, so it runs on wall time itself
+    adapter = node_file("unity_adapter", {**values, "lockstep": True, "use_sim_time": False})
+    return adapter, node_file("wheel_controller", {"sync_to_feedback": True})
 
 
 def estimation(wanted, domain, sim_time, remaps):

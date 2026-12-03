@@ -79,6 +79,8 @@ publishes:
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "mirror of wheel_feedback"}
   - {topic: imu/data, type: sensor_msgs/msg/Imu, frame: imu_link, by: unity, note: "unity/imu with ROS time"}
   - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
+  - {topic: unity/step_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, only: lockstep, note: "answer to a state: t, duration, 8 efforts"}
+  - {topic: clock, type: rosgraph_msgs/msg/Clock, by: unity, only: lockstep, note: "Unity's physics time"}
   - {topic: unity/effort_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, note: "with publish_effort, 8 efforts: steer fl fr bl br, drive fl fr bl br"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: mock}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "mirror of wheel_feedback"}

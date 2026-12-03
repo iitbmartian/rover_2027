@@ -21,6 +21,24 @@ unity_adapter:
     source_timeout: 0.15        # s, a joint with no sample from Unity this long is dropped
     feedback_topic: unity/joint_states
     effort_topic: unity/effort_cmd
+    # lockstep (launch lockstep:=true, effort mode): Unity steps physics only when this node answers
+    lockstep: false
+    step_topic: unity/step_cmd
+    physics_dt: 0.005           # Unity's physics step (RoverSolverSettings)
+    max_step: 0.01              # s of physics per exchange at most, the grain of /clock
+    reply_timeout: 0.2          # s of wall time to wait for the controller's answer
+    link:                       # the link emulated in lockstep; link:=<name> loads link_<name>.yaml
+      fb_rate: 100.0            # Hz of wheel readings, 0 is every physics state
+      fb_delay: 0.0             # s, reading to controller
+      fb_jitter: 0.0            # s, up to this much more, per reading
+      fb_drop: 0.0              # chance a reading is lost
+      cmd_delay: 0.0            # s, controller to motors
+      cmd_jitter: 0.0
+      cmd_drop: 0.0
+      steer_quant: 0.0          # rad, steering angle step of the sensor, 0 is exact
+      drive_vel_mode: instant   # instant, or diff: wheel angle change between readings
+      vel_noise: 0.0            # rad/s, noise on every speed
+      seed: 1
     imu_topic_in: unity/imu             # Unity's simulated IMU (RoverImu.cs), republished with ROS time
     imu_topic_out: imu/data
     odom_topic_in: unity/odom           # ground truth, for judging estimation only
