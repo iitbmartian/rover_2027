@@ -111,7 +111,6 @@ public:
 
   CallbackReturn on_activate(const State & state) override
   {
-    // publishers first: the driver publishes from its first frame
     LifecycleNode::on_activate(state);
     std::lock_guard<std::mutex> lock(mutex_);
     if (exiting_) {
@@ -160,7 +159,9 @@ private:
     std::string name;
     uint8_t node_id = 0;
     rclcpp::Subscription<CanFrame>::SharedPtr subscription;  // its tx topic
-    rclcpp_lifecycle::LifecyclePublisher<CanFrame>::SharedPtr publisher;
+    // not a lifecycle publisher: rclcpp_lifecycle keeps those for good, one more at every configure.
+    // Only the driver publishes on it, and the driver runs only while the node is active.
+    rclcpp::Publisher<CanFrame>::SharedPtr publisher;
     std::atomic<uint64_t> count{0};   // frames, written by the receive thread
     std::atomic<int64_t> last_ns{0};  // steady time of the newest frame
     uint64_t reported = 0;            // count at the last diagnostics
@@ -259,8 +260,8 @@ private:
       auto board = std::make_unique<Board>();
       board->name = devices_[i].name;
       board->node_id = map_->node_ids()[i];
-      board->publisher = create_publisher<CanFrame>(
-        topic_of(settings_.rx_topic, board->name), rx_qos);
+      board->publisher = rclcpp::create_publisher<CanFrame>(
+        *this, topic_of(settings_.rx_topic, board->name), rx_qos);
       Board * raw = board.get();
       board->subscription = create_subscription<CanFrame>(
         topic_of(settings_.tx_topic, board->name),
