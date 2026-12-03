@@ -3,7 +3,7 @@
 ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
 operator interfaces. It runs on the Jetson, the Intel NUC and development laptops.
 
-## Start here
+## Setup
 
 You need Ubuntu 24.04 with [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation.html) and `git`.
 
@@ -13,7 +13,7 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 ./rover build
 ```
 
-## Every day
+## Commands
 
 | Command | Does |
 |---|---|
@@ -26,7 +26,7 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 
 `./rover` sources ROS itself. Add `--dry-run` to see the commands it runs.
 
-## Where things are
+## Structure
 
 ```
 src/
@@ -52,7 +52,7 @@ As in [`.github/CODEOWNERS`](.github/CODEOWNERS):
 
 ```
 # everything else: repo files, tools, docker, etc.
-*                          @ramsinghal08
+*                           @ramsinghal08
 
 # autonomy
 /src/**/rover_ekf/           @NishantM747
