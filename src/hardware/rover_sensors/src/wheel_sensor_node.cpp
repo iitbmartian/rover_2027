@@ -18,6 +18,7 @@
 #include "rover_can/codec/wheels.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/wheel_encoders.hpp"
+#include "rover_sensors/limit_switches.hpp"
 #include "std_msgs/msg/int8_multi_array.hpp"
 
 namespace rover_sensors
@@ -59,6 +60,7 @@ private:
     rclcpp::Publisher<WheelEncoders>::SharedPtr encoders;
     rclcpp::Publisher<Int8MultiArray>::SharedPtr health;
     rclcpp::Publisher<Int8MultiArray>::SharedPtr limit;
+    LimitSwitches switches;
     rclcpp::Subscription<CanFrame>::SharedPtr frames;
     std::optional<Values> check;  // the last sensor check reply, see check_ for the order
     DecodeCounts counts;
@@ -122,6 +124,7 @@ private:
         create_publisher<WheelEncoders>(for_wheel(encoder_topic, wheel.name), sensor_qos);
       wheel.health =
         create_publisher<Int8MultiArray>(for_wheel(health_topic, wheel.name), sensor_qos);
+      wheel.switches = limit_switches_param(*this, wheel.name + ".");
       wheel.limit =
         create_publisher<Int8MultiArray>(for_wheel(limit_topic, wheel.name), sensor_qos);
       wheel.frames = create_subscription<CanFrame>(
@@ -174,7 +177,7 @@ private:
       wheel.check = v;
       wheel.health->publish(flags(v[0], v[2]));  // [mag_ok, imu_ok]
     } else if (message == &limit_) {
-      wheel.limit->publish(flags(v[0], v[1]));
+      wheel.limit->publish(wheel.switches.read(v[0], v[1]));
     } else {
       auto out = std::make_unique<WheelEncoders>();
       out->header.stamp = frame.header.stamp;

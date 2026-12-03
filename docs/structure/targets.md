@@ -32,7 +32,8 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joints.<joint>.deadband`), with a
 hysteresis (`start_effort` on, `stop_effort` off, held per joint) so a small noisy effort does not chatter, then turns
 it into its own command: a motor model to joint torque in a simulator, direction and PWM on the rover. Encoder
-counts, signs and offsets (`joints.<joint>.sign`, `cmd_sign`, `offset`) are applied there too, so nothing above
+counts, offsets and directions (simulators: `joints.<joint>.sign`, `cmd_sign`; the rover: `config/directions.yaml`) are
+applied there too, so nothing above
 the adapter depends on the target.
 
 ## Unity

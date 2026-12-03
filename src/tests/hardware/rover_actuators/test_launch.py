@@ -10,6 +10,7 @@ import launch_testing
 import launch_testing.asserts
 import pytest
 import rclpy
+import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
@@ -33,6 +34,7 @@ from can_boards import CHANNEL, NO_CHANNEL, have_bus  # noqa: E402
 
 isolate_domain()
 
+BRINGUP = Path(get_package_share_directory("rover_bringup"))
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 DECODERS = {
@@ -58,7 +60,7 @@ def share_of(node):
 @pytest.mark.rostest
 def generate_test_description():
     include = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(str(SHARE / "launch" / "can_hardware.launch.py")),
+        PythonLaunchDescriptionSource(str(BRINGUP / "launch" / "can_hardware.launch.py")),
         launch_arguments={
             "channel": CHANNEL if have_bus() else NO_CHANNEL,
             "respawn": "false",
@@ -130,8 +132,12 @@ class TestCanHardware(unittest.TestCase):
             names = self.call(
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
             ).result.names
-            params = yaml_parameters(share_of(node) / "config" / file, node)
+            share = share_of(node) / "config"
+            params = yaml_parameters(share / file, node)
             self.assertTrue(params, node)
+            directions = yaml.safe_load((share / "directions.yaml").read_text())
+            if node in directions:
+                params = {**params, **yaml_parameters(share / "directions.yaml", node)}
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 
 

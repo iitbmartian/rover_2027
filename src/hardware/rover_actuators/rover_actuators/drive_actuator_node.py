@@ -27,6 +27,8 @@ TOPICS = {  # as in rover_can config/can_topics.yaml
 
 
 class DriveActuatorNode(EffortInput, Node):
+    # keys of joints.<joint>: here the direction of a motor is its invert, not a cmd_sign
+    JOINT_KEYS = ("deadband", "invert")
     # the gate of the duty (see EffortInput): the same values as real_drive.yaml
     DEFAULT_START_EFFORT = 0.01
     DEFAULT_STOP_EFFORT = 0.005
@@ -41,11 +43,22 @@ class DriveActuatorNode(EffortInput, Node):
 
         self.rate = float(p("update_rate", 100.0))
         guard_parameters(self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",))
+        for joint in JOINTS:
+            p(f"joints.{joint}.invert", False)  # directions.yaml
         joints = {j: group(self, f"joints.{j}") for j in JOINTS}
+        signs = {}
         for joint, settings in joints.items():
-            for key in sorted(set(settings) - set(self.COMMAND_JOINT_KEYS)):
-                raise ValueError(f"parameter joints.{joint}.{key} is not a setting of this node")
-        self.cmd_sign = self.init_effort(joints, dict.fromkeys(JOINTS, 1.0))
+            for key in sorted(set(settings) - set(self.JOINT_KEYS)):
+                why = ", set invert in directions.yaml" if key == "cmd_sign" else ""
+                raise ValueError(
+                    f"parameter joints.{joint}.{key} is not a setting of this node{why}"
+                )
+            invert = settings.pop("invert")
+            if not isinstance(invert, bool):
+                raise ValueError(f"parameter joints.{joint}.invert must be true or false")
+            signs[joint] = -1.0 if invert else 1.0
+        guard_parameters(self, [], fixed=tuple(f"joints.{j}.invert" for j in JOINTS))
+        self.cmd_sign = self.init_effort(joints, signs)
         self.backend = p("backend", "elec")
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")

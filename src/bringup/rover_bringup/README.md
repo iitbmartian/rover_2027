@@ -7,6 +7,7 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 | `sim.launch.py` | Gazebo, controllers, suspension controller, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
 | `mobility.launch.py` | the drive stack for `domain:=mock`, `gazebo`, `unity` or `real` |
+| `can_hardware.launch.py` | the real CAN system: driver, the sensor and actuator node of every board, `can_manager` |
 
 `pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. Teleop together with
 navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted at every start unless
@@ -15,7 +16,7 @@ navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted 
 Do not run the pipeline with `ROS_LOCALHOST_ONLY=1` or a localhost discovery range: it has more processes than Fast
 DDS finds that way, and navigation can fail to come up.
 
-Topic names are in `config/names.yaml`. All three launch files take `names:=<file>` to rename some of them.
+Topic names are in `config/names.yaml`. The first three launch files take `names:=<file>` to rename some of them.
 
 ## Run
 
@@ -38,7 +39,34 @@ ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"   # the real
 ```
 
 Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
-`publish_odom`, `use_sim_time`, `extra_params`, `names`, `keyboard_prefix`, `fake_wheels`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `start_endpoint`, `ros_ip`.
+`publish_odom`, `use_sim_time`, `extra_params`, `actuator_directions` and `sensor_directions` (real), `names`, `keyboard_prefix`, `fake_wheels`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `start_endpoint`, `ros_ip`.
 
 Topic names are in `config/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
 [targets](../../../docs/structure/targets.md).
+
+## CAN hardware
+
+```bash
+ros2 launch rover_bringup can_hardware.launch.py                    # on can0
+ros2 launch rover_bringup can_hardware.launch.py channel:=vcan0 composed:=false
+```
+
+For each board kind (wheels, wrist, link base, gripper, ODrives) a node of `rover_sensors` and one of
+`rover_actuators` start, then the `rover_can` driver, last. The CAN interface has to be up first, see `rover_can`.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `channel` | from the driver's file | CAN interface |
+| `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
+| `respawn` | `true` | restart a process that died, a new container gets every component again |
+| `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
+| `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
+| `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
+| `can_params` | `rover_can/config/can_bus.yaml` | driver |
+| `wheel_params` | `rover_actuators/config/wheels.yaml` | wheel boards, what is sent |
+| `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
+| `arm_params` | `rover_actuators/config/arm.yaml` | wrist, link base, gripper, ODrives, what is sent |
+| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings |
+| `actuator_directions` | `rover_actuators/config/directions.yaml` | which way every motor and the servo turns, swapped motors |
+| `sensor_directions` | `rover_sensors/config/directions.yaml` | which way every sensor counts, the limit switches |
+| `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |

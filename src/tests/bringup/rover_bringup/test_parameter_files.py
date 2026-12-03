@@ -88,13 +88,14 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
         node.destroy_node()
 
 
-# the two halves of the real adapter: node, the package of its real_drive.yaml
+# the two halves of the real adapter: node, the package of its real_drive.yaml and directions.yaml
 REAL = [(DriveActuatorNode, "rover_actuators"), (DriveSensorNode, "rover_sensors")]
 
 
 def real_node(make, package):
     node = make(parameter_overrides=[Parameter("backend", value="dryrun")])
-    return node, merged(node.get_name(), [CAN_TOPICS, config(package, "real_drive.yaml")])
+    files = [config(package, name) for name in ("real_drive.yaml", "directions.yaml")]
+    return node, merged(node.get_name(), [CAN_TOPICS, *files])
 
 
 @pytest.mark.parametrize("make,package", REAL, ids=[r[0].__name__ for r in REAL])

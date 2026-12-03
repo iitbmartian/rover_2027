@@ -71,7 +71,7 @@ install(PROGRAMS
   scripts/mock_adapter
   scripts/elec_fake_wheels
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY config launch docs DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config docs DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

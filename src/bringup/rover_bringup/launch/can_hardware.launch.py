@@ -1,5 +1,5 @@
-"""The CAN driver and the decoders of the boards we command, in one component container, and beside
-it the CAN manager in a process of its own."""
+"""The CAN driver and the sensor and actuator node of every board, in one component container, and
+beside it the CAN manager in a process of its own."""
 
 import tempfile
 from pathlib import Path
@@ -22,7 +22,7 @@ from launch_ros.descriptions import ComposableNode
 RESPAWN_DELAY = 2.0  # s
 
 # (package, plugin, executable, node name, parameter file argument). The driver is last, so that the
-# decoders are listening before it reads the first frame.
+# board nodes are listening before it reads the first frame.
 NODES = (
     # wheel boards
     (
@@ -121,7 +121,11 @@ def override(name, values):
 
 def parameters_of(context, name, argument):
     # the names first, so that a node's own file may still set one
-    parameters = [LaunchConfiguration(a).perform(context) for a in ("topics", argument)]
+    files = ["topics", argument]
+    for side in ("actuator", "sensor"):
+        if name.endswith(f"_{side}"):
+            files.append(f"{side}_directions")
+    parameters = [LaunchConfiguration(a).perform(context) for a in files]
     channel = LaunchConfiguration("channel").perform(context)
     values = {}
     if name in ("can_bus", "can_manager") and channel:
@@ -235,6 +239,16 @@ def generate_launch_description():
             "the arm: wrist, base, gripper, ODrives",
         ),
         ("arm_sensor_params", config("rover_sensors", "arm.yaml"), "the arm, readings"),
+        (
+            "actuator_directions",
+            config("rover_actuators", "directions.yaml"),
+            "which way every motor and the servo turns",
+        ),
+        (
+            "sensor_directions",
+            config("rover_sensors", "directions.yaml"),
+            "which way every sensor counts, and the limit switches",
+        ),
         (
             "manager_params",
             config("rover_can", "can_manager.yaml"),

@@ -48,7 +48,7 @@ struct GripperLayout
   int pwm_max = 255;
   Field servo;
   int servo_min = 0;    // the servo value of a command of -1
-  int servo_max = 255;  // and of 1; below servo_min reverses the servo
+  int servo_max = 255;  // and of 1; below servo_min when servo.invert
 };
 
 // A command -1..1 into the motor's two fields: |command| * pwm_max, and the direction value of its

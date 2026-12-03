@@ -7,6 +7,7 @@
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_msgs/msg/base_readings.hpp"
 #include "rover_sensors/board_reader.hpp"
+#include "rover_sensors/limit_switches.hpp"
 #include "std_msgs/msg/int8_multi_array.hpp"
 
 namespace rover_sensors
@@ -27,6 +28,7 @@ public:
         {"current", 4, "uint16"}});
     limit_ = codec::message_param(
       *this, "limit", 10, 2, {{"left", 0, "uint8"}, {"right", 1, "uint8"}});
+    switch_wiring_ = limit_switches_param(*this);
 
     readings_ = create_publisher<BaseReadings>(
       declare_parameter<std::string>("readings_topic", "base_readings"),
@@ -59,10 +61,7 @@ private:
       if (!values) {
         return false;
       }
-      Int8MultiArray out;
-      out.data = {
-        static_cast<int8_t>((*values)[0] != 0), static_cast<int8_t>((*values)[1] != 0)};
-      switches_->publish(out);
+      switches_->publish(switch_wiring_.read((*values)[0], (*values)[1]));
       return true;
     }
     return std::nullopt;
@@ -70,6 +69,7 @@ private:
 
   BoardReader board_;
   codec::Message feedback_, limit_;
+  LimitSwitches switch_wiring_;
   rclcpp::Publisher<BaseReadings>::SharedPtr readings_;
   rclcpp::Publisher<Int8MultiArray>::SharedPtr switches_;
 };

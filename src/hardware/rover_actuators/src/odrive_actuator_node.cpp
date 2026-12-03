@@ -95,13 +95,15 @@ private:
 
     c.gear_ratios = pair_param("gear_ratios", c.gear_ratios);
     c.zero_offsets_turns = pair_param("zero_offsets_turns", c.zero_offsets_turns);
-    c.directions = pair_param("directions", c.directions);
+    removed_param(*this, "directions", "shoulder.invert and elbow.invert in directions.yaml");
+    const std::array<const char *, kAxes> axes{"shoulder", "elbow"};
+    for (std::size_t i = 0; i < kAxes; ++i) {
+      const bool invert = declare_parameter<bool>(std::string(axes[i]) + ".invert", false);
+      c.directions[i] = invert ? -1.0 : 1.0;
+    }
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (!(c.gear_ratios[i] > 0.0)) {
         throw std::invalid_argument("parameter gear_ratios must be above zero");
-      }
-      if (c.directions[i] != 1.0 && c.directions[i] != -1.0) {
-        throw std::invalid_argument("parameter directions must be 1 or -1");
       }
     }
 

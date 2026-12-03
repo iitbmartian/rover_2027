@@ -5,6 +5,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
@@ -41,13 +42,21 @@ private:
   void declare_command(uint8_t node_id)
   {
     command_.frame = frame_param(*this, "command", node_id, 18, 3);
-    command_.motor = motor_param(*this, "command.motor", command_.frame, 2, 0, 0);
+    command_.motor = motor_param(*this, "command.motor", command_.frame, 2, 0, true);
     command_.pwm_max = pwm_max_param(*this, "command", {command_.motor});
     command_.servo = command_field(*this, "command.servo", command_.frame, 1, "uint8");
     command_.servo_min = static_cast<int>(
       int_param(*this, "command.servo.min_value", 0, -(1 << 30), 1 << 30));
     command_.servo_max = static_cast<int>(
       int_param(*this, "command.servo.max_value", 255, -(1 << 30), 1 << 30));
+    if (command_.servo_min > command_.servo_max) {
+      throw std::invalid_argument(
+              "parameter command.servo.min_value is above max_value, "
+              "reverse the servo with servo.invert in directions.yaml");
+    }
+    if (declare_parameter<bool>("servo.invert", false)) {
+      std::swap(command_.servo_min, command_.servo_max);
+    }
     if (!gripper_command(command_, 0.0, -1.0) || !gripper_command(command_, 0.0, 1.0)) {
       throw std::invalid_argument(
               "parameter command.servo.min_value or max_value does not fit the servo field");

@@ -39,14 +39,9 @@ drive_sensor:
       bl: {mag_offset: 0.0, quad_offset: 0.0}
       br: {mag_offset: 0.0, quad_offset: 0.0}
 
-    # sign: encoder to steering left and drive forward positive. A motor wired the other way round:
-    # drive_actuator's joints.<joint>.cmd_sign. [OPEN Q4, Q5] check each on a test stand.
+    # offset: rad added to a steering angle. Which way each reading counts: directions.yaml
     joints:
-      fl_steer: {sign: 1.0, offset: 0.0}
-      fr_steer: {sign: 1.0, offset: 0.0}
-      bl_steer: {sign: 1.0, offset: 0.0}
-      br_steer: {sign: 1.0, offset: 0.0}
-      fl_drive: {sign: 1.0}
-      fr_drive: {sign: 1.0}
-      bl_drive: {sign: 1.0}
-      br_drive: {sign: 1.0}
+      fl_steer: {offset: 0.0}
+      fr_steer: {offset: 0.0}
+      bl_steer: {offset: 0.0}
+      br_steer: {offset: 0.0}

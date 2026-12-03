@@ -5,6 +5,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
@@ -40,17 +41,31 @@ inline Field command_field(
   return field;
 }
 
-// <name>.direction, <name>.pwm and <name>.positive_direction of one motor of a command frame.
+// <name>.direction and <name>.pwm of one motor of a command frame, and <motor>.invert of
+// directions.yaml, the last part of <name>: the direction byte of a positive command is 1, or 0 when
+// inverted.
 inline MotorFields motor_param(
   rclcpp::Node & node, const std::string & name, const FrameSpec & frame, int direction, int pwm,
-  int positive_direction)
+  bool invert)
 {
+  const std::string motor_name = name.substr(name.rfind('.') + 1);
+  removed_param(node, name + ".positive_direction", motor_name + ".invert in directions.yaml");
   MotorFields motor;
   motor.direction = command_field(node, name + ".direction", frame, direction, "uint8");
   motor.pwm = command_field(node, name + ".pwm", frame, pwm, "uint8");
-  motor.positive_direction = static_cast<int>(
-    int_param(node, name + ".positive_direction", positive_direction, 0, 1));
+  motor.positive_direction =
+    node.declare_parameter<bool>(motor_name + ".invert", invert) ? 0 : 1;
   return motor;
+}
+
+// swap_motors of directions.yaml: the two motors are plugged in the other way round, so each command
+// goes into the other motor's bytes. A motor's invert stays with its command.
+inline void swap_motors_param(rclcpp::Node & node, MotorPairLayout & layout)
+{
+  if (node.declare_parameter<bool>("swap_motors", false)) {
+    std::swap(layout.first.direction, layout.second.direction);
+    std::swap(layout.first.pwm, layout.second.pwm);
+  }
 }
 
 // <name>.pwm_max, the PWM of a command of 1: it has to fit every motor's pwm field.

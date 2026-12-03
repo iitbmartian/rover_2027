@@ -9,9 +9,10 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in
 rover_actuators. The real rover's adapter is two nodes, drive_actuator there and drive_sensor in
-rover_sensors, each with the real_drive.yaml of its package. Parameters load in the order
-rover_limits.yaml, mobility.yaml, the domain's file, extra_params. The teleop nodes take the
-domain's file and extra_params too. Topic names are remapped from config/names.yaml.
+rover_sensors, each with the real_drive.yaml and directions.yaml of its package. Parameters load in
+the order rover_limits.yaml, mobility.yaml, the domain's file, (real) directions.yaml, extra_params.
+The teleop nodes take the domain's file, (real) directions.yaml and extra_params too. Topic names
+are remapped from config/names.yaml.
 """
 
 import os
@@ -53,6 +54,8 @@ ARGUMENTS = [  # name, default, choices, description
     ("publish_odom", "false", FLAG, "wheel odometry on mobility/wheel_odom"),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
     ("extra_params", "", None, "one more parameter file, loaded last"),
+    ("actuator_directions", "", None, "real: in place of rover_actuators config/directions.yaml"),
+    ("sensor_directions", "", None, "real: in place of rover_sensors config/directions.yaml"),
     ("names", "", None, "a file renaming some topics of config/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
@@ -152,6 +155,19 @@ def teleop(kind, prefix, overrides, remaps):
     return []
 
 
+def real_files(domain, params, value):
+    """The real adapter: adds its directions file to params and returns, for the reading half, each
+    of the actuator's files -> its package's in that place. Empty for the other targets."""
+    if domain != "real":
+        return {}
+    settings = DOMAINS[domain][2]
+    sent = value("actuator_directions") or share(ADAPTERS, "config", "directions.yaml")
+    read = value("sensor_directions") or share(SENSORS, "config", "directions.yaml")
+    reading = {params[-1]: share(SENSORS, "config", settings), sent: read}
+    params.append(sent)
+    return reading
+
+
 def setup(context):
     def value(name):
         return LaunchConfiguration(name).perform(context)
@@ -172,13 +188,13 @@ def setup(context):
         share("rover_mobility", "config", "mobility.yaml"),
         share(ADAPTERS, "config", settings),
     ]
+    reading = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
-    reading = [share(SENSORS, "config", settings)] if domain == "real" else []
-    raised = raised_limits(params[0], params[1:] + reading)
+    raised = raised_limits(params[0], params[1:] + list(reading.values()))
     if raised:
         raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
-    overrides = params[2:]  # the domain's file and extra_params
+    overrides = params[2:]  # the domain's file, directions and extra_params
     params.append({"use_sim_time": sim_time})
     remaps = remappings(value("names"))
 
@@ -217,7 +233,7 @@ def setup(context):
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
     actions += estimation(on("estimation"), domain, sim_time, remaps)
-    actions += reading_half(node, params, share(ADAPTERS, "config", settings), reading)
+    actions += reading_half(node, params, reading)
     actions.append(node(ADAPTERS, executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing. Started again if it dies, so that a stop can be asked for
@@ -244,18 +260,13 @@ def setup(context):
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
 
 
-def reading_half(node, params, actuator_file, reading):
-    """The real adapter's reading node: the same files, its package's settings file in the place of
-    the actuator's. Nothing for a target whose adapter is one node (reading is empty)."""
-    return [
-        node(
-            SENSORS,
-            "drive_sensor",
-            "drive_sensor",
-            files=[own if path == actuator_file else path for path in params],
-        )
-        for own in reading
-    ]
+def reading_half(node, params, reading):
+    """The real adapter's reading node: the same files, its package's settings and directions files
+    in the place of the actuator's (reading). Nothing for a target whose adapter is one node."""
+    if not reading:
+        return []
+    files = [reading.get(path, path) for path in params]
+    return [node(SENSORS, "drive_sensor", "drive_sensor", files=files)]
 
 
 def lockstep(wanted, domain, mode, link):

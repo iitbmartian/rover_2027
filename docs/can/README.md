@@ -11,7 +11,9 @@ Bit rate: the Pi runs the bus at 250 kbit today and the target is 500 kbit. `bit
 Boards: the frames of every board are listed in
 `src/hardware/rover_actuators/docs/INTERFACE.md`, with what their firmware still has to change. The wheel boards
 send their telemetry only every 500 ms today, too slow for the drive adapter, whose timeouts stay as they are.
-The design document and diagram were drawn before the gripper board was added.
+The design document and diagram are a dated record: drawn before the gripper board was added and before the
+board nodes were split into `rover_sensors` and `rover_actuators` (they show the old package names).
 
-Packages: `src/hardware/rover_can` (bus driver), `src/hardware/rover_actuators` (decoders and the
-drive adapters of every target). The measurements behind the numbers are not in the repository.
+Packages: `src/hardware/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
+`src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system is
+started by `rover_bringup`'s `can_hardware.launch.py`. The measurements behind the numbers are not in the repository.

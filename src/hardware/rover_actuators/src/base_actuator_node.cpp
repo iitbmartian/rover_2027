@@ -21,9 +21,10 @@ public:
   {
     const uint8_t node_id = node_id_param(*this, "node_id", 8);
     command_.frame = frame_param(*this, "command", node_id, 18, 4);
-    command_.first = motor_param(*this, "command.velocity", command_.frame, 0, 1, 1);
-    command_.second = motor_param(*this, "command.velocity_2", command_.frame, 2, 3, 1);
+    command_.first = motor_param(*this, "command.velocity", command_.frame, 0, 1, false);
+    command_.second = motor_param(*this, "command.velocity_2", command_.frame, 2, 3, false);
     command_.pwm_max = pwm_max_param(*this, "command", {command_.first, command_.second});
+    swap_motors_param(*this, command_);
 
     commands_ = create_subscription<BaseCommand>(
       declare_parameter<std::string>("command_topic", "base_commands"),

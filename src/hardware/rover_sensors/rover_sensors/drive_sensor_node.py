@@ -61,6 +61,8 @@ POSITIVE = (
     "sensor_depth",
     "applied_effort_timeout",
 )
+# the readings of a wheel that wheels.<wheel>.<reading>.invert of directions.yaml turns round
+READINGS = ("steer_magnet", "steer_counter", "steer_gyro", "drive_counter")
 TOPICS = {
     "sensor_check_topic": "sensor_check_{w}",
     "limit_switch_topic": "ls_{w}",
@@ -109,6 +111,8 @@ class DriveSensorNode(FeedbackNode):
         self.mag_off = {w: float(p(f"wheels.{w}.mag_offset", 0.0)) for w in WHEELS}
         self.quad_off = {w: float(p(f"wheels.{w}.quad_offset", 0.0)) for w in WHEELS}
         self._check_values()
+        # -1 or 1 for every reading, each on its own
+        self.turn = self._turns(p)
 
         self.est = {w: SteerEstimator(**ekf) for w in WHEELS}
         self.vel_est = {w: TickVelocity(bits, window, self.source_timeout) for w in WHEELS}
@@ -155,6 +159,21 @@ class DriveSensorNode(FeedbackNode):
             fixed=tuple(DEFAULTS) + ("backend", "feedback_on_complete"),
         )
 
+    def _turns(self, p):
+        """wheel -> reading -> 1 or -1, from wheels.<wheel>.<reading>.invert."""
+        turns, names = {}, []
+        for wheel in WHEELS:
+            turns[wheel] = {}
+            for reading in READINGS:
+                name = f"wheels.{wheel}.{reading}.invert"
+                invert = p(name, False)
+                if not isinstance(invert, bool):
+                    raise ValueError(f"parameter {name} must be true or false")
+                turns[wheel][reading] = -1.0 if invert else 1.0
+                names.append(name)
+        guard_parameters(self, [], fixed=tuple(names))
+        return turns
+
     def _value(self, name):
         return self.get_parameter(name).value
 
@@ -164,9 +183,15 @@ class DriveSensorNode(FeedbackNode):
                 if not math.isfinite(value):
                     raise ValueError(f"parameter wheels.{wheel}.{kind}_offset must be finite")
         for joint, m in self.maps.items():
-            for name in ("sign", "scale", "offset"):
-                if not math.isfinite(getattr(m, name)):
-                    raise ValueError(f"parameter joints.{joint}.{name} must be finite")
+            if self.has_parameter(f"joints.{joint}.sign"):
+                raise ValueError(
+                    f"parameter joints.{joint}.sign is gone, set wheels.<wheel>.<reading>.invert "
+                    "in directions.yaml"
+                )
+            if not (math.isfinite(m.scale) and m.scale > 0.0):
+                raise ValueError(f"parameter joints.{joint}.scale must be finite and above zero")
+            if not math.isfinite(m.offset):
+                raise ValueError(f"parameter joints.{joint}.offset must be finite")
 
     # -- wiring ------------------------------------------------------------------
     def _connect_elec(self, topics):
@@ -220,15 +245,15 @@ class DriveSensorNode(FeedbackNode):
         if quad is not None:
             self.raw_quad[wheel] = float(quad)
         t = stamp * 1e-9
-        self._filter(
-            wheel,
-            t,
-            (
-                None if mag is None else counts_to_rad(mag, self.mag_cpr, self.mag_off[wheel]),
-                None if quad is None else counts_to_rad(quad, self.quad_cpr, self.quad_off[wheel]),
-                self._steer_rate(wheel, imu),
-            ),
+        turn, rate = self.turn[wheel], self._steer_rate(wheel, imu)
+        angles = (
+            (mag, self.mag_cpr, self.mag_off[wheel], turn["steer_magnet"]),
+            (quad, self.quad_cpr, self.quad_off[wheel], turn["steer_counter"]),
         )
+        z = [
+            None if raw is None else s * counts_to_rad(raw, cpr, off) for raw, cpr, off, s in angles
+        ]
+        self._filter(wheel, t, (*z, None if rate is None else turn["steer_gyro"] * rate))
         parts = [p for p, has in (("motor", msg.has_motor), ("sensor", msg.has_sensor)) if has]
         for part in parts:
             self.part_ns[wheel][part] = stamp
@@ -371,6 +396,7 @@ class DriveSensorNode(FeedbackNode):
             self.var[steer.joint] = steer.scale**2 * float(est.P[0, 0])
         counter = self.vel_est[wheel]
         per_count = 2.0 * math.pi / self.ticks_per_rev
+        per_count *= self.turn[wheel]["drive_counter"]
         rate = counter.rate(t)
         speed = None if rate is None else drive.rate(rate * per_count)
         if speed is None or not abs(speed) <= self.max_speed:

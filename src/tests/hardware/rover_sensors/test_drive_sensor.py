@@ -331,14 +331,16 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
         assert node.count_subscribers("mobility/applied_effort") == 0
 
 
-def test_every_key_of_the_settings_file_is_declared(ros):
+@pytest.mark.parametrize("file", ["real_drive.yaml", "directions.yaml"])
+def test_every_key_of_the_settings_files_is_declared(ros, file):
     node = adapter()
     try:
-        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "drive_sensor")
-        # joints.<joint>.sign and offset are read as a group by the shared feedback node
+        params = yaml_parameters(SHARE / "config" / file, "drive_sensor")
+        # joints.<joint>.offset is read as a group by the shared feedback node
         mapped = {k for k in params if k.startswith("joints.")}
-        assert mapped and all(k.split(".")[-1] in ("sign", "offset") for k in mapped)
-        assert unknown_parameters(node, {k: v for k, v in params.items() if k not in mapped}) == []
+        assert all(k.split(".")[-1] == "offset" for k in mapped)
+        rest = {k: v for k, v in params.items() if k not in mapped}
+        assert rest and unknown_parameters(node, rest) == []
     finally:
         node.destroy_node()
 

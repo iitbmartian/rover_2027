@@ -5,7 +5,7 @@ they arrive, frames to send are checked and queued, and a command that stops get
 It does not decode data bytes: that is for whoever reads or writes the topics.
 What those readers and writers share is here too, apart from the driver: the exported library
 `rover_can_codec` and the headers in `include/rover_can/codec` (namespace `rover_can::codec`): byte layout codec,
-field and board parameters, heartbeat sum, stream check, wheel names and the decoders' diagnostics counts.
+field and board parameters, heartbeat sum, stream check, wheel names and the board nodes' diagnostics counts.
 Beside it, `can_manager` reports the health and traffic of the boards, see [CAN manager](#can-manager).
 **Nothing here has been run on the hardware.**
 
@@ -60,8 +60,8 @@ ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
 | `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
 | `respawn` | `true` | restart a process that died |
 
-The decoders of `rover_actuators` run in the same process through its `can_hardware.launch.py`, which is the
-launch file to use on the rover. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
+The board nodes of `rover_sensors` and `rover_actuators` run in the same process through `rover_bringup`'s
+`can_hardware.launch.py`, which is the launch file to use on the rover. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
 
 **Do not run it next to the electronics `can_controller` and `mobility_can` nodes**: it would send zero PWM between their commands.
 

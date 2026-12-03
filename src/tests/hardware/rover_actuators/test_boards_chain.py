@@ -31,7 +31,7 @@ LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
 
-LAUNCH = ["ros2", "launch", "rover_actuators", "can_hardware.launch.py", "channel:=vcan0"]
+LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 
 
 @pytest.fixture

@@ -4,12 +4,11 @@
 # and lengths must agree with rover_can/config/can_bus.yaml, or the driver refuses the frame (a test
 # compares them). The safe frames sent on silence and exit are set there too.
 #
-# Wrist, base and gripper commands are -1 to 1: PWM = |command| * pwm_max, and the direction byte is
-# positive_direction for a positive command, the other value for a negative one, 0 with no PWM.
-# The directions have NOT BEEN VERIFIED on the rover.
+# Wrist, base and gripper commands are -1 to 1: PWM = |command| * pwm_max, and the direction byte says
+# the sign, 0 with no PWM. Which way each motor and the servo turn is set in directions.yaml.
 #
-# Heartbeat: the board is sent two random numbers every heartbeat.period and replies with their sum,
-# cut to the width of heartbeat_reply.sum (uint8 or uint16, as the board adds them).
+# Heartbeat: the board is sent two random numbers every heartbeat.period and replies with their sum.
+# The reply is judged by can_manager of rover_can only.
 wrist_actuator:
   ros__parameters:
     node_id: 9
@@ -21,11 +20,9 @@ wrist_actuator:
       vel_l:
         direction: {offset: 0, type: uint8, scale: 1.0}
         pwm: {offset: 1, type: uint8, scale: 1.0}
-        positive_direction: 1     # direction byte of a positive command
       vel_r:
         direction: {offset: 2, type: uint8, scale: 1.0}
         pwm: {offset: 3, type: uint8, scale: 1.0}
-        positive_direction: 1     # direction byte of a positive command
     heartbeat:
       type: 0
       length: 2
@@ -50,11 +47,9 @@ base_actuator:
       velocity:
         direction: {offset: 0, type: uint8, scale: 1.0}
         pwm: {offset: 1, type: uint8, scale: 1.0}
-        positive_direction: 1     # direction byte of a positive command
       velocity_2:
         direction: {offset: 2, type: uint8, scale: 1.0}
         pwm: {offset: 3, type: uint8, scale: 1.0}
-        positive_direction: 1     # direction byte of a positive command
     heartbeat:
       type: 0
       length: 2
@@ -77,13 +72,12 @@ gripper_actuator:
       motor:                      # the N20 motor
         direction: {offset: 2, type: uint8, scale: 1.0}
         pwm: {offset: 0, type: uint8, scale: 1.0}
-        positive_direction: 0     # the firmware calls 0 forward
       servo:
         offset: 1
         type: uint8
         scale: 1.0
         min_value: 0              # byte of a command of -1 (a 1000 us pulse)
-        max_value: 255            # byte of a command of 1 (2000 us); swap the two to reverse the servo
+        max_value: 255            # byte of a command of 1 (2000 us), not below min_value
     hold:                         # when gripper_commands stop: motor stopped, servo kept where it was
       after: 0.15                 # s without a command, below can_bus command_timeout
       period: 0.1                 # s between those stops, 0: send none (the driver's safe frame then
@@ -121,7 +115,6 @@ odrive_actuator:
     devices: [shoulder, elbow]    # the boards, in the topic patterns
     gear_ratios: [100.0, 50.0]    # motor turns per joint turn
     zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
-    directions: [1.0, 1.0]        # 1 or -1, NOT VERIFIED
     heartbeat_timeout: 0.5        # s, an older odrive_status does not make an axis ready (sent for every
                                   # heartbeat, every 0.1 s)
     mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off

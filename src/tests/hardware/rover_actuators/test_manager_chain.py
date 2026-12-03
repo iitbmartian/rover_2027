@@ -35,7 +35,7 @@ from can_boards import SAFE_AT_START, require_bus  # isort: skip
 pytestmark = pytest.mark.ros
 
 REPO = Path(__file__).resolve().parents[4]
-LAUNCH = ["ros2", "launch", "rover_actuators", "can_hardware.launch.py", "channel:=vcan0"]
+LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 ODRIVES = (6, 7)
 BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base", "gripper")
 NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))

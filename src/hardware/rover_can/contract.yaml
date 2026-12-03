@@ -10,7 +10,7 @@ subscribes:
   - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/base/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager, note: "can_manager: what the driver (<driver_node>: ...) and the decoders (hardware_id a board) report"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager, note: "can_manager: what the driver (<driver_node>: ...) and the board nodes (hardware_id a board) report"}
 publishes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame}

@@ -1,4 +1,4 @@
-# Raw commands of the four wheel boards, published on drive_command by the real drive adapter and sent on
+# Raw commands of the four wheel boards, published on drive_command by the real drive adapter (drive_actuator) and sent on
 # the CAN bus by rover_actuators. Each array has four entries in the order FR, FL, BR, BL.
 
 std_msgs/Header header

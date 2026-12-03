@@ -250,7 +250,7 @@ def graph(probe):
 def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     require_bus()
     topics = renamed(tmp_path)
-    launch = ["ros2", "launch", "rover_actuators", "can_hardware.launch.py", "channel:=vcan0"]
+    launch = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
     launch.append(f"topics:={topics}")
     lib = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     limits = Path(get_package_share_directory("rover_description")) / "config" / "rover_limits.yaml"

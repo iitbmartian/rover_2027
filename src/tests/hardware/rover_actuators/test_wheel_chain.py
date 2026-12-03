@@ -32,7 +32,7 @@ from can_boards import Boards, can_id, require_bus  # noqa: E402
 
 pytestmark = pytest.mark.ros
 
-LAUNCH = ["ros2", "launch", "rover_actuators", "can_hardware.launch.py", "channel:=vcan0"]
+LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 
 
 class WheelBoards(Boards):
@@ -225,7 +225,12 @@ def test_a_killed_container_comes_back_with_every_decoder(ros, boards):
 
         wait_for(commanded, 15.0, "drive_command on the bus again")
         plugins = ("WheelSensorNode", "WheelActuatorNode", "WristSensorNode", "WristActuatorNode")
-        plugins += ("BaseSensorNode", "BaseActuatorNode", "GripperSensorNode", "GripperActuatorNode")
+        plugins += (
+            "BaseSensorNode",
+            "BaseActuatorNode",
+            "GripperSensorNode",
+            "GripperActuatorNode",
+        )
         plugins += ("OdriveSensorNode", "OdriveActuatorNode", "CanBusNode")
         for plugin in plugins:
             lines = launch.output().splitlines()

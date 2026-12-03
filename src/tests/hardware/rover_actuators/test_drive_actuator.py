@@ -84,8 +84,8 @@ def test_an_e_stop_sent_before_the_start_is_heard(ros):
             assert node.commands(u)[1] == [0] * 4
 
 
-def test_a_motor_wired_the_other_way_round_is_turned_by_cmd_sign(ros):
-    node = adapter(**{"joints.fl_drive.cmd_sign": -1.0})
+def test_a_motor_wired_the_other_way_round_is_turned_by_invert(ros):
+    node = adapter(**{"joints.fl_drive.invert": True})
     try:
         u = dict.fromkeys(JOINTS, 0.5)
         drive_dir, drive_pwm, _, _ = node.commands(u)
@@ -123,7 +123,7 @@ def test_every_send_says_the_applied_effort(ros, brake, expected):
         ("deadband", 1.0),
         ("deadband", math.nan),
         ("command_order", ["fl", "fl", "br", "bl"]),
-        ("joints.fl_drive.cmd_sign", math.nan),
+        ("joints.fl_drive.invert", 1.0),
         ("joints.fl_drive.sign", 1.0),  # a setting of the reading half
         ("backend", "can"),
     ],
@@ -158,14 +158,12 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
         assert contract_problems(watcher, own, ["drive_actuator"], timeout=10) == []
 
 
-def test_every_key_of_the_settings_file_is_declared(ros):
+@pytest.mark.parametrize("file", ["real_drive.yaml", "directions.yaml"])
+def test_every_key_of_the_settings_files_is_declared(ros, file):
     node = adapter()
     try:
-        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "drive_actuator")
-        # joints.<joint>.cmd_sign is read as a group
-        mapped = {k for k in params if k.startswith("joints.")}
-        assert mapped and all(k.split(".")[-1] == "cmd_sign" for k in mapped)
-        assert unknown_parameters(node, {k: v for k, v in params.items() if k not in mapped}) == []
+        params = yaml_parameters(SHARE / "config" / file, "drive_actuator")
+        assert params and unknown_parameters(node, params) == []
     finally:
         node.destroy_node()
 

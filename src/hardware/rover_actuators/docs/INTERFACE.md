@@ -10,7 +10,7 @@ rover_sensors -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> 
 drive_actuator -- mobility/applied_effort --> drive_sensor
 ```
 
-Start both with `ros2 launch rover_actuators can_hardware.launch.py`, check that the channel is `can0`
+Start both with `ros2 launch rover_bringup can_hardware.launch.py`, check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
 either, it also publishes `drive_command`.
@@ -61,12 +61,11 @@ A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence
 gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo
 where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
 moves the servo to its middle. Each board is sent its heartbeat by the node that commands it. The wrist and link
-base actuators show `heartbeat: sending, paused` or `off` in `diagnostics`, and `can_manager` reports a board that
-does not answer; the gripper node shows `ok, silent, wrong, paused` or `off`.
+base and gripper actuators show `heartbeat: sending`, `paused` or `off` in `diagnostics`, and `can_manager` reports a
+board that does not answer.
 
 The gripper and the ODrives are split: `gripper_sensor` and `odrive_sensor` (`rover_sensors`) read the boards,
-`gripper_actuator` and `odrive_actuator` send to them. `gripper_actuator` shows `heartbeat: sending, paused` or
-`off` (`can_manager` judges the replies) and `gripper_sensor` whether the gripper is `streaming`. `odrive_status`
+`gripper_actuator` and `odrive_actuator` send to them. `gripper_sensor` shows whether the gripper is `streaming`. `odrive_status`
 (`rover_msgs/OdriveStatus`) carries each ODrive's heartbeat and whether the axis is ready; without a ready status
 younger than `heartbeat_timeout` the arm's commands are refused.
 
@@ -84,7 +83,7 @@ Found by reading the firmware, none of it tried on hardware.
 | link base, gripper | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
-| all | check the direction pins and signs on a test stand | every sign and polarity is a setting, none verified |
+| all | check the direction pins and signs on a test stand | every direction and swap is a setting in the two `config/directions.yaml`, none verified |
 
 ## Bench test without the rover
 

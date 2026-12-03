@@ -1,9 +1,9 @@
 # rover_actuators
 
-The CAN boards we command: frame bytes to values and back. `rover_can` owns the bus, this package reads
-`can/<board>/rx` and writes `can/<board>/tx`. The wheel boards are split: this package only sends to
-them, `rover_sensors` reads them (`wheel_sensor`). One component per kind of board, standalone executables of the same
-code. **Nothing here has been run on the hardware.**
+Everything the rover orders: command topics turned into the frames of the CAN boards, and the drive adapters.
+This package writes `can/<board>/tx` and reads nothing from a bus: what the boards say is read by
+`rover_sensors`, whether they live by `can_manager` of `rover_can`, which owns the bus. One component per kind
+of board, standalone executables of the same code. **Nothing here has been run on the hardware.**
 
 | Node | Boards | In | Out |
 |---|---|---|---|
@@ -19,33 +19,19 @@ reading side the arm refuses them, and the gripper is sent start messages and no
 
 Types and QoS are in `contract.yaml`.
 
-The byte codec and the helpers shared with the reading side are `rover_can`'s `rover_can_codec` library.
+The byte codec and the helpers shared with `rover_sensors` are `rover_can`'s `rover_can_codec` library.
 
 ## Run
 
 ```bash
 ./rover build rover_actuators
-ros2 launch rover_actuators can_hardware.launch.py                    # driver and every node above
-ros2 launch rover_actuators can_hardware.launch.py channel:=vcan0 composed:=false
+ros2 launch rover_bringup can_hardware.launch.py        # the driver, every board node and can_manager
 ```
 
-The CAN interface has to be up first, see `rover_can`. Do not start `rover_can`'s own launch file as well,
-and do not run it next to the electronics `can_controller` and `mobility_can` nodes.
-
-| Argument | Default | Meaning |
-|---|---|---|
-| `channel` | from the driver's file | CAN interface |
-| `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
-| `respawn` | `true` | restart a process that died, a new container gets every component again |
-| `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
-| `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
-| `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
-| `can_params` | `rover_can/config/can_bus.yaml` | driver |
-| `wheel_params` | `config/wheels.yaml` | wheel boards, what is sent |
-| `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
-| `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
-| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (wrist, link base, gripper, ODrives) |
-| `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
+The launch file of the whole CAN system and its arguments are in
+[`rover_bringup`](../../bringup/rover_bringup/README.md). The CAN interface has to be up first, see `rover_can`.
+Do not start `rover_can`'s own launch file as well, and do not run it next to the electronics `can_controller`
+and `mobility_can` nodes. Settings of what is sent are in `config/wheels.yaml` and `config/arm.yaml`.
 
 A restarted driver sends zero to the motors and waits for a new command.
 
@@ -63,24 +49,45 @@ A restarted driver sends zero to the motors and waits for a new command.
 - Commands to a board that `can/health` calls unhealthy, lost or stopped are still sent, and counted in
   `refused`. Without a report younger than `health_timeout` (no manager, `manager:=false`) nothing is counted.
 - `diagnostics` has one status `wheel_actuator: <w>` per board: WARN while commands are refused.
-- Every board node (`wheel_actuator`, `wrist_actuator`, `base_actuator`, `gripper_actuator`, `odrive_actuator`) reports in `diagnostics`, one status `<node>: <board>` per board
-  (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
-  reads that were used), `ignored` (those dropped as short or unreadable), `refused` (commands not sent because
-  a value was not finite or out of range; for the odrive and wheel_actuator the node's count, shown on each board). Frames
-  of a type it does not read are not counted.
+- Every actuator node (`wheel_actuator`, `wrist_actuator`, `base_actuator`, `gripper_actuator`, `odrive_actuator`) reports in `diagnostics`, one status
+  `<node>: <board>` per board (rate `diagnostics_rate`, topic `diagnostics_topic`) with `board`, `refused`
+  (commands not sent because a value was not finite or out of range; for the ODrives and `wheel_actuator` the
+  node's count, shown on each board) and what else the node counts.
 
 ## Wrist, link base and gripper
 
-- A command of -1 to 1 becomes direction and PWM: `|command| * command.pwm_max`, and `positive_direction` as the
-  direction byte of a positive command. A command outside -1..1 or not finite sends nothing and counts as `refused`.
-- The wrist and the link base are each two nodes: `<board>_actuator` here sends the commands and the heartbeat,
-  `<board>_sensor` of `rover_sensors` publishes the readings. Their replies to the heartbeat are judged by
-  `can_manager` of `rover_can` alone. `diagnostics`: `<board>_actuator: <board>` with `refused` and `heartbeat`.
-- Each board gets two random numbers every `heartbeat.period` and replies with their sum. For the gripper the
-  reply is cut to the width of `heartbeat_reply.sum`, and its `diagnostics` show ERROR when silent or wrong.
-- The gripper is sent its start message every `start.period` until it streams. When `gripper_commands` stop, its
+- A command of -1 to 1 becomes direction and PWM: `|command| * command.pwm_max`, and the direction byte says the
+  sign (see Directions and swaps). A command outside -1..1 or not finite sends nothing and counts as `refused`.
+- The wrist, the link base and the gripper are each two nodes: `<board>_actuator` here sends the commands and the
+  heartbeat, `<board>_sensor` of `rover_sensors` publishes the readings. `diagnostics`: `<board>_actuator: <board>`
+  with `refused` and `heartbeat` (`sending`, `paused` or `off`).
+- Each board gets two random numbers every `heartbeat.period` and replies with their sum. Only `can_manager` of
+  `rover_can` judges the replies.
+- The gripper is sent its start message every `start.period` until it streams (judged from `gripper_readings`;
+  until then its heartbeat is paused, so a dead `gripper_sensor` also leaves `can_manager` reporting the gripper). When `gripper_commands` stop, its
   motor is stopped and the servo held (`hold`).
 - Frames are listed in [`docs/INTERFACE.md`](docs/INTERFACE.md), with what the firmware still has to change.
+
+## Directions and swaps
+
+Every two way choice about what is sent is a `true` or `false` in `config/directions.yaml`; what is read has its
+own file, `rover_sensors/config/directions.yaml`, and the two sides are set independently. Change the file and
+restart. The files as they are give the same bytes as before they existed.
+
+| Node | Setting | `true` |
+|---|---|---|
+| `drive_actuator` | `joints.<joint>.invert` | that motor turns the other way |
+| `wrist_actuator` | `vel_l.invert`, `vel_r.invert` | that command's motor turns the other way |
+| `base_actuator` | `velocity.invert`, `velocity_2.invert` | the same |
+| `wrist_actuator`, `base_actuator` | `swap_motors` | each command goes to the other motor's bytes; its `invert` goes with it |
+| `gripper_actuator` | `motor.invert` (is `true`: the firmware calls byte 0 forward) | a positive command sends direction byte 0 |
+| `gripper_actuator` | `servo.invert` | -1 sends `command.servo.max_value`, 1 `min_value` |
+| `odrive_actuator` | `shoulder.invert`, `elbow.invert` | that axis turns the other way |
+
+The old settings (`joints.<joint>.cmd_sign`, `command.<motor>.positive_direction`, `directions` of the ODrives,
+a servo `min_value` above `max_value`) stop the node with a message. Which wheel is which board stays
+`command_order` and `node_id`. **After any change: wheels off the ground, e-stop in reach.** A steering motor set
+the opposite way to its sensors runs the wheel to its limit instead of the target.
 
 ## Changing a frame layout
 
@@ -128,9 +135,9 @@ fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
 | `unity_adapter.py` | Unity: joint states in, feedback out, efforts to Unity in effort mode (`config/unity.yaml`) |
 | `mock_adapter` | motors without a simulator: a motor model driving an inertia (`config/mock.yaml`) |
 
-`backend: dryrun` on `drive_actuator` only logs the commands. A motor wired the other way round: `joints.<joint>.cmd_sign`
-(default 1; it no longer follows the encoder's `sign`, which is a setting of `drive_sensor`). The feedback side
-(timing, steering filter, zero) is in the `rover_sensors` README.
+`backend: dryrun` on `drive_actuator` only logs the commands. A motor wired the other way round:
+`joints.<joint>.invert` in `config/directions.yaml`; the readings are set separately, in `rover_sensors`. The
+feedback side (timing, steering filter, zero) is in the `rover_sensors` README.
 
 ### Run
 
@@ -143,5 +150,5 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"              
 ### Interfaces
 
 The CAN side names of the real adapter and the fake wheels are in `rover_can/config/can_topics.yaml`.
-Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` (the reading half: the same file name in `rover_sensors`) (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` and `config/directions.yaml` (the reading half: the same file names in `rover_sensors`) (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
 checks before every rover test and the open hardware questions are in [`docs/INTERFACE.md`](docs/INTERFACE.md).

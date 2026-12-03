@@ -33,18 +33,7 @@ drive_actuator:
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
     start_effort: 0.01          # an effort from this size turns the duty on
     stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
-
-    # cmd_sign: -1.0 if positive duty moves the joint against the positive direction of its
-    # encoder (drive_sensor's joints.<joint>.sign). [OPEN Q4, Q5] check each on a test stand.
-    joints:
-      fl_steer: {cmd_sign: 1.0}
-      fr_steer: {cmd_sign: 1.0}
-      bl_steer: {cmd_sign: 1.0}
-      br_steer: {cmd_sign: 1.0}
-      fl_drive: {cmd_sign: 1.0}
-      fr_drive: {cmd_sign: 1.0}
-      bl_drive: {cmd_sign: 1.0}
-      br_drive: {cmd_sign: 1.0}
+    # which way each motor turns: directions.yaml (joints.<joint>.invert)
 
 # Bench stand in for the wheel boards and the CAN side (fake_wheels:=true)
 elec_fake_wheels:

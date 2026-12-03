@@ -54,7 +54,7 @@ can_manager:
     # heartbeat: the rx message that shows the board lives, left out: it has none.
     # heartbeat_request: the tx message it answers with the sum of its bytes (cut to the reply's
     # length, 1 or 2 bytes). Left out: every heartbeat of the right length counts. The requests are
-    # sent by the decoders of rover_actuators, the gripper's only while it streams.
+    # sent by the actuator nodes of rover_actuators, the gripper's only while it streams.
     classes: [wheel, wrist, odrive, base, gripper]
     class:
       wheel:

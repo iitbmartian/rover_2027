@@ -191,7 +191,7 @@ def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
     "parameter",
     [
         "active_axes:=[3]",
-        "directions:=[1.0, 0.5]",
+        "shoulder.invert:=1.0",
         "gear_ratios:=[0.0, 50.0]",
         "input_pos.length:=4",
     ],
