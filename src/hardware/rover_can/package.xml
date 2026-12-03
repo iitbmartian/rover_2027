@@ -13,6 +13,10 @@
   <depend>rclcpp_components</depend>
   <depend>rclcpp_lifecycle</depend>
   <depend>rover_msgs</depend>
+  <depend>std_srvs</depend>
+  <!-- scripts/can_control -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <!-- scripts/setup_can.sh -->

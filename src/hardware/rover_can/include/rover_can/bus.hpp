@@ -29,6 +29,9 @@ public:
   virtual uint64_t dropped() const = 0;       // frames the kernel dropped, socket buffer full
   virtual uint64_t error_frames() const = 0;  // CAN error frames seen
   virtual bool bus_off() const = 0;
+  // Of the controller, from the error frames: 0 active, 1 warning, 2 passive.
+  virtual int error_level() const {return 0;}
+  virtual uint64_t other_frames() const {return 0;}  // extended and remote frames, not handed on
 };
 
 struct SocketOptions

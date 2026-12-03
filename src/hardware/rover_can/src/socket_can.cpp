@@ -106,6 +106,8 @@ public:
   uint64_t dropped() const override {return dropped_;}
   uint64_t error_frames() const override {return errors_;}
   bool bus_off() const override {return bus_off_;}
+  int error_level() const override {return level_;}
+  uint64_t other_frames() const override {return other_;}
 
 private:
   void take(int index, std::vector<Frame> & out)
@@ -140,11 +142,16 @@ private:
       }
       if (raw.can_id & CAN_ERR_RESTARTED) {
         bus_off_ = false;
+        level_ = 0;
+      }
+      if (raw.can_id & CAN_ERR_CRTL) {
+        take_level(raw.data[1]);
       }
       return;
     }
     bus_off_ = false;  // a frame got through
     if (raw.can_id & (CAN_EFF_FLAG | CAN_RTR_FLAG)) {
+      ++other_;
       return;
     }
     Frame frame;
@@ -153,6 +160,17 @@ private:
     std::memcpy(frame.data.data(), raw.data, frame.length);
     frame.stamp_ns = stamp_ns;
     out.push_back(frame);
+  }
+
+  void take_level(uint8_t state)
+  {
+    if (state & (CAN_ERR_CRTL_RX_PASSIVE | CAN_ERR_CRTL_TX_PASSIVE)) {
+      level_ = 2;
+    } else if (state & (CAN_ERR_CRTL_RX_WARNING | CAN_ERR_CRTL_TX_WARNING)) {
+      level_ = 1;
+    } else if (state & CAN_ERR_CRTL_ACTIVE) {
+      level_ = 0;
+    }
   }
 
   struct Control
@@ -168,6 +186,8 @@ private:
   std::atomic<uint64_t> dropped_{0};
   std::atomic<uint64_t> errors_{0};
   std::atomic<bool> bus_off_{false};
+  std::atomic<int> level_{0};
+  std::atomic<uint64_t> other_{0};
 };
 
 }  // namespace

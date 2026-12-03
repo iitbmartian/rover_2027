@@ -16,6 +16,7 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
 find_package(rover_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(Threads REQUIRED)
 
 # Everything that needs no ROS.
@@ -45,9 +46,29 @@ rclcpp_components_register_node(can_bus_component
   PLUGIN "rover_can::CanBusNode"
   EXECUTABLE can_bus)
 
+# The manager beside the driver: its logic needs no ROS, its node runs in a process of its own.
+add_library(rover_can_manager_core STATIC
+  src/control.cpp
+  src/csv_log.cpp
+  src/health.cpp)
+target_include_directories(rover_can_manager_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(rover_can_manager_core PUBLIC rover_can_core)
+
+add_executable(can_manager src/can_manager_node.cpp)
+target_link_libraries(can_manager PRIVATE
+  rover_can_manager_core
+  ${diagnostic_msgs_TARGETS}
+  ${lifecycle_msgs_TARGETS}
+  ${rover_msgs_TARGETS}
+  ${std_srvs_TARGETS}
+  rclcpp::rclcpp)
+install(TARGETS can_manager DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/can_control DESTINATION lib/${PROJECT_NAME})
+
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
-install(TARGETS rover_can_core EXPORT export_${PROJECT_NAME}
+install(TARGETS rover_can_core rover_can_manager_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
