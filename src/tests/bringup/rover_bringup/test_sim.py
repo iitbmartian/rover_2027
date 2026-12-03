@@ -32,16 +32,6 @@ def start_sim(world):
     return NodeProcess(command, env=env)
 
 
-def stop_sim(sim):
-    try:
-        sim.stop(signal.SIGINT, timeout=30)
-    finally:
-        try:
-            os.killpg(sim.proc.pid, signal.SIGKILL)  # a Gazebo server can outlive its launch
-        except ProcessLookupError:
-            pass
-
-
 @pytest.fixture
 def probe(ros):
     node = Probe("sim_probe", parameter_overrides=[Parameter("use_sim_time", value=True)])
@@ -94,7 +84,7 @@ def test_the_rover_spawns_and_drives_forward(probe):
         joints = probe.messages("joint_states")[-1]
         velocity = dict(zip(joints.name, joints.velocity, strict=True))
     finally:
-        stop_sim(sim)
+        sim.stop(signal.SIGINT, timeout=30)
     assert moved > 1.5, f"moved {moved:.2f} m"
     for station in load_geometry(default_path()).stations:
         joint = station.drive_joint
@@ -119,7 +109,7 @@ def test_the_stability_suite_is_no_worse_than_the_old_implementation(probe, worl
             timeout=780,
         )
     finally:
-        stop_sim(sim)
+        sim.stop(signal.SIGINT, timeout=30)
     summary = re.findall(r"^(\d+) failed check", result.stdout, re.M)
     assert summary, result.stdout[-3000:] + result.stderr[-2000:]
     assert int(summary[-1]) <= PASS_MARK[(world, suite)], result.stdout[-4000:]

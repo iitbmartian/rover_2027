@@ -24,26 +24,38 @@ class NodeProcess:
         return self
 
     def __exit__(self, *exc):
-        """Never leave the process running, whatever the test did."""
-        if self.alive():
-            os.killpg(self.proc.pid, signal.SIGKILL)
-            self.proc.wait()
+        """Never leave anything running, whatever the test did."""
+        self.kill_group()
+
+    def kill_group(self, timeout=5.0):
+        """Kill all the process started, also what outlives it, such as a Gazebo server."""
+        end = time.monotonic() + timeout
+        try:
+            while time.monotonic() < end:
+                os.killpg(self.proc.pid, signal.SIGKILL)
+                self.proc.poll()  # reap it, a zombie keeps the group alive
+                time.sleep(0.02)
+        except ProcessLookupError:
+            return  # the group is empty
 
     def alive(self):
         return self.proc.poll() is None
 
     def stop(self, sig=signal.SIGINT, timeout=15.0):
-        """Send sig, wait for the exit, and return the exit code. Kills the process if it hangs."""
+        """Send sig, wait for the exit, and return the exit code. Kills the process if it hangs.
+
+        Afterwards nothing of its process group is left.
+        """
         if self.alive():
             os.killpg(self.proc.pid, sig)
         try:
             return self.proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            os.killpg(self.proc.pid, signal.SIGKILL)
-            self.proc.wait()
             raise AssertionError(
                 f"process ignored {sig.name} for {timeout} s\n{self.output()}"
             ) from None
+        finally:
+            self.kill_group()
 
     def output(self):
         self._log.seek(0)
