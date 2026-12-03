@@ -57,11 +57,17 @@ commands and send the heartbeat, `wrist_sensor` and `base_sensor` (`rover_sensor
 `ls_base`. Received layouts are in `rover_sensors/config/arm.yaml`, sent ones in `config/arm.yaml` here.
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
-gripper's board has no command timeout of its own, so the `gripper` node stops the motor and keeps the servo
+gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo
 where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
 moves the servo to its middle. Each board is sent its heartbeat by the node that commands it. The wrist and link
 base actuators show `heartbeat: sending, paused` or `off` in `diagnostics`, and `can_manager` reports a board that
 does not answer; the gripper node shows `ok, silent, wrong, paused` or `off`.
+
+The gripper and the ODrives are split: `gripper_sensor` and `odrive_sensor` (`rover_sensors`) read the boards,
+`gripper_actuator` and `odrive_actuator` send to them. `gripper_actuator` shows `heartbeat: sending, paused` or
+`off` (`can_manager` judges the replies) and `gripper_sensor` whether the gripper is `streaming`. `odrive_status`
+(`rover_msgs/OdriveStatus`) carries each ODrive's heartbeat and whether the axis is ready; without a ready status
+younger than `heartbeat_timeout` the arm's commands are refused.
 
 ## What the board firmware still has to change
 

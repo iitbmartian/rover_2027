@@ -17,6 +17,7 @@ from rover_msgs.msg import (
     BaseReadings,
     CanHealth,
     GripperReadings,
+    OdriveStatus,
     WheelEncoders,
     WristReadings,
 )
@@ -38,7 +39,7 @@ NODES = [name for name in TOPICS if name != "/**"]
 FIXED = ("get_state_service", "change_state_service")
 WHEELS = ("fl", "fr", "bl", "br")
 
-# node -> (package, executable, settings file, the shared patterns it reads: True both, or one)
+# node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
     "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
     "wheel_sensor": (
@@ -77,8 +78,30 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "gripper": ("rover_actuators", "gripper_node", ACTUATION / "config" / "arm.yaml", True),
-    "odrive": ("rover_actuators", "odrive_node", ACTUATION / "config" / "arm.yaml", True),
+    "gripper_sensor": (
+        "rover_sensors",
+        "gripper_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "gripper_actuator": (
+        "rover_actuators",
+        "gripper_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
+    "odrive_sensor": (
+        "rover_sensors",
+        "odrive_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "odrive_actuator": (
+        "rover_actuators",
+        "odrive_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
     "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
 }
 PYTHON = {"can_adapter": CanAdapterNode, "elec_fake_wheels": FakeWheelsNode}
@@ -126,6 +149,8 @@ def test_the_two_ends_of_a_name_agree():
         assert pick(other, "sensor_check_topic") == pick("wheel_sensor", "sensor_check_topic")
     assert pick("can_adapter", "limit_switch_topic") == pick("wheel_sensor", "limit_switch_topic")
     assert pick("wheel_actuator", "health_topic") == pick("can_manager", "health_topic")
+    assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")
+    assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
     assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
     diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
     assert len(set(diagnostics.values())) == 1, diagnostics
@@ -230,6 +255,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     probe.listen("moved/wrist_readings", WristReadings, 100)
     probe.listen("moved/base_readings", BaseReadings, 100)
     probe.listen("moved/gripper_readings", GripperReadings, 100)
+    probe.listen("moved/odrive_status", OdriveStatus, 100)
     probe.listen("moved/can/health", CanHealth, 10)
     control = probe.create_client(CanControl, "moved/can/control")
     boards = FirmwareBoards()

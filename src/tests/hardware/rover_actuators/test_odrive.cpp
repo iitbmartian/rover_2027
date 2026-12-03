@@ -1,4 +1,4 @@
-// The ODrive start sequence, readiness and the frames of a joint command.
+// The ODrive start sequence, readiness from odrive_status and the frames of a joint command.
 #include <gtest/gtest.h>
 
 #include <cmath>
@@ -25,9 +25,6 @@ constexpr double kPi = 3.14159265358979323846;
 OdriveConfig config()
 {
   OdriveConfig c;
-  c.heartbeat_error = {0, Type::kUint32};
-  c.heartbeat_state = {4, Type::kUint8};
-  c.heartbeat_result = {5, Type::kUint8};
   c.requested_state = {0, Type::kUint32};
   c.control_mode = {0, Type::kUint32};
   c.input_mode = {4, Type::kUint32};
@@ -37,15 +34,16 @@ OdriveConfig config()
   return c;
 }
 
-Data beat(uint8_t state, uint8_t error = 0, uint8_t result = 0)
+// A status as rover_sensors sends it: ready in closed loop (8), else not.
+Change say(OdriveArm & arm, std::size_t axis, uint32_t state, double now)
 {
-  return {error, 0, 0, 0, state, result, 0, 0};
+  return arm.status(axis, {0, state, 0}, state == 8, now);
 }
 
 void both_ready(OdriveArm & arm, double now)
 {
-  arm.heartbeat(0, beat(8), 8, now);
-  arm.heartbeat(1, beat(8), 8, now);
+  say(arm, 0, 8, now);
+  say(arm, 1, 8, now);
 }
 
 float float_at(const Data & data, int offset)
@@ -86,45 +84,48 @@ TEST(Odrive, StartSequenceIsClosedLoopThenPositionMode)
   EXPECT_EQ(frames[2].data, (Data{3, 0, 0, 0, 1, 0, 0, 0}));
 }
 
-TEST(Odrive, StartSequenceRepeatsUntilTheHeartbeatConfirms)
+TEST(Odrive, StartSequenceRepeatsUntilTheStatusConfirms)
 {
   OdriveArm arm(config());
   both_ready(arm, 0.0);  // before the first send: not a confirmation of it
   EXPECT_EQ(arm.start_frames().size(), 4U);
-  arm.heartbeat(0, beat(8), 8, 0.1);
-  arm.heartbeat(1, beat(1), 8, 0.1);
+  say(arm, 0, 8, 0.1);
+  say(arm, 1, 1, 0.1);
   EXPECT_EQ(ids(arm.start_frames()), (std::vector<int>{707, 711}));
-  arm.heartbeat(1, beat(8), 8, 0.2);
+  say(arm, 1, 8, 0.2);
   EXPECT_TRUE(arm.start_frames().empty());
 }
 
-TEST(Odrive, ReadyNeedsStateErrorResultAndARecentHeartbeat)
+TEST(Odrive, ReadyNeedsAStatusThatSaysSoAndIsRecent)
 {
   OdriveArm arm(config());
   EXPECT_FALSE(arm.ready(0, 0.0));
-  EXPECT_EQ(arm.heartbeat(0, beat(8), 5, 0.0), Change::kNone);  // short
-  EXPECT_FALSE(arm.ready(0, 0.0));
-  EXPECT_EQ(arm.heartbeat(0, beat(8), 6, 0.0), Change::kBecameReady);
+  EXPECT_EQ(say(arm, 0, 8, 0.0), Change::kBecameReady);
   EXPECT_TRUE(arm.ready(0, 0.5));
-  EXPECT_FALSE(arm.ready(0, 0.51));
+  EXPECT_FALSE(arm.ready(0, 0.51));  // the reading side went quiet
   EXPECT_EQ(arm.check(0, 0.51), Change::kLostReady);
   EXPECT_EQ(arm.check(0, 0.6), Change::kNone);
-  EXPECT_EQ(arm.heartbeat(0, beat(1), 8, 1.0), Change::kNone);
+  EXPECT_EQ(say(arm, 0, 1, 1.0), Change::kNone);
   EXPECT_FALSE(arm.ready(0, 1.0));
-  arm.heartbeat(0, beat(8, 1), 8, 1.1);
+  // ready is what the status says, whatever its numbers
+  EXPECT_EQ(arm.status(0, {0, 8, 0}, false, 1.1), Change::kNone);
   EXPECT_FALSE(arm.ready(0, 1.1));
-  arm.heartbeat(0, beat(8, 0, 1), 8, 1.2);
-  EXPECT_FALSE(arm.ready(0, 1.2));
+  say(arm, 0, 8, 1.2);
+  EXPECT_EQ(arm.status(0, {0, 8, 0}, false, 1.3), Change::kLostReady);  // e.g. its heartbeat lost
+  EXPECT_FALSE(arm.ready(0, 1.3));
+  EXPECT_EQ(arm.status(0, {1, 1, 0}, false, 1.4), Change::kNone);
+  EXPECT_EQ(arm.status(0, {1, 1, 0}, false, 1.5), Change::kNone);
+  EXPECT_EQ(arm.status(0).error, 1U);
 }
 
 TEST(Odrive, NoCommandUntilEveryActiveAxisIsReady)
 {
   OdriveArm arm(config());
   std::vector<OutFrame> frames;
-  arm.heartbeat(0, beat(8), 8, 0.0);
+  say(arm, 0, 8, 0.0);
   EXPECT_EQ(arm.command(velocity_target(1.0, 1.0), 0.0, frames), Refusal::kNotReady);
   EXPECT_TRUE(frames.empty());
-  arm.heartbeat(1, beat(8), 8, 0.0);
+  say(arm, 1, 8, 0.0);
   EXPECT_EQ(arm.command(velocity_target(1.0, 1.0), 0.0, frames), Refusal::kNone);
   EXPECT_EQ(arm.command(velocity_target(1.0, 1.0), 1.0, frames), Refusal::kNotReady);  // stale
 }
@@ -179,8 +180,8 @@ TEST(Odrive, ControlModeIsSentAgainAfterARebootOrAGap)
   both_ready(arm, 0.0);
   std::vector<OutFrame> frames;
   arm.command(velocity_target(0.0, 0.0), 0.0, frames);
-  arm.heartbeat(0, beat(1), 8, 0.1);  // rebooted, idle
-  arm.heartbeat(0, beat(8), 8, 0.2);
+  say(arm, 0, 1, 0.1);  // rebooted, idle
+  say(arm, 0, 8, 0.2);
   arm.command(velocity_target(0.0, 0.0), 0.2, frames);
   EXPECT_EQ(ids(frames), (std::vector<int>{611, 613, 713}));
   both_ready(arm, 2.0);  // a silent time nothing else noticed
@@ -213,8 +214,8 @@ TEST(Odrive, AnInactiveAxisIsNeitherStartedNorAwaitedNorCommanded)
   c.active = {true, false};
   OdriveArm arm(c);
   EXPECT_EQ(ids(arm.start_frames()), (std::vector<int>{607, 611}));
-  EXPECT_EQ(arm.heartbeat(1, beat(8), 8, 0.0), Change::kNone);
-  arm.heartbeat(0, beat(8), 8, 0.0);
+  EXPECT_EQ(say(arm, 1, 8, 0.0), Change::kNone);
+  say(arm, 0, 8, 0.0);
   std::vector<OutFrame> frames;
   const double nan = std::numeric_limits<double>::quiet_NaN();
   ASSERT_EQ(arm.command(velocity_target(0.0, nan), 0.0, frames), Refusal::kNone);
@@ -228,9 +229,9 @@ TEST(Odrive, AnAxisThatLeavesClosedLoopIsStartedAgain)
   arm.start_frames();
   both_ready(arm, 0.1);  // confirmed
   EXPECT_TRUE(arm.start_frames().empty());
-  arm.heartbeat(0, beat(1), 8, 0.2);  // reset, idle
+  say(arm, 0, 1, 0.2);  // reset, idle
   EXPECT_EQ(ids(arm.start_frames()), (std::vector<int>{607, 611}));
-  arm.heartbeat(0, beat(8), 8, 0.3);
+  say(arm, 0, 8, 0.3);
   EXPECT_TRUE(arm.start_frames().empty());
   // a silent loss seen only by the retry timer
   EXPECT_EQ(arm.check(1, 5.0), Change::kLostReady);

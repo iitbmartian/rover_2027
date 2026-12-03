@@ -51,16 +51,27 @@ base_actuator:
     diagnostics_topic: diagnostics
 
 # ---- ODrives
-odrive:
+odrive_sensor:
+  ros__parameters:
+    status_topic: odrive_status
+    diagnostics_topic: diagnostics
+
+odrive_actuator:
   ros__parameters:
     command_topic: arm_position_commands
+    status_topic: odrive_status               # from odrive_sensor
     diagnostics_topic: diagnostics
 
 # ---- gripper
-gripper:
+gripper_sensor:
+  ros__parameters:
+    readings_topic: gripper_readings
+    diagnostics_topic: diagnostics
+
+gripper_actuator:
   ros__parameters:
     command_topic: gripper_commands
-    readings_topic: gripper_readings
+    readings_topic: gripper_readings          # from gripper_sensor
     diagnostics_topic: diagnostics
 
 # ---- drive adapter

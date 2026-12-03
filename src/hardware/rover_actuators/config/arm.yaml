@@ -66,7 +66,7 @@ base_actuator:
     tx_depth: 100                 # history of can/<device>/tx
     diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
 
-gripper:
+gripper_actuator:
   ros__parameters:
     node_id: 10
     device: gripper
@@ -89,7 +89,8 @@ gripper:
       period: 0.1                 # s between those stops, 0: send none (the driver's safe frame then
                                   # moves the servo to its middle)
       tick: 0.01                  # s between checks; after + tick stays below command_timeout, period too
-    start:                        # the board streams only after this message
+    start:                        # the board streams only after this message (it streams: judged from
+                                  # gripper_readings, which rover_sensors publishes)
       type: 20
       length: 0
       period: 0.1                 # s between start messages while it does not stream, 0: never
@@ -100,33 +101,19 @@ gripper:
       type: 31
       length: 0
       period: 0.0                 # s, 0: never ask; otherwise above start.readings_timeout
-    feedback:                     # sent by the board every 50 ms once started
-      type: 2
-      length: 5
-      quad_1: {offset: 0, type: uint8, scale: 1.0}    # low byte only
-      quad_2: {offset: 1, type: uint8, scale: 1.0}
-      acs_1: {offset: 2, type: uint8, scale: 1.0}
-      acs_2: {offset: 3, type: uint8, scale: 1.0}
-      status: {offset: 4, type: uint8, scale: 1.0}    # the board sends 0
     heartbeat:
       type: 0
       length: 2
       first: {offset: 0, type: uint8, scale: 1.0}
       second: {offset: 1, type: uint8, scale: 1.0}
       period: 0.1                 # s between heartbeats, 0: none
-      timeout: 0.5                # s without a right reply: the board is reported silent
       value_max: 255              # the two numbers are random up to this
-    heartbeat_reply:
-      type: 1
-      length: 1
-      sum: {offset: 0, type: uint8, scale: 1.0}
     command_depth: 10             # history of the command topic
-    rx_depth: 1000                # history of can/<device>/rx
     tx_depth: 100                 # history of can/<device>/tx
-    state_depth: 100              # history of the readings topic
-    diagnostics_rate: 2.0         # Hz, one status with the frame counts and the heartbeat state
+    state_depth: 100              # history of its subscription to the readings topic
+    diagnostics_rate: 2.0         # Hz, one status with the command counts and the heartbeat state
 
-odrive:
+odrive_actuator:
   ros__parameters:
     # Where the lists have two entries they are [shoulder, elbow].
     active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
@@ -135,15 +122,11 @@ odrive:
     gear_ratios: [100.0, 50.0]    # motor turns per joint turn
     zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
     directions: [1.0, 1.0]        # 1 or -1, NOT VERIFIED
-    heartbeat_timeout: 0.5        # s, an older heartbeat does not make an axis ready (sent every 0.1 s)
+    heartbeat_timeout: 0.5        # s, an older odrive_status does not make an axis ready (sent for every
+                                  # heartbeat, every 0.1 s)
     mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off
-    start_retry_period: 0.5       # s between start sequences until the heartbeat confirms
+    start_retry_period: 0.5       # s between start sequences until the status confirms
 
-    heartbeat:
-      type: 1
-      axis_error: {offset: 0, type: uint32, scale: 1.0}
-      axis_state: {offset: 4, type: uint8, scale: 1.0}
-      procedure_result: {offset: 5, type: uint8, scale: 1.0}
     axis_state:
       type: 7
       length: 4
@@ -164,12 +147,11 @@ odrive:
       velocity: {offset: 0, type: float32, scale: 1.0}      # motor turns/s
 
     closed_loop_state: 8          # requested at start, and what ready means
-    success_result: 0             # procedure result of a ready axis
     position_mode: 3
     velocity_mode: 2
     passthrough_input: 1
 
     command_depth: 10             # history of arm_position_commands
-    rx_depth: 1000                # history of each rx topic
     tx_depth: 100
+    status_depth: 100             # history of odrive_status
     diagnostics_rate: 2.0         # Hz

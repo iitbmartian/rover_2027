@@ -1,5 +1,5 @@
-// Shoulder and elbow ODrives: start sequence, readiness from the heartbeat, joint commands to motor
-// frames. No ROS. Times are seconds of a clock that never jumps.
+// Shoulder and elbow ODrives, the sending side: start sequence, readiness as rover_sensors reports
+// it, joint commands to motor frames. No ROS. Times are seconds of a clock that never jumps.
 #pragma once
 
 #include <array>
@@ -9,11 +9,13 @@
 #include <vector>
 
 #include "rover_actuators/arm_logic.hpp"
+#include "rover_can/codec/odrive.hpp"
 
 namespace rover_actuators
 {
 
-constexpr std::size_t kAxes = 2;  // shoulder, elbow
+using rover_can::codec::AxisStatus;
+using rover_can::codec::kAxes;
 
 struct OdriveConfig
 {
@@ -28,31 +30,21 @@ struct OdriveConfig
   FrameSpec controller_mode{0, 11, 8};
   FrameSpec input_pos{0, 12, 8};
   FrameSpec input_vel{0, 13, 8};
-  uint8_t heartbeat_type = 1;
 
   // bytes without a field, such as the torque feed forward, are sent as zero
-  Field heartbeat_error, heartbeat_state, heartbeat_result;
   Field requested_state;
   Field control_mode, input_mode;
   Field position, velocity_ff, velocity;
 
   uint32_t closed_loop_state = 8;
-  uint32_t success_result = 0;
   uint32_t position_mode = 3;
   uint32_t velocity_mode = 2;
   uint32_t passthrough_input = 1;
 
-  double heartbeat_timeout = 0.5;  // s, an older heartbeat does not make an axis ready
+  double heartbeat_timeout = 0.5;  // s, an older status does not make an axis ready
   // s, the control mode is sent again this long after it was last sent, while commands flow: a
   // dropped frame heals, repeating the same mode is harmless. 0 sends it only on a change.
   double mode_resend_period = 1.0;
-};
-
-struct AxisStatus
-{
-  uint32_t error = 0;
-  uint32_t state = 0;
-  uint32_t result = 0;
 };
 
 enum class Change {kNone, kBecameReady, kLostReady};
@@ -72,17 +64,15 @@ public:
   explicit OdriveArm(const OdriveConfig & config)
   : config_(config) {}
 
-  // The start sequence for every active axis whose heartbeat has not confirmed it yet: closed loop,
+  // The start sequence for every active axis whose status has not confirmed it yet: closed loop,
   // then position control. Call at the retry period. Empty while every axis is confirmed. An axis
   // that loses readiness is started again.
   std::vector<OutFrame> start_frames();
 
-  // A heartbeat of axis. Short frames and inactive axes are ignored.
-  // *decoded (if given) tells whether the frame could be read
-  Change heartbeat(
-    std::size_t axis, const Data & data, int length, double now, bool * decoded = nullptr);
+  // A status of axis, received now. ready: what the reading side said. Inactive axes are ignored.
+  Change status(std::size_t axis, const AxisStatus & status, bool ready, double now);
 
-  // kLostReady once when the heartbeat of a ready axis has become too old.
+  // kLostReady once when the newest status of a ready axis has become too old.
   Change check(std::size_t axis, double now);
 
   bool ready(std::size_t axis, double now) const;
@@ -100,11 +90,12 @@ private:
   struct Axis
   {
     AxisStatus status;
-    std::optional<double> heard;  // time of the last heartbeat
+    std::optional<double> heard;  // time the last status arrived
+    bool said_ready = false;  // what it said
     std::optional<uint32_t> mode;  // control mode the ODrive was last told, none: not known
     double mode_sent = 0.0;  // time it was told
     bool start_sent = false;
-    bool started = false;  // the heartbeat confirmed the start sequence
+    bool started = false;  // a status confirmed the start sequence
     bool was_ready = false;
   };
 

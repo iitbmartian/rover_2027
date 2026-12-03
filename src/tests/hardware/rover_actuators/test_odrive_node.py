@@ -1,4 +1,5 @@
-"""The ODrive node as a process, with arm.yaml and two fake ODrives behind a fake CAN driver."""
+"""odrive_sensor and odrive_actuator as processes, with their arm.yaml and two fake ODrives behind a
+fake CAN driver."""
 
 import math
 import struct
@@ -23,6 +24,7 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 CONFIG = Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml"
+SENSOR_CONFIG = Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml"
 AXIS_STATE, CONTROLLER_MODE, INPUT_POS = 7, 11, 12
 
 
@@ -54,10 +56,14 @@ class ODrives:
             publisher.publish(msg)
 
 
-def board_counts(probe, board):
-    rows = [
-        s for m in probe.messages("diagnostics") for s in m.status if s.name == f"odrive: {board}"
-    ]
+def command_line(half, config):
+    program = Path(get_package_prefix(f"rover_{half}s")) / "lib" / f"rover_{half}s"
+    return [str(program / f"odrive_{half}_node"), "--ros-args", "--params-file", str(config)]
+
+
+def board_counts(probe, board, half="actuator"):
+    name = f"odrive_{half}: {board}"
+    rows = [s for m in probe.messages("diagnostics") for s in m.status if s.name == name]
     return {v.key: v.value for v in rows[-1].values} if rows else {}
 
 
@@ -70,8 +76,8 @@ def test_start_commands_and_silence(ros):
     probe.listen("diagnostics", DiagnosticArray, 100)
     commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
     odrives = ODrives(probe)
-    program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
-    argv = [str(program / "odrive_node"), "--ros-args", "--params-file", str(CONFIG)]
+    argv = command_line("actuator", CONFIG)
+    sensor_argv = command_line("sensor", SENSOR_CONFIG)
 
     def sent(since=None):
         """(node, type) of the frames of each board, in order; since is a count per board."""
@@ -88,16 +94,17 @@ def test_start_commands_and_silence(ros):
 
     command = ArmCommand(pos_vel=True, pos1=math.pi, pos2=0.0, vel1=0.0, vel2=0.0)
     start = [AXIS_STATE, CONTROLLER_MODE]
-    with ros.running(probe), NodeProcess(argv) as process:
+    with ros.running(probe), NodeProcess(argv) as process, NodeProcess(sensor_argv):
         # no heartbeat: the start sequence repeats, commands are dropped
         wait_for(lambda: total() >= 8, 10.0, "two start sequences")
         assert all(kinds[:4] == start * 2 for kinds in sent().values())
-        client = probe.create_client(ListParameters, "odrive/list_parameters")
+        client = probe.create_client(ListParameters, "odrive_actuator/list_parameters")
         assert client.wait_for_service(timeout_sec=10.0)
         future = client.call_async(ListParameters.Request())
         wait_for(future.done, 10.0, "the parameter list")
         declared = Declared(future.result().result.names)
-        assert unknown_parameters(declared, yaml_parameters(CONFIG, "odrive")) == []
+        assert unknown_parameters(declared, yaml_parameters(CONFIG, "odrive_actuator")) == []
+        wait_for(odrives.publishers[6].get_subscription_count, 10.0, "the reading side")
         commands.publish(command)
         settle(0.3)
         assert all(k in (AXIS_STATE, CONTROLLER_MODE) for ks in sent().values() for k in ks)
@@ -108,14 +115,13 @@ def test_start_commands_and_silence(ros):
         assert board_counts(probe, "elbow")["refused"] == "1"
         short = CanFrame(node_id=6, type=1, length=3)  # heartbeat is 6 bytes
         odrives.publishers[6].publish(short)
-        wait_for(lambda: shoulder().get("ignored") == "1", 10.0, "an ignored frame")
-        assert shoulder()["board"] == "shoulder"
-        assert board_counts(probe, "elbow")["ignored"] == "0"
+        read = lambda board: board_counts(probe, board, "sensor")  # noqa: E731
+        wait_for(lambda: read("shoulder").get("ignored") == "1", 10.0, "an ignored frame")
+        assert read("shoulder")["board"] == "shoulder"
+        assert read("elbow")["ignored"] == "0"
 
         odrives.state = 8
-        wait_for(
-            lambda: int(board_counts(probe, "elbow")["decoded"]) >= 2, 10.0, "decoded heartbeats"
-        )
+        wait_for(lambda: int(read("elbow")["decoded"]) >= 2, 10.0, "decoded heartbeats")
         settle(1.0)
         quiet = counts()
         settle(1.2)
@@ -134,8 +140,51 @@ def test_start_commands_and_silence(ros):
         settle(0.3)
         # stale heartbeat: not ready, so no setpoint, only the start sequence being retried
         assert all(INPUT_POS not in kinds for kinds in sent(quiet).values())
+        assert "heartbeat stopped" in process.output()
+
         assert_clean_exit(process.stop(), process.output())
     assert "heartbeat stopped" in process.output()
+
+
+def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
+    probe = Probe("odrive_probe")
+    tx = ("can/shoulder/tx", "can/elbow/tx")
+    for topic in tx:
+        probe.listen(topic, CanFrame, 100)
+    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
+    odrives = ODrives(probe)
+    odrives.state = 8
+    command = ArmCommand(pos_vel=True, pos1=1.0)
+
+    def since(counts):
+        """The types sent to each board after counts of its frames."""
+        return [[m.type for m in probe.messages(t)[n:]] for t, n in zip(tx, counts, strict=True)]
+
+    def counts():
+        return [len(probe.messages(t)) for t in tx]
+
+    argv = command_line("actuator", CONFIG)
+    with ros.running(probe), NodeProcess(argv) as process:
+        with NodeProcess(command_line("sensor", SENSOR_CONFIG)) as sensor:
+            wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
+
+            def commanded():
+                before = counts()
+                commands.publish(command)
+                settle(0.2)
+                return all(INPUT_POS in kinds for kinds in since(before))
+
+            wait_for(commanded, 15.0, "ready")
+            assert_clean_exit(sensor.stop(), sensor.output())
+        # the ODrives still send their heartbeats, nobody reads them
+        time.sleep(1.0)
+        before = counts()
+        commands.publish(command)
+        settle(0.8)
+        assert all(INPUT_POS not in kinds for kinds in since(before))
+        assert all(AXIS_STATE in kinds for kinds in since(before))  # started again
+        assert_clean_exit(process.stop(), process.output())
+    assert process.output().count("no longer ready, heartbeat stopped") == 2
 
 
 @pytest.mark.parametrize(
@@ -148,14 +197,6 @@ def test_start_commands_and_silence(ros):
     ],
 )
 def test_bad_parameters_stop_the_node(parameter):
-    program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
-    argv = [
-        str(program / "odrive_node"),
-        "--ros-args",
-        "--params-file",
-        str(CONFIG),
-        "-p",
-        parameter,
-    ]
+    argv = [*command_line("actuator", CONFIG), "-p", parameter]
     with NodeProcess(argv) as process:
         assert process.wait_exit() not in (None, 0), process.output()

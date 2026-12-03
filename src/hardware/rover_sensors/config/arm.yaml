@@ -38,5 +38,38 @@ base_sensor:
     diagnostics_rate: 2.0         # Hz, one status with the frame counts
 
 # ---- gripper
+gripper_sensor:
+  ros__parameters:
+    device: gripper               # the board, in the topic patterns
+    feedback:                     # sent by the board every 50 ms once started
+      type: 2
+      length: 5
+      quad_1: {offset: 0, type: uint8, scale: 1.0}    # low byte only
+      quad_2: {offset: 1, type: uint8, scale: 1.0}
+      acs_1: {offset: 2, type: uint8, scale: 1.0}
+      acs_2: {offset: 3, type: uint8, scale: 1.0}
+      status: {offset: 4, type: uint8, scale: 1.0}    # the board sends 0
+    start:
+      readings_timeout: 0.5       # s: it streams while two readings are no further apart than this
+    state_depth: 100              # history of the readings topic
+    rx_depth: 1000                # history of can/<device>/rx
+    diagnostics_rate: 2.0         # Hz, one status with the frame counts and whether it streams
 
 # ---- ODrives
+odrive_sensor:
+  ros__parameters:
+    # Where the lists have two entries they are [shoulder, elbow].
+    active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
+    devices: [shoulder, elbow]    # the boards, in the topic patterns
+    heartbeat:
+      type: 1
+      axis_error: {offset: 0, type: uint32, scale: 1.0}
+      axis_state: {offset: 4, type: uint8, scale: 1.0}
+      procedure_result: {offset: 5, type: uint8, scale: 1.0}
+    closed_loop_state: 8          # ready: this state, no error and the result below
+    success_result: 0             # procedure result of a ready axis
+    heartbeat_timeout: 0.5        # s, an older heartbeat does not make an axis ready (sent every 0.1 s)
+    check_period: 0.5             # s between checks for a ready axis that went silent
+    rx_depth: 1000                # history of each rx topic
+    status_depth: 100             # history of odrive_status
+    diagnostics_rate: 2.0         # Hz

@@ -9,6 +9,9 @@ subscribes:
   - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
   - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wrist}
   - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: base}
+  - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: gripper}
+  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: odrive}
+  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: odrive}
 publishes:
   - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
   - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
@@ -28,3 +31,7 @@ publishes:
   - {topic: base_readings, type: rover_msgs/msg/BaseReadings, by: base}
   - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, by: base, note: "[left, right], once per limit frame"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: base, note: "one status base_sensor: base: board, decoded, ignored, refused"}
+  - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings, qos: "reliable", by: gripper}
+  - {topic: odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "one per heartbeat, and when a ready axis goes silent", by: odrive}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "gripper_sensor: gripper: frame counts and streaming", by: gripper}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "odrive_sensor: shoulder, elbow: frame counts", by: odrive}

@@ -225,7 +225,8 @@ def test_a_killed_container_comes_back_with_every_decoder(ros, boards):
 
         wait_for(commanded, 15.0, "drive_command on the bus again")
         plugins = ("WheelSensorNode", "WheelActuatorNode", "WristSensorNode", "WristActuatorNode")
-        plugins += ("BaseSensorNode", "BaseActuatorNode", "GripperNode", "OdriveNode", "CanBusNode")
+        plugins += ("BaseSensorNode", "BaseActuatorNode", "GripperSensorNode", "GripperActuatorNode")
+        plugins += ("OdriveSensorNode", "OdriveActuatorNode", "CanBusNode")
         for plugin in plugins:
             lines = launch.output().splitlines()
             loads = [x for x in lines if "Instantiate" in x and f"{plugin}>" in x]

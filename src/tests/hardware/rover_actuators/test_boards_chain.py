@@ -64,7 +64,8 @@ STATUSES += [
     "wrist_actuator: wrist",
     "base_sensor: base",
     "base_actuator: base",
-    "gripper: gripper",
+    "gripper_sensor: gripper",
+    "gripper_actuator: gripper",
 ]
 
 

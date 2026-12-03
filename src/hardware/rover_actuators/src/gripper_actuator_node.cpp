@@ -1,16 +1,15 @@
-// The gripper: gripper_commands (-1..1, motor and servo) to the board, its readings on
-// gripper_readings, the start message it needs before it streams, and a heartbeat. When the commands
-// stop, the motor is stopped and the servo held where it was.
+// The gripper, the sending side: gripper_commands (-1..1, motor and servo) to the board, the start
+// message it needs before it streams (judged from gripper_readings, which rover_sensors publishes),
+// and a heartbeat. When the commands stop, the motor is stopped and the servo held where it was.
 #include <chrono>
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuators/arm_logic.hpp"
-#include "rover_actuators/board_link.hpp"
+#include "rover_actuators/board_sender.hpp"
 #include "rover_actuators/gripper_logic.hpp"
 #include "rover_msgs/msg/gripper_command.hpp"
 #include "rover_msgs/msg/gripper_readings.hpp"
@@ -18,30 +17,22 @@
 namespace rover_actuators
 {
 
-using rover_msgs::msg::CanFrame;
 using rover_msgs::msg::GripperCommand;
 using rover_msgs::msg::GripperReadings;
 
-class GripperNode : public rclcpp::Node
+class GripperActuatorNode : public rclcpp::Node
 {
 public:
-  explicit GripperNode(const rclcpp::NodeOptions & options)
-  : rclcpp::Node("gripper", options), link_(*this, 1, "uint8")
+  explicit GripperActuatorNode(const rclcpp::NodeOptions & options)
+  : rclcpp::Node("gripper_actuator", options), link_(*this)
   {
     const uint8_t node_id = node_id_param(*this, "node_id", 10);
     declare_command(node_id);
-    feedback_ = message_param(
-      *this, "feedback", 2, 5, {{"quad_1", 0, "uint8"}, {"quad_2", 1, "uint8"},
-        {"acs_1", 2, "uint8"}, {"acs_2", 3, "uint8"}, {"status", 4, "uint8"}});
-
-    readings_ = create_publisher<GripperReadings>(
-      declare_parameter<std::string>("readings_topic", "gripper_readings"),
-      depth_param(*this, "state_depth", 100));
     commands_ = create_subscription<GripperCommand>(
       declare_parameter<std::string>("command_topic", "gripper_commands"),
       depth_param(*this, "command_depth", 10),
       [this](GripperCommand::ConstSharedPtr msg) {on_command(*msg);});
-    link_.start(node_id, {feedback_.type}, [this](const CanFrame & msg) {return on_frame(msg);});
+    link_.start(node_id);
     declare_start();
     declare_hold();
   }
@@ -72,15 +63,10 @@ private:
     pause_ = declare_parameter<bool>("start.pause_heartbeat", true) && period > 0.0;
     stream_ = Stream(timeout);
     link_.pause(pause_);
-    link_.status(
-      [this](diagnostic_msgs::msg::DiagnosticStatus & status) {
-        const bool running = stream_.running(steady_seconds());
-        add_value(status, "streaming", running ? "true" : "false");
-        if (!running) {
-          status.level = diagnostic_msgs::msg::DiagnosticStatus::ERROR;
-          status.message = "not streaming: no readings";
-        }
-      });
+    readings_ = create_subscription<GripperReadings>(
+      declare_parameter<std::string>("readings_topic", "gripper_readings"),
+      depth_param(*this, "state_depth", 100),
+      [this](GripperReadings::ConstSharedPtr) {stream_.reading(steady_seconds());});
     if (period > 0.0) {
       start_timer_ = create_wall_timer(
         std::chrono::duration<double>(period), [this, type, length]() {
@@ -140,38 +126,16 @@ private:
     link_.send(*frame);
   }
 
-  std::optional<bool> on_frame(const CanFrame & msg)
-  {
-    if (msg.type != feedback_.type) {
-      return std::nullopt;
-    }
-    const auto values = reading(feedback_, frame_data(msg), msg.length, UINT8_MAX);
-    if (!values) {
-      return false;
-    }
-    stream_.reading(steady_seconds());
-    GripperReadings out;
-    out.header.stamp = msg.header.stamp;
-    out.quad_1 = (*values)[0];
-    out.quad_2 = (*values)[1];
-    out.current_1 = (*values)[2];
-    out.current_2 = (*values)[3];
-    out.status = (*values)[4];
-    readings_->publish(out);
-    return true;
-  }
-
-  BoardLink link_;
+  BoardSender link_;
   GripperLayout command_;
-  Message feedback_;
   Stream stream_;
   ServoHold hold_;
   bool pause_ = true;
-  rclcpp::Publisher<GripperReadings>::SharedPtr readings_;
+  rclcpp::Subscription<GripperReadings>::SharedPtr readings_;
   rclcpp::Subscription<GripperCommand>::SharedPtr commands_;
   rclcpp::TimerBase::SharedPtr start_timer_, check_timer_, hold_timer_;
 };
 
 }  // namespace rover_actuators
 
-RCLCPP_COMPONENTS_REGISTER_NODE(rover_actuators::GripperNode)
+RCLCPP_COMPONENTS_REGISTER_NODE(rover_actuators::GripperActuatorNode)

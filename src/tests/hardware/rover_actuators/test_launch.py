@@ -42,11 +42,11 @@ DECODERS = {
     "wrist_actuator": "arm.yaml",
     "base_sensor": "arm.yaml",
     "base_actuator": "arm.yaml",
-    "gripper": "arm.yaml",
-    "odrive": "arm.yaml",
+    "gripper_sensor": "arm.yaml",
+    "gripper_actuator": "arm.yaml",
+    "odrive_sensor": "arm.yaml",
+    "odrive_actuator": "arm.yaml",
 }
-
-
 
 
 def share_of(node):
@@ -112,15 +112,13 @@ class TestCanHardware(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
+        # the reading side's entries are marked by board, and all of its nodes are in this launch
         readings = load_contract(SENSORS / "contract.yaml", by="all")
         # the drive adapter's entries are tested with the adapter
         theirs = {
             side: [e for e in contract[side] if not e.get("by")] + (readings[side] or [])
             for side in ("subscribes", "publishes")
         }
-        readings = load_contract(SENSORS / "contract.yaml", by="all")
-        for side, entries in theirs.items():
-            entries += readings[side] or []
         self.assertEqual(contract_problems(self.node, theirs, list(DECODERS), 20.0), [])
 
     def test_3_every_parameter_of_the_files_is_declared(self):

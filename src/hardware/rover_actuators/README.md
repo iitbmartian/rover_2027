@@ -10,8 +10,12 @@ code. **Nothing here has been run on the hardware.**
 | `wheel_actuator` | the four wheel boards | `drive_command`, `can/health` | `can/{fr,fl,br,bl}/tx`, `diagnostics` |
 | `wrist_actuator` | wrist | `wrist_commands` (-1 to 1) | `can/wrist/tx`, `diagnostics` |
 | `base_actuator` | link base | `base_commands` (-1 to 1) | `can/base/tx`, `diagnostics` |
-| `gripper` | gripper | `gripper_commands` (-1 to 1), `can/gripper/rx` | `gripper_readings`, `diagnostics` |
-| `odrive` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `can/{shoulder,elbow}/rx` | |
+| `gripper_actuator` | gripper | `gripper_commands` (-1 to 1), `gripper_readings` (does it stream) | `can/gripper/tx`, `diagnostics` |
+| `odrive_actuator` | shoulder and elbow ODrives | `arm_position_commands` (joint rad), `odrive_status` (is it ready) | `can/{shoulder,elbow}/tx`, `diagnostics` |
+
+The gripper and the ODrives are read by `gripper_sensor` and `odrive_sensor` of `rover_sensors`: an ODrive gets
+commands only while its newest `odrive_status` says ready and is younger than `heartbeat_timeout`, so without the
+reading side the arm refuses them, and the gripper is sent start messages and no heartbeat.
 
 Types and QoS are in `contract.yaml`.
 
@@ -40,7 +44,7 @@ and do not run it next to the electronics `can_controller` and `mobility_can` no
 | `wheel_params` | `config/wheels.yaml` | wheel boards, what is sent |
 | `arm_params` | `config/arm.yaml` | wrist, base, gripper, ODrives |
 | `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
-| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (wrist, link base) |
+| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings (wrist, link base, gripper, ODrives) |
 | `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
 
 A restarted driver sends zero to the motors and waits for a new command.
@@ -59,7 +63,7 @@ A restarted driver sends zero to the motors and waits for a new command.
 - Commands to a board that `can/health` calls unhealthy, lost or stopped are still sent, and counted in
   `refused`. Without a report younger than `health_timeout` (no manager, `manager:=false`) nothing is counted.
 - `diagnostics` has one status `wheel_actuator: <w>` per board: WARN while commands are refused.
-- Every board node (wheel_actuator, wrist, base, gripper, odrive) reports in `diagnostics`, one status `<node>: <board>` per board
+- Every board node (`wheel_actuator`, `wrist_actuator`, `base_actuator`, `gripper_actuator`, `odrive_actuator`) reports in `diagnostics`, one status `<node>: <board>` per board
   (rate `diagnostics_rate`, topic `diagnostics_topic`), with the same keys: `board`, `decoded` (frames of a type it
   reads that were used), `ignored` (those dropped as short or unreadable), `refused` (commands not sent because
   a value was not finite or out of range; for the odrive and wheel_actuator the node's count, shown on each board). Frames
