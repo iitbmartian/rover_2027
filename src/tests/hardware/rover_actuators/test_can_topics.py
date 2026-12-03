@@ -3,6 +3,7 @@ defaults are those of that file, and renaming a name there is enough."""
 
 import runpy
 import signal
+import time
 from pathlib import Path
 
 import pytest
@@ -170,6 +171,21 @@ def value(v):
     return v.string_value
 
 
+def ask(client, names, what):
+    """The answer to a GetParameters call. One can be lost while the node has not yet discovered
+    the new client, so it is asked again."""
+    asked = []
+
+    def answered():
+        if not asked or time.monotonic() - asked[-1][0] > 3.0:
+            request = GetParameters.Request(names=list(names))
+            asked.append((time.monotonic(), client.call_async(request)))
+        return any(f.done() for _, f in asked)
+
+    wait_for(answered, 20.0, what)
+    return next(f for _, f in asked if f.done())
+
+
 @pytest.mark.ros
 @pytest.mark.limit(120)
 def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
@@ -190,8 +206,7 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
             with NodeProcess(command, env={"HOME": str(tmp_path)}) as process:
                 client = probe.create_client(GetParameters, f"{node}/get_parameters")
                 assert client.wait_for_service(timeout_sec=15.0), process.output()
-                future = client.call_async(GetParameters.Request(names=list(wanted)))
-                wait_for(future.done, 10.0, f"the parameters of {node}")
+                future = ask(client, wanted, f"the parameters of {node}")
                 got = dict(zip(wanted, map(value, future.result().values), strict=True))
                 probe.destroy_client(client)
                 process.stop()
@@ -303,12 +318,11 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 command("stop")  # through the moved gate service of the driver
                 command("start")
 
-                wait_for(
-                    lambda: probe.count_publishers("moved/drive_command") == 1,
-                    10.0,
-                    "the adapter",
-                )
-                assert probe.count_subscribers("moved/drive_command") == 1
+                def both_ends():  # discovered one after the other
+                    topic = "moved/drive_command"
+                    return probe.count_publishers(topic) == probe.count_subscribers(topic) == 1
+
+                wait_for(both_ends, 10.0, "drive_actuator and wheel_actuator")
                 for w in WHEELS:
                     assert probe.count_subscribers(f"moved/encoder_data_{w.upper()}") >= 1
                 assert sorted(graph(probe) & expanded()) == [], "names that did not move"

@@ -265,7 +265,8 @@ def reading_half(node, params, reading):
     in the place of the actuator's (reading). Nothing for a target whose adapter is one node."""
     if not reading:
         return []
-    files = [reading.get(path, path) for path in params]
+    # params also holds a dict (use_sim_time)
+    files = [reading.get(path, path) if isinstance(path, str) else path for path in params]
     return [node(SENSORS, "drive_sensor", "drive_sensor", files=files)]
 
 

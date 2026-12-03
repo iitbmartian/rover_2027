@@ -1,7 +1,6 @@
 """Every setting of rover_sensors config/directions.yaml is flipped here and the readings have to
 turn with it. The file as it is changes nothing."""
 
-import math
 from pathlib import Path
 
 import pytest
@@ -156,6 +155,9 @@ def test_every_setting_of_the_file_is_flipped_here():
 
 
 def test_the_old_sign_of_a_reading_is_refused(ros):
-    overrides = [Parameter("backend", value="dryrun"), Parameter("joints.fl_drive.sign", value=-1.0)]
+    overrides = [
+        Parameter("backend", value="dryrun"),
+        Parameter("joints.fl_drive.sign", value=-1.0),
+    ]
     with pytest.raises(ValueError, match="invert"):
         DriveSensorNode(parameter_overrides=overrides)

@@ -10,7 +10,14 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_actuators.drive_actuator_node import DriveActuatorNode
-from rover_msgs.msg import ArmCommand, BaseCommand, CanFrame, GripperCommand, OdriveStatus, WristCommand
+from rover_msgs.msg import (
+    ArmCommand,
+    BaseCommand,
+    CanFrame,
+    GripperCommand,
+    OdriveStatus,
+    WristCommand,
+)
 from rover_ros_utils.topics import JOINTS
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
 
@@ -167,7 +174,11 @@ def test_every_setting_of_the_file_is_flipped_here():
         ("wrist_actuator", {"command.vel_l.positive_direction": 1}, "is gone"),
         ("base_actuator", {"command.velocity.positive_direction": 1}, "is gone"),
         ("gripper_actuator", {"command.motor.positive_direction": 0}, "is gone"),
-        ("gripper_actuator", {"command.servo.min_value": 200, "command.servo.max_value": 20}, "servo.invert"),
+        (
+            "gripper_actuator",
+            {"command.servo.min_value": 200, "command.servo.max_value": 20},
+            "servo.invert",
+        ),
         ("odrive_actuator", {"directions": "[1.0, -1.0]"}, "is gone"),
     ],
 )

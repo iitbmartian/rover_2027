@@ -38,6 +38,12 @@ def files(node):
     return [n for n in names if not n.startswith("mobility_")]  # not the mode's own file
 
 
+def shared(domain, settings):
+    """The shared files of a target's core nodes, the real rover with its directions."""
+    directions = ["directions.yaml"] if domain == "real" else []
+    return ["rover_limits.yaml", "mobility.yaml", settings, *directions]
+
+
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
 def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, domain):
     nodes = started(monkeypatch, domain)
@@ -45,7 +51,7 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
     reading = ["drive_sensor"] if domain == "real" else []
     assert sorted(nodes) == sorted([adapter, *reading, ESTOP, *CORE])
     for name in CORE:
-        assert files(nodes[name]) == ["rover_limits.yaml", "mobility.yaml", settings]
+        assert files(nodes[name]) == shared(domain, settings)
         assert nodes[name]["package"] == "rover_mobility"
     assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuators"
 
@@ -69,7 +75,11 @@ def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):
 def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
     settings = mobility.DOMAINS[domain][2]
     nodes = started(monkeypatch, domain, input="joy")
-    assert files(nodes["teleop_joy"]) == ["rover_limits.yaml", "teleop.yaml", settings]
+    assert files(nodes["teleop_joy"]) == [
+        "rover_limits.yaml",
+        "teleop.yaml",
+        *shared(domain, settings)[2:],
+    ]
     assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}
 
 
@@ -158,6 +168,7 @@ def test_the_real_adapter_is_two_nodes_each_with_its_packages_file(monkeypatch, 
     for name, package in (("drive_actuator", "rover_actuators"), ("drive_sensor", "rover_sensors")):
         assert nodes[name]["package"] == package
         wanted = ["can_topics.yaml", "rover_limits.yaml", "mobility.yaml", "real_drive.yaml"]
-        assert files(nodes[name]) == [*wanted, "extra.yaml"]
-        settings = [p for p in nodes[name]["parameters"] if str(p).endswith("real_drive.yaml")]
-        assert settings == [mobility.share(package, "config", "real_drive.yaml")]
+        assert files(nodes[name]) == [*wanted, "directions.yaml", "extra.yaml"]
+        for file in ("real_drive.yaml", "directions.yaml"):
+            own = [p for p in nodes[name]["parameters"] if str(p).endswith(file)]
+            assert own == [mobility.share(package, "config", file)]
