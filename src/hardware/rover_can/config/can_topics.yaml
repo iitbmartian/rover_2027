@@ -75,12 +75,17 @@ gripper_actuator:
     diagnostics_topic: diagnostics
 
 # ---- drive adapter
-can_adapter:                      # the drive adapter of the real rover
+drive_sensor:                     # the drive adapter of the real rover, reading side
   ros__parameters:
-    command_topic: drive_command              # to wheel_actuator
     feedback_topic: encoder_data_{W}          # from wheel_sensor (its encoder_topic)
     sensor_check_topic: sensor_check_{w}      # "" : not read
     limit_switch_topic: ls_{w}                # "" : not read
+    applied_effort_topic: mobility/applied_effort   # from drive_actuator
+
+drive_actuator:                   # the drive adapter of the real rover, sending side
+  ros__parameters:
+    command_topic: drive_command              # to wheel_actuator
+    applied_effort_topic: mobility/applied_effort   # to drive_sensor
 
 elec_fake_wheels:                 # bench stand in for the wheel boards, CAN driver and decoder
   ros__parameters:

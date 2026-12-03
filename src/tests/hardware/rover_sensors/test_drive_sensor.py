@@ -1,4 +1,4 @@
-"""The real rover adapter without the CAN side (dryrun): feedback, commands, faults, exit."""
+"""The reading half of the real rover's drive adapter, without the CAN side: feedback and faults."""
 
 import math
 import signal
@@ -9,12 +9,12 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rclpy.time import Time
-from rover_actuators.can_adapter_node import CanAdapterNode
-from rover_actuators.estimators import SteerEstimator
-from rover_actuators.protocol import counts_to_rad
 from rover_msgs.msg import WheelEncoders, WheelModuleState
-from rover_ros_utils.qos import LATCHED
+from rover_ros_utils.topics import JOINTS, make_joint_state
 from rover_ros_utils.wheels import WHEELS
+from rover_sensors.counts import counts_to_rad
+from rover_sensors.drive_sensor_node import DriveSensorNode
+from rover_sensors.estimators import SteerEstimator
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -25,14 +25,12 @@ from rover_test_utils import (
     wait_for,
     yaml_parameters,
 )
-from std_msgs.msg import Bool, Int8MultiArray
+from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_actuators"))
-SCRIPT = str(
-    Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators" / "can_adapter"
-)
+SHARE = Path(get_package_share_directory("rover_sensors"))
+SCRIPT = str(Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors" / "drive_sensor")
 
 
 def parameters(**values):
@@ -40,7 +38,7 @@ def parameters(**values):
 
 
 def adapter(**values):
-    return CanAdapterNode(parameter_overrides=parameters(backend="dryrun", **values))
+    return DriveSensorNode(parameter_overrides=parameters(backend="dryrun", **values))
 
 
 class Sink:
@@ -251,53 +249,12 @@ def test_the_steering_zero_needs_both_parts(ros):
         node.destroy_node()
 
 
-def test_commands_follow_the_order_and_the_deadband(ros):
-    node = adapter()
-    try:
-        u = {f"{w}_{k}": 0.0 for w in WHEELS for k in ("steer", "drive")}
-        u["fl_drive"], u["br_steer"] = 1.0, -0.5
-        drive_dir, drive_pwm, steer_dir, steer_pwm = node.commands(u)
-        # order fr, fl, br, bl. 0.9 of 255 is 230, and 0.05 + 0.85 * 0.5 = 0.475 is 121
-        assert drive_pwm == [0, 230, 0, 0] and drive_dir == [False, True, False, False]
-        assert steer_pwm == [0, 0, 121, 0] and steer_dir == [False] * 4
-    finally:
-        node.destroy_node()
-
-
-@pytest.mark.parametrize("bad", [math.nan, math.inf])
-def test_an_effort_that_is_not_finite_gives_no_command(ros, bad):
-    node = adapter()
-    try:
-        u = {f"{w}_{k}": bad for w in WHEELS for k in ("steer", "drive")}
-        drive_dir, drive_pwm, steer_dir, steer_pwm = node.commands(u)
-        assert drive_pwm == [0] * 4 and steer_pwm == [0] * 4
-    finally:
-        node.destroy_node()
-
-
-def test_an_e_stop_sent_before_the_start_is_heard(ros):
-    probe = Probe("stop_button")
-    probe.create_publisher(Bool, "mobility/estop", LATCHED).publish(Bool(data=True))
-    with ros.running(probe):
-        node = adapter()
-        with ros.running(node):
-            wait_for(lambda: node.estop, 10, "the earlier e-stop")
-            u = {f"{w}_{k}": 1.0 for w in WHEELS for k in ("steer", "drive")}
-            assert node.commands(u)[1] != [0] * 4  # braking: the controller decides
-            node.estop_brake = False
-            assert node.commands(u)[1] == [0] * 4
-
-
 @pytest.mark.parametrize(
     "name,value",
     [
         ("update_rate", 0.0),
-        ("pwm_max", 0),
-        ("pwm_max", 256),  # does not fit the 8 bit pwm field of the wheel boards
-        ("max_duty", 1.5),
-        ("deadband", 1.0),
-        ("deadband", math.nan),
-        ("command_order", ["fl", "fl", "br", "bl"]),
+        ("source_timeout", 0.0),
+        ("applied_effort_timeout", 0.0),
         ("drive.ticks_per_rev", 0.0),
         ("drive.velocity_window", -0.1),
         ("steer.mag_counts_per_rev", 0.0),
@@ -308,19 +265,50 @@ def test_an_e_stop_sent_before_the_start_is_heard(ros):
         ("sensor_depth", 0),
         ("wheels.fl.mag_offset", math.nan),
         ("joints.fl_drive.sign", math.nan),
+        ("backend", "can"),
     ],
 )
 def test_bad_parameters_are_refused_by_name(ros, name, value):
+    values = {"backend": "dryrun", name: value}
     with pytest.raises(ValueError, match=name.split(".")[-1]):
-        adapter(**{name: value})
+        DriveSensorNode(parameter_overrides=parameters(**values))
 
 
 def test_a_bad_value_cannot_be_set_while_running(ros):
     node = adapter()
     try:
-        assert not node.set_parameters(parameters(max_duty=0.5))[0].successful
+        assert not node.set_parameters(parameters(sensor_depth=5))[0].successful
         assert node.set_parameters(parameters(zero_steer="all"))[0].successful
         assert not node.set_parameters(parameters(zero_steer="left"))[0].successful
+        assert node.set_parameters(parameters(startup_guard=False))[0].successful
+        assert node.startup_guard is False
+    finally:
+        node.destroy_node()
+
+
+def sent(node, value):
+    effort = [value + 0.01 * i for i in range(len(JOINTS))]
+    node.on_applied(make_joint_state(node.get_clock().now().to_msg(), JOINTS, effort=effort))
+    return dict(zip(JOINTS, effort, strict=True))
+
+
+def test_the_feedback_carries_the_effort_last_sent_and_nan_without_it(ros):
+    node = sinks(source_timeout=10.0)
+    try:
+        feed(node)
+        module = node.feedback_pub.msgs[-1].modules[0]
+        assert math.isnan(module.steer_effort) and math.isnan(module.drive_effort)
+        for value in (0.1, -0.5):
+            effort = sent(node, value)
+            node._publish_state(node.get_clock().now().nanoseconds * 1e-9)
+            for m in node.feedback_pub.msgs[-1].modules:
+                assert m.steer_effort == pytest.approx(effort[f"{m.wheel}_steer"], abs=1e-7)
+                assert m.drive_effort == pytest.approx(effort[f"{m.wheel}_drive"], abs=1e-7)
+        node.applied_timeout = 0.02
+        time.sleep(0.04)  # the command side went quiet
+        node._publish_state(node.get_clock().now().nanoseconds * 1e-9)
+        module = node.feedback_pub.msgs[-1].modules[0]
+        assert math.isnan(module.steer_effort) and math.isnan(module.drive_effort)
     finally:
         node.destroy_node()
 
@@ -328,20 +316,27 @@ def test_a_bad_value_cannot_be_set_while_running(ros):
 def test_the_dry_run_matches_its_part_of_the_contract(ros):
     contract = load_contract(SHARE / "contract.yaml", by="all")
     own = {
-        side: [e for e in contract[side] if e["topic"].startswith("mobility/")]
+        side: [
+            e
+            for e in contract[side]
+            if e["topic"].startswith("mobility/w") or e["topic"] == "mobility/joint_states"
+        ]
         for side in ("subscribes", "publishes")
     }
     watcher, node = Probe("contract_watcher"), adapter()
     with ros.running(watcher, node):
-        assert contract_problems(watcher, own, ["can_adapter"], timeout=10) == []
+        assert contract_problems(watcher, own, ["drive_sensor"], timeout=10) == []
+        # the dry run reads nothing, not even the effort of the command side
+        assert node.count_subscribers("encoder_data_FL") == 0
+        assert node.count_subscribers("mobility/applied_effort") == 0
 
 
 def test_every_key_of_the_settings_file_is_declared(ros):
     node = adapter()
     try:
-        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "can_adapter")
-        # joints.<joint>.sign and offset are read as a group by the shared adapter
-        mapped = {k for k in params if k.startswith("joints.") and not k.endswith(".deadband")}
+        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "drive_sensor")
+        # joints.<joint>.sign and offset are read as a group by the shared feedback node
+        mapped = {k for k in params if k.startswith("joints.")}
         assert mapped and all(k.split(".")[-1] in ("sign", "offset") for k in mapped)
         assert unknown_parameters(node, {k: v for k, v in params.items() if k not in mapped}) == []
     finally:
@@ -358,9 +353,9 @@ READY_WITHIN = 60
 def test_the_program_exits_cleanly(sig):
     command = [SCRIPT, "--ros-args", "-p", "backend:=dryrun"]
     with NodeProcess(command) as node:
-        # the first drive_command line comes from the node's timer, after run_node installed
-        # the handlers, so the signal can never arrive before the program is able to stop on it
-        wait_for(lambda: "drive_command" in node.output(), READY_WITHIN, "the node to be ready")
+        wait_for(lambda: "dryrun" in node.output(), READY_WITHIN, "the node to be ready")
+        # the line comes from the constructor: give run_node time to install the handlers
+        time.sleep(1.0)
         code = node.stop(sig)
     assert_clean_exit(code, node.output())
 

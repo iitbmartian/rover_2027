@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_actuators.drive_actuator_node import main
+
+main()

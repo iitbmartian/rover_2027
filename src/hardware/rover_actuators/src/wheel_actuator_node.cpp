@@ -49,7 +49,7 @@ public:
     declare_layouts();
     declare_heartbeat();
     declare_sensor_check();
-    // pwm_max has one home, can_adapter.pwm_max in rover_actuators's real_drive.yaml: the adapter
+    // pwm_max has one home, drive_actuator.pwm_max in rover_actuators's real_drive.yaml: the adapter
     // scales duty to it. Here only what the pwm byte holds is checked, so the two cannot disagree.
     for (const auto * message : {&drive_, &steer_}) {
       if (!write(*message, {1.0, static_cast<double>(kPwmField)})) {

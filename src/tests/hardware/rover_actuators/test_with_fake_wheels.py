@@ -1,4 +1,4 @@
-"""Adapter and fake wheels together over the real message types."""
+"""The two halves of the real adapter and the fake wheels together over the real message types."""
 
 import math
 import signal
@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
-from rover_actuators.can_adapter_node import CanAdapterNode
+from rover_actuators.drive_actuator_node import DriveActuatorNode
 from rover_actuators.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
 from rover_ros_utils.wheels import WHEELS
+from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -27,8 +28,9 @@ from std_msgs.msg import Int8MultiArray
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
+SENSORS = Path(get_package_share_directory("rover_sensors"))
 SCRIPT = str(
-    Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators" / "can_adapter"
+    Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators" / "drive_actuator"
 )
 JOINTS = [f"{w}_{k}" for k in ("steer", "drive") for w in WHEELS]
 
@@ -45,25 +47,28 @@ def test_the_nodes_match_the_contract(ros):
     # the limit switches come from rover_actuators only
     for w in WHEELS:
         watcher.create_publisher(Int8MultiArray, f"ls_{w}", 1)
-    adapter, fake = CanAdapterNode(), fast_boot()
-    with ros.running(watcher, adapter, fake):
-        contract = load_contract(SHARE / "contract.yaml", by="all")
-        # the contract also lists the C++ decoders; the limit switches come from them
+    nodes = [DriveActuatorNode(), DriveSensorNode(), fast_boot()]
+    with ros.running(watcher, *nodes):
+        contracts = [load_contract(share / "contract.yaml", by="all") for share in (SHARE, SENSORS)]
+        # the contracts also list the C++ board nodes; the limit switches come from them
         own = {
-            side: [e for e in contract[side] if e.get("by") == "adapter"]
+            side: [e for c in contracts for e in c[side] or [] if e.get("by") == "adapter"]
             for side in ("subscribes", "publishes")
         }
-        own["publishes"] += [
-            e
-            for e in contract["publishes"]
+        encoders = {
+            e["topic"]: e
+            for c in contracts
+            for e in c["publishes"] or []
             if e["topic"].startswith(("encoder_data", "sensor_check"))
-        ]
-        names = ["can_adapter", "elec_fake_wheels"]
+        }
+        own["publishes"] += encoders.values()
+        names = ["drive_actuator", "drive_sensor", "elec_fake_wheels"]
         assert contract_problems(watcher, own, names, timeout=30) == []
 
 
 def test_an_effort_turns_the_fake_wheels(ros):
-    probe, adapter, fake = Probe("controller"), CanAdapterNode(), fast_boot()
+    probe, fake = Probe("controller"), fast_boot()
+    actuator, sensor = DriveActuatorNode(), DriveSensorNode()
     probe.listen("mobility/wheel_feedback", WheelFeedback, 100)
     probe.listen("drive_command", DriveCommand, 100)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
@@ -78,8 +83,16 @@ def test_an_effort_turns_the_fake_wheels(ros):
             and all(m.drive_velocity > 1.0 for m in rows[-1].modules)
         )
 
-    with ros.running(probe, adapter, fake):
+    def said():
+        """The feedback carries exactly the effort that was sent."""
+        rows = probe.messages("mobility/wheel_feedback")
+        return rows and all(
+            m.steer_effort == 0.0 and m.drive_effort == 0.5 for m in rows[-1].modules
+        )
+
+    with ros.running(probe, actuator, sensor, fake):
         wait_for(moving, 20, "the wheels to turn")
+        wait_for(said, 10, "the applied effort in the feedback")
         command = probe.messages("drive_command")[-1]
     assert list(command.drive_pwm) == [121] * 4 and list(command.drive_direction) == [True] * 4
     assert list(command.explicit_pwm) == [0] * 4

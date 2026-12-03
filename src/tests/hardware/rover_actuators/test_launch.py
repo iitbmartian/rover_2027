@@ -112,11 +112,15 @@ class TestCanHardware(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
-        # the reading side's entries are marked by board, and all of its nodes are in this launch
+        # the reading side's entries are marked by board, and all boards are in this launch
         readings = load_contract(SENSORS / "contract.yaml", by="all")
+        readings = {
+            side: [e for e in readings[side] if e.get("by") != "adapter"]
+            for side in ("subscribes", "publishes")
+        }
         # the drive adapter's entries are tested with the adapter
         theirs = {
-            side: [e for e in contract[side] if not e.get("by")] + (readings[side] or [])
+            side: [e for e in contract[side] if not e.get("by")] + readings[side]
             for side in ("subscribes", "publishes")
         }
         self.assertEqual(contract_problems(self.node, theirs, list(DECODERS), 20.0), [])

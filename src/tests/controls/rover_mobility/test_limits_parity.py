@@ -22,6 +22,7 @@ CONFIGS = [
         ("rover_actuators", "gazebo_mobility.yaml"),
         ("rover_actuators", "unity.yaml"),
         ("rover_actuators", "real_drive.yaml"),
+        ("rover_sensors", "real_drive.yaml"),
     ]
 ]
 
@@ -41,7 +42,7 @@ def named_values(blocks):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("path", CONFIGS, ids=[p.name for p in CONFIGS])
+@pytest.mark.parametrize("path", CONFIGS, ids=[f"{p.parts[-3]}-{p.name}" for p in CONFIGS])
 def test_no_settings_file_is_above_the_shared_limits(path):
     for node, name, value in named_values(yaml.safe_load(path.read_text())):
         assert within(name, value), f"{path.name} {node}.{name} = {value}, shared {LIMITS[name]}"

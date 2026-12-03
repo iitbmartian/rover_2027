@@ -1,7 +1,8 @@
 # Targets
 
 Mock, Gazebo, Unity and the real rover run the same drive stack. Only the adapter and its settings file
-differ. Every adapter and its file is in `rover_actuators`.
+differ. Every adapter and its file is in `rover_actuators`; the real rover's adapter is two nodes,
+`drive_actuator` there and `drive_sensor` with a file of its own in `rover_sensors`.
 
 ```
 teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
@@ -16,7 +17,7 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 | `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
 | `rover_description/config/rover_motors.yaml` | gearbox, motor, joint plant and encoder numbers for every adapter and the fake wheels |
 | `rover_mobility/config/mobility.yaml`, `rover_mobility/config/teleop.yaml` | settings shared by every target |
-| the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `unity.yaml`, `real_drive.yaml`) | its adapter's parameters, and only what differs from the shared files for any other node |
+| the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `unity.yaml`, `real_drive.yaml`) | its adapter's parameters (real: also `rover_sensors/config/real_drive.yaml`), and only what differs from the shared files for any other node |
 | `rover_bringup/config/names.yaml` | topic and service names, applied as remaps |
 
 ## Units
@@ -53,7 +54,8 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
 
 ## Adding a target
 
-1. Make an adapter node in `rover_actuators` from `rover_actuators.adapter.AdapterNode`. It gets `mobility/effort_cmd` with a watchdog
+1. Make an adapter node in `rover_actuators` from `rover_actuators.adapter.AdapterNode` (the command half on
+   `rover_sensors.feedback.FeedbackNode`). It gets `mobility/effort_cmd` with a watchdog
    and publishes `mobility/wheel_feedback` and `mobility/joint_states`: steering angle positive to the left,
    wheel speed positive forward, rad and rad/s, joints `fl_steer` to `br_drive`. Fill `pos`, `vel`, then call
    `publish_feedback()`. Send `self.duty(joint, effort)` to the actuator and zero on exit.

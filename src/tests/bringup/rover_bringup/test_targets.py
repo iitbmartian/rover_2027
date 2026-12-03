@@ -42,7 +42,8 @@ def files(node):
 def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, domain):
     nodes = started(monkeypatch, domain)
     _, adapter, settings, _ = mobility.DOMAINS[domain]
-    assert sorted(nodes) == sorted([adapter, ESTOP, *CORE])
+    reading = ["drive_sensor"] if domain == "real" else []
+    assert sorted(nodes) == sorted([adapter, *reading, ESTOP, *CORE])
     for name in CORE:
         assert files(nodes[name]) == ["rover_limits.yaml", "mobility.yaml", settings]
         assert nodes[name]["package"] == "rover_mobility"
@@ -148,3 +149,15 @@ def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domai
     assert nodes["estop"]["executable"] == "estop"
     assert nodes["estop"]["parameters"][-1] == {"use_sim_time": False}
     assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "mobility.yaml"]
+
+
+def test_the_real_adapter_is_two_nodes_each_with_its_packages_file(monkeypatch, tmp_path):
+    extra = tmp_path / "extra.yaml"
+    extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
+    nodes = started(monkeypatch, "real", extra_params=str(extra))
+    for name, package in (("drive_actuator", "rover_actuators"), ("drive_sensor", "rover_sensors")):
+        assert nodes[name]["package"] == package
+        wanted = ["can_topics.yaml", "rover_limits.yaml", "mobility.yaml", "real_drive.yaml"]
+        assert files(nodes[name]) == [*wanted, "extra.yaml"]
+        settings = [p for p in nodes[name]["parameters"] if str(p).endswith("real_drive.yaml")]
+        assert settings == [mobility.share(package, "config", "real_drive.yaml")]

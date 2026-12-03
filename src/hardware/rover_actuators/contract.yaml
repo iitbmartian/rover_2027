@@ -10,21 +10,10 @@ subscribes:
   - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings, qos: "reliable", note: "from rover_sensors: whether the gripper streams"}
   - {topic: odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "from rover_sensors: whether an ODrive is ready"}
-  # the drive adapter (can_adapter) and the bench node elec_fake_wheels; they use drive_command, encoder_data_*, sensor_check_* above
+  # the sending half of the real drive adapter, drive_actuator (its reading half is in rover_sensors). The bench
+  # node elec_fake_wheels uses drive_command, encoder_data_*, sensor_check_* above
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, by: adapter}
-  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, by: adapter}
   # the adapters of the other targets; each test takes the entries of the adapter it runs (by:)
   - {topic: joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: gazebo}
@@ -46,8 +35,7 @@ publishes:
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every actuator node (wheel_actuator, wrist_actuator, base_actuator, gripper_actuator, odrive_actuator): board and what the node counts"}
   # the drive adapter
   - {topic: drive_command, type: rover_msgs/msg/DriveCommand, by: adapter}
-  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: adapter}
-  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: adapter}
+  - {topic: mobility/applied_effort, type: sensor_msgs/msg/JointState, qos: "reliable", by: adapter, note: "8 joints, the effort of every send, 0 when cut by the e-stop"}
   # the adapters of the other targets
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: gazebo}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: gazebo}

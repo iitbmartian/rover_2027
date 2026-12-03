@@ -65,7 +65,7 @@ ament_export_dependencies(rover_can)
 # the drive adapters of every target (real, Gazebo, Unity, mock) and the bench stand in for the boards (Python)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
-  scripts/can_adapter
+  scripts/drive_actuator
   scripts/gazebo_adapter.py
   scripts/unity_adapter.py
   scripts/mock_adapter

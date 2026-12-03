@@ -15,7 +15,7 @@ wheel_actuator:
     diagnostics_rate: 2.0   # Hz
     health_timeout: 2.0     # s: an older can/health (the manager's, 2 Hz) counts no silent board
 
-    # pwm_max (full duty) is set once, in rover_actuators config/real_drive.yaml (can_adapter.pwm_max).
+    # pwm_max (full duty) is set once, in rover_actuators config/real_drive.yaml (drive_actuator.pwm_max).
     # Here a pwm above the 8 bit field (255) refuses the whole drive command.
 
     # sent

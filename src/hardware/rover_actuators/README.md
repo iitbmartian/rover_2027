@@ -111,30 +111,26 @@ Tests that need a bus use `vcan0` and are skipped without it.
 
 ## Drive adapters (formerly rover_mobility_can and rover_drive_io)
 
-The one place that turns the drive stack's efforts into motor commands, for every target. `adapter.py` is the base
-(`AdapterNode`: effort in with a watchdog, joint mapping, feedback out), `motor.py` has `shape_duty` and the DC motor
-model the simulated targets use. On the real rover `can_adapter` turns raw wheel counts into `mobility/wheel_feedback`, and
-`mobility/effort_cmd` into `drive_command` for `rover_actuators`, which with `rover_can` owns the CAN bus. It never
-opens it.
+The one place that turns the drive stack's efforts into motor commands, for every target. `adapter.py` has the
+command half (`EffortInput`: effort in with a watchdog, rescaled to a duty) and the base of the simulated targets
+(`AdapterNode`, both halves in one, built on `rover_sensors.feedback.FeedbackNode`: joint mapping, feedback out),
+`motor.py` has `shape_duty` and the DC motor model they use. On the real rover the adapter is two nodes:
+`drive_actuator` here turns `mobility/effort_cmd` into `drive_command` for the CAN side, and `drive_sensor` of
+`rover_sensors` turns raw wheel counts into `mobility/wheel_feedback`. Neither opens the bus. The feedback's effort
+fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
 **Nothing here has been run on the rover.**
 
 | Node | Does |
 |---|---|
-| `can_adapter` | steering filter, wheel speed, PWM and direction. Zero on silence and exit, passes the braking effort on e-stop |
+| `drive_actuator` | PWM and direction from the effort. Zero on silence and exit, passes the braking effort on e-stop, says the applied effort |
 | `elec_fake_wheels` | stands in for the wheel boards and the CAN side on a bench |
 | `gazebo_adapter.py` | Gazebo: joint feedback in, motor model torques out (`config/gazebo_mobility.yaml`) |
 | `unity_adapter.py` | Unity: joint states in, feedback out, efforts to Unity in effort mode (`config/unity.yaml`) |
 | `mock_adapter` | motors without a simulator: a motor model driving an inertia (`config/mock.yaml`) |
 
-Every `encoder_data` sample is used, at the time in its header. `backend:=dryrun` only logs the commands.
-
-### Feedback timing
-
-With `feedback_on_complete`, `wheel_feedback` is published once for every complete set: new motor and sensor data
-from all four wheels, so its rate follows the boards (the slower of the two frames). When no set completes for
-`feedback_max_wait`, the timer publishes what is fresh at `update_rate`. The timer always sends the commands.
-A steering angle is dropped when either part it needs is older than `source_timeout`. A sample stamped more than
-`max_stamp_offset` from the node clock is dropped and warned about.
+`backend: dryrun` on `drive_actuator` only logs the commands. A motor wired the other way round: `joints.<joint>.cmd_sign`
+(default 1; it no longer follows the encoder's `sign`, which is a setting of `drive_sensor`). The feedback side
+(timing, steering filter, zero) is in the `rover_sensors` README.
 
 ### Run
 
@@ -147,5 +143,5 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"              
 ### Interfaces
 
 The CAN side names of the real adapter and the fake wheels are in `rover_can/config/can_topics.yaml`.
-Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` (the reading half: the same file name in `rover_sensors`) (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
 checks before every rover test and the open hardware questions are in [`docs/INTERFACE.md`](docs/INTERFACE.md).
