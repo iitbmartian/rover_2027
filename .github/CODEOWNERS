@@ -1,10 +1,72 @@
-# One line per directory. Ownership is assigned later, until then Ram owns everything.
+# Code owners, one line per package. The last matching line wins.
+# Replace each owner with a GitHub login that has write access. Two owners: both on one line.
+
+# everything not listed below
 * @ramsinghal08
-# /src/interfaces/ @owner
-# /src/autonomy/ @owner
-# /src/hardware/ @owner
-# /src/controls/ @owner
-# /src/simulation/ @owner
-# /src/tests/ @owner
-# /docker/ @owner
-# /.github/ @owner
+
+# interfaces
+/src/interfaces/rover_dashboard/               @ramsinghal08
+/src/interfaces/rover_description/             @ramsinghal08
+/src/tests/interfaces/rover_description/       @ramsinghal08
+/src/interfaces/rover_kinematics/              @ramsinghal08
+/src/tests/interfaces/rover_kinematics/        @ramsinghal08
+/src/interfaces/rover_msgs/                    @ramsinghal08
+/src/tests/interfaces/rover_msgs/              @ramsinghal08
+/src/interfaces/rover_ros_utils/               @ramsinghal08
+/src/tests/interfaces/rover_ros_utils/         @ramsinghal08
+
+# hardware
+/src/hardware/cameras/                         @ramsinghal08
+/src/hardware/rover_actuators/                 @ramsinghal08
+/src/tests/hardware/rover_actuators/           @ramsinghal08
+/src/hardware/rover_can/                       @ramsinghal08
+/src/tests/hardware/rover_can/                 @ramsinghal08
+/src/hardware/rover_comms/                     @ramsinghal08
+/src/hardware/rover_joy/                       @ramsinghal08
+/src/hardware/rover_sensors/                   @ramsinghal08
+/src/tests/hardware/rover_sensors/             @ramsinghal08
+
+# controls
+/src/controls/arm/                             @ramsinghal08
+/src/controls/bio/                             @ramsinghal08
+/src/controls/rover_mobility/                  @ramsinghal08
+/src/tests/controls/rover_mobility/            @ramsinghal08
+
+# autonomy
+/src/autonomy/rover_ekf/                       @ramsinghal08
+/src/tests/autonomy/rover_ekf/                 @ramsinghal08
+/src/autonomy/rover_nav2/                      @ramsinghal08
+/src/tests/autonomy/rover_nav2/                @ramsinghal08
+/src/autonomy/rover_perception/                @ramsinghal08
+/src/autonomy/rover_slam/                      @ramsinghal08
+/src/tests/autonomy/rover_slam/                @ramsinghal08
+
+# simulation
+/src/simulation/gz_ros2_control/               @ramsinghal08
+/src/simulation/rover_gazebo/                  @ramsinghal08
+/src/tests/simulation/rover_gazebo/            @ramsinghal08
+/src/simulation/rover_unity/                   @ramsinghal08
+/src/tests/simulation/rover_unity/             @ramsinghal08
+
+# bringup
+/src/bringup/rover_bringup/                    @ramsinghal08
+/src/tests/bringup/rover_bringup/              @ramsinghal08
+
+# shared test code
+/src/tests/rover_tests/                        @ramsinghal08
+/src/tests/rover_test_utils/                   @ramsinghal08
+
+# firmware
+/firmware/                                     @ramsinghal08
+/firmware/stm32/                               @ramsinghal08
+/firmware/esp32/                               @ramsinghal08
+
+# repo, tools and checks
+/.github/                                      @ramsinghal08
+/.claude/                                      @ramsinghal08
+/docker/                                       @ramsinghal08
+/deps/                                         @ramsinghal08
+/docs/                                         @ramsinghal08
+/rover                                         @ramsinghal08
+/README.md                                     @ramsinghal08
+/CONTRIBUTING.md                               @ramsinghal08
