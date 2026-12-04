@@ -3,6 +3,7 @@
 // and a heartbeat. When the commands stop, the motor is stopped and the servo held where it was.
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "rover_actuators/arm_logic.hpp"
 #include "rover_actuators/board_sender.hpp"
 #include "rover_actuators/gripper_logic.hpp"
+#include "rover_actuators/guard_node.hpp"
 #include "rover_msgs/msg/gripper_command.hpp"
 #include "rover_msgs/msg/gripper_readings.hpp"
 
@@ -29,6 +31,7 @@ public:
   {
     const uint8_t node_id = node_id_param(*this, "node_id", 10);
     declare_command(node_id);
+    guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();});
     commands_ = create_subscription<GripperCommand>(
       declare_parameter<std::string>("command_topic", "gripper_commands"),
       depth_param(*this, "command_depth", 10),
@@ -121,8 +124,20 @@ private:
     }
   }
 
+  // Motor power zero, the servo where it was last commanded: all an e-stop does here.
+  void stop()
+  {
+    if (servo_) {
+      link_.send(*gripper_command(command_, 0.0, *servo_));  // it was accepted before
+    }
+  }
+
   void on_command(const GripperCommand & msg)
   {
+    if (guard_->guard().check(msg.motor == 0.0, steady_seconds()) == Verdict::kStop) {
+      stop();
+      return;
+    }
     const auto frame = gripper_command(command_, msg.motor, msg.servo);
     if (!frame) {
       ++link_.counts().refused;
@@ -131,11 +146,14 @@ private:
         "command refused, not finite or outside -1..1: motor %f servo %f", msg.motor, msg.servo);
       return;
     }
+    servo_ = msg.servo;
     hold_.command(msg.servo, steady_seconds());
     link_.send(*frame);
   }
 
   BoardSender link_;
+  std::unique_ptr<NodeGuard> guard_;
+  std::optional<double> servo_;  // the last accepted servo command
   GripperLayout command_;
   Stream stream_;
   ServoHold hold_;

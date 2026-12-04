@@ -12,6 +12,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuators/arm_params.hpp"
+#include "rover_actuators/guard_node.hpp"
 #include "rover_actuators/odrive_logic.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
 #include "rover_can/codec/odrive_params.hpp"
@@ -57,6 +58,7 @@ public:
       declare_parameter<std::string>("status_topic", "odrive_status"),
       depth_param(*this, "status_depth", 100),
       [this](OdriveStatus::ConstSharedPtr msg) {on_status(*msg);});
+    guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();});
     commands_ = create_subscription<ArmCommand>(
       declare_parameter<std::string>("command_topic", "arm_position_commands"),
       depth_param(*this, "command_depth", 10),
@@ -218,12 +220,25 @@ private:
     }
   }
 
+  // Velocity zero on both axes, the motors stay powered so that the arm holds: all an e-stop does here.
+  void stop() {apply(ArmTarget{false, {}, {}});}
+
   void on_command(const ArmCommand & msg)
   {
     ArmTarget target;
     target.position_control = msg.pos_vel;
     target.position = {msg.pos1, msg.pos2};
     target.velocity = {msg.vel1, msg.vel2};
+    const bool zero = !msg.pos_vel && msg.vel1 == 0.0 && msg.vel2 == 0.0;
+    if (guard_->guard().check(zero, steady_seconds()) == Verdict::kStop) {
+      stop();
+      return;
+    }
+    apply(target);
+  }
+
+  void apply(const ArmTarget & target)
+  {
     std::vector<OutFrame> frames;
     const Refusal refusal = arm_->command(target, steady_seconds(), frames);
     if (refusal != Refusal::kNone) {
@@ -252,6 +267,7 @@ private:
   std::set<std::string> unknown_;  // axis names already warned about
   std::unique_ptr<DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;
+  std::unique_ptr<NodeGuard> guard_;
   std::array<bool, kAxes> active_{};
   std::vector<std::string> devices_;
   std::array<rclcpp::Publisher<CanFrame>::SharedPtr, kAxes> tx_;

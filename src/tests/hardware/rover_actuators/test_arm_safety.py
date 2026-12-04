@@ -1,0 +1,126 @@
+"""What the arm actuator nodes do about the e-stop, a stop that has just ended, old commands and
+limits. The wrist stands for the base, which shares its code. arm.yaml and a fake CAN driver."""
+
+import struct
+
+import pytest
+from rover_msgs.msg import ArmCommand, CanFrame, GripperCommand, WristCommand
+from rover_ros_utils.topics import ESTOP
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
+from std_msgs.msg import Bool
+from test_gripper_node import Board as GripperBoard
+from test_gripper_node import node as gripper_node
+from test_odrive_node import CONFIG, SENSOR_CONFIG, ODrives, command_line
+from test_wrist_node import COMMAND, Orders, node
+
+pytestmark = pytest.mark.ros
+
+STOPPED = bytes([0, 0, 0, 0])
+MOVING = bytes([1, 255, 0, 128])  # WristCommand(vel_l=1.0, vel_r=-0.5)
+INPUT_VEL = 13
+
+
+def last(probe):
+    return bytes(probe.sent(COMMAND)[-1].data[:4])
+
+
+def wrist_probe(**settings):
+    probe = Orders("wrist", WristCommand, "wrist_commands")
+    probe.estop = probe.create_publisher(Bool, ESTOP, 10)
+    return probe, node("wrist_actuator", **settings)
+
+
+def connect(probe, listening=True):
+    probe.connect()
+    if listening:
+        wait_for(probe.estop.get_subscription_count, 10.0, "a reader of the e-stop")
+
+
+@pytest.mark.limit(60)
+def test_an_estop_stops_the_wrist_and_its_release_lets_commands_through(ros):
+    probe, process = wrist_probe()
+    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
+    with ros.running(probe), process:
+        connect(probe)
+        probe.commands.publish(moving)
+        wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
+        assert last(probe) == MOVING
+
+        probe.estop.publish(Bool(data=True))  # no command is needed for the stop
+        wait_for(lambda: last(probe) == STOPPED, 10.0, "the stop")
+        count = len(probe.sent(COMMAND))
+        probe.commands.publish(moving)  # a command held down by the operator
+        wait_for(lambda: len(probe.sent(COMMAND)) > count, 10.0, "an answer")
+        assert last(probe) == STOPPED
+
+        probe.estop.publish(Bool(data=False))
+        settle(0.3)
+        probe.commands.publish(moving)
+        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after the release")
+
+
+@pytest.mark.limit(60)
+def test_obey_estop_false_leaves_the_wrist_alone(ros):
+    probe, process = wrist_probe(obey_estop="false")
+    with ros.running(probe), process:
+        connect(probe, listening=False)  # nobody listens
+        probe.estop.publish(Bool(data=True))
+        settle(0.3)
+        probe.commands.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
+        wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
+        settle(0.3)
+        assert [bytes(m.data[:4]) for m in probe.sent(COMMAND)] == [MOVING]
+
+
+@pytest.mark.limit(60)
+def test_an_estop_stops_the_gripper_motor_and_keeps_the_servo(ros):
+    probe = GripperBoard()
+    estop = probe.create_publisher(Bool, ESTOP, 10)
+    with ros.running(probe), gripper_node():
+        probe.connect()
+        wait_for(estop.get_subscription_count, 10.0, "a reader of the e-stop")
+        probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
+        wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
+        estop.publish(Bool(data=True))
+        wait_for(lambda: bytes(probe.sent(COMMAND)[-1].data[:3]) == bytes([0, 255, 0]), 10.0, "stop")
+        count = len(probe.sent(COMMAND))
+        probe.commands.publish(GripperCommand(motor=1.0, servo=-1.0))
+        wait_for(lambda: len(probe.sent(COMMAND)) > count, 10.0, "an answer")
+        assert {bytes(m.data[:3]) for m in probe.sent(COMMAND)[count:]} == {bytes([0, 255, 0])}
+
+
+@pytest.mark.limit(90)
+def test_an_estop_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
+    probe = Probe("odrive_probe")
+    tx = ("can/shoulder/tx", "can/elbow/tx")
+    for topic in tx:
+        probe.listen(topic, CanFrame, 1000)
+    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
+    estop = probe.create_publisher(Bool, ESTOP, 10)
+    odrives = ODrives(probe)
+    odrives.state = 8
+    moving = ArmCommand(pos_vel=False, vel1=0.5, vel2=-0.5)
+
+    def velocities(topic):
+        return [struct.unpack("<f", bytes(m.data[:4]))[0] for m in probe.messages(topic)
+                if m.type == INPUT_VEL]
+
+    with ros.running(probe), NodeProcess(command_line("actuator", CONFIG)) as process:
+        with NodeProcess(command_line("sensor", SENSOR_CONFIG)):
+            wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
+            wait_for(estop.get_subscription_count, 15.0, "a reader of the e-stop")
+
+            def moves():
+                commands.publish(moving)
+                settle(0.2)
+                return any(v != 0.0 for v in velocities(tx[0]))
+
+            wait_for(moves, 15.0, "motion")
+            estop.publish(Bool(data=True))
+            wait_for(lambda: velocities(tx[0])[-1] == 0.0, 10.0, "velocity zero")
+            wait_for(lambda: velocities(tx[1])[-1] == 0.0, 10.0, "velocity zero")
+            count = len(velocities(tx[0]))
+            commands.publish(moving)
+            wait_for(lambda: len(velocities(tx[0])) > count, 10.0, "an answer")
+            assert set(velocities(tx[0])[count:]) == {0.0}
+            assert_clean_exit(process.stop(), process.output())

@@ -30,6 +30,7 @@ wrist_actuator:
       second: {offset: 1, type: uint8, scale: 1.0}
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
+    obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
     command_depth: 10             # history of the command topic
     tx_depth: 100                 # history of can/<device>/tx
     diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
@@ -57,6 +58,7 @@ base_actuator:
       second: {offset: 1, type: uint8, scale: 1.0}
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
+    obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
     command_depth: 10             # history of the command topic
     tx_depth: 100                 # history of can/<device>/tx
     diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
@@ -102,6 +104,7 @@ gripper_actuator:
       second: {offset: 1, type: uint8, scale: 1.0}
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
+    obey_estop: true              # mobility/estop stops this board: motor power zero, the servo stays. false: it is not heard
     command_depth: 10             # history of the command topic
     tx_depth: 100                 # history of can/<device>/tx
     state_depth: 100              # history of its subscription to the readings topic
@@ -144,6 +147,7 @@ odrive_actuator:
     velocity_mode: 2
     passthrough_input: 1
 
+    obey_estop: true              # mobility/estop stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
     command_depth: 10             # history of arm_position_commands
     tx_depth: 100
     status_depth: 100             # history of odrive_status

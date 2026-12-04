@@ -71,6 +71,17 @@ A restarted driver sends zero to the motors and waits for a new command.
   once about an active axis it has had no status for after 5 s, and about a status of an axis it does not know.
 - Frames are listed in [`docs/INTERFACE.md`](docs/INTERFACE.md), with what the firmware still has to change.
 
+## Safety of the arm nodes
+
+`wrist_actuator`, `base_actuator`, `gripper_actuator` and `odrive_actuator` check every command before a frame is
+made. All settings are in `config/arm.yaml`, in each node's section, and a new check is off at 0.
+
+| Setting | Default | Does |
+|---|---|---|
+| `obey_estop` | `true` | while `mobility/estop` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the e-stop is not heard |
+
+The wheels are not touched by these settings.
+
 ## Directions and swaps
 
 Every two way choice about what is sent is a `true` or `false` in `config/directions.yaml`; what is read has its
