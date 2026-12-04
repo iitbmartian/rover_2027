@@ -38,7 +38,7 @@ SEQUENCES = {
         ("settle", "ackermann", 0.0, 0.0, 0.0, 2.0),
         ("forward", "ackermann", 0.6, 0.0, 0.0, 4.0),
         ("arc_left", "ackermann", 0.5, 0.0, 0.5, 5.0),
-        ("reverse", "ackermann", -0.4, 0.0, 0.0, 4.0),
+        ("reverse", "ackermann", -0.4, 0.0, 0.0, 3.0),  # longer hits a wall of empty_world
         ("stop", "ackermann", 0.0, 0.0, 0.0, 2.0),
         ("crab_45", "crab", 0.3, 0.3, 0.0, 5.0),
         ("crab_right", "crab", 0.0, -0.4, 0.0, 5.0),
