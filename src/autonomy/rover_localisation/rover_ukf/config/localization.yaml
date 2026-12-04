@@ -43,9 +43,13 @@ ukf:
 
   # Q: how much the filter distrusts its own prediction, per state and per step. Larger follows the
   # measurements faster and is noisier. Only the diagonal is set.
+  # x y z roll pitch are small on purpose. With 0.05 the filter gave not-a-number within a minute of
+  # driving with the IMU on, and in 2D its error changed between 0.5 and 3.8 m from run to run on the
+  # same recorded data. Do not lower yaw: from 0.02 down it gave not-a-number on a long straight
+  # drive, whatever the other values were (see the README).
   process_noise_diagonal: [
-    0.05, 0.05, 0.05,   # x y z
-    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.001, 0.001, 0.001,  # x y z
+    0.001, 0.001, 0.05,   # roll pitch yaw
     0.1,  0.1,  0.05,   # vx vy vz
     0.05, 0.05, 0.05,   # vroll vpitch vyaw
     0.05, 0.05, 0.05,   # ax ay az
