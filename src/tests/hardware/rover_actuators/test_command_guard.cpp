@@ -35,3 +35,27 @@ TEST(Guard, ObeyEstopFalseNeverStops)
   EXPECT_FALSE(guard.stopped(1.0));
   EXPECT_EQ(guard.check(false, 1.1), Verdict::kSend);
 }
+
+TEST(Guard, NoEstopMessageForEstopTimeoutCountsAsAnEstop)
+{
+  GuardConfig config;
+  config.estop_timeout = 1.0;
+  CommandGuard guard(config, 10.0);
+  EXPECT_FALSE(guard.stopped(10.9));
+  EXPECT_TRUE(guard.stopped(11.1));  // none heard since the start
+  EXPECT_EQ(guard.check(false, 11.2), Verdict::kStop);
+  guard.estop(false, 11.5);  // a released e-stop that is heard again
+  EXPECT_FALSE(guard.stopped(12.4));
+  EXPECT_EQ(guard.check(false, 12.4), Verdict::kSend);
+  EXPECT_TRUE(guard.stopped(12.6));  // and silent again
+}
+
+TEST(Guard, EstopTimeoutZeroIsOff)
+{
+  CommandGuard guard({}, 0.0);
+  EXPECT_FALSE(guard.stopped(1e6));
+  GuardConfig config;
+  config.obey_estop = false;
+  config.estop_timeout = 1.0;
+  EXPECT_FALSE(CommandGuard(config, 0.0).stopped(100.0));
+}

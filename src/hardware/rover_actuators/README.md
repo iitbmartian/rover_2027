@@ -79,6 +79,7 @@ made. All settings are in `config/arm.yaml`, in each node's section, and a new c
 | Setting | Default | Does |
 |---|---|---|
 | `obey_estop` | `true` | while `mobility/estop` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the e-stop is not heard |
+| `estop_timeout` | `0` (off) | that many seconds without any `mobility/estop` message count as an e-stop (it is published at 2 Hz, use 1 or more). The same setting is in `mobility.yaml` and `real_drive.yaml` for the wheels |
 
 The wheels are not touched by these settings.
 

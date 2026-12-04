@@ -124,3 +124,25 @@ def test_an_estop_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
             wait_for(lambda: len(velocities(tx[0])) > count, 10.0, "an answer")
             assert set(velocities(tx[0])[count:]) == {0.0}
             assert_clean_exit(process.stop(), process.output())
+
+
+@pytest.mark.limit(60)
+def test_estop_timeout_counts_a_silent_estop_as_engaged(ros):
+    probe, process = wrist_probe(estop_timeout=1.0)
+    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
+    with ros.running(probe), process:
+        connect(probe)
+        probe.commands.publish(moving)
+        wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
+        assert last(probe) == MOVING  # the first second is allowed
+        settle(1.3)  # no e-stop message at all: the stop is sent without any command
+        wait_for(lambda: last(probe) == STOPPED, 10.0, "the stop of a silent e-stop")
+        probe.commands.publish(moving)
+        settle(0.3)
+        assert last(probe) == STOPPED
+
+        timer = probe.create_timer(0.2, lambda: probe.estop.publish(Bool(data=False)))
+        settle(0.5)
+        probe.commands.publish(moving)
+        wait_for(lambda: last(probe) == MOVING, 10.0, "motion while the e-stop speaks")
+        probe.destroy_timer(timer)

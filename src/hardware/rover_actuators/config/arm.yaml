@@ -31,6 +31,7 @@ wrist_actuator:
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
+    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     command_depth: 10             # history of the command topic
     tx_depth: 100                 # history of can/<device>/tx
     diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
@@ -59,6 +60,7 @@ base_actuator:
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
+    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     command_depth: 10             # history of the command topic
     tx_depth: 100                 # history of can/<device>/tx
     diagnostics_rate: 2.0         # Hz, one status with the refused commands and the heartbeat
@@ -105,6 +107,7 @@ gripper_actuator:
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero, the servo stays. false: it is not heard
+    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     command_depth: 10             # history of the command topic
     tx_depth: 100                 # history of can/<device>/tx
     state_depth: 100              # history of its subscription to the readings topic
@@ -148,6 +151,7 @@ odrive_actuator:
     passthrough_input: 1
 
     obey_estop: true              # mobility/estop stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
+    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     command_depth: 10             # history of arm_position_commands
     tx_depth: 100
     status_depth: 100             # history of odrive_status

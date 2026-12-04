@@ -5,14 +5,16 @@ namespace rover_actuators
 
 void CommandGuard::estop(bool engaged, double now)
 {
-  static_cast<void>(now);
   engaged_ = engaged;
+  heard_ = now;
 }
 
 bool CommandGuard::stopped(double now) const
 {
-  static_cast<void>(now);
-  return config_.obey_estop && engaged_;
+  if (!config_.obey_estop) {
+    return false;
+  }
+  return engaged_ || (config_.estop_timeout > 0.0 && now - heard_ > config_.estop_timeout);
 }
 
 Verdict CommandGuard::check(bool zero, double now)

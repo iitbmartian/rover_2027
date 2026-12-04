@@ -8,6 +8,7 @@ namespace rover_actuators
 struct GuardConfig
 {
   bool obey_estop = true;  // false: the e-stop is not heard at all
+  double estop_timeout = 0.0;  // s without an e-stop message that count as an e-stop, 0: off
 };
 
 enum class Verdict
@@ -19,8 +20,9 @@ enum class Verdict
 class CommandGuard
 {
 public:
+  // now: the start, from when a missing e-stop message is counted.
   explicit CommandGuard(const GuardConfig & config = {}, double now = 0.0)
-  : config_(config) {static_cast<void>(now);}
+  : config_(config), heard_(now) {}
 
   // mobility/estop said so, at now.
   void estop(bool engaged, double now);
@@ -34,6 +36,7 @@ public:
 private:
   GuardConfig config_;
   bool engaged_ = false;
+  double heard_;  // when the last e-stop message came
 };
 
 }  // namespace rover_actuators

@@ -7,6 +7,7 @@ swerve_kinematics:
     update_rate: 100.0          # Hz
     command_timeout: 0.5        # s without cmd_vel before commanding zero
     release_settle: 0.2         # s after an e-stop release in which a zero command does not end the wait for a new one
+    estop_timeout: 0.0          # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     mode: ackermann             # ackermann, crab, spot or explicit
     cmd_vel_stamped: true       # TwistStamped, false reads Twist
     seed_from_feedback: true    # start from the measured steering angles
@@ -34,6 +35,7 @@ wheel_controller:
     arm_max_speed: 0.05         # rad/s, mobility/arm true is refused while a wheel setpoint is faster
     remote_reset_time: 0.1      # s, remote: the enable is dropped this long when braking ends, so the loops reset
     estop_brake: true           # e-stop holds the wheels still, false only cuts the effort
+    estop_timeout: 0.0          # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     cos_scaling: true           # drive target times cos(steering error)
     steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
     diagnostics_rate: 5.0       # Hz

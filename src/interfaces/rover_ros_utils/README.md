@@ -14,7 +14,7 @@ fresh.
 | `wheels` | the wheel names and their one order, a helper for a list in another order |
 | `rover_config` | the shared value files of rover_description (motors, encoders, limits), read once |
 | `feedback` | the wheel feedback message and its JointState mirror |
-| `estop` | listening to `mobility/estop`, including one sent before the node started |
+| `estop` | listening to `mobility/estop`, including one sent before the node started; the node's `estop_timeout` (s, 0 = off): that long without a message counts as engaged |
 | `ages` | input age and freshness |
 | `numeric.clamp` | limit a value to a range |
 | `qos.LATCHED` | for a state published only when it changes |
