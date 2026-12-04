@@ -39,7 +39,7 @@ def connect(probe, listening=True):
     probe.connect()
     if listening:
         wait_for(probe.estop.get_subscription_count, 10.0, "a reader of the e-stop")
-    probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, but it starts the pause
+    probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, starts the pause
     settle(1.0)  # the next command comes after a pause, so it goes through
 
 
@@ -93,7 +93,7 @@ def test_an_estop_stops_the_gripper_motor_and_keeps_the_servo(ros):
     with ros.running(probe), gripper_node():
         probe.connect()
         wait_for(estop.get_subscription_count, 10.0, "a reader of the e-stop")
-        probe.commands.publish(GripperCommand(motor=0.1, servo=0.5))  # refused, but it starts the pause
+        probe.commands.publish(GripperCommand(motor=0.1, servo=0.5))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through
         probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
@@ -130,7 +130,7 @@ def test_an_estop_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)):
             wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
             wait_for(estop.get_subscription_count, 15.0, "a reader of the e-stop")
-            commands.publish(moving)  # refused, but it starts the pause
+            commands.publish(moving)  # refused, starts the pause
             settle(1.0)  # the next command comes after a pause, so it goes through
 
             def moves():

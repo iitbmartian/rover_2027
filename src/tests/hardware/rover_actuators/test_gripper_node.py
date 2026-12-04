@@ -110,7 +110,7 @@ def test_gripper(ros):
         settle(0.5)
         assert len(probe.sent(START)) == starts  # no more start messages
 
-        probe.commands.publish(GripperCommand(motor=0.1, servo=0.5))  # refused, but it starts the pause
+        probe.commands.publish(GripperCommand(motor=0.1, servo=0.5))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through
         probe.commands.publish(GripperCommand(motor=0.0, servo=1.5))  # refused
         settle(0.1)  # one command is kept
@@ -120,7 +120,9 @@ def test_gripper(ros):
         assert data[0] == bytes([255, 255, 1])
         assert set(data[1:]) == {bytes([0, 255, 0])}  # motor stopped, servo kept
         assert {(m.node_id, m.length) for m in probe.sent(COMMAND)} == {(10, 3)}
-        wait_for(lambda: status(probe, STATUS)[2].get("refused") == "2", 10.0, "the refused commands")
+        wait_for(
+            lambda: status(probe, STATUS)[2].get("refused") == "2", 10.0, "the refused commands"
+        )
 
         # the readings stop, the stream or the reading side being gone: started again, no heartbeat
         probe.destroy_timer(timer)

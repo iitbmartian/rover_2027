@@ -12,6 +12,7 @@ using rover_actuators::Verdict;
 TEST(Guard, CommandsPassWithoutAnEstop)
 {
   CommandGuard guard({}, 0.0);
+  guard.check(true, std::nullopt, 0.5);  // the first command after the start: a zero
   EXPECT_EQ(guard.check(false, std::nullopt, 1.0), Verdict::kSend);
   EXPECT_EQ(guard.check(true, std::nullopt, 1.1), Verdict::kSend);
 }
@@ -25,7 +26,8 @@ TEST(Guard, AnEstopTurnsEveryCommandIntoAStopUntilItIsReleased)
   EXPECT_EQ(guard.check(true, std::nullopt, 1.2), Verdict::kStop);
   guard.estop(false, 2.0);
   EXPECT_FALSE(guard.stopped(2.0));
-  EXPECT_EQ(guard.check(false, std::nullopt, 2.1), Verdict::kSend);
+  EXPECT_EQ(guard.check(true, std::nullopt, 2.1), Verdict::kSend);  // a zero is the first after it
+  EXPECT_EQ(guard.check(false, std::nullopt, 2.2), Verdict::kSend);
 }
 
 TEST(Guard, ObeyEstopFalseNeverStops)
@@ -35,6 +37,7 @@ TEST(Guard, ObeyEstopFalseNeverStops)
   CommandGuard guard(config, 0.0);
   guard.estop(true, 1.0);
   EXPECT_FALSE(guard.stopped(1.0));
+  guard.check(true, std::nullopt, 1.05);
   EXPECT_EQ(guard.check(false, std::nullopt, 1.1), Verdict::kSend);
 }
 
@@ -48,6 +51,7 @@ TEST(Guard, NoEstopMessageForEstopTimeoutCountsAsAnEstop)
   EXPECT_EQ(guard.check(false, std::nullopt, 11.2), Verdict::kStop);
   guard.estop(false, 11.5);  // a released e-stop that is heard again
   EXPECT_FALSE(guard.stopped(12.4));
+  EXPECT_EQ(guard.check(true, std::nullopt, 12.3), Verdict::kSend);  // a zero first
   EXPECT_EQ(guard.check(false, std::nullopt, 12.4), Verdict::kSend);
   EXPECT_TRUE(guard.stopped(12.6));  // and silent again
 }

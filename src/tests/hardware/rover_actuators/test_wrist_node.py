@@ -173,7 +173,7 @@ def test_wrist(ros):
         probe.connect()
         check_parameters(probe, "wrist_actuator")
 
-        probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, but it starts the pause
+        probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through
         # one command is kept, so each is given a moment
         probe.commands.publish(WristCommand(vel_l=math.nan, vel_r=0.0))
@@ -198,7 +198,7 @@ def test_base(ros):
         probe.connect()
         check_parameters(probe, "base_actuator")
 
-        probe.commands.publish(BaseCommand(velocity=0.1))  # refused, but it starts the pause
+        probe.commands.publish(BaseCommand(velocity=0.1))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through
         probe.commands.publish(BaseCommand(velocity=math.inf))
         settle(0.1)  # one command is kept
@@ -217,7 +217,7 @@ def test_topic_names_are_settings(ros):
     probe = Orders("wrist", WristCommand, "a_command")
     with ros.running(probe), node("wrist_actuator", command_topic="a_command"):
         probe.connect()
-        probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, but it starts the pause
+        probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through
         probe.commands.publish(WristCommand(vel_l=0.0, vel_r=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
