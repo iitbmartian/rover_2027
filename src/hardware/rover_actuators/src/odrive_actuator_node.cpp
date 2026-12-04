@@ -238,7 +238,7 @@ private:
     target.position = {msg.pos1, msg.pos2};
     target.velocity = {msg.vel1, msg.vel2};
     const bool zero = !msg.pos_vel && msg.vel1 == 0.0 && msg.vel2 == 0.0;
-    if (!guard_->pass(zero)) {
+    if (!guard_->pass(zero, msg.header)) {
       return;
     }
     apply(target);

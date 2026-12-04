@@ -42,7 +42,7 @@ private:
 
   void on_command(const WristCommand & msg)
   {
-    if (!guard_->pass(msg.vel_l == 0.0 && msg.vel_r == 0.0)) {
+    if (!guard_->pass(msg.vel_l == 0.0 && msg.vel_r == 0.0, msg.header)) {
       return;
     }
     const auto frame = motor_pair_command(command_, msg.vel_l, msg.vel_r);

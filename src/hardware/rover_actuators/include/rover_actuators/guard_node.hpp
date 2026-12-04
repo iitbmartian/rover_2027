@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -10,6 +11,7 @@
 #include "rover_actuators/command_guard.hpp"
 #include "rover_can/codec/board_params.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_msgs/msg/header.hpp"
 
 namespace rover_actuators
 {
@@ -17,7 +19,8 @@ namespace rover_actuators
 class NodeGuard
 {
 public:
-  // Declares obey_estop, estop_timeout, estop_topic, require_zero_after_stop and pause_as_zero.
+  // Declares obey_estop, estop_timeout, estop_topic, require_zero_after_stop, pause_as_zero
+  // and max_command_age.
   // on_stop sends the stop: at once when the e-stop comes on, and for each command while it is on.
   // on_refuse counts a refused command.
   NodeGuard(rclcpp::Node & node, std::function<void()> on_stop, std::function<void()> on_refuse)
@@ -28,6 +31,7 @@ public:
     config.estop_timeout = rover_can::codec::seconds_param(node, "estop_timeout", 0.0, true);
     config.require_zero_after_stop = node.declare_parameter<bool>("require_zero_after_stop", true);
     config.pause_as_zero = rover_can::codec::seconds_param(node, "pause_as_zero", 0.5);
+    config.max_command_age = rover_can::codec::seconds_param(node, "max_command_age", 0.5, true);
     const double now = rover_can::codec::steady_seconds();
     guard_ = CommandGuard(config, now);
     const auto topic = node.declare_parameter<std::string>("estop_topic", "mobility/estop");
@@ -59,14 +63,23 @@ public:
 
   // True: this command is to be sent. False: it was answered with a stop or refused (counted, and
   // warned about once a second). zero: it is a stop command.
-  bool pass(bool zero)
+  bool pass(bool zero, const std_msgs::msg::Header & header)
   {
-    switch (guard_.check(zero, rover_can::codec::steady_seconds())) {
+    std::optional<double> age;  // a stamp of 0 is none
+    if (header.stamp.sec != 0 || header.stamp.nanosec != 0) {
+      age = (node_.now() - rclcpp::Time(header.stamp, node_.get_clock()->get_clock_type())).seconds();
+    }
+    switch (guard_.check(zero, age, rover_can::codec::steady_seconds())) {
       case Verdict::kSend:
         return true;
       case Verdict::kStop:
         on_stop_();
         return false;
+      case Verdict::kStale:
+        RCLCPP_WARN_THROTTLE(
+          node_.get_logger(), *node_.get_clock(), 1000,
+          "command refused: stamped %.2f s ago, more than max_command_age", *age);
+        break;
       case Verdict::kWaitZero:
         RCLCPP_WARN_THROTTLE(
           node_.get_logger(), *node_.get_clock(), 1000,

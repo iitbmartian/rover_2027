@@ -173,8 +173,12 @@ def test_wrist(ros):
         probe.connect()
         check_parameters(probe, "wrist_actuator")
 
+        settle(0.6)  # a new node takes the first command only after a zero or a pause
+        # one command is kept, so each is given a moment
         probe.commands.publish(WristCommand(vel_l=math.nan, vel_r=0.0))
+        settle(0.1)
         probe.commands.publish(WristCommand(vel_l=1.5, vel_r=0.0))
+        settle(0.1)
         probe.commands.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         settle(0.3)
@@ -193,7 +197,9 @@ def test_base(ros):
         probe.connect()
         check_parameters(probe, "base_actuator")
 
+        settle(0.6)  # a new node takes the first command only after a zero or a pause
         probe.commands.publish(BaseCommand(velocity=math.inf))
+        settle(0.1)  # one command is kept
         probe.commands.publish(BaseCommand(velocity=-1.0, position=9.0, velocity_2=0.4))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         settle(0.3)
@@ -209,6 +215,7 @@ def test_topic_names_are_settings(ros):
     probe = Orders("wrist", WristCommand, "a_command")
     with ros.running(probe), node("wrist_actuator", command_topic="a_command"):
         probe.connect()
+        settle(0.6)  # a new node takes the first command only after a zero or a pause
         probe.commands.publish(WristCommand(vel_l=0.0, vel_r=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
 

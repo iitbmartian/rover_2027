@@ -2,6 +2,8 @@
 // are seconds of a clock that never jumps.
 #pragma once
 
+#include <optional>
+
 namespace rover_actuators
 {
 
@@ -13,6 +15,8 @@ struct GuardConfig
   // none came for pause_as_zero s: what is held down then does not start the motion by itself.
   bool require_zero_after_stop = true;
   double pause_as_zero = 0.5;
+  // A command stamped longer ago than this is refused, 0: off. A zero command is always obeyed.
+  double max_command_age = 0.5;
 };
 
 enum class Verdict
@@ -20,6 +24,7 @@ enum class Verdict
   kSend,  // the command goes on
   kStop,  // the e-stop is on: send a stop instead (motor power zero, velocity zero)
   kWaitZero,  // refused: it needs a zero command (or a pause) first
+  kStale,  // refused: stamped too long ago
 };
 
 class CommandGuard
@@ -38,8 +43,9 @@ public:
   // The next command has to be a zero (or follow a pause): a board was lost.
   void need_zero() {waiting_ = config_.require_zero_after_stop;}
 
-  // The verdict on a command received at now. zero: it is a stop command.
-  Verdict check(bool zero, double now);
+  // The verdict on a command received at now. zero: it is a stop command. age: s since its stamp,
+  // none when it has no stamp (which is accepted).
+  Verdict check(bool zero, std::optional<double> age, double now);
 
 private:
   GuardConfig config_;

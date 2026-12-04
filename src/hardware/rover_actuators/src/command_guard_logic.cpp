@@ -20,17 +20,20 @@ bool CommandGuard::stopped(double now) const
   return engaged_ || (config_.estop_timeout > 0.0 && now - heard_ > config_.estop_timeout);
 }
 
-Verdict CommandGuard::check(bool zero, double now)
+Verdict CommandGuard::check(bool zero, std::optional<double> age, double now)
 {
-  const double since = now - command_;
-  command_ = now;
   if (stopped(now)) {
+    command_ = now;
     need_zero();
     return Verdict::kStop;
   }
-  if (zero || since > config_.pause_as_zero) {
+  if (!zero && age && config_.max_command_age > 0.0 && *age > config_.max_command_age) {
+    return Verdict::kStale;  // what a stall left in the queue says nothing about the operator now
+  }
+  if (zero || now - command_ > config_.pause_as_zero) {
     waiting_ = false;
   }
+  command_ = now;
   return waiting_ ? Verdict::kWaitZero : Verdict::kSend;
 }
 

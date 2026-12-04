@@ -42,7 +42,7 @@ private:
 
   void on_command(const BaseCommand & msg)
   {
-    if (!guard_->pass(msg.velocity == 0.0 && msg.velocity_2 == 0.0)) {
+    if (!guard_->pass(msg.velocity == 0.0 && msg.velocity_2 == 0.0, msg.header)) {
       return;
     }
     // the position field of the command is not part of the board's frame

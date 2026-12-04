@@ -110,7 +110,9 @@ def test_gripper(ros):
         settle(0.5)
         assert len(probe.sent(START)) == starts  # no more start messages
 
+        settle(0.6)  # a new node takes the first command only after a zero or a pause
         probe.commands.publish(GripperCommand(motor=0.0, servo=1.5))  # refused
+        settle(0.1)  # one command is kept
         probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
         wait_for(lambda: len(probe.sent(COMMAND)) >= 4, 10.0, "the command and the holds")
         data = [bytes(m.data[:3]) for m in probe.sent(COMMAND)]

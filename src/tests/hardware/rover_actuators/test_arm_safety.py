@@ -1,9 +1,12 @@
 """What the arm actuator nodes do about the e-stop, a stop that has just ended, old commands and
 limits. The wrist stands for the base, which shares its code. arm.yaml and a fake CAN driver."""
 
+import os
+import signal
 import struct
 
 import pytest
+from rclpy.duration import Duration
 from rover_msgs.msg import ArmCommand, CanFrame, GripperCommand, WristCommand
 from rover_ros_utils.topics import ESTOP
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
@@ -63,6 +66,7 @@ def test_an_estop_stops_the_wrist_and_its_release_lets_commands_through(ros):
         assert len(probe.sent(COMMAND)) == count  # nothing moves by itself after the release
         probe.destroy_timer(timer)
         probe.commands.publish(WristCommand())  # the operator lets go
+        settle(0.2)  # the history is one deep: a command right behind it would replace it
         probe.commands.publish(moving)
         wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
 
@@ -172,6 +176,7 @@ def test_after_the_start_motion_needs_a_zero_command(ros):
         wait_for(lambda: probe.status()[1].get("refused", "0") != "0", 10.0, "refused commands")
         probe.destroy_timer(timer)
         probe.commands.publish(WristCommand())  # the operator lets go
+        settle(0.2)  # the history is one deep: a command right behind it would replace it
         probe.commands.publish(moving)
         wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
 
@@ -197,3 +202,44 @@ def test_require_zero_after_stop_false_sends_at_once(ros):
         probe.connect()
         probe.commands.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
         wait_for(lambda: last(probe) == MOVING if probe.sent(COMMAND) else False, 10.0, "a command")
+
+
+def stamped(probe, seconds_ago, **fields):
+    msg = WristCommand(**fields)
+    if seconds_ago is not None:
+        msg.header.stamp = (probe.get_clock().now() - Duration(seconds=seconds_ago)).to_msg()
+    return msg
+
+
+@pytest.mark.limit(60)
+def test_a_command_older_than_max_command_age_is_refused_but_a_stop_is_not(ros):
+    probe, process = wrist_probe()
+    with ros.running(probe), process:
+        connect(probe)
+        probe.commands.publish(stamped(probe, 2.0, vel_l=1.0, vel_r=-0.5))  # old
+        settle(0.3)
+        assert probe.sent(COMMAND) == []
+        wait_for(lambda: probe.status()[1].get("refused", "0") == "1", 10.0, "the refused command")
+        probe.commands.publish(stamped(probe, 0.1, vel_l=1.0, vel_r=-0.5))  # fresh
+        wait_for(lambda: last(probe) == MOVING, 10.0, "a fresh command")
+        probe.commands.publish(stamped(probe, 2.0))  # an old stop is obeyed
+        wait_for(lambda: last(probe) == STOPPED, 10.0, "an old stop")
+        probe.commands.publish(stamped(probe, None, vel_l=1.0, vel_r=-0.5))  # no stamp
+        wait_for(lambda: last(probe) == MOVING, 10.0, "a command without a stamp")
+
+
+@pytest.mark.limit(60)
+def test_only_the_newest_command_is_taken_after_a_stall(ros):
+    probe, process = wrist_probe()
+    with ros.running(probe), process:
+        connect(probe)
+        os.kill(process.proc.pid, signal.SIGSTOP)
+        try:
+            for step in range(1, 6):  # a stalled node: five commands queue up
+                probe.commands.publish(WristCommand(vel_l=step / 10, vel_r=0.0))
+            settle(0.3)
+        finally:
+            os.kill(process.proc.pid, signal.SIGCONT)
+        wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
+        settle(0.5)
+        assert [m.data[1] for m in probe.sent(COMMAND)] == [128]  # only 0.5

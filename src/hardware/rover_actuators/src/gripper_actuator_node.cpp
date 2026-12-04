@@ -135,7 +135,7 @@ private:
 
   void on_command(const GripperCommand & msg)
   {
-    if (!guard_->pass(msg.motor == 0.0)) {
+    if (!guard_->pass(msg.motor == 0.0, msg.header)) {
       return;
     }
     const auto frame = gripper_command(command_, msg.motor, msg.servo);
