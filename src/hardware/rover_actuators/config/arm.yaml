@@ -130,6 +130,10 @@ odrive_actuator:
     devices: [shoulder, elbow]    # the boards, in the topic patterns
     gear_ratios: [100.0, 50.0]    # motor turns per joint turn
     zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
+    # Limits at the joint, 0 = none. A command outside a limit is refused whole and counted in `refused`.
+    max_velocity: [0.0, 0.0]      # rad/s, at most this either way (also the feed forward of a position command)
+    min_position: [0.0, 0.0]      # rad, a position outside min_position..max_position is refused ...
+    max_position: [0.0, 0.0]      # ... when max_position is above min_position
     heartbeat_timeout: 0.5        # s, an older odrive_status does not make an axis ready (sent for every
                                   # heartbeat, every 0.1 s)
     mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off

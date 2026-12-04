@@ -266,3 +266,56 @@ TEST(Odrive, ControlModeIsSentAgainAfterThePeriodWhileCommandsFlow)
   arm.command(velocity_target(0.0, 0.0), 1.5, frames);
   EXPECT_EQ(ids(frames), (std::vector<int>{613, 713}));
 }
+
+TEST(Odrive, NoLimitsAreSetByDefaultSoAnySpeedIsSent)
+{
+  OdriveArm arm(config());
+  both_ready(arm, 0.0);
+  std::vector<OutFrame> frames;
+  EXPECT_EQ(arm.command(velocity_target(1e6, -1e6), 0.0, frames), Refusal::kNone);
+  EXPECT_EQ(arm.command({true, {1e3, -1e3}, {0.0, 0.0}}, 0.0, frames), Refusal::kNone);
+}
+
+TEST(Odrive, AVelocityAboveMaxVelocityOfAnAxisIsRefusedWhole)
+{
+  auto c = config();
+  c.max_velocity = {1.0, 0.0};  // the elbow has no limit
+  OdriveArm arm(c);
+  both_ready(arm, 0.0);
+  std::vector<OutFrame> frames;
+  EXPECT_EQ(arm.command(velocity_target(1.0, 1e6), 0.0, frames), Refusal::kNone);
+  EXPECT_EQ(arm.command(velocity_target(-1.0, 0.0), 0.0, frames), Refusal::kNone);
+  EXPECT_EQ(arm.command(velocity_target(1.01, 0.0), 0.0, frames), Refusal::kOutOfLimit);
+  EXPECT_TRUE(frames.empty());
+  EXPECT_EQ(arm.command(velocity_target(0.0, 0.0), 0.0, frames), Refusal::kNone);
+  // in position control the velocity is the feed forward: the same limit
+  EXPECT_EQ(arm.command({true, {0.0, 0.0}, {2.0, 0.0}}, 0.0, frames), Refusal::kOutOfLimit);
+}
+
+TEST(Odrive, APositionOutsideMinAndMaxPositionOfAnAxisIsRefused)
+{
+  auto c = config();
+  c.min_position = {-1.0, 0.0};
+  c.max_position = {2.0, 0.0};  // the elbow has no limit: max is not above min
+  OdriveArm arm(c);
+  both_ready(arm, 0.0);
+  std::vector<OutFrame> frames;
+  EXPECT_EQ(arm.command({true, {-1.0, 50.0}, {0.0, 0.0}}, 0.0, frames), Refusal::kNone);
+  EXPECT_EQ(arm.command({true, {2.0, -50.0}, {0.0, 0.0}}, 0.0, frames), Refusal::kNone);
+  EXPECT_EQ(arm.command({true, {2.01, 0.0}, {0.0, 0.0}}, 0.0, frames), Refusal::kOutOfLimit);
+  EXPECT_EQ(arm.command({true, {-1.01, 0.0}, {0.0, 0.0}}, 0.0, frames), Refusal::kOutOfLimit);
+  EXPECT_TRUE(frames.empty());
+  // the position is not used in velocity control
+  EXPECT_EQ(arm.command({false, {9.0, 0.0}, {0.0, 0.0}}, 0.0, frames), Refusal::kNone);
+}
+
+TEST(Odrive, AnInactiveAxisHasNoLimit)
+{
+  auto c = config();
+  c.active = {true, false};
+  c.max_velocity = {0.0, 1.0};
+  OdriveArm arm(c);
+  say(arm, 0, 8, 0.0);
+  std::vector<OutFrame> frames;
+  EXPECT_EQ(arm.command(velocity_target(0.0, 5.0), 0.0, frames), Refusal::kNone);
+}

@@ -83,6 +83,8 @@ made. All settings are in `config/arm.yaml`, in each node's section, and a new c
 | `require_zero_after_stop` | `true` | after the start of the node, an e-stop or (ODrives) a lost board, a command that is not zero is refused (`refused`) until a zero command comes or no command came for `pause_as_zero` (0.5 s). A held stick does not start the arm by itself after a restart or a release. A zero (both motors 0, or both ODrive velocities 0 in velocity control, or the gripper motor 0) is always obeyed. A position command is never zero: only a pause starts it. `false`: sent at once |
 | `max_command_age` | `0.5` s | a non zero command whose stamp is older is refused and counted in `refused` (a queue that built up in a stall). No stamp (0) is accepted, a zero command is always obeyed. `0`: off |
 | `command_depth` | `1` | only the newest command is kept: a node that was frozen takes one command, not ten old ones. A command sent right behind another can replace it before the node has read it |
+| `max_velocity` (`odrive_actuator`) | `[0, 0]` | per axis [shoulder, elbow], rad/s at the joint: a velocity (or the feed forward of a position command) above it either way is refused, the whole command, and counted in `refused`. `0`: no limit |
+| `min_position`, `max_position` (`odrive_actuator`) | `[0, 0]` | per axis, rad: a position outside is refused. No limit for an axis unless `max_position` is above `min_position`. The numbers are for the arm's builder to fill in |
 
 The wheels are not touched by these settings.
 

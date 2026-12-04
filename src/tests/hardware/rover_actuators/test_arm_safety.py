@@ -1,6 +1,7 @@
 """What the arm actuator nodes do about the e-stop, a stop that has just ended, old commands and
 limits. The wrist stands for the base, which shares its code. arm.yaml and a fake CAN driver."""
 
+import math
 import os
 import signal
 import struct
@@ -243,3 +244,35 @@ def test_only_the_newest_command_is_taken_after_a_stall(ros):
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         settle(0.5)
         assert [m.data[1] for m in probe.sent(COMMAND)] == [128]  # only 0.5
+
+
+def limited_velocity(ros, setting):
+    """The velocity bytes sent to the shoulder for commands of 0.5 and 100 rad/s, with the setting."""
+    probe = Probe("odrive_probe")
+    probe.listen("can/shoulder/tx", CanFrame, 1000)
+    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
+    odrives = ODrives(probe)
+    odrives.state = 8
+    argv = command_line("actuator", CONFIG) + setting
+    with ros.running(probe), NodeProcess(argv), NodeProcess(command_line("sensor", SENSOR_CONFIG)):
+        wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
+        settle(0.6)
+        sent = []
+        for speed in (0.5, 100.0):
+            for _ in range(60):  # until the arm is ready and it is answered
+                commands.publish(ArmCommand(pos_vel=False, vel1=speed, vel2=0.0))
+                settle(0.2)
+                got = [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_VEL]
+                if got and struct.unpack("<f", bytes(got[-1].data[:4]))[0] != 0.0:
+                    break
+            else:
+                got = [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_VEL]
+            sent.append(struct.unpack("<f", bytes(got[-1].data[:4]))[0] if got else None)
+        return sent
+
+
+@pytest.mark.limit(120)
+def test_max_velocity_refuses_a_speed_above_it(ros):
+    first, second = limited_velocity(ros, ["-p", "max_velocity:=[1.0,1.0]"])
+    assert first == pytest.approx(0.5 * 100 / (2 * math.pi), rel=1e-3)
+    assert second == first  # 100 rad/s was refused: the last setpoint stays

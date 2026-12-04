@@ -107,6 +107,15 @@ private:
 
     c.gear_ratios = pair_param("gear_ratios", c.gear_ratios);
     c.zero_offsets_turns = pair_param("zero_offsets_turns", c.zero_offsets_turns);
+    c.max_velocity = pair_param("max_velocity", c.max_velocity);
+    c.min_position = pair_param("min_position", c.min_position);
+    c.max_position = pair_param("max_position", c.max_position);
+    for (std::size_t i = 0; i < kAxes; ++i) {
+      if (c.max_velocity[i] < 0.0 || c.max_position[i] < c.min_position[i]) {
+        throw std::invalid_argument(
+                "parameter max_velocity must not be negative and max_position not below min_position");
+      }
+    }
     removed_param(*this, "directions", "shoulder.invert and elbow.invert in directions.yaml");
     const std::array<const char *, kAxes> axes{"shoulder", "elbow"};
     for (std::size_t i = 0; i < kAxes; ++i) {
@@ -258,6 +267,10 @@ private:
     if (refusal == Refusal::kNotReady) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "command dropped, not every active axis is ready");
+    } else if (refusal == Refusal::kOutOfLimit) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 1000,
+        "command refused, a speed or position is outside max_velocity or min_position..max_position");
     } else if (refusal == Refusal::kBadValue) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "command refused, a value is not finite or out of range");

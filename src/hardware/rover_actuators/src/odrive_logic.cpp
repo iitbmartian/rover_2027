@@ -162,11 +162,29 @@ double OdriveArm::motor_turns_per_s(std::size_t axis, double rad_per_s) const
   return config_.directions[axis] * rad_per_s * config_.gear_ratios[axis] / kTwoPi;
 }
 
+bool OdriveArm::outside_limits(std::size_t axis, const ArmTarget & target) const
+{
+  // a value that is not a number is not outside: encoding refuses it
+  const double speed = config_.max_velocity[axis];
+  if (speed > 0.0 && std::abs(target.velocity[axis]) > speed) {
+    return true;
+  }
+  const double low = config_.min_position[axis];
+  const double high = config_.max_position[axis];
+  return target.position_control && high > low &&
+         (target.position[axis] < low || target.position[axis] > high);
+}
+
 Refusal OdriveArm::command(const ArmTarget & target, double now, std::vector<OutFrame> & out)
 {
   out.clear();
   if (!all_active_ready(now)) {
     return Refusal::kNotReady;
+  }
+  for (std::size_t i = 0; i < kAxes; ++i) {
+    if (config_.active[i] && outside_limits(i, target)) {
+      return Refusal::kOutOfLimit;
+    }
   }
   const uint32_t mode = target.position_control ? config_.position_mode : config_.velocity_mode;
   std::vector<OutFrame> frames;
