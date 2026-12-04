@@ -59,3 +59,60 @@ TEST(Guard, EstopTimeoutZeroIsOff)
   config.estop_timeout = 1.0;
   EXPECT_FALSE(CommandGuard(config, 0.0).stopped(100.0));
 }
+
+TEST(Guard, AfterTheStartMotionNeedsAZeroCommandOrAPause)
+{
+  CommandGuard guard({}, 0.0);
+  EXPECT_EQ(guard.check(false, 0.1), Verdict::kWaitZero);  // held down while this started
+  EXPECT_EQ(guard.check(false, 0.2), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(true, 0.3), Verdict::kSend);  // a zero is always obeyed
+  EXPECT_EQ(guard.check(false, 0.4), Verdict::kSend);
+
+  CommandGuard paused({}, 0.0);
+  EXPECT_EQ(paused.check(false, 0.1), Verdict::kWaitZero);
+  EXPECT_EQ(paused.check(false, 0.7), Verdict::kSend);  // 0.6 s of silence, more than pause_as_zero
+}
+
+TEST(Guard, AfterAnEstopMotionNeedsAZeroCommandOrAPause)
+{
+  CommandGuard guard({}, 0.0);
+  guard.check(true, 0.0);
+  EXPECT_EQ(guard.check(false, 0.1), Verdict::kSend);
+  guard.estop(true, 1.0);
+  EXPECT_EQ(guard.check(false, 1.1), Verdict::kStop);  // the command is held down meanwhile
+  EXPECT_EQ(guard.check(false, 1.5), Verdict::kStop);
+  EXPECT_EQ(guard.check(false, 1.9), Verdict::kStop);
+  guard.estop(false, 2.0);
+  EXPECT_EQ(guard.check(false, 2.1), Verdict::kWaitZero);  // still held down
+  EXPECT_EQ(guard.check(false, 2.2), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(true, 2.3), Verdict::kSend);
+  EXPECT_EQ(guard.check(false, 2.4), Verdict::kSend);
+}
+
+TEST(Guard, AnEstopWithoutCommandsStillWaitsForAZeroAfterIt)
+{
+  CommandGuard guard({}, 0.0);
+  guard.check(true, 0.0);
+  guard.estop(true, 0.1);
+  guard.estop(false, 0.2);
+  EXPECT_EQ(guard.check(false, 0.3), Verdict::kWaitZero);
+}
+
+TEST(Guard, ALostBoardNeedsAZeroToo)
+{
+  CommandGuard guard({}, 0.0);
+  guard.check(true, 0.0);
+  guard.need_zero();
+  EXPECT_EQ(guard.check(false, 0.1), Verdict::kWaitZero);
+}
+
+TEST(Guard, RequireZeroAfterStopFalseSendsAtOnce)
+{
+  GuardConfig config;
+  config.require_zero_after_stop = false;
+  CommandGuard guard(config, 0.0);
+  EXPECT_EQ(guard.check(false, 0.1), Verdict::kSend);
+  guard.estop(true, 1.0);
+  guard.estop(false, 2.0);
+  EXPECT_EQ(guard.check(false, 2.1), Verdict::kSend);
+}

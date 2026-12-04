@@ -58,7 +58,14 @@ public:
       declare_parameter<std::string>("status_topic", "odrive_status"),
       depth_param(*this, "status_depth", 100),
       [this](OdriveStatus::ConstSharedPtr msg) {on_status(*msg);});
-    guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();});
+    guard_ = std::make_unique<NodeGuard>(
+      *this, [this]() {stop();}, [this]() {
+        for (std::size_t i = 0; i < kAxes; ++i) {
+          if (active_[i]) {
+            ++diagnostics_->board(i).refused;
+          }
+        }
+      });
     commands_ = create_subscription<ArmCommand>(
       declare_parameter<std::string>("command_topic", "arm_position_commands"),
       depth_param(*this, "command_depth", 10),
@@ -158,6 +165,7 @@ private:
     if (change == Change::kBecameReady) {
       RCLCPP_INFO(get_logger(), "bldc %zu ready", axis + 1);
     } else if (change == Change::kLostReady) {
+      guard_->need_zero();  // when it is back, the arm does not start moving by itself
       RCLCPP_WARN(
         get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
         axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error, status.result);
@@ -230,8 +238,7 @@ private:
     target.position = {msg.pos1, msg.pos2};
     target.velocity = {msg.vel1, msg.vel2};
     const bool zero = !msg.pos_vel && msg.vel1 == 0.0 && msg.vel2 == 0.0;
-    if (guard_->guard().check(zero, steady_seconds()) == Verdict::kStop) {
-      stop();
+    if (!guard_->pass(zero)) {
       return;
     }
     apply(target);

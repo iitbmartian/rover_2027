@@ -27,7 +27,8 @@ public:
     command_.pwm_max = pwm_max_param(*this, "command", {command_.first, command_.second});
     swap_motors_param(*this, command_);
 
-    guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();});
+    guard_ = std::make_unique<NodeGuard>(
+      *this, [this]() {stop();}, [this]() {++link_.counts().refused;});
     commands_ = create_subscription<BaseCommand>(
       declare_parameter<std::string>("command_topic", "base_commands"),
       depth_param(*this, "command_depth", 10),
@@ -41,10 +42,7 @@ private:
 
   void on_command(const BaseCommand & msg)
   {
-    if (guard_->guard().check(msg.velocity == 0.0 && msg.velocity_2 == 0.0, steady_seconds()) ==
-      Verdict::kStop)
-    {
-      stop();
+    if (!guard_->pass(msg.velocity == 0.0 && msg.velocity_2 == 0.0)) {
       return;
     }
     // the position field of the command is not part of the board's frame

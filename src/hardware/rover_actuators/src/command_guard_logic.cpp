@@ -5,6 +5,9 @@ namespace rover_actuators
 
 void CommandGuard::estop(bool engaged, double now)
 {
+  if (engaged || stopped(now)) {
+    need_zero();  // also when a silent e-stop has just spoken again
+  }
   engaged_ = engaged;
   heard_ = now;
 }
@@ -19,8 +22,16 @@ bool CommandGuard::stopped(double now) const
 
 Verdict CommandGuard::check(bool zero, double now)
 {
-  static_cast<void>(zero);
-  return stopped(now) ? Verdict::kStop : Verdict::kSend;
+  const double since = now - command_;
+  command_ = now;
+  if (stopped(now)) {
+    need_zero();
+    return Verdict::kStop;
+  }
+  if (zero || since > config_.pause_as_zero) {
+    waiting_ = false;
+  }
+  return waiting_ ? Verdict::kWaitZero : Verdict::kSend;
 }
 
 }  // namespace rover_actuators

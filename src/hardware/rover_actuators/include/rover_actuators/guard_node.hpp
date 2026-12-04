@@ -17,13 +17,17 @@ namespace rover_actuators
 class NodeGuard
 {
 public:
-  // Declares obey_estop, estop_timeout and estop_topic. on_stop sends the stop at once, when the e-stop comes on.
-  NodeGuard(rclcpp::Node & node, std::function<void()> on_stop)
-  : on_stop_(std::move(on_stop))
+  // Declares obey_estop, estop_timeout, estop_topic, require_zero_after_stop and pause_as_zero.
+  // on_stop sends the stop: at once when the e-stop comes on, and for each command while it is on.
+  // on_refuse counts a refused command.
+  NodeGuard(rclcpp::Node & node, std::function<void()> on_stop, std::function<void()> on_refuse)
+  : node_(node), on_stop_(std::move(on_stop)), on_refuse_(std::move(on_refuse))
   {
     GuardConfig config;
     config.obey_estop = node.declare_parameter<bool>("obey_estop", true);
     config.estop_timeout = rover_can::codec::seconds_param(node, "estop_timeout", 0.0, true);
+    config.require_zero_after_stop = node.declare_parameter<bool>("require_zero_after_stop", true);
+    config.pause_as_zero = rover_can::codec::seconds_param(node, "pause_as_zero", 0.5);
     const double now = rover_can::codec::steady_seconds();
     guard_ = CommandGuard(config, now);
     const auto topic = node.declare_parameter<std::string>("estop_topic", "mobility/estop");
@@ -45,6 +49,7 @@ public:
         std::chrono::duration<double>(config.estop_timeout / 4.0), [this]() {
           const bool now_stopped = guard_.stopped(rover_can::codec::steady_seconds());
           if (now_stopped && !silent_) {
+            guard_.need_zero();
             on_stop_();
           }
           silent_ = now_stopped;
@@ -52,7 +57,29 @@ public:
     }
   }
 
-  CommandGuard & guard() {return guard_;}
+  // True: this command is to be sent. False: it was answered with a stop or refused (counted, and
+  // warned about once a second). zero: it is a stop command.
+  bool pass(bool zero)
+  {
+    switch (guard_.check(zero, rover_can::codec::steady_seconds())) {
+      case Verdict::kSend:
+        return true;
+      case Verdict::kStop:
+        on_stop_();
+        return false;
+      case Verdict::kWaitZero:
+        RCLCPP_WARN_THROTTLE(
+          node_.get_logger(), *node_.get_clock(), 1000,
+          "command refused: it needs a zero command (or a pause) after the start, an e-stop or a "
+          "lost board");
+        break;
+    }
+    on_refuse_();
+    return false;
+  }
+
+  // The next command has to be a zero (or follow a pause), as after an e-stop.
+  void need_zero() {guard_.need_zero();}
 
 private:
   void on_estop(bool engaged)
@@ -65,10 +92,11 @@ private:
     }
   }
 
+  rclcpp::Node & node_;
   CommandGuard guard_;
   bool silent_ = false;  // the stop of a missing e-stop is sent
   rclcpp::TimerBase::SharedPtr watchdog_;
-  std::function<void()> on_stop_;
+  std::function<void()> on_stop_, on_refuse_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr live_, latched_;
 };
 

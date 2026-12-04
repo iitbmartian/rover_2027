@@ -21,7 +21,8 @@ INPUT_VEL = 13
 
 
 def last(probe):
-    return bytes(probe.sent(COMMAND)[-1].data[:4])
+    sent = probe.sent(COMMAND)
+    return bytes(sent[-1].data[:4]) if sent else None
 
 
 def wrist_probe(**settings):
@@ -34,6 +35,7 @@ def connect(probe, listening=True):
     probe.connect()
     if listening:
         wait_for(probe.estop.get_subscription_count, 10.0, "a reader of the e-stop")
+    settle(0.6)  # a new node takes the first command only after a zero or a pause
 
 
 @pytest.mark.limit(60)
@@ -55,8 +57,14 @@ def test_an_estop_stops_the_wrist_and_its_release_lets_commands_through(ros):
 
         probe.estop.publish(Bool(data=False))
         settle(0.3)
+        count = len(probe.sent(COMMAND))
+        timer = probe.create_timer(0.05, lambda: probe.commands.publish(moving))  # still held down
+        settle(1.0)
+        assert len(probe.sent(COMMAND)) == count  # nothing moves by itself after the release
+        probe.destroy_timer(timer)
+        probe.commands.publish(WristCommand())  # the operator lets go
         probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after the release")
+        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
 
 
 @pytest.mark.limit(60)
@@ -79,6 +87,7 @@ def test_an_estop_stops_the_gripper_motor_and_keeps_the_servo(ros):
     with ros.running(probe), gripper_node():
         probe.connect()
         wait_for(estop.get_subscription_count, 10.0, "a reader of the e-stop")
+        settle(0.6)  # a new node takes the first command only after a zero or a pause
         probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         estop.publish(Bool(data=True))
@@ -109,6 +118,7 @@ def test_an_estop_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)):
             wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
             wait_for(estop.get_subscription_count, 15.0, "a reader of the e-stop")
+            settle(0.6)  # a new node takes the first command only after a zero or a pause
 
             def moves():
                 commands.publish(moving)
@@ -131,18 +141,59 @@ def test_estop_timeout_counts_a_silent_estop_as_engaged(ros):
     probe, process = wrist_probe(estop_timeout=1.0)
     moving = WristCommand(vel_l=1.0, vel_r=-0.5)
     with ros.running(probe), process:
+        released = probe.create_timer(0.2, lambda: probe.estop.publish(Bool(data=False)))
         connect(probe)
         probe.commands.publish(moving)
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
-        assert last(probe) == MOVING  # the first second is allowed
-        settle(1.3)  # no e-stop message at all: the stop is sent without any command
+        assert last(probe) == MOVING
+
+        probe.destroy_timer(released)  # the e-stop program is gone: the stop comes without a command
         wait_for(lambda: last(probe) == STOPPED, 10.0, "the stop of a silent e-stop")
         probe.commands.publish(moving)
         settle(0.3)
         assert last(probe) == STOPPED
 
-        timer = probe.create_timer(0.2, lambda: probe.estop.publish(Bool(data=False)))
-        settle(0.5)
+        released = probe.create_timer(0.2, lambda: probe.estop.publish(Bool(data=False)))
+        settle(1.0)
         probe.commands.publish(moving)
         wait_for(lambda: last(probe) == MOVING, 10.0, "motion while the e-stop speaks")
+        probe.destroy_timer(released)
+
+
+@pytest.mark.limit(60)
+def test_after_the_start_motion_needs_a_zero_command(ros):
+    probe, process = wrist_probe(pause_as_zero=60.0)  # no pause counts here
+    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
+    with ros.running(probe), process:
+        probe.connect()
+        timer = probe.create_timer(0.05, lambda: probe.commands.publish(moving))  # held down
+        settle(1.0)
+        assert probe.sent(COMMAND) == []
+        wait_for(lambda: probe.status()[1].get("refused", "0") != "0", 10.0, "refused commands")
         probe.destroy_timer(timer)
+        probe.commands.publish(WristCommand())  # the operator lets go
+        probe.commands.publish(moving)
+        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
+
+
+@pytest.mark.limit(60)
+def test_a_pause_in_the_commands_lets_motion_start(ros):
+    probe, process = wrist_probe(pause_as_zero=0.4)
+    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
+    with ros.running(probe), process:
+        probe.connect()
+        probe.commands.publish(moving)  # right after the start, held down: refused
+        probe.commands.publish(moving)
+        settle(0.7)
+        assert probe.sent(COMMAND) == [] or last(probe) == MOVING  # the first may count as a pause
+        probe.commands.publish(moving)
+        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a pause")
+
+
+@pytest.mark.limit(60)
+def test_require_zero_after_stop_false_sends_at_once(ros):
+    probe, process = wrist_probe(require_zero_after_stop="false")
+    with ros.running(probe), process:
+        probe.connect()
+        probe.commands.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
+        wait_for(lambda: last(probe) == MOVING if probe.sent(COMMAND) else False, 10.0, "a command")

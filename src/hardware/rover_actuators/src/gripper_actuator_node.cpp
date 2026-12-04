@@ -31,7 +31,8 @@ public:
   {
     const uint8_t node_id = node_id_param(*this, "node_id", 10);
     declare_command(node_id);
-    guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();});
+    guard_ = std::make_unique<NodeGuard>(
+      *this, [this]() {stop();}, [this]() {++link_.counts().refused;});
     commands_ = create_subscription<GripperCommand>(
       declare_parameter<std::string>("command_topic", "gripper_commands"),
       depth_param(*this, "command_depth", 10),
@@ -134,8 +135,7 @@ private:
 
   void on_command(const GripperCommand & msg)
   {
-    if (guard_->guard().check(msg.motor == 0.0, steady_seconds()) == Verdict::kStop) {
-      stop();
+    if (!guard_->pass(msg.motor == 0.0)) {
       return;
     }
     const auto frame = gripper_command(command_, msg.motor, msg.servo);

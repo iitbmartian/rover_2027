@@ -170,6 +170,7 @@ def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
     with ros.running(probe), NodeProcess(argv) as process:
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)) as sensor:
             wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
+            settle(0.6)  # a new node takes the first command only after a zero or a pause
 
             def commanded():
                 before = counts()
