@@ -1,0 +1,20 @@
+# The rover with boards that sample at 55 Hz (the electronics team's figure of 2026-11, not yet confirmed).
+#
+# Delays are the C++ CAN driver's, measured on a Raspberry Pi 5 with MCP2515 chips at 250 kbit with fake
+# boards (2026-12-02), medians and 99th percentiles at 20 to 80 readings per second per board: bus to ROS
+# 1.0 ms (to 2.7), command to the last wheel frame 2.4 ms (to 7.4). The Python drive adapter's own time and
+# the boards' are not in them. The reading rate is the boards', not the driver's.
+unity_adapter:
+  ros__parameters:
+    link:
+      fb_rate: 55.0
+      fb_delay: 0.001
+      fb_jitter: 0.0017
+      fb_drop: 0.0
+      cmd_delay: 0.0024
+      cmd_jitter: 0.005
+      cmd_drop: 0.0
+      steer_quant: 0.00153398   # rad, the 12 bit steering sensor (rover_motors.yaml)
+      drive_vel_mode: diff
+      vel_noise: 0.0
+      seed: 1

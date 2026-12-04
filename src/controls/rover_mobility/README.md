@@ -16,7 +16,7 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request; the launch starts it again if it dies, without touching the rover, and it starts released |
 | `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
 
-The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuation`.
+The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators`.
 Start it with `ros2 launch rover_bringup mobility.launch.py`.
 
 ## Safety
@@ -69,5 +69,5 @@ over the network. It does not cut motor power and does not replace a stop switch
 
 ## Settings
 
-`config/mobility.yaml` for every target, `rover_actuation/config/mock.yaml` for the mock, `config/teleop.yaml` for the teleop. Topics are in
+`config/mobility.yaml` for every target, `rover_actuators/config/mock.yaml` for the mock, `config/teleop.yaml` for the teleop. Topics are in
 `contract.yaml`.

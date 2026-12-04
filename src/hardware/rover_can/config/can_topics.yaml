@@ -1,59 +1,93 @@
-# Every ROS topic and service name of the CAN nodes: the driver, the decoders, the drive adapter, the
+# Every ROS topic and service name of the CAN nodes: the driver, the board nodes, the drive adapter, the
 # bench wheels and the manager. Every launch of one of them loads this file before its settings file.
 # To rename, change it here. A name that two nodes share stands in both blocks: change both (a test
 # compares them). The code holds the same names as defaults (a test compares those too).
 # Names are relative. {device} is a board of can_bus.yaml; {w} is fr, fl, br or bl and {W} the same
-# in capitals. contract.yaml of rover_can and rover_actuation list the names as set here.
+# in capitals. contract.yaml of rover_can, rover_actuators and rover_sensors list the names as set here.
 /**:
   ros__parameters:
-    rx_topic: can/{device}/rx     # frames of a board, from can_bus to its decoder
-    tx_topic: can/{device}/tx     # frames for a board, from its decoder to can_bus
+    rx_topic: can/{device}/rx     # frames of a board, from can_bus to the board's nodes
+    tx_topic: can/{device}/tx     # frames for a board, from the board's actuator node to can_bus
 
 can_bus:
   ros__parameters:
     set_boards_service: can_bus/set_boards    # stops and starts single boards
     diagnostics_topic: diagnostics
 
-wheel:
+# ---- wheel boards
+wheel_sensor:
   ros__parameters:
-    command_topic: drive_command
     encoder_topic: encoder_data_{W}
     sensor_check_topic: sensor_check_{w}
     limit_switch_topic: ls_{w}
     diagnostics_topic: diagnostics
-
-wrist:
+wheel_actuator:
   ros__parameters:
-    command_topic: wrist_commands
+    command_topic: drive_command
+    health_topic: can/health                  # from can_manager (its health_topic)
+    diagnostics_topic: diagnostics
+
+# ---- wrist
+wrist_sensor:
+  ros__parameters:
     readings_topic: wrist_readings
     diagnostics_topic: diagnostics
 
-base:
+wrist_actuator:
   ros__parameters:
-    command_topic: base_commands
+    command_topic: wrist_commands
+    diagnostics_topic: diagnostics
+
+# ---- link base
+base_sensor:
+  ros__parameters:
     readings_topic: base_readings
     limit_switch_topic: ls_base
     diagnostics_topic: diagnostics
 
-odrive:
+base_actuator:
   ros__parameters:
-    command_topic: arm_position_commands
+    command_topic: base_commands
     diagnostics_topic: diagnostics
 
-gripper:
+# ---- ODrives
+odrive_sensor:
   ros__parameters:
-    command_topic: gripper_commands
+    status_topic: odrive_status
+    diagnostics_topic: diagnostics
+
+odrive_actuator:
+  ros__parameters:
+    command_topic: arm_position_commands
+    status_topic: odrive_status               # from odrive_sensor
+    diagnostics_topic: diagnostics
+
+# ---- gripper
+gripper_sensor:
+  ros__parameters:
     readings_topic: gripper_readings
     diagnostics_topic: diagnostics
 
-can_adapter:                      # the drive adapter of the real rover
+gripper_actuator:
   ros__parameters:
-    command_topic: drive_command              # to wheel
-    feedback_topic: encoder_data_{W}          # from wheel (its encoder_topic)
+    command_topic: gripper_commands
+    readings_topic: gripper_readings          # from gripper_sensor
+    diagnostics_topic: diagnostics
+
+# ---- drive adapter
+drive_sensor:                     # the drive adapter of the real rover, reading side
+  ros__parameters:
+    feedback_topic: encoder_data_{W}          # from wheel_sensor (its encoder_topic)
     sensor_check_topic: sensor_check_{w}      # "" : not read
     limit_switch_topic: ls_{w}                # "" : not read
+    applied_effort_topic: mobility/applied_effort   # from drive_actuator
 
-elec_fake_wheels:                 # bench stand in for the wheel boards, CAN driver and decoder
+drive_actuator:                   # the drive adapter of the real rover, sending side
+  ros__parameters:
+    command_topic: drive_command              # to wheel_actuator
+    applied_effort_topic: mobility/applied_effort   # to drive_sensor
+
+elec_fake_wheels:                 # bench stand in for the wheel boards, CAN driver and board nodes
   ros__parameters:
     command_topic: drive_command
     feedback_topic: encoder_data_{W}
@@ -62,7 +96,7 @@ elec_fake_wheels:                 # bench stand in for the wheel boards, CAN dri
 can_manager:
   ros__parameters:
     health_topic: can/health
-    diagnostics_topic: diagnostics            # published, and read from the driver and decoders
+    diagnostics_topic: diagnostics            # published, and read from the driver and board nodes
     control_service: can/control              # ./rover can reads it here
     reset_service: can/health/reset
     set_boards_service: can_bus/set_boards    # the driver's board gate

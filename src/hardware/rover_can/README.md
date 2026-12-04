@@ -3,6 +3,9 @@
 CAN bus driver for a Raspberry Pi 5 with an MCP2515, over SocketCAN. Frames from each board are published as
 they arrive, frames to send are checked and queued, and a command that stops gets its safe frame.
 It does not decode data bytes: that is for whoever reads or writes the topics.
+What those readers and writers share is here too, apart from the driver: the exported library
+`rover_can_codec` and the headers in `include/rover_can/codec` (namespace `rover_can::codec`): byte layout codec,
+field and board parameters, heartbeat sum, stream check, wheel names and the board nodes' diagnostics counts.
 Beside it, `can_manager` reports the health and traffic of the boards, see [CAN manager](#can-manager).
 **Nothing here has been run on the hardware.**
 
@@ -57,8 +60,8 @@ ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
 | `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
 | `respawn` | `true` | restart a process that died |
 
-The decoders of `rover_actuation` run in the same process through its `can_hardware.launch.py`, which is the
-launch file to use on the rover. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
+The board nodes of `rover_sensors` and `rover_actuators` run in the same process through `rover_bringup`'s
+`can_hardware.launch.py`, which is the launch file to use on the rover. A restarted container is named `can_container_<n>`, the node stays `can_bus`.
 
 **Do not run it next to the electronics `can_controller` and `mobility_can` nodes**: it would send zero PWM between their commands.
 
@@ -134,12 +137,12 @@ ros2 run rover_can can_manager --ros-args --params-file $C/can_topics.yaml --par
 |---|---|
 | `unknown` | not judged yet: just started, or just let through again |
 | `healthy` | `good_before_healthy` right heartbeats (boards without one: frames) in a row |
-| `unhealthy` | frames arrive, but no right heartbeat for `heartbeat_timeout`. Only a missing heartbeat does this |
+| `unhealthy` | frames arrive, but no right heartbeat for `heartbeat_timeout`. Only a missing or wrong heartbeat does this |
 | `lost` | no frame at all for `silent_after` |
 | `stopped` | stopped by command: the board is held back, or `can_bus` is deactivated |
 
 **Health is only reported, nothing acts on it.** A wheel board, the wrist, the base and the gripper answer a
-heartbeat that their decoder sends (the reply must hold the sum of the bytes of the newest or the one before it,
+heartbeat that the node commanding them sends (the reply must hold the sum of the bytes of the newest or the one before it,
 cut to the reply's width), an ODrive sends its own. The gripper is sent one only while it streams. Message, length
 and presence are set per class and may be changed per board. The direction of a frame is told by its type in the
 file; a type listed both ways (the wheel's sensor check) is sent when the frame has the sent length.
@@ -158,7 +161,7 @@ contradicts an earlier command is undone. A stop of the whole stack is not appli
 | Name (parameter) | Type | Meaning |
 |---|---|---|
 | `can/health` (`health_topic`) | `rover_msgs/CanHealth` | latched, at `publish_rate` and at every change |
-| `diagnostics` (`diagnostics_topic`) | `diagnostic_msgs/DiagnosticArray` | one status for the bus and one for each board. Read for the driver and decoders |
+| `diagnostics` (`diagnostics_topic`) | `diagnostic_msgs/DiagnosticArray` | one status for the bus and one for each board: ERROR when lost or unhealthy, WARN when unknown. Read for the driver and the board nodes; `decoder` in `can/health` joins what the nodes of a board say, worst first |
 | `can/control` (`control_service`) | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` |
 | `can/health/reset` (`reset_service`) | `std_srvs/Trigger` | counters and gaps back to zero |
 

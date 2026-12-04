@@ -1,0 +1,45 @@
+# The four wheel boards: the frames RECEIVED from them. What is sent is in rover_actuators
+# config/wheels.yaml. A value that stands in both has to be the same (a test compares). Read at start
+# only. A field is <name>.offset (first byte), .type (uint8, int8, uint16, int16, uint32, int32,
+# float32, little endian), .scale (value = raw * scale) and, where only some bits count, .mask (applied
+# to the raw bytes). Frames of a message shorter than its length are not read. The boards send their
+# motor and sensor frames every 500 ms today (see rover_actuators docs/INTERFACE.md). The reply to the
+# heartbeat is read by rover_can's can_manager only.
+wheel_sensor:
+  ros__parameters:
+    node_id: {fr: 1, fl: 2, br: 3, bl: 4}
+
+    # topic names: rover_can's config/can_topics.yaml
+
+    rx_depth: 1000          # history of each can/<wheel>/rx, nothing is thinned
+    sensor_depth: 1000      # history of encoder_data, sensor_check and ls
+    diagnostics_rate: 2.0   # Hz
+
+    # received
+    motor:
+      type: 0
+      length: 8
+      # the board sends its 16 bit counters; read signed, so a turn back from zero is negative
+      steer_quad: {offset: 0, type: int16, scale: 1.0}      # counts
+      drive_quad: {offset: 2, type: int16, scale: 1.0}      # counts, free running
+      steer_current: {offset: 4, type: int16, scale: 1.0}   # raw
+      drive_current: {offset: 6, type: int16, scale: 1.0}   # raw
+    sensor:
+      type: 1
+      length: 4
+      # AS5600 angle, 12 bit. Counts per turn: rover_description/config/rover_motors.yaml (encoders)
+      steer_mag: {offset: 0, type: uint16, scale: 1.0, mask: 4095}
+      steer_rate: {offset: 2, type: int16, scale: 1.0}      # BNO055 gyro X, raw (scale: rover_motors.yaml)
+    # the reply to sensor_check_request, published on sensor_check_<w> as [mag_ok, imu_ok]
+    sensor_check:
+      type: 3
+      length: 4
+      as5600_status: {offset: 0, type: uint8, scale: 1.0, mask: 32}   # bit 5: magnet detected
+      bno_status: {offset: 1, type: uint8, scale: 1.0}      # BNO055 SYS_STATUS, in diagnostics only
+      bno_ok: {offset: 2, type: uint8, scale: 1.0}          # not zero: the IMU works
+      i2c_errors: {offset: 3, type: uint8, scale: 1.0}      # low byte of the board's count, diagnostics
+    limit:
+      type: 10
+      length: 2
+      first: {offset: 0, type: uint8, scale: 1.0}           # left limit switch, 1: pressed
+      second: {offset: 1, type: uint8, scale: 1.0}          # right limit switch

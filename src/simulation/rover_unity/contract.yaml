@@ -3,7 +3,7 @@
 # mobility/estop in setpoint mode, cmd_vel, mobility/steer_mode and mobility/estop in twist mode, and
 # publishes unity/controller_state, and unity/imu and unity/odom from RoverImu. The names in the Unity project are the absolute ones, so
 # renaming a topic with names:= breaks the bridge.
-# The adapter (unity/joint_states in, unity/effort_cmd out) is unity_adapter in rover_actuation, its
+# The adapter (unity/joint_states in, unity/effort_cmd out) is unity_adapter in rover_actuators, its
 # entries there are marked by: unity. The endpoint only forwards what Unity subscribes to and publishes.
 package: rover_unity
 status: active

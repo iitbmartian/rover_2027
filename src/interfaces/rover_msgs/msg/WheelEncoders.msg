@@ -1,4 +1,4 @@
-# Raw readings of one wheel board, published by rover_actuation on encoder_data_<wheel> once per CAN frame,
+# Raw readings of one wheel board, published by rover_sensors on encoder_data_<wheel> once per CAN frame,
 # so no sample is lost. A frame carries only part of the readings: the flags say which are filled.
 
 std_msgs/Header header  # when the kernel got the frame

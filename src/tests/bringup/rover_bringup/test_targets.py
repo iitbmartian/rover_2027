@@ -22,9 +22,11 @@ ESTOP = "estop"
 
 
 def started(monkeypatch, domain, **arguments):
-    """{node name: the keyword arguments its Node action was given}."""
+    """{node name, or the executable of a process without one: the arguments of its Node action}."""
     seen = {}
-    monkeypatch.setattr(mobility, "Node", lambda **kw: seen.setdefault(kw["name"], kw))
+    monkeypatch.setattr(
+        mobility, "Node", lambda **kw: seen.setdefault(kw.get("name", kw["executable"]), kw)
+    )
     context = LaunchContext()
     for name, default, _, _ in mobility.ARGUMENTS:
         context.launch_configurations[name] = default
@@ -38,15 +40,22 @@ def files(node):
     return [n for n in names if not n.startswith("mobility_")]  # not the mode's own file
 
 
+def shared(domain, settings):
+    """The shared files of a target's core nodes, the real rover with its directions."""
+    directions = ["directions.yaml"] if domain == "real" else []
+    return ["rover_limits.yaml", "mobility.yaml", settings, *directions]
+
+
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
 def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, domain):
     nodes = started(monkeypatch, domain)
     _, adapter, settings, _ = mobility.DOMAINS[domain]
+    adapter = "drive_adapter" if domain == "real" else adapter  # one process, two nodes
     assert sorted(nodes) == sorted([adapter, ESTOP, *CORE])
     for name in CORE:
-        assert files(nodes[name]) == ["rover_limits.yaml", "mobility.yaml", settings]
+        assert files(nodes[name]) == shared(domain, settings)
         assert nodes[name]["package"] == "rover_mobility"
-    assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuation"
+    assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuators"
 
 
 @pytest.mark.parametrize("name,value", [("max_speed", 2.0), ("min_turn_radius", 0.5)])
@@ -68,7 +77,11 @@ def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):
 def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
     settings = mobility.DOMAINS[domain][2]
     nodes = started(monkeypatch, domain, input="joy")
-    assert files(nodes["teleop_joy"]) == ["rover_limits.yaml", "teleop.yaml", settings]
+    assert files(nodes["teleop_joy"]) == [
+        "rover_limits.yaml",
+        "teleop.yaml",
+        *shared(domain, settings)[2:],
+    ]
     assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}
 
 
@@ -148,3 +161,18 @@ def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domai
     assert nodes["estop"]["executable"] == "estop"
     assert nodes["estop"]["parameters"][-1] == {"use_sim_time": False}
     assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "mobility.yaml"]
+
+
+def test_the_real_adapter_is_one_process_with_the_files_of_both_packages(monkeypatch, tmp_path):
+    extra = tmp_path / "extra.yaml"
+    extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
+    node = started(monkeypatch, "real", extra_params=str(extra))["drive_adapter"]
+    assert node["package"] == "rover_actuators" and "name" not in node  # it would rename both
+    both = ["real_drive.yaml", "real_drive.yaml", "directions.yaml", "directions.yaml"]
+    wanted = ["can_topics.yaml", "rover_limits.yaml", "mobility.yaml", *both, "extra.yaml"]
+    assert files(node) == wanted
+    for file in ("real_drive.yaml", "directions.yaml"):
+        own = [p for p in node["parameters"] if str(p).endswith(file)]
+        assert own == [
+            mobility.share(p, "config", file) for p in ("rover_actuators", "rover_sensors")
+        ]

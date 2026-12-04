@@ -1,10 +1,24 @@
-# One line per directory. Ownership is assigned later, until then Ram owns everything.
-* @ramsinghal08
-# /src/interfaces/ @owner
-# /src/autonomy/ @owner
-# /src/hardware/ @owner
-# /src/controls/ @owner
-# /src/simulation/ @owner
-# /src/tests/ @owner
-# /docker/ @owner
-# /.github/ @owner
+# One line per package, its tests included. The last matching line wins.
+
+# everything else: repo files, tools, docker, etc.
+*                          @ramsinghal08
+
+# autonomy
+/src/**/rover_ekf/           @NishantM747
+/src/**/rover_nav2/          @ramsinghal08
+/src/**/rover_slam/          @sohanchelekar276
+
+# hardware
+/src/**/rover_can/           @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_actuators/     @ramsinghal08
+/src/**/rover_sensors/       @ramsinghal08
+
+# controls
+/src/**/rover_mobility/      @ApratimAnand336 @emphiasarmlorn
+
+# simulation
+/src/**/rover_gazebo/        @Pradyun-307
+/src/**/rover_unity/         @ApratimAnand336
+
+# microcontroller code
+/firmware/                   @Saikiran-Guruprasad

@@ -7,7 +7,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rover_actuation.mock_adapter_node import MockAdapterNode
+from rover_actuators.mock_adapter_node import MockAdapterNode
 from rover_mobility.estop_node import EstopNode
 from rover_mobility.pid import GAIN_FIELDS
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
@@ -27,7 +27,7 @@ pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_mobility"))
 NODES = (SwerveKinematicsNode, WheelControllerNode, WheelOdometryNode, EstopNode)
-ADAPTERS = Path(get_package_share_directory("rover_actuation"))
+ADAPTERS = Path(get_package_share_directory("rover_actuators"))
 
 
 def mock_parameters(name):

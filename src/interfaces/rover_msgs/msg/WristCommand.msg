@@ -1,4 +1,4 @@
-# Speeds of the two wrist motors, published on wrist_commands. rover_actuation turns each into the
+# Speeds of the two wrist motors, published on wrist_commands. rover_actuators turns each into the
 # board's direction and PWM.
 
 std_msgs/Header header

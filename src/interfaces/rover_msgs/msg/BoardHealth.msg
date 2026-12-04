@@ -25,4 +25,4 @@ uint64 wrong_heartbeats
 uint64 unknown_types            # frames of a type not listed for the board
 uint64 wrong_lengths
 CanTypeStats[] types
-string decoder                  # what the board's decoder says in diagnostics, empty: nothing recent
+string decoder                  # what the board's own nodes say in diagnostics, empty: nothing recent

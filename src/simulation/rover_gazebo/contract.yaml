@@ -1,6 +1,6 @@
 package: rover_gazebo
 status: active
-# the drive stack's adapter for this simulator is gazebo_adapter in rover_actuation (contract entries by: gazebo)
+# the drive stack's adapter for this simulator is gazebo_adapter in rover_actuators (contract entries by: gazebo)
 subscribes:
   - {topic: odom, type: nav_msgs/msg/Odometry, note: "ground truth, for gt_odom_tf"}
 publishes:

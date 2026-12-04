@@ -9,7 +9,7 @@ subscribes:
   - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, note: "body velocity, x forward, y left. frame_id is not checked (teleop sends base_footprint). Zero after command_timeout; Twist with cmd_vel_stamped false"}
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, note: "ackermann, crab, spot or explicit; live and latched publishers are both heard"}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
-  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuation)"}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, by: teleop, note: "shared steering angle in the explicit modes, rad"}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, by: teleop, note: "follows a stop or release from anyone"}

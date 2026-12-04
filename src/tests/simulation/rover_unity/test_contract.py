@@ -1,4 +1,4 @@
-"""The endpoint adds no topic of its own: the adapter is in rover_actuation (entries by: unity)."""
+"""The endpoint adds no topic of its own: the adapter is in rover_actuators (entries by: unity)."""
 
 from pathlib import Path
 

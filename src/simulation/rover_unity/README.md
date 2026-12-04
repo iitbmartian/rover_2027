@@ -2,7 +2,7 @@
 
 The rover in Unity. This package holds the ROS side: the endpoint Unity
 connects to. The adapter and the target's settings (`unity_adapter`, `config/unity.yaml`) are in
-`rover_actuation`. Driving itself is `rover_mobility`, the same stack as on every
+`rover_actuators`. Driving itself is `rover_mobility`, the same stack as on every
 other target (see `docs/structure/targets.md`).
 
 | Part | Does |
@@ -51,6 +51,24 @@ ros2 run rover_tests estimation_check.py 60     # while driving
 ROS-TCP delivers Unity's messages once per rendered frame, so at editor frame rates the IMU stamps come in
 bunches. Not tried in the Unity editor here; roll and pitch signs on a slope are not tested.
 
+## Lockstep and the rover's link
+
+```bash
+ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort lockstep:=true link:=rover
+```
+
+Unity steps its physics only when `unity_adapter` answers, so frame rate and ROS-TCP timing leave the loop,
+and ROS runs on Unity's physics time (`/clock`). The adapter puts the rover's CAN link back in between:
+reading rate, delay, jitter, losses, the steering sensor's step. Without `link:=` there is no delay.
+
+| `link:=` | Readings | Use |
+|---|---|---|
+| `rover` | 55 Hz | boards as the electronics team described them, not yet confirmed |
+| `rover_fast` | 180 Hz | the most the C++ CAN chain was seen to carry on the Pi |
+| `rover_today` | 5 Hz | the one real board today, driving breaks up |
+
+The delays in the three files are measured on the Pi 5 with the C++ driver. Not tried in the Unity editor.
+
 ## E-stop
 
 `mobility/estop` holds the wheels still on every target. In `setpoint` mode `wheel_controller` keeps its
@@ -61,12 +79,11 @@ itself and stops following `cmd_vel`.
 
 ## Interfaces
 
-Topics are in [`contract.yaml`](contract.yaml), parameters in `rover_actuation/config/unity.yaml`. Values are in the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `rover_actuators/config/unity.yaml`. Values are in the
 convention of the drive stack: steering angle positive to the left, wheel speed positive forward, rad and
 rad/s, effort -1 to 1. Unity sends its joints in that convention already, so no joint has a sign.
 
 ## Not here yet
 
-Lockstep (Unity steps physics only when ROS answers) with a link emulator, lidar, clock and camera
-topics, and the auto tuner.
+Lidar and camera topics, and the auto tuner.
 Nothing in this package has run against Unity itself, only against a fake one.

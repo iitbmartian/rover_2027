@@ -9,12 +9,12 @@ Drives both with the same input sequences and fails if any output differs by mor
   signs   negative zero setpoints with zero_setpoint_eps 0
   huge    finite but absurd inputs (1e308 setpoints, measurements and rates, a huge and an infinite
           dt) that overflow inside a loop; both must reset and carry on with finite outputs
-  shape   rover_actuation shape_duty (deadband, max_duty) and the effort timeout rule, which
+  shape   rover_actuators shape_duty (deadband, max_duty) and the effort timeout rule, which
           MobilityBridge applies in setpoint mode
 
   hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
   values  the inspector defaults of MobilityBridge.cs (deadband, max_duty, effort_timeout,
-          start_effort, stop_effort) and the wheel order equal rover_actuation/config/unity.yaml
+          start_effort, stop_effort) and the wheel order equal rover_actuators/config/unity.yaml
 
   python3 parity.py [path/to/MobilityPid.cs]
 
@@ -38,13 +38,13 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[5]
 for pkg in (
     "controls/rover_mobility",
-    "hardware/rover_actuation",
+    "hardware/rover_actuators",
     "interfaces/rover_kinematics",
     "interfaces/rover_ros_utils",
 ):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
-from rover_actuation.motor import shape_duty, shape_duty_held  # noqa: E402
+from rover_actuators.motor import shape_duty, shape_duty_held  # noqa: E402
 from rover_mobility.controller import WheelController  # noqa: E402
 from rover_mobility.pid import PIDGains  # noqa: E402
 
@@ -259,7 +259,7 @@ def cs_wheels():
 
 def check_values():
     """C# defaults and wheel order against unity.yaml; returns the problems found."""
-    path = REPO / "src/hardware/rover_actuation/config/unity.yaml"
+    path = REPO / "src/hardware/rover_actuators/config/unity.yaml"
     yml = yaml.safe_load(path.read_text())["unity_adapter"]["ros__parameters"]
     problems = []
     for name, value in cs_defaults().items():

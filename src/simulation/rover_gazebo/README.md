@@ -1,7 +1,7 @@
 # rover_gazebo
 
 The rover in Gazebo: worlds, bridge and controller settings and
-the suspension controller. The drive stack's adapter, `gazebo_adapter`, is in `rover_actuation`. Driving itself is `rover_mobility`.
+the suspension controller. The drive stack's adapter, `gazebo_adapter`, is in `rover_actuators`. Driving itself is `rover_mobility`.
 
 | Node | Does |
 |---|---|
@@ -25,7 +25,7 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 
 Topics are listed in [`contract.yaml`](contract.yaml). The suspension and
 controller settings are in `config/controllers.yaml`, the drive
-stack's settings in `rover_actuation/config/gazebo_mobility.yaml`, the bridged sensors in `config/bridge.yaml`.
+stack's settings in `rover_actuators/config/gazebo_mobility.yaml`, the bridged sensors in `config/bridge.yaml`.
 
 `docs/DESIGN.md` explains the suspension and the fixes to the CAD export, `docs/INTEGRATION.md` the topics,
 frames and driving modes.

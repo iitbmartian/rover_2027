@@ -8,7 +8,7 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo
-from rover_actuation.motor import DRIVE_MOTOR, back_emf_damping, motor_torque
+from rover_actuators.motor import DRIVE_MOTOR, back_emf_damping, motor_torque
 
 pytestmark = pytest.mark.unit
 

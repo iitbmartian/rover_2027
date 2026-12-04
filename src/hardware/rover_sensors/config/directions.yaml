@@ -1,0 +1,51 @@
+# Every two way choice about what is READ: which way each sensor counts, and how the limit switches are
+# wired. The file as it is changes nothing. What is sent has its own file, rover_actuators
+# config/directions.yaml: the two sides are set independently. Read at start only.
+# NOTHING HERE HAS BEEN VERIFIED on the rover. After a change try it with the wheels off the ground and
+# the e-stop in reach.
+# WARNING, steering: wheels.<w>.steer_* here and joints.<w>_steer.invert of rover_actuators
+# config/directions.yaml are set separately, and nothing can tell a wrong pair from a rewired board. A
+# wrong pair makes the steering loop run the wheel away from its target to its mechanical end, and
+# NOTHING IN SOFTWARE STOPS IT: a pressed steering limit switch only sets a flag in wheel_feedback and
+# writes a log line. Turn the three steer_* readings of a wheel together, they have to agree.
+# Which wheel is which board: node_id in wheels.yaml.
+
+drive_sensor:
+  ros__parameters:
+    # invert: true turns that reading round. Each should count up when the wheel steers left or
+    # drives forward. [OPEN Q4, Q5] check each on a test stand.
+    wheels:
+      fl:
+        steer_magnet: {invert: false}     # absolute angle
+        steer_counter: {invert: false}    # quadrature counter of the steering motor
+        steer_gyro: {invert: false}       # steering rate sensor
+        drive_counter: {invert: false}    # wheel speed and angle
+      fr:
+        steer_magnet: {invert: false}
+        steer_counter: {invert: false}
+        steer_gyro: {invert: false}
+        drive_counter: {invert: false}
+      bl:
+        steer_magnet: {invert: false}
+        steer_counter: {invert: false}
+        steer_gyro: {invert: false}
+        drive_counter: {invert: false}
+      br:
+        steer_magnet: {invert: false}
+        steer_counter: {invert: false}
+        steer_gyro: {invert: false}
+        drive_counter: {invert: false}
+
+wheel_sensor:
+  ros__parameters:
+    # swap_limit_switches: ls_<w> is [left, right], true exchanges the two switches of the board
+    # limit_pressed_is_one: false when a pressed switch reads 0
+    fr: {swap_limit_switches: false, limit_pressed_is_one: true}
+    fl: {swap_limit_switches: false, limit_pressed_is_one: true}
+    br: {swap_limit_switches: false, limit_pressed_is_one: true}
+    bl: {swap_limit_switches: false, limit_pressed_is_one: true}
+
+base_sensor:
+  ros__parameters:
+    swap_limit_switches: false    # ls_base is [left, right]
+    limit_pressed_is_one: true

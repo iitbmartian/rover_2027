@@ -4,7 +4,7 @@ import pytest
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
-from rover_actuation.unity_adapter_node import UnityAdapterNode
+from rover_actuators.unity_adapter_node import UnityAdapterNode
 from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
 from rover_mobility.wheel_controller_node import WheelControllerNode
 from rover_ros_utils.topics import DRIVE_JOINTS

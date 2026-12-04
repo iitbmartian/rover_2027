@@ -40,7 +40,7 @@ def container(parameters, respawn, restarts):
     # A new name after each death: the dead container's services stay listed for a while, and a
     # load request sent to them is never answered.
     name = f"can_container_{restarts}" if restarts else "can_container"
-    # Components that read the frames (decoders) go in this list, with the same extra_arguments.
+    # Components that read or send frames go in this list, with the same extra_arguments.
     components = [
         ComposableNode(
             package="rover_can",

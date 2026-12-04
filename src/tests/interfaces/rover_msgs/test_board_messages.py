@@ -6,6 +6,7 @@ from rover_msgs.msg import (
     BaseReadings,
     GripperCommand,
     GripperReadings,
+    OdriveStatus,
     WristReadings,
 )
 
@@ -32,4 +33,12 @@ def test_readings():
     assert fields(BaseReadings) == [(n, "uint16") for n in ("quad_1", "quad_2", "current")]
     assert fields(GripperReadings) == [
         (n, "uint8") for n in ("quad_1", "quad_2", "current_1", "current_2", "status")
+    ]
+
+
+def test_odrive_status():
+    assert fields(OdriveStatus) == [
+        ("axis", "string"),
+        *((n, "uint32") for n in ("axis_error", "axis_state", "procedure_result")),
+        *((n, "boolean") for n in ("ready", "heartbeat_lost")),
     ]

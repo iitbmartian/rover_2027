@@ -4,11 +4,16 @@ ros2 launch rover_bringup mobility.launch.py domain:=mock
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
+ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
+    lockstep:=true link:=rover
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in
-rover_actuation. Parameters load in the order rover_limits.yaml, mobility.yaml, the domain's file,
-extra_params. The teleop nodes take the domain's file and extra_params too. Topic names are
-remapped from config/names.yaml.
+rover_actuators. The real rover's adapter is two nodes, drive_actuator there and drive_sensor in
+rover_sensors, in one process (drive_adapter), each with the real_drive.yaml and directions.yaml of
+its package. Parameters load in
+the order rover_limits.yaml, mobility.yaml, the domain's file, (real) directions.yaml, extra_params.
+The teleop nodes take the domain's file, (real) directions.yaml and extra_params too. Topic names
+are remapped from config/names.yaml.
 """
 
 import os
@@ -27,15 +32,17 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
+from rover_ros_utils.param_files import refuse_renamed_nodes, refuse_unknown_settings
 
-# every adapter is in rover_actuation, next to its settings file
-ADAPTERS = "rover_actuation"
+# every adapter is in rover_actuators, next to its settings file; the real one has a reading half
+ADAPTERS = "rover_actuators"
+SENSORS = "rover_sensors"
 ESTOP_RESPAWN_DELAY = 1.0  # s
 # domain -> (adapter executable, adapter node, settings file, simulated time)
 DOMAINS = {
     "mock": ("mock_adapter", "mock_adapter", "mock.yaml", False),
     "gazebo": ("gazebo_adapter.py", "gazebo_adapter", "gazebo_mobility.yaml", True),
-    "real": ("can_adapter", "can_adapter", "real_drive.yaml", False),
+    "real": ("drive_actuator", "drive_actuator", "real_drive.yaml", False),
     "unity": ("unity_adapter.py", "unity_adapter", "unity.yaml", False),
 }
 UNITY_MODES = ["setpoint", "effort", "twist"]
@@ -49,6 +56,8 @@ ARGUMENTS = [  # name, default, choices, description
     ("publish_odom", "false", FLAG, "wheel odometry on mobility/wheel_odom"),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
     ("extra_params", "", None, "one more parameter file, loaded last"),
+    ("actuator_directions", "", None, "real: in place of rover_actuators config/directions.yaml"),
+    ("sensor_directions", "", None, "real: in place of rover_sensors config/directions.yaml"),
     ("names", "", None, "a file renaming some topics of config/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
@@ -58,6 +67,13 @@ ARGUMENTS = [  # name, default, choices, description
         UNITY_MODES,
         "unity: setpoint (Unity runs the wheel loops), effort (they run here) or twist (Unity "
         "follows cmd_vel)",
+    ),
+    ("lockstep", "false", FLAG, "unity effort mode: Unity steps only when answered, /clock is its"),
+    (
+        "link",
+        "",
+        None,
+        "lockstep: the rover link to emulate, rover_actuators config/link_<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
@@ -141,6 +157,21 @@ def teleop(kind, prefix, overrides, remaps):
     return []
 
 
+def real_files(domain, params, value):
+    """The real adapter: adds its directions file to params and returns, for the reading half, each
+    of the actuator's files -> its package's in that place. Empty for the other targets."""
+    if domain != "real":
+        return {}
+    settings = DOMAINS[domain][2]
+    sent = value("actuator_directions") or share(ADAPTERS, "config", "directions.yaml")
+    read = value("sensor_directions") or share(SENSORS, "config", "directions.yaml")
+    reading = {params[-1]: share(SENSORS, "config", settings), sent: read}
+    for path, package in ((sent, ADAPTERS), (read, SENSORS)):
+        refuse_unknown_settings(path, share(package, "config", "directions.yaml"))
+    params.append(sent)
+    return reading
+
+
 def setup(context):
     def value(name):
         return LaunchConfiguration(name).perform(context)
@@ -150,6 +181,10 @@ def setup(context):
 
     domain = value("domain")
     executable, adapter, settings, sim_time = DOMAINS[domain]
+    # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
+    mode = value("unity_control") if domain == "unity" else "effort"
+    stepped, synced = lockstep(on("lockstep"), domain, mode, value("link"))
+    sim_time = sim_time or stepped is not None
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
     params = [
@@ -157,12 +192,16 @@ def setup(context):
         share("rover_mobility", "config", "mobility.yaml"),
         share(ADAPTERS, "config", settings),
     ]
+    refuse_renamed_nodes(
+        value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
+    )
+    reading = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
-    raised = raised_limits(params[0], params[1:])
+    raised = raised_limits(params[0], params[1:] + list(reading.values()))
     if raised:
         raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
-    overrides = params[2:]  # the domain's file and extra_params
+    overrides = params[2:]  # the domain's file, directions and extra_params
     params.append({"use_sim_time": sim_time})
     remaps = remappings(value("names"))
 
@@ -181,9 +220,7 @@ def setup(context):
             **options,
         )
 
-    # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
-    mode = value("unity_control") if domain == "unity" else "effort"
-    sent = node_file("unity_adapter", {"publish_effort": False}) if mode != "effort" else None
+    sent = node_file("unity_adapter", {"publish_effort": False}) if mode != "effort" else stepped
     actions = []
     if domain == "gazebo" and on("include_sim"):
         source = PythonLaunchDescriptionSource(share("rover_bringup", "launch", "sim.launch.py"))
@@ -203,7 +240,9 @@ def setup(context):
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
     actions += estimation(on("estimation"), domain, sim_time, remaps)
-    actions.append(node(ADAPTERS, executable, adapter, sent))
+    # the real rover's two adapter nodes are one process
+    both = real_adapter(can_names + params, reading, remaps) if reading else None
+    actions.append(both or node(ADAPTERS, executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing. Started again if it dies, so that a stop can be asked for
     # again. The rover is not touched meanwhile, and the new one starts released (no lock).
@@ -218,15 +257,53 @@ def setup(context):
         )
     )
     if domain == "real" and on("fake_wheels"):
-        actions.append(node("rover_actuation", "elec_fake_wheels", "elec_fake_wheels"))
+        actions.append(node("rover_actuators", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":
         return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
     actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))
-    remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else None
+    remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
     actions.append(node("rover_mobility", "wheel_controller", "wheel_controller", remote))
     if on("publish_odom"):
         actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
+
+
+def real_adapter(params, reading, remaps):
+    """The real adapter: drive_actuator and drive_sensor in one process (drive_adapter). Each of
+    the actuator's files is followed by rover_sensors' in its place (reading); their blocks name
+    one node each. No name here: it would rename both nodes."""
+    files = []
+    for path in params:  # params also holds a dict (use_sim_time)
+        files.append(path)
+        if isinstance(path, str) and path in reading:
+            files.append(reading[path])
+    return Node(
+        package=ADAPTERS,
+        executable="drive_adapter",
+        output="screen",
+        parameters=files,
+        remappings=remaps,
+    )
+
+
+def lockstep(wanted, domain, mode, link):
+    """The adapter's and the controller's settings files for lockstep, (None, None) without."""
+    if not wanted:
+        if link:
+            raise RuntimeError("link:= needs lockstep:=true")
+        return None, None
+    if domain != "unity" or mode != "effort":
+        raise RuntimeError("lockstep:=true is for domain:=unity unity_control:=effort")
+    values = {}
+    if link:
+        path = share(ADAPTERS, "config", f"link_{link}.yaml")
+        if not os.path.exists(path):
+            raise RuntimeError(f"link:={link}: no such file {path}")
+        with open(path) as f:
+            values = yaml.safe_load(f)["unity_adapter"]["ros__parameters"]
+    # the adapter makes /clock, so it runs on wall time itself
+    adapter = node_file("unity_adapter", {**values, "lockstep": True, "use_sim_time": False})
+    return adapter, node_file("wheel_controller", {"sync_to_feedback": True})
 
 
 def estimation(wanted, domain, sim_time, remaps):

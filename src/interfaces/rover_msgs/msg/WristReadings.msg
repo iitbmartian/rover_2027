@@ -1,4 +1,4 @@
-# Raw wrist readings, published by rover_actuation on wrist_readings.
+# Raw wrist readings, published by rover_sensors on wrist_readings.
 
 std_msgs/Header header  # when the kernel got the frame
 uint16 quad_1           # counts of motor 1, free running 16 bit counter
