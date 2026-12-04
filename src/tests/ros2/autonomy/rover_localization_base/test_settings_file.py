@@ -5,10 +5,12 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_localization_base.covariance_relay_node import CovarianceRelayNode
+from rover_localization_base.gps_relay_node import GpsRelayNode
 from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_localization_base.steer_wheel_splitter_node import SteerWheelSplitterNode
 from rover_localization_base.wheel_body_velocity_node import WheelBodyVelocityNode
 from rover_localization_base.wheel_settings import (
+    gps_relay_parameters,
     load_wheel_settings,
     node_parameters,
     wheel_switches,
@@ -61,6 +63,16 @@ def test_the_file_gives_the_wheel_relays_their_wheel_and_test_noise(ros):
     node = SteerWheelRelayNode()
     try:
         assert node.get_parameter("wheel_radius").value == 0.14985
+    finally:
+        node.destroy_node()
+
+
+def test_the_file_repeats_the_defaults_of_the_gps_relay(ros):
+    params = gps_relay_parameters(load_wheel_settings(FILE))
+    node = GpsRelayNode()
+    try:
+        assert unknown_parameters(node, params) == []
+        assert {k: node.get_parameter(k).value for k in params} == params
     finally:
         node.destroy_node()
 

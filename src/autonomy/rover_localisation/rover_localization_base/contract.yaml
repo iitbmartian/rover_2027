@@ -1,0 +1,23 @@
+package: rover_localization_base
+status: active
+subscribes:
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState}
+  - {topic: imu/data, type: sensor_msgs/msg/Imu}
+  - {topic: gps/fix, type: sensor_msgs/msg/NavSatFix, note: only with use_gps}
+  - {topic: wheel_fl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
+  - {topic: wheel_fr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
+  - {topic: wheel_rl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
+  - {topic: wheel_rr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
+publishes:
+  - {topic: wheel_fl/steer_encoder, type: sensor_msgs/msg/JointState, frame: base_footprint}
+  - {topic: wheel_fr/steer_encoder, type: sensor_msgs/msg/JointState, frame: base_footprint}
+  - {topic: wheel_rl/steer_encoder, type: sensor_msgs/msg/JointState, frame: base_footprint}
+  - {topic: wheel_rr/steer_encoder, type: sensor_msgs/msg/JointState, frame: base_footprint}
+  - {topic: wheel_fl/odom_relayed, type: nav_msgs/msg/Odometry, frame: odom}
+  - {topic: wheel_fr/odom_relayed, type: nav_msgs/msg/Odometry, frame: odom}
+  - {topic: wheel_rl/odom_relayed, type: nav_msgs/msg/Odometry, frame: odom}
+  - {topic: wheel_rr/odom_relayed, type: nav_msgs/msg/Odometry, frame: odom}
+  - {topic: wheel_odom/body, type: nav_msgs/msg/Odometry, frame: odom, note: only for new wheel data}
+  - {topic: imu_relay, type: sensor_msgs/msg/Imu}
+  - {topic: gps_relay, type: sensor_msgs/msg/NavSatFix, note: only with use_gps}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: error when wheel data stops}

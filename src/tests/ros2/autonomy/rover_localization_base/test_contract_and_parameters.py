@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_localization_base.covariance_relay_node import CovarianceRelayNode
+from rover_localization_base.gps_relay_node import GpsRelayNode
 from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
 from rover_localization_base.steer_wheel_splitter_node import SteerWheelSplitterNode
 from rover_localization_base.wheel_body_velocity_node import WheelBodyVelocityNode
@@ -25,6 +26,7 @@ def test_the_nodes_match_the_contract(ros):
         SteerWheelRelayNode(),
         WheelBodyVelocityNode(),
         CovarianceRelayNode(),
+        GpsRelayNode(),
     ]
     contract = load_contract(SHARE / "contract.yaml")
     others = tuple(f"{w}/{t}" for w in WHEELS[1:] for t in ("noise_mode", "odom_relayed"))

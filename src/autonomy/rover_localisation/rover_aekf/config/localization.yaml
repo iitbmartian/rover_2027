@@ -1,0 +1,111 @@
+# Every setting of the adaptive filter and of the GPS conversion is here. The wheel chain and the IMU
+# covariances, which every localization filter shares, are in
+# rover_localization_base/config/wheel_odometry.yaml.
+# The launch files read this file, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_aekf aekf.launch.py                       # as written here
+#   ros2 launch rover_aekf aekf.launch.py use_imu:=true         # a launch argument wins over `switches`
+#   ros2 launch rover_aekf aekf.launch.py noisy_wheels:=true    # passed on to the wheel chain
+#   ros2 launch rover_aekf aekf.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 12: x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw
+# Velocities and rates are in the body frame.
+
+# ---- Switches -------------------------------------------------------------------------------------
+switches:
+  use_imu: false        # fuse the IMU (roll, pitch, rates, see sources.imu) and run the filter in 3D
+  use_gps: false        # fuse GPS x, y through navsat_transform_node, from gps_topic
+  publish_tf: true      # the filter publishes odom -> base_footprint
+  wheel_chain: true     # start the wheel chain, false when another filter already runs it
+  high_rate: false      # use every wheel sample, for feedback faster than 100 Hz (see `high_rate`)
+  use_sim_time: false   # take time from /clock, true in a simulator
+  gps_topic: /gps/fix   # sensor_msgs/NavSatFix, used with use_gps
+
+# ---- The filter -----------------------------------------------------------------------------------
+filter:
+  rate: 50.0                  # Hz, of odometry/filtered, predicted to the time of publishing
+  odom_frame: odom
+  child_frame: base_footprint # TF root of the rover model, base_link hangs below it
+  two_d_mode: true            # hold z, roll, pitch and their rates at zero, sources.imu.two_d_mode
+                              # replaces this when use_imu is on
+  report_period: 0.5          # s between /diagnostics messages
+
+  # Q0: the process noise per second, the start of what the adaptation changes. A step of dt seconds
+  # adds Q0 * dt to the covariance.
+  process_noise_diagonal: [
+    0.05, 0.05, 0.05,   # x y z
+    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+  # A measurement whose Mahalanobis distance is beyond this probability of the chi-square distribution
+  # is refused, and nothing adapts to it. 1.0 accepts everything.
+  gate_probability: 0.9999
+  # If the trace of P grows beyond this the covariance starts again from P0 and /diagnostics warns.
+  max_covariance_trace: 1000000.0
+
+# ---- What the filter fuses ------------------------------------------------------------------------
+# fuse: the states this source measures, from the state order at the top.
+# default_variance: used for a value whose message gives no usable variance. The first usable variance of
+# a source is R0 of its adaptation.
+sources:
+  wheels:               # the four wheels, from wheel_X/odom_relayed
+    fuse: [vx, vy, vz]  # vz is always 0 (a ground vehicle)
+    default_variance: 0.01
+  body_yaw:             # the yaw rate fitted to all four wheels
+    topic: wheel_odom/body
+    fuse: [vyaw]
+    default_variance: 0.01
+  imu:                  # only with use_imu
+    topic: imu_relay
+    fuse: [roll, pitch, vroll, vpitch, vyaw]  # not yaw: no magnetometer, so heading is relative
+    default_variance: 0.01
+    two_d_mode: false   # in two_d_mode the TF has no roll or pitch, which makes the mapper take
+                        # lidar rings that hit the ground for obstacles
+  gps:                  # only with use_gps, from navsat_transform_node
+    topic: odometry/gps
+    fuse: [x, y]        # GPS gives no velocity or heading
+    default_variance: 1.0
+
+# ---- Sage-Husa adaptation of R (per sensor) and Q ---------------------------------------------------
+# R_k = (1 - d) R + d (e e' - H P- H')      Q_k = (1 - d) Q + d (K e e' K' + P+ - F P+prev F')
+# d = (1 - forgetting) / (1 - forgetting^(k+1)), e the innovation, k the number of adaptations.
+# It is applied after every accepted measurement, so with six sensors a step adapts about six times.
+adaptation:
+  forgetting: 0.98        # b, between 0 and 1. Larger forgets slower
+  adapt_r: true
+  adapt_q: true
+  diagonal_only: true     # keep only the diagonal of R, false keeps the covariances
+  warmup_updates: 20      # adaptations of each noise before it starts to change
+  max_change_ratio: 1.5   # each diagonal element moves by at most this factor per adaptation, 1 stops it
+  r_ratio_bound: 100.0    # R stays within [R0 / bound, R0 * bound] in each diagonal element
+  r_floor: 1.0e-6         # smallest variance of R
+  q_ratio_bound: 10.0     # Q stays within [Q0 / bound, Q0 * bound] in each diagonal element. R and Q
+                          # cannot both be found from the innovations, so Q is held near its start
+  q_floor: 1.0e-6         # smallest Q per second, in each diagonal element
+  max_dt: 1.0             # s, a longer gap in the data freezes the adaptation of that update
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  rate: 100.0           # Hz, of odometry/filtered
+
+# ---- GPS conversion (navsat_transform_node), only with use_gps ------------------------------------
+navsat:
+  imu_topic: imu_relay  # sensor_msgs/Imu giving the heading
+  frequency: 30.0
+  # GPS altitude is not fused and the filter runs flat without the IMU, so keep the GPS odometry flat
+  zero_altitude: true
+  # no magnetic declination correction (simulator, and unset for real fields too)
+  magnetic_declination_radians: 0.0
+  yaw_offset: 0.0
+  use_odometry_yaw: false  # heading comes from the IMU, not from integrated odometry
+  wait_for_datum: false    # the first GPS + IMU + odometry fix sets the origin
+  broadcast_utm_transform: false
+  publish_filtered_gps: false

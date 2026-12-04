@@ -8,6 +8,7 @@ import pytest
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.geometry.rover_geometry import Station
 from rover_localization_base.body_fit import BodyFit, Sample
+from rover_localization_base.gps_covariance import position_covariance
 from rover_localization_base.imu_covariance import orientation_covariance
 from rover_localization_base.stations import load_wheels
 from rover_localization_base.wheel_split import EncoderSplitter
@@ -228,3 +229,15 @@ def test_a_wheel_that_is_not_finite_gives_no_fit():
 def test_an_imu_without_orientation_stays_marked():
     assert orientation_covariance([-1.0] + [0.0] * 8) == [-1.0] + [0.0] * 8
     assert orientation_covariance([7.0] * 9) == [0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.05]
+
+
+def test_a_fix_without_a_covariance_gets_the_given_variances():
+    covariance, kind = position_covariance([0.0] * 9, 0, horizontal=0.3, vertical=2.0)
+    assert covariance == [0.3, 0.0, 0.0, 0.0, 0.3, 0.0, 0.0, 0.0, 2.0]
+    assert kind == 2  # diagonal, known
+
+
+@pytest.mark.parametrize("kind", [1, 2, 3])
+def test_a_covariance_sent_by_the_receiver_is_passed_on(kind):
+    received = [float(i) for i in range(9)]
+    assert position_covariance(received, kind) == (received, kind)

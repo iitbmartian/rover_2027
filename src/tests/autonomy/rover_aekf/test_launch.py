@@ -27,6 +27,7 @@ JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer
 NODES = [
     "aekf_node",
     "navsat_transform_node",
+    "gps_relay",
     "covariance_relay",
     "steer_wheel_splitter",
     "wheel_body_velocity",

@@ -87,7 +87,7 @@ src/
   description/  robot model (rover_description)
   common/       shared node helpers (rover_node_kit)
   config/       rover_configs, the reader of configs/
-  autonomy/     navigation, SLAM, estimation; planned: perception
+  autonomy/     navigation, SLAM, estimation (rover_localisation/: the localisation filters); planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity, rover_motor_model (plant models)
   hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy); planned: cameras/, comms/
   controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (brake), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
