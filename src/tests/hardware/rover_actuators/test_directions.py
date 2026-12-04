@@ -76,7 +76,8 @@ def first_command(ros, board, files, params):
     with ros.running(probe), NodeProcess(argv(f"{board}_actuator", files, params)):
         wait_for(publisher.get_subscription_count, 10.0, "the actuator")
         wait_for(lambda: probe.count_publishers(f"can/{board}/tx"), 10.0, "tx")
-        settle(0.6)  # a new node takes the first command only after a zero or a pause
+        publisher.publish(command)  # refused, but it starts the pause
+        settle(1.0)  # the next command comes after a pause, so it goes through
         publisher.publish(command)
         wait_for(sent, 10.0, "a command")
         return list(sent()[0].data[: sent()[0].length])
@@ -119,7 +120,8 @@ def positions(ros, params):
     with ros.running(probe), NodeProcess(argv("odrive_actuator", [ARM, DIRECTIONS], params)):
         wait_for(status.get_subscription_count, 10.0, "the actuator")
         wait_for(commands.get_subscription_count, 10.0, "the actuator")
-        settle(0.6)  # a new node takes the first command only after a zero or a pause
+        commands.publish(ArmCommand(pos_vel=True, pos1=1.0, pos2=1.0))  # refused, but it starts the pause
+        settle(1.0)  # the next command comes after a pause, so it goes through
 
         def commanded():
             commands.publish(ArmCommand(pos_vel=True, pos1=1.0, pos2=1.0))

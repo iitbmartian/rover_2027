@@ -39,7 +39,8 @@ def connect(probe, listening=True):
     probe.connect()
     if listening:
         wait_for(probe.estop.get_subscription_count, 10.0, "a reader of the e-stop")
-    settle(0.6)  # a new node takes the first command only after a zero or a pause
+    probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, but it starts the pause
+    settle(1.0)  # the next command comes after a pause, so it goes through
 
 
 @pytest.mark.limit(60)
@@ -92,7 +93,8 @@ def test_an_estop_stops_the_gripper_motor_and_keeps_the_servo(ros):
     with ros.running(probe), gripper_node():
         probe.connect()
         wait_for(estop.get_subscription_count, 10.0, "a reader of the e-stop")
-        settle(0.6)  # a new node takes the first command only after a zero or a pause
+        probe.commands.publish(GripperCommand(motor=0.1, servo=0.5))  # refused, but it starts the pause
+        settle(1.0)  # the next command comes after a pause, so it goes through
         probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         estop.publish(Bool(data=True))
@@ -128,7 +130,8 @@ def test_an_estop_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)):
             wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
             wait_for(estop.get_subscription_count, 15.0, "a reader of the e-stop")
-            settle(0.6)  # a new node takes the first command only after a zero or a pause
+            commands.publish(moving)  # refused, but it starts the pause
+            settle(1.0)  # the next command comes after a pause, so it goes through
 
             def moves():
                 commands.publish(moving)
@@ -167,6 +170,8 @@ def test_estop_timeout_counts_a_silent_estop_as_engaged(ros):
 
         released = probe.create_timer(0.2, lambda: probe.estop.publish(Bool(data=False)))
         settle(1.0)
+        probe.commands.publish(moving)  # refused: the first command after an e-stop
+        settle(1.0)
         probe.commands.publish(moving)
         wait_for(lambda: last(probe) == MOVING, 10.0, "motion while the e-stop speaks")
         probe.destroy_timer(released)
@@ -185,6 +190,23 @@ def test_after_the_start_motion_needs_a_zero_command(ros):
         probe.destroy_timer(timer)
         probe.commands.publish(WristCommand())  # the operator lets go
         settle(0.2)  # the history is one deep: a command right behind it would replace it
+        probe.commands.publish(moving)
+        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
+
+
+@pytest.mark.limit(60)
+def test_a_held_command_that_reaches_a_node_long_after_its_start_is_still_refused(ros):
+    probe, process = wrist_probe()  # pause_as_zero 0.5
+    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
+    with ros.running(probe), process:
+        probe.connect()
+        settle(1.5)  # the node has been up for far longer than pause_as_zero
+        timer = probe.create_timer(0.05, lambda: probe.commands.publish(moving))  # held down
+        settle(2.0)
+        assert probe.sent(COMMAND) == []
+        probe.destroy_timer(timer)
+        probe.commands.publish(WristCommand())
+        settle(0.2)
         probe.commands.publish(moving)
         wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
 
@@ -227,7 +249,7 @@ def test_a_command_older_than_max_command_age_is_refused_but_a_stop_is_not(ros):
         probe.commands.publish(stamped(probe, 2.0, vel_l=1.0, vel_r=-0.5))  # old
         settle(0.3)
         assert probe.sent(COMMAND) == []
-        wait_for(lambda: probe.status()[1].get("refused", "0") == "1", 10.0, "the refused command")
+        wait_for(lambda: probe.status()[1].get("refused", "0") == "2", 10.0, "the refused commands")
         probe.commands.publish(stamped(probe, 0.1, vel_l=1.0, vel_r=-0.5))  # fresh
         wait_for(lambda: last(probe) == MOVING, 10.0, "a fresh command")
         probe.commands.publish(stamped(probe, 2.0))  # an old stop is obeyed
@@ -263,7 +285,8 @@ def limited_velocity(ros, setting):
     argv = command_line("actuator", CONFIG) + setting
     with ros.running(probe), NodeProcess(argv), NodeProcess(command_line("sensor", SENSOR_CONFIG)):
         wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
-        settle(0.6)
+        commands.publish(ArmCommand(pos_vel=False, vel1=0.5, vel2=0.0))  # refused, starts the pause
+        settle(1.0)
         sent = []
         for speed in (0.5, 100.0):
             for _ in range(60):  # until the arm is ready and it is answered

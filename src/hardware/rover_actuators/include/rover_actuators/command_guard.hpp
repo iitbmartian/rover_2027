@@ -12,7 +12,8 @@ struct GuardConfig
   bool obey_estop = true;  // false: the e-stop is not heard at all
   double estop_timeout = 0.0;  // s without an e-stop message that count as an e-stop, 0: off
   // After the start, an e-stop or a lost board, commands are refused until a zero command comes or
-  // none came for pause_as_zero s: what is held down then does not start the motion by itself.
+  // two commands come more than pause_as_zero s apart: what is held down then does not start the
+  // motion by itself. The first command after such an event is never let through by time alone.
   bool require_zero_after_stop = true;
   double pause_as_zero = 0.5;
   // A command stamped longer ago than this is refused, 0: off. A zero command is always obeyed.
@@ -32,7 +33,7 @@ class CommandGuard
 public:
   // now: the start, from when a missing e-stop message is counted.
   explicit CommandGuard(const GuardConfig & config = {}, double now = 0.0)
-  : config_(config), heard_(now), command_(now), waiting_(config.require_zero_after_stop) {}
+  : config_(config), heard_(now), waiting_(config.require_zero_after_stop) {}
 
   // mobility/estop said so, at now.
   void estop(bool engaged, double now);
@@ -41,7 +42,11 @@ public:
   bool stopped(double now) const;
 
   // The next command has to be a zero (or follow a pause): a board was lost.
-  void need_zero() {waiting_ = config_.require_zero_after_stop;}
+  void need_zero()
+  {
+    waiting_ = config_.require_zero_after_stop;
+    command_.reset();
+  }
 
   // The verdict on a command received at now. zero: it is a stop command. age: s since its stamp,
   // none when it has no stamp (which is accepted).
@@ -51,7 +56,7 @@ private:
   GuardConfig config_;
   bool engaged_ = false;
   double heard_;  // when the last e-stop message came
-  double command_;  // when the last command came, or the start
+  std::optional<double> command_;  // when the last command came, none since a start or a stop
   bool waiting_;  // a zero command is needed first
 };
 

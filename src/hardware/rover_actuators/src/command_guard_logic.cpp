@@ -23,14 +23,13 @@ bool CommandGuard::stopped(double now) const
 Verdict CommandGuard::check(bool zero, std::optional<double> age, double now)
 {
   if (stopped(now)) {
-    command_ = now;
     need_zero();
     return Verdict::kStop;
   }
   if (!zero && age && config_.max_command_age > 0.0 && *age > config_.max_command_age) {
     return Verdict::kStale;  // what a stall left in the queue says nothing about the operator now
   }
-  if (zero || now - command_ > config_.pause_as_zero) {
+  if (zero || (command_ && now - *command_ > config_.pause_as_zero)) {
     waiting_ = false;
   }
   command_ = now;

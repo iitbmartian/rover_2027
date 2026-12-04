@@ -75,6 +75,29 @@ TEST(Guard, AfterTheStartMotionNeedsAZeroCommandOrAPause)
   EXPECT_EQ(paused.check(false, std::nullopt, 0.7), Verdict::kSend);  // 0.6 s of silence, more than pause_as_zero
 }
 
+TEST(Guard, ThePauseIsAGapBetweenTwoCommandsNotTimeSinceTheStart)
+{
+  CommandGuard guard({}, 0.0);
+  // a held stream that was already running when this node started, first command 4 s later
+  EXPECT_EQ(guard.check(false, std::nullopt, 4.0), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(false, std::nullopt, 4.05), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(false, std::nullopt, 4.1), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(false, std::nullopt, 4.7), Verdict::kSend);  // 0.6 s between two commands
+
+  CommandGuard lost({}, 0.0);
+  lost.check(true, std::nullopt, 0.0);
+  lost.need_zero();  // the time since the last command does not release the first one after it
+  EXPECT_EQ(lost.check(false, std::nullopt, 5.0), Verdict::kWaitZero);
+  EXPECT_EQ(lost.check(false, std::nullopt, 5.1), Verdict::kWaitZero);
+
+  CommandGuard stopped({}, 0.0);
+  stopped.check(true, std::nullopt, 0.0);
+  stopped.estop(true, 1.0);
+  stopped.estop(false, 2.0);
+  EXPECT_EQ(stopped.check(false, std::nullopt, 9.0), Verdict::kWaitZero);
+  EXPECT_EQ(stopped.check(false, std::nullopt, 9.1), Verdict::kWaitZero);
+}
+
 TEST(Guard, AfterAnEstopMotionNeedsAZeroCommandOrAPause)
 {
   CommandGuard guard({}, 0.0);
