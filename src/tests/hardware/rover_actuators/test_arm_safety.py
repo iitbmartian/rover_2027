@@ -96,7 +96,9 @@ def test_an_estop_stops_the_gripper_motor_and_keeps_the_servo(ros):
         probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         estop.publish(Bool(data=True))
-        wait_for(lambda: bytes(probe.sent(COMMAND)[-1].data[:3]) == bytes([0, 255, 0]), 10.0, "stop")
+        wait_for(
+            lambda: bytes(probe.sent(COMMAND)[-1].data[:3]) == bytes([0, 255, 0]), 10.0, "stop"
+        )
         count = len(probe.sent(COMMAND))
         probe.commands.publish(GripperCommand(motor=1.0, servo=-1.0))
         wait_for(lambda: len(probe.sent(COMMAND)) > count, 10.0, "an answer")
@@ -116,8 +118,11 @@ def test_an_estop_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
     moving = ArmCommand(pos_vel=False, vel1=0.5, vel2=-0.5)
 
     def velocities(topic):
-        return [struct.unpack("<f", bytes(m.data[:4]))[0] for m in probe.messages(topic)
-                if m.type == INPUT_VEL]
+        return [
+            struct.unpack("<f", bytes(m.data[:4]))[0]
+            for m in probe.messages(topic)
+            if m.type == INPUT_VEL
+        ]
 
     with ros.running(probe), NodeProcess(command_line("actuator", CONFIG)) as process:
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)):
@@ -152,7 +157,9 @@ def test_estop_timeout_counts_a_silent_estop_as_engaged(ros):
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         assert last(probe) == MOVING
 
-        probe.destroy_timer(released)  # the e-stop program is gone: the stop comes without a command
+        probe.destroy_timer(
+            released
+        )  # the e-stop program is gone: the stop comes without a command
         wait_for(lambda: last(probe) == STOPPED, 10.0, "the stop of a silent e-stop")
         probe.commands.publish(moving)
         settle(0.3)
@@ -247,7 +254,7 @@ def test_only_the_newest_command_is_taken_after_a_stall(ros):
 
 
 def limited_velocity(ros, setting):
-    """The velocity bytes sent to the shoulder for commands of 0.5 and 100 rad/s, with the setting."""
+    """The shoulder velocities sent for commands of 0.5 and 100 rad/s, with the setting."""
     probe = Probe("odrive_probe")
     probe.listen("can/shoulder/tx", CanFrame, 1000)
     commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
