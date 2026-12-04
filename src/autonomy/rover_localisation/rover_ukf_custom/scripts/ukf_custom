@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_ukf_custom.ukf_custom_node import main
+
+main()
