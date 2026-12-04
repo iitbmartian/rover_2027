@@ -3,7 +3,7 @@
 <package format="3">
   <name>localisation_testing</name>
   <version>0.1.0</version>
-  <description>Compares the performance of the localisation filters, in headless Gazebo and on made up wheel data.</description>
+  <description>Compares the performance of the localisation filters, in Gazebo and on made up wheel data, from a window.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -14,14 +14,23 @@
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
   <exec_depend>ros2launch</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <exec_depend>python3-psutil</exec_depend>
+  <exec_depend>python3-tk</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rover_msgs</exec_depend>
   <exec_depend>rover_bringup</exec_depend>
   <exec_depend>rover_drive_io</exec_depend>
   <exec_depend>rover_ros_utils</exec_depend>
   <exec_depend>rover_localization_base</exec_depend>
   <exec_depend>rover_ekf</exec_depend>
   <exec_depend>rover_ukf</exec_depend>
+  <exec_depend>rover_ukf_custom</exec_depend>
   <exec_depend>rover_aekf</exec_depend>
   <exec_depend>rover_aekf_paper</exec_depend>
   <exec_depend>rover_histogram_filter</exec_depend>

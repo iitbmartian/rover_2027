@@ -1,7 +1,7 @@
-"""One run of the comparison: headless Gazebo, all five filters on its data, one drive, a report.
+"""One run of the comparison: Gazebo, the chosen filters on its data, one drive, the measurements.
 
-Gazebo is started without a window (gui:=false: the server alone, rendering headless), in a
-partition of its own. The truth is the simulator's odom. Everything started here is stopped here.
+Gazebo runs headless (gui:=false: the server alone) or with its window, in a partition of its own.
+The truth is the simulator's odom. Everything started here is stopped here.
 """
 
 import json
@@ -12,55 +12,121 @@ from pathlib import Path
 
 import rclpy
 from controller_manager_msgs.srv import ListControllers
-from geometry_msgs.msg import TwistStamped
+from geometry_msgs.msg import TransformStamped, TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
+from rclpy.signals import SignalHandlerOptions
 from rover_drive_io.topics import CMD_VEL, STEER_MODE
 from rover_ros_utils.qos import LATCHED
+from sensor_msgs.msg import Imu
 from std_msgs.msg import String
+from tf2_ros import TransformBroadcaster
 
-from localisation_testing.filters import FILTERS, launch_command, start, stop, topic
-from localisation_testing.metrics import errors, offset_errors, travelled
-from localisation_testing.scenarios import DRIVE, SETTLE, SETUPS, drive_time, segment_at, table
+from localisation_testing import metrics
+from localisation_testing.filters import (
+    ALGORITHMS,
+    START_TOPIC,
+    chain_command,
+    gps_command,
+    launch_command,
+    start,
+    stop,
+    topic,
+)
+from localisation_testing.scenarios import DRIVES, SETTLE, SETUPS, drive_time, segment_at
+from localisation_testing.usage import Usage
 
 ACTIVE = {"steer_pid_controller", "wheel_pid_controller", "rocker_coupling_controller"}
 SIM_COMMAND = ["ros2", "launch", "rover_bringup", "sim.launch.py"]
-HEADLESS = ["gui:=false", "teleop_gui:=false"]
+
+
+def sim_command(world, gui=False):
+    window = str(bool(gui)).lower()
+    return [*SIM_COMMAND, f"world:={world}.sdf", f"gui:={window}", "teleop_gui:=false"]
+
+
+def yaw_of(q):
+    return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
 def pose_row(msg):
-    p, q = msg.pose.pose.position, msg.pose.pose.orientation
-    yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+    p, yaw = msg.pose.pose.position, yaw_of(msg.pose.pose.orientation)
     return (msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9, p.x, p.y, yaw)
+
+
+def speed_row(msg):
+    v = msg.twist.twist.linear
+    return (msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9, math.hypot(v.x, v.y))
+
+
+def say(text):
+    print(f"STAGE {text}", flush=True)
 
 
 class Comparison(Node):
     """Records the truth, every filter and the GPS odometry, and drives the rover."""
 
-    def __init__(self):
+    def __init__(self, world, algorithms, gps=False):
         super().__init__(
             "localisation_comparison", parameter_overrides=[Parameter("use_sim_time", value=True)]
         )
-        self.truth, self.gps = [], []
-        self.rows = {name: [] for name in FILTERS}
+        self.world = world
+        self.truth, self.truth_speed, self.gps = [], [], []
+        self.rows = {name: [] for name in algorithms}
+        self.speeds = {name: [] for name in algorithms}
+        self.usage = {}
         # best effort: a slow reliable subscriber can hold back the publisher inside the simulator
-        self.create_subscription(
-            Odometry, "/odom", lambda m: self.truth.append(pose_row(m)), qos_profile_sensor_data
-        )
+        self.create_subscription(Odometry, "/odom", self.on_truth, qos_profile_sensor_data)
         self.create_subscription(
             Odometry, "/odometry/gps", lambda m: self.gps.append(pose_row(m)[:3]), 50
         )
-        for name in FILTERS:
+        for name in algorithms:
             self.create_subscription(
-                Odometry, topic(name), lambda m, n=name: self.rows[n].append(pose_row(m)), 100
+                Odometry, topic(name), lambda m, n=name: self.on_estimate(n, m), 100
             )
         self.cmd = self.create_publisher(TwistStamped, CMD_VEL, 10)
         self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
         self.controllers = self.create_client(
             ListControllers, "/controller_manager/list_controllers"
         )
+        if gps:
+            self.start_pub = self.create_publisher(Odometry, START_TOPIC, 10)
+            self.create_timer(0.05, self.send_start)
+            # the GPS conversion needs the heading of the rover to take the antenna offset out of a
+            # fix. No filter publishes it here, so it is the IMU's, relative to the start.
+            self.first_yaw = None
+            self.tf = TransformBroadcaster(self)
+            self.create_subscription(Imu, "/imu_relay", self.send_heading, qos_profile_sensor_data)
+
+    def send_start(self):
+        """The rover at the origin of odom: where the GPS conversion puts its first fix."""
+        msg = Odometry(child_frame_id="base_footprint")
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = "odom"
+        msg.pose.pose.orientation.w = 1.0
+        self.start_pub.publish(msg)
+
+    def send_heading(self, msg):
+        yaw = yaw_of(msg.orientation)
+        if self.first_yaw is None:
+            self.first_yaw = yaw
+        turned = yaw - self.first_yaw
+        out = TransformStamped(child_frame_id="base_footprint")
+        out.header.stamp = msg.header.stamp
+        out.header.frame_id = "odom"
+        out.transform.rotation.z = math.sin(turned / 2)
+        out.transform.rotation.w = math.cos(turned / 2)
+        self.tf.sendTransform(out)
+
+    def on_truth(self, msg):
+        self.truth.append(pose_row(msg))
+        self.truth_speed.append(speed_row(msg))
+
+    def on_estimate(self, name, msg):
+        self.rows[name].append(pose_row(msg))
+        self.speeds[name].append(speed_row(msg))
 
     def seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -90,28 +156,37 @@ class Comparison(Node):
                     state["future"] = self.controllers.call_async(ListControllers.Request())
                 state["next"] = time.monotonic() + 1.0
 
-        self.spin_until(lambda: state["ready"], "active controllers", 150, [sim], ask)
+        self.spin_until(lambda: state["ready"], "active controllers", 180, [sim], ask)
         self.spin_until(lambda: self.truth, "ground truth on /odom", 30, [sim])
 
     def wait_sim(self, seconds, alive, each=lambda: None):
         begin = self.seconds()
-        # a simulator slower than a fifth of real time is given up on
+        # a simulator slower than a tenth of real time is given up on
         self.spin_until(
             lambda: self.seconds() - begin >= seconds,
             "simulated time",
-            30 + 5 * seconds,
+            30 + 10 * seconds,
             alive,
             each,
         )
 
     def drive(self, alive):
-        """Drive the whole of DRIVE, returns the simulated time at which it started."""
+        """Drive the whole drive of the world, returns the simulated time at which it started."""
         begin = self.seconds()
-        state = {"mode": None, "sent": 0.0}
+        total = drive_time(self.world)
+        state = {"mode": None, "sent": 0.0, "sample": 0.0, "told": -1}
 
         def command():
+            if time.monotonic() - state["sample"] > 1.0:
+                state["sample"] = time.monotonic()
+                for usage in self.usage.values():
+                    usage.sample()
             now = self.seconds()
-            segment = segment_at(now - begin)
+            done = int(10 * (now - begin) / total)
+            if done > state["told"]:
+                state["told"] = done
+                say(f"driving {min(100, 10 * done)} %")
+            segment = segment_at(self.world, now - begin)
             if segment is None or now - state["sent"] < 0.05:
                 return
             mode, vx, vy, wz = segment[:4]
@@ -125,30 +200,57 @@ class Comparison(Node):
             self.cmd.publish(msg)
             state["sent"] = now
 
-        self.wait_sim(drive_time(), alive, command)
+        self.wait_sim(total, alive, command)
         return begin
 
 
-def run(world, setup, out_dir):
-    """Run one world with one setup, write <out_dir>/<world>_<setup>.json and .log, return it."""
+def measure(node, begin, wall, sim_seconds):
+    """What was measured of every filter from `begin` on."""
+    out = {}
+    for name, rows in node.rows.items():
+        found = metrics.errors(rows, node.truth, begin)
+        moving = sum(1 for row in rows if row[0] >= begin)
+        extra = {
+            "rate_hz": moving / sim_seconds,
+            "speed_rms": metrics.speed_rms(node.speeds[name], node.truth_speed, begin),
+            "first_nan_s": metrics.first_not_finite(rows, begin),
+        }
+        if name in node.usage:
+            extra.update(node.usage[name].result(wall, sim_seconds) or {})
+        out[name] = None if found is None else {**found, **extra}
+    return out
+
+
+def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None):
+    """Run one world with one setup, write <out_dir>/<name>.json and .log, return the result."""
     use = SETUPS[setup]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    name = f"{world}_{setup}"
+    name = name or f"{world}_{setup}"
     env = {"GZ_PARTITION": f"localisation_{os.getpid()}"}
     processes = []
+    started = time.monotonic()
     with open(out / f"{name}.log", "w") as log:
-        rclpy.init()
-        node = Comparison()
+        # SIGINT is left to Python, so that a cancelled run still stops what it started
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+        node = Comparison(world, algorithms, use.gps)
+
+        def launch(command, environment=None):
+            process = start(command, log, environment)
+            processes.append(process)
+            return process
+
         try:
-            sim = start([*SIM_COMMAND, f"world:={world}.sdf", *HEADLESS], log, env)
-            processes.append(sim)
+            say("starting Gazebo")
+            sim = launch(sim_command(world, gui), env)
             node.wait_for_controllers(sim)
-            filters = [
-                start(launch_command(f, use.imu, use.gps, use.noisy, use_sim_time=True), log, env)
-                for f in FILTERS
-            ]
-            processes += filters
+            say("starting the filters")
+            launch(chain_command(use.noisy, use_sim_time=True))
+            if use.gps:
+                launch(gps_command())
+            for algorithm in algorithms:
+                filter_process = launch(launch_command(algorithm, use.imu, use.gps, True))
+                node.usage[algorithm] = Usage(filter_process.pid)
             # a filter that never publishes is reported as such, it does not stop the others
             deadline = time.monotonic() + 60
             node.spin_until(
@@ -159,24 +261,41 @@ def run(world, setup, out_dir):
             )
             if use.gps:
                 node.spin_until(lambda: node.gps, "odometry/gps", 60, [sim])
+            say("standing still")
             node.wait_sim(SETTLE, [sim])
+            for usage in node.usage.values():
+                usage.sample()
+            wall_begin = time.monotonic()
             begin = node.drive([sim])
+            wall = time.monotonic() - wall_begin
+            sim_seconds = node.seconds() - begin
+            for usage in node.usage.values():
+                usage.sample()
             truth = node.truth
-            moving = [row for row in truth if row[0] >= begin]
-            length, away = travelled(moving)
+            length, away = metrics.travelled([row for row in truth if row[0] >= begin])
+            paths = {a: metrics.series(node.rows[a], begin) for a in algorithms}
+            paths["truth"] = metrics.series(truth, begin)
             result = {
+                "kind": "sim",
                 "world": world,
                 "setup": setup,
-                "drive": [list(segment) for segment in DRIVE],
+                "gui": bool(gui),
+                "algorithms": list(algorithms),
+                "drive": [list(segment) for segment in DRIVES[world].segments],
+                "drive_s": sim_seconds,
+                "drive_wall_s": wall,
+                "real_time_factor": sim_seconds / wall,
                 "path_length": length,
                 "max_away": away,
-                "filters": {f: errors(node.rows[f], truth, begin) for f in FILTERS},
-                "gps": offset_errors(node.gps, truth, begin, begin) if use.gps else None,
+                "filters": measure(node, begin, wall, sim_seconds),
+                "gps": metrics.offset_errors(node.gps, truth, begin, begin) if use.gps else None,
+                "paths": paths,
             }
         finally:
+            say("stopping")
             node.destroy_node()
             rclpy.try_shutdown()
-            stop(processes)
+            stop(processes[::-1])
+    result["wall_s"] = time.monotonic() - started
     (out / f"{name}.json").write_text(json.dumps(result, indent=1))
-    print(table(world, setup, result), flush=True)
     return result

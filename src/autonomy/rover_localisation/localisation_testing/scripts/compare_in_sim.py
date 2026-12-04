@@ -1,31 +1,58 @@
 #!/usr/bin/env python3
-"""Compare the localisation filters in headless Gazebo.
+"""Compare the localisation filters in Gazebo without the window, and write the report.
 
 ros2 run localisation_testing compare_in_sim.py                       # every world and setup
 ros2 run localisation_testing compare_in_sim.py --world marsyard --setup wheels_imu_gps
 
-Run it with no other simulator or rover node in this ROS domain. One run takes about 2 minutes.
+One run takes about 2 minutes.
 """
 
 import argparse
 import sys
 
+from localisation_testing.filters import ALGORITHMS
+from localisation_testing.plan import QUICK, Selection, make_plan
 from localisation_testing.scenarios import SETUPS, WORLDS, problems
-from localisation_testing.sim_compare import run
+from localisation_testing.session import Session
 
 
 def main():
     parser = argparse.ArgumentParser(description="compare the localisation filters in Gazebo")
-    parser.add_argument("--world", nargs="*", choices=WORLDS, default=list(WORLDS))
+    parser.add_argument(
+        "--algorithm", nargs="+", choices=list(ALGORITHMS), default=list(ALGORITHMS)
+    )
+    parser.add_argument("--world", nargs="*", choices=WORLDS, default=["empty_world", "marsyard"])
     parser.add_argument("--setup", nargs="*", choices=list(SETUPS), default=list(SETUPS))
+    parser.add_argument("--quick", nargs="*", choices=QUICK, default=[])
+    parser.add_argument("--repeats", type=int, default=1)
+    parser.add_argument("--gui", action="store_true", help="Gazebo with its window")
     parser.add_argument("--out", default="test-results/localisation", help="folder of the results")
-    args = parser.parse_args()
+    a = parser.parse_args()
+    selection = Selection(
+        tuple(a.algorithm), tuple(a.world), tuple(a.setup), tuple(a.quick), a.repeats, a.gui
+    )
+    session = Session(make_plan(selection), selection, a.out)
+
+    def tell(kind, value):
+        if kind == "case":
+            print(f"--- run {value[0]} of {value[1]}: {value[2].name}", flush=True)
+        elif kind == "line" and not value.startswith("STAGE"):
+            print(value, flush=True)
+
+    try:
+        paths = session.run(tell)
+    except KeyboardInterrupt:
+        session.cancel()
+        return 130
     failed = []
-    for world in args.world:
-        for setup in args.setup:
-            result = run(world, setup, args.out)
-            failed += [f"{world} / {setup}: {p}" for p in problems(world, setup, result)]
+    for result in session.results:
+        if "error" in result:
+            failed.append(f"{result['world']} / {result['setup']}: the run failed")
+        elif result["kind"] == "sim":
+            found = problems(result["world"], result["setup"], result)
+            failed += [f"{result['world']} / {result['setup']}: {p}" for p in found]
     print("\n".join(failed) if failed else "no problems")
+    print(f"report: {paths['report.pdf']}")
     return 1 if failed else 0
 
 

@@ -1,23 +1,35 @@
 """The quick comparison without a simulator: made up wheel readings, the same for every filter.
 
-ros2 run localisation_testing compare_filters.py clean|noisy|bias [--out file.json]
+ros2 run localisation_testing compare_filters.py clean|noisy|bias [--out folder]
 
-It starts the launch files itself (rover_ekf runs the wheel chain, the others join it, each on
-/compare/<name>), publishes mobility/joint_states, and stops them again. Run it with nothing else
-of the rover running. It takes about 75 s. GPS and the IMU are off.
+It starts the wheel chain and the filters, publishes mobility/joint_states, and stops them again.
+Run it with nothing else of the rover running. It takes about 75 s. GPS and the IMU are off.
 """
 
 import argparse
 import json
 import time
+from pathlib import Path
 
 import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import JointState
 
-from localisation_testing.drive import RADIUS_SCALE, SPEED, advance, errors, steer_at
-from localisation_testing.filters import FILTERS, launch_command, start, stop, topic
+from localisation_testing import metrics
+from localisation_testing.drive import RADIUS_SCALE, SPEED, advance, steer_at
+from localisation_testing.filters import (
+    ALGORITHMS,
+    chain_command,
+    launch_command,
+    start,
+    stop,
+    topic,
+)
+from localisation_testing.scenarios import table
+from localisation_testing.sim_compare import pose_row, say, speed_row
+from localisation_testing.usage import Usage
 
 JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer")]
 WHEEL_RADIUS = 0.14985  # m, of the rover geometry
@@ -26,27 +38,33 @@ STANDING = 6.0  # s of standing still before the drive
 
 
 class Driver(Node):
-    def __init__(self, scenario):
+    def __init__(self, scenario, algorithms):
         super().__init__("compare_filters")
         self.scale = RADIUS_SCALE[scenario]
         self.joints = self.create_publisher(JointState, "mobility/joint_states", 10)
-        self.rows = {name: [] for name in FILTERS}
-        self.track = []
+        self.rows = {name: [] for name in algorithms}
+        self.speeds = {name: [] for name in algorithms}
+        self.usage = {}
+        self.track, self.track_speed = [], []
         self.position = (0.0, 0.0)
         self.started = time.monotonic()
-        self.drive_start = None
+        self.drive_start = None  # wall clock, s
+        self.sampled = 0.0
         self.last = 0.0
         self.done = False
-        for name in FILTERS:
+        for name in algorithms:
             self.create_subscription(
                 Odometry, topic(name), lambda m, n=name: self.on_estimate(n, m), 50
             )
         self.create_timer(0.02, self.send)
 
     def on_estimate(self, name, msg):
-        if self.drive_start is not None:
-            p = msg.pose.pose.position
-            self.rows[name].append((time.monotonic() - self.drive_start, p.x, p.y))
+        now = self.seconds()
+        self.rows[name].append((now, *pose_row(msg)[1:]))
+        self.speeds[name].append((now, speed_row(msg)[1]))
+
+    def seconds(self):
+        return self.get_clock().now().nanoseconds * 1e-9
 
     def publish(self, angle, omega):
         msg = JointState(name=JOINTS, position=[0.0, angle] * 4, velocity=[omega, 0.0] * 4)
@@ -55,11 +73,18 @@ class Driver(Node):
 
     def send(self):
         now = time.monotonic()
+        if now - self.sampled > 1.0:
+            self.sampled = now
+            for usage in self.usage.values():
+                usage.sample()
         if now - self.started < STANDING:
             self.publish(0.0, 0.0)
+            self.track.append((self.seconds(), 0.0, 0.0, 0.0))
+            self.track_speed.append((self.seconds(), 0.0))
             return
         if self.drive_start is None:
             self.drive_start = now
+            self.begin = self.seconds()
         t = now - self.drive_start
         angle = steer_at(t)
         if angle is None:
@@ -68,46 +93,84 @@ class Driver(Node):
         self.publish(angle, SPEED / (WHEEL_RADIUS * self.scale))
         self.position = advance(self.position, angle, t - self.last)
         self.last = t
-        self.track.append((t, *self.position))
+        self.track.append((self.seconds(), *self.position, 0.0))
+        self.track_speed.append((self.seconds(), SPEED))
 
 
-def run(scenario):
-    """{filter: errors or None} of one drive."""
+def run(scenario, out_dir, algorithms=tuple(ALGORITHMS), name=None):
+    """Run one scenario, write <out_dir>/<name>.json and .log, return the result."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    name = name or f"quick_{scenario}"
     processes = []
-    try:
-        for name in FILTERS:
-            processes.append(start(launch_command(name, noisy=scenario == "noisy")))
-        time.sleep(START_UP)
-        rclpy.init()
-        driver = Driver(scenario)
+    started = time.monotonic()
+    with open(out / f"{name}.log", "w") as log:
         try:
-            while rclpy.ok() and not driver.done:
-                rclpy.spin_once(driver, timeout_sec=0.05)
-            return {name: errors(rows, driver.track) for name, rows in driver.rows.items()}
+            say("starting the filters")
+            processes.append(start(chain_command(noisy=scenario == "noisy"), log))
+            usage = {}
+            for algorithm in algorithms:
+                processes.append(start(launch_command(algorithm), log))
+                usage[algorithm] = Usage(processes[-1].pid)
+            time.sleep(START_UP)
+            rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+            driver = Driver(scenario, algorithms)
+            driver.usage = usage
+            try:
+                say("driving")
+                while rclpy.ok() and not driver.done:
+                    rclpy.spin_once(driver, timeout_sec=0.05)
+                result = measure(driver, scenario, algorithms)
+            finally:
+                driver.destroy_node()
+                rclpy.try_shutdown()
         finally:
-            driver.destroy_node()
-            rclpy.try_shutdown()
-    finally:
-        stop(processes)
+            say("stopping")
+            stop(processes[::-1])
+    result["wall_s"] = time.monotonic() - started
+    (out / f"{name}.json").write_text(json.dumps(result, indent=1))
+    return result
 
 
-def table(results):
-    lines = [f"{'filter':12s} {'rms m':>8s} {'final m':>8s} {'max m':>8s}"]
-    for name, r in results.items():
-        if r is None:
-            lines.append(f"{name:12s} no estimate")
-        else:
-            lines.append(f"{name:12s} {r['rms']:8.3f} {r['final']:8.3f} {r['max']:8.3f}")
-    return "\n".join(lines)
+def measure(driver, scenario, algorithms):
+    begin = driver.begin
+    seconds = driver.seconds() - begin
+    filters = {}
+    for name in algorithms:
+        rows = driver.rows[name]
+        found = metrics.errors(rows, driver.track, begin)
+        extra = {
+            "rate_hz": sum(1 for row in rows if row[0] >= begin) / seconds,
+            "speed_rms": metrics.speed_rms(driver.speeds[name], driver.track_speed, begin),
+            "first_nan_s": metrics.first_not_finite(rows, begin),
+            **(driver.usage[name].result(seconds, seconds) or {}),
+        }
+        filters[name] = None if found is None else {**found, **extra}
+    paths = {name: metrics.series(driver.rows[name], begin) for name in algorithms}
+    paths["truth"] = metrics.series(driver.track, begin)
+    length, away = metrics.travelled([row for row in driver.track if row[0] >= begin])
+    return {
+        "kind": "quick",
+        "world": "quick",
+        "setup": scenario,
+        "algorithms": list(algorithms),
+        "drive_s": seconds,
+        "drive_wall_s": seconds,
+        "path_length": length,
+        "max_away": away,
+        "filters": filters,
+        "gps": None,
+        "paths": paths,
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description="compare the localisation filters on one drive")
     parser.add_argument("scenario", choices=sorted(RADIUS_SCALE))
-    parser.add_argument("--out", help="also write the results as JSON")
+    parser.add_argument(
+        "--algorithm", nargs="*", choices=list(ALGORITHMS), default=list(ALGORITHMS)
+    )
+    parser.add_argument("--out", default="test-results/localisation", help="folder of the results")
     args = parser.parse_args()
-    results = run(args.scenario)
-    print(table(results))
-    if args.out:
-        with open(args.out, "w") as f:
-            json.dump(results, f, indent=1)
+    result = run(args.scenario, args.out, args.algorithm)
+    print(table("quick", args.scenario, result))

@@ -4,7 +4,15 @@ import math
 
 import numpy as np
 import pytest
-from localisation_testing.metrics import errors, offset_errors, relative, travelled
+from localisation_testing.metrics import (
+    errors,
+    first_not_finite,
+    offset_errors,
+    relative,
+    series,
+    speed_rms,
+    travelled,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -80,3 +88,25 @@ def test_a_position_source_is_compared_in_the_frame_the_rover_started_in():
 def test_length_and_reach_of_a_path():
     out_and_back = [(0, 0, 0, 0), (1, 3, 4, 0), (2, 0, 0, 0)]
     assert travelled(out_and_back) == (10.0, 5.0)
+
+
+def test_a_series_is_relative_to_the_start_thinned_and_plain():
+    path = [(t * 0.02, 1.0 + t * 0.02, 2.0, 0.0) for t in range(500)]
+    rows = series(path, 1.0)
+    assert rows[0] == [0.0, 0.0, 0.0, 0.0]
+    assert 70 < len(rows) < 100 and rows[-1][1] == pytest.approx(rows[-1][0], abs=1e-3)
+    assert series(path, 100.0) == [] and series([], 0.0) == []
+    assert series(path + [(20.0, math.nan, 0.0, 0.0)], 1.0)[-1][0] < 10.0
+
+
+def test_the_speed_error_is_against_the_true_speed_at_each_time():
+    truth = [(0.0, 0.5), (10.0, 0.5)]
+    speeds = [(t * 0.1, 0.4) for t in range(100)]
+    assert speed_rms(speeds, truth, 0.0) == pytest.approx(0.1)
+    assert speed_rms(speeds[:3], truth, 0.0) is None
+
+
+def test_the_first_value_that_is_not_a_number_is_timed_from_the_start():
+    path = [(1.0, 0.0, 0.0, 0.0), (3.5, math.nan, 0.0, 0.0)]
+    assert first_not_finite(path, 1.0) == pytest.approx(2.5)
+    assert first_not_finite(path[:1], 1.0) is None

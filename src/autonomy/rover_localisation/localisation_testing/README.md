@@ -1,18 +1,72 @@
 # localisation_testing
 
-Compares the performance of the localisation filters. The cases, the setups and the results are in
-[`../LOCALISATION.md`](../LOCALISATION.md).
+Tests and compares the localisation algorithms, from a window or from the command line. The cases and the results
+are in [`../LOCALISATION.md`](../LOCALISATION.md).
 
 Simulator and performance tests of localisation go in `sim/` here. Unit, node and launch tests go in
 `src/tests/autonomy/<package>`.
 
-## Run
+## The window
 
 ```bash
 ./rover build
-./rover test --layer sim localisation_testing                          # all 12 cases, headless
-ros2 run localisation_testing compare_in_sim.py --world empty_world --setup wheels_imu_gps
-ros2 run localisation_testing compare_filters.py clean                 # without a simulator
+source install/setup.bash
+ros2 launch localisation_testing localisation_testing.launch.py
 ```
 
-Run with no other simulator or rover node in the same ROS domain.
+| Choose | Options |
+|---|---|
+| algorithms | any of the six |
+| sensor setups | wheels, wheels + IMU, wheels + IMU + GPS, each also with noisy wheels |
+| Gazebo worlds | `empty_world`, `flat`, `marsyard`, `ledge`, `bars` |
+| quick tests, no Gazebo | clean, noisy wheels, wheel radius 5 % off |
+| Gazebo | headless, or with its window to watch |
+| repeats | 1 to 50 |
+
+Every chosen world is run with every chosen setup. Start runs them one after the other, each about 2 minutes, and
+Cancel stops the running one and writes the report of what finished. Closing the window cancels too.
+
+Launch arguments: `output_dir` (a new folder in `~/localisation_results` when empty) and `test_domain` (73). The
+runs use that ROS domain and stay on this machine, because they drive a rover.
+
+## The report
+
+| File | Holds |
+|---|---|
+| `report.pdf` | what was run, a summary per algorithm, tables per world and setup (position, final and heading error, processor use), and for every run the paths, the error over time and its numbers |
+| `summary.csv` | the means per algorithm, and per world, setup and algorithm |
+| `runs.csv` | one row per run and algorithm |
+| `runs/` | the result (JSON, with the paths) and the log of every run |
+
+| Number | Is |
+|---|---|
+| rms, final, max (m) | position error against the simulator's `odom`, both seen from their pose at the start of the drive |
+| % path | final error over the distance driven |
+| yaw (deg) | rms heading error |
+| speed (m/s) | rms error of the speed |
+| cpu %, MB | of one core and resident memory, of the processes of that filter's launch. Without the wheel chain and the GPS conversion, which all share |
+| Hz | estimates per simulated second |
+| wall time, real time factor | of the run, and how well the simulator kept up |
+
+An algorithm that gives no estimate or a value that is not a number is listed as failed and enters no mean.
+"common rms" is the mean over the cases every chosen algorithm got through. All filters of a run share one
+computer, so compare processor numbers within a run, not between machines.
+
+## Without the window
+
+```bash
+./rover test --layer sim localisation_testing                          # empty_world and marsyard, all setups
+ros2 run localisation_testing compare_in_sim.py --world empty_world --setup wheels_imu_gps --repeats 3
+ros2 run localisation_testing compare_in_sim.py --world bars --setup wheels_imu --algorithm ekf ukf_custom --gui
+ros2 run localisation_testing compare_filters.py clean                 # the quick test
+```
+
+## How a run works
+
+It starts Gazebo, the wheel chain, with GPS the conversion, and every chosen filter with its own topic and no
+transform. So no filter depends on another one being chosen or working. The GPS conversion is given a start at the
+origin, and `odom` to `base_footprint` with the IMU's heading, which it needs to take the antenna offset out.
+
+`empty_world`, `flat` and `marsyard` are driven in loops within 3 m of the start: forward and back, a circle each
+way, crab out and back, a turn on the spot (22 m). `ledge` and `bars` are driven 4 m straight over the obstacles
+and back, twice (16 m).

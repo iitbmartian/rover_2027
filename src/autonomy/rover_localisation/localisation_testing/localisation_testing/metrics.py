@@ -82,6 +82,47 @@ def errors(estimate, truth, start, yaw=True):
     return result
 
 
+def series(path, start, step=0.1):
+    """A path in the frame of its start from then on, thinned to one row per `step` s, as lists.
+
+    Values that are not numbers become None, so that the result is plain JSON.
+    """
+    path = np.asarray(path, dtype=float).reshape(-1, 4)
+    if len(path) < 2 or not np.any(path[:, 0] >= start):
+        return []
+    good = path[np.all(np.isfinite(path), axis=1)]
+    if len(good) < 2 or good[0, 0] > start + 1.0:
+        return []
+    rows, last = [], -np.inf
+    for row in relative(good, start):
+        if row[0] - last >= step:
+            rows.append([round(float(row[0] - start), 3), *(round(float(v), 4) for v in row[1:])])
+            last = row[0]
+    return rows
+
+
+def speed_rms(speeds, truth, start):
+    """The rms difference of the speed of an estimate and the true one from `start` on, m/s.
+
+    speeds and truth: rows of (time, speed). None with too few values.
+    """
+    speeds = np.asarray(speeds, dtype=float).reshape(-1, 2)
+    truth = np.asarray(truth, dtype=float).reshape(-1, 2)
+    speeds = speeds[(speeds[:, 0] >= start) & np.isfinite(speeds[:, 1])]
+    if len(speeds) < MIN_MESSAGES or len(truth) < 2:
+        return None
+    difference = speeds[:, 1] - np.interp(speeds[:, 0], truth[:, 0], truth[:, 1])
+    return float(np.sqrt(np.mean(difference**2)))
+
+
+def first_not_finite(path, start):
+    """Seconds after `start` of the first row with a value that is not a number, or None."""
+    for row in path:
+        if not all(math.isfinite(v) for v in row):
+            return max(0.0, float(row[0]) - start) if math.isfinite(row[0]) else 0.0
+    return None
+
+
 def offset_errors(positions, truth, still_until, start):
     """The position errors of a position source, such as odometry/gps, from time `start` on.
 

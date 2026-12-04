@@ -10,10 +10,11 @@ packages and the package that tests them.
 | [`rover_localization_base`](rover_localization_base/README.md) | the wheel chain every filter uses, the GPS conversion launch, and the reader of `robot_localization` settings |
 | [`rover_ekf`](rover_ekf/README.md) | extended Kalman filter of `robot_localization` |
 | [`rover_ukf`](rover_ukf/README.md) | unscented Kalman filter of `robot_localization` |
+| [`rover_ukf_custom`](rover_ukf_custom/README.md) | own unscented Kalman filter, with checks on its covariance |
 | [`rover_aekf`](rover_aekf/README.md) | own EKF that adapts its noise with the Sage-Husa equations |
 | [`rover_aekf_paper`](rover_aekf_paper/README.md) | own EKF with the adaptive laws of arXiv 1702.00884 |
 | [`rover_histogram_filter`](rover_histogram_filter/README.md) | own grid (histogram) Bayes filter |
-| [`localisation_testing`](localisation_testing/README.md) | simulator and performance comparison of the filters |
+| [`localisation_testing`](localisation_testing/README.md) | the test window, the simulator and performance comparison and its report |
 
 `rover_slam` is not here: it is the mapper, and stays in `src/autonomy`.
 
@@ -50,6 +51,7 @@ gps/fix -> navsat_transform_node -> odometry/gps        (only with use_gps)
 |---|---|
 | EKF | `ros2 launch rover_ekf ekf.launch.py` |
 | UKF | `ros2 launch rover_ukf ukf.launch.py` |
+| UKF, own | `ros2 launch rover_ukf_custom ukf_custom.launch.py` |
 | Adaptive EKF, Sage-Husa | `ros2 launch rover_aekf aekf.launch.py` |
 | Adaptive EKF, paper | `ros2 launch rover_aekf_paper aekf_paper.launch.py` |
 | Histogram filter | `ros2 launch rover_histogram_filter histogram_filter.launch.py` |
@@ -76,8 +78,15 @@ is fixed. Without the IMU it runs flat (`two_d_mode`). Without GPS the position 
 ### UKF (`rover_ukf`)
 
 The same inputs and model with `ukf_node`: instead of linearising, it passes sigma points through the model.
-`alpha` is 1.0, the `robot_localization` value 0.001 reached NaN here. **Not tuned**: it reads the speed about
-15 % low in the comparison and the cause is not found.
+`alpha` is 1.0, the `robot_localization` value 0.001 reached NaN here. The process noise of x, y, z, roll and
+pitch is 0.001. It is usable in the simulator and **not robust** beyond it, see
+[its limits](rover_ukf/README.md#limits).
+
+### UKF, own (`rover_ukf_custom`)
+
+An unscented filter written here, 12 states, fixed noise, each message's own variance. Only the prediction needs
+sigma points, because every measurement reads states directly. The covariance is kept symmetric, a failed square
+root is repaired and counted, and bad measurements are refused.
 
 ### Adaptive EKF, Sage-Husa (`rover_aekf`)
 
@@ -99,13 +108,21 @@ follows the rover. The fused, smoothed wheel and IMU velocity shifts and blurs t
 or optionally an absolute IMU yaw, multiplies it by a likelihood (correct). Without those the belief only spreads.
 Resolution is limited by the cell (0.1 m, 10 degrees).
 
+## The test window
+
+```bash
+ros2 launch localisation_testing localisation_testing.launch.py
+```
+
+Choose algorithms, sensor setups, worlds, quick tests, headless or with Gazebo's window, and repeats. It writes
+`report.pdf`, `summary.csv` and `runs.csv`, see [localisation_testing](localisation_testing/README.md).
+
 ## Simulator comparison
 
-`./rover test --layer sim localisation_testing` (about 25 minutes) or
+`./rover test --layer sim localisation_testing` (about 25 minutes), the window, or
 `ros2 run localisation_testing compare_in_sim.py --world marsyard --setup wheels_imu`.
-Gazebo runs headless. All five filters get the same data during a 22 m drive within 3 m of the start: forward and
-back, a circle each way, crab out and back, a turn on the spot. The truth is the simulator's `odom`. Each setup is
-a test case in `sim/test_empty_world.py` and in `sim/test_marsyard.py`:
+All chosen filters get the same data. The truth is the simulator's `odom`. Each setup is a test case in
+`sim/test_empty_world.py` and in `sim/test_marsyard.py`:
 
 | Case | IMU | GPS | Noisy wheels |
 |---|---|---|---|
@@ -117,51 +134,56 @@ a test case in `sim/test_empty_world.py` and in `sim/test_marsyard.py`:
 | `test_noisy_wheels_imu_gps` | on | on | yes |
 
 A case fails if a filter gives no estimate or a value that is not a number, if the drive did not happen, or if
-the EKF's position rms is over its limit (about three times the first run, `scenarios.py`). Results go to
-`test-results/localisation/`.
+the EKF's position rms is over its limit (`scenarios.py`).
 
-### First results: position rms in m, one run each
+### Results: position rms in m, mean ± spread of 3 runs
 
-| World / setup | EKF | UKF | Sage-Husa | paper | histogram |
-|---|---|---|---|---|---|
-| empty / wheels | 0.57 | 0.91 | 0.91 | 0.78 | 0.44 |
-| empty / wheels_imu | 0.16 | NaN | 0.55 | 0.48 | 0.21 |
-| empty / wheels_imu_gps | 0.28 | 0.35 | 0.38 | 0.46 | 0.25 |
-| empty / noisy_wheels | 0.89 | 0.95 | 0.64 | 0.77 | 0.56 |
-| empty / noisy_wheels_imu | 0.78 | 0.77 | 0.21 | 0.66 | 0.26 |
-| empty / noisy_wheels_imu_gps | 0.26 | 0.30 | 0.36 | 0.54 | 0.22 |
-| marsyard / wheels | 0.57 | 2.28 | 0.93 | 0.75 | 0.46 |
-| marsyard / wheels_imu | 0.16 | NaN | 0.55 | 0.49 | 0.21 |
-| marsyard / wheels_imu_gps | 0.26 | 0.36 | 0.37 | 0.53 | 0.23 |
-| marsyard / noisy_wheels | 0.84 | 2.03 | 0.84 | 0.46 | 0.44 |
-| marsyard / noisy_wheels_imu | 0.75 | 0.80 | 0.15 | 0.46 | 0.33 |
-| marsyard / noisy_wheels_imu_gps | 0.39 | 0.43 | 0.39 | 0.46 | 0.32 |
+| World / setup | EKF | UKF | own UKF | Sage-Husa | paper | histogram |
+|---|---|---|---|---|---|---|
+| empty / wheels | 0.57 ±0.02 | 0.57 ±0.04 | 0.57 ±0.02 | 0.88 ±0.08 | 0.80 ±0.05 | 0.59 ±0.06 |
+| empty / wheels_imu | 0.15 ±0.01 | 0.30 ±0.03 | 0.13 ±0.01 | 0.54 ±0.02 | 0.50 ±0.02 | 0.26 ±0.02 |
+| empty / wheels_imu_gps | 0.33 ±0.06 | 0.24 ±0.03 | 0.40 ±0.16 | 0.42 ±0.05 | 0.53 ±0.08 | 0.26 ±0.04 |
+| empty / noisy_wheels | 0.87 ±0.05 | 0.88 ±0.04 | 0.78 ±0.15 | 1.11 ±0.28 | 0.88 ±0.16 | 0.92 ±0.27 |
+| empty / noisy_wheels_imu | 0.87 ±0.01 | 0.87 ±0.03 | 0.19 ±0.03 | 0.26 ±0.09 | 0.48 ±0.14 | 0.38 ±0.10 |
+| empty / noisy_wheels_imu_gps (2 runs) | 0.44 ±0.06 | 0.42 ±0.04 | 0.58 ±0.06 | 0.23 ±0.02 | 0.44 ±0.04 | 0.26 ±0.05 |
+| marsyard / wheels | 0.57 ±0.01 | 0.59 ±0.02 | 0.57 ±0.01 | 0.87 ±0.07 | 0.84 ±0.05 | 0.46 ±0.06 |
+| marsyard / wheels_imu | 0.16 ±0.00 | 0.29 ±0.01 | 0.15 ±0.02 | 0.56 ±0.02 | 0.51 ±0.03 | 0.31 ±0.02 |
+| marsyard / wheels_imu_gps | 0.38 ±0.14 | 0.26 ±0.03 | 0.31 ±0.11 | 0.37 ±0.05 | 0.48 ±0.15 | 0.26 ±0.01 |
+| marsyard / noisy_wheels | 0.86 ±0.03 | 0.88 ±0.02 | 0.60 ±0.02 | 0.81 ±0.04 | 1.00 ±0.54 | 0.61 ±0.07 |
+| marsyard / noisy_wheels_imu | 0.89 ±0.03 | 0.90 ±0.03 | 0.24 ±0.03 | 0.39 ±0.07 | 0.35 ±0.07 | 0.29 ±0.11 |
+| marsyard / noisy_wheels_imu_gps | 0.32 ±0.01 | 0.47 ±0.12 | 0.44 ±0.07 | 0.33 ±0.06 | 0.46 ±0.07 | 0.28 ±0.05 |
+| flat / wheels_imu (1 run) | 0.15 | 0.30 | 0.13 | 0.58 | 0.48 | 0.34 |
+| ledge / wheels_imu (1 run) | 0.03 | 0.34 | 0.04 | 0.03 | 0.03 | 0.19 |
+| bars / wheels_imu (1 run) | 1.20 | 1.05 | 1.21 | 1.99 | 1.96 | 1.24 |
+| mean of the 35 runs of the first 12 rows | 0.54 | 0.56 | 0.41 | 0.57 | 0.61 | 0.41 |
+| processor, % of one core | 16 | 16 | 74 | 80 | 79 | 69 |
 
-10 of 12 cases passed. Both `wheels_imu` cases fail because the UKF gives NaN; the cause is not found.
-The table is the first run. A second run gave the same 10 of 12, with single values differing by up to about
-1 m (UKF, marsyard / wheels: 2.28, then 1.30), so do not rank filters on small differences.
-The drive stays in the clear middle of the marsyard, so it does not test rocks.
+No filter gave NaN in these runs. One of the 36 runs failed because Gazebo's controllers did not become active
+within 180 s; the case was run again alone and passed. The filters written here are Python and cost several times
+the processor time of `robot_localization`. Differences of 0.1 m between filters mean little where the spread is
+that large. The loop drive stays in the clear middle of the marsyard, so it does not test rocks.
 
 The GPS conversion needs an IMU whose heading is measured from east. The simulated IMU is set up so. It was
 checked with one `wheels_imu_gps` run facing north (position rms 0.19 to 0.37 m, against about 2 m before that
-setting); the 12 cases start facing east. A real IMU without a compass heading would need `navsat.yaw_offset` or
+setting); the cases start facing east. A real IMU without a compass heading would need `navsat.yaw_offset` or
 another heading source. Nothing here has run on the real rover.
 
 ## Quick comparison without a simulator
 
-`ros2 run localisation_testing compare_filters.py clean|noisy|bias`: made up wheel readings, no physics, IMU and
-GPS off, no turning. The truth is the integral of the commanded velocity.
+`ros2 run localisation_testing compare_filters.py clean|noisy|bias`, or the window: made up wheel readings, no
+physics, IMU and GPS off, no turning. The truth is the integral of the commanded velocity.
 
 ### Results
 
-Position error in metres, rms (final), over one 60 s, 29 m scripted drive per scenario on the wheel chain alone,
-IMU and GPS off, heading not scored. One run each, so differences of a few centimetres mean nothing.
+Position error in metres, rms (final), over one 60 s, 29 m scripted drive per scenario. One run each.
 
-| Scenario | EKF | UKF | Sage-Husa | paper | histogram |
-|---|---|---|---|---|---|
-| clean | 0.06 (0.12) | 2.6 (4.3) | 0.29 (0.28) | 0.29 (0.28) | 0.39 (0.37) |
-| noisy wheels | 3.4 (4.8) | 9.5 (16.1) | 3.5 (5.3) | 2.1 (2.8) | 6.4 (10.6) |
-| wheel radius 5 % off | 0.81 (1.4) | 3.3 (5.5) | 1.0 (1.6) | 1.0 (1.6) | 1.1 (1.6) |
+| Scenario | EKF | UKF | own UKF | Sage-Husa | paper | histogram |
+|---|---|---|---|---|---|---|
+| clean | 0.00 (0.00) | 2.5 (4.1) | 0.30 (0.63) | 0.29 (0.28) | 0.29 (0.28) | 0.39 (0.36) |
+| noisy wheels | 1.8 (3.8) | NaN | 2.4 (5.1) | 1.4 (3.2) | 1.1 (1.0) | 1.5 (3.2) |
+| wheel radius 5 % off | 0.80 (1.4) | 3.2 (5.3) | 1.1 (2.0) | 1.0 (1.6) | 1.0 (1.6) | 1.1 (1.7) |
 
-The adaptive filters lag when the rover starts moving, as their Q shrinks while it stands. No filter can see a
-wheel radius that is wrong without GPS. Repeat with `ros2 run localisation_testing compare_filters.py <scenario>`.
+The noise is random: in the noisy scenario one filter's error changes several fold from run to run. The adaptive
+filters lag when the rover starts moving, as their Q shrinks while it stands. No filter can see a wheel radius
+that is wrong without GPS. Why the library UKF falls short or fails here is in
+[its limits](rover_ukf/README.md#limits).

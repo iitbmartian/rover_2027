@@ -1,22 +1,65 @@
-"""Only one launch of a comparison owns what there may only be one of."""
+"""Every algorithm of a comparison is launched alike, and the run itself owns what is shared."""
+
+import os
+import sys
+import time
 
 import pytest
-from localisation_testing.filters import CHAIN_OWNER, FILTERS, launch_command
+from localisation_testing.filters import (
+    ALGORITHMS,
+    START_TOPIC,
+    chain_command,
+    gps_command,
+    launch_command,
+    start,
+    stop,
+)
 
 pytestmark = pytest.mark.unit
 
 
-def test_only_one_launch_owns_the_chain_the_gps_conversion_and_the_transform():
-    commands = {n: launch_command(n, imu=True, gps=True, noisy=True) for n in FILTERS}
-    owner = commands.pop(CHAIN_OWNER)
-    assert "noisy_wheels:=true" in owner
-    assert not {"wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false"} & set(owner)
-    for name, command in commands.items():
-        assert {"wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false"} <= set(command)
-        assert f"odom_topic:=/compare/{name}" in command
-        assert {"use_imu:=true", "use_gps:=true"} <= set(command)
+def test_the_six_algorithms_are_there_each_with_its_own_package():
+    assert list(ALGORITHMS) == ["ekf", "ukf", "ukf_custom", "aekf", "aekf_paper", "histogram"]
+    assert len({a.package for a in ALGORITHMS.values()}) == 6
+
+
+@pytest.mark.parametrize("name", ALGORITHMS)
+def test_no_filter_starts_the_chain_the_gps_conversion_or_the_transform(name):
+    command = launch_command(name, imu=True, gps=True)
+    assert {"wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false"} <= set(command)
+    assert f"odom_topic:=/compare/{name}" in command
+    assert {"use_imu:=true", "use_gps:=true"} <= set(command)
 
 
 def test_sensors_are_off_unless_asked_for():
     command = launch_command("ukf")
     assert {"use_imu:=false", "use_gps:=false", "use_sim_time:=false"} <= set(command)
+
+
+def test_the_run_starts_the_chain_and_the_gps_conversion():
+    assert "noisy_wheels:=true" in chain_command(noisy=True)
+    command = gps_command()
+    assert f"odom_topic:={START_TOPIC}" in command and "gps_topic:=/gps/fix" in command
+    assert any(c.startswith("config_file:=") and "rover_ekf" in c for c in command)
+
+
+def test_stop_ends_everything_a_command_started(tmp_path):
+    mark = tmp_path / "child"
+    program = (
+        "import subprocess, sys, time\n"
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(mark)!r}, 'w').write(str(p.pid))\n"
+        "time.sleep(60)\n"
+    )
+    process = start([sys.executable, "-c", program])
+    deadline = time.monotonic() + 10
+    while not (mark.exists() and mark.read_text()) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    stop([process], patience=5)
+    assert process.poll() is not None
+    child = int(mark.read_text())
+    deadline = time.monotonic() + 5
+    while os.path.exists(f"/proc/{child}") and time.monotonic() < deadline:
+        time.sleep(0.05)
+    state = f"/proc/{child}/stat"
+    assert not os.path.exists(state) or open(state).read().split()[2] == "Z"

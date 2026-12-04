@@ -4,10 +4,9 @@ import math
 
 import pytest
 from localisation_testing.scenarios import (
-    DRIVE,
-    MAX_AWAY,
-    MIN_PATH,
+    DRIVES,
     SETUPS,
+    WORLDS,
     drive_time,
     problems,
     segment_at,
@@ -35,12 +34,11 @@ def test_every_sensor_setup_asked_for_is_there():
     }
 
 
-def test_the_drive_is_long_enough_and_stays_near_the_start():
-    """Followed exactly, as commanded."""
-    x = y = yaw = length = away = 0.0
+def follow(world):
+    """(length, furthest from the start, end, seconds) of a drive followed exactly as commanded."""
+    x = y = yaw = length = away = t = 0.0
     dt = 0.01
-    t = 0.0
-    while (segment := segment_at(t)) is not None:
+    while (segment := segment_at(world, t)) is not None:
         _, vx, vy, wz, _ = segment
         x += dt * (vx * math.cos(yaw) - vy * math.sin(yaw))
         y += dt * (vx * math.sin(yaw) + vy * math.cos(yaw))
@@ -48,10 +46,33 @@ def test_the_drive_is_long_enough_and_stays_near_the_start():
         length += dt * math.hypot(vx, vy)
         away = max(away, math.hypot(x, y))
         t += dt
-    assert t == pytest.approx(drive_time(), abs=0.1)
-    assert length > MIN_PATH + 5.0
-    assert away < 3.0 < MAX_AWAY
-    assert {s[0] for s in DRIVE} == {"ackermann", "crab", "spot"}
+    return length, away, math.hypot(x, y), t
+
+
+def test_every_world_has_a_drive():
+    assert set(DRIVES) == set(WORLDS) == {"empty_world", "flat", "marsyard", "ledge", "bars"}
+
+
+@pytest.mark.parametrize("world", WORLDS)
+def test_a_drive_is_long_enough_and_stays_on_its_ground(world):
+    length, away, end, t = follow(world)
+    assert t == pytest.approx(drive_time(world), abs=0.1)
+    assert length > DRIVES[world].min_path + 5.0
+    assert away < DRIVES[world].max_away - 0.5
+    assert end < 1.0
+
+
+@pytest.mark.parametrize("world", ["empty_world", "flat", "marsyard"])
+def test_the_loops_use_every_steer_mode_within_three_metres(world):
+    assert follow(world)[1] < 3.0
+    assert {s[0] for s in DRIVES[world].segments} == {"ackermann", "crab", "spot"}
+
+
+@pytest.mark.parametrize("world", ["ledge", "bars"])
+def test_the_obstacle_drive_goes_straight_past_the_obstacles(world):
+    length, away, _, _ = follow(world)
+    assert away == pytest.approx(4.0, abs=0.05)  # the bars end 2.75 m ahead of the spawn point
+    assert all(s[2] == s[3] == 0.0 for s in DRIVES[world].segments)
 
 
 def test_a_good_run_has_no_problem():
