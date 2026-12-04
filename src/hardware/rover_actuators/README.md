@@ -88,6 +88,8 @@ made. All settings are in `config/arm.yaml`, in each node's section, and a new c
 
 The wheels are not touched by these settings.
 
+The log lines of a noisy line are limited: `odrive_actuator` says "no longer ready" at most once a second per axis.
+
 ## Directions and swaps
 
 Every two way choice about what is sent is a `true` or `false` in `config/directions.yaml`; what is read has its

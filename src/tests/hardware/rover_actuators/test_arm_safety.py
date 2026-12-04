@@ -8,7 +8,7 @@ import struct
 
 import pytest
 from rclpy.duration import Duration
-from rover_msgs.msg import ArmCommand, CanFrame, GripperCommand, WristCommand
+from rover_msgs.msg import ArmCommand, CanFrame, GripperCommand, OdriveStatus, WristCommand
 from rover_ros_utils.topics import ESTOP
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 from std_msgs.msg import Bool
@@ -276,3 +276,20 @@ def test_max_velocity_refuses_a_speed_above_it(ros):
     first, second = limited_velocity(ros, ["-p", "max_velocity:=[1.0,1.0]"])
     assert first == pytest.approx(0.5 * 100 / (2 * math.pi), rel=1e-3)
     assert second == first  # 100 rad/s was refused: the last setpoint stays
+
+
+@pytest.mark.limit(60)
+def test_a_flapping_odrive_says_no_longer_ready_at_most_once_a_second_per_axis(ros):
+    probe = Probe("odrive_probe")
+    status = probe.create_publisher(OdriveStatus, "odrive_status", 100)
+    argv = [*command_line("actuator", CONFIG), "-p", "active_axes:=[1]"]
+    with ros.running(probe), NodeProcess(argv) as process:
+        wait_for(status.get_subscription_count, 15.0, "the actuator")
+        for step in range(40):  # a noisy line: ready, not ready, ready ...
+            msg = OdriveStatus(axis="shoulder", axis_state=8 if step % 2 == 0 else 1)
+            msg.ready = step % 2 == 0
+            msg.header.stamp = probe.get_clock().now().to_msg()
+            status.publish(msg)
+            settle(0.02)
+        settle(0.3)
+        assert process.output().count("bldc 1 no longer ready") == 1

@@ -175,9 +175,15 @@ private:
       RCLCPP_INFO(get_logger(), "bldc %zu ready", axis + 1);
     } else if (change == Change::kLostReady) {
       guard_->need_zero();  // when it is back, the arm does not start moving by itself
-      RCLCPP_WARN(
-        get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
-        axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error, status.result);
+      // at most once a second for each axis: a noisy line flips the state many times a second
+      const double now = steady_seconds();
+      if (now - warned_[axis] >= 1.0) {
+        warned_[axis] = now;
+        RCLCPP_WARN(
+          get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
+          axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error,
+          status.result);
+      }
     }
   }
 
@@ -188,8 +194,8 @@ private:
       return;
     }
     for (std::size_t i = 0; i < kAxes; ++i) {
-      if (active_[i] && !heard_[i] && !warned_[i]) {
-        warned_[i] = true;
+      if (active_[i] && !heard_[i] && !unheard_warned_[i]) {
+        unheard_warned_[i] = true;
         RCLCPP_WARN(
           get_logger(), "no %s for active axis '%s' yet, arm commands stay refused: is its ODrive "
           "silent, or do active_axes or devices differ between arm.yaml of rover_actuators and of "
@@ -283,7 +289,8 @@ private:
   double heartbeat_timeout_ = 0.0;
   double started_ = 0.0;
   std::array<bool, kAxes> heard_{};
-  std::array<bool, kAxes> warned_{};
+  std::array<bool, kAxes> unheard_warned_{};
+  std::array<double, kAxes> warned_{-1e9, -1e9};  // time of the last "no longer ready" of an axis
   std::set<std::string> unknown_;  // axis names already warned about
   std::unique_ptr<DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;

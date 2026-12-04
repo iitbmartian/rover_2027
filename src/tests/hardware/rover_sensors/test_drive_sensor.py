@@ -404,3 +404,23 @@ def test_either_limit_switch_of_a_wheel_counts(ros, switches, hit):
 def test_a_wheel_setting_that_does_not_exist_is_refused(ros, name):
     with pytest.raises(ValueError, match=name):
         adapter(**{name: True})
+
+
+def test_a_flapping_sensor_health_warns_at_most_once_a_second_per_wheel(ros, monkeypatch):
+    node = adapter()
+    lines = []
+
+    class Log:
+        def warn(self, text, **_):
+            lines.append(text)
+
+        def __getattr__(self, _):
+            return lambda *_a, **_k: None
+
+    monkeypatch.setattr(node, "get_logger", lambda: Log(), raising=False)
+    for step in range(400):  # a noisy sensor line: the flag changes with every message
+        node.on_health("fl", Int8MultiArray(data=[step % 2, 0]))
+        node.on_health("fr", Int8MultiArray(data=[step % 2, 0]))
+    assert len(lines) == 2  # one for each wheel
+    assert node.health["fl"] == [1, 0]  # the state still follows every message
+    node.destroy_node()
