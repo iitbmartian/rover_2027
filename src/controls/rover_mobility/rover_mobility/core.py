@@ -62,7 +62,7 @@ class TeleopCore(Node):
         self.create_subscription(Float64, "mobility/steer_aim", self._on_aim, 10)
         self.estop = False  # what the estop node says
         self.request_pub = self.create_publisher(Bool, ESTOP_REQUEST, 10)
-        subscribe_estop(self, self._apply_estop)
+        subscribe_estop(self, self._apply_estop, watchdog=False)
 
         self.mode = "ackermann"
         self.aim = 0.0  # rad, echoed back by the kinematics node

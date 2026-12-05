@@ -25,6 +25,13 @@ struct OdriveConfig
   std::array<double, kAxes> zero_offsets_turns{0.0, 0.0};  // motor turns at joint 0
   std::array<double, kAxes> directions{1.0, 1.0};  // +1 or -1
 
+  // Limits at the joint, 0: none. A command outside a limit is refused whole.
+  std::array<double, kAxes> max_velocity{0.0, 0.0};  // rad/s, at most this speed either way
+  // rad, a position is refused when outside min_position..max_position; no limit unless
+  // max_position is above min_position
+  std::array<double, kAxes> min_position{0.0, 0.0};
+  std::array<double, kAxes> max_position{0.0, 0.0};
+
   // type and length of each frame; node_id is filled per axis
   FrameSpec axis_state{0, 7, 4};
   FrameSpec controller_mode{0, 11, 8};
@@ -56,7 +63,7 @@ struct ArmTarget
   std::array<double, kAxes> velocity{};  // rad/s at the joint
 };
 
-enum class Refusal {kNone, kNotReady, kBadValue};
+enum class Refusal {kNone, kNotReady, kBadValue, kOutOfLimit};
 
 class OdriveArm
 {
@@ -101,6 +108,7 @@ private:
     bool was_ready = false;
   };
 
+  bool outside_limits(std::size_t axis, const ArmTarget & target) const;
   OutFrame frame(const FrameSpec & spec, std::size_t axis) const;
   void lose(Axis & a);
   bool mode_due(std::size_t axis, uint32_t mode, double now) const;

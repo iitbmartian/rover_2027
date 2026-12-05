@@ -6,6 +6,7 @@
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuators/arm_logic.hpp"
 #include "rover_actuators/board_sender.hpp"
+#include "rover_actuators/guard_node.hpp"
 #include "rover_msgs/msg/wrist_command.hpp"
 
 namespace rover_actuators
@@ -26,6 +27,8 @@ public:
     command_.pwm_max = pwm_max_param(*this, "command", {command_.first, command_.second});
     swap_motors_param(*this, command_);
 
+    guard_ = std::make_unique<NodeGuard>(
+      *this, [this]() {stop();}, [this]() {++link_.counts().refused;});
     commands_ = create_subscription<WristCommand>(
       declare_parameter<std::string>("command_topic", "wrist_commands"),
       depth_param(*this, "command_depth", 10),
@@ -34,8 +37,14 @@ public:
   }
 
 private:
+  // Motor power zero: all an e-stop does here.
+  void stop() {link_.send(*motor_pair_command(command_, 0.0, 0.0));}
+
   void on_command(const WristCommand & msg)
   {
+    if (!guard_->pass(msg.vel_l == 0.0 && msg.vel_r == 0.0, msg.header)) {
+      return;
+    }
     const auto frame = motor_pair_command(command_, msg.vel_l, msg.vel_r);
     if (!frame) {
       ++link_.counts().refused;
@@ -48,6 +57,7 @@ private:
   }
 
   BoardSender link_;
+  std::unique_ptr<NodeGuard> guard_;
   MotorPairLayout command_;
   rclcpp::Subscription<WristCommand>::SharedPtr commands_;
 };

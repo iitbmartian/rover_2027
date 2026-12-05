@@ -39,7 +39,8 @@ The board nodes start with `rover_bringup`'s `can_hardware.launch.py`, `drive_se
 ## Drive sensor
 
 `drive_sensor` turns wheel counts into `mobility/wheel_feedback` and `mobility/joint_states`: steering filter,
-wheel speed, sensor health, limit switches, steering zero.
+wheel speed, sensor health, limit switches, steering zero. A change of a wheel's sensor health is warned about at most
+once a second per wheel, so a noisy sensor line does not fill the log.
 
 `rover_sensors.feedback.FeedbackNode` (joint mapping `joints.<joint>.*`, source timeout, feedback out) is also the
 base of the simulated targets' adapters in `rover_actuators`. The effort in the feedback is what `drive_actuator`

@@ -12,6 +12,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_actuators/arm_params.hpp"
+#include "rover_actuators/guard_node.hpp"
 #include "rover_actuators/odrive_logic.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
 #include "rover_can/codec/odrive_params.hpp"
@@ -57,6 +58,14 @@ public:
       declare_parameter<std::string>("status_topic", "odrive_status"),
       depth_param(*this, "status_depth", 100),
       [this](OdriveStatus::ConstSharedPtr msg) {on_status(*msg);});
+    guard_ = std::make_unique<NodeGuard>(
+      *this, [this]() {stop();}, [this]() {
+        for (std::size_t i = 0; i < kAxes; ++i) {
+          if (active_[i]) {
+            ++diagnostics_->board(i).refused;
+          }
+        }
+      });
     commands_ = create_subscription<ArmCommand>(
       declare_parameter<std::string>("command_topic", "arm_position_commands"),
       depth_param(*this, "command_depth", 10),
@@ -98,6 +107,15 @@ private:
 
     c.gear_ratios = pair_param("gear_ratios", c.gear_ratios);
     c.zero_offsets_turns = pair_param("zero_offsets_turns", c.zero_offsets_turns);
+    c.max_velocity = pair_param("max_velocity", c.max_velocity);
+    c.min_position = pair_param("min_position", c.min_position);
+    c.max_position = pair_param("max_position", c.max_position);
+    for (std::size_t i = 0; i < kAxes; ++i) {
+      if (c.max_velocity[i] < 0.0 || c.max_position[i] < c.min_position[i]) {
+        throw std::invalid_argument(
+                "parameter max_velocity must not be negative and max_position not below min_position");
+      }
+    }
     removed_param(*this, "directions", "shoulder.invert and elbow.invert in directions.yaml");
     const std::array<const char *, kAxes> axes{"shoulder", "elbow"};
     for (std::size_t i = 0; i < kAxes; ++i) {
@@ -156,9 +174,16 @@ private:
     if (change == Change::kBecameReady) {
       RCLCPP_INFO(get_logger(), "bldc %zu ready", axis + 1);
     } else if (change == Change::kLostReady) {
-      RCLCPP_WARN(
-        get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
-        axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error, status.result);
+      guard_->need_zero();  // when it is back, the arm does not start moving by itself
+      // at most once a second for each axis: a noisy line flips the state many times a second
+      const double now = steady_seconds();
+      if (now - warned_[axis] >= 1.0) {
+        warned_[axis] = now;
+        RCLCPP_WARN(
+          get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
+          axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error,
+          status.result);
+      }
     }
   }
 
@@ -169,8 +194,8 @@ private:
       return;
     }
     for (std::size_t i = 0; i < kAxes; ++i) {
-      if (active_[i] && !heard_[i] && !warned_[i]) {
-        warned_[i] = true;
+      if (active_[i] && !heard_[i] && !unheard_warned_[i]) {
+        unheard_warned_[i] = true;
         RCLCPP_WARN(
           get_logger(), "no %s for active axis '%s' yet, arm commands stay refused: is its ODrive "
           "silent, or do active_axes or devices differ between arm.yaml of rover_actuators and of "
@@ -218,12 +243,24 @@ private:
     }
   }
 
+  // Velocity zero on both axes, the motors stay powered so that the arm holds: all an e-stop does here.
+  void stop() {apply(ArmTarget{false, {}, {}});}
+
   void on_command(const ArmCommand & msg)
   {
     ArmTarget target;
     target.position_control = msg.pos_vel;
     target.position = {msg.pos1, msg.pos2};
     target.velocity = {msg.vel1, msg.vel2};
+    const bool zero = !msg.pos_vel && msg.vel1 == 0.0 && msg.vel2 == 0.0;
+    if (!guard_->pass(zero, msg.header)) {
+      return;
+    }
+    apply(target);
+  }
+
+  void apply(const ArmTarget & target)
+  {
     std::vector<OutFrame> frames;
     const Refusal refusal = arm_->command(target, steady_seconds(), frames);
     if (refusal != Refusal::kNone) {
@@ -236,6 +273,10 @@ private:
     if (refusal == Refusal::kNotReady) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "command dropped, not every active axis is ready");
+    } else if (refusal == Refusal::kOutOfLimit) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 1000,
+        "command refused, a speed or position is outside max_velocity or min_position..max_position");
     } else if (refusal == Refusal::kBadValue) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "command refused, a value is not finite or out of range");
@@ -248,10 +289,12 @@ private:
   double heartbeat_timeout_ = 0.0;
   double started_ = 0.0;
   std::array<bool, kAxes> heard_{};
-  std::array<bool, kAxes> warned_{};
+  std::array<bool, kAxes> unheard_warned_{};
+  std::array<double, kAxes> warned_{-1e9, -1e9};  // time of the last "no longer ready" of an axis
   std::set<std::string> unknown_;  // axis names already warned about
   std::unique_ptr<DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;
+  std::unique_ptr<NodeGuard> guard_;
   std::array<bool, kAxes> active_{};
   std::vector<std::string> devices_;
   std::array<rclcpp::Publisher<CanFrame>::SharedPtr, kAxes> tx_;

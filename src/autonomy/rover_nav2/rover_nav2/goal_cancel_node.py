@@ -17,7 +17,7 @@ class GoalCancelNode(Node):
             action: self.create_client(CancelGoal, f"{action}/_action/cancel_goal")
             for action in actions
         }
-        subscribe_estop(self, self.on_estop)
+        subscribe_estop(self, self.on_estop, watchdog=False)
 
     def on_estop(self, engaged):
         # on every stop message, and once at the release for a goal sent during the stop

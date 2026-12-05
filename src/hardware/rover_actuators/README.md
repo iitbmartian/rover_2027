@@ -71,6 +71,25 @@ A restarted driver sends zero to the motors and waits for a new command.
   once about an active axis it has had no status for after 5 s, and about a status of an axis it does not know.
 - Frames are listed in [`docs/INTERFACE.md`](docs/INTERFACE.md), with what the firmware still has to change.
 
+## Safety of the arm nodes
+
+`wrist_actuator`, `base_actuator`, `gripper_actuator` and `odrive_actuator` check every command before a frame is
+made. All settings are in `config/arm.yaml`, in each node's section, and a new check is off at 0.
+
+| Setting | Default | Does |
+|---|---|---|
+| `obey_estop` | `true` | while `mobility/estop` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the e-stop is not heard |
+| `estop_timeout` | `0` (off) | that many seconds without any `mobility/estop` message count as an e-stop (it is published at 2 Hz, use 1 or more). The same setting is in `mobility.yaml` and `real_drive.yaml` for the wheels |
+| `require_zero_after_stop` | `true` | after the start of the node, an e-stop or (ODrives) a lost board, a command that is not zero is refused (`refused`) until a zero command comes or two commands come more than `pause_as_zero` (0.5 s) apart. The first command after the start, an e-stop or a lost board is never let through by time alone, so a stream that was already held down when the node (re)started stays refused. A held stick does not start the arm by itself after a restart or a release. A zero (both motors 0, or both ODrive velocities 0 in velocity control, or the gripper motor 0) is always obeyed. A position command is never zero: only a pause starts it. `false`: sent at once |
+| `max_command_age` | `0.5` s | a non zero command whose stamp is older is refused and counted in `refused` (a queue that built up in a stall). No stamp (0) is accepted, a zero command is always obeyed. `0`: off |
+| `command_depth` | `1` | only the newest command is kept: a node that was frozen takes one command, not ten old ones. A command sent right behind another can replace it before the node has read it |
+| `max_velocity` (`odrive_actuator`) | `[0, 0]` | per axis [shoulder, elbow], rad/s at the joint: a velocity (or the feed forward of a position command) above it either way is refused, the whole command, and counted in `refused`. `0`: no limit |
+| `min_position`, `max_position` (`odrive_actuator`) | `[0, 0]` | per axis, rad: a position outside is refused. No limit for an axis unless `max_position` is above `min_position`. The numbers are for the arm's builder to fill in |
+
+The wheels are not touched by these settings.
+
+The log lines of a noisy line are limited: `odrive_actuator` says "no longer ready" at most once a second per axis.
+
 ## Directions and swaps
 
 Every two way choice about what is sent is a `true` or `false` in `config/directions.yaml`; what is read has its

@@ -15,6 +15,7 @@ feedback_stale.
 """
 
 import math
+import time
 
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.clock import ClockType
@@ -128,6 +129,7 @@ class DriveSensorNode(FeedbackNode):
         self.raw_mag = dict.fromkeys(WHEELS)  # newest raw counts, for the steering zero
         self.raw_quad = dict.fromkeys(WHEELS)
         self.health = {w: [1, 1] for w in WHEELS}  # [mag_ok, imu_ok]
+        self.health_warned = {}  # wheel -> monotonic time of its last warning
         self.limit = dict.fromkeys(WHEELS, 0)
         self.pending_zero = set()
         self.startup_guard = bool(p("startup_guard", True))
@@ -335,7 +337,10 @@ class DriveSensorNode(FeedbackNode):
     def on_health(self, wheel, msg):
         if len(msg.data) >= 2:
             new = [int(msg.data[0]), int(msg.data[1])]
-            if new != self.health[wheel]:
+            now = time.monotonic()
+            # at most once a second per wheel: a noisy sensor line flips the flag with every message
+            if new != self.health[wheel] and now - self.health_warned.get(wheel, -1e9) >= 1.0:
+                self.health_warned[wheel] = now
                 self.get_logger().warn(f"{wheel}: sensor health mag={new[0]} imu={new[1]}")
             self.health[wheel] = new
 

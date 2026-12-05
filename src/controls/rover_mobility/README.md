@@ -62,6 +62,9 @@ true stops at once, false releases. A release closer than `holdoff` (0.7 s, `con
 previous request is ignored, so a held key or a double click leaves the rover stopped. Only a request
 releases it, and the node publishes the state at start, at every change and twice a second. It runs on every
 target and needs no teleop. `start_stopped: true` starts with the stop on.
+`estop_timeout` (0 = off, as today) of `swerve_kinematics` and `wheel_controller` here, and of `drive_actuator` in `rover_actuators`:
+that many seconds without a `mobility/estop` message (it is published at 2 Hz, use 1 or more) count as an e-stop, so a
+dead or frozen `estop` node stops the wheels. The arm nodes of `rover_actuators` have the same setting in `arm.yaml`.
 
 In the teleop, `X`, the STOP button of the window and the joystick e-stop button send a request, the teleop
 follows `mobility/estop` and sends zero while it is on. Starting a teleop changes nothing. It is a software stop

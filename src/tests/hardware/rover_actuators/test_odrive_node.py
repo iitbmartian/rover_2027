@@ -170,6 +170,8 @@ def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
     with ros.running(probe), NodeProcess(argv) as process:
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)) as sensor:
             wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
+            commands.publish(command)  # refused, starts the pause
+            settle(1.0)  # the next command comes after a pause, so it goes through
 
             def commanded():
                 before = counts()
@@ -213,6 +215,8 @@ def test_an_old_status_does_not_count_and_a_mismatch_of_the_files_is_said(ros):
         wait_for(lambda: unheard in process.output(), 10.0, "the warning of the silence")
         say("elbow", 0.0)  # active on the reading side only
         wait_for(lambda: "names axis 'elbow'" in process.output(), 10.0, "the unknown axis")
+        commands.publish(ArmCommand(pos_vel=True, pos1=1.0))  # starts the pause
+        settle(1.0)
         for _ in range(5):  # what queued up while the process stood still
             say("shoulder", 2.0)
             settle(0.05)
