@@ -1,0 +1,15 @@
+link_heartbeat: # base station
+  ros__parameters:
+    rate: 10.0 # Hz
+
+link_watchdog: # rover
+  ros__parameters:
+    timeout: 0.5 # s without a heartbeat before an e-stop is requested; tune to the link and the stopping distance
+    check_rate: 20.0 # Hz
+
+bridge_supervisor: # rover
+  ros__parameters:
+    peer_address: "192.168.1.20" # the base station on the radio network, pinged before a restart
+    silent_after: 10.0 # s without a heartbeat while the base still answers
+    cooldown: 60.0 # s between restarts
+    restart_command: ["systemctl", "restart", "rover-bridge"]

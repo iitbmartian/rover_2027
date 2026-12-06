@@ -29,6 +29,7 @@
   <test_depend>rover_actuators</test_depend>
   <test_depend>rover_bringup</test_depend>
   <test_depend>rover_can</test_depend>
+  <test_depend>rover_comms</test_depend>
   <test_depend>rover_description</test_depend>
   <test_depend>rover_ekf</test_depend>
   <test_depend>rover_gazebo</test_depend>

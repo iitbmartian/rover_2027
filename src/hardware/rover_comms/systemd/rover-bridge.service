@@ -1,0 +1,14 @@
+[Unit]
+Description=Zenoh ROS 2 bridge (@SIDE@)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+ExecStart=/bin/bash -c 'source /etc/rover/ros.env && exec zenoh-bridge-ros2dds -c /etc/rover/bridge.json5'
+Restart=always
+RestartSec=2
+TimeoutStopSec=5
+
+[Install]
+WantedBy=multi-user.target
