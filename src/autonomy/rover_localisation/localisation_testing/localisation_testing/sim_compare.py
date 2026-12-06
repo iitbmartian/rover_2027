@@ -20,7 +20,7 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
 from rover_drive_io.topics import CMD_VEL, STEER_MODE
 from rover_ros_utils.qos import LATCHED
-from sensor_msgs.msg import Imu, NavSatFix
+from sensor_msgs.msg import Imu, JointState, NavSatFix
 from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster
 
@@ -28,7 +28,6 @@ from localisation_testing import metrics, noise, running
 from localisation_testing.filters import (
     ALGORITHMS,
     START_TOPIC,
-    base_argument,
     chain_command,
     gps_command,
     launch_command,
@@ -37,18 +36,21 @@ from localisation_testing.filters import (
     topic,
 )
 from localisation_testing.scenarios import DRIVES, SETTLE, SETUPS, drive_time, segment_at
+from localisation_testing.simulators import (
+    SIMULATORS,
+    UNITY_WAIT,
+    gazebo_command,
+    simulator_command,
+)
 from localisation_testing.usage import Usage
 
 ACTIVE = {"steer_pid_controller", "wheel_pid_controller", "rocker_coupling_controller"}
-SIM_COMMAND = ["ros2", "launch", "rover_bringup", "sim.launch.py"]
 SIMULATOR_NODES = {"controller_manager", "gz_ros_control"}
 QUIET = 3.0  # s of listening for a simulator before starting one
 
 
 def sim_command(world, gui=False, base=""):
-    window = str(bool(gui)).lower()
-    command = [*SIM_COMMAND, f"world:={world}.sdf", f"gui:={window}", "teleop_gui:=false"]
-    return command + base_argument(base)
+    return gazebo_command(world, gui, base)
 
 
 def yaw_of(q):
@@ -72,11 +74,15 @@ def say(text):
 class Comparison(Node):
     """Records the truth, every filter and the GPS odometry, and drives the rover."""
 
-    def __init__(self, world, algorithms, gps=False):
+    def __init__(self, world, algorithms, gps=False, sim_time=True):
         super().__init__(
-            "localisation_comparison", parameter_overrides=[Parameter("use_sim_time", value=True)]
+            "localisation_comparison",
+            parameter_overrides=[Parameter("use_sim_time", value=sim_time)],
         )
         self.world = world
+        # a simulator without /clock stamps the truth with its own time: use the time it arrives
+        self.stamp_on_arrival = not sim_time
+        self.joint_messages = 0
         self.truth, self.truth_speed, self.gps = [], [], []
         self.rows = {name: [] for name in algorithms}
         self.speeds = {name: [] for name in algorithms}
@@ -96,6 +102,7 @@ class Comparison(Node):
         )
         # best effort: a slow reliable subscriber can hold back the publisher inside the simulator
         self.create_subscription(Odometry, "/odom", self.on_truth, qos_profile_sensor_data)
+        self.create_subscription(JointState, "/mobility/joint_states", self.on_joints, 10)
         self.create_subscription(
             Odometry, "/odometry/gps", lambda m: self.gps.append(pose_row(m)[:3]), 50
         )
@@ -137,9 +144,15 @@ class Comparison(Node):
         out.transform.rotation.w = math.cos(turned / 2)
         self.tf.sendTransform(out)
 
+    def on_joints(self, _):
+        self.joint_messages += 1
+
     def on_truth(self, msg):
-        self.truth.append(pose_row(msg))
-        self.truth_speed.append(speed_row(msg))
+        row, speed = pose_row(msg), speed_row(msg)
+        if self.stamp_on_arrival:
+            row, speed = (self.seconds(), *row[1:]), (self.seconds(), *speed[1:])
+        self.truth.append(row)
+        self.truth_speed.append(speed)
 
     def on_estimate(self, name, msg):
         self.rows[name].append(pose_row(msg))
@@ -189,6 +202,16 @@ class Comparison(Node):
 
         self.spin_until(lambda: state["ready"], "active controllers", 180, [sim], ask)
         self.spin_until(lambda: self.truth, "ground truth on /odom", 30, [sim])
+
+    def wait_for_unity(self, sim, gps):
+        """Wait for Unity to connect and give everything a run needs: press Play in Unity."""
+        say("waiting for Unity: press Play")
+        self.spin_until(
+            lambda: self.joint_messages and self.truth and self.gyro and (self.fixes or not gps),
+            "Unity to publish /odom, /imu/data, /gps/fix and the wheel joint states",
+            UNITY_WAIT,
+            [sim],
+        )
 
     def wait_sim(self, seconds, alive, each=lambda: None):
         begin = self.seconds()
@@ -252,24 +275,29 @@ def measure(node, begin, wall, sim_seconds):
     return out
 
 
-def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None, base=""):
+def run(  # noqa: PLR0915 - the stages of one run, in order
+    world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None, base="",
+    simulator="gazebo",
+):  # fmt: skip
     """Run one world with one setup, write <out_dir>/<name>.json and .log, return the result.
 
     base is the base settings file of the run, an empty one the file of rover_localization_base.
-    What the nodes really run with goes to <name>_parameters.yaml.
+    What the nodes really run with goes to <name>_parameters.yaml. simulator is "gazebo", which the
+    run starts and stops, or "unity", which a person starts: see simulators.py.
     """
     use = SETUPS[setup]
+    sim_time = SIMULATORS[simulator].sim_time
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     name = name or f"{world}_{setup}"
     base = base or noise.write(out / f"{name}_base.yaml")
-    env = {"GZ_PARTITION": f"localisation_{os.getpid()}"}
+    env = {"GZ_PARTITION": f"localisation_{os.getpid()}"} if simulator == "gazebo" else {}
     processes = []
     started = time.monotonic()
     with open(out / f"{name}.log", "w") as log:
         # SIGINT is left to Python, so that a cancelled run still stops what it started
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        node = Comparison(world, algorithms, use.gps)
+        node = Comparison(world, algorithms, use.gps, sim_time)
 
         def launch(command, environment=None):
             process = start(command, log, environment)
@@ -277,16 +305,22 @@ def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=Non
             return process
 
         try:
-            node.require_quiet()
-            say("starting Gazebo")
-            sim = launch(sim_command(world, gui, base), env)
-            node.wait_for_controllers(sim)
+            if simulator == "gazebo":
+                node.require_quiet()
+                say("starting Gazebo")
+            else:
+                say("starting the drive stack and the endpoint for Unity")
+            sim = launch(simulator_command(simulator, world, gui, base), env)
+            if simulator == "gazebo":
+                node.wait_for_controllers(sim)
+            else:
+                node.wait_for_unity(sim, use.gps)
             say("starting the filters")
-            launch(chain_command(use.noisy, use_sim_time=True, base=base))
+            launch(chain_command(use.noisy, use_sim_time=sim_time, base=base))
             if use.gps:
-                launch(gps_command(base=base))
+                launch(gps_command(use_sim_time=sim_time, base=base))
             for algorithm in algorithms:
-                filter_process = launch(launch_command(algorithm, use.imu, use.gps, True, base))
+                filter_process = launch(launch_command(algorithm, use.imu, use.gps, sim_time, base))
                 node.usage[algorithm] = Usage(filter_process.pid)
             # a filter that never publishes is reported as such, it does not stop the others
             deadline = time.monotonic() + 60
@@ -299,7 +333,9 @@ def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=Non
             if use.gps:
                 node.spin_until(lambda: node.gps, "odometry/gps", 60, [sim])
             say("checking the parameters of the running nodes")
-            checked = running.check(node, base, algorithms, use, out / f"{name}_parameters.yaml")
+            checked = running.check(
+                node, base, algorithms, use, out / f"{name}_parameters.yaml", sim_time=sim_time
+            )
             say("standing still")
             node.fixes.clear()
             node.gyro.clear()
@@ -319,6 +355,7 @@ def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=Non
             paths["truth"] = metrics.series(truth, begin)
             result = {
                 "kind": "sim",
+                "simulator": simulator,
                 "world": world,
                 "setup": setup,
                 "gui": bool(gui),

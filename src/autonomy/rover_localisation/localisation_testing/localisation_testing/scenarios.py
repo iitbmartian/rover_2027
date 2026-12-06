@@ -21,6 +21,7 @@ SETUPS = {
     "noisy_wheels_imu_gps": Setup(imu=True, gps=True, noisy=True),
 }
 WORLDS = ("empty_world", "flat", "marsyard", "ledge", "bars")
+UNITY_WORLDS = ("mars_1",)  # the scene of the Unity project
 
 SETTLE = 10.0  # s of standing still with all filters running, before the drive
 # A segment is (steer mode, vx m/s, vy m/s, yaw rate rad/s, s of simulated time).
@@ -64,6 +65,7 @@ DRIVES = {
     "marsyard": Drive(LOOPS, 10.0, 3.5),
     "ledge": Drive(OVER, 10.0, 5.0),
     "bars": Drive(OVER, 10.0, 5.0),
+    "mars_1": Drive(LOOPS, 10.0, 3.5),  # Unity: start where the scene is clear for 3 m around
 }
 
 # The loose limit on the position rms of the EKF in m, per (world, setup). About three times the

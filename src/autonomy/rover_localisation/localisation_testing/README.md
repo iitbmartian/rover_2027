@@ -41,6 +41,39 @@ Launch arguments: `output_dir` (a new folder in `~/localisation_results` when em
 runs use that ROS domain and stay on this machine, because they drive a rover. A run refuses to start when a
 simulator already runs on the domain: a left over one takes the controllers of the new one, whose rover then stands.
 
+## In Unity
+
+```bash
+ros2 launch localisation_testing localisation_testing_unity.launch.py          # the same window
+ros2 run localisation_testing compare_in_sim.py --simulator unity --setup wheels_imu_gps
+```
+
+The same sensor setups, filters, noise fields and report, with the Unity scene `mars_1` as the one world, driven
+by the same loops. **Not run against Unity yet**: only the ROS side was started without it, up to the wait.
+
+Unity is started by a person. Each run starts the drive stack (`mobility.launch.py domain:=unity
+unity_control:=setpoint`) and the endpoint, and waits up to 15 minutes for Unity: open
+`rover_unity/project`, press Play when the status says "waiting for Unity". The run goes on when Unity has
+published the topics below, so a second case needs Unity to connect again after the endpoint restarts (leave
+Play on). `ros_ip:=` (the launch file) is the address of the endpoint, as the ROS settings of the project have it.
+The rover is not put back between runs, the errors are measured from where each drive starts. Gazebo graphics
+options do not apply.
+
+What the Unity scene has to publish, with the names and types of Gazebo (`rover_gazebo/config/bridge.yaml`):
+
+| Topic | Type | Is |
+|---|---|---|
+| `/odom` | `nav_msgs/Odometry` | the true pose of the rover, in a frame fixed at the start. Stamped on arrival here |
+| `/imu/data` | `sensor_msgs/Imu` | orientation (heading from east), rates, acceleration, with the ROS time as stamp |
+| `/gps/fix` | `sensor_msgs/NavSatFix` | position of the receiver, about 5 Hz, with the ROS time. No covariance needed |
+| `/mobility/joint_states` | `sensor_msgs/JointState` | from the drive stack's `unity_adapter`, already there |
+
+`imu.cs` and `WheelEncoder.cs` of the project publish an IMU and an odometry but are on no object, and there is
+no GPS. Stamps have to be the system time: without `/clock` every node here runs on it, and a stamp counted from
+Play would be taken as a message from the past. The noise of the IMU and GPS is whatever the scene gives. The
+noise fields of the window only change what the filters are told, the report's "Settings used" page shows the
+noise that was really measured.
+
 ## The report
 
 | File | Holds |

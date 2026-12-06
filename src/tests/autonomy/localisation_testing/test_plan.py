@@ -38,3 +38,20 @@ def test_a_quick_test_needs_no_world():
 def test_what_cannot_be_run_says_why(selection, text):
     with pytest.raises(ValueError, match=text):
         make_plan(selection)
+
+
+def test_unity_has_its_own_scene_and_the_same_setups():
+    cases = make_plan(
+        Selection(("ekf",), ("mars_1",), ("wheels", "wheels_imu_gps"), simulator="unity")
+    )
+    assert [(c.world, c.setup, c.simulator) for c in cases] == [
+        ("mars_1", "wheels", "unity"),
+        ("mars_1", "wheels_imu_gps", "unity"),
+    ]
+    assert estimate_seconds(cases) > 100
+    with pytest.raises(ValueError, match="unknown world: empty_world"):
+        make_plan(Selection(("ekf",), ("empty_world",), ("wheels",), simulator="unity"))
+    with pytest.raises(ValueError, match="unknown world: mars_1"):
+        make_plan(Selection(("ekf",), ("mars_1",), ("wheels",)))
+    with pytest.raises(ValueError, match="unknown simulator: carla"):
+        make_plan(Selection(("ekf",), ("mars_1",), ("wheels",), simulator="carla"))

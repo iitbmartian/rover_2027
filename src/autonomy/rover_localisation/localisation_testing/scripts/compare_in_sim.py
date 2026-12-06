@@ -13,16 +13,28 @@ import sys
 from localisation_testing import noise
 from localisation_testing.filters import ALGORITHMS
 from localisation_testing.plan import QUICK, Selection, make_plan
-from localisation_testing.scenarios import SETUPS, WORLDS, problems
+from localisation_testing.scenarios import SETUPS, UNITY_WORLDS, WORLDS, problems
 from localisation_testing.session import DOMAIN, Session
+from localisation_testing.simulators import SIMULATORS
 
 
 def main():
-    parser = argparse.ArgumentParser(description="compare the localisation filters in Gazebo")
+    parser = argparse.ArgumentParser(
+        description="compare the localisation filters in Gazebo or Unity"
+    )
     parser.add_argument(
         "--algorithm", nargs="+", choices=list(ALGORITHMS), default=list(ALGORITHMS)
     )
-    parser.add_argument("--world", nargs="*", choices=WORLDS, default=["empty_world", "marsyard"])
+    parser.add_argument(
+        "--simulator",
+        choices=sorted(SIMULATORS),
+        default="gazebo",
+        help="gazebo, or unity (see README)",
+    )
+    parser.add_argument(
+        "--world", nargs="*", choices=[*WORLDS, *UNITY_WORLDS], default=None,
+        help="default: empty_world and marsyard in Gazebo, mars_1 in Unity",
+    )  # fmt: skip
     parser.add_argument("--setup", nargs="*", choices=list(SETUPS), default=list(SETUPS))
     parser.add_argument("--quick", nargs="*", choices=QUICK, default=[])
     parser.add_argument("--repeats", type=int, default=1)
@@ -41,14 +53,16 @@ def main():
         changes = tuple(noise.parse(a.set).items())
     except ValueError as problem:
         parser.error(str(problem))
+    worlds = a.world or (["mars_1"] if a.simulator == "unity" else ["empty_world", "marsyard"])
     selection = Selection(
         tuple(a.algorithm),
-        tuple(a.world),
+        tuple(worlds),
         tuple(a.setup),
         tuple(a.quick),
         a.repeats,
         a.gui,
         changes,
+        a.simulator,
     )
     session = Session(make_plan(selection), selection, a.out, domain=a.domain)
 

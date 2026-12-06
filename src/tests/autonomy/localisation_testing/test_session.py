@@ -46,6 +46,9 @@ def test_a_case_command_names_everything_chosen():
     built = case_command(case, Selection(("ekf", "ukf"), gui=True), "/tmp/x")
     assert built[-1] == "--gui" and built[built.index("--algorithm") + 1] == "ekf"
     assert built[built.index("--world") + 1] == "empty_world"
+    assert built[built.index("--simulator") + 1] == "gazebo"
+    unity = Selection(("ekf",), ("mars_1",), ("wheels",), simulator="unity")
+    assert case_command(make_plan(unity)[0], unity, "/tmp/x")[-1] == "unity"
 
 
 def test_the_runs_stay_on_this_machine():

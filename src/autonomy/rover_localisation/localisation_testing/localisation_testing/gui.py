@@ -18,8 +18,9 @@ from localisation_testing import noise
 from localisation_testing.filters import ALGORITHMS
 from localisation_testing.plan import QUICK, Selection, estimate_seconds, make_plan
 from localisation_testing.report import duration, run_rows, text
-from localisation_testing.scenarios import SETUPS, WORLDS
+from localisation_testing.scenarios import SETUPS
 from localisation_testing.session import DOMAIN, Session
+from localisation_testing.simulators import SIMULATORS
 
 DEFAULT_ROOT = Path.home() / "localisation_results"
 QUICK_TEXT = {
@@ -42,12 +43,16 @@ def default_folder(root=DEFAULT_ROOT):
 
 
 class App:
-    def __init__(self, window, out="", domain=DOMAIN, session_factory=Session):
+    def __init__(  # noqa: PLR0915 - the widgets of one window
+        self, window, out="", domain=DOMAIN, session_factory=Session, simulator="gazebo"
+    ):
         self.window, self.domain, self.session_factory = window, domain, session_factory
+        self.simulator = simulator
+        self.kind = SIMULATORS[simulator]
         self.session, self.thread, self.report = None, None, None
         self.events = queue.Queue()
         self.closing = False
-        window.title("Rover localisation tests")
+        window.title(f"Rover localisation tests in {self.kind.label}")
         window.minsize(900, 820)
         window.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -59,8 +64,9 @@ class App:
         self.setups = self.checks(
             choices, 1, "Sensor setups", {k: setup_text(k) for k in SETUPS}, ["wheels_imu"]
         )
+        worlds = self.kind.worlds
         self.worlds = self.checks(
-            choices, 2, "Gazebo worlds", {w: w for w in WORLDS}, ["empty_world"]
+            choices, 2, f"{self.kind.label} worlds", {w: w for w in worlds}, [worlds[0]]
         )
         self.quick = self.checks(
             choices, 3, "Quick tests (no Gazebo)", {q: QUICK_TEXT[q] for q in QUICK}, []
@@ -72,11 +78,20 @@ class App:
         options = ttk.Frame(window, padding=6)
         options.pack(fill="x")
         self.gui = tk.BooleanVar(window, False)
-        ttk.Label(options, text="Gazebo:").pack(side="left")
-        ttk.Radiobutton(options, text="headless", variable=self.gui, value=False).pack(side="left")
-        ttk.Radiobutton(options, text="with graphics", variable=self.gui, value=True).pack(
-            side="left"
-        )
+        if self.kind.window:
+            ttk.Label(options, text=f"{self.kind.label}:").pack(side="left")
+            ttk.Radiobutton(options, text="headless", variable=self.gui, value=False).pack(
+                side="left"
+            )
+            ttk.Radiobutton(options, text="with graphics", variable=self.gui, value=True).pack(
+                side="left"
+            )
+        else:
+            ttk.Label(
+                options,
+                text="Start Unity yourself: each run waits for it to connect, press Play when "
+                "the status says so.",
+            ).pack(side="left")
         ttk.Label(options, text="   Repeats:").pack(side="left")
         self.repeats = tk.StringVar(window, "1")
         ttk.Spinbox(options, from_=1, to=50, width=4, textvariable=self.repeats).pack(side="left")
@@ -195,6 +210,7 @@ class App:
             repeats=repeats,
             gui=self.gui.get(),
             noise=self.noise_changes(),
+            simulator=self.simulator,
         )
 
     def describe(self):
@@ -329,11 +345,11 @@ class App:
             messagebox.showinfo("Folder", "nothing has been written there yet")
 
 
-def main(out="", domain=DOMAIN):
+def main(out="", domain=DOMAIN, simulator="gazebo"):
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         raise SystemExit("the test window needs a display; use compare_in_sim.py without one")
     window = tk.Tk()
-    app = App(window, out, domain)
+    app = App(window, out, domain, simulator=simulator)
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: app.close())
     window.mainloop()

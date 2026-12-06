@@ -177,6 +177,12 @@ checked with one `wheels_imu_gps` run facing north (position rms 0.19 to 0.37 m,
 setting); the cases start facing east. A real IMU without a compass heading would need `navsat.yaw_offset` or
 another heading source. Nothing here has run on the real rover.
 
+### In Unity
+
+`ros2 launch localisation_testing localisation_testing_unity.launch.py` runs the same cases in the Unity scene
+`mars_1`, see [localisation_testing](localisation_testing/README.md#in-unity) for what the scene has to publish.
+Not run against Unity yet.
+
 ## Quick comparison without a simulator
 
 `ros2 run localisation_testing compare_filters.py clean|noisy|bias`, or the window: made up wheel readings, no

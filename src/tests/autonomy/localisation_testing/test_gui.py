@@ -75,3 +75,15 @@ def test_a_session_fills_the_table_and_gives_the_report(app):
     assert str(app.pdf_button.cget("state")) == "normal"
     assert str(app.start_button.cget("state")) == "normal"
     assert app.status.cget("text") == "finished"
+
+
+def test_the_unity_window_offers_its_scene_and_no_gazebo_graphics(tmp_path):
+    window = tk.Tk()
+    try:
+        app = App(window, str(tmp_path), session_factory=FakeSession, simulator="unity")
+        chosen = app.selection()
+        assert chosen.simulator == "unity" and chosen.worlds == ("mars_1",)
+        assert list(app.worlds) == ["mars_1"]
+        assert "Unity" in window.title()
+    finally:
+        window.destroy()

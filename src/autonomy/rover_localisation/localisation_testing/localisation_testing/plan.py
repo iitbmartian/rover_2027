@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from localisation_testing import noise
 from localisation_testing.drive import RADIUS_SCALE
 from localisation_testing.filters import ALGORITHMS
-from localisation_testing.scenarios import SETTLE, SETUPS, WORLDS, drive_time
+from localisation_testing.scenarios import SETTLE, SETUPS, drive_time
+from localisation_testing.simulators import SIMULATORS
 
 QUICK = tuple(sorted(RADIUS_SCALE))  # the scenarios of the comparison without a simulator
 MAX_REPEATS = 50
-SIM_OVERHEAD = 50.0  # s to start and stop Gazebo and the filters
 QUICK_TIME = 80.0  # s of one quick run
 
 
@@ -22,6 +22,7 @@ class Selection:
     repeats: int = 1
     gui: bool = False  # Gazebo with its window
     noise: tuple = ()  # (field of noise.FIELDS, value) that differ from the base file
+    simulator: str = "gazebo"  # "gazebo" or "unity"
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class Case:
     world: str
     setup: str
     repeat: int
+    simulator: str = "gazebo"
 
     @property
     def name(self):
@@ -40,9 +42,11 @@ class Case:
 
 def make_plan(selection):
     """The cases of a selection, each repeat going through all of them once before the next."""
+    if selection.simulator not in SIMULATORS:
+        raise ValueError(f"unknown simulator: {selection.simulator}")
     for chosen, known, what in (
         (selection.algorithms, ALGORITHMS, "algorithm"),
-        (selection.worlds, WORLDS, "world"),
+        (selection.worlds, SIMULATORS[selection.simulator].worlds, "world"),
         (selection.setups, SETUPS, "sensor setup"),
         (selection.quick, QUICK, "quick test"),
     ):
@@ -61,13 +65,19 @@ def make_plan(selection):
     cases = []
     for repeat in range(1, selection.repeats + 1):
         cases += [Case("quick", "quick", scenario, repeat) for scenario in selection.quick]
-        cases += [Case("sim", w, s, repeat) for w in selection.worlds for s in selection.setups]
+        cases += [
+            Case("sim", w, s, repeat, selection.simulator)
+            for w in selection.worlds
+            for s in selection.setups
+        ]
     return cases
 
 
 def estimate_seconds(cases):
     """About how long the cases take, with a simulator that keeps up with real time."""
     return sum(
-        QUICK_TIME if c.kind == "quick" else SIM_OVERHEAD + SETTLE + drive_time(c.world)
+        QUICK_TIME
+        if c.kind == "quick"
+        else SIMULATORS[c.simulator].startup + SETTLE + drive_time(c.world)
         for c in cases
     )

@@ -16,6 +16,7 @@ from localisation_testing.filters import (
     stop,
 )
 from localisation_testing.sim_compare import sim_command
+from localisation_testing.simulators import SIMULATORS, unity_command
 
 pytestmark = pytest.mark.unit
 
@@ -98,3 +99,16 @@ def test_stop_also_ends_what_left_the_process_group_of_its_command(tmp_path):
     while os.path.exists(state) and open(state).read().split()[2] != "Z":
         assert time.monotonic() < deadline, "the child is still running"
         time.sleep(0.05)
+
+
+def test_unity_runs_the_drive_stack_and_the_endpoint_on_the_real_clock(monkeypatch):
+    monkeypatch.delenv("UNITY_ROS_IP", raising=False)
+    command = unity_command()
+    assert command[:4] == ["ros2", "launch", "rover_bringup", "mobility.launch.py"]
+    assert {"domain:=unity", "input:=none", "use_sim_time:=false", "ros_ip:=127.0.0.1"} <= set(
+        command
+    )
+    assert "unity_control:=setpoint" in command
+    monkeypatch.setenv("UNITY_ROS_IP", "10.1.2.3")
+    assert "ros_ip:=10.1.2.3" in unity_command()
+    assert not SIMULATORS["unity"].sim_time and SIMULATORS["gazebo"].sim_time

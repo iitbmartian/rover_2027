@@ -9,6 +9,7 @@ import sys
 import traceback
 
 from localisation_testing.filters import ALGORITHMS
+from localisation_testing.simulators import SIMULATORS
 
 CANCELLED = 130  # exit code
 
@@ -34,6 +35,7 @@ def main(argv=None):
     parser.add_argument("--out", required=True)
     parser.add_argument("--algorithm", nargs="+", choices=list(ALGORITHMS), required=True)
     parser.add_argument("--gui", action="store_true")
+    parser.add_argument("--simulator", default="gazebo", choices=sorted(SIMULATORS))
     parser.add_argument("--base-config", default="", help="base settings file of the run")
     a = parser.parse_args(argv)
     cancel_on_signals()
@@ -46,7 +48,7 @@ def main(argv=None):
             result = compare.run(a.setup, a.out, a.algorithm, a.name, a.base_config)
         else:
             result = sim_compare.run(
-                a.world, a.setup, a.out, a.algorithm, a.gui, a.name, a.base_config
+                a.world, a.setup, a.out, a.algorithm, a.gui, a.name, a.base_config, a.simulator
             )
     except KeyboardInterrupt:
         print("cancelled", flush=True)

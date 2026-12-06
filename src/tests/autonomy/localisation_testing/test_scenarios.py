@@ -50,7 +50,8 @@ def follow(world):
 
 
 def test_every_world_has_a_drive():
-    assert set(DRIVES) == set(WORLDS) == {"empty_world", "flat", "marsyard", "ledge", "bars"}
+    assert set(DRIVES) == {*WORLDS, "mars_1"}
+    assert set(WORLDS) == {"empty_world", "flat", "marsyard", "ledge", "bars"}
 
 
 @pytest.mark.parametrize("world", WORLDS)
