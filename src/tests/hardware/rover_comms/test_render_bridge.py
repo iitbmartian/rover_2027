@@ -67,7 +67,7 @@ def test_blocking_is_off_unless_asked():
 
 
 def test_plain_tcp_has_no_tls_block_and_the_rover_listens():
-    rover, base = render(data(), "rover"), render(data(), "base")
+    rover, base = render(data(), "rover"), render(data(rover_ip="192.168.1.10"), "base")
     assert rover["listen"]["endpoints"] == ["tcp/0.0.0.0:7447"] and "connect" not in rover
     assert base["connect"]["endpoints"] == ["tcp/192.168.1.10:7447"] and "listen" not in base
     assert "transport" not in rover and rover["scouting"]["multicast"]["enabled"] is False
@@ -126,3 +126,9 @@ def test_the_environment_and_service_files_hold_together():
 @pytest.mark.parametrize("script", ["make_certs.sh", "install_comms.sh"])
 def test_scripts_have_valid_shell_syntax(script):
     assert subprocess.run(["sh", "-n", str(PACKAGE / "scripts" / script)]).returncode == 0
+
+
+def test_the_install_script_does_not_need_ros2_on_the_sudo_path():
+    script = (PACKAGE / "scripts" / "install_comms.sh").read_text()
+    code = [line for line in script.splitlines() if not line.startswith(("#", "echo"))]
+    assert "ros2 " not in "\n".join(code)
