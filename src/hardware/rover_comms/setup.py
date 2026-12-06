@@ -14,7 +14,10 @@ setup(
         ("share/" + package_name + "/launch", glob("launch/*.py")),
         ("share/" + package_name + "/config", glob("config/*")),
         ("share/" + package_name + "/systemd", glob("systemd/*")),
-        ("share/" + package_name + "/scripts", glob("scripts/*.sh")),
+        (
+            "share/" + package_name + "/scripts",
+            glob("scripts/*.sh") + ["rover_comms/render_bridge.py"],
+        ),
     ],
     install_requires=["setuptools"],
     zip_safe=True,

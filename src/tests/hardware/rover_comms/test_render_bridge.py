@@ -132,3 +132,17 @@ def test_the_install_script_does_not_need_ros2_on_the_sudo_path():
     script = (PACKAGE / "scripts" / "install_comms.sh").read_text()
     code = [line for line in script.splitlines() if not line.startswith(("#", "echo"))]
     assert "ros2 " not in "\n".join(code)
+
+
+def test_the_renderer_runs_by_path_with_nothing_but_python_and_yaml(tmp_path):
+    out = tmp_path / "bridge.json5"
+    command = [
+        "python3",
+        str(PACKAGE / "rover_comms" / "render_bridge.py"),
+        "rover",
+        "--link",
+        str(LINK),
+    ]
+    env = {"PATH": "/usr/bin:/bin"}  # what sudo leaves: no ROS, no PYTHONPATH
+    assert subprocess.run([*command, "--out", str(out)], env=env, cwd=tmp_path).returncode == 0
+    assert '"mode": "router"' in out.read_text()

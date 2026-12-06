@@ -103,17 +103,22 @@ def render(data, side):
     return config
 
 
-def main(argv=None):
-    from ament_index_python.packages import get_package_share_directory
+def default_link():
+    from ament_index_python.packages import (
+        get_package_share_directory,
+    )  # only when no file is given
 
-    default = Path(get_package_share_directory("rover_comms")) / "config" / "link.yaml"
+    return Path(get_package_share_directory("rover_comms")) / "config" / "link.yaml"
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("side", choices=SIDES)
-    parser.add_argument("--link", default=str(default))
+    parser.add_argument("--link", help="default: config/link.yaml of the installed package")
     parser.add_argument("--out", default="-")
     args = parser.parse_args(argv)
     try:
-        text = json.dumps(render(load(args.link), args.side), indent=2) + "\n"
+        text = json.dumps(render(load(args.link or default_link()), args.side), indent=2) + "\n"
     except (ValueError, KeyError, OSError, yaml.YAMLError) as error:
         sys.exit(f"render_bridge: {error}")
     if args.out == "-":
