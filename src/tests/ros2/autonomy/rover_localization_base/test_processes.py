@@ -1,15 +1,11 @@
 """The installed programs: bad parameters are refused by name, and an interrupt exits cleanly."""
 
 import signal
-import sys
-from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
-from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
-from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, program, wait_for
 
 pytestmark = pytest.mark.ros
 
@@ -24,16 +20,7 @@ NODES = [
 
 def command(executable, *parameters):
     # the program itself, without ros2 run in between, so the exit code is the node's
-    program = (
-        Path(get_package_prefix("rover_localization_base"))
-        / "lib"
-        / "rover_localization_base"
-        / executable
-    )
-    argv = [sys.executable, str(program), "--ros-args"]
-    for parameter in parameters:
-        argv += ["-p", parameter]
-    return argv
+    return program("rover_localization_base", executable, *parameters)
 
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
@@ -76,10 +63,10 @@ def test_a_bad_parameter_stops_the_node_and_is_named(executable, parameter, name
     ],
 )
 def test_bad_values_are_refused_while_running(ros, name, value, accepted):
-    probe, node = Probe("setter"), SteerWheelRelayNode()
-    with ros.running(node, probe):
+    probe = Probe("setter")
+    with ros.running(probe), NodeProcess(command("steer_wheel_relay")):
         client = probe.create_client(SetParameters, "steer_wheel_relay/set_parameters")
-        assert client.wait_for_service(timeout_sec=10)
+        wait_for(client.service_is_ready, 30, "the node")
         kind = ParameterValue(type=ParameterType.PARAMETER_DOUBLE, double_value=value)
         future = client.call_async(
             SetParameters.Request(parameters=[Parameter(name=name, value=kind)])

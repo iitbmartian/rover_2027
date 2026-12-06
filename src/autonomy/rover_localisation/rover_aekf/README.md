@@ -10,9 +10,11 @@ that adapts its own noise with the Sage-Husa equations. It is written for this p
 | `aekf_node` | the filter: measurements in, `odometry/filtered` and `odom` to `base_footprint` out, `/diagnostics` with what it adapted |
 | `navsat_transform_node` | GPS conversion of `robot_localization`, with `use_gps` |
 
-The maths is in plain modules that import no ROS: `model.py` (motion model), `ekf_core.py` (predict, update,
-guards), `sage_husa.py` (the adaptation), `estimator.py` (sensors, time order, the adaptation applied),
-`measurements.py` (what a message gives a sensor) and `settings.py` (the file and the node's parameters).
+The filter is C++ with Eigen, like `robot_localization`. The maths is in `include/rover_aekf` and `src` without
+ROS: `model` (motion model), `ekf_core` (predict, update, guards), `sage_husa` (the adaptation), `estimator`
+(sensors, time order, the adaptation applied) and `measurements` (what a message gives a sensor).
+`aekf_node.cpp` is the node. `rover_aekf/settings.py` only turns the config file into node parameters for the
+launch file. It builds optimised (Release) unless the build says otherwise.
 
 ## Run
 
@@ -36,7 +38,7 @@ Each measurement is a direct reading of some of these states: a wheel gives `vx 
 `wyaw`, the IMU `roll pitch` and the three rates, GPS `x y`. Measurements are applied one by one in the order
 of their time stamps. One older than the state is dropped and counted.
 
-## The adaptation (`sage_husa.py`)
+## The adaptation (`sage_husa.cpp`)
 
 With the innovation `e = z - h(x-)`, the gain `K`, and `d = (1 - b) / (1 - b^(k+1))` for the forgetting factor
 `b` and `k` earlier adaptations:

@@ -19,6 +19,10 @@ How the filter works is in [`config/localization.yaml`](config/localization.yaml
 [`rover_localization_base`](../rover_localization_base/README.md#settings). Launch arguments are those of the other
 filters.
 
+The filter is C++ with Eigen, like `robot_localization`: `include/rover_ukf_custom` and `src` hold `model`,
+`ukf_core`, `estimator` and `measurements` without ROS, `ukf_custom_node.cpp` is the node.
+`rover_ukf_custom/settings.py` turns the config file into node parameters for the launch file.
+
 ## How it works
 
 States: `x y z roll pitch yaw vx vy vz vroll vpitch vyaw`, velocities in the body frame, constant over a step.

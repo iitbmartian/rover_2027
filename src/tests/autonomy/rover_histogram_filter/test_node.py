@@ -1,15 +1,24 @@
 """The node with fake neighbours: what it publishes and reports, and that its file is declared."""
 
+import math
+
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray
 from nav_msgs.msg import OccupancyGrid, Odometry
-from rclpy.parameter import Parameter
-from rover_histogram_filter.histogram_node import HistogramNode
-from rover_histogram_filter.measurements import quaternion_from_rpy
-from rover_histogram_filter.settings import DEFAULTS, load, node_parameters
+from rover_histogram_filter.settings import load, node_parameters
 from rover_localization_base.rl_settings import FILTER_SWITCHES, switches
-from rover_test_utils import Probe, contract_problems, load_contract, unknown_parameters, wait_for
+from rover_test_utils import (
+    NodeProcess,
+    Probe,
+    contract_problems,
+    declared_parameters,
+    load_contract,
+    parameters_file,
+    program,
+    settle,
+    wait_for,
+)
 from sensor_msgs.msg import Imu
 from tf2_msgs.msg import TFMessage
 
@@ -17,6 +26,22 @@ pytestmark = pytest.mark.ros
 
 SHARE = get_package_share_directory("rover_histogram_filter")
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
+
+
+def start(*parameters):
+    return NodeProcess(program("rover_histogram_filter", "histogram_filter", *parameters))
+
+
+def quaternion_from_rpy(roll, pitch, yaw):
+    cr, sr = math.cos(roll / 2), math.sin(roll / 2)
+    cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
+    cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+    return (
+        sr * cp * cy - cr * sp * sy,
+        cr * sp * cy + sr * cp * sy,
+        cr * cp * sy - sr * sp * cy,
+        cr * cp * cy + sr * sp * sy,
+    )
 
 
 def wheel(stamp, vx):
@@ -57,9 +82,9 @@ class Feed:
 
 
 def test_the_estimate_follows_the_wheels_and_leaves_as_odometry_and_tf(ros):
-    probe, node = Probe(), HistogramNode()
+    probe = Probe()
     Feed(probe)
-    with ros.running(node, probe):
+    with ros.running(probe), start():
         wait_for(lambda: len(probe.messages("odometry/filtered")) > 100, 30, "the estimate")
         last = probe.messages("odometry/filtered")[-1]
         frames = {
@@ -75,9 +100,9 @@ def test_the_estimate_follows_the_wheels_and_leaves_as_odometry_and_tf(ros):
 
 
 def test_without_gps_the_diagnostics_say_dead_reckoning(ros):
-    probe, node = Probe(), HistogramNode()
+    probe = Probe()
     Feed(probe)
-    with ros.running(node, probe):
+    with ros.running(probe), start():
         wait_for(lambda: probe.messages("/diagnostics"), 30, "diagnostics")
     status = probe.messages("/diagnostics")[-1].status[0]
     values = {kv.key: kv.value for kv in status.values}
@@ -87,9 +112,9 @@ def test_without_gps_the_diagnostics_say_dead_reckoning(ros):
 
 def test_a_gps_fix_narrows_the_belief_and_ends_dead_reckoning(ros):
     probe = Probe()
-    node = HistogramNode(parameter_overrides=[Parameter("use_gps", value=True)])
+    node = start("use_gps:=true")
     Feed(probe, vx=0.0, gps=(1.0, 0.0))
-    with ros.running(node, probe):
+    with ros.running(probe), node:
         wait_for(
             lambda: probe.messages("odometry/filtered")
             and probe.messages("odometry/filtered")[-1].pose.pose.position.x > 0.8,
@@ -106,7 +131,7 @@ def test_a_gps_fix_narrows_the_belief_and_ends_dead_reckoning(ros):
 
 def test_the_tilt_of_the_imu_reaches_the_output(ros):
     probe = Probe()
-    node = HistogramNode(parameter_overrides=[Parameter("use_imu", value=True)])
+    node = start("use_imu:=true")
     Feed(probe)
     imu = probe.create_publisher(Imu, "imu_relay", 10)
 
@@ -124,7 +149,7 @@ def test_the_tilt_of_the_imu_reaches_the_output(ros):
         imu.publish(msg)
 
     probe.create_timer(0.02, send)
-    with ros.running(node, probe):
+    with ros.running(probe), node:
         wait_for(lambda: len(probe.messages("odometry/filtered")) > 100, 30, "the estimate")
         out = probe.messages("odometry/filtered")[-1]
     assert 2.0 * out.pose.pose.orientation.x == pytest.approx(0.2, abs=0.03)
@@ -133,50 +158,57 @@ def test_the_tilt_of_the_imu_reaches_the_output(ros):
 def test_the_belief_is_published_as_a_grid_only_when_asked(ros):
     probe = Probe()
     probe.listen("histogram_filter/belief", OccupancyGrid)
-    node = HistogramNode(
-        parameter_overrides=[
-            Parameter("filter.publish_grid", value=True),
-            Parameter("filter.grid_period", value=0.2),
-        ]
-    )
-    with ros.running(node, probe):
+    node = start("filter.publish_grid:=true", "filter.grid_period:=0.2")
+    with ros.running(probe), node:
         wait_for(lambda: probe.messages("histogram_filter/belief"), 30, "the grid")
     grid = probe.messages("histogram_filter/belief")[-1]
     assert grid.info.width == grid.info.height == len(grid.data) ** 0.5 and max(grid.data) == 100
-    quiet = HistogramNode()
-    try:
-        assert quiet.grid_pub is None
-    finally:
-        quiet.destroy_node()
+    quiet = Probe("quiet")
+    quiet.listen("histogram_filter/belief", OccupancyGrid)
+    with ros.running(quiet), start():
+        settle(2.0)
+    assert quiet.count("histogram_filter/belief") == 0
+
+
+def listeners(ros, *parameters):
+    """How many subscribers imu_relay gets from a node started with `parameters`."""
+    probe = Probe()
+    imu = probe.create_publisher(Imu, "imu_relay", 10)
+    with ros.running(probe), start(*parameters):
+        wait_for(lambda: "histogram_filter_node" in probe.get_node_names(), 30, "the node")
+        settle(1.0)
+        return imu.get_subscription_count()
 
 
 def test_the_imu_is_only_listened_to_when_it_is_switched_on(ros):
-    quiet = HistogramNode()
-    try:
-        assert quiet.count_subscribers("imu_relay") == 0
-    finally:
-        quiet.destroy_node()
+    assert listeners(ros) == 0
+    assert listeners(ros, "use_imu:=true") == 1
 
 
-def test_every_key_of_the_file_is_declared_by_the_node(ros):
+def test_every_key_of_the_file_is_declared_by_the_node(ros, tmp_path):
     settings = load(f"{SHARE}/config/localization.yaml")
-    node = HistogramNode()
-    try:
-        for flags in ({}, {"use_imu": "true", "use_gps": "true", "high_rate": "true"}):
-            on = switches(settings, FILTER_SWITCHES, flags)
-            assert unknown_parameters(node, node_parameters(settings, on)) == []
-        assert set(DEFAULTS) <= set(node.get_parameters_by_prefix("").keys())
-    finally:
-        node.destroy_node()
+    for number, flags in enumerate(
+        ({}, {"use_imu": "true", "use_gps": "true", "high_rate": "true"})
+    ):
+        params = node_parameters(settings, switches(settings, FILTER_SWITCHES, flags))
+        probe = Probe("declared_probe")
+        file = parameters_file(tmp_path / f"{number}.yaml", "histogram_filter_node", params)
+        argv = program("rover_histogram_filter", "histogram_filter") + ["--params-file", file]
+        with ros.running(probe), NodeProcess(argv) as process:
+            try:
+                declared = declared_parameters(probe, "histogram_filter_node", timeout=30)
+            except AssertionError:
+                raise AssertionError(process.output()) from None
+        assert sorted(set(params) - declared) == []
 
 
 def test_the_node_matches_the_contract(ros):
     watcher = Probe("contract_watcher")
-    node = HistogramNode()
     contract = load_contract(f"{SHARE}/contract.yaml")
     for side in ("subscribes", "publishes"):
         contract[side] = [
             e for e in contract[side] if "from" not in e and "only with" not in e.get("note", "")
         ]
-    with ros.running(watcher, node):
-        assert contract_problems(watcher, contract, [node.get_name()], timeout=10) == []
+    with ros.running(watcher), start():
+        wait_for(lambda: "histogram_filter_node" in watcher.get_node_names(), 30, "the node")
+        assert contract_problems(watcher, contract, ["histogram_filter_node"], timeout=15) == []

@@ -18,7 +18,9 @@ packages and the package that tests them.
 
 `rover_slam` is not here: it is the mapper, and stays in `src/autonomy`.
 
-The filters depend on `rover_localization_base` and never on each other. `rover_aekf` and `rover_aekf_paper`
+The wheel chain and the four filters written here are C++ (Eigen, rclcpp components, built optimised), like
+`robot_localization`; the launch files and the settings readers are Python. The filters depend on
+`rover_localization_base` and never on each other. `rover_aekf` and `rover_aekf_paper`
 each carry their own copy of the EKF core on purpose, so a fix in one core has to be considered for the other.
 
 ## Rules
@@ -165,8 +167,9 @@ the EKF's position rms is over its limit (`scenarios.py`).
 | processor, % of one core | 16 | 16 | 74 | 80 | 79 | 69 |
 
 No filter gave NaN in these runs. One of the 36 runs failed because Gazebo's controllers did not become active
-within 180 s; the case was run again alone and passed. The filters written here are Python and cost several times
-the processor time of `robot_localization`. Differences of 0.1 m between filters mean little where the spread is
+within 180 s; the case was run again alone and passed. In C++ the filters written here cost about as much processor time as `robot_localization`
+(own UKF and the two adaptive filters about 14 % of a core against 19 to 20 %, the histogram filter 38 %); the
+Python versions took 70 to 90 %. Differences of 0.1 m between filters mean little where the spread is
 that large. The loop drive stays in the clear middle of the marsyard, so it does not test rocks.
 
 The GPS conversion needs an IMU whose heading is measured from east. The simulated IMU is set up so. It was

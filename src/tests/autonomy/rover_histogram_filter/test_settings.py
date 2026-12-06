@@ -1,18 +1,15 @@
-"""config/localization.yaml: what it gives the node, and what is refused."""
+"""config/localization.yaml: what it gives the node and what the switches change. That the node
+declares every name of it is tested with the node."""
 
 from pathlib import Path
 
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_histogram_filter.grid import GridSettings
-from rover_histogram_filter.settings import DEFAULTS, load, node_parameters
+from rover_histogram_filter.settings import load, node_parameters
 from rover_localization_base.rl_settings import FILTER_SWITCHES, switches
 
 pytestmark = pytest.mark.unit
-
-# the variances the base file gives as noise, so no default of the node has to repeat them
-COMPUTED = ("sources.gps.default_variance", "sources.imu.default_variance")
 
 FILE = Path(get_package_share_directory("rover_histogram_filter")) / "config" / "localization.yaml"
 
@@ -26,38 +23,52 @@ def on(settings, **given):
     return switches(settings, FILTER_SWITCHES, {k: str(v) for k, v in given.items()})
 
 
-def test_the_file_gives_exactly_the_declared_parameters_with_their_types(settings):
-    for flags in ({}, {"use_imu": True, "use_gps": True, "high_rate": True}):
-        params = node_parameters(settings, on(settings, **flags))
-        assert sorted(set(params) - set(DEFAULTS)) == ["use_sim_time"]
-        assert set(DEFAULTS) <= set(params)
-        wrong = {
-            k: (v, DEFAULTS[k])
-            for k, v in params.items()
-            if k in DEFAULTS and type(v) is not type(DEFAULTS[k])
-        }
-        assert wrong == {}  # a number that YAML read as text, an integer for a decimal
-
-
-def test_the_file_repeats_the_defaults_of_the_node(settings):
+def test_the_names_are_flat_and_the_lists_of_states_are_one_text(settings):
     params = node_parameters(settings, on(settings, use_imu=True, use_gps=True))
-    different = {k for k, v in params.items() if k in DEFAULTS and v != DEFAULTS[k]}
-    assert different <= {"use_imu", "use_gps", *COMPUTED}
+    assert all(
+        isinstance(k, str) and "." in k or k.startswith(("use_", "publish_")) for k in params
+    )
+    words = {"y", "n", "yes", "no", "on", "off", "true", "false"}  # ROS reads these as booleans
+    items = [i for v in params.values() if isinstance(v, list) for i in v]
+    assert not words & ({v for v in params.values() if isinstance(v, str)} | set(items))
 
 
-def test_the_grid_section_has_every_setting_of_the_grid(settings):
-    assert set(settings["grid"]) == set(GridSettings.__dataclass_fields__)
+def test_the_values_come_from_the_base_file_and_this_one(settings):
+    params = node_parameters(settings, on(settings))
+    assert (
+        params["filter.odom_frame"] == "odom" and params["filter.child_frame"] == "base_footprint"
+    )
+    assert params["use_sim_time"] is False and params["publish_tf"] is True
+    assert params["sources.gps.default_variance"] == pytest.approx(0.0005)  # 0.0001 + 0.02^2
 
 
-def test_high_rate_sets_the_prediction_rate(settings):
-    assert node_parameters(settings, on(settings))["filter.rate"] == 20.0
-    assert node_parameters(settings, on(settings, high_rate=True))["filter.rate"] == 50.0
+def test_the_switches_decide_the_sources_and_the_rate(settings):
+    flat = node_parameters(settings, on(settings))
+    assert not flat["use_imu"]
+    imu = node_parameters(settings, on(settings, use_imu=True, high_rate=True))
+    assert imu["filter.rate"] == 50.0
+    assert imu["use_imu"] is True
 
 
-def test_a_file_without_a_section_is_refused(tmp_path):
+def test_the_imu_yaw_variance_is_the_orientation_variance_of_the_base_file(settings):
+    assert node_parameters(settings, on(settings))["sources.imu.yaw_variance"] == 0.05
+
+
+def test_a_file_without_its_section_is_refused(tmp_path):
     data = yaml.safe_load(FILE.read_text())
     data.pop("grid")
     path = tmp_path / "no_grid.yaml"
     path.write_text(yaml.safe_dump(data))
     with pytest.raises(ValueError, match="lacks"):
+        load(path)
+    with pytest.raises(ValueError, match="cannot read"):
+        load(tmp_path / "missing.yaml")
+
+
+def test_a_key_of_the_base_file_is_refused_here(tmp_path):
+    data = yaml.safe_load(FILE.read_text())
+    data["switches"] = {"use_imu": True}
+    path = tmp_path / "repeats.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="belong in localization_base.yaml"):
         load(path)

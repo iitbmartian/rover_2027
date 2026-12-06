@@ -1,8 +1,8 @@
 # rover_histogram_filter
 
 The rover's pose from its four steered wheels, as a grid (histogram) Bayes filter over `x`, `y` and `yaw`.
-No histogram-filter package for ROS 2 exists and `filterpy` has only a 1D one, so it is written here with
-numpy and scipy. It depends on no other filter.
+No histogram-filter package for ROS 2 exists and `filterpy` has only a 1D one, so it is written here in
+C++ with Eigen. It depends on no other filter.
 
 | Part | Does |
 |---|---|
@@ -10,10 +10,11 @@ numpy and scipy. It depends on no other filter.
 | `histogram_filter_node` | the filter: `odometry/filtered`, `odom` to `base_footprint`, `/diagnostics`, optionally the belief as an `OccupancyGrid` |
 | `navsat_transform_node` | GPS conversion of `robot_localization`, with `use_gps` |
 
-Plain modules, no ROS: `grid.py` (the filter), `velocity.py` (the input), `estimator.py` (time, counters),
-`measurements.py`, `settings.py`. How the filter works is in [`config/localization.yaml`](config/localization.yaml),
-the sensors and switches are in [`rover_localization_base`](../rover_localization_base/README.md#settings).
-
+C++ like `robot_localization`. Without ROS, in `include/rover_histogram_filter` and `src`: `grid` (the filter),
+`velocity` (the input), `estimator` (time, counters) and the node `histogram_filter_node.cpp`.
+`rover_histogram_filter/settings.py` turns the config file into node parameters for the launch file.
+How the filter works is in [`config/localization.yaml`](config/localization.yaml), the sensors and switches are
+in [`rover_localization_base`](../rover_localization_base/README.md#settings).
 ```bash
 ros2 launch rover_histogram_filter histogram_filter.launch.py use_sim_time:=true
 ```
@@ -56,7 +57,7 @@ without GPS. `/diagnostics` says "dead reckoning" until the first correction.
 
 ## Limits
 
-- No map or lidar likelihood. `grid.py` and the estimator are laid out so one can be added as another
+- No map or lidar likelihood. `grid` and the estimator are laid out so one can be added as another
   `correct_*`, it is not done.
 - Only the pose is estimated, the velocity published is the fused measurement.
 - Not run on the real rover. GPS is tested only in the simulator. A GPS fix is applied to the belief at the time it arrives, not at

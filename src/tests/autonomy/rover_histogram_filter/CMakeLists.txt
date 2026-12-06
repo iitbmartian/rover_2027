@@ -1,0 +1,11 @@
+find_package(rover_histogram_filter REQUIRED)
+file(GLOB CASES CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/test_*.cpp)
+foreach(source ${CASES})
+  get_filename_component(name ${source} NAME_WE)
+  ament_add_ros_isolated_gtest(rover_histogram_filter_${name} ${source})
+  if(TARGET rover_histogram_filter_${name})
+    target_link_libraries(rover_histogram_filter_${name} rover_histogram_filter::rover_histogram_filter_core)
+  endif()
+endforeach()
+# the Python tests of this suite: a suite with a CMakeLists.txt has to register them itself
+ament_add_ros_isolated_pytest_test(rover_histogram_filter_tests ${CMAKE_CURRENT_LIST_DIR} TIMEOUT 300)

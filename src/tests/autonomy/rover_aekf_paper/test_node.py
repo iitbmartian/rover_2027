@@ -6,18 +6,43 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from nav_msgs.msg import Odometry
-from rclpy.parameter import Parameter
-from rover_aekf_paper.aekf_paper_node import AekfNode
-from rover_aekf_paper.model import quaternion_from_rpy
-from rover_aekf_paper.settings import DEFAULTS, load, node_parameters
+from rover_aekf_paper.settings import load, node_parameters
 from rover_localization_base.rl_settings import FILTER_SWITCHES, switches
-from rover_test_utils import Probe, contract_problems, load_contract, unknown_parameters, wait_for
+from rover_test_utils import (
+    NodeProcess,
+    Probe,
+    contract_problems,
+    declared_parameters,
+    load_contract,
+    parameters_file,
+    program,
+    settle,
+    wait_for,
+)
 from sensor_msgs.msg import Imu
 from tf2_msgs.msg import TFMessage
 
 pytestmark = pytest.mark.ros
 
 SHARE = get_package_share_directory("rover_aekf_paper")
+
+
+def start(*parameters):
+    return NodeProcess(program("rover_aekf_paper", "aekf_paper", *parameters))
+
+
+def quaternion_from_rpy(roll, pitch, yaw):
+    cr, sr = math.cos(roll / 2), math.sin(roll / 2)
+    cp, sp = math.cos(pitch / 2), math.sin(pitch / 2)
+    cy, sy = math.cos(yaw / 2), math.sin(yaw / 2)
+    return (
+        sr * cp * cy - cr * sp * sy,
+        cr * sp * cy + sr * cp * sy,
+        cr * cp * sy - sr * sp * cy,
+        cr * cp * cy + sr * sp * sy,
+    )
+
+
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 
 
@@ -54,9 +79,9 @@ class Feed:
 
 
 def test_the_estimate_follows_the_wheels_and_leaves_as_odometry_and_tf(ros):
-    probe, node = Probe(), AekfNode()
+    probe = Probe()
     Feed(probe, vx=0.5, yaw_rate=0.0)
-    with ros.running(node, probe):
+    with ros.running(probe), start():
         wait_for(lambda: len(probe.messages("odometry/filtered")) > 100, 30, "the estimate")
         last = probe.messages("odometry/filtered")[-1]
         frames = {
@@ -72,9 +97,9 @@ def test_the_estimate_follows_the_wheels_and_leaves_as_odometry_and_tf(ros):
 
 
 def test_the_diagnostics_say_what_the_adaptation_has_done(ros):
-    probe, node = Probe(), AekfNode()
+    probe = Probe()
     Feed(probe)
-    with ros.running(node, probe):
+    with ros.running(probe), start():
         wait_for(lambda: probe.messages("/diagnostics"), 30, "diagnostics")
         wait_for(
             lambda: any(
@@ -90,42 +115,49 @@ def test_the_diagnostics_say_what_the_adaptation_has_done(ros):
     assert {"wheel_fl.r", "q_rate", "out_of_order", "covariance_resets"} <= keys
 
 
+def listeners(ros, *parameters):
+    """How many subscribers imu_relay gets from a node started with `parameters`."""
+    probe = Probe()
+    imu = probe.create_publisher(Imu, "imu_relay", 10)
+    with ros.running(probe), start(*parameters):
+        wait_for(lambda: "aekf_paper_node" in probe.get_node_names(), 30, "the node")
+        settle(1.0)
+        return imu.get_subscription_count()
+
+
 def test_the_imu_is_only_listened_to_when_it_is_switched_on(ros):
-    quiet = AekfNode()
-    try:
-        assert quiet.count_subscribers("imu_relay") == 0
-        assert "imu_rates" not in quiet.sources
-    finally:
-        quiet.destroy_node()
+    assert listeners(ros) == 0
+    assert listeners(ros, "use_imu:=true", "filter.two_d_mode:=false") == 1
 
 
-def test_every_key_of_the_file_is_declared_by_the_node(ros):
+def test_every_key_of_the_file_is_declared_by_the_node(ros, tmp_path):
     settings = load(f"{SHARE}/config/localization.yaml")
-    node = AekfNode()
-    try:
-        for flags in ({}, {"use_imu": "true", "use_gps": "true", "high_rate": "true"}):
-            on = switches(settings, FILTER_SWITCHES, flags)
-            assert unknown_parameters(node, node_parameters(settings, on)) == []
-        assert set(DEFAULTS) <= set(node.get_parameters_by_prefix("").keys())
-    finally:
-        node.destroy_node()
+    for number, flags in enumerate(
+        ({}, {"use_imu": "true", "use_gps": "true", "high_rate": "true"})
+    ):
+        on = switches(settings, FILTER_SWITCHES, flags)
+        params = node_parameters(settings, on)
+        probe = Probe("declared_probe")
+        file = parameters_file(tmp_path / f"{number}.yaml", "aekf_paper_node", params)
+        argv = program("rover_aekf_paper", "aekf_paper") + ["--params-file", file]
+        with ros.running(probe), NodeProcess(argv) as process:
+            try:
+                declared = declared_parameters(probe, "aekf_paper_node", timeout=30)
+            except AssertionError:
+                raise AssertionError(process.output()) from None
+        assert sorted(set(params) - declared) == []
 
 
 def test_the_node_matches_the_contract(ros):
     watcher = Probe("contract_watcher")
-    node = AekfNode()
     contract = load_contract(f"{SHARE}/contract.yaml")
     for side in ("subscribes", "publishes"):
         contract[side] = [
             e for e in contract[side] if "from" not in e and "only with" not in e.get("note", "")
         ]
-    with ros.running(watcher, node):
-        assert contract_problems(watcher, contract, [node.get_name()], timeout=10) == []
-
-
-def imu_node():
-    overrides = [Parameter("use_imu", value=True), Parameter("filter.two_d_mode", value=False)]
-    return AekfNode(parameter_overrides=overrides)
+    with ros.running(watcher), start():
+        wait_for(lambda: "aekf_paper_node" in watcher.get_node_names(), 30, "the node")
+        assert contract_problems(watcher, contract, ["aekf_paper_node"], timeout=15) == []
 
 
 def imu_message(stamp, roll, pitch, orientation=True):
@@ -145,7 +177,7 @@ def imu_message(stamp, roll, pitch, orientation=True):
 def test_the_imu_gives_the_tilt_when_it_has_an_orientation_and_the_rates_always(
     ros, orientation, roll
 ):
-    probe, node = Probe(), imu_node()
+    probe = Probe()
     feed = Feed(probe, yaw_rate=0.3)
     imu = probe.create_publisher(Imu, "imu_relay", 10)
     probe.create_timer(
@@ -153,7 +185,7 @@ def test_the_imu_gives_the_tilt_when_it_has_an_orientation_and_the_rates_always(
         lambda: imu.publish(imu_message(probe.get_clock().now().to_msg(), 0.2, 0.0, orientation)),
     )
     assert feed is not None
-    with ros.running(node, probe):
+    with ros.running(probe), start("use_imu:=true", "filter.two_d_mode:=false"):
         wait_for(lambda: len(probe.messages("odometry/filtered")) > 150, 30, "the estimate")
         out = probe.messages("odometry/filtered")[-1]
     tilt = 2.0 * (out.pose.pose.orientation.x)  # small angles: x of the quaternion is half the roll

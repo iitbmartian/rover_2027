@@ -1,17 +1,12 @@
-"""The four nodes with fake neighbours: what they publish, lost input and bad input."""
+"""The nodes as programs with fake neighbours: what they publish, lost input and bad input."""
 
 import math
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from nav_msgs.msg import Odometry
-from rclpy.parameter import Parameter
-from rover_localization_base.covariance_relay_node import CovarianceRelayNode
-from rover_localization_base.steer_wheel_relay_node import SteerWheelRelayNode
-from rover_localization_base.steer_wheel_splitter_node import SteerWheelSplitterNode
-from rover_localization_base.wheel_body_velocity_node import WheelBodyVelocityNode
 from rover_msgs.msg import WheelNoiseMode
-from rover_test_utils import Probe, settle, wait_for
+from rover_test_utils import NodeProcess, Probe, program, settle, wait_for
 from sensor_msgs.msg import Imu, JointState
 
 pytestmark = pytest.mark.ros
@@ -19,6 +14,11 @@ pytestmark = pytest.mark.ros
 NAN = float("nan")
 JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer")]
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
+PACKAGE = "rover_localization_base"
+
+
+def node(executable, *parameters):
+    return NodeProcess(program(PACKAGE, executable, *parameters))
 
 
 def joints(t):
@@ -31,23 +31,26 @@ def joints(t):
 
 
 def test_the_splitter_sends_each_wheel_and_survives_a_clock_reset(ros):
-    probe, node = Probe(), SteerWheelSplitterNode()
+    probe = Probe()
     for wheel in WHEELS:
         probe.listen(f"{wheel}/steer_encoder", JointState)
     pub = probe.create_publisher(JointState, "mobility/joint_states", 10)
-    with ros.running(node, probe):
-        wait_for(lambda: pub.get_subscription_count(), 10, "the splitter")
-        wait_for(
-            lambda: node.pubs["wheel_rr"].get_subscription_count()
-            and node.pubs["wheel_fl"].get_subscription_count(),
-            10,
-            "the listener",
-        )
-        pub.publish(joints(100.0))
-        first = probe.wait_for_messages("wheel_rr/steer_encoder")[0]
+    with ros.running(probe), node("steer_wheel_splitter"):
+        wait_for(lambda: pub.get_subscription_count(), 30, "the splitter")
+        count = [0]
+
+        def sent():
+            count[0] += 1
+            pub.publish(joints(100.0 + count[0]))
+            settle(0.05)
+            return probe.count("wheel_rr/steer_encoder") > 0
+
+        wait_for(sent, 30, "a stream")
+        first = probe.messages("wheel_rr/steer_encoder")[0]
         pub.publish(joints(0.5))
-        probe.wait_for_messages("wheel_rr/steer_encoder", 2)
-    assert first.header.frame_id == "base_footprint" and first.header.stamp.sec == 100
+        before = probe.count("wheel_rr/steer_encoder")
+        wait_for(lambda: probe.count("wheel_rr/steer_encoder") > before, 10, "after the reset")
+    assert first.header.frame_id == "base_footprint" and first.header.stamp.sec >= 100
     assert list(first.name) == ["drive", "steer"]
     assert list(first.position) == [7.0, 8.0]
     assert list(first.velocity) == [70.0, 80.0]
@@ -60,35 +63,38 @@ def encoder(drive, steer):
 
 
 class Relay:
-    def __init__(self, probe, node):
-        self.probe, self.node = probe, node
+    def __init__(self, probe):
+        self.probe = probe
         probe.listen("wheel_fl/odom_relayed", Odometry)
         self.encoder = probe.create_publisher(JointState, "wheel_fl/steer_encoder", 10)
         self.mode = probe.create_publisher(WheelNoiseMode, "wheel_fl/noise_mode", 10)
 
     def wait(self):
         wait_for(
-            lambda: self.encoder.get_subscription_count()
-            and self.mode.get_subscription_count()
-            and self.node.pub.get_subscription_count(),
-            10,
+            lambda: self.encoder.get_subscription_count() and self.mode.get_subscription_count(),
+            30,
             "the relay",
         )
+        settle(0.5)
 
     def reading(self, drive=2.0, steer=0.0):
         count = self.probe.count("wheel_fl/odom_relayed")
         self.encoder.publish(encoder(drive, steer))
         return self.probe.wait_for_messages("wheel_fl/odom_relayed", count + 1)[-1]
 
-    def set_mode(self, on, mean, stddev, expected):
+    def set_mode(self, on, mean, stddev, wanted_speed):
         self.mode.publish(WheelNoiseMode(noisy_mode=on, mean=mean, stddev=stddev))
-        wait_for(lambda: self.node.model.noise_mode == expected, 10, f"noise mode {expected}")
+        wait_for(
+            lambda: self.reading().twist.twist.linear.x == pytest.approx(wanted_speed),
+            10,
+            f"noise mode {on}",
+        )
 
 
 def test_the_relay_projects_the_wheel_speed_and_ignores_bad_noise_requests(ros):
-    probe, node = Probe(), SteerWheelRelayNode()
-    relay = Relay(probe, node)
-    with ros.running(node, probe):
+    probe = Probe()
+    relay = Relay(probe)
+    with ros.running(probe), node("steer_wheel_relay"):
         relay.wait()
         clean = relay.reading(2.0, math.pi / 2)
         assert (clean.header.frame_id, clean.child_frame_id) == ("odom", "base_footprint")
@@ -102,14 +108,21 @@ def test_the_relay_projects_the_wheel_speed_and_ignores_bad_noise_requests(ros):
             settle(0.2)
             assert relay.reading().twist.twist.linear.x == pytest.approx(2.0 * 0.14985)
 
-        relay.set_mode(True, 0.5, 0.0, (0.5, 0.0))
-        assert relay.reading().twist.twist.linear.x == pytest.approx(0.5)
-        relay.set_mode(False, 0.0, 0.0, None)
-        assert relay.reading().twist.twist.linear.x == pytest.approx(2.0 * 0.14985)
+        relay.set_mode(True, 0.5, 0.0, 0.5)
+        relay.set_mode(False, 0.0, 0.0, 2.0 * 0.14985)
+
+
+def test_test_noise_comes_from_the_parameters_only_when_set(ros):
+    probe = Probe()
+    relay = Relay(probe)
+    with ros.running(probe), node("steer_wheel_relay", "noise_stddev:=2.0", "wheel:=wheel_fl"):
+        relay.wait()
+        speeds = [relay.reading(0.0).twist.twist.linear.x for _ in range(40)]
+    assert max(speeds) - min(speeds) > 0.1  # 2 rad/s of noise on a 0.15 m wheel
 
 
 def test_lost_wheel_data_stops_the_body_velocity_and_is_reported(ros):
-    probe, node = Probe(), WheelBodyVelocityNode()
+    probe = Probe()
     probe.listen("wheel_odom/body", Odometry)
     probe.listen("/diagnostics", DiagnosticArray)
     pubs = {w: probe.create_publisher(Odometry, f"{w}/odom_relayed", 10) for w in WHEELS}
@@ -143,9 +156,9 @@ def test_lost_wheel_data_stops_the_body_velocity_and_is_reported(ros):
         settle(0.6)
         return probe.count("wheel_odom/body") == count
 
-    with ros.running(node, probe):
+    with ros.running(probe), node("wheel_body_velocity"):
         everything = "no wheel data from wheel_fl, wheel_fr, wheel_rl, wheel_rr"
-        wait_for(lambda: says(DiagnosticStatus.ERROR, everything), 10, "no data yet")
+        wait_for(lambda: says(DiagnosticStatus.ERROR, everything), 30, "no data yet")
         sending.update(WHEELS)
         body = probe.wait_for_messages("wheel_odom/body", 20)[-1]
         assert body.twist.twist.linear.x == pytest.approx(0.8)
@@ -177,11 +190,10 @@ def test_lost_wheel_data_stops_the_body_velocity_and_is_reported(ros):
 
 
 def test_a_stopped_clock_is_still_reported(ros):
-    sim_time = [Parameter("use_sim_time", value=True)]
-    probe, node = Probe(), WheelBodyVelocityNode(parameter_overrides=sim_time)
+    probe = Probe()
     probe.listen("/diagnostics", DiagnosticArray)
-    with ros.running(node, probe):
-        rows = probe.wait_for_messages("/diagnostics", 2, timeout=10)
+    with ros.running(probe), node("wheel_body_velocity", "use_sim_time:=true"):
+        rows = probe.wait_for_messages("/diagnostics", 2, timeout=30)
     assert rows[-1].status[0].level == DiagnosticStatus.ERROR
 
 
@@ -193,15 +205,12 @@ def test_a_stopped_clock_is_still_reported(ros):
     ],
 )
 def test_the_imu_is_passed_on_with_the_filters_covariances(ros, given, wanted):
-    probe, node = Probe(), CovarianceRelayNode()
+    probe = Probe()
     probe.listen("imu_relay", Imu)
     pub = probe.create_publisher(Imu, "imu/data", 10)
-    with ros.running(node, probe):
-        wait_for(
-            lambda: pub.get_subscription_count() and node.pub.get_subscription_count(),
-            10,
-            "the relay",
-        )
+    with ros.running(probe), node("covariance_relay"):
+        wait_for(lambda: pub.get_subscription_count(), 30, "the relay")
+        settle(0.5)
         msg = Imu(orientation_covariance=given)
         msg.angular_velocity.z = 0.2
         pub.publish(msg)

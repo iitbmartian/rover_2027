@@ -1,25 +1,16 @@
 """The installed program: bad parameters are refused by name, and an interrupt exits cleanly."""
 
 import signal
-import sys
-from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix
-from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, program, wait_for
 
 pytestmark = pytest.mark.ros
 
 
 def command(*parameters):
     # the program itself, without ros2 run in between, so the exit code is the node's
-    program = (
-        Path(get_package_prefix("rover_aekf_paper")) / "lib" / "rover_aekf_paper" / "aekf_paper"
-    )
-    argv = [sys.executable, str(program), "--ros-args"]
-    for parameter in parameters:
-        argv += ["-p", parameter]
-    return argv
+    return program("rover_aekf_paper", "aekf_paper", *parameters)
 
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])

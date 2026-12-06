@@ -11,9 +11,12 @@ conversion and the builder of `robot_localization` parameters. A filter package 
 | `covariance_relay` | `imu/data` to `imu_relay` with the covariances the filters are given |
 | `gps_relay` | only with `use_gps`: `gps/fix` to `gps_relay`, with a covariance when the source sends none |
 
-The maths is in `wheel_split.py`, `wheel_velocity.py`, `body_fit.py` and `imu_covariance.py`, none of which
-import ROS, nor does `gps_origin.py`. `base_settings.py`, `rl_settings.py` and `wheel_settings.py` read the settings
-files for the launch files, also without ROS.
+Every node is C++ (`src/*_node.cpp`, rclcpp components, Eigen), like `robot_localization`'s. The logic is in
+`wheel_split`, `wheel_velocity`, `body_fit`, `imu_covariance`, `gps_covariance`, `gps_origin`, `geometry`,
+`angles`, `chi_square` and `parameter_guard` (`include/` and `src/`), which the filter packages link as
+`rover_localization_base_core`. Only the `*_node.cpp` files include ROS messages. The Python part
+(`base_settings.py`, `rl_settings.py`, `wheel_settings.py`, `rl_launch.py`) is what the launch files read, and
+imports no ROS either. The package builds optimised (Release) unless the build says otherwise.
 
 ## Run
 
