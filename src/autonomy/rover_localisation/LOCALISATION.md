@@ -148,29 +148,28 @@ the EKF's position rms is over its limit (`scenarios.py`).
 
 | World / setup | EKF | UKF | own UKF | Sage-Husa | paper | histogram |
 |---|---|---|---|---|---|---|
-| empty / wheels | 0.57 ±0.02 | 0.57 ±0.04 | 0.57 ±0.02 | 0.88 ±0.08 | 0.80 ±0.05 | 0.59 ±0.06 |
-| empty / wheels_imu | 0.15 ±0.01 | 0.30 ±0.03 | 0.13 ±0.01 | 0.54 ±0.02 | 0.50 ±0.02 | 0.26 ±0.02 |
-| empty / wheels_imu_gps | 0.33 ±0.06 | 0.24 ±0.03 | 0.40 ±0.16 | 0.42 ±0.05 | 0.53 ±0.08 | 0.26 ±0.04 |
-| empty / noisy_wheels | 0.87 ±0.05 | 0.88 ±0.04 | 0.78 ±0.15 | 1.11 ±0.28 | 0.88 ±0.16 | 0.92 ±0.27 |
-| empty / noisy_wheels_imu | 0.87 ±0.01 | 0.87 ±0.03 | 0.19 ±0.03 | 0.26 ±0.09 | 0.48 ±0.14 | 0.38 ±0.10 |
-| empty / noisy_wheels_imu_gps (2 runs) | 0.44 ±0.06 | 0.42 ±0.04 | 0.58 ±0.06 | 0.23 ±0.02 | 0.44 ±0.04 | 0.26 ±0.05 |
-| marsyard / wheels | 0.57 ±0.01 | 0.59 ±0.02 | 0.57 ±0.01 | 0.87 ±0.07 | 0.84 ±0.05 | 0.46 ±0.06 |
-| marsyard / wheels_imu | 0.16 ±0.00 | 0.29 ±0.01 | 0.15 ±0.02 | 0.56 ±0.02 | 0.51 ±0.03 | 0.31 ±0.02 |
-| marsyard / wheels_imu_gps | 0.38 ±0.14 | 0.26 ±0.03 | 0.31 ±0.11 | 0.37 ±0.05 | 0.48 ±0.15 | 0.26 ±0.01 |
-| marsyard / noisy_wheels | 0.86 ±0.03 | 0.88 ±0.02 | 0.60 ±0.02 | 0.81 ±0.04 | 1.00 ±0.54 | 0.61 ±0.07 |
-| marsyard / noisy_wheels_imu | 0.89 ±0.03 | 0.90 ±0.03 | 0.24 ±0.03 | 0.39 ±0.07 | 0.35 ±0.07 | 0.29 ±0.11 |
-| marsyard / noisy_wheels_imu_gps | 0.32 ±0.01 | 0.47 ±0.12 | 0.44 ±0.07 | 0.33 ±0.06 | 0.46 ±0.07 | 0.28 ±0.05 |
-| flat / wheels_imu (1 run) | 0.15 | 0.30 | 0.13 | 0.58 | 0.48 | 0.34 |
-| ledge / wheels_imu (1 run) | 0.03 | 0.34 | 0.04 | 0.03 | 0.03 | 0.19 |
-| bars / wheels_imu (1 run) | 1.20 | 1.05 | 1.21 | 1.99 | 1.96 | 1.24 |
-| mean of the 35 runs of the first 12 rows | 0.54 | 0.56 | 0.41 | 0.57 | 0.61 | 0.41 |
-| processor, % of one core | 16 | 16 | 74 | 80 | 79 | 69 |
+| empty / wheels | 0.58 ±0.01 | 0.58 ±0.05 | 0.58 ±0.01 | 0.75 ±0.07 | 0.86 ±0.08 | 0.56 ±0.03 |
+| empty / wheels_imu | 0.16 ±0.01 | 0.29 ±0.01 | 0.14 ±0.01 | 0.51 ±0.07 | 0.50 ±0.03 | 0.29 ±0.01 |
+| empty / wheels_imu_gps | 0.03 ±0.00 | 0.02 ±0.00 | 0.03 ±0.00 | 0.19 ±0.03 | 0.21 ±0.03 | 0.06 ±0.00 |
+| empty / noisy_wheels | 0.91 ±0.11 | 0.91 ±0.11 | 0.58 ±0.24 | 0.61 ±0.35 | 0.77 ±0.13 | 0.56 ±0.15 |
+| empty / noisy_wheels_imu | 0.82 ±0.07 | 0.85 ±0.06 | 0.24 ±0.05 | 0.34 ±0.08 | 0.49 ±0.13 | 0.35 ±0.04 |
+| empty / noisy_wheels_imu_gps | 0.10 ±0.07 | 0.23 ±0.17 | 0.06 ±0.01 | 0.25 ±0.19 | 0.15 ±0.01 | 0.07 ±0.00 |
+| marsyard / wheels | 0.57 ±0.02 | 0.62 ±0.01 | 0.57 ±0.02 | 0.66 ±0.14 | 0.76 ±0.01 | 0.55 ±0.08 |
+| marsyard / wheels_imu | 0.16 ±0.00 | 0.30 ±0.00 | 0.12 ±0.02 | 0.52 ±0.03 | 0.50 ±0.02 | 0.26 ±0.01 |
+| marsyard / wheels_imu_gps | 0.03 ±0.00 | 0.03 ±0.00 | 0.03 ±0.00 | 0.07 ±0.01 | 0.11 ±0.01 | 0.06 ±0.00 |
+| marsyard / noisy_wheels | 0.91 ±0.10 | 0.92 ±0.10 | 0.72 ±0.25 | 0.77 ±0.20 | 0.77 ±0.23 | 0.76 ±0.22 |
+| marsyard / noisy_wheels_imu | 0.84 ±0.05 | 0.87 ±0.05 | 0.17 ±0.02 | 0.23 ±0.07 | 0.52 ±0.12 | 0.32 ±0.03 |
+| marsyard / noisy_wheels_imu_gps | 0.10 ±0.05 | 0.24 ±0.08 | 0.04 ±0.00 | 0.22 ±0.14 | 0.08 ±0.01 | 0.07 ±0.00 |
+| mean of the 36 runs | 0.43 | 0.49 | 0.27 | 0.43 | 0.48 | 0.33 |
+| processor, % of one core | 18 | 18 | 13 | 13 | 13 | 25 |
 
-No filter gave NaN in these runs. One of the 36 runs failed because Gazebo's controllers did not become active
-within 180 s; the case was run again alone and passed. In C++ the filters written here cost about as much processor time as `robot_localization`
-(own UKF and the two adaptive filters about 14 % of a core against 19 to 20 %, the histogram filter 38 %); the
-Python versions took 70 to 90 %. Differences of 0.1 m between filters mean little where the spread is
-that large. The loop drive stays in the clear middle of the marsyard, so it does not test rocks.
+No filter gave NaN and no run failed. The GPS of the simulator is an RTK one (2 cm), and its origin is the mean of
+the first 25 fixes: `odometry/gps` itself is within 3 cm of the truth, 1 cm off at its origin. With it every
+filter does better with GPS than without it in every case. The adaptive filters gain least (their heading
+drifts to 15 to 19 degrees with GPS, the position error is bounded), the library UKF is the least steady with
+noisy wheels. The loop drive stays in the clear middle of the marsyard, so it does not test rocks. The
+processor figures are of the filter's own process: C++ filters written here use less than `robot_localization`,
+except the histogram filter. The flat, ledge and bars worlds were not run again.
 
 The GPS conversion needs an IMU whose heading is measured from east. The simulated IMU is set up so. It was
 checked with one `wheels_imu_gps` run facing north (position rms 0.19 to 0.37 m, against about 2 m before that
