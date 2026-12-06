@@ -58,3 +58,16 @@ def changed_defaults(node, params):
             if default != value:
                 out[name] = (default, value)
     return out
+
+
+def declared_parameters(probe, node_name, timeout=15.0):
+    """The parameters a running node has declared, asked over its parameter service."""
+    from rcl_interfaces.srv import ListParameters
+
+    from rover_test_utils.waiting import wait_for
+
+    client = probe.create_client(ListParameters, f"/{node_name}/list_parameters")
+    wait_for(client.service_is_ready, timeout, f"the parameters of {node_name}")
+    future = client.call_async(ListParameters.Request(depth=0))
+    wait_for(future.done, timeout, f"the parameter names of {node_name}")
+    return set(future.result().result.names)

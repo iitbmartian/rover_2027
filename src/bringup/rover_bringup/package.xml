@@ -15,6 +15,7 @@
   <exec_depend>rover_ros_utils</exec_depend>
   <exec_depend>rover_gazebo</exec_depend>
   <exec_depend>rover_ekf</exec_depend>
+  <exec_depend>rover_localization_base</exec_depend>
   <exec_depend>rover_slam</exec_depend>
   <exec_depend>rover_nav2</exec_depend>
   <exec_depend>rtabmap_util</exec_depend>

@@ -1,0 +1,64 @@
+# How this filter works. Everything about the sensors, the switches, the frames and the GPS conversion is in
+# rover_localization_base/config/localization_base.yaml and may not be written here. The launch files read
+# both, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_ukf ukf.launch.py                       # as written here
+#   ros2 launch rover_ukf ukf.launch.py use_imu:=true         # a launch argument wins over `switches`
+#   ros2 launch rover_ukf ukf.launch.py noisy_wheels:=true    # passed on to the wheel chain
+#   ros2 launch rover_ukf ukf.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 15 (robot_localization):
+#   x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw  ax ay az
+
+# ---- The filter (ukf_filter_node) -----------------------------------------------------------------
+# Any robot_localization parameter can be added here as it is, it is passed to the filter unchanged.
+# alpha, kappa and beta set the sigma points of the unscented transform: alpha the spread around the mean,
+# kappa a secondary spread, beta the prior of the distribution (2 is exact for a Gaussian).
+# robot_localization starts with alpha 0.001. With 15 states that makes the weight of the middle point
+# about -1e6, the rounding error of every step is magnified by it and the state reached NaN within 10 s
+# of a standing rover here. alpha 1.0 does not do that. alpha 0.5 also reached NaN, after longer.
+ukf:
+  frequency: 50.0           # Hz
+  sensor_timeout: 0.2       # s without a measurement before the filter only predicts
+  map_frame: map
+  publish_acceleration: false
+
+  alpha: 1.0
+  kappa: 0.0
+  beta: 2.0
+
+  # Q: how much the filter distrusts its own prediction, per state and per step. Larger follows the
+  # measurements faster and is noisier. Only the diagonal is set.
+  # x y z roll pitch are small on purpose. With 0.05 the filter gave not-a-number within a minute of
+  # driving with the IMU on, and in 2D its error changed between 0.5 and 3.8 m from run to run on the
+  # same recorded data. Do not lower yaw: from 0.02 down it gave not-a-number on a long straight
+  # drive, whatever the other values were (see the README).
+  process_noise_diagonal: [
+    0.001, 0.001, 0.001,  # x y z
+    0.001, 0.001, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+    0.05, 0.05, 0.05,   # ax ay az
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+
+# ---- How robot_localization takes each source --------------------------------------------------------
+# What a source measures is in the base file. Any other key of robot_localization for a source can be
+# added here, it is passed on as odomN_<key> or imu0_<key>, for example `pose_rejection_threshold`.
+source_options:
+  wheels: {differential: false, queue_size: 10}      # odom0 to odom3
+  body_yaw: {differential: false, queue_size: 10}    # odom4
+  imu: {differential: false, relative: false, queue_size: 10}   # imu0, only with use_imu
+  gps: {differential: false, queue_size: 10}         # odom5, only with use_gps
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  frequency: 100.0      # Hz, filter rate
+  queue_size: 100       # of every source

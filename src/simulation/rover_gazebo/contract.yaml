@@ -9,6 +9,7 @@ bridged_from_gazebo:
   - {topic: clock, type: rosgraph_msgs/msg/Clock}
   - {topic: odom, type: nav_msgs/msg/Odometry, note: ground truth}
   - {topic: imu/data, type: sensor_msgs/msg/Imu}
+  - {topic: gps/fix, type: sensor_msgs/msg/NavSatFix, note: "noisy position, no covariance"}
   - {topic: lidar/points, type: sensor_msgs/msg/PointCloud2}
   - {topic: lidar/scan, type: sensor_msgs/msg/LaserScan}
   - {topic: camera/image_raw, type: sensor_msgs/msg/Image}

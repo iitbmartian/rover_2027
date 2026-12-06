@@ -4,7 +4,8 @@
 usage: run_layer.py <unit|ros|rostest|sim> [--packages NAME ...] [--cov]
 
 Runs `pytest -m <layer>` in the test suite of each package, which mirrors it:
-src/tests/<group>/<package>. A package with no test in the layer is skipped. Needs the
+src/tests/<group>/<package> (see suites.py). The sim layer of localisation_testing is in its own
+sim folder. A package with no test in the layer is skipped. Needs the
 workspace sourced. Results go to test-results/ and, in CI, to the job summary.
 """
 
@@ -14,6 +15,8 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from suites import LOCALISATION_SIM, LOCALISATION_TESTING, suite_of
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
@@ -29,17 +32,19 @@ def package_dirs():
     }
 
 
-def suites():
+def suites(layer):
     """Name of the tested package -> the folder with its tests, which mirrors its place in src."""
     tests = SRC / "tests"
     found = {}
     for name, pkg in package_dirs().items():
-        folder = tests / pkg.relative_to(SRC)
+        folder = suite_of(pkg)
         if folder.is_dir() and tests not in pkg.parents:
             found[name] = folder
     own = tests / "rover_test_utils" / "test"
     if own.is_dir():
         found["rover_test_utils"] = own
+    if layer == "sim" and LOCALISATION_SIM.is_dir():
+        found[LOCALISATION_TESTING] = LOCALISATION_SIM
     return found
 
 
@@ -79,7 +84,7 @@ def main():
     RESULTS.mkdir(exist_ok=True)
     rows, failed = [], False
     sources = package_dirs()
-    for name, suite in suites().items():
+    for name, suite in suites(a.layer).items():
         if a.packages is not None and name not in a.packages:
             continue
         code, junit = run(name, suite, sources[name], a.layer, a.cov)

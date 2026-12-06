@@ -42,7 +42,9 @@ def check(path):
 
 
 def main():
-    files = sorted((REPO / "src").glob("*/*/contract.yaml"))
+    src = REPO / "src"
+    nested = src.glob("autonomy/rover_localisation/*/contract.yaml")
+    files = sorted([*src.glob("*/*/contract.yaml"), *nested])
     errors = [e for f in files for e in check(f)]
     for e in errors:
         print("contract_check:", e)

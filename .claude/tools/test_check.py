@@ -8,6 +8,8 @@ needs a suite there, listed as a test_depend in rover_tests/package.xml. On top 
   config with parameters a test that calls unknown_parameters
   every test_*.py        a layer marker: unit, ros, rostest or sim
   a suite CMakeLists.txt a COLCON_IGNORE next to it, or colcon sees a second package
+The localisation packages sit one folder deeper and keep their suites in src/tests/autonomy/<name>
+(see suites.py). Their simulator tests are in localisation_testing/sim, and nowhere else.
 A suite folder without a package is an error. The helpers in src/tests/rover_test_utils keep their
 own tests next to them. A package that cannot follow a rule is listed in
 .claude/tools/test_check_allow.yaml with a reason.
@@ -19,6 +21,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
+from suites import LOCALISATION_SIM, LOCALISATION_TESTING, is_localisation, suite_of
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"
@@ -81,14 +84,30 @@ def content_problems(pkg, files):
 
 
 def suite_problems(name, pkg, listed):
-    suite = TESTS / pkg.relative_to(SRC)
+    suite = suite_of(pkg)
     files = test_files(suite)
     if not files and not (suite / "CMakeLists.txt").exists():
         return [f"has no tests, expected them in {suite.relative_to(REPO)}"]
-    found = content_problems(pkg, files) + marker_problems(files, suite)
+    # the simulator tests of localisation_testing count as its tests too
+    own = test_files(LOCALISATION_SIM) if name == LOCALISATION_TESTING else []
+    found = content_problems(pkg, files + own) + marker_problems(files, suite)
+    if is_localisation(pkg) and uses(files, "pytest.mark.sim"):
+        where = LOCALISATION_SIM.relative_to(REPO)
+        found.append(f"has a sim test in its suite, localisation sim tests go in {where}")
+    if own:
+        found += sim_problems(own)
     if name not in listed:
         found.append(f"is missing as a test_depend in {CONTAINER}/package.xml")
     return found
+
+
+def sim_problems(files):
+    """The simulator tests next to localisation_testing carry the sim marker, which gates them."""
+    return [
+        f"{f.relative_to(REPO)} has no sim marker"
+        for f in files
+        if f.name.startswith("test_") and "pytest.mark.sim" not in f.read_text()
+    ]
 
 
 def helper_problems(pkg):
@@ -125,7 +144,7 @@ def main():
         found = helper_problems(pkg) if name == HELPERS else suite_problems(name, pkg, listed)
         errors += [f"test_check: {name}: {p}" for p in found]
     errors += colcon_ignore_problems()
-    mirrored = {p.relative_to(SRC) for p in pkgs.values()}
+    mirrored = {suite_of(p).relative_to(TESTS) for p in pkgs.values() if TESTS not in p.parents}
     for group in GROUPS:
         for suite in sorted((TESTS / group).glob("*")):
             if suite.is_dir() and suite.relative_to(TESTS) not in mirrored:

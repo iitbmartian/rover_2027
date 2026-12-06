@@ -54,4 +54,11 @@ Create a package with `./rover new`. The licence and maintainer it writes come f
   path into the source tree.
 - Large binaries go through Git LFS. Generated files are built, not committed, unless their input is not in
   the repository. Then the file says which tool wrote it.
-- Tests are never inside the package, see `src/tests/rover_tests/README.md`.
+- Tests are never inside the package, see `src/tests/rover_tests/README.md`. The one exception is below.
+
+## Localisation
+
+The localisation packages are together in `src/autonomy/rover_localisation`, a plain folder, see
+[LOCALISATION.md](../../src/autonomy/rover_localisation/LOCALISATION.md). Their unit, node and launch tests are
+in `src/tests/autonomy/<package>`. Their simulator and performance tests are in
+`rover_localisation/localisation_testing/sim`, and nowhere else.

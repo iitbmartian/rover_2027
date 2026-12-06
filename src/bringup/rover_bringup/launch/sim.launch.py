@@ -16,6 +16,7 @@ from launch.actions import (
     IncludeLaunchDescription,
     OpaqueFunction,
     RegisterEventHandler,
+    SetLaunchConfiguration,
 )
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
@@ -30,6 +31,7 @@ from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 from rover_actuators.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_emf_damping
+from rover_localization_base.base_settings import load_base, simulator_noise
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
@@ -64,6 +66,13 @@ def rocker_damping(settings):
         return f" rocker_damping:={float(yaml.safe_load(f)['rocker_damping'])}"
 
 
+def sensor_noise(context):
+    """The xacro arguments for the sensor noise of the simulator, from the localisation settings."""
+    base = load_base(LaunchConfiguration("base_config_file").perform(context))
+    noise = "".join(f" {name}:={value!r}" for name, value in simulator_noise(base).items())
+    return [SetLaunchConfiguration("sensor_noise", noise)]
+
+
 def generate_launch_description():
     share = get_package_share_directory(PKG)
 
@@ -86,6 +95,12 @@ def generate_launch_description():
             description="gz sim --physics-engine value, e.g. "
             "gz-physics-bullet-featherstone-plugin; "
             "empty keeps gz sim's own default (DART)",
+        ),
+        DeclareLaunchArgument(
+            "base_config_file",
+            default_value="",
+            description="localisation settings that set the sensor noise, "
+            "rover_localization_base/config/localization_base.yaml when empty",
         ),
         DeclareLaunchArgument("mass_scale", default_value="1.0"),
         DeclareLaunchArgument("mesh_collision", default_value="false"),
@@ -137,6 +152,7 @@ def generate_launch_description():
                 controllers_file,
                 *back_emf(target),
                 rocker_damping(os.path.join(share, "config", "model.yaml")),
+                LaunchConfiguration("sensor_noise"),
             ]
         ),
         value_type=str,
@@ -324,5 +340,16 @@ def generate_launch_description():
     )
 
     return LaunchDescription(
-        args + [gz, rsp, bridge, spawn, after_spawn, after_jsb, drive_after_suspension, drive]
+        args
+        + [
+            OpaqueFunction(function=sensor_noise),
+            gz,
+            rsp,
+            bridge,
+            spawn,
+            after_spawn,
+            after_jsb,
+            drive_after_suspension,
+            drive,
+        ]
     )

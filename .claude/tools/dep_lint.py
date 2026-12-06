@@ -3,7 +3,7 @@
 
 Layers: the interfaces group is the base, apart from rover_dashboard, which is an application. Other
 groups may depend on the base and on packages in their own group, never on another group.
-bringup and tests may depend on anything. Exceptions go in
+bringup, tests and localisation_testing may depend on anything. Exceptions go in
 .claude/tools/dep_lint_allow.yaml as "package: [dependency, ...]" and need a reason in the PR.
 """
 
@@ -18,6 +18,7 @@ SRC = REPO / "src"
 BASE_GROUP = "interfaces"
 NOT_BASE = {"rover_dashboard"}
 FREE = {"bringup", "tests"}
+FREE_PACKAGES = {"localisation_testing"}  # tests, they live next to the packages they test
 TAGS = ["depend", "build_depend", "exec_depend", "build_export_depend", "test_depend"]
 
 
@@ -40,7 +41,7 @@ def main():
     pkgs = load_packages()
     errors = []
     for name, (group, xml) in pkgs.items():
-        if group in FREE:
+        if group in FREE or name in FREE_PACKAGES:
             continue
         root = ET.parse(xml).getroot()
         deps = {d.text.strip() for tag in TAGS for d in root.findall(tag)}

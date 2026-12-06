@@ -20,6 +20,7 @@ in the pull request.
 | Task | Do |
 |---|---|
 | add a package | `./rover new <group> <name> --type python\|library\|cpp\|interface`, see [layout](docs/structure/layout.md) |
+| add a localisation package | `./rover new localisation <name>`, see [localisation](src/autonomy/rover_localisation/LOCALISATION.md) |
 | add a node | [nodes](docs/structure/nodes.md): logic in a plain module, a thin `*_node.py`, an entry in `contract.yaml` |
 | add or change a parameter | [parameters](docs/structure/parameters.md) |
 | add a message | in `src/interfaces/rover_msgs`, append only: a breaking change is a new message name |
@@ -42,6 +43,10 @@ in the pull request.
 
 All tests live in `src/tests`. Those of `src/<group>/<package>` are in `src/tests/<group>/<package>/`, and every
 test file carries a layer marker. Helpers: [rover_test_utils](src/tests/rover_test_utils/README.md).
+
+The packages in `src/autonomy/rover_localisation` sit one folder deeper and keep their tests in
+`src/tests/autonomy/<package>/`. Their simulator and performance tests are the exception: those compare the
+filters and are in `src/autonomy/rover_localisation/localisation_testing/sim/`. `./rover check` enforces it.
 
 | Layer | Marker | What it needs |
 |---|---|---|

@@ -14,7 +14,7 @@ There is no working path for the real rover.
 
 | Package | Holds after the port |
 |---|---|
-| `autonomy/rover_ekf` | wheel odometry and IMU nodes with their maths in plain modules, filter settings, `ekf.launch.py` |
+| `autonomy/rover_localisation/rover_ekf` | wheel odometry and IMU nodes with their maths in plain modules, filter settings, `ekf.launch.py` |
 | `autonomy/rover_slam` | RTAB-Map settings in YAML, `slam.launch.py` |
 | `autonomy/rover_nav2` | Nav2 settings, behavior trees, `navigation.launch.py` |
 | `bringup/rover_bringup` | `pipeline.launch.py`: simulator, estimation, SLAM, depth cloud, navigation |

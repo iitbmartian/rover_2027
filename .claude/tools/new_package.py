@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create a new package from a template, green in CI from the first commit.
 
-usage: new_package.py <group> <name> [--type python|cpp|interface|library] [--owner NAME] [--desc TEXT]
+usage: new_package.py <group|localisation> <name> [--type python|cpp|interface|library] [--owner NAME] [--desc TEXT]
 
 python    a node, a launch file and a contract.yaml
 library   plain Python code with no node
@@ -10,6 +10,8 @@ interface messages
 
 The tests of the package go to src/tests/<group>/<name>, where .claude/tools/test_check.py
 looks for them, and the package is added to the test_depend lines of rover_tests/package.xml.
+With the group "localisation" the package goes to src/autonomy/rover_localisation and its tests to
+src/tests/autonomy/<name> (see suites.py).
 """
 
 import argparse
@@ -19,9 +21,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from suites import LOCALISATION, suite_of
+
 REPO = Path(__file__).resolve().parents[2]
-TESTS = REPO / "src" / "tests"
-CONTAINER = TESTS / "rover_tests"
+CONTAINER = REPO / "src" / "tests" / "rover_tests"
 SUITE = None  # set in main: src/tests/<group>/<name>
 # The one place a new package gets its licence and maintainer from. Set LICENSE once the project
 # has chosen one, and every package made after that carries it. TODO is kept until then.
@@ -104,9 +107,9 @@ publishes: []
 """
 
 
-def register_suite(name):
-    """Add the package to the test_depend lines of rover_tests, which keep the packages sorted."""
-    xml = CONTAINER / "package.xml"
+def register_suite(name, container):
+    """Add the package to the test_depend lines of the container, which keep the packages sorted."""
+    xml = container / "package.xml"
     lines = xml.read_text().splitlines()
     start = next(i for i, line in enumerate(lines) if "<!-- One line per package" in line) + 1
     end = next(i for i, line in enumerate(lines) if "ament_cmake_gtest" in line)
@@ -408,7 +411,7 @@ BUILD_TYPES = {
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("group", choices=GROUPS)
+    ap.add_argument("group", choices=[*GROUPS, "localisation"])
     ap.add_argument("name")
     ap.add_argument("--type", choices=sorted(MAKERS), default="python")
     ap.add_argument("--owner", default=MAINTAINER)
@@ -416,13 +419,14 @@ def main():
     a = ap.parse_args()
     if not re.fullmatch(r"[a-z][a-z0-9_]*", a.name):
         sys.exit("a package name uses lowercase letters, digits and underscores")
-    pkg = REPO / "src" / a.group / a.name
+    localisation = a.group == "localisation"
+    pkg = LOCALISATION / a.name if localisation else REPO / "src" / a.group / a.name
     if pkg.exists() and (pkg / "package.xml").exists():
         sys.exit(f"{pkg} already has a package.xml")
     if (pkg / "COLCON_IGNORE").exists():
         (pkg / "COLCON_IGNORE").unlink()
     global SUITE
-    SUITE = TESTS / a.group / a.name
+    SUITE = suite_of(pkg)
     # only what the template imports or launches: rclpy and run_node, and launch for its launch file
     deps = ["rclpy", "rover_ros_utils"] if a.type == "python" else []
     exec_deps = ["launch", "launch_ros"] if a.type == "python" else []
@@ -434,7 +438,7 @@ def main():
     if a.type == "python":
         write(pkg / "contract.yaml", contract(a.name))
     MAKERS[a.type](pkg, a.name)
-    register_suite(a.name)
+    register_suite(a.name, CONTAINER)
     tidy(pkg, SUITE)
     print(f"created {pkg.relative_to(REPO)} and {SUITE.relative_to(REPO)}")
 

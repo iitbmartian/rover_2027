@@ -85,7 +85,7 @@ ARGUMENTS = [
     ("z", "0.02", None, "spawn position"),
     ("yaw", "0.0", None, "spawn heading"),
     ("use_imu", "true", FLAG, "also fuse the IMU into the filter"),
-    ("use_gps", "false", FLAG, "fuse GPS, needs a NavSatFix source"),
+    ("use_gps", "false", FLAG, "fuse GPS, from /gps/fix"),
     ("noisy_wheels", "false", FLAG, "inject test noise into the wheel measurements"),
     ("odom_source", "ekf", ["ekf", "visual", "lidar", "ground_truth"], "owner of odom"),
     ("localization", "false", ["true", "false"], "localise against database_path"),

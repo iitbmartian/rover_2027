@@ -1,0 +1,58 @@
+# How the Sage-Husa adaptive filter works. Everything about the sensors, the switches, the frames and the GPS
+# conversion is in rover_localization_base/config/localization_base.yaml and may not be written here. The
+# launch file reads both, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_aekf aekf.launch.py
+#   ros2 launch rover_aekf aekf.launch.py use_imu:=true use_gps:=true
+#   ros2 launch rover_aekf aekf.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 12: x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw
+# Velocities and rates are in the body frame.
+
+# ---- The filter -----------------------------------------------------------------------------------
+filter:
+  rate: 50.0                  # Hz, of odometry/filtered, predicted to the time of publishing
+  report_period: 0.5          # s between /diagnostics messages
+
+  # Q0: the process noise per second, the start of what the adaptation changes. A step of dt seconds
+  # adds Q0 * dt to the covariance.
+  process_noise_diagonal: [
+    0.05, 0.05, 0.05,   # x y z
+    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+  # A measurement whose Mahalanobis distance is beyond this probability of the chi-square distribution
+  # is refused, and nothing adapts to it. 1.0 accepts everything.
+  gate_probability: 0.9999
+  # If the trace of P grows beyond this the covariance starts again from P0 and /diagnostics warns.
+  max_covariance_trace: 1000000.0
+
+# ---- Sage-Husa adaptation of R (per sensor) and Q ---------------------------------------------------
+# R_k = (1 - d) R + d (e e' - H P- H')      Q_k = (1 - d) Q + d (K e e' K' + P+ - F P+prev F')
+# d = (1 - forgetting) / (1 - forgetting^(k+1)), e the innovation, k the number of adaptations.
+# It is applied after every accepted measurement, so with six sensors a step adapts about six times.
+adaptation:
+  forgetting: 0.98        # b, between 0 and 1. Larger forgets slower
+  adapt_r: true
+  adapt_q: true
+  diagonal_only: true     # keep only the diagonal of R, false keeps the covariances
+  warmup_updates: 20      # adaptations of each noise before it starts to change
+  max_change_ratio: 1.5   # each diagonal element moves by at most this factor per adaptation, 1 stops it
+  r_ratio_bound: 100.0    # R stays within [R0 / bound, R0 * bound] in each diagonal element
+  r_floor: 1.0e-6         # smallest variance of R
+  q_ratio_bound: 10.0     # Q stays within [Q0 / bound, Q0 * bound] in each diagonal element. R and Q
+                          # cannot both be found from the innovations, so Q is held near its start
+  q_floor: 1.0e-6         # smallest Q per second, in each diagonal element
+  max_dt: 1.0             # s, a longer gap in the data freezes the adaptation of that update
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  rate: 100.0           # Hz, of odometry/filtered

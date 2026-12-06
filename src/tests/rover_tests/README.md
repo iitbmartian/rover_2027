@@ -3,7 +3,8 @@
 Builds and runs the tests of every package.
 
 `src/tests` mirrors `src`: the tests of `src/<group>/<package>` are in `src/tests/<group>/<package>`. The helpers
-the tests share are in `../rover_test_utils`.
+the tests share are in `../rover_test_utils`. The packages of `src/autonomy/rover_localisation` keep their suites
+in `src/tests/autonomy/<package>`, their simulator tests are in `localisation_testing/sim` next to them.
 
 It also holds the simulator checks: `rover_tests/stability_test.py` drives the rover through every steering
 mode of the drive stack and checks shaking, tracking, motion and the suspension, and `rover_tests/measure_rover.py` measures one

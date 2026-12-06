@@ -21,11 +21,13 @@ from sensor_msgs.msg import JointState
 from tf2_msgs.msg import TFMessage
 
 SHARE = Path(get_package_share_directory("rover_ekf"))
+BASE = Path(get_package_share_directory("rover_localization_base"))
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer")]
 NODES = [
     "ekf_filter_node",
     "navsat_transform_node",
+    "gps_relay",
     "covariance_relay",
     "steer_wheel_splitter",
     "wheel_body_velocity",
@@ -88,6 +90,9 @@ class TestEstimation(unittest.TestCase):
     def test_1_the_graph_matches_the_contract(self):
         self.spin_until(lambda: set(NODES) <= set(self.probe.get_node_names()), "the nodes")
         contract = load_contract(SHARE / "contract.yaml")
+        base = load_contract(BASE / "contract.yaml")
+        for side in ("publishes", "subscribes"):
+            contract[side] = contract[side] + base[side]
         self.assertEqual(contract_problems(self.probe, contract, NODES, timeout=20), [])
 
     def test_2_true_and_1_turn_the_options_on(self):

@@ -22,7 +22,8 @@ Onboard sensors, all bridged from Gazebo:
 
 | Topic | Type | Sensor | Rate |
 |---|---|---|---|
-| `/imu/data` | `sensor_msgs/Imu` | IMU, centre of the chassis | 100 Hz |
+| `/imu/data` | `sensor_msgs/Imu` | IMU, centre of the chassis, heading from east | 100 Hz |
+| `/gps/fix` | `sensor_msgs/NavSatFix` | GPS above the lidar, noise from `localization_base.yaml` (2 cm), no covariance | 5 Hz |
 | `/lidar/points` | `sensor_msgs/PointCloud2` | 3D GPU lidar, roof mount, 360 deg | 5 Hz |
 | `/lidar/scan` | `sensor_msgs/LaserScan` | same lidar, re-bridged as a 2D scan | 5 Hz |
 | `/camera/image_raw` | `sensor_msgs/Image` | RGBD camera, front mount, colour | 15 Hz |

@@ -72,3 +72,25 @@ def assert_clean_exit(code, output=""):
     """Exit code 0, or the code of a process that ended on SIGINT, and no Python traceback."""
     assert code in (0, -signal.SIGINT, 130), f"exit code {code}\n{output}"
     assert "Traceback" not in output, output
+
+
+def program(package, executable, *parameters, remaps=()):
+    """The command of an installed C++ node, run as itself so that the exit code is the node's."""
+    from ament_index_python.packages import get_package_prefix
+
+    path = os.path.join(get_package_prefix(package), "lib", package, executable)
+    argv = [path, "--ros-args"]
+    for parameter in parameters:
+        argv += ["-p", parameter]
+    for remap in remaps:
+        argv += ["-r", remap]
+    return argv
+
+
+def parameters_file(path, node_name, parameters):
+    """Write a ROS parameters file giving `parameters` to the node `node_name`, return its path."""
+    import yaml
+
+    with open(path, "w") as f:
+        yaml.safe_dump({node_name: {"ros__parameters": dict(parameters)}}, f)
+    return str(path)

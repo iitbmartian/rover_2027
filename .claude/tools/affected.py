@@ -38,6 +38,7 @@ def changed_files(base):
 
 
 TESTS = Path("src/tests")
+LOCALISATION = Path("src/autonomy/rover_localisation")
 
 
 def affected(files, packages):
@@ -49,6 +50,9 @@ def affected(files, packages):
         if TESTS in f.parents:
             mirrored = Path("src", *f.parts[2:])
             tested = next((n for d, n in packages.items() if d in mirrored.parents), None)
+            if tested is None and len(f.parts) > 4:  # a localisation package, one folder deeper
+                folder = LOCALISATION / f.parts[3]
+                tested = packages.get(folder)
             if tested is not None:
                 names.add(tested)
                 continue

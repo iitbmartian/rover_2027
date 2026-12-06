@@ -1,0 +1,17 @@
+package: rover_aekf_paper
+status: active
+subscribes:
+  - {topic: wheel_fl/odom_relayed, type: nav_msgs/msg/Odometry}
+  - {topic: wheel_fr/odom_relayed, type: nav_msgs/msg/Odometry}
+  - {topic: wheel_rl/odom_relayed, type: nav_msgs/msg/Odometry}
+  - {topic: wheel_rr/odom_relayed, type: nav_msgs/msg/Odometry}
+  - {topic: wheel_odom/body, type: nav_msgs/msg/Odometry}
+  - {topic: imu_relay, type: sensor_msgs/msg/Imu, note: only with use_imu}
+  - {topic: odometry/gps, type: nav_msgs/msg/Odometry, note: only with use_gps}
+  - {topic: gps_relay, type: sensor_msgs/msg/NavSatFix, from: robot_localization, note: only with use_gps}
+publishes:
+  - {topic: odometry/filtered, type: nav_msgs/msg/Odometry, frame: odom}
+  - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "odom to base_footprint, unless publish_tf is false"}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "the adaptation: noise, counters"}
+  - {topic: odometry/gps, type: nav_msgs/msg/Odometry, frame: odom, from: robot_localization, note: only with use_gps}
+  - {topic: tf_static, type: tf2_msgs/msg/TFMessage, from: robot_localization, note: "advertised by navsat_transform_node"}

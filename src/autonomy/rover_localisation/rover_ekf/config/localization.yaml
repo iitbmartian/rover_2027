@@ -1,0 +1,51 @@
+# How this filter works. Everything about the sensors, the switches, the frames and the GPS conversion is in
+# rover_localization_base/config/localization_base.yaml and may not be written here. The launch files read
+# both, so a mistake in a name is reported at launch.
+#
+#   ros2 launch rover_ekf ekf.launch.py                       # as written here
+#   ros2 launch rover_ekf ekf.launch.py use_imu:=true         # a launch argument wins over `switches`
+#   ros2 launch rover_ekf ekf.launch.py noisy_wheels:=true    # passed on to the wheel chain
+#   ros2 launch rover_ekf ekf.launch.py config_file:=/path/to/my_copy.yaml
+#
+# State order of every list of 15 (robot_localization):
+#   x y z  roll pitch yaw  vx vy vz  vroll vpitch vyaw  ax ay az
+
+# ---- The filter (ekf_filter_node) -----------------------------------------------------------------
+# Any robot_localization parameter can be added here as it is, it is passed to the filter unchanged.
+ekf:
+  frequency: 50.0           # Hz
+  sensor_timeout: 0.2       # s without a measurement before the filter only predicts
+  map_frame: map
+  publish_acceleration: false
+
+  # Q: how much the filter distrusts its own prediction, per state and per step. Larger follows the
+  # measurements faster and is noisier. Only the diagonal is set.
+  process_noise_diagonal: [
+    0.05, 0.05, 0.05,   # x y z
+    0.05, 0.05, 0.05,   # roll pitch yaw
+    0.1,  0.1,  0.05,   # vx vy vz
+    0.05, 0.05, 0.05,   # vroll vpitch vyaw
+    0.05, 0.05, 0.05,   # ax ay az
+  ]
+  # P0: how sure the filter is of the start state. Tiny means the start is known to be exactly zero.
+  initial_estimate_diagonal: [
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+    1.0e-9, 1.0e-9, 1.0e-9,
+  ]
+
+# ---- How robot_localization takes each source --------------------------------------------------------
+# What a source measures is in the base file. Any other key of robot_localization for a source can be
+# added here, it is passed on as odomN_<key> or imu0_<key>, for example `pose_rejection_threshold`.
+source_options:
+  wheels: {differential: false, queue_size: 10}      # odom0 to odom3
+  body_yaw: {differential: false, queue_size: 10}    # odom4
+  imu: {differential: false, relative: false, queue_size: 10}   # imu0, only with use_imu
+  gps: {differential: false, queue_size: 10}         # odom5, only with use_gps
+
+# Applied over the settings above with high_rate: true
+high_rate:
+  frequency: 100.0      # Hz, filter rate
+  queue_size: 100       # of every source

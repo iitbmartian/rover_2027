@@ -44,7 +44,7 @@ firmware/       microcontroller code (STM32, ESP32) and its skills, not built by
 ```
 
 Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other
-groups. Only `src/bringup` and `src/tests` reach across groups.
+groups. Only `src/bringup`, `src/tests` and `localisation_testing` reach across groups.
 
 ## Maintainers
 
