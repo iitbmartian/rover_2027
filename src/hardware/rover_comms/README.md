@@ -25,8 +25,16 @@ All numbers are in `config/link.yaml` and `config/comms.yaml`.
 
 ```bash
 # both machines: ROS 2 jazzy, Cyclone, and the bridge (version 1.10.2 at the time of writing, same on both)
-sudo apt install ros-jazzy-rmw-cyclonedds-cpp zenoh-bridge-ros2dds   # needs the Eclipse Zenoh apt repository
-sudo apt-mark hold zenoh-bridge-ros2dds
+sudo apt install ros-jazzy-rmw-cyclonedds-cpp
+curl -L https://download.eclipse.org/zenoh/debian-repo/zenoh-public-key \
+  | sudo gpg --dearmor --yes --output /etc/apt/keyrings/zenoh-public-key.gpg
+echo "deb [signed-by=/etc/apt/keyrings/zenoh-public-key.gpg] https://download.eclipse.org/zenoh/debian-repo/ /" \
+  | sudo tee -a /etc/apt/sources.list > /dev/null
+sudo apt update && sudo apt install zenoh-bridge-ros2dds
+sudo apt-mark hold zenoh-bridge-ros2dds   # not the snap: the service expects the apt binary
+
+# in a bash shell (the ROS setup.bash does not work in zsh; zsh users: source setup.zsh instead)
+source /opt/ros/jazzy/setup.bash && source install/setup.bash
 
 # edit rover_ip, tls and the topics in config/link.yaml, then on each machine
 sudo -E sh $(ros2 pkg prefix rover_comms)/share/rover_comms/scripts/install_comms.sh rover   # or base
