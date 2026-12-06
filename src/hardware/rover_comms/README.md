@@ -28,8 +28,9 @@ All numbers are in `config/link.yaml` and `config/comms.yaml`.
 sudo apt install ros-jazzy-rmw-cyclonedds-cpp
 curl -L https://download.eclipse.org/zenoh/debian-repo/zenoh-public-key \
   | sudo gpg --dearmor --yes --output /etc/apt/keyrings/zenoh-public-key.gpg
-echo "deb [signed-by=/etc/apt/keyrings/zenoh-public-key.gpg] https://download.eclipse.org/zenoh/debian-repo/ /" \
-  | sudo tee -a /etc/apt/sources.list > /dev/null
+sudo tee /etc/apt/sources.list.d/zenoh.list >/dev/null <<'EOF'
+deb [signed-by=/etc/apt/keyrings/zenoh-public-key.gpg] https://download.eclipse.org/zenoh/debian-repo/ /
+EOF
 sudo apt update && sudo apt install zenoh-bridge-ros2dds
 sudo apt-mark hold zenoh-bridge-ros2dds   # not the snap: the service expects the apt binary
 
