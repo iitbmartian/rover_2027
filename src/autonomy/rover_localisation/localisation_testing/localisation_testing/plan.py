@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from localisation_testing import noise
 from localisation_testing.drive import RADIUS_SCALE
 from localisation_testing.filters import ALGORITHMS
 from localisation_testing.scenarios import SETTLE, SETUPS, WORLDS, drive_time
@@ -20,6 +21,7 @@ class Selection:
     quick: tuple = ()
     repeats: int = 1
     gui: bool = False  # Gazebo with its window
+    noise: tuple = ()  # (field of noise.FIELDS, value) that differ from the base file
 
 
 @dataclass(frozen=True)
@@ -55,6 +57,7 @@ def make_plan(selection):
         raise ValueError("choose worlds with sensor setups, or a quick test")
     if not 1 <= selection.repeats <= MAX_REPEATS:
         raise ValueError(f"repeats must be 1 to {MAX_REPEATS}")
+    noise.check(selection.noise)
     cases = []
     for repeat in range(1, selection.repeats + 1):
         cases += [Case("quick", "quick", scenario, repeat) for scenario in selection.quick]

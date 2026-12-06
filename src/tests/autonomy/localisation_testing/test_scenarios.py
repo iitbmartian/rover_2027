@@ -20,7 +20,7 @@ GOOD = {"finite": True, "messages": 100, "rms": 0.1, "final": 0.2, "max": 0.3}
 
 def result(**changes):
     base = {"path_length": 20.0, "max_away": 2.0, "filters": {"ekf": GOOD, "ukf": GOOD}}
-    return {**base, "gps": GOOD, **changes}
+    return {**base, "gps": GOOD | {"origin_offset": 0.01}, **changes}
 
 
 def test_every_sensor_setup_asked_for_is_there():

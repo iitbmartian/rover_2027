@@ -34,6 +34,7 @@ def main(argv=None):
     parser.add_argument("--out", required=True)
     parser.add_argument("--algorithm", nargs="+", choices=list(ALGORITHMS), required=True)
     parser.add_argument("--gui", action="store_true")
+    parser.add_argument("--base-config", default="", help="base settings file of the run")
     a = parser.parse_args(argv)
     cancel_on_signals()
     # imported here: the rest of the package, and its tests, do not need ROS for this module
@@ -42,9 +43,11 @@ def main(argv=None):
 
     try:
         if a.kind == "quick":
-            result = compare.run(a.setup, a.out, a.algorithm, a.name)
+            result = compare.run(a.setup, a.out, a.algorithm, a.name, a.base_config)
         else:
-            result = sim_compare.run(a.world, a.setup, a.out, a.algorithm, a.gui, a.name)
+            result = sim_compare.run(
+                a.world, a.setup, a.out, a.algorithm, a.gui, a.name, a.base_config
+            )
     except KeyboardInterrupt:
         print("cancelled", flush=True)
         return CANCELLED

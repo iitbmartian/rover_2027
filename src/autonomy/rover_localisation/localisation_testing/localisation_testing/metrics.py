@@ -123,12 +123,13 @@ def first_not_finite(path, start):
     return None
 
 
-def offset_errors(positions, truth, still_until, start):
-    """The position errors of a position source, such as odometry/gps, from time `start` on.
+def position_errors(positions, truth, still_until, start):
+    """The errors of a position source, such as odometry/gps, from time `start` on.
 
     positions: rows of (time, x, y) in the filters' odom frame, whose x axis is the heading of the
-    rover at the start, so the truth is turned into that frame. A single noisy sample is no start:
-    the offset to the truth is the mean one while the rover stood still, before `still_until`.
+    rover at the start, so the truth is turned into that frame. origin_offset is how far the source
+    is from the truth on average while the rover stood still, before `still_until`: the error of
+    its origin, which is part of the other errors too.
     """
     positions = np.asarray(positions, dtype=float).reshape(-1, 3)
     truth = np.asarray(truth, dtype=float).reshape(-1, 4)
@@ -140,11 +141,31 @@ def offset_errors(positions, truth, still_until, start):
     x, y, _ = pose_at(truth, still[:, 0])
     off_x, off_y = np.mean(still[:, 1] - x), np.mean(still[:, 2] - y)
     x, y, _ = pose_at(truth, moving[:, 0])
-    error = np.hypot(moving[:, 1] - off_x - x, moving[:, 2] - off_y - y)
+    error = np.hypot(moving[:, 1] - x, moving[:, 2] - y)
     return {
         "finite": bool(np.all(np.isfinite(error))),
         "messages": len(moving),
         "rms": float(np.sqrt(np.mean(error**2))),
         "final": float(error[-1]),
         "max": float(error.max()),
+        "origin_offset": float(math.hypot(off_x, off_y)),
     }
+
+
+def noise_measured(fixes, gyro):
+    """The standard deviations of what the sensors gave while the rover stood still.
+
+    fixes: rows of (latitude, longitude, altitude), gyro: the yaw rates in rad/s. A value is None
+    with fewer than MIN_MESSAGES rows.
+    """
+    out = {"gps_horizontal_m": None, "gps_vertical_m": None, "imu_gyro_rad_s": None}
+    if len(fixes) >= MIN_MESSAGES:
+        fixes = np.asarray(fixes, dtype=float)
+        degree = 111320.0  # m of a degree of latitude, as the simulator model converts
+        north = fixes[:, 0] * degree
+        east = fixes[:, 1] * degree * math.cos(math.radians(float(fixes[0, 0])))
+        out["gps_horizontal_m"] = float(math.sqrt((north.var(ddof=1) + east.var(ddof=1)) / 2))
+        out["gps_vertical_m"] = float(fixes[:, 2].std(ddof=1))
+    if len(gyro) >= MIN_MESSAGES:
+        out["imu_gyro_rad_s"] = float(np.std(gyro, ddof=1))
+    return out

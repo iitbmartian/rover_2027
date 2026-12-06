@@ -11,9 +11,11 @@ from localisation_testing.filters import (
     chain_command,
     gps_command,
     launch_command,
+    session_members,
     start,
     stop,
 )
+from localisation_testing.sim_compare import sim_command
 
 pytestmark = pytest.mark.unit
 
@@ -40,7 +42,18 @@ def test_the_run_starts_the_chain_and_the_gps_conversion():
     assert "noisy_wheels:=true" in chain_command(noisy=True)
     command = gps_command()
     assert f"odom_topic:={START_TOPIC}" in command and "gps_topic:=/gps/fix" in command
-    assert any(c.startswith("config_file:=") and "rover_ekf" in c for c in command)
+
+
+def test_the_base_settings_of_a_run_reach_everything_it_starts():
+    wanted = "base_config_file:=/tmp/run_base.yaml"
+    commands = [
+        launch_command("ekf", base="/tmp/run_base.yaml"),
+        chain_command(base="/tmp/run_base.yaml"),
+        gps_command(base="/tmp/run_base.yaml"),
+        sim_command("flat", base="/tmp/run_base.yaml"),
+    ]
+    assert all(wanted in command for command in commands)
+    assert not any("base_config_file" in part for part in launch_command("ekf") + chain_command())
 
 
 def test_stop_ends_everything_a_command_started(tmp_path):
@@ -63,3 +76,25 @@ def test_stop_ends_everything_a_command_started(tmp_path):
         time.sleep(0.05)
     state = f"/proc/{child}/stat"
     assert not os.path.exists(state) or open(state).read().split()[2] == "Z"
+
+
+def test_stop_also_ends_what_left_the_process_group_of_its_command(tmp_path):
+    # as the Gazebo server does, whose launch ends without it
+    mark = tmp_path / "child"
+    program = (
+        "import subprocess, sys\n"
+        "p = subprocess.Popen([sys.executable, '-c', "
+        "'import signal, time; signal.signal(2, 1); signal.signal(15, 1); time.sleep(60)'], "
+        "process_group=0)\n"
+        f"open({str(mark)!r}, 'w').write(str(p.pid))\n"
+    )
+    process = start([sys.executable, "-c", program])
+    process.wait(10)  # the command itself has ended
+    child = int(mark.read_text())
+    assert child in session_members(process.pid)
+    stop([process], patience=1)
+    deadline = time.monotonic() + 5
+    state = f"/proc/{child}/stat"
+    while os.path.exists(state) and open(state).read().split()[2] != "Z":
+        assert time.monotonic() < deadline, "the child is still running"
+        time.sleep(0.05)

@@ -154,4 +154,7 @@ def table(world, setup, result):
                 value = e.get(key)
                 text += f"{'-':>{width}s}" if value is None else f"{value:{width}.{decimals}f}"
             lines.append(text)
+    if result.get("gps") is not None:
+        offset = result["gps"]["origin_offset"]
+        lines.append(f"origin of odometry/gps off the truth by {offset:.3f} m")
     return "\n".join(lines)

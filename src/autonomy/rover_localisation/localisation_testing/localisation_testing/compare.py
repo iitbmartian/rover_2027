@@ -17,7 +17,7 @@ from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import JointState
 
-from localisation_testing import metrics
+from localisation_testing import metrics, noise, running
 from localisation_testing.drive import RADIUS_SCALE, SPEED, advance, steer_at
 from localisation_testing.filters import (
     ALGORITHMS,
@@ -27,7 +27,7 @@ from localisation_testing.filters import (
     stop,
     topic,
 )
-from localisation_testing.scenarios import table
+from localisation_testing.scenarios import Setup, table
 from localisation_testing.sim_compare import pose_row, say, speed_row
 from localisation_testing.usage import Usage
 
@@ -97,30 +97,38 @@ class Driver(Node):
         self.track_speed.append((self.seconds(), SPEED))
 
 
-def run(scenario, out_dir, algorithms=tuple(ALGORITHMS), name=None):
+def run(scenario, out_dir, algorithms=tuple(ALGORITHMS), name=None, base=""):
     """Run one scenario, write <out_dir>/<name>.json and .log, return the result."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     name = name or f"quick_{scenario}"
+    base = base or noise.write(out / f"{name}_base.yaml")
+    use = Setup(imu=False, gps=False, noisy=scenario == "noisy")
     processes = []
     started = time.monotonic()
     with open(out / f"{name}.log", "w") as log:
         try:
             say("starting the filters")
-            processes.append(start(chain_command(noisy=scenario == "noisy"), log))
+            processes.append(start(chain_command(noisy=use.noisy, base=base), log))
             usage = {}
             for algorithm in algorithms:
-                processes.append(start(launch_command(algorithm), log))
+                processes.append(start(launch_command(algorithm, base=base), log))
                 usage[algorithm] = Usage(processes[-1].pid)
             time.sleep(START_UP)
             rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
             driver = Driver(scenario, algorithms)
             driver.usage = usage
             try:
+                say("checking the parameters of the running nodes")
+                record = out / f"{name}_parameters.yaml"
+                driver.started = float("inf")  # stands still for as long as the check takes
+                checked = running.check(driver, base, algorithms, use, record, sim_time=False)
+                driver.started = time.monotonic()
                 say("driving")
                 while rclpy.ok() and not driver.done:
                     rclpy.spin_once(driver, timeout_sec=0.05)
                 result = measure(driver, scenario, algorithms)
+                result |= {"noise": noise.defaults(base), "parameters_checked": checked}
             finally:
                 driver.destroy_node()
                 rclpy.try_shutdown()

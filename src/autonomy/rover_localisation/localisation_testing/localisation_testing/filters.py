@@ -11,7 +11,7 @@ import subprocess
 import time
 from typing import NamedTuple
 
-from ament_index_python.packages import get_package_share_directory
+import psutil
 
 
 class Algorithm(NamedTuple):
@@ -43,31 +43,35 @@ def flag(value):
     return str(bool(value)).lower()
 
 
-def launch_command(name, imu=False, gps=False, use_sim_time=False):
+def base_argument(base):
+    """The launch argument for the base settings of a run, none for those of the package."""
+    return [f"base_config_file:={base}"] if base else []
+
+
+def launch_command(name, imu=False, gps=False, use_sim_time=False, base=""):
     """The ros2 launch command of one filter alone: no wheel chain, GPS conversion or transform."""
     algorithm = ALGORITHMS[name]
     return [
         "ros2", "launch", algorithm.package, algorithm.launch_file, f"odom_topic:={topic(name)}",
         f"use_imu:={flag(imu)}", f"use_gps:={flag(gps)}", f"use_sim_time:={flag(use_sim_time)}",
-        "wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false",
+        "wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false", *base_argument(base),
     ]  # fmt: skip
 
 
-def chain_command(noisy=False, use_sim_time=False):
+def chain_command(noisy=False, use_sim_time=False, base=""):
     """The wheel chain every filter reads. noisy puts the test noise on the wheels."""
     return [
         "ros2", "launch", "rover_localization_base", "wheel_odometry.launch.py",
-        f"noisy_wheels:={flag(noisy)}", f"use_sim_time:={flag(use_sim_time)}",
+        f"noisy_wheels:={flag(noisy)}", f"use_sim_time:={flag(use_sim_time)}", *base_argument(base),
     ]  # fmt: skip
 
 
-def gps_command(use_sim_time=True):
-    """The GPS conversion, with the navsat settings of rover_ekf."""
-    config = os.path.join(get_package_share_directory("rover_ekf"), "config", "localization.yaml")
+def gps_command(use_sim_time=True, base=""):
+    """The GPS conversion, which takes the start of the rover from START_TOPIC."""
     return [
         "ros2", "launch", "rover_localization_base", "gps_fusion.launch.py",
-        f"config_file:={config}", "gps_topic:=/gps/fix", f"odom_topic:={START_TOPIC}",
-        f"use_sim_time:={flag(use_sim_time)}",
+        "gps_topic:=/gps/fix", f"odom_topic:={START_TOPIC}",
+        f"use_sim_time:={flag(use_sim_time)}", *base_argument(base),
     ]  # fmt: skip
 
 
@@ -83,21 +87,38 @@ def start(command, log=subprocess.DEVNULL, env=None):
 
 
 def stop(processes, patience=10.0):
-    """Interrupt each process started by start() with its group, and make sure the group is gone."""
+    """Interrupt each process started by start() with its group, and make sure all it started is
+    gone."""
     for sig in (signal.SIGINT, signal.SIGTERM):
         alive = [p for p in processes if p.poll() is None]
         for p in alive:
-            _signal_group(p, sig)
+            _signal(os.killpg, p.pid, sig)
         deadline = time.monotonic() + patience
         while any(p.poll() is None for p in alive) and time.monotonic() < deadline:
             time.sleep(0.1)
-    for p in processes:  # a Gazebo server can outlive its launch
-        _signal_group(p, signal.SIGKILL)
+    # a Gazebo server can outlive its launch, in a process group of its own: what is left of a
+    # command is found by the session that start() gave it
+    for p in processes:
+        _signal(os.killpg, p.pid, signal.SIGKILL)
+        for pid in session_members(p.pid):
+            _signal(os.kill, pid, signal.SIGKILL)
         p.wait()
 
 
-def _signal_group(process, sig):
+def session_members(session):
+    """The process ids of everything running in a session."""
+    found = []
+    for pid in psutil.pids():
+        try:
+            if os.getsid(pid) == session:
+                found.append(pid)
+        except (ProcessLookupError, PermissionError):
+            pass
+    return found
+
+
+def _signal(send, target, sig):
     try:
-        os.killpg(process.pid, sig)
+        send(target, sig)
     except ProcessLookupError:
         pass

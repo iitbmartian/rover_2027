@@ -7,7 +7,8 @@ import pytest
 from localisation_testing.metrics import (
     errors,
     first_not_finite,
-    offset_errors,
+    noise_measured,
+    position_errors,
     relative,
     series,
     speed_rms,
@@ -64,15 +65,17 @@ def test_too_few_or_broken_estimates_are_not_scored():
     assert errors(broken, straight(), 0.0) == {"finite": False, "messages": 101}
 
 
-def test_a_position_source_is_aligned_by_its_mean_offset_while_standing():
+def test_the_origin_error_of_a_position_source_counts_and_is_also_given_alone():
     truth = straight()
     truth[truth[:, 0] < 5.0, 1] = 0.0  # stands for 5 s, then moves
     truth[truth[:, 0] >= 5.0, 1] -= 5.0
     noise = np.where(np.arange(101) % 2, 0.1, -0.1)
     fixes = np.column_stack((truth[:, 0], truth[:, 1] + 2.0 + noise, truth[:, 2]))
     fixes[truth[:, 0] < 5.0, 1] = 2.0
-    result = offset_errors(fixes, truth, 5.0, 5.0)
-    assert result["rms"] == pytest.approx(0.1)
+    result = position_errors(fixes, truth, 5.0, 5.0)
+    assert result["origin_offset"] == pytest.approx(2.0)
+    moving = noise[truth[:, 0] >= 5.0]
+    assert result["rms"] == pytest.approx(math.sqrt(np.mean((2.0 + moving) ** 2)))
 
 
 def test_a_position_source_is_compared_in_the_frame_the_rover_started_in():
@@ -82,7 +85,7 @@ def test_a_position_source_is_compared_in_the_frame_the_rover_started_in():
     truth[truth[:, 0] >= 5.0, 2] -= 5.0
     along = truth[:, 2] - 4.0
     fixes = np.column_stack((truth[:, 0], along, np.zeros(101)))
-    assert offset_errors(fixes, truth, 5.0, 5.0)["max"] == pytest.approx(0.0, abs=1e-9)
+    assert position_errors(fixes, truth, 5.0, 5.0)["max"] == pytest.approx(0.0, abs=1e-9)
 
 
 def test_length_and_reach_of_a_path():
@@ -110,3 +113,20 @@ def test_the_first_value_that_is_not_a_number_is_timed_from_the_start():
     path = [(1.0, 0.0, 0.0, 0.0), (3.5, math.nan, 0.0, 0.0)]
     assert first_not_finite(path, 1.0) == pytest.approx(2.5)
     assert first_not_finite(path[:1], 1.0) is None
+
+
+def test_the_noise_of_the_sensors_is_measured_in_metres():
+    rng = np.random.default_rng(1)
+    metre = 1.0 / 111320.0
+    fixes = np.column_stack(
+        (
+            10.0 + rng.normal(0.0, 0.3 * metre, 4000),
+            3.0 + rng.normal(0.0, 0.3 * metre / math.cos(math.radians(10.0)), 4000),
+            rng.normal(100.0, 0.5, 4000),
+        )
+    )
+    found = noise_measured(fixes, rng.normal(0.00005, 0.002, 4000))
+    assert found["gps_horizontal_m"] == pytest.approx(0.3, rel=0.05)
+    assert found["gps_vertical_m"] == pytest.approx(0.5, rel=0.05)
+    assert found["imu_gyro_rad_s"] == pytest.approx(0.002, rel=0.05)
+    assert set(noise_measured([], []).values()) == {None}

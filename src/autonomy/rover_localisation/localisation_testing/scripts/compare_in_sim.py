@@ -10,10 +10,11 @@ One run takes about 2 minutes.
 import argparse
 import sys
 
+from localisation_testing import noise
 from localisation_testing.filters import ALGORITHMS
 from localisation_testing.plan import QUICK, Selection, make_plan
 from localisation_testing.scenarios import SETUPS, WORLDS, problems
-from localisation_testing.session import Session
+from localisation_testing.session import DOMAIN, Session
 
 
 def main():
@@ -26,12 +27,30 @@ def main():
     parser.add_argument("--quick", nargs="*", choices=QUICK, default=[])
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--gui", action="store_true", help="Gazebo with its window")
+    parser.add_argument("--domain", type=int, default=DOMAIN, help="ROS_DOMAIN_ID of the runs")
     parser.add_argument("--out", default="test-results/localisation", help="folder of the results")
-    a = parser.parse_args()
-    selection = Selection(
-        tuple(a.algorithm), tuple(a.world), tuple(a.setup), tuple(a.quick), a.repeats, a.gui
+    parser.add_argument(
+        "--set",
+        nargs="+",
+        default=[],
+        metavar="NAME=VALUE",
+        help=f"sensor noise for these runs: {', '.join(noise.FIELDS)}",
     )
-    session = Session(make_plan(selection), selection, a.out)
+    a = parser.parse_args()
+    try:
+        changes = tuple(noise.parse(a.set).items())
+    except ValueError as problem:
+        parser.error(str(problem))
+    selection = Selection(
+        tuple(a.algorithm),
+        tuple(a.world),
+        tuple(a.setup),
+        tuple(a.quick),
+        a.repeats,
+        a.gui,
+        changes,
+    )
+    session = Session(make_plan(selection), selection, a.out, domain=a.domain)
 
     def tell(kind, value):
         if kind == "case":

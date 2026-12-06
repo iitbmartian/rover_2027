@@ -56,6 +56,17 @@ def test_what_is_missing_is_said_next_to_the_start_button(app):
     assert "algorithm" in app.summary.cget("text")
 
 
+def test_only_a_changed_noise_field_goes_into_the_selection(app):
+    assert app.selection().noise == ()
+    app.noise["gps_horizontal"].set("0.3")
+    app.noise["imu_gyro"].set(" 0.004 ")
+    assert app.selection().noise == (("gps_horizontal", "0.3"), ("imu_gyro", "0.004"))
+    app.noise["imu_gyro"].set("loud")
+    assert "is not a number" in app.summary.cget("text")
+    app.reset_noise()
+    assert app.selection().noise == () and "runs" in app.summary.cget("text")
+
+
 def test_a_session_fills_the_table_and_gives_the_report(app):
     app.start()
     app.thread.join(10)

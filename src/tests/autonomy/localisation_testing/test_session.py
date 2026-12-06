@@ -3,8 +3,10 @@
 import json
 import sys
 import threading
+from pathlib import Path
 
 import pytest
+import yaml
 from localisation_results import result
 from localisation_testing.plan import Selection, make_plan
 from localisation_testing.session import Session, case_command, run_environment
@@ -60,6 +62,19 @@ def test_a_failing_case_does_not_stop_the_others_and_all_are_reported(tmp_path):
     assert [k for k, _ in told].count("case") == 2 and told[-1][0] == "report"
     assert paths["report.pdf"].exists()
     assert (tmp_path / "runs" / "empty_world_wheels_r1.json").exists()
+    assert (tmp_path / "runs" / "empty_world_wheels_r1_base.yaml").exists()
+
+
+def test_every_run_gets_a_base_file_with_the_noise_of_the_session(tmp_path):
+    selection = Selection(
+        ("ekf",), ("empty_world",), ("wheels",), noise=(("gps_horizontal", "0.7"),)
+    )
+    cases = make_plan(selection)
+    built = case_command(cases[0], selection, tmp_path / "runs")
+    base = Path(built[built.index("--base-config") + 1])
+    Session(cases, selection, tmp_path, command("run")).run()
+    written = yaml.safe_load(base.read_text())
+    assert written["gps"]["horizontal_stddev"] == 0.7
 
 
 @pytest.mark.limit(60)

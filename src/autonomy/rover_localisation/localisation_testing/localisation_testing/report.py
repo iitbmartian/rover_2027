@@ -15,6 +15,7 @@ from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.figure import Figure
 
 from localisation_testing.filters import ALGORITHMS
+from localisation_testing.noise import FIELDS
 
 OK = "ok"
 METRICS = (
@@ -201,6 +202,41 @@ def case_table_pages(pdf, rows, key, title, decimals=3, per_page=18):
         pdf.savefig(figure)
 
 
+MEASURED = (("gps_horizontal_m", 4), ("gps_vertical_m", 4), ("imu_gyro_rad_s", 5))
+
+
+def settings_page(pdf, info, results):
+    """The sensor noise the session ran with, and what each run confirmed of it."""
+    figure = page("Settings used")
+    changed = set(info.get("noise_changed", ()))
+    body = [
+        [
+            FIELDS[name].label,
+            f"{value:g}",
+            "set for this session" if name in changed else "base file",
+        ]
+        for name, value in info.get("noise", {}).items()
+    ]
+    draw_table(figure.add_axes((0.03, 0.55, 0.94, 0.34)), ["sensor noise", "value", "from"], body)
+    head = ["run", "parameters read from the nodes", "GPS horizontal m", "GPS vertical m",
+            "gyro rad/s"]  # fmt: skip
+    body = []
+    for result in results[:18]:
+        measured = result.get("noise_measured") or {}
+        checked = result.get("parameters_checked")
+        body.append(
+            [
+                f"{result['world']} / {result['setup']} {result.get('repeat', 1)}",
+                f"{checked} as chosen" if checked else "not checked",
+                *(text(measured.get(key), digits) for key, digits in MEASURED),
+            ]
+        )
+    draw_table(figure.add_axes((0.03, 0.04, 0.94, 0.44)), head, body, 7)
+    more = f" (first 18 of {len(results)} runs, see the runs folder)" if len(results) > 18 else ""
+    figure.text(0.05, 0.50, f"Noise measured while standing still{more}", fontsize=9)
+    pdf.savefig(figure)
+
+
 def run_page(pdf, result):
     title = f"{result['world']} / {result['setup']}, run {result.get('repeat', 1)}"
     figure = page(title)
@@ -260,7 +296,8 @@ def run_page(pdf, result):
     if result.get("real_time_factor"):
         facts += f", real time factor {result['real_time_factor']:.2f}"
     if result.get("gps"):
-        facts += f", odometry/gps rms {result['gps']['rms']:.2f} m"
+        gps = result["gps"]
+        facts += f", odometry/gps rms {gps['rms']:.2f} m (origin off {gps['origin_offset']:.2f} m)"
     figure.text(0.05, 0.915, facts, fontsize=9)
     pdf.savefig(figure)
 
@@ -275,6 +312,7 @@ def write_report(results, info, out):
     write_csv(paths["summary.csv"], SUMMARY_FIELDS, summarise(rows) + summarise(rows, by_case=True))
     with PdfPages(paths["report.pdf"]) as pdf:
         overview_page(pdf, rows, info, results)
+        settings_page(pdf, info, results)
         if rows:
             case_table_pages(
                 pdf, rows, "rms", "Position error, rms in m (mean ± spread of repeats)"

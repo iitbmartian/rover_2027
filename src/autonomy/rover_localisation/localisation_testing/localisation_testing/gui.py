@@ -14,6 +14,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
+from localisation_testing import noise
 from localisation_testing.filters import ALGORITHMS
 from localisation_testing.plan import QUICK, Selection, estimate_seconds, make_plan
 from localisation_testing.report import duration, run_rows, text
@@ -47,7 +48,7 @@ class App:
         self.events = queue.Queue()
         self.closing = False
         window.title("Rover localisation tests")
-        window.minsize(900, 700)
+        window.minsize(900, 820)
         window.protocol("WM_DELETE_WINDOW", self.close)
 
         choices = ttk.Frame(window, padding=6)
@@ -64,6 +65,9 @@ class App:
         self.quick = self.checks(
             choices, 3, "Quick tests (no Gazebo)", {q: QUICK_TEXT[q] for q in QUICK}, []
         )
+
+        self.noise_defaults = noise.defaults()
+        self.noise = self.noise_fields(window)
 
         options = ttk.Frame(window, padding=6)
         options.pack(fill="x")
@@ -137,6 +141,44 @@ class App:
         ttk.Button(frame, text="all / none", command=everything).pack(anchor="w", pady=(4, 0))
         return variables
 
+    def noise_fields(self, window):
+        """One entry per field of noise.FIELDS, filled with what the base file says."""
+        frame = ttk.LabelFrame(window, text="Sensor noise (one standard deviation)", padding=6)
+        frame.pack(fill="x", padx=9)
+        variables = {}
+        for number, (name, field) in enumerate(noise.FIELDS.items()):
+            row, column = number // 2, 2 * (number % 2)
+            ttk.Label(frame, text=field.label).grid(row=row, column=column, sticky="w", padx=3)
+            variables[name] = tk.StringVar(frame, f"{self.noise_defaults[name]:g}")
+            ttk.Entry(frame, width=12, textvariable=variables[name]).grid(
+                row=row, column=column + 1, sticky="w", padx=(0, 18), pady=1
+            )
+            variables[name].trace_add("write", lambda *_: self.describe())
+        rows = (len(noise.FIELDS) + 1) // 2
+        ttk.Label(
+            frame,
+            text="Applies to these runs only, no file is changed. Wheel and steering noise act in "
+            "the noisy setups. Gazebo gives the IMU\norientation without noise: its variances only "
+            "change what the filters are told.",
+        ).grid(row=rows, column=0, columnspan=3, sticky="w", padx=3, pady=(4, 0))
+        ttk.Button(frame, text="reset", command=self.reset_noise).grid(
+            row=rows, column=3, sticky="e"
+        )
+        return variables
+
+    def reset_noise(self):
+        for name, variable in self.noise.items():
+            variable.set(f"{self.noise_defaults[name]:g}")
+
+    def noise_changes(self):
+        """The fields that differ from the base file, as typed."""
+        shown = {name: f"{value:g}" for name, value in self.noise_defaults.items()}
+        return tuple(
+            (name, variable.get().strip())
+            for name, variable in self.noise.items()
+            if variable.get().strip() != shown[name]
+        )
+
     def selection(self):
         def chosen(variables):
             return tuple(k for k, v in variables.items() if v.get())
@@ -152,6 +194,7 @@ class App:
             quick=chosen(self.quick),
             repeats=repeats,
             gui=self.gui.get(),
+            noise=self.noise_changes(),
         )
 
     def describe(self):

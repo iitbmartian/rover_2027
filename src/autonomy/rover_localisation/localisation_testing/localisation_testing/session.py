@@ -13,16 +13,23 @@ import threading
 import time
 from pathlib import Path
 
+from localisation_testing import noise
 from localisation_testing.report import write_report
 
 DOMAIN = 73  # ROS_DOMAIN_ID of the test runs
 CANCEL_PATIENCE = 90.0  # s a cancelled case has to stop what it started
 
 
+def base_path(case, out):
+    """The base settings file of one run."""
+    return Path(out).resolve() / f"{case.name}_base.yaml"
+
+
 def case_command(case, selection, out):
     command = [sys.executable, "-u", "-m", "localisation_testing.run_case"]
     command += ["--kind", case.kind, "--world", case.world, "--setup", case.setup]
     command += ["--name", case.name, "--out", str(out), "--algorithm", *selection.algorithms]
+    command += ["--base-config", str(base_path(case, out))]
     return command + (["--gui"] if selection.gui else [])
 
 
@@ -68,6 +75,8 @@ class Session:
             "quick": list(self.selection.quick),
             "repeats": self.selection.repeats,
             "gui": self.selection.gui,
+            "noise": noise.defaults() | noise.check(self.selection.noise),
+            "noise_changed": sorted(dict(self.selection.noise)),
             "planned": len(self.cases),
             "cancelled": self.cancelled,
             "total_s": time.monotonic() - started,
@@ -96,6 +105,7 @@ class Session:
 
     def _run_case(self, case, data, tell):
         """The result of a case, a result with "error" if it failed, None if it was cancelled."""
+        noise.write(base_path(case, data), self.selection.noise)
         with self._lock:
             if self.cancelled:
                 return None

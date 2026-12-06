@@ -20,14 +20,15 @@ from rclpy.qos import qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
 from rover_drive_io.topics import CMD_VEL, STEER_MODE
 from rover_ros_utils.qos import LATCHED
-from sensor_msgs.msg import Imu
+from sensor_msgs.msg import Imu, NavSatFix
 from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster
 
-from localisation_testing import metrics
+from localisation_testing import metrics, noise, running
 from localisation_testing.filters import (
     ALGORITHMS,
     START_TOPIC,
+    base_argument,
     chain_command,
     gps_command,
     launch_command,
@@ -40,11 +41,14 @@ from localisation_testing.usage import Usage
 
 ACTIVE = {"steer_pid_controller", "wheel_pid_controller", "rocker_coupling_controller"}
 SIM_COMMAND = ["ros2", "launch", "rover_bringup", "sim.launch.py"]
+SIMULATOR_NODES = {"controller_manager", "gz_ros_control"}
+QUIET = 3.0  # s of listening for a simulator before starting one
 
 
-def sim_command(world, gui=False):
+def sim_command(world, gui=False, base=""):
     window = str(bool(gui)).lower()
-    return [*SIM_COMMAND, f"world:={world}.sdf", f"gui:={window}", "teleop_gui:=false"]
+    command = [*SIM_COMMAND, f"world:={world}.sdf", f"gui:={window}", "teleop_gui:=false"]
+    return command + base_argument(base)
 
 
 def yaw_of(q):
@@ -77,6 +81,19 @@ class Comparison(Node):
         self.rows = {name: [] for name in algorithms}
         self.speeds = {name: [] for name in algorithms}
         self.usage = {}
+        self.fixes, self.gyro = [], []  # of the raw sensors, for the noise they really have
+        self.create_subscription(
+            NavSatFix,
+            "/gps/fix",
+            lambda m: self.fixes.append((m.latitude, m.longitude, m.altitude)),
+            qos_profile_sensor_data,
+        )
+        self.create_subscription(
+            Imu,
+            "/imu/data",
+            lambda m: self.gyro.append(m.angular_velocity.z),
+            qos_profile_sensor_data,
+        )
         # best effort: a slow reliable subscriber can hold back the publisher inside the simulator
         self.create_subscription(Odometry, "/odom", self.on_truth, qos_profile_sensor_data)
         self.create_subscription(
@@ -127,6 +144,20 @@ class Comparison(Node):
     def on_estimate(self, name, msg):
         self.rows[name].append(pose_row(msg))
         self.speeds[name].append(speed_row(msg))
+
+    def require_quiet(self):
+        """Fail if something already runs where the run is about to start. A left over simulator
+        would take over the controllers of the new one, whose rover then never moves."""
+        deadline = time.monotonic() + QUIET
+        while time.monotonic() < deadline:
+            rclpy.spin_once(self, timeout_sec=0.05)
+        found = [name for name in self.get_node_names() if name in SIMULATOR_NODES]
+        if found:
+            raise RuntimeError(
+                f"{', '.join(sorted(set(found)))} already running on ROS_DOMAIN_ID "
+                f"{os.environ.get('ROS_DOMAIN_ID', '0')}: a simulator is left over or in use. "
+                "Stop it (ps aux | grep 'gz sim') or use another domain (--domain)."
+            )
 
     def seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9
@@ -221,12 +252,17 @@ def measure(node, begin, wall, sim_seconds):
     return out
 
 
-def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None):
-    """Run one world with one setup, write <out_dir>/<name>.json and .log, return the result."""
+def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None, base=""):
+    """Run one world with one setup, write <out_dir>/<name>.json and .log, return the result.
+
+    base is the base settings file of the run, an empty one the file of rover_localization_base.
+    What the nodes really run with goes to <name>_parameters.yaml.
+    """
     use = SETUPS[setup]
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     name = name or f"{world}_{setup}"
+    base = base or noise.write(out / f"{name}_base.yaml")
     env = {"GZ_PARTITION": f"localisation_{os.getpid()}"}
     processes = []
     started = time.monotonic()
@@ -241,15 +277,16 @@ def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=Non
             return process
 
         try:
+            node.require_quiet()
             say("starting Gazebo")
-            sim = launch(sim_command(world, gui), env)
+            sim = launch(sim_command(world, gui, base), env)
             node.wait_for_controllers(sim)
             say("starting the filters")
-            launch(chain_command(use.noisy, use_sim_time=True))
+            launch(chain_command(use.noisy, use_sim_time=True, base=base))
             if use.gps:
-                launch(gps_command())
+                launch(gps_command(base=base))
             for algorithm in algorithms:
-                filter_process = launch(launch_command(algorithm, use.imu, use.gps, True))
+                filter_process = launch(launch_command(algorithm, use.imu, use.gps, True, base))
                 node.usage[algorithm] = Usage(filter_process.pid)
             # a filter that never publishes is reported as such, it does not stop the others
             deadline = time.monotonic() + 60
@@ -261,8 +298,13 @@ def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=Non
             )
             if use.gps:
                 node.spin_until(lambda: node.gps, "odometry/gps", 60, [sim])
+            say("checking the parameters of the running nodes")
+            checked = running.check(node, base, algorithms, use, out / f"{name}_parameters.yaml")
             say("standing still")
+            node.fixes.clear()
+            node.gyro.clear()
             node.wait_sim(SETTLE, [sim])
+            measured = metrics.noise_measured(node.fixes, node.gyro)
             for usage in node.usage.values():
                 usage.sample()
             wall_begin = time.monotonic()
@@ -288,7 +330,10 @@ def run(world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=Non
                 "path_length": length,
                 "max_away": away,
                 "filters": measure(node, begin, wall, sim_seconds),
-                "gps": metrics.offset_errors(node.gps, truth, begin, begin) if use.gps else None,
+                "gps": metrics.position_errors(node.gps, truth, begin, begin) if use.gps else None,
+                "noise": noise.defaults(base),
+                "noise_measured": measured,
+                "parameters_checked": checked,
                 "paths": paths,
             }
         finally:
