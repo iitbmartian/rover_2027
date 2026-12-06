@@ -106,7 +106,9 @@ def test_a_topic_listed_twice_is_refused():
 
 
 def test_the_environment_and_service_files_hold_together():
-    ElementTree.parse(PACKAGE / "config" / "cyclonedds.xml")
+    xml = ElementTree.parse(PACKAGE / "config" / "cyclonedds.xml")
+    # on loopback only, or a node that starts after the bridge is never discovered
+    assert xml.find(".//Interfaces/NetworkInterface").get("name") == "lo"
     env = (PACKAGE / "config" / "ros.env").read_text()
     for line in (
         "RMW_IMPLEMENTATION=rmw_cyclonedds_cpp",

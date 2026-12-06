@@ -16,5 +16,6 @@ install -m 644 "$SHARE/config/60-ros.conf" /etc/sysctl.d/60-ros.conf
 sysctl --system >/dev/null
 sed -e "s/@SIDE@/$SIDE/" -e "s/@USER@/$RUN_AS/" "$SHARE/systemd/rover-bridge.service" > /etc/systemd/system/rover-bridge.service
 systemctl daemon-reload
-systemctl enable --now rover-bridge
+systemctl enable rover-bridge
+systemctl restart rover-bridge  # also when it was already running, to load the new files
 echo "rover-bridge ($SIDE) running. Check: ros2 topic list"
