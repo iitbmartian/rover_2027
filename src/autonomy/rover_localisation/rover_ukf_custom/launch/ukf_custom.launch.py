@@ -8,7 +8,7 @@ ros2 launch rover_ukf_custom ukf_custom.launch.py use_imu:=true use_sim_time:=tr
 
 from launch_ros.actions import Node
 from rover_localization_base.rl_launch import filter_launch_description
-from rover_ukf_custom.settings import SECTIONS, node_parameters
+from rover_ukf_custom.settings import load, node_parameters
 
 
 def make_node(settings, on, odom_topic):
@@ -23,4 +23,4 @@ def make_node(settings, on, odom_topic):
 
 
 def generate_launch_description():
-    return filter_launch_description("rover_ukf_custom", make_node, SECTIONS)
+    return filter_launch_description("rover_ukf_custom", make_node, load)

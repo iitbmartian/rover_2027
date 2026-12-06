@@ -9,6 +9,7 @@ from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.geometry.rover_geometry import Station
 from rover_localization_base.body_fit import BodyFit, Sample
 from rover_localization_base.gps_covariance import position_covariance
+from rover_localization_base.gps_origin import OriginAverage
 from rover_localization_base.imu_covariance import orientation_covariance
 from rover_localization_base.stations import load_wheels
 from rover_localization_base.wheel_split import EncoderSplitter
@@ -241,3 +242,22 @@ def test_a_fix_without_a_covariance_gets_the_given_variances():
 def test_a_covariance_sent_by_the_receiver_is_passed_on(kind):
     received = [float(i) for i in range(9)]
     assert position_covariance(received, kind) == (received, kind)
+
+
+def test_the_origin_is_the_mean_of_the_first_usable_fixes():
+    origin = OriginAverage(3)
+    assert origin.add(10.0, 3.0, 100.0) is None
+    assert origin.add(float("nan"), 3.0, 100.0) is None  # does not count
+    assert origin.add(50.0, 50.0, 0.0, usable=False) is None  # neither does one without a fix
+    assert origin.add(10.2, 3.2, 101.0) is None
+    assert origin.add(10.1, 3.1, 102.0) == pytest.approx((10.1, 3.1, 101.0))
+    assert origin.done and origin.add(0.0, 0.0, 0.0) is None
+
+
+def test_the_origin_across_the_date_line_and_without_averaging():
+    origin = OriginAverage(2)
+    origin.add(0.0, 179.9, 0.0)
+    assert abs(origin.add(0.0, -179.9, 0.0)[1]) == pytest.approx(180.0)
+    assert OriginAverage(1).done
+    with pytest.raises(ValueError, match="origin_fixes"):
+        OriginAverage(0)

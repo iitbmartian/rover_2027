@@ -15,7 +15,8 @@ written for this package. `rover_ukf` is the UKF of `robot_localization`, this o
 ros2 launch rover_ukf_custom ukf_custom.launch.py use_imu:=true use_sim_time:=true
 ```
 
-Settings are in [`config/localization.yaml`](config/localization.yaml). Launch arguments are those of the other
+How the filter works is in [`config/localization.yaml`](config/localization.yaml), the sensors and switches are in
+[`rover_localization_base`](../rover_localization_base/README.md#settings). Launch arguments are those of the other
 filters.
 
 ## How it works

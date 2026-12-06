@@ -1,26 +1,18 @@
-"""Read config/wheel_odometry.yaml into the parameters of the wheel chain nodes.
+"""The parameters of the wheel chain and of the GPS relay, from config/localization_base.yaml.
 
-Every localization filter runs the same chain, so its settings are in one file. It imports no ROS.
+Every localization filter runs the same chain. It imports no ROS.
 """
 
 import copy
 
-from rover_localization_base.rl_settings import WHEELS, load_settings, switches
+from rover_localization_base.base_settings import gps_variances, imu_variances, load_base
+from rover_localization_base.rl_settings import WHEELS, switches
 
-SECTIONS = (
-    "switches",
-    "high_rate",
-    "covariance_relay",
-    "gps_relay",
-    "steer_wheel_splitter",
-    "wheel_body_velocity",
-    "wheels",
-)
 SWITCHES = ("noisy_wheels", "high_rate", "use_sim_time")
 
 
-def load_wheel_settings(path):
-    return load_settings(path, SECTIONS, SWITCHES)
+def load_wheel_settings(path=""):
+    return load_base(path)
 
 
 def wheel_switches(settings, given=None):
@@ -29,14 +21,23 @@ def wheel_switches(settings, given=None):
 
 def gps_relay_parameters(settings):
     """The parameters of the GPS relay, which gps_fusion.launch.py starts."""
-    return copy.deepcopy(settings["gps_relay"])
+    horizontal, vertical = gps_variances(settings)
+    return {
+        "horizontal_variance": horizontal,
+        "vertical_variance": vertical,
+        "origin_fixes": int(settings["gps"]["origin_fixes"]),
+    }
 
 
 def node_parameters(settings, on):
     """{node name: parameters} of the wheel chain nodes. on is the result of wheel_switches()."""
+    odom, base = settings["frames"]["odom"], settings["frames"]["base"]
     out = {
-        name: copy.deepcopy(settings[name])
-        for name in ("covariance_relay", "steer_wheel_splitter", "wheel_body_velocity")
+        "covariance_relay": {"imu_topic": settings["imu"]["topic"], **imu_variances(settings)},
+        "steer_wheel_splitter": copy.deepcopy(settings["steer_wheel_splitter"])
+        | {"frame_id": base},
+        "wheel_body_velocity": copy.deepcopy(settings["wheel_body_velocity"])
+        | {"child_frame_id": base, "odom_frame": odom},
     }
     if on["high_rate"]:
         out["steer_wheel_splitter"]["min_dt"] = settings["high_rate"]["min_dt"]
@@ -48,6 +49,7 @@ def node_parameters(settings, on):
     if unknown:
         raise ValueError(f"wheels.per_wheel: unknown wheels {unknown}, use {list(WHEELS)}")
     common = {k: copy.deepcopy(v) for k, v in wheels.items() if k not in ("noise", "per_wheel")}
+    common |= {"odom_frame": odom, "child_frame_id": base}
     if on["noisy_wheels"]:
         common |= copy.deepcopy(wheels["noise"])
     for wheel in WHEELS:

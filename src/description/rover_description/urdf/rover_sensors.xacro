@@ -25,9 +25,21 @@
   <xacro:property name="ros_frame" value="1.5708 0 3.14159"/>
 
   <!-- GPS position noise, one standard deviation. Gazebo adds the horizontal noise to latitude and
-       longitude in degrees, so it is given in metres here and converted (111320 m per degree). -->
-  <xacro:property name="gps_horizontal_stddev" value="0.5"/>  <!-- m -->
-  <xacro:property name="gps_vertical_stddev" value="1.0"/>    <!-- m -->
+       longitude in degrees, so it is given in metres and converted (111320 m per degree). -->
+  <xacro:property name="gps_horizontal_stddev" value="$(arg gps_horizontal_stddev)"/>  <!-- m -->
+  <xacro:property name="gps_vertical_stddev" value="$(arg gps_vertical_stddev)"/>      <!-- m -->
+
+  <!-- the three axes of the gyro or of the accelerometer, all with the same noise -->
+  <xacro:macro name="imu_axes" params="stddev bias_mean bias_stddev">
+    <xacro:macro name="imu_axis" params="axis">
+      <xacro:element xacro:name="${axis}">
+        <noise type="gaussian"><mean>0.0</mean><stddev>${stddev}</stddev><bias_mean>${bias_mean}</bias_mean><bias_stddev>${bias_stddev}</bias_stddev></noise>
+      </xacro:element>
+    </xacro:macro>
+    <xacro:imu_axis axis="x"/>
+    <xacro:imu_axis axis="y"/>
+    <xacro:imu_axis axis="z"/>
+  </xacro:macro>
 
   <link name="imu_link">
     <inertial>
@@ -59,14 +71,12 @@
           <localization>ENU</localization>
         </orientation_reference_frame>
         <angular_velocity>
-          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></x>
-          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></y>
-          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></z>
+          <xacro:imu_axes stddev="$(arg imu_gyro_noise_stddev)" bias_mean="$(arg imu_gyro_bias_mean)"
+                          bias_stddev="$(arg imu_gyro_bias_stddev)"/>
         </angular_velocity>
         <linear_acceleration>
-          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></x>
-          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></y>
-          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></z>
+          <xacro:imu_axes stddev="$(arg imu_accel_noise_stddev)" bias_mean="$(arg imu_accel_bias_mean)"
+                          bias_stddev="$(arg imu_accel_bias_stddev)"/>
         </linear_acceleration>
       </imu>
     </sensor>

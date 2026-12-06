@@ -21,20 +21,18 @@ ros2 launch rover_ekf ekf.launch.py use_sim_time:=true   # in another
 ros2 launch rover_ekf gps_fusion.launch.py                # GPS conversion alone, started by use_gps:=true
 ```
 
-Every setting of the filter is in [`config/localization.yaml`](config/localization.yaml): the switches, the filter
-(rate, frames, Q and P0), what each source fuses and the GPS conversion. The wheel chain, the IMU covariances and
-the wheel noise are shared by all localization filters and are in
-`rover_localization_base/config/wheel_odometry.yaml`. Each section has its comments in the file.
+How the filter works is in [`config/localization.yaml`](config/localization.yaml). The switches, the frames, what
+each source measures and the GPS conversion are in
+[`rover_localization_base`](../rover_localization_base/README.md#settings), as for every filter.
 
 | Section | Sets |
 |---|---|
-| `switches` | `use_imu`, `use_gps`, `publish_tf`, `wheel_chain`, `high_rate`, `use_sim_time`, `gps_topic` |
-| `ekf` | filter rate, timeout, frames, `process_noise_diagonal` (Q), `initial_estimate_diagonal` (P0), and any other `robot_localization` parameter |
-| `sources` | the states each source fuses, its queue and `differential`, and `two_d_mode` with the IMU |
+| `ekf` | filter rate, timeout, `process_noise_diagonal` (Q), `initial_estimate_diagonal` (P0), and any other `robot_localization` parameter |
+| `source_options` | per source its queue, `differential` and any other `robot_localization` key |
 | `high_rate` | filter rate and queue size of `high_rate` |
-| `navsat` | `navsat_transform_node`, with the IMU topic for the heading |
 
-A launch argument wins over the file, an empty one does not. `config_file:=<path>` uses another copy of the file.
+A launch argument wins over the files, an empty one does not. `config_file:=<path>` uses another copy of this
+package's file, `base_config_file:=<path>` of the base file.
 
 | Argument | Does |
 |---|---|
@@ -44,10 +42,11 @@ A launch argument wins over the file, an empty one does not. `config_file:=<path
 | `publish_tf` | filter publishes `odom` to `base_footprint` |
 | `wheel_chain` | start the wheel chain, false when another filter already runs it |
 | `odom_topic` | topic of the estimate, `odometry/filtered` when empty |
-| `noisy_wheels` | passed to the wheel chain, the noise of its `wheels.noise`, 0.5 m/s |
+| `noisy_wheels` | passed to the wheel chain, the noise of `wheels.noise` of the base file |
 | `high_rate` | use every wheel sample, for feedback faster than 100 Hz |
 | `use_sim_time` | take time from `/clock`, pass `true` in a simulator |
-| `config_file` | settings file, `config/localization.yaml` of the package when empty |
+| `config_file` | this package's `config/localization.yaml` when empty |
+| `base_config_file` | `localization_base.yaml` of `rover_localization_base` when empty |
 
 ## Interfaces
 

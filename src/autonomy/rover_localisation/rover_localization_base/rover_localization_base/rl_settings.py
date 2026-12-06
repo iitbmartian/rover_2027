@@ -1,14 +1,12 @@
 """Turn a settings file into the parameters of a robot_localization filter (ekf_node or ukf_node).
 
 The same builder serves every package that runs one of them, so what a source fuses, how Q and P0
-are written and what the switches mean is defined once. It imports no ROS, so a settings file can be
-checked without a running system.
+are written and what the switches mean is defined once. The settings it works on are those of
+base_settings.load_library_filter. It imports no ROS, so they can be checked without a system.
 """
 
 import copy
 import math
-
-import yaml
 
 # the order of the 15 states of robot_localization, which every *_config list follows
 STATE = (
@@ -17,29 +15,10 @@ STATE = (
     + ["ax", "ay", "az"]
 )
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
-# the sections every file for a filter has, and the switches of its `switches` section
-FILTER_SECTIONS = ("switches", "sources", "high_rate", "navsat")
+# the switches of base_settings a filter reads
 FILTER_SWITCHES = ("use_imu", "use_gps", "publish_tf", "wheel_chain", "high_rate", "use_sim_time")
 # keys of a source that are not passed on to robot_localization as they are
 SOURCE_OWN = ("topic", "fuse", "two_d_mode")
-
-
-def load_settings(path, sections, switch_names):
-    """The file as a dict, checked for the sections and switches that are needed."""
-    try:
-        with open(path) as f:
-            settings = yaml.safe_load(f)
-    except (OSError, yaml.YAMLError) as why:
-        raise ValueError(f"cannot read the settings {path}: {why!r}") from why
-    if not isinstance(settings, dict):
-        raise ValueError(f"{path} must hold a mapping of sections")
-    missing = [s for s in sections if not isinstance(settings.get(s), dict)]
-    if missing:
-        raise ValueError(f"{path} lacks the sections {missing}")
-    absent = [s for s in switch_names if s not in settings["switches"]]
-    if absent:
-        raise ValueError(f"{path}: switches lacks {absent}")
-    return settings
 
 
 def flag(value):

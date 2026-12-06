@@ -1,7 +1,7 @@
 # rover_localization_base
 
-The part every localization filter of the rover shares: the wheel chain, and the builder of `robot_localization`
-parameters. A filter package (`rover_ekf`, `rover_ukf`, ...) depends on this and on no other filter.
+The part every localization filter of the rover shares: the settings of the sensors, the wheel chain, the GPS
+conversion and the builder of `robot_localization` parameters. A filter package (`rover_ekf`, `rover_ukf`, ...) depends on this and on no other filter.
 
 | Node | Does |
 |---|---|
@@ -12,7 +12,8 @@ parameters. A filter package (`rover_ekf`, `rover_ukf`, ...) depends on this and
 | `gps_relay` | only with `use_gps`: `gps/fix` to `gps_relay`, with a covariance when the source sends none |
 
 The maths is in `wheel_split.py`, `wheel_velocity.py`, `body_fit.py` and `imu_covariance.py`, none of which
-import ROS. `rl_settings.py` and `wheel_settings.py` read the settings files for the launch files, also without ROS.
+import ROS, nor does `gps_origin.py`. `base_settings.py`, `rl_settings.py` and `wheel_settings.py` read the settings
+files for the launch files, also without ROS.
 
 ## Run
 
@@ -21,15 +22,35 @@ import ROS. `rl_settings.py` and `wheel_settings.py` read the settings files for
 ros2 launch rover_localization_base wheel_odometry.launch.py use_sim_time:=true
 ```
 
-Every setting is in [`config/wheel_odometry.yaml`](config/wheel_odometry.yaml). A launch argument wins over the
-file, an empty one does not. `config_file:=<path>` uses another copy.
+## Settings
+
+[`config/localization_base.yaml`](config/localization_base.yaml) is the one place for everything about the sensors
+and everything the filters share. A filter's own `config/localization.yaml` holds only how that filter works, and a
+key of this file written there is refused by name.
+
+| Section | Sets |
+|---|---|
+| `switches` | `use_imu`, `use_gps`, `noisy_wheels`, `high_rate`, `use_sim_time`, `publish_tf`, `wheel_chain`, `gps_topic` |
+| `frames` | the odom and base frame |
+| `sensors` | per source its topic, the states it measures and its default variance, and flat mode with and without IMU |
+| `imu` | the noise of the IMU and the variances the filters are told (floor + noise squared) |
+| `gps` | the noise of the receiver, the variance floor, and the fixes averaged for the origin |
+| `wheels` | the wheel relays, and the test noise of `noisy_wheels` (`wheels.noise`, 0.5 m/s) |
+| `steer_wheel_splitter`, `wheel_body_velocity`, `high_rate` | the wheel chain |
+| `navsat` | `navsat_transform_node` |
+
+The noise under `imu` and `gps` is also that of the simulated sensors: `rover_bringup`'s `sim.launch.py` passes it
+to the robot description.
+
+A launch argument wins over the file, an empty one does not. Every launch file of the localisation packages, and
+the simulator, takes `base_config_file:=<path>` for another copy of this file.
 
 | Argument | Does |
 |---|---|
-| `noisy_wheels` | the `wheels.noise` on each wheel, 0.5 m/s |
+| `noisy_wheels` | the test noise on each wheel |
 | `high_rate` | use every wheel sample, for feedback faster than 100 Hz |
 | `use_sim_time` | take time from `/clock`, pass `true` in a simulator |
-| `config_file` | settings file, `config/wheel_odometry.yaml` of the package when empty |
+| `base_config_file` | `config/localization_base.yaml` of the package when empty |
 
 A wheel reading is reported with a covariance that includes the speed noise along the wheel and the steering
 noise across it, so `steer_noise_stddev` and `steer_variance_floor` change how much a filter trusts the wheels.
@@ -38,16 +59,26 @@ Wheel positions, radius and signs come from `rover_description`.
 ## GPS
 
 `gps_fusion.launch.py` starts `gps_relay` and `navsat_transform_node`, which gives `odometry/gps`. A filter's
-launch file includes it with `use_gps:=true`. The simulator publishes `/gps/fix` (about 0.5 m noise) without a
-covariance, so `gps_relay.horizontal_variance` and `vertical_variance` of `config/wheel_odometry.yaml` are used.
-When several filters run side by side, start the conversion once: give the others `gps_conversion:=false`.
-The heading comes from the IMU, so `navsat_transform_node` needs `imu_relay` even with `use_imu:=false`.
+launch file includes it with `use_gps:=true`. When several filters run side by side, start the conversion once:
+give the others `gps_conversion:=false`. The heading comes from the IMU, so `navsat_transform_node` needs
+`imu_relay` even with `use_imu:=false`.
+
+**The rover has to stand still until the origin is set**, 5 s at 5 Hz. `navsat_transform_node` takes the origin
+of `odometry/gps` from the first fix it gets, and the noise of that one fix would shift every position for the whole
+run. So `gps_relay` holds back the first `gps.origin_fixes` fixes, passes on their mean as the first one, and logs
+"origin set". Messages that say they have no fix do not count.
+
+The simulated receiver is an RTK one, 2 cm horizontally. It publishes no covariance, so `gps_relay` gives each fix
+`variance_floor + stddev^2`. A covariance sent by a real receiver is passed on unchanged. With a receiver of about
+0.5 m, set `gps.horizontal_stddev` to that: such GPS does not improve on wheels and IMU over a drive of some tens
+of metres, it only bounds the drift of long ones.
 
 ## For a filter package
 
-- `rl_settings.filter_parameters(settings, on, section)` builds the parameters of `ekf_node` or `ukf_node` from a
-  file with `switches`, `sources`, `high_rate`, `navsat` and the filter's own section. The 15 states are named
-  (`vx`, `vyaw`, ...) and Q and P0 are given as their 15 diagonal values.
+- `base_settings.load_library_filter` (for `ekf_node` and `ukf_node`) and `load_own_filter` merge the filter's file
+  with the base file. `rl_settings.filter_parameters(settings, on, section)` then builds the parameters of
+  `ekf_node` or `ukf_node`. The 15 states are named (`vx`, `vyaw`, ...) and Q and P0 are given as their 15
+  diagonal values. `source_options` in a filter's file adds what only that filter does with a source.
 - Include `wheel_odometry.launch.py` for the wheel chain.
 
 ## Limits

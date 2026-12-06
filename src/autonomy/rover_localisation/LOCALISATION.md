@@ -7,7 +7,7 @@ packages and the package that tests them.
 
 | Folder | Holds |
 |---|---|
-| [`rover_localization_base`](rover_localization_base/README.md) | the wheel chain every filter uses, the GPS conversion launch, and the reader of `robot_localization` settings |
+| [`rover_localization_base`](rover_localization_base/README.md) | the settings of the sensors, the wheel chain every filter uses, the GPS conversion and the readers of the settings |
 | [`rover_ekf`](rover_ekf/README.md) | extended Kalman filter of `robot_localization` |
 | [`rover_ukf`](rover_ukf/README.md) | unscented Kalman filter of `robot_localization` |
 | [`rover_ukf_custom`](rover_ukf_custom/README.md) | own unscented Kalman filter, with checks on its covariance |
@@ -57,8 +57,14 @@ gps/fix -> navsat_transform_node -> odometry/gps        (only with use_gps)
 | Histogram filter | `ros2 launch rover_histogram_filter histogram_filter.launch.py` |
 
 All take `use_imu`, `use_gps`, `gps_topic`, `publish_tf`, `wheel_chain`, `noisy_wheels`, `high_rate`,
-`use_sim_time`, `odom_topic` and `config_file`. Filter settings are in the package's `config/localization.yaml`,
-wheel and IMU settings in `rover_localization_base/config/wheel_odometry.yaml`. To run a second filter next to a
+`use_sim_time`, `odom_topic`, `config_file` and `base_config_file`. Each setting is written in one file:
+
+| File | Holds |
+|---|---|
+| [`localization_base.yaml`](rover_localization_base/config/localization_base.yaml) | switches, frames, what each sensor measures, all sensor noise, the wheel chain, the GPS conversion |
+| `<filter package>/config/localization.yaml` | how that filter works: rate, Q, P0 and its own methods |
+
+To run a second filter next to a
 first one: `wheel_chain:=false publish_tf:=false odom_topic:=<name>`. Only one may publish the transform.
 
 ## The methods

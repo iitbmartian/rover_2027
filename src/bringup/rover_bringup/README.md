@@ -26,7 +26,7 @@ rover sim                          # flat ground with the teleop window
 rover sim ledge --headless         # no windows
 ```
 
-`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui` (the window; `auto` is on unless `teleop:=true`, and both `true` is refused), `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
+`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui` (the window; `auto` is on unless `teleop:=true`, and both `true` is refused), `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`, `base_config_file` (the localisation settings that set the noise of the simulated IMU and GPS, [`localization_base.yaml`](../../autonomy/rover_localisation/rover_localization_base/config/localization_base.yaml) when empty).
 
 ## Drive stack
 

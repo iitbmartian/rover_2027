@@ -1,6 +1,5 @@
 """config/localization.yaml: what it gives the node, what the switches change, what is refused."""
 
-import copy
 from pathlib import Path
 
 import pytest
@@ -10,6 +9,9 @@ from rover_localization_base.rl_settings import FILTER_SWITCHES, switches
 from rover_ukf_custom.settings import DEFAULTS, estimator_from, load, node_parameters
 
 pytestmark = pytest.mark.unit
+
+# the variances the base file gives as noise, so no default of the node has to repeat them
+COMPUTED = ("sources.gps.default_variance", "sources.imu.default_variance")
 
 FILE = Path(get_package_share_directory("rover_ukf_custom")) / "config" / "localization.yaml"
 
@@ -44,8 +46,8 @@ def test_the_file_repeats_the_defaults_of_the_node(settings):
     different = {
         k: (v, DEFAULTS[k]) for k, v in params.items() if k in DEFAULTS and v != DEFAULTS[k]
     }
-    # only what a switch decides differs
-    assert set(different) <= {"use_imu", "use_gps", "filter.two_d_mode"}
+    # only what a switch decides, and what is computed from the noise of the base file, differs
+    assert set(different) <= {"use_imu", "use_gps", "filter.two_d_mode", *COMPUTED}
 
 
 def test_the_imu_turns_two_d_mode_off_and_high_rate_sets_the_rate(settings):
@@ -83,15 +85,10 @@ def test_a_wrong_parameter_is_refused_by_name(settings, edit, message):
         estimator_from(p)
 
 
-def test_a_file_without_a_section_or_a_switch_is_refused(tmp_path):
-    text = yaml.safe_load(FILE.read_text())
-    for name, change in (
-        ("no_filter", lambda d: d.pop("filter")),
-        ("no_switch", lambda d: d["switches"].pop("use_imu")),
-    ):
-        data = copy.deepcopy(text)
-        change(data)
-        path = tmp_path / f"{name}.yaml"
-        path.write_text(yaml.safe_dump(data))
-        with pytest.raises(ValueError, match="lacks"):
-            load(path)
+def test_a_file_without_a_section_is_refused(tmp_path):
+    data = yaml.safe_load(FILE.read_text())
+    data.pop("filter")
+    path = tmp_path / "no_filter.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="lacks"):
+        load(path)

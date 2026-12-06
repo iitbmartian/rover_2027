@@ -22,11 +22,11 @@ guards), `sage_husa.py` (the adaptation), `estimator.py` (sensors, time order, t
 ros2 launch rover_aekf aekf.launch.py use_sim_time:=true   # in another
 ```
 
-Every setting of the filter is in [`config/localization.yaml`](config/localization.yaml): the switches, the
-frames, Q and P0, what each sensor fuses, the adaptation and the GPS conversion. The wheel chain and the wheel
-noise are in `rover_localization_base/config/wheel_odometry.yaml`. A launch argument wins over the file, an
-empty one does not: `use_imu`, `use_gps`, `gps_topic`, `publish_tf`, `wheel_chain`, `noisy_wheels`, `high_rate`,
-`use_sim_time`, `odom_topic` and `config_file`.
+How the filter works is in [`config/localization.yaml`](config/localization.yaml): rate, Q, P0, the gate and the
+adaptation. The sensors, switches and frames are in
+[`rover_localization_base`](../rover_localization_base/README.md#settings). A launch argument wins over the files,
+an empty one does not: `use_imu`, `use_gps`, `gps_topic`, `publish_tf`, `wheel_chain`, `noisy_wheels`,
+`high_rate`, `use_sim_time`, `odom_topic`, `config_file` and `base_config_file`.
 
 ## The filter
 

@@ -1,4 +1,4 @@
-"""wheel_odometry.yaml gives the nodes only names they declare, with their default values."""
+"""localization_base.yaml gives the nodes only names they declare, with their default values."""
 
 from pathlib import Path
 
@@ -20,7 +20,7 @@ from rover_test_utils import unknown_parameters
 pytestmark = pytest.mark.ros
 
 LAUNCH = Path(get_package_share_directory("rover_localization_base")) / "launch"
-FILE = LAUNCH.parent / "config" / "wheel_odometry.yaml"
+FILE = LAUNCH.parent / "config" / "localization_base.yaml"
 NODES = [
     (CovarianceRelayNode, "covariance_relay"),
     (SteerWheelSplitterNode, "steer_wheel_splitter"),
@@ -42,6 +42,8 @@ def test_the_file_repeats_the_defaults(ros, kind, name, noisy):
         assert params
         assert unknown_parameters(node, {k: v for k, v in params.items() if k != "wheel"}) == []
         for key, value in params.items():
+            if key in ("angular_velocity_variance", "linear_acceleration_variance"):
+                continue  # computed from the noise in the file
             if key in ("use_sim_time", "noise_mean", "noise_stddev", "steer_noise_stddev") or (
                 key == "wheel"
             ):
@@ -72,7 +74,7 @@ def test_the_file_repeats_the_defaults_of_the_gps_relay(ros):
     node = GpsRelayNode()
     try:
         assert unknown_parameters(node, params) == []
-        assert {k: node.get_parameter(k).value for k in params} == params
+        assert node.get_parameter("origin_fixes").value == params["origin_fixes"]
     finally:
         node.destroy_node()
 

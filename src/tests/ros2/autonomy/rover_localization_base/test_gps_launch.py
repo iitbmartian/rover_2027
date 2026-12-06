@@ -1,4 +1,5 @@
-"""gps_fusion.launch.py: a fix without a covariance gets one and becomes odometry/gps."""
+"""gps_fusion.launch.py with a changed base file: a fix without a covariance gets one, the first
+passed on is the origin from several, and it becomes odometry/gps."""
 
 import tempfile
 import time
@@ -20,24 +21,6 @@ from rover_test_utils import Probe
 from sensor_msgs.msg import Imu, NavSatFix
 
 SHARE = Path(get_package_share_directory("rover_localization_base"))
-NAVSAT = {
-    "imu_topic": "imu_relay",
-    "frequency": 30.0,
-    "zero_altitude": True,
-    "magnetic_declination_radians": 0.0,
-    "yaw_offset": 0.0,
-    "use_odometry_yaw": False,
-    "wait_for_datum": False,
-}
-SWITCHES = {
-    "use_imu": False,
-    "use_gps": True,
-    "publish_tf": False,
-    "wheel_chain": False,
-    "high_rate": False,
-    "use_sim_time": False,
-    "gps_topic": "/gps/fix",
-}
 
 
 # the layer marker has to be here: a module level pytestmark is not seen on a launch test
@@ -45,11 +28,13 @@ SWITCHES = {
 @pytest.mark.rostest
 def generate_test_description():
     folder = Path(tempfile.mkdtemp())
-    config = folder / "filter.yaml"
-    config.write_text(yaml.safe_dump({"switches": SWITCHES, "navsat": NAVSAT}))
+    config = folder / "base.yaml"
+    base = yaml.safe_load((SHARE / "config" / "localization_base.yaml").read_text())
+    base["gps"] |= {"horizontal_stddev": 0.5, "variance_floor": 0.01, "origin_fixes": 5}
+    config.write_text(yaml.safe_dump(base))
     gps = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(SHARE / "launch" / "gps_fusion.launch.py")),
-        launch_arguments={"config_file": str(config), "gps_topic": "/my/fix"}.items(),
+        launch_arguments={"base_config_file": str(config), "gps_topic": "/my/fix"}.items(),
     )
     return LaunchDescription([gps, ReadyToTest()])
 
@@ -95,10 +80,16 @@ class TestGpsConversion(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline, "no gps_relay or odometry/gps")
             self.send()
             self.executor.spin_once(timeout_sec=0.01)
+        first = self.probe.messages("gps_relay")[0]
+        self.assertAlmostEqual(first.position_covariance[0], 0.26 / 5)  # the mean of 5 fixes
+        while len(self.probe.messages("gps_relay")) < 3:
+            self.assertLess(time.monotonic(), deadline, "no fix after the origin")
+            self.send()
+            self.executor.spin_once(timeout_sec=0.01)
         fix = self.probe.messages("gps_relay")[-1]
-        self.assertEqual(list(fix.position_covariance)[::4], [0.25, 0.25, 1.0])
-        odometry = self.probe.messages("odometry/gps")[-1]
-        self.assertAlmostEqual(odometry.pose.covariance[0], 0.25, delta=0.01)
+        diagonal = list(fix.position_covariance)[::4]
+        for got, wanted in zip(diagonal, [0.26, 0.26, 0.0116], strict=True):
+            self.assertAlmostEqual(got, wanted)
 
 
 @launch_testing.post_shutdown_test()

@@ -13,18 +13,18 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
+from rover_localization_base.base_settings import load_library_filter
 from rover_localization_base.rl_settings import (
-    FILTER_SECTIONS,
     FILTER_SWITCHES,
     filter_parameters,
     gps_topic,
-    load_settings,
     switches,
 )
 
 BASE = "rover_localization_base"
 ARGUMENTS = (
-    ("config_file", "settings file, the package's config/localization.yaml when empty"),
+    ("config_file", "the filter's own settings, its config/localization.yaml when empty"),
+    ("base_config_file", "sensor and shared settings, localization_base.yaml when empty"),
     ("use_imu", "also fuse the IMU (roll, pitch, rates), which runs the filter in 3D"),
     ("use_gps", "also fuse GPS position through navsat_transform_node"),
     ("gps_topic", "sensor_msgs/NavSatFix topic, used with use_gps"),
@@ -75,15 +75,16 @@ def robot_localization_launch(package, executable, name, section):
     return filter_launch_description(
         package,
         robot_localization_node(executable, name, section),
-        (*FILTER_SECTIONS, section),
+        lambda path, base: load_library_filter(path, section, base),
     )
 
 
-def filter_launch_description(package, make_node, sections):
+def filter_launch_description(package, make_node, load):
     """A filter, the wheel chain and, with use_gps, the GPS conversion.
 
-    make_node(settings, on, odom_topic) returns the launch action of the filter. The package's
-    config/localization.yaml has to hold `sections`, and the switches of FILTER_SWITCHES.
+    make_node(settings, on, odom_topic) returns the launch action of the filter. load(path,
+    base_path) returns the settings: the package's config/localization.yaml merged with
+    config/localization_base.yaml.
     """
 
     def nodes(context):
@@ -93,7 +94,8 @@ def filter_launch_description(package, make_node, sections):
         path = argument("config_file") or os.path.join(
             get_package_share_directory(package), "config", "localization.yaml"
         )
-        settings = load_settings(path, sections, FILTER_SWITCHES)
+        base = argument("base_config_file")
+        settings = load(path, base)
         on = switches(settings, FILTER_SWITCHES, {k: argument(k) for k in FILTER_SWITCHES})
         text = {key: str(value).lower() for key, value in on.items()}
         odom_topic = argument("odom_topic")
@@ -107,6 +109,7 @@ def filter_launch_description(package, make_node, sections):
                     high_rate=text["high_rate"],
                     use_sim_time=text["use_sim_time"],
                     noisy_wheels=argument("noisy_wheels"),
+                    base_config_file=base,
                 )
             )
         if on["use_gps"] and flag("gps_conversion", argument("gps_conversion"), True):
@@ -114,7 +117,7 @@ def filter_launch_description(package, make_node, sections):
                 include(
                     BASE,
                     "gps_fusion.launch.py",
-                    config_file=path,
+                    base_config_file=base,
                     gps_topic=gps_topic(settings, argument("gps_topic")),
                     odom_topic=odom_topic,
                     use_sim_time=text["use_sim_time"],

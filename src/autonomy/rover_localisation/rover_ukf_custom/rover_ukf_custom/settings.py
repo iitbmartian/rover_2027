@@ -4,11 +4,12 @@ No ROS here. The launch file builds the node's parameters with node_parameters()
 DEFAULTS and builds its Estimator with estimator_from().
 """
 
-from rover_localization_base.rl_settings import FILTER_SWITCHES, flag, load_settings
+from rover_localization_base.base_settings import load_own_filter
+from rover_localization_base.rl_settings import flag
 
 from rover_ukf_custom.estimator import Estimator, build_sources
 
-SECTIONS = ("switches", "filter", "sources", "high_rate", "navsat")
+SECTIONS = ("filter",)  # of this package's own file
 STATE_Q = [0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.1, 0.1, 0.05, 0.05, 0.05, 0.05]
 DEFAULTS = {
     "use_imu": False,
@@ -50,8 +51,9 @@ def flatten(section, prefix):
     return out
 
 
-def load(path):
-    return load_settings(path, SECTIONS, FILTER_SWITCHES)
+def load(path, base_path=""):
+    """This package's file merged with the base file."""
+    return load_own_filter(path, SECTIONS, base_path)
 
 
 def node_parameters(settings, on):

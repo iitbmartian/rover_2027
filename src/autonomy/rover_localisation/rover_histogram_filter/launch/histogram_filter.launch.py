@@ -7,7 +7,7 @@ ros2 launch rover_histogram_filter histogram_filter.launch.py use_imu:=true use_
 """
 
 from launch_ros.actions import Node
-from rover_histogram_filter.settings import SECTIONS, node_parameters
+from rover_histogram_filter.settings import load, node_parameters
 from rover_localization_base.rl_launch import filter_launch_description
 
 
@@ -23,4 +23,4 @@ def make_node(settings, on, odom_topic):
 
 
 def generate_launch_description():
-    return filter_launch_description("rover_histogram_filter", make_node, SECTIONS)
+    return filter_launch_description("rover_histogram_filter", make_node, load)

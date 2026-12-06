@@ -1,4 +1,4 @@
-"""config/wheel_odometry.yaml: what each switch changes, and that a wrong entry is refused."""
+"""config/localization_base.yaml: what each switch changes, and that a wrong entry is refused."""
 
 import copy
 from pathlib import Path
@@ -8,6 +8,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_localization_base.rl_launch import flag
 from rover_localization_base.wheel_settings import (
+    gps_relay_parameters,
     load_wheel_settings,
     node_parameters,
     wheel_switches,
@@ -15,9 +16,8 @@ from rover_localization_base.wheel_settings import (
 
 pytestmark = pytest.mark.unit
 
-FILE = (
-    Path(get_package_share_directory("rover_localization_base")) / "config" / "wheel_odometry.yaml"
-)
+SHARE = Path(get_package_share_directory("rover_localization_base"))
+FILE = SHARE / "config" / "localization_base.yaml"
 
 
 @pytest.mark.parametrize(
@@ -64,7 +64,7 @@ def test_a_launch_argument_wins_over_the_file_and_an_empty_one_does_not(settings
     with pytest.raises(ValueError, match="true or false"):
         wheel_switches(settings, given(noisy_wheels="maybe"))
     with pytest.raises(ValueError, match="unknown switch"):
-        wheel_switches(settings, given(use_imu="true"))
+        wheel_switches(settings, given(use_radar="true"))
 
 
 def test_high_rate_passes_every_wheel_sample(settings):
@@ -106,3 +106,20 @@ def test_a_file_without_a_section_or_a_switch_is_refused(tmp_path):
             load_wheel_settings(path)
     with pytest.raises(ValueError, match="cannot read"):
         load_wheel_settings(tmp_path / "missing.yaml")
+
+
+def test_the_frames_and_the_imu_variances_reach_the_chain_from_one_place(settings):
+    settings["frames"] = {"odom": "map", "base": "rover"}
+    settings["imu"]["gyro_noise_stddev"] = 0.3
+    nodes = node_parameters(settings, wheel_switches(settings))
+    assert nodes["wheel_fl"]["odom_frame"] == "map"
+    assert nodes["wheel_body_velocity"]["child_frame_id"] == "rover"
+    assert nodes["steer_wheel_splitter"]["frame_id"] == "rover"
+    assert nodes["covariance_relay"]["angular_velocity_variance"] == pytest.approx([0.1] * 3)
+
+
+def test_the_gps_relay_gets_floor_plus_noise_squared(settings):
+    settings["gps"] |= {"horizontal_stddev": 0.5, "vertical_stddev": 1.0, "variance_floor": 0.01}
+    params = gps_relay_parameters(settings)
+    assert (params["horizontal_variance"], params["vertical_variance"]) == (0.26, 1.01)
+    assert params["origin_fixes"] == 25

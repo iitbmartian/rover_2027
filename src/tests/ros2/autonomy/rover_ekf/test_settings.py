@@ -1,16 +1,14 @@
 """config/localization.yaml: what each switch changes, and that a wrong entry is refused."""
 
-import copy
 from pathlib import Path
 
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
+from rover_localization_base.base_settings import load_library_filter
 from rover_localization_base.rl_settings import (
-    FILTER_SECTIONS,
     FILTER_SWITCHES,
     filter_parameters,
-    load_settings,
     navsat_parameters,
     switches,
 )
@@ -20,12 +18,11 @@ pytestmark = pytest.mark.unit
 FILE = Path(get_package_share_directory("rover_ekf")) / "config" / "localization.yaml"
 IMU_FLAGS = [False] * 3 + [True, True, False] + [False] * 3 + [True] * 3 + [False] * 3
 WHEEL_FLAGS = [False] * 6 + [True] * 3 + [False] * 6
-SECTIONS = (*FILTER_SECTIONS, "ekf")
 
 
 @pytest.fixture
 def settings():
-    return load_settings(FILE, SECTIONS, FILTER_SWITCHES)
+    return load_library_filter(FILE, "ekf")
 
 
 def given(**kwargs):
@@ -138,20 +135,15 @@ def test_a_wrong_entry_is_refused_by_name(settings, edit, message):
         filter_parameters(settings, on, "ekf")
 
 
-def test_a_file_without_a_section_or_a_switch_is_refused(tmp_path):
-    text = yaml.safe_load(FILE.read_text())
-    for name, change in (
-        ("no_sources", lambda d: d.pop("sources")),
-        ("no_switch", lambda d: d["switches"].pop("use_imu")),
-    ):
-        data = copy.deepcopy(text)
-        change(data)
-        path = tmp_path / f"{name}.yaml"
-        path.write_text(yaml.safe_dump(data))
-        with pytest.raises(ValueError, match="lacks"):
-            load_settings(path, SECTIONS, FILTER_SWITCHES)
+def test_a_file_without_its_section_is_refused(tmp_path):
+    data = yaml.safe_load(FILE.read_text())
+    data.pop("ekf")
+    path = tmp_path / "no_ekf.yaml"
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(ValueError, match="lacks"):
+        load_library_filter(path, "ekf")
     with pytest.raises(ValueError, match="cannot read"):
-        load_settings(tmp_path / "missing.yaml", SECTIONS, FILTER_SWITCHES)
+        load_library_filter(tmp_path / "missing.yaml", "ekf")
 
 
 def test_the_launch_file_takes_every_value_from_the_file_unless_told_otherwise():
@@ -175,4 +167,4 @@ def test_the_launch_file_takes_every_value_from_the_file_unless_told_otherwise()
         "".join(getattr(part, "text", "") for part in value) == "" for value in defaults.values()
     )
     # and the real clock is what the file says, the real rover has no /clock
-    assert load_settings(FILE, SECTIONS, FILTER_SWITCHES)["switches"]["use_sim_time"] is False
+    assert load_library_filter(FILE, "ekf")["switches"]["use_sim_time"] is False

@@ -37,7 +37,7 @@ section:
 | `beta` | prior of the distribution, 2 is exact for a Gaussian | 2.0 |
 
 A launch argument wins over the file, an empty one does not: `use_imu`, `use_gps`, `gps_topic`, `publish_tf`,
-`wheel_chain`, `noisy_wheels`, `high_rate`, `use_sim_time`, `odom_topic` and `config_file`.
+`wheel_chain`, `noisy_wheels`, `high_rate`, `use_sim_time`, `odom_topic`, `config_file` and `base_config_file`.
 
 ## Tuning
 

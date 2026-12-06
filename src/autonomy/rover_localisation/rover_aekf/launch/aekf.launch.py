@@ -7,7 +7,7 @@ ros2 launch rover_aekf aekf.launch.py use_imu:=true use_sim_time:=true    # agai
 """
 
 from launch_ros.actions import Node
-from rover_aekf.settings import SECTIONS, node_parameters
+from rover_aekf.settings import load, node_parameters
 from rover_localization_base.rl_launch import filter_launch_description
 
 
@@ -23,4 +23,4 @@ def make_node(settings, on, odom_topic):
 
 
 def generate_launch_description():
-    return filter_launch_description("rover_aekf", make_node, SECTIONS)
+    return filter_launch_description("rover_aekf", make_node, load)

@@ -11,14 +11,15 @@ numpy and scipy. It depends on no other filter.
 | `navsat_transform_node` | GPS conversion of `robot_localization`, with `use_gps` |
 
 Plain modules, no ROS: `grid.py` (the filter), `velocity.py` (the input), `estimator.py` (time, counters),
-`measurements.py`, `settings.py`. All settings are in [`config/localization.yaml`](config/localization.yaml).
+`measurements.py`, `settings.py`. How the filter works is in [`config/localization.yaml`](config/localization.yaml),
+the sensors and switches are in [`rover_localization_base`](../rover_localization_base/README.md#settings).
 
 ```bash
 ros2 launch rover_histogram_filter histogram_filter.launch.py use_sim_time:=true
 ```
 
 Launch arguments are the ones of the other filters: `use_imu`, `use_gps`, `gps_topic`, `publish_tf`,
-`wheel_chain`, `noisy_wheels`, `high_rate`, `use_sim_time`, `odom_topic`, `config_file`.
+`wheel_chain`, `noisy_wheels`, `high_rate`, `use_sim_time`, `odom_topic`, `config_file`, `base_config_file`.
 
 ## How it works
 
@@ -29,8 +30,8 @@ The belief `p(x, y, yaw)` is an array that sums to 1, over a window of the world
   moved by the rotated velocity times `dt`, the yaw axis by the yaw rate times `dt`, and the belief is blurred
   by the model noise plus the variance of the velocity measurement.
 - **correct**. The belief is multiplied by the likelihood of the measurement and normalized (Bayes). Two exist:
-  a GPS position (`use_gps`) and an absolute yaw (`sources.imu.yaw_absolute`, off, the IMU has no
-  magnetometer). A velocity has no likelihood over `x`, `y` or `yaw`, so it cannot correct anything.
+  a GPS position (`use_gps`) and an absolute yaw (`source_options.imu.yaw_absolute`, off, the IMU has
+  no magnetometer). A velocity has no likelihood over `x`, `y` or `yaw`, so it cannot correct anything.
 - **output**: the mean position, the circular mean of the yaw, the covariance from the second moments of the
   grid. Roll and pitch come straight from the IMU, `z` is not estimated.
 
