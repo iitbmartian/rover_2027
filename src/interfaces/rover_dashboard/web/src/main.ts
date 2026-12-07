@@ -314,6 +314,7 @@ function frame() {
   if (app.navigation.autonomous) release();
   mode.render();
   screens[current].view.render();
+  app.navigation.dropUnwanted();
   requestAnimationFrame(frame);
 }
 

@@ -10,7 +10,10 @@ function setup() {
   const sent: [string, any][] = [];
   const calls: [string, any][] = [];
   const source: DataSource = {
-    subscribe: (topic, f) => void listeners.set(topic, [...(listeners.get(topic) ?? []), f]),
+    subscribe: (topic, f) => {
+      listeners.set(topic, [...(listeners.get(topic) ?? []), f]);
+      return () => void listeners.set(topic, (listeners.get(topic) ?? []).filter((l) => l !== f));
+    },
     publish: (topic, msg) => void sent.push([topic, msg]),
     call: async (service, request) => {
       calls.push([service, request]);
@@ -24,7 +27,8 @@ function setup() {
     transforms: [{ header: { frame_id: parent }, child_frame_id: child,
       transform: { translation: { x, y }, rotation: { x: 0, y: 0, z: 0, w: 1 } } }],
   });
-  return { navigation, emit, tf, sent, calls, wait: (s: number) => (time += s * 1000) };
+  const listening = (topic: string) => !!listeners.get(topic)?.length;
+  return { navigation, emit, tf, sent, calls, listening, wait: (s: number) => (time += s * 1000) };
 }
 
 describe("navigation", () => {
@@ -85,5 +89,17 @@ describe("navigation", () => {
     expect(calls.map((c) => c[0])).toEqual([config.services.route_cancel, config.services.nav_cancel]);
     status(config.topics.route_status, 5);
     expect([navigation.active, navigation.state]).toEqual([false, "Route cancelled"]);
+  });
+
+  it("asks for a costmap only while it is shown, and places the local one on the map", () => {
+    const { navigation, emit, tf, listening, wait } = setup();
+    tf("map", "odom", 10, 0);
+    expect(navigation.costmap("local")).toBeUndefined();
+    expect(listening(config.topics.local_costmap)).toBe(true);
+    emit(config.topics.local_costmap, { header: { frame_id: "odom" }, info: { origin: { position: { x: 1, y: 2 } } } });
+    expect(navigation.costmap("local")?.origin).toEqual({ x: 11, y: 2, yaw: 0 });
+    wait(3);
+    navigation.dropUnwanted();
+    expect(listening(config.topics.local_costmap)).toBe(false);
   });
 });

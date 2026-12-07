@@ -1,5 +1,6 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
+import type { Costmap } from "../data/navigation";
 import type { Odometry } from "../data/types";
 import { button, el, panel, readout, text } from "../ui/dom";
 import { compass } from "../ui/format";
@@ -44,6 +45,17 @@ export function waypointMapPanel(app: App): Panel {
   choose(click);
   const undo = button("Undo last", () => edit(() => waypoints.pop()));
   const clear = button("Clear all", () => edit(() => (waypoints.length = 0)));
+  // off unless asked for: they are large for a radio link
+  const shown = new Set((localStorage.getItem("costmaps") ?? "").split(",").filter(Boolean) as Costmap[]);
+  const layers = (["global", "local"] as const).map((which) => {
+    const toggle = button(`${which === "global" ? "Global" : "Local"} costmap`, () => {
+      if (!shown.delete(which)) shown.add(which);
+      localStorage.setItem("costmaps", [...shown].join());
+      toggle.setAttribute("aria-pressed", String(shown.has(which)));
+    }, `costmap ${which}`);
+    toggle.setAttribute("aria-pressed", String(shown.has(which)));
+    return toggle;
+  });
   map.root.addEventListener("click", (event) => {
     if (click === "waypoint") edit(() => waypoints.push(map.toWorld(event)));
     else if (click === "goal") {
@@ -52,7 +64,7 @@ export function waypointMapPanel(app: App): Panel {
     }
   });
   return {
-    root: el("div", { class: "camera" }, map.root, el("div", { class: "chip top-left buttons" }, go, add, undo, clear)),
+    root: el("div", { class: "camera" }, map.root, el("div", { class: "chip top-left buttons map-tools" }, go, add, undo, clear, ...layers)),
     render() {
       undo.disabled = clear.disabled = !waypoints.length;
       const nav = app.navigation, onMap = nav.pose();
@@ -60,7 +72,9 @@ export function waypointMapPanel(app: App): Panel {
       go.title = !onMap ? "Navigation is not running" : !nav.autonomous ? "Switch to Autonomous first" : "";
       if (go.disabled && click === "goal") choose("waypoint");
       map.draw(onMap ?? app.store.get<Odometry>(config.topics.wheel_odom)?.pose,
-        { mapped: !!onMap, grid: nav.grid, path: nav.path, goal: nav.active ? nav.goal : undefined, waypoints });
+        { mapped: !!onMap, grid: nav.grid, path: nav.path,
+          globalCost: shown.has("global") ? nav.costmap("global") : undefined,
+          localCost: shown.has("local") ? nav.costmap("local") : undefined, goal: nav.active ? nav.goal : undefined, waypoints });
     },
   };
 }

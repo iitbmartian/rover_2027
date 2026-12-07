@@ -29,8 +29,9 @@ export class MockSource implements DataSource {
 
   constructor(public scenario: Scenario = "normal") {}
 
-  subscribe(topic: string, onMessage: (msg: unknown) => void): void {
+  subscribe(topic: string, onMessage: (msg: unknown) => void): () => void {
     this.subscribers.set(topic, [...(this.subscribers.get(topic) ?? []), onMessage]);
+    return () => this.subscribers.set(topic, (this.subscribers.get(topic) ?? []).filter((l) => l !== onMessage));
   }
 
   publish(topic: string, msg: unknown): void {

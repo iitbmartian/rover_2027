@@ -13,6 +13,11 @@ interface Transform {
   child_frame_id: string;
   transform: { translation: Point; rotation: { x: number; y: number; z: number; w: number } };
 }
+export type Costmap = "local" | "global";
+/** A grid with where its south west corner is on the map, and which way it is turned. */
+export interface Layer { grid: OccupancyGrid; origin: Pose }
+const UNWANTED_MS = 2000;
+
 interface GoalStatus { goal_info: { stamp: { sec: number; nanosec: number } }; status: number }
 interface Feedback { distance_remaining: number; estimated_time_remaining: { sec: number } }
 
@@ -35,6 +40,7 @@ export class Navigation {
   private next = 0; // index of the waypoint the follower is heading to
   private feedback?: Feedback;
   goal?: Point;
+  private costmaps = new Map<Costmap, { stop: () => void; wanted: number; grid?: OccupancyGrid }>();
   /** The Manual / Autonomous switch of the dashboard. In Autonomous the drive keys do nothing. */
   autonomous = false;
 
@@ -83,6 +89,34 @@ export class Navigation {
     const outer = this.transforms.get(`${map} ${odom}`), inner = this.transforms.get(`${odom} ${base}`);
     const fresh = (t?: { at: number }) => !!t && (this.now() - t.at) / 1000 <= config.stale_after;
     return fresh(outer) && fresh(inner) ? compose(outer!.pose, inner!.pose) : undefined;
+  }
+
+  /** A costmap placed on the map. Asking subscribes: they are large, so one nobody asks for is dropped again. */
+  costmap(which: Costmap): Layer | undefined {
+    let entry = this.costmaps.get(which);
+    if (!entry) {
+      const kept: { stop: () => void; wanted: number; grid?: OccupancyGrid } = { stop: () => {}, wanted: 0 };
+      this.costmaps.set(which, (entry = kept));
+      kept.stop = this.source.subscribe(config.topics[`${which}_costmap`], (msg) => (kept.grid = msg as OccupancyGrid));
+    }
+    entry.wanted = this.now();
+    const grid = entry.grid;
+    if (!grid) return;
+    const { map, odom } = config.frames;
+    const { x, y } = grid.info.origin.position;
+    const corner = { x, y, yaw: 0 };
+    if (grid.header?.frame_id === map) return { grid, origin: corner };
+    const outer = this.transforms.get(`${map} ${odom}`);
+    return grid.header?.frame_id === odom && outer ? { grid, origin: compose(outer.pose, corner) } : undefined;
+  }
+
+  /** Call regularly. */
+  dropUnwanted(): void {
+    for (const [which, entry] of this.costmaps) {
+      if (this.now() - entry.wanted <= UNWANTED_MS) continue;
+      entry.stop();
+      this.costmaps.delete(which);
+    }
   }
 
   get grid(): OccupancyGrid | undefined {

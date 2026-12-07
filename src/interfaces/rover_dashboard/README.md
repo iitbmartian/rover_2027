@@ -28,7 +28,8 @@ Give it about a minute, switch the top bar to **Autonomous**, then on the Autono
 click the map. For a route, add waypoints by clicking the map and press **Start route**; Nav2 drives them in order and
 skips one it cannot reach. **Cancel goal** stops either, so does **Manual**, and so does the E-stop (it does not resume on release).
 In Autonomous the dashboard's drive keys are off. The switch is the dashboard's own: a joystick or another teleop can
-still send `cmd_vel` alongside navigation. The mouse wheel zooms the map.
+still send `cmd_vel` alongside navigation. The mouse wheel zooms the map. **Global costmap** and **Local costmap** show what the planner and the controller avoid;
+they are large (a few Mbit/s), so they are sent only while shown.
 
 ## Without ROS
 

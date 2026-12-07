@@ -25,6 +25,8 @@ topics:                      # relative ROS names
   nav_feedback: navigate_to_pose/_action/feedback
   route_status: follow_waypoints/_action/status
   route_feedback: follow_waypoints/_action/feedback
+  local_costmap: local_costmap/costmap
+  global_costmap: global_costmap/costmap
   link: link/stats           # latency, loss, use: nothing on the rover publishes this yet
 services:
   can_control: can/control

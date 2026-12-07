@@ -149,9 +149,25 @@ export class FoxgloveSource implements DataSource {
     this.subscriptions.set(id, { topic, decode });
   }
 
-  subscribe(topic: string, onMessage: (msg: unknown) => void): void {
+  subscribe(topic: string, onMessage: (msg: unknown) => void): () => void {
     this.listeners.set(topic, [...(this.listeners.get(topic) ?? []), onMessage]);
     for (const channel of this.channels.values()) this.attach(channel);
+    return () => {
+      const left = (this.listeners.get(topic) ?? []).filter((l) => l !== onMessage);
+      if (left.length) this.listeners.set(topic, left);
+      else this.detach(topic);
+    };
+  }
+
+  /** Nobody listens any more: stop the bridge sending it over the link. */
+  private detach(topic: string): void {
+    this.listeners.delete(topic);
+    for (const [channelId, id] of this.subscribed) {
+      if (this.subscriptions.get(id)?.topic !== topic) continue;
+      this.client!.unsubscribe(id);
+      this.subscriptions.delete(id);
+      this.subscribed.delete(channelId);
+    }
   }
 
   /** Dropped while not connected: an old command must never be sent late. */

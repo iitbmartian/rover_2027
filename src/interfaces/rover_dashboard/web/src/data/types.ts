@@ -57,6 +57,7 @@ export type GripperReadings = WristReadings;
 export interface ServiceReply { success: boolean; message: string }
 export interface CompressedImage { format: string; data: Uint8Array }
 export interface OccupancyGrid {
+  header?: { frame_id: string };
   info: { resolution: number; width: number; height: number; origin: { position: { x: number; y: number } } };
   data: Int8Array; // -1 unknown, 0 free to 100 occupied, row 0 at the origin
 }

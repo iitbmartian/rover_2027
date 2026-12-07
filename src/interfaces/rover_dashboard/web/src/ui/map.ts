@@ -1,6 +1,6 @@
 // The map: what navigation has mapped, grid, driven trail, planned path, waypoints and the rover. Used small on
 // Drive, large on Autonomy. The mouse wheel zooms.
-import type { Point, Pose } from "../data/navigation";
+import type { Layer, Point, Pose } from "../data/navigation";
 import type { OccupancyGrid } from "../data/types";
 import { el } from "./dom";
 
@@ -10,13 +10,26 @@ export interface Overlay {
   /** The positions are on navigation's map, not wheel odometry: the two do not share an origin. */
   mapped: boolean;
   grid?: OccupancyGrid;
+  globalCost?: Layer;
+  localCost?: Layer;
   path?: Point[];
   goal?: Point;
   waypoints?: Point[];
 }
 
+type Colour = (value: number) => [number, number, number, number];
+const MAPPED: Colour = (value) => {
+  const shade = 46 + Math.round((value / 100) * 190); // free is dark, an obstacle nearly white
+  return [shade, shade + 4, shade + 10, 255];
+};
+// cost 0 is clear, higher is more solid; 99 and 100 are where the rover's centre must not go
+const cost = (r: number, g: number, b: number): Colour => (value) =>
+  [r, g, b, value === 0 ? 0 : value >= 99 ? 220 : 40 + Math.round(value * 1.2)];
+const GLOBAL = cost(80, 135, 255);
+const LOCAL = cost(255, 140, 40);
+
 /** One pixel per cell, north at the top. Unknown cells are left clear. */
-function picture({ info: { width, height }, data }: OccupancyGrid): HTMLCanvasElement {
+function picture({ info: { width, height }, data }: OccupancyGrid, colour: Colour): HTMLCanvasElement {
   const canvas = el("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -26,8 +39,7 @@ function picture({ info: { width, height }, data }: OccupancyGrid): HTMLCanvasEl
       const value = data[row * width + column];
       if (value < 0) continue;
       const at = ((height - 1 - row) * width + column) * 4;
-      const shade = 46 + Math.round((value / 100) * 190); // free is dark, an obstacle nearly white
-      image.data.set([shade, shade + 4, shade + 10, 255], at);
+      image.data.set(colour(value), at);
     }
   }
   canvas.getContext("2d")!.putImageData(image, 0, 0);
@@ -39,15 +51,14 @@ export function mapView() {
   const trail: Point[] = [];
   let scale = 20; // px per m
   let centre: Point = { x: 0, y: 0 };
-  let drawn: OccupancyGrid | undefined;
-  let cells: HTMLCanvasElement | undefined;
+  const pictures = new WeakMap<OccupancyGrid, HTMLCanvasElement>();
   let wasMapped = false;
   canvas.addEventListener("wheel", (event) => {
     event.preventDefault();
     scale = Math.min(100, Math.max(4, scale * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
   }, { passive: false });
 
-  function draw(rover: Pose | undefined, { mapped, grid, path, goal, waypoints = [] }: Overlay) {
+  function draw(rover: Pose | undefined, { mapped, grid, globalCost, localCost, path, goal, waypoints = [] }: Overlay) {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
     const ratio = devicePixelRatio;
@@ -76,13 +87,23 @@ export function mapView() {
       g.stroke();
       g.setLineDash([]);
     };
-    if (grid && mapped) {
-      if (grid !== drawn) cells = picture((drawn = grid));
-      const { resolution, width, height, origin: { position } } = grid.info;
+    // `origin` is the grid's south west corner
+    const paint = (cells: OccupancyGrid, origin: Pose, colour: Colour) => {
+      if (!pictures.has(cells)) pictures.set(cells, picture(cells, colour));
+      const { resolution, width, height } = cells.info;
+      g.save();
       g.imageSmoothingEnabled = false;
-      // the map's origin is its south west corner; it is not turned (RTAB-Map's never is)
-      const [left, top] = px({ x: position.x, y: position.y + height * resolution });
-      g.drawImage(cells!, left, top, width * resolution * scale, height * resolution * scale);
+      g.translate(...px(origin));
+      g.rotate(-origin.yaw);
+      g.drawImage(pictures.get(cells)!, 0, -height * resolution * scale, width * resolution * scale,
+        height * resolution * scale);
+      g.restore();
+    };
+    if (mapped) {
+      // the map is not turned (RTAB-Map's never is)
+      if (grid) paint(grid, { ...grid.info.origin.position, yaw: 0 }, MAPPED);
+      if (globalCost) paint(globalCost.grid, globalCost.origin, GLOBAL);
+      if (localCost) paint(localCost.grid, localCost.origin, LOCAL);
     }
     const step = 5; // m between grid lines
     const half = { x: w / 2 / scale, y: h / 2 / scale };

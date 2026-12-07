@@ -146,3 +146,7 @@ button.tile-action:hover { color: var(--text); border-color: var(--sel); }
 .topbar { column-gap: 12px; }
 .topbar button { padding: 0 10px; }
 .topbar .stats { gap: 12px; }
+.map-tools { flex-wrap: wrap; max-width: calc(100% - 20px); }
+button.costmap::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
+button.costmap.global::before { background: rgb(80 135 255); }
+button.costmap.local::before { background: rgb(255 140 40); }
