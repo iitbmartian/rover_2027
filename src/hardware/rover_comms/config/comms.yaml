@@ -1,15 +1,29 @@
-link_heartbeat: # base station
+# Which node runs on which computer is in site.yaml.
+
+link_heartbeat: # the operator PC
   ros__parameters:
-    rate: 10.0 # Hz
+    rate: 20.0 # Hz
 
 link_watchdog: # rover
   ros__parameters:
     timeout: 0.5 # s without a heartbeat before an e-stop is requested; tune to the link and the stopping distance
     check_rate: 20.0 # Hz
 
-bridge_supervisor: # rover
+bridge_supervisor: # rover gateway. peer_address comes from site.yaml (the base router), set by the launch file
   ros__parameters:
-    peer_address: "192.168.1.20" # the base station on the radio network, pinged before a restart
     silent_after: 10.0 # s without a heartbeat while the base still answers
     cooldown: 60.0 # s between restarts
     restart_command: ["systemctl", "restart", "rover-bridge"]
+
+link_probe: # rover. Limits are first guesses, to be set from measured round trips (docs/TESTING.md)
+  ros__parameters:
+    rate: 5.0 # Hz, probes sent
+    rtt_degraded: 0.03 # s, 95th percentile round trip above which the link is DEGRADED
+    rtt_poor: 0.1 # s, and POOR
+    loss_degraded: 2.0 # %, probes of the window without a reply
+    loss_poor: 10.0 # %
+    reply_timeout: 1.0 # s, a probe without a reply by then is lost
+    lost_after: 2.0 # s without any reply: LOST
+    recover_after: 10.0 # s at a better level before stepping back up one level
+    window: 50 # probes, 10 s at 5 Hz
+    smoothing: 0.2 # weight of the newest round trip in rtt_ms

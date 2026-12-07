@@ -1,41 +1,56 @@
-"""The link nodes of one machine.
+"""The link nodes of one computer: those config/site.yaml lists for host:=.
 
-side:=base starts the heartbeat, side:=rover the watchdog and the bridge supervisor.
-
-The bridge itself runs as the rover-bridge service (scripts/install_comms.sh), not from here.
+host and site default to ROVER_HOST and ROVER_SITE, which install_comms.sh writes into
+/etc/rover/ros.env. The bridge runs as the rover-bridge service, not from here.
 """
 
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
+from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import Node
-
-NODES = {"base": ["link_heartbeat"], "rover": ["link_watchdog", "bridge_supervisor"]}
+from rover_comms import site_config
 
 
 def start(context, *_):
-    side = LaunchConfiguration("side").perform(context)
-    if side not in NODES:
-        raise RuntimeError("side must be rover or base")
-    params = LaunchConfiguration("params").perform(context)
-    params = params or str(
-        Path(get_package_share_directory("rover_comms")) / "config" / "comms.yaml"
+    share = Path(get_package_share_directory("rover_comms"))
+    host = LaunchConfiguration("host").perform(context)
+    if not host:
+        raise RuntimeError("give host:=<name in site.yaml>, or source /etc/rover/ros.env")
+    site = site_config.load(
+        LaunchConfiguration("site").perform(context) or share / "config" / "site.yaml"
     )
-    return [
+    params = LaunchConfiguration("params").perform(context) or str(share / "config" / "comms.yaml")
+    wanted = site_config.nodes(site, host)  # raises for a host that is not in the file
+    extra = {"bridge_supervisor": [{"peer_address": site_config.supervisor_peer(site)}]}
+    started = [
         Node(
-            package="rover_comms", executable=name, name=name, parameters=[params], output="screen"
+            package="rover_comms",
+            executable=name,
+            name=name,
+            parameters=[params, *extra.get(name, [])],
+            output="screen",
         )
-        for name in NODES[side]
+        for name in wanted
     ]
+    return [LogInfo(msg=f"rover_comms on {host}: {', '.join(wanted) or 'no link nodes'}"), *started]
 
 
 def generate_launch_description():
     return LaunchDescription(
         [
-            DeclareLaunchArgument("side", description="rover or base"),
+            DeclareLaunchArgument(
+                "host",
+                default_value=EnvironmentVariable("ROVER_HOST", default_value=""),
+                description="this computer's name in site.yaml",
+            ),
+            DeclareLaunchArgument(
+                "site",
+                default_value=EnvironmentVariable("ROVER_SITE", default_value=""),
+                description="the site file; empty: config/site.yaml of the package",
+            ),
             DeclareLaunchArgument(
                 "params",
                 default_value="",

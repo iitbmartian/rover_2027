@@ -14,7 +14,7 @@ BEST_EFFORT = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
 class LinkHeartbeatNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("link_heartbeat", **node_kwargs)
-        rate = float(self.declare_parameter("rate", 10.0).value)  # Hz
+        rate = float(self.declare_parameter("rate", 20.0).value)  # Hz
         guard_parameters(self, ["rate"], positive=("rate",), fixed=("rate",))
         self.pub = self.create_publisher(Empty, HEARTBEAT, BEST_EFFORT)
         self.create_timer(1.0 / rate, lambda: self.pub.publish(Empty()))

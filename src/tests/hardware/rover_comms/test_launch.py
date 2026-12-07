@@ -1,4 +1,5 @@
-# Starts each side from the launch file, then stops it and checks that it left cleanly.
+# Starts the rover and the base gateway of config/site.yaml from the launch file, then stops them
+# and checks that they left cleanly.
 import unittest
 
 import launch
@@ -20,16 +21,23 @@ def generate_test_description():
     path = get_package_share_directory("rover_comms") + "/launch/comms.launch.py"
     both = [
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(path), launch_arguments={"side": side}.items()
+            PythonLaunchDescriptionSource(path), launch_arguments={"host": host}.items()
         )
-        for side in ("base", "rover")
+        for host in ("base1", "rpi")
     ]
     return launch.LaunchDescription([*both, launch_testing.actions.ReadyToTest()])
 
 
 class TestStarts(unittest.TestCase):
-    def test_the_nodes_report_that_they_started(self, proc_output):
-        proc_output.assertWaitFor("started", timeout=20)
+    def test_each_listed_node_reports_that_it_started(self, proc_output):
+        for node in (
+            "link_echo",
+            "link_heartbeat",
+            "link_watchdog",
+            "bridge_supervisor",
+            "link_probe",
+        ):
+            proc_output.assertWaitFor(f"[{node}]: started", timeout=20)
 
 
 @launch_testing.post_shutdown_test()

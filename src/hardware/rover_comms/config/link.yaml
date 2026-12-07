@@ -1,13 +1,18 @@
 # The radio link, one list for both bridges (render_bridge.py makes rover_bridge and base_bridge from it).
+# Where the gateways are and the DDS domains come from site.yaml.
 # from: the machine that publishes the topic. priority 1 (highest) to 7, default 5. express skips batching.
 # max_hz keeps only the newest sample per period: never use it on commands or anything that must arrive.
 # Names are absolute. Only what is listed crosses the link, services included.
 link:
-  rover_ip: 192.168.1.10 # the rover on the radio network; the base connects to it
-  port: 7447
   tls: false # true: mutual TLS, keys from scripts/make_certs.sh in cert_dir. false only on an isolated radio network
   cert_dir: /etc/rover
   reliable_routes_blocking: false # true can stall a direction on congestion, see the plan
+  lease_ms: 3000 # a dead link is noticed in about this long (zenoh default 10000); watch for false drops in the field
+  # One TCP connection per lane, so a lost telemetry segment never holds back a command (TCP is in order).
+  # Every priority 1 to 7 on exactly one lane. dscp is the IP TOS byte the routers' shaper sorts on.
+  lanes:
+    - {name: control, port: 7447, prio: "1-3", dscp: 0xB8} # EF
+    - {name: telemetry, port: 7448, prio: "4-7", dscp: 0x48} # AF21
 
 topics:
   # base to rover
@@ -16,11 +21,14 @@ topics:
   - {name: /cmd_vel, from: base, priority: 2, express: true}
   - {name: /mobility/steer_mode, from: base, priority: 2}
   - {name: /mobility/steer_aim, from: base, priority: 2}
+  - {name: /comms/probe_echo, from: base, priority: 4}
   # rover to base
   - {name: /mobility/estop, from: rover, priority: 1}
   - {name: /mobility/diagnostics, from: rover, priority: 3, max_hz: 2}
   - {name: /mobility/wheel_odom, from: rover, priority: 4, max_hz: 10}
   - {name: /mobility/wheel_feedback, from: rover, priority: 4, max_hz: 10}
+  - {name: /comms/probe, from: rover, priority: 4} # on the telemetry lane: it times what video and telemetry see
+  - {name: /comms/link_stats, from: rover, priority: 4, max_hz: 2}
 
 services:
   - {name: /mobility/arm, server: rover}

@@ -1,4 +1,4 @@
-"""The heartbeat, the watchdog and the supervisor on real topics."""
+"""The heartbeat, the watchdog, the supervisor, the probe and the echo on real topics."""
 
 from pathlib import Path
 
@@ -6,10 +6,14 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_comms.bridge_supervisor_node import BridgeSupervisorNode
+from rover_comms.link_echo_node import LinkEchoNode
 from rover_comms.link_heartbeat_node import BEST_EFFORT, LinkHeartbeatNode
+from rover_comms.link_probe_node import PROBE_QOS, LinkProbeNode
 from rover_comms.link_watchdog_node import LinkWatchdogNode
+from rover_msgs.msg import LinkProbe, LinkStats
 from rover_test_utils import (
     Probe,
+    changed_defaults,
     contract_problems,
     load_contract,
     missing_parameters,
@@ -115,6 +119,39 @@ def test_the_supervisor_leaves_a_bridge_alone_when_the_radio_is_down(ros, monkey
     assert not marker.exists()
 
 
+def test_probes_returned_by_the_echo_give_a_round_trip_and_an_ok_link(ros):
+    probe = Probe("stats_probe")
+    probe.listen("comms/link_stats", LinkStats)
+    prober = LinkProbeNode(parameter_overrides=params(rate=20.0))
+    with ros.running(probe, prober, LinkEchoNode()):
+        wait_for(
+            lambda: any(m.level == LinkStats.OK for m in probe.messages("comms/link_stats")),
+            10,
+            "an OK link",
+        )
+        last = probe.messages("comms/link_stats")[-1]
+        assert 0 < last.rtt_ms < 500 and 0 < last.rtt_p95_ms < 500
+        assert last.phy_mbps == -1.0
+
+
+def test_probes_without_an_echo_keep_the_link_lost(ros):
+    probe = Probe("stats_probe")
+    probe.listen("comms/link_stats", LinkStats)
+    probe.listen("comms/probe", LinkProbe, PROBE_QOS)
+    prober = LinkProbeNode(parameter_overrides=params(rate=20.0, reply_timeout=0.2))
+    with ros.running(probe, prober):
+        wait_for(lambda: probe.count("comms/link_stats") >= 20, 10, "a second of link_stats")
+        assert all(m.level == LinkStats.LOST for m in probe.messages("comms/link_stats"))
+        assert all(m.rtt_ms == -1.0 for m in probe.messages("comms/link_stats"))
+        seqs = [m.seq for m in probe.messages("comms/probe")]
+        assert seqs == list(range(seqs[0], seqs[0] + len(seqs)))  # one more each time
+
+
+def test_a_smoothing_outside_zero_to_one_is_refused(ros):
+    with pytest.raises((ValueError, RuntimeError)):
+        LinkProbeNode(parameter_overrides=params(smoothing=1.5))
+
+
 @pytest.mark.parametrize(
     "group,make",
     [
@@ -124,6 +161,8 @@ def test_the_supervisor_leaves_a_bridge_alone_when_the_radio_is_down(ros, monkey
             "supervisor",
             lambda: BridgeSupervisorNode(parameter_overrides=params(peer_address="127.0.0.1")),
         ),
+        ("probe", lambda: LinkProbeNode()),
+        ("echo", lambda: LinkEchoNode()),
     ],
 )
 def test_each_node_matches_its_contract(ros, group, make):
@@ -146,6 +185,7 @@ def test_each_node_matches_its_contract(ros, group, make):
             "bridge_supervisor",
             lambda: BridgeSupervisorNode(parameter_overrides=params(peer_address="127.0.0.1")),
         ),
+        ("link_probe", lambda: LinkProbeNode()),
     ],
 )
 def test_the_parameter_file_has_no_misspelt_names_and_misses_none(ros, name, make):
@@ -155,6 +195,8 @@ def test_the_parameter_file_has_no_misspelt_names_and_misses_none(ros, name, mak
     node = make()
     try:
         assert unknown_parameters(node, given) == []
-        assert missing_parameters(node, given) == []
+        # the launch file sets the supervisor's peer_address from site.yaml (the base router)
+        assert missing_parameters(node, given, exempt=("peer_address",)) == []
+        assert changed_defaults(node, given) == {}  # the code defaults are the file's values
     finally:
         node.destroy_node()

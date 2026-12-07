@@ -1,9 +1,15 @@
-# by: heartbeat is the base station node, by: watchdog and by: supervisor the rover ones. Each live test checks its own entries.
+# by: names the node. heartbeat runs on the operator PC, echo on the base gateway, the rest on the rover.
+# Each live test checks its own entries.
 package: rover_comms
 status: active
 subscribes:
   - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: watchdog, note: "from the base station"}
   - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: supervisor}
+  - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: probe, note: "the probes, returned by the base"}
+  - {topic: comms/probe, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: echo, note: "from the rover"}
 publishes:
-  - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: heartbeat, note: "10 Hz, crosses the link to the rover"}
+  - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: heartbeat, note: "20 Hz, crosses the link to the rover"}
   - {topic: mobility/estop_request, type: std_msgs/msg/Bool, by: watchdog, note: "true, repeated, while the heartbeat is silent; never a release"}
+  - {topic: comms/probe, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: probe, note: "5 Hz, crosses the link to the base"}
+  - {topic: comms/link_stats, type: rover_msgs/msg/LinkStats, by: probe, note: "round trip, loss and level, for the camera bitrate; never for the e-stop"}
+  - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: echo, note: "each probe unchanged"}

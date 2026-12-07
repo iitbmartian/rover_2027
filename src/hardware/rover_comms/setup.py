@@ -16,7 +16,9 @@ setup(
         ("share/" + package_name + "/systemd", glob("systemd/*")),
         (
             "share/" + package_name + "/scripts",
-            glob("scripts/*.sh") + ["rover_comms/render_bridge.py"],
+            # the installer runs these by path under sudo, without the workspace on PYTHONPATH
+            glob("scripts/*.sh")
+            + [f"rover_comms/{m}.py" for m in ("render_bridge", "render_cyclone", "site_config")],
         ),
     ],
     install_requires=["setuptools"],
@@ -26,7 +28,10 @@ setup(
             "link_heartbeat = rover_comms.link_heartbeat_node:main",
             "link_watchdog = rover_comms.link_watchdog_node:main",
             "bridge_supervisor = rover_comms.bridge_supervisor_node:main",
+            "link_probe = rover_comms.link_probe_node:main",
+            "link_echo = rover_comms.link_echo_node:main",
             "render_bridge = rover_comms.render_bridge:main",
+            "render_cyclone = rover_comms.render_cyclone:main",
         ]
     },
 )

@@ -2,13 +2,18 @@
 Description=Zenoh ROS 2 bridge (@SIDE@)
 After=network-online.target
 Wants=network-online.target
+# keep retrying: bridge_guard refuses while a crashed bridge's DDS lease runs out
+StartLimitIntervalSec=0
 
 [Service]
 User=@USER@
+ExecStartPre=/bin/bash -c 'source /etc/rover/ros.env && exec sh /etc/rover/bridge_guard.sh'
 ExecStart=/bin/bash -c 'source /etc/rover/ros.env && exec zenoh-bridge-ros2dds -c /etc/rover/bridge.json5'
 Restart=always
 RestartSec=2
 TimeoutStopSec=5
+# ahead of the other processes on the gateway; CPUAffinity= comes with the tuning (docs/LINK_TUNING.md)
+Nice=-5
 
 [Install]
 WantedBy=multi-user.target

@@ -3,10 +3,11 @@
 <package format="3">
   <name>rover_comms</name>
   <version>0.1.0</version>
-  <description>Radio link: zenoh-bridge-ros2dds configs, link heartbeat, bridge supervisor</description>
+  <description>Radio link: zenoh-bridge-ros2dds and Cyclone configs per computer, heartbeat, bridge supervisor, link probe</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <depend>rclpy</depend>
+  <depend>rover_msgs</depend>
   <depend>rover_ros_utils</depend>
   <depend>std_msgs</depend>
   <exec_depend>ament_index_python</exec_depend>
