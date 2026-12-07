@@ -18,10 +18,13 @@ isolate_domain()
 def generate_test_description():
     from ament_index_python.packages import get_package_share_directory  # noqa: PLC0415
 
-    path = get_package_share_directory("rover_comms") + "/launch/comms.launch.py"
+    share = get_package_share_directory("rover_comms")
+    # the package's own site file, not ROVER_SITE: after an install that names other computers
+    site = share + "/config/site.yaml"
     both = [
         IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(path), launch_arguments={"host": host}.items()
+            PythonLaunchDescriptionSource(share + "/launch/comms.launch.py"),
+            launch_arguments={"host": host, "site": site}.items(),
         )
         for host in ("base1", "rpi")
     ]
