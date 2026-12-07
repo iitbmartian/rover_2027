@@ -38,7 +38,7 @@ src/
   hardware/     sensors, CAN, actuator drivers; planned: cameras, joystick, radio link
   controls/     mobility; planned: arm, bio
   bringup/      rover_bringup, the launch files per machine
-  tests/        the tests, mirroring the groups above, plus rover_tests and rover_test_utils
+  tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
 docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
 deps/           third-party sources for vcstool
 firmware/       microcontroller code (STM32, ESP32), not built by colcon
@@ -90,3 +90,6 @@ state changes. Planned packages are folders with a short README and a `COLCON_IG
 - [docs/hardware](docs/hardware/README.md): computers, boards and buses
 - [docs/field](docs/field/README.md): hardware test records
 - [docs/verification](docs/verification/README.md): how a change is checked
+- [docs/ci](docs/ci/README.md): what CI runs, and how to read a failure
+- [docs/ci](docs/ci/README.md): what CI runs, and how to read a failure
+- [docs/ci](docs/ci/README.md): what CI runs, and how to read a failure

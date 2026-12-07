@@ -95,7 +95,7 @@ None.
 
 | ID | State | Evidence |
 |---|---|---|
-| S1 to S6 | done | `src/tests/simulation/rover_unity`: adapter, contract and parameters, endpoint, launch |
+| S1 to S6 | done | `src/tests/{unit,ros2}/simulation/rover_unity`: adapter, contract and parameters, endpoint, launch |
 | C1 to C4 | done | settings file test; `wheel_controller` remote tests |
 | B1 (ROS side), B3 | done | fake Unity (`fake_unity.py`): the wheels reach zero speed with the enable true; a not finite effort gives zero |
 | B1, B2 (Unity side) | not checked here | need the Unity editor: e-stop in `setpoint` and `twist` mode |

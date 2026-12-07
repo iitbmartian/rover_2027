@@ -49,10 +49,7 @@ A file here is opened by its path, so these change together with the move:
 |---|---|
 | openers | every launch file, node, test, tool and document that names the file, in all packages |
 | install rules | CMake `install(DIRECTORY config ...)` copies sub-folders. A `setup.py` list or a one-level glob needs each folder |
-| test requirement | `.claude/tools/test_check.py` reads `launch/*.launch.py` and `config/*.yaml` one level deep |
-
-**A nested launch or parameter file drops out of `test_check.py`, and the check still passes.** Make the tool
-search sub-folders in the same change.
+| test requirement | `src/tests/tools/lint/test_check.py` reads `launch/` and `config/` at every depth and wants a test that names each file |
 
 Installed names are interfaces: files in `config/`, `launch/`, `msg/` and `scripts/` are opened from outside
 the package. Agree a rename or move with the people who use them.

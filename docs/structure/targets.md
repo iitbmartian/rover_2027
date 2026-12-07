@@ -72,7 +72,7 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 - A limit lives in `rover_limits.yaml` only.
 - Topic names are relative in code and renamed by remapping, not by a parameter per topic.
 - Anything that differs between targets belongs in the adapter or its file, not in a shared node.
-- Fixed by physics, a protocol or a message definition: a named constant in code.
+- A value fixed by physics or a protocol is a value in YAML too.
 
 ## Not done yet
 
