@@ -30,7 +30,7 @@ Bus speed, identifiers and frame layouts are project facts: read them from the p
    unknown.
 2. Put framing, scaling and limits in plain code with unit tests ([ros2:nodes](../nodes/SKILL.md)).
 3. Write the fake: a virtual bus, a pseudo terminal or a class with the device's interface.
-4. Test silence, bad data and disconnect against the fake ([ros2:test](../test/SKILL.md)).
+4. Test silence, bad data and disconnect against the fake ([test:write](../../../test/skills/write/SKILL.md)).
 
 ## Bring-up order
 

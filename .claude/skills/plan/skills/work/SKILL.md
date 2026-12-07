@@ -73,12 +73,15 @@ gains and costs, recommend one, and poll the person to pick. Invite their own ap
 
 ## 5. Propose the skeleton
 
-Read [references/skeleton.md](references/skeleton.md). Before showing it:
+**Every plan is shown as a skeleton tree and tables, with a test table.** Read
+[references/skeleton.md](references/skeleton.md). Before showing it:
 
 - Search for code that already does each job ([Reuse](../../../code/skills/principles/SKILL.md#reuse)) before naming anything new.
 - Shape it on the approach the person picked, and check it against `docs/structure`.
 - Place files by [code:structure](../../../code/skills/structure/SKILL.md) and shape them by [code:principles](../../../code/skills/principles/SKILL.md).
 - Search the repository for clashes with each new name.
+- Fill the test table: each behaviour, its [edge cases](../../../test/skills/write/references/edge-cases.md), layer
+  and file.
 - Check that every decision shows up as a name or a behaviour line, and every new name traces to a decision.
 
 ## 6. The gate

@@ -89,24 +89,22 @@ Creates and changes messages, services and actions in `rover_msgs`, append only.
 
 ## ros2:test
 
-Writes ROS 2 tests, records bags and builds with colcon.
+Runs ROS 2 tests, records bags and builds with colcon. Writing tests is [test:write](../test/README.md).
 
-**When:** Adding or fixing tests, recording or replaying data, or a build that misbehaves.
+**When:** Recording or replaying data, reading test results, or a build that misbehaves.
 
 **Steps**
 
-1. Pick the lowest layer that shows the behaviour: `unit`, `ros`, `rostest` or `sim`.
-2. Take expected values by hand or from a specification.
-3. Wait on conditions with timeouts, and cover bad input.
-4. Watch the test fail once, then run `./rover test` and `./rover check`.
+1. Build the packages and run their stage with `./rover`.
+2. Read the counts from `./rover` or `colcon test-result`.
+3. For data, record named topics, then replay them with command topics left out.
 
 **The person:** Operates any real hardware.
 
-**Outputs:** Tests in `src/tests/<group>/<package>/` and a report of the layers run and unrun.
+**Outputs:** Results, bags and a report of the layers run and unrun.
 
 | File | Open it |
 |---|---|
-| [layers.md](skills/test/references/layers.md) | for a worked pattern in each layer |
 | [colcon.md](skills/test/references/colcon.md) | for package selection, build options, result files and stale builds |
 | [rosbag.md](skills/test/references/rosbag.md) | to record, replay or feed a bag into a test |
 

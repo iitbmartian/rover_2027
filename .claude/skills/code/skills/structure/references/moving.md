@@ -18,7 +18,7 @@ Search the whole repository for the module name, the file name and the folder:
 - launch files and other packages that open the file
 - tests, including ones that read a source file by path, as a test that compares a constant in
   `motor_driver_node.cpp` with a YAML value
-- tools under `.claude/tools/`, and documents
+- tools under `src/tests/tools/` and `tools/`, and documents
 
 ## What breaks quietly
 

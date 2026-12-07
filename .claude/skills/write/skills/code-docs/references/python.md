@@ -108,11 +108,16 @@ A property reads as a value: `"""Joint speed at full duty and zero load, rad/s."
 ## Node classes
 
 The example builds the node and calls a callback directly, so the result is the same on every run. A node that
-drives hardware takes a fake through its constructor.
+drives hardware takes a fake through its constructor. The test that runs the example starts `rclpy` with the
+package's parameter file.
 
 ```python
+from rclpy.constants import S_TO_NS
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from std_msgs.msg import Float32
+
+from my_robot.params import RequiredParameters
 
 
 class BatteryMonitorNode(Node):
@@ -128,8 +133,12 @@ class BatteryMonitorNode(Node):
 
     def __init__(self):
         super().__init__("battery_monitor")
-        self._latch = LowVoltageLatch(limit=22.0, clear_hold=5.0)
-        self.create_subscription(Float32, "power/voltage", self.on_voltage, 5)
+        required = RequiredParameters(self, "config/power.yaml")
+        self._latch = LowVoltageLatch(
+            limit=required.read("low_voltage", Parameter.Type.DOUBLE),
+            clear_hold=required.read("clear_hold", Parameter.Type.DOUBLE))
+        self.create_subscription(
+            Float32, "pack_voltage", self.on_voltage, required.qos("pack_voltage"))
 
     @property
     def low(self):
@@ -138,12 +147,12 @@ class BatteryMonitorNode(Node):
 
     def on_voltage(self, msg):
         """Take one voltage sample in V."""
-        self._latch.update(msg.data, self.get_clock().now().nanoseconds * 1e-9)
+        self._latch.update(msg.data, self.get_clock().now().nanoseconds / S_TO_NS)
 ```
 
 ## Prove the examples
 
-The test layers run inside `src/tests/<group>/<package>`, so a test there imports each documented module and runs
+The test layers run inside `src/tests/unit/<group>/<package>`, so a test there imports each documented module and runs
 its examples. Plain modules go in `test_docstrings.py`:
 
 ```python
@@ -162,7 +171,7 @@ def test_examples(module):
     assert result.attempted and not result.failed
 ```
 
-Modules with nodes go in `test_docstrings_ros.py`, marked `ros`, with the `ros` fixture as a test argument. The
+Modules with nodes go in `test_docstrings_ros.py` under `src/tests/ros2/<group>/<package>`, marked `ros`, with the `ros` fixture as a test argument. The
 fixture initialises `rclpy` once, on a ROS domain kept apart from a real rover.
 
 Add each newly documented module to the list, then run `./rover test <package>`. For a tool outside a package, run

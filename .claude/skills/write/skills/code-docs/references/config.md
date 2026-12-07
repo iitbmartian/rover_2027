@@ -23,7 +23,8 @@ battery_monitor:
     clear_hold: 5.0  # s, the voltage stays above the limit this long before the warning clears
 ```
 
-`contract.yaml` is the home of a package's topic names and types.
+`contract.yaml` records a package's topic names and types, and
+[agrees with the YAML](../../../../ros2/skills/nodes/references/names.md#agreement-with-contractyaml) that sets them.
 
 ## msg, srv, action
 

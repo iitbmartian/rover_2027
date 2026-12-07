@@ -55,17 +55,65 @@ stays whole, and the PR says how to read it. Details: [references/splitting.md](
 
 A code change arrives with [execute:verify](../../../execute/skills/verify/SKILL.md) and
 [execute:review](../../../execute/skills/review/SKILL.md) results for this tree. Run whichever is missing or stale.
-[Commands on Windows](../../../repo/skills/start/references/windows.md) covers step 2.
 
 1. New files must be tracked for the hooks and repository rules to read them. Stage them by path.
-2. `./rover check`, then `./rover test <package>` for each touched package.
-3. Run `git status` again. Hooks fix files in place across the whole repository: report which fixes belong to
-   this change.
-4. Note what ran, what passed and what was unavailable on this machine. That list fills "Tested with".
-5. Trim the added lines: apply [Only what is needed](../../../code/skills/principles/SKILL.md#only-what-is-needed)
+2. Run the three stages for what changed. `<names>` is the `names=` line of
+   `python3 src/tests/tools/run/affected.py origin/main`, which reads committed work: add the packages of
+   uncommitted files. With `packages=all`, leave the names out. With both `packages=` and your uncommitted
+   packages empty, lint alone applies.
+
+   ```bash
+   ./rover test lint
+   ./rover build
+   ./rover test unit <names>
+   ./rover test ros2 <names>
+   ```
+
+   On Windows write `rover.cmd` and `py -3`: the commands run in Docker. CAN bus tests are skipped there and CI
+   runs them. `rover.cmd setup` builds the image once and needs 8 GB free.
+3. Run the [simulator](#simulator) when the change calls for it.
+4. Run `git status` again. Hooks fix files in place: report which fixes belong to this change. A fix made in the
+   Windows container stays there, so apply it in the checkout.
+5. Note what ran, what passed and what stayed unrun with its reason. That list fills "Tested with", and the
+   [test report](#test-report) of a big change.
+6. Trim the added lines: apply [Only what is needed](../../../code/skills/principles/SKILL.md#only-what-is-needed)
    and run `prose_check.py` from `write:content`.
 
-A failing job is looked up in CONTRIBUTING.md, "My checks failed".
+A failed CI job: [repo:ci](../../../repo/skills/ci/references/failures.md).
+
+## Simulator
+
+**Before the commit of a significant change, run the simulator tests locally.**
+
+| Significant: run them | Skip them |
+|---|---|
+| driving, kinematics, motor adapters, robot model, Gazebo, bringup, autonomy launch or config | docs, comments, test-only changes |
+
+```bash
+./rover build
+./rover test sim --report
+```
+
+This writes `test-results/sim_report.md`, on Windows too. It goes in the [test report](#test-report) of a big change,
+and otherwise in the PR description under "Tested with".
+A skipped or impossible run is written as `Simulator: not run: <reason>`. A report of an earlier tree is stale: run
+again. A person runs Unity changes in the editor.
+
+## Test report
+
+A change is big when it has any of these: a shared area, CI, several packages, a driving or robot model change, or
+more than about 400 changed lines.
+
+| Change | Results go in |
+|---|---|
+| big, tests run locally | `docs/test-reports/YYYY-MM-DD-<topic>.md`, tracked, linked from the PR with a summary table |
+| small | the summary table in the PR description alone |
+
+[docs/test-reports](../../../../../docs/test-reports/README.md) sets what the report holds. The summary table gives
+each stage and its result, or `not run` with the reason.
+
+Take numbers only from runs on the committed tree: commit, run, write the report, then commit the report, each commit
+on request. After a later edit, run again and update the report and the table.
 
 ## 4. Describe
 
@@ -83,6 +131,7 @@ change: a small fix takes a few lines.
 - **Title:** gitmoji and imperative, as for a commit. Merged PRs appear on `main` under their title.
 - **Issues:** `Fixes #12` links an issue and closes it on merge. `Refs #12` links it and leaves it open.
 - **Tested with:** tick a box only for a run you saw or the person reports.
+- **Change areas:** list every one with how it was tested, or `not tested` with the reason.
 - **Owners:** match every changed path against `.github/CODEOWNERS`, where the last matching line wins. Name them
   by login, without `@`.
 

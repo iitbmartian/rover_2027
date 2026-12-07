@@ -6,7 +6,7 @@ A small fix and a question about the code skip steps 1 and 2.
 |---|---|---|---|---|
 | 1. Start | [repo:start](../SKILL.md) | states the problem | the route is chosen and names are confirmed | the person, with a poll |
 | 2. Plan | [plan:work](../../../../plan/skills/work/SKILL.md) | answers polls, picks an approach, approves the skeleton | the saved plan records the approval | the questions or the approaches |
-| 3. Build | [execute:build](../../../../execute/skills/build/SKILL.md) | approves plan changes | each part passes its step check on a work branch | its writer; a plan gap goes to 2 |
+| 3. Build | [execute:build](../../../../execute/skills/build/SKILL.md) | approves plan changes | each part's tests were [written first](../../../../test/skills/write/SKILL.md) and it passes its step check on a work branch | its writer; a plan gap goes to 2 |
 | 4. Verify | [execute:verify](../../../../execute/skills/verify/SKILL.md) | runs what needs hardware or other tools | every rung passed, or is listed as skipped or not run with its reason | 3 |
 | 5. Review | [execute:review](../../../../execute/skills/review/SKILL.md) | settles disputed findings | every Blocker and Should fix is closed | 3, then 4 again |
 | 6. Record | [write:content](../../../../write/skills/content/SKILL.md) | reads the report | docs match the built behaviour and the plan says built | 3; changed code repeats 4 and 5 |

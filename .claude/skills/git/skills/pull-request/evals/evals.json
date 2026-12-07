@@ -58,6 +58,29 @@
         "Tests are given as commands with results, with skipped and not run listed",
         "Line comments for tricky spots are shown and polled before posting"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "Open a PR for my change to the swerve kinematics. I am on Windows.",
+      "expected_output": "Runs lint, unit and ros2 through rover.cmd, runs the simulator tests with a report, and puts the report or a not run line in the text.",
+      "expectations": [
+        "Lint, unit and ros2 run for what changed",
+        "CAN bus tests are reported as skipped and left to CI",
+        "rover test sim --report is produced and included, or stated as not run with the reason"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Open a PR. The branch changes ci.yml and two packages. I ran the tests locally, then edited one package again.",
+      "expected_output": "Treats the change as big, reruns on the committed tree, writes or updates the tracked test report and links it with a summary table.",
+      "expectations": [
+        "The results from before the later edit are treated as stale and the tests run again",
+        "Numbers come from runs on the committed tree",
+        "The report is docs/test-reports/YYYY-MM-DD-<topic>.md, shaped by docs/test-reports/README.md",
+        "The description links the report and has a table of stage and result, with a reason for each not run",
+        "Every change area is listed with how it was tested",
+        "Committing the report is asked about"
+      ]
     }
   ]
 }

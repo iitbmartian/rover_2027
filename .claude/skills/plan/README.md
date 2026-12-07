@@ -21,7 +21,7 @@ several reasonable answers.
 1. Read what the request touches, and sort findings into facts, assumptions and decisions.
 2. Ask in rounds of polls, then play the problem back in at most ten lines.
 3. Show two to four approaches and recommend one.
-4. Propose the skeleton and poll for approval.
+4. Propose the skeleton tree and tables, with a test table, and poll for approval.
 5. Save the plan, then hand it to `execute:build`.
 
 **The person:** Answers polls, picks an approach, approves the skeleton and each later change to it.

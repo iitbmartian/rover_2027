@@ -20,22 +20,29 @@ unconfigured (run with rclpy on Jazzy): create them on activate, or check the st
 
 ```python
 from rclpy.lifecycle import LifecycleNode, TransitionCallbackReturn
+from rclpy.parameter import Parameter
+from std_msgs.msg import Float32
+
+from my_robot.params import RequiredParameters  # python-node, params.py
 
 class ReaderNode(LifecycleNode):
     def __init__(self):
         super().__init__("reader")
-        self.declare_parameter("port", "/dev/null")
+        required = RequiredParameters(self, "config/reader.yaml")
+        self._port = required.read("port", Parameter.Type.STRING, read_only=True)
+        self._period = required.read("period", Parameter.Type.DOUBLE, read_only=True)  # s
+        self._qos = required.qos("sensor_reading")
         self._pub = None
         self._device = None
         self._timer = None
 
     def on_configure(self, state):
-        self._pub = self.create_lifecycle_publisher(Float32, "reading", 10)
+        self._pub = self.create_lifecycle_publisher(Float32, "sensor_reading", self._qos)
         return TransitionCallbackReturn.SUCCESS
 
     def on_activate(self, state):
-        self._device = open(self.get_parameter("port").value, "rb")
-        self._timer = self.create_timer(0.1, self.publish_reading)
+        self._device = open(self._port, "rb")
+        self._timer = self.create_timer(self._period, self.publish_reading)
         return super().on_activate(state)
 
     def publish_reading(self):
@@ -111,15 +118,24 @@ Write a component ([cpp-node](cpp-node.md)) and choose the process layout in lau
 | `component_container_isolated` | one per component |
 
 ```python
+import os
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.substitutions import PathJoinSubstitution
 from launch_ros.actions import ComposableNodeContainer, LoadComposableNodes
 from launch_ros.descriptions import ComposableNode
+from launch_ros.substitutions import FindPackageShare
 
 
 class ComposedLimitersLaunch:
     """Two speed limiters in one container."""
 
     CONTAINER = "drive_container"
+
+    def __init__(self, names):
+        self._names = names  # {"left": {placeholder: name}, ...} from config/names.yaml
 
     def description(self):
         container = ComposableNodeContainer(
@@ -134,18 +150,24 @@ class ComposedLimitersLaunch:
         return LaunchDescription([container, load])
 
     def _limiter(self, side):
+        params = PathJoinSubstitution([FindPackageShare("my_robot"), "config", "speed_limit.yaml"])
         return ComposableNode(
             package="my_robot", plugin="my_robot::SpeedLimiterNode", name=side,
-            parameters=[{"max_speed": 0.5}], remappings=[("speed", side + "/speed")],
+            parameters=[params], remappings=list(self._names[side].items()),
             extra_arguments=[{"use_intra_process_comms": True}],
         )
 
 
 def generate_launch_description():
-    return ComposedLimitersLaunch().description()
+    path = os.path.join(get_package_share_directory("my_robot"), "config", "names.yaml")
+    with open(path, encoding="utf-8") as file:
+        names = yaml.safe_load(file)
+    return ComposedLimitersLaunch(names).description()
 ```
 
-`ComposableNodeContainer` starts the container; `LoadComposableNodes` adds to a running one.
+The [config file](cpp-node.md#config-configspeed_limityaml) serves both, and `config/names.yaml` maps `speed_command` and `limited_speed_command`
+under `left` and `right`
+([names](names.md)). `ComposableNodeContainer` starts the container; `LoadComposableNodes` adds to a running one.
 
 ```bash
 ros2 component types

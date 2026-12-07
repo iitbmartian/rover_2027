@@ -121,4 +121,7 @@ python3 .claude/skills/write/skills/content/scripts/prose_check.py README.md    
 python3 .claude/skills/write/skills/content/scripts/prose_check.py - < draft.md # commit or PR text
 ```
 
+A test name reads as a sentence ([test names](../../../test/skills/write/references/naming.md)). Python style is
+ruff's job.
+
 Its findings are leads. Judge each one: a quoted message or an identifier stays as written.

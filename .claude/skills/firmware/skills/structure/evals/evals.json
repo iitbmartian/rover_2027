@@ -37,6 +37,15 @@
         "Own code stays inside USER CODE blocks or own files",
         "Passwords and keys are kept out of git"
       ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write the settings for a new sensor board: CAN id, period and ADC scale.",
+      "expected_output": "A hand-kept configuration header checked against the board's YAML file.",
+      "expectations": [
+        "The values are in one configuration header and a YAML file",
+        "A test compares the header with the YAML file"
+      ]
     }
   ]
 }

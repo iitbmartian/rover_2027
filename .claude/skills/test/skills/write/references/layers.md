@@ -1,6 +1,7 @@
 # Test patterns by layer
 
-Helper signatures are in `src/tests/rover_test_utils/`. Copy the closest suite under `src/tests/` when starting.
+Helper signatures are in `src/tests/support/rover_test_utils/`. Copy the closest suite under `src/tests/` when
+starting.
 
 ## unit
 
@@ -69,6 +70,7 @@ class TalkerLaunch:
         ])
 
 
+@pytest.mark.rostest
 @pytest.mark.launch_test
 def generate_test_description():
     return TalkerLaunch().description()
@@ -85,6 +87,7 @@ class TestAfter(unittest.TestCase):
         launch_testing.asserts.assertExitCodes(proc_info)
 ```
 
+- `generate_test_description` carries its own `@pytest.mark.rostest`: a module mark is lost on it.
 - ROS log lines go to stderr by default.
 - Give each test run its own `ROS_DOMAIN_ID`, so parallel tests stay apart. The `rover_test_utils` plugin sets
   one per process.
@@ -111,20 +114,21 @@ if(BUILD_TESTING)
 endif()
 ```
 
-In this repository the C++ tests sit in the suite folder with their own `CMakeLists.txt` and a `COLCON_IGNORE`
-beside it. Follow an existing suite such as `src/tests/hardware/rover_actuators/`.
+In this repository C++ tests sit in the suite folder with their own `CMakeLists.txt` and an empty
+`COLCON_IGNORE` beside it. Target names are in [naming.md](naming.md). Follow an existing suite such as
+`src/tests/unit/hardware/rover_can/`. `gtest.py` fails a target that runs no test.
 
 ## sim
 
-Start the simulator first (`./rover sim --headless`), then `./rover test --layer sim`. Judge motion against
-tolerances and the simulator's ground truth, and wait on sim time. Simulator checks that are scripts are listed
-in the [rover_tests README](../../../../../../src/tests/rover_tests/README.md).
+Sim tests live in `src/tests/sim/` and run with `./rover test sim`. Judge motion against tolerances and the
+simulator's ground truth, and wait on sim time. Check scripts that need a running simulator are in
+`src/tests/sim/checks/` and listed in [src/tests/README.md](../../../../../../src/tests/README.md#simulator-checks).
 
 ## Faults
 
 | Symptom | Check | Fix |
 |---|---|---|
-| test collected by no layer | the marker | add `pytestmark` |
+| test collected by no layer | marker and folder | match them |
 | passes alone, fails in the suite | leftover nodes, shared domain, shared context | destroy nodes, isolate |
 | flaky | fixed sleeps, wall-clock timing | `wait_for`, `ClockPublisher` |
 | subscriber in the test stays silent | QoS, namespace | match the node |

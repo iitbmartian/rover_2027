@@ -1,0 +1,30 @@
+# Rule scripts
+
+`./rover check --rules` runs the scripts listed under `check.rules` in
+[cli/config.yaml](../../../../../../cli/config.yaml), from `src/tests/tools/lint/`.
+
+| Script | Requires | Exceptions |
+|---|---|---|
+| `dep_lint` | imports, includes, `find_package` and launch package names listed in `package.xml`; group layering | `dep_lint_allow.yaml` |
+| `contract_check` | well formed `contract.yaml` files | |
+| `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry |
+| `message_check` | `rover_msgs` only grows against `origin/main`: fields and constants are added, none removed, renamed, retyped or reordered | |
+| `test_check` | the [required tests](../../../../test/skills/write/SKILL.md#required-tests) and markers that match folders | `test_check_allow.yaml` |
+| `check_lfs_pointers` | real LFS files | |
+| `check_file_size` | large files in LFS | |
+
+An allow entry needs a reason in the pull request. `test_check` fails on a stale file entry.
+
+## Blocking and report only
+
+| Blocking | Report only, through `report_lint.sh` |
+|---|---|
+| pre-commit hooks, ruff and `ruff format` as set in `ruff.toml`, the rule scripts | extra ruff rules, `ament_uncrustify`, `ament_cpplint`, `ament_lint_cmake`, `ament_xmllint`, shellcheck, actionlint |
+
+Report-only findings appear in the job summary and the step passes. They become blocking with the lint cleanup pull
+request. Run one with `bash src/tests/tools/lint/report_lint.sh <python|cpp|manifests|shell|workflows>`.
+
+## Runners
+
+`run_layer.py` and `gtest.py` retry a failure once and list it. A package with tests in a layer that runs none of
+them fails, and so does a C++ target without results.

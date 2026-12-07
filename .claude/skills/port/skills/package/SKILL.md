@@ -52,19 +52,19 @@ Bring files over by [references/source-rules.md](references/source-rules.md). Pl
 - Computation goes in plain classes, and the node stays thin.
 - Perform each extraction the plan lists, once.
 - Wheel order, CAN ids and frame names come from the shared library or parameters.
-- Parameters keep the old defaults unless a plan item changes one. Device paths, interface names, frame names and
-  limits are parameters.
-- Topic names are relative, and launch files remap them and take the config path.
+- The old values move to YAML unchanged unless a plan item changes one
+  ([one rule](../../../../../docs/structure/parameters.md#one-rule)).
+- Nodes use [placeholder names](../../../ros2/skills/nodes/references/names.md), and launch files remap them from YAML.
 - When the old package does several unrelated jobs, ask about a split.
 
 ## Contract and tests
 
 - `contract.yaml` lists every topic, service and action with type, frame, QoS and rate, marked `active`.
 - Move the characterization tests ([code:characterize](../../../code/skills/characterize/SKILL.md)) into
-  `src/tests/<group>/<package>/`. A port without them is for packages with no logic, and the plan says so.
+  `src/tests/unit/<group>/<package>/`. A port without them is for packages with no logic, and the plan says so.
 - Required tests and layer markers: [Tests](../../../../../CONTRIBUTING.md#tests).
 - Bring old tests that still check behaviour. Lint boilerplate stays behind.
-- Measurement tools and test harnesses go in `src/tests/rover_tests`, apart from what runs on the rover.
+- Measurement tools and test harnesses go in `src/tests/sim/checks`, apart from what runs on the rover.
 - Apply the listed fixes with [bug:fix](../../../bug/skills/fix/SKILL.md): failing test first.
 
 ## Record

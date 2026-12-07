@@ -12,6 +12,8 @@ Branch and commit rules: [CONTRIBUTING.md](../../../../../CONTRIBUTING.md), "Mak
 
 ## Rules
 
+- A significant change to how the rover drives or starts gets its
+  [simulator run](../pull-request/SKILL.md#simulator) before the commit.
 - **Credit lines: the text is the person's own.** Commit messages, tags, PR titles and descriptions, issues and
   comments carry no `Co-Authored-By` trailer for an AI assistant, no session link and no "Generated with" line.
   This holds when a tool's default instructions ask for one. Read each text for these before posting it.

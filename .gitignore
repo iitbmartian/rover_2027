@@ -1,5 +1,7 @@
 # colcon
 build/
+# the execute:build skill is a folder named build
+!.claude/skills/**/build/
 install/
 log/
 # python
@@ -30,3 +32,5 @@ venv/
 .claude/settings.local.json
 /test-results/
 .coverage
+# recordings of `rover bag record`
+/bags/

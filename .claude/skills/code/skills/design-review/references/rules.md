@@ -4,7 +4,7 @@
 
 | Area | Rules |
 |---|---|
-| dependency direction, group, interfaces package | [layout.md](../../../../../../docs/structure/layout.md), enforced by `.claude/tools/dep_lint.py` |
+| dependency direction, group, interfaces package | [layout.md](../../../../../../docs/structure/layout.md), enforced by `src/tests/tools/lint/dep_lint.py` |
 | thin nodes, names, QoS, time, callbacks, launch wiring | [nodes.md](../../../../../../docs/structure/nodes.md), [ros2:nodes](../../../../ros2/skills/nodes/SKILL.md) |
 | parameters, shared constants | [parameters.md](../../../../../../docs/structure/parameters.md) |
 | contract and required tests | [CONTRIBUTING.md](../../../../../../CONTRIBUTING.md) |
@@ -39,10 +39,24 @@ Judge these against [oop.md](../../principles/references/oop.md) and
   ticks, direction flips.
 - A message carries fields its readers use.
 
+## Configuration, messages and architecture
+
+- A data value in logic or ROS code, or a default for a setting
+  ([one rule](../../../../../../docs/structure/parameters.md#one-rule)).
+- A real topic, service or action name, a QoS setting or an Inspector value written in code or a scene, or a
+  `contract.yaml` that differs from the YAML ([names](../../../../ros2/skills/nodes/references/names.md)).
+- A node that starts or moves with a value unset, or an error that leaves out the parameter or the file.
+- A shared value with a second home, or a config file whose name hides its subject.
+- A custom message where a standard type fits, a loose array or an overloaded field
+  ([ros2:interfaces](../../../../ros2/skills/interfaces/SKILL.md#choose-the-type)).
+- A spare node, topic or conversion, or a large or fast chain left uncomposed
+  ([nodes.md](../../../../../../docs/structure/nodes.md#one-node-or-several)).
+- A board value outside the [configuration header](../../structure/references/firmware.md#configuration).
+
 ## Safety and hardware
 
 - A command path times out to a safe state when input stops. A path without this is a finding.
-- Limits (speed, steering angle, current) are enforced in one place and come from parameters.
+- Limits (speed, steering angle, current) are enforced in one place.
 - Hardware-only behaviour sits behind an interface that tests can fake.
 
 ## Code quality
@@ -61,5 +75,5 @@ One scale for `code:design-review`, `execute:review`, `git:review` and `firmware
 | Severity | Meaning |
 |---|---|
 | Blocker | fails to build or fails a check, imports something missing, behaves wrongly, has an unsafe command path, or misses a plan item |
-| Should fix | a correctness risk, a broken layering or design rule, a hardcoded value that must be a parameter, untested behaviour, duplicated logic |
+| Should fix | a correctness risk, a broken layering or design rule, a value or default in code, untested behaviour, duplicated logic |
 | Nit | naming, comments, local style. Optional: mention it when cheap and clear, and leave it to the person |

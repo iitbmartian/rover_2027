@@ -34,20 +34,23 @@ alters how the rover drives, stop against hold-last, a changed message, topic or
 
 ## Test first
 
+The cycle and names are in [test:write](../../../test/skills/write/SKILL.md).
+
 Before the first edit, record the base tree for the review with `in_jazzy.py sync`
 ([execute:verify](../../../execute/skills/verify/SKILL.md)).
 
-1. Move the test from `../porting/<package>/bug_tests/` into `src/tests/<group>/<package>/`, or use the one there.
+1. Move the test from `../porting/<package>/bug_tests/` into `src/tests/<layer>/<group>/<package>/`, or use the one there.
 2. Name it for the behaviour: `test_nan_throttle_commands_zero`.
 3. Run it and see it fail for the stated reason.
 
 ## Smallest fix
 
+- Each further edge case found on the way gets its own failing test first.
 - Remove the cause. Two bugs with one cause get one fix and a test for each symptom.
 - Validate bad input where it enters and choose the fail-safe result (zero command, refuse to start, drop the
   message). Say which in a one-line comment with the reason.
 - Keep unrelated refactoring for its own change.
-- A new parameter gets a default that keeps current behaviour, an entry in the config file and a README line.
+- A new parameter gets a config file value that keeps current behaviour, and a README line.
 - A test changes only when the test itself was wrong, and the report says why.
 
 ## Prove
@@ -58,13 +61,13 @@ Run [execute:verify](../../../execute/skills/verify/SKILL.md). The commands for 
 ```bash
 ./rover build <package>
 ./rover test <package>
-./rover check
+./rover test lint        # ruff and repository rules
 ```
 
 `./rover test` runs the package's suite in `src/tests`: the `unit`, `ros` and `rostest` layers and its gtests.
 **Evidence is a test count above zero that includes the new test, with zero failures.** Read the count in the
 summary table, and for C++ in the gtest results. A run with an empty table exits successfully, so the exit code alone is weak evidence. A `sim`
-test runs with `./rover test <package> --layer sim`.
+test runs with `./rover test sim <package>`.
 
 **Normal behaviour stays the same.** For numeric logic, compare old and new outputs over ordinary inputs with
 [code:characterize](../../../code/skills/characterize/SKILL.md), recording before the edit. A difference on a

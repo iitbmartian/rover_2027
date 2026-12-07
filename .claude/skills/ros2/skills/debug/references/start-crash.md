@@ -26,7 +26,7 @@ An `ament_python` package also needs `setup.cfg` to put scripts in `lib/<package
 
 ## A parameter is ignored
 
-A YAML key that matches no node is skipped silently: the node starts with its defaults.
+A YAML key that matches no node is skipped silently: its parameter stays unset, and the node stops and names it.
 
 ```yaml
 my_node:              # the node name as it runs, including a rename by launch

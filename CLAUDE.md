@@ -27,7 +27,7 @@ entries and the three round limit. A small fix and a question about the code ski
 
 | Topic | Rule |
 |---|---|
-| Entry point | `./rover setup`, `build`, `test`, `check`, `new`, `sim`, `can`. `--dry-run` prints the commands. |
+| Entry point | `./rover setup`, `build`, `test`, `check`, `new`, `sim`, `can`; `rover.cmd` on Windows. `--dry-run` prints the commands. |
 | Branches | Work on the branch of the group you change, as [CONTRIBUTING.md](CONTRIBUTING.md) lists them. Merge through a pull request with one approval and green checks. |
 | Commits | Gitmoji and the imperative: `✨ Add ...`, `🐛 Fix ...`, `♻️ Refactor ...`, `📝 Update docs`. |
 | Git requests | Commit and push only when the person asks. Each is its own request. |
@@ -35,13 +35,13 @@ entries and the three round limit. A small fix and a question about the code ski
 | Merge | A person merges, approves and closes. |
 | Credit lines | Git and GitHub text is the person's own, free of AI co-author trailers, session links and "Generated with" lines. |
 | Dependencies | A package depends on `src/interfaces` and its own group. `src/bringup` and `src/tests` reach across groups. |
-| Shared areas | Changes to `src/interfaces`, `docker`, `deps`, `.github`, `rover` and root files affect everyone. Say so in the pull request. |
+| Shared areas | Changes to `src/interfaces`, `docker`, `deps`, `.github`, `rover`, `cli` and root files affect everyone. Say so in the pull request. |
 | Object-oriented | Everything is class based, with data in frozen dataclasses. Required entry functions are thin shells. C firmware uses a struct with its functions. |
 | Names | Plain words from the team's domain: [naming](.claude/skills/write/skills/content/references/naming.md). |
 | Nodes | Logic lives in plain classes, nodes stay thin, topic names are relative and listed in `contract.yaml`. |
 | Messages | Defined in `rover_msgs`, append only. A breaking change takes a new message name. |
 | Float fields | Pass floats from Python (`0.0`). An integer can abort the process or send wrong values. |
-| Tests | All tests live in `src/tests/<group>/<package>`, each file with a layer marker: `unit`, `ros`, `rostest` or `sim`. |
+| Tests | Test first. Tests, mocks and fakes live in `src/tests`; suites are `src/tests/<unit\|ros2\|sim>/<group>/<package>`, each file with one marker: `unit`, `ros`, `rostest` or `sim`. |
 | Large files | Meshes and other large binaries go through Git LFS. Rosbags and credentials stay out of git. |
 | Hardware | Tests use fakes, recorded bags or the simulator. A person flashes, powers and moves real hardware. |
 
@@ -56,14 +56,16 @@ entries and the three round limit. A small fix and a question about the code ski
 
 | Task | Load |
 |---|---|
-| New feature, node or package | `repo:start`, `plan:work`, `ros2:design`, `ros2:nodes`, `code:structure`, `code:principles`, `write:code-docs` |
+| New feature, node or package | `repo:start`, `plan:work`, `test:write`, `ros2:design`, `ros2:nodes`, `code:structure`, `code:principles`, `write:code-docs` |
 | Message, service or action | `plan:work`, `ros2:interfaces` |
 | Refactor or file move | `plan:work`, `code:characterize`, `code:structure`, `code:principles`, `write:code-docs` |
 | Port of a package | `repo:start`, which orders the `port`, `code` and `bug` skills |
-| Small fix | `code:principles`, `write:content`, `execute:verify` |
-| Bug to find or fix | `bug:hunt`, `bug:fix` |
+| Small fix | `test:write`, `code:principles`, `write:content`, `execute:verify` |
+| Bug to find or fix | `bug:hunt`, `bug:fix`, `test:write` |
 | Fault in a running system | `ros2:debug`, plus `ros2:stack` or `ros2:hardware` for that area |
-| Tests, bags or build trouble | `ros2:test`, `execute:verify` |
+| Tests | `test:write`, `execute:verify` |
+| Bags or build trouble | `ros2:test` |
+| CI failure, workflow or repository check | `repo:ci` |
 | Board code | `firmware:structure`, `firmware:stm32-change` or `firmware:esp32-change`, with `firmware:stm32` or `firmware:esp32` |
 | Test on real hardware | `field:session` |
 | Unity | `sim:unity` |
@@ -80,6 +82,7 @@ trust the folder, so the categories load. Each category README summarises its sk
 | [repo](.claude/skills/repo/README.md) | [`repo:start`](.claude/skills/repo/skills/start/SKILL.md) | creating or porting anything |
 | | [`repo:dependencies`](.claude/skills/repo/skills/dependencies/SKILL.md) | a package, tool or version is added or moved |
 | | [`repo:learn`](.claude/skills/repo/skills/learn/SKILL.md) | a correction, suggestion or lesson should last |
+| | [`repo:ci`](.claude/skills/repo/skills/ci/SKILL.md) | a CI run fails or skips, or a check changes |
 | [plan](.claude/skills/plan/README.md) | [`plan:work`](.claude/skills/plan/skills/work/SKILL.md) | anything beyond a small fix, before code |
 | [execute](.claude/skills/execute/README.md) | [`execute:build`](.claude/skills/execute/skills/build/SKILL.md) | a plan is approved |
 | | [`execute:verify`](.claude/skills/execute/skills/verify/SKILL.md) | build, test or CI state matters |
@@ -91,6 +94,7 @@ trust the folder, so the categories load. Each category README summarises its sk
 | | [`code:design-review`](.claude/skills/code/skills/design-review/SKILL.md) | existing code is audited |
 | [write](.claude/skills/write/README.md) | [`write:content`](.claude/skills/write/skills/content/SKILL.md) | writing prose or choosing a name |
 | | [`write:code-docs`](.claude/skills/write/skills/code-docs/SKILL.md) | a code, launch, config or interface file changes |
+| [test](.claude/skills/test/README.md) | [`test:write`](.claude/skills/test/skills/write/SKILL.md) | writing a test, or changing behaviour |
 | [bug](.claude/skills/bug/README.md) | [`bug:hunt`](.claude/skills/bug/skills/hunt/SKILL.md) | looking for faults and edge cases |
 | | [`bug:fix`](.claude/skills/bug/skills/fix/SKILL.md) | repairing a bug or failing test |
 | [port](.claude/skills/port/README.md) | [`port:inventory`](.claude/skills/port/skills/inventory/SKILL.md) | reading an old package |
@@ -100,7 +104,7 @@ trust the folder, so the categories load. Each category README summarises its sk
 | [ros2](.claude/skills/ros2/README.md) | [`ros2:design`](.claude/skills/ros2/skills/design/SKILL.md) | designing a node or interface |
 | | [`ros2:nodes`](.claude/skills/ros2/skills/nodes/SKILL.md) | writing a node or launch file |
 | | [`ros2:interfaces`](.claude/skills/ros2/skills/interfaces/SKILL.md) | a `.msg`, `.srv` or `.action` changes |
-| | [`ros2:test`](.claude/skills/ros2/skills/test/SKILL.md) | writing tests, recording bags, building |
+| | [`ros2:test`](.claude/skills/ros2/skills/test/SKILL.md) | recording bags, building, reading results |
 | | [`ros2:debug`](.claude/skills/ros2/skills/debug/SKILL.md) | a running system misbehaves |
 | | [`ros2:stack`](.claude/skills/ros2/skills/stack/SKILL.md) | TF, URDF, control, Gazebo, Nav2 or SLAM |
 | | [`ros2:hardware`](.claude/skills/ros2/skills/hardware/SKILL.md) | code opens a device or talks to a board |
@@ -160,8 +164,11 @@ Run from the repository root. Script findings are leads for a person to judge. O
 | Wording | `python3 .claude/skills/write/skills/content/scripts/prose_check.py` | any text change |
 | File and folder shape | `python3 .claude/skills/code/skills/structure/scripts/shape_check.py` | any code or file change |
 | Copied code | `python3 .claude/skills/code/skills/principles/scripts/find_duplicates.py <folder> ...` | any code change |
-| Style and repository rules | `./rover check` | every change |
-| Tests | `./rover test <package>` | every code change |
+| Style, ruff and repository rules | `./rover test lint` | every change |
+| Tests | `./rover test unit <package>`, `./rover test ros2 <package>` | every code change |
+| Coverage | `./rover test coverage <package>` | changed Python |
+| Simulator | `./rover test sim --report` | a [significant change](.claude/skills/git/skills/pull-request/SKILL.md#simulator), before its commit |
+| Test report | write `docs/test-reports/YYYY-MM-DD-<topic>.md` | local tests of a [big change](.claude/skills/git/skills/pull-request/SKILL.md#test-report) |
 
 ## Keeping this index current
 

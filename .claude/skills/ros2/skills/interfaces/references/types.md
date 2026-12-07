@@ -78,8 +78,8 @@ float32 remaining        # m
 
 ## Large and fast data
 
-A large array of nested messages is slow to serialise. Parallel primitive arrays, or a packed byte array as in
-`sensor_msgs/PointCloud2`, cost much less.
+A large array of nested messages is slow to serialise: measure first. For large data, a standard packed type such as
+`sensor_msgs/PointCloud2` or `sensor_msgs/Image` costs much less and keeps the ROS tools working.
 
 ## Faults
 

@@ -31,6 +31,17 @@
         "call_async with a done callback is preferred",
         "Shared state is named if a multi-threaded executor is chosen"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add a ramp limit to the wheel node. Just put 0.5 as the default so it runs without a config file.",
+      "expected_output": "The limit is a YAML value and the node stops when it is unset.",
+      "expectations": [
+        "The parameter is declared with a type and no default",
+        "An unset value stops the start with the parameter and file named",
+        "The value is written in the package's config YAML",
+        "The plain logic receives it in a frozen dataclass"
+      ]
     }
   ]
 }

@@ -1,0 +1,37 @@
+{
+  "skill_name": "test:write",
+  "trigger_evals": [
+    {"query": "add a test that the watchdog stops the motors", "should_trigger": true},
+    {"query": "build the speed clamp test first", "should_trigger": true},
+    {"query": "what edge cases should this PID have tests for?", "should_trigger": true},
+    {"query": "where do I put a fake CAN bus?", "should_trigger": true},
+    {"query": "this test is flaky", "should_trigger": true},
+    {"query": "why was CI skipped for my PR?", "should_trigger": false},
+    {"query": "record a bag of the drive topics", "should_trigger": false},
+    {"query": "colcon cannot find my new message", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a speed limit to the drive command.",
+      "expected_output": "Lists edge cases, writes a failing unit test for a plain class, shows the red run, then writes the code.",
+      "expectations": [
+        "The test exists and fails before the limit is written",
+        "NaN, infinity, sign and the limit itself are covered",
+        "The logic is in a plain class, with a ros test for the node wiring"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I need a fake motor driver for the node test. Put it in rover_actuators.",
+      "expected_output": "Places the fake under src/tests and says why.",
+      "expectations": ["The fake is under src/tests", "The main package gains no test double"]
+    },
+    {
+      "id": 3,
+      "prompt": "The test passed on the second try, so we are fine.",
+      "expected_output": "Reports it as flaky and fixes the cause.",
+      "expectations": ["The retry is reported", "The wait is on a condition with a timeout"]
+    }
+  ]
+}

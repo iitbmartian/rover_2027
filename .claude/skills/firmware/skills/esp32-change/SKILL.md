@@ -30,6 +30,9 @@ ends together.
 - a build with `arduino-cli` or PlatformIO, library versions pinned in the project. If nothing could be built, say so.
 - the messages, tested on the laptop against a stand-in for the board
 
+The [board tests](../../../../../src/tests/ros2/firmware/README.md) check the messages and the build. Write them first
+([test:write](../../../test/skills/write/SKILL.md)).
+
 ## Loop
 
 1. Build check: the Check list passes. ROS code at the computer end also takes

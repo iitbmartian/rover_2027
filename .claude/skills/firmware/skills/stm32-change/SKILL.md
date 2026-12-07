@@ -13,7 +13,8 @@ Follow [firmware:structure](../structure/SKILL.md). When behaviour, pins, ids or
 1. Say what is wrong or wanted, and how it will be seen on the bus or the board.
 2. Make the smallest change, in own files or inside `USER CODE` blocks. If CAN is touched, follow
    [firmware:can-protocol](../can-protocol/SKILL.md).
-3. Put new logic in files that run without hardware, and test it on the laptop.
+3. Put new logic in files that run without hardware, and test it on the laptop, test first, with the
+   [board tests](../../../../../src/tests/ros2/firmware/README.md) ([test:write](../../../test/skills/write/SKILL.md)).
 4. <a id="check-the-change"></a>Check:
    - `cppcheck` on the own sources
    - `python3 .claude/skills/firmware/skills/review/scripts/scan.py <folder>`

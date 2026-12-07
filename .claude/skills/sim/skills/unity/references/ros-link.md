@@ -21,9 +21,9 @@ The endpoint binds one address. Use `127.0.0.1` on one machine, and the ROS mach
 
 ```csharp
 var ros = ROSConnection.GetOrCreateInstance();
-ros.RegisterPublisher<BoolMsg>("/demo/ready");        // once, before the first Publish
-ros.Subscribe<BoolMsg>("/demo/enable", m => enable = m.data);
-ros.Publish("/demo/ready", new BoolMsg(true));
+ros.RegisterPublisher<BoolMsg>(settings.SimReadyTopic);   // once, before the first Publish
+ros.Subscribe<BoolMsg>(settings.DriveEnableTopic, m => enable = m.data);
+ros.Publish(settings.SimReadyTopic, new BoolMsg(true));
 ```
 
 - Subscriber callbacks run on the main thread in the connector's `Update`: once per rendered frame. Loop delay
@@ -32,8 +32,8 @@ ros.Publish("/demo/ready", new BoolMsg(true));
 - `Publish` queues the object and a sender thread serialises it later. Give each message its own arrays.
 - Check every incoming array length and value (`double.IsFinite`) before it reaches a joint.
 - Give each command stream a timeout that zeroes the actuators.
-- Topic names set in Unity are plain strings. After a ROS remap or namespace change, update the Inspector,
-  contract file and README to match.
+- Topic names in Unity come from the [YAML settings](scripts.md#settings-from-yaml). Remappings stop at the ROS side,
+  so give Unity the exact names and keep `contract.yaml` equal. Unverified in Unity.
 
 ## QoS
 

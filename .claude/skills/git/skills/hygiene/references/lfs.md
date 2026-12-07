@@ -23,8 +23,8 @@ git lfs status
 |---|---|
 | Which files are in LFS? | `git lfs ls-files` |
 | Did a file that matches a pattern go into plain git? | `git lfs fsck --pointers` |
-| Is a working file still a pointer? | `python3 .claude/tools/check_lfs_pointers.py` |
-| Is a tracked file over 2 MB outside LFS? | `python3 .claude/tools/check_file_size.py` |
+| Is a working file still a pointer? | `python3 src/tests/tools/lint/check_lfs_pointers.py` |
+| Is a tracked file over 2 MB outside LFS? | `python3 src/tests/tools/lint/check_file_size.py` |
 
 `git lfs ls-files` and `fsck` read the last commit. The size check can therefore flag a large LFS file that is
 staged and still uncommitted.

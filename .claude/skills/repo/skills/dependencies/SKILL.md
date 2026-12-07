@@ -16,9 +16,9 @@ pinned version moves.
 | The need | Home |
 |---|---|
 | a ROS package or system library used by a package | that package's `package.xml` |
-| an import used only by tests | [rover_tests/package.xml](../../../../../src/tests/rover_tests/package.xml) |
+| an import used only by tests | [rover_tests/package.xml](../../../../../src/tests/support/rover_tests/package.xml) |
 | source that has to be built here, at a fixed version | a `.repos` file in [deps/](../../../../../deps/third_party.repos) |
-| a tool every developer or CI needs before rosdep runs | `APT` or `setup()` in [rover](../../../../../rover) |
+| a tool every developer or CI needs before rosdep runs | `setup.apt` in [cli/config.yaml](../../../../../cli/config.yaml), or the [setup command](../../../../../cli/rover_cli/commands/workspace/setup.py) |
 | a tool inside the container image | [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) |
 | a style or secret hook | [.pre-commit-config.yaml](../../../../../.pre-commit-config.yaml) |
 
@@ -67,9 +67,9 @@ it, as [gz_ros2_control](../../../../../src/simulation/gz_ros2_control/README.md
 ## Docker
 
 The image is built for `linux/amd64` and `linux/arm64` by
-[docker.yml](../../../../../.github/workflows/docker.yml). The CI test job in
-[ci.yml](../../../../../.github/workflows/ci.yml) starts from `ros:jazzy-ros-base` and installs with
-`./rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or `rover`.
+[docker.yml](../../../../../.github/workflows/docker.yml). The test jobs in
+[ci.yml](../../../../../.github/workflows/ci.yml) start from `ros:jazzy-ros-base` and install with
+`./rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or `cli/config.yaml`.
 
 ```bash
 docker build -f docker/Dockerfile.ci -t rover-ci .

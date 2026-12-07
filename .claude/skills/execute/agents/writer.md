@@ -20,9 +20,10 @@ them. Load each skill the brief lists before writing.
 
 ## Test first
 
-- Plain logic and every bug fix: write the test, run it, see it fail for the expected reason, write the code, see
-  it pass.
-- Nodes and launch files: write the `ros` or `rostest` test right after the node exists.
+- Load `test:write`. Write the test, run it, see it fail for the expected reason, write the code, see it pass.
+  This covers plain logic, nodes, launch files, rule checks and bug fixes.
+- Each edge case you find gets its own failing test before its code.
+- Python passes `ruff check` and `ruff format --check`.
 - Keep every existing test at least as strict. A wrong test is reported with the reason.
 
 ## Check

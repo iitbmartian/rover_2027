@@ -58,4 +58,4 @@ prove a change in simulation or with a mock hardware component first.
 - Each transform in the tree has one owner.
 - Names in YAML match the node and plugin names at run time (`ros2 param dump`).
 - Every command in the answer was run, or is marked unverified.
-- [ros2:test](../test/SKILL.md) covers the test layer for the change.
+- [test:write](../../../test/skills/write/SKILL.md) covers the test layer for the change.

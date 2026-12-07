@@ -5,8 +5,8 @@ Send these lines alone.
 ```text
 Plan:       <plan path>
 Diff:       test-results/evidence/<topic>/diff.patch   (base <tree> to <tree>, plan folder left out)
-Run:        python3 .claude/skills/execute/skills/verify/scripts/in_jazzy.py ladder --topic <topic> --clean
-Prove red:  python3 .claude/skills/execute/skills/verify/scripts/in_jazzy.py run --base <base> --without <source files> -- <test command>
+Run:        python3 src/tests/tools/local/in_jazzy.py ladder --topic <topic> --clean
+Prove red:  python3 src/tests/tools/local/in_jazzy.py run --base <base> --without <source files> -- <test command>
 ```
 
 `--without` returns the named files to their base content in the container copy, and removes files that are new. The

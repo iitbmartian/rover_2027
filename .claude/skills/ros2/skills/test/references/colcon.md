@@ -8,6 +8,7 @@
 | `build <pkg>` | the same with `--packages-up-to <pkg> rover_tests` |
 | `test` | `colcon test --packages-select rover_tests rover_test_utils`, then `colcon test-result --verbose` |
 | `test <pkg>` | pytest for the `unit`, `ros` and `rostest` layers, plus the package's gtests through colcon |
+| `test unit`, `test ros2` | the Python tests of that stage, then its gtests |
 | `test --layer <layer>` | pytest for that layer over every package |
 
 The pytest layers run against the built and sourced workspace, so build after changing a package.

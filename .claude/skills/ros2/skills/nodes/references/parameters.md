@@ -6,30 +6,35 @@ and arrays of bool, int64, float64 and string. Where values live and how files a
 
 ## Declare
 
+Declare with the type alone, then check that a value arrived
+([one rule](../../../../../../docs/structure/parameters.md#one-rule)).
+
 ```python
-from rcl_interfaces.msg import FloatingPointRange, ParameterDescriptor
 from rclpy.node import Node
+from rclpy.parameter import Parameter
+
+from my_robot.params import RequiredParameters
+
 
 class DriveNode(Node):
     def __init__(self):
         super().__init__("drive")
-        limit = ParameterDescriptor(
-            description="largest speed, m/s",
-            floating_point_range=[FloatingPointRange(from_value=0.0, to_value=2.0, step=0.0)])
-        start_only = ParameterDescriptor(read_only=True)
-        self._max_speed = self.declare_parameter("max_speed", 1.0, limit).value
-        self._port = self.declare_parameter("port", "/dev/ttyUSB0", start_only).value
+        required = RequiredParameters(self, "config/drive.yaml")
+        self._max_speed = required.read("max_speed", Parameter.Type.DOUBLE)
+        self._port = required.read("port", Parameter.Type.STRING, read_only=True)
 ```
 
-```cpp
-// in the constructor of the node class
-rcl_interfaces::msg::ParameterDescriptor start_only;
-start_only.read_only = true;
-max_speed_ = declare_parameter("max_speed", 1.0, start_only);
-```
+`RequiredParameters` is in [python-node](python-node.md#required-parameters-paramspy). The C++ form is the
+`required` method in [cpp-node](cpp-node.md#node-speed_limiter_nodecpp).
 
-The default fixes the type. `timeout:=2` for a float parameter stops the node with `InvalidParameterTypeException`:
-write `2.0`. Check finiteness yourself, since NaN is a valid double.
+| Run on Jazzy | rclpy | rclcpp |
+|---|---|---|
+| declared by type, value left unset | `declare_parameter` returns a parameter whose `value` is `None`, and `get_parameter` raises `ParameterUninitializedException` | `declare_parameter<T>(name)` throws `UninitializedStaticallyTypedParameterException` |
+| `-p a:=2` for a double | `InvalidParameterTypeException`: write `2.0` | the same name |
+
+A key with an empty value in a parameter file stops `rclpy.init` with the file's line. Check finiteness yourself,
+since NaN is a valid double. A descriptor range would put limits in code: check limits in the settings dataclass
+against values from YAML.
 
 ## Change at run time
 
@@ -72,7 +77,6 @@ A key the node leaves undeclared is ignored without a message. Test files agains
 
 | Source | Order |
 |---|---|
-| code default | lowest |
 | files and `-p` on the command line, entries of `parameters=` in launch | a later one wins |
 
 The exception: values are grouped by the node name they are written under. A later `/**` value can lose to an

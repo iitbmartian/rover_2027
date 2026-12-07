@@ -21,7 +21,7 @@ Builds an approved plan with writer agents. The main session splits, checks and 
 
 1. Check the gate: the plan is approved and the checkout is on a work branch.
 2. Record the base tree and open `progress.md`.
-3. Split into parts with one owner per file, and start one writer per part.
+3. Split into parts with one owner per file, and start one writer per part. Writers write tests first.
 4. Check each wave: ownership, diff, names and tests.
 5. Integrate shared files and docs, run a clean ladder, then `execute:review`.
 
@@ -49,17 +49,17 @@ Runs the checks as CI does, on a copy of the working tree in a ROS 2 Jazzy conta
 3. Read the counts: each rung is passed, failed, skipped or not run.
 4. Report failures with their log, and what only hardware can show.
 
-**The person:** Asks for the simulator (`--sim`) and runs everything that needs hardware.
+**The person:** Runs everything that needs hardware.
 
 **Outputs:** A rung table tied to a tree id, with logs in `test-results/evidence/<topic>/`.
 
 | File | Open it |
 |---|---|
 | [evidence.md](skills/verify/references/evidence.md) | before reporting results |
-| [in_jazzy.py](skills/verify/scripts/in_jazzy.py) | to set up, run the ladder, run one command, or compare trees |
-| [run_checks.sh](skills/verify/scripts/run_checks.sh) | to change the ladder itself; `in_jazzy.py ladder` starts it |
-| [merge.sh](skills/verify/scripts/merge.sh) | to change how the checkout is copied into the container |
-| [Dockerfile](skills/verify/scripts/Dockerfile) | to change the tools image for local checks |
+| [in_jazzy.py](../../../src/tests/tools/local/in_jazzy.py) | to set up, run the ladder, run one command, or compare trees |
+| [run_checks.sh](../../../src/tests/tools/local/run_checks.sh) | to change the ladder itself; `in_jazzy.py ladder` starts it |
+| [merge.sh](../../../src/tests/tools/local/merge.sh) | to change how the checkout is copied into the container |
+| [Dockerfile](../../../src/tests/tools/local/Dockerfile) | to change the tools image for local checks |
 
 ## execute:review
 

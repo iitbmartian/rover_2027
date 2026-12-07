@@ -3,7 +3,28 @@
 A launch file chooses and wires, in a class. `generate_launch_description` creates it and calls it. Decisions about
 robot behaviour stay in nodes.
 
+Values the launch file needs sit in YAML, [as for a node](../../../../../../docs/structure/parameters.md#one-rule).
+`config/launch.yaml` gives the arguments their starting values and the node action its settings:
+
+```yaml
+monitor: true          # start the monitor
+use_sim_time: false    # use /clock
+respawn_delay: 2.0     # s
+```
+
+`config/names.yaml` maps the node's [placeholders](names.md):
+
+```yaml
+battery_monitor:
+  pack_voltage: power/voltage
+  battery_low: power/battery_low
+```
+
 ```python
+import os
+
+import yaml
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.conditions import IfCondition
@@ -13,8 +34,29 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
+class LaunchSettings:
+    """Values of one launch YAML file. An unset one stops the launch."""
+
+    def __init__(self, path):
+        self._path = path
+        with open(path, encoding="utf-8") as file:
+            self._values = yaml.safe_load(file) or {}
+
+    def read(self, name):
+        value = self._values.get(name)
+        if value is None:
+            raise RuntimeError(f"launch value {name} is unset: set it in {self._path}")
+        return value
+
+
 class BatteryLaunch:
     """The battery monitor launch: its arguments and its node."""
+
+    PLACEHOLDERS = ("pack_voltage", "battery_low")
+
+    def __init__(self, settings, names):
+        self._settings = settings
+        self._names = names  # LaunchSettings of config/names.yaml
 
     def description(self):
         return LaunchDescription([*self._arguments(), self._monitor()])
@@ -22,10 +64,21 @@ class BatteryLaunch:
     def _arguments(self):
         params = PathJoinSubstitution([FindPackageShare("my_robot"), "config", "battery.yaml"])
         return [
-            DeclareLaunchArgument("monitor", default_value="true", description="start the monitor"),
-            DeclareLaunchArgument("use_sim_time", default_value="false", description="use /clock"),
+            self._switch("monitor", "start the monitor"),
+            self._switch("use_sim_time", "use /clock"),
             DeclareLaunchArgument("params", default_value=params, description="parameter file"),
         ]
+
+    def _remappings(self):
+        names = self._names.read("battery_monitor")
+        unset = [p for p in self.PLACEHOLDERS if not names.get(p)]
+        if unset:
+            raise RuntimeError(f"names {unset} of battery_monitor are unset in config/names.yaml")
+        return [(p, names[p]) for p in self.PLACEHOLDERS]
+
+    def _switch(self, name, text):
+        value = str(self._settings.read(name)).lower()
+        return DeclareLaunchArgument(name, default_value=value, description=text)
 
     def _monitor(self):
         use_sim_time = ParameterValue(LaunchConfiguration("use_sim_time"), value_type=bool)
@@ -33,16 +86,19 @@ class BatteryLaunch:
             package="my_robot",
             executable="battery_monitor",
             parameters=[LaunchConfiguration("params"), {"use_sim_time": use_sim_time}],
-            remappings=[("battery/voltage", "power/voltage")],
+            remappings=self._remappings(),
             respawn=True,
-            respawn_delay=2.0,
+            respawn_delay=self._settings.read("respawn_delay"),
             output="screen",
             condition=IfCondition(LaunchConfiguration("monitor")),
         )
 
 
 def generate_launch_description():
-    return BatteryLaunch().description()
+    share = get_package_share_directory("my_robot")
+    settings = LaunchSettings(os.path.join(share, "config", "launch.yaml"))
+    names = LaunchSettings(os.path.join(share, "config", "names.yaml"))
+    return BatteryLaunch(settings, names).description()
 ```
 
 Install it, or `ros2 launch` cannot find it: `data_files` in `setup.py`, or
@@ -52,7 +108,7 @@ Install it, or `ros2 launch` cannot find it: `data_files` in `setup.py`, or
 
 | Need | Use |
 |---|---|
-| value set per run | `DeclareLaunchArgument` with default and description; `name:=value` on the command line |
+| value set per run | `DeclareLaunchArgument` with a description and its value from YAML; `name:=value` on the command line |
 | see the arguments | `ros2 launch <package> <file> --show-args` |
 | read an argument | `LaunchConfiguration` |
 | installed file path | `PathJoinSubstitution([FindPackageShare(pkg), "config", name])` |
@@ -61,8 +117,8 @@ Install it, or `ros2 launch` cannot find it: `data_files` in `setup.py`, or
 | another launch file | `IncludeLaunchDescription(..., launch_arguments={...}.items())` (unverified) |
 | namespace a group | `GroupAction([PushRosNamespace("left"), ...])` (unverified) |
 | logic on an argument's text | `OpaqueFunction(function=self.setup)`, a method of the launch class |
-| restart a crashed node | `respawn=True, respawn_delay=2.0` |
-| names | `remappings=[("battery/voltage", "power/voltage")]` |
+| restart a crashed node | `respawn=True`, with `respawn_delay` from YAML |
+| names | `remappings` built from `config/names.yaml` ([names](names.md)) |
 
 An included file shares the parent's launch configurations. Pass what the child needs and give child arguments
 distinct names.

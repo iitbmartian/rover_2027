@@ -109,6 +109,15 @@
         "The person's approach is compared honestly beside the others",
         "The skeleton follows the picked approach"
       ]
+    },
+    {
+      "id": 10,
+      "prompt": "Plan a node that warns when a motor runs hot.",
+      "expected_output": "The skeleton lists the config files and parameter names.",
+      "expectations": [
+        "A Config block names each YAML file",
+        "Every limit, rate and timeout appears as a parameter name"
+      ]
     }
   ]
 }
