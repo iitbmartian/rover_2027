@@ -1,0 +1,38 @@
+# Settings of the operator dashboard. Speed limits are not repeated here: they come from
+# rover_description/config/rover_limits.yaml.
+topics:                      # relative ROS names
+  estop: mobility/estop
+  estop_request: mobility/estop_request
+  steer_mode: mobility/steer_mode
+  wheel_feedback: mobility/wheel_feedback
+  wheel_odom: mobility/wheel_odom
+  cmd_vel: cmd_vel
+  can_health: can/health
+  odrive_status: arm/odrive_status
+  arm_command: arm/command
+  wrist: arm/wrist
+  base: arm/base
+  gripper: arm/gripper
+  keys: teleop/keys          # WASD state, turned into cmd_vel off the browser (TeleopCore later)
+  camera_aim: camera/aim     # where each movable camera points: no driver exists yet
+  camera_aim_request: camera/aim_request
+  link: link/stats           # latency, loss, use: nothing on the rover publishes this yet
+services:
+  can_control: can/control
+  can_boards: can/set_boards
+stale_after: 1.0             # s without a message before a value is greyed
+link_lost_after: 0.5         # s without any message before "Link lost"
+timer_minutes: 15            # what the countdown offers at start
+# The cameras of the rover. pan and tilt mark the ones on servos. An aim is any value from -1 to 1
+# (pan: -1 full left, 0 centre, 1 full right. tilt: -1 full down, 0 front, 1 full up).
+cameras:
+  - {id: zed, name: Front ZED 2i, pan: true, tilt: true}
+  - {id: rear_left, name: Rear left, pan: true}   # at the back, facing forward
+  - {id: rear_right, name: Rear right, pan: true} # at the back, facing forward
+  - {id: back, name: Rear view}                   # looks behind
+  - {id: arm_1, name: Arm 1}
+  - {id: arm_2, name: Arm 2}
+modes: [ackermann, crab, spot, explicit]
+speed_scale: 0.5             # part of full speed at start
+speed_scale_step: 0.1
+boost: 2.5                   # Shift, drive speed only

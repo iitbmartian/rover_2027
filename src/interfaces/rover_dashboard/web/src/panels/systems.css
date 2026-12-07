@@ -1,0 +1,6 @@
+.boards { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, 1fr); gap: 4px; }
+.boards > button { height: auto; display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 10px 12px; background: var(--panel); border: 2px solid transparent; }
+.boards > button[aria-pressed="true"] { border-color: var(--sel); color: var(--text); font-weight: 400; }
+.boards header { display: flex; justify-content: space-between; align-items: baseline; }
+.actions { flex: none; justify-content: flex-end; }
+.actions > span { margin-right: auto; }

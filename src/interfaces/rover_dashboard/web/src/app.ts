@@ -1,0 +1,26 @@
+// What every panel gets, and what a panel is.
+import type { DataSource } from "./data/source";
+import type { Store } from "./data/store";
+
+export interface DriveState { input: "keyboard" | "joystick"; scale: number }
+
+/** A camera panel on screen, so that the camera list and Tab can change what it shows. */
+export interface CameraSlot { hud: boolean; camera: string; visible(): boolean }
+
+export interface App {
+  source: DataSource;
+  store: Store;
+  drive: DriveState;
+  cameras: Set<CameraSlot>;
+  /** Seconds without any message: the link is considered lost. */
+  linkLost(): boolean;
+  /** Call a service and put its reply in the event log. */
+  request(service: string, request: unknown): Promise<void>;
+}
+
+export interface Panel {
+  root: HTMLElement;
+  /** Called once per animation frame while the panel is shown. Reads app.store. */
+  render(): void;
+  dispose?(): void;
+}
