@@ -1,7 +1,7 @@
 # An entry with only: <option> exists only when that option is on (remote: true, publish_tf: true).
 # The live contract test leaves those out.
 # An entry with by: teleop belongs to the operator input nodes (teleop_rover, teleop_rover_gui, teleop_joy),
-# one with by: estop to the estop node, one without it to the drive stack. Each live test checks its own entries.
+# one with by: keys to teleop_keys, one with by: estop to the estop node, one without it to the drive stack. Each live test checks its own entries.
 package: rover_mobility
 status: active
 subscribes:
@@ -14,7 +14,15 @@ subscribes:
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, by: teleop, note: "shared steering angle in the explicit modes, rad"}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, by: teleop, note: "follows a stop or release from anyone"}
   - {topic: joy, type: sensor_msgs/msg/Joy, by: teleop, note: "teleop_joy only", source: "joy_node of the joy package, started by mobility.launch.py"}
+  - {topic: teleop/keys, type: sensor_msgs/msg/Joy, by: keys, note: "teleop_keys: axes [forward, left, speed scale], buttons [boost], from the dashboard while a key is held", source: "the dashboard in the browser, through foxglove_bridge"}
+  - {topic: teleop/mode, type: std_msgs/msg/String, by: keys, note: "teleop_keys: a steering mode asked for at the dashboard", source: "the dashboard in the browser, through foxglove_bridge"}
+  - {topic: mobility/steer_mode, type: std_msgs/msg/String, by: keys, note: "teleop_keys follows a mode chosen elsewhere"}
+  - {topic: mobility/estop, type: std_msgs/msg/Bool, by: keys, note: "teleop_keys follows the stop"}
+  - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, by: keys, note: "teleop_keys: the shared angle in explicit mode"}
 publishes:
+  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, by: keys, note: "teleop_keys: only while a key is held, then one zero"}
+  - {topic: mobility/estop_request, type: std_msgs/msg/Bool, by: keys, note: "teleop_keys never sends one, the dashboard does itself"}
+  - {topic: mobility/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", by: keys}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, qos: "reliable, transient local, depth 1", by: estop, note: "the one owner of the stop: at start, on change and steadily"}
   - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_footprint, by: teleop}
   - {topic: mobility/estop_request, type: std_msgs/msg/Bool, by: teleop, note: "a person's press: true stops, false asks for a release"}

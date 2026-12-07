@@ -85,6 +85,16 @@ teleop_joy:
     expo: 0.3                  # 0 linear, 1 cubic
     joy_timeout: 0.5           # s without joy before stopping
 
+# WASD of the operator dashboard (teleop_keys, on the base station).
+teleop_keys:
+  ros__parameters:
+    use_sim_time: false
+    max_steer_rate: 0.2618     # rad/s, explicit steering
+    boost: 2.5                 # Shift multiplier, drive speed only
+    update_rate: 50.0          # Hz
+    speed_scale: 0.5           # until the dashboard sends its own
+    key_timeout: 0.3           # s without teleop/keys that means released, the browser sends at 20 Hz
+
 # The driver of the joystick device.
 joy_node:
   ros__parameters:

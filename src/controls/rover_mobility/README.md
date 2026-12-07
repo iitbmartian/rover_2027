@@ -15,6 +15,7 @@ cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapt
 | `wheel_odometry` | body motion from the wheels, for checks and tests |
 | `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request; the launch starts it again if it dies, without touching the rover, and it starts released |
 | `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
+| `teleop_keys` | driving by the operator dashboard's keyboard (`teleop/keys`), started by `base_station.launch.py` |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators`.
 Start it with `ros2 launch rover_bringup mobility.launch.py`.
