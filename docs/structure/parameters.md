@@ -25,6 +25,10 @@ A value has one home. A node does not keep a second copy of a limit another node
 | CAN node ids, board table, frame types and lengths | `rover_can/config/can_bus.yaml` (read by the driver) | `wheels.yaml` and `arm.yaml` repeat them because each C++ node reads its own file at start. `test_shared_values.py` fails if they differ |
 | speeds, yaw rates, turn radius, steering range | `rover_description/config/rover_limits.yaml`, read by `rover_config.rover_limits()` | `SwerveLimits`, `TeleopCore`, the mock adapter, fake wheels and Nav2 take their defaults from it. `test_limits_parity.py` checks that no settings file goes above it |
 | adapter defaults (rate, timeouts, duty) | in code, once per adapter | the target file lists them for the operator, `test_parameter_files.py` proves they are equal (mock, Gazebo, Unity, real) |
+
+A new shared value gets a class or frozen dataclass as its home. The module functions named above move into
+classes through a planned task of their own.
+
 For what differs between mock, simulator and the real rover, see [targets.md](targets.md).
 
 ## One rule
@@ -50,7 +54,8 @@ are equal (`src/tests/bringup/rover_bringup/test_parameter_files.py`, all four a
 
 ## Files
 
-- `config/<subject>.yaml`, one block per node name. `/**` only for values every node in the file shares.
+- `config/<subject>.yaml`, or `config/<feature>/<subject>.yaml` ([folders.md](folders.md#config-and-launch)),
+  one block per node name. `/**` only for values every node in the file shares.
 - Order of precedence, later wins: default in code, package YAML, bringup override, launch argument.
 - The package YAML lists every value an operator is expected to tune, with a comment saying why the value is what it
   is when that is not obvious. History of tuning goes in the commit message or the package docs.

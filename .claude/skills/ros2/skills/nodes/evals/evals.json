@@ -1,0 +1,36 @@
+{
+  "skill_name": "ros2:nodes",
+  "trigger_evals": [
+    {"query": "write the node for the approved motor temperature monitor", "should_trigger": true},
+    {"query": "move the filtering out of imu_node.py", "should_trigger": true},
+    {"query": "add a launch argument for the camera frame rate", "should_trigger": true},
+    {"query": "make the gripper driver a lifecycle node", "should_trigger": true},
+    {"query": "my timer callback hangs when it calls a service, fix the node", "should_trigger": true},
+    {"query": "add a field to the status message", "should_trigger": false},
+    {"query": "record a bag of the IMU topics", "should_trigger": false},
+    {"query": "reword the README", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write the approved Python node that stops a conveyor motor when the guard switch topic goes quiet for 0.5 s.",
+      "expected_output": "A feature folder with a thin node and a plain module, a safe state on timeout and on exit.",
+      "expectations": [
+        "The stop rule is in a module free of rclpy and takes time as an argument",
+        "SIGINT and SIGTERM both publish the stop command while the context is alive",
+        "The timeout is a parameter checked at start",
+        "The report names what a crash or power loss leaves to the receiver"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "This timer callback calls client.call() and the node freezes. Fix it.",
+      "expected_output": "An asynchronous call, or a separate callback group with a multi-threaded executor, with the deadlock explained.",
+      "expectations": [
+        "The shared mutually exclusive group is named as the cause",
+        "call_async with a done callback is preferred",
+        "Shared state is named if a multi-threaded executor is chosen"
+      ]
+    }
+  ]
+}

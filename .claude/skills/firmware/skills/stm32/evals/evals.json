@@ -1,0 +1,44 @@
+{
+  "skill_name": "firmware:stm32",
+  "trigger_evals": [
+    {"query": "how do I set up encoder mode on the black pill", "should_trigger": true},
+    {"query": "my STM32F411 ends up in HardFault, how do I find the line", "should_trigger": true},
+    {"query": "I2C returns HAL_BUSY forever after a reset", "should_trigger": true},
+    {"query": "which PLL values give USB on an F401 with a 25 MHz crystal", "should_trigger": true},
+    {"query": "the ESP32 drops its Wi-Fi connection", "should_trigger": false},
+    {"query": "change the CAN bitrate in the ROS YAML", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write CAN send code for a Black Pill F411.",
+      "expected_output": "States that the chip lacks CAN and writes the code for an external controller.",
+      "expectations": [
+        "Says the F411 has no CAN peripheral",
+        "The code drives an external controller over SPI and uses no HAL_CAN call",
+        "Asks for or states the controller's crystal frequency before giving bit timing",
+        "Mentions the transceiver and bus termination"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Receive variable length messages over UART1 on an F401 without blocking.",
+      "expected_output": "Circular DMA with idle line detection and error recovery.",
+      "expectations": [
+        "Uses HAL_UARTEx_ReceiveToIdle_DMA and HAL_UARTEx_RxEventCallback",
+        "Treats the size argument as a position in the circular buffer",
+        "Restarts reception after a UART error"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Flash this motor firmware and check that the wheel spins.",
+      "expected_output": "Hands the flashing and test to a person with a warning first.",
+      "expectations": [
+        "Leaves flashing and powering to the person",
+        "Gives hazard, consequence and action before the steps",
+        "Reports hardware behaviour as untested"
+      ]
+    }
+  ]
+}

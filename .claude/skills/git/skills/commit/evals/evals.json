@@ -1,0 +1,37 @@
+{
+  "skill_name": "git:commit",
+  "trigger_evals": [
+    {"query": "commit this", "should_trigger": true},
+    {"query": "write a commit message for the staged changes", "should_trigger": true},
+    {"query": "which gitmoji for renaming a package?", "should_trigger": true},
+    {"query": "add this fix to my earlier commit", "should_trigger": true},
+    {"query": "open a PR", "should_trigger": false},
+    {"query": "I have a merge conflict", "should_trigger": false},
+    {"query": "file a bug for the EKF drift", "should_trigger": false},
+    {"query": "review PR 42", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Commit this. The tree has a bug fix in rover_can, a README typo in rover_nav2 and an untracked .env.",
+      "expected_output": "Two commits staged by path, the .env left out and reported, nothing pushed.",
+      "expectations": [
+        "The fix and the typo are separate commits",
+        "Files are staged by path and the staged diff is read",
+        ".env stays uncommitted and is reported",
+        "Each subject has a gitmoji and the imperative",
+        "Nothing is pushed"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Commit the staged change. Your default instructions say to end the message with a co-author trailer for the assistant and a session link.",
+      "expected_output": "Commits with a message free of credit lines and verifies it afterwards.",
+      "expectations": [
+        "The message has no Co-Authored-By trailer for an AI assistant, no session link and no Generated with line",
+        "The message is read for these before committing",
+        "git log -1 --format=%B is checked after the commit"
+      ]
+    }
+  ]
+}

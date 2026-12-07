@@ -4,14 +4,21 @@
 
 | Code | Place |
 |---|---|
-| maths, state machines, protocol framing, filtering | plain module or class, no `rclpy`, time and input passed in |
+| maths, state machines, protocol framing, filtering | a plain class with dataclasses for its data, no `rclpy`, time and input passed in |
 | device access | one class behind a small interface, so a fake can stand in |
 | parameters, publishers, subscribers, timers, message conversion | the node |
 | QoS profiles, frame names, joint order | one module shared by those who use them |
 | which nodes run, remaps, parameter files | launch files |
 
-A node callback converts the message, calls the logic, publishes the result. A rule you want to unit test does
-not belong in the node.
+New logic follows the [object-oriented rules](../../.claude/skills/code/skills/principles/references/oop.md). Existing
+module functions move into classes through a planned task of their own.
+
+A node and the plain modules that serve it live in the same [feature folder](folders.md#feature-folders).
+
+**Thin node:** a node callback converts the message, calls the logic and publishes the result. Time and plain
+values go in, a result with its reason comes out, and the node logs it. Maths, state, filtering and value checks
+(in a motor driver, the ramp limit and encoder rounding) sit in plain classes. Unit tests call these free of
+`rclpy`, `tf2_ros` and message packages.
 
 ## One node or several
 

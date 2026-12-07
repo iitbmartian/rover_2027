@@ -8,7 +8,20 @@ Code comes into this repo one package at a time. Nothing is written until a pers
 | 2. Plan | turn the findings into one short plan | `docs/porting/<package>.md` |
 | Approval | the reviewer approves, rejects or changes items, until agreed | the plan marked approved |
 | 3. Implement | only the approved items, on a branch | code, tests, docs |
-| Final review | each item marked done or not, with evidence, then pull request | merged package |
+| Verify and review | `execute:verify`, `port:verify`, then `execute:review`; each item marked done or not, with evidence | results in the plan |
+| Close | docs record the behaviour; commit and pull request when asked; a person merges; lessons go to `repo:learn` | merged package |
+
+## Analysis first
+
+Run these before writing the plan. Each reads the old code and leaves its notes in `../porting/<package>/`.
+
+| Analysis | Skill | Notes |
+|---|---|---|
+| what it depends on, publishes and hardcodes | `port:inventory` | `inventory.md` |
+| copies of the same code | `port:duplication-scan` | `duplication.md` |
+| design review | `code:design-review` | `review.md` |
+| bugs | `bug:hunt` | `bugs.md` |
+| behaviour as it is today | `code:characterize` | `characterization.md` |
 
 ## Keep what works
 
@@ -26,10 +39,14 @@ to the plan and approved before it is done. Small things get the same treatment,
 
 About two pages. Write for someone who has not read the code. No names, links or commit ids of the old source.
 
+- Every change gets a row, obvious fixes and deletions included. Findings that change nothing stay in the notes.
+- Anything the rover would do differently goes under Behavior, bug fixes included.
+- Each Check names a real test or comparison, and says when only hardware can show the result.
+
 ```markdown
 # Port plan: <package>
 
-Status: proposed | approved by <name> on <date>
+Status: proposed | approved by <name> on <date> | built
 
 ## Summary
 What it does, its main problems, how big the work is. A few sentences.

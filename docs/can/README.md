@@ -17,3 +17,14 @@ board nodes were split into `rover_sensors` and `rover_actuators` (they show the
 Packages: `src/hardware/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
 `src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system is
 started by `rover_bringup`'s `can_hardware.launch.py`. The measurements behind the numbers are not in the repository.
+
+## Files that must match the firmware
+
+Bus id: `node << id_shift | type`. A change to a frame, id, scale or period goes into the firmware and these files.
+
+| What | File |
+|---|---|
+| boards, node ids, what may be sent, safe frames | `src/hardware/rover_can/config/can_bus.yaml` |
+| frames sent to the boards, with the wheel heartbeat | `src/hardware/rover_actuators/config/wheels.yaml`, `arm.yaml` |
+| frames the boards send | `src/hardware/rover_sensors/config/wheels.yaml`, `arm.yaml` |
+| scales shared by targets | `src/interfaces/rover_description/config/rover_motors.yaml` |

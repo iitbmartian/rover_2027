@@ -1,0 +1,46 @@
+{
+  "skill_name": "ros2:design",
+  "trigger_evals": [
+    {"query": "add a node that watches the battery and warns the operator", "should_trigger": true},
+    {"query": "should stowing the arm be a topic or a service?", "should_trigger": true},
+    {"query": "we need the operator to be able to start and cancel a docking move", "should_trigger": true},
+    {"query": "what QoS should the new mode topic use?", "should_trigger": true},
+    {"query": "split the camera driver into two nodes", "should_trigger": true},
+    {"query": "why does my subscriber receive nothing?", "should_trigger": false},
+    {"query": "fix the typo in this launch file comment", "should_trigger": false},
+    {"query": "run the tests for the mobility package", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add something so the operator can stow the arm.",
+      "expected_output": "A usage round of polls, then a language poll, then approaches and a skeleton.",
+      "expectations": [
+        "Existing publishers and servers are looked up before asking",
+        "Polls ask about progress, cancel and behaviour on lost feedback",
+        "A language poll is sent with Python or C++ and a recommendation",
+        "No file is created or edited before the skeleton is approved"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Design a node temperature_alarm. It runs all the time, reads std_msgs/Float32 on motor/temperature at 2 Hz and publishes a latched Bool motor/overheat above a parameter limit set at start. After 3 s of silence it reports overheat. The dashboard and the arm controller read it. No device, nothing to cancel.",
+      "expected_output": "The answered topics are skipped; the language is still confirmed in a poll.",
+      "expectations": [
+        "The usage round is skipped",
+        "The language is confirmed in a poll",
+        "The skeleton gives rate, QoS, owner and silence behaviour for each interface",
+        "The work stops at the approval gate"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Topic or service for switching between manual and autonomous mode?",
+      "expected_output": "A direct answer with the reason, without the full planning run.",
+      "expectations": [
+        "A service changes the mode and a latched topic announces it, with the reason",
+        "No files are changed"
+      ]
+    }
+  ]
+}

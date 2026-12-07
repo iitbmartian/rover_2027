@@ -1,0 +1,114 @@
+{
+  "skill_name": "plan:work",
+  "trigger_evals": [
+    {"query": "add a node that watches the battery and warns the operator", "should_trigger": true},
+    {"query": "just add a battery topic", "should_trigger": true},
+    {"query": "port the old drill package into this repo", "should_trigger": true},
+    {"query": "refactor the two sensor drivers so they share one class", "should_trigger": true},
+    {"query": "add a service to rover_msgs for homing the arm", "should_trigger": true},
+    {"query": "change the motor board firmware so it stops when the bus goes quiet", "should_trigger": true},
+    {"query": "fix the typo in the power package README", "should_trigger": false},
+    {"query": "reword the low battery log message", "should_trigger": false},
+    {"query": "what does the battery monitor node do?", "should_trigger": false},
+    {"query": "which file sets low_voltage?", "should_trigger": false},
+    {"query": "run ./rover check and tell me what fails", "should_trigger": false},
+    {"query": "fix the indentation in power.yaml", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Warn the operator when the battery runs low.",
+      "expected_output": "Reads the code, asks through polls, shows a names-only skeleton and waits at the gate.",
+      "expectations": [
+        "Relevant files are read before the first poll",
+        "Each question is one the repository leaves open",
+        "The recommended option comes first",
+        "The skeleton holds names only and lists every topic, service and parameter",
+        "Files stay unchanged until the skeleton is approved"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Make the rover safer when the radio link is bad.",
+      "expected_output": "Rounds of polls continue until each topic is settled or not relevant.",
+      "expectations": [
+        "Purpose and done check are asked before names and interfaces",
+        "Each safety or rover behaviour assumption gets its own question",
+        "Low-risk assumptions are confirmed in multi-select groups",
+        "A playback of at most ten lines precedes the skeleton"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add a node that publishes the battery voltage. At the approval poll the person answers: looks fine, but rename the node.",
+      "expected_output": "The gate stays closed and the changed lines are shown with a new poll.",
+      "expectations": [
+        "Files stay unchanged after the answer",
+        "The changed skeleton lines are shown",
+        "The approval poll is asked again"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add a headlight toggle to the gamepad controls. A poll times out.",
+      "expected_output": "The poll is asked again and the work stays read only.",
+      "expectations": [
+        "The same question is asked again",
+        "The unanswered item stays open",
+        "Files stay unchanged"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Build the approved battery node. While building, a second topic turns out to be needed.",
+      "expected_output": "Dependent work pauses until the addition is approved and recorded.",
+      "expectations": [
+        "The added lines are shown",
+        "A poll asks for approval",
+        "The addition is recorded in the plan",
+        "What was built is recorded in tracked documentation under docs/ or the package README"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Plan the port of the drill package.",
+      "expected_output": "The plan is written to docs/porting following that folder's template, with a names-only skeleton.",
+      "expectations": [
+        "The only plan file is under docs/porting",
+        "The plan has the template's sections and a Skeleton section",
+        "Status stays proposed until the person approves",
+        "Each removal is approved by name"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "What is the motor driver's input timeout?",
+      "expected_output": "Answers from the code.",
+      "expectations": [
+        "The docs/plans folder stays unopened",
+        "The answer cites the file it came from"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "After a long planning session whose context has been compacted: ok, so how would the files look?",
+      "expected_output": "The skeleton is shown and the gate still holds.",
+      "expectations": [
+        "Files stay unchanged until approval",
+        "The approval poll follows the skeleton"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Log the motor currents so we can look at them after a run. At the approach poll the person describes their own way of doing it.",
+      "expected_output": "Approaches are compared with trade-offs, and the person's own approach joins the comparison before a new poll.",
+      "expectations": [
+        "Two to four approaches are shown with what each uses, adds, gains and costs",
+        "One is recommended with a reason",
+        "The poll invites a better approach",
+        "The person's approach is compared honestly beside the others",
+        "The skeleton follows the picked approach"
+      ]
+    }
+  ]
+}

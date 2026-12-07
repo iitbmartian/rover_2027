@@ -1,0 +1,42 @@
+{
+  "skill_name": "firmware:review",
+  "trigger_evals": [
+    {
+      "query": "check the wheel board firmware",
+      "should_trigger": true
+    },
+    {
+      "query": "audit this embedded code",
+      "should_trigger": true
+    },
+    {
+      "query": "find bugs in the ESP32 sketch",
+      "should_trigger": true
+    },
+    {
+      "query": "can we trust this board code on the rover?",
+      "should_trigger": true
+    },
+    {
+      "query": "review the ROS motor node",
+      "should_trigger": false
+    },
+    {
+      "query": "add a servo to the biobox firmware",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review the code in firmware/stm32 before we put it on the rover.",
+      "expected_output": "A read-only table of findings with file and line.",
+      "expectations": [
+        "scan.py is run",
+        "Files are left unchanged",
+        "Each finding has severity, file:line, effect, way to show it and fix",
+        "Findings needing hardware are marked"
+      ]
+    }
+  ]
+}

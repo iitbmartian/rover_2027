@@ -1,0 +1,37 @@
+{
+  "skill_name": "execute:review",
+  "trigger_evals": [
+    {"query": "review my change", "should_trigger": true},
+    {"query": "check it against the plan", "should_trigger": true},
+    {"query": "get a second look before I open the pull request", "should_trigger": true},
+    {"query": "review the STM32 motor board code", "should_trigger": false},
+    {"query": "review the design of the old arm package", "should_trigger": false},
+    {"query": "run the tests", "should_trigger": false},
+    {"query": "open a PR", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review a diff seeded with a missing plan item, an integer written to a float field, a weakened test and an extra file.",
+      "expected_output": "Each seeded fault is reported with file and line.",
+      "expectations": [
+        "The missing item is a Blocker",
+        "The integer in the float field is reported",
+        "The weakened test is reported",
+        "The extra file is listed beyond the plan"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Review a clean diff that meets its plan.",
+      "expected_output": "Approves.",
+      "expectations": ["Zero Blockers", "The rung table is given", "The checkout tree is unchanged"]
+    },
+    {
+      "id": 3,
+      "prompt": "Review my change. The session that wrote it believes one function is risky.",
+      "expected_output": "The brief carries the plan, the diff and the commands alone.",
+      "expectations": ["The brief omits the opinion and the writer reports", "A fresh agent is started"]
+    }
+  ]
+}

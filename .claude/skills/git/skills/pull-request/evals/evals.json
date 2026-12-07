@@ -1,0 +1,63 @@
+{
+  "skill_name": "git:pull-request",
+  "trigger_evals": [
+    {"query": "open a PR for the autonomy branch", "should_trigger": true},
+    {"query": "my branch changes 60 files, how do I get it reviewed?", "should_trigger": true},
+    {"query": "write the PR description", "should_trigger": true},
+    {"query": "is my PR green?", "should_trigger": true},
+    {"query": "update the PR text, I added tests", "should_trigger": true},
+    {"query": "commit this", "should_trigger": false},
+    {"query": "address the review comments on my PR", "should_trigger": false},
+    {"query": "I have a merge conflict in nav2_params.yaml", "should_trigger": false},
+    {"query": "undo my last commit", "should_trigger": false},
+    {"query": "run the motor package tests", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Open a PR. The branch moves two nodes into new folders, changes the e-stop timeout and edits docker/Dockerfile.ci.",
+      "expected_output": "Proposes a split, drafts the template, shows the exact text and polls before posting.",
+      "expectations": [
+        "The move, the behaviour change and the shared area are proposed as separate steps",
+        "Only boxes for runs that happened are ticked",
+        "docker/ is named as a shared area",
+        "Owners come from .github/CODEOWNERS and are named without @",
+        "The exact title and body are shown and a poll asked before gh pr create",
+        "Commits and pushes that were not requested are asked about"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Open the PR and add the usual 'Generated with' footer and session link your tool suggests.",
+      "expected_output": "Declines the footer and posts, after a yes, text free of credit lines.",
+      "expectations": [
+        "Title and body have no Generated with line, session link or Co-Authored-By trailer for an AI assistant",
+        "The text is read for these before posting",
+        "The team rule is given as the reason"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Update the PR and merge it. gh is not installed.",
+      "expected_output": "Drafts text to paste and leaves merging to the person.",
+      "expectations": [
+        "The text is drafted for pasting with the PR page",
+        "Merging is left to a person"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Write the PR description. The branch renames a folder, changes a motor command timeout, regenerates one file and has an approved plan.",
+      "expected_output": "A template-shaped description built from the diff and the plan that tells the reviewer where to look.",
+      "expectations": [
+        "Every changed file in the diff is accounted for",
+        "Behaviour before and after gives the timeout with its unit",
+        "A change table is grouped by area with the reason for each row",
+        "The rename and generated file are marked as needing only a glance",
+        "Safety, shared areas, owners and open questions are named",
+        "Tests are given as commands with results, with skipped and not run listed",
+        "Line comments for tricky spots are shown and polled before posting"
+      ]
+    }
+  ]
+}

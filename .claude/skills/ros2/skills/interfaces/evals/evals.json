@@ -1,0 +1,23 @@
+{
+  "skill_name": "interfaces",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "We need a topic for the battery voltage and current.",
+      "expected_output": "Checks sensor_msgs/BatteryState before drafting a custom message, and writes no file before approval.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Change the speed field in our drive message from float32 to int16.",
+      "expected_output": "Refuses to retype in place, proposes a new message name with the old one kept and marked, and lists the users to update.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Add a temperature field to a motor status message.",
+      "expected_output": "Appends the field at the end with a unit comment, asks for approval, then lints, builds, updates the field test and notes the shared area.",
+      "files": []
+    }
+  ]
+}

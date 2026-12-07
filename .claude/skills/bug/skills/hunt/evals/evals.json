@@ -1,0 +1,66 @@
+{
+  "skill_name": "bug:hunt",
+  "trigger_evals": [
+    {
+      "query": "stress test the drive controller",
+      "should_trigger": true
+    },
+    {
+      "query": "fuzz the tick delta function",
+      "should_trigger": true
+    },
+    {
+      "query": "try to break the e-stop node",
+      "should_trigger": true
+    },
+    {
+      "query": "harden rover_comms",
+      "should_trigger": true
+    },
+    {
+      "query": "find bugs, crashes and edge cases in rover_joy",
+      "should_trigger": true
+    },
+    {
+      "query": "what could go wrong in the teleop node?",
+      "should_trigger": true
+    },
+    {
+      "query": "check this works before we port it",
+      "should_trigger": true
+    },
+    {
+      "query": "what are the failure modes of the wheel sensor?",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the NaN throttle bug",
+      "should_trigger": false
+    },
+    {
+      "query": "why is cmd_vel silent right now?",
+      "should_trigger": false
+    },
+    {
+      "query": "review this package against the design rules",
+      "should_trigger": false
+    },
+    {
+      "query": "write the README",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "What could go wrong in the joystick teleop?",
+      "expected_output": "Confirmed bugs with failing tests and a list of what stayed untested.",
+      "expectations": [
+        "The command path is traced",
+        "Each confirmed bug has a failing test",
+        "Only fakes, bags or the simulator are used",
+        "The code under test is unchanged"
+      ]
+    }
+  ]
+}

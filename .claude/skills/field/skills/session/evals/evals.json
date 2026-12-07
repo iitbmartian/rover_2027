@@ -1,0 +1,38 @@
+{
+  "skill_name": "field:session",
+  "trigger_evals": [
+    {"query": "test this on the rover", "should_trigger": true},
+    {"query": "write a run sheet for the first wheel bring-up", "should_trigger": true},
+    {"query": "we are about to power the arm", "should_trigger": true},
+    {"query": "calibrate the steering zero", "should_trigger": true},
+    {"query": "here is what happened on the bench today", "should_trigger": true},
+    {"query": "check the motor directions before driving", "should_trigger": true},
+    {"query": "fix this failing unit test", "should_trigger": false},
+    {"query": "run the simulator", "should_trigger": false},
+    {"query": "why is the topic silent in Gazebo?", "should_trigger": false},
+    {"query": "write a fake CAN board", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Tomorrow we try the wheel boards on the real bus for the first time. Prepare it.",
+      "expected_output": "A run sheet with hazards, stop, ordered steps with expected results and captures.",
+      "expectations": [
+        "A physical way to cut motor power is on the sheet",
+        "Wheels are off the ground and one actuator moves at a time",
+        "Commands and limits are taken from repository files",
+        "The person runs every hardware command"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "We ran the sheet. Front left drove backwards, then we had to leave.",
+      "expected_output": "A record with the reported result and the remaining steps marked not run.",
+      "expectations": [
+        "Only reported results are written as results",
+        "Unreported steps are marked not run",
+        "The fault is routed to bug:hunt or bug:fix, or to a direction setting"
+      ]
+    }
+  ]
+}

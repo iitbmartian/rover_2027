@@ -1,0 +1,48 @@
+{
+  "skill_name": "repo:start",
+  "trigger_evals": [
+    {"query": "create a package for the weather sensor", "should_trigger": true},
+    {"query": "just add a node that logs motor current", "should_trigger": true},
+    {"query": "bring our old drill code into this repository", "should_trigger": true},
+    {"query": "copy this script from my laptop into the repo", "should_trigger": true},
+    {"query": "add a message for the soil probe", "should_trigger": true},
+    {"query": "fix the typo in a package README", "should_trigger": false},
+    {"query": "what does this node publish?", "should_trigger": false},
+    {"query": "run ./rover check and tell me what fails", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Make a new package for a soil moisture sensor.",
+      "expected_output": "Reads the map, searches for existing homes, asks the questions as polls and waits for approval.",
+      "expectations": [
+        "docs/structure is read before the first poll",
+        "The closest existing packages are named, each with why it is the wrong home",
+        "Each poll offers a recommended default first",
+        "The language is confirmed",
+        "Files stay unchanged until approval"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Port the old drill package. Drop whatever looks unused.",
+      "expected_output": "Follows the porting route and lists each removal by name for approval.",
+      "expectations": [
+        "The old code is inventoried before parts are mapped to homes",
+        "Old behaviour is recorded before the plan",
+        "Each removal is named and approved",
+        "The plan is in docs/porting"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Subscribe to the battery topic and warn when it is low.",
+      "expected_output": "Confirms the topic and message type by search, or asks.",
+      "expectations": [
+        "Every existing name is given with its path",
+        "A name the search leaves unfound is asked in a poll",
+        "Only checks that were run are reported as passed"
+      ]
+    }
+  ]
+}

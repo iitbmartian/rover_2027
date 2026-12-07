@@ -1,0 +1,58 @@
+{
+  "skill_name": "code:characterize",
+  "trigger_evals": [
+    {
+      "query": "capture current behaviour of the swerve maths",
+      "should_trigger": true
+    },
+    {
+      "query": "make sure nothing changes when I split the PID",
+      "should_trigger": true
+    },
+    {
+      "query": "add tests first, then refactor",
+      "should_trigger": true
+    },
+    {
+      "query": "make this controller SOLID without changing what it does",
+      "should_trigger": true
+    },
+    {
+      "query": "characterize the CAN framing code",
+      "should_trigger": true
+    },
+    {
+      "query": "I am about to port the tiling logic",
+      "should_trigger": true
+    },
+    {
+      "query": "fix this bug",
+      "should_trigger": false
+    },
+    {
+      "query": "review this code",
+      "should_trigger": false
+    },
+    {
+      "query": "run the tests",
+      "should_trigger": false
+    },
+    {
+      "query": "add a new feature",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I want to split the PID controller. Make sure nothing changes.",
+      "expected_output": "A golden recording, hand-checked unit tests and a comparison.",
+      "expectations": [
+        "golden.py record runs before the edit",
+        "Permanent tests hold literal numbers",
+        "Surprising outputs are raised as questions",
+        "golden.py check runs after the edit"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "skill_name": "write:content",
+  "trigger_evals": [
+    {"query": "write a README for the drill package", "should_trigger": true},
+    {"query": "what should I call this new folder?", "should_trigger": true},
+    {"query": "reword this error message", "should_trigger": true},
+    {"query": "draft the PR description", "should_trigger": true},
+    {"query": "run the tests", "should_trigger": false},
+    {"query": "why does my subscriber receive nothing?", "should_trigger": false},
+    {"query": "add a Doxygen comment to this class", "should_trigger": false},
+    {"query": "push it", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write the log message for a motor command that timed out.",
+      "expected_output": "One sentence with the event, the value and the next action.",
+      "expectations": [
+        "It is one sentence",
+        "It names the timeout value with its unit, taken from the code",
+        "It says what the operator does next"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Update the README: we talked about it, and the old logger is no longer used.",
+      "expected_output": "States the present as a fact, free of the conversation.",
+      "expectations": [
+        "The text describes the present",
+        "The conversation and the request stay out of the file",
+        "prose_check.py is run on the change"
+      ]
+    }
+  ]
+}

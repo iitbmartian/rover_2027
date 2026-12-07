@@ -1,0 +1,44 @@
+{
+  "skill_name": "firmware:stm32-change",
+  "trigger_evals": [
+    {
+      "query": "fix the wheel board's timeout",
+      "should_trigger": true
+    },
+    {
+      "query": "extend the wrist firmware",
+      "should_trigger": true
+    },
+    {
+      "query": "port the gripper STM32 code",
+      "should_trigger": true
+    },
+    {
+      "query": "add a limit switch to the base board",
+      "should_trigger": true
+    },
+    {
+      "query": "change the biobox web socket messages",
+      "should_trigger": false
+    },
+    {
+      "query": "change the wheel PWM limit in the ROS YAML",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a command timeout to the wheel boards.",
+      "expected_output": "A planned, small change in every sibling project with a bench test for a person.",
+      "expectations": [
+        "A plan is approved before timings change",
+        "Logic is tested on the laptop",
+        "Every project sharing the file is built, or reported as not built",
+        "Sibling projects are listed",
+        "The bench test starts with a warning and covers flashing, candump and stopping",
+        "The person does the flashing"
+      ]
+    }
+  ]
+}

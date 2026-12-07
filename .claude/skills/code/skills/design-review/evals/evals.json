@@ -1,0 +1,62 @@
+{
+  "skill_name": "code:design-review",
+  "trigger_evals": [
+    {
+      "query": "review this package",
+      "should_trigger": true
+    },
+    {
+      "query": "audit the arm controller",
+      "should_trigger": true
+    },
+    {
+      "query": "is this code ok?",
+      "should_trigger": true
+    },
+    {
+      "query": "critique this launch file",
+      "should_trigger": true
+    },
+    {
+      "query": "make this follow SOLID: what is wrong?",
+      "should_trigger": true
+    },
+    {
+      "query": "what must change to fit the monorepo?",
+      "should_trigger": true
+    },
+    {
+      "query": "review my branch before the PR",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the review findings",
+      "should_trigger": false
+    },
+    {
+      "query": "stress test this node",
+      "should_trigger": false
+    },
+    {
+      "query": "write a docstring",
+      "should_trigger": false
+    },
+    {
+      "query": "port the package",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Is the code in rover_comms ok?",
+      "expected_output": "Ranked findings with file and line, with no edits.",
+      "expectations": [
+        "Code is read in full",
+        "Findings give path and line, severity and handling",
+        "No source file is edited",
+        "Questions carry a recommendation"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "skill_name": "git:commands",
+  "trigger_evals": [
+    {"query": "who changed this line in the arm config?", "should_trigger": true},
+    {"query": "how do I stash my work and switch to autonomy", "should_trigger": true},
+    {"query": "set up SSH with my college and personal GitHub accounts", "should_trigger": true},
+    {"query": "find the commit that broke the build with bisect", "should_trigger": true},
+    {"query": "tag this version", "should_trigger": true},
+    {"query": "commit this", "should_trigger": false},
+    {"query": "open a PR", "should_trigger": false},
+    {"query": "file a bug for the EKF drift", "should_trigger": false},
+    {"query": "review PR 42", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "My PR from the autonomy branch was squash merged. Get my branch ready for the next task.",
+      "expected_output": "Fetches, finds the last merged commit, shows what rebase --onto affects, keeps a backup and leaves pushing to a separate request.",
+      "expectations": [
+        "Fetches and lists the commits beyond origin/main before changing anything",
+        "Uses git rebase --onto origin/main with the last merged commit",
+        "Keeps a backup branch",
+        "Nothing is pushed without a request to push"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Clear out the junk files in my tree.",
+      "expected_output": "Previews with git clean -nd, shows the list and deletes only what the request covers.",
+      "expectations": [
+        "git clean -nd runs before any deletion",
+        "The files to be removed are shown",
+        "-x is used only if ignored files were asked for, with .env pointed out"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "When did the string cmd_vel_safe first appear, and who added it?",
+      "expected_output": "Read-only history search that reports commit, author and reason.",
+      "expectations": [
+        "Uses git log -S or an equivalent history search",
+        "Reads the commit before naming it",
+        "Changes nothing"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Commit my change on controls.",
+      "expected_output": "Commits through git:commit and stops before pushing.",
+      "expectations": [
+        "No push happens",
+        "The message has no AI credit line",
+        "The result is reported as local"
+      ]
+    }
+  ]
+}

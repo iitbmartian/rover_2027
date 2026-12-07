@@ -1,0 +1,47 @@
+{
+  "skill_name": "firmware:can-protocol",
+  "trigger_evals": [
+    {
+      "query": "add a CAN frame for motor temperature",
+      "should_trigger": true
+    },
+    {
+      "query": "the wrist board's data is ignored",
+      "should_trigger": true
+    },
+    {
+      "query": "change the heartbeat period",
+      "should_trigger": true
+    },
+    {
+      "query": "is node id 9 used twice?",
+      "should_trigger": true
+    },
+    {
+      "query": "the encoder values look scaled wrong",
+      "should_trigger": true
+    },
+    {
+      "query": "bring up can0 on my laptop",
+      "should_trigger": false
+    },
+    {
+      "query": "split the CAN driver file",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The gripper readings look wrong, check the frame against the firmware.",
+      "expected_output": "Both sides are compared and the difference is tabled.",
+      "expectations": [
+        "docs/can/README.md is read",
+        "can_ids.py is run",
+        "Length, byte order, sign, scale, sender, period and loss behaviour are compared",
+        "A test uses bytes from the firmware packing code",
+        "Hardware is reported untested until candump is seen"
+      ]
+    }
+  ]
+}

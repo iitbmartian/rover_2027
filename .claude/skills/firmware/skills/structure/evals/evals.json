@@ -1,0 +1,42 @@
+{
+  "skill_name": "firmware:structure",
+  "trigger_evals": [
+    {
+      "query": "where does this belong in firmware/?",
+      "should_trigger": true
+    },
+    {
+      "query": "move the old wheel board code into firmware/",
+      "should_trigger": true
+    },
+    {
+      "query": "write the board code for a new STM32 sensor board",
+      "should_trigger": true
+    },
+    {
+      "query": "how should the board behave when commands stop?",
+      "should_trigger": true
+    },
+    {
+      "query": "where should the battery monitor ROS node go?",
+      "should_trigger": false
+    },
+    {
+      "query": "fix the typo in the CAN package README",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Move our old gripper board code into firmware/.",
+      "expected_output": "The code lands in a folder named for the board's job and follows the behaviour rules.",
+      "expectations": [
+        "code:structure firmware.md is read",
+        "A missing command timeout is reported",
+        "Own code stays inside USER CODE blocks or own files",
+        "Passwords and keys are kept out of git"
+      ]
+    }
+  ]
+}

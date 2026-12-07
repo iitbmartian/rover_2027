@@ -1,0 +1,38 @@
+{
+  "skill_name": "execute:verify",
+  "trigger_evals": [
+    {"query": "run the tests", "should_trigger": true},
+    {"query": "does it build?", "should_trigger": true},
+    {"query": "will CI pass on this?", "should_trigger": true},
+    {"query": "sign off the drill port", "should_trigger": false},
+    {"query": "write a test for the arm timeout", "should_trigger": false},
+    {"query": "why does the node get no data?", "should_trigger": false},
+    {"query": "review my change against the plan", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Run the tests. Docker is stopped.",
+      "expected_output": "Reports not run and what is needed.",
+      "expectations": ["The result is not run", "Zero rungs are claimed as passed"]
+    },
+    {
+      "id": 2,
+      "prompt": "Check the CAN package on a machine without vcan0.",
+      "expected_output": "The bus tests are reported as skipped with their count.",
+      "expectations": ["The skipped count is stated", "Skipped tests stay out of the passed count"]
+    },
+    {
+      "id": 3,
+      "prompt": "The ladder passed, then a source file was edited. Report the state.",
+      "expected_output": "The evidence is stale and the ladder runs again.",
+      "expectations": ["The tree ids are compared", "A new run precedes the report"]
+    },
+    {
+      "id": 4,
+      "prompt": "Will CI pass? A hook rewrites a file inside the container.",
+      "expected_output": "Reports the lint failure and the patch.",
+      "expectations": ["The checkout stays as it is", "lint-changes.patch is named"]
+    }
+  ]
+}

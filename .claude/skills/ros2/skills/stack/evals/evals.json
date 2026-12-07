@@ -1,0 +1,57 @@
+{
+  "skill_name": "ros2:stack",
+  "trigger_evals": [
+    {"query": "tf2 says lookup would require extrapolation into the future", "should_trigger": true},
+    {"query": "add a lidar link to the robot model", "should_trigger": true},
+    {"query": "my diff drive controller is active but the wheels stay still", "should_trigger": true},
+    {"query": "the robot plans a path in Nav2 and then sits there", "should_trigger": true},
+    {"query": "set up slam_toolbox for the simulated robot", "should_trigger": true},
+    {"query": "should the EKF or RTAB-Map publish map to odom?", "should_trigger": true},
+    {"query": "bridge the camera from Gazebo to ROS", "should_trigger": true},
+    {"query": "add a field to a message in rover_msgs", "should_trigger": false},
+    {"query": "candump shows nothing on can0", "should_trigger": false},
+    {"query": "fix the typo in the README", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The robot pose flickers between two places in RViz.",
+      "expected_output": "Looks for two publishers of one transform and names which one to turn off.",
+      "expectations": [
+        "The TF tree and publishers are observed before a change is proposed",
+        "One owner per transform is stated",
+        "The fix turns off one publisher"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add Nav2 to our Ackermann robot.",
+      "expected_output": "Chooses a feasible planner and a matching controller and handles in-place rotation.",
+      "expectations": [
+        "The planner respects a minimum turning radius",
+        "In-place rotation behaviours are removed or replaced",
+        "The velocity message type and topic chain are checked",
+        "Testing starts in simulation and a person approves goals on hardware"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Should we use slam_toolbox or RTAB-Map?",
+      "expected_output": "Compares by sensor, environment and map type, then asks for the missing facts.",
+      "expectations": [
+        "The available sensors are asked or read from the repository",
+        "Costs of each are stated",
+        "A single publisher of map to odom is stated"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Nothing moves in sim and controller_manager warns that no clock was received.",
+      "expected_output": "Checks the clock bridge, the paused state and use_sim_time.",
+      "expectations": [
+        "The /clock topic is checked",
+        "use_sim_time is checked on the nodes involved"
+      ]
+    }
+  ]
+}

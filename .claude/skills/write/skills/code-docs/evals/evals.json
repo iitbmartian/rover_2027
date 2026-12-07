@@ -1,0 +1,35 @@
+{
+  "skill_name": "write:code-docs",
+  "trigger_evals": [
+    {"query": "document this class", "should_trigger": true},
+    {"query": "add docstrings to the drive node", "should_trigger": true},
+    {"query": "comment the units in this YAML file", "should_trigger": true},
+    {"query": "write Doxygen for this header", "should_trigger": true},
+    {"query": "write the package README", "should_trigger": false},
+    {"query": "commit this", "should_trigger": false},
+    {"query": "does it build?", "should_trigger": false},
+    {"query": "where should this file go?", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add docstrings to a plain Python class that limits wheel speed.",
+      "expected_output": "A class docstring with a proven usage example and one-line method docstrings with units.",
+      "expectations": [
+        "The class docstring has an example that creates and uses an instance",
+        "Units and signs come from the code",
+        "The example is proven as the Python reference describes"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Document this .msg file for a soil probe.",
+      "expected_output": "A header comment and a unit and sign comment on each physical field.",
+      "expectations": [
+        "The header says what it is for and who publishes it",
+        "Each physical field has its unit",
+        "Field names, types and order stay unchanged"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+---
+name: hardware
+description: >-
+  Connects ROS 2 to hardware: SocketCAN, vcan, serial, drivers with fakes, reconnect, timeouts. Use for code
+  that opens a device or talks to a board.
+---
+
+# ROS 2 and hardware
+
+A real device can move, heat or discharge a battery. Software work uses fakes, virtual interfaces, recorded data or
+the simulator. A person flashes, powers and moves real hardware.
+
+| Task | Reference |
+|---|---|
+| CAN interfaces, vcan, can-utils, bus errors | [references/socketcan.md](references/socketcan.md) |
+| any driver: structure, fake, reconnect, safe state, diagnostics | [references/drivers.md](references/drivers.md) |
+
+Bus speed, identifiers and frame layouts are project facts: read them from the project's config and
+[docs/can](../../../../../docs/can/README.md).
+
+## One owner
+
+1. One node opens each device or bus. Others reach it through topics, services or actions.
+2. One node publishes commands to each actuator. Several command sources go through an arbiter first.
+3. The device side enforces its own command timeout, so that a crashed computer still leads to the safe state.
+
+## Fake first
+
+1. State the protocol, the command timeout and the safe state before writing code. Ask a person when one is
+   unknown.
+2. Put framing, scaling and limits in plain code with unit tests ([ros2:nodes](../nodes/SKILL.md)).
+3. Write the fake: a virtual bus, a pseudo terminal or a class with the device's interface.
+4. Test silence, bad data and disconnect against the fake ([ros2:test](../test/SKILL.md)).
+
+## Bring-up order
+
+Stop at the first step that fails. Steps 2 onward involve real hardware: a person performs them, with actuators
+unloaded or wheels off the ground and the power stop in reach.
+
+1. Fake: the full node graph runs.
+2. Link only: the interface comes up and error counters stay at zero.
+3. Listen only: frames or bytes decode to sensible values.
+4. One harmless request, then its reply.
+5. One actuator, at a small limit.
+6. Fault injection: unplug the link, kill the node, and confirm the safe state each time.
+
+## Check
+
+- The safe state holds on start, on silence, on error and on exit.
+- Each wait on the device has a timeout.
+- Diagnostics report disconnected, stale and error.
+- Hardware steps that were not performed are listed as unverified.

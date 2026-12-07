@@ -35,11 +35,11 @@ Create a package with `./rover new`. The licence and maintainer it writes come f
 ```
 <package>/
   package.xml  README.md  contract.yaml     contract only if it publishes, subscribes or serves
-  <package>/              Python: logic modules, one *_node.py per node
-  include/<package>/ src/ C++: headers, sources
+  <package>/              Python: feature folders, each with its *_node.py and logic modules
+  include/<package>/ src/ C++: headers and sources, in matching feature folders
   scripts/                entry points of an ament_cmake package, a few lines each, no logic
-  launch/                 *.launch.py
-  config/                 parameter and data files
+  launch/                 *.launch.py, in sub-folders past about 5 files
+  config/                 parameter and data files, in sub-folders past about 5 files
   urdf/ meshes/ worlds/ rviz/   description and simulation packages
   msg/ srv/ action/       rover_msgs only
   tools/                  run by a developer, not at run time (generators)
@@ -48,7 +48,8 @@ Create a package with `./rover new`. The licence and maintainer it writes come f
 
 - Python only: `ament_python`. Python plus installed data folders or generated files: `ament_cmake` with
   `ament_python_install_package`. C++: `ament_cmake`.
-- One module per subject, named for what it holds (`wheel_split.py`), not `utils.py` or `helpers.py`.
+- Arrange folders so that a person can find code from the tree: [folders.md](folders.md).
+- One subject per module, named for what it holds (`wheel_split.py`).
 - A node file is `<what_it_does>_node.py` and its class `<WhatItDoes>Node`.
 - Everything a node reads at run time is installed and found with `get_package_share_directory`, never by a
   path into the source tree.
