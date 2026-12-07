@@ -84,6 +84,7 @@ ARGUMENTS = [
     ("y", "0.0", None, "spawn position"),
     ("z", "0.02", None, "spawn position"),
     ("yaw", "0.0", None, "spawn heading"),
+    ("publish_odom", "false", FLAG, "wheel odometry, the dashboard's speed"),
     ("use_imu", "true", FLAG, "also fuse the IMU into the filter"),
     ("use_gps", "false", FLAG, "fuse GPS, needs a NavSatFix source"),
     ("noisy_wheels", "false", FLAG, "inject test noise into the wheel measurements"),
@@ -179,6 +180,7 @@ def generate_launch_description():
             "z",
             "yaw",
             "names",
+            "publish_odom",
         ],  # fmt: skip
     )
     owns_odom = PythonExpression(

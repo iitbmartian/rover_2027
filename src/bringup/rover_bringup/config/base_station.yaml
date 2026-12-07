@@ -1,0 +1,17 @@
+# The base station nodes the operator dashboard talks to (launch/base_station.launch.py).
+foxglove_bridge:
+  ros__parameters:
+    capabilities: [clientPublish, services]
+    # what the dashboard may send and call, nothing else
+    client_topic_whitelist: ['^/teleop/keys$', '^/teleop/mode$', '^/mobility/estop_request$', '^/goal_pose$']
+    service_whitelist: ['^/can/control$', '^/can_bus/set_boards$', '^/navigate_to_pose/_action/cancel_goal$',
+                        '^/follow_waypoints/_action/(send_goal|cancel_goal)$']
+    include_hidden: true         # navigation's goal status, progress and cancel are hidden names
+    send_buffer_limit: 4000000   # bytes, a slow browser loses old data instead of falling behind
+
+# The simulator's camera as JPEG for the dashboard. The rover's cameras will send H.264 instead.
+camera_jpeg:
+  ros__parameters:
+    in_transport: raw
+    out_transport: compressed
+    out.compressed.jpeg_quality: 70

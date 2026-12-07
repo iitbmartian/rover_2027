@@ -108,6 +108,9 @@ def generate_launch_description():
             default_value="",
             description="a file renaming some topics of config/names.yaml",
         ),
+        DeclareLaunchArgument(
+            "publish_odom", default_value="false", description="wheel odometry, the dashboard's speed"
+        ),
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
         DeclareLaunchArgument("z", default_value="0.02"),
@@ -260,6 +263,7 @@ def generate_launch_description():
             "input": "none",
             "use_sim_time": "true",
             "names": LaunchConfiguration("names"),
+            "publish_odom": LaunchConfiguration("publish_odom", default="false"),
         }.items(),
     )
 
@@ -319,7 +323,10 @@ def generate_launch_description():
         scoped=True,
         forwarding=False,
         # what the include reads from here, since nothing is forwarded
-        launch_configurations={"names": LaunchConfiguration("names")},
+        launch_configurations={
+            "names": LaunchConfiguration("names"),
+            "publish_odom": LaunchConfiguration("publish_odom", default="false"),
+        },
         condition=IfCondition(LaunchConfiguration("drive_stack")),
     )
 

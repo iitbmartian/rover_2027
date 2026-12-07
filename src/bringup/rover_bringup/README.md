@@ -6,6 +6,7 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 |---|---|
 | `sim.launch.py` | Gazebo, controllers, suspension controller, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
+| `base_station.launch.py` | for the operator dashboard: `foxglove_bridge`, `teleop_keys`, and with `sim_camera:=` the sim's camera as JPEG |
 | `mobility.launch.py` | the drive stack for `domain:=mock`, `gazebo`, `unity` or `real` |
 | `can_hardware.launch.py` | the real CAN system: driver, the sensor and actuator node of every board, `can_manager` |
 
@@ -26,7 +27,7 @@ rover sim                          # flat ground with the teleop window
 rover sim ledge --headless         # no windows
 ```
 
-`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
+`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `publish_odom`, `x`, `y`, `z`, `yaw`.
 
 ## Drive stack
 
