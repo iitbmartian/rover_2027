@@ -89,38 +89,59 @@ export function boardsPanel(app: App): Panel {
   return { root, render };
 }
 
-export function healthPanel(app: App): Panel {
+export function busPanel(app: App): Panel {
   const { store } = app;
-  const t = config.topics;
   const bus = panel("CAN bus");
   const busValues = readout(["State", "Load", "Error frames", "Dropped by kernel", "Unknown IDs", "Driver"]);
   bus.root.append(busValues.root);
-  const radio = panel("Radio");
-  const radioValues = readout(["Latency", "Loss", "Use"]);
-  radio.root.append(radioValues.root);
-  const cameras = readout(config.cameras.map((c) => c.name));
-  for (const camera of config.cameras) cameras.set(camera.name, "no video yet", "dim");
-
-  const root = el("div", { class: "stack" }, bus.root, radio.root, panel("Cameras", cameras.root).root);
 
   function render() {
-    const health = store.get<CanHealth>(t.can_health);
-    text(bus.meta, !health ? "No data yet" : store.age(t.can_health) > config.stale_after ? "Stale" : "");
-    if (health) {
-      busValues.set("State", health.connected ? health.bus_state : "disconnected",
-        health.connected && health.bus_state === "ok" ? "ok" : "bad");
-      busValues.set("Load", `${Math.round(health.bus_load * 100)} %`);
-      busValues.set("Error frames", String(health.error_frames));
-      busValues.set("Dropped by kernel", String(health.kernel_dropped));
-      busValues.set("Unknown IDs", String(health.unknown_ids));
-      busValues.set("Driver", health.driver_alive ? "alive" : "not responding", health.driver_alive ? "ok" : "bad");
-    }
-    const link = store.get<LinkStats>(t.link);
-    if (link) {
-      radioValues.set("Latency", `${Math.round(link.latency)} ms`);
-      radioValues.set("Loss", `${Math.round(link.loss * 100)} %`);
-      radioValues.set("Use", `${Math.round(link.use)} / ${Math.round(link.rated)} Mbit/s`);
+    const health = store.get<CanHealth>(config.topics.can_health);
+    text(bus.meta, !health ? "No data yet" : store.age(config.topics.can_health) > config.stale_after ? "Stale" : "");
+    if (!health) return;
+    busValues.set("State", health.connected ? health.bus_state : "disconnected",
+      health.connected && health.bus_state === "ok" ? "ok" : "bad");
+    busValues.set("Load", `${Math.round(health.bus_load * 100)} %`);
+    busValues.set("Error frames", String(health.error_frames));
+    busValues.set("Dropped by kernel", String(health.kernel_dropped));
+    busValues.set("Unknown IDs", String(health.unknown_ids));
+    busValues.set("Driver", health.driver_alive ? "alive" : "not responding", health.driver_alive ? "ok" : "bad");
+  }
+  return { root: el("div", { class: "stack" }, bus.root), render };
+}
+
+export function radioPanel(app: App): Panel {
+  const radio = panel("Radio");
+  const values = readout(["Latency", "Loss", "Use"]);
+  radio.root.append(values.root);
+
+  function render() {
+    const link = app.store.get<LinkStats>(config.topics.link);
+    if (!link) return;
+    values.set("Latency", `${Math.round(link.latency)} ms`);
+    values.set("Loss", `${Math.round(link.loss * 100)} %`);
+    values.set("Use", `${Math.round(link.use)} / ${Math.round(link.rated)} Mbit/s`);
+  }
+  return { root: el("div", { class: "stack" }, radio.root), render };
+}
+
+export function cameraStatusPanel(app: App): Panel {
+  const cameras = readout(config.cameras.map((c) => c.name));
+
+  function render() {
+    for (const { name, image } of config.cameras) {
+      const live = !!image && app.store.age(image) <= config.stale_after;
+      cameras.set(name, live ? "streaming" : "no video yet", live ? "ok" : "dim");
     }
   }
-  return { root, render };
+  return { root: el("div", { class: "stack" }, panel("Cameras", cameras.root).root), render };
+}
+
+/** The three above as one panel, for layouts that were saved with it. */
+export function healthPanel(app: App): Panel {
+  const parts = [busPanel(app), radioPanel(app), cameraStatusPanel(app)];
+  return {
+    root: el("div", { class: "stack" }, ...parts.flatMap((p) => [...p.root.children] as HTMLElement[])),
+    render: () => parts.forEach((p) => p.render()),
+  };
 }

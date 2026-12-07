@@ -55,9 +55,15 @@ export interface BaseReadings { quad_1: number; quad_2: number; current: number 
 export type GripperReadings = WristReadings;
 
 export interface ServiceReply { success: boolean; message: string }
+export interface CompressedImage { format: string; data: Uint8Array }
+export interface OccupancyGrid {
+  info: { resolution: number; width: number; height: number; origin: { position: { x: number; y: number } } };
+  data: Int8Array; // -1 unknown, 0 free to 100 occupied, row 0 at the origin
+}
+export interface Path { poses: { pose: { position: { x: number; y: number } } }[] }
 export interface LinkStats { latency: number; loss: number; use: number; rated: number } // ms, 0 to 1, Mbit/s
-/** WASD as held: fwd and turn are -1, 0 or 1, scale is the part of full speed. */
-export interface Keys { fwd: number; turn: number; boost: boolean; scale: number }
+/** WASD as held, on teleop/keys: axes [forward, left, speed scale], buttons [boost]. */
+export interface Joy { axes: number[]; buttons: number[] }
 export interface CameraAim { camera: string; pan: number; tilt: number } // pan and tilt from -1 to 1
 /** Only the axis being moved is set, so that one slider never resets the other. */
 export interface CameraAimRequest { camera: string; pan?: number; tilt?: number }

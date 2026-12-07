@@ -1,6 +1,8 @@
 // What every panel gets, and what a panel is.
+import type { Navigation } from "./data/navigation";
 import type { DataSource } from "./data/source";
 import type { Store } from "./data/store";
+import type { Bindings } from "./ui/bindings";
 
 export interface DriveState { input: "keyboard" | "joystick"; scale: number }
 
@@ -11,6 +13,8 @@ export interface App {
   source: DataSource;
   store: Store;
   drive: DriveState;
+  bindings: Bindings;
+  navigation: Navigation;
   cameras: Set<CameraSlot>;
   /** Seconds without any message: the link is considered lost. */
   linkLost(): boolean;

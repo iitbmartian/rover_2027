@@ -17,7 +17,7 @@ function setup(scenario?: "link_lost") {
       source.step(0.05);
     }
   };
-  const drive = () => source.publish(t.keys, { fwd: 1, turn: 0, boost: false, scale: 0.5 });
+  const drive = () => source.publish(t.keys, { axes: [1, 0, 0.5], buttons: [0] });
   const speed = () => store.get<Odometry>(t.wheel_odom)!.twist.linear.x;
   return { source, store, run, drive, speed };
 }

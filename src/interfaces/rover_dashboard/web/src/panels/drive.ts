@@ -30,7 +30,8 @@ export function wheelsPanel(app: App): Panel {
       const stale = !valid || store.age(t.wheel_feedback) > config.stale_after;
       text(cells[1], valid ? ((module.steer_position * 180) / Math.PI).toFixed(1) : "—");
       text(cells[2], valid ? (module.drive_velocity * WHEEL_RADIUS).toFixed(2) : "—");
-      text(cells[3], valid ? module.drive_current.toFixed(1) : "—");
+      // NaN: not measured, as in the simulator
+      text(cells[3], valid && !Number.isNaN(module.drive_current) ? module.drive_current.toFixed(1) : "—");
       text(cells[4], stale ? "Stale" : "Normal");
       cells[4].className = stale ? "warn" : "ok";
     }
@@ -40,7 +41,14 @@ export function wheelsPanel(app: App): Panel {
 
 export function mapPanel(app: App): Panel {
   const map = mapView();
-  return { root: map.root, render: () => map.draw(app.store.get<Odometry>(config.topics.wheel_odom)?.pose) };
+  return {
+    root: map.root,
+    render() {
+      const nav = app.navigation, onMap = nav.pose();
+      map.draw(onMap ?? app.store.get<Odometry>(config.topics.wheel_odom)?.pose,
+        { mapped: !!onMap, grid: nav.grid, path: nav.path, goal: nav.active ? nav.goal : undefined });
+    },
+  };
 }
 
 export function eventsPanel(app: App): Panel {

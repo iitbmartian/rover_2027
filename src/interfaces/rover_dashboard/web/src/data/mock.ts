@@ -2,7 +2,7 @@
 // Scenario from the URL: ?scenario=link_lost or board_lost, the default is a healthy rover.
 import { config, limits } from "../config";
 import type { DataSource } from "./source";
-import type { BoardHealth, CameraAim, CameraAimRequest, CanHealth, Keys, ServiceReply, Twist, WheelFeedback } from "./types";
+import type { BoardHealth, CameraAim, CameraAimRequest, CanHealth, Joy, ServiceReply, Twist, WheelFeedback } from "./types";
 import { DRIVE_VALID, STEER_VALID } from "./types";
 
 export type Scenario = "normal" | "link_lost" | "board_lost";
@@ -39,19 +39,20 @@ export class MockSource implements DataSource {
     if (topic === t.estop_request) {
       this.estop = (msg as { data: boolean }).data;
       this.commandAge = Infinity;
-    } else if (topic === t.steer_mode) {
+    } else if (topic === t.mode_request) {
       this.mode = (msg as { data: string }).data;
     } else if (topic === t.camera_aim_request) {
       const want = msg as CameraAimRequest;
       this.aims = this.aims.map((aim) => (aim.camera === want.camera ? { ...aim, ...want } : aim));
     } else if (topic === t.keys) {
-      this.command = this.toTwist(msg as Keys);
+      this.command = this.toTwist(msg as Joy);
       this.commandAge = 0;
     }
   }
 
-  /** Stands in for the base station node that will do this with TeleopCore. */
-  private toTwist({ fwd, turn, boost, scale }: Keys): Twist {
+  /** Stands in for rover_mobility's teleop_keys. */
+  private toTwist({ axes: [fwd, turn, scale], buttons }: Joy): Twist {
+    const boost = buttons[0];
     const speed = limits.max_speed * scale * (boost ? config.boost : 1);
     const twist: Twist = { linear: { x: 0, y: 0 }, angular: { z: 0 } };
     if (this.mode === "spot") twist.angular.z = turn * limits.max_spin_rate * scale;

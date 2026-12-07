@@ -2,12 +2,15 @@
 import { createDockview, themeAbyss, type DockviewApi } from "dockview";
 import "dockview/dist/styles/dockview.css";
 import type { App, Panel } from "../app";
-import { CHOICES, PANELS, SCREENS, type Params } from "../panels";
-import { el } from "./dom";
+import { CHOICES, PANELS, type Params, type Place } from "../panels";
+import { button, el, text } from "./dom";
+import { openWindow } from "./popout";
 
-export function workspace(app: App, name: string) {
+/** `starts` is the default layout. `like` names a layout to begin from when this one was never saved. */
+export function workspace(app: App, name: string, starts: Place[], like?: string) {
   const root = el("div", { class: "dock" });
   const key = `layout:${name}`;
+  const types = new Map<string, string>(); // panel id -> its type
   const live = new Map<string, { panel: Panel; visible(): boolean }>();
   let api: DockviewApi | undefined;
   let editing = false;
@@ -18,7 +21,7 @@ export function workspace(app: App, name: string) {
   }
 
   function defaults(dock: DockviewApi) {
-    for (const place of SCREENS[name]) {
+    for (const place of starts) {
       dock.addPanel({
         id: place.id,
         component: place.type,
@@ -29,6 +32,8 @@ export function workspace(app: App, name: string) {
         initialHeight: place.height,
       });
     }
+    // later splits take room from earlier panels: give each the height it asked for once all are there
+    for (const place of starts) if (place.height) dock.getPanel(place.id)?.api.setSize({ height: place.height });
   }
 
   /** Made when the screen is first shown, because sizes need a visible element. */
@@ -37,7 +42,31 @@ export function workspace(app: App, name: string) {
     const dock = createDockview(root, {
       theme: themeAbyss,
       disableDnd: !editing,
+      // at the right of every panel's tab, also while the layout is locked
+      createRightHeaderActionComponent: (group) => {
+        const full = button("Full", () =>
+          group.api.isMaximized() ? group.api.exitMaximized() : group.api.maximize(), "tile-action");
+        const pop = button("Pop out", () => {
+          const shown = group.activePanel;
+          const type = shown && types.get(shown.id);
+          if (!shown || !type) return;
+          const { camera, hud } = (shown.params ?? {}) as Params;
+          const query = { pop: type, ...(camera && { camera }), ...(hud && { hud: "1" }) };
+          if (!openWindow(query)) app.store.log("The browser blocked the new window, allow pop-ups", "warn");
+        }, "tile-action");
+        const element = el("div", { class: "tile-actions" }, full, pop);
+        let watch: { dispose(): void } | undefined;
+        return {
+          element,
+          init({ containerApi }) {
+            watch = containerApi.onDidMaximizedGroupChange(() =>
+              text(full, group.api.isMaximized() ? "Restore" : "Full"));
+          },
+          dispose: () => watch?.dispose(),
+        };
+      },
       createComponent: ({ id, name: type }) => {
+        types.set(id, type);
         const element = el("div", { class: "tile" });
         let panel: Panel | undefined;
         return {
@@ -66,7 +95,7 @@ export function workspace(app: App, name: string) {
     api = dock;
     building = true;
     try {
-      const saved = localStorage.getItem(key);
+      const saved = localStorage.getItem(key) ?? (like ? localStorage.getItem(`layout:${like}`) : null);
       if (saved) dock.fromJSON(JSON.parse(saved));
       else defaults(dock);
     } catch {

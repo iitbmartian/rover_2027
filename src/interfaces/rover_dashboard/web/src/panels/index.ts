@@ -2,11 +2,11 @@
 import type { App, CameraSlot, Panel } from "../app";
 import { config } from "../config";
 import { armCommandPanel, armStatusPanel } from "./arm";
-import { navigationPanel, waypointMapPanel } from "./autonomy";
+import { goalPanel, navigationPanel, positionPanel, waypointListPanel, waypointMapPanel } from "./autonomy";
 import { cameraListPanel, cameraPanel } from "./camera";
 import { eventsPanel, mapPanel, wheelsPanel } from "./drive";
 import { sciencePanel } from "./science";
-import { boardsPanel, healthPanel } from "./systems";
+import { boardsPanel, busPanel, cameraStatusPanel, healthPanel, radioPanel } from "./systems";
 
 export interface Params { camera?: string; hud?: boolean }
 export interface Context { params: Params; visible(): boolean; save(params: Params): void; rename(title: string): void }
@@ -39,11 +39,17 @@ export const PANELS: Record<string, { title: string; make: Make }> = {
   map: { title: "Map", make: mapPanel },
   events: { title: "Events", make: eventsPanel },
   waypoints: { title: "Waypoint map", make: waypointMapPanel },
-  navigation: { title: "Navigation", make: navigationPanel },
+  goal: { title: "Goal", make: goalPanel },
+  waypointList: { title: "Waypoints", make: waypointListPanel },
+  position: { title: "Position", make: positionPanel },
+  navigation: { title: "Goal, waypoints and position", make: navigationPanel },
   armStatus: { title: "Arm status", make: armStatusPanel },
   armCommand: { title: "Arm command", make: armCommandPanel },
   boards: { title: "CAN boards", make: boardsPanel },
-  health: { title: "Bus and radio", make: healthPanel },
+  bus: { title: "CAN bus", make: busPanel },
+  radio: { title: "Radio", make: radioPanel },
+  cameraStatus: { title: "Camera status", make: cameraStatusPanel },
+  health: { title: "Bus, radio and cameras", make: healthPanel },
   science: { title: "Science", make: sciencePanel },
 };
 
@@ -79,8 +85,13 @@ export const SCREENS: Record<string, Place[]> = {
   ],
   Autonomy: [
     { id: "waypoints", type: "waypoints" },
-    { id: "navigation", type: "navigation", at: ["waypoints", "right"], width: 372 },
-    camera("front", "zed", { at: ["navigation", "below"], height: 220 }),
+    { id: "goal", type: "goal", at: ["waypoints", "right"], width: 340, height: 440 },
+    { id: "list", type: "waypointList", at: ["goal", "below"] },
+    { id: "position", type: "position", at: ["list", "below"], height: 215 },
+    camera("front", "zed", { at: ["waypoints", "below"], height: 260 }),
+    camera("rearLeft", "rear_left", { at: ["front", "right"] }),
+    camera("rearRight", "rear_right", { at: ["rearLeft", "right"] }),
+    camera("back", "back", { at: ["rearRight", "right"] }),
   ],
   Arm: [
     camera("arm1", "arm_1"),
@@ -92,6 +103,8 @@ export const SCREENS: Record<string, Place[]> = {
   Science: [{ id: "science", type: "science" }],
   Systems: [
     { id: "boards", type: "boards" },
-    { id: "health", type: "health", at: ["boards", "right"], width: 372 },
+    { id: "bus", type: "bus", at: ["boards", "right"], width: 372, height: 280 },
+    { id: "radio", type: "radio", at: ["bus", "below"] },
+    { id: "cameraStatus", type: "cameraStatus", at: ["radio", "below"], height: 290 },
   ],
 };

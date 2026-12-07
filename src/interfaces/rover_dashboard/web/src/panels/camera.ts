@@ -1,7 +1,8 @@
 // One camera: pick which one, aim it if it is on servos. The driving camera also carries the HUD.
 import type { App, CameraSlot, Panel } from "../app";
 import { config } from "../config";
-import type { CameraAims, Odometry, Text } from "../data/types";
+import type { CameraAims, CompressedImage, Odometry, Text } from "../data/types";
+import { keyName } from "../ui/bindings";
 import { button, cameraView, el, text } from "../ui/dom";
 import { compass } from "../ui/format";
 
@@ -25,14 +26,36 @@ export function cameraPanel(app: App, slot: CameraSlot): Panel {
     slot.camera = choose.value;
     choose.blur();
   });
-  view.label.replaceChildren(choose, " no video yet");
+  const status = el("span", {}, " no video yet");
+  view.label.replaceChildren(choose, status);
+  const picture = el("canvas", { class: "picture" });
+  view.root.prepend(picture);
+  let drawn: CompressedImage | undefined;
+  let decoding = false;
+  /** Draws the newest frame; while one is decoding, later ones replace each other. */
+  function renderPicture(topic: string | undefined) {
+    const image = topic ? store.get<CompressedImage>(topic) : undefined;
+    picture.hidden = !image;
+    text(status, !image ? " no video yet" : store.age(topic!) > config.stale_after ? " video stopped" : "");
+    if (!image || image === drawn || decoding) return;
+    drawn = image;
+    decoding = true;
+    createImageBitmap(new Blob([image.data.slice()], { type: "image/jpeg" }))
+      .then((bitmap) => {
+        if (picture.width !== bitmap.width) picture.width = bitmap.width;
+        if (picture.height !== bitmap.height) picture.height = bitmap.height;
+        picture.getContext("2d")!.drawImage(bitmap, 0, 0);
+        bitmap.close();
+      })
+      .finally(() => (decoding = false));
+  }
   // servo sliders for the camera in the main view; they rest where the rover reports the camera
   const aimed = () => store.get<CameraAims>(t.camera_aim)?.aims.find((a) => a.camera === slot.camera);
   const aim = (change: { pan?: number; tilt?: number }) =>
     source.publish(t.camera_aim_request, { camera: slot.camera, ...change });
   let dragging: HTMLInputElement | undefined;
   const slider = (axis: "pan" | "tilt", label: string) => {
-    const input = el("input", { type: "range", min: "-1", max: "1", step: "0.02", class: axis, "aria-label": label });
+    const input = el("input", { type: "range", min: "-1", max: "1", step: "0.02", value: "0", class: axis, "aria-label": label });
     input.addEventListener("input", () => {
       dragging = input;
       aim({ [axis]: Number(input.value) });
@@ -44,35 +67,44 @@ export function cameraPanel(app: App, slot: CameraSlot): Panel {
     return { axis, input, value: el("span", { class: "num" }) };
   };
   const sliders = [slider("tilt", "Camera tilt, down to up"), slider("pan", "Camera pan, left to right")];
-  const aimBox = el("div", { class: "chip aim" },
-    sliders[0].input, sliders[1].input,
-    el("div", { class: "aim-values" }, sliders[0].value, sliders[1].value),
-    button("Centre", () => aim({ pan: 0, tilt: 0 })));
+  // a mirrored L along the right and bottom edges, so that the middle of the picture stays clear
+  const centre = button("◎", () => aim({ pan: 0, tilt: 0 }), "aim-centre");
+  centre.setAttribute("aria-label", "Centre the camera");
+  centre.title = "Centre the camera";
+  const arms = sliders.map(({ axis, input, value }) => el("div", { class: `aim-arm aim-${axis}` }, value, input));
+  const aimBox = el("div", { class: "aim" }, ...arms, centre);
   const speed = el("b"), yaw = el("b"), scale = el("b");
   const input = el("span", { class: "chip top-right" });
   const heading = el("span", { class: "chip top-center num live" });
-  const modes = config.modes.map((mode, i) =>
-    button(`${i + 1} ${capital(mode)}`, () => source.publish(t.steer_mode, { data: mode }), "chip-button"));
+  const modes = config.modes.map((mode) =>
+    button("", () => source.publish(t.mode_request, { data: mode }), "chip-button"));
   const hud = [
     heading, input,
     el("div", { class: "chip bottom-left speed live" },
       el("span", {}, "Speed"), speed, el("span", {}, "m/s"),
       el("span", {}, "Yaw rate"), yaw, el("span", {}, "rad/s"),
       el("span", {}, "Scale"), scale, el("span", {}, "%")),
-    el("div", { class: "chip bottom-right buttons" }, ...modes),
   ];
-  view.root.append(aimBox, ...(slot.hud ? hud : []));
+  // the aim and the mode buttons share the bottom right corner, one above the other, so they never overlap
+  const corner = el("div", { class: "corner" }, aimBox,
+    ...(slot.hud ? [el("div", { class: "chip buttons modes" }, ...modes)] : []));
+  if (slot.hud) view.root.classList.add("with-hud");
+  view.root.append(corner, ...(slot.hud ? hud : []));
   app.cameras.add(slot);
 
   function renderHud(lost: boolean) {
     const odom = store.get<Odometry>(t.wheel_odom);
     text(speed, odom && !lost ? Math.hypot(odom.twist.linear.x, odom.twist.linear.y).toFixed(2) : "—");
-    text(yaw, odom && !lost ? odom.twist.angular.z.toFixed(2) : "—");
+    // adding 0 turns -0 into 0, so a still rover does not flicker between "0.00" and "-0.00"
+    text(yaw, odom && !lost ? (Math.round(odom.twist.angular.z * 100) / 100 + 0).toFixed(2) : "—");
     text(scale, String(Math.round(app.drive.scale * 100)));
     text(heading, odom ? `Heading ${compass(odom.pose.yaw)}°` : "Heading —");
-    text(input, `Input: ${app.drive.input}`);
+    text(input, `Input: ${app.navigation.autonomous ? "autonomous" : app.drive.input}`);
     const mode = store.get<Text>(t.steer_mode)?.data;
-    config.modes.forEach((m, i) => modes[i].setAttribute("aria-pressed", String(m === mode)));
+    config.modes.forEach((m, i) => {
+      text(modes[i], `${keyName(app.bindings.get(`mode_${i + 1}`))} ${capital(m)}`);
+      modes[i].setAttribute("aria-pressed", String(m === mode));
+    });
   }
 
   function render() {
@@ -80,10 +112,12 @@ export function cameraPanel(app: App, slot: CameraSlot): Panel {
     if (slot.hud) renderHud(lost);
     const camera = config.cameras.find((c) => c.id === slot.camera)!;
     choose.value = camera.id;
+    renderPicture(camera.image);
     aimBox.hidden = !camera.pan && !camera.tilt;
     const now = aimed();
+    centre.disabled = lost || !now;
     for (const { axis, input, value } of sliders) {
-      input.hidden = value.hidden = !camera[axis];
+      input.parentElement!.hidden = !camera[axis];
       input.disabled = lost || !now;
       if (input !== dragging && now) input.value = String(now[axis]);
       text(value, now ? describe(axis, now[axis]) : "—");

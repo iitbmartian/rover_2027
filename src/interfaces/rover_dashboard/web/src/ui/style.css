@@ -61,6 +61,7 @@ td { text-align: right; height: 30px; border-top: 1px solid var(--line); }
 th:first-child, td:first-child { text-align: left; }
 
 .camera { flex: 1; min-height: 0; min-width: 0; position: relative; background: var(--camera); border-radius: 4px; overflow: hidden; }
+.picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .camera.off { border: 1px dashed #5a6168; }
 .chip { position: absolute; background: rgb(0 0 0 / 0.78); border: 1px solid #5a6168; border-radius: 4px; padding: 6px 10px; }
 .top-left { left: 10px; top: 10px; } .top-right { right: 10px; top: 10px; }
@@ -88,28 +89,60 @@ select { font: inherit; color: var(--text); background: var(--camera); border: 1
 .banner { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(520px, 90%); background: #000; border: 3px solid var(--bad); border-radius: 4px; padding: 18px 22px; text-align: center; z-index: 1000; pointer-events: none; }
 .banner strong { display: block; font-size: 30px; color: var(--bad); }
 .speed { display: grid; grid-template-columns: auto auto auto; gap: 2px 10px; align-items: baseline; }
-.speed b { font: 28px var(--mono); text-align: right; }
+.speed b { font: 28px var(--mono); text-align: right; min-width: 5.5ch; } /* room for the minus sign, so nothing moves */
 .tiles { height: 100%; }
 .tiles > button { flex: 1; min-width: 0; height: 100%; background: var(--camera); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; padding: 8px 10px; }
 .events li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .events ol { list-style: none; margin: 0; padding: 0; }
-.aim { right: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: 200px; }
 input[type="range"] { accent-color: var(--sel); margin: 0; cursor: pointer; }
-input.tilt { writing-mode: vertical-lr; direction: rtl; height: 160px; }
-input.pan { width: 100%; }
-.aim-values { display: flex; justify-content: space-between; width: 100%; }
-.aim > button { width: 100%; }
+/* the corner holds the camera aim and, on the driving camera, the mode buttons. It does not catch clicks itself */
+.corner { position: absolute; right: 0; bottom: 0; left: 0; top: 56px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 6px; pointer-events: none; }
+.camera.with-hud .corner { left: 240px; } /* the speed box */
+.modes { position: static; justify-content: flex-end; margin: 0 10px 10px 0; pointer-events: auto; }
+.aim { --arm: 24px; position: relative; flex: 1; min-height: 0; align-self: stretch; }
+.aim-arm, .aim-centre { position: absolute; background: rgb(0 0 0 / 0.55); pointer-events: auto; }
+.aim-arm { display: flex; align-items: center; }
+.aim-arm input:disabled { cursor: default; }
+.aim-tilt { right: 0; bottom: var(--arm); width: var(--arm); height: min(220px, calc(100% - var(--arm))); flex-direction: column; justify-content: flex-end; border-radius: 4px 4px 0 0; padding: 6px 0; }
+.aim-pan { right: var(--arm); bottom: 0; height: var(--arm); width: min(260px, calc(100% - var(--arm))); border-radius: 4px 0 0 4px; padding: 0 6px; }
+input.tilt { writing-mode: vertical-lr; direction: rtl; flex: 1; min-height: 0; }
+input.pan { flex: 1; min-width: 0; }
+.aim .num { position: absolute; right: calc(100% + 4px); white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.aim-tilt .num { top: 4px; }
+button.aim-centre { right: 0; bottom: 0; width: var(--arm); height: var(--arm); padding: 0; border: 0; border-radius: 0 0 4px 0; line-height: 1; }
 [hidden] { display: none !important; }
 /* camera panels can be any size: shrink what is drawn over a small one */
 .camera { container-type: size; }
 @container (max-height: 420px) or (max-width: 520px) {
-  .aim { top: auto; bottom: 8px; right: 8px; transform: none; width: 130px; padding: 6px; gap: 4px; }
-  input.tilt { height: 64px; }
-  .aim-values, .aim > button, .chip.top-center, .chip.top-right { display: none; }
-  .chip.bottom-left.speed, .chip.bottom-right.buttons { display: none; }
+  .corner { top: 48px; }
+  .camera .corner { left: 0; }
+  .aim { --arm: 20px; }
+  .aim .num, .corner .modes, .chip.top-center, .chip.top-right, .chip.bottom-left.speed { display: none; }
 }
 @container (max-height: 150px) or (max-width: 150px) {
   .aim { display: none; }
 }
-/* leave room for the speed box on a half width camera: the mode buttons wrap instead */
-.chip.bottom-right.buttons { max-width: calc(100% - 210px); justify-content: flex-end; }
+.controls-button { position: absolute; right: 10px; bottom: 10px; z-index: 1000; height: 28px; padding: 0 10px; font-size: 12px; background: var(--panel); }
+.controls { position: absolute; right: 10px; bottom: 44px; z-index: 1001; width: min(680px, calc(100% - 20px)); max-height: calc(100% - 54px); overflow: auto; padding: 12px; background: var(--panel); border: 1px solid var(--sel); border-radius: 4px; }
+.controls[hidden] { display: none; }
+.controls header { display: flex; align-items: center; gap: 8px; }
+.controls h2 { margin: 0 auto 0 0; font-size: 16px; }
+.controls h3 { margin: 0 0 4px; font-size: 14px; }
+.controls p { margin: 8px 0; }
+.controls .groups { columns: 2 280px; column-gap: 24px; }
+.controls section { margin-bottom: 12px; break-inside: avoid; }
+.binding { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 0; border-top: 1px solid var(--line); break-inside: avoid; }
+.binding .key { min-width: 96px; height: 26px; font: 12px var(--mono); }
+.tile-actions { display: flex; align-items: center; gap: 4px; height: 100%; padding-right: 4px; }
+button.tile-action { height: 20px; padding: 0 8px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+button.tile-action:hover { color: var(--text); border-color: var(--sel); }
+.topbar > * { flex: none; }
+/* a narrow window, such as a popped out one, gets a second row rather than a scroll bar */
+.topbar { height: auto; min-height: 52px; flex-wrap: wrap; row-gap: 4px; }
+.mode-switch { gap: 0; }
+.mode-switch button { border-radius: 0; flex: 1; }
+.mode-switch button:first-child { border-radius: 4px 0 0 4px; }
+.mode-switch button:last-child { border-radius: 0 4px 4px 0; }
+.topbar { column-gap: 12px; }
+.topbar button { padding: 0 10px; }
+.topbar .stats { gap: 12px; }

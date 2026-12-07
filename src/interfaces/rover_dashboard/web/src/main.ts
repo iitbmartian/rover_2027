@@ -6,13 +6,19 @@ import "@fontsource/b612/400.css";
 import "./ui/style.css";
 import type { App } from "./app";
 import { config } from "./config";
+import { FoxgloveSource } from "./data/foxglove";
 import { MockSource, type Scenario } from "./data/mock";
+import { Navigation } from "./data/navigation";
 import { Store } from "./data/store";
 import { BOARD_STATES, type Bool, type CanHealth, type LinkStats, type Text } from "./data/types";
-import { CHOICES, SCREENS } from "./panels";
+import { CHOICES, PANELS, SCREENS } from "./panels";
 import { listenToArm } from "./panels/arm";
 import { mainCamera } from "./panels/camera";
+import { type Action, Bindings, keyName, normalise } from "./ui/bindings";
+import { controls } from "./ui/controls";
 import { button, el, text } from "./ui/dom";
+import { modeSwitch } from "./ui/mode";
+import { openWindow } from "./ui/popout";
 import { Countdown } from "./ui/timer";
 import { workspace } from "./ui/workspace";
 import "./panels/arm.css";
@@ -21,11 +27,48 @@ import "./panels/systems.css";
 
 const t = config.topics;
 const params = new URLSearchParams(location.search);
-const source = new MockSource((params.get("scenario") ?? "normal") as Scenario);
-const store = new Store(source, Object.values(t), () => performance.now());
-const countdown = new Countdown(() => performance.now());
+// live data from the bridge; ?source=mock or ?scenario= shows the made up rover instead
+const mock = params.get("source") === "mock" || params.has("scenario")
+  ? new MockSource((params.get("scenario") ?? "normal") as Scenario)
+  : undefined;
+const sent = {
+  [t.keys]: "sensor_msgs/msg/Joy",
+  [t.mode_request]: "std_msgs/msg/String",
+  [t.estop_request]: "std_msgs/msg/Bool",
+  [t.goal_pose]: "geometry_msgs/msg/PoseStamped",
+};
+const source = mock ?? new FoxgloveSource(
+  params.get("bridge") ?? `ws://${location.hostname}:${config.bridge_port}`, sent);
+// only what is reported is listened to: hearing our own commands would hide a lost link
+const commands = [...Object.keys(sent), t.camera_aim_request];
+const reported = Object.values(t).filter((topic) => !commands.includes(topic));
+const images = config.cameras.flatMap((c) => (c.image ? [c.image] : []));
+const store = new Store(source, [...reported, ...images], () => performance.now());
+// wall clock and kept in the browser, so that every window counts the same time
+const countdown = new Countdown(() => Date.now());
+countdown.load(localStorage.getItem("timer"));
+const keepTimer = (change: () => void) => {
+  change();
+  localStorage.setItem("timer", countdown.save());
+};
+
+const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const group = (name: string, entries: [string, string][]): Action[] =>
+  entries.map(([id, label]) => ({ id, label, group: name }));
+const bindings = new Bindings([
+  ...group("Driving", [["forward", "Forward"], ["back", "Reverse"], ["left", "Left"], ["right", "Right"],
+    ["boost", "Boost, while held"], ["stop", "Stop driving"], ["estop", "E-stop and release"],
+    ["faster", "Speed up"], ["slower", "Speed down"], ["input", "Keyboard or joystick"]]),
+  ...group("Steering mode", config.modes.map((mode, i): [string, string] => [`mode_${i + 1}`, capital(mode)])),
+  ...group("Screens and view", [
+    ...Object.keys(SCREENS).map((name, i): [string, string] => [`screen_${i + 1}`, `${name} screen`]),
+    ["next_camera", "Next camera, Shift for previous"], ["layout", "Lock or unlock the layout"],
+    ["help", "Show these controls"]]),
+], config.bindings, localStorage);
 
 const app: App = {
+  bindings,
+  navigation: new Navigation(source, store, () => performance.now()),
   source,
   store,
   drive: { input: "keyboard", scale: config.speed_scale },
@@ -37,16 +80,35 @@ const app: App = {
   },
 };
 const state = app.drive;
+app.navigation.autonomous = !!localStorage.getItem("autonomous");
+const mode = modeSwitch(app);
 listenToArm(app);
 
-const screens = Object.keys(SCREENS).map((name) => ({ name, view: workspace(app, name) }));
+// a window popped out of another shows one panel (?pop=) or a screen with a layout of its own (?win=)
+const popped = params.get("pop");
+const single = popped && popped in PANELS ? popped : undefined;
+const shownCamera = config.cameras.find((c) => c.id === params.get("camera"));
+const screens = single
+  ? [{
+      name: shownCamera?.name ?? PANELS[single].title,
+      view: workspace(app, `pop:${single}:${shownCamera?.id ?? ""}`,
+        [{ id: "pop", type: single, params: { camera: shownCamera?.id, hud: params.get("hud") === "1" } }]),
+    }]
+  : Object.entries(SCREENS).map(([name, places]) => ({
+      name,
+      view: params.has("win") ? workspace(app, `${name}:window`, places, name) : workspace(app, name, places),
+    }));
 let current = 0;
 let editing = false;
 const toggleEstop = () => source.publish(t.estop_request, { data: !store.get<Bool>(t.estop)?.data });
-const estop = button("E-stop (X)", toggleEstop, "estop");
+const estop = button("", toggleEstop, "estop");
 const tabs = screens.map(({ name }, i) => {
   const tab = button(name, () => show(i));
-  tab.append(el("small", {}, `F${i + 1}`));
+  const key = el("small");
+  const label = () => text(key, keyName(bindings.get(`screen_${i + 1}`)));
+  bindings.onChange(label);
+  label();
+  tab.append(key);
   return tab;
 });
 const stat = (name: string) => {
@@ -60,8 +122,8 @@ const minutes = el("input", {
 });
 const timeLeft = el("b", { class: "time" });
 const startStop = button("Start", () =>
-  countdown.state === "running" ? countdown.pause() : countdown.start(Number(minutes.value)));
-const resetTimer = button("Reset", () => countdown.reset());
+  keepTimer(() => (countdown.state === "running" ? countdown.pause() : countdown.start(Number(minutes.value)))));
+const resetTimer = button("Reset", () => keepTimer(() => countdown.reset()));
 const minutesBox = el("label", {}, minutes, " min");
 const timer = el("div", { class: "timer" }, el("span", { class: "dim" }, "Timer"), minutesBox, timeLeft, startStop, resetTimer);
 let timerState = countdown.state;
@@ -76,9 +138,13 @@ adder.addEventListener("change", () => {
 const resetLayout = button("Reset layout", () => screens[current].view.reset());
 const editButton = button("Unlock layout", () => setEditing(!editing));
 const editTools = el("div", { class: "edit-tools" }, adder, resetLayout);
+const newWindow = button("New window", () => {
+  if (!openWindow({ screen: screens[current].name.toLowerCase(), win: "1" }))
+    store.log("The browser blocked the new window, allow pop-ups", "warn");
+});
 editTools.hidden = true;
-const banner = el("div", { class: "banner", role: "alert" },
-  el("strong"), "The rover stops itself when the link drops. When it returns, release the E-stop, then drive.");
+const advice = el("span");
+const banner = el("div", { class: "banner", role: "alert" }, el("strong"), advice);
 
 function setEditing(on: boolean) {
   editing = on;
@@ -91,13 +157,17 @@ function setEditing(on: boolean) {
 
 const topbar = el("div", { class: "topbar" },
   estop,
-  el("nav", {}, ...tabs),
+  mode.root,
+  single ? el("strong", {}, screens[0].name) : el("nav", {}, ...tabs),
   editButton,
-  el("div", { class: "stats" }, el("span", { class: "warn" }, "Mock data"), latency.root, loss.root, link.root), timer);
-const main = el("main", {}, ...screens.map(({ view }) => view.root), banner, editTools);
+  ...(single ? [] : [newWindow]),
+  el("div", { class: "stats" }, ...(mock ? [el("span", { class: "warn" }, "Mock data")] : []), latency.root, loss.root, link.root), timer);
+const help = controls(bindings, () => release());
+const main = el("main", {}, ...screens.map(({ view }) => view.root), banner, editTools, ...help.nodes);
 document.querySelector("#app")!.append(topbar, main);
 
 function show(index: number) {
+  if (!screens[index]) return;
   current = index;
   screens.forEach(({ view }, i) => (view.root.hidden = i !== index));
   screens[index].view.open();
@@ -105,7 +175,10 @@ function show(index: number) {
 }
 
 // -- keys ---------------------------------------------------------------------
-const held = new Set<string>();
+// the keys that act while held, by the physical key, so that Shift cannot make a release go unnoticed
+const held = new Map<string, string>();
+const DRIVE = ["forward", "back", "left", "right", "boost"];
+const holding = (action: string) => [...held.values()].includes(action);
 
 function release() {
   held.clear();
@@ -113,45 +186,55 @@ function release() {
 
 addEventListener("keydown", (event) => {
   if (event.ctrlKey || event.altKey || event.metaKey) return;
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  const fkey = /^F([1-5])$/.exec(key);
+  if (help.take(event)) {
+    event.preventDefault();
+    return;
+  }
+  const action = bindings.actionFor(normalise(event.key));
+  const screen = /^screen_(\d)$/.exec(action ?? "");
   // while typing or choosing from a list, only the screen keys and the E-stop act
-  if ((event.target === minutes || event.target instanceof HTMLSelectElement) && !fkey && key !== "x") {
-    if (key === "Enter" && event.target === minutes) {
-      countdown.start(Number(minutes.value));
+  if ((event.target === minutes || event.target instanceof HTMLSelectElement) && !screen && action !== "estop") {
+    if (event.key === "Enter" && event.target === minutes) {
+      keepTimer(() => countdown.start(Number(minutes.value)));
       minutes.blur();
     }
     return;
   }
-  if (fkey) show(Number(fkey[1]) - 1);
-  else if (["w", "a", "s", "d", "Shift"].includes(key)) held.add(key);
+  if (!action) return;
+  const mode = /^mode_(\d)$/.exec(action);
+  if (screen) show(Number(screen[1]) - 1);
+  else if (DRIVE.includes(action)) {
+    if (app.navigation.autonomous && !event.repeat && action !== "boost") store.log("Switch to Manual to drive", "warn");
+    held.set(event.code, action);
+  }
   else if (event.repeat) return;
-  else if (key === "x") toggleEstop();
-  else if (key === " ") release();
-  else if (key === "j") {
+  else if (action === "estop") toggleEstop();
+  else if (action === "stop") release();
+  else if (action === "input") {
     release();
     state.input = state.input === "keyboard" ? "joystick" : "keyboard";
-  } else if (key >= "1" && key <= String(config.modes.length)) {
-    source.publish(t.steer_mode, { data: config.modes[Number(key) - 1] });
-  } else if (key === "+" || key === "=" || key === "-") {
-    const step = key === "-" ? -config.speed_scale_step : config.speed_scale_step;
+  } else if (mode) {
+    source.publish(t.mode_request, { data: config.modes[Number(mode[1]) - 1] });
+  } else if (action === "faster" || action === "slower") {
+    const step = action === "slower" ? -config.speed_scale_step : config.speed_scale_step;
     state.scale = Math.round(Math.min(1, Math.max(0.1, state.scale + step)) * 10) / 10;
-  } else if (key === "l") {
+  } else if (action === "layout") {
     release();
     setEditing(!editing);
-  } else if (key === "Tab") {
+  } else if (action === "help") {
+    help.toggle();
+  } else if (action === "next_camera") {
     const slot = mainCamera(app);
     const n = config.cameras.length;
     if (slot) {
       const now = config.cameras.findIndex((c) => c.id === slot.camera);
       slot.camera = config.cameras[(now + (event.shiftKey ? n - 1 : 1)) % n].id;
     }
-  } else return;
+  }
   event.preventDefault();
 });
 addEventListener("keyup", (event) => {
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  held.delete(key);
+  held.delete(event.code);
 });
 // a key released while the window has no focus is never reported
 addEventListener("blur", release);
@@ -179,14 +262,20 @@ function watch() {
 
 // -- clocks -------------------------------------------------------------------
 let last = performance.now();
+let wasDriving = false;
 setInterval(() => {
   // send while held, and once more as zero: if this stops, the rover stops by its command timeout
-  if (state.input === "keyboard" && held.size) {
-    const axis = (plus: string, minus: string) => Number(held.has(plus)) - Number(held.has(minus));
-    source.publish(t.keys, { fwd: axis("w", "s"), turn: axis("a", "d"), boost: held.has("Shift"), scale: state.scale });
+  const axis = (plus: string, minus: string) => Number(holding(plus)) - Number(holding(minus));
+  const fwd = axis("forward", "back"), turn = axis("left", "right");
+  const driving = state.input === "keyboard" && !app.navigation.autonomous && (fwd !== 0 || turn !== 0);
+  if (driving || wasDriving) {
+    source.publish(t.keys, {
+      axes: driving ? [fwd, turn, state.scale] : [0, 0, state.scale], buttons: [Number(holding("boost"))],
+    });
   }
+  wasDriving = driving;
   const now = performance.now();
-  source.step(Math.min(0.2, (now - last) / 1000));
+  mock?.step(Math.min(0.2, (now - last) / 1000));
   last = now;
 }, 50);
 
@@ -197,12 +286,19 @@ function frame() {
   main.classList.toggle("stale", lost);
   // the button itself shows what the rover reports
   const stopped = !lost && !!stop;
-  text(estop, stopped ? "E-stop on, release (X)" : "E-stop (X)");
+  const stopKey = keyName(bindings.get("estop"));
+  text(estop, stopped ? `E-stop on, release (${stopKey})` : `E-stop (${stopKey})`);
   estop.classList.toggle("on", stopped);
   banner.hidden = !lost;
-  if (lost) text(banner.firstElementChild!, `Link lost ${Math.round(store.silence()) || 0} s ago`);
+  if (lost) {
+    const never = store.silence() === Infinity;
+    text(banner.firstElementChild!, never ? "No data yet" : `Link lost ${Math.round(store.silence())} s ago`);
+    text(advice, never
+      ? "Start the simulator or the rover, and base_station.launch.py."
+      : "The rover stops itself when the link drops. When it returns, release the E-stop, then drive.");
+  }
   const stats = store.get<LinkStats>(t.link);
-  text(latency.value, lost || !stats ? "no reply" : `${stats.latency} ms`);
+  text(latency.value, lost ? "no reply" : stats ? `${stats.latency} ms` : "—");
   text(loss.value, lost || !stats ? "—" : `${Math.round(stats.loss * 100)} %`);
   text(link.value, !stats ? "—" : `${lost ? 0 : stats.use} / ${stats.rated} Mbit/s`);
   const now = countdown.state;
@@ -215,9 +311,18 @@ function frame() {
   timer.classList.toggle("done", now === "done");
   text(startStop, now === "running" ? "Pause" : now === "paused" ? "Resume" : "Start");
   startStop.disabled = now === "done";
+  if (app.navigation.autonomous) release();
+  mode.render();
   screens[current].view.render();
   requestAnimationFrame(frame);
 }
 
+// what another window of the dashboard changed
+addEventListener("storage", (event) => {
+  if (event.key === "timer") countdown.load(event.newValue);
+  if (event.key === "bindings" || event.key === null) bindings.reload();
+  if (event.key === "autonomous") app.navigation.autonomous = !!event.newValue;
+});
 show(Math.max(0, screens.findIndex(({ name }) => name.toLowerCase() === params.get("screen"))));
+document.title = `${screens[current].name} - Rover base station`;
 requestAnimationFrame(frame);

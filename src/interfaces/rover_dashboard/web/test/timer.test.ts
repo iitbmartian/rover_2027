@@ -19,3 +19,14 @@ it("counts down, pauses, finishes and resets", () => {
   timer.reset();
   expect(timer.state).toBe("idle");
 });
+
+it("is the same in a second window", () => {
+  let time = 0;
+  const first = new Countdown(() => time), second = new Countdown(() => time);
+  first.start(1);
+  time = 20000;
+  second.load(first.save());
+  expect([second.state, second.remaining()]).toEqual(["running", 40]);
+  second.load(null);
+  expect(second.state).toBe("idle");
+});

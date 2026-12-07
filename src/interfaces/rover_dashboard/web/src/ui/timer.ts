@@ -34,6 +34,22 @@ export class Countdown {
     this.end = undefined;
   }
 
+  /** To hand to another window, which shares the clock `now` reads. */
+  save(): string {
+    return JSON.stringify([this.left, this.end ?? null, this.started]);
+  }
+
+  load(saved: string | null): void {
+    try {
+      const [left, end, started] = JSON.parse(saved ?? "") as [number, number | null, boolean];
+      this.left = Number(left) || 0;
+      this.end = typeof end === "number" ? end : undefined;
+      this.started = !!started;
+    } catch {
+      this.reset();
+    }
+  }
+
   reset(): void {
     this.started = false;
     this.end = undefined;
