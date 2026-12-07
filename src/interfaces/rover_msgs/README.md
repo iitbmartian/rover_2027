@@ -16,6 +16,7 @@ from the repo, so a change here reaches everyone.
 | `GripperCommand`, `GripperReadings` | Command (-1 to 1) of the gripper motor and servo, and its raw readings |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
+| `LinkProbe`, `LinkStats` | Radio link probe sent and returned across the bridge, and the link quality measured from it (`rover_comms`) |
 
 | Service | Purpose |
 |---|---|
