@@ -1,7 +1,8 @@
 # rover_2027
 
 ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
-operator interfaces. It runs on the Jetson, the Intel NUC and development laptops.
+operator interfaces. It runs on the Jetson, the Intel NUC and development laptops. The boards, buses and
+computers are listed in [docs/hardware](docs/hardware/README.md).
 
 ## Setup
 
@@ -32,54 +33,60 @@ git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
 src/
   interfaces/   messages, robot description, kinematics and the shared helpers (rover_msgs, rover_description,
                 rover_kinematics, rover_ros_utils); planned: rover_dashboard
-  autonomy/     navigation, SLAM, estimation, perception
+  autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity
-  hardware/     cameras, sensors, CAN, joystick, radio link, actuator drivers
-  controls/     mobility, arm, bio
+  hardware/     sensors, CAN, actuator drivers; planned: cameras, joystick, radio link
+  controls/     mobility; planned: arm, bio
   bringup/      rover_bringup, the launch files per machine
   tests/        the tests, mirroring the groups above, plus rover_tests and rover_test_utils
-docs/           how the code is organised, how to port, port plans
+docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
 deps/           third-party sources for vcstool
-firmware/       microcontroller code (STM32, ESP32) and its skills, not built by colcon
+firmware/       microcontroller code (STM32, ESP32), not built by colcon
+.claude/skills/ the team's agent skills, indexed in CLAUDE.md
 ```
 
 Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other
 groups. Only `src/bringup` and `src/tests` reach across groups.
 
-## Maintainers
+## Owners and status
 
-As in [`.github/CODEOWNERS`](.github/CODEOWNERS):
+| State | Meaning |
+|:---:|---|
+| 🏆 | working on hardware |
+| 🧪 | built, hardware test pending |
+| 🚧 | in progress |
+| 📋 | not started |
 
-```
-# everything else: repo files, tools, docker, etc.
-*                           @ramsinghal08
+| Area | Package | Owner | State | Notes |
+|---|---|---|:---:|---|
+| Autonomy | `rover_ekf` | Nishant Miglani | 🧪 | GPS untested |
+| Autonomy | `rover_nav2` | Ram Singhal | 🧪 | real rover settings untested |
+| Autonomy | `rover_slam` | Sohan Kalidas Chelekar | 🧪 | |
+| Autonomy | `rover_perception` | Ram Singhal | 📋 | |
+| Hardware | `rover_can` | Ram Singhal, Ritvik Nainawatee | 🧪 | real boards pending |
+| Hardware | `rover_actuators` | Ram Singhal | 🧪 | |
+| Hardware | `rover_sensors` | Ram Singhal | 🚧 | more sensors to come |
+| Hardware | `cameras`, `rover_joy`, `rover_comms` | Ram Singhal | 📋 | |
+| Controls | `rover_mobility` | Apratim Anand, Aarav Barnwal | 🧪 | |
+| Controls | `arm`, `bio` | Ram Singhal | 📋 | |
+| Simulation | `rover_gazebo`, `gz_ros2_control` | Pradyun (`rover_gazebo`), Ram Singhal | 🏆 | |
+| Simulation | `rover_unity` | Apratim Anand | 🚧 | board behaviour to be confirmed |
+| Interfaces | `rover_msgs`, `rover_description`, `rover_kinematics`, `rover_ros_utils` | Ram Singhal | 🏆 | |
+| Interfaces | `rover_dashboard` | Ram Singhal | 📋 | |
+| Bringup | `rover_bringup` | Ram Singhal | 🧪 | |
+| Firmware | `firmware/stm32`, `firmware/esp32` | Saikiran Guruprasad | 📋 | code to be added |
+| Everything else | repository files, tools, Docker, docs | Ram Singhal | 🏆 | |
 
-# autonomy
-/src/**/rover_ekf/           @NishantM747
-/src/**/rover_nav2/          @ramsinghal08
-/src/**/rover_slam/          @sohanchelekar276
-
-# hardware
-/src/**/rover_can/           @ramsinghal08 @RitvikNainawatee1
-/src/**/rover_actuators/     @ramsinghal08
-/src/**/rover_sensors/       @ramsinghal08
-
-# controls
-/src/**/rover_mobility/      @ApratimAnand336 @emphiasarmlorn
-
-# simulation
-/src/**/rover_gazebo/        @Pradyun-307
-/src/**/rover_unity/         @ApratimAnand336
-
-# microcontroller code
-/firmware/                   @Saikiran-Guruprasad
-```
-
-Planned packages are folders with a short README and a `COLCON_IGNORE`.
+[`.github/CODEOWNERS`](.github/CODEOWNERS) sets who reviews each change. Update this table when an owner or a
+state changes. Planned packages are folders with a short README and a `COLCON_IGNORE`.
 
 ## More
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to make a change
+- [CLAUDE.md](CLAUDE.md): which skill to use for which task
 - [docs/structure](docs/structure/README.md): where code goes
 - [docs/porting](docs/porting/README.md): bringing in existing code
 - [docs/can](docs/can/README.md): the CAN architecture
+- [docs/hardware](docs/hardware/README.md): computers, boards and buses
+- [docs/field](docs/field/README.md): hardware test records
+- [docs/verification](docs/verification/README.md): how a change is checked
