@@ -1,0 +1,45 @@
+"""What every command receives and offers."""
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from pathlib import Path
+
+from ..settings import Settings
+from ..shell.host import Shell
+from ..shell.ros import RosShell
+
+
+@dataclass(frozen=True)
+class Context:
+    repo: Path
+    settings: Settings
+    shell: Shell
+    ros: RosShell
+    python: str  # interpreter that runs the repository's scripts
+
+    def path(self, name) -> Path:
+        """The entry of settings.paths, as a path in this checkout."""
+        return self.repo / getattr(self.settings.paths, name)
+
+
+class Command(ABC):
+    """One rover command.
+
+    A passthrough command takes the words after its name as they are, in args.words.
+    An on_host command runs on this machine on Windows too.
+    """
+
+    name = ""
+    help = ""
+    passthrough = False
+    on_host = False
+
+    def __init__(self, context: Context):
+        self._context = context
+
+    def arguments(self, parser):  # noqa: B027 (a command without arguments keeps this)
+        """Add the command's arguments to its argparse parser."""
+
+    @abstractmethod
+    def run(self, args) -> int:
+        """Do the work and return the exit code."""

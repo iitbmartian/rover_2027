@@ -1,0 +1,31 @@
+# A sample board that proves the framework. It is test code and is never flashed.
+board: sample
+link: can                       # can, udp or tcp
+header: config.h
+sources: [logic.c]              # free of chip calls: built for the board and for the PC
+build: [arm-none-eabi-gcc, -mcpu=cortex-m4, -mthumb, -Wall, -Werror, --specs=nosys.specs,
+        main.c, logic.c, -o, "{out}/sample.elf"]
+driver: []                      # ROS folders whose change retests the board
+can: {bus_file: src/tests/support/boards/sample/ros/can_bus.yaml, device: sample}
+settings:                       # every #define of the header; ros: where ROS holds the same
+  NODE_ID:
+    value: 12
+    ros: {file: src/tests/support/boards/sample/ros/can_bus.yaml, key: can_bus.ros__parameters.device.sample.node_id}
+  COMMAND_TIMEOUT_MS:
+    value: 200
+    ros: {file: src/tests/support/boards/sample/ros/can_bus.yaml, key: can_bus.ros__parameters.command_timeout, factor: 1000}
+  DRIVE_TYPE: {value: 18}
+  DRIVE_LENGTH: {value: 2}
+  DRIVE_SPEED_SCALE: {value: 0.5}
+  PING_TYPE: {value: 2}
+  PING_LENGTH: {value: 2}
+  STATUS_TYPE: {value: 6}
+  STATUS_LENGTH: {value: 2}
+messages:                       # to: who receives. The layout is read from the ROS file
+  drive: {to: board, file: src/tests/support/boards/sample/ros/messages.yaml, key: sample.ros__parameters.drive}
+  ping: {to: board, file: src/tests/support/boards/sample/ros/messages.yaml, key: sample.ros__parameters.ping}
+  status: {to: ros, file: src/tests/support/boards/sample/ros/messages.yaml, key: sample.ros__parameters.status}
+talk:
+  command: {message: drive, values: {speed: 50}}
+  safe: {speed: 0}
+  request: {message: ping, values: {token: 513}, reply: status, expect: {token: 513}}

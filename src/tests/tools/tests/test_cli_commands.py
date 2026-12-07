@@ -1,0 +1,143 @@
+"""The rover commands: parsing, and what each one would run (--dry-run)."""
+
+from pathlib import Path
+
+import pytest
+from rover_cli.app import App
+
+pytestmark = pytest.mark.unit
+
+REPO = Path(__file__).resolve().parents[4]
+RUN_LAYER = f"python3 {REPO / 'src/tests/tools/run/run_layer.py'}"
+GTEST = f"python3 {REPO / 'src/tests/tools/run/gtest.py'}"
+
+
+@pytest.fixture
+def dry(capsys):
+    """The command lines a dry run prints."""
+
+    def run(*argv, platform="posix"):
+        try:
+            code = App(REPO, platform).run(["--dry-run", *argv])
+        except SystemExit as stop:
+            code = stop.code
+        printed = capsys.readouterr().out.splitlines()
+        return code, [line[2:] for line in printed if line.startswith("$ ")]
+
+    return run
+
+
+def test_build_takes_packages_and_colcon_options(dry):
+    _, lines = dry("build", "rover_can", "--", "--event-handlers", "console_cohesion+")
+    assert lines == [
+        "colcon build --symlink-install --packages-up-to rover_can rover_tests"
+        " --event-handlers console_cohesion+"
+    ]
+
+
+def test_the_old_layer_form_runs_that_layer_alone(dry):
+    _, lines = dry("test", "--layer", "unit", "--cov", "rover_can")
+    assert lines == [f"{RUN_LAYER} unit --packages rover_can --cov"]
+
+
+@pytest.mark.parametrize("stage", ["unit", "ros2"])
+def test_a_stage_runs_the_python_and_cpp_tests(dry, stage):
+    _, lines = dry("test", stage, "rover_can")
+    assert lines == [
+        f"{RUN_LAYER} {stage} --packages rover_can",
+        f"{GTEST} {stage} --packages rover_can",
+    ]
+
+
+def test_all_tests_go_through_colcon(dry):
+    _, lines = dry("test")
+    assert lines == [
+        "colcon test --packages-select rover_tests rover_test_utils",
+        "colcon test-result --verbose",
+    ]
+
+
+def test_coverage_runs_both_layers_then_judges(dry):
+    _, lines = dry("test", "coverage")
+    assert lines[:2] == [f"{RUN_LAYER} unit --cov", f"{RUN_LAYER} ros2 --cov"]
+    assert "coverage_check.py" in lines[2] and lines[2].endswith("--base origin/main")
+
+
+def test_lint_runs_the_hooks_and_the_rules(dry):
+    _, lines = dry("test", "lint")
+    assert lines[0].endswith("run --all-files")
+    assert len(lines) == 8
+
+
+def test_the_sim_report_is_announced_and_left_unwritten(dry):
+    code, lines = dry("test", "sim", "--report")
+    assert code == 0
+    assert lines == [f"{RUN_LAYER} sim"]
+
+
+def test_a_report_belongs_to_the_sim_stage(dry):
+    code, _ = dry("test", "unit", "--report")
+    assert "sim" in str(code)
+
+
+def test_an_unknown_package_is_named(dry):
+    code, _ = dry("test", "unit", "rover_nothing")
+    assert "unknown package: rover_nothing" in code
+
+
+def test_ros2_passes_everything_through_untouched(dry):
+    _, lines = dry("ros2", "topic", "pub", "--once", "/a", "--", "--help")
+    assert lines == ["ros2 topic pub --once /a -- --help"]
+
+
+@pytest.mark.parametrize(
+    "argv,expected",
+    [
+        (["topics"], "ros2 topic list -t"),
+        (["nodes"], "ros2 node list"),
+        (["graph"], "ros2 run rqt_graph rqt_graph"),
+        (["launch", "sim", "gui:=false"], "ros2 launch rover_bringup sim.launch.py gui:=false"),
+        (["bag", "play", "bags/a", "--rate", "2"], "ros2 bag play bags/a --rate 2"),
+    ],
+)
+def test_shortcuts(dry, argv, expected):
+    assert dry(*argv)[1] == [expected]
+
+
+def test_bag_record_takes_every_topic_into_the_bag_folder(dry):
+    line = dry("bag", "record")[1][0]
+    assert line.startswith("ros2 bag record --storage mcap --output ")
+    assert line.endswith("--all")
+    line = dry("bag", "record", "-o", "run1", "/odom")[1][0]
+    assert line == "ros2 bag record --storage mcap -o run1 /odom"
+
+
+def test_an_unknown_launch_name_lists_the_known_ones(dry):
+    code, _ = dry("launch", "nothing")
+    assert "sim" in code and "pipeline" in code
+
+
+def test_setup_for_a_developer_links_rover_and_ci_leaves_it(dry):
+    assert any(line.startswith("ln -sfn") for line in dry("setup")[1])
+    assert not any(line.startswith("ln ") for line in dry("setup", "--ci")[1])
+
+
+def test_windows_sends_the_command_into_the_container(dry):
+    _, lines = dry("build", "rover_can", platform="nt")
+    assert len(lines) == 1
+    assert "in_jazzy.py run --fetch " in lines[0]
+    assert lines[0].endswith("-- ./rover build rover_can")
+    assert dry("setup", platform="nt")[1][0].endswith("in_jazzy.py setup")
+
+
+def test_windows_creates_a_package_in_the_checkout(dry):
+    line = dry("new", "controls", "demo", platform="nt")[1][0]
+    assert "new_package.py" in line and "in_jazzy" not in line
+
+
+def test_packages_may_follow_an_option(dry):
+    assert dry("test", "unit", "--cov", "rover_can")[1][0] == (
+        f"{RUN_LAYER} unit --packages rover_can --cov"
+    )
+    assert dry("test", "sim", "--report", "rover_bringup")[0] == 0
+    assert dry("test", "unit", "--nothing")[0] == 2

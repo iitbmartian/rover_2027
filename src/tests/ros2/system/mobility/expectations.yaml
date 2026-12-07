@@ -1,0 +1,110 @@
+# The drive stack on the mock target, headless. Read from mobility.launch.py, the node code,
+# mobility.yaml, mock.yaml and the contracts, and checked against a run of the launch.
+launch:
+  package: rover_bringup
+  file: mobility.launch.py
+  arguments: {domain: mock, publish_odom: "true"}
+# a change in one of these selects the suite
+packages: [rover_bringup, rover_mobility, rover_actuators, rover_sensors, rover_ros_utils, rover_kinematics, rover_description, rover_msgs]
+timeouts: {startup: 30.0, settle: 2.0}
+nodes:
+  - {name: mock_adapter, lifecycle: false}
+  - {name: estop, lifecycle: false}
+  - {name: swerve_kinematics, lifecycle: false}
+  - {name: wheel_controller, lifecycle: false}
+  - {name: wheel_odometry, lifecycle: false}
+topics:
+  - name: /cmd_vel
+    type: geometry_msgs/msg/TwistStamped
+    publishers: {}
+    subscribers:
+      swerve_kinematics: ["reliable, volatile"]
+  - name: /mobility/diagnostics
+    type: diagnostic_msgs/msg/DiagnosticArray
+    publishers:
+      wheel_controller: ["reliable, volatile"]
+    subscribers: {}
+  - name: /mobility/effort_cmd
+    type: sensor_msgs/msg/JointState
+    publishers:
+      wheel_controller: ["reliable, volatile"]
+    subscribers:
+      mock_adapter: ["reliable, volatile"]
+  - name: /mobility/estop
+    type: std_msgs/msg/Bool
+    publishers:
+      estop: ["reliable, transient local"]
+    subscribers:
+      swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
+      wheel_controller: ["reliable, transient local", "reliable, volatile"]
+  - name: /mobility/estop_request
+    type: std_msgs/msg/Bool
+    publishers: {}
+    subscribers:
+      estop: ["reliable, volatile"]
+  - name: /mobility/joint_states
+    type: sensor_msgs/msg/JointState
+    publishers:
+      mock_adapter: ["reliable, volatile"]
+    subscribers: {}
+  - name: /mobility/steer_aim
+    type: std_msgs/msg/Float64
+    publishers:
+      swerve_kinematics: ["reliable, volatile"]
+    subscribers: {}
+  - name: /mobility/steer_mode
+    type: std_msgs/msg/String
+    publishers: {}
+    subscribers:
+      swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
+  - name: /mobility/wheel_feedback
+    type: rover_msgs/msg/WheelFeedback
+    publishers:
+      mock_adapter: ["reliable, volatile"]
+    subscribers:
+      swerve_kinematics: ["reliable, volatile"]
+      wheel_controller: ["reliable, volatile"]
+      wheel_odometry: ["reliable, volatile"]
+  - name: /mobility/wheel_odom
+    type: nav_msgs/msg/Odometry
+    publishers:
+      wheel_odometry: ["reliable, volatile"]
+    subscribers: {}
+  - name: /mobility/wheel_setpoints
+    type: sensor_msgs/msg/JointState
+    publishers:
+      swerve_kinematics: ["reliable, volatile"]
+    subscribers:
+      wheel_controller: ["reliable, volatile"]
+services:
+  - {name: /mobility/arm, type: std_srvs/srv/SetBool, server: wheel_controller, clients: []}
+actions: []
+# subscribed and published by nothing in this launch (input:=none)
+outside_inputs:
+  /cmd_vel: the teleop or the autonomy stack
+  /mobility/estop_request: a teleop or any operator tool
+  /mobility/steer_mode: a teleop
+flow:
+  window: 4.0  # s
+  topics:  # nominal rates: mock.yaml, mobility.yaml. Half of nominal passes, for a loaded runner
+    - {name: /mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, min_hz: 100.0, max_hz: 240.0, max_age: 0.5}
+    - {name: /mobility/joint_states, type: sensor_msgs/msg/JointState, min_hz: 100.0, max_hz: 240.0, max_age: 0.5}
+    - {name: /mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, min_hz: 50.0, max_hz: 120.0, max_age: 0.5}
+    - {name: /mobility/effort_cmd, type: sensor_msgs/msg/JointState, min_hz: 50.0, max_hz: 120.0, max_age: 0.5}
+    - {name: /mobility/wheel_odom, type: nav_msgs/msg/Odometry, min_hz: 100.0, max_hz: 240.0, max_age: 0.5}
+    - {name: /mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, min_hz: 3.0, max_hz: 7.0, max_age: 0.5}
+    - {name: /mobility/estop, type: std_msgs/msg/Bool, min_hz: 1.4, max_hz: 2.8, max_age: null}
+frames:
+  # This launch has no TF: wheel_odometry runs with publish_tf false (mobility.yaml), the state
+  # estimate owns odom to base_link and is not started here.
+  broadcasters: []
+  edges: []
+  messages:
+    - {topic: /mobility/wheel_odom, frame: odom, child: base_link}
+    - {topic: /mobility/wheel_feedback, frame: base_link, child: ""}
+stop:
+  drive: {speed: 0.3, rate: 20.0, moving: 0.15}  # m/s, Hz, m/s of wheel odometry
+  moving_wheel: 0.5  # rad/s of a wheel speed setpoint
+  stopped_wheel: 0.05  # rad/s
+  # s: command_timeout 0.5 or setpoint_timeout 0.3, speed_ramp_time 1.2, and slack
+  deadline: 5.0

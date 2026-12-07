@@ -1,0 +1,15 @@
+# can_bus with the sample board alone. The driver takes its other values from its own defaults.
+can_bus:
+  ros__parameters:
+    autostart: true
+    id_shift: 5
+    command_timeout: 0.2
+    devices: [sample]
+    device:
+      sample: {node_id: 12, class: sample}
+    classes: [sample]
+    class:
+      sample:
+        tx: [drive, ping]
+        drive: {type: 18, kind: command, length: 2, safe: [0, 0]}
+        ping: {type: 2, kind: command, length: 2}

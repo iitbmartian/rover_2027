@@ -121,7 +121,7 @@ front rockers carrying nothing.
 own control loop (`update_rate` in `config/controllers.yaml`), reading the joints and writing the torques with no
 topic in between. It is still a spring and damper, not a solver constraint, so the coupling is not held exactly.
 Its settings are in the same file. `max_torque_rate` and `velocity_filter_tau` are off by default.
-`src/tests/rover_tests/docs/rover_gazebo_verification.md` has residuals and tuning results, measured with an
+`src/tests/sim/checks/docs/rover_gazebo_verification.md` has residuals and tuning results, measured with an
 earlier Python node that closed the loop over ROS topics.
 
 ## What became decoration

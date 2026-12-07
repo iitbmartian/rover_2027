@@ -1,0 +1,15 @@
+[run]
+parallel = true
+sigterm = true
+data_file = ${ROVER_COVERAGE_DIR}/data
+include =
+    ${ROVER_REPO}/src/*
+omit =
+    ${ROVER_REPO}/src/tests/*
+    ${ROVER_REPO}/src/third_party/*
+
+# maps the paths of the container that ran the tests to this checkout
+[paths]
+source =
+    ${ROVER_REPO}/src
+    */src

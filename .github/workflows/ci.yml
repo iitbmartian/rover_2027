@@ -1,10 +1,15 @@
+# Three stages and one required check. 1 lint runs first, then 2 unit and 3 ros2 side by side.
+# Stage 3 also tests the firmware boards a change reaches (src/tests/ros2/firmware/README.md).
+# A pull request tests the packages it touches, their dependents and the suites that read them.
+# Pushes to main and the weekly run cover everything. The workflow runs on every pull request, so the
+# required check `gate` always reports. src/tests/README.md gives the same commands for a laptop.
 name: ci
 on:
   pull_request:
   push:
     branches: [main]
   schedule:
-    - cron: "0 20 * * *"
+    - cron: "0 20 * * 0" # Monday 01:30 IST
   workflow_dispatch:
 concurrency:
   group: ci-${{ github.ref }}
@@ -14,110 +19,346 @@ permissions:
   contents: read
 
 jobs:
-  # Layer 1: style and secrets
-  lint:
-    name: lint
+  scope:
+    name: 0 scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
+    outputs:
+      packages: ${{ steps.select.outputs.packages }}
+      names: ${{ steps.select.outputs.names }}
+      compare: ${{ steps.select.outputs.compare }}
+      boards: ${{ steps.select.outputs.boards }}
+      chips: ${{ steps.select.outputs.chips }}
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: pre-commit/action@v3.0.1
+      - name: Select packages and stages
+        id: select
+        env:
+          BASE: ${{ github.base_ref }}
+        # pipefail: a script that crashes must not leave an empty selection, which the gate accepts
+        shell: bash
+        run: |
+          pip install pyyaml
+          python3 src/tests/tools/run/affected.py ${BASE:+"origin/$BASE"} | tee selection.txt
+          cat selection.txt >> "$GITHUB_OUTPUT"
+          { echo '### selection'; echo '```text'; cat selection.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-  # Layer 2: the repository rules
-  rules:
-    name: rules
+  lint:
+    name: 1 lint
+    needs: scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the repository
+        uses: actions/checkout@v7
         with:
           lfs: true
-      - run: pip install pyyaml
-      - run: ./rover check --rules
+          fetch-depth: 0 # message_check compares rover_msgs with origin/main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install lint tools
+        run: pip install pre-commit pyyaml ruff==0.6.9 actionlint-py
+      - name: Check files
+        run: SKIP=ruff,ruff-format pre-commit run --all-files --show-diff-on-failure
+      - name: Check Python
+        run: pre-commit run ruff --all-files --show-diff-on-failure
+      - name: Check Python format
+        run: pre-commit run ruff-format --all-files --show-diff-on-failure
+      - name: Check extra Python rules
+        run: bash src/tests/tools/lint/report_lint.sh python
+      - name: Check C++ style
+        run: |
+          docker run --rm -v "$PWD:/repo" -w /repo -v "$GITHUB_STEP_SUMMARY:/summary" \
+            -e GITHUB_STEP_SUMMARY=/summary ros:jazzy-ros-base bash -c \
+            "git config --global --add safe.directory /repo && . /opt/ros/jazzy/setup.sh && bash src/tests/tools/lint/report_lint.sh cpp && bash src/tests/tools/lint/report_lint.sh manifests"
+      - name: Check shell scripts
+        run: bash src/tests/tools/lint/report_lint.sh shell
+      - name: Check workflows
+        run: bash src/tests/tools/lint/report_lint.sh workflows
+      - name: Check repository rules
+        run: ./rover check --rules
 
-  # Layers 3 and 4: build once, then run each test layer in order. A failed layer stops the rest.
-  # A pull request builds and tests the packages it touches and the packages that depend on them.
-  # Pushes to main and the nightly run cover everything.
-  test:
-    name: test
-    needs: [lint, rules]
+  unit:
+    name: 2 unit
+    needs: [scope, lint]
+    if: needs.scope.outputs.packages != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container:
       image: ros:jazzy-ros-base
       options: --cap-add NET_ADMIN
+    env:
+      NAMES: ${{ needs.scope.outputs.names }}
     steps:
-      - name: Tools the checkout needs
-        run: |
-          apt-get update
-          apt-get install -y git git-lfs
-      - uses: actions/checkout@v7
+      - name: Install checkout tools
+        run: apt-get update && apt-get install -y git git-lfs
+      - name: Check out the repository
+        uses: actions/checkout@v7
         with:
           lfs: true
-          fetch-depth: 0
-      - name: Setup
-        run: ./rover setup --ci
-      - name: CAN bus for the safe-frame tests (vcan0)
-        id: bus
-        run: |
-          apt-get install -y iproute2 kmod
-          if (modprobe vcan || true) 2>/dev/null; ip link add dev vcan0 type vcan && ip link set up vcan0; then
-            echo "vcan0 is up, the bus tests run"
-            echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
-          else
-            echo "::warning::vcan0 could not be created in this container, the CAN bus tests (safe frames at start, on exit, for a silent command) will be skipped"
-          fi
-      - name: Work out what changed
-        id: scope
+      - name: Install dependencies
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          . /opt/ros/jazzy/setup.sh
-          packages=all
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            packages=$(python3 .claude/tools/affected.py "origin/${{ github.base_ref }}")
-          fi
-          echo "changed packages: ${packages:-none}"
-          if [ "$packages" != all ] && [ -n "$packages" ]; then
-            dependents=$(colcon list --names-only --packages-above $packages | tr '\n' ' ')
-            echo "names=$dependents" >> "$GITHUB_OUTPUT"
-            echo "selection=--packages-select $dependents" >> "$GITHUB_OUTPUT"
-            echo "build=--packages-above-and-dependencies $packages" >> "$GITHUB_OUTPUT"
-          fi
-          echo "packages=${packages}" >> "$GITHUB_OUTPUT"
-      - name: Build
-        if: steps.scope.outputs.packages != ''
-        run: ./rover build -- --event-handlers console_cohesion+ ${{ steps.scope.outputs.build }}
-      - name: Layer 3, unit tests
-        if: steps.scope.outputs.packages != ''
-        run: ./rover test --layer unit --cov ${{ steps.scope.outputs.names }}
-      - name: Layer 4, ROS tests (nodes, contracts, parameter files)
-        if: steps.scope.outputs.packages != ''
-        run: ./rover test --layer ros --cov ${{ steps.scope.outputs.names }}
-      - name: Layer 4, launch tests (real processes)
-        if: steps.scope.outputs.packages != ''
-        run: ./rover test --layer rostest ${{ steps.scope.outputs.names }}
-      # the pytest suites ran in the three layers above, so colcon test only adds the C++ gtests
-      - name: C++ gtests
-        if: steps.scope.outputs.packages != ''
-        run: ./rover test -- --packages-select rover_tests --ctest-args -E "_tests$" --event-handlers console_direct+
-      - name: Count the skipped CAN bus tests
-        if: always() && steps.scope.outputs.packages != ''
+          ./rover setup --ci
+      - name: Create the virtual CAN bus
         run: |
-          skipped=$(grep -ho 'no vcan0 interface' test-results/*.xml 2>/dev/null | wc -l)
-          if [ "$skipped" -gt 0 ]; then
-            echo "::warning::$skipped CAN bus tests were skipped, there is no vcan0 on this runner"
-            echo "### CAN bus tests skipped: $skipped (no vcan0)" >> "$GITHUB_STEP_SUMMARY"
+          apt-get install -y iproute2 kmod
+          modprobe vcan 2>/dev/null || true
+          ip link add dev vcan0 type vcan
+          ip link set up vcan0
+          echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Build packages
+        run: ./rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+      - name: Test repository tools
+        shell: bash
+        run: |
+          source install/setup.bash
+          python3 -m pytest src/tests/tools/tests -q -p no:cacheprovider
+      - name: Test Python units
+        run: ./rover test --layer unit --cov $NAMES
+      - name: Test C++ units
+        shell: bash
+        run: |
+          source install/setup.bash
+          python3 src/tests/tools/run/gtest.py unit --packages $NAMES
+      # test counts are judged by run_layer.py and gtest.py themselves
+      - name: Check CAN bus skips
+        if: always()
+        run: |
+          if grep -l 'message="no vcan0 interface"' test-results/*.xml; then
+            echo "::error::CAN bus tests were skipped on a runner that must run them"
+            exit 1
           fi
-      - name: Keep the results
+      - name: Keep results
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results
+          name: results-unit
           path: |
             test-results
             log
           if-no-files-found: ignore
           retention-days: 14
+
+  ros2:
+    name: 3 ros2
+    needs: [scope, lint]
+    if: needs.scope.outputs.packages != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: ros:jazzy-ros-base
+      options: --cap-add NET_ADMIN
+    env:
+      NAMES: ${{ needs.scope.outputs.names }}
+    steps:
+      - name: Install checkout tools
+        run: apt-get update && apt-get install -y git git-lfs
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Install dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./rover setup --ci
+      - name: Create the virtual CAN bus
+        run: |
+          apt-get install -y iproute2 kmod
+          modprobe vcan 2>/dev/null || true
+          ip link add dev vcan0 type vcan
+          ip link set up vcan0
+          echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Build packages
+        run: ./rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+      - name: Check the dependency graph
+        shell: bash
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon graph | tee graph.txt
+          { echo '### package graph'; echo '```text'; cat graph.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          rosdep check --from-paths src --ignore-src --rosdistro jazzy
+      - name: Test nodes
+        shell: bash
+        run: |
+          ./rover test --layer ros --cov $NAMES
+          source install/setup.bash
+          python3 src/tests/tools/run/gtest.py ros2 --packages $NAMES
+      - name: Test launch files
+        shell: bash
+        run: |
+          source install/setup.bash
+          python3 src/tests/tools/run/run_layer.py rostest --cov --graph --packages $NAMES
+      # blocking: each launched system against its expectations.yaml
+      - name: Test the launched systems
+        shell: bash
+        run: |
+          source install/setup.bash
+          python3 src/tests/tools/run/run_layer.py system --cov --packages $NAMES
+      - name: Prove the firmware tests on the sample board
+        if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can')
+        shell: bash
+        run: |
+          source install/setup.bash
+          for part in settings frames talk build; do
+            python3 -m pytest "src/tests/support/boards/sample/suite/sample/test_$part.py" -q -rs -p no:cacheprovider
+          done
+      - name: Check the node graph
+        if: always()
+        run: |
+          for file in test-results/*-graph.json; do
+            [ -f "$file" ] || continue
+            python3 -c 'import json, sys; [print("::warning::" + p) for p in json.load(open(sys.argv[1]))["problems"]]' "$file"
+          done
+      - name: Check CAN bus skips
+        if: always()
+        run: |
+          if grep -l 'message="no vcan0 interface"' test-results/*.xml; then
+            echo "::error::CAN bus tests were skipped on a runner that must run them"
+            exit 1
+          fi
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-ros2
+          path: |
+            test-results
+            log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  firmware:
+    name: 3 firmware
+    needs: [scope, lint]
+    # no chips: no board is selected, or there are no boards yet. The gate says which.
+    if: needs.scope.outputs.chips != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: ros:jazzy-ros-base
+      options: --cap-add NET_ADMIN
+    env:
+      BOARDS: ${{ needs.scope.outputs.boards }}
+      BOARD_BUILD_REQUIRED: "1"
+    steps:
+      - name: Install checkout tools
+        run: apt-get update && apt-get install -y git git-lfs
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Install dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./rover setup --ci
+      - name: Install the STM32 compiler
+        if: contains(needs.scope.outputs.chips, 'stm32')
+        run: apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib make cmake
+      - name: Install arduino-cli
+        if: contains(needs.scope.outputs.chips, 'esp32')
+        uses: arduino/setup-arduino-cli@v2
+      - name: Install the ESP32 core
+        if: contains(needs.scope.outputs.chips, 'esp32')
+        run: |
+          apt-get install -y python3-serial
+          url=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls "$url"
+          arduino-cli core install esp32:esp32 --additional-urls "$url"
+      - name: Create the virtual CAN bus
+        run: |
+          apt-get install -y iproute2 kmod
+          modprobe vcan 2>/dev/null || true
+          ip link add dev vcan0 type vcan
+          ip link set up vcan0
+          echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
+      - name: Build the board drivers
+        shell: bash
+        run: |
+          packages=$(python3 src/tests/tools/run/board_runner.py packages --boards "$BOARDS")
+          # shellcheck disable=SC2086  # one word per package
+          ./rover build -- --event-handlers console_cohesion+ --packages-up-to $packages
+      - name: Test the boards
+        shell: bash
+        run: |
+          source install/setup.bash
+          python3 src/tests/tools/run/board_runner.py test --boards "$BOARDS"
+      - name: Keep results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-results
+          path: |
+            test-results
+            log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  gate:
+    name: gate
+    needs: [scope, lint, unit, ros2, firmware]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Require every stage to pass
+        env:
+          PACKAGES: ${{ needs.scope.outputs.packages }}
+          BOARDS: ${{ needs.scope.outputs.boards }}
+          CHIPS: ${{ needs.scope.outputs.chips }}
+        run: >-
+          python3 src/tests/tools/run/gate.py "$PACKAGES" "$BOARDS" "$CHIPS"
+          scope=${{ needs.scope.result }} lint=${{ needs.lint.result }}
+          unit=${{ needs.unit.result }} ros2=${{ needs.ros2.result }}
+          firmware=${{ needs.firmware.result }}
+      - name: Fetch the coverage data
+        if: needs.scope.outputs.packages != ''
+        uses: actions/download-artifact@v7
+        with:
+          pattern: results-*
+          path: stage-results
+      - name: Fetch the coverage of main
+        if: needs.scope.outputs.packages != '' && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 src/tests/tools/run/baseline_fetch.py baseline
+      - name: Check coverage
+        if: needs.scope.outputs.packages != ''
+        env:
+          BASE: ${{ github.base_ref }}
+          COMPARE: ${{ needs.scope.outputs.compare }}
+          PACKAGES: ${{ needs.scope.outputs.packages }}
+        run: |
+          pip install coverage==7.4.4
+          options=(--main baseline/coverage.json)
+          [ -n "$BASE" ] && options+=(--base "origin/$BASE")
+          # a narrowed run compares the selected packages alone, "none" when no number is comparable
+          if [ "$PACKAGES" != all ]; then
+            read -ra selected <<< "${COMPARE:-none}"
+            options+=(--packages "${selected[@]}")
+          fi
+          python3 src/tests/tools/run/coverage_check.py stage-results "${options[@]}"
+      - name: Keep the coverage of main
+        if: needs.scope.outputs.packages != '' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-baseline
+          path: test-results/coverage.json
+          retention-days: 90
