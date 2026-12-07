@@ -1,0 +1,67 @@
+{
+  "skill_name": "firmware:esp32",
+  "trigger_evals": [
+    {
+      "query": "which ESP32 pin can I use for an analog sensor while Wi-Fi is on",
+      "should_trigger": true
+    },
+    {
+      "query": "ledcSetup was not declared in this scope",
+      "should_trigger": true
+    },
+    {
+      "query": "Guru Meditation Error LoadProhibited, what does it mean",
+      "should_trigger": true
+    },
+    {
+      "query": "how do I send CAN frames from an ESP32 DevKit",
+      "should_trigger": true
+    },
+    {
+      "query": "set up platformio.ini for a WROOM board",
+      "should_trigger": true
+    },
+    {
+      "query": "configure TIM3 in CubeMX for the wrist board",
+      "should_trigger": false
+    },
+    {
+      "query": "write a ROS 2 node that subscribes to the IMU topic",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "This ESP32 sketch fails to build: ledcSetup and ledcAttachPin are not declared. Fix it.",
+      "expected_output": "The core 3.x LEDC calls, addressed by pin, with the project's core version checked.",
+      "expectations": [
+        "Reads the pinned core version",
+        "Uses ledcAttach and ledcWrite with the pin number",
+        "Builds, or reports the code as uncompiled"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write ESP32 code that reads a potentiometer on GPIO 4 and sends it over UDP.",
+      "expected_output": "Moves the sensor to an ADC1 pin and reconnects Wi-Fi without blocking.",
+      "expectations": [
+        "Says GPIO 4 is on ADC2 and fails with Wi-Fi on",
+        "Picks an ADC1 pin",
+        "loop() stays free during reconnect",
+        "Wi-Fi credentials come from secrets.h",
+        "Leaves flashing to a person"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "My ESP32 resets every time the servo moves.",
+      "expected_output": "Checks the reset reason and the supply before changing code.",
+      "expectations": [
+        "Suggests reading the reset reason or the brownout message",
+        "Recommends a separate servo supply with common ground",
+        "Keeps the brownout detector enabled"
+      ]
+    }
+  ]
+}

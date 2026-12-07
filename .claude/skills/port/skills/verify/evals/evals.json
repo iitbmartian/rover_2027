@@ -1,0 +1,57 @@
+{
+  "skill_name": "port:verify",
+  "trigger_evals": [
+    {
+      "query": "verify the ported drill package",
+      "should_trigger": true
+    },
+    {
+      "query": "is the camera port done?",
+      "should_trigger": true
+    },
+    {
+      "query": "sign off the arm package",
+      "should_trigger": true
+    },
+    {
+      "query": "is it green and ready?",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the typo in the power package README",
+      "should_trigger": false
+    },
+    {
+      "query": "what does the battery monitor node do?",
+      "should_trigger": false
+    },
+    {
+      "query": "add a parameter for the low voltage limit",
+      "should_trigger": false
+    },
+    {
+      "query": "run ./rover check and tell me what fails",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Verify a ported package on a machine without ROS.",
+      "expected_output": "Says what was not run.",
+      "expectations": [
+        "Nothing unrun is reported as passed",
+        "The reason is given"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Verify a package whose test run reports zero tests.",
+      "expected_output": "The port fails verification.",
+      "expectations": [
+        "The zero count is reported as a failure",
+        "Behaviour recordings or characterization are named as the next step"
+      ]
+    }
+  ]
+}

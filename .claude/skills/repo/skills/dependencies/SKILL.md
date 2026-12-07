@@ -1,0 +1,101 @@
+---
+name: dependencies
+description: >-
+  Adds or updates dependencies in rover_2027: package.xml and rosdep keys, apt, pip, third-party repos in deps/,
+  the Docker image and ./rover setup. Use for a missing package, a version bump or a new tool.
+argument-hint: "[dependency]"
+---
+
+# Dependencies and the Docker setup
+
+Use this when code, a test, a launch file or a tool needs something missing from the machine, or when a
+pinned version moves.
+
+## Pick the home
+
+| The need | Home |
+|---|---|
+| a ROS package or system library used by a package | that package's `package.xml` |
+| an import used only by tests | [rover_tests/package.xml](../../../../../src/tests/rover_tests/package.xml) |
+| source that has to be built here, at a fixed version | a `.repos` file in [deps/](../../../../../deps/third_party.repos) |
+| a tool every developer or CI needs before rosdep runs | `APT` or `setup()` in [rover](../../../../../rover) |
+| a tool inside the container image | [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) |
+| a style or secret hook | [.pre-commit-config.yaml](../../../../../.pre-commit-config.yaml) |
+
+Prefer, in this order: a released apt package through a rosdep key, a rosdep pip key, pinned source in `deps/`.
+
+## package.xml and rosdep
+
+1. Find the key and what it installs: `rosdep resolve <key>`. A ROS package's key is its package name. System and
+   Python keys are listed in [rosdistro](https://github.com/ros/rosdistro/tree/master/rosdep).
+2. Add the narrowest tag ([package format 3](https://ros.org/reps/rep-0149.html)):
+
+   | Used | Tag |
+   |---|---|
+   | to build and to run | `depend` |
+   | to compile only | `build_depend` |
+   | by packages that include your headers | `build_export_depend` |
+   | at run or launch time | `exec_depend` |
+   | by tests | `test_depend` |
+   | as the build tool | `buildtool_depend` |
+
+3. For a dependency on another package of this repository, follow the group rule in
+   [CONTRIBUTING.md](../../../../../CONTRIBUTING.md#rules). `./rover check` enforces it.
+4. Run `./rover setup`, then `./rover build <package>`.
+
+## pip and apt
+
+- Declare Python libraries as rosdep keys, usually `python3-<name>`, so `./rover setup` installs them everywhere.
+- Ubuntu 24.04 protects the system Python ([PEP 668](https://peps.python.org/pep-0668/)). Install a command line
+  tool with `pipx`, as `./rover setup` does for `pre-commit`.
+- A library available only from pip takes a `-pip` key from rosdistro. Ask the team before adding one: rosdep
+  installs it unpinned into the system.
+- For a dependency that lacks a rosdep key, add one to rosdistro upstream or put its source in `deps/`.
+
+## Third-party source
+
+1. Add an entry with `type`, `url` and `version`. Set `version` to a tag or commit. Confirm a tag with
+   `git ls-remote --tags <url>`.
+2. Run `./rover setup`. It imports every `deps/*.repos` into `src/third_party/`, which git ignores, then runs
+   rosdep over `src/`.
+3. Name the dependency in the `package.xml` that uses it, with a comment giving the `.repos` file.
+4. Build the packages that use it.
+
+A patched copy kept in `src/` carries a README with the upstream tag, the change, the reason and when to remove
+it, as [gz_ros2_control](../../../../../src/simulation/gz_ros2_control/README.md) does.
+
+## Docker
+
+The image is built for `linux/amd64` and `linux/arm64` by
+[docker.yml](../../../../../.github/workflows/docker.yml). The CI test job in
+[ci.yml](../../../../../.github/workflows/ci.yml) starts from `ros:jazzy-ros-base` and installs with
+`./rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or `rover`.
+
+```bash
+docker build -f docker/Dockerfile.ci -t rover-ci .
+docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile.ci .   # as CI builds it
+```
+
+The second command needs a [multi-platform builder](https://docs.docker.com/build/building/multi-platform/).
+Check that a new apt package exists for both architectures.
+
+## Pinning
+
+| What | Pinned by | Updated by |
+|---|---|---|
+| `deps/*.repos` | tag or commit | hand |
+| pre-commit hooks | `rev` | `pre-commit autoupdate` or hand |
+| Docker base image | image tag | Dependabot, monthly |
+| GitHub Actions | version tag | Dependabot, monthly |
+| apt and rosdep packages | the Ubuntu 24.04 and Jazzy repositories | system updates |
+
+[dependabot.yml](../../../../../.github/dependabot.yml) holds the schedule. Move one pin per change, read its
+release notes and build what uses it.
+
+## Check before reporting done
+
+1. `./rover --dry-run setup` shows the intended commands.
+2. `./rover setup`, `./rover build`, `./rover check` and `./rover test <package>` pass. List any left unrun.
+3. A change under `docker/` builds the image.
+4. The pull request names each shared area it touches, listed in
+   [CONTRIBUTING.md](../../../../../CONTRIBUTING.md#make-a-change), with the new or moved version and the reason.

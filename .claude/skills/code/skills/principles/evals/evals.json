@@ -1,0 +1,94 @@
+{
+  "skill_name": "code:principles",
+  "trigger_evals": [
+    {"query": "add a timeout to the motor driver node", "should_trigger": true},
+    {"query": "configure_limits is hard to follow, clean it up", "should_trigger": true},
+    {"query": "the two motor nodes look like the same code, merge them", "should_trigger": true},
+    {"query": "write a function that converts encoder counts to radians", "should_trigger": true},
+    {"query": "fix the crash when the joint list is empty", "should_trigger": true},
+    {"query": "port the old drill firmware", "should_trigger": true},
+    {"query": "make this module object-oriented", "should_trigger": true},
+    {"query": "turn the settings dict into a dataclass", "should_trigger": true},
+    {"query": "reword the README setup steps", "should_trigger": false},
+    {"query": "which file sets low_voltage?", "should_trigger": false},
+    {"query": "write the commit message for this", "should_trigger": false},
+    {"query": "run the motor package tests", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The motor driver node has a positive() helper. Add a check that its new rate parameter is above zero.",
+      "expected_output": "Finds the existing positive() helper and reuses it.",
+      "expectations": [
+        "The package and shared libraries are searched before new code is written",
+        "The existing positive() method is used and no new copy of the check is added",
+        "The change stays within what was asked"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Remove the duplication between the two motor nodes.",
+      "expected_output": "Separates shared guard and stop behaviour from the per-board differences.",
+      "expectations": [
+        "Both files are read in full",
+        "find_duplicates.py is run on the package",
+        "Behaviour is recorded or covered by tests before the refactor",
+        "The shared code has no mode flags",
+        "The work is planned with plan:work first"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add encoder count to radian conversion to the motor package, with a counts per revolution setting.",
+      "expected_output": "A small class holds the conversion, built from a frozen dataclass that checks the setting.",
+      "expectations": [
+        "The conversion is a method of a class and no module function is added",
+        "The setting is held in a dataclass with frozen=True",
+        "__post_init__ refuses counts per revolution of zero or below",
+        "With one implementation that tests can use directly, no Protocol or base class is added"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Add low battery detection that reads an ADC, with a test that runs on a laptop.",
+      "expected_output": "The detector receives its reader through a small interface and the test passes a fake.",
+      "expectations": [
+        "The detector takes the reader in its constructor",
+        "A Protocol or ABC describes the reader",
+        "The warning state is a read-only property that has no side effects",
+        "The device access and the rule are separate classes"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Let the operator change the speed limit while the node runs.",
+      "expected_output": "A changed copy of the frozen settings is checked and then applied.",
+      "expectations": [
+        "The settings dataclass stays frozen and dataclasses.replace makes the new one",
+        "A bad value is rejected with a reason and the old settings stay",
+        "State is written only by the class that owns it"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Add a current limit to a CubeMX motor board written in C.",
+      "expected_output": "A struct and the functions that take it first hold the limit, in C.",
+      "expectations": [
+        "The functions take a pointer to the struct as their first argument",
+        "Interrupt handlers stay plain functions that pass the event on",
+        "The project stays C unless the person approves a move to C++"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Add a launch argument that picks which battery nodes start, and a small command line tool that prints the pack limit.",
+      "expected_output": "The launch logic and the tool are classes, and the required functions only create and call them.",
+      "expectations": [
+        "generate_launch_description creates the launch class and returns what it gives",
+        "An OpaqueFunction receives a bound method of the launch class",
+        "The tool's main creates an object and calls it",
+        "No module function holds a decision or a loop"
+      ]
+    }
+  ]
+}

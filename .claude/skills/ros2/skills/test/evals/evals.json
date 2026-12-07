@@ -1,0 +1,23 @@
+{
+  "skill_name": "test",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a test that the watchdog stops the motors when commands go quiet.",
+      "expected_output": "Tests the rule at the unit layer with time passed in, adds a ros test with a fake neighbour and a condition wait, uses no hardware, and runs ./rover test.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "colcon test finished with exit code 0, so all tests pass, right?",
+      "expected_output": "Runs colcon test-result --verbose before answering.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Record the sensor data from the next run so we can replay it.",
+      "expected_output": "Records outside the repository with named topics including tf, stops with SIGINT, checks ros2 bag info, and warns about replaying command topics.",
+      "files": []
+    }
+  ]
+}

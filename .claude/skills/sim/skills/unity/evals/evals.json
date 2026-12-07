@@ -1,0 +1,29 @@
+{
+  "skill_name": "unity",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a Unity script that publishes a bumper contact as a Bool.",
+      "expected_output": "Keeps logic apart from a thin MonoBehaviour, registers the publisher once, reads physics in the physics callbacks, states the topic and clock, updates the README, and labels it unverified in Unity if the editor was not run.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "The rover wobbles in Unity when ROS closes the steering loop, but is fine with the keyboard.",
+      "expected_output": "Checks frame rate and command age, explains once-per-frame message dispatch, and proposes running the loop in the physics step or lockstep before touching gains.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "I changed the PID in the Python controller. Is the Unity side fine?",
+      "expected_output": "Finds the C# copy, mirrors the change including edge cases, runs the parity tool, and reports it as unrun where the editor is missing.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "There is a merge conflict in the main scene file.",
+      "expected_output": "Uses UnityYAMLMerge or takes one side whole and redoes the other change, keeps .meta files paired, leaves git actions to the person and asks for the scene to be opened.",
+      "files": []
+    }
+  ]
+}

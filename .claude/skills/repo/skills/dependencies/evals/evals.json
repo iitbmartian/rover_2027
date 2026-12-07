@@ -1,0 +1,44 @@
+{
+  "skill_name": "repo:dependencies",
+  "trigger_evals": [
+    {"query": "the node needs numpy, add it properly", "should_trigger": true},
+    {"query": "CI fails in Setup because rosdep cannot resolve a key", "should_trigger": true},
+    {"query": "bump ROS-TCP-Endpoint to the newer tag", "should_trigger": true},
+    {"query": "add ccache settings to the Docker image", "should_trigger": true},
+    {"query": "pip install says externally-managed-environment", "should_trigger": true},
+    {"query": "rename a parameter in the CAN config", "should_trigger": false},
+    {"query": "why does the wheel node miss its timeout?", "should_trigger": false},
+    {"query": "write the README for the cameras package", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "My launch file in rover_slam now starts a node from image_proc. Make it install on a fresh machine.",
+      "expected_output": "Adds an exec_depend to rover_slam's package.xml and checks it with setup and build.",
+      "expectations": [
+        "The key is confirmed with rosdep resolve or listed as unverified",
+        "The tag is exec_depend",
+        "The Dockerfile and the rover script stay unchanged"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Add a third-party camera driver from GitHub, just track its main branch.",
+      "expected_output": "Adds a deps entry pinned to a tag or commit and explains why.",
+      "expectations": [
+        "The version is a tag or commit",
+        "The using package.xml names the dependency",
+        "The pull request text names deps as a shared area"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Tests need python3-scipy in CI. Put it in the Dockerfile.",
+      "expected_output": "Puts it in rover_tests/package.xml, since the CI test job installs through ./rover setup --ci.",
+      "expectations": [
+        "States that the CI test job starts from ros:jazzy-ros-base",
+        "The dependency goes in a package.xml as a test_depend"
+      ]
+    }
+  ]
+}

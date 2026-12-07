@@ -1,0 +1,4 @@
+{
+  "name": "sim",
+  "description": "Building, connecting, testing and debugging the Unity simulation and its ROS 2 link."
+}

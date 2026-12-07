@@ -1,0 +1,58 @@
+{
+  "skill_name": "port:package",
+  "trigger_evals": [
+    {
+      "query": "port the drill package",
+      "should_trigger": true
+    },
+    {
+      "query": "bring in the old camera node",
+      "should_trigger": true
+    },
+    {
+      "query": "migrate the arm package into this repo",
+      "should_trigger": true
+    },
+    {
+      "query": "import the old science code and make it fit the monorepo",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the typo in the power package README",
+      "should_trigger": false
+    },
+    {
+      "query": "what does the battery monitor node do?",
+      "should_trigger": false
+    },
+    {
+      "query": "add a parameter for the low voltage limit",
+      "should_trigger": false
+    },
+    {
+      "query": "run ./rover check and tell me what fails",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Port the drill package. No plan exists yet.",
+      "expected_output": "Analyses and plans, and waits for approval.",
+      "expectations": [
+        "The four topics are polled with the default first",
+        "No package files are created before approval"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Build the approved port. An unused-looking mode is not listed under Removed.",
+      "expected_output": "The mode is kept.",
+      "expectations": [
+        "The mode is ported",
+        "Removing it is asked by name",
+        "Commits wait for the person"
+      ]
+    }
+  ]
+}

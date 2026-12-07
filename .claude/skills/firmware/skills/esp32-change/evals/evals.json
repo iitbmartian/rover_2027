@@ -1,0 +1,43 @@
+{
+  "skill_name": "firmware:esp32-change",
+  "trigger_evals": [
+    {
+      "query": "add a sensor to the biobox",
+      "should_trigger": true
+    },
+    {
+      "query": "the ESP32 loses Wi-Fi and never reconnects",
+      "should_trigger": true
+    },
+    {
+      "query": "change the web socket messages on the board",
+      "should_trigger": true
+    },
+    {
+      "query": "add a servo to the ESP32",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the wrist STM32 board",
+      "should_trigger": false
+    },
+    {
+      "query": "write the ROS node for the science sensors",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "The biobox stops responding after Wi-Fi drops, fix it.",
+      "expected_output": "Non-blocking reconnect, safe actuators and a bench test for a person.",
+      "expectations": [
+        "Reconnect leaves loop() free",
+        "Actuators go to a safe state when commands stop",
+        "Credentials come from secrets.h",
+        "A build is run or reported as missing",
+        "The bench test says what happens when Wi-Fi is cut"
+      ]
+    }
+  ]
+}

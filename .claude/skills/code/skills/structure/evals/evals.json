@@ -1,0 +1,40 @@
+{
+  "skill_name": "code:structure",
+  "trigger_evals": [
+    {"query": "where should the battery monitor code go?", "should_trigger": true},
+    {"query": "motor_driver_node.cpp is huge, split it up", "should_trigger": true},
+    {"query": "the motor package is hard to navigate, organise it into folders", "should_trigger": true},
+    {"query": "add a node that watches motor temperature", "should_trigger": true},
+    {"query": "move delay_model.py next to the simulated motor", "should_trigger": true},
+    {"query": "the config folder is getting crowded", "should_trigger": true},
+    {"query": "fix the typo in the power package README", "should_trigger": false},
+    {"query": "what does the low voltage latch do?", "should_trigger": false},
+    {"query": "raise the command timeout to 0.5 s", "should_trigger": false},
+    {"query": "run ./rover check and tell me what fails", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Add a motor temperature monitor to the motor package.",
+      "expected_output": "The node and its logic go in one feature folder named for the subject.",
+      "expectations": [
+        "docs/structure/folders.md is read",
+        "The node and its logic module are in the same feature folder",
+        "The node holds wiring and the threshold check sits in the logic module",
+        "The README has a 'Where things are' row for the feature",
+        "Existing files stay where they are"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Move the parameter files of the motor package into sub-folders.",
+      "expected_output": "The move updates every opener and the test requirement tool.",
+      "expectations": [
+        "Openers in other packages and tests are searched for",
+        "test_check.py reading one level deep is raised and handled",
+        "File contents stay unchanged in the move",
+        "Installed names are agreed with the person before the move"
+      ]
+    }
+  ]
+}

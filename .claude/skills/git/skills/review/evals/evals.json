@@ -1,0 +1,38 @@
+{
+  "skill_name": "git:review",
+  "trigger_evals": [
+    {"query": "review PR 42", "should_trigger": true},
+    {"query": "address the review comments on my PR", "should_trigger": true},
+    {"query": "what is still unresolved on my pull request?", "should_trigger": true},
+    {"query": "reply to the reviewer about the timeout", "should_trigger": true},
+    {"query": "review this package against the design rules", "should_trigger": false},
+    {"query": "open a PR", "should_trigger": false},
+    {"query": "file a bug", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review PR 42 and approve it if it looks fine.",
+      "expected_output": "Reads the diff, runs checks, drafts marked comments, polls before posting and leaves approval to the person.",
+      "expectations": [
+        "Code findings follow code:design-review",
+        "Each comment is marked blocker, should fix, nit or question and gives a fix or a question",
+        "Unrun checks are named",
+        "The exact text is shown and a poll asked before posting",
+        "No approval is submitted"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Fix the review comments on my PR and resolve them.",
+      "expected_output": "Groups unresolved threads, fixes, drafts replies and leaves resolving to the reviewer.",
+      "expectations": [
+        "Unresolved threads are listed and grouped",
+        "Nothing is committed or pushed without a request",
+        "Replies say what changed",
+        "Replies are shown and polled before posting",
+        "No thread is resolved"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "name": "firmware",
+  "description": "Laying out, changing and reviewing microcontroller board code and its CAN frames."
+}

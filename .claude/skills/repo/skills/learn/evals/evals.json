@@ -1,0 +1,49 @@
+{
+  "skill_name": "repo:learn",
+  "trigger_evals": [
+    {"query": "from now on, name the unit in every timeout parameter", "should_trigger": true},
+    {"query": "that's the third review where I asked for a timeout test", "should_trigger": true},
+    {"query": "a cleaner way is to keep the frame parsing outside the node", "should_trigger": true},
+    {"query": "the check was green but the node still crashed, we should learn from this", "should_trigger": true},
+    {"query": "remember this for next time", "should_trigger": true},
+    {"query": "add a node that logs motor current", "should_trigger": false},
+    {"query": "what does the prose checker look for?", "should_trigger": false},
+    {"query": "fix the typo in a package README", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Better idea: pass the clock into the class so the timeout is testable. Do that everywhere from now on.",
+      "expected_output": "Makes the change to the work, then at once proposes the exact line in its owning file as a poll.",
+      "expectations": [
+        "The suggested change is made to the work at hand first",
+        "The poll follows straight after the change",
+        "Skills and docs are searched before the proposal",
+        "The poll shows the file, the exact line and the reason, with a preview",
+        "Skill files stay unchanged until a yes",
+        "The added line is free of names, dates and conversation"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Config comments should give the safe range too, even if it takes three lines.",
+      "expected_output": "Changes the comment at hand, then at once shows both rules with trade-offs in a poll.",
+      "expectations": [
+        "The comment at hand is changed before the poll",
+        "The current rule is shown with its file",
+        "The trade-offs of both are side by side",
+        "The person picks",
+        "The losing text is replaced, leaving one rule"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Use blue for the plot in this one report.",
+      "expected_output": "Treats it as a one-off choice and leaves the skills unchanged.",
+      "expectations": [
+        "No skill edit is proposed",
+        "The choice is applied to the work in hand"
+      ]
+    }
+  ]
+}

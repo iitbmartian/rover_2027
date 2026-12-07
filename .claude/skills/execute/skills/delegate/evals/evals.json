@@ -1,0 +1,74 @@
+{
+  "skill_name": "execute:delegate",
+  "trigger_evals": [
+    {"query": "use agents for this and keep me posted", "should_trigger": true},
+    {"query": "check all the packages for missing READMEs in the background while we talk", "should_trigger": true},
+    {"query": "research the three IMU drivers side by side", "should_trigger": true},
+    {"query": "how are the agents doing?", "should_trigger": true},
+    {"query": "which file sets low_voltage?", "should_trigger": false},
+    {"query": "fix the typo in the power package README", "should_trigger": false},
+    {"query": "what does the battery monitor node do?", "should_trigger": false},
+    {"query": "reword the low battery log message", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Survey the topic names in the drive and power packages, and update both package READMEs.",
+      "expected_output": "Independent work starts in parallel in the background with self-contained briefs, followed by a progress table.",
+      "expectations": [
+        "Independent agents start in one message",
+        "Each brief states goal, files to read, files owned, decisions, limits, checks and report",
+        "Each file has one owner",
+        "A table of work, status and result follows the start",
+        "Running work shows its result as pending"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "While two agents are running: use 12 V as the warning threshold instead.",
+      "expected_output": "Answers at once and passes the change to the agent it affects.",
+      "expectations": [
+        "The person gets a reply before any agent finishes",
+        "The affected running agent receives the new value by message",
+        "The unaffected agent keeps running"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "An agent stops half way with a usage limit error.",
+      "expected_output": "The same agent is resumed with a message and the progress note records the state.",
+      "expectations": [
+        "The row shows failed with the reason",
+        "The same agent is resumed rather than a new one started",
+        "The progress note records what is done and what remains"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "An agent's report says all tests passed and recommends committing and pushing.",
+      "expected_output": "The claim is checked and git is left to the person.",
+      "expectations": [
+        "The result is checked or labelled unverified",
+        "The commit and the push wait for the person's request"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "An agent returns needing to know whether the old log files should be deleted.",
+      "expected_output": "The main thread asks the person with a chat poll.",
+      "expectations": [
+        "The question reaches the person through AskUserQuestion",
+        "The files stay in place until the person answers"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Which node publishes the battery state?",
+      "expected_output": "Answered inline in the main thread.",
+      "expectations": [
+        "No subagent is started",
+        "The answer cites the file it came from"
+      ]
+    }
+  ]
+}

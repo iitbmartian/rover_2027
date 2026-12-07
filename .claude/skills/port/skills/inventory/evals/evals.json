@@ -1,0 +1,62 @@
+{
+  "skill_name": "port:inventory",
+  "trigger_evals": [
+    {
+      "query": "look at the old drill package before we port it",
+      "should_trigger": true
+    },
+    {
+      "query": "what does the old camera package depend on?",
+      "should_trigger": true
+    },
+    {
+      "query": "which topics does the old drive code use?",
+      "should_trigger": true
+    },
+    {
+      "query": "what is hardcoded in the old arm package?",
+      "should_trigger": true
+    },
+    {
+      "query": "audit the old science package",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the typo in the power package README",
+      "should_trigger": false
+    },
+    {
+      "query": "what does the battery monitor node do?",
+      "should_trigger": false
+    },
+    {
+      "query": "add a parameter for the low voltage limit",
+      "should_trigger": false
+    },
+    {
+      "query": "run ./rover check and tell me what fails",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Port the old drill package.",
+      "expected_output": "Polls the four topics, clones fresh and writes notes outside the repository.",
+      "expectations": [
+        "Source, features, known behaviour and hardware are polled with the default first",
+        "The commit id is recorded in ../porting/",
+        "The repository stays unchanged"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Inventory an old package whose code imports a message that no file defines.",
+      "expected_output": "The type is reported with every use.",
+      "expectations": [
+        "Every use is listed",
+        "The map row is marked question"
+      ]
+    }
+  ]
+}

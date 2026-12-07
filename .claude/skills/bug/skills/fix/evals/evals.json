@@ -1,0 +1,66 @@
+{
+  "skill_name": "bug:fix",
+  "trigger_evals": [
+    {
+      "query": "fix this bug",
+      "should_trigger": true
+    },
+    {
+      "query": "patch the crash in the PID",
+      "should_trigger": true
+    },
+    {
+      "query": "repair the odometry rollover failure",
+      "should_trigger": true
+    },
+    {
+      "query": "harden the node against NaN input",
+      "should_trigger": true
+    },
+    {
+      "query": "resolve the issues bug:hunt found",
+      "should_trigger": true
+    },
+    {
+      "query": "fix what you found",
+      "should_trigger": true
+    },
+    {
+      "query": "a test is failing in rover_mobility",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the design review findings",
+      "should_trigger": true
+    },
+    {
+      "query": "what could go wrong here?",
+      "should_trigger": false
+    },
+    {
+      "query": "review this package",
+      "should_trigger": false
+    },
+    {
+      "query": "add a battery monitor node",
+      "should_trigger": false
+    },
+    {
+      "query": "explain why the topic is silent",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Fix the failing test in rover_kinematics.",
+      "expected_output": "A smallest fix proven by ./rover test with a test count above zero.",
+      "expectations": [
+        "The test is seen to fail first",
+        "./rover test rover_kinematics is run",
+        "The reported test count is above zero",
+        "Commits and pushes wait for the person"
+      ]
+    }
+  ]
+}

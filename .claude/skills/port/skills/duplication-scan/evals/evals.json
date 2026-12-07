@@ -1,0 +1,49 @@
+{
+  "skill_name": "port:duplication-scan",
+  "trigger_evals": [
+    {
+      "query": "are there duplicates between these two old packages?",
+      "should_trigger": true
+    },
+    {
+      "query": "we have two versions of the PID code",
+      "should_trigger": true
+    },
+    {
+      "query": "find repeated code before porting the autonomy packages",
+      "should_trigger": true
+    },
+    {
+      "query": "can these two packages be merged?",
+      "should_trigger": true
+    },
+    {
+      "query": "fix the typo in the power package README",
+      "should_trigger": false
+    },
+    {
+      "query": "what does the battery monitor node do?",
+      "should_trigger": false
+    },
+    {
+      "query": "add a parameter for the low voltage limit",
+      "should_trigger": false
+    },
+    {
+      "query": "run ./rover check and tell me what fails",
+      "should_trigger": false
+    }
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Two old copies of a speed controller differ in one limit. Which do we keep?",
+      "expected_output": "Shows the behaviour difference and asks.",
+      "expectations": [
+        "Both sides are read",
+        "The difference is shown before a recommendation",
+        "Source files stay unchanged"
+      ]
+    }
+  ]
+}
