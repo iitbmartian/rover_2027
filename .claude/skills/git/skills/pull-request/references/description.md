@@ -16,7 +16,7 @@ the summary table. Add a section when it has content.
 |---|---|---|
 
 ### Changes
-| Area | Files | What changed | Why | Tested by |
+| Path (file or folder) | Change | What changed there | Why | Tested by |
 |---|---|---|---|---|
 
 ### Reading order
@@ -72,12 +72,12 @@ command. Fixes #31
 | `cmd_vel` stops | last speed held | zero after 0.5 s |
 
 ### Changes
-| Area | Files | What changed | Why | Tested by |
+| Path (file or folder) | Change | What changed there | Why | Tested by |
 |---|---|---|---|---|
-| logic | `drive/command_watchdog.py` (new) | tracks the age of the last command | testable without ROS | unit |
-| node | `drive/drive_node.py` | checks the watchdog on its timer | the node owns the output | ros2 |
-| config | `config/drive.yaml` | `command_timeout: 0.5` (s) | tunable per rover | ros2 |
-| tests | `test_command_watchdog.py` (new) | silence, recovery, bad timeout | covers the new rule | red run, unit |
+| `drive/command_watchdog.py` | added | tracks the age of the last command | testable without ROS | unit |
+| `drive/drive_node.py` | modified | checks the watchdog on its timer | the node owns the output | ros2 |
+| `config/drive.yaml` | modified | `command_timeout: 0.5` (s) | tunable per rover | ros2 |
+| `test_command_watchdog.py` | added | silence, recovery, bad timeout | covers the new rule | red run, unit |
 
 ### Reading order
 1. `command_watchdog.py`: the rule.

@@ -17,9 +17,9 @@ Run:                      <exact command>
 The command goes through the container copy, for example:
 
 ```powershell
-py -3 src/tests/tools/local/in_jazzy.py run -- bash -c "./rover build <package> && ./rover test <package>"
+py -3 src/tests/tools/local/in_jazzy.py run -- bash -c "tools/rover build <package> && tools/rover test <package>"
 ```
 
-On Ubuntu 24.04 with Jazzy, give the `./rover` commands directly.
+On Ubuntu 24.04 with Jazzy, give the `tools/rover` commands directly.
 
 The report format is part of the writer's own instructions.

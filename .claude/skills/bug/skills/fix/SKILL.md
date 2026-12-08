@@ -59,15 +59,15 @@ Run [execute:verify](../../../execute/skills/verify/SKILL.md). The commands for 
 ([on Windows](../../../repo/skills/start/references/windows.md)):
 
 ```bash
-./rover build <package>
-./rover test <package>
-./rover test lint        # ruff and repository rules
+rover build <package>
+rover test <package>
+rover test lint        # ruff and repository rules
 ```
 
-`./rover test` runs the package's suite in `src/tests`: the `unit`, `ros` and `rostest` layers and its gtests.
+`rover test` runs the package's suite in `src/tests`: the `unit`, `ros` and `rostest` layers and its gtests.
 **Evidence is a test count above zero that includes the new test, with zero failures.** Read the count in the
 summary table, and for C++ in the gtest results. A run with an empty table exits successfully, so the exit code alone is weak evidence. A `sim`
-test runs with `./rover test sim <package>`.
+test runs with `rover test sim <package>`.
 
 **Normal behaviour stays the same.** For numeric logic, compare old and new outputs over ordinary inputs with
 [code:characterize](../../../code/skills/characterize/SKILL.md), recording before the edit. A difference on a

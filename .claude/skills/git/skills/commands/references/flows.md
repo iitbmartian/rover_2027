@@ -34,7 +34,7 @@ During work, to take teammates' commits and share yours.
 3. `git status -sb` must be clean. `git stash push -u` sets work aside (local).
 4. Take teammates' commits as in Sync, then `git branch backup/autonomy` (local).
 5. `git rebase origin/main` (ask). Conflicts: [steps](../../hygiene/references/sync.md#conflicts).
-6. `./rover check` and `./rover test <package>`.
+6. `rover check` and `rover test <package>`.
 7. `git stash pop` if step 3 stashed.
 8. When a push is asked: `git push --force-with-lease --force-if-includes origin autonomy` (ask). Tell teammates
    on the branch.

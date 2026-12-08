@@ -35,7 +35,7 @@ Work on a branch as CONTRIBUTING.md says. The person asks for each commit and pu
 ## Scaffold
 
 ```bash
-./rover new <group> <name> --type python|library|cpp|interface --desc "<one line>"
+rover create <group> <name> --type python|library|cpp|interface --desc "<one line>"
 ```
 
 For packages of mostly assets and launch files (description, worlds, bringup) use `--type cpp` and install the

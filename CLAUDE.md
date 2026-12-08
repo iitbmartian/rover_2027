@@ -27,7 +27,7 @@ entries and the three round limit. A small fix and a question about the code ski
 
 | Topic | Rule |
 |---|---|
-| Entry point | `./rover setup`, `build`, `test`, `check`, `new`, `sim`, `can`; `rover.cmd` on Windows. `--dry-run` prints the commands. |
+| Entry point | `tools/rover setup` once, then `rover build`, `test`, `check`, `create`, `sim`, `can`; `tools\rover.cmd` on Windows. `rover help` lists all, `--dry-run` prints the commands ([tools](tools/README.md)). |
 | Branches | Work on the branch of the group you change, as [CONTRIBUTING.md](CONTRIBUTING.md) lists them. Merge through a pull request with one approval and green checks. |
 | Commits | Gitmoji and the imperative: `✨ Add ...`, `🐛 Fix ...`, `♻️ Refactor ...`, `📝 Update docs`. |
 | Git requests | Commit and push only when the person asks. Each is its own request. |
@@ -35,7 +35,7 @@ entries and the three round limit. A small fix and a question about the code ski
 | Merge | A person merges, approves and closes. |
 | Credit lines | Git and GitHub text is the person's own, free of AI co-author trailers, session links and "Generated with" lines. |
 | Dependencies | A package depends on `src/interfaces` and its own group. `src/bringup` and `src/tests` reach across groups. |
-| Shared areas | Changes to `src/interfaces`, `docker`, `deps`, `.github`, `rover`, `cli` and root files affect everyone. Say so in the pull request. |
+| Shared areas | Changes to `src/interfaces`, `docker`, `deps`, `.github`, `tools` and root files affect everyone. Say so in the pull request. |
 | Object-oriented | Everything is class based, with data in frozen dataclasses. Required entry functions are thin shells. C firmware uses a struct with its functions. |
 | Names | Plain words from the team's domain: [naming](.claude/skills/write/skills/content/references/naming.md). |
 | Nodes | Logic lives in plain classes, nodes stay thin, topic names are relative and listed in `contract.yaml`. |
@@ -49,6 +49,8 @@ entries and the three round limit. A small fix and a question about the code ski
 
 - Load every matching skill before work, and follow it to the end.
 - Delegate longer work to subagents and show their progress, as `execute:delegate` sets.
+- Get the proper documentation before working on firmware, hardware or an unfamiliar library, assume nothing it
+  leaves open, and add what was learned to the skills or `docs/`.
 - Ask questions as chat polls.
 - After making a change a person suggested, ask whether to update the skill, through `repo:learn`.
 
@@ -70,6 +72,7 @@ entries and the three round limit. A small fix and a question about the code ski
 | Test on real hardware | `field:session` |
 | Unity | `sim:unity` |
 | Documentation or comments | `write:content`, plus `write:code-docs` for code files |
+| A failure, debug session or incident to record | `write:report`, plus `write:flowchart` for the sequence of events |
 | Commit, pull request, issue or git trouble | the matching `git` skill |
 
 ## Skills
@@ -94,6 +97,8 @@ trust the folder, so the categories load. Each category README summarises its sk
 | | [`code:design-review`](.claude/skills/code/skills/design-review/SKILL.md) | existing code is audited |
 | [write](.claude/skills/write/README.md) | [`write:content`](.claude/skills/write/skills/content/SKILL.md) | writing prose or choosing a name |
 | | [`write:code-docs`](.claude/skills/write/skills/code-docs/SKILL.md) | a code, launch, config or interface file changes |
+| | [`write:report`](.claude/skills/write/skills/report/SKILL.md) | after a failure, debugging session, incident or decision |
+| | [`write:flowchart`](.claude/skills/write/skills/flowchart/SKILL.md) | a flow, decision tree, node graph or state diagram helps |
 | [test](.claude/skills/test/README.md) | [`test:write`](.claude/skills/test/skills/write/SKILL.md) | writing a test, or changing behaviour |
 | [bug](.claude/skills/bug/README.md) | [`bug:hunt`](.claude/skills/bug/skills/hunt/SKILL.md) | looking for faults and edge cases |
 | | [`bug:fix`](.claude/skills/bug/skills/fix/SKILL.md) | repairing a bug or failing test |
@@ -164,10 +169,10 @@ Run from the repository root. Script findings are leads for a person to judge. O
 | Wording | `python3 .claude/skills/write/skills/content/scripts/prose_check.py` | any text change |
 | File and folder shape | `python3 .claude/skills/code/skills/structure/scripts/shape_check.py` | any code or file change |
 | Copied code | `python3 .claude/skills/code/skills/principles/scripts/find_duplicates.py <folder> ...` | any code change |
-| Style, ruff and repository rules | `./rover test lint` | every change |
-| Tests | `./rover test unit <package>`, `./rover test ros2 <package>` | every code change |
-| Coverage | `./rover test coverage <package>` | changed Python |
-| Simulator | `./rover test sim --report` | a [significant change](.claude/skills/git/skills/pull-request/SKILL.md#simulator), before its commit |
+| Style, ruff and repository rules | `rover test lint` | every change |
+| Tests | `rover test unit <package>`, `rover test ros2 <package>` | every code change |
+| Coverage | `rover test coverage <package>` | changed Python |
+| Simulator | `rover test sim --report` | a [significant change](.claude/skills/git/skills/pull-request/SKILL.md#simulator), before its commit |
 | Test report | write `docs/test-reports/YYYY-MM-DD-<topic>.md` | local tests of a [big change](.claude/skills/git/skills/pull-request/SKILL.md#test-report) |
 
 ## Keeping this index current

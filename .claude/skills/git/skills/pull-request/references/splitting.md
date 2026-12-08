@@ -11,7 +11,7 @@ git log --stat --oneline origin/main..HEAD
 | Seam | Split into | Order |
 |---|---|---|
 | owner | one PR per package, with its tests, per `.github/CODEOWNERS` | the package others depend on first |
-| shared area | `src/interfaces`, `docker`, `deps`, `.github`, `rover`, root files apart from package work | first |
+| shared area | `src/interfaces`, `docker`, `deps`, `.github`, `tools`, root files apart from package work | first |
 | kind of change | move, then split, then behaviour (`code:structure`) | that order |
 | formatting | mechanical reformatting alone | before or after the logic |
 | assets | meshes, textures, generated files with the code that loads them, or alone if large | alone first |

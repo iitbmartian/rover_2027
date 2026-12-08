@@ -9,7 +9,7 @@
     {"query": "git says every file changed after I cloned on Windows", "should_trigger": true},
     {"query": "I did a reset and lost my commits", "should_trigger": true},
     {"query": "write the PR description", "should_trigger": false},
-    {"query": "run ./rover check and tell me what fails", "should_trigger": false},
+    {"query": "run rover check and tell me what fails", "should_trigger": false},
     {"query": "split motor_driver_node.cpp", "should_trigger": false}
   ],
   "evals": [

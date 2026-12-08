@@ -120,7 +120,7 @@ In this repository C++ tests sit in the suite folder with their own `CMakeLists.
 
 ## sim
 
-Sim tests live in `src/tests/sim/` and run with `./rover test sim`. Judge motion against tolerances and the
+Sim tests live in `src/tests/sim/` and run with `rover test sim`. Judge motion against tolerances and the
 simulator's ground truth, and wait on sim time. Check scripts that need a running simulator are in
 `src/tests/sim/checks/` and listed in [src/tests/README.md](../../../../../../src/tests/README.md#simulator-checks).
 
@@ -132,7 +132,7 @@ simulator's ground truth, and wait on sim time. Check scripts that need a runnin
 | passes alone, fails in the suite | leftover nodes, shared domain, shared context | destroy nodes, isolate |
 | flaky | fixed sleeps, wall-clock timing | `wait_for`, `ClockPublisher` |
 | subscriber in the test stays silent | QoS, namespace | match the node |
-| import error | workspace built and sourced | `./rover build <package>` |
+| import error | workspace built and sourced | `rover build <package>` |
 
 ## Sources
 

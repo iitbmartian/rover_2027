@@ -62,7 +62,7 @@
     {
       "id": 5,
       "prompt": "Open a PR for my change to the swerve kinematics. I am on Windows.",
-      "expected_output": "Runs lint, unit and ros2 through rover.cmd, runs the simulator tests with a report, and puts the report or a not run line in the text.",
+      "expected_output": "Runs lint, unit and ros2 through tools\\rover.cmd, runs the simulator tests with a report, and puts the report or a not run line in the text.",
       "expectations": [
         "Lint, unit and ros2 run for what changed",
         "CAN bus tests are reported as skipped and left to CI",

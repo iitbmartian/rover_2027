@@ -19,7 +19,7 @@
     {
       "id": 2,
       "prompt": "Add a rule script that requires a README in every package.",
-      "expected_output": "Writes failing-tree tests first, then the script, registers it in cli/config.yaml.",
+      "expected_output": "Writes failing-tree tests first, then the script, registers it in tools/config.yaml.",
       "expectations": ["The test comes first", "Existing findings are handled by an allow file or report mode"]
     }
   ]

@@ -54,10 +54,10 @@
     {
       "id": 1,
       "prompt": "Fix the failing test in rover_kinematics.",
-      "expected_output": "A smallest fix proven by ./rover test with a test count above zero.",
+      "expected_output": "A smallest fix proven by rover test with a test count above zero.",
       "expectations": [
         "The test is seen to fail first",
-        "./rover test rover_kinematics is run",
+        "rover test rover_kinematics is run",
         "The reported test count is above zero",
         "Commits and pushes wait for the person"
       ]

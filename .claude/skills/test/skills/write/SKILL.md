@@ -39,7 +39,7 @@ Logic that is hard to test inside a node moves to a plain class with `unit` test
 
 ## Required tests
 
-`./rover check` runs `test_check`:
+`rover check` runs `test_check`:
 
 | Package holds | Required |
 |---|---|
@@ -67,7 +67,7 @@ CI merges the Python coverage of `unit` and `ros2`, launch files included, and f
 - under 90% of the changed statements ran, or
 - a selected package is more than 0.5 points below its number on `main`.
 
-`./rover test coverage [package ...]` judges the changed lines against `origin/main` locally. The comparison with
+`rover test coverage [package ...]` judges the changed lines against `origin/main` locally. The comparison with
 `main` happens in CI. Assert on behaviour: a line that runs unchecked still needs its assertion.
 
 ## Flaky tests
@@ -79,13 +79,13 @@ then fix its cause, usually a fixed sleep, wall-clock timing or leftover nodes. 
 
 | Goal | Command |
 |---|---|
-| unit stage | `./rover test unit [package ...]` |
-| ros2 stage | `./rover test ros2 [package ...]` |
-| one package, all but sim | `./rover test <package>` |
-| simulator | `./rover test sim [package ...]` |
+| unit stage | `rover test unit [package ...]` |
+| ros2 stage | `rover test ros2 [package ...]` |
+| one package, all but sim | `rover test <package>` |
+| simulator | `rover test sim [package ...]` |
 | rule and runner tests | `python3 -m pytest src/tests/tools/tests` |
 
-Build first with `./rover build`. On Windows use `rover.cmd`.
+Build first with `rover build`. On Windows use `tools\rover.cmd`.
 [src/tests/README.md](../../../../../src/tests/README.md) explains every command.
 
 ## Check
@@ -94,4 +94,4 @@ Build first with `./rover build`. On Windows use `rover.cmd`.
 2. Each listed case has a test, or a stated reason it stays open.
 3. Expected values are literals worked out by hand or from a specification.
 4. The stage ran more than zero tests, with zero failures.
-5. `./rover test lint` passes.
+5. `rover test lint` passes.

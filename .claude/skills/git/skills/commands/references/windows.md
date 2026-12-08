@@ -1,6 +1,6 @@
 # Windows notes
 
-Running `./rover` on Windows: [commands on Windows](../../../../repo/skills/start/references/windows.md).
+Running `rover` on Windows: [commands on Windows](../../../../repo/skills/start/references/windows.md).
 
 ## Line endings
 

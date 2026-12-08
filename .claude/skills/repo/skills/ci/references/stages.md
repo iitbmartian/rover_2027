@@ -32,5 +32,5 @@ Each job also checks out the repository.
 | required check | `gate` |
 | step | `<Verb> <object>`, such as `Test C++ units` |
 | artifact of a stage | `results-<stage>` |
-| local command | `./rover test <stage>` |
+| local command | `rover test <stage>` |
 | rule script, its test | `src/tests/tools/lint/<subject>_check.py`, `src/tests/tools/tests/test_<script>.py` |

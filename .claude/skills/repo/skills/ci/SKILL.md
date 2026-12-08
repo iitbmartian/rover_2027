@@ -8,7 +8,8 @@ description: >-
 # CI
 
 The workflow is [ci.yml](../../../../../.github/workflows/ci.yml). It is the source of truth: read it before
-changing anything, and update these pages in the same change.
+changing anything, and update these pages and the team's [CI documentation](../../../../../docs/ci/README.md) in the
+same change.
 
 ## Shape
 
@@ -18,7 +19,7 @@ changing anything, and update these pages in the same change.
                   -> 3 firmware -+
 ```
 
-It runs on every pull request, on a push to `main`, weekly on Monday at 01:30 IST and on demand.
+It runs on every pull request, on a push to `main`, weekly on Monday at 01:30 IST ("Weekly full test of main") and on demand ("Manual full test").
 `gate` is the one check to require: it always reports.
 
 ## Where to read
@@ -33,7 +34,7 @@ It runs on every pull request, on a push to `main`, weekly on Monday at 01:30 IS
 
 ## Rules
 
-- A change under `.github`, `cli`, `tools` or `src/tests/tools` affects everyone: say so in the pull request.
+- A change under `.github`, `tools` or `src/tests/tools` affects everyone: say so in the pull request.
 - A check gets its failing test before its code ([test:write](../../../test/skills/write/SKILL.md)).
 - A CI change is big: local test runs go in a [test report](../../../git/skills/pull-request/SKILL.md#test-report).
 - Fix the cause of a red run. Skipping or weakening a check is the person's decision.

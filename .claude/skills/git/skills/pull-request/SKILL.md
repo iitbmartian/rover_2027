@@ -63,14 +63,14 @@ A code change arrives with [execute:verify](../../../execute/skills/verify/SKILL
    packages empty, lint alone applies.
 
    ```bash
-   ./rover test lint
-   ./rover build
-   ./rover test unit <names>
-   ./rover test ros2 <names>
+   rover test lint
+   rover build
+   rover test unit <names>
+   rover test ros2 <names>
    ```
 
-   On Windows write `rover.cmd` and `py -3`: the commands run in Docker. CAN bus tests are skipped there and CI
-   runs them. `rover.cmd setup` builds the image once and needs 8 GB free.
+   On Windows write `tools\rover.cmd` and `py -3`: the commands run in Docker. CAN bus tests are skipped there and CI
+   runs them. `tools\rover.cmd setup` builds the image once and needs 8 GB free.
 3. Run the [simulator](#simulator) when the change calls for it.
 4. Run `git status` again. Hooks fix files in place: report which fixes belong to this change. A fix made in the
    Windows container stays there, so apply it in the checkout.
@@ -90,8 +90,8 @@ A failed CI job: [repo:ci](../../../repo/skills/ci/references/failures.md).
 | driving, kinematics, motor adapters, robot model, Gazebo, bringup, autonomy launch or config | docs, comments, test-only changes |
 
 ```bash
-./rover build
-./rover test sim --report
+rover build
+rover test sim --report
 ```
 
 This writes `test-results/sim_report.md`, on Windows too. It goes in the [test report](#test-report) of a big change,
@@ -132,6 +132,9 @@ change: a small fix takes a few lines.
 - **Issues:** `Fixes #12` links an issue and closes it on merge. `Refs #12` links it and leaves it open.
 - **Tested with:** tick a box only for a run you saw or the person reports.
 - **Change areas:** list every one with how it was tested, or `not tested` with the reason.
+- **Files and folders:** always name them. Every change row gives the paths, and says for each what was added,
+  modified, moved or removed, so the reviewer can open the right place at once. Folders may stand for a group of
+  like files, with the count.
 - **Owners:** match every changed path against `.github/CODEOWNERS`, where the last matching line wins. Name them
   by login, without `@`.
 

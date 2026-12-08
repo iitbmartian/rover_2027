@@ -59,7 +59,7 @@ Stage by path. Read the whole staged diff and look for:
 ```
 
 A small obvious change needs the subject only. A body names a changed default, unit, sign or timeout, and what
-others must do (rebuild, `./rover setup`). `Fixes #12` closes issue 12 on merge: use it when the commit fully
+others must do (rebuild, `tools/rover setup`). `Fixes #12` closes issue 12 on merge: use it when the commit fully
 solves it, and `Refs #12` otherwise.
 
 Gitmoji this repository uses, with meanings from [gitmoji.dev](https://gitmoji.dev):

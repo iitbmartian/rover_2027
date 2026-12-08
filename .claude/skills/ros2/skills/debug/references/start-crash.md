@@ -8,7 +8,7 @@
 | `No executable found` | `ros2 pkg executables <pkg>` | add the entry point or `install(TARGETS ...)`, rebuild |
 | launch file or config missing from `share/` | the install rules | add them to `setup.py` `data_files` or `install(DIRECTORY ...)` |
 | `Couldn't parse params file` | path and YAML syntax | fix the path or file; the process aborts on this |
-| Python `ModuleNotFoundError` | `package.xml` dependencies, sourced shell | add the dependency, run `./rover setup`, rebuild |
+| Python `ModuleNotFoundError` | `package.xml` dependencies, sourced shell | add the dependency, run `tools/rover setup`, rebuild |
 | old behaviour after an edit | which workspace is sourced | rebuild; see [colcon](../../test/references/colcon.md) |
 
 Install rules that a package commonly lacks:

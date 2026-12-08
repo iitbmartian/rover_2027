@@ -44,7 +44,7 @@ python3 $J setup                              # once, and after dependency chang
 python3 $J ladder --topic <topic>             # cached build, changed packages and dependents
 python3 $J ladder --topic <topic> --clean     # empty build, for the final result
 python3 $J ladder --packages <package>        # a chosen scope
-python3 $J run -- ./rover test <package>      # any one command in the copy
+python3 $J run -- tools/rover test <package>      # any one command in the copy
 python3 $J sync                               # the tree id of the current content
 python3 $J diff <tree> --name-only            # what changed since a tree
 ```
@@ -52,8 +52,8 @@ python3 $J diff <tree> --name-only            # what changed since a tree
 The checkout is only read: edits made in the container stay in the copy. Hook auto-fixes come back as
 `lint-changes.patch`, for the file's owner to apply.
 
-When the script prints `not run`, report that line and what it needs. On Ubuntu 24.04 with Jazzy, the `./rover`
-commands run directly. For one stage on Windows, `rover.cmd test <stage>` uses the same container.
+When the script prints `not run`, report that line and what it needs. On Ubuntu 24.04 with Jazzy, the `rover`
+commands run directly. For one stage on Windows, `tools\rover.cmd test <stage>` uses the same container.
 
 ## Rungs
 

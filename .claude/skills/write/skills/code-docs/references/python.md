@@ -174,7 +174,7 @@ def test_examples(module):
 Modules with nodes go in `test_docstrings_ros.py` under `src/tests/ros2/<group>/<package>`, marked `ros`, with the `ros` fixture as a test argument. The
 fixture initialises `rclpy` once, on a ROS domain kept apart from a real rover.
 
-Add each newly documented module to the list, then run `./rover test <package>`. For a tool outside a package, run
+Add each newly documented module to the list, then run `rover test <package>`. For a tool outside a package, run
 `python3 -m doctest <file>`.
 
 A class that needs a window or a device copies its example from a test that uses a fake. Compare the two by eye

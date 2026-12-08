@@ -19,13 +19,13 @@ Start with the first failed job. When `gate` alone is red, read its Check covera
 | Job | Command |
 |---|---|
 | `0 scope` | `python3 src/tests/tools/run/affected.py origin/main` |
-| `1 lint` | `./rover test lint` |
-| `2 unit` | `./rover build`, `python3 -m pytest src/tests/tools/tests`, `./rover test unit <names>` |
-| `3 ros2` | `./rover build`, `./rover test ros2 <names>` |
+| `1 lint` | `rover test lint` |
+| `2 unit` | `rover build`, `python3 -m pytest src/tests/tools/tests`, `rover test unit <names>` |
+| `3 ros2` | `rover build`, `rover test ros2 <names>` |
 | `3 firmware` | [running the board tests](../../../../../../src/tests/ros2/firmware/README.md#running) |
-| `gate` coverage | `./rover test coverage <names>` |
+| `gate` coverage | `rover test coverage <names>` |
 
-On Windows use `rover.cmd`, or `py -3 src/tests/tools/local/in_jazzy.py ladder`. CAN bus tests are skipped there.
+On Windows use `tools\rover.cmd`, or `py -3 src/tests/tools/local/in_jazzy.py ladder`. CAN bus tests are skipped there.
 On Ubuntu create `vcan0` and set `BUS_TESTS_REQUIRED=1` to match CI.
 
 ## Common causes

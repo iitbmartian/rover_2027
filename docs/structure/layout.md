@@ -29,8 +29,8 @@ Names are lowercase with underscores. Rover packages start with `rover_` unless 
 
 ## Files in a package
 
-Create a package with `./rover new`. The licence and maintainer it writes come from the constants at the top of
-`tools/new_package.py`. A C++ suite gets a `COLCON_IGNORE`. Add a folder only when it has something in it.
+Create a package with `rover create`. The licence and maintainer it writes come from `create` in
+[config.yaml](../../tools/config.yaml). A C++ suite gets a `COLCON_IGNORE`. Add a folder only when it has something in it.
 
 ```
 <package>/

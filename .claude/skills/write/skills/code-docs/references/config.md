@@ -68,5 +68,5 @@ Pass floats to float fields: an integer can abort the process or send wrong valu
    file's `parameters=` list, or the publisher).
 2. For interfaces, run `python3 -I .claude/skills/ros2/skills/interfaces/scripts/lint_msgs.py src/interfaces`. It checks
    comments and units on physical fields.
-3. Build with `./rover build rover_msgs`, then run a usage example in a sourced shell.
-4. Run `./rover check` and `./rover test <package>`.
+3. Build with `rover build rover_msgs`, then run a usage example in a sourced shell.
+4. Run `rover check` and `rover test <package>`.

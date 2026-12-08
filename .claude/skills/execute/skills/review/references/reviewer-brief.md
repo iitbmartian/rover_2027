@@ -16,4 +16,4 @@ For board code, Run holds the check commands of the firmware change skill, and o
 `Rules: .claude/skills/firmware/skills/structure/SKILL.md, .claude/skills/firmware/skills/review/SKILL.md`. Prove red covers laptop tests; report it as not run
 when the board code has none.
 
-Use `py -3` on Windows. On Ubuntu 24.04 with Jazzy, Run holds the `./rover` commands.
+Use `py -3` on Windows. On Ubuntu 24.04 with Jazzy, Run holds the `rover` commands.

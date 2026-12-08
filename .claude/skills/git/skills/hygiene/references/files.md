@@ -44,7 +44,7 @@ only, so read the staged diff too.
 ## Line endings
 
 The repository stores LF. `.gitattributes` forces LF for `*.sh`. Other files follow each clone's
-`core.autocrlf`: with `true`, common on Windows, they are checked out with CRLF. A CRLF script such as `rover`
+`core.autocrlf`: with `true`, common on Windows, they are checked out with CRLF. A CRLF script such as `tools/rover`
 fails on Linux or in a mounted container with a `bad interpreter` error.
 
 ```bash

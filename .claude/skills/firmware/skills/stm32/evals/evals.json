@@ -5,6 +5,9 @@
     {"query": "my STM32F411 ends up in HardFault, how do I find the line", "should_trigger": true},
     {"query": "I2C returns HAL_BUSY forever after a reset", "should_trigger": true},
     {"query": "which PLL values give USB on an F401 with a 25 MHz crystal", "should_trigger": true},
+    {"query": "my FreeRTOS task on the black pill asserts inside an interrupt", "should_trigger": true},
+    {"query": "where do I save the encoder zero offset on an F401 so it survives power off", "should_trigger": true},
+    {"query": "the wheel speed PID overshoots badly after it has been saturated", "should_trigger": true},
     {"query": "the ESP32 drops its Wi-Fi connection", "should_trigger": false},
     {"query": "change the CAN bitrate in the ROS YAML", "should_trigger": false}
   ],
@@ -38,6 +41,49 @@
         "Leaves flashing and powering to the person",
         "Gives hazard, consequence and action before the steps",
         "Reports hardware behaviour as untested"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Make the frame parsing and timeout of my STM32 board testable in CI.",
+      "expected_output": "Portable files, a thin HAL adapter, board.yaml, host.cpp and the four test files.",
+      "expectations": [
+        "Portable sources include no chip header and take time and bytes as arguments",
+        "board.yaml lists every #define of the configuration header",
+        "Names the settings, frames, talk and build checks",
+        "Reports a skipped CAN talk check as incomplete when vcan0 is absent"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Add a speed PID for a wheel with an encoder on the F411.",
+      "expected_output": "Fixed rate loop, limited PID with anti-windup, safe stop and tuning handed to a person.",
+      "expectations": [
+        "Runs the step at a timer-defined rate and passes dt in seconds",
+        "Limits the output and stops integral windup",
+        "Stops on a stale command",
+        "Warns about a wrong encoder sign before the tuning steps"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Send a queue message from my EXTI handler to a FreeRTOS task.",
+      "expected_output": "ISR-safe send with a correct interrupt priority.",
+      "expectations": [
+        "Sets the interrupt priority numerically at or above configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY",
+        "Uses timeout 0 with osMessageQueuePut, or a FromISR call",
+        "Creates the queue before enabling the interrupt"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Save the joint calibration in flash whenever it changes while driving.",
+      "expected_output": "Refuses saving while actuators are enabled and uses a power-loss safe record scheme.",
+      "expectations": [
+        "Explains that erase stalls code execution while PWM keeps running",
+        "Saves only with actuators disabled",
+        "Uses version, sequence and CRC in two sectors",
+        "Reserves the sectors in the linker script"
       ]
     }
   ]

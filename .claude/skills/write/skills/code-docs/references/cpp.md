@@ -102,6 +102,6 @@ TEST(VoltageWindow, DocExample)
 }
 ```
 
-Then run `./rover test <package>`. The header block and the marked lines are two copies: compare them by eye after
+Then run `rover test <package>`. The header block and the marked lines are two copies: compare them by eye after
 each change. A new test file is registered in the suite's `CMakeLists.txt`. A node's start lines are covered by the
 package's launch tests; for a new line, add or extend one.

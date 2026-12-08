@@ -4,7 +4,7 @@
 
 | When | Command | Level | Check after |
 |---|---|---|---|
-| first copy, HTTPS | `git clone https://github.com/iitbmartian/rover_2027.git` | local | `git lfs ls-files`, then `./rover setup` |
+| first copy, HTTPS | `git clone https://github.com/iitbmartian/rover_2027.git` | local | `git lfs ls-files`, then `tools/rover setup` |
 | first copy, SSH | `git clone git@github.com:iitbmartian/rover_2027.git` | local | same |
 | list remotes | `git remote -v` | read | |
 | inspect one, with its branches | `git remote show origin` | read | |

@@ -11,7 +11,7 @@
     {"query": "reword the low battery log message", "should_trigger": false},
     {"query": "what does the battery monitor node do?", "should_trigger": false},
     {"query": "which file sets low_voltage?", "should_trigger": false},
-    {"query": "run ./rover check and tell me what fails", "should_trigger": false},
+    {"query": "run rover check and tell me what fails", "should_trigger": false},
     {"query": "fix the indentation in power.yaml", "should_trigger": false}
   ],
   "evals": [

@@ -16,6 +16,9 @@ This covers prose in files and in git or GitHub text. Apply it to every paragrap
 3. Write for a person who joins next year and has only the repository.
 4. Describe the present.
 5. Take names, numbers and units from the code or a run.
+6. **Write without em dashes, everywhere:** files, code comments, log messages, commit, PR, issue and review text,
+   and replies. Use a full stop, a comma, a colon or parentheses. En dashes and ` -- ` as punctuation follow the
+   same rule. `scripts/prose_check.py` reports them.
 
 ## Depth: pick the content type first
 

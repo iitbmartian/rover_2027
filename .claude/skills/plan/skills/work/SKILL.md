@@ -13,7 +13,7 @@ Settle the problem with the person, let them pick an approach, show the intended
 then build.
 
 **The gate: until the person approves the skeleton, the work is reading only.** New files, edits, scaffolding
-(`./rover new`) and branches come after approval. The one earlier write is a port's proposed plan
+(`rover create`) and branches come after approval. The one earlier write is a port's proposed plan
 ([plan-file.md](references/plan-file.md)).
 
 Run this in the main conversation, where `AskUserQuestion` is available. Every question to the person is a poll
@@ -96,7 +96,7 @@ Approval is the first option, or the person saying so in words. A question, sile
 "yes, but" keeps the gate closed. After a change, show the changed lines and poll again.
 
 The person who asked for the work approves the plan. Code owners review the pull request. Flag shared areas
-(`src/interfaces`, `docker`, `deps`, `.github`, `rover`, root files) above the skeleton.
+(`src/interfaces`, `docker`, `deps`, `.github`, `tools`, root files) above the skeleton.
 
 In a plan mode session, present the skeleton with `ExitPlanMode`, and save the plan right after approval.
 

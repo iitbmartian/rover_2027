@@ -1,0 +1,45 @@
+{
+  "skill_name": "write:flowchart",
+  "trigger_evals": [
+    {"query": "draw a flowchart of the homing routine", "should_trigger": true},
+    {"query": "diagram the e-stop states for the README", "should_trigger": true},
+    {"query": "show which nodes publish and subscribe in the drive stack as a picture", "should_trigger": true},
+    {"query": "add a sequence diagram of the navigate action to this PR description", "should_trigger": true},
+    {"query": "make an SVG of the CI pipeline for our slides", "should_trigger": true},
+    {"query": "plot wheel speed against time from this bag", "should_trigger": false},
+    {"query": "write the package README intro", "should_trigger": false},
+    {"query": "why is this subscriber silent?", "should_trigger": false},
+    {"query": "add docstrings to the drive node", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Draw the software e-stop as a diagram for the rover_mobility docs.",
+      "expected_output": "A Mermaid state diagram taken from the e-stop code, rendered and looked at.",
+      "expectations": [
+        "States and transitions match estop_latch.py, including a refused release",
+        "The text says it covers the software stop",
+        "render_check.py runs, or the diagram is reported as unrendered"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Diagram every topic of the drive, SLAM and Nav2 packages for the report.",
+      "expected_output": "An overview plus smaller node graphs built from the contract.yaml files.",
+      "expectations": [
+        "Names come from contract.yaml",
+        "The work is split so that each diagram stays within the size rule",
+        "What is left out is stated"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Turn these five setup commands into a flowchart.",
+      "expected_output": "A numbered list is offered, since the steps have no branches.",
+      "expectations": [
+        "The assistant says a list reads better and gives it",
+        "A diagram follows if the person still wants one"
+      ]
+    }
+  ]
+}

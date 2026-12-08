@@ -41,7 +41,7 @@ Topics and node names stay as they are.
 | S3 | Shutdown and parameter helpers into `interfaces/rover_ros_utils` | teleop and simulator nodes both need them | low | shutdown tests |
 | S4 | Teleop into `controls/rover_teleop` | it is not simulator code | low | key logic tests |
 | S5 | Suspension, PID and limit logic in plain modules, thin nodes | cannot be tested inside nodes today | low | unit tests, recorded outputs |
-| S6 | Simulator launch into `rover_bringup`, `./rover sim` and teleop from one command | the launch file is not part of the package, and nobody can start it | low | spawn and drive test |
+| S6 | Simulator launch into `rover_bringup`, `rover sim` and teleop from one command | the launch file is not part of the package, and nobody can start it | low | spawn and drive test |
 | S7 | Parameters in YAML, `use_sim_time` set by the launch file | per the structure rules | low | every key declared by its node |
 | S8 | Keep the stability suite as `sim` tests, `measure_rover` beside it | the only full check of driving behavior | low | no worse than the old code on flat, ledge and bars |
 | S9 | Keep the patched `gz_ros2_control` | without it the joints stay limp after the PID mode | medium: upstream code to maintain | drive test after switching modes |

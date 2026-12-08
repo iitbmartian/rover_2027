@@ -1,7 +1,7 @@
 # Rule scripts
 
-`./rover check --rules` runs the scripts listed under `check.rules` in
-[cli/config.yaml](../../../../../../cli/config.yaml), from `src/tests/tools/lint/`.
+`rover check --rules` runs the scripts listed under `check.rules` in
+[tools/config.yaml](../../../../../../tools/config.yaml), from `src/tests/tools/lint/`.
 
 | Script | Requires | Exceptions |
 |---|---|---|

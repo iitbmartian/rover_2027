@@ -65,10 +65,10 @@ meaning, so ask.
 
 ```bash
 python3 .claude/skills/ros2/skills/interfaces/scripts/lint_msgs.py src/interfaces
-./rover build rover_msgs
+rover build rover_msgs
 source install/setup.bash && ros2 interface show rover_msgs/msg/<Name>
-./rover test rover_msgs
-./rover check
+rover test rover_msgs
+rover check
 ```
 
 Fix every lint error and read every warning.

@@ -103,4 +103,4 @@ python3 .claude/skills/code/skills/structure/scripts/shape_check.py src/<group>/
 
 Read both sides of a match before calling it a copy. Merge or split what your change added, and give one line on
 why each remaining lead in your lines stays. Report older leads to the person. `ruff`, `ruff format` and the repository rules
-(`./rover test lint`) are the gates. Then apply the newcomer test.
+(`rover test lint`) are the gates. Then apply the newcomer test.

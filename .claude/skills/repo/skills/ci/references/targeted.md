@@ -9,10 +9,10 @@
 | `src/<group>/<package>` | the package, its dependents, and the suites that read any of them |
 | `src/tests/<layer>/<group>/<package>` | that suite, and the suites that read the package |
 | `src/tests/ros2/system/<name>` | as the suite of `rover_bringup` |
-| root files, `.github`, `docker`, `deps`, `cli`, `tools`, shared test code, unknown paths | all |
+| root files, `.github`, `docker`, `deps`, `tools`, shared test code, unknown paths | all |
 | push to `main`, weekly Monday, manual | all |
 
-Board selection is in the [firmware test guide](../../../../../../src/tests/ros2/firmware/README.md#what-ci-selects).
+Board selection is in [what a change runs](../../../../../../docs/ci/selection.md#boards).
 A system suite runs when a package in its `expectations.yaml` is selected.
 `1 lint` always covers the whole repository.
 

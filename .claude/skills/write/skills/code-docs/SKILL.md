@@ -94,8 +94,8 @@ hazard and reason.
 ## Checks
 
 ```bash
-./rover test lint                                                # ruff, hooks and repository rules
-./rover test <package>                                           # example tests run with the package
+rover test lint                                                # ruff, hooks and repository rules
+rover test <package>                                           # example tests run with the package
 python3 .claude/skills/write/skills/content/scripts/prose_check.py      # lines added since HEAD
 ```
 

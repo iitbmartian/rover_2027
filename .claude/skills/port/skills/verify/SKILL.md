@@ -24,7 +24,7 @@ bash .claude/skills/port/skills/verify/scripts/verify_package.sh <package>
 bash .claude/skills/port/skills/verify/scripts/verify_package.sh --dry-run <package>   # commands only
 ```
 
-It runs `./rover check`, `./rover build` and `./rover test` for the package and its dependents, and fails when
+It runs `rover check`, `rover build` and `rover test` for the package and its dependents, and fails when
 the package ran zero passing tests. Rerun a failing command by hand for the full output.
 
 Fix a failing check in the code, or correct a wrong test and state why. Stop at the
@@ -45,7 +45,7 @@ plan or bug ID, or a mistake to fix. The gate is zero unexplained differences.
 2. Check `ros2 node list`, `ros2 topic info -v <topic>` against `contract.yaml`, `ros2 param list`, and the log
    for unexpected warnings and errors. Send a fake input and read an output where that is cheap.
 3. Stop everything and confirm with `pgrep -fa ros2`.
-4. For simulation and autonomy packages, run `./rover test --layer sim <package>` where a sim test exists, with a
+4. For simulation and autonomy packages, run `rover test --layer sim <package>` where a sim test exists, with a
    time limit and a stated pass criterion. Without a GPU or display it is "not run".
 
 ## Leaks

@@ -95,8 +95,8 @@ Runs ROS 2 tests, records bags and builds with colcon. Writing tests is [test:wr
 
 **Steps**
 
-1. Build the packages and run their stage with `./rover`.
-2. Read the counts from `./rover` or `colcon test-result`.
+1. Build the packages and run their stage with `rover`.
+2. Read the counts from `rover` or `colcon test-result`.
 3. For data, record named topics, then replay them with command topics left out.
 
 **The person:** Operates any real hardware.

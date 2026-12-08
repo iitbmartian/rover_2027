@@ -16,15 +16,15 @@ person flashes, powers and moves real hardware.
 
 | Goal | Command |
 |---|---|
-| everything through colcon | `./rover test` |
-| one package | `./rover test <package>` |
-| one stage | `./rover test unit` (`ros2`, `sim`, `lint`, `coverage`) |
-| one layer | `./rover test --layer rostest` (`unit`, `ros`, `ros2`, `sim`) |
-| build | `./rover build [package ...]` |
-| extra colcon arguments | after `--`: `./rover build <package> -- --event-handlers console_direct+` |
-| see what would run | `./rover --dry-run test <package>` |
+| everything through colcon | `rover test` |
+| one package | `rover test <package>` |
+| one stage | `rover test unit` (`ros2`, `sim`, `lint`, `coverage`) |
+| one layer | `rover test --layer rostest` (`unit`, `ros`, `ros2`, `sim`) |
+| build | `rover build [package ...]` |
+| extra colcon arguments | after `--`: `rover build <package> -- --event-handlers console_direct+` |
+| see what would run | `rover --dry-run test <package>` |
 
-On Windows use `rover.cmd`. [src/tests/README.md](../../../../../src/tests/README.md) explains each command.
+On Windows use `tools\rover.cmd`. [src/tests/README.md](../../../../../src/tests/README.md) explains each command.
 
 Building and result files: [references/colcon.md](references/colcon.md). Recording and replay:
 [references/rosbag.md](references/rosbag.md).
@@ -32,8 +32,8 @@ Building and result files: [references/colcon.md](references/colcon.md). Recordi
 ## Check
 
 ```bash
-./rover test <package>
-./rover test lint
+rover test <package>
+rover test lint
 ```
 
 Report what ran, what passed and which layers stayed unrun.

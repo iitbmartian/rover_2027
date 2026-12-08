@@ -37,6 +37,20 @@ code go straight ahead.
 - Ask the person about each unknown in a chat poll (`AskUserQuestion`). The item stays open until they answer.
 - Report a check as passed only after running it. List the rest as not run, with what it needs.
 
+## Documentation first
+
+Before working on firmware, a device, a library, a tool or any unfamiliar part:
+
+1. Get its proper documentation: the datasheet, reference manual, API docs or source of the version in use, from
+   the maker or the project itself.
+2. Confirm the exact part, version and wiring from the repository, a label or the person. Ask about what the
+   documents leave open, and start once it is known.
+3. Capture what was learned where the next person finds it: general knowledge as a skill or a reference under
+   `.claude/skills/` with its source links, facts about this rover under `docs/`. Offer this through
+   [repo:learn](../learn/SKILL.md).
+
+A value or behaviour recalled from memory counts as unknown until a document or a run confirms it.
+
 ## Choose your route
 
 | The work | Follow |

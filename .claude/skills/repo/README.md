@@ -39,15 +39,15 @@ Sets the route for new work or a port, and keeps each name and claim traceable t
 ## repo:dependencies
 
 Adds or updates a dependency: `package.xml` and rosdep keys, apt, pip, source in `deps/`, the Docker image and
-`./rover setup`.
+`tools/rover setup`.
 
 **When:** Something needed by code, a test, a launch file or a tool is missing, or a pinned version moves.
 
 **Steps**
 
-1. Pick the home: `package.xml`, `deps/*.repos`, `rover`, `docker/Dockerfile.ci` or the pre-commit config.
+1. Pick the home: `package.xml`, `deps/*.repos`, `tools/config.yaml`, `docker/Dockerfile.ci` or the pre-commit config.
 2. Prefer a released apt package through a rosdep key, then a pip key, then pinned source.
-3. Add the narrowest tag, then run `./rover setup` and build what uses it.
+3. Add the narrowest tag, then run `tools/rover setup` and build what uses it.
 4. Move one pin per change and read its release notes.
 
 **The person:** Is asked before a pip-only library is added.

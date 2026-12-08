@@ -77,5 +77,5 @@ With the workspace built and sourced:
 2. Run each new or changed line against `mock` or the simulator, and stop it with Ctrl-C.
 3. Check the load order against the `parameters=` list in the code.
 
-Lines that start real hardware are run by a person. `./rover test <package>` runs the package's launch tests; a
+Lines that start real hardware are run by a person. `rover test <package>` runs the package's launch tests; a
 line that matters gets one.
