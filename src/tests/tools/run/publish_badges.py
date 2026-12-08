@@ -33,12 +33,14 @@ class PublishSettings:
     author: str
     email: str
     files: tuple = ("coverage.md", "coverage.svg")
+    retired: tuple = ()  # published once and now removed from the branch
     repo_root: Path = REPO
 
     @classmethod
     def load(cls, path=SETTINGS):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
-        return cls(data["repository"], data["branch"], data["author"], data["email"])
+        names = (data["repository"], data["branch"], data["author"], data["email"])
+        return cls(*names, retired=tuple(data["retired"]))
 
 
 class BadgePublisher:
@@ -82,10 +84,11 @@ class BadgePublisher:
             return None
         self._git("fetch", "--no-tags", "--depth=1", self._remote, self._ref)
         parent = self._git("rev-parse", "FETCH_HEAD")
+        known = (*self._settings.files, *self._settings.retired)
         other = [
             path
             for kind, path in self._entries(parent)
-            if path not in self._settings.files or not kind.startswith(PLAIN_FILE)
+            if path not in known or not kind.startswith(PLAIN_FILE)
         ]
         if other:
             raise Refused(f"{self._settings.branch} holds other content: {', '.join(other)}")

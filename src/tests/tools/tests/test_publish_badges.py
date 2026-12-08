@@ -124,3 +124,18 @@ def test_the_readme_points_at_the_published_files():
     raw = f"raw.githubusercontent.com/{SETTINGS.repository}/{SETTINGS.branch}/"
     assert raw + "coverage.svg" in readme and raw + "tests.svg" not in readme
     assert f"blob/{SETTINGS.branch}/coverage.md" in readme
+
+
+def test_a_retired_badge_on_the_branch_is_removed(remote, rendered):
+    publish(remote, rendered)
+    git(remote.clone, "fetch", "-q", "origin", "badges")
+    remote_name = SETTINGS.retired[0]
+    git(remote.clone, "checkout", "-q", "-B", "badges", "origin/badges")
+    (remote.clone / remote_name).write_text("old\n")
+    git(remote.clone, "add", remote_name)
+    git(remote.clone, "commit", "-q", "-m", "old badge")
+    git(remote.clone, "push", "-q", "origin", "badges")
+    git(remote.clone, "checkout", "-q", "main")
+    (rendered / "coverage.svg").write_text("two\n")
+    publish(remote, rendered)
+    assert remote.files() == sorted(SETTINGS.files)

@@ -1,4 +1,4 @@
-<a href="https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md"><img align="right" alt="coverage" src="https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg"></a>
+<a href="https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md"><img align="right" alt="Test Coverage" src="https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg"></a>
 
 # rover_2027
 

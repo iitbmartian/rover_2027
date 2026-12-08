@@ -86,7 +86,7 @@ def written(tmp_path, cases, total, packages=None):
 def test_the_files_are_the_coverage_badge_and_a_table(tmp_path):
     files = written(tmp_path, [OK], 81.26, {"rover_a": 90.0, "rover_b": 12.5})
     assert sorted(files) == ["coverage.md", "coverage.svg"]
-    assert text_of(files["coverage.svg"]) == ["coverage", "81.3%"]
+    assert text_of(files["coverage.svg"]) == ["Test Coverage", "81.3%"]
     assert "| rover_a | 90.0% |\n| rover_b | 12.5% |" in files["coverage.md"]
     assert "abc1234" in files["coverage.md"]
 

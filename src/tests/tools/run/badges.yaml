@@ -3,6 +3,7 @@ repository: iitbmartian/rover_2027 # a run of any other repository, a fork, publ
 branch: badges # holds the published files and nothing else
 author: github-actions[bot]
 email: 41898282+github-actions[bot]@users.noreply.github.com
+retired: [tests.svg] # earlier badges, dropped from the branch at the next publish
 colours:
   label: "#555"
   good: "#2e7d32"

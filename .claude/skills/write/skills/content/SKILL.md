@@ -61,6 +61,10 @@ the approval and the account of your work.
 
 History goes in the commit message. A heading names what the section holds today.
 
+**Remove what a fix makes stale, in the same change.** When something is fixed, proven or done, delete the warnings,
+setup instructions, open items, "not yet" rows and workarounds that described it, in docs, READMEs, skills, comments
+and the pull request text. Search for them before calling the work done.
+
 > Motor drivers
 
 Porting plans and test logs are records: they keep dated decisions and measurements with their reasons.
