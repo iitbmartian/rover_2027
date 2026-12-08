@@ -1,0 +1,33 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+# Arrows follow `needs`, conditions follow `if` of .github/workflows/ci.yml.
+title: Jobs of the ci workflow
+description: >-
+  An event starts 0 scope, then 1 lint. 2 unit, 3 ros2 and 3 firmware follow lint when the selection holds
+  something for them. gate always runs. badges runs after a green gate on a push to main.
+width: 860
+columns: [160, 430, 700]
+arrow: waits for the job before it
+gaps: {3: 62, 4: 46}
+nodes:
+  event:    {kind: trigger, col: 1, row: 0, text: "Pull request, push to main, weekly or manual run"}
+  scope:    {kind: step, col: 1, row: 1, width: 240, text: 0 scope, note: "selects what to test"}
+  lint:     {kind: check, col: 1, row: 2, width: 240, text: 1 lint, note: "needs: scope"}
+  unit:     {kind: test, col: 0, row: 3, width: 240, text: 2 unit, note: "needs: scope, lint\nPython and C++ logic"}
+  ros2:     {kind: test, col: 1, row: 3, width: 240, text: 3 ros2, note: "needs: scope, lint\nnodes, launch files, systems"}
+  firmware: {kind: test, col: 2, row: 3, width: 240, text: 3 firmware, note: "needs: scope, lint\nboards against their drivers"}
+  gate:     {kind: check, col: 1, row: 4, width: 520, text: gate, note: "needs: scope, lint, unit, ros2, firmware\nif: always(), so every run gets one verdict"}
+  publish:  {kind: decision, col: 1, row: 5, text: "Publish badges?", note: "gate succeeded, push to main of\niitbmartian/rover_2027, not cancelled"}
+  badges:   {kind: step, col: 1, row: 6, width: 240, text: badges, note: "needs: gate"}
+  skipped:  {kind: skipped, col: 2, row: 6, width: 200, text: badges skipped}
+edges:
+  - {from: event, to: scope}
+  - {from: scope, to: lint}
+  - {from: lint, to: unit, route: fan, label: if packages not empty}
+  - {from: lint, to: ros2, route: fan, label: if packages not empty}
+  - {from: lint, to: firmware, route: fan, label: if chips not empty}
+  - {from: unit, to: gate, route: join}
+  - {from: ros2, to: gate, route: join}
+  - {from: firmware, to: gate, route: join}
+  - {from: gate, to: publish}
+  - {from: publish, to: badges, label: "yes"}
+  - {from: publish, to: skipped, route: side-down, label: "no"}

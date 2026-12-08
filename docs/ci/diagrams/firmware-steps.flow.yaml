@@ -1,0 +1,20 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Steps of 3 firmware
+description: >-
+  Install dependencies and the compilers for the selected chips, create vcan0, build the board drivers, test
+  the boards, then keep the results.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  a: {kind: step, col: 0, row: 0, width: 240, text: Install dependencies}
+  b: {kind: step, col: 1, row: 0, width: 240, text: Install compilers, note: for the selected chips}
+  c: {kind: step, col: 2, row: 0, width: 240, text: Create vcan0, note: virtual CAN bus}
+  d: {kind: step, col: 0, row: 1, width: 240, text: Build the board drivers}
+  e: {kind: test, col: 1, row: 1, width: 240, text: Test the boards}
+  f: {kind: step, col: 2, row: 1, width: 240, text: Keep results, note: runs always}
+edges:
+  - {from: a, to: b}
+  - {from: b, to: c}
+  - {from: c, to: d, route: fan}
+  - {from: d, to: e}
+  - {from: e, to: f}

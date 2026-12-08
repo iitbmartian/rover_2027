@@ -83,19 +83,16 @@ def written(tmp_path, cases, total, packages=None):
     return {p.name: p.read_text(encoding="utf-8") for p in (tmp_path / "out").iterdir()}
 
 
-def test_the_files_are_two_badges_and_a_table(tmp_path):
+def test_the_files_are_the_coverage_badge_and_a_table(tmp_path):
     files = written(tmp_path, [OK], 81.26, {"rover_a": 90.0, "rover_b": 12.5})
-    assert sorted(files) == ["coverage.md", "coverage.svg", "tests.svg"]
+    assert sorted(files) == ["coverage.md", "coverage.svg"]
     assert text_of(files["coverage.svg"]) == ["coverage", "81.3%"]
-    assert text_of(files["tests.svg"]) == ["tests", "1 passed"]
     assert "| rover_a | 90.0% |\n| rover_b | 12.5% |" in files["coverage.md"]
     assert "abc1234" in files["coverage.md"]
 
 
-def test_a_failure_is_named_and_red(tmp_path):
-    svg = written(tmp_path, [OK, BAD], 50)["tests.svg"]
-    assert text_of(svg) == ["tests", "1 passed, 1 failed"]
-    assert BadgeStyle.load().failed in svg
+def test_a_failure_is_named_in_the_table(tmp_path):
+    assert "1 passed, 1 failed" in written(tmp_path, [OK, BAD], 50)["coverage.md"]
 
 
 @pytest.mark.parametrize(

@@ -5,7 +5,7 @@ usage: render_badges.py RESULTS_DIR COVERAGE_JSON OUT_DIR
 
 RESULTS_DIR holds the downloaded result artifacts: the junit files of run_layer.py and
 board_runner.py, and the gtest/ files of gtest.py. COVERAGE_JSON is written by coverage_check.py.
-Writes tests.svg, coverage.svg and coverage.md. Exit 1 when an input is missing.
+Writes coverage.svg and coverage.md. Exit 1 when an input is missing.
 """
 
 import json
@@ -138,12 +138,9 @@ class BadgeSet:
 
     def files(self):
         """{file name: text} of everything that is published."""
-        colour = self.style.failed if self.tally.failed else self.style.passed
-        tests = Badge("tests", self.tally.text, colour)
         covered = Badge("coverage", f"{self.total:.1f}%", self.style.coverage_colour(self.total))
         label = self.style.colours["label"]
         return {
-            "tests.svg": tests.svg(label),
             "coverage.svg": covered.svg(label),
             "coverage.md": self._table(),
         }

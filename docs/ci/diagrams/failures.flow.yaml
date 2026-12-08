@@ -1,0 +1,42 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: From a red job to its cause
+description: >-
+  Take the first red job, find its failed step and do what the box says.
+width: 850
+columns: [105, 310, 645]
+gap: 12
+nodes:
+  q:     {kind: decision, col: 0, row: 4.5, text: "Which job is\nred first?"}
+  scope: {kind: step, col: 1, row: 0, width: 150, text: 0 scope}
+  lint:  {kind: check, col: 1, row: 1.5, width: 150, text: 1 lint}
+  tests: {kind: test, col: 1, row: 4.5, width: 150, text: "2 unit, 3 ros2,\n3 firmware"}
+  gate:  {kind: check, col: 1, row: 8, width: 150, text: gate only}
+  badge: {kind: step, col: 1, row: 10, width: 150, text: badges}
+  s1: {kind: step, col: 2, row: 0, width: 370, text: Select packages and stages, note: "read the traceback of affected.py"}
+  l1: {kind: step, col: 2, row: 1, width: 370, text: "Check files, Python, format", note: "run rover check, commit what it fixed"}
+  l2: {kind: step, col: 2, row: 2, width: 370, text: Check repository rules, note: "follow the rule's fix line"}
+  t1: {kind: step, col: 2, row: 3, width: 370, text: Install or Build, note: "read the first error, check package.xml"}
+  t2: {kind: step, col: 2, row: 4, width: 370, text: Create the virtual CAN bus, note: "the runner lacks vcan, tell the CI owner"}
+  t3: {kind: step, col: 2, row: 5, width: 370, text: A test step, note: "open the summary table, reproduce that package"}
+  t4: {kind: step, col: 2, row: 6, width: 370, text: Check CAN bus skips, note: "find why vcan0 was missing"}
+  g1: {kind: step, col: 2, row: 7, width: 370, text: Require every stage to pass, note: "a stage failed or was cancelled, open it"}
+  g2: {kind: step, col: 2, row: 8, width: 370, text: Fetch the coverage of main, note: "read the gh error, rerun the job"}
+  g3: {kind: step, col: 2, row: 9, width: 370, text: Check coverage, note: "test the listed lines"}
+  b1: {kind: step, col: 2, row: 10, width: 370, text: Render or publish, note: "read the badges error line"}
+edges:
+  - {from: q, to: scope, route: tree}
+  - {from: q, to: lint, route: tree}
+  - {from: q, to: tests, route: tree}
+  - {from: q, to: gate, route: tree}
+  - {from: q, to: badge, route: tree}
+  - {from: scope, to: s1, route: tree}
+  - {from: lint, to: l1, route: tree}
+  - {from: lint, to: l2, route: tree}
+  - {from: tests, to: t1, route: tree}
+  - {from: tests, to: t2, route: tree}
+  - {from: tests, to: t3, route: tree}
+  - {from: tests, to: t4, route: tree}
+  - {from: gate, to: g1, route: tree}
+  - {from: gate, to: g2, route: tree}
+  - {from: gate, to: g3, route: tree}
+  - {from: badge, to: b1, route: tree}

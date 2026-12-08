@@ -15,27 +15,12 @@ A **job** is one box on the run page, on its own fresh machine. An arrow means t
 before it. `scope` reads the change and prints three values used below: `packages` (ROS packages to test),
 `boards` and `chips` (firmware boards to test, and their chip families).
 
-```mermaid
-flowchart TD
-    accTitle: Jobs of the ci workflow and the conditions between them
-    trigger([Pull request, push to main, weekly or manual run]) --> scope[0 scope]
-    scope -->|success| lint[1 lint]
-    scope -->|"failed or cancelled: lint, unit, ros2, firmware are skipped"| gate{{"gate (always runs)"}}
-    lint -->|"success and packages not empty"| unit[2 unit]
-    lint -->|"success and packages not empty"| ros2[3 ros2]
-    lint -->|"success and chips not empty"| firmware[3 firmware]
-    lint -->|"failed or cancelled: unit, ros2, firmware are skipped"| gate
-    lint -->|"packages empty: unit and ros2 skipped"| gate
-    lint -->|"chips empty: firmware skipped"| gate
-    unit -->|any result| gate
-    ros2 -->|any result| gate
-    firmware -->|any result| gate
-    gate --> main{"gate passed, push to main of iitbmartian/rover_2027, run not cancelled?"}
-    main -->|yes| badges[badges]
-    main -->|no| skipped([badges skipped])
-    badges --> done([Run finished])
-    skipped --> done
-```
+![Job graph: an event starts 0 scope, then 1 lint. 2 unit and 3 ros2 follow when packages is not empty, 3 firmware when chips is not empty. gate always runs. badges runs after a green gate on a push to main.](diagrams/jobs.svg)
+
+In words: `0 scope`, then `1 lint`, then the three test jobs side by side, then `gate`, then `badges`. The table
+below gives each job's `needs` and condition. Redraw after a change of `ci.yml`: edit
+[jobs.flow.yaml](diagrams/jobs.flow.yaml) and run
+[draw.py](../../.claude/skills/write/skills/flowchart/scripts/draw.py).
 
 In `ci.yml` terms:
 
@@ -62,7 +47,7 @@ In `ci.yml` terms:
 | [`3 ros2`](stages.md#3-ros2) | nodes, launch files and whole launched systems |
 | [`3 firmware`](stages.md#3-firmware) | firmware boards against their ROS drivers |
 | [`gate`](stages.md#gate) | one verdict for the run, then coverage |
-| [`badges`](stages.md#badges) | publishes the test and coverage badges of `main` |
+| [`badges`](stages.md#badges) | publishes the coverage badge and table of `main` |
 
 ## When it runs
 

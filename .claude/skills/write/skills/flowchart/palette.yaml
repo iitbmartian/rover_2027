@@ -1,0 +1,16 @@
+# Colours and shapes of every diagram drawn by scripts/draw.py. One meaning per kind.
+# Hues follow the colour-blind safe Okabe-Ito set. Fills are light tints for dark text (4.5:1 or
+# more), and strokes are darker shades of the same hue (3:1 or more against the canvas).
+# The shape, and for outcomes an icon, carry the meaning too, so greyscale reads the same.
+canvas: {fill: "#ffffff", border: "#d0d7de"}
+ink: {text: "#1f2328", muted: "#424a53", line: "#57606a"}
+font: "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+kinds:
+  trigger:  {meaning: "trigger",  shape: pill,    fill: "#f7e3ef", stroke: "#9c4a77"}
+  step:     {meaning: "step",     shape: box,     fill: "#f3f5f7", stroke: "#57606a"}
+  check:    {meaning: "check",    shape: cut,     fill: "#dbf0fc", stroke: "#1d7aa8"}
+  test:     {meaning: "test",     shape: bar,     fill: "#d3e3f6", stroke: "#0b4f86"}
+  decision: {meaning: "decision", shape: diamond, fill: "#ffeec2", stroke: "#946200"}
+  pass:     {meaning: "pass",     shape: pill,    fill: "#d3f0e5", stroke: "#006b4f", icon: tick}
+  fail:     {meaning: "fail",     shape: box,     fill: "#fbdfcf", stroke: "#a84300", icon: cross}
+  skipped:  {meaning: "skipped",  shape: dashed,  fill: "#ffffff", stroke: "#6e7781", icon: skip}

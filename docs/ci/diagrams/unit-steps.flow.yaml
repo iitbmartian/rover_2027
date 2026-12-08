@@ -1,0 +1,24 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Steps of 2 unit
+description: >-
+  Install dependencies, create vcan0, build, test the repository tools, Python units and C++ units. Then,
+  also after a failure, check for skipped CAN tests and keep the results.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  a: {kind: step, col: 0, row: 0, width: 240, text: Install dependencies}
+  b: {kind: step, col: 1, row: 0, width: 240, text: Create vcan0, note: virtual CAN bus}
+  c: {kind: step, col: 2, row: 0, width: 240, text: Build selected packages}
+  d: {kind: test, col: 0, row: 1, width: 240, text: Test repository tools}
+  e: {kind: test, col: 1, row: 1, width: 240, text: Test Python units}
+  f: {kind: test, col: 2, row: 1, width: 240, text: Test C++ units}
+  g: {kind: check, col: 0, row: 2, width: 240, text: Check CAN bus skips, note: runs always}
+  h: {kind: step, col: 1, row: 2, width: 240, text: Keep results, note: runs always}
+edges:
+  - {from: a, to: b}
+  - {from: b, to: c}
+  - {from: c, to: d, route: fan}
+  - {from: d, to: e}
+  - {from: e, to: f}
+  - {from: f, to: g, route: fan}
+  - {from: g, to: h}

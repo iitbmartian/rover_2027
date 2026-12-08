@@ -1,0 +1,19 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Whether a run tests everything or a selection
+description: >-
+  A push to main, a weekly or a manual run tests everything. A pull request tests everything when any changed
+  file selects everything, and otherwise the sum of what each file selects.
+width: 760
+columns: [200, 610]
+gap: 52
+nodes:
+  event: {kind: decision, col: 0, row: 0, text: "Which event?"}
+  all:   {kind: test, col: 1, row: 0, width: 220, text: Test everything}
+  any:   {kind: decision, col: 0, row: 1, text: "Does any changed file\nselect everything?"}
+  all2:  {kind: test, col: 1, row: 1, width: 220, text: Test everything}
+  sum:   {kind: test, col: 0, row: 2, width: 300, text: Add up the selection of each file}
+edges:
+  - {from: event, to: all, label: "push to main, weekly, manual"}
+  - {from: event, to: any, label: pull request}
+  - {from: any, to: all2, label: "yes"}
+  - {from: any, to: sum, label: "no"}

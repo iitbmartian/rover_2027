@@ -1,0 +1,29 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Steps of 3 ros2
+description: >-
+  Install, create vcan0 and build, check the dependency graph, test nodes, launch files and launched systems.
+  The sample board is tested when everything or rover_can is selected. Report the node graph and check CAN
+  skips, then keep the results.
+width: 860
+columns: [130, 385, 676]
+gaps: {1: 56}
+nodes:
+  a: {kind: step, col: 0, row: 0, width: 215, text: Set up, note: "install, create vcan0, build"}
+  b: {kind: check, col: 1, row: 0, width: 215, text: Check dependency graph}
+  c: {kind: test, col: 2, row: 0, width: 215, text: Test nodes}
+  d: {kind: test, col: 0, row: 1, width: 215, text: Test launch files}
+  e: {kind: test, col: 1, row: 1, width: 215, text: Test launched systems}
+  f: {kind: decision, col: 2, row: 1, text: "Everything or\nrover_can selected?"}
+  g: {kind: test, col: 2, row: 2, width: 215, text: Test the sample board}
+  h: {kind: check, col: 2, row: 3, width: 215, text: Node graph and CAN skips, note: runs always}
+  i: {kind: step, col: 1, row: 3, width: 215, text: Keep results, note: runs always}
+edges:
+  - {from: a, to: b}
+  - {from: b, to: c}
+  - {from: c, to: d, route: fan}
+  - {from: d, to: e}
+  - {from: e, to: f}
+  - {from: f, to: g, label: "yes"}
+  - {from: f, to: h, route: lane, label: "no"}
+  - {from: g, to: h}
+  - {from: h, to: i}
