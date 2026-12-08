@@ -128,6 +128,9 @@ Fill [.github/PULL_REQUEST_TEMPLATE.md](../../../../../.github/PULL_REQUEST_TEMP
 the sections and filled example in [references/description.md](references/description.md). Length follows the
 change: a small fix takes a few lines.
 
+- **Order:** open with an overview (what was required, then the issues found, fixed and still open), then the file
+  and folder changes, then testing and test reports. This holds for every pull request.
+- **Scope:** the title and description cover everything the branch holds. Rewrite both when later work widens it.
 - **Title:** gitmoji and imperative, as for a commit. Merged PRs appear on `main` under their title.
 - **Issues:** `Fixes #12` links an issue and closes it on merge. `Refs #12` links it and leaves it open.
 - **Tested with:** tick a box only for a run you saw or the person reports.

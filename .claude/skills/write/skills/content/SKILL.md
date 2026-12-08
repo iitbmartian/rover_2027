@@ -19,6 +19,9 @@ This covers prose in files and in git or GitHub text. Apply it to every paragrap
 6. **Write without em dashes, everywhere:** files, code comments, log messages, commit, PR, issue and review text,
    and replies. Use a full stop, a comma, a colon or parentheses. En dashes and ` -- ` as punctuation follow the
    same rule. `scripts/prose_check.py` reports them.
+7. **Say only what the reader cannot already see.** Cut words that restate what the layout, the table or the context
+   shows. A heading names its subject: "What changed", where a table below already lists folders and files. The
+   same goes for captions, column titles, file names, commit text and replies.
 
 ## Depth: pick the content type first
 

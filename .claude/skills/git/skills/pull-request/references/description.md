@@ -11,6 +11,14 @@ the summary table. Add a section when it has content.
 
 <What changed and why, in a few plain sentences. Fixes #<n>>
 
+### What was required
+| Area | Requirement |
+|---|---|
+
+### Issues
+| Issue | Effect | Fixed here, or what it needs |
+|---|---|---|
+
 ### Behaviour
 | Case | Before | After |
 |---|---|---|
