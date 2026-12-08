@@ -26,9 +26,8 @@ A value written `to_be_confirmed` is still to be read from the hardware. It load
 refuses a board that has one. The gear ratio comes from `rover_description/config/rover_motors.yaml`, where it is a
 guess.
 
-The wheel boards and nodes run today's frames, class `wheel_legacy` of configs/. A launch file that passes the
-composed parameters switches the wheel nodes, `can_bus` and `can_manager` to the final frames; `can/nodes.yaml`
-then moves the wheel boards to class `wheel`.
+The wheel boards run class `wheel`. The wheel nodes, `can_bus` and `can_manager` take its frames from the parameter
+files of configs/; `can_hardware.launch.py` adds each board's `config_hash` from `ParameterComposer` to `wheel_sensor`.
 
 ## Use
 

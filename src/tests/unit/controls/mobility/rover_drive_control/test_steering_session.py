@@ -88,3 +88,28 @@ def test_a_zero_within_the_settle_time_does_not_end_the_wait():
     assert not s.gate.open
     s.take_velocity((0.0, 0.0, 0.0), at(0.8))
     assert s.gate.open
+
+
+def test_a_sender_that_stops_before_going_quiet_is_not_lost():
+    s = session()
+    run(s, body=(0.5, 0.0, 0.0))
+    s.take_velocity((0.0, 0.0, 0.0), at(0.5))
+    assert not s.sender_lost(at(2.0))
+
+
+def test_a_sender_that_goes_quiet_while_moving_is_lost_and_the_rover_stops():
+    s = session()
+    run(s, body=(0.5, 0.0, 0.0))
+    assert not s.sender_lost(at(0.6))
+    assert s.sender_lost(at(2.0))
+    for _ in range(300):
+        _, _, speeds = s.step(at(2.0))
+    assert speeds == [0.0] * 4
+
+
+@pytest.mark.parametrize("last_rate,lost", [(0.2, True), (0.0, False)])
+def test_in_explicit_mode_a_sender_lost_while_steering_counts(last_rate, lost):
+    s = explicit_session()
+    s.take_steer_rate(last_rate, at(0.0))
+    s.take_velocity((0.0, 0.0, 0.0), at(0.0))
+    assert s.sender_lost(at(1.0)) is lost

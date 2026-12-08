@@ -36,6 +36,7 @@ class Command(ABC):
     description = ""
     passthrough = False
     on_host = False
+    trailing = ""  # the list argument that also takes the words after an option
 
     def __init__(self, context: Context):
         self._context = context

@@ -4,8 +4,8 @@
 #include <cmath>
 #include <limits>
 
-#include "rover_actuators/arm_logic.hpp"
-#include "rover_actuators/gripper_logic.hpp"
+#include "rover_actuators/motors/arm_logic.hpp"
+#include "rover_actuators/motors/gripper_logic.hpp"
 
 using namespace rover_actuators;  // NOLINT
 

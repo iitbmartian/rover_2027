@@ -4,11 +4,12 @@ import pytest
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
-from rover_actuators.unity_adapter_node import UnityAdapterNode
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS
-from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
+from rover_drive_control.settings import PackageFiles
+from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_test_utils import Probe, wait_for
+from rover_unity.drive.unity_drive_node import UnityDriveNode
 from std_msgs.msg import Bool, Float64MultiArray
 
 pytestmark = pytest.mark.ros
@@ -27,12 +28,15 @@ class Stack:
         self.estop = self.operator.create_publisher(Bool, "mobility/estop", 10)
         self.operator.create_timer(0.05, self.send)
         self.speed_wanted = 0.0
-        self.controller = WheelControllerNode(parameter_overrides=controller)
+        files = PackageFiles()
+        self.controller = WheelControllerNode(
+            cli_args=files.cli_args("wheel_controller"), parameter_overrides=controller
+        )
         self.nodes = [
             self.unity,
             self.operator,
-            UnityAdapterNode(parameter_overrides=adapter),
-            SwerveKinematicsNode(),
+            UnityDriveNode(parameter_overrides=adapter),
+            SwerveKinematicsNode(cli_args=files.cli_args("swerve_kinematics")),
             self.controller,
         ]
         self.ros = ros

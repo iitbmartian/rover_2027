@@ -6,7 +6,7 @@
 #include <limits>
 #include <vector>
 
-#include "rover_actuators/odrive_logic.hpp"
+#include "rover_actuators/odrive/odrive_logic.hpp"
 
 using rover_actuators::ArmTarget;
 using rover_actuators::Change;

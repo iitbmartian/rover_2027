@@ -1,16 +1,12 @@
 # The four wheel boards: how the node that sends to them behaves. What is received is in rover_sensors
-# config/wheels.yaml. Read at start only. Node ids and the layouts of drive_pwm, steer_pwm, heartbeat
-# (with its period and value_max) and sensor_check_request come from configs/ at the repository root
-# (class wheel_legacy), given to the node after this file.
+# config/wheels.yaml. Read at start only. Node ids and the frame layouts come from configs/ at the
+# repository root (class wheel), given to the node after this file.
 wheel_actuator:
   ros__parameters:
     # topic names: rover_can's config/can_topics.yaml
 
-    command_depth: 1        # drive_command: only the newest counts
+    command_depth: 1        # hw/drive/duty: only the newest counts
     tx_depth: 100           # history of each can/<wheel>/tx
     diagnostics_rate: 2.0   # Hz
-    command_timeout: 0.5    # s without a drive_command, after the first one, before the diagnostics warn
+    command_timeout: 0.5    # s without a duty command, after the first one, before the diagnostics warn
     health_timeout: 2.0     # s: an older can/health (the manager's, 2 Hz) counts no silent board
-
-    # pwm_max (full duty) of drive_actuator: configs/can/classes/wheel_legacy.yaml.
-    # Here a pwm above the 8 bit field (255) refuses the whole drive command.

@@ -120,7 +120,7 @@ def generate_launch_description():
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     # the simulator's own settings, so that its teleop keeps to the same top speeds
     target = os.path.join(
-        get_package_share_directory("rover_actuators"), "config", "gazebo_mobility.yaml"
+        get_package_share_directory("rover_gazebo"), "config", "drive", "adapter.yaml"
     )
     teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
     limits = os.path.join(get_package_share_directory(DESCRIPTION), "config", "rover_limits.yaml")

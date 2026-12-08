@@ -28,8 +28,7 @@ The build writes one parameter file per node into `share/rover_configs/ros/<node
 after the node's own behaviour settings (`LaunchFiles`). The `configs_check` rule fails when a package's files
 define an id, a bus value, a frame, a field layout, a PWM range, a bus timeout or an interface name.
 
-The wheel boards run class `wheel_legacy`, today's frames. Class `wheel` holds the final frames; the boards move
-to it in `nodes.yaml` once their firmware and the wheel nodes use it.
+The wheel boards run class `wheel`; the wheel firmware has to speak these frames.
 
 ## Buses
 

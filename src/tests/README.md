@@ -13,6 +13,7 @@ The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>
 | `tools/lint/` | | repository rules and their allow files |
 | `tools/run/` | | test runners, coverage, graph watcher, package selection |
 | `tools/local/` | | the checks in a Docker container |
+| `tools/live/` | | `live_check.py <target>`: graph, QoS, rates and TF of a running stack against `live_stack.yaml`; `--drive` drives it through `joy` and turns the wheels |
 | `tools/tests/` | `unit` | tests of the rules and runners |
 
 `ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
@@ -82,7 +83,7 @@ Each suite starts a launch file as real processes and compares it with the `expe
 
 | Suite | Launch | Needs |
 |---|---|---|
-| `ros2/system/mobility` | `mobility.launch.py domain:=mock publish_odom:=true` | the workspace |
+| `ros2/system/mobility` | `rover_fakes` `mock.launch.py publish_odom:=true` | the workspace |
 | `ros2/system/can_hardware` | `can_hardware.launch.py channel:=vcan0` | `vcan0`; skipped without it, required in CI |
 
 | File | Checks |

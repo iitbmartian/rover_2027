@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_actuators</name>
   <version>0.1.0</version>
-  <description>Commands to the CAN boards, and the drive adapters of every target: real, Gazebo, Unity and mock</description>
+  <description>Commands to the CAN boards, and the real drive adapter's sending half</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -16,7 +16,7 @@
   <depend>rover_drive_adapter</depend>
   <exec_depend>builtin_interfaces</exec_depend>
   <exec_depend>rosgraph_msgs</exec_depend>
-  <exec_depend>sensor_msgs</exec_depend>
+  <depend>sensor_msgs</depend>
   <exec_depend>nav_msgs</exec_depend>
   <depend>rover_drive_kinematics</depend>
   <depend>rover_node_kit</depend>

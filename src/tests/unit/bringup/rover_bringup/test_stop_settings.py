@@ -10,7 +10,8 @@ pytestmark = pytest.mark.unit
 
 # file -> the nodes in it that stop something on mobility/estop
 FOLLOWERS = {
-    ("rover_drive_control", "mobility.yaml"): ("swerve_kinematics", "wheel_controller"),
+    ("rover_drive_control", "steering.yaml"): ("swerve_kinematics",),
+    ("rover_drive_control", "loops.yaml"): ("wheel_controller",),
     ("rover_actuators", "real_drive.yaml"): ("drive_actuator",),
     ("rover_actuators", "arm.yaml"): (
         "wrist_actuator",
@@ -19,7 +20,12 @@ FOLLOWERS = {
         "odrive_actuator",
     ),
 }
-TARGETS = ("mock.yaml", "gazebo_mobility.yaml", "unity.yaml", "real_drive.yaml")
+TARGETS = (
+    ("rover_fakes", "mock.yaml"),
+    ("rover_gazebo", "drive/adapter.yaml"),
+    ("rover_unity", "drive/adapter.yaml"),
+    ("rover_actuators", "real_drive.yaml"),
+)
 
 
 def settings(package, name):
@@ -36,7 +42,7 @@ def test_every_stop_node_counts_a_silent_estop_as_engaged(package, name):
 
 def test_the_estop_starts_engaged_and_no_target_changes_that():
     assert settings("rover_safety", "estop.yaml")["estop"]["start_stopped"] is True
-    for name in TARGETS:
-        for node, given in settings("rover_actuators", name).items():
+    for package, name in TARGETS:
+        for node, given in settings(package, name).items():
             assert "start_stopped" not in given, (name, node)
             assert given.get("estop_timeout", 1.5) == 1.5, (name, node)

@@ -18,7 +18,7 @@
 #include "rover_can/codec/wheels.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/wheel_encoders.hpp"
-#include "rover_sensors/limit_switches.hpp"
+#include "rover_sensors/motors/limit_switches.hpp"
 #include "std_msgs/msg/int8_multi_array.hpp"
 
 namespace rover_sensors

@@ -105,6 +105,8 @@ class Can:
     package: str
     executable: str
     actions: tuple
+    configs: str
+    topics: str
 
 
 @dataclass(frozen=True)

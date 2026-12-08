@@ -20,13 +20,13 @@ from rover_msgs.msg import (
     BaseReadings,
     BoardHealth,
     CanHealth,
-    DriveCommand,
     GripperReadings,
-    WheelEncoders,
+    WheelBoardState,
     WristCommand,
     WristReadings,
 )
 from rover_test_utils import NodeProcess, Probe, wait_for
+from sensor_msgs.msg import JointState
 from wheel_common import command as drive_command
 
 # firmware_boards put the folder of the driver's tests on the path
@@ -44,8 +44,7 @@ LATCHED = QoSProfile(
 )
 # a decoder topic of boards whose telemetry is steady enough to count
 OUTPUTS = {
-    "fl": "encoder_data_FL",
-    "bl": "encoder_data_BL",
+    "wheels": "hw/drive/wheel_state",
     "wrist": "wrist_readings",
     "base": "base_readings",
     "gripper": "gripper_readings",
@@ -93,15 +92,14 @@ class Watch:
     def __init__(self, probe):
         self.probe = probe
         probe.listen("can/health", CanHealth, LATCHED)
-        probe.listen("encoder_data_FR", WheelEncoders, 200)
         for name, topic in OUTPUTS.items():
             kind = {
                 "wrist": WristReadings,
                 "base": BaseReadings,
                 "gripper": GripperReadings,
-            }.get(name, WheelEncoders)
-            probe.listen(topic, kind, 500)
-        drive = probe.create_publisher(DriveCommand, "drive_command", 10)
+            }.get(name, WheelBoardState)
+            probe.listen(topic, kind, 2000)
+        drive = probe.create_publisher(JointState, "hw/drive/duty", 10)
         wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
         base = probe.create_publisher(BaseCommand, "base_commands", 10)
 
@@ -230,8 +228,12 @@ def check_one_board(watch, boards, before):
     since = time.monotonic()
     cli("start", "fr")
     watch.healthy()
-    count = probe.count("encoder_data_FR")
-    wait_for(lambda: probe.count("encoder_data_FR") > count, 5.0, "fr published again")
+
+    def fr():
+        return sum(m.wheel == "fr" for m in probe.messages("hw/drive/wheel_state"))
+
+    count = fr()
+    wait_for(lambda: fr() > count, 5.0, "fr published again")
     since = time.monotonic()
     cli("restart", "fr")
     watch.healthy()

@@ -19,7 +19,8 @@ class ModuleState:
         """Dict keyed by WheelModuleState fields. present: the joints being published."""
         node = self._node
         steer, drive = f"{wheel}_steer", f"{wheel}_drive"
-        flags = self._flags(wheel, present)
+        more_flags, more = node.module_extra(wheel)
+        flags = self._flags(wheel, present) | more_flags
         times = [node.src_time[j] for j in (steer, drive) if j in node.src_time and j in present]
 
         def of(values, joint):
@@ -38,6 +39,7 @@ class ModuleState:
             "drive_velocity_variance": node.var.get(drive),
             "steer_effort": node.applied.get(steer),
             "drive_effort": node.applied.get(drive),
+            **more,
         }
 
     def _flags(self, wheel, present):

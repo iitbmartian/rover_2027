@@ -1,0 +1,11 @@
+package: rover_fakes
+status: active
+# entries marked by: mock belong to the mock drive adapter, mock_adapter
+subscribes:
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock}
+  - {topic: hw/drive/duty, type: sensor_msgs/msg/JointState, by: wheels}
+publishes:
+  - {topic: hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, by: wheels}
+  - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", by: wheels}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: mock}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "mirror of wheel_feedback"}

@@ -372,7 +372,7 @@ def reports(probe, level, text):
     "name,value",
     [
         ("command_timeout", 1),  # an integer where a double is declared
-        ("class.wheel_legacy.drive_pwm.length", "two"),
+        ("class.wheel.motors.length", "two"),
         ("autostart", 1),
     ],
 )

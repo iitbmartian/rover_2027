@@ -4,6 +4,9 @@ Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are 
 config/loops.yaml. Gains are the groups steer.* and drive.*; one joint can override them, as
 fl_drive.kp.
 
+With disarm_on_stale (the real rover) a wheel without fresh feedback disarms the drive, so a board
+that comes back does not move until the operator arms again.
+
 With remote: true something else runs the loops. This node then only owns the gains and the safety
 states, and publishes the loop settings and an enable. The enable is true while running and while
 braking on an e-stop: the loops elsewhere then keep holding the wheels on the stopped setpoints
@@ -84,6 +87,7 @@ class WheelControllerNode(Node):
         self.remote = bool(read("remote"))
         # run the loops once per feedback message, instead of every tick on possibly old data
         self.sync = bool(read("sync_to_feedback"))
+        self.disarm_on_stale = bool(read("disarm_on_stale"))
         self.dt = 1.0 / read("update_rate")
         self.rule = ArmingRule(float(read("arm_max_speed")), float(read("remote_reset_time")))
         self.machine = DriveStateMachine(
@@ -184,6 +188,7 @@ class WheelControllerNode(Node):
     # -- loop --------------------------------------------------------------
     def step(self, from_feedback=False):
         """Judge the state and send the effort, or the enable of the remote loops."""
+        self._disarm_if_stale()
         state = self._judge()
         if state != self.state:
             self._change_state(state)
@@ -198,6 +203,12 @@ class WheelControllerNode(Node):
                 return  # hold the effort until the next measurement
             u = self._run_loops(state)
         self._send(u, self.inputs.stamp if from_feedback else None)
+
+    def _disarm_if_stale(self):
+        now = self.get_clock().now()
+        if self.disarm_on_stale and self.armed and not self.inputs.alive(now):
+            self.armed = False
+            self.get_logger().warn("disarmed: a wheel has no fresh feedback, arm again to drive")
 
     def _judge(self):
         now = self.get_clock().now()

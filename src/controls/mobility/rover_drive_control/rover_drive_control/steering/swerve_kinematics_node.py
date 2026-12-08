@@ -149,14 +149,13 @@ class SwerveKinematicsNode(Node):
 
     def publish_diagnostics(self):
         """Tell a lost sender apart from a stop. Nothing to say before the first cmd_vel."""
-        velocity = self.session.velocity
-        if velocity.time is None:
+        if self.session.velocity.time is None:
             return
         now = self.get_clock().now()
-        silent = velocity.timed_out(now)
+        lost = self.session.sender_lost(now)
         status = DiagnosticStatus(name="mobility/cmd_vel", hardware_id="mobility")
-        status.level = DiagnosticStatus.WARN if silent else DiagnosticStatus.OK
-        status.message = "cmd_vel silent" if silent else "ok"
+        status.level = DiagnosticStatus.WARN if lost else DiagnosticStatus.OK
+        status.message = "cmd_vel silent" if lost else "ok"
         array = DiagnosticArray(status=[status])
         array.header.stamp = now.to_msg()
         self.diag_pub.publish(array)

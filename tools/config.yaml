@@ -91,6 +91,8 @@ can:
   package: rover_can
   executable: can_control
   actions: [start, stop, restart, status]
+  configs: configs  # its can/ names the buses and the bus of each board
+  topics: src/hardware/bus/rover_can/config/can_topics.yaml  # the control service of each manager
 
 shortcuts:
   commands:  # rover <name> -> ros2 <arguments>

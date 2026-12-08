@@ -17,9 +17,9 @@ CONFIGS = [
     for pkg, name in [
         ("rover_drive_control", "steering.yaml"),
         ("rover_teleop", "contexts/drive.yaml"),
-        ("rover_actuators", "mock.yaml"),
-        ("rover_actuators", "gazebo_mobility.yaml"),
-        ("rover_actuators", "unity.yaml"),
+        ("rover_fakes", "mock.yaml"),
+        ("rover_gazebo", "drive/adapter.yaml"),
+        ("rover_unity", "drive/adapter.yaml"),
         ("rover_actuators", "real_drive.yaml"),
         ("rover_sensors", "real_drive.yaml"),
     ]

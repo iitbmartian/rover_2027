@@ -1,16 +1,27 @@
 # rover_unity
 
 The rover in Unity. This package holds the ROS side: the endpoint Unity
-connects to. The adapter and the target's settings (`unity_adapter`, `config/unity.yaml`) are in
-`rover_actuators`. Driving itself is `rover_drive_control`, the same stack as on every
+connects to, the drive adapter `unity_adapter` and its settings. Driving itself is `rover_drive_control`, the same stack as on every
 other target (see `docs/structure/targets.md`).
 
 | Part | Does |
 |---|---|
+| `unity_adapter.py` | the drive adapter: Unity's joints to `mobility/wheel_feedback`, efforts to Unity, IMU and ground truth relayed |
 | `unity_endpoint.py` | the ROS-TCP server Unity connects to, with Nagle's algorithm off |
 | `launch/endpoint.launch.py` | starts the endpoint alone |
 
 The endpoint needs ROS-TCP-Endpoint, pinned in `deps/third_party.repos` and imported by `tools/rover setup`.
+
+## Where things are
+
+| Task | File |
+|---|---|
+| the adapter node | `rover_unity/drive/unity_drive_node.py` |
+| the effort array, the sensor relay, the link log | `rover_unity/drive/` |
+| lockstep rules, and their ROS side | `rover_unity/lockstep/` |
+| the emulated link and its sensors | `rover_unity/link/` |
+| adapter and Unity wheel loop settings | `config/drive/adapter.yaml` |
+| link presets for `link:=<name>` | `config/links/<name>.yaml` |
 
 ## Run
 
@@ -80,7 +91,7 @@ itself and stops following `cmd_vel`.
 
 ## Interfaces
 
-Topics are in [`contract.yaml`](contract.yaml), parameters in `rover_actuators/config/unity.yaml`. Values are in the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/drive/adapter.yaml`. Values are in the
 convention of the drive stack: steering angle positive to the left, wheel speed positive forward, rad and
 rad/s, effort -1 to 1. Unity sends its joints in that convention already, so no joint has a sign.
 

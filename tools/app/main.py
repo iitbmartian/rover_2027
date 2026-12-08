@@ -83,10 +83,11 @@ class App:
         split = argv.index("--") if "--" in argv else len(argv)
         args, rest = parser.parse_known_args(argv[:split])
         # `test sim --report <package>`: argparse leaves names that follow an option
-        if rest and (args.command != "test" or any(word.startswith("-") for word in rest)):
+        trailing = commands[args.command].trailing
+        if rest and (not trailing or any(word.startswith("-") for word in rest)):
             parser.error(f"unrecognized arguments: {' '.join(rest)}")
         if rest:
-            args.targets += rest
+            getattr(args, trailing).extend(rest)
         args.extra = argv[split + 1 :]
         return args
 

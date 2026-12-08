@@ -44,23 +44,15 @@ BUS = merged(
 WHEEL = board("wheels.yaml", "wheel")
 ARM = {n: board("arm.yaml", n) for n in ("wrist", "base", "gripper")}
 ODRIVE = board("arm.yaml", "odrive")
-DECODERS = {"wheel_legacy": WHEEL, "odrive": ODRIVE, **ARM}
+DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
 
 # class -> side -> the manager's name of a message: its name in the decoder's file
 WHEEL_NAMES = {
-    "rx": {
-        "motor": "motor",
-        "sensor": "sensor",
-        "sensor_check_reply": "sensor_check",
-        "limit": "limit",
-        "heartbeat_reply": "heartbeat_reply",
-    },
-    "tx": {
-        "drive_pwm": "drive_pwm",
-        "steer_pwm": "steer_pwm",
-        "heartbeat": "heartbeat",
-        "sensor_check": "sensor_check_request",
-    },
+    side: {name: name for name in names}
+    for side, names in (
+        ("rx", ("sensors", "limit", "heartbeat_reply")),
+        ("tx", ("motors", "heartbeat")),
+    )
 }
 ARM_NAMES = {
     "wrist": {
@@ -81,7 +73,7 @@ ARM_NAMES = {
         },
     },
 }
-NAMES = {"wheel_legacy": WHEEL_NAMES, **ARM_NAMES}
+NAMES = {"wheel": WHEEL_NAMES, **ARM_NAMES}
 
 
 def messages(board_class, side):
@@ -166,7 +158,7 @@ def test_the_heartbeats_are_those_of_the_decoders():
         ), name
         assert beat["period"] < MANAGER["heartbeat_timeout"], name
         # the reply is as wide as the sum the decoder reads
-        if "heartbeat_reply" in DECODERS[name]:
+        if name != "wheel" and "heartbeat_reply" in DECODERS[name]:
             reply = DECODERS[name]["heartbeat_reply"]
             assert SIZES[reply["sum"]["type"]] == spec["message"]["heartbeat_reply"]["length"], name
     odrive = classes["odrive"]

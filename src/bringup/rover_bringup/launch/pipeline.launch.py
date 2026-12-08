@@ -148,7 +148,7 @@ def navigation(context):
         cmd_vel_topic=names.get("cmd_vel", "cmd_vel"),
         # navigation keeps to the simulator's top speeds, like the drive stack and the teleop
         limits_override=os.path.join(
-            get_package_share_directory("rover_actuators"), "config", "gazebo_mobility.yaml"
+            get_package_share_directory("rover_gazebo"), "config", "drive", "adapter.yaml"
         ),
     )
     actions = [navigate, set_mode]

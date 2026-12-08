@@ -12,20 +12,19 @@ from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
-from rover_actuators.drive_actuator_node import DriveActuatorNode
-from rover_actuators.fake_wheels_node import FakeWheelsNode
+from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
+from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
     CanHealth,
     GripperReadings,
     OdriveStatus,
-    WheelEncoders,
+    WheelBoardState,
     WristReadings,
 )
 from rover_msgs.srv import CanControl
-from rover_sensors.drive_sensor_node import DriveSensorNode
+from rover_sensors.drive.drive_sensor_node import DriveSensorNode
 from rover_test_utils import NodeProcess, Probe, wait_for
-from std_msgs.msg import Int8MultiArray
 
 CAN = Path(get_package_share_directory("rover_can"))
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
@@ -115,7 +114,7 @@ SENSORS = Path(get_package_share_directory("rover_sensors"))
 PYTHON = {
     "drive_sensor": DriveSensorNode,
     "drive_actuator": DriveActuatorNode,
-    "elec_fake_wheels": FakeWheelsNode,
+    "fake_wheels": FakeWheelsNode,
 }
 
 
@@ -239,8 +238,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     actuator, sensor = drive_programs
 
     probe = Probe("moved")
-    probe.listen("moved/encoder_data_FL", WheelEncoders, 100)
-    probe.listen("moved/sensor_check_fr", Int8MultiArray, 100)
+    probe.listen("moved/hw/drive/wheel_state", WheelBoardState, 100)
     probe.listen("moved/wrist_readings", WristReadings, 100)
     probe.listen("moved/base_readings", BaseReadings, 100)
     probe.listen("moved/gripper_readings", GripperReadings, 100)
@@ -252,8 +250,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     try:
         with ros.running(probe), NodeProcess(launch, env=home) as stack:
             with NodeProcess(actuator) as drive, NodeProcess(sensor) as feedback:
-                for topic in ("moved/encoder_data_FL", "moved/sensor_check_fr"):
-                    probe.wait_for_messages(topic, timeout=30.0)
+                probe.wait_for_messages("moved/hw/drive/wheel_state", timeout=30.0)
                 for board in ("wrist", "base", "gripper"):
                     probe.wait_for_messages(f"moved/{board}_readings", timeout=20.0)
 
@@ -276,12 +273,11 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 command("start")
 
                 def both_ends():  # discovered one after the other
-                    topic = "moved/drive_command"
+                    topic = "moved/hw/drive/duty"
                     return probe.count_publishers(topic) == probe.count_subscribers(topic) == 1
 
                 wait_for(both_ends, 10.0, "drive_actuator and wheel_actuator")
-                for w in WHEELS:
-                    assert probe.count_subscribers(f"moved/encoder_data_{w.upper()}") >= 1
+                assert probe.count_subscribers("moved/hw/drive/wheel_state") >= 1
                 assert sorted(graph(probe) & expanded()) == [], "names that did not move"
                 moved = {n.replace("/", "/moved/", 1) for n in expanded()}
                 wait_for(lambda: moved <= graph(probe), 10.0, "every moved name")
@@ -295,12 +291,11 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
 
 @pytest.mark.ros
 def test_the_bench_wheels_follow_a_renamed_file(ros, tmp_path):
-    tree = yaml.safe_load(renamed(tmp_path).read_text())["elec_fake_wheels"]["ros__parameters"]
+    tree = yaml.safe_load(renamed(tmp_path).read_text())["fake_wheels"]["ros__parameters"]
     node = FakeWheelsNode(parameter_overrides=[Parameter(k, value=v) for k, v in tree.items()])
     try:
-        assert node.count_publishers("moved/encoder_data_FL") == 1
-        assert node.count_publishers("moved/sensor_check_bl") == 1
-        assert node.count_subscribers("moved/drive_command") == 1
-        assert node.count_publishers("encoder_data_FL") == 0
+        assert node.count_publishers("moved/hw/drive/wheel_state") == 1
+        assert node.count_subscribers("moved/hw/drive/duty") == 1
+        assert node.count_publishers("hw/drive/wheel_state") == 0
     finally:
         node.destroy_node()

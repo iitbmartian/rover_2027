@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "rover_sensors/odrive_logic.hpp"
+#include "rover_sensors/odrive/odrive_logic.hpp"
 
 using rover_can::codec::Data;
 using rover_can::codec::Type;

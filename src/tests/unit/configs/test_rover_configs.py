@@ -61,7 +61,7 @@ def test_values_are_frozen(config):
 
 
 def test_the_bus_id_of_a_frame(config):
-    assert config.can_id("fl", "drive_pwm") == 2 << 5 | 8
+    assert config.can_id("fl", "motors") == 2 << 5 | 9
 
 
 @pytest.mark.parametrize("example", yaml.safe_load(EXAMPLES.read_text())["examples"])
@@ -116,7 +116,7 @@ def test_an_unknown_class_is_refused(copy):
 # ---- rover_can parameters
 
 
-def test_the_drive_bus_carries_todays_wheel_frames(config):
+def test_the_drive_bus_carries_the_wheel_frames(config):
     driver = CanParameters(config).can_bus("can0")
     assert {
         k: driver[k] for k in ("channel", "bitrate", "restart_ms", "txqueuelen", "id_shift")
@@ -128,10 +128,10 @@ def test_the_drive_bus_carries_todays_wheel_frames(config):
         "id_shift": 5,
     }
     assert driver["devices"] == list(WHEELS)
-    assert driver["device"]["bl"] == {"node_id": 4, "class": "wheel_legacy"}
-    wheel = driver["class"]["wheel_legacy"]
-    assert wheel["tx"] == ["drive_pwm", "steer_pwm", "heartbeat", "sensor_check"]
-    assert wheel["drive_pwm"] == {"type": 8, "kind": "command", "length": 2, "safe": [0, 0]}
+    assert driver["device"]["bl"] == {"node_id": 4, "class": "wheel"}
+    wheel = driver["class"]["wheel"]
+    assert wheel["tx"] == ["motors", "heartbeat"]
+    assert wheel["motors"] == {"type": 9, "kind": "command", "length": 5, "safe": [0] * 5}
 
 
 def test_the_payload_bus_carries_the_arm_classes(config):
@@ -159,7 +159,7 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["node_id"] == 9 and wrist["command"]["pwm_max"] == 255
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
     assert wrist["heartbeat"]["period"] == 0.1 and wrist["heartbeat"]["value_max"] == 255
-    assert nodes["wheel_sensor"]["sensor"]["steer_mag"]["mask"] == 4095
+    assert nodes["wheel_sensor"]["sensors"]["steer_angle"]["offset"] == 6
     assert nodes["gripper_actuator"]["command"]["servo"]["max_value"] == 255
     assert nodes["odrive_actuator"]["gear_ratios"] == [100.0, 50.0]
     assert "length" not in nodes["odrive_sensor"]["heartbeat"]

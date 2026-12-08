@@ -1,0 +1,25 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Duty to the wheel boards and back
+description: >-
+  drive_actuator turns the effort into duty, zero while any wheel board is not healthy in can/health.
+  wheel_actuator and can_bus send it. The board blocks steering at a pressed limit switch. wheel_sensor
+  and drive_sensor read it back; a wheel that is not ready or not healthy is left out.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  effort:  {kind: trigger, col: 0, row: 0, width: 240, text: mobility/effort_cmd, note: "from wheel_controller"}
+  gate:    {kind: decision, col: 0, row: 1, text: "All four boards\nhealthy?"}
+  zero:    {kind: fail, col: 1, row: 1, width: 240, text: Zero duty, note: "until healthy and armed again"}
+  act:     {kind: step, col: 0, row: 2, width: 240, text: drive_actuator, note: "hw/drive/duty"}
+  send:    {kind: step, col: 0, row: 3, width: 240, text: wheel_actuator and can_bus, note: "motors frame per board"}
+  board:   {kind: check, col: 1, row: 3, width: 240, text: Wheel board, note: "blocks steering at a limit"}
+  read:    {kind: step, col: 2, row: 3, width: 240, text: wheel_sensor, note: "wheel_state, limit"}
+  fb:      {kind: step, col: 2, row: 4, width: 240, text: drive_sensor, note: "mobility/wheel_feedback"}
+edges:
+  - {from: effort, to: gate}
+  - {from: gate, to: zero, label: "no"}
+  - {from: gate, to: act, label: "yes"}
+  - {from: act, to: send}
+  - {from: send, to: board}
+  - {from: board, to: read}
+  - {from: read, to: fb}

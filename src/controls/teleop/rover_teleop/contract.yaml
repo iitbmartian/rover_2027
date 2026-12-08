@@ -3,7 +3,7 @@ status: active
 subscribes:
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared steering angle in the explicit mode, rad"}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "follows a stop or release from anyone"}
-  - {topic: joy, type: sensor_msgs/msg/Joy, note: "teleop_joy only", source: "rover_joy"}
+  - {topic: joy, type: sensor_msgs/msg/Joy, note: "teleop_joy only"}
 publishes:
   - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, frame: base_footprint, note: "quiet when idle"}
   - {topic: mobility/steer_rate_cmd, type: std_msgs/msg/Float64, note: "explicit mode: steering rate, rad/s, left positive"}

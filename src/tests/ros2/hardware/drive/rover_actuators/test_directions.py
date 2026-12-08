@@ -9,9 +9,6 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from configs_values import full
-from rclpy.parameter import Parameter
-from rover_actuators.drive_actuator_node import DriveActuatorNode
-from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import (
     ArmCommand,
     BaseCommand,
@@ -142,34 +139,11 @@ def test_an_odrive_axis_is_turned_by_its_invert(ros, setting):
     assert positions(ros, params) == pytest.approx(expected, rel=1e-6)
 
 
-def drive_node(**changed):
-    values = {**leaves("drive_actuator"), **changed, "backend": "dryrun"}
-    return DriveActuatorNode(parameter_overrides=[Parameter(n, value=v) for n, v in values.items()])
-
-
-def directions_sent(node):
-    """The direction of every joint in a command of 0.5 on all of them."""
-    drive, _, steer, _ = node.commands(dict.fromkeys(JOINTS, 0.5))
-    rows = {f"{w}_drive": d for w, d in zip(node.order, drive, strict=True)}
-    rows.update({f"{w}_steer": d for w, d in zip(node.order, steer, strict=True)})
-    return rows
-
-
-@pytest.mark.parametrize("joint", JOINTS)
-def test_a_drive_motor_is_turned_by_its_invert(ros, joint):
-    node = drive_node(**{f"joints.{joint}.invert": True})
-    try:
-        assert directions_sent(node) == {j: j != joint for j in JOINTS}
-    finally:
-        node.destroy_node()
-
-
 def test_every_setting_of_the_file_is_flipped_here():
     blocks = yaml.safe_load(DIRECTIONS.read_text())
     found = {(block, name) for block in blocks for name in leaves(block)}
     tested = {(f"{board}_actuator", setting) for board, setting in FLIPPED}
     tested |= {("odrive_actuator", axis) for axis in AXES}
-    tested |= {("drive_actuator", f"joints.{joint}.invert") for joint in JOINTS}
     assert found == tested
 
 
@@ -192,13 +166,3 @@ def test_an_old_setting_stops_the_node(ros, node, params, word):
     with NodeProcess(argv(node, [ARM], params)) as process:
         assert process.wait_exit(15.0) not in (None, 0), process.output()
         assert word in process.output(), process.output()
-
-
-def test_the_old_sign_of_a_drive_motor_is_refused(ros):
-    with pytest.raises(ValueError, match="invert"):
-        drive_node(**{"joints.fl_drive.cmd_sign": -1.0})
-
-
-def test_a_joint_that_does_not_exist_is_refused(ros):
-    with pytest.raises(ValueError, match="fl_stear"):
-        drive_node(**{"joints.fl_stear.invert": True})

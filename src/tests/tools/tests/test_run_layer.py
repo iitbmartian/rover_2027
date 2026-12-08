@@ -72,3 +72,8 @@ def test_only_a_system_suite_may_skip_as_a_whole_for_the_bus(monkeypatch):
     assert run_layer.without_bus("rover_can", failed, 0, 3) == failed
     monkeypatch.setenv("BUS_TESTS_REQUIRED", "1")
     assert run_layer.without_bus("system_can_hardware", failed, 0, 3) == failed
+
+
+def test_a_package_inside_the_tests_folder_has_a_suite_under_support():
+    suite = run_layer.suites("ros2")["rover_fakes"]
+    assert suite == run_layer.TESTS / "ros2" / "support" / "rover_fakes"

@@ -21,10 +21,8 @@ isolate_domain()
 
 @pytest.mark.rostest
 def generate_test_description():
-    path = get_package_share_directory("rover_bringup") + "/launch/mobility.launch.py"
-    stack = launch.actions.IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(path), launch_arguments={"domain": "mock"}.items()
-    )
+    path = get_package_share_directory("rover_fakes") + "/launch/mock.launch.py"
+    stack = launch.actions.IncludeLaunchDescription(PythonLaunchDescriptionSource(path))
     return launch.LaunchDescription([stack, launch_testing.actions.ReadyToTest()])
 
 
@@ -35,7 +33,7 @@ def estop_pids():
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             words = (proc / "cmdline").read_bytes().split(b"\0")
-            if any(w.endswith(b"lib/rover_drive_control/estop") for w in words):
+            if any(w.endswith(b"lib/rover_safety/estop") for w in words):
                 if domain in (proc / "environ").read_bytes().split(b"\0"):
                     found.add(int(proc.name))
         except OSError:

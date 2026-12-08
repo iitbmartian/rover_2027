@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_sensors/board_reader.hpp"
+#include "rover_sensors/motors/board_reader.hpp"
 
 using namespace std::chrono_literals;
 using rover_msgs::msg::CanFrame;

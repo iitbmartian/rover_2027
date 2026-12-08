@@ -7,9 +7,9 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
-from rover_actuators.drive_actuator_node import DriveActuatorNode
-from rover_actuators.fake_wheels_node import FakeWheelsNode
-from rover_sensors.drive_sensor_node import DriveSensorNode
+from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
+from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
+from rover_sensors.drive.drive_sensor_node import DriveSensorNode
 from rover_test_utils import yaml_parameters
 
 CAN = Path(get_package_share_directory("rover_can"))
@@ -100,7 +100,7 @@ SENSORS = Path(get_package_share_directory("rover_sensors"))
 PYTHON = {
     "drive_sensor": DriveSensorNode,
     "drive_actuator": DriveActuatorNode,
-    "elec_fake_wheels": FakeWheelsNode,
+    "fake_wheels": FakeWheelsNode,
 }
 
 
@@ -151,12 +151,11 @@ def test_the_two_ends_of_a_name_agree():
     def pick(node, key):
         return names_of(node)[key]
 
-    for sender in ("drive_actuator", "elec_fake_wheels"):
-        assert pick(sender, "command_topic") == pick("wheel_actuator", "command_topic")
-    for reader in ("drive_sensor", "elec_fake_wheels"):
-        assert pick(reader, "feedback_topic") == pick("wheel_sensor", "encoder_topic")
-        assert pick(reader, "sensor_check_topic") == pick("wheel_sensor", "sensor_check_topic")
-    assert pick("drive_sensor", "limit_switch_topic") == pick("wheel_sensor", "limit_switch_topic")
+    for sender in ("drive_actuator", "fake_wheels"):
+        assert pick(sender, "duty_topic") == pick("wheel_actuator", "duty_topic")
+        assert pick(sender, "health_topic") == pick("can_manager", "health_topic")
+    for reader in ("drive_sensor", "fake_wheels"):
+        assert pick(reader, "state_topic") == pick("wheel_sensor", "state_topic")
     applied = "applied_effort_topic"
     assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
     assert pick("wheel_actuator", "health_topic") == pick("can_manager", "health_topic")

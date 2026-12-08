@@ -7,7 +7,6 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rover_actuators.mock_adapter_node import MockAdapterNode
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
@@ -15,6 +14,7 @@ from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -33,12 +33,12 @@ NODES = {
     "wheel_odometry": WheelOdometryNode,
     "model_joints": ModelJointsNode,
 }
-ADAPTERS = Path(get_package_share_directory("rover_actuators"))
 
 
 def mock_parameters(name):
     out = {}
-    for path in (SHARE / "config" / NODE_FILES[name], ADAPTERS / "config" / "mock.yaml"):
+    mock = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+    for path in (SHARE / "config" / NODE_FILES[name], mock):
         out.update(yaml_parameters(path, name))
     return out
 

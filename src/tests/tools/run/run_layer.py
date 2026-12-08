@@ -58,9 +58,11 @@ def suites(folder):
     found = {}
     for xml in sorted(SRC.glob("**/package.xml")):
         pkg = xml.parent
-        if TESTS in pkg.parents or (pkg / "COLCON_IGNORE").exists():
+        if (pkg / "COLCON_IGNORE").exists():
             continue
-        suite = TESTS / folder / pkg.relative_to(SRC)
+        # a package inside src/tests (rover_fakes) has its suite at <layer>/support/<name>
+        base = TESTS if TESTS in pkg.parents else SRC
+        suite = TESTS / folder / pkg.relative_to(base)
         if suite.is_dir():
             found[ET.parse(xml).getroot().findtext("name").strip()] = suite
     own = TESTS / "support" / "rover_test_utils" / "test"

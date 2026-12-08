@@ -10,12 +10,12 @@ subscribes:
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "from the adapter"}
-  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; rest angles without it"}
+  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; rest angles without it", gap: "no node reports the suspension yet"}
 publishes:
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
-  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state and per joint error; mobility/cmd_vel warns when cmd_vel goes silent"}
+  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
   - {topic: mobility/state, type: rover_msgs/msg/DriveState, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, arming, e-stop, steering mode and reason, at every change and at state_rate"}
   - {topic: joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names and signs"}

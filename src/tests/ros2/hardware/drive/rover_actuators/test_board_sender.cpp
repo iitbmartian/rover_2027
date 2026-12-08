@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_actuators/board_sender.hpp"
+#include "rover_actuators/motors/board_sender.hpp"
 
 using namespace std::chrono_literals;
 using rover_actuators::BoardSender;

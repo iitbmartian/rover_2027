@@ -77,11 +77,11 @@ front ends in [rover_teleop](../../teleop/rover_teleop/README.md).
 stops the wheels. The age is wall time, also on simulated time. When the messages return, their state is followed
 again. The arm nodes of `rover_actuators` have the same setting in `arm.yaml`.
 
-A `cmd_vel` that stops for `command_timeout` after it has come is warned about on `mobility/diagnostics`
-(`mobility/cmd_vel`).
+A `cmd_vel` silent for `command_timeout` counts as zero. When its last command asked for motion, `mobility/cmd_vel` on
+`mobility/diagnostics` warns. A zero before the silence is a normal stop and stays ok.
 
 ## Settings
 
 Every value is in `config/`, and a node started without its file stops and names the missing parameter. A target's
-file, such as `rover_actuators/config/mock.yaml`, is loaded after these. Speeds and angle limits are in
+file, such as `rover_fakes/config/mock.yaml`, is loaded after these. Speeds and angle limits are in
 `rover_description/config/rover_limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.

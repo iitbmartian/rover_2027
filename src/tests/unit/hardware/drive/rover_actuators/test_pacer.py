@@ -1,7 +1,7 @@
 """When drive_actuator sends: a fake clock drives the pacer and its one timer."""
 
 import pytest
-from rover_actuators.pacer import SendPacer
+from rover_actuators.drive.send_pacer import SendPacer
 
 pytestmark = pytest.mark.unit
 

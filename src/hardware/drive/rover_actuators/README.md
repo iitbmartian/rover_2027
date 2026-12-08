@@ -7,7 +7,7 @@ of board, standalone executables of the same code. **Nothing here has been run o
 
 | Node | Boards | In | Out |
 |---|---|---|---|
-| `wheel_actuator` | the four wheel boards | `drive_command`, `can/health` | `can/{fr,fl,br,bl}/tx`, `diagnostics` |
+| `wheel_actuator` | the four wheel boards | `hw/drive/duty`, `can/health` | `can/{fr,fl,br,bl}/tx`, `diagnostics` |
 | `wrist_actuator` | wrist | `wrist_commands` (-1 to 1) | `can/wrist/tx`, `diagnostics` |
 | `base_actuator` | link base | `base_commands` (-1 to 1) | `can/base/tx`, `diagnostics` |
 | `gripper_actuator` | gripper | `gripper_commands` (-1 to 1), `gripper_readings` (does it stream) | `can/gripper/tx`, `diagnostics` |
@@ -35,20 +35,27 @@ and `mobility_can` nodes. Behaviour settings are in `config/wheels.yaml` and `co
 
 A restarted driver sends zero to the motors and waits for a new command.
 
+## Layout
+
+`src/` and `include/rover_actuators/` are split into `wheel/`, `motors/` (wrist, base, gripper), `odrive/` and
+`guard/` (command checks); the Python drive adapter is in `rover_actuators/drive/`.
+
+![Duty goes from the controller through drive_actuator, wheel_actuator and can_bus to a wheel board; its frames come back through wheel_sensor and drive_sensor. A board that is not healthy zeroes the duty.](diagrams/wheel_chain.svg)
+
 ## Wheel boards
 
 `wheel_actuator` sends; what the boards say is read by `wheel_sensor` of `rover_sensors`.
 
-- The steering sensors report their health only when asked: every `sensor_check_request.period` (0: never)
-  each board gets a sensor check.
-- `drive_command` becomes `drive_pwm` and `steer_pwm` for each board, in the order FR, FL, BR, BL. A command
-  whose arrays are not four long, or with a pwm outside 0..255 (`pwm_max` is set once, in rover_actuators `config/real_drive.yaml`), sends nothing; the driver then stops
-  the motors after its `command_timeout`.
-- Each board is sent two random numbers every `heartbeat.period` and has to reply with their sum. The replies
-  are judged by `can_manager` of `rover_can` only.
-- Commands to a board that `can/health` calls unhealthy, lost or stopped are still sent, and counted in
-  `refused`. Without a report younger than `health_timeout` (no manager, `manager:=false`) nothing is counted.
-- `diagnostics` has one status `wheel_actuator: <w>` per board: WARN while commands are refused.
+- `hw/drive/duty` (`JointState`, `effort` is duty -1 to 1) becomes one 5 byte `motors` frame per board: drive
+  duty, steering duty and a sequence number 1 to 255 (0 is the safe frame). A command with a missing joint or a
+  value that is not finite or out of range sends nothing; the driver then sends its safe frame.
+- Each board is sent two random numbers every `heartbeat.period`. Its 8 byte reply is judged by `can_manager`
+  (the sum) and read by `wheel_sensor` (state, protocol version, config hash).
+- Commands to a board that `can/health` calls unhealthy, lost or stopped are still sent and counted in
+  `refused`. Without a report younger than `health_timeout` nothing is counted.
+- `diagnostics` has one status `wheel_actuator: <w>` per board: WARN while commands are refused, or after
+  `command_timeout` without a command.
+
 - Every actuator node (`wheel_actuator`, `wrist_actuator`, `base_actuator`, `gripper_actuator`, `odrive_actuator`) reports in `diagnostics`, one status
   `<node>: <board>` per board (rate `diagnostics_rate`, topic `diagnostics_topic`) with `board`, `refused`
   (commands not sent because a value was not finite or out of range; for the ODrives and `wheel_actuator` the
@@ -98,7 +105,6 @@ restart. The files as they are give the same bytes as before they existed.
 
 | Node | Setting | `true` |
 |---|---|---|
-| `drive_actuator` | `joints.<joint>.invert` | that motor turns the other way |
 | `wrist_actuator` | `vel_l.invert`, `vel_r.invert` | that command's motor turns the other way |
 | `base_actuator` | `velocity.invert`, `velocity_2.invert` | the same |
 | `wrist_actuator`, `base_actuator` | `swap_motors` | each command goes to the other motor's bytes; its `invert` goes with it |
@@ -107,15 +113,13 @@ restart. The files as they are give the same bytes as before they existed.
 | `odrive_actuator` | `shoulder.invert`, `elbow.invert` | that axis turns the other way |
 
 The old settings (`joints.<joint>.cmd_sign`, `command.<motor>.positive_direction`, `directions` of the ODrives,
-a servo `min_value` above `max_value`) stop the node with a message. Which wheel is which board stays
-`command_order` and `node_id`.
+a servo `min_value` above `max_value`) stop the node with a message. Which wheel is which board is its
+`node_id`, and the wheel motor directions are set in the board's firmware (`configs/boards/`).
 
-**Warning, steering.** The motor's `invert` (`rover_actuators`) and the three `steer_*` readings
-(`rover_sensors`) are set separately, and a wrong pair cannot be told from a rewired board. The steering loop
-then drives the wheel away from its target to its mechanical end. **Nothing in software stops it**: a pressed
-steering limit switch only sets `LIMIT_SWITCH` in `mobility/wheel_feedback` and writes a log line, no node
-reacts to it. After any change: wheels off the ground, e-stop in reach, turn one wheel by hand and check that its
-angle counts up to the left, then give one small steering command and check that the wheel stops at the target.
+**Warning, steering.** A wheel board stops the motor at a limit switch and blocks that direction only. A motor
+or sensor wired the wrong way drives the wheel into that switch. After any change: wheels off the ground, e-stop
+in reach, turn one wheel by hand and check that its angle counts up to the left, then give one small steering
+command and check that the wheel stops at the target.
 
 ## Changing a frame layout
 
@@ -145,11 +149,11 @@ Tests that need a bus use `vcan0` and are skipped without it.
 
 ## Drive adapters (formerly rover_mobility_can and rover_drive_io)
 
-The adapters of every target turn the drive stack's efforts into motor commands. What they share (`EffortIntake`,
+The real rover's adapter turns the drive stack's efforts into motor commands. What they share (`EffortIntake`,
 `AdapterNode`, `FeedbackNode`, `DutyShaper`, the motor model) is in
 [rover_drive_adapter](../../../controls/mobility/rover_drive_adapter/README.md). On the real rover the adapter is two nodes:
-`drive_actuator` here turns `mobility/effort_cmd` into `drive_command` for the CAN side, and `drive_sensor` of
-`rover_sensors` turns raw wheel counts into `mobility/wheel_feedback`. Neither opens the bus. The feedback's effort
+`drive_actuator` here turns `mobility/effort_cmd` into `hw/drive/duty` for the CAN side, and `drive_sensor` of
+`rover_sensors` turns the boards' wheel states into `mobility/wheel_feedback`. Neither opens the bus. The feedback's effort
 fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
 `mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (half the CPU and memory of
 two; a crash ends both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` or
@@ -158,15 +162,17 @@ two; a crash ends both, and the driver's safe frames stop the wheels). `ros2 run
 
 | Node | Does |
 |---|---|
-| `drive_actuator` | PWM and direction from the effort, sent as the effort arrives. Zero on silence and exit, passes the braking effort on e-stop, says the applied effort |
-| `elec_fake_wheels` | stands in for the wheel boards and the CAN side on a bench |
-| `gazebo_adapter.py` | Gazebo: joint feedback in, motor model torques out (`config/gazebo_mobility.yaml`) |
-| `unity_adapter.py` | Unity: joint states in, feedback out, efforts to Unity in effort mode (`config/unity.yaml`) |
-| `mock_adapter` | motors without a simulator: a motor model driving an inertia (`config/mock.yaml`) |
+| `drive_actuator` | duty from the effort, sent as the effort arrives. Zero on silence, exit and while a wheel board is not healthy, passes the braking effort on e-stop, says the applied effort |
+
+The bench stand-in for the wheel boards is `fake_wheels` of `rover_fakes`.
+
+The other targets' adapters use the same names: [rover_gazebo](../../../simulation/rover_gazebo/README.md),
+[rover_unity](../../../simulation/rover_unity/README.md) and the mock in
+[rover_fakes](../../../tests/support/rover_fakes/README.md).
 
 When `drive_actuator` sends (`config/real_drive.yaml`):
 
-| Event | `drive_command` goes out |
+| Event | `hw/drive/duty` goes out |
 |---|---|
 | a new effort | at once; two sends are at least `min_send_interval` (8 ms) apart, so a flood of efforts gives at most 125 commands a second, each with the newest effort |
 | an e-stop engages | at once, whatever the spacing |
@@ -176,15 +182,14 @@ When `drive_actuator` sends (`config/real_drive.yaml`):
 Up to 100 Hz of efforts there are never more than 100 commands a second, as before: at the controller's 100 Hz
 every effort gives one. An effort that comes within 8 ms of a repeat waits for the end of that spacing.
 
-`backend: dryrun` on `drive_actuator` only logs the commands. A motor wired the other way round:
-`joints.<joint>.invert` in `config/directions.yaml`; the readings are set separately, in `rover_sensors`. The
-feedback side (timing, steering filter, zero) is in the `rover_sensors` README.
+`backend: dryrun` on `drive_actuator` only logs the commands. The
+feedback side is in the `rover_sensors` README.
 
 ### Run
 
 ```bash
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
-ros2 launch rover_bringup mobility.launch.py domain:=real fake_wheels:=true input:=keyboard   # bench
+ros2 launch rover_fakes bench.launch.py        # beside mobility.launch.py, no boards
 ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"                           # starts disarmed
 ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}"   # starts stopped
 ```
@@ -192,5 +197,5 @@ ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}" 
 ### Interfaces
 
 The CAN side names of the real adapter and the fake wheels are in `rover_can/config/can_topics.yaml`.
-Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml` and `config/directions.yaml` (the reading half: the same file names in `rover_sensors`) (and one settings file for each other target, see above). The contract entries of an adapter are marked `by: adapter`, `gazebo`, `unity` or `mock`. The electronics side, the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/real_drive.yaml`. The contract entries of the adapter are marked `by: adapter`. The electronics side, the
 checks before every rover test and the open hardware questions are in [`docs/INTERFACE.md`](docs/INTERFACE.md).

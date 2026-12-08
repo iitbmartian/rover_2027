@@ -120,6 +120,10 @@ class FeedbackNode(Node):
         """None, or (mag_ok, imu_ok, limit_switch) where the target reports them."""
         return None
 
+    def module_extra(self, wheel):
+        """(more flags, more WheelModuleState values) where the target has them."""
+        return 0, {}
+
     def is_live(self, joint, now):
         """Fed by ingest: it needs a recent sample. Computed by the adapter: always."""
         then = self.src_time.get(joint)

@@ -1,16 +1,17 @@
-"""Start the drive stack for one target: mock, the Gazebo simulator or the real rover.
+"""Start the drive stack for one target: the real rover, the Gazebo simulator or Unity.
 
-ros2 launch rover_bringup mobility.launch.py domain:=mock
+ros2 launch rover_bringup mobility.launch.py domain:=real
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
 
-The nodes are the same everywhere. Only the adapter and its settings file change, both in
-rover_actuators. The real rover's adapter is two nodes, drive_actuator there and drive_sensor in
-rover_sensors, in one process (drive_adapter), each with the real_drive.yaml and directions.yaml of
-its package. Parameters load in
+The nodes are the same everywhere. Only the adapter and its settings file change, both in the
+target's package: rover_gazebo, rover_unity or rover_actuators. The mock target has its own
+launch, rover_fakes mock.launch.py. The real rover's adapter is two nodes, drive_actuator in
+rover_actuators and drive_sensor in rover_sensors, in one process (drive_adapter), each with the
+real_drive.yaml and directions.yaml of its package. Parameters load in
 the order rover_limits.yaml, the drive node's own file in rover_drive_control, the domain's file,
 (real) directions.yaml, extra_params. The teleop and e-stop nodes take the domain's file, (real)
 directions.yaml and extra_params too. The drive nodes use placeholder names, mapped by
@@ -19,6 +20,7 @@ rover_drive_control config/names.yaml; config/names.yaml here renames the exact 
 
 import os
 import tempfile
+from dataclasses import dataclass
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
@@ -33,25 +35,43 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
-from rover_configs import LaunchFiles
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 
-# every adapter is in rover_actuators, next to its settings file; the real one has a reading half
+# the real adapter's two packages: it sends from one and reads in the other
 ADAPTERS = "rover_actuators"
 SENSORS = "rover_sensors"
 ESTOP_RESPAWN_DELAY = 1.0  # s
-# domain -> (adapter executable, adapter node, settings file, simulated time)
+
+
+@dataclass(frozen=True)
+class Target:
+    """The adapter of one domain: its package, its settings file in config/ and its clock.
+
+    Target("rover_unity", "unity_adapter.py", "unity_adapter", "drive/adapter.yaml", False)
+    """
+
+    package: str
+    executable: str
+    node: str
+    settings: str
+    sim_time: bool
+    odometry: bool = False  # whether publish_odom:=auto starts wheel_odometry
+
+
 DOMAINS = {
-    "mock": ("mock_adapter", "mock_adapter", "mock.yaml", False),
-    "gazebo": ("gazebo_adapter.py", "gazebo_adapter", "gazebo_mobility.yaml", True),
-    "real": ("drive_actuator", "drive_actuator", "real_drive.yaml", False),
-    "unity": ("unity_adapter.py", "unity_adapter", "unity.yaml", False),
+    "gazebo": Target(
+        "rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "drive/adapter.yaml", True
+    ),
+    "real": Target(ADAPTERS, "drive_actuator", "drive_actuator", "real_drive.yaml", False),
+    "unity": Target(
+        "rover_unity", "unity_adapter.py", "unity_adapter", "drive/adapter.yaml", False
+    ),
 }
 UNITY_MODES = ["setpoint", "effort", "twist"]
 FLAG = ["true", "false", "True", "False", "1", "0"]
 ARGUMENTS = [  # name, default, choices, description
-    ("domain", "mock", list(DOMAINS), "what the stack drives"),
+    ("domain", None, list(DOMAINS), "what the stack drives"),
     ("input", "none", ["keyboard", "keyboard_terminal", "joy", "none"], "who drives"),
     ("include_sim", "false", FLAG, "gazebo: also start the simulator"),
     ("world", "empty_world.sdf", None, "world when include_sim is true"),
@@ -60,7 +80,7 @@ ARGUMENTS = [  # name, default, choices, description
         "publish_odom",
         "auto",
         ["auto", *FLAG],
-        "wheel odometry on mobility/wheel_odom; auto is true for mock only, where it publishes tf",
+        "wheel odometry on mobility/wheel_odom; auto is true for the mock launch only",
     ),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
     ("extra_params", "", None, "one more parameter file, loaded last"),
@@ -68,7 +88,6 @@ ARGUMENTS = [  # name, default, choices, description
     ("sensor_directions", "", None, "real: in place of rover_sensors config/directions.yaml"),
     ("names", "", None, "a file renaming some topics of config/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
-    ("fake_wheels", "false", FLAG, "real: simulated wheels and CAN node, for the bench"),
     (
         "unity_control",
         "setpoint",
@@ -81,7 +100,7 @@ ARGUMENTS = [  # name, default, choices, description
         "link",
         "",
         None,
-        "lockstep: the rover link to emulate, rover_actuators config/link_<name>.yaml",
+        "lockstep: the rover link to emulate, rover_unity config/links/<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
@@ -181,19 +200,17 @@ def real_files(domain, params, value):
     of the actuator's files -> its package's in that place. Empty for the other targets."""
     if domain != "real":
         return {}
-    settings = DOMAINS[domain][2]
+    settings = DOMAINS[domain].settings
     sent = value("actuator_directions") or share(ADAPTERS, "config", "directions.yaml")
     read = value("sensor_directions") or share(SENSORS, "config", "directions.yaml")
     reading = {params[-1]: share(SENSORS, "config", settings), sent: read}
     for path, package in ((sent, ADAPTERS), (read, SENSORS)):
         SettingsFiles.refuse_unknown_settings(path, share(package, "config", "directions.yaml"))
-    # what the wheel boards' frames set (pwm_max) comes from configs/
-    files = LaunchFiles()
-    params += [sent, files.node("drive_actuator"), files.node("elec_fake_wheels")]
+    params.append(sent)
     return reading
 
 
-def setup(context):
+def setup(context, targets=DOMAINS):
     def value(name):
         return LaunchConfiguration(name).perform(context)
 
@@ -201,14 +218,15 @@ def setup(context):
         return value(name).lower() in ("true", "1")
 
     domain = value("domain")
-    executable, adapter, settings, sim_time = DOMAINS[domain]
+    target = targets[domain]
+    adapter, sim_time = target.node, target.sim_time
     # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
     mode = value("unity_control") if domain == "unity" else "effort"
     stepped, synced = lockstep(on("lockstep"), domain, mode, value("link"))
     sim_time = sim_time or stepped is not None
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
-    params = [limits_file(), share(ADAPTERS, "config", settings)]
+    params = [limits_file(), share(target.package, "config", target.settings)]
     drive = PackageFiles()
     SettingsFiles.refuse_renamed_nodes(
         value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
@@ -228,7 +246,7 @@ def setup(context):
     can_names = [share("rover_can", "config", "can_topics.yaml")] if domain == "real" else []
 
     def node(package, executable, name, extra=None, **options):
-        names_file = can_names if name in (adapter, "elec_fake_wheels") else []
+        names_file = can_names if name == adapter else []
         files, renames = drive_settings(drive, name, names_file + params, remaps)
         return Node(
             package=package,
@@ -262,7 +280,7 @@ def setup(context):
     actions += estimation(on("estimation"), domain, sim_time, remaps)
     # the real rover's two adapter nodes are one process
     both = real_adapter(can_names + params, reading, remaps) if reading else None
-    actions.append(both or node(ADAPTERS, executable, adapter, sent))
+    actions.append(both or node(target.package, target.executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing. Started again if it dies: the nodes that follow count the
     # silence as a stop, and the new one starts stopped, until a person releases it.
@@ -280,14 +298,12 @@ def setup(context):
             respawn_delay=ESTOP_RESPAWN_DELAY,
         )
     )
-    if domain == "real" and on("fake_wheels"):
-        actions.append(node("rover_actuators", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":
         return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
     actions.append(node("rover_drive_control", "swerve_kinematics", "swerve_kinematics"))
     remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
     actions.append(node("rover_drive_control", "wheel_controller", "wheel_controller", remote))
-    if on("publish_odom") or (value("publish_odom") == "auto" and domain == "mock"):
+    if on("publish_odom") or (value("publish_odom") == "auto" and target.odometry):
         actions.append(node("rover_drive_control", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
 
@@ -320,7 +336,7 @@ def lockstep(wanted, domain, mode, link):
         raise RuntimeError("lockstep:=true is for domain:=unity unity_control:=effort")
     values = {}
     if link:
-        path = share(ADAPTERS, "config", f"link_{link}.yaml")
+        path = share("rover_unity", "config", "links", f"{link}.yaml")
         if not os.path.exists(path):
             raise RuntimeError(f"link:={link}: no such file {path}")
         with open(path) as f:
@@ -356,9 +372,18 @@ def estimation(wanted, domain, sim_time, remaps):
     return [frames, GroupAction(actions=[*renames, filtered], scoped=True)]
 
 
+def declared_arguments(targets=DOMAINS, default=None):
+    """The launch arguments, with domain limited to the given targets; no default means required."""
+    arguments = []
+    for name, value, choices, text in ARGUMENTS:
+        if name == "domain":
+            value, choices = default, list(targets)
+        arguments.append(
+            DeclareLaunchArgument(name, default_value=value, choices=choices, description=text)
+        )
+    return arguments
+
+
 def generate_launch_description():
-    arguments = [
-        DeclareLaunchArgument(name, default_value=default, choices=choices, description=text)
-        for name, default, choices, text in ARGUMENTS
-    ]
+    arguments = declared_arguments()
     return LaunchDescription([*arguments, OpaqueFunction(function=setup)])

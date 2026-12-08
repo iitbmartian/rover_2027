@@ -21,6 +21,11 @@ class TimedCommand:
         self.timeout = timeout  # s, 0 is off
         self.time = None
 
+    @property
+    def latest(self):
+        """The value that came last, however old; the idle one before the first."""
+        return self._value
+
     def take(self, value, now):
         """Store a new command."""
         self._value, self.time = value, now

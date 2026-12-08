@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
-from rover_actuators.drive_actuator_node import DriveActuatorNode
+from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
 from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_msgs.msg import DriveCommand
+from rover_msgs.msg import BoardHealth, CanHealth
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
@@ -39,6 +39,7 @@ def parameters(**values):
 
 
 def adapter(**values):
+    values = {"require_health": False, **values}
     return DriveActuatorNode(parameter_overrides=parameters(backend="dryrun", **values))
 
 
@@ -50,26 +51,46 @@ class Sink:
         self.msgs.append(msg)
 
 
-def test_commands_follow_the_order_and_the_deadband(ros):
+def duties(node, u):
+    node.applied_pub, node.duty_pub = Sink(), Sink()
+    node.send(u)
+    msg = node.duty_pub.msgs[-1]
+    return dict(zip(msg.name, msg.effort, strict=True))
+
+
+def test_the_duty_follows_the_deadband(ros):
     node = adapter()
     try:
-        u = {f"{w}_{k}": 0.0 for w in WHEELS for k in ("steer", "drive")}
+        u = dict.fromkeys(JOINTS, 0.0)
         u["fl_drive"], u["br_steer"] = 1.0, -0.5
-        drive_dir, drive_pwm, steer_dir, steer_pwm = node.commands(u)
-        # order fr, fl, br, bl. 0.9 of 255 is 230, and 0.05 + 0.85 * 0.5 = 0.475 is 121
-        assert drive_pwm == [0, 230, 0, 0] and drive_dir == [False, True, False, False]
-        assert steer_pwm == [0, 0, 121, 0] and steer_dir == [False] * 4
+        got = duties(node, u)
+        assert got["fl_drive"] == pytest.approx(0.9)
+        assert got["br_steer"] == pytest.approx(-0.475)
+        assert sum(v != 0.0 for v in got.values()) == 2
     finally:
         node.destroy_node()
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf])
-def test_an_effort_that_is_not_finite_gives_no_command(ros, bad):
+def test_an_effort_that_is_not_finite_gives_no_duty(ros, bad):
     node = adapter()
     try:
-        u = {f"{w}_{k}": bad for w in WHEELS for k in ("steer", "drive")}
-        drive_dir, drive_pwm, steer_dir, steer_pwm = node.commands(u)
-        assert drive_pwm == [0] * 4 and steer_pwm == [0] * 4
+        assert set(duties(node, dict.fromkeys(JOINTS, bad)).values()) == {0.0}
+    finally:
+        node.destroy_node()
+
+
+def test_a_board_that_is_not_healthy_stops_every_motor(ros):
+    node = adapter(require_health=True)
+    try:
+        u = dict.fromkeys(JOINTS, 0.5)
+        assert set(duties(node, u).values()) == {0.0}  # no report yet
+        healthy = [BoardHealth(name=w, state=BoardHealth.HEALTHY) for w in WHEELS]
+        node.on_health(CanHealth(boards=healthy))
+        assert 0.0 not in duties(node, u).values()
+        node.on_health(CanHealth(boards=healthy[:3]))
+        assert set(duties(node, u).values()) == {0.0}
+        assert list(node.applied_pub.msgs[-1].effort) == [0.0] * 8
     finally:
         node.destroy_node()
 
@@ -81,20 +102,6 @@ def test_an_e_stop_sent_before_the_start_is_heard(ros):
         node = adapter()
         with ros.running(node):
             wait_for(lambda: node.estop, 10, "the earlier e-stop")
-            u = {f"{w}_{k}": 1.0 for w in WHEELS for k in ("steer", "drive")}
-            assert node.commands(u)[1] != [0] * 4  # braking: the controller decides
-            node.estop_brake = False
-            assert node.commands(u)[1] == [0] * 4
-
-
-def test_a_motor_wired_the_other_way_round_is_turned_by_invert(ros):
-    node = adapter(**{"joints.fl_drive.invert": True})
-    try:
-        u = dict.fromkeys(JOINTS, 0.5)
-        drive_dir, drive_pwm, _, _ = node.commands(u)
-        assert drive_dir == [True, False, True, True] and drive_pwm == [121] * 4
-    finally:
-        node.destroy_node()
 
 
 @pytest.mark.parametrize("brake,expected", [(True, 0.5), (False, 0.0)])
@@ -213,18 +220,18 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
     """Real timer and executor."""
     source, sink = Probe("effort_source"), Probe("command_sink")
     pub = source.create_publisher(JointState, "mobility/effort_cmd", 10)
-    sink.listen("drive_command", DriveCommand, 1000)
-    node = DriveActuatorNode()
+    sink.listen("hw/drive/duty", JointState, 1000)
+    node = DriveActuatorNode(parameter_overrides=parameters(require_health=False))
     with ros.running(source, sink, node):
-        wait_for(lambda: pub.get_subscription_count() and sink.count("drive_command"), 10, "up")
-        start, before = time.monotonic(), sink.count("drive_command")
+        wait_for(lambda: pub.get_subscription_count() and sink.count("hw/drive/duty"), 10, "up")
+        start, before = time.monotonic(), sink.count("hw/drive/duty")
         while time.monotonic() - start < 1.0:
             pub.publish(effort(0.5))
             time.sleep(0.001)
         pub.publish(effort(1.0))
-        wait_for(lambda: sink.messages("drive_command")[-1].drive_pwm[0] == 230, 5, "the last")
+        wait_for(lambda: sink.messages("hw/drive/duty")[-1].effort[1] > 0.89, 5, "the last")
         elapsed = time.monotonic() - start
-        count = sink.count("drive_command") - before
+        count = sink.count("hw/drive/duty") - before
     # 0.008 s apart at most, and no fewer than the repeat alone would give
     assert 50 * elapsed < count <= elapsed / 0.008 + 3
 
@@ -239,13 +246,12 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
         ("repeat_after", 0.005),
         ("repeat_after", 0.5),  # above effort_timeout
         ("effort_timeout", 0.0),
-        ("pwm_max", 0),
-        ("pwm_max", 256),  # does not fit the 8 bit pwm field of the wheel boards
+        ("health_timeout", 0.0),
+        ("require_health", 1.0),
         ("max_duty", 1.5),
         ("deadband", 1.0),
         ("deadband", math.nan),
-        ("command_order", ["fl", "fl", "br", "bl"]),
-        ("joints.fl_drive.invert", 1.0),
+        ("joints.fl_drive.invert", True),  # signs are set on the boards
         ("joints.fl_drive.sign", 1.0),  # a setting of the reading half
         ("backend", "can"),
     ],
@@ -260,7 +266,7 @@ def test_a_bad_value_cannot_be_set_while_running(ros):
     node = adapter()
     try:
         assert not node.set_parameters(parameters(max_duty=0.5))[0].successful
-        assert not node.set_parameters(parameters(pwm_max=100))[0].successful
+        assert not node.set_parameters(parameters(health_timeout=1.0))[0].successful
     finally:
         node.destroy_node()
 
@@ -271,7 +277,7 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
         side: [
             e
             for e in contract[side]
-            if e["topic"].startswith("mobility/") and e.get("by") == "adapter"
+            if e["topic"].startswith(("mobility/", "can/health")) and e.get("by") == "adapter"
         ]
         for side in ("subscribes", "publishes")
     }
@@ -280,7 +286,7 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
         assert contract_problems(watcher, own, ["drive_actuator"], timeout=10) == []
 
 
-@pytest.mark.parametrize("file", ["real_drive.yaml", "directions.yaml"])
+@pytest.mark.parametrize("file", ["real_drive.yaml"])
 def test_every_key_of_the_settings_files_is_declared(ros, file):
     node = adapter()
     try:
@@ -300,9 +306,9 @@ READY_WITHIN = 60
 def test_the_program_exits_cleanly(sig):
     command = [SCRIPT, "--ros-args", "-p", "backend:=dryrun"]
     with NodeProcess(command) as node:
-        # the first drive_command line comes from the node's timer, after NodeProcess.run installed
+        # the first duty line comes from the node's timer, after NodeProcess.run installed
         # the handlers, so the signal can never arrive before the program is able to stop on it
-        wait_for(lambda: "drive_command" in node.output(), READY_WITHIN, "the node to be ready")
+        wait_for(lambda: "duty (" in node.output(), READY_WITHIN, "the node to be ready")
         code = node.stop(sig)
     assert_clean_exit(code, node.output())
 

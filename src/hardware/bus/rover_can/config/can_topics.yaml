@@ -17,13 +17,12 @@ can_bus:
 # ---- wheel boards
 wheel_sensor:
   ros__parameters:
-    encoder_topic: encoder_data_{W}
-    sensor_check_topic: sensor_check_{w}
-    limit_switch_topic: ls_{w}
+    state_topic: hw/drive/wheel_state
+    limit_topic: hw/drive/limit
     diagnostics_topic: diagnostics
 wheel_actuator:
   ros__parameters:
-    command_topic: drive_command
+    duty_topic: hw/drive/duty                 # from drive_actuator
     health_topic: can/health                  # from can_manager (its health_topic)
     diagnostics_topic: diagnostics
 
@@ -77,21 +76,21 @@ gripper_actuator:
 # ---- drive adapter
 drive_sensor:                     # the drive adapter of the real rover, reading side
   ros__parameters:
-    feedback_topic: encoder_data_{W}          # from wheel_sensor (its encoder_topic)
-    sensor_check_topic: sensor_check_{w}      # "" : not read
-    limit_switch_topic: ls_{w}                # "" : not read
+    state_topic: hw/drive/wheel_state         # from wheel_sensor
+    health_topic: can/health
     applied_effort_topic: mobility/applied_effort   # from drive_actuator
 
 drive_actuator:                   # the drive adapter of the real rover, sending side
   ros__parameters:
-    command_topic: drive_command              # to wheel_actuator
+    duty_topic: hw/drive/duty                 # to wheel_actuator
+    health_topic: can/health
     applied_effort_topic: mobility/applied_effort   # to drive_sensor
 
-elec_fake_wheels:                 # bench stand in for the wheel boards, CAN driver and board nodes
+fake_wheels:                      # bench stand in for the wheel boards, CAN driver and board nodes
   ros__parameters:
-    command_topic: drive_command
-    feedback_topic: encoder_data_{W}
-    sensor_check_topic: sensor_check_{w}
+    duty_topic: hw/drive/duty
+    state_topic: hw/drive/wheel_state
+    health_topic: can/health
 
 can_manager:
   ros__parameters:

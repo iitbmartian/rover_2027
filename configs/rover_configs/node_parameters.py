@@ -62,7 +62,7 @@ class NodeParameters:
             found[bus.driver] = bus_parameters.can_bus(bus.name)
             found[bus.manager] = {**bus_parameters.can_manager(bus.name), "driver_node": bus.driver}
         builders = {
-            "wheel_legacy": self._wheels,
+            "wheel": self._wheels,
             "wrist": self._wrist,
             "base": self._base,
             "gripper": self._gripper,
@@ -91,28 +91,16 @@ class NodeParameters:
         ids = {n.name: n.node_id for n in self._config.nodes_of(wheel.name)}
         actuator = {
             "node_id": ids,
-            "sensor_check_request": {
-                **size(wheel.frame("sensor_check")),
-                "period": wheel.frame("sensor_check").period,
-            },
-            "drive_pwm": layout(wheel.frame("drive_pwm")),
-            "steer_pwm": layout(wheel.frame("steer_pwm")),
+            "motors": layout(wheel.frame("motors")),
             "heartbeat": self._heartbeat(wheel),
         }
         sensor = {
             "node_id": ids,
-            "motor": layout(wheel.frame("motor")),
-            "sensor": layout(wheel.frame("sensor")),
-            "sensor_check": layout(wheel.frame("sensor_check_reply")),
-            "limit": layout(wheel.frame("limit")),
+            "protocol_version": wheel.settings["protocol_version"],
+            "state_bits": dict(wheel.settings["state_bits"]),
+            **{n: layout(wheel.frame(n)) for n in ("sensors", "limit", "heartbeat_reply")},
         }
-        pwm = {"pwm_max": wheel.settings["pwm_max"]}
-        return {
-            "wheel_actuator": actuator,
-            "wheel_sensor": sensor,
-            "drive_actuator": pwm,
-            "elec_fake_wheels": dict(pwm),
-        }
+        return {"wheel_actuator": actuator, "wheel_sensor": sensor}
 
     def _motor_board(self, can_class, readings):
         node = self._single(can_class)

@@ -43,9 +43,9 @@ def can_bus():
 
 
 def test_wheel_orders_of_the_targets():
-    assert params("gazebo_mobility.yaml", "gazebo_adapter")["command_order"] == list(WHEELS)
-    assert params("unity.yaml", "unity_adapter")["command_order"] == list(WHEELS)
-    assert params("real_drive.yaml", "drive_actuator")["command_order"] == list(CAN_ORDER)
+    for package, node in (("rover_gazebo", "gazebo_adapter"), ("rover_unity", "unity_adapter")):
+        text = (share_of(package) / "config" / "drive" / "adapter.yaml").read_text()
+        assert yaml.safe_load(text)[node]["ros__parameters"]["command_order"] == list(WHEELS)
 
 
 def test_the_can_files_list_the_wheels_in_the_can_order():
@@ -71,7 +71,6 @@ def motors_yaml():
 def test_the_motor_constants_of_the_code_are_those_of_the_file():
     from dataclasses import asdict
 
-    from rover_actuators.fake_wheels_node import PARAMETERS
     from rover_drive_adapter.motor.motor_settings import (
         DRIVE_MOTOR,
         DRIVE_PLANT,
@@ -79,31 +78,25 @@ def test_the_motor_constants_of_the_code_are_those_of_the_file():
         STEER_PLANT,
         MotorParams,
     )
-    from rover_sensors.drive_sensor_node import DEFAULTS
 
     file = motors_yaml()
     assert asdict(DRIVE_MOTOR) == file["drive_motor"] == asdict(MotorParams())
     assert asdict(STEER_MOTOR) == file["steer_motor"]
     for plant, name in ((DRIVE_PLANT, "drive_plant"), (STEER_PLANT, "steer_plant")):
         assert {k: getattr(plant, k) for k in file[name]} == file[name]
-    enc = file["encoders"]
-    assert DEFAULTS["steer.mag_counts_per_rev"] == enc["steer_mag_counts_per_rev"]
-    assert DEFAULTS["steer.quad_counts_per_rev"] == enc["steer_quad_counts_per_rev"]
-    assert DEFAULTS["steer.imu_scale"] == enc["steer_imu_scale"]
-    assert DEFAULTS["drive.ticks_per_rev"] == enc["drive_ticks_per_rev"]
-    assert PARAMETERS["mag_counts_per_rev"] == enc["steer_mag_counts_per_rev"]
-    assert PARAMETERS["quad_counts_per_rev"] == enc["steer_quad_counts_per_rev"]
-    assert PARAMETERS["imu_scale"] == enc["steer_imu_scale"]
-    assert PARAMETERS["ticks_per_rev"] == enc["drive_ticks_per_rev"]
-    assert PARAMETERS["steer_motor.gear_ratio"] == file["steer_motor"]["gear_ratio"]
-    assert PARAMETERS["drive_plant.coulomb"] == file["drive_plant"]["coulomb"]
 
 
 @pytest.mark.parametrize(
-    "name", ["mock.yaml", "gazebo_mobility.yaml", "unity.yaml", "real_drive.yaml"]
+    "package, name",
+    [
+        ("rover_fakes", "mock.yaml"),
+        ("rover_gazebo", "drive/adapter.yaml"),
+        ("rover_unity", "drive/adapter.yaml"),
+        ("rover_actuators", "real_drive.yaml"),
+    ],
 )
-def test_a_target_file_does_not_repeat_the_motors(name):
-    text = (ACTUATION / "config" / name).read_text()
+def test_a_target_file_does_not_repeat_the_motors(package, name):
+    text = (share_of(package) / "config" / name).read_text()
     if name == "real_drive.yaml":
         text += "\n" + reading(name).read_text()
     for key in (
@@ -115,34 +108,6 @@ def test_a_target_file_does_not_repeat_the_motors(name):
         "imu_scale:",
     ):
         assert not [ln for ln in text.splitlines() if key in ln and not ln.lstrip().startswith("#")]
-
-
-# the PWM scale: the 8 bit field of the wheel boards, protocol.PWM_FIELD_MAX
-
-
-def test_the_pwm_scale_has_one_value_and_the_others_follow():
-    from rover_actuators.drive_actuator_node import DEFAULTS
-    from rover_actuators.fake_wheels_node import PARAMETERS
-    from rover_actuators.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
-
-    assert PWM_FIELD_MAX == 255
-    assert DEFAULTS["pwm_max"] == PARAMETERS["pwm_max"] == PWM_FIELD_MAX
-    assert duty_to_dir_pwm(1.0) == (True, PWM_FIELD_MAX)
-    real = {
-        node: {"ros__parameters": node_values(node)}
-        for node in ("drive_actuator", "elec_fake_wheels")
-    }
-    assert real["drive_actuator"]["ros__parameters"]["pwm_max"] <= PWM_FIELD_MAX
-    assert (
-        real["elec_fake_wheels"]["ros__parameters"]["pwm_max"]
-        == real["drive_actuator"]["ros__parameters"]["pwm_max"]
-    )
-    # the board's protocol: the pwm byte is uint8, and the C++ node checks the same width
-    wheel = params("wheels.yaml", "wheel")
-    for message in ("drive_pwm", "steer_pwm"):
-        assert wheel[message]["pwm"]["type"] == "uint8"
-    cpp = (SRC / "hardware/drive/rover_actuators/src/wheel_actuator_node.cpp").read_text()
-    assert int(re.search(r"kPwmField = (\d+)", cpp).group(1)) == PWM_FIELD_MAX
 
 
 # the CAN node ids and the board table: configs/ gives them to the drivers and to the board nodes;
@@ -166,7 +131,7 @@ def test_the_wheel_node_ids_are_those_of_the_board_table():
     table = board_table()
     ids = params("wheels.yaml", "wheel")["node_id"]
     assert {w: table[w][0] for w in CAN_ORDER} == ids
-    assert {table[w][1] for w in CAN_ORDER} == {"wheel_legacy"}
+    assert {table[w][1] for w in CAN_ORDER} == {"wheel"}
     assert sorted(ids.values()) == [1, 2, 3, 4]
 
 
@@ -190,13 +155,8 @@ def test_the_board_ids_are_those_of_the_boards():
 
 def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
     wheel = params("wheels.yaml", "wheel")
-    for message, bus_name in (
-        ("drive_pwm", "drive_pwm"),
-        ("steer_pwm", "steer_pwm"),
-        ("heartbeat", "heartbeat"),
-        ("sensor_check_request", "sensor_check"),
-    ):
-        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel_legacy", bus_name)
+    for message in ("motors", "heartbeat"):
+        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
     arm = config("arm.yaml")
     for board, messages in (
         ("wrist", ("command", "heartbeat")),

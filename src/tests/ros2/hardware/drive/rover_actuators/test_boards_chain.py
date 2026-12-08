@@ -14,7 +14,7 @@ from rover_msgs.msg import (
     CanHealth,
     GripperCommand,
     GripperReadings,
-    WheelEncoders,
+    WheelBoardState,
     WristCommand,
     WristReadings,
 )
@@ -43,9 +43,7 @@ def boards():
 
 
 def listen(probe):
-    for w in NODES:
-        probe.listen(f"encoder_data_{w.upper()}", WheelEncoders, 200)
-        probe.listen(f"sensor_check_{w}", Int8MultiArray, 100)
+    probe.listen("hw/drive/wheel_state", WheelBoardState, 2000)
     probe.listen("wrist_readings", WristReadings, 100)
     probe.listen("base_readings", BaseReadings, 200)
     probe.listen("gripper_readings", GripperReadings, 200)
@@ -88,21 +86,12 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         wait_for(healthy, 20.0, "every board ok in diagnostics")
 
-        # the wheel boards' health comes from the sensor check they are asked for
-        for w, node in NODES.items():
-            probe.wait_for_messages(f"sensor_check_{w}", timeout=10.0)
-            assert probe.data(f"sensor_check_{w}")[-1] == [1, 1]
-            assert boards.frames(can_id(node, 3))[0][1] == b""
-        boards.check = bytes([0x08, 5, 1, 0])  # no magnet
-        wait_for(lambda: probe.data("sensor_check_fr")[-1] == [0, 1], 10.0, "no magnet")
-        wait_for(
-            lambda: latest(probe)["wheel_sensor: fr"].message == "steering sensor fault",
-            10.0,
-            "a warning",
-        )
+        # every wheel board becomes ready, and its values arrive
+        def ready():
+            rows = probe.messages("hw/drive/wheel_state")
+            return {m.wheel for m in rows if m.flags & WheelBoardState.READY} == set(NODES)
 
-        sensor = [m for m in probe.wait_for_messages("encoder_data_FL", 2, 10.0) if m.has_sensor]
-        assert (sensor[-1].steer_mag, sensor[-1].steer_rate) == (0x0ABC, -16)
+        wait_for(ready, 10.0, "every wheel board ready")
         got = probe.wait_for_messages("wrist_readings")[-1]
         assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (0x1234, 65535, 4095, 513)
         got = probe.wait_for_messages("base_readings")[-1]

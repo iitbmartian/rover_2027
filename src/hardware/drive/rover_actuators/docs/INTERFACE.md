@@ -3,35 +3,31 @@
 ## Chain
 
 ```
-drive_actuator -- drive_command (rover_msgs/DriveCommand) -->  rover_actuators
-rover_actuators -- can/{fr,fl,br,bl}/tx -->  rover_can -- socketcan, 250 kbit now, 500 later -->  wheel boards -> motor drivers
-wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> rover_sensors
-rover_sensors -- encoder_data_{FL,FR,BL,BR}, sensor_check_{fl..}, ls_{fl..} --> drive_sensor (rover_sensors)
-drive_actuator -- mobility/applied_effort --> drive_sensor
+drive_actuator -- hw/drive/duty (sensor_msgs/JointState) --> wheel_actuator (rover_actuators)
+wheel_actuator -- can/{fr,fl,br,bl}/tx --> rover_can -- socketcan --> wheel boards -> motor drivers
+wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> wheel_sensor (rover_sensors)
+wheel_sensor -- hw/drive/wheel_state, hw/drive/limit --> drive_sensor (rover_sensors)
 ```
 
 Start both with `ros2 launch rover_bringup can_hardware.launch.py`, check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
-either, it also publishes `drive_command`.
+either, it also publishes `hw/drive/duty`.
 
-`drive_command` is eight frames of 2 bytes, each about 0.15 ms on a 500 kbit/s bus (0.3 ms at 250). At
-100 commands a second that is about 12 % of a 500 kbit/s bus (24 % of 250). A flood of efforts is held to
-one command per `drive_actuator.min_send_interval` (8 ms): at most 15 % (30 %).
+One duty command is four `motors` frames of 5 bytes, one per board.
 
 | Topic | Type | Content |
 |---|---|---|
-| `drive_command` | `rover_msgs/DriveCommand` | stamped. `drive_direction`, `drive_pwm`, `explicit_direction`, `explicit_pwm`, four each. Index i goes to node FR, FL, BR, BL. True is positive duty, pwm is duty times 255 |
-| `encoder_data_FL` .. | `rover_msgs/WheelEncoders` | one message per CAN frame, stamped when the kernel got it. `has_motor`: `steer_quad`, `drive_quad` (16 bit counter), currents. `has_sensor`: `steer_mag` (absolute angle, 12 bit, 4096 counts per turn), `steer_rate` (1/16 deg/s per count) |
-| `sensor_check_fl` .. | `std_msgs/Int8MultiArray` | `[mag_ok, imu_ok]`, once per reply to the sensor check the `wheel_actuator` node asks for every `sensor_check_request.period`. Until a board replies, and with the period 0, both sensors are trusted. A sensor that is down is left out of the filter |
-| `ls_fl` .. | `std_msgs/Int8MultiArray` | `[left, right]` limit switch, 1: pressed. Either one marks the wheel's limit, logged only otherwise |
+| `hw/drive/duty` | `sensor_msgs/JointState` | 8 joints `<wheel>_drive`, `<wheel>_steer`; `effort` is duty -1 to 1 |
+| `hw/drive/wheel_state` | `rover_msgs/WheelBoardState` | one per sensor frame: currents, wheel speed rad/s, steering angle rad, board flags |
+| `hw/drive/limit` | `rover_msgs/WheelLimitEvent` | one per limit frame |
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
 settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the board.
 
 | Boards (node) | Type | Direction | Bytes |
 |---|---|---|---|
-| wheels FR 1, FL 2, BR 3, BL 4 | 0 | in | 8: steering count, drive count, steering current, drive current, 16 bit each |
+| wheels FR 1, FL 2, BR 3, BL 4 | see `configs/can/classes/wheel.yaml` | both | `sensors`, `motors`, `heartbeat`, `heartbeat_reply`, `limit` |
 | | 1 | in | 4: steering angle uint16 (12 bit), steering rate int16 |
 | | 2 / 6 | out / in | heartbeat [a, b] / their sum, uint16 |
 | | 3 / 3 | out / in | sensor check, no data / 4: AS5600 status (bit 5: magnet), BNO055 status, BNO055 ok, I2C errors |
@@ -79,7 +75,7 @@ Found by reading the firmware, none of it tried on hardware.
 
 | Boards | Change | Until then |
 |---|---|---|
-| wheels | motor and sensor frames every 50 ms or less instead of every 500 ms | the drive stack cannot drive the rover: `drive_sensor` drops a wheel after `source_timeout` (0.15 s) and the controller stops. The timeouts are not loosened for this |
+| wheels | the final frames of class `wheel` (`docs/plans/2026-12-08-wheel-ros.md`) | ROS reads no other wheel frames |
 | wrist, link base | give one of them another node id: both use 9 (here: wrist 9, base 8) | the base is not reached, and a base on the bus acts on the wrist's commands and answers its heartbeat |
 | gripper | do not block while waiting for the start message, or accept only its own ids: it takes every frame of the bus and reads one only every 0.7 s | on a busy bus the start message is mostly missed |
 | gripper | stop the motor when commands stop (as the others do after 200 ms): it only stops when the whole bus is silent | a lost Pi process leaves the motor running while other boards talk |
@@ -92,7 +88,7 @@ Found by reading the firmware, none of it tried on hardware.
 ## Bench test without the rover
 
 ```bash
-ros2 launch rover_bringup mobility.launch.py domain:=real fake_wheels:=true input:=keyboard
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=keyboard   # with rover_fakes bench.launch.py
 ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
 ```
 
@@ -101,23 +97,20 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
 Run with the wheels off the ground and the controller disarmed.
 
 1. **Every wheel board answers.** `rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
-   `encoder_data` values change.
-2. **No zeros at start.** `drive_sensor` logs `first non zero data` for all four wheels. Do not switch
-   `startup_guard` off to get past a wheel that sends zeros.
-3. **Angles are right.** After the steering zero, the angles in `mobility/wheel_feedback` follow the real
+   `hw/drive/wheel_state` values change.
+2. **Every wheel is ready.** `flags` of `hw/drive/wheel_state` has `READY` for all four wheels.
+3. **Angles are right.** The angles in `mobility/wheel_feedback` follow the real
    wheels in direction and settle within about 0.2 s.
 4. **No dropped samples.** `drive_sensor` does not warn about samples stamped far from the node clock.
 
 ## Steering zero
 
-Point the wheels straight, run `ros2 param set /drive_sensor zero_steer all` (or `fl` ..), and copy the logged
-offsets into `rover_sensors` `config/real_drive.yaml` under `wheels`.
+The wheel board measures and keeps the steering angle and its zero (`configs/boards/`). ROS has no zero offset.
 
 ## Known gaps
 
 - By its code the wheel firmware stops the motors after 200 ms without a PWM command (not tried).
   `rover_can` also zeros them after its `command_timeout`.
-- Motor currents are in `encoder_data` but not passed on to `mobility/wheel_feedback`.
 - There is no hardware e-stop in this software.
 
 ## Open questions

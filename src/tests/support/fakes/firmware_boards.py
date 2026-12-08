@@ -7,13 +7,14 @@ import time
 
 from can_boards import SHIFT, Boards, can_id  # the raw socket of the driver's tests
 from configs_values import CONFIG, kind, node_id
+from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
 WHEELS = tuple(node_id(w) for w in ("fr", "fl", "br", "bl"))
 WRIST, BASE, GRIPPER = node_id("wrist"), node_id("base"), node_id("gripper")
 PERIODS = {  # s between readings
     board: CONFIG.can_class(name).frame(frame).period
     for board, name, frame in (
-        ("wheel", "wheel_legacy", "motor"),
+        ("wheel", "wheel", "sensors"),
         ("wrist", "wrist", "feedback"),
         ("base", "base", "feedback"),
         ("gripper", "gripper", "feedback"),
@@ -24,8 +25,7 @@ PERIODS = {  # s between readings
 class FirmwareBoards(Boards):
     def __init__(self):
         self.started = False  # the gripper streams only after its start message
-        self.angle, self.gyro = 0x0ABC, -16
-        self.check = bytes([0x20, 5, 1, 0])  # magnet, fusion running, IMU ok, no I2C errors
+        self.wheels = {node_id(w): FakeWheelBoard(w) for w in ("fr", "fl", "br", "bl")}
         self.silent = set()  # nodes that are off
         self._done = threading.Event()
         super().__init__()
@@ -46,10 +46,8 @@ class FirmwareBoards(Boards):
         node, got = ident >> SHIFT, ident & (1 << SHIFT) - 1
         total = (data[0] + data[1]) if len(data) >= 2 else 0
         if node in WHEELS:
-            if got == kind("wheel_legacy", "heartbeat"):  # uint16 sum
-                self._put(node, kind("wheel_legacy", "heartbeat_reply"), struct.pack("<H", total))
-            elif got == kind("wheel_legacy", "sensor_check"):  # only when asked
-                self._put(node, kind("wheel_legacy", "sensor_check_reply"), self.check)
+            for frame_type, reply in self.wheels[node].receive(got, data, time.monotonic()):
+                self._put(node, frame_type, reply)
         elif node == WRIST and got == kind("wrist", "heartbeat"):
             self._put(node, kind("wrist", "heartbeat_reply"), struct.pack("<H", total))
         elif node == BASE and got == kind("base", "heartbeat"):
@@ -64,15 +62,8 @@ class FirmwareBoards(Boards):
 
     def _readings(self, board):
         if board == "wheel":
-            for node in WHEELS:
-                self._put(
-                    node,
-                    kind("wheel_legacy", "motor"),
-                    struct.pack("<HHHH", 0xFFFF, 100 + node, 11, 12),
-                )
-                self._put(
-                    node, kind("wheel_legacy", "sensor"), struct.pack("<Hh", self.angle, self.gyro)
-                )
+            for node, wheel in self.wheels.items():
+                self._put(node, *wheel.sensors())
         elif board == "wrist":
             self._put(
                 WRIST, kind("wrist", "feedback"), struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513)
@@ -88,12 +79,17 @@ class FirmwareBoards(Boards):
 
     def _run(self):
         due = dict.fromkeys(PERIODS, 0.0)
+        last = time.monotonic()
         while not self._done.wait(0.002):
             rows = self.rows[self._seen :]
             self._seen += len(rows)
             for _, ident, data in rows:
                 self._answer(ident, data)
             now = time.monotonic()
+            for node, wheel in self.wheels.items():
+                for frame in wheel.step(min(now - last, 0.02), now):
+                    self._put(node, *frame)
+            last = now
             for board, period in PERIODS.items():
                 if now >= due[board]:
                     due[board] = now + period

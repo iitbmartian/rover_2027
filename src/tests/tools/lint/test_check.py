@@ -3,7 +3,8 @@
 
 The tests of src/<path>/<name> live in src/tests/<layer>/<path>/<name>, with the layers unit,
 ros2 and sim; those of a package at the repository root (configs) in
-src/tests/<layer>/<folder>. Every package needs a suite, listed as a test_depend in
+src/tests/<layer>/<folder>, and those of src/tests/support/<name>
+in src/tests/<layer>/support/<name>. Every package needs a suite, listed as a test_depend in
 rover_tests/package.xml.
   contract.yaml           a test that calls contract_problems
   launch/**/*.launch.py   per file: a test file that names it
@@ -168,7 +169,8 @@ def marker_problems(layer, files, base):
 
 def mirror(root, pkg):
     """The path of a package's suites below src/tests/<layer>."""
-    base = root / "src" if (root / "src") in pkg.parents else root
+    bases = (root / "src" / "tests", root / "src")
+    base = next((b for b in bases if b in pkg.parents), root)
     return pkg.relative_to(base)
 
 

@@ -62,6 +62,15 @@ class SteeringSession:
             return False
         return self.gate.release(now)
 
+    def sender_lost(self, now):
+        """True when cmd_vel went silent while its sender still asked for motion.
+
+        A zero before the silence is a deliberate stop."""
+        if not self.velocity.timed_out(now):
+            return False
+        rate = (self.aim.rate.latest,) if self._explicit else ()
+        return not self._zero(*self.velocity.latest, *rate)
+
     def seed(self, angles):
         """Start from the measured steering angles."""
         self.solver.seed(angles)

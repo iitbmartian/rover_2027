@@ -1,11 +1,11 @@
-# The drive stack on the mock target, headless. Read from mobility.launch.py, the node code,
+# The drive stack on the mock target, headless. Read from mock.launch.py, mobility.launch.py, the node code,
 # mobility.yaml, mock.yaml and the contracts, and checked against a run of the launch.
 launch:
-  package: rover_bringup
-  file: mobility.launch.py
-  arguments: {domain: mock, publish_odom: "true"}
+  package: rover_fakes
+  file: mock.launch.py
+  arguments: {publish_odom: "true"}
 # a change in one of these selects the suite
-packages: [rover_bringup, rover_drive_control, rover_actuators, rover_sensors, rover_node_kit, rover_drive_kinematics, rover_description, rover_msgs]
+packages: [rover_bringup, rover_fakes, rover_drive_control, rover_actuators, rover_sensors, rover_node_kit, rover_drive_kinematics, rover_description, rover_msgs]
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: mock_adapter, lifecycle: false}

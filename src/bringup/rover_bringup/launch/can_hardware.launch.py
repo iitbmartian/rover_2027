@@ -23,6 +23,7 @@ from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
 from rover_configs import LaunchFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
+from rover_wheel_boards.parameter_composer import ParameterComposer
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -146,7 +147,11 @@ def parameters_of(context, name, argument):
         if name.endswith(f"_{side}"):
             files.append(f"{side}_directions")
     parameters = [LaunchConfiguration(a).perform(context) for a in files]
-    return [*parameters, LaunchFiles().node(name)]
+    parameters.append(LaunchFiles().node(name))
+    if name == "wheel_sensor":  # a board flashed with other values than configs/ is not ready
+        composed = ParameterComposer.installed().for_node(name)
+        parameters.append(override(name, {"config_hash": composed["config_hash"]}))
+    return parameters
 
 
 def bus_parameters(context, bus, side):

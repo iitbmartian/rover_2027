@@ -7,6 +7,7 @@ wheel_controller:
     feedback_timeout: 0.2       # s, older feedback gives zero effort
     setpoint_timeout: 0.3       # s
     auto_arm: false             # arm with the service mobility/arm
+    disarm_on_stale: false      # true: a wheel without fresh feedback disarms the drive
     stale_brake: true           # setpoints stale while feedback is fresh: hold the wheels still, false only cuts the effort
     arm_max_speed: 0.05         # rad/s, mobility/arm true is refused while a wheel setpoint is faster
     remote_reset_time: 0.1      # s, remote: the enable is dropped this long when braking ends, so the loops reset
