@@ -6,7 +6,6 @@ description: >-
   something for them. gate always runs. badges runs after a green gate on a push to main.
 width: 860
 columns: [160, 430, 700]
-arrow: waits for the job before it
 gaps: {3: 62, 4: 46}
 nodes:
   event:    {kind: trigger, col: 1, row: 0, text: "Pull request, push to main, weekly or manual run"}

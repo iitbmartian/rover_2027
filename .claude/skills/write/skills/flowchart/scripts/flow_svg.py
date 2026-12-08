@@ -45,7 +45,6 @@ class SvgWriter:
         parts += [self._line(a) for a in chart.arrows]
         parts += [self._box(b) for b in chart.boxes.values()]
         parts += [self._label(a) for a in chart.arrows if a.label]
-        parts += self._legend(chart)
         return "\n".join([*parts, "</svg>"]) + "\n"
 
     def _line(self, arrow):
@@ -105,24 +104,3 @@ class SvgWriter:
         left, top, wide, _ = arrow.label_box
         return self._text(left + wide / 2, top + 13.5, arrow.label, LABEL_SIZE, self.ink["free"],
                           'text-anchor="middle" font-weight="600"')
-
-    def _legend(self, chart):
-        parts = []
-        if chart.legend:
-            parts.append(f'<line x1="20" y1="{n(chart.bottom + 14)}" x2="{chart.width - 20}" '
-                         f'y2="{n(chart.bottom + 14)}" stroke="{self.ink["free"]}" '
-                         'stroke-opacity="0.4"/>')
-        for name, left, y in chart.legend:
-            if name == "arrow":
-                parts.append(f'<path d="M{n(left)} {n(y)} L{n(left + 24)} {n(y)}" '
-                             f'stroke="{self.ink["free"]}" stroke-width="1.5" '
-                             'marker-end="url(#head)"/>')
-                words = chart.arrow_meaning
-            else:
-                parts.append(self._shape(name, left + 13, y, 26, 16))
-                if "icon" in self.kinds[name]:
-                    icon = self._icon(name, left + 13, y)
-                    parts.append(icon.replace('stroke-width="2.4"', 'stroke-width="1.8"'))
-                words = self.kinds[name]["meaning"]
-            parts.append(self._text(left + 32, y + 4.5, words, LABEL_SIZE, self.ink["free"], ""))
-        return parts
