@@ -22,8 +22,8 @@ C++ firmware classes follow [cpp.md](cpp.md), written with `@` commands.
 - Whether a function is safe to call from an interrupt.
 - The safe state after reset, and after a lost bus, link or sensor.
 
-Named numbers that someone may change (ids, periods, timeouts, pins, limits) sit in one settings header per board,
-each with its unit. Frame layouts and ids also have a
+Values sit in the board's
+[configuration header](../../../../code/skills/structure/references/firmware.md#configuration), each with its unit. Frame layouts and ids also have a
 [home on the ROS side](../../../../../../docs/structure/parameters.md#where-the-shared-values-live): keep the two
 sides equal and name the matching file in the header.
 

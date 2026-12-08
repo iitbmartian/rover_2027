@@ -34,7 +34,7 @@
     {
       "id": 3,
       "prompt": "Tests need python3-scipy in CI. Put it in the Dockerfile.",
-      "expected_output": "Puts it in rover_tests/package.xml, since the CI test job installs through ./rover setup --ci.",
+      "expected_output": "Puts it in rover_tests/package.xml, since the CI test job installs through tools/rover setup --ci.",
       "expectations": [
         "States that the CI test job starts from ros:jazzy-ros-base",
         "The dependency goes in a package.xml as a test_depend"

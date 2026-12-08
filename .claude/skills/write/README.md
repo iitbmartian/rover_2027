@@ -58,3 +58,16 @@ Sets what each code element says, in the language's own comment format, and how 
 | [csharp.md](skills/code-docs/references/csharp.md) | for C# |
 | [embedded.md](skills/code-docs/references/embedded.md) | for anything under `firmware/` |
 | [config.md](skills/code-docs/references/config.md) | for YAML, msg, srv and action files |
+
+## write:report
+
+Clear reports after a failure, a debugging session, a rover incident, a bug or a decision: summary first, evidence
+from runs, causes kept apart from guesses, saved under `docs/reports/`. Open [SKILL.md](skills/report/SKILL.md),
+then the template for the report type in [skills/report/references/](skills/report/references/).
+
+## write:flowchart
+
+Readable Mermaid diagrams that GitHub renders: flows, debugging decision trees, pipelines, ROS 2 node graphs, state
+machines and sequences. Open [SKILL.md](skills/flowchart/SKILL.md); templates are in
+[skills/flowchart/references/](skills/flowchart/references/), and
+[render_check.py](skills/flowchart/scripts/render_check.py) catches syntax errors.

@@ -26,20 +26,11 @@ The subscription requests, the publisher offers. Every policy must be satisfied 
 | no deadline, or longer than requested | a deadline | no |
 | automatic liveliness | manual by topic | no |
 
-## Profiles in code
+## Profiles from YAML
 
-```python
-from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
-
-LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-```
-
-```cpp
-rclcpp::SensorDataQoS()
-rclcpp::QoS(1).reliable().transient_local()
-```
-
-Define a shared profile once and use the same object at both ends.
+Depth and every delivery setting come from the parameter file, as [names](names.md) shows. The node builds the
+profile with `RequiredParameters.qos` ([python-node](python-node.md#required-parameters-paramspy)), or the `qos`
+method in [cpp-node](cpp-node.md). Publisher and subscriber read compatible values.
 
 ## Events
 
@@ -52,7 +43,7 @@ class ReadingNode(Node):
     def __init__(self, profile):
         super().__init__("reading")
         events = SubscriptionEventCallbacks(incompatible_qos=self.on_mismatch)
-        self.create_subscription(Float32, "reading", self.on_reading, profile, event_callbacks=events)
+        self.create_subscription(Float32, "sensor_reading", self.on_reading, profile, event_callbacks=events)
 
     def on_reading(self, msg):
         self.get_logger().debug(f"reading {msg.data}")
@@ -66,25 +57,12 @@ In C++ set `options.event_callbacks.incompatible_qos_callback` on `rclcpp::Subsc
 A deadline event helps diagnosis. A safety timeout stays a timer in the receiver, which also covers a publisher
 that never appeared.
 
-## Overrides from parameters
-
-A node can let a launch file change a topic's QoS:
-
-```python
-from rclpy.qos_overriding_options import QoSOverridingOptions
-
-self.create_publisher(Bool, "state", 10, qos_overriding_options=QoSOverridingOptions.with_default_policies())
-```
-
-This declares `qos_overrides./state.publisher.reliability`, `.history` and `.depth`. The C++ field is
-`options.qos_overriding_options`.
-
 ## Faults
 
 ```bash
-ros2 topic info -v /reading                                        # QoS of every endpoint
+ros2 topic info -v /sensor_reading                                   # QoS of every endpoint
 ros2 topic echo /state --qos-durability transient_local --qos-reliability reliable
-ros2 topic echo /reading --qos-reliability best_effort
+ros2 topic echo /sensor_reading --qos-reliability best_effort
 ```
 
 | Symptom | Check |

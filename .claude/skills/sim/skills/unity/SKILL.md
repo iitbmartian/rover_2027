@@ -65,7 +65,7 @@ Shared rules: [folders and .meta](../../../code/skills/structure/references/unit
 |---|---|
 | any C# | editor compiles with a clean Console |
 | logic copied from Python, or its settings | the parity tool ([time-parity](references/time-parity.md#parity)) |
-| ROS side or topic names | `./rover test rover_unity`, which uses a fake Unity |
+| ROS side or topic names | `rover test rover_unity`, which uses a fake Unity |
 | scene, prefab, physics | open the scene, press Play, drive, look for missing scripts |
 | plain C# classes | Edit mode tests ([assets-testing](references/assets-testing.md#tests)) |
 

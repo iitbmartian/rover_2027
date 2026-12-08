@@ -4,12 +4,12 @@ status: active
 subscribes:
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState}
   - {topic: imu/data, type: sensor_msgs/msg/Imu}
-  - {topic: wheel_fl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
-  - {topic: wheel_fr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
-  - {topic: wheel_rl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
-  - {topic: wheel_rr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading"}
-  - {topic: gps/fix, type: sensor_msgs/msg/NavSatFix, from: robot_localization, note: only with use_gps}
-  - {topic: set_pose, type: geometry_msgs/msg/PoseWithCovarianceStamped, from: robot_localization}
+  - {topic: wheel_fl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading", source: "a person, with ros2 topic pub, to test the filter"}
+  - {topic: wheel_fr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading", source: "a person, with ros2 topic pub, to test the filter"}
+  - {topic: wheel_rl/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading", source: "a person, with ros2 topic pub, to test the filter"}
+  - {topic: wheel_rr/noise_mode, type: rover_msgs/msg/WheelNoiseMode, note: "test only, noise instead of the reading", source: "a person, with ros2 topic pub, to test the filter"}
+  - {topic: gps/fix, type: sensor_msgs/msg/NavSatFix, from: robot_localization, note: only with use_gps, gap: "no GPS driver in this repository yet"}
+  - {topic: set_pose, type: geometry_msgs/msg/PoseWithCovarianceStamped, from: robot_localization, source: "a person or tool resetting the pose"}
 publishes:
   - {topic: wheel_fl/steer_encoder, type: sensor_msgs/msg/JointState, frame: base_footprint}
   - {topic: wheel_fr/steer_encoder, type: sensor_msgs/msg/JointState, frame: base_footprint}

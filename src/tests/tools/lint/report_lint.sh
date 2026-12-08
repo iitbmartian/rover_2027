@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Linters that report and always pass, until the lint clean-up makes them blocking.
+# usage: report_lint.sh <python|cpp|manifests|shell|workflows>
+set -uo pipefail
+cd "$(dirname "$0")/../../../.." || exit 1
+
+report() { # report <title> <command ...>
+  local title=$1 output code=0
+  shift
+  if ! command -v "$1" > /dev/null; then
+    echo "$title: not run, $1 is not installed"
+    return
+  fi
+  output=$("$@" 2>&1) || code=$?
+  echo "$output" | tail -n 60
+  local result="clean"
+  [ "$code" -ne 0 ] && result="findings (report only)"
+  echo "$title: $result"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    printf '### %s: %s\n\n```text\n%s\n```\n\n' "$title" "$result" "$(echo "$output" | tail -n 20)" >> "$GITHUB_STEP_SUMMARY"
+  fi
+}
+
+cpp_dirs() { git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control'; }
+
+case ${1:-} in
+  python) report "ruff UP SIM RUF PT" ruff check --extend-select UP,SIM,RUF,PT --statistics . ;;
+  cpp)
+    mapfile -t files < <(cpp_dirs)
+    report "ament_uncrustify" ament_uncrustify "${files[@]}"
+    report "ament_cpplint" ament_cpplint "${files[@]}"
+    ;;
+  manifests)
+    mapfile -t cmake < <(git ls-files '*CMakeLists.txt' '*.cmake' ':!src/simulation/gz_ros2_control')
+    mapfile -t xml < <(git ls-files '*package.xml' ':!src/simulation')
+    report "ament_lint_cmake" ament_lint_cmake "${cmake[@]}"
+    report "ament_xmllint" ament_xmllint "${xml[@]}"
+    ;;
+  shell)
+    mapfile -t scripts < <(git ls-files '*.sh' ':!src/simulation/gz_ros2_control')
+    report "shellcheck" shellcheck "${scripts[@]}"
+    ;;
+  workflows) report "actionlint" actionlint ;;
+  *) echo "usage: report_lint.sh <python|cpp|manifests|shell|workflows>" >&2; exit 2 ;;
+esac
+exit 0

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ask can_manager to start, stop, restart or describe the CAN bus: ./rover can does this."""
+"""Ask can_manager to start, stop, restart or describe the CAN bus: rover can does this."""
 
 import argparse
 import sys

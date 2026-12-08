@@ -2,7 +2,8 @@
 name: stm32
 description: >-
   STM32F401 and STM32F411 Black Pill knowledge for CubeMX and HAL code: pins, clocks, GPIO, interrupts, timers, PWM,
-  encoders, ADC, DMA, UART, I2C, SPI, USB, external CAN, watchdogs and debugging. Use when STM32 code is written or
+  encoders, PID loops, ADC, DMA, UART, I2C, SPI, USB, external CAN, FreeRTOS, flash settings, testable logic,
+  watchdogs and debugging. Use when STM32 code is written or
   explained, a peripheral is configured, or a board hangs, faults, resets, refuses to flash or reads wrong values.
 ---
 
@@ -38,6 +39,10 @@ those functions. Moving a CubeMX project to C++ changes its build: ask the perso
 | CAN through an MCP2515 | [can-controller](references/can-controller.md) |
 | loop, watchdog, safe state, shared data | [reliability](references/reliability.md) |
 | flashing, breakpoints, HardFault, symptoms | [debugging](references/debugging.md) |
+| portable logic, `board.yaml`, CI board checks | [testable-logic](references/testable-logic.md) |
+| fixed rate loop, encoder speed, PID, tuning | [control-loops](references/control-loops.md) |
+| tasks, queues, interrupt priorities, stacks | [freertos](references/freertos.md) |
+| saving calibration in flash or EEPROM | [flash-settings](references/flash-settings.md) |
 
 3. Take pins, handles and timer numbers from the project's `.ioc` and generated code. Names such as `htim3` and the
    pins in the examples are placeholders.
@@ -65,5 +70,6 @@ A person flashes, powers and tests the boards.
 [RM0383 (F411)](https://www.st.com/resource/en/reference_manual/rm0383-stm32f411xce-advanced-armbased-32bit-mcus-stmicroelectronics.pdf),
 [RM0368 (F401)](https://www.st.com/resource/en/reference_manual/rm0368-stm32f401xbc-and-stm32f401xde-advanced-armbased-32bit-mcus-stmicroelectronics.pdf).
 
-The C examples compile with `arm-none-eabi-gcc` against the HAL for F401xC, F401xE and F411xE. The USB example is
+The C examples compile with `arm-none-eabi-gcc` against the HAL for F401xC, F401xE and F411xE, and the FreeRTOS
+ones against ST's kernel and CMSIS-RTOS2 layer. The USB example is
 checked against stand-in USB headers. All of them are untested on hardware.

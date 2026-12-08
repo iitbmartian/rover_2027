@@ -47,6 +47,8 @@ The node references hold the classes behind the
 - It is `frozen=True`, and a change makes a copy with `dataclasses.replace`. Leave it mutable where its state
   really changes during its life.
 - `__post_init__` checks the values, so every instance and every copy is valid.
+- Plain logic takes its settings as a frozen dataclass whose every field is filled from the loaded YAML
+  ([one rule](../../../../../../docs/structure/parameters.md#one-rule)).
 - Hold a sequence as a `tuple`: freezing stops reassignment, and a list inside would still change.
 
 ## State and properties
@@ -79,7 +81,7 @@ class MotorLimit:
         ValueError: max_effort must be above 0 and at most 1, got 2.0
     """
 
-    max_effort: float = 1.0  # above 0, at most 1
+    max_effort: float  # above 0, at most 1
 
     def __post_init__(self):
         if not 0.0 < self.max_effort <= 1.0:
@@ -184,7 +186,8 @@ private:
 - The Unity project compiles C# 9. A `readonly struct` with get-only properties works there as it is.
 - A `record` in Unity needs `System.Runtime.CompilerServices.IsExternalInit` declared in the project, and
   `record struct` needs C# 10.
-- Inspector values are `[SerializeField]` private fields behind properties. Unity's serializer skips records.
+- Values come from [YAML settings](../../../../sim/skills/unity/references/scripts.md#settings-from-yaml) into a read-only
+  type. `[SerializeField]` holds references. Unity's serializer skips records.
 
 ## C firmware
 

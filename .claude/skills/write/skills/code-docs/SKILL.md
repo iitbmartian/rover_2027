@@ -57,7 +57,7 @@ developer tools leave rule 3 unchanged. A test file may open with one line sayin
 | Node class | role, safety behaviour, owned state | as a class |
 | Inline comment | reason, unit, sign or hazard | 1 line, up to 3 |
 
-Topic names live in `contract.yaml` and parameter values in the YAML files. A node's docs name a topic only to
+Topic names are listed in `contract.yaml`, and names and values are set in the YAML files. A node's docs name a topic only to
 explain behaviour.
 
 Add a parameters section, covering all parameters, when units or ranges overflow the summary sentence. Add a
@@ -80,8 +80,10 @@ class takes the header's `ros2 launch` lines as its example.
 | Private helper | when the name leaves the contract open |
 | Override | inherited: mark it `@override`, `override` or `<inheritdoc/>`, and write only what differs |
 | Special method (`__init__`, `__len__`, operators) | optional; constructor parameters go here when they need a section |
-| Test function | the name is the sentence |
+| Test function | the [name](../../../test/skills/write/references/naming.md) is the sentence |
 | Unity message such as `FixedUpdate` | one line when it adds a fact |
+
+ruff is the Python style gate, set in `ruff.toml`.
 
 ## Existing code
 
@@ -92,8 +94,8 @@ hazard and reason.
 ## Checks
 
 ```bash
-./rover check                                                    # style and repository rules
-./rover test <package>                                           # example tests run with the package
+rover test lint                                                # ruff, hooks and repository rules
+rover test <package>                                           # example tests run with the package
 python3 .claude/skills/write/skills/content/scripts/prose_check.py      # lines added since HEAD
 ```
 

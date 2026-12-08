@@ -13,7 +13,7 @@ Settle the problem with the person, let them pick an approach, show the intended
 then build.
 
 **The gate: until the person approves the skeleton, the work is reading only.** New files, edits, scaffolding
-(`./rover new`) and branches come after approval. The one earlier write is a port's proposed plan
+(`rover create`) and branches come after approval. The one earlier write is a port's proposed plan
 ([plan-file.md](references/plan-file.md)).
 
 Run this in the main conversation, where `AskUserQuestion` is available. Every question to the person is a poll
@@ -73,12 +73,15 @@ gains and costs, recommend one, and poll the person to pick. Invite their own ap
 
 ## 5. Propose the skeleton
 
-Read [references/skeleton.md](references/skeleton.md). Before showing it:
+**Every plan is shown as a skeleton tree and tables, with a test table.** Read
+[references/skeleton.md](references/skeleton.md). Before showing it:
 
 - Search for code that already does each job ([Reuse](../../../code/skills/principles/SKILL.md#reuse)) before naming anything new.
 - Shape it on the approach the person picked, and check it against `docs/structure`.
 - Place files by [code:structure](../../../code/skills/structure/SKILL.md) and shape them by [code:principles](../../../code/skills/principles/SKILL.md).
 - Search the repository for clashes with each new name.
+- Fill the test table: each behaviour, its [edge cases](../../../test/skills/write/references/edge-cases.md), layer
+  and file.
 - Check that every decision shows up as a name or a behaviour line, and every new name traces to a decision.
 
 ## 6. The gate
@@ -93,7 +96,7 @@ Approval is the first option, or the person saying so in words. A question, sile
 "yes, but" keeps the gate closed. After a change, show the changed lines and poll again.
 
 The person who asked for the work approves the plan. Code owners review the pull request. Flag shared areas
-(`src/interfaces`, `docker`, `deps`, `.github`, `rover`, root files) above the skeleton.
+(`src/interfaces`, `docker`, `deps`, `.github`, `tools`, root files) above the skeleton.
 
 In a plan mode session, present the skeleton with `ExitPlanMode`, and save the plan right after approval.
 

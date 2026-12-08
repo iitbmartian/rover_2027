@@ -1,0 +1,17 @@
+# The README badges: where they are published and how they look.
+repository: iitbmartian/rover_2027 # a run of any other repository, a fork, publishes nothing
+branch: badges # holds the published files and nothing else
+author: github-actions[bot]
+email: 41898282+github-actions[bot]@users.noreply.github.com
+colours:
+  label: "#555"
+  good: "#2e7d32"
+  fair: "#8a6d00"
+  low: "#b45309"
+  poor: "#c62828"
+# percent of statements that ran, highest first: the first row reached gives the colour
+coverage:
+  - [90, good]
+  - [75, fair]
+  - [60, low]
+  - [0, poor]

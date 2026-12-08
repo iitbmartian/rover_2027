@@ -9,10 +9,12 @@ description: >-
 
 ## Where things go
 
-Folders, hardware-free logic, the settings header and CubeMX file ownership are in
+Folders, hardware-free logic, the configuration header and CubeMX file ownership are in
 [code:structure, firmware](../../../code/skills/structure/references/firmware.md). Read it first.
 
-In the settings header, name each number and give its unit in the name or a comment. The logic uses the names.
+Board values follow the
+[configuration form](../../../code/skills/structure/references/firmware.md#configuration). Update the header and the
+board's YAML file together.
 
 ## Behaviour
 

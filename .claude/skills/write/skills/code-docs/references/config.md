@@ -23,7 +23,8 @@ battery_monitor:
     clear_hold: 5.0  # s, the voltage stays above the limit this long before the warning clears
 ```
 
-`contract.yaml` is the home of a package's topic names and types.
+`contract.yaml` records a package's topic names and types, and
+[agrees with the YAML](../../../../ros2/skills/nodes/references/names.md#agreement-with-contractyaml) that sets them.
 
 ## msg, srv, action
 
@@ -67,5 +68,5 @@ Pass floats to float fields: an integer can abort the process or send wrong valu
    file's `parameters=` list, or the publisher).
 2. For interfaces, run `python3 -I .claude/skills/ros2/skills/interfaces/scripts/lint_msgs.py src/interfaces`. It checks
    comments and units on physical fields.
-3. Build with `./rover build rover_msgs`, then run a usage example in a sourced shell.
-4. Run `./rover check` and `./rover test <package>`.
+3. Build with `rover build rover_msgs`, then run a usage example in a sourced shell.
+4. Run `rover check` and `rover test <package>`.

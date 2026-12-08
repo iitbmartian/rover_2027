@@ -1,0 +1,49 @@
+{
+  "skill_name": "write:report",
+  "trigger_evals": [
+    {"query": "write up why CI failed this morning", "should_trigger": true},
+    {"query": "we spent three hours on that TF bug, make a report", "should_trigger": true},
+    {"query": "the wheel kept spinning after the e-stop, write an incident report", "should_trigger": true},
+    {"query": "record why we chose SocketCAN over serial", "should_trigger": true},
+    {"query": "why does my subscriber receive nothing?", "should_trigger": false},
+    {"query": "fix the failing test", "should_trigger": false},
+    {"query": "write a README for the drill package", "should_trigger": false},
+    {"query": "prepare the run sheet for tomorrow's bench test", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "CI went red after we moved some shell scripts. I restored the executable flag and it passes. Write the report.",
+      "expected_output": "A CI failure report in docs/reports with sourced evidence, labelled causes and open items.",
+      "expectations": [
+        "The file is docs/reports/YYYY-MM-DD-<topic>.md and opens with a summary",
+        "Log lines, commit hashes and run ids come from commands or the person, and missing ones read unknown",
+        "Root cause, contributing causes and hypotheses are labelled separately",
+        "Verification names the run or command after the fix",
+        "Follow-up owners are named by the person or read open"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "The arm jerked at power-on yesterday. We think it was the zero offset. Write it up.",
+      "expected_output": "An incident report that keeps the offset as a hypothesis and states the safety condition first.",
+      "expectations": [
+        "The zero offset appears as a hypothesis with what would settle it",
+        "Root cause reads open",
+        "A safety state with hazard, consequence and action comes before the details",
+        "The assistant asks for the facts it lacks, such as times, version and logs",
+        "Repeating the fault is left to a person"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Quick bug report: the CAN node exits when vcan0 is down.",
+      "expected_output": "A draft with the issue template headings, shown to the person before anything is posted.",
+      "expectations": [
+        "The headings of .github/ISSUE_TEMPLATE/bug.md are kept",
+        "Reproduce steps and error text are taken from a run, or read unknown",
+        "The issue is posted only after the person approves the text"
+      ]
+    }
+  ]
+}

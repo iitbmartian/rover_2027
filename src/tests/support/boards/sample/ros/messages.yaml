@@ -1,0 +1,6 @@
+# The byte layouts the sample's ROS side uses, shaped as the board nodes' parameters are.
+sample:
+  ros__parameters:
+    drive: {type: 18, length: 2, speed: {offset: 0, type: int16, scale: 0.5}}
+    ping: {type: 2, length: 2, token: {offset: 0, type: uint16}}
+    status: {type: 6, length: 2, token: {offset: 0, type: uint16}}

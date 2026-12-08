@@ -25,7 +25,7 @@ seen on a running system, start with [ros2:debug](../../../ros2/skills/debug/SKI
 |---|---|
 | report | `../porting/<package>/bugs.md`, local |
 | tests against old source | `../porting/<package>/bug_tests/`, moved into the suite by `bug:fix` |
-| tests against monorepo code | `src/tests/<group>/<package>/`, with a layer marker ([ros2:test](../../../ros2/skills/test/SKILL.md)) |
+| tests against monorepo code | `src/tests/<layer>/<group>/<package>/`, with a layer marker ([test:write](../../../test/skills/write/SKILL.md)) |
 
 ## Hypotheses
 
@@ -39,6 +39,9 @@ seen on a running system, start with [ros2:debug](../../../ros2/skills/debug/SKI
    them past missing validation.
 
 ## Break it
+
+Start from the [edge case list](../../../test/skills/write/references/edge-cases.md). Doubles live under
+`src/tests/` ([fakes](../../../test/skills/write/references/fakes.md)).
 
 **Plain logic**, one call at a time (Linux, standard library):
 

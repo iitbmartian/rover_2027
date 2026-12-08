@@ -7,7 +7,7 @@
 | tunable: gains, limits, rates, timeouts, frame names, device paths, addresses | node parameter, set in `config/*.yaml` |
 | robot geometry and masses | one data file of the description package, generated from CAD, passed to nodes as a file path |
 | differs per machine (Jetson, NUC, laptop, sim) | override file or launch argument in `rover_bringup` |
-| fixed by a standard or a protocol | named constant in the code |
+| fixed by a standard or a protocol: field widths, ids, enum codes, conversion factors | node parameter, set in `config/*.yaml` |
 | secrets | never in the repository |
 
 A value has one home. A node does not keep a second copy of a limit another node owns.
@@ -33,20 +33,33 @@ For what differs between mock, simulator and the real rover, see [targets.md](ta
 
 ## One rule
 
-Every value an operator may tune is a YAML parameter and also has a safe default in code. A per-target file lists
-only what differs from the shared file, except the parameters of that target's own adapter, which no shared file
-holds, so it lists all of them. Where a code default and a YAML value exist for the same node, a test proves they
-are equal (`src/tests/bringup/rover_bringup/test_parameter_files.py`, all four adapters).
-[targets.md](targets.md) applies this to the targets.
+**Every data value lives in YAML, and logic and ROS code read it from there.** That covers tunables, limits, timeouts, rates,
+gains, geometry, conversion factors, protocol field widths, ids, enum codes, topic, service and action names, QoS
+depths and delivery settings, Unity Inspector values and every other setting. Nodes write
+[placeholder names](../../.claude/skills/ros2/skills/nodes/references/names.md), and constants in `.msg` files stay there. The only values
+written in code are constants that the language and its libraries provide, such as `math.pi`, and the 0 and 1 of
+ordinary arithmetic and indexing. Tests write their expected numbers as literals.
+
+**Each value comes from YAML alone.** A missing or unset value stops the node at start, with an error that names the parameter
+and the file that should hold it. Everything stays still until every value is read and checked.
+
+A per-target file lists only what differs from the shared file. The parameters of that target's own adapter belong to
+that file alone, so the target file lists all of them. [targets.md](targets.md) applies this to the targets.
+
+Existing code still holds defaults and named constants, as the table above shows, with tests that prove them equal
+to the YAML (`src/tests/ros2/bringup/rover_bringup/test_parameter_files.py`). They move to YAML in the later code
+reorganisation. New and changed code follows the rule now.
 
 ## Declaring
 
-- Declare every parameter in the node's constructor, with a safe default. Declaring from a dataclass keeps the
-  names, defaults and the logic object together.
+- Declare every parameter in the node's constructor with its type, then check that it has a value. The Python and
+  C++ forms are in [ros2:nodes parameters](../../.claude/skills/ros2/skills/nodes/references/parameters.md#declare).
+- Plain logic takes its settings as a [frozen dataclass](../../.claude/skills/code/skills/principles/references/oop.md#data)
+  that the node builds from the loaded values.
 - Names are lowercase with underscores, grouped with dots (`pid.kp`).
 - The unit goes in the comment next to the value: `max_speed: 1.0  # m/s`.
-- Use a `ParameterDescriptor` for the description and range. Mark a parameter `read_only` when it is only read at
-  start, so that setting it later fails instead of doing nothing.
+- Use a `ParameterDescriptor` for the description. Mark a parameter `read_only` when it is only read at start, so
+  that setting it later fails instead of doing nothing.
 - Check values at start and stop with a message naming the parameter: rates and periods above zero, limits
   positive, no NaN.
 - A parameter that may change at run time has a set callback that validates and then applies it. Reject a bad
@@ -54,13 +67,20 @@ are equal (`src/tests/bringup/rover_bringup/test_parameter_files.py`, all four a
 
 ## Files
 
-- `config/<subject>.yaml`, or `config/<feature>/<subject>.yaml` ([folders.md](folders.md#config-and-launch)),
-  one block per node name. `/**` only for values every node in the file shares.
-- Order of precedence, later wins: default in code, package YAML, bringup override, launch argument.
-- The package YAML lists every value an operator is expected to tune, with a comment saying why the value is what it
-  is when that is not obvious. History of tuning goes in the commit message or the package docs.
+- Configuration is YAML in the package's `config/` folder,
+  [named](../../.claude/skills/write/skills/content/references/naming.md) for its subject: `config/<subject>.yaml`,
+  or `config/<feature>/<subject>.yaml` ([folders.md](folders.md#config-and-launch)). A package with a single file may
+  call it `config.yaml`.
+- One block per node name. `/**` only for values every node in the file shares.
+- A shared value keeps one home, and every node that needs it loads that file.
+- Order of precedence, later wins: package YAML, bringup override, launch argument.
+- The package YAML lists every parameter of its nodes, with a comment saying why the value is what it is when that
+  is not obvious. History of tuning goes in the commit message or the package docs.
 - Every key must be declared by its node. ROS ignores a misspelt key without a word, so the suite tests this
   with `unknown_parameters`.
-- Changing a default that alters how the rover moves is a design change: ask.
+- Changing a value that alters how the rover moves is a design change: ask.
+- Unity reads its values from a YAML file loaded at start ([sim:unity](../../.claude/skills/sim/skills/unity/references/scripts.md#settings-from-yaml)).
+- Boards run from compiled values and use the
+  [firmware form](../../.claude/skills/code/skills/structure/references/firmware.md#configuration).
 
 When a second package needs a helper such as `params.py`, move it to `interfaces`, do not copy it.

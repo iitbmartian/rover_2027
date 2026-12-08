@@ -96,8 +96,8 @@ The byte codec and the helpers shared with the sending side are `rover_can`'s `r
 ## Run
 
 ```bash
-./rover build rover_sensors
-./rover test rover_sensors
+rover build rover_sensors
+rover test rover_sensors
 ```
 
 Topics are listed in `contract.yaml`.

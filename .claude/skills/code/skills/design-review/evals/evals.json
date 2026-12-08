@@ -57,6 +57,16 @@
         "No source file is edited",
         "Questions carry a recommendation"
       ]
+    },
+    {
+      "id": 2,
+      "prompt": "Audit a node that declares max_speed with a default of 1.0 and multiplies by 0.001 to convert millimetres.",
+      "expected_output": "Both values are findings.",
+      "expectations": [
+        "The default is reported",
+        "The conversion factor is reported as a value that belongs in YAML",
+        "The fix names the config file"
+      ]
     }
   ]
 }

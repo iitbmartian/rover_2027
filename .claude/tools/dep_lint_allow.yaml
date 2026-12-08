@@ -1,3 +1,0 @@
-# Exceptions to the layering rule, one line per package: "package: [dependency]".
-# Each entry needs a reason in the PR description.
-{}

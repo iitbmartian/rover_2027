@@ -14,9 +14,9 @@ request that `src/interfaces` changed.
 Choosing between a topic, service, action or parameter belongs to [ros2:design](../design/SKILL.md).
 Field syntax, arrays, constants and naming are in [references/types.md](references/types.md).
 
-## Standard first
+## Choose the type
 
-Look for a standard type before writing one: `std_msgs`, `geometry_msgs`, `sensor_msgs`, `nav_msgs`,
+Use the standard ROS type when its meaning fits: tools such as Nav2 and RViz depend on it. Look first in `std_msgs`, `geometry_msgs`, `sensor_msgs`, `nav_msgs`,
 `diagnostic_msgs`, `std_srvs`, `builtin_interfaces` and the action packages already in the workspace.
 
 ```bash
@@ -24,7 +24,9 @@ ros2 interface list
 ros2 interface show sensor_msgs/msg/BatteryState
 ```
 
-Use it when every field you need has the same meaning and unit there. Define your own for what it cannot say.
+It fits when every field you need has the same meaning and unit there. Otherwise define a clear custom message in
+`rover_msgs` that groups the data. Each value gets its own named field: a loose array such as `Float32MultiArray`,
+or a field reused for a second meaning, leaves every reader guessing.
 
 ## Rules
 
@@ -39,7 +41,7 @@ Use it when every field you need has the same meaning and unit there. Define you
 | Physical fields | unit and sign in a trailing comment: `# rad, positive counterclockwise` |
 | Header field | `std_msgs/Header header` on state and telemetry, and on commands where staleness matters |
 | Width | separate command, state and diagnostics; split above about 15 fields; fields that always travel together share one message |
-| Repeated variants | one message with an index or a fixed array and named constants for the order |
+| Repeated variants | one message with a named id, or an array of a message that groups one item's fields |
 
 Changing an existing interface before its first release still needs approval. Merging two messages changes
 meaning, so ask.
@@ -54,8 +56,8 @@ meaning, so ask.
    `DEPENDENCIES` in `rosidl_generate_interfaces` and a `<depend>` in `package.xml`.
 5. Lint, build and test (below).
 6. Update every user and its `contract.yaml`. Pass floats from Python as `0.0`.
-7. Add or extend the test that pins the field names and types, in `src/tests/interfaces/rover_msgs/`, so an
-   accidental change fails CI ([ros2:test](../test/SKILL.md)).
+7. Add or extend the test that pins the field names and types, in `src/tests/unit/interfaces/rover_msgs/`, so an
+   accidental change fails CI ([test:write](../../../test/skills/write/SKILL.md)).
 
 ## Check
 
@@ -63,10 +65,10 @@ meaning, so ask.
 
 ```bash
 python3 .claude/skills/ros2/skills/interfaces/scripts/lint_msgs.py src/interfaces
-./rover build rover_msgs
+rover build rover_msgs
 source install/setup.bash && ros2 interface show rover_msgs/msg/<Name>
-./rover test rover_msgs
-./rover check
+rover test rover_msgs
+rover check
 ```
 
 Fix every lint error and read every warning.

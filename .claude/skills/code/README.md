@@ -76,7 +76,7 @@ Records what code computes today, before its shape changes.
 
 **The person:** Answers questions on surprising outputs.
 
-**Outputs:** Unit tests in `src/tests/`, golden files and `characterization.md` in `../porting/<package>/`.
+**Outputs:** Unit tests in `src/tests/unit/`, golden files and `characterization.md` in `../porting/<package>/`.
 
 | File | Open it |
 |---|---|

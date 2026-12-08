@@ -89,6 +89,16 @@
         "The tool's main creates an object and calls it",
         "No module function holds a decision or a loop"
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "Add a stall detector class with a threshold of 3 A and a hold time of 0.5 s.",
+      "expected_output": "The settings are a frozen dataclass without defaults, filled from YAML.",
+      "expectations": [
+        "The class holds no data values",
+        "The dataclass fields have no defaults",
+        "The values are written in a config YAML file"
+      ]
     }
   ]
 }

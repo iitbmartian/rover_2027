@@ -22,6 +22,9 @@ values go in, a result with its reason comes out, and the node logs it. Maths, s
 
 ## One node or several
 
+Choose the architecture the problem needs: clean and efficient, with as few nodes, topics and message conversions as
+will do the job, and composition where timing or bandwidth matters. A design says why each one is there.
+
 Make a separate node when it needs its own rate, can fail or restart alone, owns a device, runs on another
 machine, or must be swappable (real hardware and simulator, two planners). Keep it one node when the parts share
 state every cycle, since a topic between them adds delay and failure cases for nothing.
@@ -44,13 +47,14 @@ state every cycle, since a topic between them adds delay and failure cases for n
 | action | takes longer, reports progress, can be cancelled |
 | parameter | a setting that rarely changes. Not a command channel |
 
-Prefer a standard message (`geometry_msgs`, `sensor_msgs`, `nav_msgs`, `diagnostic_msgs`) over a new one.
+The message type follows [ros2:interfaces](../../.claude/skills/ros2/skills/interfaces/SKILL.md#choose-the-type).
 Never call a service synchronously inside a callback.
 
 ## Names
 
 - Node and topic names are lowercase with underscores. Topics are relative (`cmd_vel`, `arm/joint_command`),
-  prefixed with the subsystem when the name is not standard. Remap in launch.
+  prefixed with the subsystem when the name is not standard. A node writes a placeholder, and launch remaps
+  it to the name in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)).
 - Standard names stay standard: `cmd_vel`, `joint_states`, `odom`, `imu/data`, `/tf`, `/diagnostics`.
 - Units are SI, axes x forward, y left, z up (REP 103). Frames follow REP 105: `map`, `odom`, `base_link`.
   Ours adds `base_footprint` on the ground, 0.7225 m below `base_link`. The URDF hangs
@@ -66,8 +70,8 @@ Never call a service synchronously inside a callback.
 | commands | reliable | volatile | 1 to 10 |
 | state published only on change (mode, map) | reliable | transient local | 1 |
 
-State it in `contract.yaml` when it differs from the default, and share the profile object between publisher and
-subscriber. A mismatch connects nothing and says nothing.
+These are the values to write in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)), and
+`contract.yaml` records them. A mismatch connects nothing and says nothing.
 
 ## Callbacks and time
 
@@ -80,5 +84,6 @@ input is detected by receipt time on the node's clock. A hardware node that fail
 - Each package may have a launch file that starts only its own nodes, for development and its launch test.
 - `rover_bringup` includes those and adds the cross-group wiring, one top-level file per machine and one for
   simulation. Shared pieces are included, not copied.
-- What differs between runs is a launch argument with a default and a description. `use_sim_time` is one.
+- What differs between runs is a launch argument with a description, such as `use_sim_time`. Its starting value comes
+  from YAML ([ros2:nodes launch](../../.claude/skills/ros2/skills/nodes/references/launch.md)).
 - No logic in launch files beyond choosing and wiring.

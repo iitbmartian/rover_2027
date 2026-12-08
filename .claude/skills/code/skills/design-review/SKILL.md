@@ -47,7 +47,7 @@ Each finding holds:
 
 `fix` also covers unused dependencies, hardcoded device or frame names and bugs with one correct behaviour.
 `question` covers moving or splitting a package, a new or changed message or topic, and a change to what is
-computed or to a default that alters how the rover moves.
+computed. It also covers a value that alters how the rover moves.
 
 Handling is a recommendation. Each change waits for the person's approval through
 [plan:work](../../../plan/skills/work/SKILL.md).

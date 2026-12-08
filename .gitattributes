@@ -4,6 +4,8 @@
 *.dae filter=lfs diff=lfs merge=lfs -text
 *.obj filter=lfs diff=lfs merge=lfs -text
 *.sh text eol=lf
+# scripts that run in Linux, also from a Windows checkout
+rover text eol=lf
 
 # Unity project (src/simulation/rover_unity/project): meshes and textures in LFS. Scenes, prefabs,
 # materials and generated mesh assets are small text YAML and stay in git.

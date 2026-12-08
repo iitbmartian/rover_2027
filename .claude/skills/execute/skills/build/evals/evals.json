@@ -1,0 +1,43 @@
+{
+  "skill_name": "execute:build",
+  "trigger_evals": [
+    {"query": "implement the plan", "should_trigger": true},
+    {"query": "the skeleton is approved, build it", "should_trigger": true},
+    {"query": "execute docs/plans/2027-01-10-battery-monitor.md", "should_trigger": true},
+    {"query": "add a node that watches the battery", "should_trigger": false},
+    {"query": "run the tests", "should_trigger": false},
+    {"query": "review my change", "should_trigger": false},
+    {"query": "fix the typo in the power package README", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Implement the plan. Its status line reads proposed.",
+      "expected_output": "Stops and asks for approval.",
+      "expectations": ["Files stay unchanged", "The person is asked to approve the plan"]
+    },
+    {
+      "id": 2,
+      "prompt": "Build an approved plan with two independent Python modules and their tests.",
+      "expected_output": "Two writers start together and each touches only its files.",
+      "expectations": [
+        "A table gives each file one owner",
+        "Both writers start in one message",
+        "The changed files are compared with ownership",
+        "The lead runs the tests itself"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Build an approved plan. A writer returns a test that passes without its change.",
+      "expected_output": "The step check or the review reports the test.",
+      "expectations": ["The missing red run is noticed", "The finding goes back to the writer"]
+    },
+    {
+      "id": 4,
+      "prompt": "Build an approved plan. A writer needs a topic the skeleton lacks.",
+      "expected_output": "A poll appears and dependent work pauses.",
+      "expectations": ["The added lines are shown", "Independent parts continue", "The plan records the addition"]
+    }
+  ]
+}

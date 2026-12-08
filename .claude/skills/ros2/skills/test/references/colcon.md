@@ -1,13 +1,14 @@
-# colcon behind `./rover`
+# colcon behind `rover`
 
-`./rover` sources ROS and the workspace, then calls colcon. `./rover --dry-run <command>` prints the calls.
+`rover` sources ROS and the workspace, then calls colcon. `rover --dry-run <command>` prints the calls.
 
-| `./rover` | Runs |
+| `rover` | Runs |
 |---|---|
 | `build` | `colcon build --symlink-install` |
 | `build <pkg>` | the same with `--packages-up-to <pkg> rover_tests` |
 | `test` | `colcon test --packages-select rover_tests rover_test_utils`, then `colcon test-result --verbose` |
 | `test <pkg>` | pytest for the `unit`, `ros` and `rostest` layers, plus the package's gtests through colcon |
+| `test unit`, `test ros2` | the Python tests of that stage, then its gtests |
 | `test --layer <layer>` | pytest for that layer over every package |
 
 The pytest layers run against the built and sourced workspace, so build after changing a package.
@@ -59,7 +60,7 @@ Logs of the last build are in `log/latest_build/<pkg>/stdout_stderr.log`.
 | deleted or renamed file still loads | `install/<pkg>` | delete `build/<pkg>` and `install/<pkg>`, rebuild |
 | error after switching symlink install on or off | mixed layout | delete both folders for the package |
 | new interface missing | dependants built before it | `--packages-above <pkg_with_interfaces>` |
-| dependency not found | `package.xml` | add it, run `./rover setup`, rebuild |
+| dependency not found | `package.xml` | add it, run `tools/rover setup`, rebuild |
 
 Delete only generated folders: `build/`, `install/`, `log/` and `test-results/`.
 

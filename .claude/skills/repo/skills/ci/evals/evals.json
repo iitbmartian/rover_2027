@@ -1,0 +1,26 @@
+{
+  "skill_name": "repo:ci",
+  "trigger_evals": [
+    {"query": "why did CI fail on my PR?", "should_trigger": true},
+    {"query": "why were the tests skipped in CI?", "should_trigger": true},
+    {"query": "add a repository rule that bans absolute topic names", "should_trigger": true},
+    {"query": "what does the gate job check?", "should_trigger": true},
+    {"query": "run the tests of rover_can", "should_trigger": false},
+    {"query": "write a test for the e-stop latch", "should_trigger": false},
+    {"query": "open a PR", "should_trigger": false}
+  ],
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "gate is red but unit and ros2 are green.",
+      "expected_output": "Reads the Check coverage step and reproduces with rover test coverage.",
+      "expectations": ["Coverage is checked first", "The two coverage rules are stated"]
+    },
+    {
+      "id": 2,
+      "prompt": "Add a rule script that requires a README in every package.",
+      "expected_output": "Writes failing-tree tests first, then the script, registers it in tools/config.yaml.",
+      "expectations": ["The test comes first", "Existing findings are handled by an allow file or report mode"]
+    }
+  ]
+}

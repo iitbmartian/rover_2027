@@ -10,12 +10,12 @@ other target (see `docs/structure/targets.md`).
 | `unity_endpoint.py` | the ROS-TCP server Unity connects to, with Nagle's algorithm off |
 | `launch/endpoint.launch.py` | starts the endpoint alone |
 
-The endpoint needs ROS-TCP-Endpoint, pinned in `deps/third_party.repos` and imported by `./rover setup`.
+The endpoint needs ROS-TCP-Endpoint, pinned in `deps/third_party.repos` and imported by `tools/rover setup`.
 
 ## Run
 
 ```bash
-./rover build
+rover build
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 # then press Play in Unity
 ```

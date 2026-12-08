@@ -18,7 +18,7 @@ ROS side use `ros2 topic list`, `ros2 topic hz` and the endpoint's output. ROS f
 | Joint moves the wrong way or 57 times too far | anchor axis, degrees against radians | fix sign or conversion in one place |
 | Mirrored motion or pose in RViz | handedness conversion | [frames](ros-link.md#frames-and-units) |
 | Image upside down, black or torn | row order, target texture, shared array | flip rows, assign texture, new array per message |
-| Code default change is ignored | value stored in the scene or prefab | change it in the Inspector, or reset the component |
+| A YAML value has no effect | a serialized field still holds the value | read it from the YAML settings |
 | "Missing script" on objects | `.meta` GUID, compile errors, absent package | restore the `.meta` or package |
 | Mesh or texture missing | file starts `version https://git-lfs` | `git lfs pull` |
 | Package fails to resolve | network, git on `PATH`, pinned commit | fix access, keep the pin |

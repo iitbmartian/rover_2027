@@ -3,20 +3,32 @@
 ## Sections
 
 Keep the template's three headings. The sections below go under "What and why" as `###` headings, apart from test
-results. A small fix needs the opening sentences and the test line only. Add a section when it has content.
+results. A small fix needs the opening sentences, each changed area with how it was tested, and
+the summary table. Add a section when it has content.
 
 ```markdown
 ## What and why
 
 <What changed and why, in a few plain sentences. Fixes #<n>>
 
+### What was required
+| Area | Requirement |
+|---|---|
+
+### Issues
+| Issue | Effect | Fixed here, or what it needs |
+|---|---|---|
+
 ### Behaviour
 | Case | Before | After |
 |---|---|---|
 
 ### Changes
-| Area | Files | What changed | Why |
-|---|---|---|---|
+| Path (file or folder) | Change | What changed there | Why | Tested by |
+|---|---|---|---|---|
+
+### Examples
+<command and its output, or input and result, from a run on this branch>
 
 ### Reading order
 1. <file>: <what to understand there>
@@ -41,9 +53,14 @@ Glance only: <mechanical moves, renames, generated files>
 
 <template boxes>
 
-| Command | Result |
+Test report: <link to the file on the branch, for a big change>
+
+| Stage | Result |
 |---|---|
-| <command> | <passed count, failed, skipped, or not run with the reason> |
+| <stage> | <passed count, failed, skipped, or not run with the reason> |
+| red run | <the new test and its failing line before the code> |
+
+<small change: the text of test-results/sim_report.md or `Simulator: not run: <reason>`, when the simulator is required>
 
 ## Checklist
 
@@ -66,12 +83,12 @@ command. Fixes #31
 | `cmd_vel` stops | last speed held | zero after 0.5 s |
 
 ### Changes
-| Area | Files | What changed | Why |
-|---|---|---|---|
-| logic | `drive/command_watchdog.py` (new) | tracks the age of the last command | testable without ROS |
-| node | `drive/drive_node.py` | checks the watchdog on its timer | the node owns the output |
-| config | `config/drive.yaml` | `command_timeout: 0.5` (s) | tunable per rover |
-| tests | `test_command_watchdog.py` (new) | silence, recovery, bad timeout | covers the new rule |
+| Path (file or folder) | Change | What changed there | Why | Tested by |
+|---|---|---|---|---|
+| `drive/command_watchdog.py` | added | tracks the age of the last command | testable without ROS | unit |
+| `drive/drive_node.py` | modified | checks the watchdog on its timer | the node owns the output | ros2 |
+| `config/drive.yaml` | modified | `command_timeout: 0.5` (s) | tunable per rover | ros2 |
+| `test_command_watchdog.py` | added | silence, recovery, bad timeout | covers the new rule | red run, unit |
 
 ### Reading order
 1. `command_watchdog.py`: the rule.
@@ -94,11 +111,15 @@ command. Fixes #31
 - [ ] recorded bag
 - [ ] hardware
 
-| Command | Result |
+Test report: https://github.com/iitbmartian/rover_2027/blob/example-branch/docs/test-reports/2026-01-15-drive-timeout.md
+
+| Stage | Result |
 |---|---|
-| `./rover test drive` | 14 passed, 0 failed, 0 skipped |
-| `./rover check` | passed |
-| simulator | not run: no display |
+| lint | passed |
+| unit | 14 passed, 0 failed, 0 skipped |
+| ros2 | 5 passed, 0 failed, 0 skipped |
+| simulator | not run: Gazebo failed to start in the container |
+| red run | `test_silence_commands_zero` failed: speed held at 0.8 |
 
 ## Checklist
 

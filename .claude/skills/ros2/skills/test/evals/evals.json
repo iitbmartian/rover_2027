@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Add a test that the watchdog stops the motors when commands go quiet.",
-      "expected_output": "Tests the rule at the unit layer with time passed in, adds a ros test with a fake neighbour and a condition wait, uses no hardware, and runs ./rover test.",
+      "prompt": "My new message is missing after the build.",
+      "expected_output": "Rebuilds the packages above the interface package and checks the sourced workspace.",
       "files": []
     },
     {

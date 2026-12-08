@@ -4,10 +4,10 @@ status: active
 subscribes:
   - {topic: drive_command, type: rover_msgs/msg/DriveCommand, qos: "reliable"}
   - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from can_manager: commands to a silent wheel board are counted"}
-  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "-1 to 1"}
-  - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "-1 to 1"}
-  - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "-1 to 1"}
-  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
+  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "-1 to 1", gap: "no arm control node yet"}
+  - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "-1 to 1", gap: "no arm control node yet"}
+  - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "-1 to 1", gap: "no arm control node yet"}
+  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad", gap: "no arm control node yet"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings, qos: "reliable", note: "from rover_sensors: whether the gripper streams"}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, qos: "reliable", note: "also a latched subscription; wrist, base, gripper and odrive actuators (obey_estop): the arm stops, motors stay powered where they hold"}
   - {topic: odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "from rover_sensors: whether an ODrive is ready"}
@@ -16,11 +16,11 @@ subscribes:
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
   - {topic: mobility/estop, type: std_msgs/msg/Bool, by: adapter}
   # the adapters of the other targets; each test takes the entries of the adapter it runs (by:)
-  - {topic: joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states"}
+  - {topic: joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states", source: "joint_state_broadcaster in the Gazebo simulator"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: gazebo}
-  - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s"}
-  - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps"}
-  - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity"}
+  - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s", source: "MobilityBridge in the Unity project"}
+  - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps", source: "RoverImu in the Unity project"}
+  - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity", source: "RoverImu in the Unity project"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: unity, note: "effort -1 to 1 per joint"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock}
 publishes:

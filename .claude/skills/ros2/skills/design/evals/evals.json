@@ -41,6 +41,16 @@
         "A service changes the mode and a latched topic announces it, with the reason",
         "No files are changed"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Design the path from the IMU driver to a tilt warning on the dashboard.",
+      "expected_output": "A small design that gives its reasons and uses standard types where they fit.",
+      "expectations": [
+        "Each node, topic and conversion has a reason",
+        "sensor_msgs/Imu carries the IMU data",
+        "Each parameter is listed with its config file"
+      ]
     }
   ]
 }

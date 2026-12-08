@@ -25,6 +25,7 @@ Names follow the team's domain words (`estop`, `wheel`, `gripper`, `codec`). Sta
 | node, topic, parameter | `snake_case`, standard ROS names kept | [nodes.md](../../../../../../docs/structure/nodes.md#names) |
 | message, service, action | `CamelCase` noun | [ros2:interfaces](../../../../ros2/skills/interfaces/references/types.md) |
 | C++ file, C# file | `snake_case.cpp`, `ClassName.cs` | neighbours, [Google C++ guide](https://google.github.io/styleguide/cppguide.html#Naming) |
+| configuration file | `<subject>.yaml`, or `config.yaml` for a package's only file | [parameters.md](../../../../../../docs/structure/parameters.md#files) |
 | launch file | `<what_it_starts>.launch.py` | [code:structure](../../../../code/skills/structure/references/python.md) |
 | script | the action or the node it runs: `derive_ratios.py` | neighbours |
 | document | its subject: `parameters.md`; `README.md` for a folder's entry page | neighbours in `docs/` |

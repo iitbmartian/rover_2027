@@ -63,7 +63,7 @@ Writes the approved port: same behaviour as the old package, plus the approved c
 **Steps**
 
 1. Confirm the porting questions and the approval.
-2. Scaffold with `./rover new`.
+2. Scaffold with `rover create`.
 3. Move the logic into plain classes with thin nodes and parameters.
 4. Add `contract.yaml`, tests and the listed bug fixes.
 5. Write the README, verify, review and fill the plan's Result.

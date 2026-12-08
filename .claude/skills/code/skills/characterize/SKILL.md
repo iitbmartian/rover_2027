@@ -12,7 +12,7 @@ Write down what the code computes before changing its shape. This gives two thin
 
 | Layer | Holds | Lives | Purpose |
 |---|---|---|---|
-| permanent unit tests | 10 to 30 hand-checked cases per unit | `src/tests/<group>/<package>/` | the package's real tests |
+| permanent unit tests | 10 to 30 hand-checked cases per unit | `src/tests/unit/<group>/<package>/` | the package's real tests |
 | one-off comparison | thousands of recorded outputs | `../porting/<package>/golden/`, local | shows old and new agree |
 
 - Record from the code before the edit. For a port, that is the fresh clone under `../sources/`, at the commit in
@@ -55,7 +55,7 @@ question or a bug to settle before it is preserved.
 2. For state that builds up (a PID integral, a Kalman estimate), add a sequence of tens of steps with a known
    input profile and check the end state. The grid covers single steps only.
 3. For behaviour that lives in a node, feed a fixed message sequence from a fake publisher
-   ([ros2:test](../../../ros2/skills/test/SKILL.md)). Assert values, count, timing within a tolerance and what
+   ([test:write](../../../test/skills/write/SKILL.md)). Assert values, count, timing within a tolerance and what
    happens when input stops.
 4. Note which behaviour only hardware can show.
 

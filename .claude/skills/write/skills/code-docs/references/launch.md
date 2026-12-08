@@ -35,16 +35,20 @@ Each argument is one row of a table that creates the `DeclareLaunchArgument` ins
 class MotorLaunch:
     """The motor launch: its arguments and the nodes they select."""
 
-    ARGUMENTS = (  # name, default, choices, description
-        ("domain", "mock", ["mock", "real"], "what the motor driver talks to"),
-        ("monitor", "true", ["true", "false"], "also start the battery monitor"),
+    ARGUMENTS = (  # name, choices, description
+        ("domain", ["mock", "real"], "what the motor driver talks to"),
+        ("monitor", ["true", "false"], "also start the battery monitor"),
     )
+
+    def __init__(self, settings):
+        self._settings = settings  # values of config/launch.yaml
 
     def description(self):
         """Declare the arguments, then start what they ask for."""
         arguments = [
-            DeclareLaunchArgument(name, default_value=default, choices=choices, description=text)
-            for name, default, choices, text in self.ARGUMENTS
+            DeclareLaunchArgument(
+                name, default_value=self._settings.read(name), choices=choices, description=text)
+            for name, choices, text in self.ARGUMENTS
         ]
         return LaunchDescription([*arguments, OpaqueFunction(function=self.setup)])
 
@@ -58,10 +62,11 @@ class MotorLaunch:
 
 
 def generate_launch_description():
-    return MotorLaunch().description()
+    return MotorLaunch(LaunchSettings.of_package("rover_motor")).description()
 ```
 
-The class follows the class rules in [python.md](python.md).
+`LaunchSettings` reads values as in [ros2:nodes launch](../../../../ros2/skills/nodes/references/launch.md), and
+`of_package` finds the package's `config/launch.yaml`. The class follows the class rules in [python.md](python.md).
 
 ## Prove the examples
 
@@ -72,5 +77,5 @@ With the workspace built and sourced:
 2. Run each new or changed line against `mock` or the simulator, and stop it with Ctrl-C.
 3. Check the load order against the `parameters=` list in the code.
 
-Lines that start real hardware are run by a person. `./rover test <package>` runs the package's launch tests; a
+Lines that start real hardware are run by a person. `rover test <package>` runs the package's launch tests; a
 line that matters gets one.

@@ -35,14 +35,14 @@ The auto tuner is not part of this port.
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| S1 | Split into the packages above | a group may not depend on another group | medium: many moves | `./rover check`, demos |
+| S1 | Split into the packages above | a group may not depend on another group | medium: many moves | `rover check`, demos |
 | S2 | Wheel messages into `rover_msgs` | one place for messages | type name changes | node tests |
 | S3 | One steering solver: the new one, with spot added. Geometry and joint names from `rover_description` | two solvers, two copies of the geometry | high: simulator drives differently | recorded outputs, stability suite |
 | S4 | One teleop: `rover_teleop` gets e-stop, speed scale and joystick. Its speeds stay | two keyboard teleops | medium | teleop tests |
 | S5 | Gazebo is driven through the adapter and the PIDs; tune the gains | same code as the real rover | high | stability suite no worse than today |
 | S6 | Navigation and the pipeline use the new stack; one mode topic, `mobility/steer_mode` | two topic names today | medium | goal check as today |
 | S7 | Scripted drive into `rover_tests` as the acceptance test, mock run in CI | nothing checks the whole loop | low | passes as the baseline |
-| S8 | Contracts, parameter files and tests per repository rules | rules | low | `./rover check` |
+| S8 | Contracts, parameter files and tests per repository rules | rules | low | `rover check` |
 
 ### Code
 

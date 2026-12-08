@@ -24,7 +24,7 @@ after its build check and [firmware:review](../../../firmware/skills/review/SKIL
 3. The diff:
 
 ```bash
-python3 .claude/skills/execute/skills/verify/scripts/in_jazzy.py diff <base> --topic <topic>
+python3 src/tests/tools/local/in_jazzy.py diff <base> --topic <topic>
 ```
 
 Note the tree it prints.
@@ -34,6 +34,8 @@ Note the tree it prints.
 Start one `execute:reviewer` agent, a fresh one each time, with the brief in
 [references/reviewer-brief.md](references/reviewer-brief.md). The brief holds those lines alone: writer reports,
 earlier evidence and your opinion stay out.
+
+The reviewer judges the tests against the behaviour ([test:write](../../../test/skills/write/SKILL.md)).
 
 ## Act on findings
 

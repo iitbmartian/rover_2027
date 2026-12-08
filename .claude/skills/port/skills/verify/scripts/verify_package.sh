@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check, build and test one ported package and its dependents through ./rover.
+# Check, build and test one ported package and its dependents through tools/rover.
 # usage: verify_package.sh [--dry-run] <package> [repo_dir]
 # Prints a result table. Exit 1 when a check fails or the package ran no passing test.
 set -u
@@ -8,7 +8,7 @@ dry=()
 if [ "${1:-}" = "--dry-run" ]; then dry=(--dry-run); shift; fi
 PKG="${1:?$usage}"
 cd "${2:-.}" || exit 2
-[ -f rover ] || { echo "no ./rover here: run from the repository root"; exit 2; }
+[ -f tools/rover ] || { echo "no tools/rover here: run from the repository root"; exit 2; }
 
 log=$(mktemp)
 marker=$(mktemp)
@@ -39,9 +39,9 @@ else
   row SKIP "dependents" "colcon not found"
 fi
 
-check "./rover check" ./rover "${dry[@]}" check
-check "./rover build" ./rover "${dry[@]}" build "$PKG" "${dependents[@]}"
-check "./rover test $PKG" ./rover "${dry[@]}" test "$PKG"
+check "rover check" tools/rover "${dry[@]}" check
+check "rover build" tools/rover "${dry[@]}" build "$PKG" "${dependents[@]}"
+check "rover test $PKG" tools/rover "${dry[@]}" test "$PKG"
 
 if [ ${#dry[@]} -eq 0 ]; then
   # pytest layers: rows of the tables "| package | passed | failed | skipped | |"
@@ -63,7 +63,7 @@ else
 fi
 
 if [ ${#dependents[@]} -gt 0 ]; then
-  check "./rover test dependents (${dependents[*]})" ./rover "${dry[@]}" test "${dependents[@]}"
+  check "rover test dependents (${dependents[*]})" tools/rover "${dry[@]}" test "${dependents[@]}"
 fi
 
 printf '\n| result | check | detail |\n|---|---|---|\n'

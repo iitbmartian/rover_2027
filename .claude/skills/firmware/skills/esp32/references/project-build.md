@@ -105,7 +105,7 @@ One project for several boards that differ in an id:
 arduino-cli compile --build-property "compiler.cpp.extra_flags=-DNODE_ID=3" .
 ```
 
-In PlatformIO, use one `[env:...]` each with `build_flags = -DNODE_ID=3`. In code, give a default with `#ifndef`.
+In PlatformIO, use one `[env:...]` each with `build_flags = -DNODE_ID=3`. In code, stop the build with `#error` when `NODE_ID` is undefined.
 
 ## Partitions (4 MB flash)
 

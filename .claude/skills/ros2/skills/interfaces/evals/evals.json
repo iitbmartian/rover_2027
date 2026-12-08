@@ -18,6 +18,12 @@
       "prompt": "Add a temperature field to a motor status message.",
       "expected_output": "Appends the field at the end with a unit comment, asks for approval, then lints, builds, updates the field test and notes the shared area.",
       "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Publish the four wheel temperatures and currents as a Float32MultiArray.",
+      "expected_output": "Proposes a rover_msgs message with named fields instead of a loose array, and waits for approval.",
+      "files": []
     }
   ]
 }

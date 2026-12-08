@@ -1,0 +1,107 @@
+# Values of the rover command. Every key is required. Paths are relative to the repository.
+ros:
+  distro: jazzy
+  setup_script: /opt/ros/{distro}/setup.bash
+  workspace_script: install/setup.bash
+  install_help: "install ROS 2 {distro} first: https://docs.ros.org/en/{distro}/Installation.html"
+
+paths:
+  source: src
+  tests: src/tests
+  third_party: src/third_party
+  deps: deps
+  results: test-results
+  lint: src/tests/tools/lint
+  run_layer: src/tests/tools/run/run_layer.py
+  gtest: src/tests/tools/run/gtest.py
+  coverage_check: src/tests/tools/run/coverage_check.py
+  runner_manifest: src/tests/support/rover_tests/package.xml
+  launcher: tools/rover
+  container: src/tests/tools/local/in_jazzy.py
+
+container:  # the Windows route
+  host_variable: ROVER_HOST_REPO  # names the Windows checkout inside the container
+
+setup:
+  apt:
+    - git-lfs
+    - python3-vcstool
+    - python3-colcon-common-extensions
+    - python3-rosdep
+    - python3-pytest
+    - python3-pytest-cov
+    - python3-coverage
+    - python3-yaml
+  developer_apt: [pipx]  # left out with --ci
+  rosdep_list: /etc/ros/rosdep/sources.list.d/20-default.list
+  link_dir: ~/.local/bin  # where setup links the rover command
+
+create:  # rover create <group> <name>
+  groups: [interfaces, autonomy, simulation, hardware, controls, bringup]
+  # a new package gets these. Set license once the project has chosen one.
+  license: TODO
+  maintainer: TBD
+  maintainer_email: software.mrt.iitb@gmail.com
+  description: "TODO: one line scope"
+
+build:
+  options: [--symlink-install]
+  test_runner: rover_tests  # built with named packages: it runs their tests
+
+check:
+  hooks: pre-commit
+  rules:
+    - dep_lint
+    - contract_check
+    - wiring_check
+    - message_check
+    - test_check
+    - check_lfs_pointers
+    - check_file_size
+
+test:
+  layers: [unit, ros, rostest, system, ros2, sim]  # accepted by --layer
+  package_layers: [unit, ros, rostest, system]  # `test <package>`
+  gtest_layers: [unit, ros2]
+  colcon_packages: [rover_tests, rover_test_utils]  # `test` with no argument
+  coverage_layers: [unit, ros2]
+  coverage_base: origin/main
+  report: sim_report.md  # in paths.results
+  report_not_run:  # what the sim report leaves out -> why
+    lint: "run `rover test lint`"
+    unit: "run `rover test unit`"
+    ros2: "run `rover test ros2`"
+    simulator check scripts: "they need a running simulator, see src/tests/README.md"
+    hardware: "a person runs it on the rover"
+
+sim:
+  package: rover_bringup
+  launch: sim.launch.py
+  autonomy_launch: pipeline.launch.py
+  default_world: flat
+  window_arguments: [teleop_gui]  # false with --headless, as gui is
+  autonomy_window_arguments: [viz, nav_rviz]
+
+can:
+  package: rover_can
+  executable: can_control
+  actions: [start, stop, restart, status]
+
+shortcuts:
+  commands:  # rover <name> -> ros2 <arguments>
+    topics: [topic, list, -t]
+    nodes: [node, list]
+    graph: [run, rqt_graph, rqt_graph]
+
+launch:
+  targets:  # rover launch <name> -> package, launch file
+    sim: [rover_bringup, sim.launch.py]
+    pipeline: [rover_bringup, pipeline.launch.py]
+    mobility: [rover_bringup, mobility.launch.py]
+    can: [rover_bringup, can_hardware.launch.py]
+
+bag:
+  folder: bags  # recordings, ignored by git
+  record_options: [--storage, mcap]
+  record_all: [--all]  # `bag record` with no argument
+  play_options: []

@@ -10,7 +10,7 @@
     {"query": "fix the typo in the power package README", "should_trigger": false},
     {"query": "what does the low voltage latch do?", "should_trigger": false},
     {"query": "raise the command timeout to 0.5 s", "should_trigger": false},
-    {"query": "run ./rover check and tell me what fails", "should_trigger": false}
+    {"query": "run rover check and tell me what fails", "should_trigger": false}
   ],
   "evals": [
     {

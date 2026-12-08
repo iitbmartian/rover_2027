@@ -31,7 +31,9 @@ class ReportNode(Node):
     def __init__(self):
         super().__init__("report")
         self._slow = MutuallyExclusiveCallbackGroup()   # keep a reference on the node
-        self.create_timer(1.0, self.report, callback_group=self._slow)
+        required = RequiredParameters(self, "config/report.yaml")  # python-node, params.py
+        period = required.read("period", Parameter.Type.DOUBLE, read_only=True)  # s
+        self.create_timer(period, self.report, callback_group=self._slow)
 
     def report(self):
         self.get_logger().info("alive")
@@ -63,7 +65,7 @@ An asynchronous call still needs a time limit: start a timer, and treat a missin
 
 ```python
 class ThreadedSpin:
-    def __init__(self, node, threads=4):
+    def __init__(self, node, threads):  # threads: a parameter
         self._executor = MultiThreadedExecutor(num_threads=threads)
         self._executor.add_node(node)
 

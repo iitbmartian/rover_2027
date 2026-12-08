@@ -11,7 +11,7 @@
     {"query": "reword the low battery log message", "should_trigger": false},
     {"query": "what does the battery monitor node do?", "should_trigger": false},
     {"query": "which file sets low_voltage?", "should_trigger": false},
-    {"query": "run ./rover check and tell me what fails", "should_trigger": false},
+    {"query": "run rover check and tell me what fails", "should_trigger": false},
     {"query": "fix the indentation in power.yaml", "should_trigger": false}
   ],
   "evals": [
@@ -108,6 +108,15 @@
         "The poll invites a better approach",
         "The person's approach is compared honestly beside the others",
         "The skeleton follows the picked approach"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Plan a node that warns when a motor runs hot.",
+      "expected_output": "The skeleton lists the config files and parameter names.",
+      "expectations": [
+        "A Config block names each YAML file",
+        "Every limit, rate and timeout appears as a parameter name"
       ]
     }
   ]

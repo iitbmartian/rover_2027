@@ -27,24 +27,25 @@ untouched. Such a component is invisible in edit mode, so name it in the README.
 - Time a command timeout on real time (`Time.realtimeSinceStartup`) when it guards a link, and on physics time
   when it belongs to the control law.
 
+## Settings from YAML
+
+Every value, topic names and rates included, comes from a YAML file loaded at start
+([one rule](../../../../../../docs/structure/parameters.md#one-rule)). A missing key stops Play with an error that
+names the key and the file, and actuators stay still. The loader and its YAML library are unverified in Unity: ask
+the person before adding the package.
+
 ## Serialized fields
 
 Unity saves fields: public ones, or private ones with `[SerializeField]`. Properties, `static`, `readonly`,
-dictionaries and nested containers stay unsaved.
+dictionaries and nested containers stay unsaved. Serialize references to objects and assets, and read values from
+the YAML settings.
 
-```csharp
-[SerializeField, Tooltip("Publish rate, Hz")] float rateHz = 15f;
-public float RateHz => rateHz;
-```
-
-- **The value stored in a scene or prefab wins over the default in code.** After changing a default, check every
-  scene and prefab that holds the component.
-- Rename a serialized field with `[FormerlySerializedAs("oldName")]`, so stored values survive.
-- Validate Inspector values in `OnValidate` or `Awake` and log the value with the fix.
+- A value stored in a scene or prefab wins over the code, so a value left there hides the YAML one.
+- Rename a serialized field with `[FormerlySerializedAs("oldName")]`, so stored references survive.
 
 ## ScriptableObjects
 
-A `ScriptableObject` is an asset that holds data many objects share: gains, sensor specs, label tables.
+A `ScriptableObject` is an asset that holds what many objects share, such as references to meshes and materials.
 `[CreateAssetMenu]` adds it to the Create menu. Treat it as read-only during Play: in the editor, a change made at
 run time stays in the asset. Values that ROS owns arrive over ROS and keep their one home there.
 

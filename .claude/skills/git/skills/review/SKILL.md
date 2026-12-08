@@ -37,14 +37,14 @@ earlier threads, so each point is raised once.
 
 ### 2. Run the checks
 
-Running a branch runs its code. Read changes to `rover`, hooks, `docker`, `deps`, launch and test files first, and
+Running a branch runs its code. Read changes to `tools`, hooks, `docker`, `deps`, launch and test files first, and
 ask before running a PR from a fork. Keep the person's working tree as it is:
 
 ```bash
 git worktree add --detach <folder outside the repository> <PR hash>
 ```
 
-Run `./rover check` and `./rover test <package>` in that folder. A worktree adds to git state: say so, and offer
+Run `rover check` and `rover test <package>` in that folder. A worktree adds to git state: say so, and offer
 `git worktree remove <folder>` afterwards. List the checks left unrun. Tests use fakes, bags or the
 simulator.
 

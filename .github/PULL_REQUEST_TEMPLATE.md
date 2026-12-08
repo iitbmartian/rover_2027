@@ -7,6 +7,8 @@
 - [ ] recorded bag
 - [ ] hardware
 
+Test report:
+
 ## Checklist
 
 - [ ] `contract.yaml` updated for new or changed topics

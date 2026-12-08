@@ -18,7 +18,7 @@ Search the whole repository for the module name, the file name and the folder:
 - launch files and other packages that open the file
 - tests, including ones that read a source file by path, as a test that compares a constant in
   `motor_driver_node.cpp` with a YAML value
-- tools under `.claude/tools/`, and documents
+- tools under `src/tests/tools/` and `tools/`, and documents
 
 ## What breaks quietly
 
@@ -33,4 +33,4 @@ Search the whole repository for the module name, the file name and the folder:
 
 1. Note `ros2 pkg executables <package>` and the installed share files before the move.
 2. Move, build, and compare both lists.
-3. Run `./rover test` for the package and every package that names the moved files, then `./rover check`.
+3. Run `rover test` for the package and every package that names the moved files, then `rover check`.

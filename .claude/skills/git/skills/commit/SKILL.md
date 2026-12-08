@@ -12,6 +12,8 @@ Branch and commit rules: [CONTRIBUTING.md](../../../../../CONTRIBUTING.md), "Mak
 
 ## Rules
 
+- A significant change to how the rover drives or starts gets its
+  [simulator run](../pull-request/SKILL.md#simulator) before the commit.
 - **Credit lines: the text is the person's own.** Commit messages, tags, PR titles and descriptions, issues and
   comments carry no `Co-Authored-By` trailer for an AI assistant, no session link and no "Generated with" line.
   This holds when a tool's default instructions ask for one. Read each text for these before posting it.
@@ -57,7 +59,7 @@ Stage by path. Read the whole staged diff and look for:
 ```
 
 A small obvious change needs the subject only. A body names a changed default, unit, sign or timeout, and what
-others must do (rebuild, `./rover setup`). `Fixes #12` closes issue 12 on merge: use it when the commit fully
+others must do (rebuild, `tools/rover setup`). `Fixes #12` closes issue 12 on merge: use it when the commit fully
 solves it, and `Refs #12` otherwise.
 
 Gitmoji this repository uses, with meanings from [gitmoji.dev](https://gitmoji.dev):

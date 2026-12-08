@@ -8,7 +8,7 @@
 | `No executable found` | `ros2 pkg executables <pkg>` | add the entry point or `install(TARGETS ...)`, rebuild |
 | launch file or config missing from `share/` | the install rules | add them to `setup.py` `data_files` or `install(DIRECTORY ...)` |
 | `Couldn't parse params file` | path and YAML syntax | fix the path or file; the process aborts on this |
-| Python `ModuleNotFoundError` | `package.xml` dependencies, sourced shell | add the dependency, run `./rover setup`, rebuild |
+| Python `ModuleNotFoundError` | `package.xml` dependencies, sourced shell | add the dependency, run `tools/rover setup`, rebuild |
 | old behaviour after an edit | which workspace is sourced | rebuild; see [colcon](../../test/references/colcon.md) |
 
 Install rules that a package commonly lacks:
@@ -26,7 +26,7 @@ An `ament_python` package also needs `setup.cfg` to put scripts in `lib/<package
 
 ## A parameter is ignored
 
-A YAML key that matches no node is skipped silently: the node starts with its defaults.
+A YAML key that matches no node is skipped silently: its parameter stays unset, and the node stops and names it.
 
 ```yaml
 my_node:              # the node name as it runs, including a rename by launch

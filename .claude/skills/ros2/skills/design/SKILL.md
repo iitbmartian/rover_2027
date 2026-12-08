@@ -59,7 +59,8 @@ ownership are in [docs/structure/nodes.md](../../../../../docs/structure/nodes.m
 | reliable, transient local, 1 | state published on change, late starters | both sides request it |
 | reliable, deep queue | every sample counts, such as received bus frames | measure drops |
 
-Prefer a standard message. A new one goes through [ros2:interfaces](../interfaces/SKILL.md).
+Message types follow [ros2:interfaces](../interfaces/SKILL.md#choose-the-type). The number of nodes, topics and
+conversions, and composition, follow [nodes.md](../../../../../docs/structure/nodes.md#one-node-or-several).
 
 ## Skeleton additions
 
@@ -69,14 +70,18 @@ On top of [the skeleton format](../../../plan/skills/work/references/skeleton.md
   class ([ros2:nodes](../nodes/SKILL.md#every-node-is-a-class)).
 - Each launch file and device driver: its class name.
 - Each interface line: rate, QoS, owner, and what the receiver does on silence.
-- Each action: its goal policy. Each parameter: start-only or tunable.
+- Each action: its goal policy. Each parameter: start-only or tunable, and the config file that holds it
+  ([one rule](../../../../../docs/structure/parameters.md#one-rule)).
+- Each interface: placeholder and exact name ([names](../nodes/references/names.md)).
+- A `why` line for each node, topic and conversion, and for the process layout.
 - Nouns: add the SafeState and, for an action, the GoalPolicy.
 
 ```text
 node speed_limiter (my_robot)    SpeedLimiterNode, C++, plain, own process, single-threaded
-  sub  speed_wanted  std_msgs/msg/Float64   50 Hz, reliable 1, owner: planner, silent 0.3 s: send 0
-  pub  speed         std_msgs/msg/Float64   50 Hz, reliable 1, only publisher
-  param max_speed                            start-only, m/s
+  why  limits and timeout sit in the node that commands the base
+  sub  speed_command -> drive/speed_wanted  std_msgs/msg/Float64   50 Hz, reliable 1, owner: planner, silent past timeout: send 0
+  pub  limited_speed_command -> drive/speedstd_msgs/msg/Float64   50 Hz, reliable 1, only publisher
+  param max_speed, timeout, rate            start-only, config/speed_limit.yaml
 ```
 
 Build with [ros2:nodes](../nodes/SKILL.md).
@@ -88,4 +93,5 @@ Build with [ros2:nodes](../nodes/SKILL.md).
 3. The person picked the language of each new node.
 4. Publisher and subscriber QoS of each line are compatible.
 5. Each node, driver and launch file in the skeleton names its class and the logic classes it uses.
-6. The skeleton is approved before any file changes.
+6. Each node, topic and conversion has its reason, and each parameter its config file.
+7. The skeleton is approved before any file changes.

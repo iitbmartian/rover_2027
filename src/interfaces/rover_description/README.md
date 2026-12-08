@@ -12,7 +12,7 @@ The rover model, shared by simulation, controls and autonomy.
 ## Run
 
 ```bash
-./rover build rover_description
+rover build rover_description
 xacro install/rover_description/share/rover_description/urdf/rover.urdf.xacro
 ```
 

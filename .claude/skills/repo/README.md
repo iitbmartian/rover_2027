@@ -1,6 +1,6 @@
 # repo skills
 
-The first stop for new work and ports, the upkeep of dependencies, and the saving of lessons.
+The first stop for new work and ports, the upkeep of dependencies and CI, and the saving of lessons.
 
 Back to the [skill index](../../../CLAUDE.md#skills).
 
@@ -9,6 +9,7 @@ Back to the [skill index](../../../CLAUDE.md#skills).
 | [repo:start](#repostart) | [SKILL.md](skills/start/SKILL.md) |
 | [repo:dependencies](#repodependencies) | [SKILL.md](skills/dependencies/SKILL.md) |
 | [repo:learn](#repolearn) | [SKILL.md](skills/learn/SKILL.md) |
+| [repo:ci](#repoci) | [SKILL.md](skills/ci/SKILL.md) |
 
 ## repo:start
 
@@ -38,15 +39,15 @@ Sets the route for new work or a port, and keeps each name and claim traceable t
 ## repo:dependencies
 
 Adds or updates a dependency: `package.xml` and rosdep keys, apt, pip, source in `deps/`, the Docker image and
-`./rover setup`.
+`tools/rover setup`.
 
 **When:** Something needed by code, a test, a launch file or a tool is missing, or a pinned version moves.
 
 **Steps**
 
-1. Pick the home: `package.xml`, `deps/*.repos`, `rover`, `docker/Dockerfile.ci` or the pre-commit config.
+1. Pick the home: `package.xml`, `deps/*.repos`, `tools/config.yaml`, `docker/Dockerfile.ci` or the pre-commit config.
 2. Prefer a released apt package through a rosdep key, then a pip key, then pinned source.
-3. Add the narrowest tag, then run `./rover setup` and build what uses it.
+3. Add the narrowest tag, then run `tools/rover setup` and build what uses it.
 4. Move one pin per change and read its release notes.
 
 **The person:** Is asked before a pip-only library is added.
@@ -71,3 +72,27 @@ task.
 **The person:** Approves each rule change, and picks a side when it conflicts with an existing rule.
 
 **Outputs:** One standing rule in its home, ready for a normal pull request.
+
+## repo:ci
+
+Explains and changes the CI pipeline.
+
+**When:** A failed or skipped run, a workflow change, or a new repository check.
+
+**Steps**
+
+1. Read `ci.yml` and the reference for the question.
+2. Read a failed run with `gh`, and reproduce its job locally.
+3. For a new check, write its failing tree first.
+
+**The person:** Changes repository settings and branch rules.
+
+**Outputs:** The cause of a run's result, or a check with its tests.
+
+| File | Open it |
+|---|---|
+| [stages.md](skills/ci/references/stages.md) | for jobs, steps, artifacts and names |
+| [targeted.md](skills/ci/references/targeted.md) | for what a change selects, and the gate |
+| [rule-scripts.md](skills/ci/references/rule-scripts.md) | for the rules, allow files and report-only lint |
+| [failures.md](skills/ci/references/failures.md) | to read and reproduce a failed run |
+| [adding-a-check.md](skills/ci/references/adding-a-check.md) | to add or change a check |

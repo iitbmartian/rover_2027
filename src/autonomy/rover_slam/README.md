@@ -7,7 +7,7 @@ RTAB-Map mapping and localization from the RGB-D camera, the 3D lidar and the IM
 Against the simulator, each in its own terminal:
 
 ```bash
-./rover sim
+rover sim
 ros2 launch rover_slam slam.launch.py rviz:=true use_sim_time:=true
 ```
 

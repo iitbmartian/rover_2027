@@ -1,3 +1,0 @@
-# package: reason it cannot follow the test rules
-gz_ros2_control: copy of the upstream package, exercised through the simulator drive tests
-urdf_full_withdifferential: URDF package of the Unity project, imported by Unity and never built by colcon

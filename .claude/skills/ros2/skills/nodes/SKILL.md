@@ -43,6 +43,9 @@ logic library ([cpp-node](references/cpp-node.md)). Search for a shared helper b
 
 ## Writing a node
 
+Write the test first: `unit` for the plain classes, `ros` and `rostest` for the node and launch file
+([test:write](../../../test/skills/write/SKILL.md)). A test double stays under `src/tests/`.
+
 Read the references for the job in hand.
 
 | Job | Reference |
@@ -51,6 +54,7 @@ Read the references for the job in hand.
 | C++ node, logic library, CMake | [cpp-node](references/cpp-node.md) |
 | launch files | [launch](references/launch.md) |
 | parameters and YAML | [parameters](references/parameters.md) |
+| topic, service and action names, QoS values | [names](references/names.md) |
 | lifecycle nodes, containers | [lifecycle-composition](references/lifecycle-composition.md) |
 | QoS | [qos](references/qos.md) |
 | executors, callback groups, calls from callbacks | [executors](references/executors.md) |
@@ -68,17 +72,19 @@ Before logic leaves an existing node, record its behaviour ([code:characterize](
   close the context before your code runs, so publishing then fails. The node references show the working shape.
 - A crash, `SIGKILL` or power loss skips the exit code. The receiver below (board, driver) needs its own timeout:
   check that it has one.
-- Check parameters at start and fail with a message that names the parameter.
+- Read and check every parameter at start, before anything can move. Values follow
+  [one rule](../../../../../docs/structure/parameters.md#one-rule).
 
 ## Check
 
 1. Nodes, drivers and launch logic are classes, and each required function only creates and calls.
    Each callback converts, calls and publishes; the rules are in plain modules with `unit` tests
-   ([ros2:test](../test/SKILL.md)).
+   ([test:write](../../../test/skills/write/SKILL.md)).
 2. In simulation or with a fake, stop the node with Ctrl-C and with `kill`, and read the safe command on the output
    topic.
 3. `ros2 topic info -v <topic>` shows compatible QoS on both ends.
-4. Every YAML key matches a declared parameter: ROS ignores a misspelt one silently.
+4. Every YAML key matches a declared parameter: ROS ignores a misspelt one silently. Started with its config
+   file left out, the node stops and names the parameter and the file.
 5. Run the shape check:
 
 ```bash

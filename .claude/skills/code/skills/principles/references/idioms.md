@@ -13,14 +13,15 @@ Comment and docstring format: [write:code-docs](../../../../write/skills/code-do
 
 - `std::optional` for "refused or absent". A command builder returns one for a command it refuses.
 - `std::unique_ptr` for ownership, a reference for a borrowed collaborator.
-- `const` on values and methods that leave state alone. Named constants carry units.
+- `const` on values and methods that leave state alone. Names of values carry units.
 
 ## C# and Unity
 
 - Maths in a plain class. The MonoBehaviour reads Unity and calls it.
-- Serialized fields carry the unit in the name or a tooltip.
+- Values come from YAML settings, with the unit in the name.
 
 ## Firmware
 
 - Logic takes bytes and times as arguments and returns results. Hardware calls stay in the driver.
-- Fixed-size buffers, checked lengths, named constants with units.
+- Fixed-size buffers, checked lengths, values from the
+  [configuration header](../../structure/references/firmware.md#configuration), named with units.

@@ -21,7 +21,9 @@ stays as it is: use git to read, and run code only through the commands given.
 4. Run the checks and report the counts, with skipped and not run listed apart from passed.
 5. For new logic and bug tests, run the test with the source change taken out of the container copy and see it
    fail. A test that still passes is a finding.
-6. Look for weakened or deleted tests, and for faults with stale input, bad input, restart, shutdown and the safe
+6. Compare the tests with the plan's test table and `test:write`: missing edge cases, assertions that check
+   nothing, doubles outside `src/tests/`.
+7. Look for weakened or deleted tests, and for faults with stale input, bad input, restart, shutdown and the safe
    state.
 
 ## Board code

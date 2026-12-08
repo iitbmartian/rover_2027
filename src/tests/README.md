@@ -1,0 +1,110 @@
+# Tests
+
+## Where a test lives
+
+The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>/`.
+
+| Folder | Marker in the file | Holds |
+|---|---|---|
+| `unit/` | `unit` | plain logic, files and data with no running ROS; C++ gtests of logic and CAN sockets |
+| `ros2/` | `ros`, `rostest` | nodes with fake neighbours, node gtests, and launch tests with real processes |
+| `sim/` | `sim` | tests that need the simulator; `sim/checks/` holds the simulator check scripts |
+| `support/` | | `rover_test_utils`, `rover_tests` (builds and runs the suites), and `fakes/` |
+| `tools/lint/` | | repository rules and their allow files |
+| `tools/run/` | | test runners, coverage, graph watcher, package selection |
+| `tools/local/` | | the checks in a Docker container |
+| `tools/tests/` | `unit` | tests of the rules and runners |
+
+`ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
+
+A file carries one marker. A fake or helper that two files share goes in `support/fakes/`, which is on the import
+path through `pytest.ini`. A suite with a `CMakeLists.txt` also has an empty `COLCON_IGNORE`, and names each C++
+target `<package>_<file>` in `unit/` and `<package>_ros2_<file>` in `ros2/`.
+
+## Commands
+
+Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test commands need `rover build` first.
+
+| Stage | Command | Does |
+|---|---|---|
+| lint | `rover test lint` or `rover check` | pre-commit hooks and repository rules; `--rules` for the rules alone |
+| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | linters that report and pass |
+| unit | `python3 -m pytest src/tests/tools/tests` | tests of the rules and runners |
+| unit | `rover test unit [package ...]` | Python and C++ unit tests |
+| unit | `rover test --layer unit [package ...]` | Python unit tests |
+| unit | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | C++ unit tests |
+| ros2 | `rover test ros2 [package ...]` | node, launch and system tests, Python and C++ |
+| ros2 | `rover test --layer ros [package ...]` | node tests |
+| ros2 | `python3 src/tests/tools/run/gtest.py ros2 [--packages ...]` | C++ node tests |
+| ros2 | `python3 src/tests/tools/run/run_layer.py rostest --graph` | launch tests with the node graph report |
+| ros2 | `python3 src/tests/tools/run/run_layer.py system` | system checks |
+| sim | `rover test sim [package ...]` | simulator tests |
+| sim | `rover test sim --report` | the same, writing `test-results/sim_report.md` to attach to a pull request |
+| coverage | `rover test coverage [package ...]` | merged coverage of unit and ros2 |
+| all | `rover test` | every suite through `colcon test`, sim tests skipped |
+| one package | `rover test <package>` | its Python tests of unit and ros2, and its C++ tests |
+
+`gtest.py` and `run_layer.py` need `source install/setup.bash`; `rover test` sources it for you.
+[tools/README.md](../../tools/README.md)
+lists every option. On Windows use `tools\rover.cmd`, or for all checks
+`py -3 src/tests/tools/local/in_jazzy.py ladder`.
+
+## What a pull request runs
+
+`python3 src/tests/tools/run/affected.py origin/main` prints the selection CI uses.
+
+[docs/ci/selection.md](../../docs/ci/selection.md) says which packages and boards a change selects.
+
+## What the runners enforce
+
+- A failed test is run once more. The summary lists every retry.
+- A package with tests in a layer that runs none of them fails, and so does a C++ target without results.
+- With `BUS_TESTS_REQUIRED=1`, as in CI, a CAN test without `vcan0` fails. Create the bus with
+  `sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0`.
+- Coverage fails when under 90% of the changed Python statements ran, or when a selected package is below its
+  number on `main`. Without a stored result of `main` the numbers are reported.
+
+## What the rules require
+
+| Rule | Requires | Exceptions |
+|---|---|---|
+| `test_check` | a test per package; a call of `contract_problems` and `unknown_parameters`; a test naming each launch and parameter file; markers matching folders | `tools/lint/test_check_allow.yaml` |
+| `dep_lint` | imports, includes, `find_package` and launch package names listed in `package.xml`; layering | `tools/lint/dep_lint_allow.yaml` |
+| `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry itself |
+| `message_check` | `rover_msgs` only grows against `origin/main` | |
+| `contract_check`, `check_lfs_pointers`, `check_file_size` | well formed contracts, real LFS files, no large files | |
+
+## System checks
+
+Each suite starts a launch file as real processes and compares it with the `expectations.yaml` beside it. They block.
+
+| Suite | Launch | Needs |
+|---|---|---|
+| `ros2/system/mobility` | `mobility.launch.py domain:=mock publish_odom:=true` | the workspace |
+| `ros2/system/can_hardware` | `can_hardware.launch.py channel:=vcan0` | `vcan0`; skipped without it, required in CI |
+
+| File | Checks |
+|---|---|
+| `test_startup.py` | every expected node is up and no other, lifecycle nodes are active, no process exited |
+| `test_wiring.py` | publishers, subscribers, services and actions: names, types and QoS; each subscriber has a publisher or is in `outside_inputs` |
+| `test_data_flow.py` | rates and header stamps of the key topics |
+| `test_frames.py` | TF edges and broadcasters, frame names in the data |
+| `test_stop.py` | a killed, hung or silent part leads to a stop and a diagnostic |
+
+Every key of `expectations.yaml` is required. Change it with the code that changes the system, from what the code
+says and a run shows. A known defect is a strict `xfail` with its reason, so the fix turns the test red until the
+mark is removed. The probes are in `support/rover_test_utils/rover_test_utils/system`.
+
+## Simulator checks
+
+`rover_tests` installs the scripts of `sim/checks`. Measurements are in
+[rover_gazebo_verification.md](sim/checks/docs/rover_gazebo_verification.md).
+
+```bash
+ros2 run rover_tests stability_test.py --suite flat      # against a running simulator
+ros2 run rover_tests run_stability_suite.sh              # starts one per world and runs the suite
+ros2 run rover_tests autonomy_check.py                   # against a running pipeline: drives to one goal
+ros2 run rover_tests scripted_drive.py                   # against the drive stack with publish_odom:=true
+ros2 run rover_tests check_wheel_feedback.py             # against the drive stack
+ros2 run rover_tests estimation_check.py [seconds]       # imu/data and odometry/filtered against ground truth
+```

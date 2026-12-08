@@ -2,6 +2,70 @@
 
 Example: a battery monitor in `my_robot/battery/`. It was built and run on Jazzy (`ament_python`).
 
+## Config: `config/battery.yaml`
+
+```yaml
+battery_monitor:
+  ros__parameters:
+    rate: 5.0             # Hz
+    empty_voltage: 19.8   # V
+    full_voltage: 25.2    # V
+    low_fraction: 0.2     # 0 to 1
+    timeout: 1.0          # s without a reading
+    qos:
+      pack_voltage: {depth: 5, reliability: best_effort, durability: volatile}
+      battery_low: {depth: 1, reliability: reliable, durability: transient_local}
+```
+
+`pack_voltage` and `battery_low` are placeholders, mapped in [launch](launch.md) as [names](names.md) describes.
+
+## Required parameters: `params.py`
+
+```python
+"""Start-up parameters whose values come from YAML."""
+
+from rcl_interfaces.msg import ParameterDescriptor
+from rclpy.parameter import Parameter
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+
+
+class RequiredParameters:
+    """Declares each parameter by type and stops the node when it is unset.
+
+    Example:
+        >>> required = RequiredParameters(node, "config/battery.yaml")
+        >>> required.read("rate", Parameter.Type.DOUBLE)
+        5.0
+    """
+
+    def __init__(self, node, config_file):
+        self._node = node
+        self._config_file = config_file
+
+    def read(self, name, kind, read_only=False):
+        descriptor = ParameterDescriptor(read_only=read_only)
+        value = self._node.declare_parameter(name, kind, descriptor).value
+        if value is None:
+            raise ValueError(f"parameter {name} is unset: set it in {self._config_file}")
+        return value
+
+    def qos(self, placeholder):
+        """Delivery settings of one placeholder, from `qos.<placeholder>.*`."""
+        key = f"qos.{placeholder}"
+        return QoSProfile(
+            depth=self.read(f"{key}.depth", Parameter.Type.INTEGER, read_only=True),
+            reliability=self._policy(ReliabilityPolicy, f"{key}.reliability"),
+            durability=self._policy(DurabilityPolicy, f"{key}.durability"),
+        )
+
+    def _policy(self, policies, name):
+        word = self.read(name, Parameter.Type.STRING, read_only=True)
+        try:
+            return policies[word.upper()]
+        except KeyError:
+            raise ValueError(f"parameter {name} in {self._config_file} is unknown: {word}") from None
+```
+
 ## Logic: `charge.py`
 
 ```python
@@ -12,10 +76,10 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Settings:
-    empty_voltage: float = 19.8  # V
-    full_voltage: float = 25.2  # V
-    low_fraction: float = 0.2  # 0 to 1
-    timeout: float = 1.0  # s without a reading
+    empty_voltage: float  # V
+    full_voltage: float  # V
+    low_fraction: float  # 0 to 1
+    timeout: float  # s without a reading
 
     def __post_init__(self):
         if not self.full_voltage > self.empty_voltage:
@@ -58,29 +122,30 @@ class ChargeRule:
 """Warns when the pack is low or its voltage stops arriving."""
 
 import signal
-from dataclasses import asdict, fields, replace
+from dataclasses import fields, replace
 
 import rclpy
-from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
+from rcl_interfaces.msg import SetParametersResult
+from rclpy.constants import S_TO_NS
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
+from rclpy.parameter import Parameter
 from rclpy.signals import SignalHandlerOptions
 from std_msgs.msg import Bool, Float32
 
 from my_robot.battery.charge import ChargeRule, Settings
-
-LATCHED = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+from my_robot.params import RequiredParameters
 
 
 class BatteryMonitorNode(Node):
     def __init__(self):
         super().__init__("battery_monitor")
-        rate = self.declare_parameter("rate", 5.0, ParameterDescriptor(read_only=True)).value
+        required = RequiredParameters(self, "config/battery.yaml")
+        rate = required.read("rate", Parameter.Type.DOUBLE, read_only=True)
         if not rate > 0.0:
             raise ValueError(f"parameter rate must be above 0 Hz, got {rate}")
         self._rule = ChargeRule(Settings(
-            **{k: self.declare_parameter(k, v).value for k, v in asdict(Settings()).items()}
+            **{f.name: required.read(f.name, Parameter.Type.DOUBLE) for f in fields(Settings)}
         ))
         self.add_on_set_parameters_callback(self.check_parameters)
         self.add_post_set_parameters_callback(self.apply_parameters)
@@ -88,9 +153,9 @@ class BatteryMonitorNode(Node):
         self._voltage = None
         self._heard_at = None
         self._last_reason = None
-        self._low_pub = self.create_publisher(Bool, "battery/low", LATCHED)
+        self._low_pub = self.create_publisher(Bool, "battery_low", required.qos("battery_low"))
         self.create_subscription(
-            Float32, "battery/voltage", self.on_voltage, qos_profile_sensor_data
+            Float32, "pack_voltage", self.on_voltage, required.qos("pack_voltage")
         )
         self.create_timer(1.0 / rate, self.step)
 
@@ -101,7 +166,7 @@ class BatteryMonitorNode(Node):
     def step(self):
         age = float("inf")
         if self._heard_at is not None:
-            age = (self.get_clock().now() - self._heard_at).nanoseconds * 1e-9
+            age = (self.get_clock().now() - self._heard_at).nanoseconds / S_TO_NS
         result = self._rule.assess(self._voltage, age)
         if result.reason != self._last_reason:
             self._last_reason = result.reason
@@ -126,7 +191,7 @@ class BatteryMonitorNode(Node):
     def stop(self):
         """Last message before exit: with the monitor gone, the pack counts as low."""
         self._low_pub.publish(Bool(data=True))
-        self.get_logger().info("stopping, battery/low set")
+        self.get_logger().info("stopping, battery_low set")
 
 
 class NodeProcess:
@@ -167,7 +232,8 @@ if __name__ == "__main__":
 
 | Part | Job |
 |---|---|
-| `Settings` | one frozen dataclass gives the parameter names, defaults and checks |
+| `Settings` | one frozen dataclass gives the parameter names and checks |
+| `RequiredParameters` | an unset value stops the start, naming parameter and file |
 | `ChargeRule` | the rule over one `Settings`; a parameter change builds a new one |
 | `Result` | value and reason; the node logs the reason when it changes |
 | `__init__` | declare, check, then wire |
@@ -175,7 +241,7 @@ if __name__ == "__main__":
 | `stop` | the safe message, sent while the context is still valid |
 | `NodeProcess`, `main` | the class runs the node, and `main` creates it and calls it |
 
-A team repository often has a shared class for running a node, settings and QoS profiles. Use it when it covers
+A team repository often has a shared class for running a node, settings and QoS. Use it when it covers
 these.
 
 ## Shutdown
@@ -198,7 +264,7 @@ from std_srvs.srv import Trigger
 class ResetClientNode(Node):
     def __init__(self):
         super().__init__("reset_client")
-        self._client = self.create_client(Trigger, "reset")
+        self._client = self.create_client(Trigger, "reset_odometry")
 
     def request_reset(self):
         if not self._client.service_is_ready():
@@ -228,6 +294,9 @@ from rclpy.action import ActionClient, ActionServer, CancelResponse, GoalRespons
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
+from rclpy.parameter import Parameter
+
+from my_robot.params import RequiredParameters
 
 
 class CounterNode(Node):
@@ -235,10 +304,12 @@ class CounterNode(Node):
 
     def __init__(self):
         super().__init__("counter")
+        required = RequiredParameters(self, "config/counter.yaml")
+        self._step_time = required.read("step_time", Parameter.Type.DOUBLE, read_only=True)  # s
         self._goal = None
         self._lock = threading.Lock()  # guards _goal, shared by the action callbacks
         self._server = ActionServer(
-            self, Fibonacci, "count", self.execute,
+            self, Fibonacci, "count_fibonacci", self.execute,
             goal_callback=self.on_goal,
             handle_accepted_callback=self.on_accepted,
             cancel_callback=self.on_cancel,
@@ -269,7 +340,7 @@ class CounterNode(Node):
                     return Fibonacci.Result()
                 feedback.sequence.append(sum(feedback.sequence[-2:]))
                 goal.publish_feedback(feedback)
-            time.sleep(0.1)  # holds one thread of the executor
+            time.sleep(self._step_time)  # holds one thread of the executor
         with self._lock:
             if not goal.is_active:
                 return Fibonacci.Result()
@@ -277,7 +348,7 @@ class CounterNode(Node):
         return Fibonacci.Result(sequence=feedback.sequence)
 ```
 
-Spin it with `MultiThreadedExecutor(num_threads=4)`. `Fibonacci` is from `example_interfaces`
+Spin it with a `MultiThreadedExecutor` whose thread count is a parameter ([executors](executors.md)). `Fibonacci` is from `example_interfaces`
 (`ros-jazzy-example-interfaces`). Run on Jazzy, the replaced goal ended aborted, a cancelled one canceled, and a
 goal of order 0 was rejected. A motion server also commands the safe state when a goal aborts or is cancelled.
 

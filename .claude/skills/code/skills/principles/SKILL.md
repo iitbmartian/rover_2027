@@ -41,6 +41,16 @@ uses a struct with its functions.
 - **Newcomer test:** from the package README, a reader reaches the right file in two steps and follows it by its
   names.
 
+## Testable
+
+Write the test first ([test:write](../../../test/skills/write/SKILL.md)). Logic sits in plain classes that take
+their collaborators and the time as arguments. Every mock and fake lives under `src/tests/`.
+
+## Values
+
+Data values and their starting settings live in YAML:
+[one rule](../../../../../docs/structure/parameters.md#one-rule).
+
 ## Reuse
 
 Search before naming anything new: the package, its group, the
@@ -92,5 +102,5 @@ python3 .claude/skills/code/skills/structure/scripts/shape_check.py src/<group>/
 ```
 
 Read both sides of a match before calling it a copy. Merge or split what your change added, and give one line on
-why each remaining lead in your lines stays. Report older leads to the person. `ruff` and `dep_lint.py`
-(`./rover check`) are the gates. Then apply the newcomer test.
+why each remaining lead in your lines stays. Report older leads to the person. `ruff`, `ruff format` and the repository rules
+(`rover test lint`) are the gates. Then apply the newcomer test.

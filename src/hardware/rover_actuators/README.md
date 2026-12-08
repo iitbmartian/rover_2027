@@ -24,7 +24,7 @@ The byte codec and the helpers shared with `rover_sensors` are `rover_can`'s `ro
 ## Run
 
 ```bash
-./rover build rover_actuators
+rover build rover_actuators
 ros2 launch rover_bringup can_hardware.launch.py        # the driver, every board node and can_manager
 ```
 
@@ -131,7 +131,7 @@ All are in `config/wheels.yaml` and `config/arm.yaml` with their meaning. Read a
 ## Test
 
 ```bash
-./rover test -- --packages-select rover_tests --ctest-args -R rover_actuators
+rover test -- --packages-select rover_tests --ctest-args -R rover_actuators
 ```
 
 Tests that need a bus use `vcan0` and are skipped without it.

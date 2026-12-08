@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Fail when rover_msgs changes in a way that breaks a user of it, compared with origin/main.
+
+Fields and constants may only be added. A removed file, field or constant, a rename, a type change,
+a new constant value or a new order of the old fields fails. Without origin/main there is nothing to
+compare with: that passes with a note, and fails in CI.
+"""
+
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[4]
+BASE = "origin/main"
+PACKAGE = "src/interfaces/rover_msgs"
+SUFFIXES = (".msg", ".srv", ".action")
+CONSTANT = re.compile(r"^(\S+)\s+([A-Z][A-Z0-9_]*)\s*=\s*(.*)$")
+
+
+@dataclass(frozen=True)
+class Part:
+    """One section of an interface file: a message, or a request or response."""
+
+    fields: tuple  # (name, type) in file order
+    constants: dict  # name -> (type, value)
+
+
+@dataclass(frozen=True)
+class Interface:
+    parts: tuple
+
+    @classmethod
+    def parse(cls, text):
+        sections = [[]]
+        for line in text.splitlines():
+            if line.strip() == "---":
+                sections.append([])
+            else:
+                sections[-1].append(line.strip())
+        return cls(tuple(map(cls._part, sections)))
+
+    @staticmethod
+    def _part(lines):
+        fields, constants = [], {}
+        for line in lines:
+            constant = CONSTANT.match(line)
+            if constant:
+                kind, name, value = constant.groups()
+                if not kind.startswith("string"):  # a string value keeps its '#'
+                    value = value.split("#")[0]
+                constants[name] = (kind, value.strip())
+                continue
+            words = line.split("#")[0].split()
+            if len(words) >= 2:
+                fields.append((words[1], words[0]))
+        return Part(tuple(fields), constants)
+
+
+class MessageCheck:
+    """old and new are {file name: text} of the interface files."""
+
+    def __init__(self, old, new):
+        self._old = old
+        self._new = new
+
+    def problems(self):
+        found = []
+        for name, text in sorted(self._old.items()):
+            if name not in self._new:
+                found.append(f"{name}: removed or renamed")
+                continue
+            before, after = Interface.parse(text), Interface.parse(self._new[name])
+            if len(before.parts) != len(after.parts):
+                found.append(f"{name}: the number of --- sections changed")
+                continue
+            for old, new in zip(before.parts, after.parts, strict=True):
+                found += [f"{name}: {p}" for p in self._part_problems(old, new)]
+        return found
+
+    @staticmethod
+    def _part_problems(old, new):
+        types = dict(new.fields)
+        for name, kind in old.fields:
+            if name not in types:
+                yield f"field {name} is gone"
+            elif types[name] != kind:
+                yield f"field {name} was {kind}, is {types[name]}"
+        before = [n for n, _ in old.fields if n in types]
+        kept = [n for n, _ in new.fields if n in before]
+        if kept != before:
+            yield f"the order of the fields changed from {before} to {kept}"
+        for name, value in old.constants.items():
+            if name not in new.constants:
+                yield f"constant {name} is gone"
+            elif new.constants[name] != value:
+                yield f"constant {name} was {value}, is {new.constants[name]}"
+
+
+class Repository:
+    def __init__(self, root):
+        self._root = root
+
+    def _git(self, *words):
+        return subprocess.run(
+            ["git", "-c", f"safe.directory={self._root}", *words],
+            cwd=self._root,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    def at(self, ref):
+        """The interface files of rover_msgs at ref, None when the ref is not there."""
+        if self._git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}").returncode:
+            return None
+        listed = self._git("ls-tree", "-r", "--name-only", ref, "--", PACKAGE).stdout.split()
+        return {
+            path[len(PACKAGE) + 1 :]: self._git("show", f"{ref}:{path}").stdout
+            for path in listed
+            if path.endswith(SUFFIXES)
+        }
+
+    def now(self):
+        folder = self._root / PACKAGE
+        return {
+            path.relative_to(folder).as_posix(): path.read_text(encoding="utf-8")
+            for path in folder.rglob("*")
+            if path.suffix in SUFFIXES
+        }
+
+
+def main(root=REPO):
+    repository = Repository(root)
+    old = repository.at(BASE)
+    if old is None:
+        required = os.environ.get("GITHUB_ACTIONS") == "true"
+        print(f"message_check: no {BASE} here, nothing compared")
+        if required:
+            print("fix: fetch main before the rules (checkout with fetch-depth: 0)")
+        return 1 if required else 0
+    errors = MessageCheck(old, repository.now()).problems()
+    for error in errors:
+        print("message_check:", error)
+    print(f"message_check: {len(old)} files of {BASE}, {len(errors)} problems")
+    if errors:
+        print("fix: add new fields and constants, and keep the old ones as they are")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

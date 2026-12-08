@@ -30,7 +30,7 @@
       "should_trigger": false
     },
     {
-      "query": "run ./rover check and tell me what fails",
+      "query": "run rover check and tell me what fails",
       "should_trigger": false
     }
   ],

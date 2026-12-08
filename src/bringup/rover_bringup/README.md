@@ -21,9 +21,9 @@ Topic names are in `config/names.yaml`. The first three launch files take `names
 ## Run
 
 ```bash
-./rover sim --autonomy flat          # everything, give goals with nav_rviz:=true
-./rover sim                          # flat ground with the teleop window
-./rover sim ledge --headless         # no windows
+rover sim --autonomy flat          # everything, give goals with nav_rviz:=true
+rover sim                          # flat ground with the teleop window
+rover sim ledge --headless         # no windows
 ```
 
 `launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.

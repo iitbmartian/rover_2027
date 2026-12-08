@@ -87,7 +87,7 @@ reaches real hardware, so a person does that.
 
 ## Prove the examples
 
-Put the example lines in the package's gtest, `src/tests/<group>/<package>/test_<name>.cpp`, between two markers:
+Put the example lines in the package's gtest, `src/tests/unit/<group>/<package>/test_<name>.cpp`, between two markers:
 
 ```cpp
 TEST(VoltageWindow, DocExample)
@@ -102,6 +102,6 @@ TEST(VoltageWindow, DocExample)
 }
 ```
 
-Then run `./rover test <package>`. The header block and the marked lines are two copies: compare them by eye after
+Then run `rover test <package>`. The header block and the marked lines are two copies: compare them by eye after
 each change. A new test file is registered in the suite's `CMakeLists.txt`. A node's start lines are covered by the
 package's launch tests; for a new line, add or extend one.

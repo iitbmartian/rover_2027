@@ -35,7 +35,7 @@ Node, topic and frame names stay.
 | S5 | `gt_odom_tf` to `rover_gazebo` | only useful in simulation | low | node tests |
 | S6 | `use_sim_time` as a launch argument everywhere | fixed to true in code today | low | parameter dump |
 | S7 | `contract.yaml`, relative topic names, `rover_msgs`, shared runner and parameter guard | repo rules | low | contract tests |
-| S8 | `./rover sim --autonomy` starts the pipeline, the goal check becomes a sim test | nobody can start or check it easily | low | passes against the baseline |
+| S8 | `rover sim --autonomy` starts the pipeline, the goal check becomes a sim test | nobody can start or check it easily | low | passes against the baseline |
 
 ### Code
 
@@ -112,7 +112,7 @@ Found, but they change tuning or need the real rover, so they are follow ups:
 | S2 | done | pipeline wiring tests, end to end run |
 | S3 | done | the same nodes and declared parameters as before for every odometry source and localization |
 | S5 | done | node tests |
-| S8 | done | `./rover sim --autonomy`; goal check in `rover_tests`, sim test |
+| S8 | done | `rover sim --autonomy`; goal check in `rover_tests`, sim test |
 | C1 to C3 | done | the Nav2 files differ from the old ones only by the two ignored keys; the behavior trees are identical |
 | B1 to B10 | done | a fault or process test for each, B9 and B10 on the launch description |
 | Removed | done | as listed |

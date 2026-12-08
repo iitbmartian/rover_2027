@@ -22,6 +22,6 @@ fresh.
 ## Run
 
 ```bash
-./rover build rover_ros_utils
-./rover test rover_ros_utils
+rover build rover_ros_utils
+rover test rover_ros_utils
 ```

@@ -12,6 +12,19 @@ src/speed_limit/speed_limiter_node.cpp    ROS
 Folder rules, including the CMake glob trap with sub-folders, are in
 [code:structure C++](../../../../code/skills/structure/references/cpp.md).
 
+## Config: `config/speed_limit.yaml`
+
+```yaml
+/**:
+  ros__parameters:
+    max_speed: 1.0  # m/s
+    timeout: 0.3    # s without a command
+    rate: 50.0      # Hz
+    qos:
+      speed_command: {depth: 1, reliability: reliable}
+      limited_speed_command: {depth: 1, reliability: reliable}
+```
+
 ## Logic: `limiter.hpp` and `limiter.cpp`
 
 ```cpp
@@ -22,8 +35,8 @@ namespace my_robot
 {
 struct Settings
 {
-  double max_speed{1.0};  // m/s
-  double timeout{0.3};    // s without a command
+  double max_speed;  // m/s
+  double timeout;    // s without a command
 };
 
 // The speed rule. Throws std::invalid_argument unless both settings are above 0.
@@ -71,6 +84,8 @@ double SpeedLimit::apply(std::optional<double> wanted, double age) const
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <stdexcept>
+#include <string>
 
 #include "my_robot/speed_limit/limiter.hpp"
 #include "rcl_interfaces/msg/parameter_descriptor.hpp"
@@ -86,14 +101,19 @@ public:
   explicit SpeedLimiterNode(const rclcpp::NodeOptions & options)
   : Node("speed_limiter", options), limit_(declare_settings())
   {
-    pub_ = create_publisher<std_msgs::msg::Float64>("speed", 1);
+    pub_ = create_publisher<std_msgs::msg::Float64>(
+      "limited_speed_command", qos("limited_speed_command"));
     sub_ = create_subscription<std_msgs::msg::Float64>(
-      "speed_wanted", 1,
+      "speed_command", qos("speed_command"),
       [this](std_msgs::msg::Float64::ConstSharedPtr msg) {
         wanted_ = msg->data;
         heard_at_ = now();
       });
-    timer_ = create_timer(std::chrono::milliseconds(20), [this]() {step();});
+    const double rate = required("rate");
+    if (!(rate > 0.0)) {
+      throw std::invalid_argument("parameter rate must be above 0 Hz");
+    }
+    timer_ = create_timer(std::chrono::duration<double>(1.0 / rate), [this]() {step();});
     // runs while publishing still works, in a container too
     stop_handle_ = options.context()->add_pre_shutdown_callback([this]() {stop();});
   }
@@ -109,12 +129,31 @@ public:
 private:
   Settings declare_settings()
   {
+    return Settings{required("max_speed"), required("timeout")};
+  }
+
+  template<typename T = double>
+  T required(const std::string & name)
+  {
     rcl_interfaces::msg::ParameterDescriptor start_only;
     start_only.read_only = true;
-    Settings settings;
-    settings.max_speed = declare_parameter("max_speed", settings.max_speed, start_only);
-    settings.timeout = declare_parameter("timeout", settings.timeout, start_only);
-    return settings;
+    try {
+      return declare_parameter<T>(name, start_only);
+    } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
+      throw std::runtime_error("parameter " + name + " is unset: set it in config/speed_limit.yaml");
+    }
+  }
+
+  rclcpp::QoS qos(const std::string & placeholder)
+  {
+    const std::string key = "qos." + placeholder;
+    const auto depth = required<int64_t>(key + ".depth");
+    const auto reliability = required<std::string>(key + ".reliability");
+    if (depth < 1 || (reliability != "reliable" && reliability != "best_effort")) {
+      throw std::invalid_argument(key + " is invalid: see config/speed_limit.yaml");
+    }
+    rclcpp::QoS profile{rclcpp::KeepLast(static_cast<size_t>(depth))};
+    return reliability == "reliable" ? profile.reliable() : profile.best_effort();
   }
 
   void step()
@@ -148,6 +187,9 @@ private:
 
 RCLCPP_COMPONENTS_REGISTER_NODE(my_robot::SpeedLimiterNode)
 ```
+
+`speed_command` and `limited_speed_command` are placeholders, mapped as [names](names.md) describes. A topic that needs durability reads
+it the same way.
 
 ## CMake
 
@@ -198,7 +240,7 @@ ament_package()
 - A service call is `async_send_request(request, callback)`.
 
 Test the logic library with `ament_add_gtest` linked to `${PROJECT_NAME}_logic`
-([ros2:test](../../test/SKILL.md)).
+([test:write](../../../../test/skills/write/SKILL.md)).
 
 ## Sources
 

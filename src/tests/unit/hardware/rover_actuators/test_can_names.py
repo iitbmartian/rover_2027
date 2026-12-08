@@ -1,0 +1,177 @@
+"""rover_can's can_topics.yaml holds every topic and service name of the CAN nodes, once."""
+
+import runpy
+from pathlib import Path
+
+import pytest
+import yaml
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from rover_actuators.drive_actuator_node import DriveActuatorNode
+from rover_actuators.fake_wheels_node import FakeWheelsNode
+from rover_sensors.drive_sensor_node import DriveSensorNode
+from rover_test_utils import yaml_parameters
+
+CAN = Path(get_package_share_directory("rover_can"))
+ACTUATION = Path(get_package_share_directory("rover_actuators"))
+
+
+SENSORS = Path(get_package_share_directory("rover_sensors"))
+TOPICS_FILE = CAN / "config" / "can_topics.yaml"
+
+
+TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
+SHARED = TOPICS["/**"]["ros__parameters"]
+
+
+NODES = [name for name in TOPICS if name != "/**"]
+# ROS names the lifecycle services after the driver's node, so these follow it and not the file
+FIXED = ("get_state_service", "change_state_service")
+# node -> (package, executable, settings file, whether it reads the shared board patterns)
+CPP = {
+    "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
+    "wheel_sensor": (
+        "rover_sensors",
+        "wheel_sensor_node",
+        SENSORS / "config" / "wheels.yaml",
+        True,
+    ),
+    "wheel_actuator": (
+        "rover_actuators",
+        "wheel_actuator_node",
+        ACTUATION / "config" / "wheels.yaml",
+        True,
+    ),
+    "wrist_sensor": (
+        "rover_sensors",
+        "wrist_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "wrist_actuator": (
+        "rover_actuators",
+        "wrist_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
+    "base_sensor": (
+        "rover_sensors",
+        "base_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "base_actuator": (
+        "rover_actuators",
+        "base_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
+    "gripper_sensor": (
+        "rover_sensors",
+        "gripper_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "gripper_actuator": (
+        "rover_actuators",
+        "gripper_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
+    "odrive_sensor": (
+        "rover_sensors",
+        "odrive_sensor_node",
+        SENSORS / "config" / "arm.yaml",
+        True,
+    ),
+    "odrive_actuator": (
+        "rover_actuators",
+        "odrive_actuator_node",
+        ACTUATION / "config" / "arm.yaml",
+        True,
+    ),
+    "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
+}
+SENSORS = Path(get_package_share_directory("rover_sensors"))
+
+
+PYTHON = {
+    "drive_sensor": DriveSensorNode,
+    "drive_actuator": DriveActuatorNode,
+    "elec_fake_wheels": FakeWheelsNode,
+}
+
+
+def names_of(node):
+    return TOPICS[node]["ros__parameters"]
+
+
+def is_name(key):
+    return key.endswith(("_topic", "_service"))
+
+
+@pytest.mark.unit
+def test_every_can_node_has_a_block_and_only_names():
+    assert sorted(NODES) == sorted([*CPP, *PYTHON])
+    assert sorted(SHARED) == ["rx_topic", "tx_topic"]
+    for node in NODES:
+        assert all(is_name(k) for k in names_of(node)), node
+        assert not set(SHARED) & set(names_of(node)), f"{node} repeats a shared pattern"
+
+
+@pytest.mark.unit
+def test_no_other_settings_file_holds_a_name():
+    files = [f for share in (CAN, ACTUATION, SENSORS) for f in (share / "config").glob("*.yaml")]
+    for path in files:
+        if path.name == TOPICS_FILE.name:
+            continue
+        blocks = yaml.safe_load(path.read_text()) or {}  # a skeleton file holds comments only
+        for node in NODES:
+            if node not in blocks:
+                continue
+            given = yaml_parameters(path, node)
+            assert [k for k in given if is_name(k) and k != "joints"] == [], f"{path.name}: {node}"
+
+
+@pytest.mark.unit
+def test_the_two_ends_of_a_name_agree():
+    def pick(node, key):
+        return names_of(node)[key]
+
+    for sender in ("drive_actuator", "elec_fake_wheels"):
+        assert pick(sender, "command_topic") == pick("wheel_actuator", "command_topic")
+    for reader in ("drive_sensor", "elec_fake_wheels"):
+        assert pick(reader, "feedback_topic") == pick("wheel_sensor", "encoder_topic")
+        assert pick(reader, "sensor_check_topic") == pick("wheel_sensor", "sensor_check_topic")
+    assert pick("drive_sensor", "limit_switch_topic") == pick("wheel_sensor", "limit_switch_topic")
+    applied = "applied_effort_topic"
+    assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
+    assert pick("wheel_actuator", "health_topic") == pick("can_manager", "health_topic")
+    assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")
+    assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
+    assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
+    diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
+    assert len(set(diagnostics.values())) == 1, diagnostics
+
+
+def renamed(folder, prefix="moved/"):
+    """A copy of the file with every name that can change moved under a prefix."""
+    tree = yaml.safe_load(TOPICS_FILE.read_text())
+    for block in tree.values():
+        values = block["ros__parameters"]
+        for key in values:
+            if key not in FIXED:
+                values[key] = prefix + values[key]
+    path = folder / "can_topics.yaml"
+    path.write_text(yaml.safe_dump(tree))
+    return path
+
+
+@pytest.mark.unit
+def test_the_shell_command_reads_the_service_name_from_the_file(tmp_path, monkeypatch):
+    (tmp_path / "config").mkdir()
+    renamed(tmp_path / "config")
+    monkeypatch.setattr(
+        "ament_index_python.packages.get_package_share_directory", lambda package: str(tmp_path)
+    )
+    script = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_control"
+    assert runpy.run_path(str(script))["service_name"]() == "moved/can/control"
