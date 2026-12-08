@@ -1,6 +1,6 @@
 """The rover in headless Gazebo: it spawns, its controllers start, and it drives.
 
-Run with: ./rover test sim
+Run with: rover test sim
 """
 
 import os

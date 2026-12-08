@@ -14,7 +14,7 @@ Nav2 settings, behavior trees and launch file: path planning, control and recove
 ## Run
 
 ```bash
-./rover build
+rover build
 ros2 launch rover_nav2 navigation.launch.py sim:=true     # Nav2 only, beside a simulator and SLAM
 ros2 launch rover_nav2 navigation.launch.py               # loads nav2_params.yaml, which has never run on the rover, see Real rover
 ros2 launch rover_bringup pipeline.launch.py              # simulator, estimation, SLAM and Nav2

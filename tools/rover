@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Launcher of the rover command, see tools/README.md. Runs the checkout you stand in."""
+
+import sys
+from pathlib import Path
+
+here = Path.cwd()
+own = Path(__file__).resolve().parents[1]
+checkouts = (p for p in (here, *here.parents) if (p / "tools" / "app" / "main.py").is_file())
+repo = next(checkouts, own)
+sys.path.insert(0, str(repo / "tools"))
+
+from app.main import main  # noqa: E402
+
+sys.exit(main(repo))

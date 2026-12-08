@@ -45,11 +45,11 @@ bytes needs `CAP_NET_ADMIN` or a `net.core.rmem_max` that large, otherwise it is
 ## Run
 
 ```bash
-./rover build rover_can
+rover build rover_can
 ros2 launch rover_can can.launch.py                     # in a component container
 ros2 launch rover_can can.launch.py channel:=vcan0 composed:=false
-./rover test rover_can                                  # the Python tests only
-./rover test -- --packages-select rover_tests --ctest-args -R rover_can     # C++ and Python tests
+rover test rover_can                                  # the Python tests only
+rover test -- --packages-select rover_tests --ctest-args -R rover_can     # C++ and Python tests
 ```
 
 | Argument | Default | Meaning |
@@ -128,9 +128,9 @@ without subscribing to `can/<device>/rx|tx`, which would load the driver. Its se
 ```bash
 C=$(ros2 pkg prefix rover_can)/share/rover_can/config
 ros2 run rover_can can_manager --ros-args --params-file $C/can_topics.yaml --params-file $C/can_manager.yaml
-./rover can status                 # all boards, or: ./rover can status fr elbow
-./rover can stop                   # the whole stack: can_bus is deactivated, safe frames go out
-./rover can restart fr fl          # only these boards, the others keep running
+rover can status                 # all boards, or: rover can status fr elbow
+rover can stop                   # the whole stack: can_bus is deactivated, safe frames go out
+rover can restart fr fl          # only these boards, the others keep running
 ```
 
 | Health | Meaning |
@@ -175,7 +175,7 @@ the manager as expected (it should, when they were acknowledged), error frames a
 ## Adding or changing a message
 
 The code knows no message, class or board: edit `config/can_bus.yaml` and restart the node. Nothing is rebuilt
-when the package was built with `./rover build` (the file is linked, not copied).
+when the package was built with `rover build` (the file is linked, not copied).
 
 A new message goes under its class, and its name into that class's `tx`:
 

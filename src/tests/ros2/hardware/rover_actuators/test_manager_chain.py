@@ -1,5 +1,5 @@
 """The real can_manager beside the real driver and its gate, through can_hardware.launch.py on vcan0
-with fake boards: health, start, stop and restart by ./rover can, the log, and a driver that dies.
+with fake boards: health, start, stop and restart by rover can, the log, and a driver that dies.
 
 The fake boards' socket does not hear its own frames, so every frame it records was sent by the
 host: the driver, as the manager never sends."""

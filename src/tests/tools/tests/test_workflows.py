@@ -58,3 +58,40 @@ def test_no_option_is_glued_to_the_value_before_it():
                 lines = step.get("run", "").splitlines()
                 found += [f"{path.name}: {line.strip()}" for line in lines if glued.search(line)]
     assert found == []
+
+
+def jobs():
+    return yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+
+
+def test_badges_are_published_only_by_a_push_to_main_after_the_gate():
+    badges = jobs()["badges"]
+    assert badges["needs"] == "gate"
+    for condition in (
+        "!cancelled()",
+        "needs.gate.result == 'success'",
+        "github.event_name == 'push'",
+        "github.ref == 'refs/heads/main'",
+    ):
+        assert condition in badges["if"]
+
+
+def test_only_the_badges_job_may_write_to_the_repository():
+    workflow = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
+    assert workflow["permissions"] == {"contents": "read"}
+    writers = [
+        name
+        for name, job in workflow["jobs"].items()
+        if "write" in job.get("permissions", {}).values()
+    ]
+    assert writers == ["badges"]
+    assert workflow["jobs"]["badges"]["permissions"] == {"contents": "write"}
+
+
+def test_the_badge_scripts_and_the_rover_command_exist_where_ci_calls_them():
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    repo = WORKFLOWS.parents[1]
+    scripts = re.findall(r"src/tests/tools/run/\w+\.py", text)
+    assert {"render_badges.py", "publish_badges.py"} <= {Path(s).name for s in scripts}
+    assert [s for s in scripts if not (repo / s).is_file()] == []
+    assert "tools/rover setup --ci" in text and "./rover" not in text

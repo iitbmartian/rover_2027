@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from rover_cli.app import App
+
+from app.main import App
 
 pytestmark = pytest.mark.unit
 
@@ -126,13 +127,18 @@ def test_windows_sends_the_command_into_the_container(dry):
     _, lines = dry("build", "rover_can", platform="nt")
     assert len(lines) == 1
     assert "in_jazzy.py run --fetch " in lines[0]
-    assert lines[0].endswith("-- ./rover build rover_can")
+    assert lines[0].endswith("-- tools/rover build rover_can")
     assert dry("setup", platform="nt")[1][0].endswith("in_jazzy.py setup")
 
 
 def test_windows_creates_a_package_in_the_checkout(dry):
-    line = dry("new", "controls", "demo", platform="nt")[1][0]
-    assert "new_package.py" in line and "in_jazzy" not in line
+    assert dry("create", "controls", "demo", platform="nt") == (0, [])  # no container
+    assert dry("new", "controls", "demo")[0] == 2
+
+
+def test_setup_links_the_launcher_of_this_checkout(dry):
+    link = next(line for line in dry("setup")[1] if line.startswith("ln -sfn"))
+    assert str(REPO / "tools" / "rover") in link
 
 
 def test_packages_may_follow_an_option(dry):

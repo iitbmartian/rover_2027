@@ -1,8 +1,9 @@
 """The Markdown report of `rover test sim --report`."""
 
 import pytest
-from rover_cli.commands.quality.report import JunitResults, SimReport, TreeState
 from tree import write
+
+from commands.quality.report import JunitResults, SimReport, TreeState
 
 pytestmark = pytest.mark.unit
 

@@ -34,3 +34,10 @@ def test_a_target_without_results_or_with_a_required_bus_skip_fails(tmp_path):
     skipped = {"demo_test_a": (1, [], ["no vcan0 interface"])}
     assert gtest.judge(skipped, required=False) == []
     assert "skipped without the bus" in " ".join(gtest.judge(skipped, required=True))
+
+
+def test_the_result_files_are_kept_where_ci_uploads_them(tmp_path):
+    write(tmp_path, {"build/demo_test_a.gtest.xml": XML, "kept/demo_test_b.gtest.xml": "old"})
+    names = ["demo_test_a", "demo_test_b"]
+    gtest.keep(names, tmp_path / "build", tmp_path / "kept")
+    assert [p.name for p in (tmp_path / "kept").iterdir()] == ["demo_test_a.gtest.xml"]

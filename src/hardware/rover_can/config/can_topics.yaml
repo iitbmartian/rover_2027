@@ -97,7 +97,7 @@ can_manager:
   ros__parameters:
     health_topic: can/health
     diagnostics_topic: diagnostics            # published, and read from the driver and board nodes
-    control_service: can/control              # ./rover can reads it here
+    control_service: can/control              # rover can reads it here
     reset_service: can/health/reset
     set_boards_service: can_bus/set_boards    # the driver's board gate
     # the driver's lifecycle services: ROS names them after the node, so they change only with it

@@ -23,7 +23,7 @@ class OutputFetch:
     """Copies what a run wrote under the paths to the same places in the checkout.
     Example:
         >>> fetch = OutputFetch(repo, ["bags"], "ROVER_HOST_REPO")
-        >>> command = ["docker", "run", *fetch.options(), image, *fetch.wrap(["./rover"])]
+        >>> command = ["docker", "run", *fetch.options(), image, *fetch.wrap(["tools/rover"])]
     """
 
     def __init__(self, repo, paths, host_variable):

@@ -11,6 +11,7 @@ skipped for want of the CAN bus fails. Needs a built workspace.
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -19,6 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[4]
 TESTS = REPO / "src" / "tests"
 RESULTS = REPO / "build" / "rover_tests" / "test_results" / "rover_tests"
+KEPT = REPO / "test-results" / "gtest"  # uploaded with the results of the stage
 BUS = re.compile(r"vcan|socketcan|\bCAN\b|No such device", re.IGNORECASE)
 
 
@@ -60,6 +62,16 @@ def judge(results, required):
     return errors
 
 
+def keep(names, results, kept):
+    """Copy the result files of these targets, dropping the copy of one that left none."""
+    kept.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        file = f"{name}.gtest.xml"
+        (kept / file).unlink(missing_ok=True)
+        if (results / file).exists():
+            shutil.copy(results / file, kept / file)
+
+
 def run(names):
     for name in names:
         (RESULTS / f"{name}.gtest.xml").unlink(missing_ok=True)
@@ -67,6 +79,7 @@ def run(names):
     command += ["--event-handlers", "console_direct+"]
     command += ["--ctest-args", "-R", "^(" + "|".join(names) + ")$"]
     subprocess.run(command, cwd=REPO)
+    keep(names, RESULTS, KEPT)
     results = {}
     for name in names:
         path = RESULTS / f"{name}.gtest.xml"

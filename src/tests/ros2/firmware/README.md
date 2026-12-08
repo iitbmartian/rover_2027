@@ -61,13 +61,7 @@ those skips into failures. These suites are run by `board_runner.py` alone, apar
 
 ## What CI selects
 
-| Changed | Boards tested |
-|---|---|
-| `firmware/<chip>/<board>`, its suite | that board |
-| a ROS YAML file its `board.yaml` names, a folder in its `driver:` | that board |
-| `rover_can` (codec and driver), shared files under `firmware/`, shared test code, root files | all |
-| docs and `*.md` | none |
-| push to `main`, weekly, manual | all |
+[What a change runs](../../../../docs/ci/selection.md#boards) says which boards a change selects.
 
 The job `3 firmware` is skipped when no board is selected, and the `gate` job prints `no boards yet` or
 `no board selected`. A compiler is installed only for a chip that has a selected board.

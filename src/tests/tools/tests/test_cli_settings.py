@@ -1,15 +1,16 @@
-"""cli/config.yaml and the frozen Settings read from it."""
+"""tools/config.yaml and the frozen Settings read from it."""
 
 import dataclasses
 from pathlib import Path
 
 import pytest
 import yaml
-from rover_cli.settings import Settings, SettingsError
+
+from app.settings import Settings, SettingsError
 
 pytestmark = pytest.mark.unit
 
-CONFIG = Path(__file__).resolve().parents[4] / "cli" / "config.yaml"
+CONFIG = Path(__file__).resolve().parents[4] / "tools" / "config.yaml"
 
 
 def changed(tmp_path, change):

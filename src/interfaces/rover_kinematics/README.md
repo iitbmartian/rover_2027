@@ -11,6 +11,6 @@ Four-wheel-steer driving maths for the rover's four steering modes, no ROS.
 ## Run
 
 ```bash
-./rover build rover_kinematics
-./rover test rover_kinematics
+rover build rover_kinematics
+rover test rover_kinematics
 ```

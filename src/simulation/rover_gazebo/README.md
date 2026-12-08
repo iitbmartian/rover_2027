@@ -17,8 +17,8 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 ## Run
 
 ```bash
-./rover build
-./rover sim                # flat ground, or: ./rover sim ledge, bars, marsyard, empty_world
+rover build
+rover sim                # flat ground, or: rover sim ledge, bars, marsyard, empty_world
 ```
 
 ## Interfaces

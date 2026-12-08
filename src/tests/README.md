@@ -23,47 +23,37 @@ target `<package>_<file>` in `unit/` and `<package>_ros2_<file>` in `ros2/`.
 
 ## Commands
 
-Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test commands need `./rover build` first.
+Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test commands need `rover build` first.
 
 | Stage | Command | Does |
 |---|---|---|
-| lint | `./rover test lint` or `./rover check` | pre-commit hooks and repository rules; `--rules` for the rules alone |
+| lint | `rover test lint` or `rover check` | pre-commit hooks and repository rules; `--rules` for the rules alone |
 | lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | linters that report and pass |
 | unit | `python3 -m pytest src/tests/tools/tests` | tests of the rules and runners |
-| unit | `./rover test unit [package ...]` | Python and C++ unit tests |
-| unit | `./rover test --layer unit [package ...]` | Python unit tests |
+| unit | `rover test unit [package ...]` | Python and C++ unit tests |
+| unit | `rover test --layer unit [package ...]` | Python unit tests |
 | unit | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | C++ unit tests |
-| ros2 | `./rover test ros2 [package ...]` | node, launch and system tests, Python and C++ |
-| ros2 | `./rover test --layer ros [package ...]` | node tests |
+| ros2 | `rover test ros2 [package ...]` | node, launch and system tests, Python and C++ |
+| ros2 | `rover test --layer ros [package ...]` | node tests |
 | ros2 | `python3 src/tests/tools/run/gtest.py ros2 [--packages ...]` | C++ node tests |
 | ros2 | `python3 src/tests/tools/run/run_layer.py rostest --graph` | launch tests with the node graph report |
 | ros2 | `python3 src/tests/tools/run/run_layer.py system` | system checks |
-| sim | `./rover test sim [package ...]` | simulator tests |
-| sim | `./rover test sim --report` | the same, writing `test-results/sim_report.md` to attach to a pull request |
-| coverage | `./rover test coverage [package ...]` | merged coverage of unit and ros2 |
-| all | `./rover test` | every suite through `colcon test`, sim tests skipped |
-| one package | `./rover test <package>` | its Python tests of unit and ros2, and its C++ tests |
+| sim | `rover test sim [package ...]` | simulator tests |
+| sim | `rover test sim --report` | the same, writing `test-results/sim_report.md` to attach to a pull request |
+| coverage | `rover test coverage [package ...]` | merged coverage of unit and ros2 |
+| all | `rover test` | every suite through `colcon test`, sim tests skipped |
+| one package | `rover test <package>` | its Python tests of unit and ros2, and its C++ tests |
 
-`gtest.py` and `run_layer.py` need `source install/setup.bash`; `./rover test` sources it for you.
-[cli/README.md](../../cli/README.md)
-lists every option. On Windows use `rover.cmd`, or for all checks
+`gtest.py` and `run_layer.py` need `source install/setup.bash`; `rover test` sources it for you.
+[tools/README.md](../../tools/README.md)
+lists every option. On Windows use `tools\rover.cmd`, or for all checks
 `py -3 src/tests/tools/local/in_jazzy.py ladder`.
 
 ## What a pull request runs
 
 `python3 src/tests/tools/run/affected.py origin/main` prints the selection CI uses.
 
-| Changed | Stages 2 and 3 cover |
-|---|---|
-| `docs/`, any `*.md`, `.claude/skills/`, issue templates | none |
-| `src/<group>/<package>` | the package, its dependents, and the suites that read any of them |
-| `src/tests/<layer>/<group>/<package>` | that suite, and the suites that read the package |
-| `src/tests/ros2/system/<name>` | as the suite of `rover_bringup` |
-| root files, `.github`, `docker`, `deps`, `tools`, shared test code, unknown paths | all |
-| push to `main`, weekly, manual | all |
-
-A system suite runs when a package in its `expectations.yaml` is selected.
-The selection also names boards, for the [firmware tests](ros2/firmware/README.md), which say what selects one.
+[docs/ci/selection.md](../../docs/ci/selection.md) says which packages and boards a change selects.
 
 ## What the runners enforce
 

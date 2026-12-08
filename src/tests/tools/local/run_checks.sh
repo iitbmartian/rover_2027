@@ -123,7 +123,7 @@ else
 fi
 lint_failed=$failed
 failed=""
-rung rules - ./rover check --rules
+rung rules - tools/rover check --rules
 rung tools - python3 -m pytest src/tests/tools/tests -q -p no:cacheprovider
 failed=${failed:-$lint_failed}
 
@@ -147,17 +147,17 @@ if [ -z "$changed" ]; then
     row "$name" - "not run: no package changed" - - -
   done
 else
-  rung build - ./rover build -- --event-handlers console_cohesion+ "${build_scope[@]}"
-  rung unit 'test-results/*-unit*.xml' ./rover test --layer unit --cov "${names[@]}"
-  rung ros 'test-results/*-ros.xml' ./rover test --layer ros --cov "${names[@]}"
-  rung rostest 'test-results/*-rostest.xml' ./rover test --layer rostest "${names[@]}"
+  rung build - tools/rover build -- --event-handlers console_cohesion+ "${build_scope[@]}"
+  rung unit 'test-results/*-unit*.xml' tools/rover test --layer unit --cov "${names[@]}"
+  rung ros 'test-results/*-ros.xml' tools/rover test --layer ros --cov "${names[@]}"
+  rung rostest 'test-results/*-rostest.xml' tools/rover test --layer rostest "${names[@]}"
   gtest='for layer in unit ros2; do python3 src/tests/tools/run/gtest.py $layer "$@" || exit 1; done'
   rung gtest 'build/rover_tests/test_results/*/*.gtest.xml' bash -c "$gtest" gtest ${names[@]:+--packages "${names[@]}"}
 fi
 if [ "$sim" = 1 ] && [ -n "$changed" ]; then
-  rung sim 'test-results/*-sim.xml' ./rover test --layer sim "${names[@]}"
+  rung sim 'test-results/*-sim.xml' tools/rover test --layer sim "${names[@]}"
 else
-  row sim "./rover test --layer sim" "not run: on request" - - -
+  row sim "tools/rover test --layer sim" "not run: on request" - - -
 fi
 if [ "$bus_total" -gt 0 ]; then
   row "CAN bus" - "skipped: no vcan0, runs in CI or on Ubuntu" "0/0/$bus_total" - -

@@ -1,6 +1,8 @@
 line-length = 100
 target-version = "py312"
 include = ["*.py", "rover"]
+# where first-party imports start; tools/ holds the rover command
+src = [".", "src", "tools"]
 extend-exclude = ["src/third_party", ".claude/skills"]
 
 [lint]
@@ -15,6 +17,6 @@ max-statements = 60
 
 [lint.per-file-ignores]
 # the template strings hold generated code, long lines there are fine
-"tools/new_package.py" = ["E501"]
+"tools/commands/create/templates/*.py" = ["E501"]
 # CAD generators, run only when the model changes, kept as they are
 "src/interfaces/rover_description/tools/*.py" = ["E501", "E741", "F841", "C901", "PLR0915"]

@@ -148,9 +148,7 @@ def base_image(repo):
 def image_tag(repo):
     """The dependency image, keyed by everything that decides what setup installs."""
     inputs = [
-        p
-        for p in file_list(repo)
-        if p.endswith("package.xml") or p.startswith(("deps/", "cli/")) or p == "rover"
+        p for p in file_list(repo) if p.endswith("package.xml") or p.startswith(("deps/", "tools/"))
     ]
     digest = hashlib.sha256(base_image(repo).encode())
     for path in [repo / p for p in inputs] + [SCRIPTS / "Dockerfile"]:
@@ -214,7 +212,7 @@ def setup(repo, a):
     build = ["build", "--build-arg", f"BASE={base_image(repo)}", "-t", TOOLS_IMAGE, str(SCRIPTS)]
     if docker(*build).returncode != 0:
         return 1
-    install = "./rover setup --ci && pipx install pre-commit"
+    install = "tools/rover setup --ci && pipx install pre-commit"
     command = ["docker", "run", "-i", "--name", SETUP_NAME, "-v", f"{VOLUME}:/cache", TOOLS_IMAGE]
     process = subprocess.Popen([*command, "bash", "-c", PRELUDE + install], stdin=subprocess.PIPE)
     try:

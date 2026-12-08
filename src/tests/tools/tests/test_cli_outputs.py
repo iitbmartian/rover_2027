@@ -4,8 +4,9 @@ import sys
 from pathlib import Path, PureWindowsPath
 
 import pytest
-from rover_cli.app import App
-from rover_cli.commands.quality.report import SimRun
+
+from app.main import App
+from commands.quality.report import SimRun
 
 pytestmark = pytest.mark.unit
 
@@ -19,7 +20,7 @@ def test_windows_asks_for_the_report_and_the_bags(capsys):
     line = capsys.readouterr().out.strip()
     assert line.endswith(
         "run --fetch test-results/sim_report.md bags --host-variable ROVER_HOST_REPO"
-        " -- ./rover test sim --report"
+        " -- tools/rover test sim --report"
     )
 
 
@@ -33,9 +34,9 @@ def test_the_host_folders_of_the_outputs_are_mounted(tmp_path):
 
 
 def test_the_command_is_wrapped_with_the_paths_before_it(tmp_path):
-    words = OutputFetch(tmp_path, ["bags"], "HOST").wrap(["./rover", "bag", "record"])
+    words = OutputFetch(tmp_path, ["bags"], "HOST").wrap(["tools/rover", "bag", "record"])
     assert words[:2] == ["bash", "-c"]
-    assert words[-5:] == ["1", "bags", "./rover", "bag", "record"]
+    assert words[-5:] == ["1", "bags", "tools/rover", "bag", "record"]
 
 
 def test_without_outputs_the_container_run_is_unchanged(tmp_path):

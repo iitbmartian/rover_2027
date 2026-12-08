@@ -87,7 +87,7 @@ jobs:
       - name: Check workflows
         run: bash src/tests/tools/lint/report_lint.sh workflows
       - name: Check repository rules
-        run: ./rover check --rules
+        run: tools/rover check --rules
 
   unit:
     name: 2 unit
@@ -110,7 +110,7 @@ jobs:
       - name: Install dependencies
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          ./rover setup --ci
+          tools/rover setup --ci
       - name: Create the virtual CAN bus
         run: |
           apt-get install -y iproute2 kmod
@@ -119,14 +119,14 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build packages
-        run: ./rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+        run: tools/rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
       - name: Test repository tools
         shell: bash
         run: |
           source install/setup.bash
           python3 -m pytest src/tests/tools/tests -q -p no:cacheprovider
       - name: Test Python units
-        run: ./rover test --layer unit --cov $NAMES
+        run: tools/rover test --layer unit --cov $NAMES
       - name: Test C++ units
         shell: bash
         run: |
@@ -172,7 +172,7 @@ jobs:
       - name: Install dependencies
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          ./rover setup --ci
+          tools/rover setup --ci
       - name: Create the virtual CAN bus
         run: |
           apt-get install -y iproute2 kmod
@@ -181,7 +181,7 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build packages
-        run: ./rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+        run: tools/rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
       - name: Check the dependency graph
         shell: bash
         run: |
@@ -192,7 +192,7 @@ jobs:
       - name: Test nodes
         shell: bash
         run: |
-          ./rover test --layer ros --cov $NAMES
+          tools/rover test --layer ros --cov $NAMES
           source install/setup.bash
           python3 src/tests/tools/run/gtest.py ros2 --packages $NAMES
       - name: Test launch files
@@ -262,7 +262,7 @@ jobs:
       - name: Install dependencies
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          ./rover setup --ci
+          tools/rover setup --ci
       - name: Install the STM32 compiler
         if: contains(needs.scope.outputs.chips, 'stm32')
         run: apt-get install -y gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib make cmake
@@ -288,7 +288,7 @@ jobs:
         run: |
           packages=$(python3 src/tests/tools/run/board_runner.py packages --boards "$BOARDS")
           # shellcheck disable=SC2086  # one word per package
-          ./rover build -- --event-handlers console_cohesion+ --packages-up-to $packages
+          tools/rover build -- --event-handlers console_cohesion+ --packages-up-to $packages
       - name: Test the boards
         shell: bash
         run: |
@@ -366,3 +366,37 @@ jobs:
           name: coverage-baseline
           path: test-results/coverage.json
           retention-days: 90
+
+  badges:
+    name: badges
+    needs: gate
+    # !cancelled(): without a status function a skipped stage earlier in the chain skips this job too
+    if: >-
+      !cancelled() && needs.gate.result == 'success' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' && github.repository == 'iitbmartian/rover_2027'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Fetch the test results
+        uses: actions/download-artifact@v7
+        with:
+          pattern: "*results*" # results-unit, results-ros2 and firmware-results
+          path: stage-results
+      - name: Fetch the coverage numbers
+        uses: actions/download-artifact@v7
+        with:
+          name: coverage-baseline
+          path: coverage-numbers
+      - name: Render the badges
+        run: |
+          pip install pyyaml
+          python3 src/tests/tools/run/render_badges.py stage-results coverage-numbers/coverage.json badges-out
+      - name: Publish the badges
+        run: python3 src/tests/tools/run/publish_badges.py badges-out

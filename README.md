@@ -1,5 +1,11 @@
 # rover_2027
 
+[![ci](https://github.com/iitbmartian/rover_2027/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iitbmartian/rover_2027/actions/workflows/ci.yml?query=branch%3Amain)
+![tests](https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/tests.svg)
+![coverage](https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg)
+
+[Coverage per package](https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md). Test and coverage numbers appear after the first run on `main`.
+
 ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
 operator interfaces. It runs on the Jetson, the Intel NUC and development laptops. The boards, buses and
 computers are listed in [docs/hardware](docs/hardware/README.md).
@@ -10,22 +16,23 @@ You need Ubuntu 24.04 with [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installat
 
 ```bash
 git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
-./rover setup      # installs what the repo needs, asks for sudo
-./rover build
+tools/rover setup  # installs what the repo needs, asks for sudo
+rover build
 ```
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `./rover build [package]` | build all, or one package and what it needs |
-| `./rover test [package]` | run all tests, or one package's |
-| `./rover check` | the style and repository checks CI runs |
-| `./rover new <group> <name>` | create a package with its tests |
-| `./rover can <action> [board ...]` | `start`, `stop`, `restart` or `status` of the CAN bus or of single boards |
-| `./rover sim [world]` | start the Gazebo simulator, `--headless` for no window, `--autonomy` adds the autonomy stack |
+| `rover build [package]` | build all, or one package and what it needs |
+| `rover test [package]` | run all tests, or one package's |
+| `rover check` | the style and repository checks CI runs |
+| `rover create <group> <name>` | create a package with its tests |
+| `rover can <action> [board ...]` | `start`, `stop`, `restart` or `status` of the CAN bus or of single boards |
+| `rover sim [world]` | start the Gazebo simulator, `--headless` for no window, `--autonomy` adds the autonomy stack |
 
-`./rover` sources ROS itself. Add `--dry-run` to see the commands it runs.
+Setup puts `rover` on your path; it sources ROS itself. `rover help` lists every command, `--dry-run` shows
+what one runs. On Windows use `tools\rover.cmd`. Details are in [tools](tools/README.md).
 
 ## Structure
 
@@ -39,6 +46,7 @@ src/
   controls/     mobility; planned: arm, bio
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
+tools/          the rover command
 docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
 deps/           third-party sources for vcstool
 firmware/       microcontroller code (STM32, ESP32), not built by colcon
@@ -90,6 +98,4 @@ state changes. Planned packages are folders with a short README and a `COLCON_IG
 - [docs/hardware](docs/hardware/README.md): computers, boards and buses
 - [docs/field](docs/field/README.md): hardware test records
 - [docs/verification](docs/verification/README.md): how a change is checked
-- [docs/ci](docs/ci/README.md): what CI runs, and how to read a failure
-- [docs/ci](docs/ci/README.md): what CI runs, and how to read a failure
-- [docs/ci](docs/ci/README.md): what CI runs, and how to read a failure
+- [docs/ci](docs/ci/README.md): the CI job graph, what a change runs, and how to read a failure

@@ -1,0 +1,96 @@
+# rover command
+
+`tools/` is the command line of this repository: setup, build, test, run and look at the rover.
+
+## First time
+
+```bash
+tools/rover setup
+```
+
+Setup links the command into `~/.local/bin`. From then on `rover <command>` works from any folder and acts on the
+checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
+running `tools/rover setup` again.
+
+On Windows, `tools\rover.cmd` runs the command in the ROS 2 container
+([in_jazzy.py](../src/tests/tools/local/in_jazzy.py)). It needs Docker and `py -3 -m pip install pyyaml`.
+Run `tools\rover.cmd setup` once to build the image. The container works on a copy of the checkout. The simulator
+report and the recordings in `bags/` that a command writes come back to the checkout, other files stay in the
+container. `create` and `help` run on Windows itself. The container has no terminal or window: stop long commands
+with Ctrl+C, and start the simulator with `--headless`.
+
+## Commands
+
+<!-- commands -->
+### Workspace
+
+| Command | Does |
+|---|---|
+| `setup [--ci]` | install what the repository needs (asks for sudo) |
+| `build [package ...]` | build all, or the packages and what they need |
+| `create <group> <name> [--type <type>]` | create a package with its tests |
+
+### Quality
+
+| Command | Does |
+|---|---|
+| `check [--rules]` | style hooks and repository rules; --rules for the rules alone |
+| `test [package ...]` | all tests, or the tests of the named packages |
+| `test lint\|unit\|ros2\|sim\|coverage [package ...]` | one stage |
+| `test --layer <layer> [package ...]` | the Python tests of one layer |
+| `test sim --report` | simulator tests and a report for the pull request |
+
+### Robot
+
+| Command | Does |
+|---|---|
+| `sim [world] [--headless] [--autonomy]` | start the simulator |
+| `can start\|stop\|restart\|status [board ...]` | the CAN bus or single boards |
+
+### ROS 2
+
+| Command | Does |
+|---|---|
+| `ros2 <anything>` | any ros2 command, with ROS and the workspace sourced |
+| `topics` | ros2 topic list -t |
+| `nodes` | ros2 node list |
+| `graph` | ros2 run rqt_graph rqt_graph |
+| `launch <name> [argument:=value ...]` | a launch file by its short name |
+| `bag record [topic ...]` | record into bags/, every topic when none is named |
+| `bag play <bag> [options]` | play a bag |
+
+### Help
+
+| Command | Does |
+|---|---|
+| `help [command]` | every command, or the arguments of one; `rover` alone lists them too |
+<!-- /commands -->
+
+`--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch
+file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
+
+## Settings
+
+[config.yaml](config.yaml) holds the ROS distribution, apt packages, paths, rules, package defaults, launch names,
+shortcuts and bag options. A missing key stops the command with its name.
+
+## Where things are
+
+| For | Open |
+|---|---|
+| reading the command line | `app/main.py` |
+| the list of commands and the help | `app/command_index.py` |
+| how config.yaml is read | `app/settings.py` |
+| running programs, sourcing ROS, the container | `shell/` |
+| a command | `commands/<workspace\|create\|quality\|robot\|ros2>/` |
+| the files of a new package | `commands/create/templates/` |
+
+A new command is a subclass of `Command` ([base.py](commands/base.py)) with its group and description, one entry
+in `COMMANDS` of `command_index.py`, and its row in the table above. A new shortcut or launch name is one line of
+`config.yaml` and its row.
+
+## Test
+
+```bash
+python3 -m pytest src/tests/tools/tests/test_cli_*.py
+```

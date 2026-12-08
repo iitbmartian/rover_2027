@@ -100,7 +100,7 @@ ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
 
 Run with the wheels off the ground and the controller disarmed.
 
-1. **Every wheel board answers.** `./rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
+1. **Every wheel board answers.** `rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
    `encoder_data` values change.
 2. **No zeros at start.** `drive_sensor` logs `first non zero data` for all four wheels. Do not switch
    `startup_guard` off to get past a wheel that sends zeros.
