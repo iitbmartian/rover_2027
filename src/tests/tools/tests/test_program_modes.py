@@ -34,6 +34,20 @@ def expand(value, variables):
     return re.sub(r"\$\{(\w+)\}", lambda m: variables.get(m[1], m[0]), value)
 
 
+def workflow_programs():
+    """Repository files that a workflow runs by their path, without an interpreter in front."""
+    command = re.compile(r"^\s*(?:run:\s*)?(?:\./)?(tools/[\w./-]+)(?:\s|$)", re.M)
+    for workflow in (REPO / ".github" / "workflows").glob("*.yml"):
+        yield from command.findall(workflow.read_text(encoding="utf-8"))
+
+
+def test_programs_run_by_a_workflow_are_executable_in_git():
+    modes = git_modes()
+    programs = sorted(set(workflow_programs()))
+    assert programs, "no program calls were found, so this test checks nothing"
+    assert [p for p in programs if modes.get(p) != EXECUTABLE] == []
+
+
 def test_installed_programs_are_executable_in_git():
     modes = git_modes()
     programs = [
