@@ -160,7 +160,7 @@ def test_the_heartbeats_are_those_of_the_decoders():
 
 
 def test_rover_can_runs_the_client():
-    rover = HARDWARE.parents[1] / "rover"
+    rover = HARDWARE.parents[1] / "tools" / "rover"
     out = subprocess.run(
         [sys.executable, rover, "--dry-run", "can", "stop", "fr", "fl"],
         capture_output=True,
