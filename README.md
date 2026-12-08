@@ -16,23 +16,45 @@ You need Ubuntu 24.04 with [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installat
 
 ```bash
 git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
-tools/rover setup  # installs what the repo needs, asks for sudo
+tools/rover setup      # once: installs what the repository needs (asks for sudo), puts `rover` on your PATH
 rover build
+rover test
 ```
+
+Open a new terminal if `rover` is not found right after setup.
+
+### On Windows
+
+The command runs in a Docker container, so start Docker Desktop first. In PowerShell, in the repository:
+
+```powershell
+py -3 -m pip install pyyaml     # once
+.	oolsover.cmd setup         # once: builds the image, which needs several GB
+.	oolsover.cmd test unit
+```
+
+The container has no windows, so start the simulator with `--headless`.
 
 ## Commands
 
 | Command | Does |
 |---|---|
-| `rover build [package]` | build all, or one package and what it needs |
-| `rover test [package]` | run all tests, or one package's |
-| `rover check` | the style and repository checks CI runs |
-| `rover create <group> <name>` | create a package with its tests |
-| `rover can <action> [board ...]` | `start`, `stop`, `restart` or `status` of the CAN bus or of single boards |
-| `rover sim [world]` | start the Gazebo simulator, `--headless` for no window, `--autonomy` adds the autonomy stack |
+| `rover build [package]` | build everything, or one package and what it needs |
+| `rover test [package]` | all tests, or one package's |
+| `rover test lint`, `unit`, `ros2` | one CI stage |
+| `rover test sim --report` | simulator tests, with a report for your pull request |
+| `rover check` | style and repository rules |
+| `rover create <group> <name>` | new package with its tests |
+| `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
+| `rover can start`, `stop`, `restart`, `status [board ...]` | the CAN bus or single boards |
+| `rover topics`, `nodes`, `graph` | look at the running system |
+| `rover launch <name>` | start a launch file by its short name |
+| `rover bag record`, `play` | record or replay |
+| `rover ros2 <anything>` | any ros2 command, with ROS already set up |
+| `rover help [command]` | the full list |
 
-Setup puts `rover` on your path; it sources ROS itself. `rover help` lists every command, `--dry-run` shows
-what one runs. On Windows use `tools\rover.cmd`. Details are in [tools](tools/README.md).
+`--dry-run` before a command shows what it would run, for example `rover --dry-run build`. Every option is in
+[tools](tools/README.md).
 
 ## Structure
 

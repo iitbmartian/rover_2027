@@ -27,6 +27,9 @@ the summary table. Add a section when it has content.
 | Path (file or folder) | Change | What changed there | Why | Tested by |
 |---|---|---|---|---|
 
+### Examples
+<command and its output, or input and result, from a run on this branch>
+
 ### Reading order
 1. <file>: <what to understand there>
 

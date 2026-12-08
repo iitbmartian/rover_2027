@@ -19,7 +19,32 @@ report and the recordings in `bags/` that a command writes come back to the chec
 container. `create` and `help` run on Windows itself. The container has no terminal or window: stop long commands
 with Ctrl+C, and start the simulator with `--headless`.
 
-## Commands
+## Everyday use
+
+| Command | Does |
+|---|---|
+| `rover build [package]` | build everything, or one package and what it needs |
+| `rover test [package]` | all tests, or one package's |
+| `rover test lint`, `unit`, `ros2` | one CI stage |
+| `rover test sim --report` | simulator tests, with a report for your pull request |
+| `rover check` | style and repository rules |
+| `rover create <group> <name>` | new package with its tests |
+| `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
+| `rover can start`, `stop`, `restart`, `status [board ...]` | the CAN bus or single boards |
+| `rover topics`, `nodes`, `graph` | look at the running system |
+| `rover launch <name>` | start a launch file by its short name |
+| `rover bag record`, `play` | record or replay |
+| `rover ros2 <anything>` | any ros2 command, with ROS already set up |
+| `rover help [command]` | the full list |
+
+```bash
+rover build rover_can                  # one package
+rover test rover_can                   # its tests
+rover create hardware rover_lights     # a new package
+rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control stop fr fl
+```
+
+## All commands and options
 
 <!-- commands -->
 ### Workspace

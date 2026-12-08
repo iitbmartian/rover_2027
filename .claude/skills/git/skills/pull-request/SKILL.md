@@ -130,6 +130,8 @@ change: a small fix takes a few lines.
 
 - **Order:** open with an overview (what was required, then the issues found, fixed and still open), then the file
   and folder changes, then testing and test reports. This holds for every pull request.
+- **Examples:** always include worked examples that show how the change behaves: a command with its output, an
+  input with its result, a check catching a mistake, or before and after. Take them from real runs on the branch.
 - **Scope:** the title and description cover everything the branch holds. Rewrite both when later work widens it.
 - **Title:** gitmoji and imperative, as for a commit. Merged PRs appear on `main` under their title.
 - **Issues:** `Fixes #12` links an issue and closes it on merge. `Refs #12` links it and leaves it open.
