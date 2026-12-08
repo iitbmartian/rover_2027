@@ -39,6 +39,19 @@ everything.
 - A system suite runs when a package in its `expectations.yaml` is selected.
 - Simulator tests are run by a person, whatever the selection.
 
+## What a targeted run builds
+
+A pull request builds the selected packages, what their tests use and the dependencies of both. `0 scope` prints
+them as `build`, and every other package of the workspace as `ignore`
+([build_scope.py](../../src/tests/tools/run/build_scope.py)). A full run builds everything.
+
+- A test **uses** a package when a file of its suite, or a shared fake it imports, mentions the name.
+- A selected system suite adds the packages of its `expectations.yaml`.
+- C++ suites are compiled for the selected packages alone (`ROVER_SUITES`).
+
+`rover_bringup` depends on nearly every package, so a change that selects its suite still builds nearly all of
+them. A change to one suite can build far less.
+
 ## Boards
 
 A file inside a ROS package, a package suite or a system suite can also select boards:

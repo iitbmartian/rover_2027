@@ -26,13 +26,20 @@ if(BUILD_TESTING)
   # src/tests/<layer>/<group>/<package>/ holds the tests of src/<group>/<package> in that layer.
   # A suite with a CMakeLists.txt is built (gtest), any other is run with pytest. Each test gets its
   # own ROS domain, so tests running in parallel never see each other.
+  # ROVER_SUITES (CI, a narrowed build) names the packages whose C++ suites are compiled; the
+  # others may not be built. Empty compiles all.
+  separate_arguments(narrowed UNIX_COMMAND "$ENV{ROVER_SUITES}")
   foreach(layer unit ros2 sim)
     foreach(group interfaces autonomy simulation hardware controls bringup)
       file(GLOB SUITES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../../${layer}/${group}/*)
       foreach(suite ${SUITES})
         get_filename_component(name ${suite} NAME)
         file(GLOB CASES CONFIGURE_DEPENDS ${suite}/test_*.py)
+        list(FIND narrowed ${name} wanted)
         if(EXISTS ${suite}/CMakeLists.txt)
+          if(narrowed AND wanted EQUAL -1)
+            continue()
+          endif()
           add_subdirectory(${suite} ${CMAKE_CURRENT_BINARY_DIR}/${name}_${layer})
         elseif(CASES)
           ament_add_ros_isolated_pytest_test(${name}_${layer}_tests ${suite} TIMEOUT 420)

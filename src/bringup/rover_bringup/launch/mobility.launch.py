@@ -53,7 +53,12 @@ ARGUMENTS = [  # name, default, choices, description
     ("include_sim", "false", FLAG, "gazebo: also start the simulator"),
     ("world", "empty_world.sdf", None, "world when include_sim is true"),
     ("gui", "true", FLAG, "simulator window when include_sim is true"),
-    ("publish_odom", "false", FLAG, "wheel odometry on mobility/wheel_odom"),
+    (
+        "publish_odom",
+        "auto",
+        ["auto", *FLAG],
+        "wheel odometry on mobility/wheel_odom; auto is true for mock only, where it publishes tf",
+    ),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
     ("extra_params", "", None, "one more parameter file, loaded last"),
     ("actuator_directions", "", None, "real: in place of rover_actuators config/directions.yaml"),
@@ -244,8 +249,8 @@ def setup(context):
     both = real_adapter(can_names + params, reading, remaps) if reading else None
     actions.append(both or node(ADAPTERS, executable, adapter, sent))
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
-    # the hold-off is a person's timing. Started again if it dies, so that a stop can be asked for
-    # again. The rover is not touched meanwhile, and the new one starts released (no lock).
+    # the hold-off is a person's timing. Started again if it dies: the nodes that follow count the
+    # silence as a stop, and the new one starts stopped, until a person releases it.
     actions.append(
         node(
             "rover_mobility",
@@ -263,7 +268,7 @@ def setup(context):
     actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))
     remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
     actions.append(node("rover_mobility", "wheel_controller", "wheel_controller", remote))
-    if on("publish_odom"):
+    if on("publish_odom") or (value("publish_odom") == "auto" and domain == "mock"):
         actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
 

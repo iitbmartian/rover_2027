@@ -24,6 +24,7 @@
   <exec_depend>rover_kinematics</exec_depend>
   <exec_depend>rover_ros_utils</exec_depend>
   <exec_depend>rover_bringup</exec_depend>
+  <exec_depend>rover_test_utils</exec_depend>
   <exec_depend>rover_msgs</exec_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. `rover create` adds them. -->
   <test_depend>rover_actuators</test_depend>

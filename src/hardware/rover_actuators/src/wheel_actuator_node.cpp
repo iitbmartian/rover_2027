@@ -126,6 +126,7 @@ private:
     command_ = create_subscription<DriveCommand>(
       topic("command_topic", "drive_command"), depth_param(*this, "command_depth", 1),
       [this](DriveCommand::ConstSharedPtr msg) {on_command(*msg);});
+    command_timeout_ = positive("command_timeout", 0.5);
     health_timeout_ = positive("health_timeout", 2.0);
     // can_manager's report is latched; a latched topic cannot go through intra process comms
     rclcpp::SubscriptionOptions latched;
@@ -188,6 +189,7 @@ private:
 
   void on_command(const DriveCommand & msg)
   {
+    command_time_ = steady_seconds();
     std::string why = refusal("drive", msg.drive_direction.size(), msg.drive_pwm, kPwmField);
     if (why.empty()) {
       why = refusal("steer", msg.explicit_direction.size(), msg.explicit_pwm, kPwmField);
@@ -232,6 +234,8 @@ private:
   {
     DiagnosticArray array;
     array.header.stamp = now();
+    // only after a first command: a stack that nothing drives yet is quiet
+    const bool lost = command_time_ && steady_seconds() - *command_time_ > command_timeout_;
     for (Wheel & wheel : wheels_) {
       DiagnosticStatus status;
       status.name = std::string(get_name()) + ": " + wheel.name;
@@ -239,7 +243,10 @@ private:
       DecodeCounts counts;
       counts.refused = refused_ + wheel.unanswered;  // refused ones are for every board
       add_decode_values(status, wheel.name, counts);
-      if (refused_ > reported_refused_) {
+      if (lost) {
+        status.level = DiagnosticStatus::WARN;
+        status.message = "drive_command silent";
+      } else if (refused_ > reported_refused_) {
         status.level = DiagnosticStatus::WARN;
         status.message = "refusing drive commands";
       } else {
@@ -261,6 +268,8 @@ private:
   std::mt19937 random_;
   uint64_t refused_ = 0;
   uint64_t reported_refused_ = 0;
+  double command_timeout_ = 0.0;
+  std::optional<double> command_time_;  // of the newest drive_command
   double health_timeout_ = 0.0;
   double health_time_ = -1e18;  // of the newest can/health
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;

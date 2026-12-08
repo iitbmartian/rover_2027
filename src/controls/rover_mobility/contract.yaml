@@ -22,7 +22,7 @@ publishes:
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
-  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state and per joint error"}
+  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state and per joint error; mobility/cmd_vel warns when cmd_vel goes silent"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
   - {topic: mobility/controller_config, type: std_msgs/msg/String, qos: "reliable, transient local", only: "remote: true", note: "gains for the loops that run elsewhere"}
   - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on an e-stop, false for remote_reset_time when a brake ends; replaces the effort"}

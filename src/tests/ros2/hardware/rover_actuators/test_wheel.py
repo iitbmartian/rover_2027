@@ -245,3 +245,25 @@ def test_a_bad_parameter_stops_the_node(ros, name, value):
         code = node.wait_exit(15.0)
         assert code not in (None, 0), node.output()
         assert name.split(".")[-1] in node.output(), node.output()
+
+
+def test_a_silent_drive_command_is_warned_about_by_name_until_it_returns(ros):
+    probe = Board()
+    command_line = argv() + ["-p", "command_timeout:=0.4", "-p", "diagnostics_rate:=20.0"]
+    with ros.running(probe), NodeProcess(command_line):
+        wait_for(probe.ready, 10.0, "wheel_actuator")
+
+        def last():
+            found = probe.statuses("fl")
+            return found[-1] if found else None
+
+        wait_for(last, 5.0, "a status")
+        settle(1.0)
+        assert last().level == DiagnosticStatus.OK  # idle before any command
+        timer = probe.create_timer(0.05, lambda: probe.command.publish(command()))
+        wait_for(lambda: probe.sent(DRIVE), 5.0, "a drive frame")
+        timer.cancel()
+        wait_for(lambda: last().level == DiagnosticStatus.WARN, 5.0, "the warning")
+        assert last().message == "drive_command silent"
+        timer.reset()
+        wait_for(lambda: last().level == DiagnosticStatus.OK, 5.0, "ok again")

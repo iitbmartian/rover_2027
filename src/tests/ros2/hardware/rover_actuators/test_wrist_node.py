@@ -32,7 +32,8 @@ COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT = 18, 0, 1, 2, 10
 def node(name, **params):
     program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     argv = [str(program / f"{name}_node"), "--ros-args", "--params-file", str(CONFIG)]
-    for key, value in params.items():
+    # no estop node runs beside these tests: the watchdog of a silent e-stop has its own
+    for key, value in {"estop_timeout": 0.0, **params}.items():
         argv += ["-p", f"{key}:={value}"]
     return NodeProcess(argv)
 

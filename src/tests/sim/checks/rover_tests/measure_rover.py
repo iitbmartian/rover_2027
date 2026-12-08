@@ -38,6 +38,7 @@ from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
 from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.topics import STEER_AIM, STEER_MODE
+from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 
@@ -151,6 +152,7 @@ class Measure(Node):
         self.create_subscription(JointState, "joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.release = EstopRelease(self)
 
     def on_aim(self, msg):
         self.aim = msg.data
@@ -207,6 +209,15 @@ class Measure(Node):
                 return True
         return False
 
+    def release_estop(self, timeout=30.0):
+        """The rover starts stopped. Asked once, a later stop stays."""
+        end = time.time() + timeout
+        while time.time() < end and rclpy.ok():
+            if self.release.step():
+                return True
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return False
+
     def set_coupling_gains(self, stiffness, damping):
         """None once every gain given is applied, else why not."""
         if stiffness is None and damping is None:
@@ -240,6 +251,10 @@ class Measure(Node):
         error = self.set_coupling_gains(a.coupling_stiffness, a.coupling_damping)
         if error:  # a run with other gains than asked for would mislead
             print(json.dumps({"error": error}))
+            return 1
+
+        if not self.release_estop():
+            print(json.dumps({"error": "the e-stop was not released"}))
             return 1
 
         # Let it bed in before anything is commanded, so settling is not counted

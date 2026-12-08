@@ -2,6 +2,7 @@
 
 import time
 
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rover_ros_utils.params import guard_parameters
 from rover_ros_utils.qos import LATCHED
@@ -18,7 +19,7 @@ class EstopNode(Node):
         declare = self.declare_parameter
         holdoff = float(declare("holdoff", 0.7).value)  # s
         rate = float(declare("publish_rate", 2.0).value)  # Hz
-        stopped = bool(declare("start_stopped", False).value)
+        stopped = bool(declare("start_stopped", True).value)
         names = ["holdoff", "publish_rate"]
         guard_parameters(
             self,
@@ -29,7 +30,9 @@ class EstopNode(Node):
         self.latch = EstopLatch(holdoff, stopped)
         self.pub = self.create_publisher(Bool, ESTOP, LATCHED)
         self.create_subscription(Bool, ESTOP_REQUEST, self.on_request, 10)
-        self.create_timer(1.0 / rate, self.publish)
+        # wall time: the nodes that follow judge the age of these messages on wall time
+        wall = Clock(clock_type=ClockType.STEADY_TIME)
+        self.create_timer(1.0 / rate, self.publish, clock=wall)
         self.publish()
 
     def publish(self):

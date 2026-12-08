@@ -4,6 +4,7 @@ import pytest
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rover_test_utils import wait_for
+from rover_test_utils.estop import EstopRelease
 from rover_test_utils.system.fault import Commander
 from rover_test_utils.system.flow_probe import FlowProbe
 
@@ -19,6 +20,7 @@ def test_a_command_moves_the_rover(observer, expected):
     command = TwistStamped()
     command.twist.linear.x = drive["speed"]
     observer.listen("/mobility/wheel_odom", Odometry)
+    EstopRelease(observer).wait(expected.timeouts.startup)
     Commander(observer, TwistStamped, "/cmd_vel", command, drive["rate"])
 
     def moving():

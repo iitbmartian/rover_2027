@@ -18,6 +18,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rover_kinematics.geometry import default_path, load_geometry
 from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils.estop import EstopRelease
 from rover_test_utils.waiting import settle
 from sensor_msgs.msg import JointState
 
@@ -76,9 +77,11 @@ def test_the_rover_spawns_and_drives_forward(probe):
         msg.twist.linear.x = 0.5
         pub.publish(msg)
 
+    release = EstopRelease(probe)
     sim = start_sim("flat.sdf")
     try:
         wait_until_ready(probe, sim)
+        release.wait(30)
         start = probe.wait_for_messages("odom", timeout=30)[-1].pose.pose.position.x
         probe.create_timer(0.05, drive)
         begin = sim_seconds(probe)
@@ -129,9 +132,11 @@ def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
         velocity = dict(zip(latest.name, latest.velocity, strict=True))
         return max(abs(velocity[joint]) for joint in joints)
 
+    release = EstopRelease(probe)
     sim = start_sim("flat.sdf")
     try:
         wait_until_ready(probe, sim)
+        release.wait(30)
         probe.wait_for_messages("joint_states", timeout=30)
         # a wall clock, as of an operator who goes on sending when the simulated clock is gone
         probe.create_timer(0.05, drive, clock=Clock(clock_type=ClockType.STEADY_TIME))

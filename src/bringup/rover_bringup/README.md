@@ -38,6 +38,17 @@ ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
 ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"   # the real rover starts disarmed
 ```
 
+Every target, the simulators too, starts with the e-stop engaged. Release it with `X` or the RELEASE button of a
+teleop, the joystick e-stop button, or:
+
+```bash
+ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}"
+```
+
+On the mock, wheel odometry starts by itself (`publish_odom:=auto`) and publishes `odom` to `base_link`, which runs
+without a state estimator. The expected frames of every target are in
+[frames.yaml](../../tests/ros2/frames.yaml).
+
 Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
 `publish_odom`, `use_sim_time`, `extra_params`, `actuator_directions` and `sensor_directions` (real), `names`, `keyboard_prefix`, `fake_wheels`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `start_endpoint`, `ros_ip`.
 
@@ -50,6 +61,8 @@ Topic names are in `config/names.yaml`, the rover's limits in `rover_description
 ros2 launch rover_bringup can_hardware.launch.py                    # on can0
 ros2 launch rover_bringup can_hardware.launch.py channel:=vcan0 composed:=false
 ```
+
+The arm nodes move only with the `estop` node of `mobility.launch.py` running and released.
 
 For each board kind (wheels, wrist, link base, gripper, ODrives) a node of `rover_sensors` and one of
 `rover_actuators` start, then the `rover_can` driver, last. The CAN interface has to be up first, see `rover_can`.

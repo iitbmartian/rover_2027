@@ -30,7 +30,7 @@ def started(monkeypatch, domain, **arguments):
     context = LaunchContext()
     for name, default, _, _ in mobility.ARGUMENTS:
         context.launch_configurations[name] = default
-    context.launch_configurations.update(domain=domain, publish_odom="true", **arguments)
+    context.launch_configurations.update({"publish_odom": "true", **arguments}, domain=domain)
     mobility.setup(context)
     return seen
 
@@ -64,6 +64,27 @@ def test_a_file_that_loosens_a_limit_is_refused(monkeypatch, tmp_path, name, val
     extra.write_text(f"/**:\n  ros__parameters:\n    {name}: {value}\n")
     with pytest.raises(RuntimeError, match=name):
         started(monkeypatch, "mock", extra_params=str(extra))
+
+
+@pytest.mark.parametrize("domain", list(mobility.DOMAINS))
+def test_wheel_odometry_starts_by_itself_on_the_mock_only(monkeypatch, domain):
+    nodes = started(monkeypatch, domain, publish_odom="auto")
+    assert ("wheel_odometry" in nodes) == (domain == "mock")
+
+
+def test_wheel_odometry_publishes_tf_in_the_mock_file_only():
+    share = Path(get_package_share_directory("rover_actuators")) / "config"
+    shared_file = Path(get_package_share_directory("rover_mobility")) / "config" / "mobility.yaml"
+    assert (
+        yaml.safe_load(shared_file.read_text())["wheel_odometry"]["ros__parameters"]["publish_tf"]
+        is False
+    )
+    owners = [
+        settings
+        for _, _, settings, _ in mobility.DOMAINS.values()
+        if "wheel_odometry" in yaml.safe_load((share / settings).read_text())
+    ]
+    assert owners == ["mock.yaml"]
 
 
 def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):

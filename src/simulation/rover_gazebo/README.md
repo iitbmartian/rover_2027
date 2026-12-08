@@ -18,6 +18,7 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 
 ```bash
 rover build
+# the rover starts stopped: press RELEASE in the teleop window before driving
 rover sim                # flat ground, or: rover sim ledge, bars, marsyard, empty_world
 ```
 

@@ -33,6 +33,8 @@ jobs:
       compare: ${{ steps.select.outputs.compare }}
       boards: ${{ steps.select.outputs.boards }}
       chips: ${{ steps.select.outputs.chips }}
+      build: ${{ steps.select.outputs.build }}
+      ignore: ${{ steps.select.outputs.ignore }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -100,6 +102,9 @@ jobs:
       options: --cap-add NET_ADMIN
     env:
       NAMES: ${{ needs.scope.outputs.names }}
+      BUILD: ${{ needs.scope.outputs.build }}
+      IGNORE: ${{ needs.scope.outputs.ignore }}
+      ROVER_SUITES: ${{ needs.scope.outputs.names }}
     steps:
       - name: Install checkout tools
         run: apt-get update && apt-get install -y git git-lfs
@@ -119,7 +124,7 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build packages
-        run: tools/rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+        run: tools/rover build -- --event-handlers console_cohesion+ ${BUILD:+--packages-up-to $BUILD --packages-ignore $IGNORE}
       - name: Test repository tools
         shell: bash
         run: |
@@ -162,6 +167,9 @@ jobs:
       options: --cap-add NET_ADMIN
     env:
       NAMES: ${{ needs.scope.outputs.names }}
+      BUILD: ${{ needs.scope.outputs.build }}
+      IGNORE: ${{ needs.scope.outputs.ignore }}
+      ROVER_SUITES: ${{ needs.scope.outputs.names }}
     steps:
       - name: Install checkout tools
         run: apt-get update && apt-get install -y git git-lfs
@@ -181,7 +189,7 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build packages
-        run: tools/rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+        run: tools/rover build -- --event-handlers console_cohesion+ ${BUILD:+--packages-up-to $BUILD --packages-ignore $IGNORE}
       - name: Check the dependency graph
         shell: bash
         run: |

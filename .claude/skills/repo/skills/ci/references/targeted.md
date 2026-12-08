@@ -1,7 +1,8 @@
 # Selection and the gate
 
 `src/tests/tools/run/affected.py <base>` compares `HEAD` with the base and prints what CI will test: `packages`,
-`names`, `compare`, `boards` and `chips`. It reads committed files.
+`names`, `compare`, `boards`, `chips`, `build` and `ignore`. It reads committed files. A targeted run
+[builds only](../../../../../../docs/ci/selection.md#what-a-targeted-run-builds) what its tests need.
 
 | Changed | Stages 2 and 3 cover |
 |---|---|

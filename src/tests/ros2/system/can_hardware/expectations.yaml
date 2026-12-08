@@ -304,8 +304,7 @@ flow:
     - {name: /gripper_readings, type: rover_msgs/msg/GripperReadings, min_hz: 10.0, max_hz: 26.0, max_age: 0.5}
     - {name: /can/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
 frames:
-  broadcasters: []
-  edges: []
+  target: can_hardware
   messages: []
 stop:
   pwm: 100

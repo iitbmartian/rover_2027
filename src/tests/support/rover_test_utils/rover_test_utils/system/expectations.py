@@ -81,8 +81,7 @@ class Flow(Record):
 
 @dataclass(frozen=True)
 class Frames(Record):
-    broadcasters: list  # nodes that may publish tf or tf_static
-    edges: list  # {parent, child}
+    target: str  # the target of src/tests/ros2/frames.yaml whose transforms are expected
     messages: list  # {topic, frame, child}: header.frame_id and child_frame_id of data
 
 

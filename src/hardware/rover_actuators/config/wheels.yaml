@@ -13,6 +13,7 @@ wheel_actuator:
     command_depth: 1        # drive_command: only the newest counts
     tx_depth: 100           # history of each can/<wheel>/tx
     diagnostics_rate: 2.0   # Hz
+    command_timeout: 0.5    # s without a drive_command, after the first one, before the diagnostics warn
     health_timeout: 2.0     # s: an older can/health (the manager's, 2 Hz) counts no silent board
 
     # pwm_max (full duty) is set once, in rover_actuators config/real_drive.yaml (drive_actuator.pwm_max).

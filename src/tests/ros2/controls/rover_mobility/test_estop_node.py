@@ -28,11 +28,19 @@ def last(probe):
     return probe.messages("mobility/estop")[-1].data
 
 
-def test_it_publishes_released_at_start_and_keeps_publishing(ros):
-    probe, _, node = setup(ros, publish_rate=20.0)
+def test_it_starts_engaged_and_only_a_request_releases(ros):
+    probe, request, node = setup(ros, publish_rate=20.0)
     with ros.running(probe, node):
         wait_for(lambda: probe.count("mobility/estop") >= 5, 5, "a steady state")
-        assert not any(m.data for m in probe.messages("mobility/estop"))
+        assert all(m.data for m in probe.messages("mobility/estop"))
+        request.publish(Bool(data=False))
+        wait_for(lambda: not last(probe), 5, "the release")
+
+
+def test_it_publishes_on_wall_time_while_a_simulator_is_paused(ros):
+    probe, _, node = setup(ros, publish_rate=20.0, use_sim_time=True)  # and no /clock
+    with ros.running(probe, node):
+        wait_for(lambda: probe.count("mobility/estop") >= 5, 5, "a steady state")
 
 
 def test_a_stop_request_stops(ros):

@@ -38,6 +38,8 @@ fi
 base=$(git merge-base HEAD origin/main 2>/dev/null || true)
 changed_files=$(git diff --name-only "${base:-HEAD}" "$tree" -- . ':(exclude)docs/plans')
 names=()
+build=()
+ignore=()
 build_scope=()
 if [ ${#wanted[@]} -gt 0 ]; then
   changed="${wanted[*]}"
@@ -55,8 +57,14 @@ files = [line for line in sys.stdin.read().splitlines() if line]
 print("\n".join(affected.select(Path.cwd(), files).lines(Path.cwd())))') || { echo "scope failed" >&2; exit 1; }
   changed=$(sed -n 's/^packages=//p' <<< "$selection")
   read -ra names <<< "$(sed -n 's/^names=//p' <<< "$selection")"
+  read -ra build <<< "$(sed -n 's/^build=//p' <<< "$selection")"
+  read -ra ignore <<< "$(sed -n 's/^ignore=//p' <<< "$selection")"
 fi
-if [ ${#names[@]} -gt 0 ]; then
+export ROVER_SUITES=""
+if [ ${#build[@]} -gt 0 ]; then
+  build_scope=(--packages-up-to "${build[@]}" --packages-ignore "${ignore[@]}")
+  ROVER_SUITES="${names[*]}"
+elif [ ${#names[@]} -gt 0 ]; then
   build_scope=(--packages-up-to "${names[@]}" rover_tests)
 fi
 
@@ -147,7 +155,8 @@ if [ -z "$changed" ]; then
     row "$name" - "not run: no package changed" - - -
   done
 else
-  rung build - tools/rover build -- --event-handlers console_cohesion+ "${build_scope[@]}"
+  # configure again: ROVER_SUITES may differ from the cached build
+  rung build - tools/rover build -- --event-handlers console_cohesion+ --cmake-force-configure "${build_scope[@]}"
   rung unit 'test-results/*-unit*.xml' tools/rover test --layer unit --cov "${names[@]}"
   rung ros 'test-results/*-ros.xml' tools/rover test --layer ros --cov "${names[@]}"
   rung rostest 'test-results/*-rostest.xml' tools/rover test --layer rostest "${names[@]}"

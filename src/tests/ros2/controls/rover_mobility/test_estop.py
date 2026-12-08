@@ -39,7 +39,8 @@ HOLDOFF = 0.3
 
 def owner():
     """The node that owns the stop, with a short hold-off to keep the tests quick."""
-    return EstopNode(parameter_overrides=[Parameter("holdoff", value=HOLDOFF)])
+    given = {"holdoff": HOLDOFF, "start_stopped": False}
+    return EstopNode(parameter_overrides=[Parameter(k, value=v) for k, v in given.items()])
 
 
 def later():

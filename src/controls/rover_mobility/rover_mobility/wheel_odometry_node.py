@@ -1,6 +1,7 @@
 """Body motion fitted to the four wheels, integrated to a pose on mobility/wheel_odom.
 
-TF is off by default, because the state estimate normally owns odom to base_link.
+TF is off by default, because the state estimate normally owns the odom transform. The mock has no
+estimator, so mock.yaml turns it on.
 """
 
 import math

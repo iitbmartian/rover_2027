@@ -1,4 +1,4 @@
-# The estop node is started again when it dies, and the new one takes a stop request.
+# The estop node is started again when it dies, and the new one starts stopped.
 import os
 import signal
 import time
@@ -63,19 +63,25 @@ class TestEstopRespawn(unittest.TestCase):
             self.fail(what)
 
         until(lambda: states and estop_pids(), "no estop node")
+        self.assertTrue(states[-1], "the stack must start stopped")
+
+        def released():
+            if ask.get_subscription_count() and states[-1]:
+                ask.publish(Bool(data=False))
+                end = time.monotonic() + 1.0  # longer than the hold-off
+                while time.monotonic() < end:
+                    executor.spin_once(timeout_sec=0.1)
+            return not states[-1]
+
+        until(released, "the release")
         old = estop_pids()
         for pid in old:
             os.kill(pid, signal.SIGKILL)
         until(lambda: estop_pids() - old, "the estop node was not started again")
         states.clear()
         until(lambda: states, "the new node does not publish")
-        self.assertFalse(states[-1], "the new node must not start stopped")
-
-        def stopped():
-            ask.publish(Bool(data=True))
-            return states and states[-1]
-
-        until(stopped, "the new node does not take a stop request")
+        self.assertTrue(states[-1], "the new node must start stopped")
+        until(released, "the new node does not take a release")
         node.destroy_node()
         rclpy.shutdown(context=context)
 

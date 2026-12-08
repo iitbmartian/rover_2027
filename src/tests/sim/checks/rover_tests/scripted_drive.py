@@ -5,7 +5,8 @@ Measured over the last `window` seconds of every segment:
     driving   per joint |mean error| below drive_rel_tol * |target| + drive_abs_tol
     parked or steering in place: the body stays still, and a parked wheel does not shake
 
-Needs a running drive stack with publish_odom:=true. Exits with 1 if a segment fails.
+Needs a running drive stack with publish_odom:=true. It releases the e-stop once, then drives.
+Exits with 1 if a segment fails.
 
     ros2 run rover_tests scripted_drive.py
     ros2 run rover_tests scripted_drive.py --ros-args -p sequence:=hold
@@ -29,6 +30,7 @@ from rover_ros_utils.topics import (
     WHEEL_ODOM,
     joint_state_to_dicts,
 )
+from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
 
@@ -118,6 +120,7 @@ class ScriptedDriveNode(Node):
         self.index, self.started, self.begin = -1, None, None
         self.results, self.current = [], None
         self.passed = None  # set when the sequence is over
+        self.release = EstopRelease(self)  # asked once at the start, a later stop stays
         self.create_timer(0.02, self.tick)
 
     def on_setpoints(self, msg):
@@ -180,6 +183,8 @@ class ScriptedDriveNode(Node):
         now = self.get_clock().now().nanoseconds * 1e-9
         if now == 0.0:
             return  # simulated time has not started
+        if not self.release.step():
+            return  # the rover starts stopped
         if self.begin is None:
             self.begin = now
         if now - self.begin < self.start_delay:

@@ -1,4 +1,4 @@
-"""A silent commander gets safe frames on the bus, and a hung driver is reported."""
+"""A silent commander gets safe frames on the bus and is reported, as is a hung driver."""
 
 import time
 
@@ -85,10 +85,6 @@ def test_a_hung_driver_is_reported(observer, expected, stack):
         fault.thaw()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: neither can_bus nor wheel_actuator reports that drive_command stopped",
-)
 def test_a_silent_commander_is_reported(drive, observer):
     observer.listen("/diagnostics", DiagnosticArray)
     drive.commander.silence()

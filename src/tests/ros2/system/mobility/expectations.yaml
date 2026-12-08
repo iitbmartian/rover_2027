@@ -22,6 +22,7 @@ topics:
   - name: /mobility/diagnostics
     type: diagnostic_msgs/msg/DiagnosticArray
     publishers:
+      swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]
     subscribers: {}
   - name: /mobility/effort_cmd
@@ -76,6 +77,11 @@ topics:
       swerve_kinematics: ["reliable, volatile"]
     subscribers:
       wheel_controller: ["reliable, volatile"]
+  - name: /tf
+    type: tf2_msgs/msg/TFMessage
+    publishers:
+      wheel_odometry: ["reliable, volatile"]
+    subscribers: {}
 services:
   - {name: /mobility/arm, type: std_srvs/srv/SetBool, server: wheel_controller, clients: []}
 actions: []
@@ -95,10 +101,8 @@ flow:
     - {name: /mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, min_hz: 3.0, max_hz: 7.0, max_age: 0.5}
     - {name: /mobility/estop, type: std_msgs/msg/Bool, min_hz: 1.4, max_hz: 2.8, max_age: null}
 frames:
-  # This launch has no TF: wheel_odometry runs with publish_tf false (mobility.yaml), the state
-  # estimate owns odom to base_link and is not started here.
-  broadcasters: []
-  edges: []
+  # no state estimator runs here, so wheel_odometry publishes odom to base_link (mock.yaml)
+  target: mock
   messages:
     - {topic: /mobility/wheel_odom, frame: odom, child: base_link}
     - {topic: /mobility/wheel_feedback, frame: base_link, child: ""}

@@ -44,6 +44,7 @@ from rover_ros_utils.topics import (
     STEER_MODE,
     joint_state_to_dicts,
 )
+from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Float64, String
 
@@ -335,6 +336,7 @@ class Tester(Node):
         self.create_subscription(JointState, SETPOINTS, self.on_setpoints, deep)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode_pub = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.release = EstopRelease(self)
 
     # -- recording ------------------------------------------------------------
     def on_clock(self, m):
@@ -388,6 +390,15 @@ class Tester(Node):
             if twist is not None:
                 self.send(twist)
             rclpy.spin_once(self, timeout_sec=0.005)
+
+    def release_estop(self, timeout=30.0):
+        """The rover starts stopped. Asked once, a later stop stays."""
+        end = time.time() + timeout
+        while time.time() < end and rclpy.ok():
+            if self.release.step():
+                return True
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return False
 
     def wait_ready(self, timeout=60.0):
         end = time.time() + timeout
@@ -512,6 +523,9 @@ def main():
     node = Tester()
     if not node.wait_ready():
         print(json.dumps({"error": "no clock, joint states or setpoints; is the sim running?"}))
+        return 2
+    if not node.release_estop():
+        print(json.dumps({"error": "the e-stop was not released; is the estop node running?"}))
         return 2
     node.spin_for(3.0)  # let the suspension bed in and the coupling capture rest
 

@@ -32,7 +32,7 @@ or a field reused for a second meaning, leaves every reader guessing.
 
 | Rule | Detail |
 |---|---|
-| Append only | add fields at the end; keep the order, type and name of existing ones |
+| Append only | add fields at the end; keep the order, type, name and default of existing ones |
 | Breaking change | a new message name; keep the old one for a deprecation period, marked in its comment |
 | New meaning | a new field name; a reused name still compiles and misleads every reader |
 | Names | one interface per file, CamelCase noun; fields snake_case; constants UPPER_CASE |

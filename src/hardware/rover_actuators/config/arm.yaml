@@ -31,7 +31,7 @@ wrist_actuator:
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
-    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
@@ -63,7 +63,7 @@ base_actuator:
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
-    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
@@ -113,7 +113,7 @@ gripper_actuator:
       period: 0.1                 # s between heartbeats, 0: none
       value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero, the servo stays. false: it is not heard
-    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
@@ -164,7 +164,7 @@ odrive_actuator:
     passthrough_input: 1
 
     obey_estop: true              # mobility/estop stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
-    estop_timeout: 0.0            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted

@@ -36,6 +36,7 @@ Every test has a time limit of 120 s, set per test with `@pytest.mark.limit(30)`
 | `system.*` | `Expectations`, `LaunchedStack`, `GraphProbe`, `FlowProbe`, `FrameProbe`, `FaultInjector` for the [system checks](../../README.md#system-checks) |
 | `yaml_parameters`, `unknown_parameters` | keys in a params file that the node never declares |
 | `frames.tree_problems` | loops, two parents and several roots in a frame tree |
+| `frames.FrameTree` | the expected tree of [frames.yaml](../../ros2/frames.yaml), also read by the `frame_check` rule |
 
 ## Rules for tests
 

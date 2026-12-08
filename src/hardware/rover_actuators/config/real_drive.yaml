@@ -31,7 +31,7 @@ drive_actuator:
     repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     backend: elec              # elec, or dryrun (commands only logged)
     estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
-    estop_timeout: 0.0         # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
+    estop_timeout: 1.5         # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     effort_timeout: 0.25
 
     # topic names: rover_can config/can_topics.yaml [ELEC]

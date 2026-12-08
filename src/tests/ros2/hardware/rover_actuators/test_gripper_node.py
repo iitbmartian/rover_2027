@@ -36,7 +36,8 @@ class Declared:
 
 def node(**params):
     argv = [str(PROGRAM), "--ros-args", "--params-file", str(CONFIG)]
-    for key, value in params.items():
+    # no estop node runs beside these tests: the watchdog of a silent e-stop has its own
+    for key, value in {"estop_timeout": 0.0, **params}.items():
         argv += ["-p", f"{key}:={value}"]
     return NodeProcess(argv)
 

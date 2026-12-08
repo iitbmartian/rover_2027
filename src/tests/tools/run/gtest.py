@@ -4,7 +4,8 @@
 usage: gtest.py <unit|ros2> [--packages NAME ...]
 
 colcon test exits 0 when a test fails, so the result files decide. A failed target is run once
-more and listed as retried. A target that runs no test fails. With BUS_TESTS_REQUIRED=1 a test
+more and listed as retried. A target that runs no test fails.
+Packages that a narrowed build left out are ignored. With BUS_TESTS_REQUIRED=1 a test
 skipped for want of the CAN bus fails. Needs a built workspace.
 """
 
@@ -16,6 +17,9 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
+import dep_lint  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[4]
 TESTS = REPO / "src" / "tests"
@@ -72,10 +76,17 @@ def keep(names, results, kept):
             shutil.copy(results / file, kept / file)
 
 
+def not_built(root):
+    """Packages without an install folder: colcon must not look for them."""
+    packages = dep_lint.load_packages(root)
+    return sorted(n for n in packages if not (root / "install" / n).exists())
+
+
 def run(names):
     for name in names:
         (RESULTS / f"{name}.gtest.xml").unlink(missing_ok=True)
     command = ["colcon", "test", "--packages-select", "rover_tests"]
+    command += ["--packages-ignore", *not_built(REPO)]
     command += ["--event-handlers", "console_direct+"]
     command += ["--ctest-args", "-R", "^(" + "|".join(names) + ")$"]
     subprocess.run(command, cwd=REPO)

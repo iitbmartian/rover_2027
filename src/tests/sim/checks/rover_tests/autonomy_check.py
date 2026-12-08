@@ -4,7 +4,7 @@ Checks, in order: the clock runs, the filter publishes odometry, ground truth is
 a map arrives, map -> odom -> base exists, Nav2 is active, and one NavigateToPose goal
 ahead of the rover succeeds. The filter is compared with ground truth while it drives.
 Logs go to stderr, one JSON summary goes to stdout, the exit code is 0 only if every
-check passed. Starts nothing and stops nothing; it does move the rover.
+check passed. Starts nothing and stops nothing; it releases the e-stop and moves the rover.
 
     ros2 run rover_tests autonomy_check.py
     ros2 run rover_tests autonomy_check.py --distance 2.0 --output result.json
@@ -27,6 +27,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from rclpy.time import Time
+from rover_test_utils.estop import EstopRelease
 from std_srvs.srv import Trigger
 from tf2_ros import Buffer, TransformException, TransformListener
 
@@ -130,6 +131,7 @@ class E2E(Node):
         self.tf = Buffer()
         self.tf_listener = TransformListener(self.tf, self)
         self.navigator = ActionClient(self, NavigateToPose, args.action)
+        self.release = EstopRelease(self)
 
     @staticmethod
     def pose2d(msg):
@@ -327,6 +329,9 @@ def run(node, args, summary):
     sources = node.get_publishers_info_by_topic(args.cmd_vel_topic)
     summary["cmd_vel_publishers"] = sorted(i.node_name for i in sources)
 
+    released = node.wait(node.release.step, left())  # asked once, a later stop stays
+    if not check("estop_released", released, "released" if released else "still stopped"):
+        return
     node.spin_sim(2.0)
     start_map = node.lookup(args.map_frame, args.base_frame)
     if not start_map or not node.truth:

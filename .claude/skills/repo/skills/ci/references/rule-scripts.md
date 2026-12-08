@@ -8,7 +8,8 @@
 | `dep_lint` | imports, includes, `find_package` and launch package names listed in `package.xml`; group layering | `dep_lint_allow.yaml` |
 | `contract_check` | well formed `contract.yaml` files | |
 | `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry |
-| `message_check` | `rover_msgs` only grows against `origin/main`: fields and constants are added, none removed, renamed, retyped or reordered | |
+| `frame_check` | the rover model and every frame name in settings, contracts and launch files match `src/tests/ros2/frames.yaml`; one parent per frame, no loop, one root per target | `known_split` and `other_names` in that file |
+| `message_check` | `rover_msgs` only grows against `origin/main`: fields and constants are added, none removed, renamed, retyped or reordered, and old constant values and field defaults stay | |
 | `test_check` | the [required tests](../../../../test/skills/write/SKILL.md#required-tests) and markers that match folders | `test_check_allow.yaml` |
 | `check_lfs_pointers` | real LFS files | |
 | `check_file_size` | large files in LFS | |

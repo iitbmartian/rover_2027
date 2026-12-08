@@ -28,7 +28,7 @@ public:
   {
     GuardConfig config;
     config.obey_estop = node.declare_parameter<bool>("obey_estop", true);
-    config.estop_timeout = rover_can::codec::seconds_param(node, "estop_timeout", 0.0, true);
+    config.estop_timeout = rover_can::codec::seconds_param(node, "estop_timeout", 1.5, true);
     config.require_zero_after_stop = node.declare_parameter<bool>("require_zero_after_stop", true);
     config.pause_as_zero = rover_can::codec::seconds_param(node, "pause_as_zero", 0.5);
     config.max_command_age = rover_can::codec::seconds_param(node, "max_command_age", 0.5, true);

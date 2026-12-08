@@ -70,8 +70,9 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 |---|---|---|
 | `test_check` | a test per package; a call of `contract_problems` and `unknown_parameters`; a test naming each launch and parameter file; markers matching folders | `tools/lint/test_check_allow.yaml` |
 | `dep_lint` | imports, includes, `find_package` and launch package names listed in `package.xml`; layering | `tools/lint/dep_lint_allow.yaml` |
+| `frame_check` | the rover model matches `ros2/frames.yaml`; every frame name in settings, contracts, launch files and the model is in that tree; one parent per frame, no loop, one root per target | `known_split` of a target, `other_names` |
 | `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry itself |
-| `message_check` | `rover_msgs` only grows against `origin/main` | |
+| `message_check` | `rover_msgs` only grows against `origin/main`, with old constants and defaults unchanged | |
 | `contract_check`, `check_lfs_pointers`, `check_file_size` | well formed contracts, real LFS files, no large files | |
 
 ## System checks
@@ -88,7 +89,7 @@ Each suite starts a launch file as real processes and compares it with the `expe
 | `test_startup.py` | every expected node is up and no other, lifecycle nodes are active, no process exited |
 | `test_wiring.py` | publishers, subscribers, services and actions: names, types and QoS; each subscriber has a publisher or is in `outside_inputs` |
 | `test_data_flow.py` | rates and header stamps of the key topics |
-| `test_frames.py` | TF edges and broadcasters, frame names in the data |
+| `test_frames.py` | the transforms of the target in `ros2/frames.yaml`: missing or disconnected frames, two publishers of one child, wrong or changing parent, stale or future stamps, moving static frames, publishers; frame names in the data |
 | `test_stop.py` | a killed, hung or silent part leads to a stop and a diagnostic |
 
 Every key of `expectations.yaml` is required. Change it with the code that changes the system, from what the code

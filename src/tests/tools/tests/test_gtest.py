@@ -1,6 +1,6 @@
 import gtest
 import pytest
-from tree import write
+from tree import package, write
 
 pytestmark = pytest.mark.unit
 
@@ -41,3 +41,15 @@ def test_the_result_files_are_kept_where_ci_uploads_them(tmp_path):
     names = ["demo_test_a", "demo_test_b"]
     gtest.keep(names, tmp_path / "build", tmp_path / "kept")
     assert [p.name for p in (tmp_path / "kept").iterdir()] == ["demo_test_a.gtest.xml"]
+
+
+def test_colcon_test_ignores_the_packages_a_narrowed_build_left_out(tmp_path):
+    root = write(
+        tmp_path,
+        {
+            "src/controls/built/package.xml": package("built"),
+            "src/controls/left/package.xml": package("left"),
+            "install/built/share/built/package.xml": "",
+        },
+    )
+    assert gtest.not_built(root) == ["left"]

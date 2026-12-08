@@ -18,8 +18,9 @@ everything is selected.
 | anything else: root files, .github, docker, deps, tools, shared test code, unknown paths | all |
 
 Output: packages (all, the changed packages, or empty), names (suites to run, empty with all),
-compare (packages whose coverage is compared with main), boards (all, or the boards) and chips
-(the chips of those boards, empty when there is no board to test).
+compare (packages whose coverage is compared with main), boards (all, or the boards), chips
+(the chips of those boards, empty when there is no board to test), and build and ignore (the
+packages a narrowed run builds and leaves out, see build_scope.py; empty: build everything).
 """
 
 import ast
@@ -30,6 +31,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
 import dep_lint  # noqa: E402
+from build_scope import BuildScope  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
 from board_tests.manifest import Catalogue  # noqa: E402
@@ -45,6 +47,8 @@ class Selection:
     names: list = field(default_factory=list)
     compare: list = field(default_factory=list)
     boards: object = field(default_factory=list)
+    build: list = field(default_factory=list)
+    ignore: list = field(default_factory=list)
 
     def lines(self, root):
         catalogue = Catalogue.of_repository(root)
@@ -56,6 +60,8 @@ class Selection:
             f"compare={' '.join(self.compare)}",
             f"boards={boards}",
             f"chips={' '.join(catalogue.chips(names))}",
+            f"build={' '.join(self.build)}",
+            f"ignore={' '.join(self.ignore)}",
         ]
 
 
@@ -187,9 +193,13 @@ def select(root, files):
     readers = {n for n, found in reads.items() if found & run}
     # a number is comparable when every suite that can run the package's code is selected
     alone = {n for n in suites if dependents({n}, packages) == {n}}
+    names = sorted(run | readers)
+    build, ignore = BuildScope(root).of(names) if names else ([], [])
     return Selection(
+        build=build,
+        ignore=ignore,
         packages=" ".join(sorted(changed | suites)),
-        names=sorted(run | readers),
+        names=names,
         compare=sorted(dependents(changed, packages) | alone),
         boards=sorted(chosen & set(boards)),
     )

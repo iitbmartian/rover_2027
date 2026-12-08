@@ -2,6 +2,7 @@
 
 import affected
 import pytest
+import run_layer
 from board_tree import board_repo
 from tree import package, write
 
@@ -160,3 +161,73 @@ def test_a_system_suite_selects_the_suite_of_its_launch_package():
     changed = ["src/tests/ros2/system/mobility/expectations.yaml"]
     found = affected.select(affected.REPO, changed)
     assert found.packages == "rover_bringup" and "rover_bringup" in found.names
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    """base <- demo <- user; the suites of demo reach helper packages that demo does not list."""
+    utils = "src/tests/support/rover_test_utils/package.xml"
+    return write(
+        tmp_path_factory.mktemp("built"),
+        {
+            "src/interfaces/base/package.xml": package("base"),
+            "src/controls/demo/package.xml": package("demo", "base"),
+            "src/controls/user/package.xml": package("user", "demo"),
+            "src/controls/in_test/package.xml": package("in_test"),
+            "src/controls/in_cmake/package.xml": package("in_cmake"),
+            "src/controls/in_fake/package.xml": package("in_fake"),
+            "src/controls/in_system/package.xml": package("in_system"),
+            "src/controls/undeclared/package.xml": package("undeclared"),
+            "src/controls/checked/package.xml": package("checked"),
+            "src/controls/alone/package.xml": package("alone"),
+            "src/tests/support/rover_tests/package.xml": (
+                "<package><name>rover_tests</name><exec_depend>checked</exec_depend>"
+                "<test_depend>alone</test_depend><test_depend>demo</test_depend></package>"
+            ),
+            utils: package("rover_test_utils"),
+            "src/tests/tools/lint/dep_lint_allow.yaml": "undeclared: {demo: [undeclared]}\n",
+            "src/tests/unit/controls/demo/test_a.py": 'import helper\nA = "ros2 run in_test x"\n',
+            "src/tests/unit/controls/demo/CMakeLists.txt": "find_package(in_cmake REQUIRED)\n",
+            "src/tests/support/fakes/helper.py": "from in_fake import thing\n",
+            "src/tests/ros2/system/whole/expectations.yaml": "packages: [user, in_system]\n",
+            "src/tests/unit/controls/user/test_a.py": "from rover_tests import x\n",
+        },
+    )
+
+
+def test_a_narrowed_build_holds_what_the_selected_tests_need(built):
+    found = select(built, "src/controls/demo/demo/node.py")
+    assert found.names == ["demo", "user"]
+    assert found.build == sorted(
+        ["base", "demo", "user", "in_test", "in_cmake", "in_fake", "in_system", "undeclared"]
+        + ["checked", "rover_tests", "rover_test_utils"]
+    )
+    assert found.ignore == ["alone"]
+
+
+def test_a_package_nobody_uses_builds_little(built):
+    found = select(built, "src/controls/alone/a.py")
+    assert found.build == ["alone", "rover_test_utils", "rover_tests"]
+    assert "demo" in found.ignore and "checked" in found.ignore
+
+
+@pytest.mark.parametrize("changed", ["tools/rover", "docs/a.md"])
+def test_a_full_or_empty_run_narrows_no_build(built, changed):
+    found = select(built, changed)
+    assert (found.build, found.ignore) == ([], [])
+    assert {"build=", "ignore="} <= set(found.lines(built))
+
+
+@pytest.mark.parametrize(
+    "changed", [f"src/{p}/x.py" for p in ("interfaces/rover_msgs", "controls/rover_mobility")]
+)
+def test_no_package_of_the_repository_misses_a_dependency_in_its_build(changed):
+    found = affected.select(affected.REPO, [changed])
+    assert set(found.names) <= set(found.build)
+    packages = affected.dep_lint.load_packages(affected.REPO)
+    for name in set(found.build) - {"rover_tests"}:
+        needs = affected.dep_lint.manifest(packages[name][1]) & set(packages)
+        assert needs <= set(found.build), name
+    for suite, uses in run_layer.system_suites().values():
+        if uses & set(found.names):
+            assert uses <= set(found.build), suite

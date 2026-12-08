@@ -32,7 +32,8 @@ repository rules.
 | repository rules | `rover check --rules` | a rule finds a problem |
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
-[src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires.
+[src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires. `message_check` also fails
+when an old field of `rover_msgs` gains, loses or changes its default.
 
 Report only means the findings appear in the job summary and the step passes:
 
@@ -56,7 +57,7 @@ skip check and the upload of results run always.
 | Checks | Command | Fails when |
 |---|---|---|
 | dependencies install | `tools/rover setup --ci` | a dependency cannot be installed |
-| packages build | `rover build` | a build error |
+| the [selected packages](selection.md#what-a-targeted-run-builds) build | `rover build` | a build error |
 | the rules and runners themselves | `python3 -m pytest src/tests/tools/tests` | a test fails |
 | Python units | `rover test --layer unit [package ...]` | a test fails, or a package with unit tests runs none |
 | C++ units | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | a test fails, or a target runs none |

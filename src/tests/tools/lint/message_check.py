@@ -2,7 +2,8 @@
 """Fail when rover_msgs changes in a way that breaks a user of it, compared with origin/main.
 
 Fields and constants may only be added. A removed file, field or constant, a rename, a type change,
-a new constant value or a new order of the old fields fails. Without origin/main there is nothing to
+a new constant value, a changed, added or removed default of an old field, or a new order of the old
+fields fails. Without origin/main there is nothing to
 compare with: that passes with a note, and fails in CI.
 """
 
@@ -17,6 +18,8 @@ REPO = Path(__file__).resolve().parents[4]
 BASE = "origin/main"
 PACKAGE = "src/interfaces/rover_msgs"
 SUFFIXES = (".msg", ".srv", ".action")
+# the text of a line before its comment; a '#' inside quotes is part of a default
+CODE = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^#"']|["'])*""")
 CONSTANT = re.compile(r"^(\S+)\s+([A-Z][A-Z0-9_]*)\s*=\s*(.*)$")
 
 
@@ -26,6 +29,7 @@ class Part:
 
     fields: tuple  # (name, type) in file order
     constants: dict  # name -> (type, value)
+    defaults: dict  # field name -> default, for the fields that have one
 
 
 @dataclass(frozen=True)
@@ -44,7 +48,7 @@ class Interface:
 
     @staticmethod
     def _part(lines):
-        fields, constants = [], {}
+        fields, constants, defaults = [], {}, {}
         for line in lines:
             constant = CONSTANT.match(line)
             if constant:
@@ -53,10 +57,13 @@ class Interface:
                     value = value.split("#")[0]
                 constants[name] = (kind, value.strip())
                 continue
-            words = line.split("#")[0].split()
+            code = line if line.startswith("string") else line.split("#")[0]
+            words = CODE.match(code).group().split(maxsplit=2)
             if len(words) >= 2:
                 fields.append((words[1], words[0]))
-        return Part(tuple(fields), constants)
+            if len(words) == 3:
+                defaults[words[1]] = words[2].strip()
+        return Part(tuple(fields), constants, defaults)
 
 
 class MessageCheck:
@@ -88,6 +95,9 @@ class MessageCheck:
                 yield f"field {name} is gone"
             elif types[name] != kind:
                 yield f"field {name} was {kind}, is {types[name]}"
+            if name in types and old.defaults.get(name) != new.defaults.get(name):
+                was, now = (p.defaults.get(name, "none") for p in (old, new))
+                yield f"the default of {name} was {was}, is {now}"
         before = [n for n, _ in old.fields if n in types]
         kept = [n for n, _ in new.fields if n in before]
         if kept != before:

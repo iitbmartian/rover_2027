@@ -69,10 +69,10 @@ def suites(folder):
     return found
 
 
-def system_suites():
+def system_suites(tests=TESTS):
     """system_<name> -> (folder of the suite, packages whose change selects it)."""
     found = {}
-    for file in sorted((TESTS / "ros2" / "system").glob("*/expectations.yaml")):
+    for file in sorted((tests / "ros2" / "system").glob("*/expectations.yaml")):
         packages = yaml.safe_load(file.read_text(encoding="utf-8"))["packages"]
         found[f"system_{file.parent.name}"] = (file.parent, set(packages))
     return found

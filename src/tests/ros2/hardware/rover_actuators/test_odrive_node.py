@@ -61,7 +61,9 @@ class ODrives:
 
 def command_line(half, config):
     program = Path(get_package_prefix(f"rover_{half}s")) / "lib" / f"rover_{half}s"
-    return [str(program / f"odrive_{half}_node"), "--ros-args", "--params-file", str(config)]
+    argv = [str(program / f"odrive_{half}_node"), "--ros-args", "--params-file", str(config)]
+    # no estop node runs beside these tests: the watchdog of a silent e-stop has its own
+    return argv + (["-p", "estop_timeout:=0.0"] if half == "actuator" else [])
 
 
 def board_counts(probe, board, half="actuator"):

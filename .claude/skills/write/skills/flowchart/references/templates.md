@@ -100,7 +100,7 @@ Show services and actions as dotted edges (`-.->`) and name them on the edge.
 ## E-stop state machine
 
 From `estop_latch.py` and `estop_node.py`: the hold-off is the `holdoff` parameter (0.7 s by default), and the
-starting state follows `start_stopped` (false by default). This is the software stop only.
+starting state follows `start_stopped` (true by default). This is the software stop only.
 
 ```mermaid
 stateDiagram-v2

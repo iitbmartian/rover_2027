@@ -2,6 +2,7 @@
 
 import math
 
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.node import Node
@@ -15,6 +16,7 @@ from rover_ros_utils.qos import LATCHED
 from rover_ros_utils.runner import run_node
 from rover_ros_utils.topics import (
     CMD_VEL,
+    DIAGNOSTICS,
     JOINTS,
     SETPOINTS,
     STATE_SUB,
@@ -36,6 +38,7 @@ class SwerveKinematicsNode(Node):
         declare("kinematics_file", default_path())
         declare("update_rate", 100.0)  # Hz
         declare("command_timeout", 0.5)  # s without cmd_vel before commanding zero, 0 is off
+        declare("diagnostics_rate", 2.0)  # Hz
         declare("release_settle", 0.2)  # s after an e-stop release in which a zero does not count
         declare("mode", "ackermann")
         declare("cmd_vel_stamped", True)
@@ -43,8 +46,10 @@ class SwerveKinematicsNode(Node):
         limit_names = list(vars(SwerveLimits()))
         for name, value in vars(SwerveLimits()).items():
             declare(name, float(value))
-        names = ["update_rate", "command_timeout", "release_settle", *limit_names]
-        guard_parameters(self, names, positive=("update_rate",), fixed=tuple(names))
+        names = ["update_rate", "command_timeout", "release_settle", "diagnostics_rate"]
+        names += limit_names
+        positive = ("update_rate", "diagnostics_rate")
+        guard_parameters(self, names, positive=positive, fixed=tuple(names))
         value = self._value
         limits = SwerveLimits(**{n: float(value(n)) for n in limit_names})
         geometry = load_geometry(value("kinematics_file"))
@@ -73,7 +78,9 @@ class SwerveKinematicsNode(Node):
         subscribe_feedback(self, self.on_feedback)
         self.setpoint_pub = self.create_publisher(JointState, SETPOINTS, 10)
         self.aim_pub = self.create_publisher(Float64, STEER_AIM, 10)
+        self.diag_pub = self.create_publisher(DiagnosticArray, DIAGNOSTICS, 10)
         self.create_timer(self.dt, self.step)
+        self.create_timer(1.0 / value("diagnostics_rate"), self.publish_diagnostics)
         self.get_logger().info(f"swerve kinematics up, mode={self.solver.mode}")
 
     def _value(self, name):
@@ -142,6 +149,19 @@ class SwerveKinematicsNode(Node):
         )
         if self.solver.mode == "explicit":
             self.aim_pub.publish(Float64(data=self.solver.aim))
+
+    def publish_diagnostics(self):
+        """Tell a lost sender apart from a stop. Nothing to say before the first cmd_vel."""
+        if self.last_cmd is None:
+            return
+        now = self.get_clock().now()
+        silent = self._timed_out(now)
+        status = DiagnosticStatus(name="mobility/cmd_vel", hardware_id="mobility")
+        status.level = DiagnosticStatus.WARN if silent else DiagnosticStatus.OK
+        status.message = "cmd_vel silent" if silent else "ok"
+        array = DiagnosticArray(status=[status])
+        array.header.stamp = now.to_msg()
+        self.diag_pub.publish(array)
 
 
 def main():
