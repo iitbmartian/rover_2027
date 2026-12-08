@@ -144,7 +144,6 @@ class Chart:
         self.description = data["description"]
         self.width = data["width"]
         self.columns = data["columns"]
-        self.arrow_meaning = data.get("arrow", "")
         self.kinds = palette["kinds"]
         self.boxes = {key: self._box(key, spec) for key, spec in data["nodes"].items()}
         self.arrows = [Arrow(**{"start": e.pop("from"), "end": e.pop("to"), **e})
@@ -153,8 +152,7 @@ class Chart:
         for arrow in self.arrows:
             arrow.lay(self.boxes[arrow.start], self.boxes[arrow.end])
             arrow.place_label()
-        self.legend = self._legend()
-        self.height = round(self.legend[-1][2] + 22 if self.legend else self.bottom + MARGIN)
+        self.height = round(self.bottom + MARGIN)
 
     def _box(self, key, spec):
         kind = self.kinds[spec["kind"]]
@@ -195,19 +193,3 @@ class Chart:
         """Give the boxes of one row the same height."""
         for box in boxes:
             box.h = max(b.h for b in boxes)
-
-    def _legend(self):
-        """(kind or "arrow", left, centre height) of each legend entry, wrapped to the width."""
-        used = [k for k in self.kinds if any(b.kind == k for b in self.boxes.values())]
-        entries = [(k, 34 + text_width(self.kinds[k]["meaning"], LABEL_SIZE)) for k in used]
-        if self.arrow_meaning:
-            entries.append(("arrow", 34 + text_width(self.arrow_meaning, LABEL_SIZE)))
-        if len(entries) < 2:
-            return []  # one kind needs no key
-        placed, left, y = [], MARGIN, self.bottom + 34
-        for name, wide in entries:
-            if left + wide > self.width - MARGIN:
-                left, y = MARGIN, y + 24
-            placed.append((name, left, y))
-            left += wide + 22
-        return placed

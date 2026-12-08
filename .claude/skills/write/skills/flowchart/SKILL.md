@@ -51,7 +51,7 @@ The [write:content](../content/SKILL.md) skill sets the wording of labels and of
 | Process label | verb and object, about 6 words: `Validate frame` |
 | Decision label | a question; every exit labelled (`yes`, `no`, or the values), covering all cases |
 | Names | the exact node, topic, state and parameter names, the same everywhere |
-| Shapes | one meaning per shape; add a line of legend when the meaning is local, as in a node graph |
+| Shapes | one meaning per shape; words in the box say what it is, so the chart carries no legend |
 | Colour | SVG: the kinds of [palette.yaml](palette.yaml), one meaning each, with shape, icon or words too |
 | Page width | at most 860 px wide, text 13 px or larger, so GitHub shows it at full size |
 | Lines | reorder declarations to reduce crossings; repeat a shared end node when that removes long edges |

@@ -8,7 +8,6 @@ title: Steps of 0 scope               # spoken name of the image
 description: Check out, select, publish.   # the flow in words
 width: 860                            # pixels, 880 at most
 columns: [150, 430, 710]              # x of each column centre
-arrow: waits for the step before      # optional legend text for arrows
 gap: 34                               # optional space between rows; gaps: {3: 60} sets one row
 nodes:
   select: {kind: step, col: 0, row: 0, width: 240, text: Run affected.py, note: "from the full history"}
@@ -38,7 +37,7 @@ edges:
 [palette.yaml](../palette.yaml) is the one home of colours. Pick the kind by meaning: `trigger`, `step`, `check`,
 `test`, `decision`, `pass`, `fail`, `skipped`. Each has its own shape, and outcomes carry an icon, so the meaning
 survives greyscale and colour blindness ([WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)).
-The legend appears by itself. A new kind needs a meaning, a shape and these contrasts: 4.5:1 for text on its fill,
+Charts carry no legend. A new kind needs a meaning, a shape and these contrasts: 4.5:1 for text on its fill,
 and 3:1 for its stroke against the canvas
 ([WCAG 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html)). Hues follow the
 [Okabe-Ito](https://jfly.uni-koeln.de/color/) set.
@@ -56,7 +55,7 @@ The page loads the SVG as an image. Scripts stay off and outside files stay unlo
 ([SVG as an image](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/SVG_as_an_Image)), so the generator uses
 system fonts and plain `<text>`. HTML inside SVG (`foreignObject`) is missing in several viewers and design tools.
 The image has no background, so it sits on a light or dark page. Boxes carry their own light fill with dark text;
-arrows, edge labels and the legend use the `free` grey of the palette. Check every chart on both.
+arrows and edge labels use the `free` grey of the palette. Check every chart on both.
 
 ## Slides and papers
 
