@@ -158,7 +158,7 @@ Nothing above is hand-measured. `rover_description/tools/derive_ratios.py` reads
 solves the four-bars, derives the differential law, works out the wheel stations and
 every joint's sense, and writes `config/rover_kinematics.yaml`. The suspension controller reads
 the coupling ratios from that file, and the drive stack and estimation read the wheel geometry
-through `rover_kinematics`. The model generator uses the same derivation directly. After any CAD
+through `rover_drive_kinematics`. The model generator uses the same derivation directly. After any CAD
 change, re-run both and the ratios, the joint signs and the driving geometry all follow.
 
 ## Known issue: steering sticks on a left arc

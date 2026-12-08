@@ -20,7 +20,7 @@ def repo(tmp_path_factory):
             "src/hardware/reader/package.xml": package("reader"),
             "src/hardware/faked/package.xml": package("faked"),
             "src/hardware/alone/package.xml": package("alone"),
-            "src/hardware/rover_can/package.xml": package("rover_can"),
+            "src/hardware/bus/rover_can/package.xml": package("rover_can"),
             "src/tests/support/rover_tests/package.xml": package("rover_tests", "demo", "alone"),
             "src/tests/support/rover_test_utils/package.xml": package("rover_test_utils"),
             "src/tests/unit/hardware/reader/test_a.py": 'SHARE = "demo"\n',
@@ -128,7 +128,7 @@ def test_firmware_selects_boards(repo, changed, boards):
 
 def test_a_board_yaml_or_the_codec_in_ros_selects_boards_too(repo):
     assert select(repo, "src/hardware/alone/config/wrist.yaml").boards == ["wrist"]
-    assert select(repo, "src/hardware/rover_can/src/codec.cpp").boards == ["wheel", "wrist"]
+    assert select(repo, "src/hardware/bus/rover_can/src/codec.cpp").boards == ["wheel", "wrist"]
 
 
 def test_a_suite_change_of_a_used_package_is_not_compared_with_main(repo):
@@ -219,7 +219,8 @@ def test_a_full_or_empty_run_narrows_no_build(built, changed):
 
 
 @pytest.mark.parametrize(
-    "changed", [f"src/{p}/x.py" for p in ("interfaces/rover_msgs", "controls/rover_mobility")]
+    "changed",
+    [f"src/{p}/x.py" for p in ("interfaces/rover_msgs", "controls/mobility/rover_drive_control")],
 )
 def test_no_package_of_the_repository_misses_a_dependency_in_its_build(changed):
     found = affected.select(affected.REPO, [changed])

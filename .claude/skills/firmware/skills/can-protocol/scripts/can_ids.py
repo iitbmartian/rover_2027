@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-CONFIG = "src/hardware/rover_can/config/can_bus.yaml"
+CONFIG = "src/hardware/bus/rover_can/config/can_bus.yaml"
 DEFINE = re.compile(r"^\s*#define\s+(\w+)\s+(0b[01]+|0x[0-9A-Fa-f]+|\d+)\b", re.MULTILINE)
 MAKE = re.compile(r"MAKE_ARBITRATION_ID\(\s*(\w+)\s*,\s*(\w+)\s*\)")
 SKIP = {"Drivers", "Middlewares", "build", "Debug", "Release"}

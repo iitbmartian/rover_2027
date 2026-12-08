@@ -11,7 +11,7 @@ and `package.xml` skeletons, `setup.cfg`, `resource/` markers. Name them in one 
 |---|---|---|
 | Exact copy | identical file or block | keep one, delete the other, repoint imports |
 | Diverged copy | same origin, now different | diff, state what differs, choose the one to keep |
-| Same logic, other home | PID, CAN framing or wheel geometry written twice | one shared library: `src/interfaces` for two or more packages, else the owning package |
+| Same logic, other home | PID, CAN framing or wheel geometry written twice | one shared library: `src/common` for two or more packages, else the owning package |
 | Same shape, other values | same structure, other constants | one implementation, values as parameters |
 | Alike only | similar shape, other purpose | keep, with one line of reason |
 

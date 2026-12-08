@@ -56,12 +56,13 @@ The container has no windows, so start the simulator with `--headless`.
 
 ```
 src/
-  interfaces/   messages, robot description, kinematics and the shared helpers (rover_msgs, rover_description,
-                rover_kinematics, rover_ros_utils); planned: rover_dashboard
+  interfaces/   messages and robot description (rover_msgs, rover_description)
+  common/       shared node helpers (rover_node_kit)
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity
-  hardware/     sensors, CAN, actuator drivers; planned: cameras, joystick, radio link
-  controls/     mobility; planned: arm, bio
+  hardware/     bus/ (CAN), drive/ (actuators, sensors); planned: input/ (joystick), cameras/, comms/
+  controls/     mobility/ (drive control and kinematics); planned: arm, bio
+  station/      planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
 tools/          the rover command
@@ -71,7 +72,7 @@ firmware/       microcontroller code (STM32, ESP32), not built by colcon
 .claude/skills/ the team's agent skills, indexed in CLAUDE.md
 ```
 
-Packages depend on the base packages in `src/interfaces` and on packages of their own group, not on other
+Packages depend on `src/interfaces`, `src/common`, `rover_drive_kinematics` and their own group, not on other
 groups. Only `src/bringup` and `src/tests` reach across groups.
 
 ## Owners and status
@@ -92,13 +93,15 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | Hardware | `rover_can` | Ram Singhal, Ritvik Nainawatee | 🧪 | real boards pending |
 | Hardware | `rover_actuators` | Ram Singhal | 🧪 | |
 | Hardware | `rover_sensors` | Ram Singhal | 🚧 | more sensors to come |
-| Hardware | `cameras`, `rover_joy`, `rover_comms` | Ram Singhal | 📋 | |
-| Controls | `rover_mobility` | Apratim Anand, Aarav Barnwal | 🧪 | |
+| Hardware | `cameras`, `rover_joy`, `comms` | Ram Singhal | 📋 | |
+| Controls | `rover_drive_control` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `arm`, `bio` | Ram Singhal | 📋 | |
 | Simulation | `rover_gazebo`, `gz_ros2_control` | Pradyun (`rover_gazebo`), Ram Singhal | 🏆 | |
 | Simulation | `rover_unity` | Apratim Anand | 🚧 | board behaviour to be confirmed |
-| Interfaces | `rover_msgs`, `rover_description`, `rover_kinematics`, `rover_ros_utils` | Ram Singhal | 🏆 | |
-| Interfaces | `rover_dashboard` | Ram Singhal | 📋 | |
+| Interfaces | `rover_msgs`, `rover_description` | Ram Singhal | 🏆 | |
+| Common | `rover_node_kit` | Ram Singhal | 🏆 | |
+| Controls | `rover_drive_kinematics` | Ram Singhal | 🏆 | |
+| Station | `rover_dashboard` | Ram Singhal | 📋 | |
 | Bringup | `rover_bringup` | Ram Singhal | 🧪 | |
 | Firmware | `firmware/stm32`, `firmware/esp32` | Saikiran Guruprasad | 📋 | code to be added |
 | CI | `.github/`, `src/tests/tools`, `support`, `ros2/system`, `docs/ci` | Ram Singhal, Madhav Agrawal | 🏆 | |

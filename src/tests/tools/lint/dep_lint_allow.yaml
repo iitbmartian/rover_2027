@@ -6,5 +6,5 @@ layering:
 undeclared:
   gz_ros2_control: [gz, gz-plugin, gz-sim] # upstream copy, kept as it is
   rover_gazebo: [PIL] # tools/make_marsyard.py, run by hand
-  rover_ros_utils: [ament_index_python]
+  rover_node_kit: [ament_index_python]
   rover_slam: [rover_gazebo]

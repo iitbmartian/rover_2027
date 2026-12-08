@@ -116,7 +116,7 @@ endif()
 
 In this repository C++ tests sit in the suite folder with their own `CMakeLists.txt` and an empty
 `COLCON_IGNORE` beside it. Target names are in [naming.md](naming.md). Follow an existing suite such as
-`src/tests/unit/hardware/rover_can/`. `gtest.py` fails a target that runs no test.
+`src/tests/unit/hardware/bus/rover_can/`. `gtest.py` fails a target that runs no test.
 
 ## sim
 

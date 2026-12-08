@@ -35,7 +35,7 @@ def estop_pids():
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             words = (proc / "cmdline").read_bytes().split(b"\0")
-            if any(w.endswith(b"lib/rover_mobility/estop") for w in words):
+            if any(w.endswith(b"lib/rover_drive_control/estop") for w in words):
                 if domain in (proc / "environ").read_bytes().split(b"\0"):
                     found.add(int(proc.name))
         except OSError:

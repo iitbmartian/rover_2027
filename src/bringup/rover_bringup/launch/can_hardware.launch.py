@@ -18,7 +18,7 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
-from rover_ros_utils.param_files import refuse_renamed_nodes, refuse_unknown_settings
+from rover_node_kit.param_files import refuse_renamed_nodes, refuse_unknown_settings
 
 RESPAWN_DELAY = 2.0  # s
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parity test: rover_mobility's Python WheelController against the C# port (MobilityPid.cs).
+"""Parity test: rover_drive_control's Python WheelController against the C# port (MobilityPid.cs).
 
 Drives both with the same input sequences and fails if any output differs by more than 1e-9:
   clean   4000 steps: setpoint sweeps, noisy feedback, holds, saturation, resets, with and without
@@ -37,16 +37,16 @@ import yaml
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[5]
 for pkg in (
-    "controls/rover_mobility",
-    "hardware/rover_actuators",
-    "interfaces/rover_kinematics",
-    "interfaces/rover_ros_utils",
+    "controls/mobility/rover_drive_control",
+    "hardware/drive/rover_actuators",
+    "controls/mobility/rover_drive_kinematics",
+    "common/rover_node_kit",
 ):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
 from rover_actuators.motor import shape_duty, shape_duty_held  # noqa: E402
-from rover_mobility.controller import WheelController  # noqa: E402
-from rover_mobility.pid import PIDGains  # noqa: E402
+from rover_drive_control.controller import WheelController  # noqa: E402
+from rover_drive_control.pid import PIDGains  # noqa: E402
 
 UNITY = Path(os.environ.get("UNITY_EDITOR", Path.home() / "Unity/Hub/Editor/6000.1.17f1/Editor"))
 CS = (
@@ -259,7 +259,7 @@ def cs_wheels():
 
 def check_values():
     """C# defaults and wheel order against unity.yaml; returns the problems found."""
-    path = REPO / "src/hardware/rover_actuators/config/unity.yaml"
+    path = REPO / "src/hardware/drive/rover_actuators/config/unity.yaml"
     yml = yaml.safe_load(path.read_text())["unity_adapter"]["ros__parameters"]
     problems = []
     for name, value in cs_defaults().items():

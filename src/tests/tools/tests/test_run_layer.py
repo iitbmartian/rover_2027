@@ -59,7 +59,7 @@ def test_system_suites_run_when_one_of_their_packages_is_selected():
         return [n for n, _ in found if n.startswith("system_")]
 
     assert names("system", ["rover_can"]) == ["system_can_hardware"]
-    assert names("system", ["rover_mobility"]) == ["system_mobility"]
+    assert names("system", ["rover_drive_control"]) == ["system_mobility"]
     assert names("ros2", None) == ["system_can_hardware", "system_mobility"]
     assert names("system", ["rover_nav2"]) == []
     assert names("rostest", None) == []

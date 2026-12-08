@@ -7,8 +7,8 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from rover_mobility import estop_latch, wheel_controller_node
-from rover_ros_utils import topics
+from rover_drive_control import estop_latch, wheel_controller_node
+from rover_node_kit import topics
 
 pytestmark = pytest.mark.unit
 
@@ -54,7 +54,7 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
     assert sorted(nodes) == sorted([adapter, ESTOP, *CORE])
     for name in CORE:
         assert files(nodes[name]) == shared(domain, settings)
-        assert nodes[name]["package"] == "rover_mobility"
+        assert nodes[name]["package"] == "rover_drive_control"
     assert nodes[adapter]["package"] == mobility.ADAPTERS == "rover_actuators"
 
 
@@ -74,7 +74,9 @@ def test_wheel_odometry_starts_by_itself_on_the_mock_only(monkeypatch, domain):
 
 def test_wheel_odometry_publishes_tf_in_the_mock_file_only():
     share = Path(get_package_share_directory("rover_actuators")) / "config"
-    shared_file = Path(get_package_share_directory("rover_mobility")) / "config" / "mobility.yaml"
+    shared_file = (
+        Path(get_package_share_directory("rover_drive_control")) / "config" / "mobility.yaml"
+    )
     assert (
         yaml.safe_load(shared_file.read_text())["wheel_odometry"]["ros__parameters"]["publish_tf"]
         is False
@@ -178,7 +180,7 @@ def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
 def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domain):
     nodes = started(monkeypatch, domain, input="none")
-    assert nodes["estop"]["package"] == "rover_mobility"
+    assert nodes["estop"]["package"] == "rover_drive_control"
     assert nodes["estop"]["executable"] == "estop"
     assert nodes["estop"]["parameters"][-1] == {"use_sim_time": False}
     assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "mobility.yaml"]

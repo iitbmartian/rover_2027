@@ -1,7 +1,7 @@
 # rover_gazebo
 
 The rover in Gazebo: worlds, bridge and controller settings and
-the suspension controller. The drive stack's adapter, `gazebo_adapter`, is in `rover_actuators`. Driving itself is `rover_mobility`.
+the suspension controller. The drive stack's adapter, `gazebo_adapter`, is in `rover_actuators`. Driving itself is `rover_drive_control`.
 
 | Node | Does |
 |---|---|

@@ -9,8 +9,8 @@ everything is selected.
 | Changed | Selected |
 |---|---|
 | docs/, any *.md, .claude/skills/, issue templates | nothing |
-| src/<group>/<package> | the package, its dependents, and the suites that read any of them |
-| src/tests/<layer>/<group>/<package> | that suite, and the suites that read the package |
+| src/<path>/<package> | the package, its dependents, and the suites that read any of them |
+| src/tests/<layer>/<path>/<package> | that suite, and the suites that read the package |
 | src/tests/ros2/system/<name> | as a change of the suite of rover_bringup, which launches it |
 | firmware/<chip>/<board>, src/tests/ros2/firmware/<board>, config/<board>.yaml | that board |
 | a ROS YAML file or driver folder that a board's board.yaml names | that board |
@@ -142,8 +142,7 @@ def classify(path, packages, boards):
     if parts[:2] == ("src", "tests") and len(parts) > 4 and parts[2] in LAYERS:
         if parts[2:4] == ("ros2", "firmware"):
             return "board", parts[4]
-        folder = PurePosixPath("src", *parts[3:5])
-        name = next((n for n, (f, _) in packages.items() if f == folder), None)
+        name = _owner(PurePosixPath("src", *parts[3:]), packages)
         return ("suite", name) if name else ("all", None)
     owner = _owner(path, packages) if parts[0] == "src" else None
     return ("package", owner) if owner else ("all", None)

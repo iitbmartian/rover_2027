@@ -14,13 +14,13 @@ from rover_actuators.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_actuators.gazebo_adapter_node import GazeboAdapterNode
 from rover_actuators.mock_adapter_node import MockAdapterNode
 from rover_actuators.unity_adapter_node import UnityAdapterNode
-from rover_kinematics.swerve import SwerveLimits
-from rover_mobility.core import TeleopCore
-from rover_mobility.estop_node import EstopNode
-from rover_mobility.joystick import TeleopJoy
-from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
-from rover_mobility.wheel_controller_node import WheelControllerNode
-from rover_mobility.wheel_odometry_node import WheelOdometryNode
+from rover_drive_control.core import TeleopCore
+from rover_drive_control.estop_node import EstopNode
+from rover_drive_control.joystick import TeleopJoy
+from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.wheel_controller_node import WheelControllerNode
+from rover_drive_control.wheel_odometry_node import WheelOdometryNode
+from rover_drive_kinematics.swerve import SwerveLimits
 from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
 
@@ -31,7 +31,7 @@ def config(package, name):
     return Path(get_package_share_directory(package)) / "config" / name
 
 
-MOBILITY = config("rover_mobility", "mobility.yaml")
+MOBILITY = config("rover_drive_control", "mobility.yaml")
 ACTUATION = config("rover_actuators", "")
 LIMITS = config("rover_description", "rover_limits.yaml")
 # the topic names of the CAN side, loaded beside real_drive.yaml
@@ -47,7 +47,7 @@ ENCODER_NAMES = {
     "imu_scale",
     "ticks_per_rev",
 }
-TELEOP = config("rover_mobility", "teleop.yaml")
+TELEOP = config("rover_drive_control", "teleop.yaml")
 
 
 def merged(node_name, files):

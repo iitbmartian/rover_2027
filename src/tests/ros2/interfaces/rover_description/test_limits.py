@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_mobility.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
 from rover_test_utils import unknown_parameters, yaml_parameters
 
 pytestmark = pytest.mark.ros

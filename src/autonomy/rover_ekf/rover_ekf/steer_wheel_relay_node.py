@@ -2,10 +2,10 @@
 
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_kinematics.geometry import default_path
+from rover_drive_kinematics.geometry import default_path
 from rover_msgs.msg import WheelNoiseMode
-from rover_ros_utils.params import guard_parameters
-from rover_ros_utils.runner import run_node
+from rover_node_kit.params import guard_parameters
+from rover_node_kit.runner import run_node
 from sensor_msgs.msg import JointState
 
 from rover_ekf.stations import WHEELS, load_wheels

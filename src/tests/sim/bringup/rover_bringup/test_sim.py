@@ -16,7 +16,7 @@ from nav_msgs.msg import Odometry
 from rclpy.clock import Clock, ClockType
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
-from rover_kinematics.geometry import default_path, load_geometry
+from rover_drive_kinematics.geometry import default_path, load_geometry
 from rover_test_utils import NodeProcess, Probe, wait_for
 from rover_test_utils.estop import EstopRelease
 from rover_test_utils.waiting import settle

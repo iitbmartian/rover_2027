@@ -2,7 +2,7 @@
 
 The rover in Unity. This package holds the ROS side: the endpoint Unity
 connects to. The adapter and the target's settings (`unity_adapter`, `config/unity.yaml`) are in
-`rover_actuators`. Driving itself is `rover_mobility`, the same stack as on every
+`rover_actuators`. Driving itself is `rover_drive_control`, the same stack as on every
 other target (see `docs/structure/targets.md`).
 
 | Part | Does |
@@ -72,7 +72,7 @@ The delays in the three files are measured on the Pi 5 with the C++ driver. Not 
 ## E-stop
 
 `mobility/estop` holds the wheels still on every target, and starts engaged: release it as in
-[rover_mobility](../../controls/rover_mobility/README.md#e-stop). In `setpoint` mode `wheel_controller` keeps its
+[rover_drive_control](../../controls/mobility/rover_drive_control/README.md#e-stop). In `setpoint` mode `wheel_controller` keeps its
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
 and the steering where it is, so the loops in Unity hold the wheels. With feedback lost or the controller
 disarmed the enable goes false and Unity cuts the effort. In `twist` mode Unity listens to `mobility/estop`

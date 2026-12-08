@@ -12,7 +12,7 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from rosgraph_msgs.msg import Clock
-from rover_ros_utils.topics import JOINTS
+from rover_node_kit.topics import JOINTS
 from rover_test_utils import isolate_domain
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray

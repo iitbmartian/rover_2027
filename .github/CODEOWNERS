@@ -14,7 +14,7 @@
 /src/**/rover_sensors/       @ramsinghal08
 
 # controls
-/src/**/rover_mobility/      @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_control/      @ApratimAnand336 @emphiasarmlorn
 
 # simulation
 /src/**/rover_gazebo/        @Pradyun-307

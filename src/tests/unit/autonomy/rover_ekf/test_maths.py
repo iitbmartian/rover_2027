@@ -3,12 +3,12 @@
 import math
 
 import pytest
+from rover_drive_kinematics.geometry import Station, default_path
 from rover_ekf.body_fit import BodyFit, Sample
 from rover_ekf.imu_covariance import orientation_covariance
 from rover_ekf.stations import load_wheels
 from rover_ekf.wheel_split import EncoderSplitter
 from rover_ekf.wheel_velocity import WheelVelocity, twist_covariance
-from rover_kinematics.geometry import Station, default_path
 
 pytestmark = pytest.mark.unit
 

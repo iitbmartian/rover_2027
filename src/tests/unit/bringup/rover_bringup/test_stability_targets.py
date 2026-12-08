@@ -3,9 +3,9 @@
 import math
 
 import pytest
-from rover_kinematics.geometry import default_path, load_geometry
-from rover_kinematics.swerve import MODES
-from rover_ros_utils.topics import JOINTS, make_joint_state
+from rover_drive_kinematics.geometry import default_path, load_geometry
+from rover_drive_kinematics.swerve import MODES
+from rover_node_kit.topics import JOINTS, make_joint_state
 from rover_tests.stability_test import SUITES, joint_targets
 from sensor_msgs.msg import JointState
 

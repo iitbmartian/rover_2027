@@ -19,7 +19,7 @@ renders with `scripts/render_check.py`. The rover examples are snapshots: reread
 
 ## Algorithm
 
-The e-stop request rule, from `estop_latch.py` in `rover_mobility`.
+The e-stop request rule, from `estop_latch.py` in `rover_drive_control`.
 
 ```mermaid
 flowchart TD
@@ -75,7 +75,7 @@ The `gate` job also needs `scope` and `lint`. Those two edges are cut because th
 ## ROS 2 node graph
 
 Rounded boxes are nodes, slanted boxes are topics, and arrows point the way the data moves. The source is
-`contract.yaml` of `rover_mobility`, cut to the drive command and e-stop path.
+`contract.yaml` of `rover_drive_control`, cut to the drive command and e-stop path.
 
 ```mermaid
 flowchart LR
@@ -178,5 +178,5 @@ For folders and file lists, use a plain text tree in a `text` fence: it diffs an
 ```text
 src/
   controls/
-    rover_mobility/
+    rover_drive_control/
 ```

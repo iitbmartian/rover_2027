@@ -31,7 +31,7 @@ Node, topic and frame names stay.
 | S1 | EKF logic into plain modules, thin nodes | nothing is testable today | low | compared with recorded outputs |
 | S2 | Each package gets its own launch file, `pipeline.launch.py` includes them and `sim.launch.py` | structure rules, one copy of each | medium: launch argument scoping | same node set as old, end to end run |
 | S3 | RTAB-Map and depth cloud values from Python into YAML | parameters belong in files | medium: a mistyped value is silently ignored | parameters of every node dumped and compared with old |
-| S4 | Wheel geometry from `rover_description` through `rover_kinematics`, which gains joint names | autonomy may not depend on simulation | medium: shared package | kinematics and gazebo tests |
+| S4 | Wheel geometry from `rover_description` through `rover_drive_kinematics`, which gains joint names | autonomy may not depend on simulation | medium: shared package | kinematics and gazebo tests |
 | S5 | `gt_odom_tf` to `rover_gazebo` | only useful in simulation | low | node tests |
 | S6 | `use_sim_time` as a launch argument everywhere | fixed to true in code today | low | parameter dump |
 | S7 | `contract.yaml`, relative topic names, `rover_msgs`, shared runner and parameter guard | repo rules | low | contract tests |

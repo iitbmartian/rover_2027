@@ -14,7 +14,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Draw the software e-stop as a diagram for the rover_mobility docs.",
+      "prompt": "Draw the software e-stop as a diagram for the rover_drive_control docs.",
       "expected_output": "A coloured SVG state diagram with its .flow.yaml source, taken from the e-stop code, drawn and looked at.",
       "expectations": [
         "States and transitions match estop_latch.py, including a refused release",

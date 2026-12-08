@@ -56,7 +56,7 @@ def test_the_python_package_declares_what_it_uses_and_nothing_else(repo):
     xml = (root / "src/controls/demo_py/package.xml").read_text()
     assert "<exec_depend>launch</exec_depend>" in xml
     assert "<exec_depend>launch_ros</exec_depend>" in xml
-    assert "<depend>rover_ros_utils</depend>" in xml
+    assert "<depend>rover_node_kit</depend>" in xml
     assert "rover_msgs" not in xml
     node = (root / "src/controls/demo_py/demo_py/node.py").read_text()
     assert "run_node(" in node and "rclpy.spin" not in node

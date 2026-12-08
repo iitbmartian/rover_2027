@@ -2,7 +2,7 @@
   Copied from nav2_bt_navigator 1.3.x (Jazzy), navigate_through_poses_w_replanning_and_recovery.xml,
   with the Spin recovery removed and nothing else changed.
 
-  The rover drives in rover_kinematics' ackermann mode, which caps yaw rate at
+  The rover drives in rover_drive_kinematics' ackermann mode, which caps yaw rate at
   |vx| / min_turn_radius, so a turn in place commands no motion at all. Spin
   would just sit for its time allowance and fail. The Spin plugin stays loaded
   in behavior_server, so anything that calls it explicitly still resolves.

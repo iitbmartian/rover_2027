@@ -4,7 +4,7 @@ launch:
   package: rover_bringup
   file: can_hardware.launch.py
   arguments: {channel: vcan0}
-packages: [rover_bringup, rover_can, rover_actuators, rover_sensors, rover_ros_utils, rover_msgs]
+packages: [rover_bringup, rover_can, rover_actuators, rover_sensors, rover_node_kit, rover_msgs]
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: can_container, lifecycle: false}

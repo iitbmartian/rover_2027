@@ -12,7 +12,7 @@ A feature is one thing the package does, named in the rover's words: `estop`, `w
   `estop/estop_latch.py`.
 - Peers sit at one level. The drive targets `mock`, `gazebo`, `real` and `unity` are four sibling folders.
 - Code used by several features sits in their closest common parent. Code used by two groups moves to
-  `src/interfaces` ([layout.md](layout.md#which-group)).
+  `src/common` ([layout.md](layout.md#which-group)).
 - Each name states a subject. `utils`, `helpers`, `common` or `misc` tell a reader too little.
 
 ```

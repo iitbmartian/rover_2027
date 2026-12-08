@@ -32,7 +32,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
-from rover_ros_utils.param_files import refuse_renamed_nodes, refuse_unknown_settings
+from rover_node_kit.param_files import refuse_renamed_nodes, refuse_unknown_settings
 
 # every adapter is in rover_actuators, next to its settings file; the real one has a reading half
 ADAPTERS = "rover_actuators"
@@ -136,7 +136,7 @@ def node_file(node, values):
 
 def teleop(kind, prefix, overrides, remaps):
     """The operator input nodes. They run on wall time in every domain."""
-    files = [limits_file(), share("rover_mobility", "config", "teleop.yaml"), *overrides]
+    files = [limits_file(), share("rover_drive_control", "config", "teleop.yaml"), *overrides]
     files.append({"use_sim_time": False})
 
     def node(package, executable, name, **extra):
@@ -151,13 +151,13 @@ def teleop(kind, prefix, overrides, remaps):
         )
 
     if kind == "keyboard":
-        return [node("rover_mobility", "teleop_rover_gui", "teleop_rover_gui")]
+        return [node("rover_drive_control", "teleop_rover_gui", "teleop_rover_gui")]
     if kind == "keyboard_terminal":
-        return [node("rover_mobility", "teleop_rover", "teleop_rover", prefix=prefix or None)]
+        return [node("rover_drive_control", "teleop_rover", "teleop_rover", prefix=prefix or None)]
     if kind == "joy":
         return [
             node("joy", "joy_node", "joy_node"),
-            node("rover_mobility", "teleop_joy", "teleop_joy"),
+            node("rover_drive_control", "teleop_joy", "teleop_joy"),
         ]
     return []
 
@@ -194,7 +194,7 @@ def setup(context):
         sim_time = on("use_sim_time")
     params = [
         limits_file(),
-        share("rover_mobility", "config", "mobility.yaml"),
+        share("rover_drive_control", "config", "mobility.yaml"),
         share(ADAPTERS, "config", settings),
     ]
     refuse_renamed_nodes(
@@ -253,7 +253,7 @@ def setup(context):
     # silence as a stop, and the new one starts stopped, until a person releases it.
     actions.append(
         node(
-            "rover_mobility",
+            "rover_drive_control",
             "estop",
             "estop",
             {"use_sim_time": False},
@@ -265,11 +265,11 @@ def setup(context):
         actions.append(node("rover_actuators", "elec_fake_wheels", "elec_fake_wheels"))
     if mode == "twist":
         return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
-    actions.append(node("rover_mobility", "swerve_kinematics", "swerve_kinematics"))
+    actions.append(node("rover_drive_control", "swerve_kinematics", "swerve_kinematics"))
     remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
-    actions.append(node("rover_mobility", "wheel_controller", "wheel_controller", remote))
+    actions.append(node("rover_drive_control", "wheel_controller", "wheel_controller", remote))
     if on("publish_odom") or (value("publish_odom") == "auto" and domain == "mock"):
-        actions.append(node("rover_mobility", "wheel_odometry", "wheel_odometry"))
+        actions.append(node("rover_drive_control", "wheel_odometry", "wheel_odometry"))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
 
 

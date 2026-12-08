@@ -56,7 +56,7 @@ Data values and their starting settings live in YAML:
 Search before naming anything new: the package, its group, the
 [shared packages](../../../../../README.md#structure), the
 [homes of shared values](../../../../../docs/structure/parameters.md#where-the-shared-values-live) and, for bus
-frames, the [CAN codec](../../../../../src/hardware/rover_can/README.md). Search by behaviour as well
+frames, the [CAN codec](../../../../../src/hardware/bus/rover_can/README.md). Search by behaviour as well
 as by name: the unit, the message type, the formula.
 
 Merge copies that **must change together**, meaning one reason would edit all of them.
@@ -72,7 +72,7 @@ Merge copies that **must change together**, meaning one reason would edit all of
 - A shared class or method that grows mode flags goes back to separate copies.
 - Across packages, `docs/structure` is stricter: code and data
   [two groups need](../../../../../docs/structure/layout.md#which-group), and a helper a
-  [second package needs](../../../../../docs/structure/parameters.md#files), move to `src/interfaces`.
+  [second package needs](../../../../../docs/structure/parameters.md#files), move to `src/common` or `src/interfaces`.
 - Within a package, shared code goes in the closest common parent
   ([folders.md](../../../../../docs/structure/folders.md#feature-folders)).
 

@@ -32,7 +32,7 @@ def targets(tests, layer):
     """{package: [ctest target, ...]} from the test_*.cpp files of the layer."""
     infix = "ros2_" if layer == "ros2" else ""
     found = {}
-    for source in sorted((tests / layer).glob("*/*/test_*.cpp")):
+    for source in sorted((tests / layer).rglob("test_*.cpp")):
         package = source.parent.name
         found.setdefault(package, []).append(f"{package}_{infix}{source.stem}")
     return found

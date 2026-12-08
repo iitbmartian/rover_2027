@@ -4,9 +4,9 @@
 Read from the sources: Python imports, C++ includes, find_package in CMakeLists.txt, and package
 names given to launch actions and share lookups. Each name must be in package.xml. The tests of a
 package may use what its package.xml or rover_tests/package.xml lists.
-Layers: the interfaces group is the base, apart from rover_dashboard, which is an application.
-Other groups may depend on the base and on their own group. bringup and tests may depend on
-anything.
+A package's group is its first folder under src, at whatever depth the package sits.
+Layers: every group may depend on the base groups interfaces and common, on the shared packages of
+SHARED, and on its own group. bringup and tests may depend on anything.
 dep_lint_allow.yaml holds the exceptions: layering and undeclared, each "package: [name, ...]".
 An entry of undeclared that is no longer needed fails.
 """
@@ -21,8 +21,9 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("dep_lint_allow.yaml")
-BASE_GROUP = "interfaces"
-NOT_BASE = {"rover_dashboard"}
+BASE_GROUPS = {"interfaces", "common"}
+# packages outside the base groups that every group may use
+SHARED = {"rover_drive_kinematics", "rover_drive_adapter"}
 FREE = {"bringup", "tests"}
 TAGS = [
     "depend",
@@ -170,7 +171,7 @@ def provided(use, declared):
 
 def layer_ok(pkgs, group, dep):
     dep_group = pkgs[dep][0]
-    return dep_group == group or (dep_group == BASE_GROUP and dep not in NOT_BASE)
+    return dep_group == group or dep_group in BASE_GROUPS or dep in SHARED
 
 
 def layer_problems(pkgs, key, group, used, declared, allowed):
@@ -211,7 +212,7 @@ def main():
     if errors:
         print(
             "fix: list the name in package.xml, or drop the use. What two groups share goes to "
-            "src/interfaces. See docs/structure/layout.md"
+            "src/common or src/interfaces. See docs/structure/layout.md"
         )
     return 1 if errors else 0
 

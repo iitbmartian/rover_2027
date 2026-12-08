@@ -7,7 +7,7 @@ import tempfile
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_ros_utils.rover_config import rover_limits
+from rover_node_kit.rover_config import rover_limits
 
 
 def _read(name):

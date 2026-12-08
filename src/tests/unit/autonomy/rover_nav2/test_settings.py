@@ -10,8 +10,8 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from nav2_common.launch import RewrittenYaml
-from rover_kinematics.geometry import default_path, load_geometry
-from rover_kinematics.swerve import SwerveLimits
+from rover_drive_kinematics.geometry import default_path, load_geometry
+from rover_drive_kinematics.swerve import SwerveLimits
 from rover_nav2.rover_values import capped, capped_file, limits, rewrites
 
 pytestmark = pytest.mark.unit

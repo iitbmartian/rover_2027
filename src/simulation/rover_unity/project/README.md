@@ -49,7 +49,7 @@ Still different from Gazebo:
 ## PID parity
 
 `Assets/Scripts/CoupledDiff/MobilityPid.cs` is the C# copy of the 8 wheel loops used in setpoint mode
-(`rover_mobility`: `pid.py`, `controller.py`). The auto-tuner extensions were removed. Input that is not finite
+(`rover_drive_control`: `pid.py`, `controller.py`). The auto-tuner extensions were removed. Input that is not finite
 gives zero effort and resets the loop, as `pid.py` does. Check it any time either side changes:
 
     python3 Tools/Parity/parity.py          # UNITY_EDITOR=<editor folder> if not in ~/Unity/Hub/Editor/6000.1.17f1/Editor

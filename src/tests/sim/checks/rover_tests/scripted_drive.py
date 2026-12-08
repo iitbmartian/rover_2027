@@ -19,8 +19,8 @@ import rclpy
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import (
+from rover_node_kit.qos import LATCHED
+from rover_node_kit.topics import (
     CMD_VEL,
     DRIVE_JOINTS,
     JOINT_STATES,

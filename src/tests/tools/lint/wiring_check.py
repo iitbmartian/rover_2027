@@ -12,6 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import yaml
+from contract_check import source_files
 
 REPO = Path(__file__).resolve().parents[4]
 PUBLISHING = ("publishes", "bridged_from_gazebo")
@@ -20,7 +21,7 @@ SIDES = (*PUBLISHING, "subscribes", "services", "actions")
 
 def entries(root):
     """(package, side, name, entry) of every entry of every contract."""
-    for path in sorted((root / "src").glob("*/*/contract.yaml")):
+    for path in source_files(root, "contract.yaml"):
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         for side in SIDES:
             for entry in data.get(side) or []:

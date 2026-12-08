@@ -14,7 +14,7 @@
       "should_trigger": true
     },
     {
-      "query": "harden rover_comms",
+      "query": "harden comms",
       "should_trigger": true
     },
     {

@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import yaml
-from rover_kinematics.geometry import STATIONS, load_geometry
+from rover_drive_kinematics.geometry import STATIONS, load_geometry
 
 WHEELS = {"wheel_fl": "FL", "wheel_fr": "FR", "wheel_rl": "BL", "wheel_rr": "BR"}
 

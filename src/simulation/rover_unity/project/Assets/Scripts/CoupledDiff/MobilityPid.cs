@@ -1,7 +1,7 @@
 using System;
 
 /// <summary>
-/// C# port of rover_mobility's pid.py and controller.py (the 8 wheel loops), line for line,
+/// C# port of rover_drive_control's pid.py and controller.py (the 8 wheel loops), line for line,
 /// so Unity can run the *same* controller inside its physics step.
 ///
 /// Why it exists: over ROS-TCP, messages reach Unity once per rendered frame. In the

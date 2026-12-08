@@ -23,11 +23,11 @@ Bags, logs and video stay outside git.
 
 | Fact | Home |
 |---|---|
-| checks before every rover test, steering zero, open hardware questions | [electronics interface](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| untested on hardware: boards and arm | [rover_actuators](../../src/hardware/rover_actuators/README.md#not-tested-on-hardware) |
-| untested on hardware: bus, and CAN interface setup | [rover_can](../../src/hardware/rover_can/README.md#not-tested-on-hardware) |
-| motor and servo directions, gear ratios, arm zero offsets and limits | [directions.yaml](../../src/hardware/rover_actuators/config/directions.yaml), [arm.yaml](../../src/hardware/rover_actuators/config/arm.yaml) |
-| sensor directions, steering offsets | [directions.yaml](../../src/hardware/rover_sensors/config/directions.yaml), [real_drive.yaml](../../src/hardware/rover_sensors/config/real_drive.yaml) |
+| checks before every rover test, steering zero, open hardware questions | [electronics interface](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
+| untested on hardware: boards and arm | [rover_actuators](../../src/hardware/drive/rover_actuators/README.md#not-tested-on-hardware) |
+| untested on hardware: bus, and CAN interface setup | [rover_can](../../src/hardware/bus/rover_can/README.md#not-tested-on-hardware) |
+| motor and servo directions, gear ratios, arm zero offsets and limits | [directions.yaml](../../src/hardware/drive/rover_actuators/config/directions.yaml), [arm.yaml](../../src/hardware/drive/rover_actuators/config/arm.yaml) |
+| sensor directions, steering offsets | [directions.yaml](../../src/hardware/drive/rover_sensors/config/directions.yaml), [real_drive.yaml](../../src/hardware/drive/rover_sensors/config/real_drive.yaml) |
 | drive motor constants | [rover_motors.yaml](../../src/interfaces/rover_description/config/rover_motors.yaml) |
-| software e-stop and its reach | [rover_mobility](../../src/controls/rover_mobility/README.md#e-stop) |
+| software e-stop and its reach | [rover_drive_control](../../src/controls/mobility/rover_drive_control/README.md#e-stop) |
 | launch files | [rover_bringup](../../src/bringup/rover_bringup/README.md) |

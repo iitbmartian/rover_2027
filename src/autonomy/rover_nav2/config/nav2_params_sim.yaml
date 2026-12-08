@@ -161,7 +161,7 @@ controller_server:
       temperature: 0.1
       gamma: 0.015
 
-      # rover_kinematics' ackermann mode caps yaw rate at |vx| / min_turn_radius,
+      # rover_drive_kinematics' ackermann mode caps yaw rate at |vx| / min_turn_radius,
       # so DiffDrive's spins in place would come out as no motion at all.
       motion_model: "Ackermann"
       AckermannConstraints:

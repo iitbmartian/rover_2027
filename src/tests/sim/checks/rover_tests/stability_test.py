@@ -34,9 +34,9 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from rover_kinematics.geometry import default_path, load_geometry
-from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import (
+from rover_drive_kinematics.geometry import default_path, load_geometry
+from rover_node_kit.qos import LATCHED
+from rover_node_kit.topics import (
     DRIVE_JOINTS,
     SETPOINTS,
     STEER_AIM,

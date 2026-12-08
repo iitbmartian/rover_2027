@@ -1,4 +1,0 @@
-#!/usr/bin/env python3
-from rover_mobility.wheel_controller_node import main
-
-main()

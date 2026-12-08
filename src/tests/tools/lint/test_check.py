@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if a package lacks the tests that its contents call for.
 
-The tests of src/<group>/<name> live in src/tests/<layer>/<group>/<name>, with the layers unit,
+The tests of src/<path>/<name> live in src/tests/<layer>/<path>/<name>, with the layers unit,
 ros2 and sim. Every package needs a suite, listed as a test_depend in rover_tests/package.xml.
   contract.yaml           a test that calls contract_problems
   launch/**/*.launch.py   per file: a test file that names it
@@ -27,7 +27,8 @@ import yaml
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("test_check_allow.yaml")
 LAYERS = {"unit": {"unit"}, "ros2": {"ros", "rostest"}, "sim": {"sim"}}
-GROUPS = ("interfaces", "autonomy", "simulation", "hardware", "controls", "bringup")
+# folders of a layer that hold no package suite
+NOT_MIRRORED = {"system", "firmware", "checks"}
 HELPERS = "rover_test_utils"
 CONTAINER = "rover_tests"
 MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
@@ -181,17 +182,19 @@ def layout_problems(root, pkgs):
     tests = root / "src" / "tests"
     found = [
         f"{cmake.parent.relative_to(root).as_posix()} has a CMakeLists.txt and no COLCON_IGNORE"
-        for cmake in sorted(tests.glob("*/*/*/CMakeLists.txt"))
-        if cmake.parts[-4] in LAYERS and not (cmake.parent / "COLCON_IGNORE").exists()
+        for layer in LAYERS
+        for cmake in sorted((tests / layer).rglob("CMakeLists.txt"))
+        if not (cmake.parent / "COLCON_IGNORE").exists()
     ]
     mirrored = {p.relative_to(root / "src") for p in pkgs.values()}
     for layer in LAYERS:
-        for group in GROUPS:
-            for suite in sorted((tests / layer / group).glob("*")):
-                rel = Path(group, suite.name)
-                if rel not in mirrored and test_files(suite):
-                    where = rel.as_posix()
-                    found.append(f"src/tests/{layer}/{where} has no package src/{where}")
+        folders = {f.parent.relative_to(tests / layer) for f in test_files(tests / layer)}
+        for rel in sorted(folders):
+            if not rel.parts or rel.parts[0] in NOT_MIRRORED:
+                continue
+            if not mirrored & {rel, *rel.parents}:
+                where = rel.as_posix()
+                found.append(f"src/tests/{layer}/{where} has no package src/{where}")
     return found
 
 
@@ -264,7 +267,7 @@ def main():
     print(f"test_check: checked {len(packages(REPO))} packages, {len(errors)} problems")
     if errors:
         print(
-            "fix: add what is named above in src/tests/<layer>/<group>/<package>/. "
+            "fix: add what is named above in src/tests/<layer>/<path of the package>/. "
             "See src/tests/README.md"
         )
     return 1 if errors else 0

@@ -1,5 +1,5 @@
 # The motors, gearboxes and encoders of the rover, the one home of these numbers. Read through
-# rover_ros_utils.rover_config by the mock, Gazebo, Unity and real adapters, the fake wheels and
+# rover_node_kit.rover_config by the mock, Gazebo, Unity and real adapters, the fake wheels and
 # sim.launch.py. A target's settings file lists a key here only to change it for that target.
 # The motor numbers are guesses until they are measured on the real motors.
 rover_motors:

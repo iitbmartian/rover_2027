@@ -12,7 +12,7 @@ Run `tools/rover setup` once. The [rover command](tools/README.md) lists the com
    `📝 Update docs`, `🔧 Change config`, `🔥 Remove ...`.
 5. Rebase on `origin/main`, push, open a pull request. It needs one approval and green checks.
 
-Changes to `src/interfaces/`, `docker/`, `deps/`, `.github/`, `tools/` and the root files affect everyone. Say so
+Changes to `src/interfaces/`, `src/common/`, `docker/`, `deps/`, `.github/`, `tools/` and the root files affect everyone. Say so
 in the pull request.
 
 ## I want to
@@ -28,8 +28,8 @@ in the pull request.
 
 ## Rules
 
-- A package depends on the base packages in `src/interfaces` and on packages of its own group, nothing else in
-  `src/`.
+- A package depends on `src/interfaces`, `src/common`, `rover_drive_kinematics`, `rover_drive_adapter` and packages
+  of its own group, nothing else in `src/`.
 - Every package that publishes or subscribes has a `contract.yaml` listing its topics, services and actions.
   Topic names are relative, launch files remap them.
 - Logic sits in plain classes, nodes are thin, dependencies come in through the constructor.

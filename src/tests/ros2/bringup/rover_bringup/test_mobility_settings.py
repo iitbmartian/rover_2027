@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_mobility.wheel_controller_node import WheelControllerNode
+from rover_drive_control.wheel_controller_node import WheelControllerNode
 from rover_test_utils import yaml_parameters
 
 pytestmark = pytest.mark.ros
@@ -32,7 +32,9 @@ def test_the_controller_reads_every_setting(ros, package, name):
         declared = set(node.get_parameters_by_prefix(""))
         known = declared | {f"{kind}.{gain}" for kind in ("steer", "drive") for gain in GAINS}
         given = yaml_parameters(path(package, name), "wheel_controller")
-        given.update(yaml_parameters(path("rover_mobility", "mobility.yaml"), "wheel_controller"))
+        given.update(
+            yaml_parameters(path("rover_drive_control", "mobility.yaml"), "wheel_controller")
+        )
         assert given
         assert [n for n in given if n not in known] == []
     finally:

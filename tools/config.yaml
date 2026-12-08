@@ -37,7 +37,10 @@ setup:
   link_dir: ~/.local/bin  # where setup links the rover command
 
 create:  # rover create <group> <name>
-  groups: [interfaces, autonomy, simulation, hardware, controls, bringup]
+  # folders under src a new package can go into
+  groups:
+    [interfaces, common, controls, controls/mobility, hardware, hardware/bus, hardware/drive,
+     hardware/input, autonomy, simulation, station, bringup]
   # a new package gets these. Set license once the project has chosen one.
   license: TODO
   maintainer: TBD

@@ -16,8 +16,8 @@ A value has one home. A node does not keep a second copy of a limit another node
 
 | Value | Home | Others |
 |---|---|---|
-| wheel names and order (`fl fr bl br`), the CAN order (`fr fl br bl`) | `rover_ros_utils/wheels.py`: `WHEELS`, `CAN_ORDER`, `check_order`, `to_canonical`, `from_canonical` | `command_order` in the target files and the C++ `kWheelNames` are proved equal by `test_shared_values.py`. The EKF still has its own `wheel_rl`, `wheel_rr` (on hold) |
-| motor, gearbox, joint plant, encoder counts | `rover_description/config/rover_motors.yaml`, read by `rover_ros_utils.rover_config.rover_motors()` | mock, Gazebo, Unity, real adapter, fake wheels and `sim.launch.py` take their defaults from it. A target file lists a key only to change it |
+| wheel names and order (`fl fr bl br`), the CAN order (`fr fl br bl`) | `rover_node_kit/wheels.py`: `WHEELS`, `CAN_ORDER`, `check_order`, `to_canonical`, `from_canonical` | `command_order` in the target files and the C++ `kWheelNames` are proved equal by `test_shared_values.py`. The EKF still has its own `wheel_rl`, `wheel_rr` (on hold) |
+| motor, gearbox, joint plant, encoder counts | `rover_description/config/rover_motors.yaml`, read by `rover_node_kit.rover_config.rover_motors()` | mock, Gazebo, Unity, real adapter, fake wheels and `sim.launch.py` take their defaults from it. A target file lists a key only to change it |
 | largest plausible joint speed and angle | `plausible` in `rover_description/config/rover_motors.yaml`, read by `rover_config.plausible_limits()` | a measured or commanded value beyond it is dropped like one that is not finite, on every target |
 | PWM of a full wrist, link base or gripper command | `command.pwm_max` of the board in `rover_actuators/config/arm.yaml` | |
 | PWM scale (255, the 8 bit field) | `rover_actuators/protocol.py`: `PWM_FIELD_MAX` | the adapter and fake wheels defaults use it. `drive_actuator.pwm_max` and `elec_fake_wheels.pwm_max` in `real_drive.yaml` and `kPwmField` in `wheel_node.cpp` are compared with it by a test |
@@ -83,4 +83,4 @@ reorganisation. New and changed code follows the rule now.
 - Boards run from compiled values and use the
   [firmware form](../../.claude/skills/code/skills/structure/references/firmware.md#configuration).
 
-When a second package needs a helper such as `params.py`, move it to `interfaces`, do not copy it.
+When a second package needs a helper such as `params.py`, move it to `common`, do not copy it.

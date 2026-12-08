@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import yaml
+from contract_check import source_files
 
 REPO = Path(__file__).resolve().parents[4]
 sys.path.append(str(REPO / "src" / "tests" / "support" / "rover_test_utils" / "rover_test_utils"))
@@ -86,13 +87,12 @@ class FrameCheck:
         ]
 
     def _used_names(self):
-        src = self._root / "src"
-        for pattern in ("*/*/config/*.yaml", "*/*/contract.yaml"):
-            for path in sorted(src.glob(pattern)):
+        for pattern in ("config/*.yaml", "contract.yaml"):
+            for path in source_files(self._root, pattern):
                 data = yaml.safe_load(path.read_text(encoding="utf-8"))
                 where = path.relative_to(self._root).as_posix()
                 yield from ((where, name) for name in self._yaml_names(data))
-        for path in sorted(src.glob("*/*/launch/*.py")):
+        for path in source_files(self._root, "launch/*.py"):
             where = path.relative_to(self._root).as_posix()
             module = ast.parse(path.read_text(encoding="utf-8"))
             yield from ((where, name) for name in self._python_names(module))

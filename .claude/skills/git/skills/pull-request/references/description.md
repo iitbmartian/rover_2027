@@ -126,5 +126,5 @@ Test report: https://github.com/iitbmartian/rover_2027/blob/example-branch/docs/
 - [ ] `contract.yaml` updated for new or changed topics
 - [ ] dependencies in `package.xml`
 - [x] tests added or updated
-- [ ] touches a shared area (`src/interfaces/`, `docker/`, `deps/`, `.github/`)? Say so above
+- [ ] touches a shared area (`src/interfaces/`, `src/common/`, `docker/`, `deps/`, `.github/`)? Say so above
 ```

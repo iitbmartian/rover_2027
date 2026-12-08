@@ -9,7 +9,7 @@ import yaml
 from board_tests.compiler import HERE, shared_library
 
 REPO = Path(__file__).resolve().parents[5]
-CODEC = REPO / "src" / "hardware" / "rover_can"
+CODEC = REPO / "src" / "hardware" / "bus" / "rover_can"
 # in the order of rover_can::codec::Type: name -> (bytes, signed)
 TYPES = {
     "uint8": (1, False),
