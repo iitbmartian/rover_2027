@@ -138,7 +138,9 @@ class BadgeSet:
 
     def files(self):
         """{file name: text} of everything that is published."""
-        covered = Badge("coverage", f"{self.total:.1f}%", self.style.coverage_colour(self.total))
+        covered = Badge(
+            "Test Coverage", f"{self.total:.1f}%", self.style.coverage_colour(self.total)
+        )
         label = self.style.colours["label"]
         return {
             "coverage.svg": covered.svg(label),
