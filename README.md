@@ -29,8 +29,8 @@ The command runs in a Docker container, so start Docker Desktop first. In PowerS
 
 ```powershell
 py -3 -m pip install pyyaml     # once
-.	oolsover.cmd setup         # once: builds the image, which needs several GB
-.	oolsover.cmd test unit
+.\tools\rover.cmd setup         # once: builds the image, which needs several GB
+.\tools\rover.cmd test unit
 ```
 
 The container has no windows, so start the simulator with `--headless`.
