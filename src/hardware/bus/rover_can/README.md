@@ -29,8 +29,9 @@ sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh --dry-run   # shows
 sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh
 ```
 
-It reads `channel`, `bitrate`, `restart_ms`, `txqueuelen` and `irq_priority` from `config/can_bus.yaml`
-(`--params FILE` and `--channel NAME` override). For a virtual bus: `setup_can.sh --channel vcan0`.
+It reads the interface, `bitrate`, `restart_ms` and `txqueuelen` of one bus from `configs/can/buses.yaml`
+(`--bus can1`, default the first) and `irq_priority` from `configs/can/driver.yaml`
+(`--buses FILE`, `--params FILE` and `--channel NAME` override). For a virtual bus: `setup_can.sh --channel vcan0`.
 
 `rx_cpus` and `tx_cpus` pin the receive and send thread to CPUs (empty: not pinned, needs no root). A CPU number
 below zero, not below the machine's CPU count, or listed twice is refused at configure, naming the parameter. If the
@@ -55,7 +56,8 @@ rover test -- --packages-select rover_tests --ctest-args -R rover_can     # C++ 
 | Argument | Default | Meaning |
 |---|---|---|
 | `topics` | `config/can_topics.yaml` | topic and service names |
-| `params` | `config/can_bus.yaml` | parameter file |
+| `bus` | the first of `configs/can/buses.yaml` | whose boards the driver serves |
+| `params` | `configs/can/driver.yaml` | driver settings; boards and classes follow from `configs/` |
 | `channel` | from the file | CAN interface |
 | `composed` | `true` | in `can_container` with intra-process messages, `false`: the `can_bus` executable |
 | `respawn` | `true` | restart a process that died |
@@ -123,11 +125,13 @@ brought up.
 `can_manager` runs in a process of its own with its own raw socket on the same interface, and **never sends**.
 Linux gives every socket its own copy of each frame, also of those the driver sends, so it sees both directions
 without subscribing to `can/<device>/rx|tx`, which would load the driver. Its settings are in
-`config/can_manager.yaml`.
+`configs/can/manager.yaml`. A manager runs per bus.
 
 ```bash
-C=$(ros2 pkg prefix rover_can)/share/rover_can/config
-ros2 run rover_can can_manager --ros-args --params-file $C/can_topics.yaml --params-file $C/can_manager.yaml
+T=$(ros2 pkg prefix rover_can)/share/rover_can/config/can_topics.yaml
+C=$(ros2 pkg prefix rover_configs)/share/rover_configs
+ros2 run rover_can can_manager --ros-args --params-file $T --params-file $C/can/manager.yaml \
+  --params-file $C/ros/can_manager.yaml
 rover can status                 # all boards, or: rover can status fr elbow
 rover can stop                   # the whole stack: can_bus is deactivated, safe frames go out
 rover can restart fr fl          # only these boards, the others keep running
@@ -174,37 +178,25 @@ the manager as expected (it should, when they were acknowledged), error frames a
 
 ## Adding or changing a message
 
-The code knows no message, class or board: edit `config/can_bus.yaml` and restart the node. Nothing is rebuilt
-when the package was built with `rover build` (the file is linked, not copied).
-
-A new message goes under its class, and its name into that class's `tx`:
-
-```yaml
-class:
-  wheel:
-    tx: [drive_pwm, steer_pwm, heartbeat, set_limit]
-    set_limit: {type: 9, kind: event, length: 4}
-```
+The code knows no message, class or board: edit [configs/](../../../../configs/README.md), build
+`rover_configs` and restart. A frame goes under `frames:` of its class in `configs/can/classes/`, a board into
+`configs/can/nodes.yaml`; its `can/<name>/rx` and `can/<name>/tx` topics go into `contract.yaml`.
 
 | Key | Meaning |
 |---|---|
-| `type` | message type, unique in the class, below `1 << id_shift` |
+| `type` | message type, unique in the class and direction, below `1 << id_shift` |
 | `kind` | `command`: only the newest waiting one is sent. `event`: all, in order. `stop`: goes first |
 | `length` | data bytes, 0 to 8. Other lengths are refused |
 | `safe` | optional, `command` or `stop` only: `length` bytes sent on silence and exit |
 | `at_start` | default `true`. `false`: the safe frame is sent only after the message was used |
-| `cancels` | optional list of messages of the same class: sending this one stops their safe frames on that board, e.g. `cancels: [input_vel]` |
+| `cancels` | optional list of messages of the same class: sending this one stops their safe frames on that board |
 
-A message left out of `tx` is ignored without an error. A frame of length 0 cannot be a safe frame.
-A new class goes into `classes` with its `tx`. A new board goes into `devices` with `device.<name>.node_id` and
-`.class`, and its `can/<name>/rx` and `can/<name>/tx` topics into `contract.yaml`. A new board or message goes into
-`config/can_manager.yaml` too, a test compares them. What the data bytes mean is only in the code that
-reads `can/<device>/rx` or writes `can/<device>/tx`, so change that too. Received frames of a listed board are published
-whatever their type and need no entry.
+A frame of length 0 cannot be a safe frame. What the data bytes mean is in the code that reads
+`can/<device>/rx` or writes `can/<device>/tx`, so change that too.
 
 ## Parameters
 
-All are in `config/can_bus.yaml` with their meaning and units. They are read at start only.
+The driver's are in `configs/can/driver.yaml` with their meaning and units. They are read at start only.
 
 ## Not tested on hardware
 

@@ -71,6 +71,7 @@ lists every option. On Windows use `tools\rover.cmd`, or for all checks
 | `test_check` | a test per package; a call of `contract_problems` and `unknown_parameters`; a test naming each launch and parameter file; markers matching folders | `tools/lint/test_check_allow.yaml` |
 | `dep_lint` | imports, includes, `find_package` and launch package names listed in `package.xml`; layering | `tools/lint/dep_lint_allow.yaml` |
 | `frame_check` | the rover model matches `ros2/frames.yaml`; every frame name in settings, contracts, launch files and the model is in that tree; one parent per frame, no loop, one root per target | `known_split` of a target, `other_names` |
+| `configs_check` | `configs/` loads (no missing or repeated value, every node has a class and a board file); node ids unique per bus, frames fit 8 bytes, fields fit their frame and type | |
 | `wiring_check` | one type per name across contracts; each subscribed topic published, or marked `source:` or `gap:` | the contract entry itself |
 | `message_check` | `rover_msgs` only grows against `origin/main`, with old constants and defaults unchanged | |
 | `contract_check`, `check_lfs_pointers`, `check_file_size` | well formed contracts, real LFS files, no large files | |

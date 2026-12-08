@@ -1,0 +1,4 @@
+# The elbow ODrive (axis 2). Node id and bus: ../can/nodes.yaml.
+board: elbow
+gear_ratio: 50.0                # motor turns per joint turn
+zero_offset_turns: 0.0          # motor turns at joint 0, NOT CALIBRATED

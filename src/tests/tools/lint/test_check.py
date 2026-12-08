@@ -2,7 +2,9 @@
 """Fail if a package lacks the tests that its contents call for.
 
 The tests of src/<path>/<name> live in src/tests/<layer>/<path>/<name>, with the layers unit,
-ros2 and sim. Every package needs a suite, listed as a test_depend in rover_tests/package.xml.
+ros2 and sim; those of a package at the repository root (configs) in
+src/tests/<layer>/<folder>. Every package needs a suite, listed as a test_depend in
+rover_tests/package.xml.
   contract.yaml           a test that calls contract_problems
   launch/**/*.launch.py   per file: a test file that names it
   parameter files         per file: a test file that names it, and a test calling unknown_parameters
@@ -29,6 +31,7 @@ ALLOW = Path(__file__).with_name("test_check_allow.yaml")
 LAYERS = {"unit": {"unit"}, "ros2": {"ros", "rostest"}, "sim": {"sim"}}
 # folders of a layer that hold no package suite
 NOT_MIRRORED = {"system", "firmware", "checks"}
+ROOT_PACKAGES = ("configs",)  # packages outside src, at the repository root
 HELPERS = "rover_test_utils"
 CONTAINER = "rover_tests"
 MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
@@ -36,7 +39,8 @@ MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
 
 def packages(root):
     found = {}
-    for xml in sorted((root / "src").glob("**/package.xml")):
+    rooted = [root / folder / "package.xml" for folder in ROOT_PACKAGES]
+    for xml in sorted((root / "src").glob("**/package.xml")) + [x for x in rooted if x.is_file()]:
         pkg = xml.parent
         if (pkg / "COLCON_IGNORE").exists() or "third_party" in pkg.parts:
             continue
@@ -162,8 +166,14 @@ def marker_problems(layer, files, base):
     return found
 
 
+def mirror(root, pkg):
+    """The path of a package's suites below src/tests/<layer>."""
+    base = root / "src" if (root / "src") in pkg.parents else root
+    return pkg.relative_to(base)
+
+
 def suites(root, pkg):
-    rel = pkg.relative_to(root / "src")
+    rel = mirror(root, pkg)
     return {layer: root / "src" / "tests" / layer / rel for layer in LAYERS}
 
 
@@ -186,7 +196,7 @@ def layout_problems(root, pkgs):
         for cmake in sorted((tests / layer).rglob("CMakeLists.txt"))
         if not (cmake.parent / "COLCON_IGNORE").exists()
     ]
-    mirrored = {p.relative_to(root / "src") for p in pkgs.values()}
+    mirrored = {mirror(root, p) for p in pkgs.values()}
     for layer in LAYERS:
         folders = {f.parent.relative_to(tests / layer) for f in test_files(tests / layer)}
         for rel in sorted(folders):
@@ -203,7 +213,7 @@ def package_problems(root, name, pkg, every, listed):
     folders = suites(root, pkg)
     files = [f for folder in folders.values() for f in test_files(folder)]
     if not files:
-        where = pkg.relative_to(root / "src").as_posix()
+        where = mirror(root, pkg).as_posix()
         return [f"has no tests, expected them in src/tests/<layer>/{where}"], {}
     own = [every[f] for f in files if f in every]
     others = [v for f, v in every.items() if f not in files]

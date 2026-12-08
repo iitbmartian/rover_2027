@@ -8,6 +8,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import NO_CHANNEL, require_bus
+from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
@@ -23,7 +24,7 @@ from rover_msgs.msg import (
 )
 from rover_msgs.srv import CanControl
 from rover_sensors.drive_sensor_node import DriveSensorNode
-from rover_test_utils import NodeProcess, Probe, wait_for, yaml_parameters
+from rover_test_utils import NodeProcess, Probe, wait_for
 from std_msgs.msg import Int8MultiArray
 
 CAN = Path(get_package_share_directory("rover_can"))
@@ -45,68 +46,68 @@ WHEELS = ("fl", "fr", "bl", "br")
 
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
-    "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
+    "can_bus": ("rover_can", "can_bus", full(DRIVER_FILE), True),
     "wheel_sensor": (
         "rover_sensors",
         "wheel_sensor_node",
-        SENSORS / "config" / "wheels.yaml",
+        full(SENSORS / "config" / "wheels.yaml"),
         True,
     ),
     "wheel_actuator": (
         "rover_actuators",
         "wheel_actuator_node",
-        ACTUATION / "config" / "wheels.yaml",
+        full(ACTUATION / "config" / "wheels.yaml"),
         True,
     ),
     "wrist_sensor": (
         "rover_sensors",
         "wrist_sensor_node",
-        SENSORS / "config" / "arm.yaml",
+        full(SENSORS / "config" / "arm.yaml"),
         True,
     ),
     "wrist_actuator": (
         "rover_actuators",
         "wrist_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
+        full(ACTUATION / "config" / "arm.yaml"),
         True,
     ),
     "base_sensor": (
         "rover_sensors",
         "base_sensor_node",
-        SENSORS / "config" / "arm.yaml",
+        full(SENSORS / "config" / "arm.yaml"),
         True,
     ),
     "base_actuator": (
         "rover_actuators",
         "base_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
+        full(ACTUATION / "config" / "arm.yaml"),
         True,
     ),
     "gripper_sensor": (
         "rover_sensors",
         "gripper_sensor_node",
-        SENSORS / "config" / "arm.yaml",
+        full(SENSORS / "config" / "arm.yaml"),
         True,
     ),
     "gripper_actuator": (
         "rover_actuators",
         "gripper_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
+        full(ACTUATION / "config" / "arm.yaml"),
         True,
     ),
     "odrive_sensor": (
         "rover_sensors",
         "odrive_sensor_node",
-        SENSORS / "config" / "arm.yaml",
+        full(SENSORS / "config" / "arm.yaml"),
         True,
     ),
     "odrive_actuator": (
         "rover_actuators",
         "odrive_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
+        full(ACTUATION / "config" / "arm.yaml"),
         True,
     ),
-    "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
+    "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 
@@ -196,7 +197,7 @@ def renamed(folder, prefix="moved/"):
 
 def expanded():
     """Every topic and service name the file gives by default, patterns filled in."""
-    boards = yaml_parameters(CAN / "config" / "can_bus.yaml", "can_bus")["devices"]
+    boards = every_bus("can_bus")["devices"]
     out = set()
     for block in TOPICS.values():
         for key, name in block["ros__parameters"].items():

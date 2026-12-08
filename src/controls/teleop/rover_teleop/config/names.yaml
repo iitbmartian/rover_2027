@@ -1,0 +1,14 @@
+# Topic names of the teleop nodes. A rename is a change here.
+/**:
+  ros__parameters:
+    cmd_topic: cmd_vel
+    frame_id: base_footprint
+    mode_topic: mobility/steer_mode
+    aim_topic: mobility/steer_aim
+    jog_topic: mobility/steer_rate_cmd
+    estop_topic: mobility/estop
+    request_topic: mobility/estop_request
+
+teleop_joy:
+  ros__parameters:
+    joy_topic: joy

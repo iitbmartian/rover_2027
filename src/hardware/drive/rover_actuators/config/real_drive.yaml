@@ -36,7 +36,7 @@ drive_actuator:
 
     # topic names: rover_can config/can_topics.yaml [ELEC]
     command_order: [fr, fl, br, bl]        # [ELEC] index i goes to node FR, FL, BR, BL
-    pwm_max: 255                           # [ELEC] full duty, at most the 8 bit field (protocol.PWM_FIELD_MAX)
+    # pwm_max (full duty): configs/can/classes/wheel_legacy.yaml, given after this file
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
     start_effort: 0.01          # an effort from this size turns the duty on
@@ -46,7 +46,6 @@ drive_actuator:
 # Bench stand in for the wheel boards and the CAN side (fake_wheels:=true)
 elec_fake_wheels:
   ros__parameters:
-    pwm_max: 255                # the same as drive_actuator.pwm_max (a test compares them)
     initial_steer: 0.0          # rad, every wheel
     initial_drive_count: 1000   # so the first real message is not all zeros
     boot_delay: 1.0             # s of all zero messages first

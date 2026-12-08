@@ -93,7 +93,8 @@ def suite_reads(root, packages):
     for name, (folder, _) in packages.items():
         found = set()
         for layer in LAYERS:
-            for path in (tests / layer / Path(*folder.parts[1:])).rglob("*"):
+            inside = folder.parts[1:] if folder.parts[0] == "src" else folder.parts
+            for path in (tests / layer / Path(*inside)).rglob("*"):
                 if path.suffix == ".py":
                     found |= _strings_and_imports(path)
                 elif path.suffix == ".cpp":
@@ -143,8 +144,9 @@ def classify(path, packages, boards):
         if parts[2:4] == ("ros2", "firmware"):
             return "board", parts[4]
         name = _owner(PurePosixPath("src", *parts[3:]), packages)
+        name = name or _owner(PurePosixPath(*parts[3:]), packages)  # a package at the root
         return ("suite", name) if name else ("all", None)
-    owner = _owner(path, packages) if parts[0] == "src" else None
+    owner = _owner(path, packages)
     return ("package", owner) if owner else ("all", None)
 
 

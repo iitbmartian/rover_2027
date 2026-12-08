@@ -1,0 +1,28 @@
+# The exact topic and service name behind each placeholder of a node. The launch files remap them.
+# The e-stop and the wheel feedback are named by rover_node_kit and rover_drive_adapter.
+
+swerve_kinematics:
+  velocity_command: cmd_vel
+  steering_mode: mobility/steer_mode
+  steering_rate_command: mobility/steer_rate_cmd
+  steering_aim: mobility/steer_aim
+  wheel_targets: mobility/wheel_setpoints
+  status_report: mobility/diagnostics
+
+wheel_controller:
+  wheel_targets: mobility/wheel_setpoints
+  wheel_effort: mobility/effort_cmd
+  steering_mode: mobility/steer_mode
+  set_armed: mobility/arm
+  drive_state: mobility/state
+  loop_config: mobility/controller_config
+  loop_enable: mobility/controller_enable
+  status_report: mobility/diagnostics
+
+wheel_odometry:
+  body_odometry: mobility/wheel_odom
+
+model_joints:
+  wheel_joint_states: mobility/joint_states
+  suspension_states: mobility/suspension_states
+  model_joint_states: joint_states

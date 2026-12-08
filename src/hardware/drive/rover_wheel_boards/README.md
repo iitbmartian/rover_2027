@@ -1,15 +1,16 @@
 # rover_wheel_boards
 
-The one source of the four wheel boards' values, for ROS and for the firmware header.
+The code of the four wheel boards' configuration: it loads the values from
+[configs/](../../../../configs/README.md), composes node parameters and writes the firmware header. The values
+themselves live in configs/: the final wheel frames in `can/classes/wheel.yaml`, node ids, chips and crystals
+in `can/nodes.yaml`, calibration in `boards/{fr,fl,br,bl}.yaml`.
 
 | File | Holds |
 |---|---|
-| `config/common.yaml` | frames (type, length, fields, scales), bit rate and CAN timing, rates, timeouts, counts, gear ratio reference |
-| `config/boards/{fr,fl,br,bl}.yaml` | node id, chip, crystal, directions, steering zero, current calibration, limit wiring |
 | `config/frame_examples.yaml` | the bytes of every frame, for codec writers |
 | `rover_wheel_boards/board_config.py` | `WheelConfig`, `BoardConfig`, `FrameLayout`, `FieldLayout` |
-| `rover_wheel_boards/config_loader.py` | `ConfigLoader`: a missing value stops with its key and file |
-| `rover_wheel_boards/parameter_composer.py` | `ParameterComposer`: node parameters for launch files |
+| `rover_wheel_boards/config_loader.py` | `ConfigLoader`: reads configs/ through rover_configs; a missing value stops with its key and file |
+| `rover_wheel_boards/parameter_composer.py` | `ParameterComposer`: node parameters for the final frames |
 | `rover_wheel_boards/header_writer.py` | `HeaderWriter`: the C header of one board |
 
 ![ConfigLoader reads the YAML; ParameterComposer feeds the ROS nodes; HeaderWriter writes the header and board.yaml unless a value is to be confirmed; SettingsCheck compares them](diagrams/one_source.svg)
@@ -25,8 +26,9 @@ A value written `to_be_confirmed` is still to be read from the hardware. It load
 refuses a board that has one. The gear ratio comes from `rover_description/config/rover_motors.yaml`, where it is a
 guess.
 
-`rover_can/config` still holds today's wheel frames. A launch file that passes the composed parameters switches
-`can_bus` and `can_manager` to the frames above.
+The wheel boards and nodes run today's frames, class `wheel_legacy` of configs/. A launch file that passes the
+composed parameters switches the wheel nodes, `can_bus` and `can_manager` to the final frames; `can/nodes.yaml`
+then moves the wheel boards to class `wheel`.
 
 ## Use
 

@@ -1,0 +1,48 @@
+# The drive context: modes and how the operator input becomes motion. The speed limits are in
+# rover_description/config/rover_limits.yaml.
+
+teleop_rover:
+  ros__parameters:
+    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
+    update_rate: 50.0          # Hz
+    speed_scale_step: 0.1
+    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux can hand over
+    mode_map:                  # gains of (linear x, linear y, angular z): speed, yaw, spin, aim or none
+      ackermann: [speed, none, yaw]
+      crab: [speed, speed, none]
+      spot: [none, none, spin]
+      explicit: [speed, none, aim]
+    speed_scale: 1.0           # part of full speed at start
+
+teleop_rover_gui:
+  ros__parameters:
+    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
+    update_rate: 50.0          # Hz
+    speed_scale_step: 0.1
+    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux can hand over
+    mode_map:                  # gains of (linear x, linear y, angular z): speed, yaw, spin, aim or none
+      ackermann: [speed, none, yaw]
+      crab: [speed, speed, none]
+      spot: [none, none, spin]
+      explicit: [speed, none, aim]
+    speed_scale: 1.0           # part of full speed at start
+
+teleop_joy:
+  ros__parameters:
+    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
+    update_rate: 50.0          # Hz
+    speed_scale_step: 0.1
+    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux can hand over
+    mode_map:                  # gains of (linear x, linear y, angular z): speed, yaw, spin, aim or none
+      ackermann: [speed, none, yaw]
+      crab: [speed, speed, none]
+      spot: [none, none, spin]
+      explicit: [speed, none, aim]
+    speed_scale: 0.5           # part of full speed at start
+    modes: [ackermann, crab, spot, explicit]
+    initial_mode: ackermann
+    accel: 1.0                 # m/s^2, 0 = no limit
+    decel: 2.0                 # m/s^2
+    stop_decel: 4.0            # m/s^2, braking when the dead man is let go or joy is lost, 0 = at once
+    yaw_accel: 2.0             # rad/s^2
+    yaw_brake_factor: 2.0      # braking in yaw is this times yaw_accel

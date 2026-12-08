@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from ament_index_python.packages import get_package_prefix
 from can_boards import (
     CHANNEL,
     NO_CHANNEL,
@@ -20,6 +20,7 @@ from can_boards import (
     require_bus,
     says_disconnected,
 )
+from configs_values import DRIVER_FILE, full
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
@@ -46,7 +47,7 @@ HEARTBEAT_FR = can_id(1, 2)
 
 def node_argv(channel, **params):
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
-    config = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
+    config = full(DRIVER_FILE)
     argv = [str(executable), "--ros-args", "--params-file", str(config)]
     for name, value in {"channel": channel, **params}.items():
         argv += ["-p", f"{name}:={value}"]
@@ -371,7 +372,7 @@ def reports(probe, level, text):
     "name,value",
     [
         ("command_timeout", 1),  # an integer where a double is declared
-        ("class.wheel.drive_pwm.length", "two"),
+        ("class.wheel_legacy.drive_pwm.length", "two"),
         ("autostart", 1),
     ],
 )

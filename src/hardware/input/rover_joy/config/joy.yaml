@@ -1,0 +1,7 @@
+# The driver of the joystick device.
+joy_node:
+  ros__parameters:
+    use_sim_time: false
+    device_id: 0
+    deadzone: 0.0              # the teleop has the deadband
+    autorepeat_rate: 20.0      # Hz

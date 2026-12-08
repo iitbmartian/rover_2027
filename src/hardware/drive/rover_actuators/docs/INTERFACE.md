@@ -27,7 +27,7 @@ one command per `drive_actuator.min_send_interval` (8 ms): at most 15 % (30 %).
 | `ls_fl` .. | `std_msgs/Int8MultiArray` | `[left, right]` limit switch, 1: pressed. Either one marks the wheel's limit, logged only otherwise |
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
-settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_sensors/config/wheels.yaml`, `rover_can/config/can_bus.yaml`). "Out" is to the board.
+settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the board.
 
 | Boards (node) | Type | Direction | Bytes |
 |---|---|---|---|
@@ -59,7 +59,7 @@ settings (`config/wheels.yaml`, `config/arm.yaml`, `rover_sensors/config/wheels.
 
 The wrist and the link base are each split: `wrist_actuator` and `base_actuator` (`rover_actuators`) take the
 commands and send the heartbeat, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the readings and
-`ls_base`. Received layouts are in `rover_sensors/config/arm.yaml`, sent ones in `config/arm.yaml` here.
+`ls_base`. The layouts are in `configs/can/classes/`.
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
 gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo

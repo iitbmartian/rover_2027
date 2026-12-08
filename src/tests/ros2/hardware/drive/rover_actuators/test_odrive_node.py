@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rclpy.duration import Duration
@@ -24,8 +25,8 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-CONFIG = Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml"
-SENSOR_CONFIG = Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml"
+CONFIG = full(Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml")
+SENSOR_CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml")
 AXIS_STATE, CONTROLLER_MODE, INPUT_POS = 7, 11, 12
 
 

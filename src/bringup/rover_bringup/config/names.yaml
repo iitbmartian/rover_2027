@@ -8,6 +8,8 @@ names:
   joy: joy
   mobility/steer_mode: mobility/steer_mode
   mobility/steer_aim: mobility/steer_aim
+  mobility/steer_rate_cmd: mobility/steer_rate_cmd
+  mobility/state: mobility/state
   mobility/wheel_setpoints: mobility/wheel_setpoints
   mobility/joint_states: mobility/joint_states
   mobility/wheel_feedback: mobility/wheel_feedback

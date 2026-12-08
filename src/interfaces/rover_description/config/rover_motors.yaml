@@ -12,9 +12,11 @@ rover_motors:
   # the wheel boards' sensors, as the real adapter reads them and the fake wheels send them
   encoders:
     steer_mag_counts_per_rev: 4096.0   # AS5600 absolute angle, 12 bit
-    steer_quad_counts_per_rev: 256.0
+    # from the team's fr wheel firmware code (docs/plans/2026-12-09-fr-wheel-firmware-review.md),
+    # still to be confirmed by electronics
+    steer_quad_counts_per_rev: 16128.0 # counts per steering turn
     steer_imu_scale: 0.00109083        # rad/s per raw count of the steering rate (BNO055: 1/16 deg/s)
-    drive_ticks_per_rev: 1024.0        # counts per wheel turn
+    drive_ticks_per_rev: 10562.0       # counts per wheel turn, same source, to be confirmed
   # a joint reading or setpoint beyond these is a fault, not a value: dropped like one that is not finite
   plausible:
     max_joint_speed: 200.0         # rad/s, steering or drive, far above the no load speeds

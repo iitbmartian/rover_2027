@@ -1,17 +1,23 @@
 #!/usr/bin/env bash
-# Brings up the CAN interface with the values of can_bus.yaml and raises the priority of its interrupt
-# thread. Needs root. Run it after every boot, and again after the interface was taken down.
+# Brings up the CAN interface of one bus with the values of configs/can/buses.yaml (interface, bit rate,
+# restart_ms, txqueuelen) and raises the priority of its interrupt thread to irq_priority of
+# configs/can/driver.yaml. Needs root. Run it for each bus after every boot, and again after the interface was
+# taken down.
 #
-#   setup_can.sh [--dry-run] [--params FILE] [--channel NAME]
+#   setup_can.sh [--dry-run] [--bus NAME] [--buses FILE] [--params FILE] [--channel NAME]
 set -euo pipefail
 
-usage="usage: setup_can.sh [--dry-run] [--params FILE] [--channel NAME]"
+usage="usage: setup_can.sh [--dry-run] [--bus NAME] [--buses FILE] [--params FILE] [--channel NAME]"
 dry_run=0
+bus=""                       # the first of buses.yaml
+buses=""
 params=""
 channel_override=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --dry-run) dry_run=1; shift ;;
+    --bus) bus="${2:?$usage}"; shift 2 ;;
+    --buses) buses="${2:?$usage}"; shift 2 ;;
     --params) params="${2:?$usage}"; shift 2 ;;
     --channel) channel_override="${2:?$usage}"; shift 2 ;;
     -h|--help) echo "$usage"; exit 0 ;;
@@ -24,7 +30,7 @@ fail() { echo "setup_can: $*" >&2; exit 1; }
 # The installed copy is in lib/rover_can, the source copy in scripts.
 if [[ -z "$params" ]]; then
   here="$(dirname "${BASH_SOURCE[0]}")"
-  for candidate in "$here/../config/can_bus.yaml" "$here/../../share/rover_can/config/can_bus.yaml"; do
+  for candidate in "$here/../../../../../configs/can/driver.yaml" "$here/../../../rover_configs/share/rover_configs/can/driver.yaml" "$here/../../share/rover_configs/can/driver.yaml"; do
     if [[ -f "$candidate" ]]; then
       params="$candidate"
       break
@@ -33,7 +39,18 @@ if [[ -z "$params" ]]; then
 fi
 [[ -f "$params" ]] || fail "parameter file not found, pass --params FILE"
 
-values="$(python3 -I - "$params" <<'PY'
+# The installed copy is in share/rover_configs, the source copy in configs/ at the repository root.
+if [[ -z "$buses" ]]; then
+  for candidate in "$here/../../../../../configs/can/buses.yaml" "$here/../../../rover_configs/share/rover_configs/can/buses.yaml" "$here/../../share/rover_configs/can/buses.yaml"; do
+    if [[ -f "$candidate" ]]; then
+      buses="$candidate"
+      break
+    fi
+  done
+fi
+[[ -f "$buses" ]] || fail "configs/can/buses.yaml not found, pass --buses FILE"
+
+values="$(python3 -I - "$params" "$buses" "$bus" <<'PY'
 import re
 import sys
 
@@ -41,6 +58,14 @@ import yaml
 
 with open(sys.argv[1]) as stream:
     values = yaml.safe_load(stream)["can_bus"]["ros__parameters"]
+with open(sys.argv[2]) as stream:
+    buses = yaml.safe_load(stream)["buses"]
+name = sys.argv[3] or next(iter(buses))
+bus = buses.get(name)
+if bus is None:
+    sys.exit(f"bus {name}: not in buses.yaml")
+values.update({key: bus.get(key) for key in ("bitrate", "restart_ms", "txqueuelen")})
+values["channel"] = bus.get("interface")
 if not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", str(values.get("channel"))):
     sys.exit("channel: not an interface name")
 print(values["channel"])
@@ -50,7 +75,7 @@ for name, low in (("bitrate", 1), ("restart_ms", 0), ("txqueuelen", 1), ("irq_pr
         sys.exit(f"{name}: missing or out of range: {value}")
     print(value)
 PY
-)" || fail "cannot read $params"
+)" || fail "cannot read $params and $buses"
 {
   read -r channel
   read -r bitrate

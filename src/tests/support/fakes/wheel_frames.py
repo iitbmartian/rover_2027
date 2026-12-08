@@ -2,10 +2,23 @@
 
 import struct
 
+from configs_values import kind, node_id
 from rover_msgs.msg import CanFrame
 
-NODES = {"fr": 1, "fl": 2, "br": 3, "bl": 4}
-MOTOR, SENSOR, HEARTBEAT, CHECK, REPLY, STEER, DRIVE, LIMIT = 0, 1, 2, 3, 6, 7, 8, 10
+NODES = {wheel: node_id(wheel) for wheel in ("fr", "fl", "br", "bl")}
+MOTOR, SENSOR, HEARTBEAT, CHECK, REPLY, STEER, DRIVE, LIMIT = (
+    kind("wheel_legacy", name)
+    for name in (
+        "motor",
+        "sensor",
+        "heartbeat",
+        "sensor_check",
+        "heartbeat_reply",
+        "steer_pwm",
+        "drive_pwm",
+        "limit",
+    )
+)
 
 
 def frame(kind, data, node=1, stamp=(0, 0)):

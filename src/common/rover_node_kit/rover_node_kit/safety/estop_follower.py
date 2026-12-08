@@ -29,7 +29,7 @@ class EstopFollower:
         EstopFollower(node, node.on_estop)
     """
 
-    def __init__(self, node, callback, watchdog=True):
+    def __init__(self, node, callback, watchdog=True, topic=ESTOP):
         timeout = float(NodeParameters.read(node, "estop_timeout", 1.5)) if watchdog else 0.0
         if not (math.isfinite(timeout) and timeout >= 0.0):
             raise ValueError("parameter estop_timeout must be 0 (off) or above, in seconds")
@@ -38,10 +38,10 @@ class EstopFollower:
         self._timeout = timeout
         self._last = time.monotonic()
         self._silent = False
-        node.create_subscription(Bool, ESTOP, self._heard, STATE_SUB)
+        node.create_subscription(Bool, topic, self._heard, STATE_SUB)
         # a live only publisher cannot feed the latched one, which is expected, not worth a warning
         quiet = SubscriptionEventCallbacks(use_default_callbacks=False)
-        node.create_subscription(Bool, ESTOP, self._heard, LATCHED, event_callbacks=quiet)
+        node.create_subscription(Bool, topic, self._heard, LATCHED, event_callbacks=quiet)
         if timeout > 0.0:
             steady = Clock(clock_type=ClockType.STEADY_TIME)
             node.create_timer(timeout / 4.0, self._check, clock=steady)

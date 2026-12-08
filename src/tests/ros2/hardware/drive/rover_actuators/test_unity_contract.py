@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_actuators.unity_adapter_node import UnityAdapterNode
-from rover_drive_control.wheel_controller_node import WheelControllerNode
+from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_test_utils import (
     Probe,
     contract_problems,

@@ -14,14 +14,14 @@ from rover_actuators.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_actuators.gazebo_adapter_node import GazeboAdapterNode
 from rover_actuators.mock_adapter_node import MockAdapterNode
 from rover_actuators.unity_adapter_node import UnityAdapterNode
-from rover_drive_control.core import TeleopCore
-from rover_drive_control.estop_node import EstopNode
-from rover_drive_control.joystick import TeleopJoy
-from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
-from rover_drive_control.wheel_controller_node import WheelControllerNode
-from rover_drive_control.wheel_odometry_node import WheelOdometryNode
+from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
+from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_safety.estop.estop_node import EstopNode
 from rover_sensors.drive_sensor_node import DriveSensorNode
+from rover_teleop.keyboard.keyboard_node import KeyboardNode
+from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
 
 pytestmark = pytest.mark.ros
@@ -47,7 +47,16 @@ ENCODER_NAMES = {
     "imu_scale",
     "ticks_per_rev",
 }
-TELEOP = config("rover_drive_control", "teleop.yaml")
+ESTOP = config("rover_safety", "estop.yaml")
+TELEOP = [
+    config("rover_teleop", name)
+    for name in (
+        "names.yaml",
+        "contexts/drive.yaml",
+        "devices/xbox.yaml",
+        "devices/keyboard.yaml",
+    )
+]
 
 
 def merged(node_name, files):
@@ -63,12 +72,12 @@ CASES = [
     (SwerveKinematicsNode, [MOBILITY], MOBILITY),
     (WheelControllerNode, [MOBILITY], MOBILITY),
     (WheelOdometryNode, [MOBILITY], MOBILITY),
-    (EstopNode, [MOBILITY], MOBILITY),
+    (EstopNode, [ESTOP], ESTOP),
     (MockAdapterNode, [ACTUATION / "mock.yaml"], ACTUATION / "mock.yaml"),
     (GazeboAdapterNode, [ACTUATION / "gazebo_mobility.yaml"], ACTUATION / "gazebo_mobility.yaml"),
     (UnityAdapterNode, [ACTUATION / "unity.yaml"], ACTUATION / "unity.yaml"),
-    (TeleopCore, [TELEOP], TELEOP),
-    (TeleopJoy, [TELEOP], None),
+    (KeyboardNode, TELEOP, None),
+    (JoyMapperNode, TELEOP, None),
 ]
 # set by the window only, or an action asked for at run time
 EXEMPT = ("key_release_debounce_ms", "zero_steer")

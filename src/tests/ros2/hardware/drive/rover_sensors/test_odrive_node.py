@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import CanFrame, OdriveStatus
@@ -21,7 +22,7 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_sensors"))
-CONFIG = SHARE / "config" / "arm.yaml"
+CONFIG = full(SHARE / "config" / "arm.yaml")
 PROGRAM = Path(get_package_prefix("rover_sensors")) / "lib/rover_sensors/odrive_sensor_node"
 
 

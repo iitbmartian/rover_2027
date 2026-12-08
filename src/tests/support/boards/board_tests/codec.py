@@ -58,11 +58,13 @@ class Layout:
         block = yaml.safe_load((root / ref["file"]).read_text(encoding="utf-8"))
         for part in ref["key"].split("."):
             block = block[part]
-        # keys a codec does not use, such as a field's unknown marker, are left out
+        # keys a codec does not use, such as a field's unknown marker, are left out. A frame of
+        # configs/can/classes holds its fields under fields:, a ROS parameter block beside type.
         known = set(Field.__dataclass_fields__) - {"name"}
+        items = block["fields"].items() if isinstance(block.get("fields"), dict) else block.items()
         fields = [
             Field(n, **{k: x for k, x in v.items() if k in known})
-            for n, v in block.items()
+            for n, v in items
             if isinstance(v, dict)
         ]
         fields.sort(key=lambda f: f.offset)

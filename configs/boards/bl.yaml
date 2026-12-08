@@ -1,0 +1,17 @@
+# The bl wheel board's calibration. Signs, steering zero and current calibration are applied on the
+# board, so a change needs a reflash. Node id, bus, chip and crystal: ../can/nodes.yaml.
+board: bl
+invert:                         # true or false, found on the bench
+  drive_motor: to_be_confirmed
+  steer_motor: to_be_confirmed
+  drive_encoder: to_be_confirmed
+  steer_sensor: to_be_confirmed
+steer_zero: to_be_confirmed     # rad, the angle read with the wheel straight
+current:                        # A = (reading - offset) * scale. Sensor part unknown.
+  drive_offset: to_be_confirmed # raw ADC counts
+  drive_scale: to_be_confirmed  # A per count
+  steer_offset: to_be_confirmed # raw ADC counts
+  steer_scale: to_be_confirmed  # A per count
+limit:                          # wiring unknown; a wrong mapping drives into the end stop
+  swap: to_be_confirmed         # true: the inputs are crossed
+  normally_closed: to_be_confirmed

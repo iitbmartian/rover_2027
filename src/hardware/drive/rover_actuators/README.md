@@ -31,7 +31,7 @@ ros2 launch rover_bringup can_hardware.launch.py        # the driver, every boar
 The launch file of the whole CAN system and its arguments are in
 [`rover_bringup`](../../../bringup/rover_bringup/README.md). The CAN interface has to be up first, see `rover_can`.
 Do not start `rover_can`'s own launch file as well, and do not run it next to the electronics `can_controller`
-and `mobility_can` nodes. Settings of what is sent are in `config/wheels.yaml` and `config/arm.yaml`.
+and `mobility_can` nodes. Behaviour settings are in `config/wheels.yaml` and `config/arm.yaml`, frames in `configs/can/classes/`.
 
 A restarted driver sends zero to the motors and waits for a new command.
 
@@ -119,14 +119,13 @@ angle counts up to the left, then give one small steering command and check that
 
 ## Changing a frame layout
 
-Edit `config/wheels.yaml` or `config/arm.yaml` and restart. Each field has `offset` (first byte), `type`,
-`scale` (value = raw * scale) and optionally `mask` (bits of the raw bytes), each message `type` and `length`. Node ids,
-and types and lengths of **sent** frames, are also checked by the driver: change
-`rover_can/config/can_bus.yaml` too. A bad value stops the node with the parameter's name.
+Edit the class file in `configs/can/classes/`, build `rover_configs` and restart: the launch file gives each
+node its layouts. A bad value stops the node with the parameter's name.
 
 ## Parameters
 
-All are in `config/wheels.yaml` and `config/arm.yaml` with their meaning. Read at start only.
+Behaviour settings are in `config/wheels.yaml` and `config/arm.yaml` with their meaning; boards, frames and
+bus timeouts are in `configs/`. Read at start only.
 
 ## Test
 

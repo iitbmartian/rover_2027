@@ -1,5 +1,8 @@
-"""The CAN driver and the sensor and actuator node of every board, in one component container, and
-beside it the CAN manager in a process of its own."""
+"""The CAN driver of every bus and the sensor and actuator node of every board, in one component
+container, and beside it the CAN manager of every bus in a process of its own.
+
+The buses, boards and frame layouts come from configs/ (rover_configs): each node gets its own
+settings file, then its file of share/rover_configs/ros."""
 
 import tempfile
 from pathlib import Path
@@ -18,12 +21,13 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
+from rover_configs import LaunchFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 
 RESPAWN_DELAY = 2.0  # s
 
-# (package, plugin, executable, node name, parameter file argument). The driver is last, so that the
-# board nodes are listening before it reads the first frame.
+# (package, plugin, executable, node name, parameter file argument). The drivers come after these,
+# so that the board nodes are listening before a driver reads the first frame.
 NODES = (
     # wheel boards
     (
@@ -100,9 +104,8 @@ NODES = (
         "odrive_actuator",
         "arm_params",
     ),
-    # the driver, last
-    ("rover_can", "rover_can::CanBusNode", "can_bus", "can_bus", "can_params"),
 )
+DRIVER = ("rover_can", "rover_can::CanBusNode", "can_bus")
 
 
 def flag(context, name):
@@ -120,24 +123,49 @@ def override(name, values):
     return f.name
 
 
+def listed(context, argument):
+    text = LaunchConfiguration(argument).perform(context)
+    return [word.strip() for word in text.split(",") if word.strip()]
+
+
+def buses(context):
+    """The buses to start, each with its driver and manager names."""
+    files = LaunchFiles()
+    found = files.buses(listed(context, "buses"))
+    boards = set(listed(context, "boards"))
+    if boards:  # a bus none of whose boards is named stays down: start_boards cannot be empty
+        found = [b for b in found if boards & {n.name for n in files.nodes_on(b.name)}]
+    return found
+
+
 def parameters_of(context, name, argument):
-    # the names first, so that a node's own file may still set one
+    """A board node: the names first, so that a node's own file may still set one, then its own
+    file and directions, then its file of configs/."""
     files = ["topics", argument]
     for side in ("actuator", "sensor"):
         if name.endswith(f"_{side}"):
             files.append(f"{side}_directions")
     parameters = [LaunchConfiguration(a).perform(context) for a in files]
-    channel = LaunchConfiguration("channel").perform(context)
+    return [*parameters, LaunchFiles().node(name)]
+
+
+def bus_parameters(context, bus, side):
+    """The driver (side can_params) or manager (manager_params) of one bus."""
+    settings = LaunchConfiguration(side).perform(context)
+    topics = LaunchConfiguration("topics").perform(context)
+    files = LaunchFiles()
+    is_driver = side == "can_params"
+    name = bus.driver if is_driver else bus.manager
+    own = files.driver(bus, settings) if is_driver else files.manager(bus, settings)
     values = {}
-    if name in ("can_bus", "can_manager") and channel:
+    channel = LaunchConfiguration("channel").perform(context)
+    if channel:
         values["channel"] = channel
-    boards = LaunchConfiguration("boards").perform(context)
-    names = [board.strip() for board in boards.split(",") if board.strip()]
-    if name == "can_bus" and names:
-        values["start_boards"] = names
-    if values:
-        parameters.append(override(name, values))
-    return parameters
+    on_bus = {n.name for n in files.nodes_on(bus.name)}
+    start_boards = [b for b in listed(context, "boards") if b in on_bus]
+    if is_driver and start_boards:
+        values["start_boards"] = start_boards
+    return [topics, *own, *([override(name, values)] if values else [])]
 
 
 def container(respawn, restarts):
@@ -155,6 +183,15 @@ def container(respawn, restarts):
                 extra_arguments=[{"use_intra_process_comms": True}],
             )
             for package, plugin, _, name, argument in NODES
+        ] + [
+            ComposableNode(
+                package=DRIVER[0],
+                plugin=DRIVER[1],
+                name=bus.driver,
+                parameters=bus_parameters(context, bus, "can_params"),
+                extra_arguments=[{"use_intra_process_comms": True}],
+            )
+            for bus in buses(context)
         ]
         process = ComposableNodeContainer(
             package="rclcpp_components",
@@ -182,7 +219,8 @@ def container(respawn, restarts):
 
 
 def manager(context, respawn):
-    """can_manager of rover_can, always a process of its own: it has to notice the driver dying."""
+    """can_manager of rover_can for every bus, each a process of its own: it has to notice the
+    driver dying."""
     if not flag(context, "manager"):
         return []
     # left out, with a line saying so, in a build of rover_can that does not have it
@@ -192,12 +230,13 @@ def manager(context, respawn):
         Node(
             package="rover_can",
             executable="can_manager",
-            name="can_manager",
-            parameters=parameters_of(context, "can_manager", "manager_params"),
+            name=bus.manager,
+            parameters=bus_parameters(context, bus, "manager_params"),
             output="screen",
             respawn=respawn,
             respawn_delay=RESPAWN_DELAY,
         )
+        for bus in buses(context)
     ]
 
 
@@ -229,37 +268,61 @@ def start(context):
     respawn = flag(context, "respawn")
     if flag(context, "composed"):
         return [*manager(context, respawn), container(respawn, 0)]
-    return manager(context, respawn) + [
-        Node(
-            package=package,
-            executable=executable,
-            name=name,
-            parameters=parameters_of(context, name, argument),
-            output="screen",
-            respawn=respawn,
-            respawn_delay=RESPAWN_DELAY,
-        )
-        for package, _, executable, name, argument in NODES
-    ]
+    return (
+        manager(context, respawn)
+        + [
+            Node(
+                package=package,
+                executable=executable,
+                name=name,
+                parameters=parameters_of(context, name, argument),
+                output="screen",
+                respawn=respawn,
+                respawn_delay=RESPAWN_DELAY,
+            )
+            for package, _, executable, name, argument in NODES
+        ]
+        + [
+            Node(
+                package=DRIVER[0],
+                executable=DRIVER[2],
+                name=bus.driver,
+                parameters=bus_parameters(context, bus, "can_params"),
+                output="screen",
+                respawn=respawn,
+                respawn_delay=RESPAWN_DELAY,
+            )
+            for bus in buses(context)
+        ]
+    )
 
 
 def config(package, name):
     return str(Path(get_package_share_directory(package)) / "config" / name)
 
 
+def configs(name):
+    return str(Path(get_package_share_directory("rover_configs")) / "can" / name)
+
+
 def generate_launch_description():
     arguments = [
-        ("channel", "", "CAN interface, empty: the one in the driver's parameter file"),
+        ("buses", "", "buses to start, e.g. can0, empty: every bus with boards (configs/can)"),
+        (
+            "channel",
+            "",
+            "CAN interface of every bus started (tests: vcan0), empty: those of configs/can",
+        ),
         ("composed", "true", "in one component container, false: a process for each node"),
         ("respawn", "true", "restart a process when it dies"),
-        ("boards", "", "boards running from the start, e.g. fr,fl, empty: as in can_params"),
+        ("boards", "", "boards running from the start, e.g. fr,fl, empty: every board"),
         (
             "manager",
             "true",
             "start can_manager, without it nothing reports a silent or wrong board",
         ),
         ("topics", config("rover_can", "can_topics.yaml"), "names of the CAN topics and services"),
-        ("can_params", config("rover_can", "can_bus.yaml"), "parameter file of the driver"),
+        ("can_params", configs("driver.yaml"), "settings of every driver"),
         ("wheel_params", config("rover_actuators", "wheels.yaml"), "wheel boards"),
         ("wheel_sensor_params", config("rover_sensors", "wheels.yaml"), "wheel boards, readings"),
         (
@@ -280,8 +343,8 @@ def generate_launch_description():
         ),
         (
             "manager_params",
-            config("rover_can", "can_manager.yaml"),
-            "parameter file of can_manager",
+            configs("manager.yaml"),
+            "settings of every can_manager",
         ),
     ]
     return LaunchDescription(

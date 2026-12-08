@@ -4,20 +4,19 @@ import time
 
 import pytest
 from rclpy.duration import Duration
-from rclpy.parameter import Parameter
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
-from rover_drive_control.wheel_controller_node import WheelControllerNode
+from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from std_srvs.srv import SetBool
-from test_nodes import Sink, enabled, feed, last_effort
+from test_nodes import Sink, build, enabled, feed, last_effort
 
 pytestmark = pytest.mark.ros
 
 
 def make(ros, **params):
-    node = WheelControllerNode(
-        parameter_overrides=[Parameter(k, value=v) for k, v in params.items()]
-    )
-    node.effort_pub, node.enable_pub = Sink(), Sink()
+    node = build(WheelControllerNode, **params)
+    node.effort.publisher = Sink()
+    if node.remote:
+        node.remote_output.publisher = Sink()
     return node
 
 
@@ -40,7 +39,7 @@ def arm(node, value=True):
 
 
 def go_stale(node):
-    node.sp_time = node.get_clock().now() - Duration(seconds=2)
+    node.inputs.setpoint_time = node.get_clock().now() - Duration(seconds=2)
 
 
 # M-06: arm with a live nonzero command
@@ -86,7 +85,7 @@ def test_the_arm_limit_is_a_parameter(ros):
 def test_stale_setpoints_with_fresh_feedback_brake_a_moving_wheel(armed):
     feed(armed)
     last_effort(armed)
-    armed.vel.update({j: 2.0 for j in DRIVE_JOINTS})
+    armed.inputs.velocity.update({j: 2.0 for j in DRIVE_JOINTS})
     go_stale(armed)
     effort = last_effort(armed)
     assert armed.state == "braking_stale"
@@ -96,12 +95,12 @@ def test_stale_setpoints_with_fresh_feedback_brake_a_moving_wheel(armed):
 def test_stale_setpoints_with_stale_feedback_still_cut_the_effort(armed):
     feed(armed)
     go_stale(armed)
-    armed.fb_time = {}
+    armed.inputs.feedback_time = {}
     assert last_effort(armed) == [0.0] * 8 and armed.state == "feedback_stale"
 
 
 def test_setpoints_that_never_came_do_not_brake(armed):
-    armed.fb_time = dict.fromkeys(JOINTS, armed.get_clock().now())
+    armed.inputs.feedback_time = dict.fromkeys(JOINTS, armed.get_clock().now())
     assert last_effort(armed) == [0.0] * 8 and armed.state == "setpoints_stale"
 
 
@@ -109,7 +108,7 @@ def test_the_stale_brake_can_be_turned_off(ros):
     node = make(ros, auto_arm=True, stale_brake=False)
     try:
         feed(node)
-        node.vel.update({j: 2.0 for j in DRIVE_JOINTS})
+        node.inputs.velocity.update({j: 2.0 for j in DRIVE_JOINTS})
         go_stale(node)
         assert last_effort(node) == [0.0] * 8 and node.state == "setpoints_stale"
     finally:

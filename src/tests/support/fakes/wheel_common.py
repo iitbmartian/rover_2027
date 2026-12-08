@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from rover_msgs.msg import DriveCommand
 from wheel_frames import (  # noqa: F401
     CHECK,
@@ -23,7 +24,7 @@ from wheel_frames import (  # noqa: F401
 )
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
-CONFIG = SHARE / "config" / "wheels.yaml"
+CONFIG = full(SHARE / "config" / "wheels.yaml")
 
 
 def argv(**params):

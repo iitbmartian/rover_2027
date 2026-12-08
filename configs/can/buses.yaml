@@ -1,0 +1,33 @@
+# The CAN buses of the rover. Both are on the Raspberry Pi 5, each through its own MCP2515 on SPI.
+# can0 is the drive bus (the four wheel boards). can1 is the payload bus: the arm boards, and the bio
+# and drill boards when they are added (configs/README.md, "Add a board").
+# Read by rover_configs (ROS launch, setup_can.sh values) and by the STM32 firmware build.
+# to_be_confirmed marks a value still to be read from the hardware.
+id_shift: 5                     # bus id = node_id << id_shift | type [OPEN Q21: 5 or 6]
+
+buses:
+  can0:
+    role: drive
+    driver: can_bus             # ROS node names of the bus's driver and manager (rover_can)
+    manager: can_manager
+    interface: can0             # vcan0 for tests
+    bitrate: 500000             # bit/s
+    restart_ms: 100             # the kernel restarts the controller this long after bus-off
+    txqueuelen: 64              # frames the kernel queues for sending
+    controller: mcp2515
+    crystal_hz: to_be_confirmed # of the Pi's MCP2515, 8000000 or 16000000
+  can1:
+    role: payload               # arm today; bio and drill boards join this bus
+    driver: can_bus_can1
+    manager: can_manager_can1
+    interface: can1
+    bitrate: 500000
+    restart_ms: 100
+    txqueuelen: 64
+    controller: mcp2515
+    crystal_hz: to_be_confirmed
+
+# MCP2515 bit timing registers CNF1, CNF2, CNF3 at 500 kbit/s, by crystal. Used by boards with an MCP2515.
+mcp2515_timing:
+  hz_8000000: [0, 145, 1]       # 0x00 0x91 0x01
+  hz_16000000: [0, 181, 1]      # 0x00 0xB5 0x01

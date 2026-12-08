@@ -1,0 +1,16 @@
+# Keyboard feel of the two front ends. One block per node name.
+teleop_rover:
+  ros__parameters:
+    # False on purpose: the terminal teleop times raw keypresses (hold_time, boost) against its own
+    # clock, and a sim time clock stays at zero until /clock arrives, so a key would never lapse.
+    use_sim_time: false
+    boost: 2.5                 # Shift multiplier, drive speed only
+    hold_time: 0.4             # s a key stays live after its last repeat
+
+teleop_rover_gui:
+  ros__parameters:
+    boost: 2.5                 # Shift multiplier, drive speed only
+    hold_time: 0.4             # s, used by the terminal teleop only
+    key_release_debounce_ms: 250  # ms a KeyRelease is pending, so an autorepeat KeyPress cancels it.
+                               # Must exceed the key repeat interval plus load delay; 150 was too
+                               # little on a loaded machine.

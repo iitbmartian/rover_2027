@@ -45,8 +45,8 @@ for pkg in (
     sys.path.insert(0, str(REPO / "src" / pkg))
 
 from rover_drive_adapter.command.duty_shaper import DutyShaper  # noqa: E402
-from rover_drive_control.controller import WheelController  # noqa: E402
-from rover_drive_control.pid import PIDGains  # noqa: E402
+from rover_drive_control.loops.wheel_controller import WheelController  # noqa: E402
+from rover_drive_control.pid.pid_gains import PidGains as PIDGains  # noqa: E402
 
 UNITY = Path(os.environ.get("UNITY_EDITOR", Path.home() / "Unity/Hub/Editor/6000.1.17f1/Editor"))
 CS = (

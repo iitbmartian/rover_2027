@@ -1,0 +1,45 @@
+# Wrist board class: today's frames. Format: see wheel.yaml.
+class: wrist
+heartbeat: heartbeat_reply
+heartbeat_request: heartbeat
+
+frames:
+  feedback:
+    direction: rx
+    type: 2
+    length: 8
+    period: 0.2
+    fields:
+      quad_1: {offset: 0, type: uint16, scale: 1.0, unit: count}
+      quad_2: {offset: 2, type: uint16, scale: 1.0, unit: count}
+      acs_1: {offset: 4, type: uint16, scale: 1.0, unit: adc}       # raw current, 12 bit ADC
+      acs_2: {offset: 6, type: uint16, scale: 1.0, unit: adc}
+  heartbeat_reply:
+    direction: rx
+    type: 1
+    length: 2
+    fields:
+      sum: {offset: 0, type: uint16, scale: 1.0, unit: count}
+  motors:
+    direction: tx
+    type: 18
+    length: 4
+    kind: command
+    safe: [0, 0, 0, 0]
+    fields:
+      vel_l.direction: {offset: 0, type: uint8, scale: 1.0, unit: direction}
+      vel_l.pwm: {offset: 1, type: uint8, scale: 1.0, unit: pwm}
+      vel_r.direction: {offset: 2, type: uint8, scale: 1.0, unit: direction}
+      vel_r.pwm: {offset: 3, type: uint8, scale: 1.0, unit: pwm}
+  heartbeat:
+    direction: tx
+    type: 0
+    length: 2
+    kind: command
+    period: 0.1
+    fields:
+      first: {offset: 0, type: uint8, scale: 1.0, unit: count}
+      second: {offset: 1, type: uint8, scale: 1.0, unit: count}
+
+settings:
+  heartbeat_value_max: 255

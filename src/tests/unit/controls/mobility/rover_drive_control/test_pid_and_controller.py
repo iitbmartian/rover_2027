@@ -5,8 +5,9 @@ import math
 import pytest
 from rover_drive_adapter.motor.joint_plant import JointPlant
 from rover_drive_adapter.motor.motor_settings import MotorParams, PlantParams
-from rover_drive_control.controller import WheelController
-from rover_drive_control.pid import PID, PIDGains, check_gains
+from rover_drive_control.loops.wheel_controller import WheelController
+from rover_drive_control.pid.pid import Pid
+from rover_drive_control.pid.pid_gains import PidGains
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
 from rover_node_kit.values.wheels import WHEELS
@@ -14,12 +15,12 @@ from rover_node_kit.values.wheels import WHEELS
 pytestmark = pytest.mark.unit
 
 DT = 0.01
-STEER = PIDGains(kp=3.0, ki=1.0, kd=0.1, i_limit=0.3, d_filter_tau=0.01, deadzone=0.002)
-DRIVE = PIDGains(kp=0.3, ki=1.0, kv=1 / 16.0, ks=0.03, i_limit=0.5, hold_i_limit=0.3)
+STEER = PidGains(kp=3.0, ki=1.0, kd=0.1, i_limit=0.3, d_filter_tau=0.01, deadzone=0.002)
+DRIVE = PidGains(kp=0.3, ki=1.0, kv=1 / 16.0, ks=0.03, i_limit=0.5, hold_i_limit=0.3)
 
 
 def test_the_integrator_does_not_run_away_when_saturated():
-    pid = PID(PIDGains(kp=1.0, ki=10.0, i_limit=5.0))
+    pid = Pid(PidGains(kp=1.0, ki=10.0, i_limit=5.0))
     for _ in range(500):
         pid.update(100.0, 0.0, DT)
     assert pid.integral < 1.0
@@ -27,13 +28,13 @@ def test_the_integrator_does_not_run_away_when_saturated():
 
 
 def test_feedforward_alone():
-    pid = PID(PIDGains(kv=0.1, ks=0.05))
+    pid = Pid(PidGains(kv=0.1, ks=0.05))
     assert pid.update(5.0, 5.0, DT) == pytest.approx(0.55)
     assert pid.update(0.0, 0.0, DT) == pytest.approx(0.0)
 
 
 def test_an_angular_error_takes_the_short_way():
-    pid = PID(PIDGains(kp=1.0, angular=True))
+    pid = Pid(PidGains(kp=1.0, angular=True))
     pid.update(math.pi - 0.1, -math.pi + 0.1, DT)
     assert pid.error == pytest.approx(-0.2)
 
@@ -41,7 +42,7 @@ def test_an_angular_error_takes_the_short_way():
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
 @pytest.mark.parametrize("which", ["setpoint", "measurement"])
 def test_an_input_that_is_not_finite_drops_the_effort(which, bad):
-    pid = PID(PIDGains(kp=1.0, ki=1.0))
+    pid = Pid(PidGains(kp=1.0, ki=1.0))
     assert pid.update(1.0, 0.0, DT) > 0.9
     values = {"setpoint": 1.0, "measurement": 0.0, which: bad}
     assert pid.update(values["setpoint"], values["measurement"], DT) == 0.0
@@ -49,18 +50,18 @@ def test_an_input_that_is_not_finite_drops_the_effort(which, bad):
 
 
 def test_rates_that_are_not_finite_are_ignored():
-    pid = PID(PIDGains(kp=0.5, kd=0.1, kr=0.1))
+    pid = Pid(PidGains(kp=0.5, kd=0.1, kr=0.1))
     u = pid.update(1.0, 0.0, DT, measured_rate=math.nan, setpoint_rate=math.nan)
     assert u == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize(
     "gains",
-    [PIDGains(kp=math.nan), PIDGains(ki=-1.0), PIDGains(out_limit=2.0), PIDGains(kv=math.inf)],
+    [PidGains(kp=math.nan), PidGains(ki=-1.0), PidGains(out_limit=2.0), PidGains(kv=math.inf)],
 )
 def test_bad_gains_are_refused_by_name(gains):
     with pytest.raises(ValueError, match="parameter steer\\."):
-        check_gains("steer", gains)
+        gains.check("steer")
 
 
 def test_wheel_without_feedback_gets_no_effort():
@@ -130,7 +131,7 @@ def state(pid):
     return [v for v in values if v is not None]
 
 
-@pytest.mark.parametrize("gains", [DRIVE, STEER, PIDGains(kp=1.0, ki=1.0, angular=True, kd=0.1)])
+@pytest.mark.parametrize("gains", [DRIVE, STEER, PidGains(kp=1.0, ki=1.0, angular=True, kd=0.1)])
 @pytest.mark.parametrize(
     "setpoint, measurement, dt",
     [
@@ -145,7 +146,7 @@ def state(pid):
 def test_absurd_finite_input_never_leaves_a_state_that_is_not_finite(
     gains, setpoint, measurement, dt
 ):
-    pid = PID(gains)
+    pid = Pid(gains)
     pid.update(1.0, 0.0, DT)
     for args in ((setpoint, measurement, dt), (1.0, 0.0, DT), (setpoint, measurement, dt)):
         assert math.isfinite(pid.update(*args))

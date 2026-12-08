@@ -12,6 +12,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, Boards, can_id, require_bus
+from configs_values import DRIVER_FILE, MANAGER_FILE, full
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
@@ -35,7 +36,7 @@ from std_srvs.srv import Trigger
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_can"))
-CONFIG = SHARE / "config" / "can_manager.yaml"
+CONFIG = full(MANAGER_FILE)
 PREFIX = Path(get_package_prefix("rover_can")) / "lib" / "rover_can"
 NODES = {"fr": 41, "wrist": 45, "elbow": 47}
 STRANGER = 43  # a node that is no board
@@ -427,7 +428,7 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
 def test_the_whole_stack_of_the_real_driver(ros, tmp_path):
     """The real can_bus, on an interface that does not exist, so nothing goes on a bus."""
     driver = [str(PREFIX / "can_bus"), "--ros-args", "--params-file"]
-    driver += [str(SHARE / "config" / "can_bus.yaml"), "-p", f"channel:={NO_CHANNEL}"]
+    driver += [str(full(DRIVER_FILE)), "-p", f"channel:={NO_CHANNEL}"]
     with NodeProcess(driver) as can_bus:
         with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL)) as manager:
             wait_for(lambda: manager.health().driver_status == "not connected", 15.0, "can_bus")

@@ -34,11 +34,16 @@ SHARE = Path(get_package_share_directory("rover_sensors"))
 SCRIPT = str(Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors" / "drive_sensor")
 
 
+# the counts per turn the numbers below are written for, whatever the real encoders give
+COUNTS = {"steer.quad_counts_per_rev": 256.0, "drive.ticks_per_rev": 1024.0}
+
+
 def parameters(**values):
     return [Parameter(name, value=value) for name, value in values.items()]
 
 
 def adapter(**values):
+    values = {**COUNTS, **values}
     return DriveSensorNode(parameter_overrides=parameters(backend="dryrun", **values))
 
 

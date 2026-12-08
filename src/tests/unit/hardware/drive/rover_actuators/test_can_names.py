@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import DRIVER_FILE, MANAGER_FILE
 from rover_actuators.drive_actuator_node import DriveActuatorNode
 from rover_actuators.fake_wheels_node import FakeWheelsNode
 from rover_sensors.drive_sensor_node import DriveSensorNode
@@ -23,12 +24,14 @@ TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
 SHARED = TOPICS["/**"]["ros__parameters"]
 
 
-NODES = [name for name in TOPICS if name != "/**"]
+# the driver and manager of the second bus (configs/can/buses.yaml): same nodes, other names
+ALIASES = {"can_bus_can1": "can_bus", "can_manager_can1": "can_manager"}
+NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # ROS names the lifecycle services after the driver's node, so these follow it and not the file
 FIXED = ("get_state_service", "change_state_service")
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
-    "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
+    "can_bus": ("rover_can", "can_bus", DRIVER_FILE, True),
     "wheel_sensor": (
         "rover_sensors",
         "wheel_sensor_node",
@@ -89,7 +92,7 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
+    "can_manager": ("rover_can", "can_manager", MANAGER_FILE, False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 
@@ -116,6 +119,17 @@ def test_every_can_node_has_a_block_and_only_names():
     for node in NODES:
         assert all(is_name(k) for k in names_of(node)), node
         assert not set(SHARED) & set(names_of(node)), f"{node} repeats a shared pattern"
+
+
+@pytest.mark.unit
+def test_the_second_bus_names_every_name_of_the_first():
+    for alias, node in ALIASES.items():
+        assert sorted(names_of(alias)) == sorted(names_of(node)), alias
+        assert all(
+            alias.removeprefix(node + "_") in v or k == "diagnostics_topic"
+            for k, v in names_of(alias).items()
+            if k in names_of(node)
+        ), alias
 
 
 @pytest.mark.unit

@@ -11,9 +11,10 @@ The nodes are the same everywhere. Only the adapter and its settings file change
 rover_actuators. The real rover's adapter is two nodes, drive_actuator there and drive_sensor in
 rover_sensors, in one process (drive_adapter), each with the real_drive.yaml and directions.yaml of
 its package. Parameters load in
-the order rover_limits.yaml, mobility.yaml, the domain's file, (real) directions.yaml, extra_params.
-The teleop nodes take the domain's file, (real) directions.yaml and extra_params too. Topic names
-are remapped from config/names.yaml.
+the order rover_limits.yaml, the drive node's own file in rover_drive_control, the domain's file,
+(real) directions.yaml, extra_params. The teleop and e-stop nodes take the domain's file, (real)
+directions.yaml and extra_params too. The drive nodes use placeholder names, mapped by
+rover_drive_control config/names.yaml; config/names.yaml here renames the exact names.
 """
 
 import os
@@ -32,6 +33,8 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
+from rover_configs import LaunchFiles
+from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 
 # every adapter is in rover_actuators, next to its settings file; the real one has a reading half
@@ -136,7 +139,9 @@ def node_file(node, values):
 
 def teleop(kind, prefix, overrides, remaps):
     """The operator input nodes. They run on wall time in every domain."""
-    files = [limits_file(), share("rover_drive_control", "config", "teleop.yaml"), *overrides]
+    config = ["names.yaml", "contexts/drive.yaml", "devices/xbox.yaml", "devices/keyboard.yaml"]
+    files = [limits_file(), *(share("rover_teleop", "config", name) for name in config)]
+    files += [share("rover_joy", "config", "joy.yaml"), *overrides]
     files.append({"use_sim_time": False})
 
     def node(package, executable, name, **extra):
@@ -151,15 +156,24 @@ def teleop(kind, prefix, overrides, remaps):
         )
 
     if kind == "keyboard":
-        return [node("rover_drive_control", "teleop_rover_gui", "teleop_rover_gui")]
+        return [node("rover_teleop", "teleop_rover_gui", "teleop_rover_gui")]
     if kind == "keyboard_terminal":
-        return [node("rover_drive_control", "teleop_rover", "teleop_rover", prefix=prefix or None)]
+        return [node("rover_teleop", "teleop_rover", "teleop_rover", prefix=prefix or None)]
     if kind == "joy":
         return [
             node("joy", "joy_node", "joy_node"),
-            node("rover_drive_control", "teleop_joy", "teleop_joy"),
+            node("rover_teleop", "teleop_joy", "teleop_joy"),
         ]
     return []
+
+
+def drive_settings(drive, name, params, remaps):
+    """(parameter files, remappings) of a node. A drive node gets its own file under the target's
+    and its placeholder names; any other node gets what it was given."""
+    if name not in NODE_FILES:
+        return params, remaps
+    files = [params[0], drive.config(NODE_FILES[name]), *params[1:]]
+    return files, drive.remappings(name, remaps) + remaps
 
 
 def real_files(domain, params, value):
@@ -173,7 +187,9 @@ def real_files(domain, params, value):
     reading = {params[-1]: share(SENSORS, "config", settings), sent: read}
     for path, package in ((sent, ADAPTERS), (read, SENSORS)):
         SettingsFiles.refuse_unknown_settings(path, share(package, "config", "directions.yaml"))
-    params.append(sent)
+    # what the wheel boards' frames set (pwm_max) comes from configs/
+    files = LaunchFiles()
+    params += [sent, files.node("drive_actuator"), files.node("elec_fake_wheels")]
     return reading
 
 
@@ -192,21 +208,19 @@ def setup(context):
     sim_time = sim_time or stepped is not None
     if value("use_sim_time") != "auto":
         sim_time = on("use_sim_time")
-    params = [
-        limits_file(),
-        share("rover_drive_control", "config", "mobility.yaml"),
-        share(ADAPTERS, "config", settings),
-    ]
+    params = [limits_file(), share(ADAPTERS, "config", settings)]
+    drive = PackageFiles()
     SettingsFiles.refuse_renamed_nodes(
         value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
     )
     reading = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
-    raised = raised_limits(params[0], params[1:] + list(reading.values()))
+    drive_files = [drive.config(name) for name in NODE_FILES.values()]
+    raised = raised_limits(params[0], drive_files + params[1:] + list(reading.values()))
     if raised:
         raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
-    overrides = params[2:]  # the domain's file, directions and extra_params
+    overrides = params[1:]  # the domain's file, directions and extra_params
     params.append({"use_sim_time": sim_time})
     remaps = remappings(value("names"))
 
@@ -215,13 +229,14 @@ def setup(context):
 
     def node(package, executable, name, extra=None, **options):
         names_file = can_names if name in (adapter, "elec_fake_wheels") else []
+        files, renames = drive_settings(drive, name, names_file + params, remaps)
         return Node(
             package=package,
             executable=executable,
             name=name,
             output="screen",
-            parameters=names_file + params + ([extra] if extra else []),
-            remappings=remaps,
+            parameters=files + ([extra] if extra else []),
+            remappings=renames,
             **options,
         )
 
@@ -251,12 +266,16 @@ def setup(context):
     # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing. Started again if it dies: the nodes that follow count the
     # silence as a stop, and the new one starts stopped, until a person releases it.
+    estop_file = share("rover_safety", "config", "estop.yaml")
     actions.append(
-        node(
-            "rover_drive_control",
-            "estop",
-            "estop",
-            {"use_sim_time": False},
+        Node(
+            package="rover_safety",
+            executable="estop",
+            name="estop",
+            output="screen",
+            # its own file under the target's, so a target or extra_params still wins
+            parameters=[params[0], estop_file, *overrides, {"use_sim_time": False}],
+            remappings=remaps,
             respawn=True,
             respawn_delay=ESTOP_RESPAWN_DELAY,
         )

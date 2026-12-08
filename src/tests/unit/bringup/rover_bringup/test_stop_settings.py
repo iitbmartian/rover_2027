@@ -35,7 +35,7 @@ def test_every_stop_node_counts_a_silent_estop_as_engaged(package, name):
 
 
 def test_the_estop_starts_engaged_and_no_target_changes_that():
-    assert settings("rover_drive_control", "mobility.yaml")["estop"]["start_stopped"] is True
+    assert settings("rover_safety", "estop.yaml")["estop"]["start_stopped"] is True
     for name in TARGETS:
         for node, given in settings("rover_actuators", name).items():
             assert "start_stopped" not in given, (name, node)

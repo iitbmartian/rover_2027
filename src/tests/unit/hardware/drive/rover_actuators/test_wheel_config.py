@@ -1,24 +1,19 @@
-"""wheels.yaml against rover_can's can_bus.yaml: the driver refuses what they disagree on."""
-
-from pathlib import Path
+"""What wheel_actuator sends against what can_bus accepts, both built from configs/."""
 
 import pytest
-import yaml
-from ament_index_python.packages import get_package_share_directory
-from wheel_common import CONFIG, NODES
+from configs_values import node_values
+from wheel_common import NODES
 
 pytestmark = pytest.mark.unit
 
 
 def test_ids_types_and_lengths_match_the_driver():
-    wheel = yaml.safe_load(CONFIG.read_text())["wheel_actuator"]["ros__parameters"]
-    path = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
-    bus = yaml.safe_load(path.read_text())["can_bus"]["ros__parameters"]
+    wheel, bus = node_values("wheel_actuator"), node_values("can_bus")
     for name, node_id in NODES.items():
         assert wheel["node_id"][name] == bus["device"][name]["node_id"] == node_id
-        assert bus["device"][name]["class"] == "wheel"
+        assert bus["device"][name]["class"] == "wheel_legacy"
     for message in ("drive_pwm", "steer_pwm", "heartbeat"):
-        sent = bus["class"]["wheel"][message]
+        sent = bus["class"]["wheel_legacy"][message]
         assert (wheel[message]["type"], wheel[message]["length"]) == (
             sent["type"],
             sent["length"],

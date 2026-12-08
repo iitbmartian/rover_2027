@@ -15,8 +15,8 @@ LOWER_ONLY = {"min_turn_radius"}
 CONFIGS = [
     Path(get_package_share_directory(pkg)) / "config" / name
     for pkg, name in [
-        ("rover_drive_control", "mobility.yaml"),
-        ("rover_drive_control", "teleop.yaml"),
+        ("rover_drive_control", "steering.yaml"),
+        ("rover_teleop", "contexts/drive.yaml"),
         ("rover_actuators", "mock.yaml"),
         ("rover_actuators", "gazebo_mobility.yaml"),
         ("rover_actuators", "unity.yaml"),

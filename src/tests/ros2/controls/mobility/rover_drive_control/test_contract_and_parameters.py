@@ -9,11 +9,12 @@ from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rover_actuators.mock_adapter_node import MockAdapterNode
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
-from rover_drive_control.estop_node import EstopNode
-from rover_drive_control.pid import GAIN_FIELDS
-from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
-from rover_drive_control.wheel_controller_node import WheelControllerNode
-from rover_drive_control.wheel_odometry_node import WheelOdometryNode
+from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
+from rover_drive_control.model.model_joints_node import ModelJointsNode
+from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
+from rover_drive_control.pid.pid_gains import GAIN_FIELDS
+from rover_drive_control.settings import NODE_FILES, PackageFiles
+from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -26,22 +27,32 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_drive_control"))
-NODES = (SwerveKinematicsNode, WheelControllerNode, WheelOdometryNode, EstopNode)
+NODES = {
+    "swerve_kinematics": SwerveKinematicsNode,
+    "wheel_controller": WheelControllerNode,
+    "wheel_odometry": WheelOdometryNode,
+    "model_joints": ModelJointsNode,
+}
 ADAPTERS = Path(get_package_share_directory("rover_actuators"))
 
 
 def mock_parameters(name):
     out = {}
-    for path in (SHARE / "config" / "mobility.yaml", ADAPTERS / "config" / "mock.yaml"):
+    for path in (SHARE / "config" / NODE_FILES[name], ADAPTERS / "config" / "mock.yaml"):
         out.update(yaml_parameters(path, name))
     return out
 
 
-@pytest.mark.parametrize("make", NODES)
-def test_every_key_of_the_parameter_files_is_declared(ros, make):
-    node = make()
+def build(name, *overrides):
+    args = PackageFiles().cli_args(name)
+    return NODES[name](cli_args=args, parameter_overrides=list(overrides))
+
+
+@pytest.mark.parametrize("name", list(NODES))
+def test_every_key_of_the_parameter_files_is_declared(ros, name):
+    node = build(name)
     try:
-        params = mock_parameters(node.get_name())
+        params = mock_parameters(name)
         known = {f"{p}.{f}" for p in ("steer", "drive", *JOINTS) for f in GAIN_FIELDS}
         assert params
         assert [n for n in unknown_parameters(node, params) if n not in known] == []
@@ -49,18 +60,23 @@ def test_every_key_of_the_parameter_files_is_declared(ros, make):
         node.destroy_node()
 
 
-def test_every_parameter_file_block_belongs_to_a_node():
-    names = {"swerve_kinematics", "wheel_controller", "wheel_odometry", "mock_adapter", "estop"}
-    for path in (SHARE / "config" / "mobility.yaml", ADAPTERS / "config" / "mock.yaml"):
-        assert set(yaml.safe_load(path.read_text())) <= names
+@pytest.mark.parametrize("name,file", list(NODE_FILES.items()))
+def test_each_parameter_file_holds_the_block_of_its_node(name, file):
+    # steering.yaml, loops.yaml, odometry.yaml, model.yaml
+    assert list(yaml.safe_load((SHARE / "config" / file).read_text())) == [name]
+
+
+def test_names_yaml_names_every_node():
+    names = yaml.safe_load((SHARE / "config" / "names.yaml").read_text())
+    assert set(names) == set(NODES)
 
 
 def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     from rclpy.parameter import Parameter
 
     watcher = Probe("watcher")
-    controller = WheelControllerNode(parameter_overrides=[Parameter("auto_arm", value=True)])
-    nodes = [SwerveKinematicsNode(), controller, WheelOdometryNode(), MockAdapterNode()]
+    controller = build("wheel_controller", Parameter("auto_arm", value=True))
+    nodes = [build("swerve_kinematics"), controller, build("wheel_odometry"), MockAdapterNode()]
     publisher = watcher.create_publisher(TwistStamped, "cmd_vel", 10)
 
     def send():

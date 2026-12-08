@@ -12,6 +12,7 @@ import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, have_bus
+from configs_values import full
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -129,7 +130,7 @@ class TestCanHardware(unittest.TestCase):
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
             ).result.names
             share = share_of(node) / "config"
-            params = yaml_parameters(share / file, node)
+            params = yaml_parameters(full(share / file), node)
             self.assertTrue(params, node)
             directions = yaml.safe_load((share / "directions.yaml").read_text())
             if node in directions:

@@ -6,7 +6,7 @@
 - `rover_can_architecture.tex`: source of the document, build with `pdflatex` (twice).
 
 Bit rate: the Pi runs the bus at 250 kbit today and the target is 500 kbit. `bitrate` in
-`src/hardware/bus/rover_can/config/can_bus.yaml` holds the target, 500000. Set it to 250000 for the Pi until the move.
+`configs/can/buses.yaml` holds the target, 500000, for `can0` and `can1`. Set it to 250000 for the Pi until the move.
 
 Boards: the frames of every board are listed in
 `src/hardware/drive/rover_actuators/docs/INTERFACE.md`, with what their firmware still has to change. The wheel boards
@@ -24,7 +24,7 @@ Bus id: `node << id_shift | type`. A change to a frame, id, scale or period goes
 
 | What | File |
 |---|---|
-| boards, node ids, what may be sent, safe frames | `src/hardware/bus/rover_can/config/can_bus.yaml` |
-| frames sent to the boards, with the wheel heartbeat | `src/hardware/drive/rover_actuators/config/wheels.yaml`, `arm.yaml` |
-| frames the boards send | `src/hardware/drive/rover_sensors/config/wheels.yaml`, `arm.yaml` |
+| buses, boards, node ids | `configs/can/buses.yaml`, `configs/can/nodes.yaml` |
+| every frame both ways: type, length, fields, safe bytes, periods | `configs/can/classes/<class>.yaml` |
+| driver and manager settings, board calibration | `configs/can/driver.yaml`, `manager.yaml`, `configs/boards/` |
 | scales shared by targets | `src/interfaces/rover_description/config/rover_motors.yaml` |

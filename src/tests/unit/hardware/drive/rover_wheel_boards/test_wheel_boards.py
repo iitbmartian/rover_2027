@@ -1,4 +1,5 @@
-"""Wheel board YAML: frozen data, node parameters, frame bytes and a header that gcc compiles."""
+"""Wheel board values of configs/: frozen data, node parameters, frame bytes and a header that gcc
+compiles."""
 
 import dataclasses
 import math
@@ -12,7 +13,9 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[6]
 PACKAGE = REPO / "src" / "hardware" / "drive" / "rover_wheel_boards"
+CONFIGS = REPO / "configs"
 sys.path.insert(0, str(PACKAGE))
+sys.path.insert(0, str(CONFIGS))
 
 from board_tests.manifest import Catalogue  # noqa: E402
 from board_tests.settings import SettingsCheck  # noqa: E402
@@ -36,14 +39,15 @@ FILLED = {
 }
 
 
-def loader(folder=PACKAGE / "config"):
+def loader(folder=CONFIGS):
     return ConfigLoader(folder, share_of=lambda name: SHARES[name])
 
 
 @pytest.fixture
 def copied(tmp_path):
-    shutil.copytree(PACKAGE / "config", tmp_path / "config")
-    return tmp_path / "config"
+    for part in ("can", "boards"):
+        shutil.copytree(CONFIGS / part, tmp_path / "configs" / part)
+    return tmp_path / "configs"
 
 
 def replace_in(folder, old, new):
@@ -61,8 +65,9 @@ def filled(copied):
 def test_shipped_files_load_with_unknowns_as_none():
     config = loader().load()
     assert [b.node_id for b in config.boards] == [1, 2, 3, 4]
-    assert config.board("fr").chip is None and config.drive_counts_per_motor_rev is None
-    assert len(config.unconfirmed_for("fr")) == 1 + 13
+    assert config.board("fl").chip is None and config.drive_counts_per_motor_rev is None
+    assert config.board("fr").chip == "stm32f411ceu"  # from the team's fr firmware
+    assert len(config.unconfirmed_for("fr")) == 1 + 12
     assert config.gear_ratio == 50.0
 
 
@@ -72,15 +77,15 @@ def test_config_is_frozen():
 
 
 def test_missing_key_names_key_and_file(copied):
-    common = copied / "common.yaml"
-    common.write_text(common.read_text().replace("    motor_timeout: 0.2", ""))
-    with pytest.raises(ConfigError, match=r"common.yaml: motor_timeout is missing"):
+    wheel = copied / "can" / "classes" / "wheel.yaml"
+    wheel.write_text(wheel.read_text().replace("  board_period: 0.02", ""))
+    with pytest.raises(ConfigError, match=r"wheel.yaml: settings.board_period is missing"):
         loader(copied).load()
 
 
 def test_wrong_type_is_refused(copied):
-    replace_in(copied, "node_id: {fl: 2}", "node_id: {fl: two}")
-    with pytest.raises(ConfigError, match="node_id.fl must be int"):
+    replace_in(copied, "node_id: 2,", "node_id: two,")
+    with pytest.raises(ConfigError, match="fl.node_id must be int"):
         loader(copied).load()
 
 
@@ -154,8 +159,8 @@ def test_hash_differs_per_board_and_fits_16_bits():
 
 
 def test_header_refused_while_values_unconfirmed():
-    with pytest.raises(ConfigError, match="board.fr.chip"):
-        HeaderWriter(loader().load()).text("fr")
+    with pytest.raises(ConfigError, match="nodes.fl.chip"):
+        HeaderWriter(loader().load()).text("fl")
 
 
 def test_header_refuses_crystal_without_timing(filled):
@@ -181,20 +186,10 @@ def test_header_compiles_with_gcc(filled, tmp_path):
     subprocess.run([str(tmp_path / "m")], check=True)
 
 
-@pytest.mark.parametrize(
-    ("file", "node_id"),
-    [("config/boards/fr.yaml", 1), ("config/boards/fl.yaml", 2)]
-    + [("config/boards/br.yaml", 3), ("config/boards/bl.yaml", 4)],
-)
-def test_each_board_file_holds_its_node_id(file, node_id):
-    wheel = Path(file).stem
-    values = yaml.safe_load((PACKAGE / file).read_text())["/**"]["ros__parameters"]
-    assert values["node_id"] == {wheel: node_id}
-
-
 def test_generated_board_passes_the_settings_check(tmp_path):
     root = tmp_path / "repo"
-    shutil.copytree(PACKAGE / "config", root / SOURCE)
+    for part in ("can", "boards"):
+        shutil.copytree(CONFIGS / part, root / SOURCE / part)
     for old, new in FILLED.items():
         replace_in(root / SOURCE, old, new)
     folder = root / "firmware" / "stm32" / "wheel_fr"

@@ -22,6 +22,7 @@
   <!-- scripts/setup_can.sh -->
   <exec_depend>iproute2</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>rover_configs</exec_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <export>
     <build_type>ament_cmake</build_type>

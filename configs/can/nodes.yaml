@@ -1,0 +1,20 @@
+# Every board on the CAN buses. node_id is unique on its bus. class names a file in classes/, and
+# each board has its own file in ../boards/. chip and crystal_hz (of the board's CAN controller)
+# are to_be_confirmed until read from the hardware.
+#
+# The wheel boards run class wheel_legacy, today's frames. They move to class wheel, the final frames,
+# once their firmware and the wheel nodes use it.
+#
+# Known contradiction: the link base firmware today uses node 9, the same as the wrist. Here the
+# base is node 8; one of the two boards has to be reflashed before both share can1.
+nodes:
+  # fr chip: from the team's fr firmware (docs/plans/2026-12-09-fr-wheel-firmware-review.md)
+  fr: {node_id: 1, bus: can0, class: wheel_legacy, chip: stm32f411ceu, crystal_hz: to_be_confirmed}
+  fl: {node_id: 2, bus: can0, class: wheel_legacy, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  br: {node_id: 3, bus: can0, class: wheel_legacy, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  bl: {node_id: 4, bus: can0, class: wheel_legacy, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  wrist: {node_id: 9, bus: can1, class: wrist, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  shoulder: {node_id: 6, bus: can1, class: odrive, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  elbow: {node_id: 7, bus: can1, class: odrive, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  base: {node_id: 8, bus: can1, class: base, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  gripper: {node_id: 10, bus: can1, class: gripper, chip: to_be_confirmed, crystal_hz: to_be_confirmed}

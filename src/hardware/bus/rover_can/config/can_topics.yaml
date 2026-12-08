@@ -103,3 +103,20 @@ can_manager:
     # the driver's lifecycle services: ROS names them after the node, so they change only with it
     get_state_service: can_bus/get_state
     change_state_service: can_bus/change_state
+
+# ---- the payload bus (can1): its own driver and manager, named in configs/can/buses.yaml. The board
+# topics can/<board>/rx and tx are the same pattern as on can0.
+can_bus_can1:
+  ros__parameters:
+    set_boards_service: can_bus_can1/set_boards
+    diagnostics_topic: diagnostics
+
+can_manager_can1:
+  ros__parameters:
+    health_topic: can/can1/health
+    diagnostics_topic: diagnostics
+    control_service: can/can1/control
+    reset_service: can/can1/health/reset
+    set_boards_service: can_bus_can1/set_boards
+    get_state_service: can_bus_can1/get_state
+    change_state_service: can_bus_can1/change_state

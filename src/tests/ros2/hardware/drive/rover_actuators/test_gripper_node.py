@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import CanFrame, GripperCommand, GripperReadings
@@ -20,7 +21,7 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
-CONFIG = SHARE / "config" / "arm.yaml"
+CONFIG = full(SHARE / "config" / "arm.yaml")
 PROGRAM = Path(get_package_prefix("rover_actuators")) / "lib/rover_actuators/gripper_actuator_node"
 NAME, STATUS = "gripper_actuator", "gripper_actuator: gripper"
 COMMAND, HEARTBEAT, START, CHECK = 18, 0, 20, 31

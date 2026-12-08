@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import DRIVER_FILE, full
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import (
@@ -25,7 +26,7 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-CONFIG = Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml"
+CONFIG = full(Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml")
 COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT = 18, 0, 1, 2, 10
 
 
@@ -242,8 +243,8 @@ def test_a_bad_parameter_stops_the_node(ros, name, params, word):
 
 def test_the_frames_are_ones_the_driver_accepts():
     """arm.yaml and can_bus.yaml name the same boards, message types and lengths."""
-    bus_file = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
-    bus = yaml_parameters(bus_file, "can_bus")
+    bus_file = DRIVER_FILE
+    bus = yaml_parameters(full(bus_file), "can_bus")
     names = ("wrist_actuator", "base_actuator", "gripper_actuator", "odrive_actuator")
     arm = {name: yaml_parameters(CONFIG, name) for name in names}
 

@@ -1,0 +1,37 @@
+# The CAN manager (rover_can can_manager): health, load and log settings. The bus is in buses.yaml,
+# the boards in nodes.yaml, their messages and heartbeats in classes/, and driver_node follows
+# buses.yaml; rover_configs gives the manager those after this file. One manager runs per bus.
+can_manager:
+  ros__parameters:
+    # names of topics and services: rover_can config/can_topics.yaml
+
+    # the bus
+    stuff_factor: 1.1           # added bits of bit stuffing, 1 is none
+    reconnect_period: 0.5       # s between attempts to open a lost interface
+    poll_period: 0.005          # s between reads of the socket
+    rx_buffer: 4194304          # bytes of socket receive buffer
+
+    # health
+    heartbeat_timeout: 0.5      # s without a right heartbeat: unhealthy (a board may set its own)
+    silent_after: 1.0           # s without any frame: lost (a board may set its own)
+    good_before_healthy: 3      # right heartbeats, or frames, in a row
+    publish_rate: 2.0           # Hz, health is also published at every change
+    rate_period: 1.0            # s over which rates, load and the counts in the log are taken
+
+    # the driver and control
+    driver_timeout: 2.0         # s without diagnostics: the driver is taken as gone
+    control_timeout: 3.0        # s for one answer of the driver
+    restart_pause: 0.5          # s between the stop and the start of a restart
+    reapply_period: 1.0         # s between attempts to apply the choice of boards again
+
+    # log file can_manager.csv: health changes, commands, counts of each board every rate_period
+    log_dir: ~/.ros/can_log     # empty: no log file
+    log_max_bytes: 5000000      # a full file is renamed to can_manager.1.csv and so on
+    log_files: 5                # files kept, the one being written included
+
+    # boards: nodes.yaml. A board takes its messages and heartbeat from its class
+    # (classes/) and may change them in a file given after this one: heartbeat_timeout,
+    # silent_after, heartbeat and heartbeat_request ("" : none), and message.<name>.type and .length.
+    # rx frames are taken as at least their length, tx frames as exactly; a frame of the tx length counts
+    # as sent. The heartbeat requests are sent by the actuator nodes of rover_actuators, the gripper's
+    # only while it streams.

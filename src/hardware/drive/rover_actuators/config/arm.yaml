@@ -1,8 +1,7 @@
-# Wrist, link base, gripper and arm. Topic names are in rover_can config/can_topics.yaml.
-# Frame layouts: offset is the first byte, little endian,
-# value = raw * scale, .mask (where given) the bits of the raw bytes that count. Node ids, command types
-# and lengths must agree with rover_can/config/can_bus.yaml, or the driver refuses the frame (a test
-# compares them). The safe frames sent on silence and exit are set there too.
+# Wrist, link base, gripper and arm: how the nodes behave. Topic names are in rover_can
+# config/can_topics.yaml. Node ids, boards, frame layouts, heartbeat period and value_max, PWM range,
+# servo bytes, gear ratios, zero offsets and the ODrive states come from configs/ at the repository
+# root (rover_configs), given to each node after this file.
 #
 # Wrist, base and gripper commands are -1 to 1: PWM = |command| * pwm_max, and the direction byte says
 # the sign, 0 with no PWM. Which way each motor and the servo turn is set in directions.yaml.
@@ -11,25 +10,6 @@
 # The reply is judged by can_manager of rover_can only.
 wrist_actuator:
   ros__parameters:
-    node_id: 9
-    device: wrist                 # the board, in the topic patterns
-    command:
-      type: 18
-      length: 4
-      pwm_max: 255                # PWM of a command of 1 (the board's timer period)
-      vel_l:
-        direction: {offset: 0, type: uint8, scale: 1.0}
-        pwm: {offset: 1, type: uint8, scale: 1.0}
-      vel_r:
-        direction: {offset: 2, type: uint8, scale: 1.0}
-        pwm: {offset: 3, type: uint8, scale: 1.0}
-    heartbeat:
-      type: 0
-      length: 2
-      first: {offset: 0, type: uint8, scale: 1.0}
-      second: {offset: 1, type: uint8, scale: 1.0}
-      period: 0.1                 # s between heartbeats, 0: none
-      value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
     estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
@@ -41,27 +21,6 @@ wrist_actuator:
 
 base_actuator:
   ros__parameters:
-    # The link base firmware today uses node 9, the same as the wrist: with both on the bus they act on
-    # each other's commands. One of the two has to be changed on the board; here the base is node 8.
-    node_id: 8
-    device: base
-    command:
-      type: 18
-      length: 4
-      pwm_max: 255
-      velocity:
-        direction: {offset: 0, type: uint8, scale: 1.0}
-        pwm: {offset: 1, type: uint8, scale: 1.0}
-      velocity_2:
-        direction: {offset: 2, type: uint8, scale: 1.0}
-        pwm: {offset: 3, type: uint8, scale: 1.0}
-    heartbeat:
-      type: 0
-      length: 2
-      first: {offset: 0, type: uint8, scale: 1.0}
-      second: {offset: 1, type: uint8, scale: 1.0}
-      period: 0.1                 # s between heartbeats, 0: none
-      value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
     estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
@@ -73,21 +32,6 @@ base_actuator:
 
 gripper_actuator:
   ros__parameters:
-    node_id: 10
-    device: gripper
-    command:
-      type: 18
-      length: 3
-      pwm_max: 255                # the board scales this byte to its own timer period
-      motor:                      # the N20 motor
-        direction: {offset: 2, type: uint8, scale: 1.0}
-        pwm: {offset: 0, type: uint8, scale: 1.0}
-      servo:
-        offset: 1
-        type: uint8
-        scale: 1.0
-        min_value: 0              # byte of a command of -1 (a 1000 us pulse)
-        max_value: 255            # byte of a command of 1 (2000 us), not below min_value
     hold:                         # when gripper_commands stop: motor stopped, servo kept where it was
       after: 0.15                 # s without a command, below can_bus command_timeout
       period: 0.1                 # s between those stops, 0: send none (the driver's safe frame then
@@ -95,23 +39,8 @@ gripper_actuator:
       tick: 0.01                  # s between checks; after + tick stays below command_timeout, period too
     start:                        # the board streams only after this message (it streams: judged from
                                   # gripper_readings, which rover_sensors publishes)
-      type: 20
-      length: 0
-      period: 0.1                 # s between start messages while it does not stream, 0: never
-      readings_timeout: 0.5       # s: it streams while two readings are no further apart than this
       pause_heartbeat: true       # no heartbeat until it streams: the waiting board drops it, and it
                                   # takes the place of the start message in the board's receive buffer
-    sensor_check:                 # a waiting board answers with one readings frame
-      type: 31
-      length: 0
-      period: 0.0                 # s, 0: never ask; otherwise above start.readings_timeout
-    heartbeat:
-      type: 0
-      length: 2
-      first: {offset: 0, type: uint8, scale: 1.0}
-      second: {offset: 1, type: uint8, scale: 1.0}
-      period: 0.1                 # s between heartbeats, 0: none
-      value_max: 255              # the two numbers are random up to this
     obey_estop: true              # mobility/estop stops this board: motor power zero, the servo stays. false: it is not heard
     estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
@@ -126,42 +55,12 @@ odrive_actuator:
   ros__parameters:
     # Where the lists have two entries they are [shoulder, elbow].
     active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
-    node_ids: [6, 7]
-    devices: [shoulder, elbow]    # the boards, in the topic patterns
-    gear_ratios: [100.0, 50.0]    # motor turns per joint turn
-    zero_offsets_turns: [0.0, 0.0]   # motor turns at joint 0, NOT CALIBRATED
     # Limits at the joint, 0 = none. A command outside a limit is refused whole and counted in `refused`.
     max_velocity: [0.0, 0.0]      # rad/s, at most this either way (also the feed forward of a position command)
     min_position: [0.0, 0.0]      # rad, a position outside min_position..max_position is refused ...
     max_position: [0.0, 0.0]      # ... when max_position is above min_position
-    heartbeat_timeout: 0.5        # s, an older odrive_status does not make an axis ready (sent for every
-                                  # heartbeat, every 0.1 s)
     mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off
     start_retry_period: 0.5       # s between start sequences until the status confirms
-
-    axis_state:
-      type: 7
-      length: 4
-      state: {offset: 0, type: uint32, scale: 1.0}
-    controller_mode:
-      type: 11
-      length: 8
-      control_mode: {offset: 0, type: uint32, scale: 1.0}
-      input_mode: {offset: 4, type: uint32, scale: 1.0}
-    input_pos:                    # torque feed forward bytes stay zero
-      type: 12
-      length: 8
-      position: {offset: 0, type: float32, scale: 1.0}      # motor turns
-      velocity_ff: {offset: 4, type: int16, scale: 0.001}   # motor turns/s, limited to the field
-    input_vel:                    # torque feed forward bytes stay zero
-      type: 13
-      length: 8
-      velocity: {offset: 0, type: float32, scale: 1.0}      # motor turns/s
-
-    closed_loop_state: 8          # requested at start, and what ready means
-    position_mode: 3
-    velocity_mode: 2
-    passthrough_input: 1
 
     obey_estop: true              # mobility/estop stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
     estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml

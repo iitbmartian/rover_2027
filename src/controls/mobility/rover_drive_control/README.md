@@ -4,20 +4,46 @@ The drive stack of the four wheel steer rover. The same nodes run on every targe
 adapter and its settings file differ.
 
 ```
-cmd_vel -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapter -> motors
-                                      ^------------- wheel_feedback ----------'
+cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> effort_cmd -> adapter -> motors
+                                                      ^------------- wheel_feedback ----------'
 ```
 
 | Node | Does |
 |---|---|
-| `swerve_kinematics` | `cmd_vel` and the steering mode to wheel angles and speeds |
-| `wheel_controller` | the eight loops, arming, e-stop and stale input checks |
+| `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
+| `wheel_controller` | the eight loops, arming, e-stop and stale input checks, `mobility/state` |
 | `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_link` on the mock only |
-| `estop` | owns `mobility/estop`: latches a stop request, releases only on an explicit release request; the launch starts it again if it dies, and it starts stopped |
-| `teleop_rover`, `teleop_rover_gui`, `teleop_joy` | driving by keyboard in a terminal, in a window, or by joystick |
+| `model_joints` | `joint_states` under the robot model's names; started only with `model:=true` |
 
-The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators`.
-Start it with `ros2 launch rover_bringup mobility.launch.py`.
+The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators`. This package's nodes alone:
+`ros2 launch rover_drive_control mobility_nodes.launch.py`. A whole target is started by
+`rover_bringup mobility.launch.py`.
+
+## Where things are
+
+| Folder or file | Holds |
+|---|---|
+| `steering/` | kinematics node, command gate and timeouts, explicit mode's steering rate |
+| `loops/` | controller node, the eight loops, safety states, arming, loop inputs |
+| `pid/` | one loop and its gains |
+| `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
+| `odometry/` | odometry node and pose integration |
+| `model/` | model joint node and its name map |
+| `settings.py` | required parameters, config files and names |
+| `config/` | `steering.yaml`, `loops.yaml`, `odometry.yaml`, `model.yaml`, `names.yaml` |
+
+## Commands
+
+`cmd_vel` means body motion in every mode. In `explicit` mode its `linear.x` drives, and `mobility/steer_rate_cmd`
+(`std_msgs/Float64`, rad/s, left positive) turns all four wheels together. Each of the two counts as zero after
+`command_timeout`.
+
+## Drive state
+
+`wheel_controller` publishes `rover_msgs/DriveState` on `mobility/state` (latched, at every change and at
+`state_rate`): the state, armed, e-stop, the last steering mode heard and the reason.
+
+![The e-stop, arming, feedback age and setpoint age decide the drive state](diagrams/drive_state.svg)
 
 ## Safety
 
@@ -41,34 +67,10 @@ Start it with `ros2 launch rover_bringup mobility.launch.py`.
 - The real rover starts disarmed: `ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"`.
 - The e-stop is software only.
 
-## Teleop
+## E-stop and operator input
 
-Keyboard: `W` `S` drive, `A` `D` steer, `1` to `4` pick ackermann, crab, spot or explicit, `+` `-` change the
-speed scale. The window reads real key presses and releases, so two keys can be held at once.
-Joystick: hold the dead man button to drive. The button and axis numbers are in `config/teleop.yaml` and are
-not confirmed on the real pad.
-
-```bash
-ros2 run rover_drive_control teleop_rover --ros-args --params-file <share>/config/teleop.yaml
-ros2 run rover_drive_control teleop_rover_gui --ros-args --params-file <share>/config/teleop.yaml
-ros2 run joy joy_node --ros-args --params-file <share>/config/teleop.yaml
-ros2 run rover_drive_control teleop_joy --ros-args --params-file <share>/config/teleop.yaml
-```
-
-### E-stop
-
-The `estop` node owns `mobility/estop` (reliable, transient local). Anyone asks on `mobility/estop_request`:
-true stops at once, false releases. A release closer than `holdoff` (0.7 s, `config/mobility.yaml`) to the
-previous request is ignored, so a held key or a double click leaves the rover stopped. Only a request
-releases it, and the node publishes the state at start, at every change and twice a second, on wall time. It runs on
-every target and needs no teleop.
-
-**The rover starts stopped** (`start_stopped`) on every target, also after the `estop` node restarts. A person releases
-it with `X`, the RELEASE button, the joystick e-stop button or:
-
-```bash
-ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}"
-```
+The `estop` node is in [rover_safety](../../safety/rover_safety/README.md), the keyboard and joystick
+front ends in [rover_teleop](../../teleop/rover_teleop/README.md).
 
 `estop_timeout` (1.5 s) of `swerve_kinematics` and `wheel_controller` here, and of `drive_actuator` in
 `rover_actuators`: that long without a `mobility/estop` message counts as an e-stop, so a dead or frozen `estop` node
@@ -78,11 +80,8 @@ again. The arm nodes of `rover_actuators` have the same setting in `arm.yaml`.
 A `cmd_vel` that stops for `command_timeout` after it has come is warned about on `mobility/diagnostics`
 (`mobility/cmd_vel`).
 
-In the teleop, `X`, the STOP button of the window and the joystick e-stop button send a request, the teleop
-follows `mobility/estop` and sends zero while it is on. Starting a teleop changes nothing. It is a software stop
-over the network. It does not cut motor power and does not replace a stop switch on the rover.
-
 ## Settings
 
-`config/mobility.yaml` for every target, `rover_actuators/config/mock.yaml` for the mock, `config/teleop.yaml` for the teleop. Topics are in
-`contract.yaml`.
+Every value is in `config/`, and a node started without its file stops and names the missing parameter. A target's
+file, such as `rover_actuators/config/mock.yaml`, is loaded after these. Speeds and angle limits are in
+`rover_description/config/rover_limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.

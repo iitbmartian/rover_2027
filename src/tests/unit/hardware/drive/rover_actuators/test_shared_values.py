@@ -7,6 +7,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from board_files import board_files
+from configs_values import DRIVER_FILE, every_bus, merged, node_values
 from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 
 pytestmark = pytest.mark.unit
@@ -36,9 +37,9 @@ def reading(name):
 
 
 def can_bus():
-    return yaml.safe_load((CAN / "config" / "can_bus.yaml").read_text())["can_bus"][
-        "ros__parameters"
-    ]
+    """The driver settings with the boards and classes of every bus, from configs/."""
+    settings = yaml.safe_load((DRIVER_FILE).read_text())["can_bus"]
+    return merged(settings["ros__parameters"], every_bus("can_bus"))
 
 
 def test_wheel_orders_of_the_targets():
@@ -127,7 +128,10 @@ def test_the_pwm_scale_has_one_value_and_the_others_follow():
     assert PWM_FIELD_MAX == 255
     assert DEFAULTS["pwm_max"] == PARAMETERS["pwm_max"] == PWM_FIELD_MAX
     assert duty_to_dir_pwm(1.0) == (True, PWM_FIELD_MAX)
-    real = config("real_drive.yaml")
+    real = {
+        node: {"ros__parameters": node_values(node)}
+        for node in ("drive_actuator", "elec_fake_wheels")
+    }
     assert real["drive_actuator"]["ros__parameters"]["pwm_max"] <= PWM_FIELD_MAX
     assert (
         real["elec_fake_wheels"]["ros__parameters"]["pwm_max"]
@@ -141,9 +145,8 @@ def test_the_pwm_scale_has_one_value_and_the_others_follow():
     assert int(re.search(r"kPwmField = (\d+)", cpp).group(1)) == PWM_FIELD_MAX
 
 
-# the CAN node ids and the board table: can_bus.yaml (rover_can) is read by the driver, the files of
-# rover_actuators by the decoders and the adapters. They are read separately at start, so they are
-# compared here
+# the CAN node ids and the board table: configs/ gives them to the drivers and to the board nodes;
+# these checks guard what the builder hands to each
 
 
 def board_table():
@@ -163,7 +166,7 @@ def test_the_wheel_node_ids_are_those_of_the_board_table():
     table = board_table()
     ids = params("wheels.yaml", "wheel")["node_id"]
     assert {w: table[w][0] for w in CAN_ORDER} == ids
-    assert {table[w][1] for w in CAN_ORDER} == {"wheel"}
+    assert {table[w][1] for w in CAN_ORDER} == {"wheel_legacy"}
     assert sorted(ids.values()) == [1, 2, 3, 4]
 
 
@@ -193,7 +196,7 @@ def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
         ("heartbeat", "heartbeat"),
         ("sensor_check_request", "sensor_check"),
     ):
-        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", bus_name)
+        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel_legacy", bus_name)
     arm = config("arm.yaml")
     for board, messages in (
         ("wrist", ("command", "heartbeat")),

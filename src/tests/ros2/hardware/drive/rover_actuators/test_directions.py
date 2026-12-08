@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from rclpy.parameter import Parameter
 from rover_actuators.drive_actuator_node import DriveActuatorNode
 from rover_drive_adapter.joints.joint_names import JOINTS
@@ -25,7 +26,7 @@ pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 DIRECTIONS = SHARE / "config" / "directions.yaml"
-ARM = SHARE / "config" / "arm.yaml"
+ARM = full(SHARE / "config" / "arm.yaml")
 COMMAND, INPUT_POS = 18, 12
 
 

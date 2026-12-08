@@ -1,0 +1,24 @@
+# Joystick. The axis and button numbers are for an Xbox style pad and are not confirmed on the real
+# one: check them with `ros2 topic echo joy`. -1 disables an axis or button. All read at start.
+teleop_joy:
+  ros__parameters:
+    use_sim_time: false
+    boost: 2.5                 # keyboard only
+    hold_time: 0.4             # s, terminal teleop only
+    axis_vx: 1                 # left stick up and down
+    axis_vy: 0                 # left stick left and right, crab
+    axis_wz: 3                 # right stick left and right
+    axis_scale: -1             # a throttle axis for the speed scale
+    invert_vx: false
+    invert_vy: false
+    invert_wz: false
+    invert_scale: false
+    button_deadman: 4          # LB, hold to drive
+    button_estop: 1            # B, e-stop and release
+    button_mode: 0             # A, next mode
+    button_scale_up: 5         # RB
+    button_scale_down: -1
+    require_deadman: true
+    deadband: 0.08             # part of full stick, below 1
+    expo: 0.3                  # 0 linear, 1 cubic
+    joy_timeout: 0.5           # s without joy before stopping

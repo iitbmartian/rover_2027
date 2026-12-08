@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import BaseReadings, CanFrame, WristReadings
@@ -21,7 +22,7 @@ from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
-CONFIG = Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml"
+CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml")
 HEARTBEAT_REPLY, READINGS, LIMIT = 1, 2, 10
 
 

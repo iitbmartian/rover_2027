@@ -1,0 +1,39 @@
+# The CAN driver (rover_can can_bus): its timeouts, thread priorities and buffers. The bus is in
+# buses.yaml, the boards in nodes.yaml, what may be sent to each in classes/; rover_configs gives
+# the driver those after this file. One driver runs per bus; every driver takes these settings.
+can_bus:
+  ros__parameters:
+    # The adapter is an MCP2515 on SPI (Raspberry Pi 5). It holds only two received frames and sends one at
+    # a time, so the kernel's interrupt thread must run promptly or frames are lost inside the chip.
+    irq_priority: 85            # SCHED_FIFO of the CAN interrupt thread, 0 leaves it alone
+    autostart: true             # configure and activate at start
+
+    command_timeout: 0.2        # s without a command before its safe frame is sent
+    reconnect_period: 0.5       # s between attempts to reopen a lost bus
+    rx_priority: 80             # SCHED_FIFO, 0 is normal priority
+    tx_priority: 70
+    # CPU pinning of the two threads (Linux). Empty: not pinned. Needs no root. A cpu this machine does not have
+    # is refused at configure, a cpu not allowed to the process only warns. Raspberry Pi 5: cpu 0 takes the kernel's
+    # CAN interrupts, so receive on 1, send on 2, the rest of the rover on 3 (porting/elec/rover_can_threading_plan.md).
+    # The default is empty (not pinned); ROS cannot read an empty list from a file, so the keys stay out until set.
+    # rx_cpus: [1]              # Raspberry Pi 5
+    # tx_cpus: [2]
+    rx_buffer: 4194304          # bytes of socket receive buffer
+    rx_batch: 64                # most frames taken in one read
+    rx_timing: true             # time the receive thread (diagnostics rx.*), on while measuring, see porting plan stage 1
+    rx_depth: 1000              # history of each rx topic, nothing is thinned
+    tx_depth: 100               # history of each tx topic, unless the board sets its own
+    # the names of its topics and service are in rover_can config/can_topics.yaml
+    event_queue: 256            # one-off frames that may wait
+    silent_after: 0.5           # s without a frame before a board is reported silent
+    diagnostics_rate: 2.0       # Hz
+
+    # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
+    # (a board may add tx_depth: its own history of its tx topic)
+
+    # Boards running from the start, the others are stopped until can_bus/set_boards starts them: nothing
+    # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a
+    # file, so the key stays out until set. Launch: boards:=fr,fl
+    # start_boards: [fr, fl, br, bl]
+
+    # What may be sent to each class of board (kind, safe bytes, at_start, cancels): classes/.

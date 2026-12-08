@@ -6,8 +6,8 @@ from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
 from rover_actuators.unity_adapter_node import UnityAdapterNode
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS
-from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
-from rover_drive_control.wheel_controller_node import WheelControllerNode
+from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool, Float64MultiArray
 

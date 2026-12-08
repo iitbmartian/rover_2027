@@ -5,8 +5,9 @@ Read from the sources: Python imports, C++ includes, find_package in CMakeLists.
 names given to launch actions and share lookups. Each name must be in package.xml. The tests of a
 package may use what its package.xml or rover_tests/package.xml lists.
 A package's group is its first folder under src, at whatever depth the package sits.
-Layers: every group may depend on the base groups interfaces and common, on the shared packages of
-SHARED, and on its own group. bringup and tests may depend on anything.
+Layers: every group may depend on the base groups interfaces, common and configs, on the shared
+packages of SHARED, and on its own group. A package at the repository root (configs) is the group of
+its folder. bringup and tests may depend on anything.
 dep_lint_allow.yaml holds the exceptions: layering and undeclared, each "package: [name, ...]".
 An entry of undeclared that is no longer needed fails.
 """
@@ -21,7 +22,8 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("dep_lint_allow.yaml")
-BASE_GROUPS = {"interfaces", "common"}
+BASE_GROUPS = {"interfaces", "common", "configs"}
+ROOT_PACKAGES = ("configs",)  # packages outside src, at the repository root
 # packages outside the base groups that every group may use
 SHARED = {"rover_drive_kinematics", "rover_drive_adapter"}
 FREE = {"bringup", "tests"}
@@ -68,14 +70,23 @@ NODE_CALLS = {"Node", "LifecycleNode", "ComposableNode"} | {
 
 
 def load_packages(root):
-    """{name: (group, folder)} for every package.xml under src, skipping third_party."""
+    """{name: (group, folder)} of every package under src, skipping third_party, and at the root."""
     src = root / "src"
     found = {}
     for xml in sorted(src.glob("*/**/package.xml")):
         group = xml.relative_to(src).parts[0]
         if group != "third_party" and not (xml.parent / "COLCON_IGNORE").exists():
             found[ET.parse(xml).getroot().findtext("name").strip()] = (group, xml.parent)
+    for folder in ROOT_PACKAGES:
+        xml = root / folder / "package.xml"
+        if xml.is_file():
+            found[ET.parse(xml).getroot().findtext("name").strip()] = (folder, xml.parent)
     return found
+
+
+def mirror(root, folder):
+    """The path of a package's suites below src/tests/<layer>: below src, or below the root."""
+    return folder.relative_to(root / "src" if root / "src" in folder.parents else root)
 
 
 def manifest(folder):
@@ -158,7 +169,7 @@ def units(root, pkgs):
     for name, (group, folder) in pkgs.items():
         if group == "tests":
             continue
-        rel = folder.relative_to(src).as_posix()
+        rel = mirror(root, folder).as_posix()
         suites = [src / "tests" / layer / rel for layer in ("unit", "ros2", "sim")]
         uses = set().union(set(), *(folder_uses(s) for s in suites if s.is_dir()))
         # test modules import one another across the layers of one package

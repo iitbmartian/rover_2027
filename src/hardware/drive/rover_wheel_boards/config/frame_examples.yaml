@@ -1,6 +1,6 @@
 # Byte examples of every wheel message, for whoever writes a codec (ROS, firmware, fakes). Not a
-# parameter file. `data` is hex in bus order; `values` are in the units of common.yaml, null: the
-# unknown marker. Node 1 is fr, 2 fl, 3 br, 4 bl; can_id = node << 5 | type.
+# parameter file. `data` is hex in bus order; `values` are in the units of
+# configs/can/classes/wheel.yaml, null: the unknown marker. Node 1 is fr, 2 fl, 3 br, 4 bl; can_id = node << 5 | type.
 examples:
   # drive current 1.25 A, steer current -0.5 A, wheel 6.7 rad/s forward, steering 0.5 rad left
   - {message: sensors, node: 1, can_id: 0x024, data: "7d00ceff2c1a8813",

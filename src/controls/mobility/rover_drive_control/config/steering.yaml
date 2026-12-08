@@ -1,0 +1,22 @@
+# swerve_kinematics. Speeds, turn radius and steering range are in rover_description/config/rover_limits.yaml.
+# A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
+
+swerve_kinematics:
+  ros__parameters:
+    update_rate: 100.0          # Hz
+    command_timeout: 0.5        # s without cmd_vel or steer_rate_cmd before it counts as zero
+    diagnostics_rate: 2.0       # Hz of the mobility/cmd_vel status, sent once a cmd_vel has come
+    release_settle: 0.2         # s after an e-stop release in which a zero command does not end the wait for a new one
+    zero_command: 0.001         # a command this small on every axis asks for no motion
+    estop_timeout: 1.5          # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
+    mode: ackermann             # ackermann, crab, spot or explicit
+    kinematics_file: ""         # wheel geometry, empty: rover_description/config/rover_kinematics.yaml
+    cmd_vel_stamped: true       # TwistStamped, false reads Twist
+    seed_from_feedback: true    # start from the measured steering angles
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
+    max_wheel_turn_rate: 2.0    # rad/s, how fast a steering setpoint may move
+    speed_ramp_time: 1.2        # s, standstill to max_speed
+    steer_ramp_time: 0.8        # s, yaw rate lock to lock
+    explicit_max_steer_angle: 1.5708   # rad
+    explicit_max_steer_rate: 1.0       # rad/s
+    hold_epsilon: 0.001         # m/s, a slower wheel holds its angle

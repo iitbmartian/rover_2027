@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from rclpy.parameter import Parameter
 from rclpy.time import Time
 from rover_msgs.msg import CanFrame, WheelEncoders
@@ -55,7 +56,7 @@ READ = {(False, True): [1, 0], (True, True): [0, 1], (False, False): [0, 1], (Tr
 
 
 def wheels(ros, file, params):
-    files = [SHARE / "config" / "wheels.yaml", *([DIRECTIONS] if file else [])]
+    files = [full(SHARE / "config" / "wheels.yaml"), *([DIRECTIONS] if file else [])]
     return switches(ros, "wheel_sensor", files, WHEELS, params)
 
 
@@ -76,7 +77,7 @@ def test_the_limit_switches_of_one_wheel_alone(ros, wheel, swap, one):
 @pytest.mark.limit(40)
 @pytest.mark.parametrize("swap,one", READ)
 def test_the_limit_switches_of_the_link_base(ros, swap, one):
-    files = [SHARE / "config" / "arm.yaml", DIRECTIONS]
+    files = [full(SHARE / "config" / "arm.yaml"), DIRECTIONS]
     got = switches(ros, "base_sensor", files, ("base",), {SWAP: swap, ONE: one})
     assert got == {"base": READ[swap, one]}
 

@@ -5,11 +5,20 @@ import struct
 import threading
 import time
 
-from can_boards import Boards, can_id  # the raw socket of the driver's tests
+from can_boards import SHIFT, Boards, can_id  # the raw socket of the driver's tests
+from configs_values import CONFIG, kind, node_id
 
-WHEELS = (1, 2, 3, 4)
-WRIST, BASE, GRIPPER = 9, 8, 10  # the base: the id our files give it, see arm.yaml
-PERIODS = {"wheel": 0.5, "wrist": 0.2, "base": 0.01, "gripper": 0.05}  # s
+WHEELS = tuple(node_id(w) for w in ("fr", "fl", "br", "bl"))
+WRIST, BASE, GRIPPER = node_id("wrist"), node_id("base"), node_id("gripper")
+PERIODS = {  # s between readings
+    board: CONFIG.can_class(name).frame(frame).period
+    for board, name, frame in (
+        ("wheel", "wheel_legacy", "motor"),
+        ("wrist", "wrist", "feedback"),
+        ("base", "base", "feedback"),
+        ("gripper", "gripper", "feedback"),
+    )
+}
 
 
 class FirmwareBoards(Boards):
@@ -34,40 +43,48 @@ class FirmwareBoards(Boards):
             self.send(can_id(node, kind), data)
 
     def _answer(self, ident, data):
-        node, kind = ident >> 5, ident & 31
+        node, got = ident >> SHIFT, ident & (1 << SHIFT) - 1
         total = (data[0] + data[1]) if len(data) >= 2 else 0
         if node in WHEELS:
-            if kind == 2:  # heartbeat: uint16 sum in type 6
-                self._put(node, 6, struct.pack("<H", total))
-            elif kind == 3:  # sensor check, only when asked
-                self._put(node, 3, self.check)
-        elif node == WRIST and kind == 0:
-            self._put(node, 1, struct.pack("<H", total))
-        elif node == BASE and kind == 0:
-            self._put(node, 1, bytes([total & 0xFF]))  # a uint8 sum
+            if got == kind("wheel_legacy", "heartbeat"):  # uint16 sum
+                self._put(node, kind("wheel_legacy", "heartbeat_reply"), struct.pack("<H", total))
+            elif got == kind("wheel_legacy", "sensor_check"):  # only when asked
+                self._put(node, kind("wheel_legacy", "sensor_check_reply"), self.check)
+        elif node == WRIST and got == kind("wrist", "heartbeat"):
+            self._put(node, kind("wrist", "heartbeat_reply"), struct.pack("<H", total))
+        elif node == BASE and got == kind("base", "heartbeat"):
+            self._put(node, kind("base", "heartbeat_reply"), bytes([total & 0xFF]))  # a uint8 sum
         elif node == GRIPPER:
-            if kind == 0:
-                self._put(node, 1, bytes([total & 0xFF]))
-            elif kind == 20:
+            if got == kind("gripper", "heartbeat"):
+                self._put(node, kind("gripper", "heartbeat_reply"), bytes([total & 0xFF]))
+            elif got == kind("gripper", "start"):
                 self.started = True
-            elif kind == 31 and not self.started:
+            elif got == kind("gripper", "sensor_check") and not self.started:
                 self._readings("gripper")  # answered with a readings frame
 
     def _readings(self, board):
         if board == "wheel":
             for node in WHEELS:
-                self._put(node, 0, struct.pack("<HHHH", 0xFFFF, 100 + node, 11, 12))
-                self._put(node, 1, struct.pack("<Hh", self.angle, self.gyro))
+                self._put(
+                    node,
+                    kind("wheel_legacy", "motor"),
+                    struct.pack("<HHHH", 0xFFFF, 100 + node, 11, 12),
+                )
+                self._put(
+                    node, kind("wheel_legacy", "sensor"), struct.pack("<Hh", self.angle, self.gyro)
+                )
         elif board == "wrist":
-            self._put(WRIST, 2, struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513))
+            self._put(
+                WRIST, kind("wrist", "feedback"), struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513)
+            )
         elif board == "base":
-            self._put(BASE, 2, struct.pack("<HHH", 0xBEEF, 4999, 2748))
+            self._put(BASE, kind("base", "feedback"), struct.pack("<HHH", 0xBEEF, 4999, 2748))
         else:
-            self._put(GRIPPER, 2, bytes([0x34, 0xFF, 0xBC, 0x01, 0]))
+            self._put(GRIPPER, kind("gripper", "feedback"), bytes([0x34, 0xFF, 0xBC, 0x01, 0]))
 
     def limit(self, left, right):
         """The base reports a limit switch change."""
-        self._put(BASE, 10, bytes([left, right]))
+        self._put(BASE, kind("base", "limit"), bytes([left, right]))
 
     def _run(self):
         due = dict.fromkeys(PERIODS, 0.0)

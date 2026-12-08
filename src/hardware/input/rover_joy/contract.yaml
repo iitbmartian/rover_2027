@@ -1,0 +1,5 @@
+package: rover_joy
+status: active
+subscribes: []
+publishes:
+  - {topic: joy, type: sensor_msgs/msg/Joy}

@@ -3,27 +3,43 @@
 import signal
 
 import pytest
+import yaml
+from rover_drive_control.settings import PackageFiles
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
 
-SCRIPTS = ("swerve_kinematics", "wheel_controller", "wheel_odometry")
+SCRIPTS = ("swerve_kinematics", "wheel_controller", "wheel_odometry", "model_joints")
 
 
 def command(script, *extra):
     from ament_index_python.packages import get_package_prefix
 
-    return [f"{get_package_prefix('rover_drive_control')}/lib/rover_drive_control/{script}", *extra]
+    program = f"{get_package_prefix('rover_drive_control')}/lib/rover_drive_control/{script}"
+    return [program, *PackageFiles().cli_args(script), *extra]
+
+
+def any_name(script, folder):
+    """The node's values under "/**", so that they reach it under another node name."""
+    values = {}
+    for path in PackageFiles().parameters(script):
+        with open(path) as f:
+            for block in yaml.safe_load(f).values():
+                values.update(block["ros__parameters"])
+    path = folder / "any_name.yaml"
+    path.write_text(yaml.safe_dump({"/**": {"ros__parameters": values}}))
+    return str(path)
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
-def test_a_node_stops_cleanly_even_with_a_stopped_clock(ros, script, sig):
+def test_a_node_stops_cleanly_even_with_a_stopped_clock(ros, tmp_path, script, sig):
     probe = Probe("process_watcher")
     name = f"{script}_{int(sig)}"  # not a node an earlier test left in the discovery cache
     with ros.running(probe):
-        extra = ("--ros-args", "-p", "use_sim_time:=true", "-r", f"__node:={name}")
+        extra = ("--params-file", any_name(script, tmp_path), "-p", "use_sim_time:=true")
+        extra += ("-r", f"__node:={name}")
         with NodeProcess(command(script, *extra)) as node:
             wait_for(lambda: name in probe.get_node_names(), 20, f"{script} to appear")
             settle(0.3)

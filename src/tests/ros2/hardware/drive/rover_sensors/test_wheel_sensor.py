@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import CanFrame, WheelEncoders
@@ -34,7 +35,7 @@ from wheel_frames import (
 
 pytestmark = pytest.mark.ros
 
-CONFIG = Path(get_package_share_directory("rover_sensors")) / "config" / "wheels.yaml"
+CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "wheels.yaml")
 
 
 def argv(**params):

@@ -1,0 +1,34 @@
+title: How wheel_controller picks the drive state
+description: >-
+  An e-stop gives braking when estop_brake is on, the drive is armed and all feedback is fresh, else estop. Without a
+  stop: not armed is disarmed, old feedback is feedback_stale, old setpoints are braking_stale or setpoints_stale,
+  and otherwise the state is running. Software only.
+width: 860
+columns: [170, 490, 730]
+nodes:
+  stop:     {kind: decision, col: 0, row: 0, text: "E-stop\non?"}
+  brake:    {kind: decision, col: 1, row: 0, text: "Can brake?"}
+  braking:  {kind: step, col: 2, row: 0, width: 210, text: braking, note: "wheels held still"}
+  armed:    {kind: decision, col: 0, row: 2, text: "Armed?"}
+  disarmed: {kind: fail, col: 1, row: 2, width: 210, text: disarmed, note: "zero effort"}
+  alive:    {kind: decision, col: 0, row: 3, text: "Feedback\nfresh?"}
+  fbstale:  {kind: fail, col: 1, row: 3, width: 210, text: feedback_stale, note: "zero effort"}
+  fresh:    {kind: decision, col: 0, row: 4, text: "Setpoints\nfresh?"}
+  hold:     {kind: decision, col: 1, row: 4, text: "May hold?"}
+  bstale:   {kind: step, col: 2, row: 4, width: 210, text: braking_stale, note: "wheels held still"}
+  running:  {kind: pass, col: 0, row: 5, width: 210, text: running, note: "loops follow setpoints"}
+  spstale:  {kind: fail, col: 1, row: 5, width: 210, text: setpoints_stale, note: "zero effort"}
+  estop:    {kind: fail, col: 1, row: 1, width: 210, text: estop, note: "zero effort"}
+edges:
+  - {from: stop, to: brake, label: "yes"}
+  - {from: stop, to: armed, label: "no"}
+  - {from: brake, to: braking, label: "yes"}
+  - {from: brake, to: estop, label: "no"}
+  - {from: armed, to: disarmed, label: "no"}
+  - {from: armed, to: alive, label: "yes"}
+  - {from: alive, to: fbstale, label: "no"}
+  - {from: alive, to: fresh, label: "yes"}
+  - {from: fresh, to: hold, label: "no"}
+  - {from: fresh, to: running, label: "yes"}
+  - {from: hold, to: bstale, label: "yes"}
+  - {from: hold, to: spstale, label: "no"}

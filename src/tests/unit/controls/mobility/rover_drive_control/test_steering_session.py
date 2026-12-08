@@ -1,0 +1,90 @@
+"""The command streams, the wait after an e-stop and the steering rate of explicit mode."""
+
+import pytest
+from rclpy.time import Time
+from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
+
+pytestmark = pytest.mark.unit
+
+
+def at(seconds):
+    return Time(nanoseconds=int((100.0 + seconds) * 1e9))
+
+
+def session(mode="ackermann", timeout=0.5):
+    geometry = GeometryLoader.load(GeometryLoader.default_path())
+    settings = SessionSettings(timeout, release_settle=0.2, zero=0.001, dt=0.01)
+    return SteeringSession(SwerveSolver(geometry, mode=mode), settings)
+
+
+def explicit_session():
+    s = session("explicit")
+    s.solver.zeroing = False  # past the sweep to straight on entry
+    return s
+
+
+def run(s, steps=50, body=(0.0, 0.0, 0.0), rate=None, start=0.0):
+    for i in range(steps):
+        now = at(start + i * 0.01)
+        s.take_velocity(body, now)
+        if rate is not None:
+            s.take_steer_rate(rate, now)
+        out = s.step(now)
+    return out
+
+
+def test_in_explicit_mode_the_steering_rate_moves_the_shared_angle():
+    s = explicit_session()
+    run(s, rate=0.2)
+    assert s.solver.aim == pytest.approx(0.1)  # 0.2 rad/s for 0.5 s
+
+
+def test_in_explicit_mode_the_yaw_rate_of_the_velocity_command_does_not_steer():
+    s = explicit_session()
+    run(s, body=(0.0, 0.0, 0.5))
+    assert s.solver.aim == 0.0
+
+
+def test_the_steering_rate_works_without_a_velocity_command():
+    s = explicit_session()
+    s.take_steer_rate(0.2, at(0.0))
+    s.step(at(0.0))
+    assert s.solver.aim == pytest.approx(0.002)
+
+
+def test_a_silent_steering_rate_stops_the_sweep():
+    s = explicit_session()
+    s.take_steer_rate(0.2, at(0.0))
+    s.step(at(1.0))
+    assert s.solver.aim == 0.0
+
+
+def test_other_modes_ignore_the_steering_rate():
+    s = session()
+    angles, _, speeds = run(s, rate=0.5)
+    assert angles == [0.0] * 4 and speeds == [0.0] * 4
+
+
+@pytest.mark.parametrize("body,rate", [((0.5, 0.0, 0.0), 0.0), ((0.0, 0.0, 0.0), 0.2)])
+def test_a_release_in_explicit_mode_waits_for_both_commands_to_be_let_go(body, rate):
+    s = explicit_session()
+    run(s, body=body, rate=rate)
+    s.set_estop(True, at(0.5))
+    assert s.set_estop(False, at(0.5))
+    run(s, body=body, rate=rate, start=0.5)
+    assert not s.gate.open
+    run(s, steps=1, rate=0.0, start=1.0)
+    assert s.gate.open
+
+
+def test_a_zero_within_the_settle_time_does_not_end_the_wait():
+    s = session()
+    run(s, body=(0.5, 0.0, 0.0))
+    s.set_estop(True, at(0.5))
+    s.set_estop(False, at(0.5))
+    s.take_velocity((0.0, 0.0, 0.0), at(0.6))
+    assert not s.gate.open
+    s.take_velocity((0.0, 0.0, 0.0), at(0.8))
+    assert s.gate.open

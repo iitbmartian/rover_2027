@@ -1,0 +1,54 @@
+# wheel_controller: the eight loops, their gains, arming and timeouts.
+# A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
+
+wheel_controller:
+  ros__parameters:
+    update_rate: 100.0          # Hz
+    feedback_timeout: 0.2       # s, older feedback gives zero effort
+    setpoint_timeout: 0.3       # s
+    auto_arm: false             # arm with the service mobility/arm
+    stale_brake: true           # setpoints stale while feedback is fresh: hold the wheels still, false only cuts the effort
+    arm_max_speed: 0.05         # rad/s, mobility/arm true is refused while a wheel setpoint is faster
+    remote_reset_time: 0.1      # s, remote: the enable is dropped this long when braking ends, so the loops reset
+    remote_config_period: 1.0   # s, remote: the loop settings are sent again this often
+    estop_brake: true           # e-stop holds the wheels still, false only cuts the effort
+    estop_timeout: 1.5          # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
+    cos_scaling: true           # drive target times cos(steering error)
+    steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
+    diagnostics_rate: 5.0       # Hz
+    state_rate: 10.0            # Hz of mobility/state, which is also sent at every change
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
+    remote: false               # true: the loops run elsewhere, only publish their settings
+    sync_to_feedback: false     # true: run the loops once per feedback message
+    sync_max_dt: 0.25           # s, largest time step with sync_to_feedback
+    # The effort is a PWM duty, so gains are duty per rad or per rad/s.
+    steer:                      # position loop on the steering angle
+      kp: 3.0
+      ki: 1.0
+      kd: 0.1                   # on the measured steering rate
+      kr: 0.125                 # duty per rad/s of setpoint rate, 1 / steering no load speed
+      i_limit: 0.3
+      d_filter_tau: 0.01
+      deadzone: 0.002           # rad, stops chatter on target
+      kv: 0.0                   # duty per unit of setpoint
+      ks: 0.0
+      zero_setpoint_eps: 0.001  # a smaller setpoint counts as zero
+      slew_rate: 0.0            # 1/s, 0 is off
+      out_limit: 1.0
+    drive:                      # speed loop on the wheel
+      kp: 0.3
+      ki: 1.0
+      kd: 0.0
+      kv: 0.0625                # duty per rad/s, 1 / no load speed
+      ks: 0.03                  # duty to overcome static friction
+      i_limit: 0.5
+      hold_i_limit: 0.3         # bounded brake when parked
+      kr: 0.0                   # duty per unit of setpoint rate
+      d_filter_tau: 0.02        # s
+      deadzone: 0.0
+      zero_setpoint_eps: 0.001
+      slew_rate: 0.0
+      out_limit: 1.0
+    # One joint can override any gain, for example:
+    # br_drive:
+    #   kp: 0.35

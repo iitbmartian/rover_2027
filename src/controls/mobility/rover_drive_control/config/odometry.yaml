@@ -1,0 +1,12 @@
+# wheel_odometry.
+# A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
+
+wheel_odometry:
+  ros__parameters:
+    odom_frame: odom
+    base_frame: base_link
+    kinematics_file: ""         # wheel geometry, empty: rover_description/config/rover_kinematics.yaml
+    publish_tf: false           # the state estimate owns the odom transform, mock.yaml turns it on
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
+    twist_covariance: [0.01, 0.01, 0.02]
+    max_integration_gap: 0.5    # s, feedback further apart than this is not integrated

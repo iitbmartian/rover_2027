@@ -12,6 +12,7 @@ import pytest
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, have_bus
+from configs_values import DRIVER_FILE, every_bus, node_values
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -43,10 +44,21 @@ def generate_test_description():
             "channel": CHANNEL if have_bus() else NO_CHANNEL,
             "composed": "false",
             "respawn": "false",
-            "params": str(SHARE / "config" / "can_bus.yaml"),
+            "params": str(DRIVER_FILE),
         }.items(),
     )
     return LaunchDescription([include, ReadyToTest()])
+
+
+def flat(values, prefix=""):
+    """Nested parameters as {dotted name: value}."""
+    out = {}
+    for key, value in values.items():
+        if isinstance(value, dict):
+            out.update(flat(value, f"{prefix}{key}."))
+        else:
+            out[prefix + key] = value
+    return out
 
 
 class Declared:
@@ -94,6 +106,16 @@ class TestCanBus(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
+        # the launch starts the driver of one bus: the other buses' board topics are not its own
+        boards = node_values("can_bus")["devices"]
+        other = {
+            f"can/{b}/{way}"
+            for b in every_bus("can_bus")["devices"]
+            if b not in boards
+            for way in ("rx", "tx")
+        }
+        for side in ("subscribes", "publishes"):
+            contract[side] = [e for e in contract[side] if e["topic"] not in other]
         problems = contract_problems(self.node, contract, ["can_bus"])
         # every lifecycle node publishes this one, it is not part of the contract
         self.assertEqual([p for p in problems if "transition_event" not in p], [])
@@ -102,7 +124,8 @@ class TestCanBus(unittest.TestCase):
         names = self.call(
             ListParameters, "can_bus/list_parameters", ListParameters.Request()
         ).result.names
-        params = yaml_parameters(os.fspath(SHARE / "config" / "can_bus.yaml"), "can_bus")
+        settings = yaml_parameters(os.fspath(DRIVER_FILE), "can_bus")
+        params = {**settings, **flat(node_values("can_bus"))}
         self.assertTrue(params)
         self.assertEqual(unknown_parameters(Declared(names), params), [])
 

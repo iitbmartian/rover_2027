@@ -1,0 +1,51 @@
+# Link base board class: today's frames. Format: see wheel.yaml.
+class: base
+heartbeat: heartbeat_reply
+heartbeat_request: heartbeat
+
+frames:
+  feedback:
+    direction: rx
+    type: 2
+    length: 6
+    period: 0.01
+    fields:
+      quad_1: {offset: 0, type: uint16, scale: 1.0, unit: count}
+      quad_2: {offset: 2, type: uint16, scale: 1.0, unit: count}    # wraps at 5000 on the board
+      current: {offset: 4, type: uint16, scale: 1.0, unit: adc}     # raw, 12 bit ADC
+  limit:
+    direction: rx
+    type: 10
+    length: 2
+    fields:
+      left: {offset: 0, type: uint8, scale: 1.0, unit: pressed}    # blocks motor 1 in direction 0
+      right: {offset: 1, type: uint8, scale: 1.0, unit: pressed}   # blocks motor 2 in direction 1
+  heartbeat_reply:
+    direction: rx
+    type: 1
+    length: 1
+    fields:
+      sum: {offset: 0, type: uint8, scale: 1.0, unit: count}
+  motors:
+    direction: tx
+    type: 18
+    length: 4
+    kind: command
+    safe: [0, 0, 0, 0]
+    fields:
+      velocity.direction: {offset: 0, type: uint8, scale: 1.0, unit: direction}
+      velocity.pwm: {offset: 1, type: uint8, scale: 1.0, unit: pwm}
+      velocity_2.direction: {offset: 2, type: uint8, scale: 1.0, unit: direction}
+      velocity_2.pwm: {offset: 3, type: uint8, scale: 1.0, unit: pwm}
+  heartbeat:
+    direction: tx
+    type: 0
+    length: 2
+    kind: command
+    period: 0.1
+    fields:
+      first: {offset: 0, type: uint8, scale: 1.0, unit: count}
+      second: {offset: 1, type: uint8, scale: 1.0, unit: count}
+
+settings:
+  heartbeat_value_max: 255

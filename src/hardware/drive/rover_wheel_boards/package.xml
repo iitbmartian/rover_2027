@@ -3,13 +3,14 @@
 <package format="3">
   <name>rover_wheel_boards</name>
   <version>0.1.0</version>
-  <description>The one source of the wheel boards' values: frames, ids, rates and calibration, for ROS launch files and the firmware header.</description>
+  <description>Code of the wheel boards' configuration: loads it from rover_configs, composes node parameters and writes the firmware header.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>rover_configs</exec_depend>
   <exec_depend>rover_description</exec_depend>
   <export>
     <build_type>ament_cmake</build_type>

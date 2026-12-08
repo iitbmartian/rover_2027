@@ -1,0 +1,84 @@
+# Wheel board class: the final wheel frames of docs/plans/2026-12-08-wheel-ros.md.
+# A frame: direction (rx: from the board, tx: to it), type (in the bus id), length (bytes), period
+# (s between frames), timeout, and fields. A field: offset (first byte), type, scale (value = raw *
+# scale), unit, invalid (raw that means unknown), mask (bits that count). tx frames also carry kind
+# (command: newest only, event: all in order, stop: goes first), safe (bytes sent by can_bus when
+# commands stop and on exit), at_start (false: safe bytes only after the command was used) and
+# cancels (frames of the same board whose safe bytes this one stops). Little endian.
+class: wheel
+heartbeat: heartbeat_reply      # the rx frame that shows the board lives
+heartbeat_request: heartbeat    # the tx frame it answers with the sum of its bytes
+
+frames:
+  sensors:
+    direction: rx
+    type: 4
+    length: 8
+    period: 0.02
+    fields:
+      drive_current: {offset: 0, type: int16, scale: 0.01, unit: A, invalid: -32768}
+      steer_current: {offset: 2, type: int16, scale: 0.01, unit: A, invalid: -32768}
+      drive_velocity: {offset: 4, type: int16, scale: 0.001, unit: rad/s, invalid: -32768}
+      steer_angle: {offset: 6, type: int16, scale: 0.0001, unit: rad, invalid: -32768}
+  motors:
+    direction: tx
+    type: 9
+    length: 5
+    kind: command
+    safe: [0, 0, 0, 0, 0]
+    period: 0.01
+    timeout: 0.2                # s without motors before the board stops both motors
+    fields:
+      drive: {offset: 0, type: int16, scale: 0.001, unit: duty}         # positive forward
+      steer: {offset: 2, type: int16, scale: 0.001, unit: duty}         # positive left
+      sequence: {offset: 4, type: uint8, scale: 1.0, unit: count}       # 1 to 255, 0: the safe frame
+  heartbeat:
+    direction: tx
+    type: 2
+    length: 2
+    kind: command
+    period: 0.1
+    fields:
+      first: {offset: 0, type: uint8, scale: 1.0, unit: count}
+      second: {offset: 1, type: uint8, scale: 1.0, unit: count}
+  heartbeat_reply:
+    direction: rx
+    type: 6
+    length: 8
+    timeout: 0.2                # latest reply after a request
+    fields:
+      sum: {offset: 0, type: uint16, scale: 1.0, unit: count}           # first + second of the request
+      state: {offset: 2, type: uint8, scale: 1.0, unit: bits}           # bits of settings.state_bits
+      protocol_version: {offset: 3, type: uint8, scale: 1.0, unit: count}
+      config_hash: {offset: 4, type: uint16, scale: 1.0, unit: count}
+      last_sequence: {offset: 6, type: uint8, scale: 1.0, unit: count}  # of motors
+      overflows: {offset: 7, type: uint8, scale: 1.0, unit: count}      # receive overflows
+  limit:
+    direction: rx
+    type: 10
+    length: 2
+    fields:
+      left: {offset: 0, type: uint8, scale: 1.0, unit: pressed}         # 1: pressed
+      right: {offset: 1, type: uint8, scale: 1.0, unit: pressed}
+
+# Values the wheel firmware and the wheel nodes share.
+settings:
+  protocol_version: 1
+  board_period: 0.02            # s, sensor frames and the velocity measurement
+  restarted_hold: 1.0           # s after the first reply during which restarted stays set
+  watchdog_timeout: 0.5         # s, the board's independent watchdog
+  motors_raw_max: 1000          # largest raw duty either way
+  heartbeat_value_max: 252      # random numbers up to this, plus 0..3 for the wheel
+  state_bits:                   # bit numbers in heartbeat_reply.state
+    restarted: 0
+    limit_left: 1
+    limit_right: 2
+    steer_cut: 3
+    filter_fault: 4
+    motors_timed_out: 5
+  # quad1 counts per motor turn. The fr firmware code uses 10562 counts per wheel turn and 16128 per
+  # steering turn (rover_description rover_motors.yaml encoders, the one home of those numbers;
+  # docs/plans/2026-12-09-fr-wheel-firmware-review.md), still to be confirmed by electronics.
+  drive_counts_per_motor_rev: to_be_confirmed
+  # <package>/<file in its config>/<dotted key>. The value there is a guess, to be confirmed.
+  gear_ratio_key: rover_description/rover_motors.yaml/rover_motors.drive_motor.gear_ratio

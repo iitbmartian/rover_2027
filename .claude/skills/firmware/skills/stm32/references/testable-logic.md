@@ -216,7 +216,7 @@ void joint_hal_poll(joint_hal_t *self)
 
 A CubeMX project holds one `joint_hal_t`, calls `joint_hal_start` in `USER CODE BEGIN 2` and `joint_hal_poll` in the
 main loop. The reply from `joint_take_reply` goes to the CAN driver ([external CAN](can-controller.md)) with id
-`NODE_ID << 5 | STATUS_TYPE`. The id shift is `id_shift` in `rover_can`'s `can_bus.yaml`.
+`NODE_ID << 5 | STATUS_TYPE`. The id shift is `id_shift` in `configs/can/buses.yaml`.
 
 File `firmware/stm32/joint_demo/main.c`:
 

@@ -30,7 +30,7 @@ class BuildScope:
         wanted = set(names) | {RUNNER, HELPERS}
         for name in names:
             _, folder = self._packages[name]
-            relative = folder.relative_to(self._tests.parent)
+            relative = dep_lint.mirror(self._tests.parent.parent, folder)
             for layer in LAYERS:
                 wanted |= self._named(self._tests / layer / relative)
         for folder, uses in run_layer.system_suites(self._tests).values():
@@ -44,7 +44,7 @@ class BuildScope:
     def _suites(self, names):
         """Suite folders of the names, relative to src/tests."""
         for name in names:
-            relative = self._packages[name][1].relative_to(self._tests.parent)
+            relative = dep_lint.mirror(self._tests.parent.parent, self._packages[name][1])
             yield from (f"{layer}/{relative.as_posix()}" for layer in LAYERS)
 
     def _runner_runs(self):

@@ -9,12 +9,9 @@ install(PROGRAMS
   scripts/swerve_kinematics
   scripts/wheel_controller
   scripts/wheel_odometry
-  scripts/estop
-  scripts/teleop_rover
-  scripts/teleop_rover_gui
-  scripts/teleop_joy
+  scripts/model_joints
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

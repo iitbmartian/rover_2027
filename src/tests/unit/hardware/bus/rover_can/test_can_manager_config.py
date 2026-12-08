@@ -1,4 +1,5 @@
-"""can_manager.yaml repeats what other files hold, because each node reads its own: compared."""
+"""What can_manager reads agrees with the driver and the board nodes. All take their boards and
+frames from configs/, so these checks guard the builder and the settings that stay in each file."""
 
 import subprocess
 import sys
@@ -7,6 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from board_files import board_files
+from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, merged
 
 pytestmark = pytest.mark.unit
 
@@ -32,12 +34,17 @@ def board(name, node):
     return board_files(folder, name)[node]["ros__parameters"]
 
 
-MANAGER = params("rover_can", "can_manager.yaml", "can_manager")
-BUS = params("rover_can", "can_bus.yaml", "can_bus")
+MANAGER = merged(
+    yaml.safe_load(MANAGER_FILE.read_text())["can_manager"]["ros__parameters"],
+    every_bus("can_manager"),
+)
+BUS = merged(
+    yaml.safe_load(DRIVER_FILE.read_text())["can_bus"]["ros__parameters"], every_bus("can_bus")
+)
 WHEEL = board("wheels.yaml", "wheel")
 ARM = {n: board("arm.yaml", n) for n in ("wrist", "base", "gripper")}
 ODRIVE = board("arm.yaml", "odrive")
-DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
+DECODERS = {"wheel_legacy": WHEEL, "odrive": ODRIVE, **ARM}
 
 # class -> side -> the manager's name of a message: its name in the decoder's file
 WHEEL_NAMES = {
@@ -74,7 +81,7 @@ ARM_NAMES = {
         },
     },
 }
-NAMES = {"wheel": WHEEL_NAMES, **ARM_NAMES}
+NAMES = {"wheel_legacy": WHEEL_NAMES, **ARM_NAMES}
 
 
 def messages(board_class, side):

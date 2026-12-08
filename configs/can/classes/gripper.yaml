@@ -1,0 +1,62 @@
+# Gripper board class: today's frames. Format: see wheel.yaml. The board has no command timeout of
+# its own and streams feedback only after start.
+class: gripper
+heartbeat: heartbeat_reply
+heartbeat_request: heartbeat
+
+frames:
+  feedback:
+    direction: rx
+    type: 2
+    length: 5
+    period: 0.05
+    timeout: 0.5                # s: it streams while two readings are no further apart than this
+    fields:
+      quad_1: {offset: 0, type: uint8, scale: 1.0, unit: count}     # low byte only
+      quad_2: {offset: 1, type: uint8, scale: 1.0, unit: count}
+      acs_1: {offset: 2, type: uint8, scale: 1.0, unit: adc}
+      acs_2: {offset: 3, type: uint8, scale: 1.0, unit: adc}
+      status: {offset: 4, type: uint8, scale: 1.0, unit: count}     # the board sends 0
+  heartbeat_reply:
+    direction: rx
+    type: 1
+    length: 1
+    fields:
+      sum: {offset: 0, type: uint8, scale: 1.0, unit: count}
+  motors:
+    direction: tx
+    type: 18
+    length: 3
+    kind: command
+    # zero PWM; a servo byte has to be sent, 128 is its middle and the board's value at power on
+    safe: [0, 128, 0]
+    fields:
+      motor.pwm: {offset: 0, type: uint8, scale: 1.0, unit: pwm}
+      servo: {offset: 1, type: uint8, scale: 1.0, unit: servo}
+      motor.direction: {offset: 2, type: uint8, scale: 1.0, unit: direction}
+  heartbeat:
+    direction: tx
+    type: 0
+    length: 2
+    kind: command
+    period: 0.1
+    fields:
+      first: {offset: 0, type: uint8, scale: 1.0, unit: count}
+      second: {offset: 1, type: uint8, scale: 1.0, unit: count}
+  start:
+    direction: tx
+    type: 20
+    length: 0
+    kind: command
+    period: 0.1                 # s between start frames while the board does not stream, 0: never
+    fields: {}
+  sensor_check:
+    direction: tx
+    type: 31
+    length: 0
+    kind: command
+    period: 0.0                 # s, 0: never ask; otherwise above the feedback timeout
+    fields: {}
+
+settings:
+  heartbeat_value_max: 255

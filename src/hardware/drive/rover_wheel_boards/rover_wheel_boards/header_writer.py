@@ -2,6 +2,8 @@
 
 Run: ros2 run rover_wheel_boards write_board_header fr <board folder> [--config-dir DIR]
 
+The values come from configs/ at the repository root (class wheel, nodes.yaml, boards/<wheel>.yaml).
+
 The names follow the board test framework (src/tests/support/boards): NODE_ID, COMMAND_TIMEOUT_MS,
 <MESSAGE>_TYPE, _LENGTH and _<FIELD>_SCALE, and board.yaml lists every #define with its ROS place,
 so SettingsCheck compares the header with the YAML. It refuses, naming key and file, while a value
@@ -13,13 +15,19 @@ from pathlib import Path
 
 import yaml
 
-from rover_wheel_boards.config_loader import SECONDS, WHEELS, ConfigError, ConfigLoader
+from rover_wheel_boards.config_loader import (
+    CLASS_FILE,
+    NODES_FILE,
+    SECONDS,
+    WHEELS,
+    ConfigError,
+    ConfigLoader,
+)
 from rover_wheel_boards.parameter_composer import config_hash
 
 HEADER = "board_config.h"
-SOURCE = "src/hardware/drive/rover_wheel_boards/config"  # the YAML, from the repository root
-PARAMETERS = "/**.ros__parameters"
-# header name -> its seconds value in common.yaml; the framework requires COMMAND_TIMEOUT_MS
+SOURCE = "configs"  # the YAML, from the repository root
+# header name -> its seconds value in classes/wheel.yaml; the framework requires COMMAND_TIMEOUT_MS
 MILLISECONDS = {"COMMAND_TIMEOUT_MS": "motor_timeout"} | {
     f"{n.upper()}_MS": n for n in SECONDS if n != "motor_timeout"
 }
@@ -39,7 +47,7 @@ class HeaderWriter:
 
     def __init__(self, config, source=SOURCE):
         self._config = config
-        self._source = source  # folder of common.yaml, relative to the repository root
+        self._source = source  # the configs folder, relative to the repository root
 
     def text(self, wheel):
         """The header text.
@@ -67,16 +75,16 @@ class HeaderWriter:
 
     def manifest(self, wheel):
         """board.yaml of the board framework: every #define, with ROS places where they exist."""
-        common, board_file = f"{self._source}/common.yaml", f"{self._source}/boards/{wheel}.yaml"
+        frames, nodes = f"{self._source}/{CLASS_FILE}", f"{self._source}/{NODES_FILE}"
         settings = {name: {"value": value} for name, value in self.settings(wheel).items()}
-        settings["NODE_ID"]["ros"] = {"file": board_file, "key": f"{PARAMETERS}.node_id.{wheel}"}
+        settings["NODE_ID"]["ros"] = {"file": nodes, "key": f"nodes.{wheel}.node_id"}
         for name, key in MILLISECONDS.items():
-            settings[name]["ros"] = {"file": common, "key": f"{PARAMETERS}.{key}", "factor": 1000}
+            settings[name]["ros"] = {"file": frames, "key": SECONDS[key], "factor": 1000}
         messages = {
             frame.name: {
                 "to": RECEIVER.get(frame.name, "board"),
-                "file": common,
-                "key": f"{PARAMETERS}.{frame.name}",
+                "file": frames,
+                "key": f"frames.{frame.name}",
             }
             for frame in self._config.frames
         }
@@ -152,7 +160,7 @@ def main():
     parser = argparse.ArgumentParser(description="Write one wheel board's header and board.yaml.")
     parser.add_argument("wheel", choices=WHEELS)
     parser.add_argument("folder", help="board folder to write into")
-    parser.add_argument("--config-dir", help="instead of the installed config")
+    parser.add_argument("--config-dir", help="the configs folder, instead of the installed one")
     args = parser.parse_args()
     try:
         HeaderWriter(ConfigLoader(args.config_dir).load()).write(args.wheel, args.folder)

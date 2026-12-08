@@ -3,17 +3,15 @@
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import TwistStamped
-from rclpy.parameter import Parameter
-from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_test_utils import Probe, settle, wait_for
+from test_nodes import build
 
 pytestmark = pytest.mark.ros
 
 
 def test_a_silent_cmd_vel_is_warned_about_by_name_until_it_returns(ros):
-    given = {"command_timeout": 0.3, "diagnostics_rate": 20.0}
-    overrides = [Parameter(k, value=v) for k, v in given.items()]
-    node = SwerveKinematicsNode(parameter_overrides=overrides)
+    node = build(SwerveKinematicsNode, command_timeout=0.3, diagnostics_rate=20.0)
     probe = Probe("diagnostics_probe")
     probe.listen("mobility/diagnostics", DiagnosticArray)
     command = probe.create_publisher(TwistStamped, "cmd_vel", 10)

@@ -69,20 +69,21 @@ For each board kind (wheels, wrist, link base, gripper, ODrives) a node of `rove
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `channel` | from the driver's file | CAN interface |
+| `buses` | every bus with boards | e.g. `can0`; one `can_bus` and `can_manager` per bus, those of `can1` named `can_bus_can1`, `can_manager_can1` |
+| `channel` | from `configs/can/buses.yaml` | CAN interface for every bus started (tests: `vcan0`) |
 | `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
 | `respawn` | `true` | restart a process that died, a new container gets every component again |
 | `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
 | `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
 | `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
-| `can_params` | `rover_can/config/can_bus.yaml` | driver |
+| `can_params` | `rover_configs` `can/driver.yaml` | drivers; boards and frames follow from `configs/` |
 | `wheel_params` | `rover_actuators/config/wheels.yaml` | wheel boards, what is sent |
 | `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
 | `arm_params` | `rover_actuators/config/arm.yaml` | wrist, link base, gripper, ODrives, what is sent |
 | `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings |
 | `actuator_directions` | `rover_actuators/config/directions.yaml` | which way every motor and the servo turns, swapped motors |
 | `sensor_directions` | `rover_sensors/config/directions.yaml` | which way every sensor counts, the limit switches |
-| `manager_params` | `rover_can/config/can_manager.yaml` | `can_manager` |
+| `manager_params` | `rover_configs` `can/manager.yaml` | `can_manager` |
 
 `mobility.launch.py` and `can_hardware.launch.py` refuse a parameter file with a block of an old node
 (`can_adapter`, `wheel`, `wrist`, `base`, `gripper`, `odrive`) and name the nodes that replace it, and a

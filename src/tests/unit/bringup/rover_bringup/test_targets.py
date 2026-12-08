@@ -7,8 +7,9 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from rover_drive_control import estop_latch, wheel_controller_node
+from rover_drive_control import wheel_controller_node
 from rover_node_kit.node import topic_names as topics
+from rover_safety.estop import estop_node
 
 pytestmark = pytest.mark.unit
 
@@ -102,7 +103,11 @@ def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
     nodes = started(monkeypatch, domain, input="joy")
     assert files(nodes["teleop_joy"]) == [
         "rover_limits.yaml",
-        "teleop.yaml",
+        "names.yaml",
+        "drive.yaml",
+        "xbox.yaml",
+        "keyboard.yaml",
+        "joy.yaml",
         *shared(domain, settings)[2:],
     ]
     assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}
@@ -125,7 +130,7 @@ def test_the_names_file_lists_every_name_of_the_code():
     code |= {
         wheel_controller_node.CONTROLLER_CONFIG,
         wheel_controller_node.CONTROLLER_ENABLE,
-        estop_latch.ESTOP_REQUEST,
+        estop_node.ESTOP_REQUEST,
         "joy",
     }
     assert set(given) == code
@@ -180,10 +185,10 @@ def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
 @pytest.mark.parametrize("domain", list(mobility.DOMAINS))
 def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domain):
     nodes = started(monkeypatch, domain, input="none")
-    assert nodes["estop"]["package"] == "rover_drive_control"
+    assert nodes["estop"]["package"] == "rover_safety"
     assert nodes["estop"]["executable"] == "estop"
     assert nodes["estop"]["parameters"][-1] == {"use_sim_time": False}
-    assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "mobility.yaml"]
+    assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "estop.yaml"]
 
 
 def test_the_real_adapter_is_one_process_with_the_files_of_both_packages(monkeypatch, tmp_path):
