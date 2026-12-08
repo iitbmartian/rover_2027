@@ -65,26 +65,12 @@ amd64 and arm64. It runs on a pull request that changes `docker/`, `deps/` or th
 `main` that changes `docker/` or `deps/`. The push publishes `ghcr.io/<repository>/ci:jazzy`. It is separate from
 `gate`, and the test jobs of `CI` use the image `ros:jazzy-ros-base`.
 
-## Protect `main`, or `gate` blocks nothing
-
-A red `gate` stops a merge only when GitHub requires that check. The ruleset `Main Protection` targeted no branch
-when read on 2026-12-07, so `main` accepted direct pushes. A person with admin rights does this in the repository's
-rules settings:
-
-1. Add `main` to the ruleset's target branches.
-2. Require a pull request with one approval.
-3. Require the status check `gate`. It reports on every pull request.
-
 ## Not yet proven
 
 | Item | Proven when |
 |---|---|
-| this workflow on GitHub runners, job order and artifacts included | a run of it is green |
-| `vcan0`, the virtual CAN bus, inside the job containers | that run's CAN tests pass |
-| the data flow and stop checks of `ros2/system/can_hardware` | a run with `vcan0` |
-| coverage comparison with `main` | a pull request opened after a run on `main` has stored its numbers |
+| coverage comparison with `main` | a pull request's `gate` compares against the numbers a run on `main` stored |
 | `3 firmware`, with the STM32 compiler and ESP32 core installs | the first board |
-| the `badges` job and the badge images in the README | the first push to `main` with this workflow |
 | simulator tests in the Windows container | a run with the dependency image |
 
 ## Outside CI
