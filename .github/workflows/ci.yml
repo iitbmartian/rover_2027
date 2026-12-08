@@ -4,6 +4,10 @@
 # Pushes to main and the weekly run cover everything. The workflow runs on every pull request, so the
 # required check `gate` always reports. src/tests/README.md gives the same commands for a laptop.
 name: ci
+# titles of the runs without a commit or pull request; empty leaves GitHub's default title
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Weekly full test of main'
+  || github.event_name == 'workflow_dispatch' && 'Manual full test' || '' }}
 on:
   pull_request:
   push:

@@ -12,6 +12,16 @@ WORKFLOWS = Path(__file__).resolve().parents[4] / ".github" / "workflows"
 PIPE = re.compile(r"(?<!\|)\|(?!\|)")
 
 
+def test_scheduled_and_manual_runs_are_titled():
+    workflow = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
+    assert workflow["name"] == "ci"
+    title = workflow.get("run-name", "")
+    assert "github.event_name == 'schedule' && 'Weekly full test of main'" in title
+    assert "github.event_name == 'workflow_dispatch' && 'Manual full test'" in title
+    # every other event gets an empty name, which GitHub replaces with its default title
+    assert title.endswith("|| '' }}")
+
+
 def test_a_step_with_a_pipe_runs_with_pipefail():
     # only `shell: bash` sets pipefail: the default shell takes the exit code of the last command
     unsafe = []
