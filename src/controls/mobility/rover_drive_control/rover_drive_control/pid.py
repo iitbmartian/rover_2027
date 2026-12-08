@@ -13,8 +13,8 @@ against a slope with a bounded effort.
 import math
 from dataclasses import dataclass, fields
 
-from rover_drive_kinematics.ramps import wrap
-from rover_node_kit.numeric import clamp
+from rover_drive_kinematics.angles.wrap import Angles
+from rover_node_kit.values.numbers import Numbers
 
 
 @dataclass
@@ -72,7 +72,7 @@ class PID:
             return self.output
         error = setpoint - measurement
         if g.angular:
-            error = wrap(error)
+            error = Angles.wrap(error)
         if abs(error) < g.deadzone:
             error = 0.0
         self.error = error
@@ -83,7 +83,7 @@ class PID:
                 measured_rate = 0.0
             else:
                 change = measurement - self.prev_meas
-                measured_rate = (wrap(change) if g.angular else change) / dt
+                measured_rate = (Angles.wrap(change) if g.angular else change) / dt
         self.prev_meas = measurement
         d_raw = -g.kd * measured_rate
         if g.d_filter_tau > 0.0:
@@ -100,18 +100,18 @@ class PID:
         limit = g.i_limit
         if sign == 0.0 and g.hold_i_limit is not None:
             limit = g.hold_i_limit
-        candidate = clamp(self.integral + g.ki * error * dt, -g.i_limit, g.i_limit)
+        candidate = Numbers.clamp(self.integral + g.ki * error * dt, -g.i_limit, g.i_limit)
         u_try = ff + p + candidate + self.d_state
         if abs(u_try) < g.out_limit or u_try * error < 0.0:
             self.integral = candidate
-        self.integral = clamp(self.integral, -limit, limit)
+        self.integral = Numbers.clamp(self.integral, -limit, limit)
 
         raw = ff + p + self.integral + self.d_state
-        u = clamp(raw, -g.out_limit, g.out_limit)
+        u = Numbers.clamp(raw, -g.out_limit, g.out_limit)
         self.saturated = abs(raw) >= g.out_limit
         if g.slew_rate > 0.0:
             step = g.slew_rate * dt
-            u = clamp(u, self.output - step, self.output + step)
+            u = Numbers.clamp(u, self.output - step, self.output + step)
         return self._keep(u)
 
     def _keep(self, u):

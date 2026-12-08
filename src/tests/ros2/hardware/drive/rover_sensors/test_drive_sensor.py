@@ -9,9 +9,10 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rclpy.time import Time
+from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_msgs.msg import WheelEncoders, WheelModuleState
-from rover_node_kit.topics import JOINTS, make_joint_state
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.values.wheels import WHEELS
 from rover_sensors.counts import counts_to_rad
 from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_sensors.estimators import SteerEstimator
@@ -288,7 +289,7 @@ def test_a_bad_value_cannot_be_set_while_running(ros):
 
 def sent(node, value):
     effort = [value + 0.01 * i for i in range(len(JOINTS))]
-    node.on_applied(make_joint_state(node.get_clock().now().to_msg(), JOINTS, effort=effort))
+    node.on_applied(JointStateMsg.make(node.get_clock().now().to_msg(), JOINTS, effort=effort))
     return dict(zip(JOINTS, effort, strict=True))
 
 
@@ -356,7 +357,7 @@ def test_the_program_exits_cleanly(sig):
     command = [SCRIPT, "--ros-args", "-p", "backend:=dryrun"]
     with NodeProcess(command) as node:
         wait_for(lambda: "dryrun" in node.output(), READY_WITHIN, "the node to be ready")
-        # the line comes from the constructor: give run_node time to install the handlers
+        # the line comes from the constructor: give NodeProcess.run time to install the handlers
         time.sleep(1.0)
         code = node.stop(sig)
     assert_clean_exit(code, node.output())

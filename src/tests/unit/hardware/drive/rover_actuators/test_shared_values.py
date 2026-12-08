@@ -7,7 +7,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from board_files import board_files
-from rover_node_kit.wheels import CAN_ORDER, WHEELS
+from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 
 pytestmark = pytest.mark.unit
 
@@ -71,7 +71,7 @@ def test_the_motor_constants_of_the_code_are_those_of_the_file():
     from dataclasses import asdict
 
     from rover_actuators.fake_wheels_node import PARAMETERS
-    from rover_actuators.motor import (
+    from rover_drive_adapter.motor.motor_settings import (
         DRIVE_MOTOR,
         DRIVE_PLANT,
         STEER_MOTOR,

@@ -7,7 +7,7 @@ import tempfile
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_node_kit.rover_config import rover_limits
+from rover_node_kit.values.rover_values import RoverValues
 
 
 def _read(name):
@@ -23,7 +23,7 @@ def footprint_polygon(length, width):
 
 def limits(override=""):
     """The rover's limits, tightened by what a target's settings file sets."""
-    values = rover_limits()
+    values = RoverValues.limits()
     if override:
         with open(override) as f:
             blocks = yaml.safe_load(f) or {}

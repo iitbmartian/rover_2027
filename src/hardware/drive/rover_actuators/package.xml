@@ -13,7 +13,7 @@
   <depend>rclcpp_components</depend>
   <depend>rclpy</depend>
   <depend>rover_can</depend>
-  <depend>rover_sensors</depend>
+  <depend>rover_drive_adapter</depend>
   <exec_depend>builtin_interfaces</exec_depend>
   <exec_depend>rosgraph_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>

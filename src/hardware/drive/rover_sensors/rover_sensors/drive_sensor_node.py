@@ -21,20 +21,20 @@ from rcl_interfaces.msg import SetParametersResult
 from rclpy.clock import ClockType
 from rclpy.qos import QoSProfile
 from rclpy.time import Time
+from rover_drive_adapter.feedback.feedback_node import FeedbackNode
 from rover_msgs.msg import WheelEncoders, WheelFeedback
-from rover_node_kit.ages import fresh
-from rover_node_kit.params import group, guard_parameters, param
-from rover_node_kit.rover_config import rover_motors
-from rover_node_kit.runner import events_executor, run_node
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.safety.freshness import Freshness
+from rover_node_kit.values.rover_values import RoverValues
+from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Int8MultiArray
 
 from rover_sensors.counts import counts_to_rad, frame_has_data
 from rover_sensors.estimators import SteerEstimator, TickVelocity
-from rover_sensors.feedback import FeedbackNode
 
-ENCODERS = rover_motors()["encoders"]  # rover_description/config/rover_motors.yaml
+ENCODERS = RoverValues.motors()["encoders"]  # rover_description/config/rover_motors.yaml
 DEFAULTS = {
     "steer.mag_counts_per_rev": ENCODERS["steer_mag_counts_per_rev"],
     "steer.quad_counts_per_rev": ENCODERS["steer_quad_counts_per_rev"],
@@ -84,7 +84,7 @@ class DriveSensorNode(FeedbackNode):
         )
 
         def p(name, default):
-            return param(self, name, default)
+            return NodeParameters.read(self, name, default)
 
         self.backend = p("backend", "elec")
         if self.backend not in ("elec", "dryrun"):
@@ -154,7 +154,7 @@ class DriveSensorNode(FeedbackNode):
         for name, default in DEFAULTS.items():
             p(name, default)
         p("feedback_on_complete", True)
-        guard_parameters(
+        NodeParameters.guard(
             self,
             list(DEFAULTS),
             signed=("steer.imu_scale",),
@@ -174,14 +174,14 @@ class DriveSensorNode(FeedbackNode):
                     raise ValueError(f"parameter {name} must be true or false")
                 turns[wheel][reading] = -1.0 if invert else 1.0
                 names.append(name)
-        guard_parameters(self, [], fixed=tuple(names))
+        NodeParameters.guard(self, [], fixed=tuple(names))
         return turns
 
     def _refuse_unknown_wheel_settings(self):
         """A misspelt wheel or reading would otherwise turn or zero nothing without a word."""
         known = {f"{w}.{k}_offset" for w in WHEELS for k in ("mag", "quad")}
         known |= {f"{w}.{r}.invert" for w in WHEELS for r in READINGS}
-        unknown = sorted(set(group(self, "wheels")) - known)
+        unknown = sorted(set(NodeParameters.group(self, "wheels")) - known)
         if unknown:
             raise ValueError(f"parameter wheels.{unknown[0]} is not a setting of this node")
 
@@ -359,7 +359,9 @@ class DriveSensorNode(FeedbackNode):
     def publish_feedback(self):
         """With the effort last sent, while the command side still says it."""
         now = self.get_clock().now()
-        self.applied = self.sent if fresh(now, self.sent_time, self.applied_timeout) else {}
+        self.applied = (
+            self.sent if Freshness.fresh(now, self.sent_time, self.applied_timeout) else {}
+        )
         super().publish_feedback()
 
     # -- zero calibration --------------------------------------------------------
@@ -437,9 +439,9 @@ class DriveSensorNode(FeedbackNode):
             self._apply_zero()
         self._warn_waiting()
         # while complete sets arrive they are the feedback, one each
-        if not (self.on_complete and fresh(now, self.last_set, self.max_wait)):
+        if not (self.on_complete and Freshness.fresh(now, self.last_set, self.max_wait)):
             self._publish_state(t)
 
 
 def main():
-    run_node(DriveSensorNode, make_executor=events_executor)
+    NodeProcess.run(DriveSensorNode, make_executor=NodeProcess.events_executor)

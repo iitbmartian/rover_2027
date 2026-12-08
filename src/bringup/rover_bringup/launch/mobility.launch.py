@@ -32,7 +32,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from launch_ros.parameter_descriptions import ParameterValue
-from rover_node_kit.param_files import refuse_renamed_nodes, refuse_unknown_settings
+from rover_node_kit.launch.settings_files import SettingsFiles
 
 # every adapter is in rover_actuators, next to its settings file; the real one has a reading half
 ADAPTERS = "rover_actuators"
@@ -172,7 +172,7 @@ def real_files(domain, params, value):
     read = value("sensor_directions") or share(SENSORS, "config", "directions.yaml")
     reading = {params[-1]: share(SENSORS, "config", settings), sent: read}
     for path, package in ((sent, ADAPTERS), (read, SENSORS)):
-        refuse_unknown_settings(path, share(package, "config", "directions.yaml"))
+        SettingsFiles.refuse_unknown_settings(path, share(package, "config", "directions.yaml"))
     params.append(sent)
     return reading
 
@@ -197,7 +197,7 @@ def setup(context):
         share("rover_drive_control", "config", "mobility.yaml"),
         share(ADAPTERS, "config", settings),
     ]
-    refuse_renamed_nodes(
+    SettingsFiles.refuse_renamed_nodes(
         value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
     )
     reading = real_files(domain, params, value)

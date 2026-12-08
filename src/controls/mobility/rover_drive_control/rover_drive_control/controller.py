@@ -6,7 +6,7 @@ Inputs and outputs are dicts by joint name, "fl_steer" or "fl_drive".
 import math
 from dataclasses import replace
 
-from rover_drive_kinematics.ramps import wrap
+from rover_drive_kinematics.angles.wrap import Angles
 
 from rover_drive_control.pid import PID
 
@@ -58,7 +58,7 @@ class WheelController:
                 measured_rate=velocities.get(s),
                 setpoint_rate=rates.get(s, 0.0),
             )
-            error = wrap(setpoints[s] - positions[s])
+            error = Angles.wrap(setpoints[s] - positions[s])
             if not math.isfinite(error):
                 out[d] = 0.0
                 continue

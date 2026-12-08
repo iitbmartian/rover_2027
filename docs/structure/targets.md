@@ -55,8 +55,8 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
 
 ## Adding a target
 
-1. Make an adapter node in `rover_actuators` from `rover_actuators.adapter.AdapterNode` (the command half on
-   `rover_sensors.feedback.FeedbackNode`). It gets `mobility/effort_cmd` with a watchdog
+1. Make an adapter node in `rover_actuators` from `AdapterNode` of `rover_drive_adapter` (`EffortIntake` on
+   `FeedbackNode`). It gets `mobility/effort_cmd` with a watchdog
    and publishes `mobility/wheel_feedback` and `mobility/joint_states`: steering angle positive to the left,
    wheel speed positive forward, rad and rad/s, joints `fl_steer` to `br_drive`. Fill `pos`, `vel`, then call
    `publish_feedback()`. Send `self.duty(joint, effort)` to the actuator and zero on exit.

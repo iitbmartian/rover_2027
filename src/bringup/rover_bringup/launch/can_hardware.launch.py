@@ -18,7 +18,7 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
-from rover_node_kit.param_files import refuse_renamed_nodes, refuse_unknown_settings
+from rover_node_kit.launch.settings_files import SettingsFiles
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -218,10 +218,10 @@ DIRECTIONS = {"actuator_directions": "rover_actuators", "sensor_directions": "ro
 
 
 def check_files(context):
-    refuse_renamed_nodes(LaunchConfiguration(name).perform(context) for name in FILES)
+    SettingsFiles.refuse_renamed_nodes(LaunchConfiguration(name).perform(context) for name in FILES)
     for argument, package in DIRECTIONS.items():
         path = LaunchConfiguration(argument).perform(context)
-        refuse_unknown_settings(path, config(package, "directions.yaml"))
+        SettingsFiles.refuse_unknown_settings(path, config(package, "directions.yaml"))
 
 
 def start(context):

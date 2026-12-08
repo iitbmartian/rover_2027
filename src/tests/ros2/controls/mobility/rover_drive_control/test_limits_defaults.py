@@ -2,9 +2,9 @@
 
 import pytest
 from rover_drive_control.core import TeleopCore
-from rover_node_kit.rover_config import rover_limits
+from rover_node_kit.values.rover_values import RoverValues
 
-LIMITS = rover_limits()
+LIMITS = RoverValues.limits()
 
 
 @pytest.mark.ros

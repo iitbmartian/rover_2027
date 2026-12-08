@@ -109,7 +109,7 @@ board.
 
 ## What the test jobs share
 
-- `2 unit`, `3 ros2` and `3 firmware` run in `ros:jazzy-ros-base` and set `BUS_TESTS_REQUIRED=1`, so a CAN test
+- `2 unit`, `3 ros2` and `3 firmware` run in the dependency image ([README](README.md#the-dependency-image)) and set `BUS_TESTS_REQUIRED=1`, so a CAN test
   without the bus fails. `3 firmware` also sets `BOARD_BUILD_REQUIRED=1`.
 - A failed Python or board test runs once more, and a failed C++ target runs once more. A pass on the retry passes
   the job and is listed in the summary. Treat it as a flaky test to fix. Tool tests and rules run once.

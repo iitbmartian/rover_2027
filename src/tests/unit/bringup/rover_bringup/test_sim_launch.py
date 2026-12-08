@@ -8,7 +8,8 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo
-from rover_actuators.motor import DRIVE_MOTOR, back_emf_damping, motor_torque
+from rover_drive_adapter.motor.motor_model import MotorModel
+from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR
 
 pytestmark = pytest.mark.unit
 
@@ -89,6 +90,6 @@ def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path
     values = [float(a.split(":=")[1]) for a in sim.back_emf(settings)]
     assert values == pytest.approx([4.5, 18.0])
     motor = DRIVE_MOTOR
-    assert motor_torque(motor, 0.0, 1.0) == pytest.approx(-back_emf_damping(motor))
+    assert MotorModel.torque(motor, 0.0, 1.0) == pytest.approx(-MotorModel.back_emf_damping(motor))
     settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")
     assert [float(a.split(":=")[1]) for a in sim.back_emf(settings)] == [0.0, 0.0]

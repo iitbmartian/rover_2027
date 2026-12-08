@@ -27,16 +27,16 @@ from builtin_interfaces.msg import Time
 from nav_msgs.msg import Odometry
 from rclpy.time import Time as RosTime
 from rosgraph_msgs.msg import Clock
+from rover_drive_adapter.adapter_node import AdapterNode
+from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_msgs.msg import WheelFeedback
-from rover_node_kit.ages import fresh
-from rover_node_kit.params import param
-from rover_node_kit.runner import run_node
-from rover_node_kit.topics import DRIVE_JOINTS, JOINTS, STEER_JOINTS
-from rover_node_kit.wheels import WHEELS, check_order
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.safety.freshness import Freshness
+from rover_node_kit.values.wheels import WHEELS, WheelOrder
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Float64MultiArray
 
-from rover_actuators.adapter import AdapterNode
 from rover_actuators.link_emulator import LinkConfig, LinkEmulator
 from rover_actuators.lockstep import Lockstep
 
@@ -75,10 +75,12 @@ class UnityAdapterNode(AdapterNode):
             feedback_topic="unity/joint_states",
             **node_kwargs,
         )
-        self.publish_effort = bool(param(self, "publish_effort", True))
-        self.order = check_order(param(self, "command_order", list(WHEELS)), "command_order")
+        self.publish_effort = bool(NodeParameters.read(self, "publish_effort", True))
+        self.order = WheelOrder.check(
+            NodeParameters.read(self, "command_order", list(WHEELS)), "command_order"
+        )
         self.effort_pub = self.create_publisher(
-            Float64MultiArray, param(self, "effort_topic", "unity/effort_cmd"), 10
+            Float64MultiArray, NodeParameters.read(self, "effort_topic", "unity/effort_cmd"), 10
         )
         self.lockstep = None
         self._init_lockstep()
@@ -95,8 +97,8 @@ class UnityAdapterNode(AdapterNode):
         """Unity's own sensors, stamped here with the ROS time like the joint states: Unity's
         stamps are its physics time and it sends no clock. A message with a value that is not
         finite is dropped."""
-        source = param(self, f"{name}_topic_in", source)
-        target = param(self, f"{name}_topic_out", target)
+        source = NodeParameters.read(self, f"{name}_topic_in", source)
+        target = NodeParameters.read(self, f"{name}_topic_out", target)
         pub = self.create_publisher(kind, target, 50)
         self.sensor_pubs.append(pub)
 
@@ -114,12 +116,16 @@ class UnityAdapterNode(AdapterNode):
 
     # -- lockstep --------------------------------------------------------------
     def _init_lockstep(self):
-        wanted = bool(param(self, "lockstep", False))
-        step_topic = param(self, "step_topic", "unity/step_cmd")
-        physics_dt = float(param(self, "physics_dt", 0.005))  # RoverSolverSettings: 200 Hz
-        max_step = float(param(self, "max_step", 0.01))
-        reply_timeout = float(param(self, "reply_timeout", 0.2))
-        link = {k: param(self, f"link.{k}", v) for k, v in asdict(LinkConfig()).items()}
+        wanted = bool(NodeParameters.read(self, "lockstep", False))
+        step_topic = NodeParameters.read(self, "step_topic", "unity/step_cmd")
+        physics_dt = float(
+            NodeParameters.read(self, "physics_dt", 0.005)
+        )  # RoverSolverSettings: 200 Hz
+        max_step = float(NodeParameters.read(self, "max_step", 0.01))
+        reply_timeout = float(NodeParameters.read(self, "reply_timeout", 0.2))
+        link = {
+            k: NodeParameters.read(self, f"link.{k}", v) for k, v in asdict(LinkConfig()).items()
+        }
         if not wanted:
             return
         if not self.publish_effort:
@@ -133,7 +139,10 @@ class UnityAdapterNode(AdapterNode):
         self.step_pub = self.create_publisher(Float64MultiArray, step_topic, 10)
         self.clock_pub = self.create_publisher(Clock, "clock", 10)
         self.create_subscription(
-            JointState, param(self, "feedback_topic", "unity/joint_states"), self.on_state, 50
+            JointState,
+            NodeParameters.read(self, "feedback_topic", "unity/joint_states"),
+            self.on_state,
+            50,
         )
         self.create_timer(0.02, lambda: self.answer(self.lockstep.check(time.monotonic())))
         kind = "no delay" if emulator.cfg.is_zero() else "the rover's"
@@ -216,7 +225,7 @@ class UnityAdapterNode(AdapterNode):
     def report_link(self):
         """Say whether Unity is talking, so a silent Unity is never a mystery."""
         now = self.get_clock().now()
-        up = any(fresh(now, t, self.source_timeout) for t in self.src_time.values())
+        up = any(Freshness.fresh(now, t, self.source_timeout) for t in self.src_time.values())
         if up != self.linked:
             self.linked = up
             self.get_logger().info("Unity connected" if up else "Unity joint states stopped")
@@ -236,4 +245,4 @@ class UnityAdapterNode(AdapterNode):
 
 
 def main():
-    run_node(UnityAdapterNode, on_exit=UnityAdapterNode.stop)
+    NodeProcess.run(UnityAdapterNode, on_exit=UnityAdapterNode.stop)

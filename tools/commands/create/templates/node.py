@@ -7,7 +7,7 @@ from .node_tests import NodeTests
 
 class NodeTemplate(LibraryTemplate):
     summary = "a node, a launch file and a contract.yaml"
-    # only what the template imports or launches: rclpy and run_node, and launch for its launch file
+    # only what the template imports or launches: rclpy and NodeProcess.run, and launch for its launch file
     depends = ("rclpy", "rover_node_kit")
     exec_depends = ("launch", "launch_ros")
 
@@ -30,7 +30,7 @@ publishes: []
 """Thin ROS wrapper around logic.py."""
 
 from rclpy.node import Node
-from rover_node_kit.runner import run_node
+from rover_node_kit.node.runner import NodeProcess
 
 from {name}.logic import scale
 
@@ -43,7 +43,7 @@ class {cls}(Node):
 
 
 def main():
-    run_node({cls})  # stops cleanly on SIGINT and SIGTERM
+    NodeProcess.run({cls})  # stops cleanly on SIGINT and SIGTERM
 ''',
         )
         write(

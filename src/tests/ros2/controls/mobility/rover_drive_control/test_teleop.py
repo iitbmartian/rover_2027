@@ -7,7 +7,7 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from rover_drive_control.core import TeleopCore
 from rover_drive_control.joystick import TeleopJoy
-from rover_node_kit.qos import LATCHED
+from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
     Probe,
     contract_problems,

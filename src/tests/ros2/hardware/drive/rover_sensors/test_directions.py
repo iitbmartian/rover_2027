@@ -9,7 +9,7 @@ from ament_index_python.packages import get_package_prefix, get_package_share_di
 from rclpy.parameter import Parameter
 from rclpy.time import Time
 from rover_msgs.msg import CanFrame, WheelEncoders
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.values.wheels import WHEELS
 from rover_sensors.drive_sensor_node import READINGS, DriveSensorNode
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
 from std_msgs.msg import Int8MultiArray

@@ -4,31 +4,31 @@ import math
 
 import pytest
 from rclpy.parameter import Parameter
-from rover_actuators.adapter import AdapterNode
-from rover_actuators.motor import shape_duty
-from rover_node_kit.topics import JOINTS
+from rover_drive_adapter.adapter_node import AdapterNode
+from rover_drive_adapter.command.duty_shaper import DutyShaper
+from rover_drive_adapter.joints.joint_names import JOINTS
 
 pytestmark = pytest.mark.ros
 
 
 @pytest.mark.parametrize("u", [0.0, 0.0004, -0.37, 1.0, -1.0])
 def test_a_neutral_scaling_passes_the_effort_unchanged(u):
-    assert shape_duty(u) == u
+    assert DutyShaper.shape(u) == u
 
 
 def test_a_deadband_and_a_cap_rescale_the_effort():
-    assert shape_duty(0.5, 0.05, 0.9) == pytest.approx(0.475)
-    assert shape_duty(0.0011, 0.05, 0.9) == pytest.approx(0.05, abs=1e-3)
-    assert shape_duty(-1.0, 0.05, 0.9) == pytest.approx(-0.9)
-    assert shape_duty(0.0, 0.05, 0.9) == 0.0
-    assert shape_duty(math.nan, 0.05, 0.9) == 0.0
+    assert DutyShaper.shape(0.5, 0.05, 0.9) == pytest.approx(0.475)
+    assert DutyShaper.shape(0.0011, 0.05, 0.9) == pytest.approx(0.05, abs=1e-3)
+    assert DutyShaper.shape(-1.0, 0.05, 0.9) == pytest.approx(-0.9)
+    assert DutyShaper.shape(0.0, 0.05, 0.9) == 0.0
+    assert DutyShaper.shape(math.nan, 0.05, 0.9) == 0.0
 
 
 def test_the_cap_scales_the_effort_instead_of_clipping_it():
     # with max_duty 0.4 an effort of 0.5 and of 1 must differ, so the controller sees headroom
-    assert shape_duty(0.5, 0.0, 0.4) == pytest.approx(0.2)
-    assert shape_duty(1.0, 0.0, 0.4) == pytest.approx(0.4)
-    assert shape_duty(0.9, 0.05, 0.9) < shape_duty(1.0, 0.05, 0.9)
+    assert DutyShaper.shape(0.5, 0.0, 0.4) == pytest.approx(0.2)
+    assert DutyShaper.shape(1.0, 0.0, 0.4) == pytest.approx(0.4)
+    assert DutyShaper.shape(0.9, 0.05, 0.9) < DutyShaper.shape(1.0, 0.05, 0.9)
 
 
 def adapter(**values):
@@ -100,7 +100,7 @@ def test_the_default_thresholds_keep_the_plain_cut(ros):
     node = adapter(deadband=0.05, max_duty=0.9)
     try:
         for u in (0.0, 0.0005, 0.0011, -0.0011, 0.3, -1.0, 0.0):
-            assert node.duty("fl_drive", u) == shape_duty(u, 0.05, 0.9)
+            assert node.duty("fl_drive", u) == DutyShaper.shape(u, 0.05, 0.9)
     finally:
         node.destroy_node()
 

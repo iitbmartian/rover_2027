@@ -58,7 +58,13 @@ class Layout:
         block = yaml.safe_load((root / ref["file"]).read_text(encoding="utf-8"))
         for part in ref["key"].split("."):
             block = block[part]
-        fields = [Field(n, **v) for n, v in block.items() if isinstance(v, dict)]
+        # keys a codec does not use, such as a field's unknown marker, are left out
+        known = set(Field.__dataclass_fields__) - {"name"}
+        fields = [
+            Field(n, **{k: x for k, x in v.items() if k in known})
+            for n, v in block.items()
+            if isinstance(v, dict)
+        ]
         fields.sort(key=lambda f: f.offset)
         return cls(name, ref["to"], block["type"], block["length"], tuple(fields))
 

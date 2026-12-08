@@ -21,12 +21,12 @@ Folders inside a group sort packages by subject, at any depth. A package's group
 src/
   interfaces/   rover_msgs  rover_description
   common/       rover_node_kit
-  controls/     mobility/ (rover_drive_control  rover_drive_kinematics)  arm/  bio/
+  controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_adapter)  arm/  bio/
   hardware/     bus/ (rover_can)  drive/ (rover_actuators  rover_sensors)  input/ (rover_joy)  cameras/  comms/
   autonomy/  simulation/  station/  bringup/  tests/
 ```
 
-Any group may depend on `interfaces`, `common`, `rover_drive_kinematics` and `rover_drive_adapter` (planned, in
+Any group may depend on `interfaces`, `common`, `rover_drive_kinematics` and `rover_drive_adapter` (in
 `controls/mobility`). Otherwise it depends on its own group only; `bringup` and `tests` depend on anything
 (`dep_lint.py`). Groups talk over topics, services and actions defined by `rover_msgs` or standard messages.
 

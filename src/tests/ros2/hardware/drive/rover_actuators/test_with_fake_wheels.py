@@ -10,7 +10,7 @@ from rclpy.parameter import Parameter
 from rover_actuators.drive_actuator_node import DriveActuatorNode
 from rover_actuators.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import DriveCommand, WheelEncoders, WheelFeedback
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.values.wheels import WHEELS
 from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_test_utils import (
     NodeProcess,

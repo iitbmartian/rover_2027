@@ -10,16 +10,17 @@ activate them itself and hold zero torque until then.
 
 from controller_manager_msgs.srv import SwitchController
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_kinematics.geometry import default_path, load_geometry
+from rover_drive_adapter.adapter_node import AdapterNode
+from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_adapter.motor.motor_model import MotorModel
+from rover_drive_adapter.motor.motor_parameters import MotorParameters
+from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR, STEER_MOTOR
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_msgs.msg import WheelFeedback
-from rover_node_kit.params import param
-from rover_node_kit.runner import run_node
-from rover_node_kit.topics import JOINTS
-from rover_node_kit.wheels import WHEELS, check_order
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.values.wheels import WHEELS, WheelOrder
 from std_msgs.msg import Float64MultiArray
-
-from rover_actuators.adapter import AdapterNode
-from rover_actuators.motor import DRIVE_MOTOR, STEER_MOTOR, motor_params, motor_torque
 
 
 def joint_defaults(geometry):
@@ -35,7 +36,7 @@ class GazeboAdapterNode(AdapterNode):
     SOURCE = WheelFeedback.SOURCE_GAZEBO
 
     def __init__(self, **node_kwargs):
-        geometry = load_geometry(default_path())
+        geometry = GeometryLoader.load(GeometryLoader.default_path())
         super().__init__(
             "gazebo_adapter",
             default_rate=200.0,
@@ -44,12 +45,12 @@ class GazeboAdapterNode(AdapterNode):
         )
 
         def p(name, default):
-            return param(self, name, default)
+            return NodeParameters.read(self, name, default)
 
-        self.steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
-        self.drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
+        self.steer_motor = MotorParameters.motor(self, "steer_motor", STEER_MOTOR)
+        self.drive_motor = MotorParameters.motor(self, "drive_motor", DRIVE_MOTOR)
         self.back_emf_in_physics = bool(p("back_emf_in_physics", True))
-        self.order = check_order(p("command_order", list(WHEELS)), "command_order")
+        self.order = WheelOrder.check(p("command_order", list(WHEELS)), "command_order")
         self.steer_pub = self.create_publisher(
             Float64MultiArray, p("steer_command_topic", "steer_pid_controller/commands"), 10
         )
@@ -112,7 +113,7 @@ class GazeboAdapterNode(AdapterNode):
             ):
                 joint = f"{wheel}_{kind}"
                 speed = 0.0 if self.back_emf_in_physics else self.vel.get(joint, 0.0)
-                torque = motor_torque(motor, u[joint], speed)
+                torque = MotorModel.torque(motor, u[joint], speed)
                 out.append(self.maps[joint].cmd_sign * torque)
         self.steer_pub.publish(Float64MultiArray(data=steer))
         self.drive_pub.publish(Float64MultiArray(data=drive))
@@ -124,4 +125,4 @@ class GazeboAdapterNode(AdapterNode):
 
 
 def main():
-    run_node(GazeboAdapterNode, on_exit=GazeboAdapterNode.stop_joints)
+    NodeProcess.run(GazeboAdapterNode, on_exit=GazeboAdapterNode.stop_joints)

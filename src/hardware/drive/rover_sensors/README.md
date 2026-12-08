@@ -42,8 +42,8 @@ The board nodes start with `rover_bringup`'s `can_hardware.launch.py`, `drive_se
 wheel speed, sensor health, limit switches, steering zero. A change of a wheel's sensor health is warned about at most
 once a second per wheel, so a noisy sensor line does not fill the log.
 
-`rover_sensors.feedback.FeedbackNode` (joint mapping `joints.<joint>.*`, source timeout, feedback out) is also the
-base of the simulated targets' adapters in `rover_actuators`. The effort in the feedback is what `drive_actuator`
+`drive_sensor` is built on `FeedbackNode` of `rover_drive_adapter` (joint mapping `joints.<joint>.*`, source
+timeout, feedback out), as are the simulated targets' adapters. The effort in the feedback is what `drive_actuator`
 published last on `mobility/applied_effort`; NaN when there is none within `applied_effort_timeout`.
 Every `encoder_data` sample is used, at the time in its header. `backend: dryrun` subscribes nothing.
 Parameters are in `config/real_drive.yaml`, names in `rover_can/config/can_topics.yaml`.

@@ -10,23 +10,22 @@ import math
 from dataclasses import asdict, replace
 
 from rclpy.node import Node
-from rover_msgs.msg import DriveCommand, WheelEncoders
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.rover_config import rover_limits
-from rover_node_kit.runner import run_node
-from rover_node_kit.wheels import CAN_ORDER, WHEELS
-from std_msgs.msg import Int8MultiArray
-
-from rover_actuators.motor import (
+from rover_drive_adapter.motor.joint_plant import JointPlant
+from rover_drive_adapter.motor.motor_parameters import MotorParameters
+from rover_drive_adapter.motor.motor_settings import (
     DRIVE_MOTOR,
     DRIVE_PLANT,
     MOTORS,
     STEER_MOTOR,
     STEER_PLANT,
-    JointPlant,
-    motor_params,
-    plant_params,
 )
+from rover_msgs.msg import DriveCommand, WheelEncoders
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.values.rover_values import RoverValues
+from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
+from std_msgs.msg import Int8MultiArray
+
 from rover_actuators.protocol import PWM_FIELD_MAX
 
 ENCODERS = MOTORS["encoders"]
@@ -47,7 +46,7 @@ PARAMETERS = {
     "boot_delay": 1.0,  # s of all zero messages first
     "sim_rate": 200.0,
     "publish_rate": 20.0,
-    "steer_limit": rover_limits()["steer_limit"],
+    "steer_limit": RoverValues.limits()["steer_limit"],
     **{f"mag_offset_{w}": 0.0 for w in WHEELS},
     "substeps": 5,  # motor model steps per simulation tick
     # the simulated motors and what they drive
@@ -65,7 +64,7 @@ class FakeWheelsNode(Node):
             self.declare_parameter(name, default)
         positive = ("pwm_max", "mag_counts_per_rev", "quad_counts_per_rev", "imu_scale")
         positive += ("ticks_per_rev", "sim_rate", "publish_rate", "steer_limit", "substeps")
-        guard_parameters(
+        NodeParameters.guard(
             self,
             list(PARAMETERS),
             signed=["initial_steer", "initial_drive_count"] + [f"mag_offset_{w}" for w in WHEELS],
@@ -76,11 +75,11 @@ class FakeWheelsNode(Node):
         p = {n: self.get_parameter(n).value for n in PARAMETERS}
         self.p = p
         limit = p["steer_limit"] + 0.1
-        steer_motor = motor_params(self, "steer_motor", STEER_MOTOR)
-        drive_motor = motor_params(self, "drive_motor", DRIVE_MOTOR)
+        steer_motor = MotorParameters.motor(self, "steer_motor", STEER_MOTOR)
+        drive_motor = MotorParameters.motor(self, "drive_motor", DRIVE_MOTOR)
         ends = replace(STEER_PLANT, pos_min=-limit, pos_max=limit)
-        steer_plant = plant_params(self, "steer_plant", ends)
-        drive_plant = plant_params(self, "drive_plant", DRIVE_PLANT)
+        steer_plant = MotorParameters.plant(self, "steer_plant", ends)
+        drive_plant = MotorParameters.plant(self, "drive_plant", DRIVE_PLANT)
         self.steer = {w: JointPlant(steer_motor, steer_plant) for w in WHEELS}
         self.drive = {w: JointPlant(drive_motor, drive_plant) for w in WHEELS}
         for w in WHEELS:
@@ -150,4 +149,4 @@ class FakeWheelsNode(Node):
 
 
 def main():
-    run_node(FakeWheelsNode)
+    NodeProcess.run(FakeWheelsNode)

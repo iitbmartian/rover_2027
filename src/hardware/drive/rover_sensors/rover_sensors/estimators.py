@@ -12,7 +12,7 @@ over a short window.
 import math
 
 import numpy as np
-from rover_drive_kinematics.ramps import wrap
+from rover_drive_kinematics.angles.wrap import Angles
 
 H = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
 MAX_GAP = 1.0  # s, longest prediction: the rate has decayed to nothing long before
@@ -39,7 +39,7 @@ class SteerEstimator:
         self.initialised = False
 
     def reset(self, theta=0.0, theta_dot=0.0):
-        self.x = np.array([wrap(theta), theta_dot])
+        self.x = np.array([Angles.wrap(theta), theta_dot])
         self.P = np.eye(2) * 0.01
         self.initialised = True
 
@@ -56,7 +56,7 @@ class SteerEstimator:
         for _ in range(steps):
             self.x = F @ self.x
             self.P = F @ self.P @ F.T + Q
-        self.x[0] = wrap(self.x[0])
+        self.x[0] = Angles.wrap(self.x[0])
 
     def update(self, z, trust=(1, 1, 1)):
         """z = (absolute angle, quadrature angle, rate), None for a missing one."""
@@ -78,15 +78,15 @@ class SteerEstimator:
         pred = Heff @ self.x
         y = np.array(
             [
-                use[0] * wrap(zz[0] - pred[0]),
-                use[1] * wrap(zz[1] - pred[1]),
+                use[0] * Angles.wrap(zz[0] - pred[0]),
+                use[1] * Angles.wrap(zz[1] - pred[1]),
                 use[2] * (zz[2] - pred[2]),
             ]
         )
         S = Heff @ self.P @ Heff.T + self.R
         K = self.P @ Heff.T @ np.linalg.inv(S)
         self.x = self.x + K @ y
-        self.x[0] = wrap(self.x[0])
+        self.x[0] = Angles.wrap(self.x[0])
         self.P = (np.eye(2) - K @ Heff) @ self.P
 
     @property

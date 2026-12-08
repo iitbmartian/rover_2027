@@ -59,7 +59,7 @@ Runs the checks as CI does, on a copy of the working tree in a ROS 2 Jazzy conta
 | [in_jazzy.py](../../../src/tests/tools/local/in_jazzy.py) | to set up, run the ladder, run one command, or compare trees |
 | [run_checks.sh](../../../src/tests/tools/local/run_checks.sh) | to change the ladder itself; `in_jazzy.py ladder` starts it |
 | [merge.sh](../../../src/tests/tools/local/merge.sh) | to change how the checkout is copied into the container |
-| [Dockerfile](../../../src/tests/tools/local/Dockerfile) | to change the tools image for local checks |
+| [Dockerfile.ci](../../../docker/Dockerfile.ci) | to change the dependency image that local checks and CI share |
 
 ## execute:review
 

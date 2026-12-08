@@ -11,10 +11,10 @@ from controller_manager_msgs.srv import SwitchController
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rover_actuators.gazebo_adapter_node import GazeboAdapterNode, joint_defaults
-from rover_drive_kinematics.geometry import default_path, load_geometry
+from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_msgs.msg import WheelFeedback
-from rover_node_kit.feedback import wheel_feedback_to_dicts
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -44,7 +44,7 @@ def parameters(**values):
 
 
 def test_names_and_signs_come_from_the_geometry():
-    maps = joint_defaults(load_geometry(default_path()))
+    maps = joint_defaults(GeometryLoader.load(GeometryLoader.default_path()))
     assert [maps[f"{w}_steer"]["name"] for w in WHEELS] == SIM_STEER
     assert [maps[f"{w}_drive"]["name"] for w in WHEELS] == SIM_DRIVE
     assert [maps[f"{w}_steer"]["sign"] for w in WHEELS] == [-1, -1, -1, -1]
@@ -106,7 +106,7 @@ def test_a_feedback_value_that_is_not_finite_is_not_fresh(ros):
         keep_sending(probe, joints, effort, 0.0, angle=math.nan, speed=math.nan)
         wait_for(lambda: probe.count(DRIVE) > 20, 10, "commands")
         messages = probe.messages("mobility/wheel_feedback")
-    assert all(wheel_feedback_to_dicts(m)[2] == [] for m in messages)
+    assert all(WheelFeedbackMsg.to_dicts(m)[2] == [] for m in messages)
 
 
 # its own name, the fake controller manager of conftest.py answers on the usual one

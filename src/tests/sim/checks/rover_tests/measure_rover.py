@@ -36,8 +36,8 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import STEER_AIM, STEER_MODE
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.topic_names import STEER_AIM, STEER_MODE
 from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
@@ -267,6 +267,23 @@ class Measure(Node):
         if a.test == "explicit":
             return self.run_explicit()
 
+        manoeuvre = self.manoeuvre(a)
+        if manoeuvre is None:
+            print(json.dumps({"error": f"unknown test {a.test}"}))
+            return 1
+        mode, t = manoeuvre
+
+        self.mode.publish(String(data=mode))
+        self.spin(0.5)
+        self.spin(a.duration, t)
+        self.send(Twist())
+        self.spin(0.5)
+
+        return self.summarise(start, mode)
+
+    @staticmethod
+    def manoeuvre(a):
+        """(steering mode, Twist) of the named test, or None for an unknown name."""
         t = Twist()
         mode = "ackermann"
         if a.test == "settle":
@@ -286,16 +303,8 @@ class Measure(Node):
         elif a.test == "obstacle":
             t.linear.x = a.speed
         else:
-            print(json.dumps({"error": f"unknown test {a.test}"}))
-            return 1
-
-        self.mode.publish(String(data=mode))
-        self.spin(0.5)
-        self.spin(a.duration, t)
-        self.send(Twist())
-        self.spin(0.5)
-
-        return self.summarise(start, mode)
+            return None
+        return mode, t
 
     def run_explicit(self):
         """Aim the wheels, then drive along them, and see whether the rover agrees.

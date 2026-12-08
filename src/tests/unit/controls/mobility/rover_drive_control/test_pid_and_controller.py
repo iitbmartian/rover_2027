@@ -3,12 +3,13 @@
 import math
 
 import pytest
-from rover_actuators.motor import JointPlant, MotorParams, PlantParams
+from rover_drive_adapter.motor.joint_plant import JointPlant
+from rover_drive_adapter.motor.motor_settings import MotorParams, PlantParams
 from rover_drive_control.controller import WheelController
 from rover_drive_control.pid import PID, PIDGains, check_gains
-from rover_drive_kinematics.geometry import default_path, load_geometry
-from rover_drive_kinematics.swerve import SwerveSolver
-from rover_node_kit.wheels import WHEELS
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
+from rover_node_kit.values.wheels import WHEELS
 
 pytestmark = pytest.mark.unit
 
@@ -75,7 +76,7 @@ def test_a_parked_wheel_rolls_free_while_it_steers():
 
 
 def test_the_closed_loop_reaches_a_crab_command():
-    geometry = load_geometry(default_path())
+    geometry = GeometryLoader.load(GeometryLoader.default_path())
     drive_motor, steer_motor = MotorParams(gear_ratio=50), MotorParams(gear_ratio=100)
     solver = SwerveSolver(geometry, mode="crab")
     ctl = WheelController(WHEELS, STEER, DRIVE)

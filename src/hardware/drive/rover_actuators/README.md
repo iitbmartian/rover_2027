@@ -146,14 +146,13 @@ Tests that need a bus use `vcan0` and are skipped without it.
 
 ## Drive adapters (formerly rover_mobility_can and rover_drive_io)
 
-The one place that turns the drive stack's efforts into motor commands, for every target. `adapter.py` has the
-command half (`EffortInput`: effort in with a watchdog, rescaled to a duty) and the base of the simulated targets
-(`AdapterNode`, both halves in one, built on `rover_sensors.feedback.FeedbackNode`: joint mapping, feedback out),
-`motor.py` has `shape_duty` and the DC motor model they use. On the real rover the adapter is two nodes:
+The adapters of every target turn the drive stack's efforts into motor commands. What they share (`EffortIntake`,
+`AdapterNode`, `FeedbackNode`, `DutyShaper`, the motor model) is in
+[rover_drive_adapter](../../../controls/mobility/rover_drive_adapter/README.md). On the real rover the adapter is two nodes:
 `drive_actuator` here turns `mobility/effort_cmd` into `drive_command` for the CAN side, and `drive_sensor` of
 `rover_sensors` turns raw wheel counts into `mobility/wheel_feedback`. Neither opens the bus. The feedback's effort
 fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
-`mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` here (half the CPU and memory of
+`mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (half the CPU and memory of
 two; a crash ends both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` or
 `drive_sensor` still starts one alone. Both use rclpy's events executor.
 **Nothing here has been run on the rover.**

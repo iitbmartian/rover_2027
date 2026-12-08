@@ -29,7 +29,8 @@ from launch.substitutions import (
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
-from rover_actuators.motor import DRIVE_MOTOR, STEER_MOTOR, MotorParams, back_emf_damping
+from rover_drive_adapter.motor.motor_model import MotorModel
+from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR, STEER_MOTOR, MotorParams
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
@@ -53,7 +54,9 @@ def back_emf(settings):
     out = []
     for name, defaults in (("drive", DRIVE_MOTOR), ("steer", STEER_MOTOR)):
         motor = MotorParams(**{**vars(defaults), **adapter.get(f"{name}_motor", {})})
-        damping = back_emf_damping(motor) if adapter.get("back_emf_in_physics", True) else 0.0
+        damping = (
+            MotorModel.back_emf_damping(motor) if adapter.get("back_emf_in_physics", True) else 0.0
+        )
         out += [f" {name}_back_emf:={damping}"]
     return out
 

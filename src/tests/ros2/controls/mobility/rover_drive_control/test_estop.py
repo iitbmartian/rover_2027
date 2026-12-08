@@ -9,8 +9,7 @@ from rclpy.parameter import Parameter
 from rover_drive_control.core import TeleopCore
 from rover_drive_control.estop_node import EstopNode
 from rover_drive_control.joystick import SlewLimiter, TeleopJoy, shape
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import STATE_SUB
+from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from rover_test_utils import Probe, settle, wait_for
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool

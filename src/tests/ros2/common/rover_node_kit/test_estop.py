@@ -3,9 +3,9 @@
 import time
 
 import pytest
-from rover_node_kit.estop import subscribe_estop
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import ESTOP
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.topic_names import ESTOP
+from rover_node_kit.safety.estop_follower import EstopFollower
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool
 
@@ -20,7 +20,7 @@ def test_the_estop_is_heard_from_live_and_latched_publishers(ros, qos):
         if qos is LATCHED:
             publisher.publish(Bool(data=True))  # before anyone listens
         listener, heard = Probe("listener"), []
-        subscribe_estop(listener, heard.append)
+        EstopFollower(listener, heard.append)
         with ros.running(listener):
             matched = 2 if qos is LATCHED else 1  # the latched one cannot match a live publisher
             wait_for(lambda: publisher.get_subscription_count() >= matched, 10, "subscriptions")
@@ -34,7 +34,7 @@ def listener_with(timeout):
 
     overrides = [] if timeout is None else [Parameter("estop_timeout", value=timeout)]
     listener, heard = Probe("listener", parameter_overrides=overrides), []
-    subscribe_estop(listener, heard.append)
+    EstopFollower(listener, heard.append)
     return listener, heard
 
 
@@ -65,7 +65,7 @@ def test_the_silence_is_judged_on_wall_time_with_simulated_time(ros, step):
 
     overrides = [Parameter(n, value=v) for n, v in (("estop_timeout", 0.5), ("use_sim_time", True))]
     listener, heard = Probe("listener", parameter_overrides=overrides), []
-    subscribe_estop(listener, heard.append)
+    EstopFollower(listener, heard.append)
     sender, now = Probe("sender"), [1.0]
 
     def tick():  # step simulated seconds every 50 ms, 0: no clock at all

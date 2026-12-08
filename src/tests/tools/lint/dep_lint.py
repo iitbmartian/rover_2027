@@ -153,6 +153,8 @@ def units(root, pkgs):
         return
     shared = manifest(runner[1]) | {"rover_tests"}
     fakes = {p.stem for p in (src / "tests" / "support" / "fakes").glob("*.py")}
+    # the board test framework is a test helper on the pytest path, like the fakes
+    fakes |= {p.parent.name for p in (src / "tests" / "support" / "boards").glob("*/__init__.py")}
     for name, (group, folder) in pkgs.items():
         if group == "tests":
             continue

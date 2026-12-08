@@ -6,9 +6,9 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from nav_msgs.msg import Odometry
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
-from rover_drive_kinematics.geometry import default_path
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.runner import run_node
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
 
 from rover_ekf.body_fit import MAX_SAMPLE_AGE, BodyFit, Sample
 from rover_ekf.stations import load_wheels
@@ -20,14 +20,14 @@ MAX_OUTPUT_GAP = 0.5  # s of real time without a body velocity before it is an e
 class WheelBodyVelocityNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_body_velocity", **node_kwargs)
-        self.declare_parameter("kinematics_file", default_path())
+        self.declare_parameter("kinematics_file", GeometryLoader.default_path())
         self.declare_parameter("publish_rate", 50.0)  # Hz
         self.declare_parameter("child_frame_id", "base_footprint")
         self.declare_parameter("odom_frame", "odom")
         self.declare_parameter("max_sample_age", MAX_SAMPLE_AGE)  # s
         self.declare_parameter("report_period", REPORT_PERIOD)  # s between diagnostics messages
         self.declare_parameter("max_output_gap", MAX_OUTPUT_GAP)  # s without output is an error
-        guard_parameters(
+        NodeParameters.guard(
             self,
             ["publish_rate", "max_sample_age", "report_period", "max_output_gap"],
             positive=("publish_rate", "max_sample_age", "report_period", "max_output_gap"),
@@ -109,4 +109,4 @@ class WheelBodyVelocityNode(Node):
 
 
 def main():
-    run_node(WheelBodyVelocityNode)
+    NodeProcess.run(WheelBodyVelocityNode)

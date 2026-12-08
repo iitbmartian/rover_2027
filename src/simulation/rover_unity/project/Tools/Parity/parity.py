@@ -9,7 +9,7 @@ Drives both with the same input sequences and fails if any output differs by mor
   signs   negative zero setpoints with zero_setpoint_eps 0
   huge    finite but absurd inputs (1e308 setpoints, measurements and rates, a huge and an infinite
           dt) that overflow inside a loop; both must reset and carry on with finite outputs
-  shape   rover_actuators shape_duty (deadband, max_duty) and the effort timeout rule, which
+  shape   rover_actuators DutyShaper.shape (deadband, max_duty) and the effort timeout rule, which
           MobilityBridge applies in setpoint mode
 
   hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
@@ -44,7 +44,7 @@ for pkg in (
 ):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
-from rover_actuators.motor import shape_duty, shape_duty_held  # noqa: E402
+from rover_drive_adapter.command.duty_shaper import DutyShaper  # noqa: E402
 from rover_drive_control.controller import WheelController  # noqa: E402
 from rover_drive_control.pid import PIDGains  # noqa: E402
 
@@ -210,7 +210,7 @@ def encode(x):
 
 
 def shape_inputs():
-    """(u, deadband, max_duty) rows for shape_duty, and (age, timeout) rows for the timeout rule."""
+    """(u, deadband, max_duty) rows for DutyShaper.shape, (age, timeout) rows for the timeout."""
     us = [0.0, -0.0, 0.0004, 0.0011, 0.3, -0.5, 0.9, 0.9999, 1.0, -1.0, 1.7, -3.0, NAN, INF, -INF]
     scalings = [(0.0, 1.0), (0.05, 0.9), (0.0, 0.4), (0.2, 1.0), (0.3, 0.35)]
     shape = [[u, db, mx] for db, mx in scalings for u in us]
@@ -237,7 +237,7 @@ def run_hold(rows):
     for row in rows:
         on = False
         for u in row["us"]:
-            duty, on = shape_duty_held(u, on, *row["cfg"])
+            duty, on = DutyShaper.held(u, on, *row["cfg"])
             out.append(duty)
     return out
 
@@ -353,7 +353,7 @@ def main():
             + (f" at step {where[0]} {NAMES[where[1]]}" if where else "")
         )
         failed = failed or worst > 1e-9
-    py_shape = [shape_duty(*row) for row in shape]
+    py_shape = [DutyShaper.shape(*row) for row in shape]
     worst = max(abs(a - b) for a, b in zip(py_shape, cs_shape, strict=True))
     nonzero = sum(1 for v in py_shape if v != 0.0)
     print(f"shape: {len(shape)} efforts, nonzero {nonzero}, worst |python - C#| = {worst:.3g}")

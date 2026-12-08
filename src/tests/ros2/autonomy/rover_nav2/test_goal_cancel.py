@@ -3,7 +3,7 @@
 import pytest
 from action_msgs.srv import CancelGoal
 from rover_nav2.goal_cancel_node import ACTIONS, GoalCancelNode
-from rover_node_kit.qos import LATCHED
+from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, settle, wait_for
 from std_msgs.msg import Bool
 

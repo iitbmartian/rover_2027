@@ -2,11 +2,12 @@
 
 Four-wheel-steer driving maths for the rover's four steering modes, no ROS.
 
-| Module | Use |
+| To change | Look in |
 |---|---|
-| `swerve.SwerveSolver`, `swerve.SwerveLimits` | wanted motion to wheel angles and speeds: ackermann, crab, spot, explicit |
-| `swerve.body_twist_from_wheels` | body motion fitted to the four wheels |
-| `geometry.load_geometry` | wheel and suspension geometry from `rover_description` |
+| wanted motion to wheel angles and speeds: ackermann, crab, spot, explicit | `swerve/` (`SwerveSolver`, `SwerveLimits`) |
+| body motion fitted to the four wheels | `forward/body_fit.py` |
+| wheel and suspension geometry from `rover_description` | `geometry/` |
+| angle wrapping and rate limits | `angles/` |
 
 ## Run
 

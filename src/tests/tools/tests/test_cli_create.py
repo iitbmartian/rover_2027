@@ -59,7 +59,7 @@ def test_the_python_package_declares_what_it_uses_and_nothing_else(repo):
     assert "<depend>rover_node_kit</depend>" in xml
     assert "rover_msgs" not in xml
     node = (root / "src/controls/demo_py/demo_py/node.py").read_text()
-    assert "run_node(" in node and "rclpy.spin" not in node
+    assert "NodeProcess.run(" in node and "rclpy.spin" not in node
 
 
 def test_a_library_declares_no_launch_dependency(repo):

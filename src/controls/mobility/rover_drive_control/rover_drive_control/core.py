@@ -18,10 +18,10 @@ keys give it); boost is whether the frontend considers Shift down for this tick.
 
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
-from rover_node_kit.estop import subscribe_estop
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.rover_config import rover_limits
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.values.rover_values import RoverValues
 from std_msgs.msg import Bool, Float64, String
 
 from rover_drive_control.estop_latch import ESTOP_REQUEST
@@ -36,7 +36,7 @@ MIN_SCALE = 0.1
 class TeleopCore(Node):
     def __init__(self, node_name="teleop_rover", speed_scale=1.0):
         super().__init__(node_name)
-        limits = rover_limits()  # rover_description/config/rover_limits.yaml
+        limits = RoverValues.limits()  # rover_description/config/rover_limits.yaml
         self.declare_parameter("max_speed", limits["max_speed"])
         self.declare_parameter("max_yaw_rate", limits["max_yaw_rate"])  # rad/s, Ackermann
         self.declare_parameter("max_spin_rate", limits["max_spin_rate"])  # rad/s, spot
@@ -46,7 +46,7 @@ class TeleopCore(Node):
         self.declare_parameter("update_rate", 50.0)
         self.declare_parameter("speed_scale", speed_scale)  # part of full speed at start
         self.declare_parameter("speed_scale_step", 0.1)
-        guard_parameters(
+        NodeParameters.guard(
             self,
             ["max_speed", "max_yaw_rate", "max_spin_rate", "max_steer_rate", "boost", "hold_time"]
             + ["update_rate", "speed_scale", "speed_scale_step"],
@@ -62,7 +62,7 @@ class TeleopCore(Node):
         self.create_subscription(Float64, "mobility/steer_aim", self._on_aim, 10)
         self.estop = False  # what the estop node says
         self.request_pub = self.create_publisher(Bool, ESTOP_REQUEST, 10)
-        subscribe_estop(self, self._apply_estop, watchdog=False)
+        EstopFollower(self, self._apply_estop, watchdog=False)
 
         self.mode = "ackermann"
         self.aim = 0.0  # rad, echoed back by the kinematics node

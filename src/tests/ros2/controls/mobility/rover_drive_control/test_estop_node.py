@@ -6,8 +6,7 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_drive_control.estop_node import EstopNode
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import STATE_SUB
+from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from rover_test_utils import Probe, load_contract, settle, wait_for
 from std_msgs.msg import Bool
 

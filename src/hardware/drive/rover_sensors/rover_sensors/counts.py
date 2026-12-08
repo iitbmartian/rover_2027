@@ -3,7 +3,7 @@ rover_actuators docs/INTERFACE.md."""
 
 import math
 
-from rover_drive_kinematics.ramps import wrap
+from rover_drive_kinematics.angles.wrap import Angles
 
 
 def frame_has_data(*values):
@@ -17,4 +17,6 @@ def frame_has_data(*values):
 
 def counts_to_rad(counts, counts_per_rev, offset_counts=0.0):
     """Angle counts -> rad in [-pi, pi)."""
-    return wrap((float(counts) - float(offset_counts)) * 2.0 * math.pi / float(counts_per_rev))
+    return Angles.wrap(
+        (float(counts) - float(offset_counts)) * 2.0 * math.pi / float(counts_per_rev)
+    )

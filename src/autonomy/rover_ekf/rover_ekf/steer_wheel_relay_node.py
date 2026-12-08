@@ -2,10 +2,10 @@
 
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_drive_kinematics.geometry import default_path
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_msgs.msg import WheelNoiseMode
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.runner import run_node
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import JointState
 
 from rover_ekf.stations import WHEELS, load_wheels
@@ -23,7 +23,7 @@ NOISE = ("noise_mean", "noise_stddev", "steer_noise_stddev")
 class SteerWheelRelayNode(Node):
     def __init__(self):
         super().__init__("steer_wheel_relay")
-        self.declare_parameter("kinematics_file", default_path())
+        self.declare_parameter("kinematics_file", GeometryLoader.default_path())
         radius, _ = load_wheels(self.get_parameter("kinematics_file").value)
         self.declare_parameter("wheel", "wheel_fl")
         self.declare_parameter("wheel_radius", radius)  # m
@@ -37,7 +37,7 @@ class SteerWheelRelayNode(Node):
         self.declare_parameter("noise_mode_max_speed", NOISE_MODE_MAX_SPEED)  # m/s
         own = ["velocity_variance_floor", "vz_variance", "noise_mode_max_speed"]
 
-        guard_parameters(
+        NodeParameters.guard(
             self,
             [*NOISE, "wheel_radius", *own],
             signed=("noise_mean",),
@@ -85,4 +85,4 @@ class SteerWheelRelayNode(Node):
 
 
 def main():
-    run_node(SteerWheelRelayNode)
+    NodeProcess.run(SteerWheelRelayNode)

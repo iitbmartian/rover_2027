@@ -2,8 +2,8 @@
 
 from action_msgs.srv import CancelGoal
 from rclpy.node import Node
-from rover_node_kit.estop import subscribe_estop
-from rover_node_kit.runner import run_node
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.safety.estop_follower import EstopFollower
 
 ACTIONS = ("navigate_to_pose", "navigate_through_poses", "follow_waypoints")
 
@@ -17,7 +17,7 @@ class GoalCancelNode(Node):
             action: self.create_client(CancelGoal, f"{action}/_action/cancel_goal")
             for action in actions
         }
-        subscribe_estop(self, self.on_estop, watchdog=False)
+        EstopFollower(self, self.on_estop, watchdog=False)
 
     def on_estop(self, engaged):
         # on every stop message, and once at the release for a goal sent during the stop
@@ -37,4 +37,4 @@ class GoalCancelNode(Node):
 
 
 def main():
-    run_node(GoalCancelNode)
+    NodeProcess.run(GoalCancelNode)

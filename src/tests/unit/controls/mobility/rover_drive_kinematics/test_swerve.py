@@ -3,13 +3,16 @@
 import math
 
 import pytest
-from rover_drive_kinematics.geometry import default_path, load_geometry
-from rover_drive_kinematics.ramps import angle_step, ramp
-from rover_drive_kinematics.swerve import SwerveLimits, SwerveSolver, body_twist_from_wheels
+from rover_drive_kinematics.angles.ramp import Ramp
+from rover_drive_kinematics.angles.wrap import Angles
+from rover_drive_kinematics.forward.body_fit import BodyFit
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
 
 pytestmark = pytest.mark.unit
 
-GEO = load_geometry(default_path())
+GEO = GeometryLoader.load(GeometryLoader.default_path())
 DT = 0.01
 
 
@@ -46,14 +49,14 @@ def test_a_left_turn_counter_steers_the_rear():
 def test_ackermann_keeps_the_tightest_arc():
     solver = SwerveSolver(GEO, SwerveLimits(min_turn_radius=0.8))
     _, speeds = settle(solver, (0.2, 0.0, 5.0))
-    _, _, omega = body_twist_from_wheels(GEO, solver.wheel_angle, speeds)
+    _, _, omega = BodyFit.solve(GEO, solver.wheel_angle, speeds)
     assert abs(omega) <= 0.2 / 0.8 + 1e-3
 
 
 def test_spot_turns_about_the_centre():
     solver = SwerveSolver(GEO, mode="spot")
     angles, speeds = settle(solver, (0.0, 0.0, 0.5))
-    vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
+    vx, vy, omega = BodyFit.solve(GEO, angles, speeds)
     assert (vx, vy) == pytest.approx((0.0, 0.0), abs=2e-3)
     assert omega == pytest.approx(0.5, abs=2e-3)
     for angle, station in zip(angles, GEO.stations, strict=True):
@@ -66,7 +69,7 @@ def test_spot_turns_about_the_centre():
 def test_spot_ignores_forward_speed_and_clamps_the_rate():
     solver = SwerveSolver(GEO, mode="spot")
     angles, speeds = settle(solver, (1.0, 1.0, 9.0))
-    vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
+    vx, vy, omega = BodyFit.solve(GEO, angles, speeds)
     assert (vx, vy) == pytest.approx((0.0, 0.0), abs=2e-3)
     assert omega == pytest.approx(SwerveLimits().max_spin_rate, abs=2e-3)
 
@@ -155,7 +158,7 @@ def test_an_unknown_mode_is_refused(name):
 def test_the_wheel_fit_returns_the_commanded_motion():
     solver = SwerveSolver(GEO)
     angles, speeds = settle(solver, (0.6, 0.0, 0.4), 4.0)
-    vx, vy, omega = body_twist_from_wheels(GEO, angles, speeds)
+    vx, vy, omega = BodyFit.solve(GEO, angles, speeds)
     assert (vx, vy) == pytest.approx((0.6, 0.0), abs=1e-3)
     assert omega == pytest.approx(0.4, abs=1e-2)
 
@@ -166,10 +169,10 @@ def test_each_station_names_its_two_joints():
 
 
 def test_ramp_and_angle_step():
-    assert ramp(0.0, 1.0, 0.25) == 0.25
-    assert ramp(0.0, -1.0, 0.25) == -0.25
+    assert Ramp.toward(0.0, 1.0, 0.25) == 0.25
+    assert Ramp.toward(0.0, -1.0, 0.25) == -0.25
     # the short way round, and not wrapped back
-    assert angle_step(math.radians(179), math.radians(-179), math.radians(1)) == pytest.approx(
+    assert Angles.step(math.radians(179), math.radians(-179), math.radians(1)) == pytest.approx(
         math.pi
     )
 
@@ -179,13 +182,13 @@ def test_ramp_and_angle_step():
 def test_no_mode_drives_faster_than_max_speed(mode, want):
     solver = SwerveSolver(GEO, mode=mode)
     angles, speeds = settle(solver, want)
-    vx, vy, _ = body_twist_from_wheels(GEO, angles, speeds)
+    vx, vy, _ = BodyFit.solve(GEO, angles, speeds)
     assert math.hypot(vx, vy) <= SwerveLimits().max_speed + 1e-3
 
 
 def test_crab_keeps_the_direction_when_the_speed_is_clamped():
     angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (2.5, 2.5, 0.0))
-    vx, vy, _ = body_twist_from_wheels(GEO, angles, speeds)
+    vx, vy, _ = BodyFit.solve(GEO, angles, speeds)
     assert (vx, vy) == pytest.approx((math.sqrt(0.5), math.sqrt(0.5)), abs=2e-3)
 
 

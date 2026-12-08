@@ -20,7 +20,7 @@ from rover_drive_control.joystick import TeleopJoy
 from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
 from rover_drive_control.wheel_controller_node import WheelControllerNode
 from rover_drive_control.wheel_odometry_node import WheelOdometryNode
-from rover_drive_kinematics.swerve import SwerveLimits
+from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_sensors.drive_sensor_node import DriveSensorNode
 from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
 

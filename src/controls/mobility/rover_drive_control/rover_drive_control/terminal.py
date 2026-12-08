@@ -47,7 +47,7 @@ import tty
 
 import rclpy
 from geometry_msgs.msg import Twist
-from rover_node_kit.runner import init_with_stop_event
+from rover_node_kit.node.runner import NodeProcess
 from std_msgs.msg import String
 
 from rover_drive_control.core import MODE_KEYS, SCALE_KEYS, TeleopCore
@@ -161,7 +161,7 @@ class Teleop(TeleopCore):
 
 
 def main():
-    stop = init_with_stop_event()
+    stop = NodeProcess.init_with_stop_event()
     node = Teleop()
     print(HELP)
     node.mode_pub.publish(String(data="ackermann"))

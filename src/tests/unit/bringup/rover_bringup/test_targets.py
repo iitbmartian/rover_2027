@@ -8,7 +8,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from rover_drive_control import estop_latch, wheel_controller_node
-from rover_node_kit import topics
+from rover_node_kit.node import topic_names as topics
 
 pytestmark = pytest.mark.unit
 

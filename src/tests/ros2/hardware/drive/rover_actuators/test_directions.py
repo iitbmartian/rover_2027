@@ -10,6 +10,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_actuators.drive_actuator_node import DriveActuatorNode
+from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import (
     ArmCommand,
     BaseCommand,
@@ -18,7 +19,6 @@ from rover_msgs.msg import (
     OdriveStatus,
     WristCommand,
 )
-from rover_node_kit.topics import JOINTS
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
 
 pytestmark = pytest.mark.ros

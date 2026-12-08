@@ -1,0 +1,70 @@
+# What all four wheel boards share. Read by rover_wheel_boards' ConfigLoader (launch files and the
+# firmware header) and loadable by nodes as a parameter file, before the files in boards/.
+# Frames: bus id = node_id << id_shift | type, little endian. A field is {offset: first byte,
+# type: uint8, int16 or uint16, scale: value = raw * scale, invalid: raw that means unknown}.
+# to_be_confirmed marks a value still to be read from the hardware; the header writer refuses it.
+# Channel 1 = drive motor and channel 2 = steering motor is assumed, to be confirmed.
+/**:
+  ros__parameters:
+    protocol_version: 1
+    id_shift: 5
+    bitrate: 500000                  # bit/s
+    board_period: 0.02               # s, sensor frames and the velocity measurement
+    motor_timeout: 0.2               # s without motors before the board stops both motors
+    restarted_hold: 1.0              # s after the first reply during which restarted stays set
+    reply_deadline: 0.2              # s, latest heartbeat reply
+    watchdog_timeout: 0.5            # s, the board's independent watchdog
+    mcp2515:                         # CNF1, CNF2, CNF3 at 500 kbit/s, by crystal
+      hz_8000000: [0, 145, 1]        # 0x00 0x91 0x01
+      hz_16000000: [0, 181, 1]       # 0x00 0xB5 0x01
+
+    sensors:                         # from the board
+      type: 4
+      length: 8
+      drive_current: {offset: 0, type: int16, scale: 0.01, invalid: -32768}     # A
+      steer_current: {offset: 2, type: int16, scale: 0.01, invalid: -32768}     # A
+      drive_velocity: {offset: 4, type: int16, scale: 0.001, invalid: -32768}   # rad/s
+      steer_angle: {offset: 6, type: int16, scale: 0.0001, invalid: -32768}     # rad
+    motors:                          # to the board
+      type: 9
+      length: 5
+      kind: command
+      safe: [0, 0, 0, 0, 0]          # sent by can_bus when commands stop
+      period: 0.01                   # s
+      raw_max: 1000                  # largest raw duty either way
+      drive: {offset: 0, type: int16, scale: 0.001}     # duty, positive forward
+      steer: {offset: 2, type: int16, scale: 0.001}     # duty, positive left
+      sequence: {offset: 4, type: uint8, scale: 1.0}    # 1 to 255, 0: the safe frame
+    heartbeat:                       # to the board
+      type: 2
+      length: 2
+      kind: command
+      period: 0.1                    # s
+      value_max: 252                 # random numbers up to this, plus 0..3 for the wheel
+      first: {offset: 0, type: uint8, scale: 1.0}
+      second: {offset: 1, type: uint8, scale: 1.0}
+    heartbeat_reply:                 # from the board, once per request
+      type: 6
+      length: 8
+      sum: {offset: 0, type: uint16, scale: 1.0}               # first + second of the request
+      state: {offset: 2, type: uint8, scale: 1.0}              # bits of state_bits
+      protocol_version: {offset: 3, type: uint8, scale: 1.0}
+      config_hash: {offset: 4, type: uint16, scale: 1.0}
+      last_sequence: {offset: 6, type: uint8, scale: 1.0}      # of motors
+      overflows: {offset: 7, type: uint8, scale: 1.0}          # receive overflows
+    state_bits:                      # bit numbers in heartbeat_reply.state
+      restarted: 0
+      limit_left: 1
+      limit_right: 2
+      steer_cut: 3
+      filter_fault: 4
+      motors_timed_out: 5
+    limit:                           # from the board, on each change
+      type: 10
+      length: 2
+      left: {offset: 0, type: uint8, scale: 1.0}      # 1: pressed
+      right: {offset: 1, type: uint8, scale: 1.0}     # 1: pressed
+
+    drive_counts_per_motor_rev: to_be_confirmed       # quad1 counts per motor turn
+    # <package>/<file in its config>/<dotted key>. The value there is a guess, to be confirmed.
+    gear_ratio_key: rover_description/rover_motors.yaml/rover_motors.drive_motor.gear_ratio

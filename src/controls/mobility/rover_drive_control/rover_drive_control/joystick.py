@@ -9,10 +9,10 @@ a parameter (config/teleop.yaml), -1 disables it.
 import math
 
 from geometry_msgs.msg import Twist
-from rover_drive_kinematics.ramps import ramp
-from rover_node_kit.ages import fresh
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.runner import run_node
+from rover_drive_kinematics.angles.ramp import Ramp
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.safety.freshness import Freshness
 from sensor_msgs.msg import Joy
 from std_msgs.msg import String
 
@@ -38,7 +38,7 @@ class SlewLimiter:
             target = 0.0
         braking = abs(target) < abs(self.value) or target * self.value < 0.0
         rate = (self.decel_rate if brake_rate is None else brake_rate) if braking else self.rate
-        self.value = target if rate <= 0.0 else ramp(self.value, target, rate * dt)
+        self.value = target if rate <= 0.0 else Ramp.toward(self.value, target, rate * dt)
         return self.value
 
 
@@ -69,7 +69,7 @@ class TeleopJoy(TeleopCore):
         defaults["modes"] = ["ackermann", "crab", "spot", "explicit"]
         for name, value in defaults.items():
             self.declare_parameter(name, value)
-        guard_parameters(self, list(numbers), positive=("joy_timeout",), fixed=tuple(defaults))
+        NodeParameters.guard(self, list(numbers), positive=("joy_timeout",), fixed=tuple(defaults))
         p = {name: self.get_parameter(name).value for name in defaults}
         if p["deadband"] >= 1.0 or p["expo"] > 1.0:
             raise ValueError("parameter deadband must be below 1 and expo at most 1")
@@ -142,7 +142,7 @@ class TeleopJoy(TeleopCore):
             self.send(Twist())
             return
         p = self.get_parameter
-        live = fresh(self.get_clock().now(), self.last_joy, self.settings["joy_timeout"])
+        live = Freshness.fresh(self.get_clock().now(), self.last_joy, self.settings["joy_timeout"])
         driving = live and self.enabled
         vx, vy, wz = self.targets if driving else (0.0, 0.0, 0.0)
         # dead man let go or joy lost: stop harder than easing the stick back
@@ -166,7 +166,7 @@ class TeleopJoy(TeleopCore):
 
 
 def main():
-    run_node(TeleopJoy, on_exit=lambda node: node.send(Twist()))
+    NodeProcess.run(TeleopJoy, on_exit=lambda node: node.send(Twist()))
 
 
 if __name__ == "__main__":

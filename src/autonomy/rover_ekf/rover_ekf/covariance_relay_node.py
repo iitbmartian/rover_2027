@@ -3,8 +3,8 @@
 import math
 
 from rclpy.node import Node
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.runner import run_node
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import Imu
 
 from rover_ekf.imu_covariance import (
@@ -30,7 +30,7 @@ class CovarianceRelayNode(Node):
             names, (ORIENTATION, ANGULAR_VELOCITY, LINEAR_ACCELERATION), strict=True
         ):
             self.declare_parameter(name, default[::4])
-        guard_parameters(self, [], fixed=("imu_topic", *names))
+        NodeParameters.guard(self, [], fixed=("imu_topic", *names))
         values = []
         for name in names:
             given = list(self.get_parameter(name).value)
@@ -51,4 +51,4 @@ class CovarianceRelayNode(Node):
 
 
 def main():
-    run_node(CovarianceRelayNode)
+    NodeProcess.run(CovarianceRelayNode)

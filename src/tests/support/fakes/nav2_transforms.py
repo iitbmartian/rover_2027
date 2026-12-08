@@ -1,7 +1,7 @@
 """Stand-in for what Nav2 needs from the rest of the rover: the transforms."""
 
 from geometry_msgs.msg import TransformStamped
-from rover_node_kit.qos import LATCHED
+from rover_node_kit.node.qos import LATCHED
 from tf2_msgs.msg import TFMessage
 
 

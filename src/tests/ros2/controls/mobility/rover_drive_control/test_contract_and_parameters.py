@@ -8,12 +8,12 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rover_actuators.mock_adapter_node import MockAdapterNode
+from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
 from rover_drive_control.estop_node import EstopNode
 from rover_drive_control.pid import GAIN_FIELDS
 from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
 from rover_drive_control.wheel_controller_node import WheelControllerNode
 from rover_drive_control.wheel_odometry_node import WheelOdometryNode
-from rover_node_kit.topics import DRIVE_JOINTS, JOINTS
 from rover_test_utils import (
     Probe,
     contract_problems,

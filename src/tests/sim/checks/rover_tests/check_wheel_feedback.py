@@ -11,9 +11,10 @@ import sys
 import time
 
 import rclpy
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
-from rover_node_kit.feedback import wheel_feedback_to_dicts
-from rover_node_kit.topics import JOINT_STATES, WHEEL_FEEDBACK, joint_state_to_dicts
+from rover_node_kit.node.topic_names import JOINT_STATES, WHEEL_FEEDBACK
 from sensor_msgs.msg import JointState
 
 FLAGS = (
@@ -34,8 +35,8 @@ def stamp_of(msg):
 
 def same(feedback, mirror):
     """Both give the controller the same angles and speeds."""
-    pos, vel, _ = wheel_feedback_to_dicts(feedback)
-    mirror_pos, mirror_vel, _ = joint_state_to_dicts(mirror)
+    pos, vel, _ = WheelFeedbackMsg.to_dicts(feedback)
+    mirror_pos, mirror_vel, _ = JointStateMsg.to_dicts(mirror)
     return (
         pos == {j: v for j, v in mirror_pos.items() if j.endswith("_steer")} and vel == mirror_vel
     )

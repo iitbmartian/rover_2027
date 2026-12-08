@@ -10,15 +10,16 @@ backend: dryrun only logs the commands.
 """
 
 from rclpy.node import Node
+from rover_drive_adapter.command.effort_intake import EffortIntake
+from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_msgs.msg import DriveCommand
-from rover_node_kit.estop import subscribe_estop
-from rover_node_kit.params import OVERRIDABLE, group, guard_parameters, param
-from rover_node_kit.runner import events_executor, run_node
-from rover_node_kit.topics import JOINTS, make_joint_state
-from rover_node_kit.wheels import CAN_ORDER, check_order
+from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.values.wheels import CAN_ORDER, WheelOrder
 from sensor_msgs.msg import JointState
 
-from rover_actuators.adapter import EffortInput
 from rover_actuators.pacer import SendPacer
 from rover_actuators.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
 
@@ -29,10 +30,10 @@ TOPICS = {  # as in rover_can config/can_topics.yaml
 }
 
 
-class DriveActuatorNode(EffortInput, Node):
+class DriveActuatorNode(EffortIntake, Node):
     # keys of joints.<joint>: here the direction of a motor is its invert, not a cmd_sign
     JOINT_KEYS = ("deadband", "invert")
-    # the gate of the duty (see EffortInput): the same values as real_drive.yaml
+    # the gate of the duty (see EffortIntake): the same values as real_drive.yaml
     DEFAULT_START_EFFORT = 0.01
     DEFAULT_STOP_EFFORT = 0.005
     DEADBAND = 0.05
@@ -42,16 +43,18 @@ class DriveActuatorNode(EffortInput, Node):
         super().__init__("drive_actuator", **OVERRIDABLE, **node_kwargs)
 
         def p(name, default):
-            return param(self, name, default)
+            return NodeParameters.read(self, name, default)
 
         self.rate = float(p("update_rate", 100.0))
-        guard_parameters(self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",))
+        NodeParameters.guard(
+            self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",)
+        )
         for joint in JOINTS:
             p(f"joints.{joint}.invert", False)  # directions.yaml
-        for name in sorted(group(self, "joints")):
+        for name in sorted(NodeParameters.group(self, "joints")):
             if name.split(".")[0] not in JOINTS:
                 raise ValueError(f"parameter joints.{name}: no such joint, one of {list(JOINTS)}")
-        joints = {j: group(self, f"joints.{j}") for j in JOINTS}
+        joints = {j: NodeParameters.group(self, f"joints.{j}") for j in JOINTS}
         signs = {}
         for joint, settings in joints.items():
             for key in sorted(set(settings) - set(self.JOINT_KEYS)):
@@ -63,15 +66,15 @@ class DriveActuatorNode(EffortInput, Node):
             if not isinstance(invert, bool):
                 raise ValueError(f"parameter joints.{joint}.invert must be true or false")
             signs[joint] = -1.0 if invert else 1.0
-        guard_parameters(self, [], fixed=tuple(f"joints.{j}.invert" for j in JOINTS))
+        NodeParameters.guard(self, [], fixed=tuple(f"joints.{j}.invert" for j in JOINTS))
         self.cmd_sign = self.init_effort(joints, signs)
         self.backend = p("backend", "elec")
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
-        self.order = check_order(p("command_order", list(CAN_ORDER)), "command_order")
+        self.order = WheelOrder.check(p("command_order", list(CAN_ORDER)), "command_order")
         for name, default in DEFAULTS.items():
             p(name, default)
-        guard_parameters(
+        NodeParameters.guard(
             self,
             list(DEFAULTS),
             positive=tuple(DEFAULTS),
@@ -88,7 +91,7 @@ class DriveActuatorNode(EffortInput, Node):
         self._init_pacing(p)
 
         topics = {name: p(name, default) for name, default in TOPICS.items()}
-        subscribe_estop(self, self.on_estop)
+        EstopFollower(self, self.on_estop)
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
         self.cmd_pub = None
         if self.backend == "elec":
@@ -106,7 +109,7 @@ class DriveActuatorNode(EffortInput, Node):
         min_interval = float(p("min_send_interval", 0.8 * period))
         repeat_after = float(p("repeat_after", 2.0 * period))
         names = ["min_send_interval", "repeat_after"]
-        guard_parameters(self, names, positive=names, fixed=(*names, "send_on_arrival"))
+        NodeParameters.guard(self, names, positive=names, fixed=(*names, "send_on_arrival"))
         if not 0.0 < min_interval <= period:
             raise ValueError(f"parameter min_send_interval must be above 0, at most {period:g} s")
         if not period <= repeat_after <= self.effort_timeout:
@@ -184,7 +187,7 @@ class DriveActuatorNode(EffortInput, Node):
             msg.explicit_direction, msg.explicit_pwm = steer_dir, steer_pwm
             self.cmd_pub.publish(msg)
         self.applied_pub.publish(
-            make_joint_state(stamp, JOINTS, effort=[self.applied[j] for j in JOINTS])
+            JointStateMsg.make(stamp, JOINTS, effort=[self.applied[j] for j in JOINTS])
         )
 
     def _cut(self):
@@ -207,4 +210,4 @@ class DriveActuatorNode(EffortInput, Node):
 
 
 def main():
-    run_node(DriveActuatorNode, DriveActuatorNode.stop_motors, events_executor)
+    NodeProcess.run(DriveActuatorNode, DriveActuatorNode.stop_motors, NodeProcess.events_executor)

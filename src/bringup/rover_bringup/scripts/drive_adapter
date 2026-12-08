@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+import os
+
+# the filter's matrices are tiny: BLAS worker threads only spin and take whole cores from the Pi.
+# Set before numpy is imported.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
+from rover_bringup.drive_adapter_node import main  # noqa: E402
+
+main()

@@ -1,4 +1,4 @@
-"""run_node creates the node, spins until interrupted, and shuts the context down."""
+"""NodeProcess.run creates the node, spins until interrupted, and shuts the context down."""
 
 import os
 import signal
@@ -7,18 +7,18 @@ import time
 
 import pytest
 from rclpy.qos import QoSDurabilityPolicy
-from rover_node_kit.qos import LATCHED
+from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import NodeProcess, wait_for
 
 pytestmark = pytest.mark.ros
 
 SPIN = (
     "from rclpy.node import Node\n"
-    "from rover_node_kit.runner import run_node\n"
+    "from rover_node_kit.node.runner import NodeProcess\n"
     "class N(Node):\n"
     "    def __init__(self):\n"
     "        super().__init__('runner_probe'); print('up', flush=True)\n"
-    "run_node(N)\n"
+    "NodeProcess.run(N)\n"
 )
 
 

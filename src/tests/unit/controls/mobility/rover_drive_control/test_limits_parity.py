@@ -6,10 +6,10 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_actuators.fake_wheels_node import PARAMETERS as FAKE_WHEELS
-from rover_drive_kinematics.swerve import SwerveLimits
-from rover_node_kit.rover_config import rover_limits
+from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_node_kit.values.rover_values import RoverValues
 
-LIMITS = rover_limits()
+LIMITS = RoverValues.limits()
 # a limit that must not go above the file, and one that must not go below (a radius)
 LOWER_ONLY = {"min_turn_radius"}
 CONFIGS = [

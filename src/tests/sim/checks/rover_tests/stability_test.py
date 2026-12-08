@@ -34,16 +34,11 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from rover_drive_kinematics.geometry import default_path, load_geometry
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import (
-    DRIVE_JOINTS,
-    SETPOINTS,
-    STEER_AIM,
-    STEER_JOINTS,
-    STEER_MODE,
-    joint_state_to_dicts,
-)
+from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.topic_names import SETPOINTS, STEER_AIM, STEER_MODE
 from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Float64, String
@@ -172,7 +167,7 @@ SUITES = {
 def joint_targets(msg, stations):
     """Setpoints of the drive stack as joint targets: (steering angles, wheel speeds) in the
     order FL, FR, BL, BR with each joint's sign. None if a wheel is missing."""
-    pos, vel, _ = joint_state_to_dicts(msg)
+    pos, vel, _ = JointStateMsg.to_dicts(msg)
     if not all(j in pos for j in STEER_JOINTS) or not all(j in vel for j in DRIVE_JOINTS):
         return None
     steer = [st.steer_sign * pos[j] for st, j in zip(stations, STEER_JOINTS, strict=True)]
@@ -326,7 +321,7 @@ class Tester(Node):
         self.js, self.odom, self.imu, self.steer_t, self.wheel_t = [], [], [], [], []
         self.aim = None
         self.driving = False  # the drive stack has published setpoints
-        self.stations = load_geometry(default_path()).stations
+        self.stations = GeometryLoader.load(GeometryLoader.default_path()).stations
         deep = QoSProfile(depth=500)
         self.create_subscription(Clock, "clock", self.on_clock, deep)
         self.create_subscription(JointState, "joint_states", self.on_js, deep)

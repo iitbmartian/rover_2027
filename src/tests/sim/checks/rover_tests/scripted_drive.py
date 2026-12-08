@@ -19,17 +19,10 @@ import rclpy
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import (
-    CMD_VEL,
-    DRIVE_JOINTS,
-    JOINT_STATES,
-    SETPOINTS,
-    STEER_JOINTS,
-    STEER_MODE,
-    WHEEL_ODOM,
-    joint_state_to_dicts,
-)
+from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.topic_names import CMD_VEL, JOINT_STATES, SETPOINTS, STEER_MODE, WHEEL_ODOM
 from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import JointState
 from std_msgs.msg import String
@@ -124,12 +117,12 @@ class ScriptedDriveNode(Node):
         self.create_timer(0.02, self.tick)
 
     def on_setpoints(self, msg):
-        pos, vel, _ = joint_state_to_dicts(msg)
+        pos, vel, _ = JointStateMsg.to_dicts(msg)
         self.setpoints.update({j: pos[j] for j in STEER_JOINTS if j in pos})
         self.setpoints.update({j: vel[j] for j in DRIVE_JOINTS if j in vel})
 
     def on_joints(self, msg):
-        pos, vel, _ = joint_state_to_dicts(msg)
+        pos, vel, _ = JointStateMsg.to_dicts(msg)
         self.pos.update(pos)
         self.vel.update(vel)
 

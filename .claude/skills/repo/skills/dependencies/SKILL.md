@@ -19,7 +19,7 @@ pinned version moves.
 | an import used only by tests | [rover_tests/package.xml](../../../../../src/tests/support/rover_tests/package.xml) |
 | source that has to be built here, at a fixed version | a `.repos` file in [deps/](../../../../../deps/third_party.repos) |
 | a tool every developer or CI needs before rosdep runs | `setup.apt` in [tools/config.yaml](../../../../../tools/config.yaml), or the [setup command](../../../../../tools/commands/workspace/setup.py) |
-| a tool inside the container image | [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) |
+| a tool every job needs that setup does not install | [docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci), and the same tool in setup so the fallback matches |
 | a style or secret hook | [.pre-commit-config.yaml](../../../../../.pre-commit-config.yaml) |
 
 Prefer, in this order: a released apt package through a rosdep key, a rosdep pip key, pinned source in `deps/`.
@@ -66,18 +66,24 @@ it, as [gz_ros2_control](../../../../../src/simulation/gz_ros2_control/README.md
 
 ## Docker
 
-The image is built for `linux/amd64` and `linux/arm64` by
-[docker.yml](../../../../../.github/workflows/docker.yml). The test jobs in
-[ci.yml](../../../../../.github/workflows/ci.yml) start from `ros:jazzy-ros-base` and install with
-`tools/rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or `tools/config.yaml`.
+[docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci) is the dependency image of CI and local checks, built for
+`linux/amd64` and `linux/arm64`. [docker/ci_image.py](../../../../../docker/ci_image.py) names its inputs
+(`docker/`, `deps/`, every `package.xml`, `tools/config.yaml`) and their hash. A change to any of them is a new image:
+[docker.yml](../../../../../.github/workflows/docker.yml) builds it on the pull request and publishes
+`ci:jazzy` and `ci:<hash>` on `main`, while [ci.yml](../../../../../.github/workflows/ci.yml) tests that pull request
+on `ros:jazzy-ros-base` plus `tools/rover setup --ci`. A dependency the tests need therefore goes in `package.xml` or
+`tools/config.yaml`, never in the Dockerfile alone.
 
 ```bash
-docker build -f docker/Dockerfile.ci -t rover-ci .
-docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile.ci .   # as CI builds it
+python3 docker/ci_image.py context /tmp/ci-context
+docker build --memory 5g -f docker/Dockerfile.ci -t rover-ci /tmp/ci-context
+docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile.ci /tmp/ci-context   # as CI builds it
 ```
 
-The second command needs a [multi-platform builder](https://docs.docker.com/build/building/multi-platform/).
-Check that a new apt package exists for both architectures.
+`in_jazzy.py setup` (and `tools\rover.cmd setup`) runs the first two lines as `rover-jazzy:<hash>`. The last needs a
+[multi-platform builder](https://docs.docker.com/build/building/multi-platform/). Check that a new apt package exists
+for both architectures. The ghcr package must be public, which a person sets once in the package settings, so
+runners pull it without a token.
 
 ## Pinning
 
@@ -85,7 +91,7 @@ Check that a new apt package exists for both architectures.
 |---|---|---|
 | `deps/*.repos` | tag or commit | hand |
 | pre-commit hooks | `rev` | `pre-commit autoupdate` or hand |
-| Docker base image | image tag | Dependabot, monthly |
+| Docker base image | digest in `Dockerfile.ci` and `BASE` in `ci_image.py` | Dependabot, monthly; `test_ci_image.py` fails until both match |
 | GitHub Actions | version tag | Dependabot, monthly |
 | apt and rosdep packages | the Ubuntu 24.04 and Jazzy repositories | system updates |
 

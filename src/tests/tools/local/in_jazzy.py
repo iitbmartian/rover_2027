@@ -14,25 +14,26 @@ Exit status 3 means "not run".
 """
 
 import argparse
-import hashlib
 import io
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 from pathlib import Path
 
 from output_fetch import OutputFetch
 
 SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS.parents[3] / "docker"))
+import ci_image  # noqa: E402
+
 VOLUME = "rover-jazzy"
-TOOLS_IMAGE = "rover-jazzy:tools"
-SETUP_NAME = "rover-setup"
 FREE_GB = 8  # the dependency image and the build cache
 NOT_RUN = 3
+THIRD_PARTY = "/cache/ws/src/third_party"
 
 # One lock for the copy and the command, so runs from several sessions take turns.
 PRELUDE = """set -e
@@ -136,24 +137,9 @@ def need_docker():
         not_run("Docker is not answering; start it")
 
 
-def base_image(repo):
-    """The container image of the CI test job."""
-    workflow = (repo / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    found = re.search(r"^\s*image:\s*(\S+)", workflow, re.MULTILINE)
-    if not found:
-        not_run("ci.yml names no container image")
-    return found.group(1)
-
-
 def image_tag(repo):
-    """The dependency image, keyed by everything that decides what setup installs."""
-    inputs = [
-        p for p in file_list(repo) if p.endswith("package.xml") or p.startswith(("deps/", "tools/"))
-    ]
-    digest = hashlib.sha256(base_image(repo).encode())
-    for path in [repo / p for p in inputs] + [SCRIPTS / "Dockerfile"]:
-        digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
-    return f"rover-jazzy:{digest.hexdigest()[:12]}"
+    """The dependency image of docker/Dockerfile.ci, named by the hash CI tags it with."""
+    return f"rover-jazzy:{ci_image.input_hash(repo, file_list(repo))}"
 
 
 def ready_image(repo, chosen):
@@ -189,40 +175,24 @@ def in_copy(repo, image, script, args=(), options=(), stdout=None):
 
 
 def setup(repo, a):
+    """Build the dependency image once per input hash, then fill the third party sources."""
     need_docker()
     image = image_tag(repo)
-    filled = [
-        "run",
-        "--rm",
-        "-v",
-        f"{VOLUME}:/cache",
-        image,
-        "test",
-        "-d",
-        "/cache/ws/src/third_party",
-    ]
-    if exists("image", image) and docker(*filled, capture_output=True).returncode == 0:
+    if not exists("image", image):
+        free = shutil.disk_usage(Path.home()).free / 1e9
+        if free < FREE_GB:
+            not_run(f"{free:.1f} GB free, setup needs {FREE_GB} GB; free space first")
+        with tempfile.TemporaryDirectory() as folder:
+            context = ci_image.write_context(repo, file_list(repo), Path(folder) / "context")
+            dockerfile = repo / "docker" / "Dockerfile.ci"
+            build = ["build", "--memory", "5g", "-f", str(dockerfile), "-t", image, str(context)]
+            if docker(*build).returncode != 0:
+                return 1
+    filled = ["run", "--rm", "-v", f"{VOLUME}:/cache", image, "test", "-d", THIRD_PARTY]
+    if docker(*filled, capture_output=True).returncode == 0:
         print(f"ready: {image}")
         return 0
-    free = shutil.disk_usage(Path.home()).free / 1e9
-    if free < FREE_GB:
-        not_run(f"{free:.1f} GB free, setup needs {FREE_GB} GB; free space first")
-    if exists("container", SETUP_NAME):
-        not_run(f"a container named {SETUP_NAME} exists; another setup may be running")
-    build = ["build", "--build-arg", f"BASE={base_image(repo)}", "-t", TOOLS_IMAGE, str(SCRIPTS)]
-    if docker(*build).returncode != 0:
-        return 1
-    install = "tools/rover setup --ci && pipx install pre-commit"
-    command = ["docker", "run", "-i", "--name", SETUP_NAME, "-v", f"{VOLUME}:/cache", TOOLS_IMAGE]
-    process = subprocess.Popen([*command, "bash", "-c", PRELUDE + install], stdin=subprocess.PIPE)
-    try:
-        write_tar(repo, process.stdin)
-        process.stdin.close()
-        code = process.wait()
-        if code == 0:
-            code = docker("commit", SETUP_NAME, image).returncode
-    finally:
-        docker("rm", "-f", SETUP_NAME, capture_output=True)
+    code, _ = in_copy(repo, image, "tools/rover setup --ci")
     return code
 
 

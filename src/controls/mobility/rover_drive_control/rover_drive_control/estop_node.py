@@ -4,10 +4,10 @@ import time
 
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.runner import run_node
-from rover_node_kit.topics import ESTOP
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.node.topic_names import ESTOP
 from std_msgs.msg import Bool
 
 from rover_drive_control.estop_latch import ESTOP_REQUEST, EstopLatch
@@ -21,7 +21,7 @@ class EstopNode(Node):
         rate = float(declare("publish_rate", 2.0).value)  # Hz
         stopped = bool(declare("start_stopped", True).value)
         names = ["holdoff", "publish_rate"]
-        guard_parameters(
+        NodeParameters.guard(
             self,
             names + ["start_stopped"],
             positive=("publish_rate",),
@@ -47,7 +47,7 @@ class EstopNode(Node):
 
 
 def main():
-    run_node(EstopNode)
+    NodeProcess.run(EstopNode)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,8 @@
 from dataclasses import replace
 
 import yaml
-from rover_drive_kinematics.geometry import STATIONS, load_geometry
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.geometry.rover_geometry import STATIONS
 
 WHEELS = {"wheel_fl": "FL", "wheel_fr": "FR", "wheel_rl": "BL", "wheel_rr": "BR"}
 
@@ -29,7 +30,7 @@ def feedback_stations(stations):
 def load_wheels(path):
     """Return (wheel radius, {wheel: Station}) from the geometry file."""
     try:
-        geometry = load_geometry(path)
+        geometry = GeometryLoader.load(path)
     except (OSError, KeyError, TypeError, yaml.YAMLError) as why:
         raise ValueError(f"parameter kinematics_file: cannot use {path}: {why!r}") from why
     return geometry.wheel_radius, {

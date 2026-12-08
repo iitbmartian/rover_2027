@@ -18,24 +18,16 @@ import json
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
-from rover_node_kit.ages import fresh
-from rover_node_kit.estop import subscribe_estop
-from rover_node_kit.feedback import subscribe_feedback
-from rover_node_kit.params import OVERRIDABLE, group, guard_parameters, param
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.runner import run_node
-from rover_node_kit.topics import (
-    ARM_SRV,
-    DIAGNOSTICS,
-    DRIVE_JOINTS,
-    EFFORT_CMD,
-    JOINTS,
-    SETPOINTS,
-    STEER_JOINTS,
-    joint_state_to_dicts,
-    make_joint_state,
-)
-from rover_node_kit.wheels import WHEELS
+from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
+from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.node.topic_names import ARM_SRV, DIAGNOSTICS, EFFORT_CMD, SETPOINTS
+from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.freshness import Freshness
+from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool
@@ -54,27 +46,27 @@ GAIN_PREFIXES = ("steer", "drive", *JOINTS)
 class WheelControllerNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_controller", **OVERRIDABLE, **node_kwargs)
-        rate = param(self, "update_rate", 100.0)
-        self.fb_timeout = param(self, "feedback_timeout", 0.2)
-        self.sp_timeout = param(self, "setpoint_timeout", 0.3)
-        self.armed = bool(param(self, "auto_arm", False))
-        self.remote = bool(param(self, "remote", False))
+        rate = NodeParameters.read(self, "update_rate", 100.0)
+        self.fb_timeout = NodeParameters.read(self, "feedback_timeout", 0.2)
+        self.sp_timeout = NodeParameters.read(self, "setpoint_timeout", 0.3)
+        self.armed = bool(NodeParameters.read(self, "auto_arm", False))
+        self.remote = bool(NodeParameters.read(self, "remote", False))
         # on e-stop hold the wheels still with the motors, instead of only cutting the effort
-        self.estop_brake = bool(param(self, "estop_brake", True))
+        self.estop_brake = bool(NodeParameters.read(self, "estop_brake", True))
         self.hold = {}  # the setpoints held while braking
         # run the loops once per feedback message, instead of every tick on possibly old data
-        self.sync = bool(param(self, "sync_to_feedback", False))
-        self.sync_max_dt = float(param(self, "sync_max_dt", 0.25))
-        self.stale_brake = bool(param(self, "stale_brake", True))
-        self.arm_max_speed = float(param(self, "arm_max_speed", 0.05))  # rad/s
-        self.reset_time = float(param(self, "remote_reset_time", 0.1))  # s
+        self.sync = bool(NodeParameters.read(self, "sync_to_feedback", False))
+        self.sync_max_dt = float(NodeParameters.read(self, "sync_max_dt", 0.25))
+        self.stale_brake = bool(NodeParameters.read(self, "stale_brake", True))
+        self.arm_max_speed = float(NodeParameters.read(self, "arm_max_speed", 0.05))  # rad/s
+        self.reset_time = float(NodeParameters.read(self, "remote_reset_time", 0.1))  # s
         self.reset_until = None
-        cos_scaling = bool(param(self, "cos_scaling", True))
-        steer_release = float(param(self, "steer_release", 0.0))
-        diagnostics_rate = param(self, "diagnostics_rate", 5.0)
+        cos_scaling = bool(NodeParameters.read(self, "cos_scaling", True))
+        steer_release = float(NodeParameters.read(self, "steer_release", 0.0))
+        diagnostics_rate = NodeParameters.read(self, "diagnostics_rate", 5.0)
         numbers = ["update_rate", "feedback_timeout", "setpoint_timeout", "sync_max_dt"]
         numbers += ["steer_release", "diagnostics_rate", "arm_max_speed", "remote_reset_time"]
-        guard_parameters(
+        NodeParameters.guard(
             self,
             numbers,
             positive=("update_rate", "diagnostics_rate", "feedback_timeout", "setpoint_timeout"),
@@ -86,7 +78,7 @@ class WheelControllerNode(Node):
         drive = self._gains("drive", DRIVE_DEFAULTS)
         overrides = {}
         for joint in JOINTS:
-            if group(self, joint):
+            if NodeParameters.group(self, joint):
                 base = steer if joint in STEER_JOINTS else drive
                 overrides[joint] = self._gains(joint, base)
         self.ctl = WheelController(
@@ -109,8 +101,8 @@ class WheelControllerNode(Node):
         self.last_u = dict.fromkeys(JOINTS, 0.0)
 
         self.create_subscription(JointState, SETPOINTS, self.on_setpoints, 10)
-        subscribe_feedback(self, self.on_feedback)
-        subscribe_estop(self, self.on_estop)
+        FeedbackSubscription.create(self, self.on_feedback)
+        EstopFollower(self, self.on_estop)
         self.create_service(SetBool, ARM_SRV, self.on_arm)
         self.effort_pub = self.create_publisher(JointState, EFFORT_CMD, 10)
         self.diag_pub = self.create_publisher(DiagnosticArray, DIAGNOSTICS, 10)
@@ -131,7 +123,7 @@ class WheelControllerNode(Node):
 
     def _gains(self, prefix, base):
         values = dict(vars(base))
-        for key, value in group(self, prefix).items():
+        for key, value in NodeParameters.group(self, prefix).items():
             if key not in GAIN_FIELDS:
                 raise ValueError(f"unknown gain parameter {prefix}.{key}")
             values[key] = float(value)
@@ -149,7 +141,7 @@ class WheelControllerNode(Node):
 
     # -- inputs ------------------------------------------------------------
     def on_setpoints(self, msg):
-        pos, vel, _ = joint_state_to_dicts(msg)
+        pos, vel, _ = JointStateMsg.to_dicts(msg)
         setpoints = {j: pos[j] for j in STEER_JOINTS if j in pos}
         setpoints.update({j: vel[j] for j in DRIVE_JOINTS if j in vel})
         self.sp_rates = {j: vel[j] for j in STEER_JOINTS if j in vel}
@@ -191,12 +183,12 @@ class WheelControllerNode(Node):
 
     # -- loop --------------------------------------------------------------
     def _sp_fresh(self):
-        return fresh(self.get_clock().now(), self.sp_time, self.sp_timeout)
+        return Freshness.fresh(self.get_clock().now(), self.sp_time, self.sp_timeout)
 
     def _state(self):
         now = self.get_clock().now()
         # all eight joints, so one dead wheel stops all of them
-        alive = all(fresh(now, self.fb_time.get(j), self.fb_timeout) for j in JOINTS)
+        alive = all(Freshness.fresh(now, self.fb_time.get(j), self.fb_timeout) for j in JOINTS)
         if self.estop:
             # no braking without feedback or when disarmed, then the effort is cut
             return "braking" if self.estop_brake and self.armed and alive else "estop"
@@ -269,7 +261,7 @@ class WheelControllerNode(Node):
         self.last_u = u
         stamp = stamp or self.get_clock().now().to_msg()
         effort = [u.get(j, 0.0) for j in JOINTS]
-        self.effort_pub.publish(make_joint_state(stamp, JOINTS, effort=effort))
+        self.effort_pub.publish(JointStateMsg.make(stamp, JOINTS, effort=effort))
 
     def publish_diagnostics(self):
         array = DiagnosticArray()
@@ -304,4 +296,4 @@ class WheelControllerNode(Node):
 
 
 def main():
-    run_node(WheelControllerNode, on_exit=WheelControllerNode.stop)
+    NodeProcess.run(WheelControllerNode, on_exit=WheelControllerNode.stop)

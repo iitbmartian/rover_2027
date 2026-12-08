@@ -38,7 +38,7 @@ public:
     if (!config.obey_estop) {
       return;
     }
-    // As rover_node_kit.estop: a latched e-stop sent before the start, and live only publishers.
+    // As rover_node_kit's EstopFollower: a latched e-stop sent before the start, and live only publishers.
     // The latched subscription cannot match a live publisher, which is not worth a warning.
     auto callback = [this](std_msgs::msg::Bool::ConstSharedPtr msg) {on_estop(msg->data);};
     live_ = node.create_subscription<std_msgs::msg::Bool>(

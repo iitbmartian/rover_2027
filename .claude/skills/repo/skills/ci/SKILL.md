@@ -22,6 +22,13 @@ same change.
 It runs on every pull request, on a push to `main`, weekly on Monday at 01:30 IST ("Weekly full test of main") and on demand ("Manual full test").
 `gate` is the one check to require: it always reports.
 
+The test jobs run in the dependency image `ghcr.io/<repository>/ci:<input hash>` from
+[docker/Dockerfile.ci](../../../../../docker/Dockerfile.ci). `0 scope` picks it with `docker/ci_image.py choose`, and
+falls back to `ros:jazzy-ros-base` plus setup when the hash is unpublished, as on a pull request that changes
+`docker/`, `deps/`, a `package.xml` or `tools/config.yaml`. Locally `in_jazzy.py setup` builds the same image as
+`rover-jazzy:<input hash>`. A run that always shows `kind=base` while main is unchanged means the ghcr package is
+still private: a person makes it public in its package settings. Details: [docs/ci](../../../../../docs/ci/README.md#the-dependency-image).
+
 ## Where to read
 
 | For | Read |

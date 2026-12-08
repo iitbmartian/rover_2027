@@ -6,25 +6,18 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.event_handler import SubscriptionEventCallbacks
 from rclpy.node import Node
-from rover_drive_kinematics.geometry import default_path, load_geometry
-from rover_drive_kinematics.swerve import SwerveLimits, SwerveSolver
-from rover_node_kit.ages import fresh
-from rover_node_kit.estop import subscribe_estop
-from rover_node_kit.feedback import subscribe_feedback
-from rover_node_kit.params import guard_parameters
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.runner import run_node
-from rover_node_kit.topics import (
-    CMD_VEL,
-    DIAGNOSTICS,
-    JOINTS,
-    SETPOINTS,
-    STATE_SUB,
-    STEER_AIM,
-    STEER_JOINTS,
-    STEER_MODE,
-    make_joint_state,
-)
+from rover_drive_adapter.joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.qos import LATCHED, STATE_SUB
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.node.topic_names import CMD_VEL, DIAGNOSTICS, SETPOINTS, STEER_AIM, STEER_MODE
+from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.freshness import Freshness
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 
@@ -35,7 +28,7 @@ class SwerveKinematicsNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("swerve_kinematics", **node_kwargs)
         declare = self.declare_parameter
-        declare("kinematics_file", default_path())
+        declare("kinematics_file", GeometryLoader.default_path())
         declare("update_rate", 100.0)  # Hz
         declare("command_timeout", 0.5)  # s without cmd_vel before commanding zero, 0 is off
         declare("diagnostics_rate", 2.0)  # Hz
@@ -49,10 +42,10 @@ class SwerveKinematicsNode(Node):
         names = ["update_rate", "command_timeout", "release_settle", "diagnostics_rate"]
         names += limit_names
         positive = ("update_rate", "diagnostics_rate")
-        guard_parameters(self, names, positive=positive, fixed=tuple(names))
+        NodeParameters.guard(self, names, positive=positive, fixed=tuple(names))
         value = self._value
         limits = SwerveLimits(**{n: float(value(n)) for n in limit_names})
-        geometry = load_geometry(value("kinematics_file"))
+        geometry = GeometryLoader.load(value("kinematics_file"))
         self.solver = SwerveSolver(geometry, limits, mode=value("mode"))
         self.timeout = float(value("command_timeout"))
         self.release_settle = float(value("release_settle"))
@@ -70,12 +63,12 @@ class SwerveKinematicsNode(Node):
             self.create_subscription(TwistStamped, CMD_VEL, lambda m: self.on_cmd(m.twist), 10)
         else:
             self.create_subscription(Twist, CMD_VEL, self.on_cmd, 10)
-        # as subscribe_estop: a latched mode sent before the start, and live only publishers
+        # as EstopFollower: a latched mode sent before the start, and live only publishers
         self.create_subscription(String, STEER_MODE, self.on_mode, STATE_SUB)
         quiet = SubscriptionEventCallbacks(use_default_callbacks=False)
         self.create_subscription(String, STEER_MODE, self.on_mode, LATCHED, event_callbacks=quiet)
-        subscribe_estop(self, self.on_estop)
-        subscribe_feedback(self, self.on_feedback)
+        EstopFollower(self, self.on_estop)
+        FeedbackSubscription.create(self, self.on_feedback)
         self.setpoint_pub = self.create_publisher(JointState, SETPOINTS, 10)
         self.aim_pub = self.create_publisher(Float64, STEER_AIM, 10)
         self.diag_pub = self.create_publisher(DiagnosticArray, DIAGNOSTICS, 10)
@@ -87,7 +80,7 @@ class SwerveKinematicsNode(Node):
         return self.get_parameter(name).value
 
     def _timed_out(self, now):
-        return self.timeout > 0.0 and not fresh(now, self.last_cmd, self.timeout)
+        return self.timeout > 0.0 and not Freshness.fresh(now, self.last_cmd, self.timeout)
 
     def on_cmd(self, twist):
         cmd = (twist.linear.x, twist.linear.y, twist.angular.z)
@@ -98,7 +91,7 @@ class SwerveKinematicsNode(Node):
         # a teleop that has not heard the release yet still sends the zero of the e-stop: that one
         # is not the sender letting go, and its held stick follows right after
         zero = all(abs(v) <= ZERO for v in cmd)
-        let_go = zero and not fresh(now, self.released, self.release_settle)
+        let_go = zero and not Freshness.fresh(now, self.released, self.release_settle)
         if self.hold and (let_go or self._timed_out(now)):
             self.hold = False  # the sender let go, or this is a new stream
         self.want = cmd
@@ -140,7 +133,7 @@ class SwerveKinematicsNode(Node):
         self.prev_angles = list(angles)
         # steering: position is the angle, velocity its rate; drive: velocity is the wheel speed
         self.setpoint_pub.publish(
-            make_joint_state(
+            JointStateMsg.make(
                 now.to_msg(),
                 JOINTS,
                 position=list(angles) + [math.nan] * len(speeds),
@@ -165,4 +158,4 @@ class SwerveKinematicsNode(Node):
 
 
 def main():
-    run_node(SwerveKinematicsNode)
+    NodeProcess.run(SwerveKinematicsNode)

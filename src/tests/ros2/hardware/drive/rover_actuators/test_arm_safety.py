@@ -9,7 +9,7 @@ import struct
 import pytest
 from rclpy.duration import Duration
 from rover_msgs.msg import ArmCommand, CanFrame, GripperCommand, OdriveStatus, WristCommand
-from rover_node_kit.topics import ESTOP
+from rover_node_kit.node.topic_names import ESTOP
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 from std_msgs.msg import Bool
 from test_gripper_node import Board as GripperBoard

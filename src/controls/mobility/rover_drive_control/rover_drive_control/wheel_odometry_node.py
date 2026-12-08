@@ -9,18 +9,19 @@ import math
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_drive_kinematics.geometry import default_path, load_geometry
-from rover_drive_kinematics.swerve import body_twist_from_wheels
-from rover_node_kit.feedback import subscribe_feedback
-from rover_node_kit.runner import run_node
-from rover_node_kit.topics import DRIVE_JOINTS, STEER_JOINTS, WHEEL_ODOM
+from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_kinematics.forward.body_fit import BodyFit
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.node.topic_names import WHEEL_ODOM
 
 
 class WheelOdometryNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_odometry", **node_kwargs)
         declare = self.declare_parameter
-        path = declare("kinematics_file", default_path()).value
+        path = declare("kinematics_file", GeometryLoader.default_path()).value
         self.odom_frame = declare("odom_frame", "odom").value
         self.base_frame = declare("base_frame", "base_link").value
         publish_tf = declare("publish_tf", False).value
@@ -32,7 +33,7 @@ class WheelOdometryNode(Node):
         self.max_gap = float(declare("max_integration_gap", 0.5).value)  # s
         if not (math.isfinite(self.max_gap) and self.max_gap > 0.0):
             raise ValueError("parameter max_integration_gap must be above zero")
-        self.geometry = load_geometry(path)
+        self.geometry = GeometryLoader.load(path)
         self.x = self.y = self.yaw = 0.0
         self.last_time = None
         self.pub = self.create_publisher(Odometry, WHEEL_ODOM, 10)
@@ -41,7 +42,7 @@ class WheelOdometryNode(Node):
             from tf2_ros import TransformBroadcaster
 
             self.tf = TransformBroadcaster(self)
-        subscribe_feedback(self, self.on_feedback)
+        FeedbackSubscription.create(self, self.on_feedback)
 
     def _integrate(self, vx, vy, wz, now):
         if self.last_time is not None:
@@ -56,7 +57,7 @@ class WheelOdometryNode(Node):
     def on_feedback(self, pos, vel, _present, _stamp):
         if not all(j in pos for j in STEER_JOINTS) or not all(j in vel for j in DRIVE_JOINTS):
             return
-        vx, vy, wz = body_twist_from_wheels(
+        vx, vy, wz = BodyFit.solve(
             self.geometry, [pos[j] for j in STEER_JOINTS], [vel[j] for j in DRIVE_JOINTS]
         )
         now = self.get_clock().now()
@@ -87,4 +88,4 @@ class WheelOdometryNode(Node):
 
 
 def main():
-    run_node(WheelOdometryNode)
+    NodeProcess.run(WheelOdometryNode)

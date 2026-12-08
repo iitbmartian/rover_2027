@@ -5,14 +5,16 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_drive_kinematics.geometry import default_path, load_geometry
-from rover_node_kit.wheels import WHEELS
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.values.wheels import WHEELS
 
 pytestmark = pytest.mark.unit
 
 CONFIG = Path(get_package_share_directory("rover_gazebo")) / "config"
 ADAPTER = Path(get_package_share_directory("rover_actuators")) / "config"
-STATIONS = dict(zip(WHEELS, load_geometry(default_path()).stations, strict=True))
+STATIONS = dict(
+    zip(WHEELS, GeometryLoader.load(GeometryLoader.default_path()).stations, strict=True)
+)
 ORDER = yaml.safe_load((ADAPTER / "gazebo_mobility.yaml").read_text())["gazebo_adapter"][
     "ros__parameters"
 ]["command_order"]

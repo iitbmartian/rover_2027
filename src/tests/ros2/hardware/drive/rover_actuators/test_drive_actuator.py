@@ -9,10 +9,10 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_actuators.drive_actuator_node import DriveActuatorNode
+from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import DriveCommand
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import JOINTS
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -300,7 +300,7 @@ READY_WITHIN = 60
 def test_the_program_exits_cleanly(sig):
     command = [SCRIPT, "--ros-args", "-p", "backend:=dryrun"]
     with NodeProcess(command) as node:
-        # the first drive_command line comes from the node's timer, after run_node installed
+        # the first drive_command line comes from the node's timer, after NodeProcess.run installed
         # the handlers, so the signal can never arrive before the program is able to stop on it
         wait_for(lambda: "drive_command" in node.output(), READY_WITHIN, "the node to be ready")
         code = node.stop(sig)

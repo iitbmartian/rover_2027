@@ -9,9 +9,10 @@ import pytest
 from ament_index_python.packages import get_package_prefix
 from rclpy.parameter import Parameter
 from rover_actuators.unity_adapter_node import UnityAdapterNode
+from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback
-from rover_node_kit.feedback import wheel_feedback_to_dicts
-from rover_node_kit.topics import JOINTS, make_joint_state
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
@@ -53,7 +54,7 @@ def keep_sending(probe, joints, effort, values=None, angle=0.5, speed=2.0):
         stamp = probe.get_clock().now().to_msg()
         position = [angle] * 4 + [0.0] * 4
         velocity = [0.0] * 4 + [speed] * 4
-        joints.publish(make_joint_state(stamp, JOINTS, position=position, velocity=velocity))
+        joints.publish(JointStateMsg.make(stamp, JOINTS, position=position, velocity=velocity))
         if values is not None:
             effort.publish(effort_message(values))
 
@@ -140,7 +141,7 @@ def test_a_value_that_is_not_finite_is_not_fresh(ros):
         keep_sending(probe, joints, effort, angle=math.nan, speed=math.nan)
         wait_for(lambda: probe.count("mobility/wheel_feedback") > 5, 10, "feedback")
         messages = probe.messages("mobility/wheel_feedback")
-    assert all(wheel_feedback_to_dicts(m)[2] == [] for m in messages)
+    assert all(WheelFeedbackMsg.to_dicts(m)[2] == [] for m in messages)
 
 
 @pytest.mark.parametrize(

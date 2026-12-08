@@ -9,14 +9,15 @@ from geometry_msgs.msg import Twist
 from rclpy.duration import Duration
 from rclpy.parameter import Parameter
 from rclpy.time import Time
+from rover_drive_adapter.joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_drive_control.swerve_kinematics_node import SwerveKinematicsNode
 from rover_drive_control.wheel_controller_node import WheelControllerNode
 from rover_drive_control.wheel_odometry_node import WheelOdometryNode
 from rover_msgs.msg import WheelModuleState
-from rover_node_kit.feedback import make_wheel_feedback, wheel_feedback_to_dicts
-from rover_node_kit.qos import LATCHED
-from rover_node_kit.topics import JOINTS, STEER_JOINTS, make_joint_state
-from rover_node_kit.wheels import WHEELS
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Bool, String
 
@@ -119,7 +120,7 @@ def test_spot_mode_is_accepted(swerve):
 def feed(node, velocity=0.0, speed_setpoint=5.0):
     stamp = node.get_clock().now().to_msg()
     node.on_setpoints(
-        make_joint_state(
+        JointStateMsg.make(
             stamp,
             JOINTS,
             position=[0.0] * 4 + [math.nan] * 4,
@@ -150,7 +151,7 @@ def test_nan_feedback_stops_the_controller(controller):
         {"wheel": w, "flags": 3, "steer_position": math.nan, "drive_velocity": math.nan}
         for w in WHEELS
     ]
-    pos, vel, present = wheel_feedback_to_dicts(make_wheel_feedback(stamp, 1, 1, modules))
+    pos, vel, present = WheelFeedbackMsg.to_dicts(WheelFeedbackMsg.make(stamp, 1, 1, modules))
     controller.on_feedback(pos, vel, present, stamp)
     assert last_effort(controller) == [0.0] * 8
     assert controller.state == "feedback_stale"
@@ -343,7 +344,7 @@ def absurd_feedback(value):
     modules = [
         {"wheel": w, "flags": flags, "steer_position": 0.0, "drive_velocity": value} for w in WHEELS
     ]
-    return make_wheel_feedback(Time().to_msg(), 1, 1, modules)
+    return WheelFeedbackMsg.make(Time().to_msg(), 1, 1, modules)
 
 
 @pytest.mark.parametrize("bad", [1e308, -3.4e38, 1e30])
@@ -352,7 +353,7 @@ def test_absurd_wheel_feedback_does_not_move_the_odometry_pose(ros, bad):
     node.pub = Sink()
     try:
         for value in (0.0, bad, bad, 0.0, 0.0):
-            pos, vel, present = wheel_feedback_to_dicts(absurd_feedback(value))
+            pos, vel, present = WheelFeedbackMsg.to_dicts(absurd_feedback(value))
             node.on_feedback(pos, vel, present, Time().to_msg())
             time.sleep(0.01)
         assert (node.x, node.y, node.yaw) == (0.0, 0.0, 0.0)
@@ -361,6 +362,6 @@ def test_absurd_wheel_feedback_does_not_move_the_odometry_pose(ros, bad):
 
 
 def test_absurd_setpoints_are_not_taken(controller):
-    msg = make_joint_state(Time().to_msg(), JOINTS, position=[1e308] * 8, velocity=[-1e308] * 8)
+    msg = JointStateMsg.make(Time().to_msg(), JOINTS, position=[1e308] * 8, velocity=[-1e308] * 8)
     controller.on_setpoints(msg)
     assert controller.setpoints == {} and controller.sp_rates == {}

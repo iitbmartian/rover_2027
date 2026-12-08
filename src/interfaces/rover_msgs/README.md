@@ -9,6 +9,8 @@ from the repo, so a change here reaches everyone.
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
 | `DriveCommand` | Raw commands of the four wheel boards, from the real drive adapter to `rover_actuators` |
 | `WheelEncoders` | Raw readings of one wheel board, published by `rover_actuators` |
+| `WheelBoardState`, `WheelLimitEvent` | Wheel board readings in physical units and steering limit changes, for `rover_sensors` |
+| `DriveState` | What the drive is doing and why, for `mobility/state` |
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |
