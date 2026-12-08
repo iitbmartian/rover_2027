@@ -56,14 +56,14 @@ In `ci.yml` terms:
 | pull request | what the change reaches | GitHub's default |
 | push to `main` | everything | GitHub's default |
 | schedule, Monday 01:30 IST | everything | "Weekly full test of main" |
-| manual: Actions, `ci`, Run workflow | everything | "Manual full test" |
+| manual: Actions, `CI`, Run workflow | everything | "Manual full test" |
 
 A new push to a pull request cancels its older run. A run on `main` that has started is left to finish.
 
 A second workflow, `docker` ([docker.yml](../../.github/workflows/docker.yml)), builds `docker/Dockerfile.ci` for
 amd64 and arm64. It runs on a pull request that changes `docker/`, `deps/` or the workflow itself, and on a push to
 `main` that changes `docker/` or `deps/`. The push publishes `ghcr.io/<repository>/ci:jazzy`. It is separate from
-`gate`, and the test jobs of `ci` use the image `ros:jazzy-ros-base`.
+`gate`, and the test jobs of `CI` use the image `ros:jazzy-ros-base`.
 
 ## Protect `main`, or `gate` blocks nothing
 
