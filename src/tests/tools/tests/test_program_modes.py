@@ -48,6 +48,19 @@ def test_programs_run_by_a_workflow_are_executable_in_git():
     assert [p for p in programs if modes.get(p) != EXECUTABLE] == []
 
 
+def test_tests_reach_the_rover_launcher_in_tools():
+    # the launcher is tools/rover: a path ending in / "rover" must go through "tools"
+    launcher = re.compile(r"""[)\]\w]\s*/\s*["']rover["']""")
+    stale = [
+        f"{path.relative_to(REPO).as_posix()}: {line.strip()}"
+        for path in (REPO / "src" / "tests").rglob("*.py")
+        if path != Path(__file__).resolve()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if launcher.search(line)
+    ]
+    assert stale == []
+
+
 def test_installed_programs_are_executable_in_git():
     modes = git_modes()
     programs = [

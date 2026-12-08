@@ -142,7 +142,7 @@ class Watch:
 
 def cli(*args, ok=True):
     out = subprocess.run(
-        [str(REPO / "rover"), "can", *args], capture_output=True, text=True, timeout=60
+        [str(REPO / "tools" / "rover"), "can", *args], capture_output=True, text=True, timeout=60
     )
     assert (out.returncode == 0) == ok, f"{args}: {out.returncode}\n{out.stdout}\n{out.stderr}"
     return out.stdout + out.stderr
