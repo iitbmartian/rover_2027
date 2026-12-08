@@ -23,7 +23,6 @@ class SvgWriter:
     """
 
     def __init__(self, palette):
-        self.canvas = palette["canvas"]
         self.ink = palette["ink"]
         self.font = palette["font"]
         self.kinds = palette["kinds"]
@@ -41,9 +40,7 @@ class SvgWriter:
             '.flow.yaml file of the same name. Edit that file. -->',
             '<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" '
             'markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">'
-            f'<path d="M0 0 L10 5 L0 10 z" fill="{self.ink["line"]}"/></marker></defs>',
-            f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="10" '
-            f'fill="{self.canvas["fill"]}" stroke="{self.canvas["border"]}"/>',
+            f'<path d="M0 0 L10 5 L0 10 z" fill="{self.ink["free"]}"/></marker></defs>',
         ]
         parts += [self._line(a) for a in chart.arrows]
         parts += [self._box(b) for b in chart.boxes.values()]
@@ -53,7 +50,7 @@ class SvgWriter:
 
     def _line(self, arrow):
         path = " L".join(f"{n(x)} {n(y)}" for x, y in arrow.points)
-        return (f'<path d="M{path}" fill="none" stroke="{self.ink["line"]}" stroke-width="1.5" '
+        return (f'<path d="M{path}" fill="none" stroke="{self.ink["free"]}" stroke-width="1.5" '
                 'stroke-linejoin="round" marker-end="url(#head)"/>')
 
     def _shape(self, kind, x, y, w, h):
@@ -105,21 +102,20 @@ class SvgWriter:
         return "\n".join(parts)
 
     def _label(self, arrow):
-        left, top, wide, high = arrow.label_box
-        return (f'<rect x="{n(left)}" y="{n(top)}" width="{n(wide)}" height="{high}" rx="3" '
-                f'fill="{self.canvas["fill"]}"/>\n'
-                + self._text(left + wide / 2, top + 13.5, arrow.label, LABEL_SIZE,
-                             self.ink["text"]))
+        left, top, wide, _ = arrow.label_box
+        return self._text(left + wide / 2, top + 13.5, arrow.label, LABEL_SIZE, self.ink["free"],
+                          'text-anchor="middle" font-weight="600"')
 
     def _legend(self, chart):
         parts = []
         if chart.legend:
             parts.append(f'<line x1="20" y1="{n(chart.bottom + 14)}" x2="{chart.width - 20}" '
-                         f'y2="{n(chart.bottom + 14)}" stroke="{self.canvas["border"]}"/>')
+                         f'y2="{n(chart.bottom + 14)}" stroke="{self.ink["free"]}" '
+                         'stroke-opacity="0.4"/>')
         for name, left, y in chart.legend:
             if name == "arrow":
                 parts.append(f'<path d="M{n(left)} {n(y)} L{n(left + 24)} {n(y)}" '
-                             f'stroke="{self.ink["line"]}" stroke-width="1.5" '
+                             f'stroke="{self.ink["free"]}" stroke-width="1.5" '
                              'marker-end="url(#head)"/>')
                 words = chart.arrow_meaning
             else:
@@ -128,5 +124,5 @@ class SvgWriter:
                     icon = self._icon(name, left + 13, y)
                     parts.append(icon.replace('stroke-width="2.4"', 'stroke-width="1.8"'))
                 words = self.kinds[name]["meaning"]
-            parts.append(self._text(left + 32, y + 4.5, words, LABEL_SIZE, self.ink["muted"], ""))
+            parts.append(self._text(left + 32, y + 4.5, words, LABEL_SIZE, self.ink["free"], ""))
         return parts

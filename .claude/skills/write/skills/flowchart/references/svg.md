@@ -55,7 +55,8 @@ and 3:1 for its stroke against the canvas
 The page loads the SVG as an image. Scripts stay off and outside files stay unloaded
 ([SVG as an image](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/SVG_as_an_Image)), so the generator uses
 system fonts and plain `<text>`. HTML inside SVG (`foreignObject`) is missing in several viewers and design tools.
-The image has its own white background, which reads on light and dark themes.
+The image has no background, so it sits on a light or dark page. Boxes carry their own light fill with dark text;
+arrows, edge labels and the legend use the `free` grey of the palette. Check every chart on both.
 
 ## Slides and papers
 
