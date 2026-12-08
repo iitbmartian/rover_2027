@@ -1,5 +1,7 @@
 # Mermaid syntax and GitHub traps
 
+For PR, issue and review text, and for sequence diagrams. Pages in the repository use [SVG](svg.md).
+
 Checked against the official [flowchart](https://mermaid.js.org/syntax/flowchart.html),
 [sequence](https://mermaid.js.org/syntax/sequenceDiagram.html),
 [state](https://mermaid.js.org/syntax/stateDiagram.html) and
@@ -78,3 +80,29 @@ unverified here):
 
 Open the file or the PR preview on GitHub as the last check: that is the renderer the reader sees. Some other
 viewers (editors, mobile apps, package indexes) show the source text, so state the key point in the prose too.
+
+## Check
+
+```bash
+python3 .claude/skills/write/skills/flowchart/scripts/render_check.py FILE.md --png --out <scratch folder>
+python3 .claude/skills/write/skills/flowchart/scripts/render_check.py - < pr-body.md
+```
+
+It renders each diagram, reports parse errors with the file line and lists GitHub leads. It needs mermaid-cli.
+Install it outside the repository (Node 22 or newer) and keep `node_modules` out of git:
+
+```bash
+PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix ~/.cache/mermaid-cli @mermaid-js/mermaid-cli
+```
+
+`PUPPETEER_SKIP_DOWNLOAD` suits a machine with Chrome, Chromium or Edge. Leave it out to download a browser.
+Then open the PNG files and look: a diagram can parse and still read badly.
+
+When mermaid-cli is unavailable, paste into [mermaid.live](https://mermaid.live) (public text only) or check by
+hand, and report the diagram as unrendered:
+
+1. The first line names the type.
+2. Every `subgraph`, `alt`, `opt`, `loop` and `par` has its `end`.
+3. Labels with punctuation are quoted, and ids are single words.
+4. Comments sit on their own lines.
+5. Every decision exit has a label.

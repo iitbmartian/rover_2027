@@ -5,25 +5,9 @@ Start with the **first** red job in the [graph](README.md#the-pipeline): a faile
 
 ## Find the cause
 
-```mermaid
-flowchart TD
-    accTitle: From a red job to its cause
-    a{Which job is red first?}
-    a -->|0 scope| s([Read the traceback of affected.py])
-    a -->|1 lint| l{Which step?}
-    l -->|"Check files, Python, format"| l1([Run rover check, commit what it fixed])
-    l -->|Check repository rules| l2([Follow the rule's fix line])
-    a -->|"2 unit, 3 ros2, 3 firmware"| t{Which step?}
-    t -->|"Install or Build"| t1([Read the first error, check package.xml])
-    t -->|"Create the virtual CAN bus"| t2([The runner lacks vcan, tell the CI owner])
-    t -->|"A test step"| t3([Open the summary table, reproduce that package])
-    t -->|"Check CAN bus skips"| t4([Find why vcan0 was missing])
-    a -->|gate only| g{Which step?}
-    g -->|Require every stage| g1([A stage failed or was cancelled, open it])
-    g -->|Fetch coverage of main| g2([Read the gh error, rerun the job])
-    g -->|Check coverage| g3([Test the listed lines])
-    a -->|badges| b([Read the badges error line])
-```
+![Decision tree from the first red job, through its failed step, to what to do. The same facts are in the log and command tables below.](diagrams/failures.svg)
+
+Read it left to right: the job that is red first, then the failed step, with the action under the step name.
 
 ## Read the log
 

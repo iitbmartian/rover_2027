@@ -1,10 +1,6 @@
+<a href="https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md"><img align="right" alt="coverage" src="https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg"></a>
+
 # rover_2027
-
-[![ci](https://github.com/iitbmartian/rover_2027/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/iitbmartian/rover_2027/actions/workflows/ci.yml?query=branch%3Amain)
-![tests](https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/tests.svg)
-![coverage](https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg)
-
-[Coverage per package](https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md). Test and coverage numbers appear after the first run on `main`.
 
 ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
 operator interfaces. It runs on the Jetson, the Intel NUC and development laptops. The boards, buses and
@@ -105,7 +101,9 @@ groups. Only `src/bringup` and `src/tests` reach across groups.
 | Interfaces | `rover_dashboard` | Ram Singhal | 📋 | |
 | Bringup | `rover_bringup` | Ram Singhal | 🧪 | |
 | Firmware | `firmware/stm32`, `firmware/esp32` | Saikiran Guruprasad | 📋 | code to be added |
-| Everything else | repository files, tools, Docker, docs | Ram Singhal | 🏆 | |
+| CI | `.github/`, `src/tests/tools`, `support`, `ros2/system`, `docs/ci` | Ram Singhal, Madhav Agrawal | 🏆 | |
+| Tools | `tools/`, the `rover` command | Ram Singhal, Madhav Agrawal | 🏆 | |
+| Everything else | repository files, Docker, docs | Ram Singhal | 🏆 | |
 
 [`.github/CODEOWNERS`](.github/CODEOWNERS) sets who reviews each change. Update this table when an owner or a
 state changes. Planned packages are folders with a short README and a `COLCON_IGNORE`.

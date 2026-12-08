@@ -72,10 +72,10 @@ def test_the_first_publish_creates_a_branch_without_history(remote, rendered):
 
 def test_a_later_publish_adds_a_commit(remote, rendered):
     publish(remote, rendered)
-    (rendered / "tests.svg").write_text("two\n")
+    (rendered / "coverage.svg").write_text("two\n")
     publish(remote, rendered)
     assert git(remote.bare, "rev-list", "--count", "badges").strip() == "2"
-    assert git(remote.bare, "show", "badges:tests.svg") == "two\n"
+    assert git(remote.bare, "show", "badges:coverage.svg") == "two\n"
 
 
 def test_unchanged_numbers_add_no_commit(remote, rendered):
@@ -108,8 +108,8 @@ def test_anything_but_a_push_to_main_here_does_nothing(remote, rendered, change)
 
 
 def test_a_missing_rendered_file_stops_the_publish(remote, rendered):
-    (rendered / "tests.svg").unlink()
-    with pytest.raises(Refused, match="tests.svg"):
+    (rendered / "coverage.svg").unlink()
+    with pytest.raises(Refused, match="coverage.svg"):
         publish(remote, rendered)
 
 
@@ -122,5 +122,5 @@ def test_an_unreachable_remote_is_an_error_not_a_new_branch(remote, rendered):
 def test_the_readme_points_at_the_published_files():
     readme = (SETTINGS.repo_root / "README.md").read_text(encoding="utf-8")
     raw = f"raw.githubusercontent.com/{SETTINGS.repository}/{SETTINGS.branch}/"
-    assert raw + "tests.svg" in readme and raw + "coverage.svg" in readme
+    assert raw + "coverage.svg" in readme and raw + "tests.svg" not in readme
     assert f"blob/{SETTINGS.branch}/coverage.md" in readme

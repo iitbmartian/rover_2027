@@ -1,39 +1,43 @@
 ---
 name: flowchart
 description: >-
-  Draws readable Mermaid diagrams: flowchart, decision tree, state machine, sequence, ROS node graph. Use for
-  "draw", "diagram" or "visualise this flow" in docs, reports or PR text; SVG for slides and papers.
+  Draws coloured SVG flowcharts for READMEs and docs, and Mermaid for PR text. Use for "draw", "diagram" or
+  "visualise this flow": flowchart, decision tree, pipeline, state machine, sequence, ROS node graph.
 ---
 
 # Diagrams for rover_2027
 
 The [write:content](../content/SKILL.md) skill sets the wording of labels and of the text around the diagram.
 
-**Format:** Mermaid in a Markdown fence, which GitHub renders and reviewers can diff. Make an SVG, PDF or PNG
-file when the person asks for one, or for slides and papers: [references/svg.md](references/svg.md).
+| Where the diagram goes | Format |
+|---|---|
+| README, docs page, report, slides | coloured `.svg` committed beside the page, drawn from its `*.flow.yaml` source |
+| PR, issue or review text | Mermaid fence: GitHub draws it there, and an image file would need a pushed URL |
+| sequence diagram, anywhere | Mermaid fence: `draw.py` draws boxes and arrows |
 
 ## Steps
 
 1. Write the one question the diagram answers. Straight steps read better as a
-   numbered list and parallel facts as a table: use that and stop.
+   numbered list and parallel facts as a table: use that, unless the page already shows its flows as diagrams.
 2. Pick the type from the table below.
 3. Collect nodes and edges from the code, config or a run (`contract.yaml`, workflow files,
    `ros2 node info`). Ask the person when a branch is unknown.
-4. Start from [references/templates.md](references/templates.md). Read
-   [references/mermaid.md](references/mermaid.md) for shapes, quoting and what GitHub renders.
-5. Apply the layout rules, then check the render.
+4. For SVG, write `diagrams/<name>.flow.yaml` beside the page: [references/svg.md](references/svg.md). For Mermaid,
+   start from [references/templates.md](references/templates.md) and read [references/mermaid.md](references/mermaid.md).
+5. Draw, then look at the picture and fix what reads badly.
+6. In the page, give the image alt text, and say the same facts in a sentence or table next to it.
 
 ## Type
 
 | The reader asks | Type |
 |---|---|
-| What happens, and where does it branch? | `flowchart TD` |
-| What do I check next? | decision tree, `flowchart TD`, an action at every leaf |
-| What state is it in, and what changes it? | `stateDiagram-v2` |
+| What happens, and where does it branch? | flowchart, top down |
+| What do I check next? | decision tree, left to right, an action at every leaf |
+| What state is it in, and what changes it? | state boxes with labelled arrows, `stateDiagram-v2` in Mermaid |
 | Who sends what, in which order? (service, action, protocol) | `sequenceDiagram` |
-| Which nodes share which topics? | `flowchart LR` node graph |
-| What contains what? | `flowchart TD` tree, or a `text` tree for folders |
-| What runs before what? (CI, boot, build) | `flowchart LR` |
+| Which nodes share which topics? | node graph, left to right |
+| What contains what? | tree, or a `text` tree for folders |
+| What runs before what? (CI, boot, build) | job or step graph |
 
 ## Readability rules
 
@@ -48,9 +52,10 @@ file when the person asks for one, or for slides and papers: [references/svg.md]
 | Decision label | a question; every exit labelled (`yes`, `no`, or the values), covering all cases |
 | Names | the exact node, topic, state and parameter names, the same everywhere |
 | Shapes | one meaning per shape; add a line of legend when the meaning is local, as in a node graph |
-| Colour | optional emphasis; shape or label carries the meaning |
+| Colour | SVG: the kinds of [palette.yaml](palette.yaml), one meaning each, with shape, icon or words too |
+| Page width | at most 860 px wide, text 13 px or larger, so GitHub shows it at full size |
 | Lines | reorder declarations to reduce crossings; repeat a shared end node when that removes long edges |
-| Context | a sentence before the diagram says what it shows; `accTitle` inside it |
+| Context | alt text and a text equivalent; `accTitle` inside a Mermaid diagram |
 
 Flowchart symbols follow the common core of
 [ISO 5807](https://www.iso.org/standard/11955.html): rounded terminator, rectangle process, diamond decision,
@@ -63,26 +68,10 @@ whether it covers software, hardware or both.
 ## Check
 
 ```bash
-python3 .claude/skills/write/skills/flowchart/scripts/render_check.py FILE.md --png --out <scratch folder>
-python3 .claude/skills/write/skills/flowchart/scripts/render_check.py - < pr-body.md
+python3 .claude/skills/write/skills/flowchart/scripts/draw.py --png <scratch folder>   # draw every source
+python3 .claude/skills/write/skills/flowchart/scripts/draw.py --check                  # SVG files match sources
 ```
 
-It renders each diagram, reports parse errors with the file line and lists GitHub leads. It needs mermaid-cli.
-Install it outside the repository (Node 22 or newer) and keep `node_modules` out of git:
-
-```bash
-PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix ~/.cache/mermaid-cli @mermaid-js/mermaid-cli
-```
-
-`PUPPETEER_SKIP_DOWNLOAD` suits a machine with Chrome, Chromium or Edge. Leave it out to download a browser.
-
-Then open the PNG files and look: a diagram can parse and still read badly.
-
-When mermaid-cli is unavailable, paste into [mermaid.live](https://mermaid.live) (public text only) or check by
-hand, and report the diagram as unrendered:
-
-1. The first line names the type.
-2. Every `subgraph`, `alt`, `opt`, `loop` and `par` has its `end`.
-3. Labels with punctuation are quoted, and ids are single words.
-4. Comments sit on their own lines.
-5. Every decision exit has a label.
+Open every PNG and look for overlaps, clipped words, crossing lines and small labels. The script reports the
+geometry it can measure, and the eye judges the rest. Mermaid fences are checked with
+[render_check.py](references/mermaid.md#check).

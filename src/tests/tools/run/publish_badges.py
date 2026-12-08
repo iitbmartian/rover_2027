@@ -32,7 +32,7 @@ class PublishSettings:
     branch: str
     author: str
     email: str
-    files: tuple = ("coverage.md", "coverage.svg", "tests.svg")
+    files: tuple = ("coverage.md", "coverage.svg")
     repo_root: Path = REPO
 
     @classmethod

@@ -7,11 +7,7 @@ on Ubuntu 24.04 with ROS 2 Jazzy, and tests need `rover build` first. On Windows
 
 ## 0 scope
 
-```mermaid
-flowchart LR
-    accTitle: Steps of 0 scope
-    a([Check out full history]) --> b[Run affected.py] --> c([Publish the selection])
-```
+![Steps of 0 scope: check out the full history, run affected.py, publish the selection.](diagrams/scope-steps.svg)
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -23,15 +19,10 @@ The selection appears in the job summary.
 
 It covers the whole repository for every change.
 
-```mermaid
-flowchart TD
-    accTitle: Steps of 1 lint
-    a([Install lint tools]) --> b[Check files]
-    b --> c[Check Python and its format]
-    c --> d["Report extra Python, C++, manifest, shell and workflow lint"]
-    d --> e[Check repository rules]
-    e --> f([Done])
-```
+![Steps of 1 lint: install tools, check files, check Python, report extra lint, check repository rules.](diagrams/lint-steps.svg)
+
+Steps: install the lint tools, check files, check Python and its format, report the extra linters, check the
+repository rules.
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -57,13 +48,10 @@ A linter that is not installed prints `not run`.
 
 ## 2 unit
 
-```mermaid
-flowchart TD
-    accTitle: Steps of 2 unit
-    a([Install dependencies]) --> b[Create vcan0] --> c[Build selected packages]
-    c --> d[Test repository tools] --> e[Test Python units] --> f[Test C++ units]
-    f --> g["Check CAN bus skips (always)"] --> h(["Keep results (always)"])
-```
+![Steps of 2 unit: install, create vcan0, build, test repository tools, Python units and C++ units, then check CAN skips and keep results.](diagrams/unit-steps.svg)
+
+Steps: install dependencies, create `vcan0`, build, test the repository tools, Python units and C++ units. The CAN
+skip check and the upload of results run always.
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -78,17 +66,10 @@ flowchart TD
 
 ## 3 ros2
 
-```mermaid
-flowchart TD
-    accTitle: Steps of 3 ros2
-    a([Install, create vcan0, build]) --> b[Check the dependency graph]
-    b --> c[Test nodes] --> d[Test launch files] --> e[Test the launched systems]
-    e --> f{"Everything or rover_can selected?"}
-    f -->|yes| g[Test the sample board]
-    f -->|no| h["Report node graph, check CAN skips (always)"]
-    g --> h
-    h --> i(["Keep results (always)"])
-```
+![Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can is selected, then report and keep results.](diagrams/ros2-steps.svg)
+
+Steps: set up, check the dependency graph, test nodes, launch files and launched systems. The sample board runs
+when everything or `rover_can` is selected. The node graph report, CAN skip check and upload run always.
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -113,13 +94,10 @@ python3 -m pytest src/tests/support/boards/sample/suite/sample/test_talk.py -rs 
 
 ## 3 firmware
 
-```mermaid
-flowchart TD
-    accTitle: Steps of 3 firmware
-    a([Install dependencies]) --> b["Install compilers for the selected chips"]
-    b --> c[Create vcan0] --> d[Build the board drivers] --> e[Test the boards]
-    e --> f(["Keep results (always)"])
-```
+![Steps of 3 firmware: install dependencies and compilers, create vcan0, build the board drivers, test the boards, keep results.](diagrams/firmware-steps.svg)
+
+Steps: install dependencies and the compilers of the selected chips, create `vcan0`, build the board drivers, test
+the boards, keep the results (always).
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -140,20 +118,10 @@ board.
 
 `gate` runs even when earlier jobs fail, so a pull request always gets one verdict.
 
-```mermaid
-flowchart TD
-    accTitle: Steps of gate
-    a{"Every stage passed, or skipped by selection?"}
-    a -->|no| red([gate fails])
-    a -->|yes| b{"packages empty?"}
-    b -->|yes| ok([gate passes])
-    b -->|no| c[Fetch coverage of unit and ros2]
-    c --> d["Fetch coverage of main (pull requests)"]
-    d --> e{"Coverage within limits?"}
-    e -->|no| red
-    e -->|yes| f["Store coverage-baseline (on main)"]
-    f --> ok
-```
+![Steps of gate: fail unless every stage passed or was skipped by selection; pass when packages is empty; otherwise check coverage and store it on main.](diagrams/gate-steps.svg)
+
+`gate` fails on a stage result it does not accept. With `packages` empty it passes at once. Otherwise it fetches
+coverage, fails when a limit is missed, stores the numbers on `main` and passes.
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -175,15 +143,11 @@ result, package numbers are reported and pass. Each run on `main` stores its num
 
 ## badges
 
-```mermaid
-flowchart LR
-    accTitle: Steps of badges
-    a([Download results and coverage]) --> b[Render the badges] --> c([Push to branch badges])
-```
+![Steps of badges: download results and coverage, render the badges, push them to the branch badges.](diagrams/badges-steps.svg)
 
 | Does | Command | Fails when |
 |---|---|---|
-| renders `tests.svg`, `coverage.svg`, `coverage.md` | `python3 src/tests/tools/run/render_badges.py <artifacts folder> <coverage.json> <out folder>` | a result file or the coverage file is missing |
+| renders `coverage.svg`, `coverage.md` | `python3 src/tests/tools/run/render_badges.py <artifacts folder> <coverage.json> <out folder>` | a result file or the coverage file is missing |
 | commits them to the branch `badges` | `src/tests/tools/run/publish_badges.py` | the branch holds any other file, or git fails |
 
 It is the one job allowed to write to the repository. The test count covers the Python layers, C++ targets and

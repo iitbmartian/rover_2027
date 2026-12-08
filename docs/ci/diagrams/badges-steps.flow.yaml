@@ -1,0 +1,12 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Steps of badges
+description: Download the results and coverage, render the badges, push them to the branch badges.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  a: {kind: step, col: 0, row: 0, width: 240, text: Download, note: results and coverage}
+  b: {kind: step, col: 1, row: 0, width: 240, text: Render the badges}
+  c: {kind: step, col: 2, row: 0, width: 240, text: Push to branch badges}
+edges:
+  - {from: a, to: b}
+  - {from: b, to: c}

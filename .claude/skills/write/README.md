@@ -67,7 +67,7 @@ then the template for the report type in [skills/report/references/](skills/repo
 
 ## write:flowchart
 
-Readable Mermaid diagrams that GitHub renders: flows, debugging decision trees, pipelines, ROS 2 node graphs, state
-machines and sequences. Open [SKILL.md](skills/flowchart/SKILL.md); templates are in
-[skills/flowchart/references/](skills/flowchart/references/), and
-[render_check.py](skills/flowchart/scripts/render_check.py) catches syntax errors.
+Coloured SVG diagrams for READMEs and docs, drawn from editable YAML by
+[draw.py](skills/flowchart/scripts/draw.py) with the colours of [palette.yaml](skills/flowchart/palette.yaml), and
+Mermaid for PR text and sequences. Open [SKILL.md](skills/flowchart/SKILL.md); references are in
+[skills/flowchart/references/](skills/flowchart/references/).

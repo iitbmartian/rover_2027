@@ -1,0 +1,12 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Steps of 0 scope
+description: Check out the full history, run affected.py, publish the selection.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  a: {kind: step, col: 0, row: 0, width: 240, text: Check out full history}
+  b: {kind: step, col: 1, row: 0, width: 240, text: Run affected.py}
+  c: {kind: step, col: 2, row: 0, width: 240, text: Publish the selection}
+edges:
+  - {from: a, to: b}
+  - {from: b, to: c}

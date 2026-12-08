@@ -1,5 +1,8 @@
 # Diagram templates
 
+Mermaid, for PR text and sequence diagrams. For a page in the repository, take the nodes and edges from a template
+and write them as an [SVG source](svg.md).
+
 Copy the nearest one, then replace every name, number and branch with facts from the code or a run. Each block
 renders with `scripts/render_check.py`. The rover examples are snapshots: reread the named source before reuse.
 

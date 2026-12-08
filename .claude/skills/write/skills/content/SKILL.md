@@ -87,6 +87,7 @@ acts on it.
 | reasons | sentences |
 | steps | numbered list |
 | parallel facts | table, one short fact per cell |
+| a flow with branches, or order across parts (README, docs page) | coloured flowchart ([write:flowchart](../flowchart/SKILL.md)), with the facts also in words |
 
 Move a long cell's detail into sentences below the table.
 

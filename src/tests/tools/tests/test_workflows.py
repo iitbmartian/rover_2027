@@ -14,7 +14,7 @@ PIPE = re.compile(r"(?<!\|)\|(?!\|)")
 
 def test_scheduled_and_manual_runs_are_titled():
     workflow = yaml.safe_load((WORKFLOWS / "ci.yml").read_text(encoding="utf-8"))
-    assert workflow["name"] == "ci"
+    assert workflow["name"] == "CI"
     title = workflow.get("run-name", "")
     assert "github.event_name == 'schedule' && 'Weekly full test of main'" in title
     assert "github.event_name == 'workflow_dispatch' && 'Manual full test'" in title

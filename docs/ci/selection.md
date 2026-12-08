@@ -11,38 +11,21 @@ python3 src/tests/tools/run/affected.py origin/main
 
 ## Whole run
 
-```mermaid
-flowchart TD
-    accTitle: Whether a run tests everything or a selection
-    a{Which event?}
-    a -->|"push to main, weekly, manual"| all([Test everything])
-    a -->|pull request| b{"Does any changed file select everything?"}
-    b -->|yes| all
-    b -->|no| c([Add up the selection of each file])
-```
+![A push to main, weekly or manual run tests everything. A pull request tests everything when any changed file selects everything, otherwise the sum of what each file selects.](diagrams/run-scope.svg)
+
+A push to `main`, a weekly run and a manual run test everything. A pull request tests the sum of what its files
+select, or everything when one file selects everything.
 
 ## Each changed file
 
 Follow the questions from the top. The first "yes" decides.
 
-```mermaid
-flowchart TD
-    accTitle: What one changed file selects
-    a{"Markdown, docs/, .claude/skills/ or issue template?"}
-    a -->|yes| none([Nothing])
-    a -->|no| b{"Under firmware/?"}
-    b -->|yes| c{"Inside a board folder?"}
-    c -->|yes| board([That board])
-    c -->|no| boards([Every board])
-    b -->|no| d{"A system suite or board suite?"}
-    d -->|system suite| sys(["The rover_bringup suite"])
-    d -->|board suite| board2([That board])
-    d -->|no| e{"A test suite of one package?"}
-    e -->|yes| suite(["That suite and the suites that read the package"])
-    e -->|no| f{"Inside a ROS package?"}
-    f -->|yes| pkg(["The package, its dependents and the suites that read them"])
-    f -->|no| all([Everything])
-```
+![Questions in order for one changed file: text file, under firmware, system or board suite, suite of one package, inside a ROS package. A path that matches none selects everything.](diagrams/file-selection.svg)
+
+In words: a text file selects nothing. A firmware file selects its board, or every board when it sits outside a
+board folder. A system suite selects the `rover_bringup` suite, and a board suite its board. A package suite selects
+itself and its readers. A package file selects the package, its dependents and their readers. Other paths select
+everything.
 
 | Place | Meaning |
 |---|---|
