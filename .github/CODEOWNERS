@@ -22,3 +22,15 @@
 
 # microcontroller code
 /firmware/                   @Saikiran-Guruprasad
+
+# CI: workflows, test tools, shared test code and its documentation
+/.github/                    @ramsinghal08 @madhav48
+/src/tests/tools/            @ramsinghal08 @madhav48
+/src/tests/support/          @ramsinghal08 @madhav48
+/src/tests/ros2/system/      @ramsinghal08 @madhav48
+/src/tests/README.md         @ramsinghal08 @madhav48
+/src/tests/pytest.ini        @ramsinghal08 @madhav48
+/docs/ci/                    @ramsinghal08 @madhav48
+
+# the rover command
+/tools/                      @ramsinghal08 @madhav48
