@@ -48,7 +48,8 @@ def test_two_sources_out_of_order_with_each_other_pass_with_per():
     spec = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5, per="wheel")
     found = by_wheel([("fr", 100.02), ("fl", 100.01), ("fr", 100.04), ("fl", 100.03)])
     assert flow_problems(spec, found) == []
-    assert "backwards" in "\n".join(flow_problems(SPEC, found))
+    merged = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5)  # no per
+    assert "backwards" in "\n".join(flow_problems(merged, found))
 
 
 def test_one_source_going_back_is_named():
