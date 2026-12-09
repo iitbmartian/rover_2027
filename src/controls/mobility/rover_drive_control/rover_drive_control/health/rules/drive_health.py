@@ -6,9 +6,9 @@ node's clock.
 
 from dataclasses import dataclass
 
-from rover_drive_control.health.arrival_log import ArrivalLog
-from rover_drive_control.health.drive_verdict import DriveVerdict, StreamFacts
-from rover_drive_control.health.wheel_links import WHEEL_JOINTS, LinkReport, WheelLinks
+from rover_drive_control.health.rules.arrival_log import ArrivalLog
+from rover_drive_control.health.rules.drive_verdict import DriveVerdict, StreamFacts
+from rover_drive_control.health.rules.wheel_links import WHEEL_JOINTS, LinkReport, WheelLinks
 
 CMD_VEL, SETPOINTS = "cmd_vel", "wheel_setpoints"  # keys of the streams that have no wheel
 

@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from rover_drive_control.health.arrival_log import ArrivalLog
+from rover_drive_control.health.rules.arrival_log import ArrivalLog
 
 pytestmark = pytest.mark.unit
 

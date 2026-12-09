@@ -14,9 +14,10 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
 | `wheel_controller` | the eight loops, e-stop and stale input checks, `mobility/state` |
 | `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
 | `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
+| `mobility_health` | for debugging: whether data comes from every wheel and commands go to every wheel, on `mobility/health`; started with `health:=true` |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators`. This package's nodes alone:
-`ros2 launch rover_drive_control mobility_nodes.launch.py` (`nodes:=` picks some, `model:=true` adds `model_joints`). A whole target is started by
+`ros2 launch rover_drive_control mobility_nodes.launch.py` (`nodes:=` picks some, `model:=true` adds `model_joints`, `health:=true` adds `mobility_health`). A whole target is started by
 `rover_bringup mobility.launch.py`.
 
 ## Where things are
@@ -29,8 +30,9 @@ The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
 | `odometry/` | odometry node and pose integration |
 | `model/` | model joint node and its name map |
+| `health/` | health node and its diagnostic rows; `health/rules/` holds the arrival log, the wheel links and the verdict |
 | `settings.py` | required parameters, config files and names |
-| `config/` | `steering.yaml`, `loops.yaml`, `odometry.yaml`, `model.yaml`, `names.yaml` |
+| `config/` | `steering.yaml`, `loops.yaml`, `odometry.yaml`, `model.yaml`, `health.yaml`, `names.yaml` |
 
 ## Commands
 
@@ -103,6 +105,36 @@ again. The arm nodes of `rover_actuators` have the same setting in `arm.yaml`.
 
 A `cmd_vel` silent for `command_timeout` counts as zero. When its last command asked for motion, `mobility/cmd_vel` on
 `mobility/diagnostics` warns. A zero before the silence is a normal stop and stays ok.
+
+## See the health
+
+`mobility_health` shows, for debugging, whether data comes from all four wheels and commands go to all four. It
+listens only, so it runs beside any target.
+
+```bash
+ros2 launch rover_drive_control mobility_nodes.launch.py nodes:=mobility_health   # beside a running stack
+ros2 launch rover_drive_control mobility_nodes.launch.py health:=true             # with the drive nodes
+ros2 topic echo /mobility/health                                                  # or: rover ros2 topic echo ...
+```
+
+`mobility/health` is a `DiagnosticArray`. Its first status, `mobility/health`, is the whole drive: level, `state`
+and a reason in words. One status per wheel follows (`mobility/health/fl`, `fr`, `bl`, `br`) with the age (s) and
+rate (Hz) of the wheel's feedback and of its effort command. Each of the two is `ok`, `missing` (steer or drive is
+absent), `stale` (it came, then stopped) or `never_seen`.
+
+| State | Level | Reads as |
+|---|---|---|
+| `ok` | ok | all wheels send data and receive commands |
+| `wheel_silent` | error | no data coming from wheel fl, while the others answer |
+| `commands_lost` | error | commands not reaching the wheels: setpoints and effort flow, and no feedback comes back |
+| `no_feedback` | error | no data coming from any wheel, and the commands stopped too: look upstream |
+| `no_setpoints`, `no_commands` | error | `swerve_kinematics` or `wheel_controller` goes quiet, or drops a wheel from the effort |
+| `estop` | warn | the e-stop holds or cuts the wheels on purpose |
+| `cmd_vel_silent` | warn | `cmd_vel` stopped while its last command asked for motion |
+| `idle` | ok | `cmd_vel` is quiet after a zero, or still to come |
+
+When several apply, their reasons are joined, so the upstream cause shows beside the symptom. Timeouts and the rate
+window are in `config/health.yaml`.
 
 ## Settings
 

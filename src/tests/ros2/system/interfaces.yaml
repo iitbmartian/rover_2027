@@ -31,6 +31,7 @@ topics:
   mobility/joint_states: {type: sensor_msgs/msg/JointState, publishers: [adapters]}
   mobility/suspension_states: {type: sensor_msgs/msg/JointState, publishers: [gazebo_adapter]}
   mobility/wheel_odom: {type: nav_msgs/msg/Odometry, publishers: [wheel_odometry]}
+  mobility/health: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [mobility_health]}  # started with health:=true
   mobility/diagnostics: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [swerve_kinematics, wheel_controller, adapters]}
   joint_states: {type: sensor_msgs/msg/JointState, publishers: [model_joints], required: [model_joints]}
 

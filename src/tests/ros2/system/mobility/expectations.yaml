@@ -12,6 +12,7 @@ nodes:
   - {name: estop, lifecycle: false}
   - {name: swerve_kinematics, lifecycle: false}
   - {name: wheel_controller, lifecycle: false}
+  - {name: mobility_health, lifecycle: false}
   - {name: wheel_odometry, lifecycle: false}
   - {name: twist_mux, lifecycle: false}
   - {name: model_joints, lifecycle: false}

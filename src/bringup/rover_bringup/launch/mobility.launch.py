@@ -358,7 +358,7 @@ def drive(plan):
             else plan.synced
         )
         late.append(remote)
-        nodes.append("wheel_controller")
+        nodes.extend(["wheel_controller", "mobility_health"])
         if plan.on("publish_odom") or (
             plan.value("publish_odom") == "auto" and plan.target.odometry
         ):

@@ -5,7 +5,7 @@ config/health.yaml. Read the result with `ros2 topic echo /mobility/health`.
 
 The node only listens: it publishes no command, so nothing needs a safe state on exit. It reads the
 wheel feedback, the effort command, the wheel setpoints, cmd_vel, the e-stop and the drive state,
-and publishes one DiagnosticArray at publish_rate. The rules are in drive_health.py.
+and publishes one DiagnosticArray at publish_rate. The rules are in health/rules/drive_health.py.
 """
 
 from geometry_msgs.msg import Twist, TwistStamped
@@ -17,10 +17,10 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
 
-from rover_drive_control.health.drive_health import DriveHealth
 from rover_drive_control.health.health_diagnostics import HealthDiagnostics
-from rover_drive_control.health.health_limits import HealthLimits
 from rover_drive_control.health.health_rows import HealthRows
+from rover_drive_control.health.rules.drive_health import DriveHealth
+from rover_drive_control.health.rules.health_limits import HealthLimits
 from rover_drive_control.loops.drive_state import REASONS
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
@@ -85,7 +85,7 @@ class MobilityHealthNode(Node):
         self.health.take_setpoints(self._seconds())
 
     def on_cmd(self, twist):
-        """Note cmd_vel and whether it asks for motion. A value that is not a number counts as motion."""
+        """Note cmd_vel and whether it asks for motion. A NaN counts as motion."""
         body = (twist.linear.x, twist.linear.y, twist.angular.z)
         moving = any(not abs(v) <= self.zero_command for v in body)
         self.health.take_cmd_vel(moving, self._seconds())

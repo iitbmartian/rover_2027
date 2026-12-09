@@ -4,8 +4,8 @@ import math
 
 import pytest
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
-from rover_drive_control.health.drive_health import DriveHealth
-from rover_drive_control.health.health_limits import HealthLimits
+from rover_drive_control.health.rules.drive_health import DriveHealth
+from rover_drive_control.health.rules.health_limits import HealthLimits
 
 pytestmark = pytest.mark.unit
 

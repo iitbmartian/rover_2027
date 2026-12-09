@@ -43,21 +43,22 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard   # t
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
 ```
 
-Every target, the simulators too, starts with the e-stop engaged. Release it with `X` or the RELEASE button of a
-teleop, the joystick e-stop button, or:
+Every target starts the e-stop released (`start_stopped: false`), so the rover moves on the first command. Stop with `X`
+or the stop button of a teleop, or by the service, which also releases (the release waits `holdoff` after the last request):
 
 ```bash
-ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: false}"
+ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    # false releases
 ```
 
+After a release the drive moves once it has heard a zero command, also from a program that starts later.
 After a release the drive moves once it has heard a zero command, also from a program that starts later.
 
 Wheel odometry starts by itself (`publish_odom:=auto`) on every target but Gazebo and publishes `odom` to
 `base_footprint`; with `estimation:=true` the state estimator publishes it. The expected frames of every target are in
 [frames.yaml](../../tests/ros2/frames.yaml).
 
-Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
-`publish_odom`, `use_sim_time`, `extra_params`, `actuator_directions` and `sensor_directions` (real), `names`, `keyboard_prefix`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `start_endpoint`, `ros_ip`.
+Arguments of `mobility.launch.py`: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
+`publish_odom`, `use_sim_time`, `extra_params`, `actuator_directions` and `sensor_directions` (real), `names`, `keyboard_prefix`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `lockstep`, `link`, `estimation`, `start_endpoint`, `ros_ip`.
 
 Topic names are in `config/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
 [targets](../../../docs/structure/targets.md).
@@ -74,25 +75,21 @@ The arm nodes move only with the `estop` node of `mobility.launch.py` running an
 For each board kind (wheels, wrist, link base, gripper, ODrives) a node of `rover_sensors` and one of
 `rover_actuators` start, then the `rover_can` driver, last. The CAN interface has to be up first, see `rover_can`.
 
-| Argument | Default | Meaning |
-|---|---|---|
-| `buses` | every bus with boards | e.g. `can0`; one `can_bus` and `can_manager` per bus, those of `can1` named `can_bus_can1`, `can_manager_can1` |
-| `channel` | from `configs/can/buses.yaml` | CAN interface for every bus started (tests: `vcan0`) |
-| `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
-| `respawn` | `true` | restart a process that died, a new container gets every component again |
-| `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
-| `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
-| `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
-| `can_params` | `rover_configs` `can/driver.yaml` | drivers; boards and frames follow from `configs/` |
-| `wheel_params` | `rover_actuators/config/wheels.yaml` | wheel boards, what is sent |
-| `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
-| `arm_params` | `rover_actuators/config/arm.yaml` | wrist, link base, gripper, ODrives, what is sent |
-| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings |
-| `actuator_directions` | `rover_actuators/config/directions.yaml` | which way every motor and the servo turns, swapped motors |
-| `sensor_directions` | `rover_sensors/config/directions.yaml` | which way every sensor counts, the limit switches |
-| `manager_params` | `rover_configs` `can/manager.yaml` | `can_manager` |
+Arguments (`buses`, `channel`, `composed`, `respawn`, `boards`, `manager`, `topics` and one settings file per node kind) are
+listed in [CAN](../../../docs/can/README.md#can_hardwarelaunchpy-arguments).
 
 `mobility.launch.py` and `can_hardware.launch.py` refuse a parameter file with a block of an old node
 (`can_adapter`, `wheel`, `wrist`, `base`, `gripper`, `odrive`) and name the nodes that replace it, and a
 directions file that sets anything the shipped `directions.yaml` of its side does not list. Nodes started by
 hand with `ros2 run` are not checked this way.
+
+## Test
+
+```bash
+rover test rover_bringup          # unit and ros2 suites
+rover test sim rover_bringup      # the simulator tests (test_sim.py, test_autonomy_sim.py)
+```
+
+Suites: `src/tests/unit/bringup/rover_bringup` (launch files, targets, stop settings),
+`src/tests/ros2/bringup/rover_bringup` (mobility launch, mux, parameter files, e-stop respawn, release hold) and
+`src/tests/sim/bringup/rover_bringup`. The system checks of `mobility` and `can_hardware` are in `src/tests/ros2/system`.

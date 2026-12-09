@@ -3,7 +3,7 @@
 import math
 from dataclasses import dataclass
 
-from rover_drive_control.health.drive_verdict import ERROR, OK
+from rover_drive_control.health.rules.drive_verdict import ERROR, OK
 
 STATE_WORDS = {"never_seen": "never seen", "stale": "stale", "missing": "missing"}
 
@@ -34,7 +34,7 @@ class HealthRows:
 
     @staticmethod
     def of(report):
-        """The rows of `report`, ages in s with two decimals ("never" when infinite), rates in Hz."""
+        """The rows of `report`. Ages in s have two decimals, or "never"; rates in Hz have one."""
         return [HealthRows._drive(report), *(HealthRows._wheel(w) for w in report.wheels.values())]
 
     @staticmethod

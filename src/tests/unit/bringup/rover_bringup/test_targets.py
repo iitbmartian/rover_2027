@@ -27,7 +27,7 @@ mock_spec.loader.exec_module(mock)
 # the mobility launch's targets and the mock launch's one
 TARGETS = {**mobility.DOMAINS, **mock.MockStack().targets}
 
-CORE = ["swerve_kinematics", "wheel_controller", "wheel_odometry"]
+CORE = ["swerve_kinematics", "wheel_controller", "mobility_health", "wheel_odometry"]
 # the package launch file of each target's adapter, and the real rover's own process
 ADAPTER_FILE = {
     "gazebo": "rover_gazebo/adapter.launch.py",
