@@ -1,5 +1,6 @@
 """The joystick frames and the driving script of the live stack check, on a fake rover."""
 
+import dataclasses
 import sys
 from pathlib import Path
 
@@ -21,8 +22,16 @@ TELEOP = REPO / "src" / "controls" / "teleop" / "rover_teleop" / "config"
 STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 
 
-def pad():
+# The layout the script is checked with: a dead man held to drive (the F310 file has none).
+CLASSIC = {"deadman": 4, "estop": 1, "mode": 0, "context": 7, "scale_up": 5, "scale_down": -1}
+
+
+def f310():
     return JoyPad.load(TELEOP / "devices" / "xbox.yaml", STEERING)
+
+
+def pad():
+    return dataclasses.replace(f310(), buttons=CLASSIC, deadman=True)
 
 
 def test_the_mapping_comes_from_the_teleop_files(tmp_path):
@@ -50,9 +59,9 @@ def test_the_next_mode_wraps_around():
 class FakeRover:
     """Behaves like a healthy stack; `faults` names what it gets wrong."""
 
-    def __init__(self, faults=()):
+    def __init__(self, faults=(), joy=None):
         self.faults = set(faults)
-        self.joy = pad()
+        self.joy = joy or pad()
         self.frame = self.joy.frame()
         self.stopped_by_estop = True
         self.mode = "ackermann"
@@ -73,7 +82,7 @@ class FakeRover:
         return after.buttons[i] and not before.buttons[i]
 
     def _driving(self):
-        held = self.frame.buttons[self.joy.buttons["deadman"]]
+        held = not self.joy.deadman or self.frame.buttons[self.joy.buttons["deadman"]]
         if "deadman" in self.faults:
             held = True
         pushed = any(self.frame.axes)
@@ -162,3 +171,16 @@ def test_the_script_leaves_the_rover_stopped_even_after_a_failure():
     run(rover)
     assert rover.log[-1] == ("request", True)
     assert not any(rover.frame.buttons) and not any(rover.frame.axes)
+
+
+def test_the_f310_file_has_no_dead_man_and_its_frames_hold_none():
+    found = f310()
+    assert not found.deadman
+    assert not any(found.frame(stick=0.5, held=("deadman",)).buttons)
+
+
+def test_a_pad_without_a_dead_man_skips_that_step_and_passes_the_rest():
+    joy = f310()
+    results = DriveScript(FakeRover(joy=joy), joy, EXPECTED).run()
+    assert [r.name for r in results] == ["release_estop", "drive", "mode", "estop"]
+    assert not failed(results)

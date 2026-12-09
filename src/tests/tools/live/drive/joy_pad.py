@@ -16,7 +16,9 @@ class Frame:
 
 @dataclass(frozen=True)
 class JoyPad:
-    """The pad as teleop_joy reads it. An index of -1 is a control the pad has not got.
+    """The pad as teleop_joy reads it. An index of -1 is a control the pad has not got. Without
+    a dead man (require_deadman false, or no button) the stick alone drives, and a "deadman" held
+    in `frame` is left out.
 
     Example:
         JoyPad.load("devices/xbox.yaml", "nodes/steering.yaml").frame(0.5, held=("deadman",))
@@ -26,6 +28,7 @@ class JoyPad:
     inverted: dict
     buttons: dict
     modes: tuple
+    deadman: bool = True
 
     @classmethod
     def load(cls, device, steering):
@@ -36,7 +39,9 @@ class JoyPad:
 
         data = yaml.safe_load(Path(steering).read_text(encoding="utf-8"))
         modes = tuple(data["swerve_kinematics"]["ros__parameters"]["modes"])
-        return cls(indexes("axis_"), indexes("invert_"), indexes("button_"), modes)
+        buttons = indexes("button_")
+        deadman = pad.get("require_deadman", True) and buttons.get("deadman", -1) >= 0
+        return cls(indexes("axis_"), indexes("invert_"), buttons, modes, deadman)
 
     @staticmethod
     def _parameters(path):
@@ -52,6 +57,8 @@ class JoyPad:
         buttons = [0] * (max(self.buttons.values()) + 1)
         axes[self.axes["vx"]] = -stick if self.inverted.get("vx") else stick
         for name in held:
+            if name == "deadman" and not self.deadman:
+                continue
             if not self.has(name):
                 raise ValueError(f"the pad mapping has no button_{name}")
             buttons[self.buttons[name]] = 1

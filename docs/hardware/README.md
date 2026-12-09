@@ -96,7 +96,7 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 
 | Item | Fact | Stated in |
 |---|---|---|
-| Joystick | Xbox style assumed | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
+| Joystick | Logitech F310, switch on X (XInput, read as an Xbox 360 pad) | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
 | Hardware e-stop | unknown; the software has its own e-stop | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Battery and power distribution | unknown | |
 

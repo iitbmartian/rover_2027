@@ -51,9 +51,25 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 Keyboard drive: `W` `S` drive, `A` `D` steer, `1` to `4` pick a mode from the list, `C` sweeps the wheels home,
 `Space` stops, `Shift` boosts, `+` `-` change the scale, `X` is the e-stop, `M` switches context.
 Keyboard arm: the key pairs of `devices/keyboard.yaml` (plus, minus), listed on the screen.
-Joystick: hold the dead man button. The sticks drive or move the arm joints, by the numbers in
-`devices/xbox.yaml`. The context button switches, B is the e-stop and A asks for the
-next mode (drive only).
+Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by the numbers in
+`devices/xbox.yaml`. The drive and the arm move at once (`drive_and_arm`), and no dead man is held:
+
+| Control | Moves |
+|---|---|
+| Left stick | the drive, as `W` `A` `S` `D`: up and down drive, left and right turn or crab by the mode |
+| Right stick | up and down: shoulder (linear actuator); left and right: link base, both motors |
+| LT, RT | elbow back, forward |
+| D-pad | left and right: gripper; up and down: gripper servo, push and pull |
+| X, B | wrist rotation, anticlockwise and clockwise |
+| Y, A | wrist tilt, forward and back |
+| Back | next steering mode, once per press |
+| Start | e-stop, and release |
+| RB, LB | drive speed scale up, down |
+
+An arm control in the file is a stick axis, a button pair or a trigger pair (`axis_`, `buttons_`, `triggers_`).
+The wrist rotation and tilt are mixed into the two wrist motors as a differential; `wrist_tilt_same_way` swaps
+which one turns them the same way. `drive_and_arm: false` brings back the context button, and `require_deadman`
+the dead man.
 
 ## Behaviour
 
@@ -72,8 +88,9 @@ next mode (drive only).
 
 ## Not done, and why
 
-- Wrist and link base: each has two motors, and no file says how they combine into pitch, roll or lift. Each motor
-  gets a control of its own (`wrist_l`, `wrist_r`, `base_1`, `base_2`) until the arm team defines it.
+- Wrist and link base: each has two motors, and no file says how they combine. The joystick mixes the wrist as a
+  differential and moves both base motors together; the keyboard keeps a key pair for each motor. Which way each
+  motor and joint turns is not yet checked on the arm.
 - No arm kinematics or MoveIt: the commands are joint velocities. `arm.yaml` values are slow starting points.
 - The receivers keep the limits (`odrive_actuator` `max_velocity`) and the arm boards stop on silence.
 

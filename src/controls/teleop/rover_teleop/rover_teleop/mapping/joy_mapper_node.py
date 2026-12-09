@@ -1,10 +1,12 @@
-"""Joystick control: joy in, drive or arm commands, the mode out, and calls on the e-stop service.
+"""Joystick control: joy in, drive and arm commands, the mode out, and calls on the e-stop service.
 
-Hold the dead man button to move. The sticks are shaped by a deadband and expo, and the command is
-limited in how fast it may change. The e-stop button stops and releases, the mode button steps
-through the steering modes, the context button switches between driving and the arm, and two
-buttons or one axis set the speed scale. Every axis and button number is a parameter
-(config/devices/xbox.yaml), -1 disables it.
+With drive_and_arm the drive and the arm are moved at once, each by its own controls; without it
+the context button switches between them. With require_deadman the dead man button is held to
+move. The sticks are shaped by a deadband and expo, and the command is limited in how fast it may
+change. The e-stop button stops and releases, the mode button steps through the steering modes
+once per press, and two buttons or one axis set the speed scale. An arm control is a stick axis, a
+pair of buttons or a pair of triggers; the wrist is moved as a rotation and a tilt, mixed into its
+two motors. Every number is a parameter (config/devices/xbox.yaml), -1 disables it.
 
 With the dead man let go, or joy lost, the command brakes to zero, a few zeros are sent and the
 node goes quiet. While the e-stop is on it sends zero all the time.
@@ -21,6 +23,7 @@ from sensor_msgs.msg import Joy
 from rover_teleop.arm.arm_context import ArmContext
 from rover_teleop.input.device_map import DeviceMap
 from rover_teleop.input.joy_frame import JoyFrame
+from rover_teleop.input.pad_control import PadControl, WristMix
 from rover_teleop.input.stale_input import StaleInput
 from rover_teleop.mapping.operator_node import OperatorNode
 from rover_teleop.shaping.axis_shaper import AxisShaper
@@ -29,7 +32,9 @@ from rover_teleop.shaping.edge_detector import EdgeDetector
 from rover_teleop.shaping.slew_limiter import SlewLimiter
 
 DRIVE_AXES = ("vx", "vy", "wz")
-AXES = (*DRIVE_AXES, "scale", *(joint.name for joint in ArmContext.JOINTS))
+AXES = (*DRIVE_AXES, "scale")
+WRIST = ("wrist_rotate", "wrist_tilt")  # mixed into wrist_l and wrist_r by WristMix
+ARM = (*(joint.name for joint in ArmContext.JOINTS), *WRIST)
 BUTTONS = ("deadman", "estop", "mode", "context", "scale_up", "scale_down")
 NUMBERS = (
     "accel",
@@ -41,7 +46,14 @@ NUMBERS = (
     "expo",
     "joy_timeout",
 )
-KINDS = (("axis", AXES), ("invert", AXES), ("button", BUTTONS))  # parameter prefix, controls
+FLAGS = ("require_deadman", "drive_and_arm", "wrist_tilt_same_way")
+KINDS = (  # parameter prefix, controls
+    ("axis", (*AXES, *ARM)),
+    ("invert", (*AXES, *ARM)),
+    ("button", BUTTONS),
+    ("buttons", ARM),
+    ("triggers", ARM),
+)
 STILL = (0.0, 0.0, 0.0)
 
 
@@ -61,7 +73,18 @@ class JoyMapperNode(OperatorNode):
             {k: read(f"invert_{k}") for k in AXES},
             {k: read(f"button_{k}") for k in BUTTONS},
         )
+        self.arm_controls = {
+            k: PadControl(
+                read(f"axis_{k}"),
+                read(f"invert_{k}"),
+                tuple(read(f"buttons_{k}")),
+                tuple(read(f"triggers_{k}")),
+            )
+            for k in ARM
+        }
         require_deadman, topic = read("require_deadman"), read("joy_topic")
+        self.drive_and_arm = read("drive_and_arm")
+        self.wrist = WristMix(read("wrist_tilt_same_way"))
         self._guard()
         self.shaper = AxisShaper(self.settings["deadband"], self.settings["expo"])
         self.dead_man = DeadMan(require_deadman)
@@ -90,7 +113,7 @@ class JoyMapperNode(OperatorNode):
             self,
             list(NUMBERS),
             positive=("joy_timeout",),
-            fixed=(*fixed, "require_deadman", "joy_topic"),
+            fixed=(*fixed, *FLAGS, "joy_topic"),
         )
         if self.settings["deadband"] >= 1.0 or self.settings["expo"] > 1.0:
             raise ValueError("parameter deadband must be below 1 and expo at most 1")
@@ -101,12 +124,18 @@ class JoyMapperNode(OperatorNode):
         self._buttons(frame)
         shape = self.shaper.shape
         self.targets = tuple(shape(self.device.axis(frame, k)) for k in DRIVE_AXES)
-        self.arm_targets = {
-            joint.name: shape(self.device.axis(frame, joint.name)) for joint in ArmContext.JOINTS
-        }
+        self.arm_targets = self._arm(frame)
         self.enabled = self.dead_man.allows(self.device, frame.buttons)
         self.edges.take(frame)
         self.joy.heard(self.wall_time())
+
+    def _arm(self, frame):
+        """The deflection of each arm joint, the wrist rotation and tilt mixed into its motors."""
+        value = {k: c.value(frame, self.shaper.shape) for k, c in self.arm_controls.items()}
+        left, right = self.wrist.motors(value.pop("wrist_rotate"), value.pop("wrist_tilt"))
+        value["wrist_l"] = max(-1.0, min(1.0, value["wrist_l"] + left))
+        value["wrist_r"] = max(-1.0, min(1.0, value["wrist_r"] + right))
+        return value
 
     def _buttons(self, frame):
         def pressed(key):
@@ -117,7 +146,7 @@ class JoyMapperNode(OperatorNode):
             not self.edges.first or not self.estop
         ):
             self.toggle_estop()
-        if pressed("context"):
+        if pressed("context") and not self.drive_and_arm:
             self.toggle_context()
         if pressed("mode") and self.active_context == self.profile.name:
             self.request_next_mode()
@@ -146,8 +175,11 @@ class JoyMapperNode(OperatorNode):
             self.get_logger().warn("E-STOP ON" if self.estop else "e-stop released")
 
     def tick(self):
-        """Send one command from the latest targets, for the context in use."""
-        if self.active_context == self.arm_profile.name:
+        """Send one command from the latest targets, for the context in use or for both."""
+        if self.drive_and_arm:
+            self._tick_drive()
+            self._tick_arm()
+        elif self.active_context == self.arm_profile.name:
             self._tick_arm()
         else:
             self._tick_drive()
