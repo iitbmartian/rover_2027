@@ -1,4 +1,4 @@
-"""Cancel every navigation goal on e-stop, and send the one zero the drive waits for after the release.
+"""Cancel navigation goals on e-stop, and send the one zero the drive waits for after the release.
 
 The drive ignores every command after a release until a zero comes (rover_drive_control), and Nav2
 sends none before a goal. goal_cancel sends that zero on the parameter zero_topic, an input of

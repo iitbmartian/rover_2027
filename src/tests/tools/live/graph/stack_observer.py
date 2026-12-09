@@ -2,10 +2,11 @@
 
 import time
 
-from graph.stack_judge import Endpoint
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rosidl_runtime_py.utilities import get_message
 from tf2_msgs.msg import TFMessage
+
+from graph.stack_judge import Endpoint
 
 # best effort and volatile connects to every publisher
 ANY_PUBLISHER = QoSProfile(
