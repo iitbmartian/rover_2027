@@ -1,0 +1,32 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: How a CAN frame travels through rover_can
+description: >-
+  Frames from a board pass the kernel and the receive thread to the topic can/board/rx. Commands pass the topic
+  can/board/tx, a check, a slot of the transmit queue, the send thread and the kernel queue to the wire.
+width: 860
+columns: [215, 645]
+gap: 22
+nodes:
+  rx0: {kind: trigger, col: 0, row: 0, width: 330, text: Board sends a frame}
+  rx1: {kind: step, col: 0, row: 1, width: 330, text: MCP2515 and kernel, note: "interrupt thread at irq_priority"}
+  rx2: {kind: step, col: 0, row: 2, width: 330, text: Receive thread reads the socket, note: "up to rx_batch frames, stamped with kernel time"}
+  rx3: {kind: step, col: 0, row: 3, width: 330, text: "Publish on can/<board>/rx", note: "frames of unlisted boards are ignored"}
+  rx4: {kind: step, col: 0, row: 4, width: 330, text: Sensor node decodes the bytes, note: "rover_sensors, with rover_can_codec"}
+  tx0: {kind: trigger, col: 1, row: 0, width: 330, text: Actuator node commands a board}
+  tx1: {kind: step, col: 1, row: 1, width: 330, text: "Topic can/<board>/tx", note: "history tx_depth, 1 keeps the newest"}
+  tx2: {kind: check, col: 1, row: 2, width: 330, text: Check the frame, note: "node_id, type and length of the board's class"}
+  tx3: {kind: step, col: 1, row: 3, width: 330, text: Transmit queue, note: "one slot per board and type, see latest wins"}
+  tx4: {kind: step, col: 1, row: 4, width: 330, text: Send thread, note: "tx_priority, one frame at a time"}
+  tx5: {kind: step, col: 1, row: 5, width: 330, text: Kernel queue, note: "txqueuelen 4, about 1 ms of frames"}
+  tx6: {kind: trigger, col: 1, row: 6, width: 330, text: Frame on the wire}
+edges:
+  - {from: rx0, to: rx1}
+  - {from: rx1, to: rx2}
+  - {from: rx2, to: rx3}
+  - {from: rx3, to: rx4}
+  - {from: tx0, to: tx1}
+  - {from: tx1, to: tx2}
+  - {from: tx2, to: tx3}
+  - {from: tx3, to: tx4}
+  - {from: tx4, to: tx5}
+  - {from: tx5, to: tx6}

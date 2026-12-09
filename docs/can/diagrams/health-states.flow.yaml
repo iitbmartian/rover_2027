@@ -1,0 +1,20 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Health states of a board in can_manager
+description: >-
+  A board starts unknown. Right heartbeats make it healthy, a missing heartbeat makes it unhealthy, silence makes it
+  lost, and a stop command makes it stopped.
+width: 860
+columns: [120, 430, 760]
+gap: 80
+nodes:
+  unknown: {kind: step, col: 0, row: 0, width: 150, text: unknown, note: "just started"}
+  healthy: {kind: pass, col: 1, row: 0, width: 150, text: healthy, note: "right heartbeats"}
+  unhealthy: {kind: fail, col: 2, row: 0, width: 150, text: unhealthy, note: "no right heartbeat"}
+  stopped: {kind: skipped, col: 0, row: 2, width: 190, text: stopped, note: "start gives unknown"}
+  lost: {kind: fail, col: 1, row: 2, width: 150, text: lost, note: "no frame at all"}
+edges:
+  - {from: unknown, to: healthy, label: "3 in a row"}
+  - {from: healthy, to: unhealthy, label: "0.5 s"}
+  - {from: healthy, to: lost, label: "1 s silent"}
+  - {from: unhealthy, to: lost, route: down-side, label: "1 s silent"}
+  - {from: lost, to: stopped, label: "stop"}

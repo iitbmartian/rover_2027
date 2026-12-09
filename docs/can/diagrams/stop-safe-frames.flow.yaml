@@ -1,0 +1,26 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: When the driver sends safe frames
+description: >-
+  Safe frames go out at start, on a silent command, after a reopened bus and before the bus closes. A killed process
+  or a Pi without power sends nothing, so the boards need their own timeout.
+width: 860
+columns: [215, 660]
+gap: 22
+nodes:
+  t0: {kind: trigger, col: 0, row: 0, width: 370, text: Driver starts}
+  t1: {kind: trigger, col: 0, row: 1, width: 370, text: "A command is silent for command_timeout"}
+  t2: {kind: trigger, col: 0, row: 2, width: 370, text: The bus was reopened}
+  t3: {kind: trigger, col: 0, row: 3, width: 370, text: "Deactivate, shutdown, SIGINT or SIGTERM"}
+  t4: {kind: trigger, col: 0, row: 4, width: 370, text: A board is stopped by set_boards}
+  sf: {kind: step, col: 1, row: 1.5, width: 270, text: Send the safe frames, note: "zero PWM and the like"}
+  rp: {kind: step, col: 1, row: 3, width: 270, text: Retry until sent, note: "a live command of its type replaces it"}
+  k0: {kind: fail, col: 0, row: 6, width: 370, text: Process killed or power lost}
+  k1: {kind: fail, col: 1, row: 6, width: 270, text: No frame is sent, note: "the board's own timeout stops it"}
+edges:
+  - {from: t0, to: sf, route: tree}
+  - {from: t1, to: sf, route: tree}
+  - {from: t2, to: sf, route: tree}
+  - {from: t3, to: sf, route: tree}
+  - {from: t4, to: sf, route: tree}
+  - {from: sf, to: rp}
+  - {from: k0, to: k1}
