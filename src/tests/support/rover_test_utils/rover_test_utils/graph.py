@@ -10,6 +10,7 @@ from rclpy.qos import DurabilityPolicy, ReliabilityPolicy
 # Topics every node has for free, not worth listing in a contract.
 IMPLICIT = {"/rosout", "/parameter_events", "/clock"}
 SIDES = ("publishes", "subscribes")
+PAST = {"publishes": "published", "subscribes": "subscribed"}  # for the messages
 SERVED = ("services", "actions")
 
 
@@ -108,7 +109,7 @@ def _check_once(node, contract, node_names):
                     (i.node_namespace, i.node_name) for i in _endpoints(node, topic, side, None)
                 ]
                 problems.append(
-                    f"{topic}: contract says it is {side[:-1]}ed, nothing does "
+                    f"{topic}: contract says it is {PAST[side]}, nothing does "
                     f"(nodes under test {node_names}, seen on the topic {seen})"
                 )
                 continue
@@ -125,7 +126,7 @@ def _check_once(node, contract, node_names):
                 if topic in allowed or topic in IMPLICIT or "/_action/" in topic:  # actions below
                     continue
                 if _endpoints(node, topic, side, node_names):
-                    problems.append(f"{topic}: {side[:-1]}ed by the nodes but not in the contract")
+                    problems.append(f"{topic}: {PAST[side]} by the nodes but not in the contract")
     return problems
 
 

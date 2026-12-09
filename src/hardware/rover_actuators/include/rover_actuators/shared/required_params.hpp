@@ -161,11 +161,14 @@ private:
   static constexpr int64_t kAllBits = 0xFFFFFFFF;
   static constexpr int64_t kIdBits = 11;  // a standard CAN id: type and node id share them
 
-  // Read once, as a parameter can be declared once.
+  // Read once, as a parameter can be declared once: a second RequiredParams of the same node
+  // (a reader and a codec each have one) reads the value the first one declared.
   int64_t id_shift() const
   {
     if (!id_shift_) {
-      id_shift_ = integer("id_shift", 1, kIdBits - 1);
+      id_shift_ = node_.has_parameter("id_shift") ?
+        node_.get_parameter("id_shift").as_int() :
+        integer("id_shift", 1, kIdBits - 1);
     }
     return *id_shift_;
   }

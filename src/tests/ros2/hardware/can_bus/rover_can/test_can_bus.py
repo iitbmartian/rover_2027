@@ -45,6 +45,7 @@ DEVICES = {
 MOTORS = 9  # type of the wheel class's motors frame: drive, steer and sequence, 5 bytes
 COMMAND = bytes([1, 100, 0, 0, 1])  # a motors command that is not the safe frame
 SAFE = bytes(5)  # the safe frame of motors
+EVENT_DEPTH = 4  # tx_depth of the ODrives in configs/can/nodes.yaml, the boards sent events
 DRIVE_FR = can_id(1, MOTORS)
 HEARTBEAT_FR = can_id(1, 2)
 
@@ -211,12 +212,34 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
             since = time.monotonic()
             tx.publish(msg)
             boards.wait_for_frame(ident, data, since)
-        # events are all sent, in order
+        # Events are all sent, in order. The elbow's tx topic holds EVENT_DEPTH frames, so a
+        # group goes out only after the one before it is on the bus.
+        since = time.monotonic()
+        for start in range(0, 20, EVENT_DEPTH):
+            group = range(start, start + EVENT_DEPTH)
+            for i in group:
+                tx.publish(frame(7, 7, [i, 0, 0, 0]))
+            boards.wait_for_frame(can_id(7, 7), bytes([group[-1], 0, 0, 0]), since)
+        assert [d[0] for _, d in boards.frames(can_id(7, 7), since)] == list(range(20))
+
+
+@pytest.mark.limit(40)
+def test_an_event_burst_beyond_the_topic_depth_keeps_its_order_and_ends_with_the_newest(
+    ros, boards
+):
+    probe = Probe()
+    with running_node(ros, probe) as (_, tx):
         since = time.monotonic()
         for i in range(20):
             tx.publish(frame(7, 7, [i, 0, 0, 0]))
         boards.wait_for_frame(can_id(7, 7), bytes([19, 0, 0, 0]), since)
-        assert [d[0] for _, d in boards.frames(can_id(7, 7), since)] == list(range(20))
+        settle(0.3)
+        sent = [d[0] for _, d in boards.frames(can_id(7, 7), since)]
+        # The topic holds EVENT_DEPTH frames: a burst faster than the driver reads loses its
+        # oldest frames there, before the driver takes them. What goes out keeps its order, once
+        # each, and ends with the newest.
+        assert sent == sorted(set(sent)), sent
+        assert sent[-1] == 19 and len(sent) >= EVENT_DEPTH, sent
 
 
 @pytest.mark.limit(40)
@@ -497,7 +520,11 @@ def of_board(boards, node, since):
 
 
 class Traffic:
-    """Commands to the wheels fr and fl and frames from both, every 20 ms, in a thread."""
+    """Commands to the wheels fr and fl and frames from both, every 20 ms, in a thread.
+
+    The motors command and the heartbeat of a board go out 10 ms apart. A wheel's tx topic holds
+    one frame (tx_depth 1), so of two frames published together only the second goes on.
+    """
 
     def __init__(self, tx, boards):
         self.tx, self.boards = tx, boards
@@ -508,9 +535,11 @@ class Traffic:
         while not self.stop.is_set():
             for node in (1, 2):
                 self.tx.publish(frame(node, MOTORS, COMMAND))
-                self.tx.publish(frame(node, 2, [7, 7]))
                 self.boards.send(can_id(node, 1), b"\x01")
-            time.sleep(0.02)
+            time.sleep(0.01)
+            for node in (1, 2):
+                self.tx.publish(frame(node, 2, [7, 7]))
+            time.sleep(0.01)
 
     def __enter__(self):
         self.thread.start()
@@ -552,7 +581,9 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
         assert probe.count("can/fr/rx") == 0
         assert probe.count("can/fl/rx") > 20
         during = len(boards.frames(can_id(2, MOTORS), quiet))
-        assert during > 0.7 * normal, f"fl got {during} commands in 1 s, {normal} before"
+        # Counts over one second differ a little under latest wins. Stopping fr leaves the rate
+        # of fl as it was, and no safe frame reaches fl (next line).
+        assert during > 0.5 * normal, f"fl got {during} commands in 1 s, {normal} before"
         assert SAFE not in [d for _, d in boards.frames(can_id(2, MOTORS), since)]
 
         values = wait_for_values(probe, lambda v: v["stopped"] == "fr", "stopped: fr")

@@ -6,6 +6,14 @@ import subprocess
 import tempfile
 import time
 
+# Warnings of rcl that the test runs cause themselves (isolate_domain sets ROS_LOCALHOST_ONLY).
+# They come from the test setup, and as the first lines of an output they hid the real error of
+# a failure message.
+KNOWN_NOTICES = (
+    "ROS_LOCALHOST_ONLY is deprecated",
+    "'localhost_only' is enabled, 'automatic_discovery_range' and 'static_peers' will be ignored",
+)
+
 
 class NodeProcess:
     """A node started as its own program. Output goes to a temporary file, so it can never block."""
@@ -58,8 +66,10 @@ class NodeProcess:
             self.kill_group()
 
     def output(self):
+        """What the process wrote, leaving out the rcl notices every node prints at its start."""
         self._log.seek(0)
-        return self._log.read()
+        lines = self._log.read().splitlines(keepends=True)
+        return "".join(line for line in lines if not any(n in line for n in KNOWN_NOTICES))
 
     def wait_exit(self, timeout=15.0):
         end = time.monotonic() + timeout

@@ -129,6 +129,17 @@ TEST(RequiredParams, TheLargestTypeAndNodeIdFollowIdShift)
   EXPECT_EQ(usual.node_id_max(), 63);
 }
 
+// A reader and a codec of one node each hold a RequiredParams: the second reads what the first declared.
+TEST(RequiredParams, ASecondInstanceOfOneNodeReadsTheDeclaredIdShift)
+{
+  auto node = node_with("twice", {rclcpp::Parameter("id_shift", 5)});
+  const RequiredParams first(*node, "wheel");
+  const RequiredParams second(*node, "wheel");
+  EXPECT_EQ(first.type_max(), 31);
+  EXPECT_NO_THROW(second.type_max());
+  EXPECT_EQ(second.node_id_max(), 63);
+}
+
 TEST(RequiredParams, AMissingIdShiftIsNamed)
 {
   auto node = node_with("noshift", {});

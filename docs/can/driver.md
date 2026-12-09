@@ -18,7 +18,7 @@ delay. The number of replaced commands is `replaced` in `diagnostics` (and `driv
 | stop (`kind: stop`) | goes first, drops what waits for its board, is retried until sent, never replaced |
 | safe frame | see [safe frames](#stops-and-safe-frames) |
 | heartbeat | a command of its own type, so it keeps its own slot |
-| one-off event (`kind: event`) | all sent in order, refused while the bus is lost |
+| one-off event (`kind: event`) | all sent in order, refused while the bus is lost; a burst above the `tx_depth` of the board's topic loses its oldest frames before the driver reads them |
 
 The send thread takes stops first, then events, then the commands in turn.
 
