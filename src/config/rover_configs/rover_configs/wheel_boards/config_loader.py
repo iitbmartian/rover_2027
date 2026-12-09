@@ -85,12 +85,26 @@ def _dotted(values, key, where, prefix=""):
     return values
 
 
+def _checkout_share(root):
+    """A share_of that finds a package under `root`/src/<group>/<package>."""
+
+    def share_of(package):
+        found = sorted((Path(root) / "src").glob(f"*/{package}"))
+        if not found:
+            raise LookupError(f"{package} is not under {root}/src")
+        return str(found[0])
+
+    return share_of
+
+
 class ConfigLoader:
     """Loads the wheel boards' part of configs/.
 
     Args:
         config_dir: the configs folder; default: the installed share of rover_configs.
-        share_of: package name to its share folder, for gear_ratio_key; default: the ament index.
+            A named folder finds other packages in the checkout beside it (src/<group>/<package>).
+        share_of: package name to its share folder, for gear_ratio_key; default: the checkout beside
+            a named config_dir, else the ament index.
 
     Example:
         >>> config = ConfigLoader().load()  # doctest: +SKIP
@@ -99,7 +113,9 @@ class ConfigLoader:
     """
 
     def __init__(self, config_dir=None, share_of=None):
-        if share_of is None:
+        if config_dir and share_of is None:
+            share_of = _checkout_share(Path(config_dir).resolve().parent)
+        elif share_of is None:
             from ament_index_python.packages import get_package_share_directory
 
             share_of = get_package_share_directory

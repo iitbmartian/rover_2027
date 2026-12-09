@@ -54,11 +54,11 @@ class LaunchFiles:
         return str(path)
 
     def driver(self, bus, settings):
-        """[settings, configs] files of the driver of `bus`; `settings`: its can_bus.yaml."""
+        """[settings, configs] files of the driver of `bus`; `settings`: configs/can/driver.yaml."""
         return [self._renamed(settings, "can_bus", bus.driver), self.node(bus.driver)]
 
     def manager(self, bus, settings):
-        """[settings, configs] files of the manager of `bus`; `settings`: its can_manager.yaml."""
+        """[settings, configs] manager files of `bus`; `settings`: configs/can/manager.yaml."""
         first = self.buses()[0].name == bus.name
         return [
             self._renamed(settings, "can_manager", bus.manager, None if first else bus.name),

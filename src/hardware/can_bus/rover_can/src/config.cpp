@@ -170,7 +170,7 @@ BusMap::BusMap(
   }
 
   if (devices.empty()) {
-    fail("devices", "empty, pass the parameter file config/can_bus.yaml");
+    fail("devices", "empty, pass the parameter file configs/can/driver.yaml");
   }
   std::set<std::string> names;
   std::set<int64_t> ids;

@@ -1,9 +1,10 @@
-"""Cancel navigation goals on e-stop, and send the one zero the drive waits for after the release.
+"""Cancel navigation goals on e-stop, and send the zeros the drive waits for after the release.
 
 The drive ignores every command after a release until a zero comes (rover_drive_control), and Nav2
-sends none before a goal. goal_cancel sends that zero on the parameter zero_topic, an input of
-twist_mux, zero_delay seconds after the release: a zero sooner falls inside the drive's
-release_settle and does not count.
+sends none before a goal. goal_cancel sends zeros on the parameter zero_topic, an input of
+twist_mux, at zero_rate from zero_delay seconds after the release for zero_duration seconds: a zero
+sooner falls inside the drive's release_settle and does not count, and a teleop command can mask
+the first ones, so they repeat. A new stop ends them.
 """
 
 from action_msgs.srv import CancelGoal
@@ -11,6 +12,8 @@ from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
+
+from rover_nav2.release_zeros import ReleaseZeros
 
 ACTIONS = ("navigate_to_pose", "navigate_through_poses", "follow_waypoints")
 
@@ -21,9 +24,12 @@ class GoalCancelNode(Node):
         self.engaged = False
         actions = self.declare_parameter("actions", list(ACTIONS)).value
         zero_topic = self.declare_parameter("zero_topic", "cmd_vel_nav").value
-        self.zero_delay = float(self.declare_parameter("zero_delay", 0.3).value)
+        zero_delay = float(self.declare_parameter("zero_delay", 0.3).value)
+        zero_rate = float(self.declare_parameter("zero_rate", 10.0).value)
+        zero_duration = float(self.declare_parameter("zero_duration", 1.0).value)
+        self.zeros = ReleaseZeros(zero_delay, zero_duration)
         self.zero_publisher = self.create_publisher(TwistStamped, zero_topic, 10)
-        self.zero_timer = None
+        self.create_timer(1.0 / zero_rate, self.send_zero)
         self.clients_by_action = {
             action: self.create_client(CancelGoal, f"{action}/_action/cancel_goal")
             for action in actions
@@ -34,24 +40,21 @@ class GoalCancelNode(Node):
         # on every stop message, and once at the release for a goal sent during the stop
         if engaged or self.engaged:
             self.cancel_all()
+        if engaged:
+            self.zeros.cancel()
         if engaged != self.engaged:
             self.get_logger().info(
                 "e-stop on, cancelling navigation goals" if engaged else "e-stop released"
             )
             if self.engaged and not engaged:
-                self.schedule_zero()
+                self.zeros.schedule(self.now())
         self.engaged = engaged
 
-    def schedule_zero(self):
-        """One zero after a release, however many stop messages came."""
-        if self.zero_timer is None:
-            self.zero_timer = self.create_timer(self.zero_delay, self.send_zero)
+    def now(self):
+        return self.get_clock().now().nanoseconds * 1e-9
 
     def send_zero(self):
-        self.zero_timer.cancel()
-        self.destroy_timer(self.zero_timer)
-        self.zero_timer = None
-        if not self.engaged:  # a new stop in between keeps the gate shut anyway
+        if self.zeros.due(self.now()):
             message = TwistStamped()
             message.header.stamp = self.get_clock().now().to_msg()
             self.zero_publisher.publish(message)

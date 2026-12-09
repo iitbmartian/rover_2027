@@ -36,7 +36,7 @@ It brings up every bus of `configs/can/buses.yaml` (`--bus can1`: one of them), 
 below zero, not below the machine's CPU count, or listed twice is refused at configure, naming the parameter. If the
 system refuses the pinning the driver warns and runs unpinned. Diagnostics `rx.cpus` and `tx.cpus` show where the
 threads really are pinned (empty: not pinned). On the Pi 5 use `rx_cpus: [1]`, `tx_cpus: [2]` (CPU 0 takes the kernel's
-CAN interrupts); the values are in `config/can_bus.yaml`, commented.
+CAN interrupts); the values are in `configs/can/` (driver.yaml, nodes.yaml, classes/), commented.
 
 For `rx_priority` and `tx_priority` the user running the node needs a real-time priority limit (`rtprio` in
 `/etc/security/limits.d/`), otherwise it warns and runs at normal priority. A socket buffer of `rx_buffer`

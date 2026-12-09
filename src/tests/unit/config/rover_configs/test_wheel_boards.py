@@ -198,3 +198,10 @@ def test_generated_board_passes_the_settings_check(tmp_path):
     board = Catalogue(root / "firmware", root / "suites").load(folder)
     assert board.header == "board_config.h" and board.settings["COMMAND_TIMEOUT_MS"]["value"] == 200
     assert SettingsCheck(board, root).problems() == []
+
+
+def test_named_folder_loads_without_ament(monkeypatch):
+    for name in ("ament_index_python", "ament_index_python.packages"):
+        monkeypatch.setitem(sys.modules, name, None)
+    config = ConfigLoader(CONFIGS).load()
+    assert config.gear_ratio > 0

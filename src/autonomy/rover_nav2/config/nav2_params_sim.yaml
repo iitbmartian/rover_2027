@@ -9,7 +9,7 @@
 #     /camera/depth_points (started by rover_bringup pipeline.launch.py; rover_gazebo's own
 #     /camera/points is mis-framed, see there). Not the fused /obstacle_cloud,
 #     which nothing in sim publishes.
-#     A collision_monitor source with no data zeroes /cmd_vel outright.
+#     A collision_monitor source with no data zeroes cmd_vel_nav outright.
 #   - odom topic is /odom, Gazebo's ground truth, not /odometry/filtered. Nav2
 #     reads only its twist, for velocity feedback, so it is right whichever
 #     odom_source rover_slam runs with; the pose comes from TF.
@@ -511,8 +511,8 @@ velocity_smoother:
     velocity_timeout: 1.0
 
 collision_monitor:
-  # Last link in the velocity chain: cmd_vel_smoothed -> cmd_vel. A source with
-  # no data for longer than source_timeout stops the rover: cmd_vel is zeroed.
+  # Last link in the velocity chain: cmd_vel_smoothed -> cmd_vel_nav. A source with
+  # no data for longer than source_timeout stops the rover: cmd_vel_nav is zeroed.
   ros__parameters:
     use_sim_time: true
     enable_stamped_cmd_vel: true
@@ -536,7 +536,7 @@ collision_monitor:
       visualize: false
       enabled: true
     # Must be a topic that actually publishes: a source with no data for longer
-    # than source_timeout makes collision_monitor zero /cmd_vel.
+    # than source_timeout makes collision_monitor zero cmd_vel_nav.
     observation_sources: ["lidar"]
     lidar:
       type: "pointcloud"

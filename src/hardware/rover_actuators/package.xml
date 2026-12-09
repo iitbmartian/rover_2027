@@ -13,6 +13,7 @@
   <depend>rclcpp_components</depend>
   <depend>rclpy</depend>
   <depend>rover_can</depend>
+  <exec_depend>rover_configs</exec_depend>
   <depend>rover_drive_adapter</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>

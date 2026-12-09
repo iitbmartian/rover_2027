@@ -101,7 +101,7 @@ public class MobilityBridge : MonoBehaviour
              "before the connection starts. 0 = leave the connector's setting.")]
     public int readerPollMs = 0;
 
-    [Header("Motor model (setpoint and effort modes); same numbers as unity_mobility.yaml")]
+    [Header("Motor model (setpoint and effort modes); numbers set here, no settings file mirrors them")]
     public float busVoltage = 24f;          // V
     public float kt = 0.03f;                // N m / A, motor side
     public float ke = 0.03f;                // V s / rad, motor side

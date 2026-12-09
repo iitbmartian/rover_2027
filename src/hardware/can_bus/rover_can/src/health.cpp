@@ -142,7 +142,7 @@ BusMonitor::BusMonitor(
     fail("good_before_healthy", "is below 1");
   }
   if (boards.empty()) {
-    fail("devices", "empty, pass the parameter file config/can_manager.yaml");
+    fail("devices", "empty, pass the parameter file configs/can/manager.yaml");
   }
   by_node_.fill(-1);
   for (const auto & spec : boards) {

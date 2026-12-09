@@ -48,10 +48,12 @@ collision monitor `cmd_vel_nav`, which `twist_mux` of `rover_bringup` passes on 
 goal to carry on.
 
 After a release the [drive waits for one zero command](../../controls/mobility/rover_drive_control/README.md#safety),
-and Nav2 sends none before it starts a goal. So `goal_cancel` sends one zero `TwistStamped` on `zero_topic`
-(`cmd_vel_nav`, the autonomy input of `twist_mux`) `zero_delay` (0.3 s) after each release, later than the drive's
-`release_settle` (0.2 s), which ignores an earlier zero. Repeated stop messages send no more. A goal sent after that
-moves at once. Both values are in `config/goal_cancel.yaml`.
+and Nav2 sends none before it starts a goal. So `goal_cancel` sends zero `TwistStamped` messages on `zero_topic`
+(`cmd_vel_nav`, the autonomy input of `twist_mux`, set by the `cmd_vel_topic` launch argument) from `zero_delay`
+(0.3 s) after each release, later than the drive's `release_settle` (0.2 s), which ignores an earlier zero. They repeat
+at `zero_rate` (10 Hz) for `zero_duration` (1.0 s), so a teleop command that masks the first ones, for its 0.5 s mux
+timeout, does not hold the gate shut. A new stop ends them, and repeated stop messages do not extend them. A goal sent
+after that moves at once. The values are in `config/goal_cancel.yaml`.
 
 ## Choices
 

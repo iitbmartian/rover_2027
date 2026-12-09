@@ -1,7 +1,7 @@
 # Test report: core packages reorganisation
 
-Draft, branch `core-reorg`. Go in order, and start a milestone after the one before it passes. Open "If it fails"
-only on a failure. Values are read from the code, and the tree was still changing.
+Draft, branch `core-reorg`. Go in order, each milestone after the one before it passes, and open "If it fails" on a
+failure. Values are read from the code.
 
 ## Milestones
 
@@ -194,10 +194,14 @@ through the release.
 | drive disarms by itself | `/can/health` counters flat | `/diagnostics`, `candump -l can0` |
 </details>
 
-## Record
+## Results so far
 
-| Item | Value |
+Commit 631fbc7, 2026-12-09, Windows laptop.
+
+| Check | Result |
 |---|---|
-| Date, machine, image, tree id | not run |
-| Firmware on each board | not run |
-| Results, coverage, failures | not run |
+| lint: ruff, format, 10 repo rule scripts, diagram check | passed (20 diagrams, 0 problems) |
+| Windows tool tests | passed |
+| unit tests in the checkout | 453 passed |
+| CI on the pushed head | lint and scope passed; unit had one failure in `test_data_folder`, fixed in the working tree; ros2 pending |
+| full container run, live checks, CAN, hardware | waiting: Docker did not start |

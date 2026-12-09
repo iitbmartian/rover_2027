@@ -73,10 +73,11 @@ def test_a_release_needs_a_request_after_the_holdoff(ros):
         wait_for(lambda: not last(probe), 5, "the release")
 
 
-def test_it_can_start_stopped(ros):
-    probe, _, node = setup(ros, start_stopped=True)
+def test_it_can_start_released(ros):
+    probe, _, node = setup(ros, start_stopped=False)
     with ros.running(probe, node):
-        wait_for(lambda: probe.count("safety/estop") and last(probe), 5, "the stop")
+        wait_for(lambda: probe.count("safety/estop"), 5, "the state")
+        assert not last(probe), "the default is stopped, so this is the opposite"
 
 
 def test_a_late_node_is_told_the_state_by_the_latched_topic(ros):
@@ -113,11 +114,11 @@ def test_every_key_of_the_parameter_file_is_declared(ros):
 
 def test_the_names_come_from_parameters(ros):
     probe = Probe("renamed_probe")
-    probe.listen("safety/estop", Bool, STATE_SUB)
-    request = probe.create_publisher(Bool, "safety/estop_request", 10)
-    names = {"estop_topic": "safety/estop", "request_topic": "safety/estop_request"}
+    probe.listen("safety/renamed_state", Bool, STATE_SUB)
+    request = probe.create_publisher(Bool, "safety/renamed_request", 10)
+    names = {"estop_topic": "safety/renamed_state", "request_topic": "safety/renamed_request"}
     node = EstopNode(parameter_overrides=[Parameter(k, value=v) for k, v in names.items()])
     with ros.running(probe, node):
-        wait_for(lambda: probe.count("safety/estop"), 5, "the state")
+        wait_for(lambda: probe.count("safety/renamed_state"), 5, "the state")
         request.publish(Bool(data=False))
-        wait_for(lambda: not probe.messages("safety/estop")[-1].data, 5, "the release")
+        wait_for(lambda: not probe.messages("safety/renamed_state")[-1].data, 5, "the release")

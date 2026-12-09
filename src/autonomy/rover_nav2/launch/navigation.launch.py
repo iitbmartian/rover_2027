@@ -89,7 +89,7 @@ def servers(context):
             output="screen",
             parameters=[
                 os.path.join(pkg_share, "config", "goal_cancel.yaml"),
-                {"use_sim_time": use_sim_time},
+                {"use_sim_time": use_sim_time, "zero_topic": LaunchConfiguration("cmd_vel_topic")},
             ],
         ),
         server("nav2_controller", "controller_server", raw_velocity),

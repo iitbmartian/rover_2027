@@ -64,6 +64,43 @@ def test_a_held_command_needs_a_zero_after_the_release(ros, source):
 
 
 @pytest.mark.limit(120)
+def test_a_teleop_that_goes_quiet_after_the_release_does_not_hold_the_goal_back(ros):
+    """A priority 100 sender masks the first zero; the repeated zeros reach the drive after it."""
+    stack = NodeProcess(["ros2", "launch", "rover_fakes", "mock.launch.py"])
+    cancel = NodeProcess(
+        ["ros2", "run", "rover_nav2", "goal_cancel", "--ros-args", "-r", "__node:=goal_cancel"]
+    )
+    probe = Probe("masked_probe")
+    operator = Operator(probe, "cmd_vel_nav")
+    teleop = probe.create_publisher(TwistStamped, "cmd_vel_teleop", 10)
+    release = EstopRelease(probe)
+    try:
+        with ros.running(probe):
+            wait_for(lambda: probe.count("mobility/wheel_setpoints") > 0, 40, "the stack")
+            wait_for(lambda: probe.count_subscribers("cmd_vel_teleop") > 0, 20, "the mux")
+            wait_for(
+                lambda: "goal_cancel"
+                in [i.node_name for i in probe.get_publishers_info_by_topic("cmd_vel_nav")],
+                20,
+                "goal_cancel",
+            )
+            release.wait(30)
+            operator.hold(0.0, 0.5)
+            assert operator.hold(0.5, 2.0) > 0.1
+            operator.request.publish(Bool(data=True))
+            operator.hold(0.5, 2.0)
+            operator.request.publish(Bool(data=False))
+            for _ in range(5):  # five zeros from the teleop right after the release, then quiet
+                teleop.publish(TwistStamped())
+                time.sleep(0.1)
+            time.sleep(1.5)  # the mux timeout of the teleop, and the zeros of goal_cancel
+            assert operator.hold(0.5, 1.0) > 0.1
+    finally:
+        cancel.stop()
+        stack.stop()
+
+
+@pytest.mark.limit(120)
 def test_a_navigation_goal_moves_at_once_after_a_release(ros):
     """Nav2 sends no zero of its own: goal_cancel sends one, so no stall after the release."""
     stack = NodeProcess(["ros2", "launch", "rover_fakes", "mock.launch.py"])

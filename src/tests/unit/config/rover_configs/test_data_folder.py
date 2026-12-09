@@ -38,7 +38,8 @@ def test_the_checkout_default_is_the_configs_folder_of_the_repository():
 
 
 def test_the_loader_reads_the_checkout_when_nothing_is_installed(monkeypatch):
-    monkeypatch.setitem(sys.modules, "ament_index_python", None)
+    for name in ("ament_index_python", "ament_index_python.packages"):
+        monkeypatch.setitem(sys.modules, name, None)  # also when ROS has loaded them already
     assert ConfigLoader().root == SOURCE_ROOT
 
 
