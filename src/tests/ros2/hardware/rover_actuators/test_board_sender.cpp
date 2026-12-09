@@ -104,7 +104,8 @@ TEST(BoardSender, EachBoardHasItsOwnTopicNodeIdAndNumbers)
 
 TEST(BoardSender, AFrameGoesToTheTopicOfItsBoardOnly)
 {
-  auto node = std::make_shared<rclcpp::Node>("sender", heartbeat_options(255, 0.0));
+  // 254 + 2 boards - 1 = 255: the largest value_max two boards fit in a byte
+  auto node = std::make_shared<rclcpp::Node>("sender", heartbeat_options(254, 0.0));
   BoardSender sender(
     *node, RequiredParams(*node, "wheel"), std::vector<Board>{{"fr", 1}, {"fl", 2}});
   std::vector<CanFrame> fr, fl;
@@ -123,7 +124,7 @@ TEST(BoardSender, AFrameGoesToTheTopicOfItsBoardOnly)
 
 TEST(BoardSender, ARefusedCommandIsCountedForEveryBoard)
 {
-  auto node = std::make_shared<rclcpp::Node>("sender", heartbeat_options());
+  auto node = std::make_shared<rclcpp::Node>("sender", heartbeat_options(254));
   BoardSender sender(
     *node, RequiredParams(*node, "wheel"), std::vector<Board>{{"fr", 1}, {"fl", 2}});
   sender.refuse();
@@ -135,7 +136,9 @@ TEST(BoardSender, ARefusedCommandIsCountedForEveryBoard)
 
 TEST(BoardSender, AMissingHeartbeatSettingStopsTheNodeWithItsName)
 {
-  auto node = std::make_shared<rclcpp::Node>("bare_sender");
+  // id_shift is in every board file; without it the node would name id_shift first
+  auto node = std::make_shared<rclcpp::Node>(
+    "bare_sender", rclcpp::NodeOptions().append_parameter_override("id_shift", 5));
   try {
     BoardSender sender(*node, RequiredParams(*node, "wrist"), std::vector<Board>{{"wrist", 9}});
     FAIL() << "no exception";

@@ -90,7 +90,7 @@ TEST(FrameParams, ADepthAndATimeoutHaveNoDefault)
 
 TEST(FrameParams, AnUnsetParameterStopsTheNodeWithItsNameAndFile)
 {
-  auto node = node_with({{"command.type", 20}});  // no length
+  auto node = node_with({{"id_shift", 5}, {"command.type", 20}});  // no length
   const RequiredParams required(*node, "wrist");
   try {
     frame_param(required, "command", 9);
