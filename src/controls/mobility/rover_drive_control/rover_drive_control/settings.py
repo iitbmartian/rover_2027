@@ -1,4 +1,4 @@
-"""Required node parameters and the files of this package.
+"""The files of this package.
 
 Every value of a node comes from a YAML file, and every topic and service name from
 config/names.yaml. Used by the nodes, the launch files and the tests.
@@ -8,7 +8,6 @@ import os
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rcl_interfaces.msg import ParameterDescriptor
 
 PACKAGE = "rover_drive_control"
 # node name -> its parameter file in config/
@@ -18,29 +17,6 @@ NODE_FILES = {
     "wheel_odometry": "odometry.yaml",
     "model_joints": "model.yaml",
 }
-
-
-class RequiredSettings:
-    """Reads parameters that have no value in code. A missing one stops the node by name.
-
-    Example:
-        settings = RequiredSettings(node)
-        rate = float(settings.read("update_rate"))
-    """
-
-    def __init__(self, node):
-        self._node = node
-
-    def read(self, name):
-        """The value of `name`, or a ValueError that names it and the file it belongs in."""
-        if not self._node.has_parameter(name):
-            descriptor = ParameterDescriptor(dynamic_typing=True)
-            self._node.declare_parameter(name, None, descriptor)
-        value = self._node.get_parameter(name).value
-        if value is None:
-            file = NODE_FILES.get(self._node.get_name(), "<feature>.yaml")
-            raise ValueError(f"parameter {name} is not set: pass config/{file} of {PACKAGE}")
-        return value
 
 
 class PackageFiles:
@@ -55,6 +31,11 @@ class PackageFiles:
 
     def __init__(self, share=None):
         self._share = share or get_package_share_directory(PACKAGE)
+
+    @staticmethod
+    def source(node_name):
+        """The file a node's values belong in, as an error message names it."""
+        return f"config/{NODE_FILES.get(node_name, '<feature>.yaml')} of {PACKAGE}"
 
     def config(self, name):
         """Path of one file in config/."""

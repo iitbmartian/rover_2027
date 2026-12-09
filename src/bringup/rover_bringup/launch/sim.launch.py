@@ -34,17 +34,17 @@ from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR, STEER_MOTOR, M
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
-TELEOP = "rover_drive_control"
+TELEOP = "rover_teleop"
 
 
-def remappings(extra):
-    """The renamed topics of the drive stack, as mobility.launch.py reads them."""
+def mobility_launch():
+    """mobility.launch.py as a module: the topic names and the teleop nodes are its own."""
     share = get_package_share_directory("rover_bringup")
     path = os.path.join(share, "launch", "mobility.launch.py")
     spec = importlib.util.spec_from_file_location("mobility_launch", path)
     mobility = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mobility)
-    return mobility.remappings(extra)
+    return mobility
 
 
 def back_emf(settings):
@@ -122,8 +122,6 @@ def generate_launch_description():
     target = os.path.join(
         get_package_share_directory("rover_gazebo"), "config", "drive", "adapter.yaml"
     )
-    teleop_params = os.path.join(get_package_share_directory(TELEOP), "config", "teleop.yaml")
-    limits = os.path.join(get_package_share_directory(DESCRIPTION), "config", "rover_limits.yaml")
 
     robot_description = ParameterValue(
         Command(
@@ -221,7 +219,10 @@ def generate_launch_description():
             arguments=[name, "--controller-manager", "/controller_manager", *extra],
         )
 
-    jsb = spawner("joint_state_broadcaster")
+    # the simulator's joints under a target name: joint_states belongs to model_joints
+    jsb = spawner(
+        "joint_state_broadcaster", "--controller-ros-args", "-r joint_states:=gz/joint_states"
+    )
     coupling_ctl = spawner("rocker_coupling_controller")
     # effort controllers: the drive stack's PIDs are the only control law of the driven joints
     steer_pid = spawner("steer_pid_controller")
@@ -266,32 +267,21 @@ def generate_launch_description():
         }.items(),
     )
 
-    # The params file carries the keyboard feel, including the explicit-mode sweep
-    # rate. Run teleop_rover.py by hand in a second terminal and it falls back to the
-    # defaults declared in the script.
+    # The terminal teleop needs this terminal's keys, so it runs through ros2 run, not as a Node.
+    # Both teleops send cmd_vel_teleop; twist_mux of the drive stack passes it on.
     def teleop(remaps):
         rules = [part for old, new in remaps for part in ("-r", f"{old}:={new}")]
+        files = mobility_launch().teleop_files([target])
         return ExecuteProcess(
             cmd=["ros2", "run", TELEOP, "teleop_rover", "--ros-args"]
-            + ["--params-file", limits, "--params-file", teleop_params]
-            + ["--params-file", target, *rules],
+            + [part for path in files for part in ("--params-file", path)]
+            + rules,
             output="screen",
         )
 
-    # The Tkinter alternative: a small keyboard-focused window instead of the
-    # launching terminal. Unlike teleop above it needs no TTY, just a display, so it's
-    # spawned as an ordinary Node rather than ExecuteProcess. Reads real per-key
-    # press/release events, so holding two keys together (e.g. W+A for an arc) is
-    # reliable -- see teleop_rover_gui.py's docstring.
+    # the Tkinter window: it needs a display, no terminal
     def teleop_gui(remaps):
-        return Node(
-            package=TELEOP,
-            executable="teleop_rover_gui",
-            name="teleop_rover_gui",
-            output="screen",
-            parameters=[limits, teleop_params, target],
-            remappings=remaps,
-        )
+        return mobility_launch().teleop("keyboard", "", [target], remaps)[0]
 
     # Controllers can only be spawned once the model, and with it the controller
     # manager, exists inside the simulator.
@@ -308,7 +298,7 @@ def generate_launch_description():
             return LaunchConfiguration(name).perform(context).lower()
 
         on_exit = [coupling_ctl, suspension_holds]
-        remaps = remappings(LaunchConfiguration("names").perform(context))
+        remaps = mobility_launch().remappings(LaunchConfiguration("names").perform(context))
         if arg("teleop") in ("true", "1"):
             on_exit.append(teleop(remaps))
         if arg("teleop_gui") in ("true", "1"):

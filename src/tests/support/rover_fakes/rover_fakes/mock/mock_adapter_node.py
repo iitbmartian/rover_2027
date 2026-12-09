@@ -31,9 +31,10 @@ class MockAdapterNode(AdapterNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_MOCK
+    SETTINGS_FILE = "config/mock.yaml of rover_fakes"
 
     def __init__(self, **node_kwargs):
-        super().__init__("mock_adapter", default_rate=200.0, **node_kwargs)
+        super().__init__("mock_adapter", **node_kwargs)
         steer_motor = MotorParameters.motor(self, "steer_motor", STEER_MOTOR)
         drive_motor = MotorParameters.motor(self, "drive_motor", DRIVE_MOTOR)
         self.substeps = int(NodeParameters.read(self, "substeps", 5))

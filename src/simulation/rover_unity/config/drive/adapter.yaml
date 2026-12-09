@@ -54,3 +54,8 @@ unity_adapter:
     start_effort: 0.001          # an effort from this size turns the duty on
     stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
     max_duty: 1.0               # largest duty
+
+# Without estimation:=true no state estimator runs, so wheel odometry owns odom -> base_footprint.
+wheel_odometry:
+  ros__parameters:
+    publish_tf: true

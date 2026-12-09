@@ -24,6 +24,7 @@ from std_msgs.msg import Float64MultiArray
 
 from rover_gazebo.drive.controller_switch import ControllerSwitch
 from rover_gazebo.drive.joint_torques import JointTorques
+from rover_gazebo.drive.suspension_relay import SuspensionRelay
 
 
 class GazeboDriveNode(AdapterNode):
@@ -33,12 +34,12 @@ class GazeboDriveNode(AdapterNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_GAZEBO
+    SETTINGS_FILE = "config/drive/adapter.yaml of rover_gazebo"
 
     def __init__(self, **node_kwargs):
         geometry = GeometryLoader.load(GeometryLoader.default_path())
         super().__init__(
             "gazebo_adapter",
-            default_rate=200.0,
             joint_defaults=JointTorques.joint_defaults(geometry),
             **node_kwargs,
         )
@@ -59,6 +60,10 @@ class GazeboDriveNode(AdapterNode):
         self.drive_pub = self.create_publisher(
             Float64MultiArray, p("drive_command_topic", "wheel_pid_controller/commands"), 10
         )
+        self.suspension = SuspensionRelay(
+            self,
+            p("suspension_joints", ["FLS_joint", "FRS_joint", "BLS_joint", "BRS_joint"]),
+        )
         self.start_joint_state_ingest(qos=qos_profile_sensor_data)
 
         self.switch = ControllerSwitch(
@@ -74,9 +79,15 @@ class GazeboDriveNode(AdapterNode):
         super().on_effort(msg)
         self.apply()  # waiting for the next tick would be delay inside the wheel loops
 
+    def ingest(self, topic, msg):
+        """Take the simulator's joints, the suspension among them."""
+        super().ingest(topic, msg)
+        self.suspension.take(msg)
+
     def step(self):
         """One tick: publish the feedback and command the torques."""
         self.publish_feedback()
+        self.suspension.publish()
         self.apply()
 
     def apply(self):

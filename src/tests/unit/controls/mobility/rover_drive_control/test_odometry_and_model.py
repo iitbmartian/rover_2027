@@ -3,9 +3,11 @@
 import math
 
 import pytest
+from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_control.model.model_joint_map import ModelJointMap
 from rover_drive_control.odometry.pose_integrator import Pose, PoseIntegrator
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.unit
 
@@ -42,7 +44,16 @@ def state_of(model):
 
 def test_wheel_joints_take_the_model_names_and_signs():
     model = joints()
-    model.take_wheels({"fl_steer": 0.5, "br_drive": 1.0}, {"br_drive": 2.0})
+    # as model_joints hears it on mobility/joint_states
+    msg = JointStateMsg.mirror(
+        JointState().header.stamp,
+        ["fl_steer", "br_drive"],
+        {"fl_steer": 0.5},
+        {"br_drive": 1.0},
+        {"br_drive": 2.0},
+    )
+    position, velocity, _ = JointStateMsg.to_dicts(msg)
+    model.take_wheels(position, velocity)
     state = state_of(model)
     assert state["FLE_joint"] == (-0.5, 0.0)  # steer_sign -1
     assert state["BRD_joint"] == (-1.0, -2.0)  # drive_sign -1

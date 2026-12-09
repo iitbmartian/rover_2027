@@ -1,10 +1,9 @@
-"""The wheel angle from speeds, the steering rate, and which boards count."""
+"""The wheel angle from speeds and the steering rate."""
 
 import math
 
 import pytest
-from rover_msgs.msg import BoardHealth, WheelBoardState
-from rover_sensors.drive.board_gate import BoardGate
+from rover_msgs.msg import WheelBoardState
 from rover_sensors.drive.wheel_track import WheelTrack
 
 pytestmark = pytest.mark.unit
@@ -32,12 +31,3 @@ def test_a_board_that_is_not_ready_or_unknown_gives_nothing_and_holds():
         track.take(0.04, msg)
         assert track.speed is None and track.angle is None
         assert track.position == pytest.approx(0.02)
-
-
-def test_the_gate_follows_can_health():
-    gate = BoardGate(required=True, timeout=2.0)
-    assert not gate.open("fl", 0.0)
-    gate.take([BoardHealth(name="fl", state=BoardHealth.HEALTHY)], 1.0)
-    assert gate.open("fl", 2.0) and not gate.open("fr", 2.0)
-    assert not gate.open("fl", 3.5)
-    assert BoardGate(required=False, timeout=2.0).open("fl", 0.0)

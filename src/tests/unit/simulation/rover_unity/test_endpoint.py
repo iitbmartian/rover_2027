@@ -79,6 +79,6 @@ def test_the_estop_is_also_heard_latched_and_other_topics_are_not():
     from rclpy.qos import QoSDurabilityPolicy
 
     endpoint.patch_subscriber(FakeSubscriber)
-    stop = FakeSubscriber("/mobility/estop", object, None)
+    stop = FakeSubscriber("/safety/estop", object, None)
     assert stop.made == [("volatile", None), ("latched", QoSDurabilityPolicy.TRANSIENT_LOCAL)]
     assert FakeSubscriber("/mobility/setpoints", object, None).made == [("volatile", None)]

@@ -27,8 +27,8 @@ class Second(KeyboardNode):
 
 def listener(name="estop_listener"):
     probe = Probe(name)
-    probe.listen("mobility/estop", Bool, STATE_SUB)
-    probe.listen("cmd_vel", TwistStamped)
+    probe.listen("safety/estop", Bool, STATE_SUB)
+    probe.listen("cmd_vel_teleop", TwistStamped)
     return probe
 
 
@@ -48,20 +48,20 @@ def later():
 def late_values(ros):
     """What a node that starts now is told."""
     late = Probe("late_node")
-    late.listen("mobility/estop", Bool, LATCHED)
+    late.listen("safety/estop", Bool, LATCHED)
     with ros.running(late):
         settle(1.0)
-        return {m.data for m in late.messages("mobility/estop")}
+        return {m.data for m in late.messages("safety/estop")}
 
 
 def test_a_starting_teleop_publishes_nothing_on_the_estop_or_its_request(ros):
     probe = listener()
-    probe.listen("mobility/estop_request", Bool)
+    probe.listen("safety/estop_request", Bool)
     with ros.running(probe):
         with ros.running(KeyboardNode(), JoyMapperNode()):
             settle(1.5)
-        assert probe.messages("mobility/estop") == []
-        assert probe.messages("mobility/estop_request") == []
+        assert probe.messages("safety/estop") == []
+        assert probe.messages("safety/estop_request") == []
 
 
 def test_the_teleop_never_publishes_on_the_estop_topic(ros):
@@ -69,7 +69,7 @@ def test_the_teleop_never_publishes_on_the_estop_topic(ros):
     with ros.running(probe, core):
         core.toggle_estop()
         settle(1.5)
-        assert probe.messages("mobility/estop") == []
+        assert probe.messages("safety/estop") == []
 
 
 def test_a_starting_teleop_learns_the_stop_and_does_not_release_it(ros):
@@ -78,7 +78,7 @@ def test_a_starting_teleop_learns_the_stop_and_does_not_release_it(ros):
     with ros.running(probe, estop, core):
         wait_for(lambda: core.estop, 5, "the teleop to learn the stop")
         settle(1.0)
-        assert all(m.data for m in probe.messages("mobility/estop"))
+        assert all(m.data for m in probe.messages("safety/estop"))
 
 
 def test_a_press_asks_the_owner_and_the_teleop_follows_its_answer(ros):
@@ -98,9 +98,9 @@ def test_while_stopped_the_teleop_sends_zero_and_the_owner_repeats_the_stop(ros)
         wait_for(lambda: core.estop, 5, "the stop")
         core.create_timer(0.05, lambda: core.drive(1.0, 1.0, True))
         settle(1.8)
-        t = probe.messages("cmd_vel")[-1].twist
+        t = probe.messages("cmd_vel_teleop")[-1].twist
         assert (t.linear.x, t.linear.y, t.angular.z) == (0.0, 0.0, 0.0)
-        values = [m.data for m in probe.messages("mobility/estop")]
+        values = [m.data for m in probe.messages("safety/estop")]
         assert len(values) >= 3 and values[-1]
 
 
@@ -142,7 +142,7 @@ def test_speed_scale_changes_the_drive_speed_within_limits(ros):
             core.change_scale(-1)
         assert core.scale == pytest.approx(0.5)
         core.drive(1.0, 1.0, False)
-        t = probe.wait_for_messages("cmd_vel", 1)[-1].twist
+        t = probe.wait_for_messages("cmd_vel_teleop", 1)[-1].twist
         assert (t.linear.x, t.angular.z) == pytest.approx((0.5, 0.5))
         for _ in range(20):
             core.change_scale(-1)
@@ -166,12 +166,12 @@ def driven(ros, msg, mode="ackermann", seconds=3.0, **params):
         node.settings[name] = value
     with ros.running(probe):
         try:
-            wait_for(lambda: node.count_subscribers("cmd_vel") > 0, 5, "a listener")
+            wait_for(lambda: node.count_subscribers("cmd_vel_teleop") > 0, 5, "a listener")
             if mode != node.mode:
                 node.set_mode(mode)
             run_joystick(node, msg, seconds)
             settle(0.3)
-            return probe.messages("cmd_vel")[-1].twist
+            return probe.messages("cmd_vel_teleop")[-1].twist
         finally:
             node.destroy_node()
 

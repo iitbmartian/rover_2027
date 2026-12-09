@@ -9,17 +9,18 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from controller_manager_msgs.srv import SwitchController
 from rclpy.node import Node
-from rclpy.parameter import Parameter
 from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
 from rover_gazebo.drive.joint_torques import JointTorques
 from rover_msgs.msg import WheelFeedback
+from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
     assert_clean_exit,
+    file_overrides,
     unknown_parameters,
     wait_for,
     yaml_parameters,
@@ -40,8 +41,11 @@ SIM_DRIVE = ["FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint"]
 EFFORTS = [f"{w}_{k}" for k in ("steer", "drive") for w in WHEELS]
 
 
+SETTINGS = SHARE / "config" / "drive" / "adapter.yaml"
+
+
 def parameters(**values):
-    return [Parameter(name, value=value) for name, value in values.items()]
+    return file_overrides("gazebo_adapter", SETTINGS, **values)
 
 
 def test_names_and_signs_come_from_the_geometry():
@@ -60,7 +64,7 @@ def rig(ros, **overrides):
     probe.listen(STEER, Float64MultiArray)
     probe.listen(DRIVE, Float64MultiArray)
     probe.listen("mobility/wheel_feedback", WheelFeedback)
-    joints = probe.create_publisher(JointState, "joint_states", 10)
+    joints = probe.create_publisher(JointState, "gz/joint_states", 10)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
     with ros.running(node, probe):
         wait_for(
@@ -154,13 +158,13 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
         GazeboDriveNode(parameter_overrides=parameters(**{name: value}))
 
 
-def test_every_key_of_the_settings_file_is_declared(ros):
-    node = GazeboDriveNode()
+def test_every_key_of_the_settings_file_is_declared(ros, monkeypatch):
+    # only what the code declares counts, not every key it was given
+    monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
+    node = GazeboDriveNode(parameter_overrides=parameters())
     try:
-        params = yaml_parameters(SHARE / "config" / "drive" / "adapter.yaml", "gazebo_adapter")
-        node_values = GazeboDriveNode(
-            parameter_overrides=parameters(**{k: v for k, v in params.items()})
-        )
+        params = yaml_parameters(SETTINGS, "gazebo_adapter")
+        node_values = GazeboDriveNode(parameter_overrides=parameters())
         try:
             groups = ("steer_motor.", "drive_motor.")
             plain = {k: v for k, v in params.items() if not k.startswith(groups)}
@@ -177,7 +181,8 @@ def test_every_key_of_the_settings_file_is_declared(ros):
 def test_the_program_sends_zero_torque_and_exits_cleanly(ros, sig):
     probe = Probe("sim_side")
     probe.listen(DRIVE, Float64MultiArray, 100)
-    command = [SCRIPT, "--ros-args", "-p", "switch_controllers:=false"]
+    command = [SCRIPT, "--ros-args", "--params-file", str(SETTINGS)]
+    command += ["-p", "switch_controllers:=false"]
     with ros.running(probe), NodeProcess(command) as node:
         wait_for(lambda: probe.count(DRIVE) > 5, 40, "commands")
         code = node.stop(sig)

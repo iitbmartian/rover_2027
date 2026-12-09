@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Brings up the CAN interface of one bus with the values of configs/can/buses.yaml (interface, bit rate,
-# restart_ms, txqueuelen) and raises the priority of its interrupt thread to irq_priority of
-# configs/can/driver.yaml. Needs root. Run it for each bus after every boot, and again after the interface was
-# taken down.
+# Brings up the CAN interfaces with the values of configs/can/buses.yaml (interface, bit rate, restart_ms,
+# txqueuelen) and raises the priority of each interrupt thread to irq_priority of configs/can/driver.yaml.
+# Every bus of buses.yaml, or one with --bus or --channel (--channel alone: the values of the first bus).
+# Needs root. Run it after every boot, and again after an interface was taken down.
 #
 #   setup_can.sh [--dry-run] [--bus NAME] [--buses FILE] [--params FILE] [--channel NAME]
 set -euo pipefail
 
 usage="usage: setup_can.sh [--dry-run] [--bus NAME] [--buses FILE] [--params FILE] [--channel NAME]"
 dry_run=0
-bus=""                       # the first of buses.yaml
+bus=""                       # empty: every bus of buses.yaml
 buses=""
 params=""
 channel_override=""
@@ -49,6 +49,20 @@ if [[ -z "$buses" ]]; then
   done
 fi
 [[ -f "$buses" ]] || fail "configs/can/buses.yaml not found, pass --buses FILE"
+
+# Every bus: one run of this script each, so a missing interface does not stop the others.
+if [[ -z "$bus" && -z "$channel_override" ]]; then
+  names="$(python3 -I -c 'import sys, yaml; print(*yaml.safe_load(open(sys.argv[1]))["buses"])' "$buses")" ||
+    fail "cannot read $buses"
+  flags=(--params "$params" --buses "$buses")
+  [[ $dry_run -eq 0 ]] || flags+=(--dry-run)
+  failed=()
+  for name in $names; do
+    bash "${BASH_SOURCE[0]}" --bus "$name" "${flags[@]}" || failed+=("$name")
+  done
+  [[ ${#failed[@]} -eq 0 ]] || fail "not brought up: ${failed[*]}"
+  exit 0
+fi
 
 values="$(python3 -I - "$params" "$buses" "$bus" <<'PY'
 import re

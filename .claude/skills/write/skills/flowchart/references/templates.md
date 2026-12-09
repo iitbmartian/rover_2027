@@ -85,8 +85,8 @@ flowchart LR
     kin(swerve_kinematics)
     ctrl(wheel_controller)
     cmd[/cmd_vel/]
-    req[/mobility/estop_request/]
-    state[/mobility/estop, latched/]
+    req[/safety/estop_request/]
+    state[/safety/estop, latched/]
     set[/mobility/wheel_setpoints/]
     effort[/mobility/effort_cmd/]
     teleop --> cmd --> kin --> set --> ctrl --> effort

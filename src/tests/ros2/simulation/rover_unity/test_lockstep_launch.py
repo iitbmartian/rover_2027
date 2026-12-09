@@ -14,6 +14,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from rosgraph_msgs.msg import Clock
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_test_utils import isolate_domain
+from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
@@ -68,7 +69,11 @@ class TestLockstep(unittest.TestCase):
             Clock, "/clock", lambda m: sim.update(clock=m.clock.sec + m.clock.nanosec * 1e-9), 10
         )
 
+        release = EstopRelease(node)
+
         def command():
+            if not release.step():
+                return
             twist = TwistStamped()
             twist.twist.linear.x = 0.5
             drive.publish(twist)

@@ -1,18 +1,23 @@
-"""Release the e-stop as a person does. The rover starts stopped, so a check asks before it drives."""
+"""Release the e-stop as a person does. It starts stopped, so a check asks before it drives."""
 
 import math
 import time
 
+from geometry_msgs.msg import TwistStamped
 from std_msgs.msg import Bool
 
 from rover_test_utils.waiting import settle, wait_for
 
 RETRY = 1.0  # s between two requests, longer than the estop node's hold-off
-HEARD = 0.5  # s for every node of the stack to hear the release before a command follows
+HEARD = 0.5  # s for every node of the stack to hear the release before the stick goes to neutral
+SENT = 0.1  # s for the neutral to arrive before a command follows
 
 
 class EstopRelease:
-    """Asks on mobility/estop_request until mobility/estop says released, and never again after.
+    """Asks on safety/estop_request until safety/estop says released, and never again after.
+
+    The drive then waits for a zero command, as from an operator with the stick in neutral, so one
+    is sent on cmd_vel.
 
     A node that something else spins: release = EstopRelease(node); release.wait(30.0)
     A script with its own loop: call release.step() until it returns True.
@@ -22,8 +27,10 @@ class EstopRelease:
         self._released = False
         self._engaged = None  # what the estop node last said
         self._asked = -math.inf
-        self._request = node.create_publisher(Bool, "mobility/estop_request", 10)
-        node.create_subscription(Bool, "mobility/estop", self._heard, 10)
+        self._since = None  # when the release was first seen
+        self._request = node.create_publisher(Bool, "safety/estop_request", 10)
+        node.create_subscription(Bool, "safety/estop", self._heard, 10)
+        self._neutral = node.create_publisher(TwistStamped, "cmd_vel", 10)
 
     @property
     def released(self):
@@ -31,19 +38,24 @@ class EstopRelease:
 
     def _heard(self, msg):
         self._engaged = bool(msg.data)
-        self._released = self._released or (not msg.data and self._asked > -math.inf)
 
     def step(self):
-        """One try. True once the e-stop is released."""
+        """One try. True once the e-stop is released and the neutral is sent."""
+        if self._released:
+            return True
         if self._engaged is False:
-            self._released = True
+            self._since = self._since or time.monotonic()
+            if time.monotonic() - self._since >= HEARD:
+                self._neutral.publish(TwistStamped())
+                self._released = True
+            return self._released
         waited = time.monotonic() - self._asked >= RETRY
         listening = self._request.get_subscription_count() > 0
-        if not self._released and self._engaged and waited and listening:
+        if self._engaged and waited and listening:
             self._asked = time.monotonic()
             self._request.publish(Bool(data=False))
         return self._released
 
     def wait(self, timeout):
         wait_for(self.step, timeout, "the e-stop to be released")
-        settle(HEARD)
+        settle(SENT)

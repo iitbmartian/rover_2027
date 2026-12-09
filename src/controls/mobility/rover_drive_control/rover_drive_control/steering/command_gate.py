@@ -42,10 +42,12 @@ class TimedCommand:
 
 
 class CommandGate:
-    """Closed during an e-stop, and after its release until the sender lets go or starts anew.
+    """Closed during an e-stop, and after its release until the sender lets go.
 
     A teleop that has not heard the release yet still sends the zero of the e-stop: a zero within
-    `settle` seconds of the release does not count, its held stick follows right after.
+    `settle` seconds of the release does not count, its held stick follows right after. Only a zero
+    opens the gate, however long the sender was silent: twist_mux passes nothing during a stop, so
+    silence says nothing about the stick.
 
     Example:
         gate = CommandGate(settle=0.2)
@@ -75,8 +77,7 @@ class CommandGate:
         self.estop, self.hold, self.released = False, True, now
         return True
 
-    def command_arrived(self, now, let_go, new_stream):
-        """let_go: every command is zero now. new_stream: all were silent before this one."""
-        settled = not Freshness.fresh(now, self.released, self.settle)
-        if self.hold and ((let_go and settled) or new_stream):
+    def command_arrived(self, now, let_go):
+        """let_go: every command is zero now."""
+        if self.hold and let_go and not Freshness.fresh(now, self.released, self.settle):
             self.hold = False

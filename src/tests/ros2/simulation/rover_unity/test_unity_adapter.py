@@ -6,13 +6,19 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix
-from rclpy.parameter import Parameter
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback
-from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
+from rover_test_utils import (
+    NodeProcess,
+    Probe,
+    assert_clean_exit,
+    file_overrides,
+    settle,
+    wait_for,
+)
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
@@ -23,8 +29,11 @@ SCRIPT = str(Path(get_package_prefix("rover_unity")) / "lib" / "rover_unity" / "
 EFFORT = "unity/effort_cmd"
 
 
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
+
+
 def parameters(**values):
-    return [Parameter(name, value=value) for name, value in values.items()]
+    return file_overrides("unity_adapter", SETTINGS, **values)
 
 
 def effort_message(values):
@@ -155,7 +164,8 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
 def test_the_program_sends_zero_effort_and_exits_cleanly(ros, sig):
     probe = Probe("unity_side")
     probe.listen(EFFORT, Float64MultiArray, 100)
-    with ros.running(probe), NodeProcess([SCRIPT]) as node:
+    command = [SCRIPT, "--ros-args", "--params-file", str(SETTINGS)]
+    with ros.running(probe), NodeProcess(command) as node:
         wait_for(lambda: probe.count(EFFORT) > 5, 40, "commands")
         code = node.stop(sig)
         last = probe.data(EFFORT)[-1]

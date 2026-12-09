@@ -11,12 +11,14 @@ backend: dryrun subscribes nothing, so there is no feedback and the controller s
 feedback_stale.
 """
 
+from functools import partial
+
 from rclpy.clock import ClockType
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
 from rover_drive_adapter.feedback.feedback_node import FeedbackNode
 from rover_msgs.msg import CanHealth, WheelBoardState, WheelFeedback, WheelModuleState
-from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.wheels import WHEELS
@@ -25,20 +27,17 @@ from sensor_msgs.msg import JointState
 from rover_sensors.drive.board_gate import BoardGate
 from rover_sensors.drive.wheel_track import WheelTrack
 
-NUMBERS = {
-    "feedback_max_wait": 0.06,
-    "max_stamp_offset": 0.5,
-    "sensor_depth": 1000,
-    "applied_effort_timeout": 0.25,
-    "steer_rate_window": 0.04,
-    "health_timeout": 2.0,
-}
-SWITCHES = {"feedback_on_complete": True, "require_health": True}
-TOPICS = {  # as in rover_can config/can_topics.yaml
-    "state_topic": "hw/drive/wheel_state",
-    "health_topic": "can/health",
-    "applied_effort_topic": "mobility/applied_effort",
-}
+NUMBERS = (
+    "feedback_max_wait",
+    "max_stamp_offset",
+    "sensor_depth",
+    "applied_effort_timeout",
+    "steer_rate_window",
+    "health_timeout",
+)
+SWITCHES = ("feedback_on_complete", "require_health")
+TOPICS = ("state_topic", "health_topics", "applied_effort_topic")
+TOPICS_FILE = "config/can_topics.yaml of rover_can"
 # WheelBoardState flag -> WheelModuleState flag
 MODULE_FLAGS = (
     (WheelBoardState.LIMIT_LEFT, WheelModuleState.LIMIT_LEFT),
@@ -56,21 +55,20 @@ class DriveSensorNode(FeedbackNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_REAL
+    SETTINGS_FILE = "config/real_drive.yaml of rover_sensors"
+    INGESTS_JOINT_STATES = False  # it reads state_topic
 
     def __init__(self, **node_kwargs):
-        super().__init__("drive_sensor", default_rate=100.0, **node_kwargs)
-
-        def p(name, default):
-            return NodeParameters.read(self, name, default)
-
-        self.backend = p("backend", "elec")
+        super().__init__("drive_sensor", **node_kwargs)
+        p = RequiredSettings(self, self.SETTINGS_FILE).read
+        self.backend = p("backend")
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
-        values = {name: p(name, default) for name, default in (NUMBERS | SWITCHES).items()}
+        values = {name: p(name) for name in (*NUMBERS, *SWITCHES)}
         NodeParameters.guard(
             self,
             list(NUMBERS),
-            positive=tuple(NUMBERS),
+            positive=NUMBERS,
             fixed=(*NUMBERS, *SWITCHES, "backend"),
         )
         self.on_complete = bool(values["feedback_on_complete"])
@@ -85,7 +83,8 @@ class DriveSensorNode(FeedbackNode):
         self.late = 0  # samples dropped for their time stamp
         self.sent = {}  # joint -> effort, the newest mobility/applied_effort
         self.sent_time = None  # when it arrived
-        topics = {name: p(name, default) for name, default in TOPICS.items()}
+        name_of = RequiredSettings(self, TOPICS_FILE).read
+        topics = {name: name_of(name) for name in TOPICS}
         if self.backend == "elec":
             self._connect(topics, int(values["sensor_depth"]))
         else:
@@ -98,7 +97,10 @@ class DriveSensorNode(FeedbackNode):
             WheelBoardState, topics["state_topic"], self.on_state, QoSProfile(depth=depth)
         )
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.create_subscription(CanHealth, topics["health_topic"], self.on_health, latched)
+        for topic in topics["health_topics"]:
+            self.create_subscription(
+                CanHealth, topic, partial(self.on_health, source=topic), latched
+            )
         self.create_subscription(JointState, topics["applied_effort_topic"], self.on_applied, 10)
 
     # -- inputs ------------------------------------------------------------------
@@ -131,9 +133,9 @@ class DriveSensorNode(FeedbackNode):
             self.last_set = self.get_clock().now()
             self.publish_feedback()
 
-    def on_health(self, msg):
-        """can_manager's report."""
-        self.gate.take(msg.boards, self._seconds())
+    def on_health(self, msg, source=""):
+        """A can_manager's report."""
+        self.gate.take(msg.boards, self._seconds(), source)
 
     def on_applied(self, msg):
         """What the command side says it sent."""

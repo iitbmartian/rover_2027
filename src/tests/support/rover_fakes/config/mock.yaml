@@ -7,8 +7,7 @@ wheel_controller:
   ros__parameters:
     auto_arm: true
 
-# Wheel odometry publishes odom to base_link on the mock, which runs without a state estimator. On
-# every other target the estimator owns it (mobility.yaml).
+# No state estimator runs here, so wheel odometry owns odom -> base_footprint.
 wheel_odometry:
   ros__parameters:
     publish_tf: true

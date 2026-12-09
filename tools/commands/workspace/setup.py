@@ -37,14 +37,15 @@ class SetupCommand(Command):
         shell.run(["rosdep", "update"], check=False)
 
     def _sources(self):
-        """Third party repositories, then the dependencies of every package."""
+        """Third party repositories, then the dependencies of every package, root ones included."""
         context, paths = self._context, self._context.settings.paths
         if not context.shell.dry_run:
             context.path("third_party").mkdir(exist_ok=True)
         for repos in sorted(context.path("deps").glob("*.repos")):
             stdin = repos.relative_to(context.repo)
             context.shell.run(["vcs", "import", paths.third_party], stdin=stdin)
-        options = ["--from-paths", paths.source, "--ignore-src", "-r", "-y"]
+        rooted = sorted(x.parent.name for x in context.repo.glob("*/package.xml"))
+        options = ["--from-paths", paths.source, *rooted, "--ignore-src", "-r", "-y"]
         options += ["--rosdistro", context.settings.ros.distro]
         context.ros.run(["rosdep", "install", *options])
 

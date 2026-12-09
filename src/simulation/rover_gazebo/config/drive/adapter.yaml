@@ -20,7 +20,8 @@ gazebo_adapter:
     update_rate: 200.0
     effort_timeout: 0.25
     source_timeout: 0.15        # s, a joint with no joint_states sample this long is dropped
-    feedback_topic: joint_states
+    feedback_topic: gz/joint_states     # joint_state_broadcaster, remapped by sim.launch.py
+    suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]   # passed on to model_joints
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
     steer_command_topic: steer_pid_controller/commands
     drive_command_topic: wheel_pid_controller/commands

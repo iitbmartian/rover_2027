@@ -5,7 +5,7 @@ class TwistChannel:
     """Stamped velocity commands.
 
     Example:
-        TwistChannel(node, "cmd_vel", "base_footprint").send(Twist())
+        TwistChannel(node, "cmd_vel_teleop", "base_footprint").send(Twist())
     """
 
     def __init__(self, node, topic, frame_id):

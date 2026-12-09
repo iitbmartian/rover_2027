@@ -54,7 +54,7 @@ def parse_args():
     p.add_argument("--ekf-topic", default="/odometry/filtered")
     p.add_argument("--truth-topic", default="/odom")
     p.add_argument("--map-topic", default="/map")
-    p.add_argument("--cmd-vel-topic", default="/cmd_vel")
+    p.add_argument("--cmd-vel-topic", default="/cmd_vel_nav")
     p.add_argument("--map-frame", default="map")
     p.add_argument("--odom-frame", default="odom")
     p.add_argument("--base-frame", default="base_footprint")

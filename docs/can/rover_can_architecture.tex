@@ -54,7 +54,7 @@
 \begin{tikzpicture}
 
 \node[ob=bus,text width=36mm,minimum height=28mm] (boards) at (1.8,-1.6) {\textbf{Boards}\\[1mm]\footnotesize 4 wheel boards\\wrist, linear base\\2 arm motors};
-\node[ob=ker,text width=36mm,minimum height=30mm] (chip) at (1.8,-5.6) {\textbf{MCP2515 and Linux}\\[1mm]\footnotesize can0 (can1 free)\\250 kbit now, 500 later\\interrupt thread: core 0,\\priority 50\\4 MB receive buffer};
+\node[ob=ker,text width=36mm,minimum height=30mm] (chip) at (1.8,-5.6) {\textbf{MCP2515 and Linux}\\[1mm]\footnotesize can0 drive, can1 arm\\250 kbit now, 500 later\\interrupt thread: core 0,\\priority 50\\4 MB receive buffer};
 
 \node[othr] (wd) at (8.6,-1.0) {\textbf{Silence watchdog}\\no command for 0.2 s:\\safe frame (zero PWM)};
 \node[othr] (tx) at (8.6,-3.4) {\textbf{Send thread}\\core 2, priority 70\\stop first, events in order,\\newest command only};
@@ -126,7 +126,8 @@ failed sends, refused frames, silent boards, and with timing on: publish time, g
 Overlay lines in the boot configuration, one per chip, with the crystal frequency and interrupt pin read off the board.
 Bring each interface up with \texttt{setup\_can.sh}. It reads the bit rate (\texttt{bitrate} in the YAML, set it to 250000 for now).
 The real-time limit is one line in \texttt{limits.d}, needs sudo. The test Pi used a limit of 90.
-The second bus (\texttt{can1}) is wired for tests only. The driver does not use it yet.
+The second bus (\texttt{can1}) carries the arm boards by default, with a driver and manager of its own.
+The \texttt{bus:} of a board in \texttt{configs/can/nodes.yaml} moves it.
 
 \section{Results on the Pi 5}
 \dia{\begin{tikzpicture}[x=1mm,y=1mm]
@@ -195,7 +196,6 @@ Safe frame: zero for wheels, wrist and base; zero velocity for the arm in veloci
 $\bullet$ Real captured frames are 2 bytes, ids 0x20 to 0x25, with a 12 bit angle. Our config assumes 8 byte frames.\\
 $\bullet$ Full PWM, 255 or 127, is unconfirmed (config says 255).\\
 $\bullet$ Unknown whether the boards stop their motors on silence.\\
-$\bullet$ Arm: no joint limits, and it is not set to idle on silence.\\
-$\bullet$ Second bus (\texttt{can1}) not driven yet.};
+$\bullet$ Arm: no joint limits, and it is not set to idle on silence.};
 \end{tikzpicture}}
 \end{document}

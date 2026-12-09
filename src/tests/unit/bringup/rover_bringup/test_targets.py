@@ -27,6 +27,14 @@ TARGETS = {**mobility.DOMAINS, **mock.MockStack().targets}
 
 CORE = ["swerve_kinematics", "wheel_controller", "wheel_odometry"]
 ESTOP = "estop"
+MUX = "twist_mux"
+MODEL = "robot_state_publisher"
+
+
+def expected(domain, adapter, core=tuple(CORE)):
+    """The node names of a target. Gazebo's simulator launch starts the model and owns odom."""
+    model = [] if domain == "gazebo" else [MODEL]
+    return sorted([adapter, ESTOP, MUX, "model_joints", *model, *core])
 
 
 def started(monkeypatch, domain, **arguments):
@@ -60,12 +68,12 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
     target = TARGETS[domain]
     settings = Path(target.settings).name
     adapter = "drive_adapter" if domain == "real" else target.node  # one process, two nodes
-    assert sorted(nodes) == sorted([adapter, ESTOP, *CORE])
+    assert sorted(nodes) == expected(domain, adapter)
     for name in CORE:
         wanted = ["rover_limits.yaml", mobility.NODE_FILES[name], *shared(domain, settings)]
         assert files(nodes[name])[: len(wanted)] == wanted
         assert nodes[name]["package"] == "rover_drive_control"
-    assert nodes[adapter]["package"] == target.package
+    assert nodes[adapter]["package"] == ("rover_bringup" if domain == "real" else target.package)
 
 
 @pytest.mark.parametrize("name,value", [("max_speed", 2.0), ("min_turn_radius", 0.5)])
@@ -77,12 +85,12 @@ def test_a_file_that_loosens_a_limit_is_refused(monkeypatch, tmp_path, name, val
 
 
 @pytest.mark.parametrize("domain", list(TARGETS))
-def test_wheel_odometry_starts_by_itself_on_the_mock_only(monkeypatch, domain):
+def test_wheel_odometry_starts_by_itself_where_no_simulator_owns_odom(monkeypatch, domain):
     nodes = started(monkeypatch, domain, publish_odom="auto")
-    assert ("wheel_odometry" in nodes) == (domain == "mock")
+    assert ("wheel_odometry" in nodes) == (domain != "gazebo")
 
 
-def test_wheel_odometry_publishes_tf_in_the_mock_file_only():
+def test_wheel_odometry_publishes_tf_in_the_files_of_the_targets_without_an_estimator():
     shared_file = (
         Path(get_package_share_directory("rover_drive_control")) / "config" / "odometry.yaml"
     )
@@ -98,7 +106,12 @@ def test_wheel_odometry_publishes_tf_in_the_mock_file_only():
             Path(mobility.share(target.package, "config", target.settings)).read_text()
         )
     ]
-    assert owners == ["mock"]
+    assert sorted(owners) == ["mock", "real", "unity"]
+
+
+def test_a_state_estimator_takes_odom_from_wheel_odometry(monkeypatch):
+    nodes = started(monkeypatch, "unity", estimation="true", publish_odom="auto")
+    assert given(nodes["wheel_odometry"]) == {"publish_tf": False}
 
 
 def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):
@@ -152,7 +165,9 @@ def test_a_renamed_topic_is_remapped_on_every_node(monkeypatch, tmp_path):
     renamed = ("cmd_vel", "rover/cmd_vel")
     for name, node in nodes.items():
         # a drive node's placeholders come first, and carry the new name themselves
-        own = PackageFiles().remappings(name, [renamed]) if name in CORE else []
+        drive = [*CORE, "model_joints"]
+        own = PackageFiles().remappings(name, [renamed]) if name in drive else []
+        own = [("cmd_vel_out", "rover/cmd_vel")] if name == MUX else own
         assert node["remappings"] == [*own, renamed], name
     assert ("velocity_command", "rover/cmd_vel") in nodes["swerve_kinematics"]["remappings"]
 
@@ -186,13 +201,13 @@ def test_unity_effort_mode_runs_the_wheel_loops_here(monkeypatch):
 
 def test_unity_twist_mode_runs_no_drive_stack(monkeypatch):
     nodes = started(monkeypatch, "unity", unity_control="twist", input="joy")
-    assert sorted(nodes) == ["estop", "joy_node", "teleop_joy", "unity_adapter"]
+    assert sorted(nodes) == expected("unity", "unity_adapter", ("joy_node", "teleop_joy"))
     assert given(nodes["unity_adapter"]) == {"publish_effort": False}
 
 
 def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
     nodes = started(monkeypatch, "mock", unity_control="twist")
-    assert sorted(nodes) == sorted(["mock_adapter", ESTOP, *CORE])
+    assert sorted(nodes) == expected("mock", "mock_adapter")
 
 
 @pytest.mark.parametrize("domain", list(TARGETS))
@@ -208,7 +223,7 @@ def test_the_real_adapter_is_one_process_with_the_files_of_both_packages(monkeyp
     extra = tmp_path / "extra.yaml"
     extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
     node = started(monkeypatch, "real", extra_params=str(extra))["drive_adapter"]
-    assert node["package"] == "rover_actuators" and "name" not in node  # it would rename both
+    assert node["package"] == "rover_bringup" and "name" not in node  # it would rename both
     both = ["real_drive.yaml", "real_drive.yaml", "directions.yaml", "directions.yaml"]
     wanted = ["can_topics.yaml", "rover_limits.yaml", *both, "extra.yaml"]
     assert files(node) == wanted

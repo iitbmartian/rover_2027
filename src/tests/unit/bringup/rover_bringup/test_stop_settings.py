@@ -8,7 +8,7 @@ from ament_index_python.packages import get_package_share_directory
 
 pytestmark = pytest.mark.unit
 
-# file -> the nodes in it that stop something on mobility/estop
+# file -> the nodes in it that stop something on safety/estop
 FOLLOWERS = {
     ("rover_drive_control", "steering.yaml"): ("swerve_kinematics",),
     ("rover_drive_control", "loops.yaml"): ("wheel_controller",),

@@ -1,6 +1,7 @@
 """Judging rules of the live stack check, on made up graph, rate and TF data."""
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -100,7 +101,7 @@ def test_rates_inside_slower_and_silent():
     good["/mobility/state"] = [i / 10.0 for i in range(40)]
     good["/mobility/wheel_setpoints"] = [i / 100.0 for i in range(200)]
     good["/mobility/effort_cmd"] = [i / 100.0 for i in range(200)]
-    good["/mobility/estop"] = [i / 2.0 for i in range(8)]
+    good["/safety/estop"] = [i / 2.0 for i in range(8)]
     assert judge().rates(good) == []
     slow = {**good, name: [i / 20.0 for i in range(40)]}
     assert judge().rates(slow) == [f"{name}: 20.0 Hz, expected 100.0 to 240.0"]
@@ -132,7 +133,13 @@ def test_a_missing_split_or_doubled_tree_fails(edges):
 
 
 def test_a_target_without_a_root_judges_no_frames():
-    assert judge("real").frames([]) == []
+    assert StackJudge(replace(stack("real"), tf_root=None)).frames([]) == []
+
+
+def test_every_word_of_a_kill_command_is_text():
+    # an unquoted -9 is read as a number, which subprocess refuses
+    for command in stack().drive["kill"].values():
+        assert all(isinstance(word, str) for word in command), command
 
 
 def test_real_wheels_are_driven_only_with_the_wheels_off_the_ground(capsys):

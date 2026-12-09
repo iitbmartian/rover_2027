@@ -76,7 +76,7 @@ public class MobilityBridge : MonoBehaviour
     public string setpointTopic = "/mobility/wheel_setpoints";
     public string configTopic = "/mobility/controller_config";
     public string enableTopic = "/mobility/controller_enable";
-    public string estopTopic = "/mobility/estop";
+    public string estopTopic = "/safety/estop";
     public string controllerStateTopic = "/unity/controller_state";
     public string stepTopic = "/unity/step_cmd";
     [Tooltip("Setpoint mode: advance the steering setpoint along its rate between ROS " +

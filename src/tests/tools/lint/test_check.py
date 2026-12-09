@@ -12,6 +12,7 @@ rover_tests/package.xml.
   every test_*.py         a layer marker that belongs to its folder
   ros2/system/<name>      an expectations.yaml that lists existing packages
   a suite CMakeLists.txt  a COLCON_IGNORE next to it
+A test file in a folder that no layer runs fails.
 A call counts when a test function reaches it. A file counts as named when its name is a string in
 the package's own tests, or in a test that also names the package.
 test_check_allow.yaml holds the exceptions: packages (name: reason) and files (paths still
@@ -26,6 +27,9 @@ from pathlib import Path
 
 import firmware_check
 import yaml
+
+sys.path.append(str(Path(__file__).resolve().parents[1] / "run"))
+import run_layer  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("test_check_allow.yaml")
@@ -210,6 +214,20 @@ def layout_problems(root, pkgs):
     return found
 
 
+def unrun_problems(root):
+    """Test files outside every folder the runners take: run_layer.py, and board_runner.py."""
+    found = []
+    for layer in LAYERS:
+        top = root / "src" / "tests" / layer
+        runs = set(run_layer.suites(layer, root).values())
+        if layer == "ros2":
+            runs |= {top / "system", top / "firmware"}
+        for file in test_files(top):
+            if file.name.startswith("test_") and not runs & set(file.parents):
+                found.append(f"{file.relative_to(root).as_posix()}: no layer runs it")
+    return found
+
+
 def package_problems(root, name, pkg, every, listed):
     """(package level problems, {file path: problem}) of one package with its suites."""
     folders = suites(root, pkg)
@@ -265,7 +283,8 @@ def problems(root, allow):
         found += [text for path, text in missing.items() if path not in allowed]
         errors += [f"{name}: {p}" for p in found]
     errors += [f"allow entry {p} is no longer needed, remove it" for p in sorted(allowed - needed)]
-    errors += layout_problems(root, pkgs) + firmware_check.problems(root)
+    errors += layout_problems(root, pkgs) + unrun_problems(root)
+    errors += firmware_check.problems(root)
     for suite in sorted((root / "src" / "tests" / "ros2" / "firmware").glob("*")):
         errors += marker_problems("ros2", test_files(suite), root)
     return errors + system_problems(root, pkgs)

@@ -6,10 +6,16 @@ with its own launch) or, for the real rover, two nodes, `drive_actuator` in `rov
 a file of its own in `rover_sensors`.
 
 ```
-teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
+teleop, navigation -> twist_mux -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
                                           ^                    ^                            |
                                           +--- wheel_feedback and joint_states <------------+
 ```
+
+The names at and above the adapter are listed once, in
+[interfaces.yaml](../../src/tests/ros2/system/interfaces.yaml), and the frames in
+[frames.yaml](../../src/tests/ros2/frames.yaml). `model_joints` publishes `joint_states` on every target; the
+simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs to the state estimator, and to
+`wheel_odometry` where none runs.
 
 ## Which file holds what
 
@@ -35,9 +41,9 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joints.<joint>.deadband`), with a
 hysteresis (`start_effort` on, `stop_effort` off, held per joint) so a small noisy effort does not chatter, then turns
 it into its own command: a motor model to joint torque in a simulator, direction and PWM on the rover. Encoder
-counts, offsets and directions (simulators: `joints.<joint>.sign`, `cmd_sign`; the rover: `config/directions.yaml`) are
-applied there too, so nothing above
-the adapter depends on the target.
+counts, offsets and directions are applied below the effort too (simulators: `joints.<joint>.sign` and `cmd_sign` in
+the adapter; the rover's wheels: `invert` in `configs/boards/<wheel>.yaml`, on the board), so nothing above the
+adapter depends on the target.
 
 ## Unity
 
@@ -82,4 +88,5 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 - A `names:=` file reaches estimation and navigation only through `pipeline.launch.py`. Their own launch files
   use the default names.
 - Unity: lockstep with a link emulator, lidar, and the sensor topics of the Gazebo target (odometry, IMU, clock).
-- The real rover has no startup for its model, sensors or autonomy yet.
+- The real rover has no startup for its sensors or autonomy yet.
+- Gazebo without `pipeline.launch.py` has no `odom` frame: its tree starts at `base_footprint`.

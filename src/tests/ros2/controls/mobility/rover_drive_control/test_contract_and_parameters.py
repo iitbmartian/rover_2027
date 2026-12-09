@@ -18,6 +18,7 @@ from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_test_utils import (
     Probe,
     contract_problems,
+    file_overrides,
     load_contract,
     unknown_parameters,
     wait_for,
@@ -76,7 +77,9 @@ def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
 
     watcher = Probe("watcher")
     controller = build("wheel_controller", Parameter("auto_arm", value=True))
-    nodes = [build("swerve_kinematics"), controller, build("wheel_odometry"), MockAdapterNode()]
+    settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+    mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
+    nodes = [build("swerve_kinematics"), controller, build("wheel_odometry"), mock]
     publisher = watcher.create_publisher(TwistStamped, "cmd_vel", 10)
 
     def send():

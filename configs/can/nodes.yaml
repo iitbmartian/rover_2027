@@ -2,6 +2,9 @@
 # each board has its own file in ../boards/. chip and crystal_hz (of the board's CAN controller)
 # are to_be_confirmed until read from the hardware.
 #
+# The bus of each board below is the default. Changing its `bus:` alone moves the board: drivers, managers,
+# board nodes, rover can and setup_can.sh follow after a build.
+#
 # Known contradiction: the link base firmware today uses node 9, the same as the wrist. Here the
 # base is node 8; one of the two boards has to be reflashed before both share can1.
 nodes:

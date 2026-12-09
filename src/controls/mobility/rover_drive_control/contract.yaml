@@ -3,14 +3,14 @@
 package: rover_drive_control
 status: active
 subscribes:
-  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, note: "body motion in every mode, x forward, y left. frame_id is not checked (teleop sends base_footprint). Zero after command_timeout; Twist with cmd_vel_stamped false"}
+  - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, source: "twist_mux, started by rover_bringup", note: "body motion in every mode, x forward, y left. frame_id is not checked (teleop sends base_footprint). Zero after command_timeout; Twist with cmd_vel_stamped false"}
   - {topic: mobility/steer_rate_cmd, type: std_msgs/msg/Float64, note: "explicit mode: steering rate of all wheels, rad/s, left positive. Zero after command_timeout"}
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, note: "ackermann, crab, spot or explicit; live and latched publishers are both heard"}
-  - {topic: mobility/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
+  - {topic: safety/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "from the adapter"}
-  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; rest angles without it", gap: "no node reports the suspension yet"}
+  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; from gazebo_adapter, rest angles on the other targets"}
 publishes:
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}

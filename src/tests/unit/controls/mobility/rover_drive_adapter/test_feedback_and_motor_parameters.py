@@ -45,6 +45,9 @@ class FakeNode:
             if k.startswith(start)
         }
 
+    def module_extra(self, wheel):
+        return 0, {}
+
     def get_clock(self):
         return SimpleNamespace(now=lambda: Stamp(self._now))
 

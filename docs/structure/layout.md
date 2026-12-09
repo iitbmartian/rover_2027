@@ -21,9 +21,12 @@ Folders inside a group sort packages by subject, at any depth. A package's group
 src/
   interfaces/   rover_msgs  rover_description
   common/       rover_node_kit
-  controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_adapter)  arm/  bio/
-  hardware/     bus/ (rover_can)  drive/ (rover_actuators  rover_sensors)  input/ (rover_joy)  cameras/  comms/
+  controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_adapter)
+                safety/ (rover_safety)  teleop/ (rover_teleop)  arm/  bio/
+  hardware/     bus/ (rover_can)  drive/ (rover_actuators  rover_sensors  rover_wheel_boards)
+                input/ (rover_joy)  cameras/  comms/
   autonomy/  simulation/  station/  bringup/  tests/
+configs/        CAN classes, node ids and board calibration, read by hardware and firmware (rover_configs)
 ```
 
 Any group may depend on `interfaces`, `common`, `rover_drive_kinematics` and `rover_drive_adapter` (in

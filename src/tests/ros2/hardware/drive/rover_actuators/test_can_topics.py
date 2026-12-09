@@ -123,8 +123,8 @@ def names_of(node):
 
 
 def value(v):
-    assert v.type == 4, "a name is a string parameter"
-    return v.string_value
+    assert v.type in (4, 9), "a name is a string or a list of strings"
+    return v.string_value if v.type == 4 else list(v.string_array_value)
 
 
 def ask(client, names, what):
@@ -170,13 +170,11 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
 
 
 @pytest.mark.ros
-@pytest.mark.parametrize("name", PYTHON)
-def test_the_defaults_of_the_python_nodes_are_those_of_the_file(ros, name):
-    given = {"parameter_overrides": [Parameter("backend", value="dryrun")]}
-    node = PYTHON[name](**(given if name.startswith("drive_") else {}))
+def test_the_defaults_of_the_bench_wheels_are_those_of_the_file(ros):
+    node = FakeWheelsNode()  # the drive nodes have no names in code
     try:
-        got = {key: node.get_parameter(key).value for key in names_of(name)}
-        assert got == names_of(name)
+        got = {key: node.get_parameter(key).value for key in names_of("fake_wheels")}
+        assert got == names_of("fake_wheels")
     finally:
         node.destroy_node()
 
@@ -188,7 +186,9 @@ def renamed(folder, prefix="moved/"):
         values = block["ros__parameters"]
         for key in values:
             if key not in FIXED:
-                values[key] = prefix + values[key]
+                given = values[key]
+                moved = isinstance(given, list)
+                values[key] = [prefix + n for n in given] if moved else prefix + given
     path = folder / "can_topics.yaml"
     path.write_text(yaml.safe_dump(tree))
     return path
@@ -202,7 +202,9 @@ def expanded():
         for key, name in block["ros__parameters"].items():
             if key in FIXED:
                 continue
-            if "{device}" in name:
+            if isinstance(name, list):
+                out |= set(name)
+            elif "{device}" in name:
                 out |= {name.format(device=d) for d in boards}
             elif "{" in name:
                 out |= {name.format(w=w, W=w.upper()) for w in WHEELS}

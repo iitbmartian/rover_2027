@@ -7,6 +7,7 @@ from rclpy.parameter import Parameter
 from rover_drive_adapter.command.duty_settings import DutySettings
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
+from rover_node_kit.node.parameters import RequiredSettings
 
 pytestmark = pytest.mark.ros
 
@@ -23,9 +24,16 @@ def node_with(**values):
     return Node("duty_probe", parameter_overrides=overrides)
 
 
-def test_defaults_are_read_and_stop_follows_start(ros):
-    node = node_with()
-    settings = DutySettings.read(node, 0.0, 1.0, 1e-3, None)
+PLAIN = {"max_duty": 1.0, "deadband": 0.0, "start_effort": 0.001, "stop_effort": 0.001}
+
+
+def read(node):
+    return DutySettings.read(node, RequiredSettings(node, "the test").read)
+
+
+def test_the_values_are_read(ros):
+    node = node_with(**PLAIN)
+    settings = read(node)
     assert settings == DutySettings(1.0, 0.0, 1e-3, 1e-3)
     deadbands, signs = settings.per_joint({j: {} for j in JOINTS}, dict.fromkeys(JOINTS, -1.0))
     assert set(deadbands.values()) == {0.0} and set(signs.values()) == {-1.0}
@@ -33,9 +41,17 @@ def test_defaults_are_read_and_stop_follows_start(ros):
 
 
 def test_a_deadband_at_max_duty_is_refused(ros):
-    node = node_with(max_duty=0.4, deadband=0.5)
+    node = node_with(**{**PLAIN, "max_duty": 0.4, "deadband": 0.5})
     with pytest.raises(ValueError, match="deadband"):
-        DutySettings.read(node, 0.0, 1.0, 1e-3, None)
+        read(node)
+    node.destroy_node()
+
+
+@pytest.mark.parametrize("name", PLAIN)
+def test_a_missing_value_is_refused_by_name(ros, name):
+    node = node_with(**{k: v for k, v in PLAIN.items() if k != name})
+    with pytest.raises(ValueError, match=name):
+        read(node)
     node.destroy_node()
 
 

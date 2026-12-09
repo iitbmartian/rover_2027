@@ -1,8 +1,8 @@
 # The e-stop owner. Renaming the stop is a change of the two names here (and of the nodes that follow).
 estop:
   ros__parameters:
-    estop_topic: mobility/estop             # std_msgs/Bool, the state
-    request_topic: mobility/estop_request   # std_msgs/Bool, true stops, false releases
+    estop_topic: safety/estop             # std_msgs/Bool, the state
+    request_topic: safety/estop_request   # std_msgs/Bool, true stops, false releases
     holdoff: 0.7                # s, a release this soon after the last request is ignored (held key, double click)
     publish_rate: 2.0           # Hz, the state is also published at every change
     start_stopped: true         # start with the stop on, only a release request ends it

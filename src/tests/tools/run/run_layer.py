@@ -27,9 +27,11 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
+import dep_lint  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[4]
-SRC = REPO / "src"
-TESTS = SRC / "tests"
+TESTS = REPO / "src" / "tests"
 HERE = Path(__file__).resolve().parent
 RESULTS = REPO / "test-results"
 COVERAGE = RESULTS / "coverage"
@@ -53,19 +55,21 @@ class Result:
     retried: list
 
 
-def suites(folder):
+def suites(folder, repo=REPO):
     """Name of the tested package -> the folder with its tests of this layer."""
+    src, tests = repo / "src", repo / "src" / "tests"
+    rooted = [repo / name / "package.xml" for name in dep_lint.ROOT_PACKAGES]
     found = {}
-    for xml in sorted(SRC.glob("**/package.xml")):
+    for xml in sorted(src.glob("**/package.xml")) + [x for x in rooted if x.is_file()]:
         pkg = xml.parent
         if (pkg / "COLCON_IGNORE").exists():
             continue
         # a package inside src/tests (rover_fakes) has its suite at <layer>/support/<name>
-        base = TESTS if TESTS in pkg.parents else SRC
-        suite = TESTS / folder / pkg.relative_to(base)
+        base = next((b for b in (tests, src) if b in pkg.parents), repo)
+        suite = tests / folder / pkg.relative_to(base)
         if suite.is_dir():
             found[ET.parse(xml).getroot().findtext("name").strip()] = suite
-    own = TESTS / "support" / "rover_test_utils" / "test"
+    own = tests / "support" / "rover_test_utils" / "test"
     if folder != "sim" and own.is_dir():
         found["rover_test_utils"] = own
     return found

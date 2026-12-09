@@ -15,6 +15,7 @@ from rover_test_utils import (
     Probe,
     assert_clean_exit,
     contract_problems,
+    file_overrides,
     load_contract,
     wait_for,
 )
@@ -29,9 +30,24 @@ SCRIPT = str(
 )
 
 
+CAN_TOPICS = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
+
+
+def adapters():
+    """The two halves with the files the launch gives them."""
+    nodes = []
+    for make, name, share in (
+        (DriveActuatorNode, "drive_actuator", SHARE),
+        (DriveSensorNode, "drive_sensor", SENSORS),
+    ):
+        files = (CAN_TOPICS, share / "config" / "real_drive.yaml")
+        nodes.append(make(parameter_overrides=file_overrides(name, *files)))
+    return nodes
+
+
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [DriveActuatorNode(), DriveSensorNode(), FakeWheelsNode()]
+    nodes = [*adapters(), FakeWheelsNode()]
     with ros.running(watcher, *nodes):
         contracts = [load_contract(share / "contract.yaml", by="all") for share in (SHARE, SENSORS)]
         own = {
@@ -44,7 +60,7 @@ def test_the_nodes_match_the_contract(ros):
 
 def test_an_effort_turns_the_fake_wheels(ros):
     probe = Probe("controller")
-    nodes = [DriveActuatorNode(), DriveSensorNode(), FakeWheelsNode()]
+    nodes = [*adapters(), FakeWheelsNode()]
     probe.listen("mobility/wheel_feedback", WheelFeedback, 100)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
     u = [0.5 if j.endswith("_drive") else 0.0 for j in JOINTS]
@@ -68,7 +84,9 @@ def test_an_effort_turns_the_fake_wheels(ros):
 def test_the_program_sends_zero_duty_on_exit(ros):
     probe = Probe("can_side")
     probe.listen("hw/drive/duty", JointState, 200)
-    with ros.running(probe), NodeProcess([SCRIPT]) as node:
+    command = [SCRIPT, "--ros-args", "--params-file", str(CAN_TOPICS)]
+    command += ["--params-file", str(SHARE / "config" / "real_drive.yaml")]
+    with ros.running(probe), NodeProcess(command) as node:
         wait_for(lambda: probe.count("hw/drive/duty") > 5, 40, "commands")
         code = node.stop(signal.SIGINT)
         last = probe.messages("hw/drive/duty", 1)

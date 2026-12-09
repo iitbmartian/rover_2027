@@ -5,7 +5,7 @@ class RequestChannel:
     """Asks an owner of a state for a change. The owner decides.
 
     Example:
-        RequestChannel(node, "mobility/estop_request").send(True)
+        RequestChannel(node, "safety/estop_request").send(True)
     """
 
     def __init__(self, node, topic):

@@ -19,19 +19,20 @@ drive:
   press: 0.2          # s a button is held
   joy_rate: 20.0      # Hz
   kill:               # SIGKILL by node name, run where the node runs
-    estop: [pkill, -9, -f, "__node:=estop( |$)"]
-    teleop: [pkill, -9, -f, "__node:=teleop_joy( |$)"]
+    estop: [pkill, "-9", -f, "__node:=estop( |$)"]
+    teleop: [pkill, "-9", -f, "__node:=teleop_joy( |$)"]
 
 # Keys of publishers and subscribers: node names; an empty list means someone outside the stack.
 # one_sided: the side that has no partner in the tree today. qos: what every publisher must offer.
 topics:
   joy: {name: /joy, type: sensor_msgs/msg/Joy, publishers: [], subscribers: [teleop_joy]}
-  command: {name: /cmd_vel, type: geometry_msgs/msg/TwistStamped, publishers: [teleop_joy], subscribers: [swerve_kinematics]}
+  teleop_command: {name: /cmd_vel_teleop, type: geometry_msgs/msg/TwistStamped, publishers: [teleop_joy], subscribers: [twist_mux]}
+  command: {name: /cmd_vel, type: geometry_msgs/msg/TwistStamped, publishers: [twist_mux], subscribers: [swerve_kinematics]}
   mode: {name: /mobility/steer_mode, type: std_msgs/msg/String, publishers: [teleop_joy], subscribers: [swerve_kinematics], qos: "reliable, transient local"}
   steer_rate: {name: /mobility/steer_rate_cmd, type: std_msgs/msg/Float64, publishers: [teleop_joy], subscribers: [swerve_kinematics]}
   steer_aim: {name: /mobility/steer_aim, type: std_msgs/msg/Float64, publishers: [swerve_kinematics], subscribers: [teleop_joy]}
-  estop_request: {name: /mobility/estop_request, type: std_msgs/msg/Bool, publishers: [teleop_joy], subscribers: [estop]}
-  estop: {name: /mobility/estop, type: std_msgs/msg/Bool, publishers: [estop], subscribers: [swerve_kinematics, wheel_controller, teleop_joy], qos: "reliable, transient local"}
+  estop_request: {name: /safety/estop_request, type: std_msgs/msg/Bool, publishers: [teleop_joy], subscribers: [estop]}
+  estop: {name: /safety/estop, type: std_msgs/msg/Bool, publishers: [estop], subscribers: [swerve_kinematics, wheel_controller, teleop_joy, twist_mux], qos: "reliable, transient local"}
   setpoints: {name: /mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], subscribers: [wheel_controller]}
   effort: {name: /mobility/effort_cmd, type: sensor_msgs/msg/JointState, publishers: [wheel_controller], subscribers: ["{sink}"]}
   feedback: {name: /mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, publishers: ["{source}"], subscribers: [swerve_kinematics, wheel_controller]}
@@ -46,35 +47,35 @@ targets:
     launch: "ros2 launch rover_fakes mock.launch.py input:=joy"
     sink: mock_adapter
     source: mock_adapter
-    nodes: [mock_adapter, estop, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [mock_adapter, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     rates: {feedback: [100.0, 240.0], setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}
   gazebo:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy"
     sink: gazebo_adapter
     source: gazebo_adapter
-    nodes: [gazebo_adapter, estop, swerve_kinematics, wheel_controller, teleop_joy]
-    tf_root: odom
+    nodes: [gazebo_adapter, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
+    tf_root: base_footprint    # nothing owns odom here (src/tests/ros2/frames.yaml)
     rates: {feedback: null, setpoints: null, effort: null, estop: [1.4, 2.8], state: null}
   unity:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort input:=joy"
     sink: unity_adapter
     source: unity_adapter
-    nodes: [unity_adapter, estop, swerve_kinematics, wheel_controller, teleop_joy]
-    tf_root: null
+    nodes: [unity_adapter, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    tf_root: odom
     rates: {feedback: null, setpoints: null, effort: null, estop: [1.4, 2.8], state: null}
   bench:              # the real adapter on rover_fakes' wheel boards, no CAN bus
     launch: "ros2 launch rover_fakes bench.launch.py input:=joy"
     sink: drive_actuator
     source: drive_sensor
-    nodes: [fake_wheels, drive_actuator, drive_sensor, estop, swerve_kinematics, wheel_controller, teleop_joy]
-    tf_root: null
+    nodes: [fake_wheels, drive_actuator, drive_sensor, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    tf_root: odom
     rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}
   real:
     launch: "ros2 launch rover_bringup can_hardware.launch.py & ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy"
     sink: drive_actuator
     source: drive_sensor
-    nodes: [can_bus, can_manager, can_bus_can1, can_manager_can1, wheel_actuator, wheel_sensor, drive_actuator, drive_sensor, estop, swerve_kinematics, wheel_controller, teleop_joy]
-    tf_root: null
+    nodes: [can_bus, can_manager, can_bus_can1, can_manager_can1, wheel_actuator, wheel_sensor, drive_actuator, drive_sensor, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    tf_root: odom
     hardware: true
     rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}

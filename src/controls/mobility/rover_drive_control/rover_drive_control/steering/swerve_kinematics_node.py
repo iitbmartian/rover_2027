@@ -16,13 +16,13 @@ from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
-from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 
-from rover_drive_control.settings import RequiredSettings
+from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
 
@@ -46,7 +46,7 @@ class SwerveKinematicsNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("swerve_kinematics", **node_kwargs)
-        read = RequiredSettings(self).read
+        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         for name in (*NUMBERS, "estop_timeout", "feedback_msg"):
             read(name)
         NodeParameters.guard(

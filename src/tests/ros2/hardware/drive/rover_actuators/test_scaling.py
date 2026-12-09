@@ -1,12 +1,14 @@
 """Every adapter rescales the same effort, -1 to 1, with its own deadband and largest duty."""
 
 import math
+from pathlib import Path
 
 import pytest
-from rclpy.parameter import Parameter
+from ament_index_python.packages import get_package_share_directory
 from rover_drive_adapter.adapter_node import AdapterNode
 from rover_drive_adapter.command.duty_shaper import DutyShaper
 from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_test_utils import file_overrides
 
 pytestmark = pytest.mark.ros
 
@@ -31,8 +33,11 @@ def test_the_cap_scales_the_effort_instead_of_clipping_it():
     assert DutyShaper.shape(0.9, 0.05, 0.9) < DutyShaper.shape(1.0, 0.05, 0.9)
 
 
+MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+
+
 def adapter(**values):
-    overrides = [Parameter(name, value=value) for name, value in values.items()]
+    overrides = file_overrides("mock_adapter", MOCK, **values)
     return AdapterNode("some_adapter", parameter_overrides=overrides)
 
 
@@ -73,7 +78,7 @@ NOISY = [0.0009, 0.0012, 0.0008, 0.0013, 0.0007, 0.0014] * 5
 
 
 def test_a_parked_wheel_with_a_noisy_small_effort_does_not_chatter(ros):
-    # the default thresholds are the plain cut at 1e-3: noise across it flips the duty every tick
+    # the mock's thresholds are the plain cut at 1e-3: noise across it flips the duty every tick
     node = adapter(deadband=0.05, max_duty=0.9, start_effort=0.002, stop_effort=0.0005)
     try:
         duties = [node.duty("fl_drive", u) for u in NOISY]

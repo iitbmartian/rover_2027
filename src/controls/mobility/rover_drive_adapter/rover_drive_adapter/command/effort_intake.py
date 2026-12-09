@@ -8,7 +8,7 @@ max_duty from its settings file, so one controller works on every target. The jo
 
 import math
 
-from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.topic_names import EFFORT_CMD
 from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.numbers import Numbers
@@ -30,12 +30,8 @@ class EffortIntake:
                 self.cmd_sign = self.init_effort(joints, dict.fromkeys(JOINTS, 1.0))
     """
 
-    # the duty gate (start_effort, stop_effort): a target may set its own default, a file wins
-    DEFAULT_START_EFFORT = 1e-3
-    DEFAULT_STOP_EFFORT = None  # None: the same as start
-
-    DEADBAND = 0.0  # effort needed to overcome static friction
-    MAX_DUTY = 1.0  # largest duty the actuator may get
+    # where a missing value belongs, a target names its own file
+    SETTINGS_FILE = "the settings file of this target"
     COMMAND_JOINT_KEYS = ("deadband", "cmd_sign")
 
     def init_effort(self, joints, signs):
@@ -44,17 +40,12 @@ class EffortIntake:
         joints: joint -> its COMMAND_JOINT_KEYS settings. signs: joint -> default cmd_sign.
         Returns joint -> cmd_sign.
         """
-        self.effort_timeout = float(NodeParameters.read(self, "effort_timeout", 0.25))
+        required = RequiredSettings(self, self.SETTINGS_FILE).read
+        self.effort_timeout = float(required("effort_timeout"))
         NodeParameters.guard(
             self, ["effort_timeout"], positive=("effort_timeout",), fixed=("effort_timeout",)
         )
-        settings = DutySettings.read(
-            self,
-            self.DEADBAND,
-            self.MAX_DUTY,
-            self.DEFAULT_START_EFFORT,
-            self.DEFAULT_STOP_EFFORT,
-        )
+        settings = DutySettings.read(self, required)
         self.max_duty = settings.max_duty
         self.start_effort, self.stop_effort = settings.start_effort, settings.stop_effort
         self.duty_on = dict.fromkeys(JOINTS, False)  # per joint, state of the hysteresis

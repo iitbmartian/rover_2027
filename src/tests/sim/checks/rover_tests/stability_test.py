@@ -7,7 +7,7 @@ world for you) and pick a suite:
     ros2 run rover_tests stability_test.py --suite obstacle   # worlds/ledge.sdf, bars.sdf
 
 Each scenario selects a mode, (for explicit) sweeps the aim, then holds and/or drives, recording
-/joint_states (1 kHz), /odom, /imu/data and the drive stack's setpoints.
+/gz/joint_states (1 kHz), /odom, /imu/data and the drive stack's setpoints.
 
     shake      chassis vibration from the IMU: vertical-accel std and roll/pitch-rate
                RMS. The Harmonic rocker-coupling oscillation shows up here as ~27 m/s^2
@@ -324,7 +324,7 @@ class Tester(Node):
         self.stations = GeometryLoader.load(GeometryLoader.default_path()).stations
         deep = QoSProfile(depth=500)
         self.create_subscription(Clock, "clock", self.on_clock, deep)
-        self.create_subscription(JointState, "joint_states", self.on_js, deep)
+        self.create_subscription(JointState, "gz/joint_states", self.on_js, deep)
         self.create_subscription(Odometry, "odom", self.on_odom, deep)
         self.create_subscription(Imu, "imu/data", self.on_imu, qos_profile_sensor_data)
         self.create_subscription(Float64, STEER_AIM, lambda m: setattr(self, "aim", m.data), 10)

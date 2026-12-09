@@ -13,7 +13,7 @@ class DutySettings:
     """Duty limit and gate shared by all joints.
 
     Example:
-        settings = DutySettings.read(node, 0.0, 1.0, 1e-3, None)
+        settings = DutySettings.read(node, RequiredSettings(node, source).read)
         deadbands, cmd_signs = settings.per_joint(joints, default_signs)
     """
 
@@ -23,10 +23,10 @@ class DutySettings:
     stop_effort: float  # and off below this
 
     @classmethod
-    def read(cls, node, default_deadband, default_max, default_start, default_stop):
-        """Declare, check and read. default_stop None: the same as start."""
-        max_duty = float(NodeParameters.read(node, "max_duty", default_max))
-        deadband = float(NodeParameters.read(node, "deadband", default_deadband))
+    def read(cls, node, required):
+        """Read and check. required(name) gives a value the settings file must hold."""
+        max_duty = float(required("max_duty"))
+        deadband = float(required("deadband"))
         NodeParameters.guard(
             node,
             ["max_duty", "deadband"],
@@ -41,8 +41,8 @@ class DutySettings:
                 f"parameter deadband must be below max_duty {max_duty}, got {deadband}"
             )
         # a small noisy effort does not flip the actuator between zero and the deadband duty
-        start = float(NodeParameters.read(node, "start_effort", default_start))
-        stop = float(NodeParameters.read(node, "stop_effort", default_stop or start))
+        start = float(required("start_effort"))
+        stop = float(required("stop_effort"))
         NodeParameters.guard(
             node, ["start_effort", "stop_effort"], fixed=("start_effort", "stop_effort")
         )

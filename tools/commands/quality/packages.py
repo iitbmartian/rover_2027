@@ -10,9 +10,10 @@ class SourcePackages:
         self._tests = tests
 
     def folders(self) -> dict:
-        """Name of every package in src -> its folder."""
+        """Name of every package in src and at the repository root -> its folder."""
         found = {}
-        for xml in self._source.glob("**/package.xml"):
+        rooted = self._source.parent.glob("*/package.xml")
+        for xml in (*self._source.glob("**/package.xml"), *rooted):
             if not (xml.parent / "COLCON_IGNORE").exists():
                 found[ET.parse(xml).getroot().findtext("name").strip()] = xml.parent
         return found
@@ -24,7 +25,10 @@ class SourcePackages:
             sys.exit(f"unknown package: {', '.join(unknown)}. See `colcon list --names-only`")
 
     def suite(self, layer, name):
-        return self._tests / layer / self.folders()[name].relative_to(self._source)
+        folder = self.folders()[name]
+        bases = (self._tests, self._source, self._source.parent)
+        base = next(b for b in bases if b in folder.parents)
+        return self._tests / layer / folder.relative_to(base)
 
     def with_cpp_tests(self, names, layers) -> list:
         """The named packages with a suite that has a CMakeLists.txt, so it holds gtests."""

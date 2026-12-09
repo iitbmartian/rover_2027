@@ -149,7 +149,7 @@ class Measure(Node):
         self.aim_at_start = 0.0  # rad, what the aim actually was when driving began
         self.create_subscription(Float64, STEER_AIM, self.on_aim, 10)
         self.create_subscription(Odometry, "odom", self.on_odom, 20)
-        self.create_subscription(JointState, "joint_states", self.on_joints, 20)
+        self.create_subscription(JointState, "gz/joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
         self.release = EstopRelease(self)

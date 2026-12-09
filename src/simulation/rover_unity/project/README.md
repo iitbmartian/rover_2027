@@ -23,7 +23,7 @@ Not verified: nothing in this folder was opened in the editor. Scene edits were 
 | `/unity/joint_states`, `/unity/controller_state` | Unity to ROS | `MobilityBridge` |
 | `/unity/effort_cmd`, `/unity/step_cmd` | ROS to Unity | effort and lockstep modes |
 | `/mobility/wheel_setpoints`, `/mobility/controller_config`, `/mobility/controller_enable` | ROS to Unity | setpoint mode (C# loops) |
-| `/mobility/estop` | ROS to Unity | every mode |
+| `/safety/estop` | ROS to Unity | every mode |
 | `/cmd_vel`, `/mobility/steer_mode` | ROS to Unity | twist mode |
 | `/camera/image_raw`, `/camera/depth_image`, `/camera/camera_info` | Unity to ROS | `CameraPublisher`, `DepthPublisher`, `CameraInfoPublisher` |
 

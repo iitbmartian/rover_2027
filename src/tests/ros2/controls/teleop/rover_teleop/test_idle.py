@@ -14,7 +14,7 @@ from sensor_msgs.msg import Joy
 pytestmark = pytest.mark.ros
 
 
-def listening(topic="cmd_vel", kind=TwistStamped):
+def listening(topic="cmd_vel_teleop", kind=TwistStamped):
     probe = Probe("idle_probe")
     probe.listen(topic, kind)
     return probe
@@ -22,12 +22,12 @@ def listening(topic="cmd_vel", kind=TwistStamped):
 
 def ticks(probe, node, tick, count):
     """The messages that `count` ticks add, one at a time so none is dropped."""
-    before = probe.count("cmd_vel")
+    before = probe.count("cmd_vel_teleop")
     for _ in range(count):
         tick()
         settle(0.01)
     settle(0.2)
-    return probe.messages("cmd_vel")[before:]
+    return probe.messages("cmd_vel_teleop")[before:]
 
 
 def test_the_mapper_brakes_sends_the_zeros_and_goes_quiet(ros):
@@ -35,7 +35,7 @@ def test_the_mapper_brakes_sends_the_zeros_and_goes_quiet(ros):
     held, let_go = [0, 0, 0, 0, 1, 0], [0] * 6
     with ros.running(probe):
         try:
-            wait_for(lambda: node.count_subscribers("cmd_vel") > 0, 5, "a listener")
+            wait_for(lambda: node.count_subscribers("cmd_vel_teleop") > 0, 5, "a listener")
 
             def drive(buttons):
                 node.on_joy(Joy(axes=[0.0, 1.0, 0.0, 0.0], buttons=buttons))
@@ -58,7 +58,7 @@ def test_a_keyboard_with_no_key_goes_quiet(ros):
     probe, node = listening(), KeyboardNode()
     with ros.running(probe):
         try:
-            wait_for(lambda: node.count_subscribers("cmd_vel") > 0, 5, "a listener")
+            wait_for(lambda: node.count_subscribers("cmd_vel_teleop") > 0, 5, "a listener")
             assert len(ticks(probe, node, lambda: node.drive(0.0, 0.0, False), 12)) == 5
             assert len(ticks(probe, node, lambda: node.drive(1.0, 0.0, False), 8)) == 8
         finally:

@@ -6,15 +6,16 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from rclpy.parameter import Parameter
 from rclpy.time import Time
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth, WheelBoardState, WheelModuleState
+from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
 from rover_sensors.drive.drive_sensor_node import DriveSensorNode
 from rover_test_utils import (
     NodeProcess,
     assert_clean_exit,
+    file_overrides,
     unknown_parameters,
     wait_for,
     yaml_parameters,
@@ -34,9 +35,17 @@ class Sink:
         self.msgs.append(msg)
 
 
+# the files the launch gives the node
+FILES = (
+    Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
+    SHARE / "config" / "real_drive.yaml",
+)
+ARGS = ["--ros-args", "--params-file", str(FILES[0]), "--params-file", str(FILES[1])]
+
+
 def adapter(**values):
     values = {"backend": "dryrun", "require_health": False, **values}
-    node = DriveSensorNode(parameter_overrides=[Parameter(n, value=v) for n, v in values.items()])
+    node = DriveSensorNode(parameter_overrides=file_overrides("drive_sensor", *FILES, **values))
     node.backend = "elec"  # report the health flags, with nothing subscribed
     node.feedback_pub, node.joint_pub = Sink(), Sink()
     return node
@@ -117,7 +126,9 @@ def test_an_implausible_speed_is_not_published(ros):
         node.destroy_node()
 
 
-def test_every_key_of_the_settings_file_is_declared(ros):
+def test_every_key_of_the_settings_file_is_declared(ros, monkeypatch):
+    # only what the code declares counts, not every key it was given
+    monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
     node = adapter()
     try:
         params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "drive_sensor")
@@ -136,7 +147,8 @@ def test_bad_parameters_are_refused_by_name(ros, name):
 @pytest.mark.limit(90)
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
 def test_the_program_exits_cleanly(sig):
-    with NodeProcess([SCRIPT, "--ros-args", "-p", "backend:=dryrun"]) as node:
+    # the node is named: a plain -p loses to its block in the settings file
+    with NodeProcess([SCRIPT, *ARGS, "-p", "drive_sensor:backend:=dryrun"]) as node:
         wait_for(lambda: "dryrun" in node.output(), 60, "the node to be ready")
         code = node.stop(sig)
     assert_clean_exit(code, node.output())

@@ -4,13 +4,12 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 
 | Launch file | Starts |
 |---|---|
-| `sim.launch.py` | Gazebo, controllers, suspension controller, the drive stack, teleop |
+| `sim.launch.py` | Gazebo, controllers, suspension controller, the robot model, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
 | `mobility.launch.py` | the drive stack for `domain:=gazebo`, `unity` or `real`; the mock has `rover_fakes` `mock.launch.py` |
 | `can_hardware.launch.py` | the real CAN system: driver, the sensor and actuator node of every board, `can_manager` |
 
-`pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. Teleop together with
-navigation logs a warning: both publish `cmd_vel`. The SLAM database is deleted at every start unless
+`pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. The SLAM database is deleted at every start unless
 `delete_db_on_start:=false`.
 
 Do not run the pipeline with `ROS_LOCALHOST_ONLY=1` or a localhost discovery range: it has more processes than Fast
@@ -30,8 +29,13 @@ rover sim ledge --headless         # no windows
 
 ## Drive stack
 
+Every target also starts the e-stop, `twist_mux` and `model_joints`. `twist_mux` (`config/mux.yaml`) is the one
+publisher of `cmd_vel`: a teleop (`cmd_vel_teleop`) beats navigation (`cmd_vel_nav`) while it talks, and an engaged
+e-stop blocks both. The collision monitor checks navigation's commands only.
+
 ```bash
 ros2 launch rover_fakes mock.launch.py
+ros2 launch rover_fakes bench.launch.py          # the real adapter on fake wheel boards
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard   # then press Play in Unity
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
@@ -42,11 +46,13 @@ Every target, the simulators too, starts with the e-stop engaged. Release it wit
 teleop, the joystick e-stop button, or:
 
 ```bash
-ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}"
+ros2 topic pub --once /safety/estop_request std_msgs/msg/Bool "{data: false}"
 ```
 
-On the mock, wheel odometry starts by itself (`publish_odom:=auto`) and publishes `odom` to `base_link`, which runs
-without a state estimator. The expected frames of every target are in
+After a release the drive moves once it has heard a zero command, also from a program that starts later.
+
+Wheel odometry starts by itself (`publish_odom:=auto`) on every target but Gazebo and publishes `odom` to
+`base_footprint`; with `estimation:=true` the state estimator publishes it. The expected frames of every target are in
 [frames.yaml](../../tests/ros2/frames.yaml).
 
 Arguments: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,

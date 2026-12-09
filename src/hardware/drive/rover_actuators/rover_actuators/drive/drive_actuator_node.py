@@ -10,13 +10,15 @@ mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
 backend: dryrun only logs the commands.
 """
 
+from functools import partial
+
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rover_drive_adapter.command.effort_intake import EffortIntake
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_msgs.msg import CanHealth
-from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters
+from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
@@ -24,29 +26,20 @@ from sensor_msgs.msg import JointState
 from rover_actuators.drive.board_stop import BoardStop
 from rover_actuators.drive.send_pacer import SendPacer
 
-TOPICS = {  # as in rover_can config/can_topics.yaml
-    "duty_topic": "hw/drive/duty",
-    "health_topic": "can/health",
-    "applied_effort_topic": "mobility/applied_effort",
-}
+TOPICS = ("duty_topic", "health_topics", "applied_effort_topic")
+TOPICS_FILE = "config/can_topics.yaml of rover_can"
 
 
 class DriveActuatorNode(EffortIntake, Node):
     # keys of joints.<joint>: which way a motor turns is set on its board (configs/boards)
     JOINT_KEYS = ("deadband",)
-    # the gate of the duty (see EffortIntake): the same values as real_drive.yaml
-    DEFAULT_START_EFFORT = 0.01
-    DEFAULT_STOP_EFFORT = 0.005
-    DEADBAND = 0.05
-    MAX_DUTY = 0.9
+    SETTINGS_FILE = "config/real_drive.yaml of rover_actuators"
 
     def __init__(self, **node_kwargs):
         super().__init__("drive_actuator", **OVERRIDABLE, **node_kwargs)
 
-        def p(name, default):
-            return NodeParameters.read(self, name, default)
-
-        self.rate = float(p("update_rate", 100.0))
+        p = RequiredSettings(self, self.SETTINGS_FILE).read
+        self.rate = float(p("update_rate"))
         NodeParameters.guard(
             self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",)
         )
@@ -58,23 +51,27 @@ class DriveActuatorNode(EffortIntake, Node):
             for key in sorted(set(settings) - set(self.JOINT_KEYS)):
                 raise ValueError(f"parameter joints.{joint}.{key} is not a setting of this node")
         self.init_effort(joints, dict.fromkeys(JOINTS, 1.0))
-        self.backend = p("backend", "elec")
+        self.backend = p("backend")
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
         NodeParameters.guard(self, [], fixed=("backend",))
         self.estop = False
-        self.estop_brake = bool(p("estop_brake", True))
+        self.estop_brake = bool(p("estop_brake"))
         self.applied = {}  # the effort last sent to the motors
 
         self.stopped = False  # exiting: nothing but zeros from now on
         self._init_pacing(p)
         self._init_board_stop(p)
 
-        topics = {name: p(name, default) for name, default in TOPICS.items()}
+        name_of = RequiredSettings(self, TOPICS_FILE).read
+        topics = {name: name_of(name) for name in TOPICS}
         EstopFollower(self, self.on_estop)
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.create_subscription(CanHealth, topics["health_topic"], self.on_health, latched)
+        for topic in topics["health_topics"]:
+            self.create_subscription(
+                CanHealth, topic, partial(self.on_health, source=topic), latched
+            )
         self.duty_pub = None
         if self.backend == "elec":
             self.duty_pub = self.create_publisher(JointState, topics["duty_topic"], 1)
@@ -83,19 +80,19 @@ class DriveActuatorNode(EffortIntake, Node):
         self.timer = self.create_timer(1.0 / self.rate, self.step)
 
     def _init_board_stop(self, p):
-        required = p("require_health", True)
-        timeout = float(p("health_timeout", 2.0))
+        required = p("require_health")
+        timeout = float(p("health_timeout"))
         if not isinstance(required, bool):
             raise ValueError("parameter require_health must be true or false")
         names = ["health_timeout"]
         NodeParameters.guard(self, names, positive=names, fixed=(*names, "require_health"))
         self.board_stop = BoardStop(required, timeout)
 
-    def on_health(self, msg):
+    def on_health(self, msg, source=""):
         """can_manager's report. A board that stops answering is acted on at once."""
         now = self._seconds()
         was = self.board_stop.blocked(now)
-        self.board_stop.take(msg.boards, now)
+        self.board_stop.take(msg.boards, now, source)
         blocked = self.board_stop.blocked(now)
         if blocked and not was:
             self.get_logger().warn(f"drive stopped: {blocked}")
@@ -104,11 +101,11 @@ class DriveActuatorNode(EffortIntake, Node):
 
     def _init_pacing(self, p):
         period = 1.0 / self.rate
-        self.on_arrival = p("send_on_arrival", True)
+        self.on_arrival = p("send_on_arrival")
         if not isinstance(self.on_arrival, bool):
             raise ValueError("parameter send_on_arrival must be true or false")
-        min_interval = float(p("min_send_interval", 0.8 * period))
-        repeat_after = float(p("repeat_after", 2.0 * period))
+        min_interval = float(p("min_send_interval"))
+        repeat_after = float(p("repeat_after"))
         names = ["min_send_interval", "repeat_after"]
         NodeParameters.guard(self, names, positive=names, fixed=(*names, "send_on_arrival"))
         if not 0.0 < min_interval <= period:

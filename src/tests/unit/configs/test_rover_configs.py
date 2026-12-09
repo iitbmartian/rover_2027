@@ -11,9 +11,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 CONFIGS = REPO / "configs"
-EXAMPLES = (
-    REPO / "src" / "hardware" / "drive" / "rover_wheel_boards" / "config" / "frame_examples.yaml"
-)
+EXAMPLES = REPO / "src/tests/unit/hardware/drive/rover_wheel_boards/frame_examples.yaml"
 sys.path.insert(0, str(CONFIGS))
 
 from rover_configs import (  # noqa: E402

@@ -1,20 +1,9 @@
 # rover_safety
 
-The software e-stop. The `estop` node is the one publisher of `mobility/estop` (reliable, transient local).
-Anyone asks on `mobility/estop_request`.
+The software e-stop. The `estop` node is the one publisher of `safety/estop` (reliable, transient local).
+Anyone asks on `safety/estop_request`.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Stopped: start_stopped
-    Stopped --> Released: release request, holdoff passed
-    Stopped --> Stopped: stop request, or release too soon
-    Released --> Stopped: stop request
-    Released --> Released: release request
-    classDef stop fill:#f8d7da,stroke:#c62828,color:#000
-    classDef go fill:#d4edda,stroke:#2e7d32,color:#000
-    class Stopped stop
-    class Released go
-```
+![The estop node starts stopped. A stop request stops. A release request releases only when the request before it is older than holdoff, otherwise the state stays](diagrams/estop_latch.svg)
 
 - A release closer than `holdoff` (0.7 s) to the previous request is ignored, so a held key or a double click
   leaves the rover stopped. Only a request releases.
@@ -25,7 +14,7 @@ stateDiagram-v2
 
 ```bash
 ros2 run rover_safety estop --ros-args --params-file <share>/config/estop.yaml
-ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}"   # release
+ros2 topic pub --once /safety/estop_request std_msgs/msg/Bool "{data: false}"   # release
 ```
 
 Settings and topic names are in `config/estop.yaml`.

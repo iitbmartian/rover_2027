@@ -1,128 +1,203 @@
 # Test report: core packages reorganisation
 
-Draft. Every row is "not run": the code is still changing. Fill in the results, the tree id and the image from the
-run itself.
+Draft, branch `core-reorg`. Go in order, and start a milestone after the one before it passes. Open "If it fails"
+only on a failure. Values are read from the code, and the tree was still changing.
 
-## What was tested
+## Milestones
+
+- [ ] **M1** laptop tests pass (not run)
+- [ ] **M2** drive the rover in simulation with a joystick (not run)
+- [ ] **M3** e-stop is safe in simulation (not run)
+- [ ] **M4** CAN data seen both ways: virtual bus, then one real board (not run)
+- [ ] **M5** all four wheels respond correctly off the ground (not run)
+- [ ] **M6** arm responds on its bus (not run)
+- [ ] **M7** drive on the ground (not run)
+
+[Data path diagram](diagrams/core-reorg-data-flow.svg). Ubuntu commands run from the repository root after
+`rover build` and `source install/setup.bash`.
+
+## M1 laptop tests
+**Needs:** Windows laptop with Docker, after `tools\rover.cmd setup`.
+```powershell
+py -3 src/tests/tools/local/in_jazzy.py ladder --sim
+tools\rover.cmd test coverage
+```
+**Pass:** every rung of the summary passed (CAN rows may be skipped for `vcan0`), and 90% of changed lines ran.
+<details><summary>If it fails</summary>
+
+| Check, in order | Expected | Look at |
+|---|---|---|
+| the first failed rung's log | its first error | `test-results/evidence/` |
+| `tools\rover.cmd test lint` | clean | the rule named |
+| `tools\rover.cmd build` | every package builds | `log/latest_build/` in the container, free disk |
+| `tools\rover.cmd test unit <package>`, then `ros2` | 0 failed | the test named |
+</details>
+
+## M2 drive in simulation
+**Needs:** Ubuntu with a screen, a gamepad.
+```bash
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy
+ros2 launch rover_bringup mobility.launch.py domain:=unity input:=joy      # variant, then Play in Unity
+```
+**Pass:** press B to release, hold LB with the sticks centred, push forward: the rover drives. Releasing LB stops it.
+A steps through ackermann, crab, spot and explicit, and each moves as named.
+<details><summary>If it fails: follow the command down to the wheels</summary>
+
+Full stick in ackermann is 0.5 m/s, or 3.34 rad/s on every wheel.
+
+| `ros2 topic echo` or command | Expected | Look at |
+|---|---|---|
+| `/joy` | `axes[1]` +1 forward, `buttons[4]` LB, `[1]` B, `[0]` A | `devices/xbox.yaml` of `rover_teleop` (numbers unconfirmed) |
+| `/safety/estop` | false after B, 2 Hz | `estop` log; a second B within 0.7 s is ignored |
+| `/cmd_vel_teleop` | 50 Hz while LB held, `linear.x` 0.5 | `ros2 node info /teleop_joy` |
+| `/cmd_vel` | the same | `rover_bringup/config/mux.yaml` |
+| `/mobility/wheel_setpoints` | last four `velocity` 3.34, 100 Hz | log `waiting for a new command`: centre the stick |
+| `/mobility/state` | `state` 1, `armed` true | its `reason` |
+| `/mobility/effort_cmd` | -1 to 1, eight joints | `/mobility/diagnostics` |
+| `/wheel_pid_controller/commands` (Gazebo) | torques, N m | `ros2 control list_controllers`: all active |
+| `/unity/joint_states` (Unity) | arriving; Unity runs the loops, so `effort_cmd` is silent | `unity_endpoint` log, `127.0.0.1:10000` |
+| `/mobility/wheel_feedback` | `source` 2 Gazebo or 3 Unity, speeds follow | adapter log |
+| `ros2 topic hz /clock` (Gazebo) | arriving | simulator window and log |
+</details>
+
+## M3 e-stop is safe in simulation
+**Needs:** M2. Unplug the pad for the script.
+```bash
+ros2 launch rover_fakes mock.launch.py input:=joy
+python3 src/tests/tools/live/live_check.py mock --drive --kill
+```
+**Pass:** `graph: 0 problems` and 8 steps `pass`. Then in the M2 run with the pad: stick held forward, B to stop, B to
+release, **the wheels stay still** until the stick is centred and pushed again. Every sender sends one zero after a
+release before it moves the rover, however long after: wait a minute after B, then run
+`ros2 topic pub -r 20 /cmd_vel_teleop geometry_msgs/msg/TwistStamped "{twist: {linear: {x: 0.3}}}"` with the pad
+untouched: the wheels stay still.
+
+Known limits: the wait is one for the whole drive, so a zero from any sender ends it. A Nav2 goal sends no zero
+before it moves ([rover_nav2](../../src/autonomy/rover_nav2/README.md#e-stop)). The arm nodes also accept a pause of
+`pause_as_zero` in place of a zero. Unity `twist` mode follows `cmd_vel` and has no wait.
+<details><summary>If it fails</summary>
+
+| Do while driving | Expected | Look at |
+|---|---|---|
+| press B | `/safety/estop` true; setpoint speeds 0; `/mobility/state` `state` 4 | `ros2 topic info -v /safety/estop`: one publisher |
+| release with the stick held | speeds stay 0, log `e-stop released, waiting for a new command` | `steering/command_gate.py` |
+| keyboard teleop: release, then hold `W` | still; let go and press again: drives | the same |
+| `pkill -9 -f "__node:=teleop_joy( \|$)"` | stop within about 1.5 s, `cmd_vel silent` on `/mobility/diagnostics` | `command_timeout` in `steering.yaml` |
+| `pkill -9 -f "__node:=joy_node( \|$)"`, or unplug the pad | the teleop brakes after 0.5 s | `joy_timeout` |
+| `pkill -9 -f "__node:=estop( \|$)"` | stop within about 2 s; it respawns stopped | `estop_timeout` 1.5 s |
+| `pkill -STOP` the same, 5 s, then `-CONT` | stops, then stays still with the stick held | the same |
+</details>
+
+## M4 CAN data both ways
+**Needs:** Ubuntu with `can-utils`. Then the Pi and one wheel board with **motor power off** (wheel firmware fixes are
+required first), its `configs/` values read from the hardware, and ROS built from the same values.
+```bash
+# virtual bus
+sudo ip link add dev vcan0 type vcan && sudo ip link set up vcan0
+PYTHONPATH=$PWD/src/tests/support/fakes:$PYTHONPATH python3 -c "import time; from firmware_boards import FirmwareBoards; FirmwareBoards(); time.sleep(3600)" &
+ros2 launch rover_bringup can_hardware.launch.py channel:=vcan0
+# one real board (FR)
+sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh --bus can0
+ros2 launch rover_bringup can_hardware.launch.py buses:=can0 boards:=fr
+```
+**Pass:** on `vcan0`, then `can0`, `candump` shows `022` and `029` going out and `026` and `024` back, and
+`/hw/drive/wheel_state` has `flags` 1. The real wheel turned by hand reads forward positive, and left raises `steer_angle`.
+<details><summary>If it fails</summary>
+
+| Check, in order | Expected | Look at |
+|---|---|---|
+| `ip -details -statistics link show can0` | 500000, `ERROR-ACTIVE`, error counters 0 | MCP2515 `oscillator`, termination, wiring |
+| `candump -t d can0,020:7E0` (FL `040`, BR `060`, BL `080`) | `022` 10 Hz; `029#0000000000` every 0.2 s | `ros2 lifecycle get /can_bus`: active |
+| the same, from the board | `026` 8 bytes 10 Hz; `024` 8 bytes 50 Hz | board power, node id, bit rate |
+| `ros2 topic hz /can/fr/rx` | 60 Hz | `ros2 node info /can_bus` |
+| `rover can status fr` | healthy (other boards stopped) | heartbeat: reply bytes 0-1 are the sum sent |
+| `ros2 topic echo /hw/drive/wheel_state` | rad/s, rad, `flags` 1 | `/diagnostics` `wheel_sensor: fr` says why not ready |
+| log says `flashed with another configuration` | reply bytes 4-5 equal `ros2 param get /wheel_sensor config_hash.fr` | reflash or rebuild |
+| `ros2 topic pub -r 20 /hw/drive/duty sensor_msgs/msg/JointState "{name: [fr_drive, fr_steer, fl_drive, fl_steer, br_drive, br_steer, bl_drive, bl_steer], effort: [0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]}"` | `029#64000000nn`, `nn` counting; zeros on Ctrl+C | `/diagnostics` `wheel_actuator: fr` |
+| a board moved to the other bus (`bus:` in `configs/can/nodes.yaml`, rebuild) | frames and health on the new bus only (`/can/can1/health`) | `rover check`, both interfaces up |
+</details>
+
+## M5 four wheels off the ground
+**Warning: wheels move.** Rover on a stand, a hand on the motor power cut. The software e-stop cuts no power.
+
+**Needs:** M4 for all four boards. First nudge each motor alone (its `boards:=` launch and M4's duty command, which
+**bypasses the e-stop**): positive drives forward and steers left.
+```bash
+ros2 launch rover_bringup can_hardware.launch.py
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy      # B releases, then:
+ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"
+```
+**Pass:** each wheel drives and steers the commanded way, B stops them, unplugging one board stops all four until
+armed again, and each limit switch blocks steering in its direction only.
+<details><summary>If it fails</summary>
+
+| Check, in order | Expected | Look at |
+|---|---|---|
+| M2 table down to `/mobility/effort_cmd` | the same values | as there |
+| `rover can status` | four wheel boards healthy | M4 table |
+| `/mobility/state` | `state` 1; 2 is disarmed, 3 stopped | arming is refused while setpoints move |
+| `/hw/drive/duty` | 100 Hz; `0.05 + 0.85 x effort`, at most 0.9 | log `drive stopped: wheel board not healthy` |
+| `candump can0,029:7FF` | non zero while driving | `/diagnostics` `wheel_actuator: fr` |
+| `/mobility/wheel_feedback` | `source` 4, 50 Hz, four wheels, `flags` 127 | `drive_sensor` log `no source data` |
+| `/mobility/wheel_odom` | `twist.linear.x` follows the command | wheel signs, `configs/boards/<wheel>.yaml` |
+| unplug one board, replug | `state` 2, duty 0, stays disarmed | `/can/health`: `state` 2, then 3 |
+| press a limit switch | `/hw/drive/limit` names that side; reverse works | `limit.swap`, `invert` in the board file |
+| `sudo ip link set can0 down`, then rerun `setup_can.sh` | motors stop, stays disarmed | `/can/health` `connected` |
+| `live_check.py real --drive --wheels-off-ground --kill`, pad unplugged | 8 steps `pass` | the step named |
+</details>
+
+## M6 arm on its bus
+**Warning: the arm moves, and an ODrive is asked for closed loop as soon as the launch starts, e-stop or not.**
+Support the arm. The gripper board has no command timeout of its own.
+
+**Needs:** M3, M4; arm boards at 500 kbit/s with distinct node ids; values agreed with the arm owner; a copy of
+`rover_actuators/config/arm.yaml` at `~/arm_low.yaml` with low `max_velocity`.
+```bash
+ros2 launch rover_bringup can_hardware.launch.py buses:=can1 arm_params:=$HOME/arm_low.yaml
+ros2 run rover_safety estop --ros-args --params-file $(ros2 pkg prefix rover_safety)/share/rover_safety/config/estop.yaml
+```
+**Pass:** each joint moves the commanded way at a small velocity, stops on zero and on e-stop, and stays still when a
+held command passes through the release.
+<details><summary>If it fails</summary>
+
+Release with `ros2 topic pub --once /safety/estop_request std_msgs/msg/Bool "{data: false}"`. Send a zero, then the
+command with `-r 10`. Use velocity control: the ODrive zeros are uncalibrated.
+
+| Check, in order | Expected | Look at |
+|---|---|---|
+| `rover can status --bus can1` | every board healthy | M4 table on `can1` |
+| `ros2 topic echo /odrive_status` | `ready` true | `axis_error`, `axis_state` |
+| `/wrist_commands rover_msgs/msg/WristCommand "{vel_l: 0.2}"` | `132#01330000` | log `command refused` |
+| `/base_commands rover_msgs/msg/BaseCommand "{velocity: 0.2}"` | `112#01330000`; switches on `/ls_base` | the same |
+| `/gripper_commands rover_msgs/msg/GripperCommand "{motor: 0.2}"` | `152#338000` | `/gripper_readings` streaming |
+| `/arm_position_commands rover_msgs/msg/ArmCommand "{vel1: 0.1}"` | `0CD#E4B7CB3F00000000` | `max_velocity` |
+| wrong direction | cut power | `rover_actuators/config/directions.yaml` |
+</details>
+
+## M7 drive on the ground
+**Warning: the rover moves.** Flat clear area, one person on the pad, one on the motor power cut.
+
+**Needs:** M5. Limits lowered:
+```bash
+printf '/**:\n  ros__parameters:\n    max_speed: 0.3\n    max_yaw_rate: 0.3\n    max_spin_rate: 0.3\n' > ~/slow.yaml
+ros2 launch rover_bringup can_hardware.launch.py & ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy extra_params:=$HOME/slow.yaml
+```
+**Pass:** drives straight, turns and crabs as commanded, and stops on LB release and on B, also with the stick held
+through the release.
+<details><summary>If it fails</summary>
+
+| Check, in order | Expected | Look at |
+|---|---|---|
+| lift the rover and repeat M5 | passes | M5 table |
+| 3 m along a tape, `/mobility/wheel_odom` `pose.pose.position` | `x` near 3; record the error and drift | wheel radius, steering zero |
+| wheels fighting or oscillating | steady speeds on `/mobility/wheel_feedback` | gains in `real_drive.yaml`, untuned on hardware |
+| drive disarms by itself | `/can/health` counters flat | `/diagnostics`, `candump -l can0` |
+</details>
+
+## Record
 
 | Item | Value |
 |---|---|
-| Date | not run |
-| Branch | `core-reorg` |
-| Commit base | not run (`1b89bf0` when this draft was written) |
-| Tree id | not run |
-| Machine | Windows 11 laptop, Docker; no `vcan0`, no simulator window |
-| Image | not run |
-
-## On the Windows laptop
-
-Run from the repository root in PowerShell. `<live>` stands for this line, with the launch and the arguments of the
-row:
-
-```powershell
-py -3 src/tests/tools/local/in_jazzy.py run -- bash -c "source /opt/ros/jazzy/setup.bash; source install/setup.bash; <launch> > /tmp/stack.log 2>&1 & sleep 20; python3 src/tests/tools/live/live_check.py <arguments>"
-```
-
-| Check | Command | Pass condition | Result |
-|---|---|---|---|
-| image and build | `tools\rover.cmd setup`, then `tools\rover.cmd build` | every package builds | not run |
-| lint and rules | `tools\rover.cmd test lint` | no failure | not run |
-| tool tests | `py -3 src/tests/tools/local/in_jazzy.py run -- python3 -m pytest src/tests/tools/tests` | 0 failed | not run |
-| unit | `tools\rover.cmd test unit` | 0 failed; skips only for `vcan0` | not run |
-| nodes, launch and system | `tools\rover.cmd test ros2` | 0 failed; `system_can_hardware` skipped for `vcan0` | not run |
-| coverage | `tools\rover.cmd test coverage` | 90% of changed statements ran | not run |
-| live, mock | `<live>`: `ros2 launch rover_fakes mock.launch.py input:=joy`, arguments `mock --drive --kill` | `graph: 0 problems`, 8 steps `pass`, exit 0 | not run |
-| live, real adapter on fake boards | `<live>`: `ros2 launch rover_fakes bench.launch.py input:=joy`, arguments `bench --drive --kill` | the same | not run |
-| Gazebo tests, headless | `tools\rover.cmd test sim --report` (needs free disk space) | 0 failed | not run |
-| live, Gazebo headless | `<live>`: `ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true gui:=false input:=joy`, arguments `gazebo --drive --kill` | the same as mock | not run |
-
-The mock and bench rows are the first runs of `live_check.py` against a stack. Its unit tests use made up data, so
-treat a first failure as possibly the tool's or `live_stack.yaml`'s.
-
-## For the reviewer
-
-On Ubuntu 24.04 with ROS 2 Jazzy, after `tools/rover build` and `source install/setup.bash`.
-
-**Warning: the bench and arm checks move real hardware.** A wheel or joint can injure a person or break a part.
-Lift the wheels, keep people clear of the arm and keep the motor power cut in reach.
-
-### CAN on both buses
-
-Create the buses first:
-
-```bash
-sudo modprobe vcan
-sudo ip link add dev vcan0 type vcan
-sudo ip link set up vcan0
-sudo ip link add dev vcan1 type vcan
-sudo ip link set up vcan1
-```
-
-| Check | Command | Pass condition | Result |
-|---|---|---|---|
-| bus tests | `BUS_TESTS_REQUIRED=1 rover test unit rover_can`, then `BUS_TESTS_REQUIRED=1 rover test ros2 rover_can rover_actuators rover_sensors` | 0 failed, no `vcan0` skip | not run |
-| system check | `python3 src/tests/tools/run/run_layer.py system` | `system_can_hardware` passes with no skip | not run |
-| drive bus | `ros2 launch rover_bringup can_hardware.launch.py buses:=can0 channel:=vcan0`, with `candump vcan0` | heartbeats go to nodes 1 to 4 only; `can_bus` is active | not run |
-| payload bus | `ros2 launch rover_bringup can_hardware.launch.py buses:=can1 channel:=vcan1`, with `candump vcan1` | frames carry nodes 6 to 10 only; `can_bus_can1` is active | not run |
-
-### Teleop with a real gamepad, and RViz
-
-Check the button numbers first with `ros2 launch rover_joy joy.launch.py` and `ros2 topic echo /joy`. The numbers in
-`rover_teleop/config/devices/xbox.yaml` are unconfirmed. `live_check.py --drive` publishes `joy` itself, so unplug
-the pad while it runs.
-
-| Check | Command | Pass condition | Result |
-|---|---|---|---|
-| Gazebo with the pad | `ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy` | starts stopped; B releases; LB and the left stick drive; letting LB go stops; A steps the modes; B stops | not run |
-| Unity with the pad | `ros2 launch rover_bringup mobility.launch.py domain:=unity input:=joy`, then Play in Unity | the same | not run |
-| Unity graph | with the stack above in `unity_control:=effort`: `python3 src/tests/tools/live/live_check.py unity` | `graph: 0 problems` | not run |
-| RViz | `rviz2` beside the Gazebo run, fixed frame `odom` | the model is whole, wheels steer and turn with the command, no TF error | not run |
-
-### Bench, wheels off the ground
-
-Start both launches, then check:
-
-```bash
-ros2 launch rover_bringup can_hardware.launch.py
-ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
-```
-
-| Check | Command | Pass condition | Result |
-|---|---|---|---|
-| graph | `python3 src/tests/tools/live/live_check.py real` | `graph: 0 problems` | not run |
-| scripted drive | `python3 src/tests/tools/live/live_check.py real --drive --wheels-off-ground` | 6 steps `pass`; each wheel turns forward | not run |
-| node loss | add `--kill`; restart the stack afterwards | `kill_estop` and `kill_teleop` pass; the wheels stop | not run |
-| pad | drive with the real pad | the Gazebo pad condition, on the wheels | not run |
-
-### Arm stop
-
-| Check | Command | Pass condition | Result |
-|---|---|---|---|
-| stop reaches the arm | with the bench launches and an arm command running: `ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: true}"` | every arm joint and the gripper stop and stay stopped | not run |
-| stop owner lost | `pkill -9 -f "__node:=estop( \|$)"` during an arm command | the arm stops; the restarted node starts stopped | not run |
-
-No arm control node exists yet, so the arm command is published by hand to `wrist_commands`, `base_commands`,
-`gripper_commands` or `arm_position_commands`. Agree the values with the arm's owner before sending them.
-
-## Open expected values
-
-`src/tests/tools/live/live_stack.yaml` holds the expectations.
-
-| Value | State |
-|---|---|
-| e-stop names | `mobility/estop` and `mobility/estop_request`, as in the tree; the plan renames them to `safety/` |
-| `cmd_vel_teleop`, `twist_mux` | planned, absent from the tree; the check expects `teleop_joy` to publish `cmd_vel` |
-| arm button | the pad mapping has none, so the script calls `mobility/arm`; `button_arm` is used once it exists |
-| `mobility/state` subscriber | none in the tree |
-| `wheel_feedback` rate on bench and real | unset: any data passes |
-| rates on Gazebo and Unity | unset apart from `mobility/estop` |
-| TF on bench, real and Unity | not judged |
-| drive thresholds | 0.5 rad/s moving, 0.05 rad/s stopped, 5 s deadline: confirm on the first run |
-
-## Not run
-
-Everything above.
-
-## Reproduce
-
-The commands in the tables.
+| Date, machine, image, tree id | not run |
+| Firmware on each board | not run |
+| Results, coverage, failures | not run |

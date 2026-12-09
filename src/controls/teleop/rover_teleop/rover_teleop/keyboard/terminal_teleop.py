@@ -27,15 +27,15 @@ What A and D do in each mode:
 
 With no key held a few zeros are sent and the node goes quiet.
 
-Publishes geometry_msgs/TwistStamped on cmd_vel and std_msgs/String on mobility/steer_mode, and
-subscribes to std_msgs/Float64 on mobility/steer_aim to show and recentre the explicit
-angle. In explicit mode the steering rate goes on mobility/steer_rate_cmd
-(std_msgs/Float64), which swerve_kinematics integrates, which is why the angle survives
-a key release. Terminal keyboards send no key-release event, so a key is held for
-hold_time seconds after the last repeat and then lapses, and, since most terminals
-only auto-repeat one held key at a time, holding two keys together (e.g. W+A for an
-arc) can drop one of them early. window_teleop.py (teleop_rover_gui) reads real per-key press/release
-events instead and does not have either limitation; use it if that shows up for you.
+Publishes geometry_msgs/TwistStamped on cmd_vel_teleop and std_msgs/String on
+mobility/steer_mode, and subscribes to std_msgs/Float64 on mobility/steer_aim to show and
+recentre the explicit angle. In explicit mode the steering rate goes on mobility/steer_rate_cmd
+(std_msgs/Float64), which swerve_kinematics integrates, which is why the angle survives a key
+release. Terminal keyboards send no key-release event, so a key is held for hold_time seconds
+after the last repeat and then lapses, and, since most terminals only auto-repeat one held key at
+a time, holding two keys together (e.g. W+A for an arc) can drop one of them early.
+window_teleop.py (teleop_rover_gui) reads real per-key press/release events instead and does not
+have either limitation; use it if that shows up for you.
 Both share the exact same driving logic (KeyboardNode), so the two never
 disagree about what a key does.
 """

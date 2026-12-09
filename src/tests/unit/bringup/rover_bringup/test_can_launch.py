@@ -29,9 +29,12 @@ def test_a_board_node_gets_the_directions_of_its_side(side, other):
         sensor_directions="sensor_file",
     )
     files = launch.parameters_of(context, f"wrist_{side}", "arm_params")
-    assert files == ["names", "settings", f"{side}_file"]
+    assert files[:3] == ["names", "settings", f"{side}_file"]
+    assert files[3].endswith(f"wrist_{side}.yaml")
     assert f"{other}_file" not in files
-    assert launch.parameters_of(context, "can_bus", "arm_params") == ["names", "settings"]
+    bus = launch.parameters_of(context, "can_bus", "arm_params")
+    assert bus[:2] == ["names", "settings"]
+    assert f"{side}_file" not in bus
 
 
 def load(name):
@@ -45,10 +48,10 @@ def load(name):
 def started(launch, **given):
     """The launch file's own setup, with its default arguments and what is given."""
     context = LaunchContext()
+    context.launch_configurations.update(given)  # domain has no default
     for entity in launch.generate_launch_description().entities:
         if isinstance(entity, DeclareLaunchArgument):
             entity.execute(context)
-    context.launch_configurations.update(given)
     return getattr(launch, "start", None) or launch.setup, context
 
 
@@ -63,7 +66,10 @@ def started(launch, **given):
 def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument, block, new):
     old = tmp_path / "old.yaml"
     old.write_text(f"{block}:\n  ros__parameters: {{estop_brake: false}}\n")
-    start, context = started(load(name), **{argument: str(old)})
+    given = {argument: str(old)}
+    if name == "mobility":
+        given["domain"] = "real"
+    start, context = started(load(name), **given)
     with pytest.raises(RuntimeError, match=new):
         start(context)
 

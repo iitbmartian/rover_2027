@@ -1,6 +1,9 @@
 """The drive stack against a fake Unity: setpoint and effort mode, and the e-stop in both."""
 
+from pathlib import Path
+
 import pytest
+from ament_index_python.packages import get_package_share_directory
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
@@ -8,11 +11,13 @@ from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
-from rover_test_utils import Probe, wait_for
+from rover_test_utils import Probe, file_overrides, wait_for
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from std_msgs.msg import Bool, Float64MultiArray
 
 pytestmark = pytest.mark.ros
+
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
 
 
 class Stack:
@@ -21,11 +26,11 @@ class Stack:
     def __init__(self, ros, mode):
         remote = mode == "setpoint"
         controller = [Parameter("auto_arm", value=True), Parameter("remote", value=remote)]
-        adapter = [Parameter("publish_effort", value=not remote)]
+        adapter = file_overrides("unity_adapter", SETTINGS, publish_effort=not remote)
         self.unity = FakeUnity(mode)
         self.operator = Probe("operator")
         self.drive = self.operator.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.estop = self.operator.create_publisher(Bool, "mobility/estop", 10)
+        self.estop = self.operator.create_publisher(Bool, "safety/estop", 10)
         self.operator.create_timer(0.05, self.send)
         self.speed_wanted = 0.0
         files = PackageFiles()

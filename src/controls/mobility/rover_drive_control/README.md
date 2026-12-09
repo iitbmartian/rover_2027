@@ -12,8 +12,8 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
 |---|---|
 | `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
 | `wheel_controller` | the eight loops, arming, e-stop and stale input checks, `mobility/state` |
-| `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_link` on the mock only |
-| `model_joints` | `joint_states` under the robot model's names; started only with `model:=true` |
+| `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
+| `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
 
 The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators`. This package's nodes alone:
 `ros2 launch rover_drive_control mobility_nodes.launch.py`. A whole target is started by
@@ -53,9 +53,11 @@ The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators
 - With `remote: true` (the loops run elsewhere, as in Unity) the same states apply. `mobility/controller_enable` is true while running
   and while braking, and false in every other state, so the loops elsewhere hold the wheels on the stopped
   setpoints of `swerve_kinematics` during an e-stop and cut the effort when braking is not possible.
-- After an e-stop release the rover waits for a zero command or a new command stream. A zero in the first
-  `release_settle` seconds does not count: a teleop that has not heard the release yet still sends the zero of the
-  stop, and its held stick follows.
+- After an e-stop release the rover waits for a zero command, so a stick held through the stop does not drive.
+  A zero in the first `release_settle` seconds does not count: a teleop that has not heard the release yet still
+  sends the zero of the stop, and its held stick follows. Only a zero ends the wait, however long after the release
+  the first command comes, so a program that drives sends one zero first. The wait is one for the whole drive:
+  `cmd_vel` does not name its sender, so a zero from any of them ends it.
 - `mobility/arm true` is refused while a wheel speed setpoint is above `arm_max_speed`: `swerve_kinematics` keeps
   ramping while disarmed, so arming at once would start the loops at the full setpoint. Stop the command, then arm.
   Without fresh setpoints it is accepted.
@@ -73,7 +75,7 @@ The `estop` node is in [rover_safety](../../safety/rover_safety/README.md), the 
 front ends in [rover_teleop](../../teleop/rover_teleop/README.md).
 
 `estop_timeout` (1.5 s) of `swerve_kinematics` and `wheel_controller` here, and of `drive_actuator` in
-`rover_actuators`: that long without a `mobility/estop` message counts as an e-stop, so a dead or frozen `estop` node
+`rover_actuators`: that long without a `safety/estop` message counts as an e-stop, so a dead or frozen `estop` node
 stops the wheels. The age is wall time, also on simulated time. When the messages return, their state is followed
 again. The arm nodes of `rover_actuators` have the same setting in `arm.yaml`.
 

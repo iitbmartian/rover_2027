@@ -122,7 +122,10 @@ class ConfigLoader:
         if counts is not None and counts <= 0.0:
             raise ConfigError(f"{CLASS_FILE}: drive_counts_per_motor_rev must be above zero")
         motors, heartbeat = wheel.frame("motors"), wheel.frame("heartbeat")
-        bus = config.bus(config.node(WHEELS[0]).bus)
+        buses = [config.bus(config.node(wheel).bus) for wheel in WHEELS]
+        if len({b.bitrate for b in buses}) > 1:
+            raise ConfigError("can/buses.yaml: the buses of the wheel boards differ in bitrate")
+        bus = buses[0]
         return WheelConfig(
             protocol_version=self._setting(settings, "protocol_version", int),
             id_shift=config.id_shift,

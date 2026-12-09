@@ -54,7 +54,7 @@ def servers(context):
     remappings = [("/tf", "tf"), ("/tf_static", "tf_static")]
     # Raw velocity, before the smoother and the collision monitor. The smoother
     # publishes cmd_vel_smoothed, which the collision monitor reads.
-    raw_velocity = remappings + [("cmd_vel", "cmd_vel_nav")]
+    raw_velocity = remappings + [("cmd_vel", "cmd_vel_raw")]
 
     def server(package, executable, remaps=remappings, **kwargs):
         return Node(
@@ -169,7 +169,7 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "cmd_vel_topic",
-                default_value="cmd_vel",
+                default_value="cmd_vel_nav",
                 description="Where the collision monitor sends the velocity commands",
             ),
             DeclareLaunchArgument(

@@ -16,7 +16,7 @@ class SessionSettings:
     """Timing of the session.
 
     Example:
-        SessionSettings(command_timeout=0.5, release_settle=0.2, zero=0.001, dt=0.01)
+        SessionSettings(0.5, release_settle=0.2, zero=0.001, dt=0.01)
     """
 
     command_timeout: float  # s without a command before it counts as zero, 0 is off
@@ -45,13 +45,14 @@ class SteeringSession:
     def take_velocity(self, body, now):
         """A body motion command (vx m/s, vy m/s, yaw rate rad/s)."""
         zero = self._zero(*body) and (not self._explicit or self._zero(self.aim.rate.value(now)))
-        self._arrived(now, zero)
+        self.gate.command_arrived(now, zero)
         self.velocity.take(body, now)
 
     def take_steer_rate(self, rate, now):
         """A steering rate command (rad/s). Only explicit mode uses it."""
         if self._explicit:
-            self._arrived(now, self._zero(rate, *self.velocity.value(now)))
+            heard = self._velocity_since_release() and self._zero(*self.velocity.latest)
+            self.gate.command_arrived(now, heard and self._zero(rate))
         self.aim.rate.take(rate, now)
 
     def set_estop(self, engaged, now):
@@ -92,9 +93,11 @@ class SteeringSession:
     def _explicit(self):
         return self.solver.mode == EXPLICIT
 
+    def _velocity_since_release(self):
+        """True without a velocity sender, or when it was heard after the release. One that was
+        blocked on its way during a stop may still hold its stick."""
+        released = self.gate.released
+        return self.velocity.time is None or released is None or self.velocity.time > released
+
     def _zero(self, *values):
         return all(abs(v) <= self.settings.zero for v in values)
-
-    def _arrived(self, now, zero):
-        streams = [self.velocity] + ([self.aim.rate] if self._explicit else [])
-        self.gate.command_arrived(now, zero, all(s.timed_out(now) for s in streams))

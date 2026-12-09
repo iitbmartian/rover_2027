@@ -1,5 +1,6 @@
 """Build and read sensor_msgs/JointState."""
 
+import math
 import sys
 
 from rover_node_kit.values.rover_values import RoverValues
@@ -30,6 +31,14 @@ class JointStateMsg:
                 if i < len(values) and abs(values[i]) <= limit:  # false for NaN
                     out[name] = values[i]
         return pos, vel, eff
+
+    @staticmethod
+    def mirror(stamp, names, pos, drive_pos, vel):
+        """The plain mirror of the wheel feedback: a steering joint's position is its angle, a
+        drive joint's the accumulated wheel angle. A value that is unknown is NaN."""
+        angles = [(pos if n.endswith("_steer") else drive_pos).get(n, math.nan) for n in names]
+        speeds = [vel.get(n, math.nan) for n in names]
+        return JointStateMsg.make(stamp, names, position=angles, velocity=speeds)
 
     @staticmethod
     def make(stamp, names, position=None, velocity=None, effort=None):

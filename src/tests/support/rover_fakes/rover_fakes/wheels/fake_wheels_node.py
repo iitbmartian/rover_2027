@@ -1,7 +1,8 @@
 """Bench stand in for the wheel boards, the CAN driver and the board nodes.
 
 hw/drive/duty -> four simulated boards -> hw/drive/wheel_state at the board period, and a can/health
-that reports every wheel board healthy. No CAN bus is used.
+that reports every wheel board healthy. No CAN bus is used. As wheel_sensor does, a board is not
+READY from a boot until restarted_hold after its first heartbeat reply, so its wheel reads invalid.
 """
 
 from rclpy.node import Node
@@ -65,20 +66,24 @@ class FakeWheelsNode(Node):
         for wheel, board in self.boards.items():
             if board.silent:
                 continue
-            msg = WheelBoardState(wheel=wheel, flags=self._flags(board))
+            msg = WheelBoardState(wheel=wheel, flags=self._flags(board, self._seconds()))
             msg.header.stamp = stamp
             msg.drive_velocity = float(board.drive.vel)
             msg.steer_angle = float(board.steer.pos)
             self.state_pub.publish(msg)
 
     @staticmethod
-    def _flags(board):
+    def _flags(board, now):
         left, right = board.limits
-        flags = WheelBoardState.READY
+        flags = 0 if board.restarted(now) else WheelBoardState.READY
         flags |= WheelBoardState.LIMIT_LEFT if left else 0
         return flags | (WheelBoardState.LIMIT_RIGHT if right else 0)
 
     def publish_health(self):
+        """Ask each board for its heartbeat, as can_manager does, and report them."""
+        for board in self.boards.values():
+            beat = board.type_of("heartbeat")
+            board.receive(beat, FakeWheelBoard.request(0, 0), self._seconds())
         boards = [
             BoardHealth(
                 name=w, state=BoardHealth.LOST if b.silent or b.mute else BoardHealth.HEALTHY

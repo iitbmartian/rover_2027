@@ -34,7 +34,7 @@ public:
     config.max_command_age = rover_can::codec::seconds_param(node, "max_command_age", 0.5, true);
     const double now = rover_can::codec::steady_seconds();
     guard_ = CommandGuard(config, now);
-    const auto topic = node.declare_parameter<std::string>("estop_topic", "mobility/estop");
+    const auto topic = node.declare_parameter<std::string>("estop_topic", "safety/estop");
     if (!config.obey_estop) {
       return;
     }

@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
+from rover_node_kit.node.qos import LATCHED
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
-from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -32,11 +32,11 @@ SHARE = Path(get_package_share_directory("rover_teleop"))
 
 def drive_once(ros, mode, fwd, turn, boost=False):
     probe, core = Probe("teleop_probe"), KeyboardNode()
-    probe.listen("cmd_vel", TwistStamped)
+    probe.listen("cmd_vel_teleop", TwistStamped)
     with ros.running(probe, core):
         core.set_mode(mode)
         probe.create_timer(0.05, lambda: core.drive(fwd, turn, boost))
-        return probe.wait_for_messages("cmd_vel", 3)[-1].twist
+        return probe.wait_for_messages("cmd_vel_teleop", 3)[-1].twist
 
 
 @pytest.mark.parametrize(

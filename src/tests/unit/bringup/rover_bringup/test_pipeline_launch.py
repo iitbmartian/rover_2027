@@ -72,9 +72,7 @@ def test_the_database_is_deleted_by_default_and_odometry_is_the_filter():
 
 def navigation_actions(**values):
     context = LaunchContext()
-    context.launch_configurations.update(
-        {"teleop": "false", "teleop_gui": "false", "names": "", **values}
-    )
+    context.launch_configurations.update({"names": "", **values})
     (timer,) = pipeline.navigation(context)
     assert isinstance(timer, TimerAction) and timer.period == pipeline.NAV2_DELAY
     return timer.actions
@@ -101,7 +99,5 @@ def test_renamed_topics_reach_navigation_and_the_estimators(tmp_path):
     assert len(pipeline.drive_stack_names(context)) == 1
 
 
-@pytest.mark.parametrize("key", ["teleop", "teleop_gui"])
-def test_teleop_with_navigation_logs_a_warning(key):
-    assert not [a for a in navigation_actions() if isinstance(a, LogInfo)]
-    assert [a for a in navigation_actions(**{key: "True"}) if isinstance(a, LogInfo)]
+def test_navigation_sends_its_commands_to_the_mux(monkeypatch):
+    assert includes(monkeypatch)["navigation.launch.py"][1]["cmd_vel_topic"] == "cmd_vel_nav"

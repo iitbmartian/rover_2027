@@ -7,7 +7,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from board_files import board_files
-from configs_values import DRIVER_FILE, every_bus, merged, node_values
+from configs_values import DRIVER_FILE, every_bus, merged
 from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 
 pytestmark = pytest.mark.unit

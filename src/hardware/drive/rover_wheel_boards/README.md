@@ -7,11 +7,13 @@ in `can/nodes.yaml`, calibration in `boards/{fr,fl,br,bl}.yaml`.
 
 | File | Holds |
 |---|---|
-| `config/frame_examples.yaml` | the bytes of every frame, for codec writers |
 | `rover_wheel_boards/board_config.py` | `WheelConfig`, `BoardConfig`, `FrameLayout`, `FieldLayout` |
 | `rover_wheel_boards/config_loader.py` | `ConfigLoader`: reads configs/ through rover_configs; a missing value stops with its key and file |
 | `rover_wheel_boards/parameter_composer.py` | `ParameterComposer`: node parameters for the final frames |
 | `rover_wheel_boards/header_writer.py` | `HeaderWriter`: the C header of one board |
+
+The bytes of every frame, for codec writers, are in
+[frame_examples.yaml](../../../tests/unit/hardware/drive/rover_wheel_boards/frame_examples.yaml).
 
 ![ConfigLoader reads the YAML; ParameterComposer feeds the ROS nodes; HeaderWriter writes the header and board.yaml unless a value is to be confirmed; SettingsCheck compares them](diagrams/one_source.svg)
 

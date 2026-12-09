@@ -108,9 +108,14 @@ private:
     // can_manager's report is latched; a latched topic cannot go through intra process comms
     rclcpp::SubscriptionOptions latched;
     latched.use_intra_process_comm = rclcpp::IntraProcessSetting::Disable;
-    health_ = create_subscription<CanHealth>(
-      topic("health_topic", "can/health"), rclcpp::QoS(1).reliable().transient_local(),
-      [this](CanHealth::ConstSharedPtr msg) {on_health(*msg);}, latched);
+    const auto health_topics = declare_parameter<std::vector<std::string>>(
+      "health_topics", {"can/health", "can/can1/health"});  // one can_manager for each bus
+    for (const auto & health_topic : health_topics) {
+      health_.push_back(
+        create_subscription<CanHealth>(
+          health_topic, rclcpp::QoS(1).reliable().transient_local(),
+          [this](CanHealth::ConstSharedPtr msg) {on_health(*msg);}, latched));
+    }
     heartbeat_timer_ = create_wall_timer(
       std::chrono::duration<double>(period_), [this]() {beat();});
     diagnostics_timer_ = create_wall_timer(
@@ -139,8 +144,7 @@ private:
   {
     health_time_ = steady_seconds();
     for (Wheel & wheel : wheels_) {
-      wheel.silent = false;
-      for (const auto & board : msg.boards) {
+      for (const auto & board : msg.boards) {  // a report lists the boards of its bus only
         if (board.name == wheel.name) {
           wheel.silent = board.state == BoardHealth::UNHEALTHY ||
             board.state == BoardHealth::LOST || board.state == BoardHealth::STOPPED;
@@ -224,7 +228,7 @@ private:
   double health_time_ = -1e18;  // of the newest can/health
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
   rclcpp::Subscription<JointState>::SharedPtr command_;
-  rclcpp::Subscription<CanHealth>::SharedPtr health_;
+  std::vector<rclcpp::Subscription<CanHealth>::SharedPtr> health_;
   rclcpp::TimerBase::SharedPtr heartbeat_timer_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
 };

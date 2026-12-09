@@ -90,6 +90,64 @@ def test_a_zero_within_the_settle_time_does_not_end_the_wait():
     assert s.gate.open
 
 
+def released(mode="ackermann"):
+    """A session whose sender was held back by the mux during a stop, released at 2.0 s."""
+    s = explicit_session() if mode == "explicit" else session()
+    run(s, body=(0.5, 0.0, 0.0))
+    s.set_estop(True, at(0.5))
+    s.set_estop(False, at(2.0))
+    return s
+
+
+def test_a_held_command_after_a_silent_stop_waits_for_a_zero():
+    s = released()
+    run(s, steps=300, body=(0.5, 0.0, 0.0), start=2.0)
+    assert not s.gate.open
+    run(s, body=(0.5, 0.0, 0.0), start=8.0)  # a pause of a sender already heard does not count
+    assert not s.gate.open
+
+
+def test_a_zero_steering_rate_does_not_let_go_of_a_held_velocity():
+    s = released("explicit")
+    s.take_steer_rate(0.0, at(2.5))
+    assert not s.gate.open
+
+
+def test_a_zero_after_a_silent_stop_ends_the_wait():
+    s = released()
+    s.take_velocity((0.0, 0.0, 0.0), at(2.5))
+    assert s.gate.open
+
+
+def stopped_and_released(mode="ackermann"):
+    """An e-stop with no sender running, released at 1.0 s."""
+    s = explicit_session() if mode == "explicit" else session()
+    s.set_estop(True, at(0.0))
+    s.set_estop(False, at(1.0))
+    return s
+
+
+@pytest.mark.parametrize("first", [1.5, 4.0, 3600.0])
+def test_a_sender_first_heard_after_the_release_gets_no_motion_before_its_zero(first):
+    s = stopped_and_released()
+    _, _, speeds = run(s, body=(0.5, 0.0, 0.0), start=first)
+    assert speeds == [0.0] * 4
+    run(s, steps=1, start=first + 1.0)
+    _, _, speeds = run(s, body=(0.5, 0.0, 0.0), start=first + 1.1)
+    assert min(speeds) > 0.0
+
+
+def test_a_steering_rate_first_heard_long_after_the_release_waits_for_a_zero():
+    s = stopped_and_released("explicit")
+    s.take_steer_rate(0.2, at(60.0))
+    s.step(at(60.0))
+    assert s.solver.aim == 0.0
+    s.take_steer_rate(0.0, at(61.0))
+    s.take_steer_rate(0.2, at(61.1))
+    s.step(at(61.1))
+    assert s.solver.aim == pytest.approx(0.002)
+
+
 def test_a_sender_that_stops_before_going_quiet_is_not_lost():
     s = session()
     run(s, body=(0.5, 0.0, 0.0))

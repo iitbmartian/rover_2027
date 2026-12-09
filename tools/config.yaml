@@ -58,6 +58,7 @@ check:
     - contract_check
     - wiring_check
     - frame_check
+    - interface_check
     - configs_check
     - message_check
     - test_check

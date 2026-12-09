@@ -40,22 +40,15 @@ frames:
   camera_optical_frame: {parent: camera_link, owner: robot_state_publisher, kind: static, max_age: null}
 
 # What each target publishes. model: which model frames robot_state_publisher gives there. A frame
-# under frames is published too, with the values given here in place of the ones above.
+# under frames is published too, with the values given here in place of the ones above. Every
+# drive target hangs from odom through base_footprint where something owns odom.
 targets:
-  # No state estimator and no model: wheel_odometry owns odom to base_link (mock.yaml). With the
-  # model, base_link hangs from base_footprint instead.
-  mock:
-    frames:
-      base_link: {parent: odom, owner: wheel_odometry, kind: moving, max_age: 0.5}
-  can_hardware: {}
-  gazebo: {model: all}  # sim.launch.py, mobility.launch.py domain:=gazebo adds no frame
+  # No state estimator: wheel_odometry owns odom to base_footprint (the target's own file).
+  mock: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  bench: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  real: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  can_hardware: {}  # the board nodes alone, no frame
+  gazebo: {model: all}  # sim.launch.py alone: no owner of odom, the tree starts at base_footprint
   pipeline: {model: all, frames: {odom: {}, base_footprint: {}}}
-  # estimation:=true. Static frames only: nothing feeds robot_state_publisher the moving joints.
-  unity:
-    model: static
-    frames: {base_footprint: {owner: ekf_filter_node}}
-    # known failure: the fixed joints below the rockers (FLS, FRS, BLS, BRS) hang in the air
-    known_split: no joint_states reach robot_state_publisher, so the moving joints are missing
-  # Findings: mobility.launch.py domain:=real publishes no frame. rover_nav2/config/nav2_params.yaml
-  # expects odom to base_link there, while the model hangs base_link under base_footprint.
-  real: {}
+  # the ekf with estimation:=true, wheel_odometry without
+  unity: {model: all, frames: {base_footprint: {owner: [ekf_filter_node, wheel_odometry]}}}

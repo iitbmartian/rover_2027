@@ -74,7 +74,7 @@ when everything or `rover_can` is selected. The node graph report, CAN skip chec
 
 | Checks | Command | Fails when |
 |---|---|---|
-| `package.xml` dependencies resolve | `rosdep check --from-paths src --ignore-src --rosdistro jazzy` | a dependency is missing |
+| `package.xml` dependencies resolve | `rosdep check --from-paths src configs --ignore-src --rosdistro jazzy` | a dependency is missing |
 | nodes, Python and C++ | `rover test --layer ros`, `python3 src/tests/tools/run/gtest.py ros2` | a test fails, or none runs |
 | launch files | `python3 src/tests/tools/run/run_layer.py rostest --graph` | a test fails, or none runs |
 | each [launched system](../../src/tests/README.md#system-checks) against its `expectations.yaml` | `python3 src/tests/tools/run/run_layer.py system` | a node, link, rate, frame or stop differs |

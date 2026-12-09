@@ -207,7 +207,7 @@ jobs:
           source /opt/ros/jazzy/setup.bash
           colcon graph | tee graph.txt
           { echo '### package graph'; echo '```text'; cat graph.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          rosdep check --from-paths src --ignore-src --rosdistro jazzy
+          rosdep check --from-paths src configs --ignore-src --rosdistro jazzy
       - name: Test nodes
         shell: bash
         run: |

@@ -11,6 +11,7 @@ from rclpy.parameter import Parameter
 from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth
+from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
@@ -18,6 +19,7 @@ from rover_test_utils import (
     Probe,
     assert_clean_exit,
     contract_problems,
+    file_overrides,
     load_contract,
     unknown_parameters,
     wait_for,
@@ -38,9 +40,21 @@ def parameters(**values):
     return [Parameter(name, value=value) for name, value in values.items()]
 
 
+# the files the launch gives the node
+FILES = (
+    Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
+    SHARE / "config" / "real_drive.yaml",
+)
+ARGS = ["--ros-args", "--params-file", str(FILES[0]), "--params-file", str(FILES[1])]
+
+
+def settings(**values):
+    return file_overrides("drive_actuator", *FILES, **values)
+
+
 def adapter(**values):
     values = {"require_health": False, **values}
-    return DriveActuatorNode(parameter_overrides=parameters(backend="dryrun", **values))
+    return DriveActuatorNode(parameter_overrides=settings(backend="dryrun", **values))
 
 
 class Sink:
@@ -97,7 +111,7 @@ def test_a_board_that_is_not_healthy_stops_every_motor(ros):
 
 def test_an_e_stop_sent_before_the_start_is_heard(ros):
     probe = Probe("stop_button")
-    probe.create_publisher(Bool, "mobility/estop", LATCHED).publish(Bool(data=True))
+    probe.create_publisher(Bool, "safety/estop", LATCHED).publish(Bool(data=True))
     with ros.running(probe):
         node = adapter()
         with ros.running(node):
@@ -221,7 +235,7 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
     source, sink = Probe("effort_source"), Probe("command_sink")
     pub = source.create_publisher(JointState, "mobility/effort_cmd", 10)
     sink.listen("hw/drive/duty", JointState, 1000)
-    node = DriveActuatorNode(parameter_overrides=parameters(require_health=False))
+    node = DriveActuatorNode(parameter_overrides=settings(require_health=False))
     with ros.running(source, sink, node):
         wait_for(lambda: pub.get_subscription_count() and sink.count("hw/drive/duty"), 10, "up")
         start, before = time.monotonic(), sink.count("hw/drive/duty")
@@ -259,7 +273,7 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
 def test_bad_parameters_are_refused_by_name(ros, name, value):
     values = {"backend": "dryrun", name: value}
     with pytest.raises(ValueError, match=name.split(".")[-1]):
-        DriveActuatorNode(parameter_overrides=parameters(**values))
+        DriveActuatorNode(parameter_overrides=settings(**values))
 
 
 def test_a_bad_value_cannot_be_set_while_running(ros):
@@ -277,7 +291,7 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
         side: [
             e
             for e in contract[side]
-            if e["topic"].startswith(("mobility/", "can/health")) and e.get("by") == "adapter"
+            if e["topic"].startswith(("mobility/", "safety/", "can/")) and e.get("by") == "adapter"
         ]
         for side in ("subscribes", "publishes")
     }
@@ -287,7 +301,9 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
 
 
 @pytest.mark.parametrize("file", ["real_drive.yaml"])
-def test_every_key_of_the_settings_files_is_declared(ros, file):
+def test_every_key_of_the_settings_files_is_declared(ros, monkeypatch, file):
+    # only what the code declares counts, not every key it was given
+    monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
     node = adapter()
     try:
         params = yaml_parameters(SHARE / "config" / file, "drive_actuator")
@@ -304,8 +320,8 @@ READY_WITHIN = 60
 @pytest.mark.limit(READY_WITHIN + 30)
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
 def test_the_program_exits_cleanly(sig):
-    command = [SCRIPT, "--ros-args", "-p", "backend:=dryrun"]
-    with NodeProcess(command) as node:
+    # the node is named: a plain -p loses to its block in the settings file
+    with NodeProcess([SCRIPT, *ARGS, "-p", "drive_actuator:backend:=dryrun"]) as node:
         # the first duty line comes from the node's timer, after NodeProcess.run installed
         # the handlers, so the signal can never arrive before the program is able to stop on it
         wait_for(lambda: "duty (" in node.output(), READY_WITHIN, "the node to be ready")
@@ -315,7 +331,5 @@ def test_the_program_exits_cleanly(sig):
 
 @pytest.mark.parametrize("rate", [40.0, 200.0])
 def test_update_rate_alone_beside_the_settings_file_is_refused_by_name(ros, rate):
-    path = Path(get_package_share_directory("rover_actuators")) / "config" / "real_drive.yaml"
-    values = {**yaml_parameters(path, "drive_actuator"), "update_rate": rate, "backend": "dryrun"}
     with pytest.raises(ValueError, match="min_send_interval|repeat_after"):
-        DriveActuatorNode(parameter_overrides=[Parameter(n, value=v) for n, v in values.items()])
+        DriveActuatorNode(parameter_overrides=settings(update_rate=rate, backend="dryrun"))

@@ -32,7 +32,7 @@ drive_actuator:
     repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     backend: elec              # elec, or dryrun (commands only logged)
     estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
-    estop_timeout: 1.5         # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
+    estop_timeout: 1.5         # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     effort_timeout: 0.25
 
     # topic names: rover_can config/can_topics.yaml
@@ -43,3 +43,8 @@ drive_actuator:
     start_effort: 0.01          # an effort from this size turns the duty on
     stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
     # which way each motor turns: configs/boards/<wheel>.yaml (invert), applied on the board
+
+# No IMU on the rover yet, so wheel odometry owns odom -> base_footprint.
+wheel_odometry:
+  ros__parameters:
+    publish_tf: true

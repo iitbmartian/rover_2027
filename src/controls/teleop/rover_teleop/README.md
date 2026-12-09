@@ -2,11 +2,12 @@
 
 Operator input to commands. The drive base is the one context today; arm and drill get their own later.
 
-![Joystick and keyboard input become commands for swerve_kinematics and requests for rover_safety](diagrams/teleop_flow.svg)
+![Joystick and keyboard input become commands for twist_mux and swerve_kinematics, and requests for rover_safety](diagrams/teleop_flow.svg)
 
 `rover_joy` publishes `joy` for `teleop_joy`. The keyboard drives `teleop_rover` and `teleop_rover_gui`. Each sends
-`cmd_vel`, `mobility/steer_mode` and `mobility/steer_rate_cmd` to `swerve_kinematics`, and `mobility/estop_request` to
-the `estop` node of `rover_safety`. The teleops follow its answer on `mobility/estop`.
+`cmd_vel_teleop` to `twist_mux` (started by `rover_bringup`, which passes it on as `cmd_vel`),
+`mobility/steer_mode` and `mobility/steer_rate_cmd` to `swerve_kinematics`, and `safety/estop_request` to the
+`estop` node of `rover_safety`. The teleops follow its answer on `safety/estop`.
 
 | Folder | Holds |
 |---|---|
@@ -42,6 +43,8 @@ on the real pad.
 - An idle teleop sends `idle_zeros` zeros and then nothing, so a command mux can hand over. `swerve_kinematics` takes
   those zeros as a deliberate stop. A teleop lost while asking for motion is warned about on `mobility/diagnostics`.
 - While the e-stop is on, zero is sent all the time.
+- After a release the drive waits for a new zero. Joystick: hold the dead man with the sticks centred, then push.
+  Keyboard: the first press after a release may only end the wait; let go and press again.
 - In explicit mode the steering rate goes on `mobility/steer_rate_cmd`; `cmd_vel` always means body motion.
 - The e-stop button, `X` and the STOP button send a request to `rover_safety`, which decides. A button already
   down in the first `joy` message may stop, and never releases. Starting a teleop changes nothing.

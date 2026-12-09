@@ -37,20 +37,25 @@ lidar only.
 ## Interfaces
 
 Topics and actions are in [`contract.yaml`](contract.yaml). Velocity leaves through a chain, all
-`TwistStamped`: controller and behaviors publish `cmd_vel_nav`, the velocity smoother `cmd_vel_smoothed`, the
-collision monitor `cmd_vel`.
+`TwistStamped`: controller and behaviors publish `cmd_vel_raw`, the velocity smoother `cmd_vel_smoothed`, the
+collision monitor `cmd_vel_nav`, which `twist_mux` of `rover_bringup` passes on as `cmd_vel`.
 
 `odom_topic` is set separately for `bt_navigator`, `controller_server` and `velocity_smoother`. Change all three.
 
 ## E-stop
 
-`goal_cancel` cancels every navigation goal when `mobility/estop` is on, and again at the release. Send a new
+`goal_cancel` cancels every navigation goal when `safety/estop` is on, and again at the release. Send a new
 goal to carry on.
+
+After a release the [drive waits for one zero command](../../controls/mobility/rover_drive_control/README.md#safety),
+and Nav2 sends none before it starts a goal. Before the goal, let go of a teleop once (hold the joystick's dead man
+with the sticks centred, or tap a drive key). Without that the goal stands still until a failed attempt and its
+recovery produce zeros: about 30 s on the mock target.
 
 ## Choices
 
 - The launch file lists the nodes itself: `nav2_bringup` depends on Gazebo, RViz and `slam_toolbox`.
-- Collision monitor: a source silent for longer than `source_timeout` (1 s) zeroes `cmd_vel`. A rover that
+- Collision monitor: a source silent for longer than `source_timeout` (1 s) zeroes `cmd_vel_nav`. A rover that
   plans but does not move usually has a missing obstacle cloud.
 - Docking is not launched, nothing docks and `opennav_docking` 1.3.x can segfault while configuring, which
   leaves every Nav2 node inactive. Its parameters are kept.

@@ -1,19 +1,24 @@
 """In lockstep the adapter makes /clock from Unity's stamps and answers each state."""
 
+from pathlib import Path
+
 import pytest
-from rclpy.parameter import Parameter
+from ament_index_python.packages import get_package_share_directory
 from rosgraph_msgs.msg import Clock
 from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_test_utils import Probe, wait_for
+from rover_test_utils import Probe, file_overrides, wait_for
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 
 pytestmark = pytest.mark.ros
 
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
+
 
 def test_a_state_of_unity_moves_the_clock_and_is_answered(ros):
-    node = UnityDriveNode(parameter_overrides=[Parameter("lockstep", value=True)])
+    given = file_overrides("unity_adapter", SETTINGS, lockstep=True)
+    node = UnityDriveNode(parameter_overrides=given)
     probe = Probe("unity_side")
     probe.listen("clock", Clock)
     probe.listen("unity/step_cmd", Float64MultiArray)
@@ -35,6 +40,6 @@ def test_a_state_of_unity_moves_the_clock_and_is_answered(ros):
 
 
 def test_lockstep_without_ros_wheel_loops_is_refused(ros):
-    overrides = [Parameter("lockstep", value=True), Parameter("publish_effort", value=False)]
+    overrides = file_overrides("unity_adapter", SETTINGS, lockstep=True, publish_effort=False)
     with pytest.raises(ValueError, match="publish_effort"):
         UnityDriveNode(parameter_overrides=overrides)

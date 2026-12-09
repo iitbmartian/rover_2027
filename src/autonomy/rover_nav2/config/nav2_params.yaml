@@ -11,7 +11,7 @@
 #   odom->base_link       <- state estimation (rover_ekf publishes base_footprint)
 #   /odometry/filtered    <- rover_ekf (robot_localization default topic)
 #   /obstacle_cloud       <- fused lidar + camera PointCloud2, nothing publishes it yet
-#   /cmd_vel              -> drive node, geometry_msgs/TwistStamped
+#   /cmd_vel_nav          -> twist_mux, then the drive, geometry_msgs/TwistStamped
 #
 # Sim values live in nav2_params_sim.yaml. Keep the two in step when tuning.
 
@@ -457,7 +457,7 @@ collision_monitor:
     base_frame_id: "base_footprint"  # on the ground, as min and max height assume
     odom_frame_id: "odom"
     cmd_vel_in_topic: "cmd_vel_smoothed"
-    cmd_vel_out_topic: "cmd_vel"
+    cmd_vel_out_topic: "cmd_vel_nav"
     state_topic: "collision_monitor_state"
     transform_tolerance: 0.3
     source_timeout: 1.0

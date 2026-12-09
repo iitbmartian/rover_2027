@@ -6,9 +6,11 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
+from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_test_utils import (
     Probe,
     contract_problems,
+    file_overrides,
     load_contract,
     unknown_parameters,
     yaml_parameters,
@@ -25,20 +27,22 @@ SETTINGS = SHARE / "config" / "drive" / "adapter.yaml"
 
 def test_the_adapter_matches_the_contract(ros):
     watcher = Probe("contract_watcher")
-    node = UnityDriveNode()
+    node = UnityDriveNode(parameter_overrides=file_overrides("unity_adapter", SETTINGS))
     with ros.running(watcher, node):
         contract = load_contract(SHARE / "contract.yaml", by="all")
         own = {s: [e for e in contract[s] if e.get("by") == "unity"] for s in SIDES}
         assert contract_problems(watcher, own, [node.get_name()], timeout=10) == []
 
 
-def test_every_key_of_the_adapter_settings_is_declared(ros):
-    node = UnityDriveNode()
+def test_every_key_of_the_adapter_settings_is_declared(ros, monkeypatch):
+    # only what the code declares counts, not every key it was given
+    monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
+    node = UnityDriveNode(parameter_overrides=file_overrides("unity_adapter", SETTINGS))
     try:
         params = yaml_parameters(SETTINGS, "unity_adapter")
         assert params
         assert unknown_parameters(node, params) == []
-        # the file repeats the defaults of the code
+        # the node holds what the file says
         for name, value in params.items():
             assert node.get_parameter(name).value == value, name
     finally:

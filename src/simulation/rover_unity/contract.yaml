@@ -1,6 +1,6 @@
 # Unity is on the other end of a ROS-TCP endpoint. Its own side (MobilityBridge in the Unity project)
 # reads mobility/wheel_setpoints, mobility/controller_config, mobility/controller_enable and
-# mobility/estop in setpoint mode, cmd_vel, mobility/steer_mode and mobility/estop in twist mode, and
+# safety/estop in setpoint mode, cmd_vel, mobility/steer_mode and safety/estop in twist mode, and
 # publishes unity/controller_state, and unity/imu and unity/odom from RoverImu. The names in the Unity project are the absolute ones, so
 # renaming a topic with names:= breaks the bridge.
 # Entries marked by: unity belong to the drive adapter, unity_adapter. The endpoint only forwards what

@@ -1,6 +1,6 @@
 """Owner of the stop topic. Anyone asks on the request topic, only this node publishes the state.
 
-Both names are parameters (config/estop.yaml), today mobility/estop and mobility/estop_request.
+Both names are parameters (config/estop.yaml), today safety/estop and safety/estop_request.
 """
 
 import time
@@ -10,12 +10,10 @@ from rclpy.node import Node
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.node.topic_names import ESTOP
+from rover_node_kit.node.topic_names import ESTOP, ESTOP_REQUEST
 from std_msgs.msg import Bool
 
 from rover_safety.estop.estop_latch import EstopLatch
-
-ESTOP_REQUEST = "mobility/estop_request"  # std_msgs/Bool, true stops and false releases
 
 
 class EstopNode(Node):

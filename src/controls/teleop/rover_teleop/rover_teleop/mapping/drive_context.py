@@ -3,7 +3,13 @@
 This is the only file of the mapping that knows what is driven; another subsystem adds its own.
 """
 
-from rover_node_kit.node.topic_names import CMD_VEL, ESTOP, STEER_AIM, STEER_MODE
+from rover_node_kit.node.topic_names import (
+    CMD_VEL_TELEOP,
+    ESTOP,
+    ESTOP_REQUEST,
+    STEER_AIM,
+    STEER_MODE,
+)
 from rover_node_kit.values.rover_values import RoverValues
 
 from rover_teleop.mapping.teleop_context import Gain, TeleopContext
@@ -37,12 +43,12 @@ class DriveContext:
             },
             limits=limits,
             names={
-                "cmd_topic": CMD_VEL,
+                "cmd_topic": CMD_VEL_TELEOP,
                 "frame_id": "base_footprint",
                 "mode_topic": STEER_MODE,
                 "aim_topic": STEER_AIM,
                 "jog_topic": "mobility/steer_rate_cmd",
                 "estop_topic": ESTOP,
-                "request_topic": "mobility/estop_request",
+                "request_topic": ESTOP_REQUEST,
             },
         )

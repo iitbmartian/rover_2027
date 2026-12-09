@@ -4,8 +4,8 @@ DRIVE_KEYS = ("w", "a", "s", "d")
 class KeyState:
     """Which keys the window holds, with the autorepeat debounce.
 
-    A KeyRelease is held pending, so an autorepeat KeyPress right after it cancels it. A key that was
-    force stopped while held is ignored until it is really released.
+    A KeyRelease is held pending, so an autorepeat KeyPress right after it cancels it. A key that
+    was force stopped while held is ignored until it is really released.
 
     Example:
         keys = KeyState(root.after, root.after_cancel, lambda: 250)

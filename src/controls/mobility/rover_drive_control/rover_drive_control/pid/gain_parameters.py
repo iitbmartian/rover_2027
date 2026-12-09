@@ -1,10 +1,10 @@
 """The gain groups of a node's parameters, read once at start."""
 
 from rcl_interfaces.msg import SetParametersResult
-from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS, OPTIONAL_GAINS, PidGains
-from rover_drive_control.settings import RequiredSettings
+from rover_drive_control.settings import PackageFiles
 
 
 class GainParameters:
@@ -23,7 +23,9 @@ class GainParameters:
         """The gains of a group in which every gain but the optional ones is required."""
         values = self._given(prefix)
         for key in set(GAIN_FIELDS) - set(OPTIONAL_GAINS) - set(values):
-            RequiredSettings(self._node).read(f"{prefix}.{key}")
+            RequiredSettings(self._node, PackageFiles.source(self._node.get_name())).read(
+                f"{prefix}.{key}"
+            )
         return self._checked(prefix, values)
 
     def joint(self, joint, base):

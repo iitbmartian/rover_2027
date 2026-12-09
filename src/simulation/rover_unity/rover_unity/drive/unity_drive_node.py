@@ -45,14 +45,10 @@ class UnityDriveNode(AdapterNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_UNITY
+    SETTINGS_FILE = "config/drive/adapter.yaml of rover_unity"
 
     def __init__(self, **node_kwargs):
-        super().__init__(
-            "unity_adapter",
-            default_rate=100.0,
-            feedback_topic="unity/joint_states",
-            **node_kwargs,
-        )
+        super().__init__("unity_adapter", **node_kwargs)
         self.publish_effort = bool(NodeParameters.read(self, "publish_effort", True))
         self.order = WheelOrder.check(
             NodeParameters.read(self, "command_order", list(WHEELS)), "command_order"

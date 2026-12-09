@@ -2,7 +2,7 @@
 
 import math
 
-from rcl_interfaces.msg import SetParametersResult
+from rcl_interfaces.msg import ParameterDescriptor, SetParametersResult
 
 # every node that takes groups from a file is created with these
 OVERRIDABLE = {
@@ -69,3 +69,28 @@ class NodeParameters:
     def group(node, prefix):
         """{key: value} of the parameters under prefix."""
         return {k: v.value for k, v in node.get_parameters_by_prefix(prefix).items()}
+
+
+class RequiredSettings:
+    """Reads parameters that have no value in code. A missing one stops the node by name.
+
+    source names the file the value belongs in.
+
+    Example:
+        settings = RequiredSettings(node, "config/loops.yaml of rover_drive_control")
+        rate = float(settings.read("update_rate"))
+    """
+
+    def __init__(self, node, source):
+        self._node = node
+        self._source = source
+
+    def read(self, name):
+        """The value of `name`, or a ValueError that names it and the file it belongs in."""
+        if not self._node.has_parameter(name):
+            descriptor = ParameterDescriptor(dynamic_typing=True)
+            self._node.declare_parameter(name, None, descriptor)
+        value = self._node.get_parameter(name).value
+        if value is None:
+            raise ValueError(f"parameter {name} is not set: pass {self._source}")
+        return value

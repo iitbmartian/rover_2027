@@ -82,11 +82,11 @@ The delays in the three files are measured on the Pi 5 with the C++ driver. Not 
 
 ## E-stop
 
-`mobility/estop` holds the wheels still on every target, and starts engaged: release it as in
+`safety/estop` holds the wheels still on every target, and starts engaged: release it as in
 [rover_drive_control](../../controls/mobility/rover_drive_control/README.md#e-stop). In `setpoint` mode `wheel_controller` keeps its
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
 and the steering where it is, so the loops in Unity hold the wheels. With feedback lost or the controller
-disarmed the enable goes false and Unity cuts the effort. In `twist` mode Unity listens to `mobility/estop`
+disarmed the enable goes false and Unity cuts the effort. In `twist` mode Unity listens to `safety/estop`
 itself and stops following `cmd_vel`.
 
 ## Interfaces

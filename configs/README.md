@@ -11,6 +11,9 @@ The three YAML groups are loaded into one frozen `RoverConfig`. From there the l
 `CanParameters` builds the parameters of `can_bus` and `can_manager` for each bus, and the firmware build
 writes a board's header.
 
+By default the wheel boards are on `can0` and the arm boards on `can1`. To move a board, change its `bus:` in
+`can/nodes.yaml` and build; `node_id` stays unique on its bus (`rover check`).
+
 ## What lives here
 
 | File | Holds | Read by |

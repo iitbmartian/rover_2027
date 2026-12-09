@@ -13,7 +13,7 @@ import math
 
 from rclpy.node import Node
 from rover_msgs.msg import WheelFeedback
-from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters
+from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.topic_names import JOINT_STATES, WHEEL_FEEDBACK
 from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.rover_values import RoverValues
@@ -38,7 +38,7 @@ class FeedbackNode(Node):
     src_time     when each joint last had a source sample
 
     Example:
-        node = FeedbackNode("sensor")
+        node = FeedbackNode("sensor", parameter_overrides=settings)
         node.start_joint_state_ingest()
         node.create_timer(1.0 / node.rate, node.publish_feedback)
     """
@@ -46,29 +46,27 @@ class FeedbackNode(Node):
     SOURCE = WheelFeedback.SOURCE_UNKNOWN
     # keys of joints.<joint> that belong to the command half: kept in joint_extra for it
     COMMAND_JOINT_KEYS = ()
+    # where a missing value belongs, a target names its own file
+    SETTINGS_FILE = "the settings file of this target"
+    # False: the target fills the feedback itself, so it needs no feedback_topic
+    INGESTS_JOINT_STATES = True
 
-    def __init__(
-        self,
-        name,
-        default_rate=100.0,
-        joint_defaults=None,
-        feedback_topic="joint_states",
-        **node_kwargs,
-    ):
+    def __init__(self, name, joint_defaults=None, **node_kwargs):
         super().__init__(name, **OVERRIDABLE, **node_kwargs)
         limits = RoverValues.plausible_limits()  # rover_description/config/rover_motors.yaml
         self.max_angle, self.max_speed = limits["max_joint_angle"], limits["max_joint_speed"]
-        self.rate = float(NodeParameters.read(self, "update_rate", default_rate))
+        required = RequiredSettings(self, self.SETTINGS_FILE).read
+        self.rate = float(required("update_rate"))
         # a joint silent this long is not published, so the controller stops instead of
         # being fed a frozen value
-        self.source_timeout = float(NodeParameters.read(self, "source_timeout", 0.15))
+        self.source_timeout = float(required("source_timeout"))
         NodeParameters.guard(
             self,
             ["update_rate", "source_timeout"],
             positive=("update_rate", "source_timeout"),
             fixed=("update_rate", "source_timeout"),
         )
-        default_topic = NodeParameters.read(self, "feedback_topic", feedback_topic)
+        default_topic = required("feedback_topic") if self.INGESTS_JOINT_STATES else None
         self._read_joint_maps(default_topic, joint_defaults or {})
         self.pos, self.vel, self.drive_pos = {}, {}, {}
         self.var, self.applied, self.src_time = {}, {}, {}
@@ -76,7 +74,7 @@ class FeedbackNode(Node):
         self.mod_seq = dict.fromkeys(WHEELS, 0)
         self.fb_seq = 0
         # publish only when the source sent something new, instead of at the adapter rate
-        self.publish_on_new_data = bool(NodeParameters.read(self, "publish_on_new_data", False))
+        self.publish_on_new_data = bool(required("publish_on_new_data"))
         self.new_data = False
         self._silent = set()
         self.joint_pub = self.create_publisher(JointState, JOINT_STATES, 10)
@@ -162,10 +160,5 @@ class FeedbackNode(Node):
         self.fb_seq += 1
         self.feedback_pub.publish(WheelFeedbackMsg.make(stamp, self.SOURCE, self.fb_seq, modules))
         self.joint_pub.publish(
-            JointStateMsg.make(
-                stamp,
-                names,
-                position=[self.pos.get(j, math.nan) for j in names],
-                velocity=[self.vel.get(j, math.nan) for j in names],
-            )
+            JointStateMsg.mirror(stamp, names, self.pos, self.drive_pos, self.vel)
         )

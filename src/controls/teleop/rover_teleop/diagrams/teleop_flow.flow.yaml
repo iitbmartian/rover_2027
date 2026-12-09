@@ -1,8 +1,8 @@
 title: How operator input becomes commands
 description: >-
-  joy goes to teleop_joy and the keyboard to the keyboard teleops. Both send cmd_vel, mobility/steer_mode and
-  mobility/steer_rate_cmd to swerve_kinematics, and mobility/estop_request to the estop node of rover_safety, which
-  answers on mobility/estop.
+  joy goes to teleop_joy and the keyboard to the keyboard teleops. Both send cmd_vel_teleop to twist_mux, which passes it on
+  as cmd_vel, and mobility/steer_mode and mobility/steer_rate_cmd to swerve_kinematics, and safety/estop_request to the estop node of rover_safety, which
+  answers on safety/estop.
 width: 860
 columns: [250, 610]
 gap: 90
@@ -11,7 +11,8 @@ nodes:
   keys:   {kind: trigger, col: 1, row: 0, width: 230, text: keyboard, note: "keys"}
   mapper: {kind: step, col: 0, row: 1, width: 230, text: teleop_joy, note: "context and config"}
   front:  {kind: step, col: 1, row: 1, width: 260, text: "teleop_rover,\nteleop_rover_gui", note: "context and config"}
-  drive:  {kind: step, col: 0, row: 2, width: 280, text: swerve_kinematics, note: "cmd_vel, steer_mode, steer_rate_cmd"}
+  drive:  {kind: step, col: 0, row: 2, width: 300, text: "twist_mux, then
+swerve_kinematics", note: "cmd_vel_teleop, steer_mode, steer_rate_cmd"}
   safety: {kind: check, col: 1, row: 2, width: 280, text: "rover_safety: estop", note: "estop_request in, estop out"}
 edges:
   - {from: joy, to: mapper}

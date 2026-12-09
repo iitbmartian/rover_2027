@@ -6,6 +6,8 @@ of fresh messages only, arm(on), request_estop(on), kill(name), wait(condition, 
 
 from dataclasses import dataclass
 
+NEUTRAL = 0.5  # s, longer than release_settle of swerve_kinematics
+
 
 @dataclass(frozen=True)
 class StepResult:
@@ -90,6 +92,11 @@ class DriveScript:
             self._expect(lambda: self._rig.estop() is True, "e-stop state")
             self._press("estop")
         self._expect(lambda: self._rig.estop() is False, "e-stop release")
+        # the drive waits for a zero command after a release: dead man held, stick in neutral
+        self._rig.pause(NEUTRAL)
+        self._rig.send(self._pad.frame(held=("deadman",)))
+        self._rig.pause(NEUTRAL)
+        self._rig.send(self._pad.frame())
 
     def _arm(self):
         self._rig.arm(False)

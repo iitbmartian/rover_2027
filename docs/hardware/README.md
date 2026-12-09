@@ -44,9 +44,9 @@ CAN transceivers and bus termination: unknown.
 
 | Bus | Fact | Stated in |
 |---|---|---|
-| CAN `can0` | the rover bus, SocketCAN, 11 bit ids | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
+| CAN `can0` | by default the drive bus (wheel boards), SocketCAN, 11 bit ids | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
 | CAN bit rate | 250 kbit/s today, 500 kbit/s target | [CAN](../can/README.md) |
-| CAN `can1` | second MCP2515 on the Pi, wired for tests | [design document](../can/rover_can_architecture.tex) |
+| CAN `can1` | second MCP2515 on the Pi, by default the arm boards; `bus:` of a board moves it | [nodes.yaml](../../configs/can/nodes.yaml) |
 | I2C | read errors counted by the wheel boards, with AS5600 and BNO055 status | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
 | Radio link to the base station | planned, with Zenoh transport; radio hardware unknown | [comms](../../src/hardware/comms/README.md) |
 
@@ -57,10 +57,10 @@ Node ids are in [configs/can](../../configs/README.md).
 | Sensor | Where | Stated in |
 |---|---|---|
 | AS5600, 12 bit absolute angle | steering, wheel boards | [rover_motors.yaml](../../src/interfaces/rover_description/config/rover_motors.yaml) |
-| BNO055 gyro | steering rate, wheel boards | [wheel_legacy.yaml](../../configs/can/classes/wheel_legacy.yaml) |
-| Quadrature counters (part unknown) | steering and drive, wheel boards | [wheel_legacy.yaml](../../configs/can/classes/wheel_legacy.yaml) |
+| BNO055 gyro | steering rate, wheel boards | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
+| Quadrature counters (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
 | Counters and current readings (parts unknown) | wrist, link base, gripper | [configs](../../configs/README.md) |
-| Motor current (part unknown) | steering and drive, wheel boards | [wheel_legacy.yaml](../../configs/can/classes/wheel_legacy.yaml) |
+| Motor current (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
 | Limit switches | wheels and link base | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
 | Chassis IMU | model unknown, driver planned | [rover_sensors](../../src/hardware/drive/rover_sensors/README.md) |
 | GPS | model unknown, driver planned | [rover_sensors](../../src/hardware/drive/rover_sensors/README.md) |
@@ -89,7 +89,7 @@ Drive and steering gear ratios, motor constants and the 24 V bus voltage are gue
 
 | Item | Fact | Stated in |
 |---|---|---|
-| Joystick | Xbox style assumed, unconfirmed on the real pad | [teleop.yaml](../../src/controls/mobility/rover_drive_control/config/teleop.yaml) |
+| Joystick | Xbox style assumed, unconfirmed on the real pad | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
 | Hardware e-stop | unknown; the software has its own e-stop | [INTERFACE](../../src/hardware/drive/rover_actuators/docs/INTERFACE.md) |
 | Battery and power distribution | unknown | |
 

@@ -29,8 +29,8 @@ sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh --dry-run   # shows
 sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh
 ```
 
-It reads the interface, `bitrate`, `restart_ms` and `txqueuelen` of one bus from `configs/can/buses.yaml`
-(`--bus can1`, default the first) and `irq_priority` from `configs/can/driver.yaml`
+It brings up every bus of `configs/can/buses.yaml` (`--bus can1`: one of them), reads each one's interface,
+`bitrate`, `restart_ms` and `txqueuelen` there, and `irq_priority` from `configs/can/driver.yaml`
 (`--buses FILE`, `--params FILE` and `--channel NAME` override). For a virtual bus: `setup_can.sh --channel vcan0`.
 
 `rx_cpus` and `tx_cpus` pin the receive and send thread to CPUs (empty: not pinned, needs no root). A CPU number

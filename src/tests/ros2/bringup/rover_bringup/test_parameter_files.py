@@ -1,15 +1,14 @@
 """Every parameter of the drive stack is in a file, and files repeat the code defaults.
 
 The files are what an operator reads and changes, so a name missing there is an error. The drive
-nodes of rover_drive_control have no value in code. Where another node keeps a default, one that
-silently differs from the file is an error too.
+nodes of rover_drive_control and the drive adapters have no value in code. Where another node keeps
+a default, one that silently differs from the file is an error too.
 """
 
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rclpy.parameter import Parameter
 from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
@@ -23,7 +22,12 @@ from rover_safety.estop.estop_node import EstopNode
 from rover_sensors.drive.drive_sensor_node import DriveSensorNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
-from rover_test_utils import changed_defaults, missing_parameters, yaml_parameters
+from rover_test_utils import (
+    changed_defaults,
+    file_overrides,
+    missing_parameters,
+    yaml_parameters,
+)
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 
 pytestmark = pytest.mark.ros
@@ -70,9 +74,9 @@ CASES = [
     (WheelOdometryNode, [ODOMETRY], None),
     (ModelJointsNode, [MODEL], None),
     (EstopNode, [ESTOP], ESTOP),
-    (MockAdapterNode, [MOCK], MOCK),
-    (GazeboDriveNode, [GAZEBO], GAZEBO),
-    (UnityDriveNode, [UNITY], UNITY),
+    (MockAdapterNode, [MOCK], None),
+    (GazeboDriveNode, [GAZEBO], None),
+    (UnityDriveNode, [UNITY], None),
     (KeyboardNode, TELEOP, None),
     (JoyMapperNode, TELEOP, None),
 ]
@@ -83,6 +87,12 @@ DRIVE = {
     WheelOdometryNode: "wheel_odometry",
     ModelJointsNode: "model_joints",
 }
+# these start only with their file
+ADAPTERS = {
+    MockAdapterNode: "mock_adapter",
+    GazeboDriveNode: "gazebo_adapter",
+    UnityDriveNode: "unity_adapter",
+}
 # set by the window only, or an action asked for at run time
 EXEMPT = ("key_release_debounce_ms", "zero_steer")
 
@@ -90,6 +100,8 @@ EXEMPT = ("key_release_debounce_ms", "zero_steer")
 @pytest.mark.parametrize("make,files,same_as_code", CASES, ids=[c[0].__name__ for c in CASES])
 def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
     args = {"cli_args": PackageFiles().cli_args(DRIVE[make])} if make in DRIVE else {}
+    if make in ADAPTERS:
+        args = {"parameter_overrides": file_overrides(ADAPTERS[make], *files)}
     node = make(**args)
     try:
         params = merged(node.get_name(), files)
@@ -102,22 +114,24 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
         node.destroy_node()
 
 
-# the two halves of the real adapter: node, the package of its real_drive.yaml and directions.yaml
-REAL = [(DriveActuatorNode, "rover_actuators"), (DriveSensorNode, "rover_sensors")]
+# the two halves of the real adapter: node, its name, the package of its files
+REAL = [
+    (DriveActuatorNode, "drive_actuator", "rover_actuators"),
+    (DriveSensorNode, "drive_sensor", "rover_sensors"),
+]
 
 
-def real_node(make, package):
-    node = make(parameter_overrides=[Parameter("backend", value="dryrun")])
+def real_files(package):
     files = [config(package, name) for name in ("real_drive.yaml", "directions.yaml")]
-    return node, merged(node.get_name(), [CAN_TOPICS, *files])
+    return [CAN_TOPICS, *files]
 
 
-@pytest.mark.parametrize("make,package", REAL, ids=[r[0].__name__ for r in REAL])
-def test_every_parameter_of_the_real_adapter_is_in_its_file(ros, make, package):
-    node, params = real_node(make, package)
+@pytest.mark.parametrize("make,name,package", REAL, ids=[r[1] for r in REAL])
+def test_every_parameter_of_the_real_adapter_is_in_its_file(ros, make, name, package):
+    files = real_files(package)
+    node = make(parameter_overrides=file_overrides(name, *files, backend="dryrun"))
     try:
-        # feedback_topic: of the shared base class, drive_sensor reads state_topic
-        missing = missing_parameters(node, params, (*EXEMPT, "feedback_topic"))
+        missing = missing_parameters(node, merged(name, files), EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.")] == []
     finally:
@@ -130,12 +144,21 @@ def test_the_code_defaults_equal_the_shared_limits():
     assert {name: defaults[name] for name in limits} == limits
 
 
-# the test starts the node with the dry run backend, the file says elec
-@pytest.mark.parametrize("make,package", REAL, ids=[r[0].__name__ for r in REAL])
-def test_the_real_adapter_defaults_equal_its_file(ros, make, package):
-    node, params = real_node(make, package)
-    try:
-        changed = set(changed_defaults(node, params))
-        assert changed <= {"backend"}, changed_defaults(node, params)
-    finally:
-        node.destroy_node()
+# the adapters start only from their files: node, its name, its files, a value it must be given
+NEEDED = [
+    (MockAdapterNode, "mock_adapter", [MOCK], "effort_timeout"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "feedback_topic"),
+    (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "update_rate"),
+    (UnityDriveNode, "unity_adapter", [UNITY], "max_duty"),
+    (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "min_send_interval"),
+    (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "duty_topic"),
+    (DriveSensorNode, "drive_sensor", real_files("rover_sensors"), "source_timeout"),
+    (DriveSensorNode, "drive_sensor", real_files("rover_sensors"), "state_topic"),
+]
+
+
+@pytest.mark.parametrize("make,name,files,missing", NEEDED, ids=[f"{n[1]}-{n[3]}" for n in NEEDED])
+def test_a_missing_value_stops_the_adapter_by_name(ros, make, name, files, missing):
+    given = [p for p in file_overrides(name, *files) if p.name != missing]
+    with pytest.raises(ValueError, match=f"parameter {missing} is not set"):
+        make(parameter_overrides=given)

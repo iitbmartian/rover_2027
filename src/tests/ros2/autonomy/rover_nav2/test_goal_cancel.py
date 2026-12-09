@@ -38,7 +38,7 @@ def counts(actions):
 
 def test_a_stop_cancels_every_goal_and_so_does_the_release(ros):
     actions, node = FakeActions(), GoalCancelNode()
-    estop = actions.create_publisher(Bool, "mobility/estop", LATCHED)
+    estop = actions.create_publisher(Bool, "safety/estop", LATCHED)
     with ros.running(actions, node):
         wait_for(lambda: ready(node) and estop.get_subscription_count() >= 2, 15, "discovery")
         estop.publish(Bool(data=False))

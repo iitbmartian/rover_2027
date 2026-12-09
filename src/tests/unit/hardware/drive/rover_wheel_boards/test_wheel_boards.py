@@ -27,7 +27,7 @@ from rover_wheel_boards.parameter_composer import ParameterComposer, config_hash
 pytestmark = pytest.mark.unit
 
 SHARES = {"rover_description": REPO / "src" / "interfaces" / "rover_description"}
-EXAMPLES = yaml.safe_load((PACKAGE / "config" / "frame_examples.yaml").read_text())["examples"]
+EXAMPLES = yaml.safe_load((Path(__file__).parent / "frame_examples.yaml").read_text())["examples"]
 FILLED = {
     "chip: to_be_confirmed": "chip: stm32f401",
     "crystal_hz: to_be_confirmed": "crystal_hz: 8000000",

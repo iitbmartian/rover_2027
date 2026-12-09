@@ -9,7 +9,13 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in the
 target's package: rover_gazebo, rover_unity or rover_actuators. The mock target has its own
-launch, rover_fakes mock.launch.py. The real rover's adapter is two nodes, drive_actuator in
+launch, rover_fakes mock.launch.py.
+
+Every target also runs the e-stop (rover_safety), twist_mux (config/mux.yaml: cmd_vel_teleop and
+cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model). robot_state_publisher runs
+here, except for gazebo, where sim.launch.py starts it with the simulator's model. The transform
+odom -> base_footprint is wheel_odometry's where no state estimator runs (publish_tf in the
+target's file). The real rover's adapter is two nodes, drive_actuator in
 rover_actuators and drive_sensor in rover_sensors, in one process (drive_adapter), each with the
 real_drive.yaml and directions.yaml of its package. Parameters load in
 the order rover_limits.yaml, the drive node's own file in rover_drive_control, the domain's file,
@@ -42,6 +48,7 @@ from rover_node_kit.launch.settings_files import SettingsFiles
 ADAPTERS = "rover_actuators"
 SENSORS = "rover_sensors"
 ESTOP_RESPAWN_DELAY = 1.0  # s
+MUX_RESPAWN_DELAY = 1.0  # s
 
 
 @dataclass(frozen=True)
@@ -63,9 +70,16 @@ DOMAINS = {
     "gazebo": Target(
         "rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "drive/adapter.yaml", True
     ),
-    "real": Target(ADAPTERS, "drive_actuator", "drive_actuator", "real_drive.yaml", False),
+    "real": Target(
+        ADAPTERS, "drive_actuator", "drive_actuator", "real_drive.yaml", False, odometry=True
+    ),
     "unity": Target(
-        "rover_unity", "unity_adapter.py", "unity_adapter", "drive/adapter.yaml", False
+        "rover_unity",
+        "unity_adapter.py",
+        "unity_adapter",
+        "drive/adapter.yaml",
+        False,
+        odometry=True,
     ),
 }
 UNITY_MODES = ["setpoint", "effort", "twist"]
@@ -80,7 +94,7 @@ ARGUMENTS = [  # name, default, choices, description
         "publish_odom",
         "auto",
         ["auto", *FLAG],
-        "wheel odometry on mobility/wheel_odom; auto is true for the mock launch only",
+        "wheel odometry on mobility/wheel_odom; auto is true for every target but gazebo",
     ),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
     ("extra_params", "", None, "one more parameter file, loaded last"),
@@ -156,12 +170,16 @@ def node_file(node, values):
     return f.name
 
 
-def teleop(kind, prefix, overrides, remaps):
-    """The operator input nodes. They run on wall time in every domain."""
+def teleop_files(overrides):
+    """The parameter files of every operator input node, the target's own (overrides) last."""
     config = ["names.yaml", "contexts/drive.yaml", "devices/xbox.yaml", "devices/keyboard.yaml"]
     files = [limits_file(), *(share("rover_teleop", "config", name) for name in config)]
-    files += [share("rover_joy", "config", "joy.yaml"), *overrides]
-    files.append({"use_sim_time": False})
+    return files + [share("rover_joy", "config", "joy.yaml"), *overrides]
+
+
+def teleop(kind, prefix, overrides, remaps):
+    """The operator input nodes. They run on wall time in every domain."""
+    files = [*teleop_files(overrides), {"use_sim_time": False}]
 
     def node(package, executable, name, **extra):
         return Node(
@@ -278,10 +296,14 @@ def setup(context, targets=DOMAINS):
             IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
         )
     actions += estimation(on("estimation"), domain, sim_time, remaps)
+    actions.append(mux(remaps))
+    if domain != "gazebo":  # sim.launch.py starts it with the simulator's own model
+        actions.append(robot_model(sim_time, remaps))
+    actions.append(node("rover_drive_control", "model_joints", "model_joints"))
     # the real rover's two adapter nodes are one process
     both = real_adapter(can_names + params, reading, remaps) if reading else None
     actions.append(both or node(target.package, target.executable, adapter, sent))
-    # the owner of mobility/estop, on every target and with or without a teleop; wall time, since
+    # the owner of safety/estop, on every target and with or without a teleop; wall time, since
     # the hold-off is a person's timing. Started again if it dies: the nodes that follow count the
     # silence as a stop, and the new one starts stopped, until a person releases it.
     estop_file = share("rover_safety", "config", "estop.yaml")
@@ -304,8 +326,39 @@ def setup(context, targets=DOMAINS):
     remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
     actions.append(node("rover_drive_control", "wheel_controller", "wheel_controller", remote))
     if on("publish_odom") or (value("publish_odom") == "auto" and target.odometry):
-        actions.append(node("rover_drive_control", "wheel_odometry", "wheel_odometry"))
+        # a running state estimator owns odom -> base_footprint, else the target's file decides
+        silent = node_file("wheel_odometry", {"publish_tf": False}) if on("estimation") else None
+        actions.append(node("rover_drive_control", "wheel_odometry", "wheel_odometry", silent))
     return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
+
+
+def mux(remaps):
+    """twist_mux, the one publisher of cmd_vel. On wall time, as the people and the teleop are."""
+    renamed = dict(remaps).get("cmd_vel", "cmd_vel")
+    return Node(
+        package="twist_mux",
+        executable="twist_mux",
+        name="twist_mux",
+        output="screen",
+        parameters=[share("rover_bringup", "config", "mux.yaml"), {"use_sim_time": False}],
+        remappings=[("cmd_vel_out", renamed), *remaps],
+        respawn=True,
+        respawn_delay=MUX_RESPAWN_DELAY,
+    )
+
+
+def robot_model(sim_time, remaps):
+    """robot_state_publisher: the frames of the rover model under base_footprint."""
+    model = share("rover_description", "urdf", "rover.urdf.xacro")
+    description = ParameterValue(Command(["xacro ", model]), value_type=str)
+    return Node(
+        package="robot_state_publisher",
+        executable="robot_state_publisher",
+        name="robot_state_publisher",
+        output="screen",
+        parameters=[{"robot_description": description, "use_sim_time": sim_time}],
+        remappings=remaps,
+    )
 
 
 def real_adapter(params, reading, remaps):
@@ -318,7 +371,7 @@ def real_adapter(params, reading, remaps):
         if isinstance(path, str) and path in reading:
             files.append(reading[path])
     return Node(
-        package=ADAPTERS,
+        package="rover_bringup",  # the process that joins the two packages
         executable="drive_adapter",
         output="screen",
         parameters=files,
@@ -347,29 +400,16 @@ def lockstep(wanted, domain, mode, link):
 
 
 def estimation(wanted, domain, sim_time, remaps):
-    """The position filter beside the drive stack. Gazebo has it in pipeline.launch.py; Unity
-    needs the model's fixed frames (base_footprint to imu_link) published here."""
+    """The position filter beside the drive stack. Gazebo has it in pipeline.launch.py."""
     if not wanted:
         return []
     if domain != "unity":
         raise RuntimeError("estimation:=true is for domain:=unity, Gazebo uses pipeline.launch.py")
-    model = share("rover_description", "urdf", "rover.urdf.xacro")
-    frames = Node(
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        parameters=[
-            {
-                "robot_description": ParameterValue(Command(["xacro ", model]), value_type=str),
-                "use_sim_time": sim_time,
-            }
-        ],
-        output="screen",
-    )
     source = PythonLaunchDescriptionSource(share("rover_ekf", "launch", "ekf.launch.py"))
     arguments = {"use_imu": "true", "use_sim_time": "true" if sim_time else "false"}
     filtered = IncludeLaunchDescription(source, launch_arguments=arguments.items())
     renames = [SetRemap(src=old, dst=new) for old, new in remaps]
-    return [frames, GroupAction(actions=[*renames, filtered], scoped=True)]
+    return [GroupAction(actions=[*renames, filtered], scoped=True)]
 
 
 def declared_arguments(targets=DOMAINS, default=None):

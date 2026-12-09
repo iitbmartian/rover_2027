@@ -2,13 +2,16 @@
 
 import math
 import time
+from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_share_directory
 from rover_drive_adapter.adapter_node import AdapterNode
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
+from rover_test_utils import file_overrides
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
@@ -27,8 +30,12 @@ class Health(AdapterNode):
         return (wheel != "fr", True, wheel == "bl")
 
 
+MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+
+
 def make(cls=AdapterNode, **kwargs):
-    node = cls("test_adapter", **kwargs)
+    overrides = file_overrides("mock_adapter", MOCK)
+    node = cls("test_adapter", parameter_overrides=overrides, **kwargs)
     node.feedback_pub, node.joint_pub = Sink(), Sink()
     return node
 
@@ -74,6 +81,7 @@ def test_feedback_and_its_mirror_carry_the_same_values_and_flags(ros):
         assert feedback.header.stamp == mirror.header.stamp
         pos, vel, present = WheelFeedbackMsg.to_dicts(feedback)
         mirror_pos, mirror_vel, _ = JointStateMsg.to_dicts(mirror)
+        assert mirror_pos.pop("fl_drive") == 12.5  # the wheel angle, for the robot model
         assert (pos, vel, sorted(present)) == (mirror_pos, mirror_vel, sorted(mirror.name))
         modules = {m.wheel: m for m in feedback.modules}
         m = WheelModuleState

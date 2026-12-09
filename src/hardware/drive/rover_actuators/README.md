@@ -85,8 +85,8 @@ made. All settings are in `config/arm.yaml`, in each node's section, and a check
 
 | Setting | Default | Does |
 |---|---|---|
-| `obey_estop` | `true` | while `mobility/estop` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the e-stop is not heard |
-| `estop_timeout` | `1.5` s | that many seconds without any `mobility/estop` message count as an e-stop (it is published at 2 Hz). So the arm only moves with the `estop` node running and released, also when the CAN system is started alone: `ros2 run rover_drive_control estop`, then the release request of [rover_drive_control](../../../controls/mobility/rover_drive_control/README.md#e-stop). The same setting is in `mobility.yaml` and `real_drive.yaml` for the wheels |
+| `obey_estop` | `true` | while `safety/estop` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the e-stop is not heard |
+| `estop_timeout` | `1.5` s | that many seconds without any `safety/estop` message count as an e-stop (it is published at 2 Hz). So the arm only moves with the `estop` node running and released, also when the CAN system is started alone: `ros2 run rover_safety estop`, then the release request of [rover_safety](../../../controls/safety/rover_safety/README.md). The same setting is in `mobility.yaml` and `real_drive.yaml` for the wheels |
 | `require_zero_after_stop` | `true` | after the start of the node, an e-stop or (ODrives) a lost board, a command that is not zero is refused (`refused`) until a zero command comes or two commands come more than `pause_as_zero` (0.5 s) apart. The first command after the start, an e-stop or a lost board is never let through by time alone, so a stream that was already held down when the node (re)started stays refused. A held stick does not start the arm by itself after a restart or a release. A zero (both motors 0, or both ODrive velocities 0 in velocity control, or the gripper motor 0) is always obeyed. A position command is never zero: only a pause starts it. `false`: sent at once |
 | `max_command_age` | `0.5` s | a non zero command whose stamp is older is refused and counted in `refused` (a queue that built up in a stall). No stamp (0) is accepted, a zero command is always obeyed. `0`: off |
 | `command_depth` | `1` | only the newest command is kept: a node that was frozen takes one command, not ten old ones. A command sent right behind another can replace it before the node has read it |
@@ -147,7 +147,7 @@ Tests that need a bus use `vcan0` and are skipped without it.
 - the ODrive start sequence, gear ratios, zero offsets and directions
 - zero loss on the real adapter: on `vcan0` nothing can be lost inside the CAN chip
 
-## Drive adapters (formerly rover_mobility_can and rover_drive_io)
+## Drive adapters
 
 The real rover's adapter turns the drive stack's efforts into motor commands. What they share (`EffortIntake`,
 `AdapterNode`, `FeedbackNode`, `DutyShaper`, the motor model) is in
@@ -157,7 +157,8 @@ The real rover's adapter turns the drive stack's efforts into motor commands. Wh
 fields are what `drive_actuator` says it sent, on `mobility/applied_effort`.
 `mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (half the CPU and memory of
 two; a crash ends both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` or
-`drive_sensor` still starts one alone. Both use rclpy's events executor.
+`drive_sensor` starts one alone, given `can_topics.yaml` of `rover_can` and the `real_drive.yaml` of its package with
+`--params-file`. Both use rclpy's events executor.
 **Nothing here has been run on the rover.**
 
 | Node | Does |
@@ -182,8 +183,9 @@ When `drive_actuator` sends (`config/real_drive.yaml`):
 Up to 100 Hz of efforts there are never more than 100 commands a second, as before: at the controller's 100 Hz
 every effort gives one. An effort that comes within 8 ms of a repeat waits for the end of that spacing.
 
-`backend: dryrun` on `drive_actuator` only logs the commands. The
-feedback side is in the `rover_sensors` README.
+`backend: dryrun` on `drive_actuator` only logs the commands. On the command line name the node,
+`-p drive_actuator:backend:=dryrun`: a plain `-p backend:=dryrun` loses to the `drive_actuator` block of the settings
+file, and the node commands the boards (`drive_sensor` likewise). The feedback side is in the `rover_sensors` README.
 
 ### Run
 
@@ -191,7 +193,7 @@ feedback side is in the `rover_sensors` README.
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
 ros2 launch rover_fakes bench.launch.py        # beside mobility.launch.py, no boards
 ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"                           # starts disarmed
-ros2 topic pub --once /mobility/estop_request std_msgs/msg/Bool "{data: false}"   # starts stopped
+ros2 topic pub --once /safety/estop_request std_msgs/msg/Bool "{data: false}"   # starts stopped
 ```
 
 ### Interfaces

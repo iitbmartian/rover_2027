@@ -64,7 +64,7 @@ install(TARGETS rover_actuators_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rover_can)
-# drive_actuator and the bench stand in for the boards (Python)
+# drive_actuator (Python)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/drive_actuator

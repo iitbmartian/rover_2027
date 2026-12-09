@@ -23,7 +23,7 @@ wheel_sensor:
 wheel_actuator:
   ros__parameters:
     duty_topic: hw/drive/duty                 # from drive_actuator
-    health_topic: can/health                  # from can_manager (its health_topic)
+    health_topics: [can/health, can/can1/health]   # from every can_manager: a board may be on any bus
     diagnostics_topic: diagnostics
 
 # ---- wrist
@@ -77,13 +77,13 @@ gripper_actuator:
 drive_sensor:                     # the drive adapter of the real rover, reading side
   ros__parameters:
     state_topic: hw/drive/wheel_state         # from wheel_sensor
-    health_topic: can/health
+    health_topics: [can/health, can/can1/health]
     applied_effort_topic: mobility/applied_effort   # from drive_actuator
 
 drive_actuator:                   # the drive adapter of the real rover, sending side
   ros__parameters:
     duty_topic: hw/drive/duty                 # to wheel_actuator
-    health_topic: can/health
+    health_topics: [can/health, can/can1/health]
     applied_effort_topic: mobility/applied_effort   # to drive_sensor
 
 fake_wheels:                      # bench stand in for the wheel boards, CAN driver and board nodes

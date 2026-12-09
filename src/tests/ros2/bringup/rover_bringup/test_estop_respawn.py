@@ -49,8 +49,8 @@ class TestEstopRespawn(unittest.TestCase):
         executor = rclpy.executors.SingleThreadedExecutor(context=context)
         executor.add_node(node)
         states = []
-        node.create_subscription(Bool, "mobility/estop", lambda m: states.append(m.data), 10)
-        ask = node.create_publisher(Bool, "mobility/estop_request", 10)
+        node.create_subscription(Bool, "safety/estop", lambda m: states.append(m.data), 10)
+        ask = node.create_publisher(Bool, "safety/estop_request", 10)
 
         def until(condition, what, timeout=20.0):
             end = time.monotonic() + timeout

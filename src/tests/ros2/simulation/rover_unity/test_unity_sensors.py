@@ -1,14 +1,18 @@
 """Unity's IMU and ground truth are republished with the ROS time, bad values are dropped."""
 
 import math
+from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_share_directory
 from nav_msgs.msg import Odometry
-from rover_test_utils import Probe, wait_for
+from rover_test_utils import Probe, file_overrides, wait_for
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from sensor_msgs.msg import Imu
 
 pytestmark = pytest.mark.ros
+
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
 
 
 def imu(wz):
@@ -25,7 +29,7 @@ def test_the_imu_and_truth_get_the_ros_time_and_bad_values_are_dropped(ros):
     odom_in = probe.create_publisher(Odometry, "unity/odom", 10)
     probe.listen("imu/data", Imu)
     probe.listen("odom", Odometry)
-    node = UnityDriveNode()
+    node = UnityDriveNode(parameter_overrides=file_overrides("unity_adapter", SETTINGS))
     with ros.running(probe, node):
         wait_for(lambda: imu_in.get_subscription_count() and odom_in.get_subscription_count(), 10)
         wait_for(lambda: probe.count_publishers("imu/data"), 10)

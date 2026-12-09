@@ -1,17 +1,18 @@
 """joint_states for the robot model, from the drive's joints and the suspension.
 
-Run with `ros2 launch rover_drive_control mobility_nodes.launch.py model:=true`; values are in
-config/model.yaml. It is off unless asked for.
+The one publisher of joint_states. rover_bringup mobility.launch.py starts it on every target,
+mobility_nodes.launch.py with model:=true. Values are in config/model.yaml.
 """
 
 from rclpy.node import Node
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.parameters import RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import JointState
 
 from rover_drive_control.model.model_joint_map import ModelJointMap
-from rover_drive_control.settings import RequiredSettings
+from rover_drive_control.settings import PackageFiles
 
 
 class ModelJointsNode(Node):
@@ -23,7 +24,7 @@ class ModelJointsNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("model_joints", **node_kwargs)
-        read = RequiredSettings(self).read
+        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         names, rest = list(read("suspension_joints")), list(read("suspension_rest"))
         if len(names) != len(rest):
             raise ValueError("parameter suspension_rest needs one angle per suspension joint")

@@ -1,4 +1,4 @@
-"""The software e-stop topic, std_msgs/Bool on mobility/estop."""
+"""The software e-stop topic, std_msgs/Bool on safety/estop."""
 
 import math
 import time

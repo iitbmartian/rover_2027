@@ -35,6 +35,7 @@
   <test_depend>rover_ekf</test_depend>
   <test_depend>rover_fakes</test_depend>
   <test_depend>rover_gazebo</test_depend>
+  <test_depend>rover_joy</test_depend>
   <test_depend>rover_drive_adapter</test_depend>
   <test_depend>rover_drive_kinematics</test_depend>
   <test_depend>rover_drive_control</test_depend>

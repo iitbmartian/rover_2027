@@ -67,7 +67,7 @@ def test_coverage_runs_both_layers_then_judges(dry):
 def test_lint_runs_the_hooks_and_the_rules(dry):
     _, lines = dry("test", "lint")
     assert lines[0].endswith("run --all-files")
-    assert len(lines) == 10
+    assert len(lines) == 11
 
 
 def test_the_sim_report_is_announced_and_left_unwritten(dry):
@@ -147,3 +147,13 @@ def test_packages_may_follow_an_option(dry):
     )
     assert dry("test", "sim", "--report", "rover_bringup")[0] == 0
     assert dry("test", "unit", "--nothing")[0] == 2
+
+
+def test_a_package_at_the_repository_root_is_known(dry):
+    code, lines = dry("test", "--layer", "unit", "rover_configs")
+    assert lines == [f"{RUN_LAYER} unit --packages rover_configs"]
+
+
+def test_setup_resolves_the_dependencies_of_the_root_packages(dry):
+    _, lines = dry("setup", "--ci")
+    assert any("rosdep install --from-paths src configs --ignore-src" in line for line in lines)

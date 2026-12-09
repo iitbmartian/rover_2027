@@ -8,7 +8,7 @@ swerve_kinematics:
     diagnostics_rate: 2.0       # Hz of the mobility/cmd_vel status, sent once a cmd_vel has come
     release_settle: 0.2         # s after an e-stop release in which a zero command does not end the wait for a new one
     zero_command: 0.001         # a command this small on every axis asks for no motion
-    estop_timeout: 1.5          # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
+    estop_timeout: 1.5          # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     mode: ackermann             # ackermann, crab, spot or explicit
     kinematics_file: ""         # wheel geometry, empty: rover_description/config/rover_kinematics.yaml
     cmd_vel_stamped: true       # TwistStamped, false reads Twist

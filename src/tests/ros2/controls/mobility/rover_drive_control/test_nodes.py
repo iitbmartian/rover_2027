@@ -108,11 +108,24 @@ def settled(node):
     gate.released -= Duration(seconds=gate.settle + 0.1)
 
 
-def test_a_new_stream_after_a_gap_also_counts_as_a_new_command(swerve):
+def silent(node):
+    node.session.velocity.time = node.get_clock().now() - Duration(seconds=2)
+
+
+def test_silence_right_after_a_release_is_not_a_new_command(swerve):
     drive(swerve, 0.5)
     swerve.on_estop(True)
     swerve.on_estop(False)
-    swerve.session.velocity.time = swerve.get_clock().now() - Duration(seconds=2)
+    silent(swerve)  # the mux passed nothing during the stop
+    assert drive(swerve, 0.5) == 0.0
+
+
+def test_a_sender_first_heard_long_after_the_release_waits_for_its_zero(swerve):
+    swerve.on_estop(True)
+    swerve.on_estop(False)
+    swerve.session.gate.released -= Duration(seconds=3600)
+    assert drive(swerve, 0.5) == 0.0
+    drive(swerve, 0.0, 1)
     assert drive(swerve, 0.5) > 0.0
 
 
@@ -271,7 +284,7 @@ def test_a_remote_controller_publishes_the_gains_and_disables_on_exit(remote):
 @pytest.mark.parametrize("make", [SwerveKinematicsNode, WheelControllerNode])
 def test_a_restarted_node_learns_that_the_estop_is_on(ros, make):
     sender = Probe("estop_sender")
-    sender.create_publisher(Bool, "mobility/estop", LATCHED).publish(Bool(data=True))
+    sender.create_publisher(Bool, "safety/estop", LATCHED).publish(Bool(data=True))
     with ros.running(sender):
         node = build(make)
         with ros.running(node):

@@ -109,7 +109,7 @@ def names_of(node):
 
 
 def is_name(key):
-    return key.endswith(("_topic", "_service"))
+    return key.endswith(("_topic", "_topics", "_service"))
 
 
 @pytest.mark.unit
@@ -153,12 +153,14 @@ def test_the_two_ends_of_a_name_agree():
 
     for sender in ("drive_actuator", "fake_wheels"):
         assert pick(sender, "duty_topic") == pick("wheel_actuator", "duty_topic")
-        assert pick(sender, "health_topic") == pick("can_manager", "health_topic")
+    assert pick("fake_wheels", "health_topic") == pick("can_manager", "health_topic")
+    managers = [pick(m, "health_topic") for m in ("can_manager", "can_manager_can1")]
+    for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
+        assert pick(consumer, "health_topics") == managers
     for reader in ("drive_sensor", "fake_wheels"):
         assert pick(reader, "state_topic") == pick("wheel_sensor", "state_topic")
     applied = "applied_effort_topic"
     assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
-    assert pick("wheel_actuator", "health_topic") == pick("can_manager", "health_topic")
     assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")
     assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
     assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
@@ -173,7 +175,9 @@ def renamed(folder, prefix="moved/"):
         values = block["ros__parameters"]
         for key in values:
             if key not in FIXED:
-                values[key] = prefix + values[key]
+                given = values[key]
+                moved = isinstance(given, list)
+                values[key] = [prefix + n for n in given] if moved else prefix + given
     path = folder / "can_topics.yaml"
     path.write_text(yaml.safe_dump(tree))
     return path

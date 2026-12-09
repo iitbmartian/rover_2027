@@ -39,7 +39,8 @@ class CanBuses:
         if bus and bus not in names:
             sys.exit(f"unknown bus: {bus} (known: {', '.join(names)})")
         wanted = self._by_bus(boards, bus)
-        chosen = [b for b in self._config.buses if b.name == bus or not bus]
+        used = {node.bus for node in self._config.nodes}  # no manager runs on a bus without boards
+        chosen = [b for b in self._config.buses if b.name in used and bus in (None, "", b.name)]
         return tuple(
             BusRequest(b.name, self._service(b.manager), tuple(wanted.get(b.name, ())))
             for b in chosen

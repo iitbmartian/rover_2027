@@ -14,16 +14,10 @@
   <depend>rclpy</depend>
   <depend>rover_can</depend>
   <depend>rover_drive_adapter</depend>
-  <exec_depend>builtin_interfaces</exec_depend>
-  <exec_depend>rosgraph_msgs</exec_depend>
   <depend>sensor_msgs</depend>
-  <exec_depend>nav_msgs</exec_depend>
-  <depend>rover_drive_kinematics</depend>
   <depend>rover_node_kit</depend>
   <depend>rover_msgs</depend>
   <depend>std_msgs</depend>
-  <exec_depend>controller_manager_msgs</exec_depend>
-  <exec_depend>rcl_interfaces</exec_depend>
   <test_depend>ament_cmake_gtest</test_depend>
 
   <export>

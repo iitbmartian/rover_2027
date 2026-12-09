@@ -14,10 +14,11 @@ from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_kinematics.forward.body_fit import BodyFit
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.parameters import RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 
 from rover_drive_control.odometry.pose_integrator import PoseIntegrator
-from rover_drive_control.settings import RequiredSettings
+from rover_drive_control.settings import PackageFiles
 
 UNOBSERVED = 1e6  # variance of z, roll and pitch
 
@@ -31,7 +32,7 @@ class WheelOdometryNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("wheel_odometry", **node_kwargs)
-        read = RequiredSettings(self).read
+        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         read("feedback_msg")
         path = read("kinematics_file") or GeometryLoader.default_path()
         self.odom_frame = read("odom_frame")

@@ -87,6 +87,7 @@ def test_a_silent_commander_stops_the_wheels(drive):
 
 
 def test_a_silent_commander_is_reported(drive):
+    wait_for(lambda: drive.status("mobility/cmd_vel"), drive.timeout, "the first cmd_vel report")
     assert drive.status("mobility/cmd_vel").level == DiagnosticStatus.OK
     drive.commander.silence()
     wait_for(

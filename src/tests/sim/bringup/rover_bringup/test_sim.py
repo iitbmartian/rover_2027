@@ -68,7 +68,7 @@ def sim_seconds(probe):
 def test_the_rover_spawns_and_drives_forward(probe):
     # best effort: a slow reliable subscriber can hold back the publisher inside the simulator
     probe.listen("odom", Odometry, qos_profile_sensor_data)
-    probe.listen("joint_states", JointState, qos_profile_sensor_data)
+    probe.listen("gz/joint_states", JointState, qos_profile_sensor_data)
     pub = probe.create_publisher(TwistStamped, "cmd_vel", 10)
 
     def drive():
@@ -87,7 +87,7 @@ def test_the_rover_spawns_and_drives_forward(probe):
         begin = sim_seconds(probe)
         wait_for(lambda: sim_seconds(probe) - begin > 6.0, 120, "6 s of simulated driving")
         moved = probe.messages("odom")[-1].pose.pose.position.x - start
-        joints = probe.messages("joint_states")[-1]
+        joints = probe.messages("gz/joint_states")[-1]
         velocity = dict(zip(joints.name, joints.velocity, strict=True))
     finally:
         sim.stop(signal.SIGINT, timeout=30)
@@ -116,7 +116,7 @@ def processes_of(sim, program):
 @pytest.mark.parametrize("victim", ["gazebo_adapter", "parameter_bridge"])
 def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
     # published by the controller manager inside the simulator, so neither victim carries it
-    probe.listen("joint_states", JointState, qos_profile_sensor_data)
+    probe.listen("gz/joint_states", JointState, qos_profile_sensor_data)
     pub = probe.create_publisher(TwistStamped, "cmd_vel", 10)
 
     def drive():
@@ -131,7 +131,7 @@ def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
     ]
 
     def fastest():
-        latest = probe.messages("joint_states")[-1]
+        latest = probe.messages("gz/joint_states")[-1]
         velocity = dict(zip(latest.name, latest.velocity, strict=True))
         return max(abs(velocity[joint]) for joint in joints)
 
@@ -140,7 +140,7 @@ def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
     try:
         wait_until_ready(probe, sim)
         release.wait(30)
-        probe.wait_for_messages("joint_states", timeout=30)
+        probe.wait_for_messages("gz/joint_states", timeout=30)
         # a wall clock, as of an operator who goes on sending when the simulated clock is gone
         probe.create_timer(0.05, drive, clock=Clock(clock_type=ClockType.STEADY_TIME))
         wait_for(lambda: fastest() > 2.0, 60, "the wheels to turn", interval=0.1)

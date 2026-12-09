@@ -15,7 +15,7 @@ physically down.
 
 Click into this window once to give it keyboard focus (it tries to take focus on
 its own when it opens, but some window managers require the click anyway), then
-drive. Publishes geometry_msgs/TwistStamped on cmd_vel and std_msgs/String on
+drive. Publishes geometry_msgs/TwistStamped on cmd_vel_teleop and std_msgs/String on
 mobility/steer_mode, and subscribes to std_msgs/Float64 on mobility/steer_aim -- the same
 topics terminal_teleop.py uses, and the exact same driving logic
 (KeyboardNode), so the two are interchangeable from anywhere else's

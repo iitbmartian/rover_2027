@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from rover_actuators.fake_wheels_node import PARAMETERS as FAKE_WHEELS
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_fakes.wheels.wheel_board import FakeWheelBoard
 from rover_node_kit.values.rover_values import RoverValues
 
 LIMITS = RoverValues.limits()
@@ -56,7 +56,7 @@ def test_the_steering_solver_defaults_are_the_shared_limits():
 
 @pytest.mark.unit
 def test_the_simulated_wheels_turn_no_further_than_the_steer_limit():
-    assert FAKE_WHEELS["steer_limit"] <= LIMITS["steer_limit"]
+    assert FakeWheelBoard("fl").limit_angle <= LIMITS["steer_limit"]
 
 
 @pytest.mark.unit

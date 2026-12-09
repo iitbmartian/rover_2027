@@ -24,7 +24,7 @@ from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_J
 from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.swerve.swerve_limits import MODES
-from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters
+from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from rover_node_kit.values.wheels import WHEELS
@@ -45,7 +45,7 @@ from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
 from rover_drive_control.outputs.remote_output import RemoteOutput
 from rover_drive_control.outputs.state_output import StateOutput
 from rover_drive_control.pid.gain_parameters import GainParameters
-from rover_drive_control.settings import RequiredSettings
+from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
 NUMBERS = (
@@ -79,7 +79,7 @@ class WheelControllerNode(Node):
 
     def __init__(self, **node_kwargs):
         super().__init__("wheel_controller", **OVERRIDABLE, **node_kwargs)
-        read = RequiredSettings(self).read
+        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         for name in (*NUMBERS, "estop_timeout", "feedback_msg"):
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=POSITIVE, fixed=NUMBERS)

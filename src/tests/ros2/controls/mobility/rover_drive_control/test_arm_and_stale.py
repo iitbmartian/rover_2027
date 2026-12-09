@@ -153,3 +153,34 @@ def test_a_remote_controller_drops_the_enable_so_the_loops_reset_after_braking(r
         assert enabled(node)
     finally:
         node.destroy_node()
+
+
+# a lost wheel board on the real rover
+
+
+def test_with_disarm_on_stale_a_lost_wheel_stops_the_drive_until_armed_again(ros):
+    node = make(ros, auto_arm=True, disarm_on_stale=True)
+    try:
+        feed(node)
+        node.inputs.velocity.update({j: 2.0 for j in DRIVE_JOINTS})
+        del node.inputs.feedback_time["fl_drive"]
+        assert last_effort(node) == [0.0] * 8 and not node.armed
+        feed(node, speed_setpoint=0.0)  # the board is back
+        assert last_effort(node) == [0.0] * 8 and node.state == "disarmed"
+        assert arm(node).success
+        feed(node)
+        last_effort(node)
+        assert node.state == "running"
+    finally:
+        node.destroy_node()
+
+
+def test_without_disarm_on_stale_the_drive_stays_armed(ros):
+    node = make(ros, auto_arm=True, disarm_on_stale=False)
+    try:
+        feed(node)
+        node.inputs.feedback_time = {}
+        last_effort(node)
+        assert node.armed and node.state == "feedback_stale"
+    finally:
+        node.destroy_node()

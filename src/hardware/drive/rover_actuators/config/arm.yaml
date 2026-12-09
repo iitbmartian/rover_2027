@@ -10,8 +10,8 @@
 # The reply is judged by can_manager of rover_can only.
 wrist_actuator:
   ros__parameters:
-    obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
-    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    obey_estop: true              # safety/estop stops this board: motor power zero. false: it is not heard
+    estop_timeout: 1.5            # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
@@ -21,8 +21,8 @@ wrist_actuator:
 
 base_actuator:
   ros__parameters:
-    obey_estop: true              # mobility/estop stops this board: motor power zero. false: it is not heard
-    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    obey_estop: true              # safety/estop stops this board: motor power zero. false: it is not heard
+    estop_timeout: 1.5            # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
@@ -41,8 +41,8 @@ gripper_actuator:
                                   # gripper_readings, which rover_sensors publishes)
       pause_heartbeat: true       # no heartbeat until it streams: the waiting board drops it, and it
                                   # takes the place of the start message in the board's receive buffer
-    obey_estop: true              # mobility/estop stops this board: motor power zero, the servo stays. false: it is not heard
-    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    obey_estop: true              # safety/estop stops this board: motor power zero, the servo stays. false: it is not heard
+    estop_timeout: 1.5            # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
@@ -62,8 +62,8 @@ odrive_actuator:
     mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off
     start_retry_period: 0.5       # s between start sequences until the status confirms
 
-    obey_estop: true              # mobility/estop stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
-    estop_timeout: 1.5            # s without a mobility/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
+    obey_estop: true              # safety/estop stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
+    estop_timeout: 1.5            # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same setting as in mobility.yaml
     require_zero_after_stop: true # after the start, an e-stop or a lost ODrive, commands are refused until a zero command comes or two commands are more than pause_as_zero apart; false: sent at once
     pause_as_zero: 0.5            # s between two commands that count as a zero
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted

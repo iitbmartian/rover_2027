@@ -35,7 +35,7 @@ public:
   explicit CommandGuard(const GuardConfig & config = {}, double now = 0.0)
   : config_(config), heard_(now), waiting_(config.require_zero_after_stop) {}
 
-  // mobility/estop said so, at now.
+  // safety/estop said so, at now.
   void estop(bool engaged, double now);
 
   // Whether commands are replaced by a stop.

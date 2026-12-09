@@ -5,14 +5,15 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from rclpy.parameter import Parameter
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_msgs.msg import WheelFeedback
+from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_test_utils import (
     NodeProcess,
     Probe,
     assert_clean_exit,
     contract_problems,
+    file_overrides,
     load_contract,
     settle,
     unknown_parameters,
@@ -24,10 +25,15 @@ from sensor_msgs.msg import JointState
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_fakes"))
+SETTINGS = SHARE / "config" / "mock.yaml"
+
+
+def mock(**values):
+    return MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", SETTINGS, **values))
 
 
 def test_the_adapter_matches_the_contract(ros):
-    watcher, node = Probe("contract_watcher"), MockAdapterNode()
+    watcher, node = Probe("contract_watcher"), mock()
     with ros.running(watcher, node):
         contract = load_contract(SHARE / "contract.yaml", by="all")
         own = {
@@ -37,8 +43,10 @@ def test_the_adapter_matches_the_contract(ros):
         assert contract_problems(watcher, own, [node.get_name()], timeout=10) == []
 
 
-def test_every_key_of_the_mock_settings_is_declared(ros):
-    node = MockAdapterNode()
+def test_every_key_of_the_mock_settings_is_declared(ros, monkeypatch):
+    # only what the code declares counts, not every key it was given
+    monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
+    node = mock()
     try:
         params = yaml_parameters(SHARE / "config" / "mock.yaml", node.get_name())
         motors = ("v_bus", "gear_ratio", "kt", "ke", "resistance", "efficiency", "max_torque")
@@ -63,16 +71,19 @@ def test_every_key_of_the_mock_settings_is_declared(ros):
 )
 def test_bad_parameters_are_refused_by_name(ros, name, value):
     with pytest.raises(ValueError, match=name.replace(".", "\\.")):
-        MockAdapterNode(parameter_overrides=[Parameter(name, value=value)]).destroy_node()
+        mock(**{name: value}).destroy_node()
 
 
 @pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
-def test_the_adapter_stops_cleanly_even_with_a_stopped_clock(ros, sig):
+def test_the_adapter_stops_cleanly_even_with_a_stopped_clock(ros, sig, tmp_path):
     probe = Probe("process_watcher")
     name = f"mock_adapter_{int(sig)}"  # not a node an earlier test left in the discovery cache
     script = f"{get_package_prefix('rover_fakes')}/lib/rover_fakes/mock_adapter"
+    renamed = tmp_path / "mock.yaml"  # the file's block under the name of this run
+    renamed.write_text(SETTINGS.read_text().replace("mock_adapter:", f"{name}:"))
     with ros.running(probe):
-        extra = ("--ros-args", "-p", "use_sim_time:=true", "-r", f"__node:={name}")
+        extra = ("--ros-args", "--params-file", str(renamed), "-p", "use_sim_time:=true")
+        extra += ("-r", f"__node:={name}")
         with NodeProcess([script, *extra]) as node:
             wait_for(lambda: name in probe.get_node_names(), 20, "mock_adapter to appear")
             settle(0.3)
@@ -81,7 +92,7 @@ def test_the_adapter_stops_cleanly_even_with_a_stopped_clock(ros, sig):
 
 
 def test_an_effort_turns_that_wheel_forward(ros):
-    node, probe = MockAdapterNode(), Probe("drive_side")
+    node, probe = mock(), Probe("drive_side")
     probe.listen("mobility/wheel_feedback", WheelFeedback)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
     command = JointState(name=["fl_drive"], effort=[0.5])
