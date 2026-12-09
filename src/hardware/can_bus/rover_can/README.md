@@ -146,7 +146,7 @@ rover can doctor                                         # PASS, WARN or FAIL, w
 ```
 
 How to read it: the last status, `overall`, says it in one line, for example
-`can1: driver inactive; board wrist lost for 3 s`, and `snapshot <folder>` when a snapshot of the last frames was
+`can1: driver inactive (left inactive); board wrist lost for 3 s`, and `snapshot <folder>` when a snapshot of the last frames was
 written. `ERROR` means a board is lost or unhealthy, a driver does not answer, a manager is silent or the bus is off.
 `WARN` means a driver is inactive or unconfigured, a board is unknown or slow, or a setting differs from `configs/`.
 `OK` means everything runs; a board stopped by command counts as OK. The keys of each status, the collectors and the

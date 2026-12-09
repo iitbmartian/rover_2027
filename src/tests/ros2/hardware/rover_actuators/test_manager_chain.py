@@ -154,6 +154,20 @@ def cli(*args, ok=True):
     return out.stdout + out.stderr
 
 
+def cli_text(*args):
+    """What `rover can` printed, whatever its exit code, and never an error of its own."""
+    try:
+        out = subprocess.run(
+            [str(REPO / "tools" / "rover"), "can", *args],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except subprocess.TimeoutExpired:
+        return f"rover can {' '.join(args)}: no answer in 30 s"
+    return out.stdout + out.stderr
+
+
 def rates(watch, boards, window=2.0):
     """Over a window: messages of each decoder's topic, and heartbeats sent to each board."""
     before = {n: watch.probe.count(t) for n, t in OUTPUTS.items()}
@@ -246,9 +260,11 @@ def check_status():
     assert [n for n in wanted if n not in rows] == [], rows
     assert all(rows[n].startswith("ok ") for n in wanted), rows
     assert rows["overall"].endswith(f"2 buses and {len(BOARDS)} boards ok"), rows["overall"]
-    # named boards: their rows and the overall row, no other board and no bus
-    rows = status_rows(cli("status", "fr", "wrist"))
-    assert sorted(rows) == ["board fr", "board wrist", "overall"], rows
+    # named boards go to the managers of their buses (rover can asks the supervisor only for the
+    # whole system), which answer a line per board: its name first, then its health
+    text = cli("status", "fr", "wrist")
+    assert "\nfr " in text and "\nwrist " in text and "\nelbow " not in text, text
+    assert not status_rows(text), text
     assert "unknown board" in cli("stop", "nothing", ok=False)
 
 
@@ -384,7 +400,10 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
     probe = Probe("manager_chain")
     watch = Watch(probe)
     with ros.running(probe), CanSystem(env={"HOME": str(tmp_path)}) as launch:
-        watch.healthy(timeout=40.0)
+        try:
+            watch.healthy(timeout=40.0)
+        except AssertionError as failure:  # the launch files say why a driver did not come up
+            raise AssertionError(f"{failure}\n{cli_text('status')}\n{launch.output()}") from None
         time.sleep(1.0)
         before = rates(watch, boards)
         assert min(before[0].values()) >= 3 and min(before[1].values()) >= 10, before

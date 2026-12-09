@@ -138,8 +138,12 @@ def test_a_lost_board_and_an_inactive_driver_show_in_the_status(rig, supervisor)
     board = next(iter(rig.managers[second].boards))
     rig.managers[second].boards[board] = (BoardHealth.LOST, 3.0)
     rig.drivers[second].state = "inactive"  # somebody deactivated it: nobody undoes that
+    # the keeper names why it leaves the driver alone: "(left inactive)" after the phrase
     rig.wait_overall(
-        lambda s: s.message.startswith(f"{second}: driver inactive; board {board} lost for "),
+        lambda s: (
+            s.message.startswith(f"{second}: driver inactive (left inactive); ")
+            and f"board {board} lost for " in s.message
+        ),
         "inactive driver and lost board",
     )
     assert rig.overall().level == DiagnosticStatus.ERROR

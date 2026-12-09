@@ -33,7 +33,8 @@ class CanSummary:
     A row has a level (ok, warn, error), a message and values to show. The last row, overall, has
     the
     worst level of all and a plain-words reason such as
-    'can1: driver inactive; board wrist lost for 3 s'.
+    'can1: driver inactive (left inactive); board wrist lost for 3 s', the bracket being the
+    keeper's note.
 
     Example:
         >>> rows = CanSummary("can_supervisor").rows([], None, "")

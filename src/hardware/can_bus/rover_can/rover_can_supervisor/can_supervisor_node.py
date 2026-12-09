@@ -197,6 +197,7 @@ class CanSupervisorNode(Node):
 
     def _cycle(self):
         for bus, links in self._links.items():
+            links.expire()
             links.ask_state(partial(self._on_state, bus))
         with self._lock:
             steps = self._rules.steps(self._steady())

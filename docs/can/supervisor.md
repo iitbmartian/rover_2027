@@ -22,6 +22,8 @@ keep doing the real work and remember a deliberate stop.
 | read the machine | collectors for the interface, the MCP2515, the supply and the boards' frames |
 | keep evidence | a snapshot of the last frames when something goes wrong |
 
+A lifecycle request that gets no answer (one sent as a service appears can be lost) is dropped after 2 s for `GetState` and 10 s for `ChangeState`, and asked again: a lost request never leaves a driver unconfigured for good.
+
 `recover: false` turns recovery off. `supervisor:=false` in `can.launch.py` leaves the supervisor out: the drivers then
 keep `autostart` and nothing summarises. Without a manager (`manager:=false`) the boards are unknown and no bus waits
 for a manager.
@@ -35,7 +37,7 @@ One status per bus, per board, one for the machine and `overall`, last. The name
 | `bus can0` | ERROR: driver does not answer or is finalized, manager silent, bus off, not connected, driver sends no diagnostics. WARN: driver inactive or unconfigured, bus error warning or passive, a setting differs from `configs/`. OK: otherwise | the problems, or `ok` |
 | `board fr` | ERROR: lost, unhealthy. WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
 | `system` | ERROR: under-voltage now. WARN: under-voltage since boot, throttled, hot SoC | the findings, or `ok` |
-| `overall` | the worst level above | the reason in words, for example `can1: driver inactive; board wrist lost for 3 s` |
+| `overall` | the worst level above | the reason in words, for example `can1: driver inactive (left inactive); board wrist lost for 3 s`. The bracket is the supervisor's note on the driver: `bringing up`, `left inactive` (found deactivated), `stopped by command`, `recovering, try 2 of 5` or `gave up after 5 tries` |
 
 A manager that was not heard for `manager_timeout` makes its bus ERROR and its boards `unknown`. A driver that has not
 answered for `state_timeout` is `no answer`. For the first seconds after the start both are `waiting`, not an error.
