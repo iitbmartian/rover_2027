@@ -1,0 +1,75 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Rover software, packages and their main topics
+description: >-
+  A joystick feeds rover_joy and rover_teleop, which publish cmd_vel_teleop into twist_mux. rover_nav2 publishes
+  cmd_vel_nav into the same mux, and rover_safety locks it with safety/estop. twist_mux publishes cmd_vel to
+  rover_drive_control, which sends mobility/effort_cmd through the drive adapter to one target: the real rover
+  (rover_actuators, rover_can, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards, read back by
+  rover_sensors), Gazebo, Unity or the mock. The adapter returns mobility/wheel_feedback and mobility/joint_states
+  to the controller and to rover_ekf, whose odometry/filtered feeds rover_nav2. Packages that are not built yet are
+  dashed. Shared packages sit in the bottom rows.
+width: 860
+columns: [85, 250, 415, 580, 745]
+gap: 46
+gaps: {5: 70, 6: 120, 10: 70, 12: 40}
+nodes:
+  bringup: {kind: decision, col: 0.5, row: 0, text: rover_bringup, note: "launch files"}
+  pad:     {kind: trigger, col: 2, row: 0, width: 150, text: Joystick, note: "gamepad"}
+  joy:     {kind: trigger, col: 2, row: 1, width: 180, text: rover_joy, note: "joy_node, pad to joy"}
+  teleop:  {kind: check, col: 2, row: 2, width: 180, text: rover_teleop, note: "pad to commands,\nsteering mode"}
+  slam:    {kind: pass, col: 4, row: 2, width: 138, text: rover_slam, note: "RTAB-Map map"}
+  safety:  {kind: check, col: 0, row: 3, width: 138, text: rover_safety, note: "e-stop latch\nreaches every part"}
+  mux:     {kind: decision, col: 2, row: 3, text: twist_mux, note: "highest live source"}
+  nav2:    {kind: pass, col: 4, row: 3, width: 138, text: rover_nav2, note: "Nav2 goals,\ncollision monitor"}
+  drive:   {kind: check, col: 2, row: 4, width: 230, text: rover_drive_control, note: "swerve kinematics,\nwheel controller"}
+  ekf:     {kind: pass, col: 4, row: 4, width: 100, text: rover_ekf, note: "odometry filter"}
+  adapter: {kind: check, col: 2, row: 5, width: 230, text: rover_drive_adapter, note: "one per target, out:\nmobility/wheel_feedback,\nmobility/joint_states"}
+  arm:     {kind: skipped, col: 4, row: 5.5, width: 138, text: controls/arm, note: "not built yet"}
+  mock:    {kind: test, col: 0, row: 6, width: 138, text: rover_fakes, note: "mock_adapter,\nno hardware"}
+  gazebo:  {kind: test, col: 1, row: 6, width: 138, text: rover_gazebo, note: "gazebo_adapter"}
+  unity:   {kind: test, col: 2, row: 6, width: 138, text: rover_unity, note: "unity_adapter"}
+  act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "drive_actuator,\nwheel and arm nodes"}
+  gzsim:   {kind: test, col: 1, row: 7, width: 138, text: Gazebo, note: "gz sim, physics"}
+  unisim:  {kind: test, col: 2, row: 7, width: 138, text: Unity, note: "Unity simulator"}
+  can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can, note: "SocketCAN drivers,\ncan_manager"}
+  sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "wheel_sensor,\ndrive_sensor, arm"}
+  pi:      {kind: trigger, col: 3, row: 8, width: 138, text: Raspberry Pi, note: "can0 drive,\ncan1 payload"}
+  wheels:  {kind: trigger, col: 3, row: 9, width: 138, text: Wheel boards, note: "fr fl br bl"}
+  armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
+  msgs:    {kind: step, col: 0.5, row: 10, width: 200, text: rover_msgs, note: "messages and services"}
+  desc:    {kind: step, col: 2, row: 10, width: 200, text: rover_description, note: "robot model"}
+  kit:     {kind: step, col: 3.5, row: 10, width: 200, text: rover_node_kit, note: "helpers shared by nodes"}
+  cfg:     {kind: step, col: 0.5, row: 11, width: 200, text: rover_configs, note: "CAN and board configuration"}
+  kin:     {kind: check, col: 2, row: 11, width: 200, text: rover_drive_kinematics, note: "steering maths"}
+  tests:   {kind: test, col: 3.5, row: 11, width: 200, text: src/tests, note: "unit, ros2, sim suites"}
+  bio:     {kind: skipped, col: 0.5, row: 12, width: 200, text: controls/bio, note: "not built yet"}
+  cams:    {kind: skipped, col: 2, row: 12, width: 200, text: hardware/cameras, note: "not built yet"}
+  comms:   {kind: skipped, col: 3.5, row: 12, width: 200, text: hardware/comms, note: "not built yet"}
+  percep:  {kind: skipped, col: 0.5, row: 13, width: 200, text: rover_perception, note: "not built yet"}
+  dash:    {kind: skipped, col: 2, row: 13, width: 200, text: rover_dashboard, note: "not built yet"}
+edges:
+  - {from: pad, to: joy}
+  - {from: joy, to: teleop, label: "joy  Joy"}
+  - {from: teleop, to: mux, label: "cmd_vel_teleop  TwistStamped"}
+  - {from: nav2, to: mux, label: "cmd_vel_nav"}
+  - {from: teleop, to: safety, label: "safety/estop_request", route: side-down}
+  - {from: safety, to: mux, label: "safety/estop  Bool"}
+  - {from: safety, to: drive, route: fan}
+  - {from: slam, to: nav2, label: "map"}
+  - {from: mux, to: drive, label: "cmd_vel  TwistStamped"}
+  - {from: drive, to: adapter, label: "mobility/effort_cmd"}
+  - {from: adapter, to: drive}
+  - {from: adapter, to: ekf, label: "mobility/joint_states", route: tree}
+  - {from: ekf, to: nav2, route: lane}
+  - {from: adapter, to: mock, route: fan}
+  - {from: adapter, to: gazebo, route: fan}
+  - {from: adapter, to: unity}
+  - {from: adapter, to: act, route: fan}
+  - {from: arm, to: act, label: "wrist_commands", route: side-down}
+  - {from: gazebo, to: gzsim}
+  - {from: unity, to: unisim}
+  - {from: act, to: can, label: "can/<board>/tx"}
+  - {from: can, to: sens}
+  - {from: can, to: pi, label: "can0, can1"}
+  - {from: pi, to: wheels, label: "can0"}
+  - {from: pi, to: armb, label: "can1", route: fan}

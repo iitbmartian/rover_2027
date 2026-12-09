@@ -1,0 +1,63 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Drive path from the joystick to odometry, with every topic
+description: >-
+  rover_joy publishes joy, teleop_joy turns it into cmd_vel_teleop, and twist_mux passes the highest live source
+  (teleop 100, navigation 10) to cmd_vel unless safety/estop locks it. swerve_kinematics publishes
+  mobility/wheel_setpoints, wheel_controller publishes mobility/effort_cmd to the adapter of the running target. The
+  real adapter turns effort into hw/drive/duty, wheel_actuator and rover_can send can/fr, fl, br and bl tx frames over
+  can0 to the wheel boards, and wheel_sensor and drive_sensor read can rx frames back into mobility/wheel_feedback and
+  mobility/joint_states. Gazebo, Unity and the mock publish the same two topics. They reach wheel_controller and
+  rover_ekf, whose odometry/filtered feeds rover_nav2, which publishes cmd_vel_nav back into twist_mux.
+width: 860
+columns: [130, 455, 730]
+gap: 48
+gaps: {2: 100, 4: 70, 5: 70, 12: 60, 13: 60}
+nodes:
+  pad:      {kind: trigger, col: 0, row: 0, width: 190, text: Joystick, note: "gamepad"}
+  joy:      {kind: trigger, col: 1, row: 0, width: 240, text: joy_node, note: "rover_joy"}
+  teleop:   {kind: check, col: 1, row: 1, width: 240, text: teleop_joy, note: "rover_teleop"}
+  nav:      {kind: pass, col: 0, row: 1.5, width: 190, text: rover_nav2, note: "collision_monitor"}
+  safety:   {kind: check, col: 2, row: 1.5, width: 190, text: estop, note: "rover_safety latch"}
+  mux:      {kind: decision, col: 1, row: 2, text: twist_mux, note: "teleop 100, nav 10"}
+  swerve:   {kind: check, col: 1, row: 3, width: 240, text: swerve_kinematics, note: "also reads safety/estop"}
+  wc:       {kind: check, col: 1, row: 4, width: 240, text: wheel_controller, note: "state, service mobility/arm"}
+  simad:    {kind: test, col: 0, row: 5, width: 220, text: "gazebo_adapter\nunity_adapter\nmock_adapter", note: "one runs per target"}
+  da:       {kind: trigger, col: 1, row: 5, width: 240, text: drive_actuator, note: "rover_actuators, real target"}
+  sims:     {kind: test, col: 0, row: 6, width: 220, text: Gazebo or Unity, note: "simulator physics"}
+  wa:       {kind: trigger, col: 1, row: 6, width: 240, text: wheel_actuator, note: "zero duty if a board is unhealthy"}
+  can:      {kind: trigger, col: 1, row: 7, width: 240, text: rover_can, note: "can/health  CanHealth"}
+  pi:       {kind: trigger, col: 1, row: 8, width: 240, text: Raspberry Pi, note: "can0 drive, can1 payload"}
+  wheels:   {kind: trigger, col: 1, row: 9, width: 240, text: Wheel boards, note: "fr fl br bl"}
+  armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
+  ws:       {kind: trigger, col: 1, row: 10, width: 240, text: wheel_sensor, note: "rover_sensors"}
+  ds:       {kind: trigger, col: 1, row: 11, width: 240, text: drive_sensor, note: "wheel_state to feedback"}
+  fb:       {kind: step, col: 1, row: 12, width: 300, text: Adapter feedback, note: "from the real adapter or a simulator"}
+  wcend:    {kind: check, col: 0, row: 13, width: 220, text: wheel_controller, note: "also wheel_odometry"}
+  ekf:      {kind: pass, col: 1, row: 13, width: 240, text: rover_ekf, note: "also imu/data"}
+  navend:   {kind: pass, col: 1, row: 14, width: 240, text: rover_nav2, note: "publishes cmd_vel_nav, top"}
+edges:
+  - {from: pad, to: joy}
+  - {from: joy, to: teleop, label: "joy  Joy"}
+  - {from: teleop, to: mux, label: "cmd_vel_teleop  TwistStamped"}
+  - {from: teleop, to: safety, label: "safety/estop_request  Bool", route: side-down}
+  - {from: nav, to: mux, label: "cmd_vel_nav  TwistStamped", route: side-down}
+  - {from: safety, to: mux, label: "safety/estop  Bool", route: side-down}
+  - {from: mux, to: swerve, label: "cmd_vel  TwistStamped"}
+  - {from: swerve, to: wc, label: "mobility/wheel_setpoints  JointState"}
+  - {from: safety, to: wc, label: "safety/estop  Bool", route: fan}
+  - {from: wc, to: da, label: "mobility/effort_cmd  JointState"}
+  - {from: wc, to: simad, label: "mobility/effort_cmd", route: fan}
+  - {from: safety, to: da, route: fan}
+  - {from: simad, to: sims}
+  - {from: da, to: wa, label: "hw/drive/duty  JointState"}
+  - {from: wa, to: can, label: "can/<board>/tx  CanFrame"}
+  - {from: can, to: pi, label: "can0, can1"}
+  - {from: pi, to: wheels}
+  - {from: pi, to: armb, label: "can1", route: fan}
+  - {from: wheels, to: ws, label: "can/<board>/rx  CanFrame"}
+  - {from: ws, to: ds, label: "hw/drive/wheel_state  WheelBoardState"}
+  - {from: ds, to: fb, label: "mobility/wheel_feedback  WheelFeedback"}
+  - {from: sims, to: fb, route: join}
+  - {from: fb, to: wcend, label: "mobility/wheel_feedback", route: fan}
+  - {from: fb, to: ekf, label: "mobility/joint_states  JointState"}
+  - {from: ekf, to: navend, label: "odometry/filtered  Odometry"}
