@@ -3,8 +3,8 @@
 Four wheel steer driving maths, with no ROS. `SwerveSolver` turns a wanted body motion into wheel angles and speeds
 for the four modes it solves: `ackermann`, `crab`, `spot` and `explicit` (`MODES` in `swerve/swerve_limits.py`).
 `rover_drive_control` runs it in its `swerve_kinematics` node, and `rover_ekf` reads its wheel geometry. The modes an
-operator is offered, their order and what each axis means in them are set in `config/steering.yaml` of
-`rover_drive_control`, not here.
+operator is offered, their order and what each axis means in them are set in `configs/mobility/nodes/steering.yaml`,
+not here.
 
 | To change | Look in |
 |---|---|

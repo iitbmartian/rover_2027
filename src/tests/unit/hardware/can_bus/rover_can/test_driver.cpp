@@ -185,6 +185,13 @@ protected:
     wire.changed.notify_all();
   }
 
+  // A frame of a board arrives from the bus.
+  void hear(uint16_t id)
+  {
+    wire.with([&] {wire.incoming.push_back(frame(id));});
+    wire.changed.notify_all();
+  }
+
   void set_down(bool down)
   {
     wire.with([&] {wire.down = down;});
@@ -255,7 +262,7 @@ TEST_F(DriverTest, SafeFrameWhenACommandGoesSilent)
   EXPECT_EQ(text({sent.begin(), sent.begin() + 3}), "11:5 11:0 11:0 ");
 }
 
-TEST_F(DriverTest, ReopensALostBusForgetsCommandsAndSendsSafeFirst)
+TEST_F(DriverTest, ReopensALostBusSendsSafeFirstThenTheNewestFreshCommand)
 {
   auto driver = make({rule(10), rule(11, false)});
   driver->start();
@@ -266,15 +273,147 @@ TEST_F(DriverTest, ReopensALostBusForgetsCommandsAndSendsSafeFirst)
   EXPECT_TRUE(driver->send(frame(1, 7), Kind::kCommand));
   wire.with([this] {wire.sent.clear();});
   set_down(false);
-  EXPECT_TRUE(sent_is("10:0 11:0 ")) << text(wire.sent_copy());
+  EXPECT_TRUE(sent_is("10:0 11:0 1:7 ")) << text(wire.sent_copy());
   std::this_thread::sleep_for(milliseconds(50));
-  EXPECT_EQ(text(wire.sent_copy()), "10:0 11:0 ");
+  EXPECT_EQ(text(wire.sent_copy()), "10:0 11:0 1:7 ");
   const auto stats = driver->stats();
   EXPECT_TRUE(stats.connected);
   EXPECT_EQ(stats.reconnects, 1u);
   EXPECT_EQ(stats.kernel_dropped, 6u);  // both buses
   EXPECT_EQ(stats.error_frames, 4u);
   EXPECT_TRUE(logged("bus lost"));
+}
+
+TEST_F(DriverTest, FiftyCommandsWhileTheBusIsDownGiveOneFrameTheNewest)
+{
+  auto driver = make({rule(10)});
+  driver->start();
+  ASSERT_TRUE(sent_is("10:0 "));
+  set_down(true);
+  ASSERT_TRUE(eventually([&] {return !driver->stats().connected && logged("cannot open");}));
+  for (uint8_t value = 1; value <= 50; ++value) {
+    EXPECT_TRUE(driver->send(frame(1, value), Kind::kCommand));
+  }
+  wire.with([this] {wire.sent.clear();});
+  set_down(false);
+  EXPECT_TRUE(sent_is("10:0 1:50 ")) << text(wire.sent_copy());  // the safe frame, then the newest
+  std::this_thread::sleep_for(milliseconds(50));
+  EXPECT_EQ(text(wire.sent_copy()), "10:0 1:50 ");
+  EXPECT_EQ(driver->stats().replaced, 49u);
+}
+
+TEST_F(DriverTest, ACommandOlderThanTheTimeoutIsForgottenWhenTheBusReturns)
+{
+  options.command_timeout_ns = 50000000;
+  auto driver = make();
+  driver->start();
+  set_down(true);
+  ASSERT_TRUE(eventually([&] {return !driver->stats().connected && logged("cannot open");}));
+  EXPECT_TRUE(driver->send(frame(1, 7), Kind::kCommand));
+  std::this_thread::sleep_for(milliseconds(120));  // more than the timeout
+  set_down(false);
+  ASSERT_TRUE(eventually([&] {return driver->stats().connected;}));
+  std::this_thread::sleep_for(milliseconds(100));
+  EXPECT_EQ(text(wire.sent_copy()), "");
+}
+
+TEST_F(DriverTest, ACommandReplacesTheWaitingOneOfItsIdAndIsCounted)
+{
+  auto driver = make();
+  driver->start();
+  hold(*driver);
+  for (uint8_t value = 1; value <= 50; ++value) {
+    driver->send(frame(1, value), Kind::kCommand);
+  }
+  driver->send(frame(2, 9), Kind::kCommand);  // another type of frame is another slot
+  release();
+  EXPECT_TRUE(sent_is("99:0 1:50 2:9 ")) << text(wire.sent_copy());
+  EXPECT_EQ(driver->stats().replaced, 49u);
+}
+
+TEST_F(DriverTest, AStopStaysAndIsNotReplacedOrMergedWithCommands)
+{
+  auto driver = make();
+  driver->start();
+  hold(*driver);
+  driver->send(frame(3, 5), Kind::kCommand);  // before the stop: dropped by it
+  driver->send(frame(3, 1), Kind::kStop);
+  driver->send(frame(3, 6), Kind::kCommand);  // after the stop: goes out behind it
+  driver->send(frame(3, 7), Kind::kCommand);  // replaces 3:6 only
+  release();
+  EXPECT_TRUE(sent_is("99:0 3:1 3:7 ")) << text(wire.sent_copy());
+  EXPECT_EQ(driver->stats().replaced, 1u);  // only 3:6 was replaced, the stop and the dropped 3:5 are left out
+}
+
+TEST_F(DriverTest, ASafeFrameIsNotReplacedByCommandsOfAnotherType)
+{
+  wire.with([this] {wire.hold = true;});  // the send thread blocks on the safe frame of the start
+  auto driver = make({rule(10)});
+  driver->start();
+  ASSERT_TRUE(eventually([this] {return wire.with([this] {return wire.holding;});}));
+  driver->send(frame(11, 5), Kind::kCommand);
+  driver->send(frame(11, 6), Kind::kCommand);
+  release();
+  EXPECT_TRUE(sent_is("10:0 11:6 ")) << text(wire.sent_copy());
+  EXPECT_EQ(driver->stats().replaced, 1u);  // only 11:5, taken by 11:6
+}
+
+TEST_F(DriverTest, ABoardHeardAgainAfterASilenceLosesWhatWaitedForIt)
+{
+  options.id_shift = 5;  // node 1 owns 32..63, node 2 owns 64..95
+  options.board_silent_ns = 30000000;
+  auto driver = make();
+  driver->start();
+  hear(32);
+  std::this_thread::sleep_for(milliseconds(80));  // board 1 is silent for longer than 30 ms
+  hold(*driver);
+  driver->send(frame(33, 1), Kind::kCommand);
+  driver->send(frame(33, 2), Kind::kCommand);
+  driver->send(frame(65, 9), Kind::kCommand);  // board 2 kept talking
+  hear(32);  // board 1 is back: it has restarted
+  ASSERT_TRUE(eventually([this] {return wire.with([this] {return wire.incoming.empty();});}));
+  std::this_thread::sleep_for(milliseconds(30));
+  release();
+  EXPECT_TRUE(sent_is("99:0 65:9 ")) << text(wire.sent_copy());
+  driver->send(frame(33, 3), Kind::kCommand);  // only commands given after the return are sent
+  EXPECT_TRUE(sent_is("99:0 65:9 33:3 ")) << text(wire.sent_copy());
+}
+
+TEST_F(DriverTest, ABoardSpeakingAgainRightAfterALostBusKeepsTheNewestCommand)
+{
+  options.id_shift = 5;
+  options.board_silent_ns = 30000000;
+  auto driver = make();
+  driver->start();
+  hear(32);
+  ASSERT_TRUE(eventually([this] {return wire.with([this] {return wire.incoming.empty();});}));
+  set_down(true);
+  ASSERT_TRUE(eventually([&] {return !driver->stats().connected && logged("cannot open");}));
+  driver->send(frame(33, 7), Kind::kCommand);
+  std::this_thread::sleep_for(milliseconds(80));  // longer than board_silent_ns
+  hear(32);  // waits on the wire until the bus is back
+  set_down(false);
+  EXPECT_TRUE(sent_is("33:7 ")) << text(wire.sent_copy());  // the silence was the bus, not the board
+}
+
+TEST_F(DriverTest, AStoppedBoardStartedAgainIsNotTakenForARestartedOne)
+{
+  options.id_shift = 5;
+  options.board_silent_ns = 30000000;
+  auto driver = make();
+  driver->start();
+  hear(32);
+  std::this_thread::sleep_for(milliseconds(10));
+  driver->set_board(1, false);
+  std::this_thread::sleep_for(milliseconds(80));
+  driver->set_board(1, true);
+  hold(*driver);
+  driver->send(frame(33, 4), Kind::kCommand);
+  hear(32);
+  ASSERT_TRUE(eventually([this] {return wire.with([this] {return wire.incoming.empty();});}));
+  std::this_thread::sleep_for(milliseconds(30));
+  release();
+  EXPECT_TRUE(sent_is("99:0 33:4 ")) << text(wire.sent_copy());
 }
 
 TEST_F(DriverTest, StartsWithoutABus)

@@ -112,11 +112,14 @@ class TerminalTeleop(KeyboardNode):
     def context_changed(self):
         """Announce the context on the screen, and let go of the keys."""
         super().context_changed()
-        print(f"\r  control: {self.context}          ")
+        print(f"\r  control: {self.active_context}          ")
 
     def estop_changed(self):
         self.drop_keys()
-        state = "E-STOP ON, X releases" if self.estop else "e-stop released"
+        if self.stop_unsent:
+            state = "STOP NOT SENT, sending again"
+        else:
+            state = "E-STOP ON, X releases" if self.estop else "e-stop released"
         print(f"\r  {state}          ")
 
     def step(self):
@@ -129,7 +132,7 @@ class TerminalTeleop(KeyboardNode):
             boost for key, (_, boost) in self.held.items() if not self.jogging or key in "ws"
         ]
         self.command(set(self.held), any(boosting))
-        if self.jogging and self.context == self.profile.name:
+        if self.jogging and self.active_context == self.profile.name:
             self.report_aim()
 
     def report_aim(self):

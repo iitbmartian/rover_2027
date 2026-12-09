@@ -20,6 +20,7 @@
   <exec_depend>rover_joy</exec_depend>
   <exec_depend>twist_mux</exec_depend>
   <exec_depend>rover_drive_adapter</exec_depend>
+  <exec_depend>rover_motor_model</exec_depend>
   <exec_depend>rover_gazebo</exec_depend>
   <exec_depend>rover_ekf</exec_depend>
   <exec_depend>rover_slam</exec_depend>

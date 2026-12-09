@@ -70,7 +70,7 @@ class WindowTeleop(KeyboardNode):
             (*DRIVE_KEYS, *self.arm_keys.keys),
         )
         self.view = WindowView(self.root, self.toggle_estop, self.arm_keys.legend())
-        self.view.show_estop(self.estop)
+        self.view.show_estop(self.estop, self.stop_unsent)
 
         self.root.bind("<KeyPress>", self._on_press)
         self.root.bind("<KeyRelease>", self._on_release)
@@ -89,13 +89,13 @@ class WindowTeleop(KeyboardNode):
     def estop_changed(self):
         if self.view is None:
             return
-        if self.estop:
+        if self.estop or self.stop_unsent:
             self.drop_keys()
-        self.view.show_estop(self.estop)
+        self.view.show_estop(self.estop, self.stop_unsent)
 
     def _refresh_ui(self):
-        stopped = "   E-STOP" if self.estop else ""
-        if self.context == self.arm_profile.name:
+        stopped = "   STOP NOT SENT" if self.stop_unsent else "   E-STOP" if self.estop else ""
+        if self.active_context == self.arm_profile.name:
             status = f"Arm   x{self.scale:.1f}{stopped}"
             moving = self.arm_keys.moving({k for k, down in self.keys.down.items() if down})
             detail = ", ".join(moving)

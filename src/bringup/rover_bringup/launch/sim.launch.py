@@ -29,8 +29,8 @@ from launch.substitutions import (
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
-from rover_drive_adapter.motor.motor_model import MotorModel
-from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR, STEER_MOTOR, MotorParams
+from rover_motor_model.motor_model import MotorModel
+from rover_motor_model.motor_settings import DRIVE_MOTOR, STEER_MOTOR, MotorParams
 
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
@@ -98,8 +98,9 @@ def generate_launch_description():
         ),
         DeclareLaunchArgument(
             "teleop_gui",
-            default_value="true",
-            description="launch the Tkinter keyboard teleop window",
+            default_value="auto",
+            description="launch the Tkinter keyboard teleop window; auto is true unless teleop is "
+            "true, and true together with teleop:=true is refused",
         ),
         DeclareLaunchArgument(
             "drive_stack",
@@ -109,7 +110,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "names",
             default_value="",
-            description="a file renaming some topics of config/names.yaml",
+            description="a file renaming some topics of configs/mobility/names.yaml",
         ),
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
@@ -120,7 +121,7 @@ def generate_launch_description():
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     # the simulator's own settings, so that its teleop keeps to the same top speeds
     target = os.path.join(
-        get_package_share_directory("rover_gazebo"), "config", "drive", "adapter.yaml"
+        get_package_share_directory("rover_gazebo"), "config", "gazebo_drive.yaml"
     )
 
     robot_description = ParameterValue(
@@ -305,11 +306,19 @@ def generate_launch_description():
         def arg(name):
             return LaunchConfiguration(name).perform(context).lower()
 
+        terminal = arg("teleop") in ("true", "1")
+        gui = arg("teleop_gui")
+        window = gui in ("true", "1") or (gui == "auto" and not terminal)
+        if terminal and window:
+            # two operators would both send cmd_vel_teleop and both ask the e-stop
+            raise RuntimeError(
+                "teleop:=true and teleop_gui:=true start two operator inputs; choose one of them"
+            )
         on_exit = [coupling_ctl, suspension_holds]
         remaps = mobility_launch().remappings(LaunchConfiguration("names").perform(context))
-        if arg("teleop") in ("true", "1"):
+        if terminal:
             on_exit.append(teleop(remaps))
-        if arg("teleop_gui") in ("true", "1"):
+        if window:
             on_exit.append(teleop_gui(remaps))
         return [RegisterEventHandler(OnProcessExit(target_action=jsb, on_exit=on_exit))]
 

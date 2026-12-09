@@ -13,7 +13,11 @@ buses:
     interface: can0             # vcan0 for tests
     bitrate: 500000             # bit/s
     restart_ms: 100             # the kernel restarts the controller this long after bus-off
-    txqueuelen: 64              # frames the kernel queues for sending
+    # Frames the kernel queues for sending. A frame in it cannot be called back, so the queue is the age
+    # of the oldest command a board can still get: a data frame takes about 0.2 ms on the wire at 500 kbit/s,
+    # so 4 frames are about 1 ms old at most (64 were about 13 ms). The driver sends one frame at a time and
+    # tries again when the queue is full (rover_can driver, 20 ms), so a short queue only delays a frame.
+    txqueuelen: 4
     controller: mcp2515
     crystal_hz: to_be_confirmed # of the Pi's MCP2515, 8000000 or 16000000
   can1:
@@ -23,7 +27,7 @@ buses:
     interface: can1
     bitrate: 500000
     restart_ms: 100
-    txqueuelen: 64
+    txqueuelen: 4               # as can0
     controller: mcp2515
     crystal_hz: to_be_confirmed
 

@@ -7,16 +7,18 @@ import pytest
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS / "live"))
+sys.path.insert(0, str(TOOLS.parents[1] / "config" / "rover_configs"))
 from drive.drive_script import DriveScript  # noqa: E402
 from drive.joy_pad import JoyPad  # noqa: E402
 from expected_stack import ExpectedStack  # noqa: E402
+from rover_configs import ConfigFiles  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
 REPO = TOOLS.parents[2]
 EXPECTED = ExpectedStack.load(TOOLS / "live" / "live_stack.yaml", "mock")
 TELEOP = REPO / "src" / "controls" / "teleop" / "rover_teleop" / "config"
-STEERING = REPO / "src/controls/mobility/rover_drive_control/config/steering.yaml"
+STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 
 
 def pad():

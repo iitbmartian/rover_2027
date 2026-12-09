@@ -22,6 +22,8 @@ names:
   safety/estop_request: safety/estop_request
   mobility/wheel_odom: mobility/wheel_odom
   mobility/diagnostics: mobility/diagnostics
+  mobility/health: mobility/health
   mobility/controller_config: mobility/controller_config
   mobility/controller_enable: mobility/controller_enable
   mobility/suspension_states: mobility/suspension_states
+  teleop/context: teleop/context

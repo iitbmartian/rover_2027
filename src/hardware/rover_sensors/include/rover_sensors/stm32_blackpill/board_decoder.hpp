@@ -1,6 +1,8 @@
 // What differs between the board classes of the STM32 Blackpill boards: how a frame of the board
-// becomes readings. BoardSensorNode picks one decoder by the board class that nodes.yaml
-// gives the board, so a new class adds a decoder and no node.
+// becomes readings. BoardSensorNode picks one decoder by the board class that nodes.yaml gives the
+// board. A new class adds a decoder, a branch in make_decoder of board_sensor_node.hpp, an entry
+// file src/stm32_blackpill/<class>_sensor_node.cpp, a row in KINDS of rover_configs
+// board_nodes.py and a builder in rover_configs node_parameters.py.
 #pragma once
 
 #include <cstddef>

@@ -10,6 +10,7 @@
   <depend>rosgraph_msgs</depend>
   <depend>rover_msgs</depend>
   <depend>ament_index_python</depend>
+  <exec_depend>rover_configs</exec_depend>
   <exec_depend>rover_drive_control</exec_depend>
   <depend>rcl_interfaces</depend>
   <depend>controller_manager_msgs</depend>

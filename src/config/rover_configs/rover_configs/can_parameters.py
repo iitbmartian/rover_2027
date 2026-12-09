@@ -25,6 +25,9 @@ class CanParameters:
         found = self._common(bus)
         found["restart_ms"] = self._config.bus(bus).restart_ms
         found["txqueuelen"] = self._config.bus(bus).txqueuelen
+        for node in self._config.nodes_on(bus):  # only the driver has a tx topic per board
+            if node.tx_depth is not None:
+                found["device"][node.name]["tx_depth"] = node.tx_depth
         found["class"] = {c.name: self._driver_class(c) for c in self._classes(bus)}
         return found
 

@@ -50,7 +50,7 @@ Full stick in ackermann is 0.5 m/s, or 3.34 rad/s on every wheel.
 | `/joy` | `axes[1]` +1 forward, `buttons[4]` LB, `[1]` B, `[0]` A | `devices/xbox.yaml` of `rover_teleop` (numbers unconfirmed) |
 | `/safety/estop` | false at start, 2 Hz; true after B, false after a second B | `estop` log; a second B within 0.7 s is ignored |
 | `/cmd_vel_teleop` | 50 Hz while LB held, `linear.x` 0.5 | `ros2 node info /teleop_joy` |
-| `/cmd_vel` | the same | `rover_bringup/config/mux.yaml` |
+| `/cmd_vel` | the same | `configs/mobility/mux.yaml` |
 | `/mobility/wheel_setpoints` | last four `velocity` 3.34, 100 Hz | log `waiting for a new command`: centre the stick |
 | `/mobility/state` | `state` 1 | its `reason` |
 | `/mobility/effort_cmd` | -1 to 1, eight joints | `/mobility/diagnostics` |

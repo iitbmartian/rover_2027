@@ -10,6 +10,7 @@ and gets an answer: `success` false and a message when a release is refused.
   leaves the rover stopped. The answer is `success: false, message: "refused: released less than holdoff after the
   last request"`. Only a request releases.
 - A client calls it with `EstopClient` of `rover_node_kit` (`stop()`, `release()`), which does not block and logs the answer.
+  A stop that finds the service down is sent again on every tick until it is answered; a release is sent once.
 - The state is published at start, at every change and at `publish_rate` (2 Hz), on wall time.
 - The node starts released (`start_stopped: false`), also after it restarts (the launch respawns it), so a stop that
   was on when the node died is gone. After boot the rover can move on the first teleop command; the dead man button
@@ -35,6 +36,9 @@ ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    #
 | `holdoff` | 0.7 s | a release this soon after the last request is refused |
 | `publish_rate` | 2.0 Hz | steady publishing, besides every change |
 | `start_stopped` | `false` | `true` starts with the stop on |
+
+These three have no value in code: the node started without `config/estop.yaml` stops and names the missing key. In the
+same way every node that follows `safety/estop` with a watchdog needs `estop_timeout` in its own file.
 
 The launch file loads `rover_limits.yaml` of `rover_description` first, then `config/estop.yaml`, then the arguments
 `params`, `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`. `rover_bringup`

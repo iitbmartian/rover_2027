@@ -13,7 +13,7 @@
   <depend>python3-yaml</depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
-  <depend>rover_drive_adapter</depend>
+  <depend>rover_drive_joints</depend>
   <depend>rover_drive_kinematics</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
@@ -25,6 +25,7 @@
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>tf2_ros_py</exec_depend>
+  <exec_depend>rover_configs</exec_depend>
   <exec_depend>rover_description</exec_depend>
   <export>
     <build_type>ament_cmake</build_type>

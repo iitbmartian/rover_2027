@@ -1,7 +1,10 @@
 """What every operator front end shares: the outputs, the stop, the mode, the context and the scale.
 
 The e-stop is owned by the estop node of rover_safety. A press here only calls the request service,
-and the node follows the stop topic. A teleop that starts sends nothing about it.
+and the node follows the stop topic. A teleop that starts sends nothing about it. A stop press
+zeroes the outputs at once. If the service is not up the stop is sent again on every tick until it
+is answered, the outputs stay zero, and the front end shows STOP NOT SENT (stop_unsent) beside the
+log line. A release is sent once.
 
 The steering modes are defined by mobility. This learns them from mobility/steer_modes and asks
 for one through the service mobility/set_steer_mode.
@@ -46,9 +49,9 @@ class OperatorNode(Node):
                 super().__init__("teleop_pedal", **node_kwargs)
     """
 
-    def __init__(self, node_name, context=None, **node_kwargs):
+    def __init__(self, node_name, profile=None, **node_kwargs):
         super().__init__(node_name, **node_kwargs)
-        self.profile = context or DriveContext.make()
+        self.profile = profile or DriveContext.make()
         self.arm_profile = ArmContext.make()
         settings = OperatorSettings(self, (self.profile, self.arm_profile))
         self.read_setting = read = settings.read  # also for the settings of a front end
@@ -76,14 +79,19 @@ class OperatorNode(Node):
         self.create_subscription(Float64, names["aim_topic"], self._on_aim, 10)
         self._announced = self.create_publisher(String, names["context_topic"], LATCHED)
         self.estop = False  # what the estop node says
-        self.stop_client = EstopClient(self, service=names["request_service"])
+        self.stop_client = EstopClient(
+            self,
+            1.0 / read("update_rate"),
+            service=names["request_service"],
+            on_unsent=self._stop_unsent_changed,
+        )
         EstopFollower(self, self._apply_estop, watchdog=False, topic=names["estop_topic"])
 
         self.mode = ""  # the mode mobility reports, empty until it has
         self.aim = 0.0  # rad, the angle the receiver integrated from the jog output
         self.recentre = False  # sweeping the aim to zero
         self.dt = 1.0 / read("update_rate")
-        self._announce(self.context)
+        self._announce(self.active_context)
 
     def wall_timer(self, period, callback):
         """A timer on the steady clock: a person's input does not wait for /clock."""
@@ -95,14 +103,14 @@ class OperatorNode(Node):
         return time.monotonic()
 
     @property
-    def context(self):
-        """The context in use: "drive" or "arm"."""
+    def active_context(self):
+        """The context in use: "drive" or "arm". Not `context`: Node has a property of that name."""
         return self.contexts.current
 
     @property
     def speed(self):
         """The SpeedScale of the context in use."""
-        return self.speeds[self.context]
+        return self.speeds[self.active_context]
 
     @property
     def scale(self):
@@ -129,16 +137,33 @@ class OperatorNode(Node):
     def _on_aim(self, msg):
         self.aim = msg.data
 
+    @property
+    def stop_unsent(self):
+        """True while a stop that was pressed has not reached the e-stop service."""
+        return self.stop_client.stop_unsent
+
     def toggle_estop(self):
         """X, the STOP button or the joystick button: ask for a stop, or for a release of the stop.
-        The estop node decides, and this follows its answer.
+        The estop node decides, and this follows its answer. A stop press zeroes the outputs first.
         """
         if self.estop:
             self.stop_client.release()
         else:
+            self.send_stop()
             self.stop_client.stop()
 
+    def _stop_unsent_changed(self, unsent):
+        log = self.get_logger()
+        if unsent:
+            log.error("STOP NOT SENT: the e-stop service did not take it, sending again each tick")
+            self.send_stop()
+        else:
+            log.warn("the stop was sent")
+        self.estop_changed()
+
     def _apply_estop(self, on):
+        if on:
+            self.stop_client.stopped()
         if on != self.estop:
             self.estop = on
             self.recentre = False
@@ -165,7 +190,7 @@ class OperatorNode(Node):
 
     def stop_context(self):
         """One zero on the outputs of the context in use."""
-        if self.context == self.arm_profile.name:
+        if self.active_context == self.arm_profile.name:
             self.arm_outputs.stop()
         else:
             self.send_stop_drive()
@@ -209,6 +234,8 @@ class OperatorNode(Node):
         In a jog mode the angular value is the rate for the jog topic, and the velocity command,
         which always means body motion, carries no turn.
         """
+        if self.stop_unsent:
+            twist, engaged = Twist(), False
         if not self.idle.passes(engaged, twist != Twist()):
             return
         if self.jogging:
@@ -221,6 +248,8 @@ class OperatorNode(Node):
 
         braking: the dead man is let go or the input is lost, so the ramps stop harder.
         """
+        if self.stop_unsent:
+            deflections, engaged, braking = {}, False, True
         scale = self.speeds[self.arm_profile.name].value
         self.arm_outputs.send(deflections, scale, self.dt, engaged, braking)
 

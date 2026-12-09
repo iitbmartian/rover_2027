@@ -1,5 +1,5 @@
 # The drive context: how the operator input becomes motion. The steering modes are defined in
-# rover_drive_control/config/steering.yaml and learned from mobility/steer_modes. The speed limits
+# configs/mobility/nodes/steering.yaml and learned from mobility/steer_modes. The speed limits
 # are in rover_description/config/rover_limits.yaml, loaded before this file.
 /**:
   ros__parameters:

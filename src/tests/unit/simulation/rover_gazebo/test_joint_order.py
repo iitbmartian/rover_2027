@@ -14,7 +14,7 @@ CONFIG = Path(get_package_share_directory("rover_gazebo")) / "config"
 STATIONS = dict(
     zip(WHEELS, GeometryLoader.load(GeometryLoader.default_path()).stations, strict=True)
 )
-ORDER = yaml.safe_load((CONFIG / "drive" / "adapter.yaml").read_text())["gazebo_adapter"][
+ORDER = yaml.safe_load((CONFIG / "gazebo_drive.yaml").read_text())["gazebo_adapter"][
     "ros__parameters"
 ]["command_order"]
 

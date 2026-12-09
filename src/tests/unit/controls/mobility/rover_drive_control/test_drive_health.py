@@ -3,9 +3,9 @@
 import math
 
 import pytest
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
 from rover_drive_control.health.rules.drive_health import DriveHealth
 from rover_drive_control.health.rules.health_limits import HealthLimits
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS
 
 pytestmark = pytest.mark.unit
 
@@ -214,3 +214,26 @@ def test_a_joint_name_of_no_wheel_is_ignored_and_a_lone_drive_joint_is_missing_i
     rig.health.take_commands(("arm_joint", *DRIVE_JOINTS), 1.0)
     command = rig.health.report(1.0).wheels["fl"].command
     assert (command.state, command.absent) == ("missing", ("steer",))
+
+
+def test_with_the_loops_remote_no_effort_is_expected_and_the_drive_stays_ok():
+    rig = Rig()
+    rig.health = DriveHealth(LIMITS, remote=True)
+    report = rig.run(3.0, commands=(), cmd_vel=True)
+    assert (report.state, report.level) == ("ok", "ok")
+    assert all(w.command.state == "remote" for w in report.wheels.values())
+
+
+def test_with_the_loops_remote_missing_feedback_is_still_named():
+    rig = Rig()
+    rig.health = DriveHealth(LIMITS, remote=True)
+    report = rig.run(1.0, feedback=without("fl"), commands=(), cmd_vel=True)
+    assert report.state == "wheel_silent"
+    assert "fl" in report.reason
+
+
+def test_with_the_loops_remote_lost_commands_are_judged_by_the_setpoints_alone():
+    rig = Rig()
+    rig.health = DriveHealth(LIMITS, remote=True)
+    report = rig.run(1.0, feedback=(), commands=(), cmd_vel=True)
+    assert report.state == "commands_lost"

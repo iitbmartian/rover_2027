@@ -5,8 +5,8 @@ import rclpy
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rover_drive_adapter.command.duty_settings import DutySettings
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_node_kit.node.parameters import RequiredSettings
 
 pytestmark = pytest.mark.ros

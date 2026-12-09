@@ -1,8 +1,10 @@
 """The teleop side of the e-stop (requests, following the owner), speed scale and joystick."""
 
 import time
+from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nodes import JOYSTICK_ARGS, SecondKeyboard, joystick, keyboard
 from rclpy.parameter import Parameter
@@ -47,10 +49,24 @@ class FakeOwner(Probe):
         return response
 
 
+ESTOP_ARGS = [
+    "--ros-args",
+    "--params-file",
+    str(Path(get_package_share_directory("rover_safety")) / "config" / "estop.yaml"),
+]
+
+
+def estop_node(given):
+    """The e-stop node with its file, as the launch starts it, and some values of its own."""
+    return EstopNode(
+        cli_args=ESTOP_ARGS, parameter_overrides=[Parameter(k, value=v) for k, v in given.items()]
+    )
+
+
 def owner():
     """The node that owns the stop, with a short hold-off to keep the tests quick."""
     given = {"holdoff": HOLDOFF}
-    return EstopNode(parameter_overrides=[Parameter(k, value=v) for k, v in given.items()])
+    return estop_node(given)
 
 
 def later():
@@ -120,6 +136,45 @@ def test_a_missing_service_is_reported_without_blocking(ros):
         core.destroy_node()
 
 
+def test_a_stop_pressed_while_the_service_is_down_is_sent_when_it_comes_up(ros):
+    probe, core = listener(), keyboard()
+    with ros.running(probe, core):
+        core.toggle_estop()
+        assert core.stop_unsent  # shown by the front ends as STOP NOT SENT
+        mark = probe.count("cmd_vel_teleop")
+        core.drive(1.0, 1.0, True)  # a key still held: the outputs stay zero
+        settle(0.3)
+        moved = [m.twist for m in probe.messages("cmd_vel_teleop")[mark:]]
+        assert all((t.linear.x, t.linear.y, t.angular.z) == (0.0, 0.0, 0.0) for t in moved)
+        fake = FakeOwner()
+        with ros.running(fake):
+            wait_for(lambda: fake.calls == [True], 5, "the stop to arrive once the service is up")
+            wait_for(lambda: not core.stop_unsent, 5, "the stop to count as sent")
+            settle(0.3)
+            assert fake.calls == [True]  # answered, so not sent again
+
+
+def test_a_stop_press_zeroes_the_outputs_at_once(ros):
+    probe, core = listener(), keyboard()
+    with ros.running(probe, core):
+        core.toggle_estop()
+        wait_for(lambda: probe.count("cmd_vel_teleop") > 0, 5, "a zero command")
+        t = probe.messages("cmd_vel_teleop")[-1].twist
+        assert (t.linear.x, t.linear.y, t.angular.z) == (0.0, 0.0, 0.0)
+
+
+def test_a_release_that_cannot_be_sent_is_not_retried(ros):
+    core = keyboard()
+    with ros.running(core):
+        core._apply_estop(True)
+        core.toggle_estop()  # a release, the service is down
+        assert not core.stop_unsent
+        fake = FakeOwner()
+        with ros.running(fake):
+            settle(1.0)
+            assert fake.calls == []
+
+
 def test_the_teleop_never_publishes_on_the_estop_topic(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
@@ -130,7 +185,7 @@ def test_the_teleop_never_publishes_on_the_estop_topic(ros):
 
 def test_a_starting_teleop_learns_the_stop_and_does_not_release_it(ros):
     probe, core = listener(), keyboard()
-    estop = EstopNode(parameter_overrides=[Parameter("start_stopped", value=True)])
+    estop = estop_node({"start_stopped": True})
     with ros.running(probe, estop, core):
         wait_for(lambda: core.estop, 5, "the teleop to learn the stop")
         settle(1.0)

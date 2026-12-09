@@ -1,13 +1,15 @@
 """Owner of the stop topic. Anyone asks through the request service, only this node publishes it.
 
 Both names are parameters (config/estop.yaml): topic safety/estop, service safety/estop_request.
+Holdoff, publish rate and the start state have no value in code either: a node started without
+config/estop.yaml stops and names the missing parameter.
 """
 
 import time
 
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
-from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.node.topic_names import ESTOP, ESTOP_SRV
@@ -28,9 +30,10 @@ class EstopNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("estop", **node_kwargs)
         declare = self.declare_parameter
-        holdoff = float(declare("holdoff", 0.7).value)  # s
-        rate = float(declare("publish_rate", 2.0).value)  # Hz
-        stopped = bool(declare("start_stopped", False).value)
+        read = RequiredSettings(self, "config/estop.yaml of rover_safety").read
+        holdoff = float(read("holdoff"))  # s
+        rate = float(read("publish_rate"))  # Hz
+        stopped = bool(read("start_stopped"))
         state_topic = declare("estop_topic", ESTOP).value
         request_service = declare("request_service", ESTOP_SRV).value
         names = ["holdoff", "publish_rate", "start_stopped"]

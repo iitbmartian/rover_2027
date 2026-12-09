@@ -1,5 +1,7 @@
 """BoardNodes: which actuator and sensor nodes serve which boards, and their parameter files."""
 
+import atexit
+import shutil
 import sys
 from pathlib import Path
 
@@ -8,7 +10,13 @@ import pytest
 REPO = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 
-from rover_configs import BOARD_NODES, BoardNodes, ConfigLoader, LaunchFiles  # noqa: E402
+from rover_configs import (  # noqa: E402
+    BOARD_NODES,
+    BoardNodes,
+    ConfigError,
+    ConfigLoader,
+    LaunchFiles,
+)
 from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
@@ -83,3 +91,35 @@ def test_the_wheel_sensor_gets_the_hash_of_the_configuration(nodes):
     files = nodes.parameters("wheel_sensor", "wheel_sensor_params", given.__getitem__)
     assert files[:3] == ["t", "w", "s"]
     assert Path(files[-1]).read_text().count("config_hash") == 1
+
+
+def test_a_configuration_that_is_not_consistent_writes_no_file(tmp_path):
+    configs = tmp_path / "configs"
+    shutil.copytree(REPO / "configs", configs)
+    nodes = configs / "can" / "nodes.yaml"
+    nodes.write_text(nodes.read_text().replace("node_id: 8", "node_id: 9", 1))  # the wrist's id
+    with pytest.raises(ConfigError, match="node_id 9"):
+        ParameterWriter(ConfigLoader(configs).load()).write(tmp_path / "ros")
+    assert not (tmp_path / "ros").exists()
+
+
+def test_the_temporary_files_of_a_launch_are_removed_when_it_ends(monkeypatch):
+    removals = []
+    monkeypatch.setattr(
+        atexit, "register", lambda function, *args, **kw: removals.append((function, args, kw))
+    )
+    overridden = Path(LaunchFiles.override("node", {"a": 1.0}))
+    renamed = Path(
+        LaunchFiles._renamed(
+            REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml", "can_bus", "can_bus_x"
+        )
+    )
+    try:
+        assert overridden.is_file() and renamed.is_file()
+        assert len(removals) == 2
+        for function, args, kw in removals:
+            function(*args, **kw)
+        assert not overridden.exists() and not renamed.exists()
+    finally:
+        overridden.unlink(missing_ok=True)
+        renamed.unlink(missing_ok=True)

@@ -60,8 +60,12 @@ next mode (drive only).
 - A dead man let go, or `joy` lost for `joy_timeout`, brakes at `stop_decel` (drive) or `arm_stop_ramp` (arm).
   A few zeros go out and the node falls quiet, so a mux or a board timeout takes over. Input ages run on wall time.
 - A switch stops the old context once. The new one waits until sticks are centred or keys are let go.
-- While the e-stop is on, zero is sent all the time. A press only asks `rover_safety`, which answers, and a refusal or
-  a missing service is logged. A stop button already down in the first `joy` message may stop, never releases.
+- While the e-stop is on, zero is sent all the time. A press only asks `rover_safety`, which answers, and a refusal is
+  logged. A stop button already down in the first `joy` message may stop, never releases.
+- A stop press zeroes the outputs at once. If `safety/estop_request` is not up, the stop is sent again on every tick
+  until it is answered, the outputs stay zero, and the window and the terminal show `STOP NOT SENT` (the log says it
+  too). A release is sent once and never retried.
+- The number keys pick a steering mode in the drive context only, as the mode button of the joystick does.
 - After a release the drive waits for a new zero. A button down in the first `joy` message does nothing else.
 - The gripper servo is a position the operator moves; it stays where it is when everything stops.
 - `Q` or Ctrl-C sends one zero on every output used before the node leaves.

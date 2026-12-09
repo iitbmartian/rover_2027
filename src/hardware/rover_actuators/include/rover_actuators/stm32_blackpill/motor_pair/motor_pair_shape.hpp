@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rover_actuators/shared/board_sender.hpp"
@@ -18,11 +19,12 @@
 namespace rover_actuators
 {
 
-// swap_motors of directions.yaml: the two motors are plugged in the other way round, so each command
-// goes into the other motor's bytes. A motor's invert stays with its command.
-inline void swap_motors_param(rclcpp::Node & node, MotorPairLayout & layout)
+// swap_motors of directions.yaml, which has to be set: true when the two motors are plugged in the
+// other way round, so each command goes into the other motor's bytes. A motor's invert stays with
+// its command.
+inline void swap_motors_param(const RequiredParams & required, MotorPairLayout & layout)
 {
-  if (node.declare_parameter<bool>("swap_motors", false)) {
+  if (required.value<bool>("swap_motors")) {
     std::swap(layout.first.direction, layout.second.direction);
     std::swap(layout.first.pwm, layout.second.pwm);
   }
@@ -53,7 +55,7 @@ struct BaseMotors
   static double second(const Message & msg) {return msg.velocity_2;}
 };
 
-// Example: BoardActuatorNode<MotorPairShape<WristMotors>> is the wrist node. The shape declares
+// Example: BoardActuatorNode<MotorPairShape<WristMotors>> is the wrist node. The shape reads
 // command.* (frame, both motors, pwm_max), the invert of each motor and swap_motors; a command of
 // -1 to 1 for each motor becomes |command| * pwm_max and a direction byte.
 template<typename Motors>
@@ -63,17 +65,22 @@ public:
   using Command = typename Motors::Message;
   static constexpr const char * kClass = Motors::kClass;
   static constexpr const char * kTopic = Motors::kTopic;
+  static constexpr const char * kTopicParameter = "command_topic";
 
-  MotorPairShape(const RequiredParams & required, BoardSender &, uint8_t node_id)
+  // The one board of the class: parameters device and node_id.
+  static std::vector<Board> boards(const RequiredParams & required) {return single_board(required);}
+
+  MotorPairShape(const RequiredParams & required, BoardSender & link)
   {
-    layout_.frame = frame_param(required, "command", node_id);
-    layout_.first = motor_param(
-      required, std::string("command.") + Motors::kFirst, layout_.frame, false);
+    layout_.frame = frame_param(required, "command", link.node_id());
+    layout_.first = motor_param(required, std::string("command.") + Motors::kFirst, layout_.frame);
     layout_.second = motor_param(
-      required, std::string("command.") + Motors::kSecond, layout_.frame, false);
+      required, std::string("command.") + Motors::kSecond, layout_.frame);
     layout_.pwm_max = pwm_max_param(required, "command", {layout_.first, layout_.second});
-    swap_motors_param(required.node(), layout_);
+    swap_motors_param(required, layout_);
   }
+
+  void received(const Command &) {}
 
   bool zero(const Command & msg) const
   {
@@ -81,18 +88,19 @@ public:
   }
 
   // nullopt when a value is not finite or outside -1..1: nothing is sent then.
-  std::optional<OutFrame> frame(const Command & msg)
+  std::optional<Frames> frames(const Command & msg)
   {
-    return motor_pair_command(layout_, Motors::first(msg), Motors::second(msg));
+    return alone(motor_pair_command(layout_, Motors::first(msg), Motors::second(msg)));
   }
 
   // Motor power zero: all an e-stop does here.
-  std::optional<OutFrame> stop() const {return motor_pair_command(layout_, 0.0, 0.0);}
+  Frames stop() {return alone(motor_pair_command(layout_, 0.0, 0.0)).value_or(Frames{});}
 
   std::string describe(const Command & msg) const
   {
-    return std::string(Motors::kFirst) + " " + std::to_string(Motors::first(msg)) + " " +
-           Motors::kSecond + " " + std::to_string(Motors::second(msg));
+    return std::string("not finite or outside -1..1: ") + Motors::kFirst + " " +
+           std::to_string(Motors::first(msg)) + " " + Motors::kSecond + " " +
+           std::to_string(Motors::second(msg));
   }
 
 private:

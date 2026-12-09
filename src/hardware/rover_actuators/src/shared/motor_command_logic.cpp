@@ -10,7 +10,7 @@ bool is_command(double command)
   return std::isfinite(command) && std::abs(command) <= 1.0;
 }
 
-bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double command)
+bool put_motor(codec::Data & data, const MotorFields & motor, int pwm_max, double command)
 {
   if (!is_command(command)) {
     return false;
@@ -20,8 +20,8 @@ bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double comma
   if (pwm > 0.0) {
     direction = command > 0.0 ? motor.positive_direction : 1 - motor.positive_direction;
   }
-  Data out = data;
-  if (!encode(out, motor.direction, direction) || !encode(out, motor.pwm, pwm)) {
+  codec::Data out = data;
+  if (!codec::encode(out, motor.direction, direction) || !codec::encode(out, motor.pwm, pwm)) {
     return false;
   }
   data = out;

@@ -9,10 +9,10 @@ import random
 from dataclasses import replace
 
 from rover_drive_adapter.adapter_node import AdapterNode
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
-from rover_drive_adapter.motor.joint_plant import JointPlant
-from rover_drive_adapter.motor.motor_parameters import MotorParameters
-from rover_drive_adapter.motor.motor_settings import (
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_motor_model.joint_plant import JointPlant
+from rover_motor_model.motor_parameters import MotorParameters
+from rover_motor_model.motor_settings import (
     DRIVE_MOTOR,
     DRIVE_PLANT,
     STEER_MOTOR,

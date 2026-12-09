@@ -8,6 +8,8 @@
   <license>TODO</license>
   <depend>rclpy</depend>
   <depend>rover_drive_adapter</depend>
+  <depend>rover_drive_joints</depend>
+  <depend>rover_motor_model</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
   <depend>rover_configs</depend>

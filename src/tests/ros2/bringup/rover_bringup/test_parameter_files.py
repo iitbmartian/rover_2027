@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
+from rover_configs import ConfigFiles
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
@@ -38,13 +39,13 @@ def config(package, name):
     return Path(get_package_share_directory(package)) / "config" / name
 
 
-STEERING = config("rover_drive_control", "steering.yaml")
-LOOPS = config("rover_drive_control", "loops.yaml")
-ODOMETRY = config("rover_drive_control", "odometry.yaml")
+STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
+LOOPS = ConfigFiles().path("mobility/nodes/loops.yaml")
+ODOMETRY = ConfigFiles().path("mobility/nodes/odometry.yaml")
 MODEL = config("rover_drive_control", "model.yaml")
 MOCK = config("rover_fakes", "mock.yaml")
-GAZEBO = config("rover_gazebo", "drive/adapter.yaml")
-UNITY = config("rover_unity", "drive/adapter.yaml")
+GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
+UNITY = config("rover_unity", "unity_drive.yaml")
 LIMITS = config("rover_description", "rover_limits.yaml")
 # the topic names of the CAN side, loaded beside real_drive.yaml
 CAN_TOPICS = config("rover_can", "can_topics.yaml")
@@ -69,7 +70,7 @@ CASES = [
     (WheelControllerNode, [LOOPS], None),
     (WheelOdometryNode, [ODOMETRY], None),
     (ModelJointsNode, [MODEL], None),
-    (EstopNode, [ESTOP], ESTOP),
+    (EstopNode, [ESTOP], None),
     (MockAdapterNode, [MOCK], None),
     (GazeboDriveNode, [GAZEBO], None),
     (UnityDriveNode, [UNITY], None),
@@ -88,6 +89,7 @@ ADAPTERS = {
     MockAdapterNode: "mock_adapter",
     GazeboDriveNode: "gazebo_adapter",
     UnityDriveNode: "unity_adapter",
+    EstopNode: "estop",
 }
 # set by the window only, or an action asked for at run time
 EXEMPT = ("key_release_debounce_ms", "zero_steer")
@@ -148,6 +150,8 @@ NEEDED = [
     (MockAdapterNode, "mock_adapter", [MOCK], "feedback_topic"),
     (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "update_rate"),
     (UnityDriveNode, "unity_adapter", [UNITY], "max_duty"),
+    (EstopNode, "estop", [ESTOP], "holdoff"),
+    (EstopNode, "estop", [ESTOP], "start_stopped"),
     (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "min_send_interval"),
     (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "duty_topic"),
     (DriveSensorNode, "drive_sensor", real_files("rover_sensors"), "source_timeout"),

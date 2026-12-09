@@ -5,7 +5,7 @@ mobility_nodes.launch.py with model:=true. Values are in config/model.yaml.
 """
 
 from rclpy.node import Node
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_node_kit.node.parameters import RequiredSettings
 from rover_node_kit.node.runner import NodeProcess

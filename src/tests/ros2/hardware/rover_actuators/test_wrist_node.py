@@ -26,7 +26,9 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-CONFIG = full(Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml")
+CONFIG = full(
+    Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml", directions=True
+)
 COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT = 18, 0, 1, 2, 10
 
 
@@ -232,6 +234,9 @@ def test_topic_names_are_settings(ros):
         ("wrist_actuator", {"command.pwm_max": 256}, "pwm_max"),
         ("wrist_actuator", {"command.vel_l.positive_direction": 2}, "positive_direction"),
         ("base_actuator", {"heartbeat.value_max": 300}, "value_max"),
+        # the parameter file of another board node: the class has to be the node's own
+        ("wrist_actuator", {"class": "base"}, "class is base, but this node serves class wrist"),
+        ("base_actuator", {"class": "wrist"}, "class is wrist, but this node serves class base"),
     ],
 )
 def test_a_bad_parameter_stops_the_node(ros, name, params, word):
@@ -242,7 +247,7 @@ def test_a_bad_parameter_stops_the_node(ros, name, params, word):
 
 
 def test_the_frames_are_ones_the_driver_accepts():
-    """arm.yaml and can_bus.yaml name the same boards, message types and lengths."""
+    """arm.yaml and the driver file name the same boards, message types and lengths."""
     bus_file = DRIVER_FILE
     bus = yaml_parameters(full(bus_file), "can_bus")
     names = ("wrist_actuator", "base_actuator", "gripper_actuator", "odrive_actuator")

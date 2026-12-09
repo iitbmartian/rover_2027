@@ -1,4 +1,4 @@
-from rover_drive_adapter.motor.motor_model import MotorModel
+from rover_motor_model.motor_model import MotorModel
 from rover_node_kit.values.wheels import WHEELS
 
 

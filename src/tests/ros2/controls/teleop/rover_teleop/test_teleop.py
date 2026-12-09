@@ -5,13 +5,14 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
-from nodes import joystick, keyboard
+from nodes import KEYBOARD_ARGS, joystick, keyboard
 from rover_msgs.msg import SteerModes
 from rover_msgs.srv import SetSteerMode
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.rover_values import RoverValues
 from rover_teleop.channels.choice_channel import ChoiceChannel
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
+from rover_teleop.keyboard.terminal_teleop import TerminalTeleop
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -70,6 +71,37 @@ def test_explicit_mode_sends_the_steering_rate_on_its_own_topic(ros):
         probe.create_timer(0.05, lambda: core.drive(0.0, 1.0, True))
         rate = probe.wait_for_messages("mobility/steer_rate_cmd", 3)[-1].data
     assert rate == pytest.approx(0.2618)  # boost does not touch it
+
+
+def test_the_number_keys_pick_a_mode_only_in_the_drive_context(ros):
+    core = keyboard()
+    asked = []
+    core.request_mode = asked.append
+    try:
+        OfferedModes.teach(core, "ackermann")
+        assert core.mode_of_key("2") == "crab"
+        core.toggle_context()  # the arm
+        assert core.mode_of_key("2") is None
+        core.toggle_context()  # the drive again
+        assert core.mode_of_key("2") == "crab"
+    finally:
+        core.destroy_node()
+
+
+def test_the_terminal_ignores_a_number_key_in_the_arm_context(ros):
+    node = TerminalTeleop(cli_args=KEYBOARD_ARGS)
+    asked = []
+    node.request_mode = asked.append
+    try:
+        OfferedModes.teach(node, "ackermann")
+        node.toggle_context()
+        node.press("2")
+        assert asked == []
+        node.toggle_context()
+        node.press("2")
+        assert asked == ["crab"]
+    finally:
+        node.destroy_node()
 
 
 def test_the_node_matches_its_contract(ros):

@@ -12,14 +12,24 @@ off at 0.
 | Setting | Default | Does |
 |---|---|---|
 | `obey_estop` | `true` | while `safety/estop` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the e-stop is not heard |
-| `estop_timeout` | `1.5` s | that many seconds without any `safety/estop` message count as an e-stop (it is published at 2 Hz). So the arm only moves with the `estop` node running and released: `ros2 run rover_safety estop`, then the release request of [rover_safety](../../src/controls/safety/rover_safety/README.md). The same setting is in `steering.yaml` and `loops.yaml` of rover_drive_control and in `real_drive.yaml` for the wheels |
+| `estop_timeout` | `1.5` s | that many seconds without any `safety/estop` message count as an e-stop (it is published at 2 Hz). So the arm only moves with the `estop` node running and released: `ros2 run rover_safety estop`, then the release request of [rover_safety](../../src/controls/safety/rover_safety/README.md). The same setting is in `steering.yaml` and `loops.yaml` of `configs/mobility/nodes` and in `real_drive.yaml` for the wheels |
 | `require_zero_after_stop` | `true` | after the start of the node, an e-stop or (ODrives) a lost board, a command that is not zero is refused (`refused`) until a zero command comes or two commands come more than `pause_as_zero` (0.5 s) apart. A held stick does not start the arm by itself after a restart or a release. A zero command is always obeyed. A position command is never zero: only a pause starts it. `false`: sent at once |
 | `max_command_age` | `0.5` s | a non zero command whose stamp is older is refused and counted in `refused`. No stamp (0) is accepted, a zero command is always obeyed. `0`: off |
 | `command_depth` | `1` | only the newest command is kept: a node that was frozen takes one command, not ten old ones |
 | `max_velocity` (`odrive_actuator`) | `[0, 0]` | per axis [shoulder, elbow], rad/s at the joint: a velocity (or the feed forward of a position command) above it either way is refused, the whole command. `0`: no limit |
 | `min_position`, `max_position` (`odrive_actuator`) | `[0, 0]` | per axis, rad: a position outside is refused. No limit for an axis unless `max_position` is above `min_position` |
 
-The wheels are not touched by these settings: `drive_actuator` follows `safety/estop` and `can/health` itself.
+Every setting above is read with no default in the code: the settings files give it, and a node that lacks one
+stops and names it. `estop_topic` (`safety/estop`) is in the same sections.
+
+`wheel_actuator` has the same guard, with its settings in the `wheel_actuator` section of `config/wheels.yaml`, and
+there `obey_estop` is `false`: it hears no e-stop, judges no silence and makes no subscription. The wheels hold still
+against an e-stop by braking with the motors: `drive_actuator` follows `safety/estop` and `can/health`, passes the
+braking effort of the controller while `estop_brake` is `true`, and the wheel node sends that duty on. With
+`obey_estop` `true` the node would replace it by a zero duty for every board, and the rover could roll. The silent
+e-stop is judged by `drive_actuator` alone, by its own `estop_timeout` of 1.5 s, which the stop settings test keeps
+equal in every node that follows the e-stop. In `wheels.yaml` `require_zero_after_stop` is `false` and
+`max_command_age` is `0`, so the wheels take the newest command at once.
 
 ## Directions and swaps
 

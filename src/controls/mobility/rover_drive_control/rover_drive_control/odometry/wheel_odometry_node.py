@@ -1,8 +1,8 @@
 """Body motion fitted to the four wheels, integrated to a pose.
 
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
-config/odometry.yaml. TF is off there, because the state estimate normally owns the odom
-transform. The mock has no estimator, so mock.yaml turns it on.
+configs/mobility/nodes/odometry.yaml. TF is off there, because the state estimate normally
+owns the odom transform. The mock has no estimator, so mock.yaml turns it on.
 """
 
 import math
@@ -10,8 +10,8 @@ import math
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
-from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_kinematics.forward.body_fit import BodyFit
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_node_kit.node.parameters import RequiredSettings

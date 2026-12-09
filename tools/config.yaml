@@ -57,6 +57,7 @@ check:
     - dep_lint
     - contract_check
     - wiring_check
+    - node_member_check
     - frame_check
     - interface_check
     - configs_check

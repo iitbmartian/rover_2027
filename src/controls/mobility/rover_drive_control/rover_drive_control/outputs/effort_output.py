@@ -1,7 +1,7 @@
 """The effort of the eight joints as a JointState."""
 
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from sensor_msgs.msg import JointState
 
 

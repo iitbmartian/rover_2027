@@ -8,7 +8,8 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 ament_python_install_package(${PROJECT_NAME})
 # The YAML data stays in configs/ at the repository root, outside this package folder.
 set(CONFIGS_DATA ${CMAKE_CURRENT_SOURCE_DIR}/../../../configs)
-install(DIRECTORY ${CONFIGS_DATA}/can ${CONFIGS_DATA}/boards DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY ${CONFIGS_DATA}/can ${CONFIGS_DATA}/boards ${CONFIGS_DATA}/mobility ${CONFIGS_DATA}/safety
+        DESTINATION share/${PROJECT_NAME})
 install(PROGRAMS scripts/write_board_header DESTINATION lib/${PROJECT_NAME})
 
 # One parameter file per node, built from the YAML above: share/rover_configs/ros/<node>.yaml.

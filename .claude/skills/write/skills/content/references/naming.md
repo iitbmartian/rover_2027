@@ -61,7 +61,7 @@ Each of these asks for a second look.
 |---|---|---|
 | `motor_utils.py` | `duty_limits.py` | says which motor code it holds |
 | `DataProcessor` | `EncoderCounts` | names the data a reader looks for |
-| `SmartDriveManager` | `DriveArming` | states the job |
+| `SmartDriveManager` | `StaleFeedback` | states the job |
 | `enhanced_estop_v2.py` | `estop_latch.py` | one e-stop file, history in git |
 | `handle_data()` | `publish_wheel_feedback()` | verb and object |
 | `self.u` | `effort_by_joint` | says what the values are and how they are keyed |

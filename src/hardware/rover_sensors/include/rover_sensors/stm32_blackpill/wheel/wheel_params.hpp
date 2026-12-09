@@ -30,7 +30,7 @@ struct WheelParams
   // unset or wrong, and when the three frames share one type.
   static WheelParams read(rclcpp::Node & node)
   {
-    const RequiredParameters required(node);
+    const RequiredParams required(node, "wheel");
     WheelParams params{
       layout(
         required, "sensors", {"drive_current", "steer_current", "drive_velocity", "steer_angle"}),
@@ -52,7 +52,7 @@ struct WheelParams
 private:
   // The frame and its fields, with each field's .invalid where the file gives one.
   static WheelFrameCodec layout(
-    const RequiredParameters & required, const std::string & name,
+    const RequiredParams & required, const std::string & name,
     const std::vector<std::string> & fields)
   {
     const codec::Message message = required.message(name, fields);
@@ -63,7 +63,7 @@ private:
     return WheelFrameCodec(message, invalid);
   }
 
-  static StateBits state_bits(const RequiredParameters & required)
+  static StateBits state_bits(const RequiredParams & required)
   {
     const auto bit = [&required](const std::string & name) {
         return static_cast<int>(required.integer("state_bits." + name, 0, 7));

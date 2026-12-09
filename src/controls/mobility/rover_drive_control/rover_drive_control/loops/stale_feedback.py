@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_joints.joint_names import JOINTS
 
 
 @dataclass(frozen=True)

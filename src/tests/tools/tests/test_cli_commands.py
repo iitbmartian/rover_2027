@@ -67,7 +67,7 @@ def test_coverage_runs_both_layers_then_judges(dry):
 def test_lint_runs_the_hooks_and_the_rules(dry):
     _, lines = dry("test", "lint")
     assert lines[0].endswith("run --all-files")
-    assert len(lines) == 11
+    assert len(lines) == 12
 
 
 def test_the_sim_report_is_announced_and_left_unwritten(dry):

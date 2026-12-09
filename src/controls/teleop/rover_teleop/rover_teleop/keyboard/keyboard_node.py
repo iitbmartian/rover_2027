@@ -23,15 +23,19 @@ class KeyboardNode(OperatorNode):
         node.drive(1.0, 0.0, False)
     """
 
-    def __init__(self, node_name="teleop_rover", context=None, **node_kwargs):
-        super().__init__(node_name, context=context, **node_kwargs)
+    def __init__(self, node_name="teleop_rover", profile=None, **node_kwargs):
+        super().__init__(node_name, profile=profile, **node_kwargs)
         self.read_setting("boost")
         NodeParameters.guard(self, ["boost"], positive=("boost",), fixed=("boost",))
         pairs = {joint.name: self.read_setting(f"keys_{joint.name}") for joint in ArmContext.JOINTS}
         self.arm_keys = ArmKeys(pairs, reserved=FIXED_KEYS)
 
     def mode_of_key(self, key):
-        """The mode for the number keys 1, 2, ... among the modes mobility published, or None."""
+        """The mode for the number keys 1, 2, ... among the modes mobility published, or None.
+        None in every context but the drive: steering modes mean nothing to the arm.
+        """
+        if self.active_context != self.profile.name:
+            return None
         return self.modes.by_key(key)
 
     def stop(self):
@@ -55,7 +59,7 @@ class KeyboardNode(OperatorNode):
 
     def command(self, held, boost_active):
         """Build and publish one command from the lowercase keys held now."""
-        if self.context == self.arm_profile.name:
+        if self.active_context == self.arm_profile.name:
             self.jog(self.arm_keys.deflections(held))
             return
         fwd = float(("w" in held) - ("s" in held))

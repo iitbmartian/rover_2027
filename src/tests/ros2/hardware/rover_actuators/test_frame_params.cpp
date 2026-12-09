@@ -1,5 +1,6 @@
-// The frame settings every motor board node reads: they have no default, so each test sets what it
-// reads, and the settings that stop the node name their parameter.
+// The frame settings every motor board node reads: they have no default (the directions, the depths
+// and the limits of the bus included), so each test sets what it reads, and the settings that stop
+// the node name their parameter.
 #include <gtest/gtest.h>
 
 #include <initializer_list>
@@ -33,9 +34,14 @@ std::vector<rclcpp::Parameter> motor_values()
     {"command.vel_l.pwm.type", "uint8"}, {"command.vel_l.pwm.scale", 1.0}};
 }
 
-std::shared_ptr<rclcpp::Node> motor_node(std::initializer_list<rclcpp::Parameter> more = {})
+// The node of motor vel_l, with its direction (directions.yaml) and what else a test adds.
+std::shared_ptr<rclcpp::Node> motor_node(
+  std::initializer_list<rclcpp::Parameter> more = {}, bool with_invert = true, bool invert = false)
 {
   auto values = motor_values();
+  if (with_invert) {
+    values.emplace_back("vel_l.invert", invert);
+  }
   values.insert(values.end(), more.begin(), more.end());
   return std::make_shared<rclcpp::Node>(
     "frame_params", rclcpp::NodeOptions().parameter_overrides(values));
@@ -45,12 +51,41 @@ std::shared_ptr<rclcpp::Node> motor_node(std::initializer_list<rclcpp::Parameter
 
 TEST(FrameParams, AFrameTakesItsTypeAndLengthFromTheSettings)
 {
-  auto node = node_with({{"command.type", 20}, {"command.length", 3}});
+  auto node = node_with({{"command.type", 20}, {"command.length", 3}, {"id_shift", 5}});
   const RequiredParams required(*node, "wrist");
   const auto frame = frame_param(required, "command", 9);
   EXPECT_EQ(frame.node_id, 9);
   EXPECT_EQ(frame.type, 20);
   EXPECT_EQ(frame.length, 3);
+}
+
+TEST(FrameParams, TheLargestTypeIsThatOfTheBusLayout)
+{
+  auto five = node_with({{"command.type", 32}, {"command.length", 3}, {"id_shift", 5}});
+  EXPECT_THROW(frame_param(RequiredParams(*five, "wrist"), "command", 9), std::invalid_argument);
+  auto six = node_with({{"command.type", 32}, {"command.length", 3}, {"id_shift", 6}});
+  EXPECT_EQ(frame_param(RequiredParams(*six, "wrist"), "command", 9).type, 32);
+}
+
+TEST(FrameParams, ASingleBoardTakesItsNodeIdFromTheBusLayout)
+{
+  auto five = node_with({{"device", "wrist"}, {"node_id", 64}, {"id_shift", 5}});
+  EXPECT_THROW(single_board(RequiredParams(*five, "wrist")), std::invalid_argument);
+  auto fits = node_with({{"device", "wrist"}, {"node_id", 63}, {"id_shift", 5}});
+  const auto boards = single_board(RequiredParams(*fits, "wrist"));
+  ASSERT_EQ(boards.size(), 1u);
+  EXPECT_EQ(boards[0].node_id, 63);
+  EXPECT_EQ(boards[0].name, "wrist");
+}
+
+TEST(FrameParams, ADepthAndATimeoutHaveNoDefault)
+{
+  auto node = node_with({{"state_depth", 100}, {"hold.after", 0.15}});
+  const RequiredParams required(*node, "gripper");
+  EXPECT_NO_THROW(required.depth("state_depth"));
+  EXPECT_DOUBLE_EQ(required.seconds("hold.after"), 0.15);
+  EXPECT_THROW(required.depth("command_depth"), std::invalid_argument);
+  EXPECT_THROW(required.seconds("hold.tick"), std::invalid_argument);
 }
 
 TEST(FrameParams, AnUnsetParameterStopsTheNodeWithItsNameAndFile)
@@ -87,21 +122,31 @@ TEST(FrameParams, InvertTurnsTheDirectionOfAMotorOver)
 {
   const FrameSpec frame{9, 18, 4};
   auto plain = motor_node();
-  const auto motor = motor_param(RequiredParams(*plain, "wrist"), "command.vel_l", frame, false);
+  const auto motor = motor_param(RequiredParams(*plain, "wrist"), "command.vel_l", frame);
   EXPECT_EQ(motor.positive_direction, 1);
   EXPECT_EQ(motor.direction.offset, 0);
   EXPECT_EQ(motor.pwm.offset, 1);
-  auto inverted = motor_node({{"vel_l.invert", true}});
+  auto inverted = motor_node({}, true, true);
   EXPECT_EQ(
-    motor_param(RequiredParams(*inverted, "wrist"), "command.vel_l", frame, false)
-    .positive_direction, 0);
+    motor_param(RequiredParams(*inverted, "wrist"), "command.vel_l", frame).positive_direction, 0);
+}
+
+TEST(FrameParams, AMotorWithoutItsInvertStopsTheNodeAndNamesIt)
+{
+  auto node = motor_node({}, false);
+  try {
+    motor_param(RequiredParams(*node, "wrist"), "command.vel_l", {9, 18, 4});
+    FAIL() << "no exception";
+  } catch (const std::invalid_argument & error) {
+    EXPECT_NE(std::string(error.what()).find("parameter vel_l.invert is unset"), std::string::npos);
+  }
 }
 
 TEST(FrameParams, TheOldDirectionSettingStopsTheNode)
 {
   auto node = motor_node({{"command.vel_l.positive_direction", 1}});
   EXPECT_THROW(
-    motor_param(RequiredParams(*node, "wrist"), "command.vel_l", {9, 18, 4}, false),
+    motor_param(RequiredParams(*node, "wrist"), "command.vel_l", {9, 18, 4}),
     std::invalid_argument);
 }
 
@@ -109,18 +154,27 @@ TEST(FrameParams, SwapMotorsExchangesTheBytesOfTheTwoMotors)
 {
   const FrameSpec frame{9, 18, 4};
   auto node = node_with({{"swap_motors", true}});
-  MotorPairLayout layout{frame, {{0, Type::kUint8}, {1, Type::kUint8}, 1},
-    {{2, Type::kUint8}, {3, Type::kUint8}, 1}, 255};
-  swap_motors_param(*node, layout);
+  MotorPairLayout layout{frame, {{0, codec::Type::kUint8}, {1, codec::Type::kUint8}, 1},
+    {{2, codec::Type::kUint8}, {3, codec::Type::kUint8}, 1}, 255};
+  swap_motors_param(RequiredParams(*node, "wrist"), layout);
   EXPECT_EQ(layout.first.direction.offset, 2);
   EXPECT_EQ(layout.first.pwm.offset, 3);
   EXPECT_EQ(layout.second.direction.offset, 0);
   EXPECT_EQ(layout.second.pwm.offset, 1);
 }
 
+TEST(FrameParams, SwapMotorsHasNoDefault)
+{
+  const FrameSpec frame{9, 18, 4};
+  auto node = node_with();
+  MotorPairLayout layout{frame, {}, {}, 255};
+  EXPECT_THROW(swap_motors_param(RequiredParams(*node, "wrist"), layout), std::invalid_argument);
+}
+
 TEST(FrameParams, PwmMaxHasToFitThePwmField)
 {
-  const std::vector<MotorFields> motors{MotorFields{{0, Type::kUint8}, {1, Type::kUint8}, 1}};
+  const std::vector<MotorFields> motors{
+    MotorFields{{0, codec::Type::kUint8}, {1, codec::Type::kUint8}, 1}};
   const auto pwm_max = [&motors](std::initializer_list<rclcpp::Parameter> values) {
       auto node = node_with(values);
       return pwm_max_param(RequiredParams(*node, "wrist"), "command", motors);
@@ -132,7 +186,7 @@ TEST(FrameParams, PwmMaxHasToFitThePwmField)
 
 TEST(FrameParams, ACanMessageCarriesTheAddressAndOnlyTheLengthOfTheFrame)
 {
-  OutFrame frame{{9, 18, 3}, Data{1, 2, 3, 4, 5, 6, 7, 8}};
+  OutFrame frame{{9, 18, 3}, codec::Data{1, 2, 3, 4, 5, 6, 7, 8}};
   const auto msg = can_message(frame, rclcpp::Time(5, 0));
   EXPECT_EQ(msg->node_id, 9);
   EXPECT_EQ(msg->type, 18);

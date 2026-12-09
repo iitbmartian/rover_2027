@@ -91,9 +91,10 @@ class LiveCheck:
 
     def _drive(self, node, kill):
         from drive.drive_rig import DriveRig
+        from rover_configs import ConfigFiles
 
         teleop = self._expected.teleop
-        pad = JoyPad.load(REPO / teleop["device"], REPO / teleop["steering"])
+        pad = JoyPad.load(REPO / teleop["device"], ConfigFiles().path(teleop["steering"]))
         script = DriveScript(DriveRig(node, self._expected), pad, self._expected)
         results = script.run(kill=kill)
         for result in results:

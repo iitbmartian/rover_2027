@@ -9,12 +9,14 @@ from pathlib import Path
 
 import yaml
 
+from rover_configs.consistency import ConsistencyCheck
 from rover_configs.loader import SOURCE_ROOT, ConfigError, ConfigLoader
 from rover_configs.node_parameters import NodeParameters
 
 
 class ParameterWriter:
-    """Writes NodeParameters as files.
+    """Writes NodeParameters as files, after the consistency check: an id used twice or a safe frame
+    of the wrong length stops the build instead of reaching a node.
 
     Example:
         >>> ParameterWriter(ConfigLoader().load()).write("build/ros")  # doctest: +SKIP
@@ -24,7 +26,11 @@ class ParameterWriter:
         self._config = config
 
     def write(self, folder):
-        """Write one file per node; return their paths."""
+        """Write one file per node; return their paths. ConfigError listing every problem of the
+        configuration, and no file written, when it is not consistent."""
+        problems = ConsistencyCheck(self._config).problems()
+        if problems:
+            raise ConfigError("configs/ is not consistent: " + "; ".join(problems))
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         paths = []

@@ -1,5 +1,6 @@
 # The exact topic and service name behind each placeholder of a node. The launch files remap them.
-# The e-stop and the wheel feedback are named by rover_node_kit and rover_drive_adapter.
+# The e-stop and the wheel feedback are named by rover_node_kit and rover_drive_joints.
+# Every name on the right is a name of the drive stack, listed in configs/mobility/names.yaml.
 
 swerve_kinematics:
   velocity_command: cmd_vel

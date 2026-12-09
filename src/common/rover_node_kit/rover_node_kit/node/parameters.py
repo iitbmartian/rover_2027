@@ -77,7 +77,7 @@ class RequiredSettings:
     source names the file the value belongs in.
 
     Example:
-        settings = RequiredSettings(node, "config/loops.yaml of rover_drive_control")
+        settings = RequiredSettings(node, "configs/mobility/nodes/loops.yaml")
         rate = float(settings.read("update_rate"))
     """
 

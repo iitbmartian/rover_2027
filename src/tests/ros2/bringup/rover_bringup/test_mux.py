@@ -1,12 +1,11 @@
-"""twist_mux with config/mux.yaml: the teleop beats navigation, and the stop blocks both."""
+"""twist_mux with mobility/mux.yaml of configs: teleop beats navigation, the stop blocks both."""
 
 import time
-from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from rcl_interfaces.srv import ListParameters
+from rover_configs import ConfigFiles
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -19,7 +18,7 @@ from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.rostest
 
-MUX = Path(get_package_share_directory("rover_bringup")) / "config" / "mux.yaml"
+MUX = ConfigFiles().path("mobility/mux.yaml")
 
 
 class Declared:

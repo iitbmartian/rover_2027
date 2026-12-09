@@ -9,6 +9,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import LogInfo
+from rover_configs import ConfigFiles
 from rover_drive_control.settings import PackageFiles
 from rover_node_kit.node import topic_names as topics
 from rover_safety.estop import estop_node
@@ -141,9 +142,7 @@ def test_wheel_odometry_starts_by_itself_where_no_simulator_owns_odom(monkeypatc
 
 
 def test_wheel_odometry_publishes_tf_in_the_files_of_the_targets_without_an_estimator():
-    shared_file = (
-        Path(get_package_share_directory("rover_drive_control")) / "config" / "odometry.yaml"
-    )
+    shared_file = ConfigFiles().path("mobility/nodes/odometry.yaml")
     assert (
         yaml.safe_load(shared_file.read_text())["wheel_odometry"]["ros__parameters"]["publish_tf"]
         is False
@@ -194,12 +193,14 @@ def test_a_targets_top_speed_is_what_full_stick_means(monkeypatch, tmp_path):
 
 
 def test_the_names_file_lists_every_name_of_the_code():
-    names = Path(get_package_share_directory("rover_bringup")) / "config" / "names.yaml"
+    names = ConfigFiles().path("mobility/names.yaml")
     given = yaml.safe_load(names.read_text())["names"]
     code = {v for k, v in vars(topics).items() if k.isupper() and isinstance(v, str)}
     for node in CORE:  # the names behind the drive nodes' placeholders
         code |= {exact for _, exact in PackageFiles().remappings(node)}
     code |= {estop_node.ESTOP_SRV, "joy"}
+    teleop = Path(get_package_share_directory("rover_teleop")) / "config" / "names.yaml"
+    code.add(yaml.safe_load(teleop.read_text())["/**"]["ros__parameters"]["context_topic"])
     assert set(given) == code
     assert all(old == new for old, new in given.items()), "the defaults rename nothing"
 
@@ -233,7 +234,10 @@ def test_an_unknown_name_is_refused(monkeypatch, tmp_path):
 
 def test_unity_setpoint_mode_lets_unity_run_the_wheel_loops(monkeypatch):
     seen = started(monkeypatch, "unity")
-    assert seen.late(DRIVE) == {"wheel_controller": {"remote": True}}
+    assert seen.late(DRIVE) == {
+        "wheel_controller": {"remote": True},
+        "mobility_health": {"remote": True},  # no effort comes here, so none is judged
+    }
     assert seen.late(ADAPTER_FILE["unity"]) == {"unity_adapter": {"publish_effort": False}}
 
 

@@ -1,5 +1,5 @@
 # The drive stack on the mock target, headless. Read from mock.launch.py, mobility.launch.py, the node code,
-# the drive node files, mux.yaml, mock.yaml and the contracts, and checked against a run of the launch.
+# the drive node files (configs/mobility/nodes), configs/mobility/mux.yaml, mock.yaml and the contracts, and checked against a run of the launch.
 launch:
   package: rover_fakes
   file: mock.launch.py

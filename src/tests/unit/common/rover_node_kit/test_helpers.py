@@ -4,9 +4,9 @@ import math
 
 import pytest
 from rclpy.time import Time
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelModuleState
 from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.numbers import Numbers

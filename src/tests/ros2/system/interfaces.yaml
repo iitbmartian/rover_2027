@@ -1,5 +1,5 @@
 # The one list of the names at and above the adapter boundary, the same on every target.
-# Read by tools/lint/interface_check.py (names.yaml, contracts and expectations against it) and by
+# Read by tools/lint/interface_check.py (names.yaml files including configs/mobility/names.yaml, contracts and expectations against it) and by
 # src/tests/ros2/bringup/rover_bringup/test_interface_graph.py (a running target against it).
 # publishers: every node that may publish it. A publisher listed under required must be there.
 

@@ -83,10 +83,25 @@ def first_command(ros, board, files, params):
 
 @pytest.mark.limit(40)
 @pytest.mark.parametrize("board", BOARDS)
-@pytest.mark.parametrize("file", [True, False], ids=["with the file", "code defaults"])
-def test_the_file_as_it_is_changes_no_byte(ros, board, file):
-    files = [ARM, DIRECTIONS] if file else [ARM]
-    assert first_command(ros, board, files, {}) == BOARDS[board][1]
+def test_the_file_as_it_is_changes_no_byte(ros, board):
+    assert first_command(ros, board, [ARM, DIRECTIONS], {}) == BOARDS[board][1]
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    "node,setting",
+    [
+        ("wrist_actuator", "vel_l.invert"),
+        ("base_actuator", "velocity.invert"),
+        ("gripper_actuator", "motor.invert"),
+        ("odrive_actuator", "shoulder.invert"),
+    ],
+)
+def test_a_node_without_its_directions_stops_and_names_the_first(ros, node, setting):
+    """No direction has a default in the code: the file that sets them is part of the start."""
+    with NodeProcess(argv(node, [ARM], {})) as process:
+        assert process.wait_exit(15.0) not in (None, 0), process.output()
+        assert f"parameter {setting} is unset" in process.output(), process.output()
 
 
 @pytest.mark.limit(40)
@@ -163,6 +178,6 @@ def test_every_setting_of_the_file_is_flipped_here():
     ],
 )
 def test_an_old_setting_stops_the_node(ros, node, params, word):
-    with NodeProcess(argv(node, [ARM], params)) as process:
+    with NodeProcess(argv(node, [ARM, DIRECTIONS], params)) as process:
         assert process.wait_exit(15.0) not in (None, 0), process.output()
         assert word in process.output(), process.output()

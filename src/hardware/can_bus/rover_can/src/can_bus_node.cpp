@@ -313,6 +313,7 @@ private:
     options.rx_cpus = parse_cpu_list("rx_cpus", settings_.rx_cpus);
     options.tx_cpus = parse_cpu_list("tx_cpus", settings_.tx_cpus);
     options.id_shift = static_cast<int>(settings_.id_shift);
+    options.board_silent_ns = to_ns(settings_.silent_after);  // a board heard again has restarted
     options.cancels = map_->cancels();
 
     SocketOptions socket;
@@ -531,6 +532,7 @@ private:
       add("send_failed", std::to_string(stats.send_failed));
       add("refused", std::to_string(refused_));
       add("events_refused", std::to_string(stats.events_refused));
+      add("replaced", std::to_string(stats.replaced));  // latest wins: not a loss
       add("refused_stopped", std::to_string(stats.refused_stopped));
       add("ignored_stopped", std::to_string(stats.ignored_stopped));
       add("kernel_dropped", std::to_string(stats.kernel_dropped));

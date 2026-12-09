@@ -20,7 +20,7 @@ class AdapterLaunch:
         settings: its settings file, relative to the package's config/.
 
     Example:
-        AdapterLaunch("rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "drive/adapter.yaml")
+        AdapterLaunch("rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "gazebo_drive.yaml")
     """
 
     def __init__(self, package, executable, name, settings):

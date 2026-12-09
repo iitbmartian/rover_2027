@@ -96,7 +96,7 @@ ARGUMENTS = [
     ("viz", "true", ["true", "false"], "rtabmap_viz"),
     ("rviz", "false", ["true", "false"], "RViz with the SLAM layout"),
     ("dense_map", "false", ["true", "false"], "assemble a dense cloud map"),
-    ("names", "", None, "a file renaming some topics of config/names.yaml"),
+    ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     ("nav_rviz", "false", ["true", "false"], "RViz with the Nav2 goal tool"),
 ]
 
@@ -140,7 +140,7 @@ def navigation(context):
         cmd_vel_topic=names.get("cmd_vel_nav", "cmd_vel_nav"),  # an input of twist_mux
         # navigation keeps to the simulator's top speeds, like the drive stack and the teleop
         limits_override=os.path.join(
-            get_package_share_directory("rover_gazebo"), "config", "drive", "adapter.yaml"
+            get_package_share_directory("rover_gazebo"), "config", "gazebo_drive.yaml"
         ),
     )
     return [TimerAction(period=NAV2_DELAY, actions=[navigate, set_mode])]

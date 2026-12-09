@@ -25,7 +25,7 @@ src/
   description/  rover_description
   common/       rover_node_kit
   config/       rover_configs (reads configs/)
-  controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_adapter)
+  controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_joints  rover_drive_adapter)
                 safety/ (rover_safety)  teleop/ (rover_teleop)  arm/  bio/
   hardware/     can_bus/ (rover_can)  rover_actuators  rover_sensors
                 input/ (rover_joy)  cameras/  comms/
@@ -33,7 +33,7 @@ src/
 configs/        CAN classes, node ids and board calibration (YAML), read by rover_configs and the firmware build
 ```
 
-Any group may depend on `interfaces`, `description`, `common`, `config`, `rover_drive_kinematics` and `rover_drive_adapter` (in
+Any group may depend on `interfaces`, `description`, `common`, `config`, `rover_drive_kinematics`, `rover_drive_joints` and `rover_drive_adapter` (in
 `controls/mobility`). Otherwise it depends on its own group only; `bringup` and `tests` depend on anything
 (`dep_lint.py`). Groups talk over topics, services and actions defined by `rover_msgs` or standard messages.
 

@@ -19,23 +19,23 @@ double clamp_to(double raw)
 
 // The velocity feed forward only helps the position loop: too large a value is limited to what the
 // field holds, as the largest value in that direction. False when it is not finite.
-bool encode_saturated(Data & data, Field field, double value)
+bool encode_saturated(codec::Data & data, codec::Field field, double value)
 {
   if (!std::isfinite(value)) {
     return false;
   }
   double raw = std::nearbyint(value / field.scale);
   switch (field.type) {
-    case Type::kUint8: raw = clamp_to<uint8_t>(raw); break;
-    case Type::kInt8: raw = clamp_to<int8_t>(raw); break;
-    case Type::kUint16: raw = clamp_to<uint16_t>(raw); break;
-    case Type::kInt16: raw = clamp_to<int16_t>(raw); break;
-    case Type::kUint32: raw = clamp_to<uint32_t>(raw); break;
-    case Type::kInt32: raw = clamp_to<int32_t>(raw); break;
-    case Type::kFloat32: return encode(data, field, value);
+    case codec::Type::kUint8: raw = clamp_to<uint8_t>(raw); break;
+    case codec::Type::kInt8: raw = clamp_to<int8_t>(raw); break;
+    case codec::Type::kUint16: raw = clamp_to<uint16_t>(raw); break;
+    case codec::Type::kInt16: raw = clamp_to<int16_t>(raw); break;
+    case codec::Type::kUint32: raw = clamp_to<uint32_t>(raw); break;
+    case codec::Type::kInt32: raw = clamp_to<int32_t>(raw); break;
+    case codec::Type::kFloat32: return codec::encode(data, field, value);
   }
   field.scale = 1.0;
-  return encode(data, field, raw);
+  return codec::encode(data, field, raw);
 }
 
 }  // namespace
@@ -50,8 +50,8 @@ OutFrame OdriveArm::frame(const FrameSpec & spec, std::size_t axis) const
 std::optional<OutFrame> OdriveArm::mode_frame(std::size_t axis, uint32_t mode) const
 {
   OutFrame out = frame(config_.controller_mode, axis);
-  if (!encode(out.data, config_.control_mode, mode) ||
-    !encode(out.data, config_.input_mode, config_.passthrough_input))
+  if (!codec::encode(out.data, config_.control_mode, mode) ||
+    !codec::encode(out.data, config_.input_mode, config_.passthrough_input))
   {
     return std::nullopt;
   }
@@ -83,7 +83,7 @@ std::vector<OutFrame> OdriveArm::start_frames()
     }
     OutFrame state = frame(config_.axis_state, i);
     const auto mode = mode_frame(i, config_.position_mode);
-    if (!encode(state.data, config_.requested_state, config_.closed_loop_state) || !mode) {
+    if (!codec::encode(state.data, config_.requested_state, config_.closed_loop_state) || !mode) {
       continue;
     }
     states.push_back(state);
@@ -202,7 +202,7 @@ Refusal OdriveArm::command(const ArmTarget & target, double now, std::vector<Out
     const double speed = motor_turns_per_s(i, target.velocity[i]);
     if (target.position_control) {
       OutFrame setpoint = frame(config_.input_pos, i);
-      if (!encode(setpoint.data, config_.position, motor_turns(i, target.position[i])) ||
+      if (!codec::encode(setpoint.data, config_.position, motor_turns(i, target.position[i])) ||
         !encode_saturated(setpoint.data, config_.velocity_ff, speed))
       {
         return Refusal::kBadValue;
@@ -210,7 +210,7 @@ Refusal OdriveArm::command(const ArmTarget & target, double now, std::vector<Out
       frames.push_back(setpoint);
     } else {
       OutFrame setpoint = frame(config_.input_vel, i);
-      if (!encode(setpoint.data, config_.velocity, speed)) {
+      if (!codec::encode(setpoint.data, config_.velocity, speed)) {
         return Refusal::kBadValue;
       }
       frames.push_back(setpoint);

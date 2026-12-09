@@ -17,14 +17,19 @@ two nodes, `command.EffortIntake` and `feedback.FeedbackNode`.
 
 | To change | Look in |
 |---|---|
-| the joint names and their order | `joints/` |
+| the joint names and their order | [`rover_drive_joints`](../rover_drive_joints/README.md) |
+| how wheel feedback and `JointState` are built and read | [`rover_drive_joints`](../rover_drive_joints/README.md) (`messages/`) |
+| the motor and joint friction model and their parameters | [`rover_motor_model`](../../../simulation/rover_motor_model/README.md) |
 | the effort watchdog, deadband and duty hysteresis | `command/` |
 | the joint mapping, source timeout and feedback publishing | `feedback/` |
-| how wheel feedback and `JointState` are built and read | `messages/` |
-| the motor and joint friction model and their parameters | `motor/` |
 | a simulator adapter with both halves in one node | `rover_drive_adapter/adapter_node.py` |
 
-Settings belong to the target's package: `config/drive/adapter.yaml` of `rover_gazebo` and `rover_unity`,
+The folders `joints/`, `messages/` and `motor/` hold eight one line files that re-export the modules that moved to
+`rover_drive_joints` and `rover_motor_model`. They exist so `rover_actuators` and `rover_sensors` keep working
+untouched, and step 2W of [the mobility plan](../../../../docs/plans/2026-12-09-mobility-structure.md) deletes them
+together with `test_old_paths.py`. New code imports from the two new packages.
+
+Settings belong to the target's package: `config/gazebo_drive.yaml` of `rover_gazebo` and `config/unity_drive.yaml` of `rover_unity`,
 `config/real_drive.yaml` of `rover_actuators` and `rover_sensors`, `config/mock.yaml` of `rover_fakes`. Every adapter
 launch file takes `params`, `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`
 (`AdapterLaunch` there builds it).
@@ -38,5 +43,6 @@ rover test rover_drive_adapter
 
 ## Test
 
-Suites: `src/tests/unit/controls/mobility/rover_drive_adapter` (duty shaping, motor model, feedback and motor
-parameters) and `src/tests/ros2/controls/mobility/rover_drive_adapter` (duty settings of a running node).
+Suites: `src/tests/unit/controls/mobility/rover_drive_adapter` (duty shaping, joint mapping, feedback ingest, and the
+temporary `test_old_paths.py` for the shims) and `src/tests/ros2/controls/mobility/rover_drive_adapter` (duty
+settings of a running node).

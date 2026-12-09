@@ -1,7 +1,7 @@
 """One wheel board as its firmware is meant to behave, without a bus or ROS.
 
 The frames are those of class wheel in configs/. The motors are the model of
-rover_drive_adapter; the limit switches sit at the ends of the steering range.
+rover_motor_model; the limit switches sit at the ends of the steering range.
 """
 
 import struct
@@ -10,8 +10,8 @@ from dataclasses import replace
 from rover_configs import ConfigLoader
 from rover_configs.wheel_boards.config_loader import ConfigLoader as WheelConfigLoader
 from rover_configs.wheel_boards.parameter_composer import config_hash
-from rover_drive_adapter.motor.joint_plant import JointPlant
-from rover_drive_adapter.motor.motor_settings import (
+from rover_motor_model.joint_plant import JointPlant
+from rover_motor_model.motor_settings import (
     DRIVE_MOTOR,
     DRIVE_PLANT,
     STEER_MOTOR,

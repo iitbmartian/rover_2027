@@ -5,7 +5,7 @@ Times are rclpy Time objects passed in by the caller.
 
 from dataclasses import dataclass
 
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_node_kit.safety.freshness import Freshness
 
 from rover_drive_control.loops.stale_feedback import StaleFeedback

@@ -17,7 +17,12 @@ Start both with `ros2 launch rover_bringup can_hardware.launch.py`, check that t
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
 either, it also publishes `hw/drive/duty`.
 
-One duty command is four `motors` frames of 5 bytes, one per board.
+One duty command is four `motors` frames of 5 bytes, one per board, each on the `can/<board>/tx` of its board and
+with a sequence number of its own. A board that `can/health` calls unhealthy, lost or stopped is sent none until it
+answers again. `wheel_actuator` does not follow `safety/estop` as shipped (`obey_estop: false` in `wheels.yaml`): the
+drive holds the wheels still with the motors by passing the braking effort of an e-stop, which reaches the boards as
+the duty of the command. A silent e-stop is judged by `drive_actuator` (`estop_timeout`). With `obey_estop: true` an
+engaged `safety/estop`, or none heard for `estop_timeout`, gives every board a `motors` frame with zero duty instead.
 
 | Topic | Type | Content |
 |---|---|---|
@@ -90,6 +95,7 @@ Found by reading the firmware.
 | Boards | Change | Until then |
 |---|---|---|
 | wheels | the final frames of class `wheel` (`docs/plans/2026-12-08-wheel-ros.md`) | ROS reads no other wheel frames |
+| wheels | the command rules F1 to F5 of the section above (newest frame only, stale by sequence, zero at boot) | an old command can still sit in the board's receive buffer after a stall |
 | wrist, link base | give one of them another node id: both use 9 (here: wrist 9, base 8) | the base is not reached, and a base on the bus acts on the wrist's commands and answers its heartbeat |
 | gripper | do not block while waiting for the start message, or accept only its own ids: it takes every frame of the bus and reads one only every 0.7 s | on a busy bus the start message is mostly missed |
 | gripper | stop the motor when commands stop (as the others do after 200 ms): it only stops when the whole bus is silent | a lost Pi process leaves the motor running while other boards talk |
@@ -98,6 +104,27 @@ Found by reading the firmware.
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
 | all | check the direction pins and signs on a test stand | every direction and swap is a setting in the two `config/directions.yaml`, none verified |
+
+## What the board firmware does with commands
+
+The software sends the newest command only: each topic and the driver keep one waiting command per board and
+frame type (latest wins), and a board that comes back after a restart is sent commands given after its return.
+The board completes this on its side, so that a command that waited in a buffer never moves a motor. The items
+are for the wheel boards (class `wheel`) and read the frame fields of `configs/can/classes/wheel.yaml`; the
+other STM32 boards take the same rules for their `motors` frame. Each item has a check that a person runs on a
+bench with the wheel off the ground.
+
+| # | The board | Fields it relies on | Check |
+|---|---|---|---|
+| F1 | On every receive, drains the CAN receive FIFO of the controller and its software buffer into one pass, applies the last `motors` frame of that pass once, and handles the other frame types in arrival order | `motors.drive`, `motors.steer`, `motors.sequence` (offset 4); `heartbeat_reply.overflows` (offset 7) | Hold the main loop, send `motors` frames with drive 1 to 20 (sequence 1 to 20), release it: the motor goes to drive 20, no step through the others, and `overflows` stays 0 |
+| F2 | Treats a `motors` frame as old when its `sequence` is not ahead of the last applied one (the counter runs 1 to 255 and wraps to 1; 0 is the safe frame), and drops it | `motors.sequence`, `heartbeat_reply.last_sequence` (offset 6) | Send sequence 10, then 9: the board keeps 10 and `last_sequence` reads 10. Send 255, then 1: 1 is ahead and is applied |
+| F3 | Treats the command as stale after N board cycles without a new sequence, with N = `motors.timeout` / `settings.board_period` (0.2 s / 0.02 s = 10), applies the safe frame (`motors.safe`, both PWM at 0) and sets the `motors_timed_out` bit | `motors.timeout`, `settings.board_period`, `heartbeat_reply.state` bit 5 (`settings.state_bits.motors_timed_out`) | Stop sending: both motors reach PWM 0 within 10 cycles and the bit is set. The next fresh frame clears it |
+| F4 | Holds PWM 0 on both motors from reset until the first fresh `motors` frame arrives, and flushes the receive FIFO and the software buffer once the CAN controller is up, so nothing sent before the restart is read | `motors.sequence`, `heartbeat_reply.state` bits 0 (`restarted`) and 5, `heartbeat_reply.last_sequence` | Reset the board while commands stream: PWM stays 0 and `last_sequence` reads 0 until the first frame sent after the reset, whose sequence is then applied |
+| F5 | Reports what it did in every `heartbeat_reply`, so the software can see a restart and the last command used | `heartbeat_reply.state` bit 0 (`restarted`, held for `settings.restarted_hold` after the first reply), `last_sequence`, `config_hash` | After a reset the replies have `restarted` set and `last_sequence` 0 until the first command, and `restarted` clears `settings.restarted_hold` after the first reply |
+
+Each item is a firmware change that is checked on the board. The ROS side of these rules is proved
+with the fake wheel board (`FakeWheelBoard` in `src/tests/support/rover_fakes`), which follows F3 and F5 and
+restarts with its motors at zero as F4 says; it leaves F1 and F2 to the board.
 
 ## Bench test without the rover
 

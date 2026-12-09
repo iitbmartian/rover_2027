@@ -7,7 +7,7 @@ using System;
 /// Why it exists: over ROS-TCP, messages reach Unity once per rendered frame. In the
 /// editor (mars_1, ~10 fps) that puts ~100 ms of delay inside the loop and the steering
 /// oscillates. Run here at the physics rate (200 Hz), the loop has no transport delay,
-/// like RoverDriveController's mode 5. ROS still owns kinematics, gains, arming and
+/// like RoverDriveController's mode 5. ROS still owns kinematics, gains and the
 /// e-stop; only the loop arithmetic runs here.
 ///
 /// Keep it identical to the Python: Tools/Parity runs both on the same inputs, including

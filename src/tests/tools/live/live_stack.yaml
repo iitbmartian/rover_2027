@@ -1,9 +1,10 @@
 # What live_check.py expects of a running drive stack, per target. Names are those of the tree
-# (rover_bringup config/names.yaml). {sink} and {source} are the target's adapter nodes.
-# Joystick numbers come from the rover_teleop device file, the steering modes from rover_drive_control.
+# (configs/mobility/names.yaml). {sink} and {source} are the target's adapter nodes.
+# Joystick numbers come from the rover_teleop device file, the steering modes from the drive stack's
+# configs/mobility/nodes/steering.yaml (steering: below configs/, found through rover_configs ConfigFiles).
 teleop:
   device: src/controls/teleop/rover_teleop/config/devices/xbox.yaml
-  steering: src/controls/mobility/rover_drive_control/config/steering.yaml
+  steering: mobility/nodes/steering.yaml
 
 wheels: [fl, fr, bl, br]
 drive_joint: "{wheel}_drive"

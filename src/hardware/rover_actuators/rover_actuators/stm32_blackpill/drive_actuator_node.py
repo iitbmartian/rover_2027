@@ -7,6 +7,9 @@ only the timer sends, at update_rate. Unless every wheel board is healthy in can
 zero (BoardStop). With every send the effort that went to the motors is published on
 mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
 
+The duty topic keeps duty_depth messages (1: latest wins): a slow reader gets the newest duty.
+The pacer (send_pacer.py) holds at most one effort back.
+
 backend: dryrun only logs the commands.
 """
 
@@ -47,9 +50,9 @@ class DriveActuatorNode(EffortIntake, Node):
 
         p = RequiredSettings(self, self.SETTINGS_FILE).read
         self.rate = float(p("update_rate"))
-        NodeParameters.guard(
-            self, ["update_rate"], positive=("update_rate",), fixed=("update_rate",)
-        )
+        self.duty_depth = int(p("duty_depth"))
+        read_at_start = ("update_rate", "duty_depth")
+        NodeParameters.guard(self, list(read_at_start), positive=read_at_start, fixed=read_at_start)
         for name in sorted(NodeParameters.group(self, "joints")):
             if name.split(".")[0] not in JOINTS:
                 raise ValueError(f"parameter joints.{name}: no such joint, one of {list(JOINTS)}")
@@ -81,7 +84,7 @@ class DriveActuatorNode(EffortIntake, Node):
             )
         self.duty_pub = None
         if self.backend == "elec":
-            self.duty_pub = self.create_publisher(JointState, topics["duty_topic"], 1)
+            self.duty_pub = self.create_publisher(JointState, topics["duty_topic"], self.duty_depth)
         else:
             self.get_logger().warn("backend = dryrun: commands are only logged")
         self.timer = self.create_timer(1.0 / self.rate, self.step)

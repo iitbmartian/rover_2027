@@ -22,7 +22,7 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 | the adapter node | `rover_gazebo/drive/gazebo_drive_node.py` |
 | effort to joint torques, joint names and signs | `rover_gazebo/drive/joint_torques.py` |
 | activating the effort controllers | `rover_gazebo/drive/controller_switch.py` |
-| adapter and Gazebo wheel loop settings | `config/drive/adapter.yaml` |
+| adapter and Gazebo wheel loop settings | `config/gazebo_drive.yaml` |
 
 ## Run
 
@@ -38,7 +38,7 @@ ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true in
 
 Topics are listed in [`contract.yaml`](contract.yaml). The suspension and
 controller settings are in `config/controllers.yaml`, the drive
-stack's settings in `config/drive/adapter.yaml`, the bridged sensors in `config/bridge.yaml`.
+stack's settings in `config/gazebo_drive.yaml`, the bridged sensors in `config/bridge.yaml`.
 
 `docs/DESIGN.md` explains the suspension and the fixes to the CAD export, `docs/INTEGRATION.md` the topics,
 frames and driving modes.

@@ -17,7 +17,7 @@ Each package with nodes has its own launch file that starts only its own nodes: 
 Do not run the pipeline with `ROS_LOCALHOST_ONLY=1` or a localhost discovery range: it has more processes than Fast
 DDS finds that way, and navigation can fail to come up.
 
-Topic names are in `config/names.yaml`. The first three launch files take `names:=<file>` to rename some of them.
+Topic names are in [configs/mobility/names.yaml](../../../configs/mobility/names.yaml). The first three launch files take `names:=<file>` to rename some of them.
 
 ## Run
 
@@ -27,11 +27,11 @@ rover sim                          # flat ground with the teleop window
 rover sim ledge --headless         # no windows
 ```
 
-`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui`, `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
+`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui` (the window; `auto` is on unless `teleop:=true`, and both `true` is refused), `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
 
 ## Drive stack
 
-Every target also starts the e-stop, `twist_mux` and `model_joints`. `twist_mux` (`config/mux.yaml`) is the one
+Every target also starts the e-stop, `twist_mux` and `model_joints`. `twist_mux` ([configs/mobility/mux.yaml](../../../configs/mobility/mux.yaml)) is the one
 publisher of `cmd_vel`: a teleop (`cmd_vel_teleop`) beats navigation (`cmd_vel_nav`) while it talks, and an engaged
 e-stop blocks both. The collision monitor checks navigation's commands only.
 
@@ -51,7 +51,6 @@ ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    #
 ```
 
 After a release the drive moves once it has heard a zero command, also from a program that starts later.
-After a release the drive moves once it has heard a zero command, also from a program that starts later.
 
 Wheel odometry starts by itself (`publish_odom:=auto`) on every target but Gazebo and publishes `odom` to
 `base_footprint`; with `estimation:=true` the state estimator publishes it. The expected frames of every target are in
@@ -60,7 +59,13 @@ Wheel odometry starts by itself (`publish_odom:=auto`) on every target but Gazeb
 Arguments of `mobility.launch.py`: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
 `publish_odom`, `use_sim_time`, `extra_params`, `actuator_directions` and `sensor_directions` (real), `names`, `keyboard_prefix`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `lockstep`, `link`, `estimation`, `start_endpoint`, `ros_ip`.
 
-Topic names are in `config/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
+A node's files load in this order: `rover_limits.yaml`, the node's own file (`configs/mobility/nodes/`), the target's file, (real) the directions,
+`extra_params`, the clock (`use_sim_time`), then the files the launch writes for a value that has to win: `remote` for
+the wheel loops and `mobility_health` (Unity `setpoint` mode), `publish_tf: false` for the odometry (with
+`estimation:=true`), and the lockstep and `publish_effort: false` files of the Unity adapter. So `extra_params` cannot
+undo those.
+
+Topic names are in `configs/mobility/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
 [targets](../../../docs/structure/targets.md).
 
 ## CAN hardware

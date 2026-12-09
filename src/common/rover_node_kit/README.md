@@ -15,12 +15,13 @@ a time in the future is not fresh.
 | the arguments `params`, `late_params`, `names` and `use_sim_time` of a package launch file | `launch/node_settings.py` (`NodeSettings`) |
 | the launch file of one drive adapter node | `launch/adapter_launch.py` (`AdapterLaunch`) |
 | how a node follows `safety/estop`, and its `estop_timeout` | `safety/estop_follower.py` |
-| how a node asks the e-stop service, without blocking | `safety/estop_client.py` (`EstopClient`) |
+| how a node asks the e-stop service, without blocking, and sends a stop again until it is answered | `safety/estop_client.py` (`EstopClient`) |
+| one non-blocking service call that logs its answer (the e-stop client and the steer mode channel) | `node/service_call.py` (`ServiceCall`) |
 | when an input counts as old | `safety/freshness.py` |
 | which wheel boards a fresh `can/health` reports healthy | `safety/board_health.py` (`BoardHealthReports`) |
 | wheel names and order, shared motor and limit values, clamp | `values/` |
 
-Wheel feedback and joint names are in [rover_drive_adapter](../../controls/mobility/rover_drive_adapter/README.md).
+Wheel feedback and joint names are in [rover_drive_joints](../../controls/mobility/rover_drive_joints/README.md).
 
 ## Use
 
@@ -31,7 +32,8 @@ settings = NodeSettings.read(context)
 Node(..., parameters=settings.parameters(own_files), remappings=list(settings.renames))
 ```
 
-A node asks the e-stop with `EstopClient(node).stop()` or `.release()` and follows the state with `EstopFollower`.
+A node asks the e-stop with `EstopClient(node, retry_period).stop()` or `.release()` and follows the state with
+`EstopFollower`. `EstopFollower` needs `estop_timeout` in the node's file.
 
 ```bash
 rover build rover_node_kit

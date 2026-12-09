@@ -7,17 +7,17 @@ from ament_index_python.packages import get_package_share_directory
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_joints.joint_names import DRIVE_JOINTS
 from rover_test_utils import Probe, file_overrides, wait_for
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from std_msgs.msg import Bool, Float64MultiArray
 
 pytestmark = pytest.mark.ros
 
-SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/unity_drive.yaml"
 
 
 class Stack:

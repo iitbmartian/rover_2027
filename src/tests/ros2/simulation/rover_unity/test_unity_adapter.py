@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback
 from rover_test_utils import (
     NodeProcess,
@@ -29,7 +29,7 @@ SCRIPT = str(Path(get_package_prefix("rover_unity")) / "lib" / "rover_unity" / "
 EFFORT = "unity/effort_cmd"
 
 
-SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/unity_drive.yaml"
 
 
 def parameters(**values):

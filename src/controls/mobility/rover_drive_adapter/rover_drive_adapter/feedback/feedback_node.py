@@ -12,6 +12,9 @@ A joint is mapped by the parameters joints.<joint>.*:
 import math
 
 from rclpy.node import Node
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.topic_names import JOINT_STATES, WHEEL_FEEDBACK
@@ -23,9 +26,6 @@ from sensor_msgs.msg import JointState
 from rover_drive_adapter.feedback.joint_ingest import JointIngest
 from rover_drive_adapter.feedback.joint_map import JointMap
 from rover_drive_adapter.feedback.module_state import ModuleState
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 
 
 class FeedbackNode(Node):

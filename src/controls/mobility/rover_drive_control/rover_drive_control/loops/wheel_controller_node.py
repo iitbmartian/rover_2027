@@ -1,8 +1,8 @@
 """Eight PID loops: wheel setpoints and wheel feedback to an effort u in [-1, 1] per joint.
 
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
-config/loops.yaml. Gains are the groups steer.* and drive.*; one joint can override them, as
-fl_drive.kp.
+configs/mobility/nodes/loops.yaml. Gains are the groups steer.* and drive.*; one joint can
+override them, as fl_drive.kp.
 
 There is no arming: the loops run whenever the e-stop is released and the setpoints are fresh.
 Feedback is judged per wheel. A wheel with old feedback gets zero effort and a reset loop, and
@@ -23,9 +23,9 @@ wheels are held still like on an e-stop (stale_brake).
 """
 
 from rclpy.node import Node
-from rover_drive_adapter.joints.joint_names import JOINTS, STEER_JOINTS
-from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.swerve.swerve_limits import MODES
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
@@ -42,6 +42,7 @@ from rover_drive_control.loops.drive_state import (
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
 from rover_drive_control.loops.remote_reset import RemoteResetRule
 from rover_drive_control.loops.stale_feedback import StaleFeedback
+from rover_drive_control.loops.stale_log import StaleLog
 from rover_drive_control.loops.wheel_controller import WheelController
 from rover_drive_control.outputs.effort_output import EffortOutput
 from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
@@ -61,6 +62,7 @@ NUMBERS = (
     "state_rate",
     "remote_reset_time",
     "remote_config_period",
+    "stale_log_period",
 )
 POSITIVE = (
     "update_rate",
@@ -69,6 +71,7 @@ POSITIVE = (
     "feedback_timeout",
     "setpoint_timeout",
     "remote_config_period",
+    "stale_log_period",
 )
 
 
@@ -100,6 +103,7 @@ class WheelControllerNode(Node):
         self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
         self.estop = False
         self.stale = StaleFeedback()  # the wheels with old feedback at the last step
+        self.stale_log = StaleLog(float(read("stale_log_period")))
         self.steer_mode = ""  # not known until someone says
         self.last_u = dict.fromkeys(JOINTS, 0.0)
 
@@ -168,10 +172,13 @@ class WheelControllerNode(Node):
     # -- loop --------------------------------------------------------------
     def step(self, from_feedback=False):
         """Judge the state and send the effort, or the enable of the remote loops."""
+        stale_changed = self._follow_stale()
         state = self._judge()
-        if state != self.state:
+        changed = state != self.state
+        if changed:
             self._change_state(state)
-            self.publish_state()
+        if changed or stale_changed:
+            self.publish_state()  # once, with the new state and the new stale wheels together
         if self.remote:
             self.remote_output.enable(state, self._seconds(), complete=not self.stale)
             return
@@ -186,7 +193,6 @@ class WheelControllerNode(Node):
     def _judge(self):
         now = self.get_clock().now()
         inputs = self.inputs
-        self._follow_stale(inputs.stale(now))
         return self.machine.judge(
             StateInputs(
                 estop=self.estop,
@@ -196,17 +202,14 @@ class WheelControllerNode(Node):
             )
         )
 
-    def _follow_stale(self, stale):
-        """Keep the stale wheels, say when one is lost or back, and tell the readers."""
-        before, self.stale = set(self.stale.wheels()), stale
-        now = set(stale.wheels())
-        if now == before:
-            return
-        for wheel in sorted(now - before):
-            self.get_logger().warn(f"wheel {wheel}: feedback lost, its loops give zero effort")
-        for wheel in sorted(before - now):
-            self.get_logger().info(f"wheel {wheel}: feedback is back, its loops run again")
-        self.publish_state()
+    def _follow_stale(self):
+        """Keep the stale wheels and log a loss or a return. True when the wheels changed, so the
+        caller publishes the state once, after it has judged the new state."""
+        before = set(self.stale.wheels())
+        self.stale = self.inputs.stale(self.get_clock().now())
+        for level, text in self.stale_log.lines(self.stale, self._seconds()):
+            getattr(self.get_logger(), level)(text)
+        return set(self.stale.wheels()) != before
 
     def _change_state(self, state):
         text = f"controller state: {self.state} -> {state}"

@@ -24,6 +24,8 @@ A value has one home. A node does not keep a second copy of a limit another node
 | topic and service names of the CAN nodes | `rover_can/config/can_topics.yaml`, loaded by every launch of one of them | the C++ nodes and `fake_wheels` repeat them as code defaults, `drive_actuator` and `drive_sensor` take them from the file alone; `test_can_topics.py` proves both, and that renaming in the file alone works |
 | every CAN setting: buses, node ids, frames, layouts, bus timeouts | `configs/` ([README](../../configs/README.md)), given to each node by its launch file | the C++ fallback values repeat them; the `configs_check` rule refuses a copy in a package's files |
 | speeds, yaw rates, turn radius, steering range | `rover_description/config/rover_limits.yaml`, read by `rover_config.rover_limits()` | `SwerveLimits`, `TeleopCore`, the mock adapter, fake wheels and Nav2 take their defaults from it. `test_limits_parity.py` checks that no settings file goes above it |
+| the drive nodes' own settings (loops, steering modes, odometry, health) | `configs/mobility/nodes/{loops,steering,odometry,health}.yaml`, found through `ConfigFiles` of `rover_configs` ([README](../../configs/mobility/README.md)) | `PackageFiles` of `rover_drive_control` names the file of each node, and `mobility.launch.py` loads it after the limits and before the target's file |
+| the exact topic and service names of the drive stack, and the `twist_mux` sources | `configs/mobility/names.yaml` and `configs/mobility/mux.yaml`, read through `ConfigFiles` | `interface_check` compares the names with the one list, `interfaces.yaml`. The placeholders of each drive node stay in `rover_drive_control/config/names.yaml` |
 | adapter settings (rate, timeouts, duty) | the target's settings file | the drive adapters read them from YAML alone, `test_parameter_files.py` proves a missing one stops the node (mock, Gazebo, Unity, real) |
 
 A new shared value gets a class or frozen dataclass as its home. The module functions named above move into
@@ -67,7 +69,8 @@ reorganisation. New and changed code follows the rule now.
 
 ## Files
 
-- Configuration is YAML in the package's `config/` folder,
+- Configuration is YAML in the package's `config/` folder (or, for a setting a person tunes for the whole
+  drive stack, in `configs/mobility/`, read through `rover_configs`),
   [named](../../.claude/skills/write/skills/content/references/naming.md) for its subject: `config/<subject>.yaml`,
   or `config/<feature>/<subject>.yaml` ([folders.md](folders.md#config-and-launch)). A package with a single file may
   call it `config.yaml`.

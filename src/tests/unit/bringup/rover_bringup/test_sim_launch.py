@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo
-from rover_drive_adapter.motor.motor_model import MotorModel
-from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR
+from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo, OpaqueFunction
+from rover_motor_model.motor_model import MotorModel
+from rover_motor_model.motor_settings import DRIVE_MOTOR
 
 pytestmark = pytest.mark.unit
 
@@ -47,6 +47,26 @@ def test_the_simulator_starts_the_gazebo_stack_and_no_second_simulator(monkeypat
         "none",
         "true",
     )
+
+
+def test_the_terminal_and_the_window_teleop_are_not_started_together(monkeypatch):
+    sim = load("sim")
+    recorded_includes(monkeypatch, sim)
+    context = LaunchContext()
+    entities = sim.generate_launch_description().entities
+    for action in entities:
+        if isinstance(action, DeclareLaunchArgument):
+            context.launch_configurations[action.name] = "".join(
+                part.text for part in action.default_value or []
+            )
+    start = next(a for a in entities if isinstance(a, OpaqueFunction))
+    context.launch_configurations.update(teleop="true", teleop_gui="true")
+    with pytest.raises(RuntimeError, match="teleop:=true and teleop_gui:=true"):
+        start.execute(context)
+    context.launch_configurations.update(teleop="true", teleop_gui="auto")
+    assert start.execute(context)  # the terminal teleop alone is fine
+    context.launch_configurations.update(teleop="false", teleop_gui="auto")
+    assert start.execute(context)  # and so is the window, which is what auto means
 
 
 def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeypatch):

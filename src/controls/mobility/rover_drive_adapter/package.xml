@@ -3,11 +3,13 @@
 <package format="3">
   <name>rover_drive_adapter</name>
   <version>0.1.0</version>
-  <description>What the drive adapters of every target share: effort in, wheel feedback out, joint names and the motor model.</description>
+  <description>What the drive adapters of every target share: effort in and wheel feedback out. The old joint, message and motor paths stay as shims until step 2W.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
 
   <depend>rclpy</depend>
+  <depend>rover_drive_joints</depend>
+  <depend>rover_motor_model</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
   <exec_depend>sensor_msgs</exec_depend>

@@ -41,7 +41,10 @@ def test_it_starts_the_adapter_with_its_own_file_after_the_limits(monkeypatch):
         "gazebo_adapter.py",
         "gazebo_adapter",
     )
-    assert [Path(p).name for p in node["parameters"][:-1]] == ["rover_limits.yaml", "adapter.yaml"]
+    assert [Path(p).name for p in node["parameters"][:-1]] == [
+        "rover_limits.yaml",
+        "gazebo_drive.yaml",
+    ]
     assert node["parameters"][-1] == {"use_sim_time": False}
 
 

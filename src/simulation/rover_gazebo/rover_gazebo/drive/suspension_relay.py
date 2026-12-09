@@ -1,6 +1,6 @@
 """The simulator's suspension angles, passed on for the robot model."""
 
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_node_kit.node.topic_names import SUSPENSION_STATES
 from sensor_msgs.msg import JointState
 

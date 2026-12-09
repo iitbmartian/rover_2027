@@ -29,7 +29,7 @@ public:
   explicit WristDecoder(rclcpp::Node & node)
   : OneBoardDecoder(node)
   {
-    const RequiredParameters required(node);
+    const RequiredParams required(node, "wrist");
     feedback_ = required.message("feedback", {"quad_1", "quad_2", "acs_1", "acs_2"});
     readings_ = node.create_publisher<rover_msgs::msg::WristReadings>(
       node.declare_parameter<std::string>("readings_topic", "wrist_readings"),
@@ -43,7 +43,8 @@ public:
     if (msg.type != feedback_.type) {
       return std::nullopt;
     }
-    const auto values = codec::reading(feedback_, codec::frame_data(msg), msg.length, UINT16_MAX);
+    const auto values = codec::reading(
+      feedback_, codec::frame_data(msg), msg.length, largest_reading(feedback_));
     if (!values) {
       return false;
     }

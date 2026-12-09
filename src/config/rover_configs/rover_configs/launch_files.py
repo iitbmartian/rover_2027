@@ -5,6 +5,7 @@ its own node name, then its file of share/rover_configs/ros. The managers of the
 first write their log into a subfolder named after the bus, so the logs stay apart.
 """
 
+import atexit
 import tempfile
 from pathlib import Path
 
@@ -72,12 +73,9 @@ class LaunchFiles:
     @staticmethod
     def override(name, values, prefix="override"):
         """A parameter file with `values` under the node `name`: a block of the node's own name is
-        the one that beats the settings files of a separate process."""
-        with tempfile.NamedTemporaryFile(
-            "w", prefix=f"{prefix}_", suffix=".yaml", delete=False
-        ) as f:
-            yaml.safe_dump({name: {"ros__parameters": values}}, f)
-        return f.name
+        the one that beats the settings files of a separate process. The file is removed when the
+        launching process ends."""
+        return LaunchFiles._temporary(prefix, {name: {"ros__parameters": values}})
 
     @staticmethod
     def _installed():
@@ -92,6 +90,15 @@ class LaunchFiles:
         values = dict(yaml.safe_load(Path(settings).read_text())[block]["ros__parameters"])
         if log_subfolder and values.get("log_dir"):
             values["log_dir"] = f"{values['log_dir']}/{log_subfolder}"
-        with tempfile.NamedTemporaryFile("w", prefix=f"{name}_", suffix=".yaml", delete=False) as f:
-            yaml.safe_dump({name: {"ros__parameters": values}}, f)
+        return LaunchFiles._temporary(name, {name: {"ros__parameters": values}})
+
+    @staticmethod
+    def _temporary(prefix, content):
+        """A YAML file of `content` that stays until the launching process exits: the nodes read it
+        after the launch description is built, so it cannot be removed earlier."""
+        with tempfile.NamedTemporaryFile(
+            "w", prefix=f"{prefix}_", suffix=".yaml", delete=False
+        ) as f:
+            yaml.safe_dump(content, f)
+        atexit.register(Path(f.name).unlink, missing_ok=True)
         return f.name

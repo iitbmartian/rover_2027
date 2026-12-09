@@ -31,7 +31,7 @@ public:
   explicit BaseDecoder(rclcpp::Node & node)
   : OneBoardDecoder(node)
   {
-    const RequiredParameters required(node);
+    const RequiredParams required(node, "base");
     feedback_ = required.message("feedback", {"quad_1", "quad_2", "current"});
     limit_ = required.message("limit", {"left", "right"});
     switch_wiring_ = limit_switches_param(node);
@@ -48,7 +48,8 @@ public:
   std::optional<bool> decode(std::size_t, const rover_msgs::msg::CanFrame & msg) override
   {
     if (msg.type == feedback_.type) {
-      const auto values = codec::reading(feedback_, codec::frame_data(msg), msg.length, UINT16_MAX);
+      const auto values = codec::reading(
+        feedback_, codec::frame_data(msg), msg.length, largest_reading(feedback_));
       if (!values) {
         return false;
       }

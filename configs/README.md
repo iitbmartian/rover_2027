@@ -26,6 +26,13 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
+## Mobility and safety
+
+`mobility/` and `safety/` hold the tuned settings of the drive stack and the e-stop as ROS parameter files (layout in
+[mobility/README.md](mobility/README.md)). They are not CAN data: `ConfigLoader` and `configs_check` ignore them, and
+`ConfigFiles` finds a file by its path, from the installed share or from this checkout. `mobility/names.yaml`, `mobility/mux.yaml` and `mobility/nodes/*.yaml` are here; the other files arrive from
+their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.md)).
+
 ## Where a node gets its values
 
 The build writes one parameter file per node into `share/rover_configs/ros/<node>.yaml`; launch files give it

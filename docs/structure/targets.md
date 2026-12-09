@@ -23,11 +23,11 @@ simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs
 |---|---|
 | `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
 | `rover_description/config/rover_motors.yaml` | gearbox, motor, joint plant and encoder numbers for every adapter and the fake wheels |
-| `rover_drive_control/config/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `model.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`), shared by every target |
-| `rover_drive_control/config/names.yaml` | the exact name behind each placeholder of a drive node |
+| `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
+| `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
 | `rover_teleop/config/`, `rover_safety/config/estop.yaml` | operator input and the e-stop, shared by every target |
-| the target's file (`rover_fakes/config/mock.yaml`, `rover_gazebo` and `rover_unity` `config/drive/adapter.yaml`, `real_drive.yaml`) | its adapter's parameters (real: also `rover_sensors/config/real_drive.yaml`), and only what differs from the shared files for any other node |
-| `rover_bringup/config/names.yaml` | topic and service names, applied as remaps |
+| the target's file (`rover_fakes/config/mock.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `real_drive.yaml`) | its adapter's parameters (real: also `rover_sensors/config/real_drive.yaml`), and only what differs from the shared files for any other node |
+| `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |
 
 ## Units
 

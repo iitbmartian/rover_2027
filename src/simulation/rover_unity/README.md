@@ -20,7 +20,7 @@ The endpoint needs ROS-TCP-Endpoint, pinned in `deps/third_party.repos` and impo
 | the effort array, the sensor relay, the link log | `rover_unity/drive/` |
 | lockstep rules, and their ROS side | `rover_unity/lockstep/` |
 | the emulated link and its sensors | `rover_unity/link/` |
-| adapter and Unity wheel loop settings | `config/drive/adapter.yaml` |
+| adapter and Unity wheel loop settings | `config/unity_drive.yaml` |
 | link presets for `link:=<name>` | `config/links/<name>.yaml` |
 
 ## Run
@@ -72,11 +72,12 @@ bunches.
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
 and the steering where it is, so the loops in Unity hold the wheels. With feedback lost from any wheel the enable goes false and Unity
 cuts the effort. In `twist` mode Unity listens to `safety/estop`
-itself and stops following `cmd_vel`.
+itself and stops following `cmd_vel`. The endpoint also hears `safety/estop` and `mobility/steer_mode` latched, so a Unity
+that connects late gets the stop and the steering mode in use at once.
 
 ## Interfaces
 
-Topics are in [`contract.yaml`](contract.yaml), parameters in `config/drive/adapter.yaml`. Values are in the
+Topics are in [`contract.yaml`](contract.yaml), parameters in `config/unity_drive.yaml`. Values are in the
 convention of the drive stack: steering angle positive to the left, wheel speed positive forward, rad and
 rad/s, effort -1 to 1. Unity sends its joints in that convention already, so no joint has a sign.
 

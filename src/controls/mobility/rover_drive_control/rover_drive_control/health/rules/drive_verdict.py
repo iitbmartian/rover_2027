@@ -28,6 +28,7 @@ class StreamFacts:
     cmd_vel: str  # fresh, silent (it came and stopped) or never
     cmd_vel_moving: bool  # the last cmd_vel asked for motion
     estop: bool | None  # None until the e-stop is heard
+    commands_expected: bool = True  # False when the wheel loops run elsewhere: no effort arrives
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,7 @@ class DriveVerdict:
         problems = [
             *DriveVerdict._feedback(wheels, facts),
             *DriveVerdict._setpoints(facts),
-            *DriveVerdict._commands(wheels),
+            *DriveVerdict._commands(wheels, facts),
             *DriveVerdict._estop(facts),
             *DriveVerdict._cmd_vel(facts),
         ]
@@ -80,7 +81,8 @@ class DriveVerdict:
         if not silent:
             return []
         if len(silent) == len(wheels):
-            fed = all(r.command.state == "ok" for r in wheels.values()) and facts.setpoints_flow
+            sent = all(r.command.state in ("ok", "remote") for r in wheels.values())
+            fed = sent and facts.setpoints_flow
             if fed:
                 text = (
                     f"commands not reaching {_named(silent)}: setpoints and effort "
@@ -97,9 +99,9 @@ class DriveVerdict:
         return [_Problem("no_setpoints", ERROR, "setpoints silent: no wheel setpoints arrive")]
 
     @staticmethod
-    def _commands(wheels):
+    def _commands(wheels, facts):
         silent = {w: r.command for w, r in wheels.items() if r.command.state != "ok"}
-        if not silent:
+        if not silent or not facts.commands_expected:
             return []
         if len(silent) == len(wheels):
             text = "effort silent: no effort commands arrive for any wheel"

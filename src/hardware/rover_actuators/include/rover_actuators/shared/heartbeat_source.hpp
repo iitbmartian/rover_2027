@@ -1,4 +1,4 @@
-// The two random numbers each wheel board is asked to add up. No ROS.
+// The two random numbers each board of a node is asked to add up. No ROS.
 #pragma once
 
 #include <cstddef>
@@ -9,7 +9,7 @@
 namespace rover_actuators
 {
 
-// Example:
+// Example: the numbers of a node with four boards, drawn anew every heartbeat:
 //   HeartbeatSource source(252, std::random_device{}());
 //   source.next();
 //   const auto [first, second] = source.of(3);  // the numbers of the fourth board
@@ -20,8 +20,9 @@ public:
 
   void next();  // new random numbers, 0 to value_max
 
-  // The numbers of board `wheel`: each board gets its own, so a reply cannot be another's.
-  std::pair<double, double> of(std::size_t wheel) const;
+  // The numbers of the board at index `board`: each board gets its own, one more than the board
+  // before it, so that a reply cannot be another's. Board 0 gets the drawn numbers.
+  std::pair<double, double> of(std::size_t board) const;
 
 private:
   std::mt19937 random_;

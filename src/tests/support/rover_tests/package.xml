@@ -37,9 +37,11 @@
   <test_depend>rover_gazebo</test_depend>
   <test_depend>rover_joy</test_depend>
   <test_depend>rover_drive_adapter</test_depend>
+  <test_depend>rover_drive_joints</test_depend>
   <test_depend>rover_drive_kinematics</test_depend>
   <test_depend>rover_drive_control</test_depend>
   <test_depend>rover_msgs</test_depend>
+  <test_depend>rover_motor_model</test_depend>
   <test_depend>rover_nav2</test_depend>
   <test_depend>rover_node_kit</test_depend>
   <test_depend>rover_safety</test_depend>

@@ -9,7 +9,6 @@ from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from rover_safety.estop.estop_node import EstopNode
 from rover_test_utils import (
     Probe,
-    changed_defaults,
     load_contract,
     settle,
     unknown_parameters,
@@ -22,6 +21,14 @@ from std_srvs.srv import SetBool
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_safety"))
+FILE_ARGS = ["--ros-args", "--params-file", str(SHARE / "config" / "estop.yaml")]
+
+
+def estop(**params):
+    """The node with its file, as the launch starts it, and some values of its own."""
+    return EstopNode(
+        cli_args=FILE_ARGS, parameter_overrides=[Parameter(k, value=v) for k, v in params.items()]
+    )
 
 
 class Request:
@@ -37,8 +44,7 @@ class Request:
 def setup(ros, **params):
     probe = Probe("estop_probe")
     probe.listen("safety/estop", Bool, STATE_SUB)
-    node = EstopNode(parameter_overrides=[Parameter(k, value=v) for k, v in params.items()])
-    return probe, Request(probe), node
+    return probe, Request(probe), estop(**params)
 
 
 def last(probe):
@@ -154,13 +160,21 @@ def test_the_node_matches_its_contract(ros):
 
 
 def test_every_key_of_the_parameter_file_is_declared(ros):
-    node = EstopNode()
+    node = estop()
     try:
         params = yaml_parameters(SHARE / "config" / "estop.yaml", "estop")
         assert unknown_parameters(node, params) == []
-        assert changed_defaults(node, params) == {}
     finally:
         node.destroy_node()
+
+
+@pytest.mark.parametrize("name", ["holdoff", "publish_rate", "start_stopped"])
+def test_a_node_without_its_file_stops_and_names_the_missing_value(ros, name):
+    given = yaml_parameters(SHARE / "config" / "estop.yaml", "estop")
+    given.pop(name)
+    overrides = [Parameter(k, value=v) for k, v in given.items()]
+    with pytest.raises(ValueError, match=f"parameter {name} is not set.*estop.yaml"):
+        EstopNode(parameter_overrides=overrides)
 
 
 def test_the_names_come_from_parameters(ros):
@@ -168,7 +182,7 @@ def test_the_names_come_from_parameters(ros):
     probe.listen("safety/renamed_state", Bool, STATE_SUB)
     request = Request(probe, "safety/renamed_request")
     names = {"estop_topic": "safety/renamed_state", "request_service": "safety/renamed_request"}
-    node = EstopNode(parameter_overrides=[Parameter(k, value=v) for k, v in names.items()])
+    node = estop(**names)
     with ros.running(probe, node):
         wait_for(lambda: probe.count("safety/renamed_state"), 5, "the state")
         request(True)

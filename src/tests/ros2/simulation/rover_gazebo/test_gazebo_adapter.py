@@ -9,7 +9,7 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from controller_manager_msgs.srv import SwitchController
 from rclpy.node import Node
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
 from rover_gazebo.drive.joint_torques import JointTorques
@@ -41,7 +41,7 @@ SIM_DRIVE = ["FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint"]
 EFFORTS = [f"{w}_{k}" for k in ("steer", "drive") for w in WHEELS]
 
 
-SETTINGS = SHARE / "config" / "drive" / "adapter.yaml"
+SETTINGS = SHARE / "config" / "gazebo_drive.yaml"
 
 
 def parameters(**values):

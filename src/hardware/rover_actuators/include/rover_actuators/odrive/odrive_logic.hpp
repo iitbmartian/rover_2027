@@ -41,9 +41,9 @@ struct OdriveConfig
   FrameSpec input_vel;
 
   // bytes without a field, such as the torque feed forward, are sent as zero
-  Field requested_state;
-  Field control_mode, input_mode;
-  Field position, velocity_ff, velocity;
+  codec::Field requested_state;
+  codec::Field control_mode, input_mode;
+  codec::Field position, velocity_ff, velocity;
 
   uint32_t closed_loop_state = 0;
   uint32_t position_mode = 0;

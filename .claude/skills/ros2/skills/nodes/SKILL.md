@@ -34,7 +34,7 @@ my_robot/arm_control/
   arm_controller_node.py   parameters, topics, services, timers
   diagnostics.py           loop status to DiagnosticArray (ROS helper, beside the node)
   loops/   pid.py  loop_clock.py            plain
-  safety/  arming.py  drive_state.py        plain
+  safety/  estop_latch.py  drive_state.py   plain
 ```
 
 ROS files sit beside a node. A sub-folder that has no node holds plain code only. C++ draws the same line with a

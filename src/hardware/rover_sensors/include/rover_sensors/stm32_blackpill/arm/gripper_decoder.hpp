@@ -32,7 +32,7 @@ public:
   explicit GripperDecoder(rclcpp::Node & node)
   : OneBoardDecoder(node)
   {
-    const RequiredParameters required(node);
+    const RequiredParams required(node, "gripper");
     feedback_ = required.message("feedback", {"quad_1", "quad_2", "acs_1", "acs_2", "status"});
     stream_ = codec::Stream(required.seconds("start.readings_timeout"));
     readings_ = node.create_publisher<rover_msgs::msg::GripperReadings>(
@@ -47,7 +47,8 @@ public:
     if (msg.type != feedback_.type) {
       return std::nullopt;
     }
-    const auto values = codec::reading(feedback_, codec::frame_data(msg), msg.length, UINT8_MAX);
+    const auto values = codec::reading(
+      feedback_, codec::frame_data(msg), msg.length, largest_reading(feedback_));
     if (!values) {
       return false;
     }

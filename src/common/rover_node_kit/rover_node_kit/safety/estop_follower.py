@@ -7,7 +7,7 @@ from rclpy.clock import Clock, ClockType
 from rclpy.event_handler import SubscriptionEventCallbacks
 from std_msgs.msg import Bool
 
-from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.parameters import RequiredSettings
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from rover_node_kit.node.topic_names import ESTOP
 
@@ -19,18 +19,19 @@ class EstopFollower:
     and a live one alone misses what was sent before. A latched publisher that has gone away
     cannot be heard.
 
-    The node's parameter estop_timeout (s, default 1.5, 0 = off): that long without an e-stop
+    The node's parameter estop_timeout (s, 0 = off, no value in code): that long without an e-stop
     message counts as engaged, so a dead or frozen estop node stops the rover. It is published at
-    2 Hz, so use 1 or more when on. The age and the check run on wall time, also in a node on
-    simulated time, so a slow, paused or fast simulator changes neither. watchdog=False leaves the
-    parameter out, for a node that only shows the state.
+    2 Hz, so use 1 or more when on. A node without it stops, naming `source`, the file it belongs
+    in. The age and the check run on wall time, also in a node on simulated time, so a slow,
+    paused or fast simulator changes neither. watchdog=False leaves the parameter out, for a node
+    that only shows the state.
 
     Example:
         EstopFollower(node, node.on_estop)
     """
 
-    def __init__(self, node, callback, watchdog=True, topic=ESTOP):
-        timeout = float(NodeParameters.read(node, "estop_timeout", 1.5)) if watchdog else 0.0
+    def __init__(self, node, callback, watchdog=True, topic=ESTOP, source="its parameter files"):
+        timeout = float(RequiredSettings(node, source).read("estop_timeout")) if watchdog else 0.0
         if not (math.isfinite(timeout) and timeout >= 0.0):
             raise ValueError("parameter estop_timeout must be 0 (off) or above, in seconds")
         self._node = node

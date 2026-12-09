@@ -3,16 +3,17 @@
 /**:
   ros__parameters:
     boost: 2.5                 # Shift multiplier, drive speed only
-    # Arm keys, [plus, minus]: one lowercase letter each, none used twice and none of
+    # Arm keys, [plus, minus]: one lowercase letter each, quoted because rcl reads a bare y or n as
+    # a boolean and refuses a list of mixed types, none used twice and none of
     # w a s d c x q m, which mean something in every context.
-    keys_wrist_l: [y, h]
-    keys_wrist_r: [u, j]
-    keys_base_1: [i, k]
-    keys_base_2: [o, l]
-    keys_shoulder: [r, f]
-    keys_elbow: [t, g]
-    keys_gripper: [z, v]
-    keys_gripper_servo: [b, n]
+    keys_wrist_l: ["y", "h"]
+    keys_wrist_r: ["u", "j"]
+    keys_base_1: ["i", "k"]
+    keys_base_2: ["o", "l"]
+    keys_shoulder: ["r", "f"]
+    keys_elbow: ["t", "g"]
+    keys_gripper: ["z", "v"]
+    keys_gripper_servo: ["b", "n"]
 
 teleop_rover:
   ros__parameters:

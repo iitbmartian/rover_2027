@@ -488,6 +488,7 @@ private:
     }
     driver_bus_off_ = values["bus_off"] == "true";
     driver_dropped_ = to_count(values["kernel_dropped"]);
+    driver_replaced_ = to_count(values["replaced"]);
     driver_send_failed_ = to_count(values["send_failed"]);
     driver_refused_ = to_count(values["refused"]);
     adapter_lost_ = to_count(values["adapter_lost"]);
@@ -643,6 +644,7 @@ private:
     add(bus, "unknown_ids", std::to_string(health.unknown_ids));
     add(bus, "error_frames", std::to_string(health.error_frames));
     add(bus, "kernel_dropped", std::to_string(health.kernel_dropped));
+    add(bus, "driver_replaced", std::to_string(driver_replaced_));  // latest wins, the driver's count
     array.status.push_back(bus);
     for (const auto & board : health.boards) {
       DiagnosticStatus status;
@@ -722,6 +724,7 @@ private:
   std::string driver_status_;
   bool driver_bus_off_ = false;
   uint64_t driver_dropped_ = 0;
+  uint64_t driver_replaced_ = 0;
   uint64_t driver_send_failed_ = 0;
   uint64_t driver_refused_ = 0;
   uint64_t adapter_lost_ = 0;

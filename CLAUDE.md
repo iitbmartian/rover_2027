@@ -34,7 +34,7 @@ entries and the three round limit. A small fix and a question about the code ski
 | GitHub text | The person approves the exact text before it is posted. |
 | Merge | A person merges, approves and closes. |
 | Credit lines | Git and GitHub text is the person's own, free of AI co-author trailers, session links and "Generated with" lines. |
-| Dependencies | A package depends on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`, `rover_drive_adapter` and its own group. `src/bringup` and `src/tests` reach across groups. |
+| Dependencies | A package depends on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`, `rover_drive_joints`, `rover_drive_adapter` and its own group. `src/bringup` and `src/tests` reach across groups. |
 | Shared areas | Changes to `src/interfaces`, `src/description`, `src/common`, `src/config`, `configs`, `docker`, `deps`, `.github`, `tools` and root files affect everyone. Say so in the pull request. |
 | Object-oriented | Everything is class based, with data in frozen dataclasses. Required entry functions are thin shells. C firmware uses a struct with its functions. |
 | Names | Plain words from the team's domain: [naming](.claude/skills/write/skills/content/references/naming.md). |

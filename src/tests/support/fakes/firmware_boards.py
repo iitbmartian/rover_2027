@@ -26,7 +26,8 @@ def release_estop(probe, period=0.5):
     """Publish safety/estop as released on a timer, as the estop node does at 2 Hz.
 
     The arm boards count a missing e-stop message as an e-stop after estop_timeout (1.5 s) and
-    answer every command with a stop, so a test that sends them commands needs a publisher.
+    answer every command with a stop, so a test that sends them commands needs a publisher. The
+    wheel node does not obey the e-stop as shipped (obey_estop false in wheels.yaml).
 
     Example:
         >>> release_estop(probe)  # doctest: +SKIP
@@ -53,6 +54,16 @@ class FirmwareBoards(Boards):
         self._worker.join(timeout=2)
         super().close()
 
+    def power_off(self, node):
+        """The board is off: it sends and hears nothing. Frames sent to it stay on the bus only."""
+        self.silent.add(node)
+
+    def power_on(self, node):
+        """The board starts again: motors at zero, no command known, as after a reset."""
+        if node in self.wheels:
+            self.wheels[node].reboot()
+        self.silent.discard(node)
+
     def _put(self, node, kind, data):
         if node not in self.silent:
             self.send(can_id(node, kind), data)
@@ -61,6 +72,8 @@ class FirmwareBoards(Boards):
         node, got = ident >> SHIFT, ident & (1 << SHIFT) - 1
         total = (data[0] + data[1]) if len(data) >= 2 else 0
         if node in WHEELS:
+            if node in self.silent:
+                return  # off: it hears nothing
             for frame_type, reply in self.wheels[node].receive(got, data, time.monotonic()):
                 self._put(node, frame_type, reply)
         elif node == WRIST and got == kind("wrist", "heartbeat"):

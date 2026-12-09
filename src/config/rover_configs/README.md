@@ -6,19 +6,20 @@ themselves live in configs/ at the repository root: frames in `can/classes/`, no
 `can/nodes.yaml`, calibration in `boards/{fr,fl,br,bl,...}.yaml`.
 
 The package reads configs/ from the checkout (the source tree), and from `share/rover_configs` once installed.
-The build installs `can/` and `boards/` from the root folder into that share folder and writes one parameter file
+The build installs `can/`, `boards/`, `mobility/` and `safety/` from the root folder into that share folder and writes one parameter file
 per node into `share/rover_configs/ros/`.
 
 | File | Holds |
 |---|---|
 | `rover_configs/loader.py` | `ConfigLoader`: reads configs/; a missing value stops with its key and file |
+| `rover_configs/config_files.py` | `ConfigFiles`: the path of a file of configs/ (mobility, safety), from the share or the checkout; refuses a path outside configs/ |
 | `rover_configs/model.py` | frozen data: `RoverConfig`, `Bus`, `Node`, `Board`, `CanClass`, `FrameLayout` |
-| `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes |
+| `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes. A board node is named for its class (`wrist_actuator`, not for the board) and gets `class`, `id_shift` and the board values as numbers of the type its node declares (a `gear_ratio: 50` is written as 50.0); a value that is no number stops the build, naming the board file |
 | `rover_configs/consistency.py` | `ConsistencyCheck` |
-| `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node |
+| `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node; the temporary ones it writes are removed when the launching process ends |
 | `rover_configs/board_nodes.py` | `BoardNodes`: the actuator and sensor node of every board class, their parameter files |
 | `rover_configs/board_launch.py` | `BoardLaunch`: the launch description of the board nodes of one side, for `actuators.launch.py` and `sensors.launch.py` (imports `launch`, so only launch files import it) |
-| `rover_configs/write_parameters.py` | writes the parameter file of every node, run by the build |
+| `rover_configs/write_parameters.py` | writes the parameter file of every node, run by the build; a configuration that `ConsistencyCheck` finds a problem in (an id twice, a safe frame of the wrong length) stops the build and writes nothing |
 | `rover_configs/wheel_boards/board_config.py` | `WheelConfig`, `BoardConfig`, `FrameLayout`, `FieldLayout` |
 | `rover_configs/wheel_boards/config_loader.py` | `ConfigLoader` of the wheel boards; a missing value stops with its key and file |
 | `rover_configs/wheel_boards/parameter_composer.py` | `ParameterComposer`: node parameters for the final frames |
@@ -78,11 +79,19 @@ rover build rover_configs
 ros2 run rover_configs write_board_header fr build/firmware/stm32/wheel_fr
 ```
 
+Find a tuned drive file:
+
+```python
+from rover_configs import ConfigFiles
+
+ConfigFiles().path("mobility/limits.yaml")   # share first, then configs/ of the checkout
+```
+
 ## Test
 
 ```bash
 rover test rover_configs
 ```
 
-Suites: `src/tests/unit/config/rover_configs` (loader, board nodes, wheel boards, data folder). The repository rule
+Suites: `src/tests/unit/config/rover_configs` (loader, config files, board nodes, wheel boards, data folder). The repository rule
 `configs_check` loads `configs/` on every `rover check`.

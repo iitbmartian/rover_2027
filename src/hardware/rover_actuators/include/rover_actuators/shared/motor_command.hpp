@@ -9,7 +9,7 @@
 namespace rover_actuators
 {
 
-using namespace rover_can::codec;  // NOLINT
+namespace codec = rover_can::codec;
 
 // One frame: of a board, of a message type, with this many bytes.
 struct FrameSpec
@@ -22,13 +22,13 @@ struct FrameSpec
 struct OutFrame
 {
   FrameSpec spec;
-  Data data{};
+  codec::Data data{};
 };
 
 // Where one motor's direction and PWM go in a command frame.
 struct MotorFields
 {
-  Field direction, pwm;
+  codec::Field direction, pwm;
   int positive_direction = 1;  // the direction value of a positive command, 0 or 1
 };
 
@@ -40,9 +40,9 @@ bool is_command(double command);
 // left as it was.
 //
 // Example: a wrist motor with direction at byte 0 and PWM at byte 1, command 0.5 and pwm_max 200:
-//   Data data{};
-//   put_motor(data, MotorFields{{0, Type::kUint8}, {1, Type::kUint8}, 1}, 200, 0.5);
+//   codec::Data data{};
+//   put_motor(data, MotorFields{{0, codec::Type::kUint8}, {1, codec::Type::kUint8}, 1}, 200, 0.5);
 //   // data is {1, 100, 0, ...}
-bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double command);
+bool put_motor(codec::Data & data, const MotorFields & motor, int pwm_max, double command);
 
 }  // namespace rover_actuators

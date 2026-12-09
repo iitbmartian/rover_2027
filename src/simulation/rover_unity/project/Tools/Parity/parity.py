@@ -14,7 +14,7 @@ Drives both with the same input sequences and fails if any output differs by mor
 
   hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
   values  the inspector defaults of MobilityBridge.cs (deadband, max_duty, effort_timeout,
-          start_effort, stop_effort) and the wheel order equal rover_unity/config/drive/adapter.yaml
+          start_effort, stop_effort) and the wheel order equal rover_unity/config/unity_drive.yaml
 
   python3 parity.py [path/to/MobilityPid.cs]
 
@@ -258,19 +258,21 @@ def cs_wheels():
 
 
 def check_values():
-    """C# defaults and wheel order against adapter.yaml; returns the problems found."""
-    path = REPO / "src/simulation/rover_unity/config/drive/adapter.yaml"
+    """C# defaults and wheel order against unity_drive.yaml; returns the problems found."""
+    path = REPO / "src/simulation/rover_unity/config/unity_drive.yaml"
     yml = yaml.safe_load(path.read_text())["unity_adapter"]["ros__parameters"]
     problems = []
     for name, value in cs_defaults().items():
         if name not in yml:
             problems.append(f"{name} is not in the adapter settings")
         elif value is None or abs(value - float(yml[name])) > 1e-6:
-            problems.append(f"{name}: C# {value}, adapter.yaml {yml[name]}")
+            problems.append(f"{name}: C# {value}, unity_drive.yaml {yml[name]}")
     cs_order = cs_wheels()
     if list(yml.get("command_order", [])) != cs_order:
         # MobilityBridge reads the effort array in the order of MobilityPid Wheels
-        problems.append(f"command_order: C# {cs_order}, adapter.yaml {yml.get('command_order')}")
+        problems.append(
+            f"command_order: C# {cs_order}, unity_drive.yaml {yml.get('command_order')}"
+        )
     return problems
 
 
@@ -367,7 +369,7 @@ def main():
     print(f"hold: {len(py_hold)} efforts, nonzero {nonzero}, worst |python - C#| = {worst:.3g}")
     failed = failed or worst > 1e-9 or len(cs_hold) != len(py_hold)
     problems = check_values()
-    print(f"values: {'equal to adapter.yaml' if not problems else 'DIFFERENT'}")
+    print(f"values: {'equal to unity_drive.yaml' if not problems else 'DIFFERENT'}")
     for line in problems:
         print("  " + line)
     failed = failed or bool(problems)

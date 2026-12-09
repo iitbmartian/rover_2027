@@ -3,11 +3,11 @@
 import math
 
 import pytest
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
 from rover_drive_control.loops.stale_feedback import StaleFeedback
 from rover_drive_control.loops.wheel_controller import WheelController
 from rover_drive_control.pid.pid_gains import PidGains
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_node_kit.values.wheels import WHEELS
 
 pytestmark = pytest.mark.unit

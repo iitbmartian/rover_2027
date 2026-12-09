@@ -3,9 +3,8 @@
 import math
 from dataclasses import dataclass
 
+from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.parameters import NodeParameters
-
-from rover_drive_adapter.joints.joint_names import JOINTS
 
 
 @dataclass(frozen=True)

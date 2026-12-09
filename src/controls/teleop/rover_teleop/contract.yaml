@@ -15,7 +15,8 @@ publishes:
   - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "arm context: shoulder and elbow velocity in rad/s, with pos_vel false"}
   - {topic: teleop/context, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "the context the operator controls, drive or arm, at start and at every switch"}
 # the operator nodes call safety/estop_request (std_srvs/srv/SetBool, served by estop in rover_safety) with EstopClient:
-# a person's press asks for a stop, or for a release; the answer is logged
+# a person's press asks for a stop, or for a release; the answer is logged. A stop that finds the service down is sent
+# again on every tick until it is answered (the front ends show STOP NOT SENT); a release is sent once
 # the operator nodes call mobility/set_steer_mode (rover_msgs/srv/SetSteerMode, served by swerve_kinematics of
 # rover_drive_control) with ChoiceChannel: a mode key or the mode button asks for a mode from the list; the answer is logged
 # one input controls everything (launch argument input).

@@ -2,6 +2,11 @@
 # each board has its own file in ../boards/. chip and crystal_hz (of the board's CAN controller)
 # are to_be_confirmed until read from the hardware.
 #
+# tx_depth (optional): the history of the board's can/<name>/tx topic; left out, the driver's tx_depth
+# (1, latest wins, can/driver.yaml) holds. A board that is sent one-off events or several frame types in
+# one step takes a few: the ODrives (closed loop and control mode of an axis) and the gripper (start,
+# motors and heartbeat).
+#
 # The bus of each board below is the default. Changing its `bus:` alone moves the board: drivers, managers,
 # board nodes, rover can and setup_can.sh follow after a build.
 #
@@ -14,7 +19,7 @@ nodes:
   br: {node_id: 3, bus: can0, class: wheel, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
   bl: {node_id: 4, bus: can0, class: wheel, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
   wrist: {node_id: 9, bus: can1, class: wrist, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
-  shoulder: {node_id: 6, bus: can1, class: odrive, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
-  elbow: {node_id: 7, bus: can1, class: odrive, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  shoulder: {node_id: 6, bus: can1, class: odrive, tx_depth: 4, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  elbow: {node_id: 7, bus: can1, class: odrive, tx_depth: 4, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
   base: {node_id: 8, bus: can1, class: base, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
-  gripper: {node_id: 10, bus: can1, class: gripper, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  gripper: {node_id: 10, bus: can1, class: gripper, tx_depth: 4, chip: to_be_confirmed, crystal_hz: to_be_confirmed}

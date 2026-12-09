@@ -108,6 +108,9 @@ struct Driver::Impl
   // One per board: odd while it is stopped, and different after every change, so that a frame being
   // retried can tell. Written with feed_mutex held, read without a lock.
   alignas(64) std::array<std::atomic<uint32_t>, kMaxId + 1> gates{};  // away from the counters
+  // One per board: when its newest frame arrived (steady clock, ns), 0: none yet. The receive thread
+  // writes it; a lost bus and a stopped board set it back to 0, so that their silence is no restart.
+  alignas(64) std::array<std::atomic<int64_t>, kMaxId + 1> heard_ns{};
   std::atomic<bool> rx_priority_refused{false};
   std::atomic<bool> rx_pin_refused{false};
   mutable std::mutex pinned_mutex;
@@ -150,6 +153,18 @@ struct Driver::Impl
         frames.begin(), frames.end(), [this](const Frame & f) {return closed(gate(f.id));}),
       frames.end());
     return frames;
+  }
+
+  // A frame of this board just arrived. After board_silent_ns without one the board has restarted:
+  // what waits for it was meant for the board before, so it goes and only newer commands are sent.
+  void board_heard(uint16_t board)
+  {
+    const int64_t now = now_ns();
+    const int64_t before = heard_ns[board].exchange(now, std::memory_order_relaxed);
+    if (options.board_silent_ns > 0 && before != 0 && now - before > options.board_silent_ns) {
+      std::lock_guard<std::mutex> lock(feed_mutex);
+      queue->drop_board(board);
+    }
   }
 
   // With feed_mutex held, the board's gate just closed: what waits for it goes, its safe frames (and
@@ -228,11 +243,18 @@ struct Driver::Impl
     }
     {
       std::lock_guard<std::mutex> lock(feed_mutex);
-      // The boards may have heard nothing for a while: forget old commands and start safe.
+      // The boards may have heard nothing for a while: start safe, and forget the commands older than
+      // command_timeout. The newest younger one of each id goes out after the safe frames.
       merge(pending_safe, open_safe());
       watchdog.reset();
       watchdog.due(now_ns());  // starts the timers, the frames are already pending
-      queue->clear_commands();
+      for (const uint16_t id : queue->keep_commands_since(now_ns() - options.command_timeout_ns)) {
+        drop_pending(id);  // as in send(): the newer command replaces the safe frame
+        watchdog.fed(id, now_ns());
+      }
+      for (auto & heard : heard_ns) {
+        heard.store(0, std::memory_order_relaxed);  // the bus was silent, the boards did not restart
+      }
     }
     next_safe = Clock::time_point();
     ++reconnects;
@@ -430,6 +452,7 @@ struct Driver::Impl
           ++ignored_stopped;
           continue;
         }
+        board_heard(board_of(frame.id));
         const auto begun = timing ? Clock::now() : Clock::time_point{};
         try {
           on_frame(frame);
@@ -651,6 +674,7 @@ void Driver::set_board(uint8_t node, bool enable)
     return;
   }
   ++gate;
+  d.heard_ns[node].store(0, std::memory_order_relaxed);  // starting it again is no restart
   if (d.running) {
     d.say_goodbye(node);
   }
@@ -669,6 +693,7 @@ DriverStats Driver::stats() const
   stats.sent = d.sent;
   stats.send_failed = d.send_failed;
   stats.events_refused = d.events_refused;
+  stats.replaced = d.queue ? d.queue->replaced() : 0;
   stats.reconnects = d.reconnects;
   stats.callback_errors = d.callback_errors;
   stats.refused_stopped = d.refused_stopped;

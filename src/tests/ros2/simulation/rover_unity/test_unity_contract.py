@@ -22,7 +22,7 @@ pytestmark = pytest.mark.ros
 SIDES = ("subscribes", "publishes")
 
 SHARE = Path(get_package_share_directory("rover_unity"))
-SETTINGS = SHARE / "config" / "drive" / "adapter.yaml"
+SETTINGS = SHARE / "config" / "unity_drive.yaml"
 
 
 def test_the_adapter_matches_the_contract(ros):

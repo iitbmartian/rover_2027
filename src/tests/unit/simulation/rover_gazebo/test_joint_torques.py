@@ -3,8 +3,8 @@
 from types import SimpleNamespace
 
 import pytest
-from rover_drive_adapter.motor.motor_settings import MotorParams
 from rover_gazebo.drive.joint_torques import JointTorques
+from rover_motor_model.motor_settings import MotorParams
 
 pytestmark = pytest.mark.unit
 

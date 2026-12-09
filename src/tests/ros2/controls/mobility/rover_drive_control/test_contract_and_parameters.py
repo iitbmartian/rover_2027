@@ -7,7 +7,6 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
 from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
@@ -15,6 +14,7 @@ from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_test_utils import (
     Probe,
@@ -41,7 +41,7 @@ NODES = {
 def mock_parameters(name):
     out = {}
     mock = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
-    for path in (SHARE / "config" / NODE_FILES[name], mock):
+    for path in (PackageFiles().node_file(name), mock):
         out.update(yaml_parameters(path, name))
     return out
 
@@ -65,8 +65,10 @@ def test_every_key_of_the_parameter_files_is_declared(ros, name):
 
 @pytest.mark.parametrize("name,file", list(NODE_FILES.items()))
 def test_each_parameter_file_holds_the_block_of_its_node(name, file):
-    # steering.yaml, loops.yaml, odometry.yaml, model.yaml
-    assert list(yaml.safe_load((SHARE / "config" / file).read_text())) == [name]
+    # steering, loops, odometry, health (configs/mobility/nodes/) and model.yaml (config/)
+    path = PackageFiles().node_file(name)
+    assert Path(path).name == Path(file).name
+    assert list(yaml.safe_load(Path(path).read_text())) == [name]
 
 
 def test_names_yaml_names_every_node():

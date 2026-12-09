@@ -8,6 +8,7 @@ max_duty from its settings file, so one controller works on every target. The jo
 
 import math
 
+from rover_drive_joints.joint_names import JOINTS
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.topic_names import EFFORT_CMD
 from rover_node_kit.safety.freshness import Freshness
@@ -16,7 +17,6 @@ from sensor_msgs.msg import JointState
 
 from rover_drive_adapter.command.duty_settings import DutySettings
 from rover_drive_adapter.command.duty_shaper import DutyShaper
-from rover_drive_adapter.joints.joint_names import JOINTS
 
 
 class EffortIntake:

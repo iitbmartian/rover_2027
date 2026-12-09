@@ -31,3 +31,13 @@ def test_an_old_name_and_a_wrong_type_are_found(names):
 def test_a_second_publisher_of_cmd_vel_is_found(names):
     endpoint = ("/cmd_vel", "teleop_joy", "publishers", "geometry_msgs/msg/TwistStamped")
     assert "cmd_vel: teleop_joy may not publish it" in names.graph_problems([endpoint])
+
+
+def test_the_drive_names_file_of_configs_is_read(tmp_path):
+    (tmp_path / LIST).parent.mkdir(parents=True)
+    (tmp_path / LIST).write_text((REPO / LIST).read_text(encoding="utf-8"), encoding="utf-8")
+    drive = tmp_path / "configs" / "mobility" / "names.yaml"
+    drive.parent.mkdir(parents=True)
+    drive.write_text("names:\n  estop: /mobility/estop\n", encoding="utf-8")
+    problems = InterfaceCheck(tmp_path).problems()
+    assert problems and problems[0].startswith("configs/mobility/names.yaml: ")

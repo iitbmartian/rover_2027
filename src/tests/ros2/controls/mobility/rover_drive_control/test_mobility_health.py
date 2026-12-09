@@ -5,11 +5,11 @@ import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe, settle, wait_for
@@ -42,6 +42,10 @@ class FakeAdapter(Probe):
             {
                 "wheel": w,
                 "flags": BOTH & ~(WheelModuleState.DRIVE_VALID if w in self.drive_dead else 0),
+                # a value that is left out is NaN and the joint then never counts as fresh
+                "steer_position": 0.0,
+                "steer_velocity": 0.0,
+                "drive_velocity": 0.0,
             }
             for w in WHEELS
             if w in self.alive
@@ -75,7 +79,6 @@ def make_health(**params):
     values = {
         "publish_rate": 20.0,
         "rate_window": 1.0,
-        "feedback_timeout": 0.2,
         "command_timeout": 0.2,
         "setpoint_timeout": 0.2,
         "cmd_vel_timeout": 0.3,
@@ -92,9 +95,10 @@ def rig(ros):
     """The kinematics, the controller and the health node, with a fake adapter and a cmd_vel
     that asks for motion, all spinning."""
     adapter = FakeAdapter()
+    # no e-stop node runs here: with the watchdog on, the nodes count the e-stop as engaged
     nodes = [
-        build(SwerveKinematicsNode),
-        build(WheelControllerNode),
+        build(SwerveKinematicsNode, estop_timeout=0.0),
+        build(WheelControllerNode, estop_timeout=0.0),
         make_health(),
     ]
     command = adapter.create_publisher(TwistStamped, "cmd_vel", 10)
@@ -104,6 +108,16 @@ def rig(ros):
     with ros.running(adapter, *nodes):
         adapter.cmd_vel_timer = timer
         yield adapter
+
+
+def test_health_takes_the_wheel_stale_limit_from_the_controller_file(ros):
+    node = make_health()
+    try:
+        owned = PackageFiles().owned_value("wheel_controller", "feedback_timeout")
+        assert node.health.limits.feedback_timeout == owned
+        assert "feedback_timeout" not in node.get_parameters_by_prefix("")
+    finally:
+        node.destroy_node()
 
 
 def say(adapter):
@@ -168,3 +182,22 @@ def test_a_cmd_vel_that_stops_while_asking_for_motion_is_a_warning_not_a_wheel_f
     assert rig.wheel("fl")["feedback_state"] == "ok"
     settle(0.2)
     assert rig.top().level == DiagnosticStatus.WARN
+
+
+def test_loops_that_run_remotely_send_no_effort_and_that_is_not_an_error(ros):
+    adapter = FakeAdapter()
+    nodes = [
+        build(SwerveKinematicsNode, estop_timeout=0.0),
+        build(WheelControllerNode, remote=True, estop_timeout=0.0),
+        make_health(remote=True),
+    ]
+    command = adapter.create_publisher(TwistStamped, "cmd_vel", 10)
+    moving = TwistStamped()
+    moving.twist.linear.x = 0.5
+    adapter.create_timer(0.05, lambda: command.publish(moving))
+    with ros.running(adapter, *nodes):
+        wait_for(lambda: adapter.top() and adapter.top().level == DiagnosticStatus.OK, 10, "ok")
+        settle(1.0)  # longer than command_timeout: a missing effort would show by now
+        assert adapter.top().level == DiagnosticStatus.OK, say(adapter)
+        assert adapter.count("mobility/effort_cmd") == 0
+        assert adapter.wheel("fl")["command_state"] == "remote"

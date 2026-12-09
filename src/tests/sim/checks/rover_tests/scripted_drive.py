@@ -19,8 +19,8 @@ import rclpy
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_node_kit.node.topic_names import CMD_VEL, JOINT_STATES, SETPOINTS, WHEEL_ODOM
 from rover_test_utils.estop import EstopRelease
 from rover_test_utils.steer_mode import SteerModeCall

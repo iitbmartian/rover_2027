@@ -12,8 +12,8 @@ namespace
 {
 
 // 0x12 [N20 power, servo position, direction (0 forward)] to node 10
-const GripperLayout kCommand{{10, 18, 3}, {{2, Type::kUint8}, {0, Type::kUint8}, 0}, 255,
-  {1, Type::kUint8}, 0, 255};
+const GripperLayout kCommand{{10, 18, 3}, {{2, codec::Type::kUint8}, {0, codec::Type::kUint8}, 0}, 255,
+  {1, codec::Type::kUint8}, 0, 255};
 
 }  // namespace
 
@@ -24,9 +24,9 @@ TEST(Gripper, CommandIsPowerServoAndDirection)
   EXPECT_EQ(frame->spec.node_id, 10);
   EXPECT_EQ(frame->spec.type, 18);
   EXPECT_EQ(frame->spec.length, 3);
-  EXPECT_EQ(frame->data, (Data{255, 0, 0}));
-  EXPECT_EQ(gripper_command(kCommand, -0.5, 1.0)->data, (Data{128, 255, 1}));
-  EXPECT_EQ(gripper_command(kCommand, 0.0, 0.0)->data, (Data{0, 128, 0}));  // the safe frame
+  EXPECT_EQ(frame->data, (codec::Data{255, 0, 0}));
+  EXPECT_EQ(gripper_command(kCommand, -0.5, 1.0)->data, (codec::Data{128, 255, 1}));
+  EXPECT_EQ(gripper_command(kCommand, 0.0, 0.0)->data, (codec::Data{0, 128, 0}));  // the safe frame
 }
 
 TEST(Gripper, TheServoRangeIsASetting)

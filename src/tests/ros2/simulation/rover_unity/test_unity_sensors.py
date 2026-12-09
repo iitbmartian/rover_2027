@@ -12,7 +12,7 @@ from sensor_msgs.msg import Imu
 
 pytestmark = pytest.mark.ros
 
-SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/unity_drive.yaml"
 
 
 def imu(wz):

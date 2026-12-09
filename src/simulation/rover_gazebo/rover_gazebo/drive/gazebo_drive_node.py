@@ -1,6 +1,6 @@
 """The Gazebo adapter of the drive stack: joint states to feedback, efforts to joint torques.
 
-ros2 run rover_gazebo gazebo_adapter.py, with config/drive/adapter.yaml.
+ros2 run rover_gazebo gazebo_adapter.py, with config/gazebo_drive.yaml.
 
 u goes through the DC motor model to a torque on steer_pid_controller/commands and
 wheel_pid_controller/commands. With back_emf_in_physics the torque sent is the one of the duty
@@ -12,10 +12,10 @@ activate them itself and hold zero torque until then.
 
 from rclpy.qos import qos_profile_sensor_data
 from rover_drive_adapter.adapter_node import AdapterNode
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.motor.motor_parameters import MotorParameters
-from rover_drive_adapter.motor.motor_settings import DRIVE_MOTOR, STEER_MOTOR
+from rover_drive_joints.joint_names import JOINTS
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_motor_model.motor_parameters import MotorParameters
+from rover_motor_model.motor_settings import DRIVE_MOTOR, STEER_MOTOR
 from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
@@ -34,7 +34,7 @@ class GazeboDriveNode(AdapterNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_GAZEBO
-    SETTINGS_FILE = "config/drive/adapter.yaml of rover_gazebo"
+    SETTINGS_FILE = "config/gazebo_drive.yaml of rover_gazebo"
 
     def __init__(self, **node_kwargs):
         geometry = GeometryLoader.load(GeometryLoader.default_path())

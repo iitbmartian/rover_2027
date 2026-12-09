@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,11 +41,11 @@ public:
   : node_(node), boards_(codec::kWheelNames.begin(), codec::kWheelNames.end()),
     params_(WheelParams::read(node))
   {
-    const RequiredParameters required(node);
+    const RequiredParams required(node, "wheel");
     for (std::size_t i = 0; i < codec::kWheels; ++i) {
       // not used to read: the driver puts a board's frames on its own topic. Declared so that the
       // file says which board it is, and a test compares it with the driver's table.
-      required.integer("node_id." + boards_[i], 0, 255);
+      required.integer("node_id." + boards_[i], 0, required.node_id_max());
       // below zero: the hash of the board's configuration is not checked
       const auto hash = codec::int_param(node, "config_hash." + boards_[i], -1, -1, 0xFFFF);
       states_[i] = BoardState(params_.bits, params_.protocol_version, static_cast<int>(hash));

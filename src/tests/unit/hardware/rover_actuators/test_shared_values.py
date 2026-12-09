@@ -43,8 +43,11 @@ def can_bus():
 
 
 def test_wheel_orders_of_the_targets():
-    for package, node in (("rover_gazebo", "gazebo_adapter"), ("rover_unity", "unity_adapter")):
-        text = (share_of(package) / "config" / "drive" / "adapter.yaml").read_text()
+    for package, node, file in (
+        ("rover_gazebo", "gazebo_adapter", "gazebo_drive.yaml"),
+        ("rover_unity", "unity_adapter", "unity_drive.yaml"),
+    ):
+        text = (share_of(package) / "config" / file).read_text()
         assert yaml.safe_load(text)[node]["ros__parameters"]["command_order"] == list(WHEELS)
 
 
@@ -90,8 +93,8 @@ def test_the_motor_constants_of_the_code_are_those_of_the_file():
     "package, name",
     [
         ("rover_fakes", "mock.yaml"),
-        ("rover_gazebo", "drive/adapter.yaml"),
-        ("rover_unity", "drive/adapter.yaml"),
+        ("rover_gazebo", "gazebo_drive.yaml"),
+        ("rover_unity", "unity_drive.yaml"),
         ("rover_actuators", "real_drive.yaml"),
     ],
 )

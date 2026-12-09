@@ -1,10 +1,10 @@
 """The health report as the rows of a diagnostic array: one for the drive, one for each wheel."""
 
 import pytest
-from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_drive_control.health.health_rows import HealthRows
 from rover_drive_control.health.rules.drive_health import DriveHealth
 from rover_drive_control.health.rules.health_limits import HealthLimits
+from rover_drive_joints.joint_names import JOINTS
 
 pytestmark = pytest.mark.unit
 
@@ -71,3 +71,14 @@ def test_a_missing_joint_is_named_in_the_message():
     bl = next(r for r in rows if r.name.endswith("/bl"))
     assert bl.message == "feedback missing drive"
     assert bl.values["feedback_absent"] == "drive"
+
+
+def test_a_wheel_with_remote_loops_has_no_command_fault():
+    health = DriveHealth(LIMITS, remote=True)
+    for i in range(101):
+        now = i * 0.02
+        health.take_feedback(JOINTS, now)
+        health.take_setpoints(now)
+    rows = HealthRows.of(health.report(2.0))
+    assert [r.level for r in rows[1:]] == ["ok"] * 4
+    assert rows[1].values["command_state"] == "remote"

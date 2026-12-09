@@ -20,7 +20,7 @@ struct Settings
   std::string channel = "can0";
   int64_t bitrate = 500000;       // bit/s
   int64_t restart_ms = 100;       // 0: no restart after bus-off
-  int64_t txqueuelen = 64;        // frames
+  int64_t txqueuelen = 4;         // frames
   int64_t irq_priority = 0;       // SCHED_FIFO, 0 leaves it alone
   int64_t id_shift = 5;           // bits of the message type
   double command_timeout = 0.2;   // s
@@ -33,7 +33,7 @@ struct Settings
   int64_t rx_batch = 64;          // frames
   bool rx_timing = true;          // time the receive thread, shown in diagnostics (rx.*)
   int64_t rx_depth = 1000;
-  int64_t tx_depth = 100;         // default depth of each board's tx topic
+  int64_t tx_depth = 1;           // default depth of each board's tx topic, 1: latest wins
   std::string rx_topic = "can/{device}/rx";  // {device} is the name of the board
   std::string tx_topic = "can/{device}/tx";
   int64_t event_queue = 256;      // frames
@@ -68,7 +68,7 @@ struct DeviceSpec  // device.<name>
   std::string name;
   int64_t node_id = -1;
   std::string board_class;
-  int64_t tx_depth = 100;  // history of its tx topic
+  int64_t tx_depth = 1;  // history of its tx topic
 };
 
 struct TxRule

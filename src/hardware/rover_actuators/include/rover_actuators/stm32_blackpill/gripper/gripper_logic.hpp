@@ -17,7 +17,7 @@ struct GripperLayout
   FrameSpec frame;
   MotorFields motor;
   int pwm_max = 0;      // the PWM of a command of 1, from configs/boards/gripper.yaml
-  Field servo;
+  codec::Field servo;
   int servo_min = 0;    // the servo value of a command of -1 (configs/boards/gripper.yaml)
   int servo_max = 0;    // and of 1; below servo_min when servo.invert
 };

@@ -13,7 +13,7 @@ SHARE = Path(get_package_share_directory("rover_gazebo"))
 
 
 def test_the_adapter_matches_the_contract(ros):
-    settings = file_overrides("gazebo_adapter", SHARE / "config" / "drive" / "adapter.yaml")
+    settings = file_overrides("gazebo_adapter", SHARE / "config" / "gazebo_drive.yaml")
     watcher, node = Probe("contract_watcher"), GazeboDriveNode(parameter_overrides=settings)
     with ros.running(watcher, node):
         contract = load_contract(SHARE / "contract.yaml", by="all")

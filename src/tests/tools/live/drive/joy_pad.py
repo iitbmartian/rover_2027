@@ -1,5 +1,6 @@
 """Build sensor_msgs/Joy contents from the joystick mapping of rover_teleop, and know the steering
-modes from the steering settings of rover_drive_control that the mode button steps through."""
+modes from the steering settings (configs/mobility/nodes/steering.yaml) that the mode button
+steps through."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,7 +19,7 @@ class JoyPad:
     """The pad as teleop_joy reads it. An index of -1 is a control the pad has not got.
 
     Example:
-        JoyPad.load("devices/xbox.yaml", "steering.yaml").frame(0.5, held=("deadman",))
+        JoyPad.load("devices/xbox.yaml", "nodes/steering.yaml").frame(0.5, held=("deadman",))
     """
 
     axes: dict  # control -> index

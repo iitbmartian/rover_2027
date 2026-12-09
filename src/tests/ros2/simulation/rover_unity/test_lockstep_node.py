@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from rosgraph_msgs.msg import Clock
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_joints.joint_names import JOINTS
 from rover_test_utils import Probe, file_overrides, wait_for
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from sensor_msgs.msg import JointState
@@ -13,7 +13,7 @@ from std_msgs.msg import Float64MultiArray
 
 pytestmark = pytest.mark.ros
 
-SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/drive/adapter.yaml"
+SETTINGS = Path(get_package_share_directory("rover_unity")) / "config/unity_drive.yaml"
 
 
 def test_a_state_of_unity_moves_the_clock_and_is_answered(ros):

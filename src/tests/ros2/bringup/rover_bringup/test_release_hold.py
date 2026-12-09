@@ -96,8 +96,8 @@ def test_a_teleop_that_goes_quiet_after_the_release_does_not_hold_the_goal_back(
             for _ in range(5):  # five zeros from the teleop right after the release, then quiet
                 teleop.publish(TwistStamped())
                 time.sleep(0.1)
-            time.sleep(1.5)  # the mux timeout of the teleop, and the zeros of goal_cancel
-            assert operator.hold(0.5, 1.0) > 0.1
+            # once the mux has dropped the quiet teleop and goal_cancel has sent its zeros
+            wait_for(lambda: operator.hold(0.5, 0.2) > 0.1, 2.5, "the held goal to move the rover")
     finally:
         cancel.stop()
         stack.stop()
@@ -138,9 +138,9 @@ def test_a_navigation_goal_moves_at_once_after_a_release(ros):
             operator.hold(0.5, 2.0)
             assert operator.hold(0.5, 0.5) <= STILL
             operator.ask(False)
-            time.sleep(1.5)  # the release, then the zero of goal_cancel; no sender of ours
-            # the goal's first command moves the rover, with no zero from the test
-            assert operator.hold(0.5, 1.0) > 0.1
+            # the release, then the zero of goal_cancel; no sender of ours: the goal's first command
+            # moves the rover, with no zero from the test
+            wait_for(lambda: operator.hold(0.5, 0.2) > 0.1, 2.5, "the goal to move the rover")
     finally:
         cancel.stop()
         stack.stop()

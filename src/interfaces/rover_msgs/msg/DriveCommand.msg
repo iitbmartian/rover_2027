@@ -1,5 +1,7 @@
-# Raw commands of the four wheel boards, published on drive_command by the real drive adapter (drive_actuator) and sent on
-# the CAN bus by rover_actuators. Each array has four entries in the order FR, FL, BR, BL.
+# Deprecated: nothing publishes or reads it. It stays because messages are append only. Use the
+# `hw/drive/duty` JointState (duty of each wheel in -1 to 1), which `wheel_actuator` in rover_actuators
+# turns into the `motors` frame of class wheel (configs/can/classes/wheel.yaml).
+# Raw commands of the four wheel boards, each array with four entries in the order FR, FL, BR, BL.
 
 std_msgs/Header header
 bool[] drive_direction     # true: positive duty

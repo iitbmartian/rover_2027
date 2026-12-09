@@ -663,3 +663,39 @@ def test_an_unknown_board_in_start_boards_is_refused(ros):
             15.0,
             "diagnostics to name the board",
         )
+
+
+@pytest.mark.limit(40)
+def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_events(ros, boards):
+    probe = Probe()
+    with running_node(ros, probe):
+
+        def depth(board):
+            infos = probe.get_subscriptions_info_by_topic(f"can/{board}/tx")
+            return next(i.qos_profile.depth for i in infos if i.node_name == "can_bus")
+
+        # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
+        assert {name: depth(name) for name in ("fr", "wrist", "shoulder", "gripper")} == {
+            "fr": 1,
+            "wrist": 1,
+            "shoulder": 4,
+            "gripper": 4,
+        }
+
+
+@pytest.mark.limit(40)
+def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros, boards):
+    probe = Probe()
+    probe.listen("diagnostics", DiagnosticArray)
+    # a long timeout, so that no safe frame follows the burst
+    with running_node(ros, probe, command_timeout=30.0) as (_, tx):
+        boards.wait_for_frame(DRIVE_FR, SAFE)
+        since = time.monotonic()
+        for value in range(1, 101):
+            tx.publish(frame(1, MOTORS, [value, 0, 0, 0, 1]))
+        boards.wait_for_frame(DRIVE_FR, bytes([100, 0, 0, 0, 1]), since)
+        settle(0.5)
+        sent = [d[0] for _, d in boards.frames(DRIVE_FR, since)]
+        assert sent[-1] == 100 and sent == sorted(sent), sent  # the newest last, none out of order
+        values = wait_for_values(probe, lambda v: "replaced" in v, "the count of replaced commands")
+        assert values["replaced"].isdigit()

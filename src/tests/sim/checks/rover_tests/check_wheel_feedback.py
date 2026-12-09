@@ -11,8 +11,8 @@ import sys
 import time
 
 import rclpy
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_node_kit.node.topic_names import JOINT_STATES, WHEEL_FEEDBACK
 from sensor_msgs.msg import JointState

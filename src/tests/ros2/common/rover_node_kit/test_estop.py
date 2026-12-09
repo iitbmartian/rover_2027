@@ -20,7 +20,7 @@ def test_the_estop_is_heard_from_live_and_latched_publishers(ros, qos):
         if qos is LATCHED:
             publisher.publish(Bool(data=True))  # before anyone listens
         listener, heard = Probe("listener"), []
-        EstopFollower(listener, heard.append)
+        EstopFollower(listener, heard.append, watchdog=False)
         with ros.running(listener):
             matched = 2 if qos is LATCHED else 1  # the latched one cannot match a live publisher
             wait_for(lambda: publisher.get_subscription_count() >= matched, 10, "subscriptions")
@@ -32,7 +32,7 @@ def test_the_estop_is_heard_from_live_and_latched_publishers(ros, qos):
 def listener_with(timeout):
     from rclpy.parameter import Parameter
 
-    overrides = [] if timeout is None else [Parameter("estop_timeout", value=timeout)]
+    overrides = [Parameter("estop_timeout", value=timeout)]
     listener, heard = Probe("listener", parameter_overrides=overrides), []
     EstopFollower(listener, heard.append)
     return listener, heard
@@ -48,6 +48,13 @@ def test_a_silent_estop_counts_as_engaged_after_estop_timeout(ros):
         assert True not in heard  # the messages keep coming
         sender.destroy_node()  # the e-stop program is gone or frozen
         wait_for(lambda: heard[-1] is True, 10, "a stop for the missing messages")
+
+
+def test_a_node_without_estop_timeout_stops_and_names_it(ros):
+    listener = Probe("listener")
+    with pytest.raises(ValueError, match="parameter estop_timeout is not set"):
+        EstopFollower(listener, [].append, source="configs/mobility/nodes/steering.yaml")
+    listener.destroy_node()
 
 
 def test_estop_timeout_zero_ignores_silence(ros):

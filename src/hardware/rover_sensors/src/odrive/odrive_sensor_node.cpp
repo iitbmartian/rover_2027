@@ -30,7 +30,7 @@ public:
     const OdriveReadingConfig config = read_config();
     readiness_ = std::make_unique<OdriveReadiness>(config);
     active_ = config.active;
-    devices_ = RequiredParameters(*this).read<std::vector<std::string>>("devices");
+    devices_ = RequiredParams(*this, "odrive").value<std::vector<std::string>>("devices");
     if (devices_.size() != kAxes) {
       throw std::invalid_argument("parameter devices must name two boards");
     }
@@ -57,17 +57,17 @@ public:
 private:
   OdriveReadingConfig read_config()
   {
-    const RequiredParameters required(*this);
+    const RequiredParams required(*this, "odrive");
     OdriveReadingConfig c;
     c.active = codec::active_axes_param(*this);
-    heartbeat_type_ = static_cast<uint8_t>(required.integer("heartbeat.type", 0, 31));
+    heartbeat_type_ = static_cast<uint8_t>(required.integer("heartbeat.type", 0, required.type_max()));
     c.heartbeat_error = required.field("heartbeat.axis_error");
     c.heartbeat_state = required.field("heartbeat.axis_state");
     c.heartbeat_result = required.field("heartbeat.procedure_result");
     c.closed_loop_state = static_cast<uint32_t>(
       required.integer("closed_loop_state", 0, UINT32_MAX));
     c.success_result = static_cast<uint32_t>(required.integer("success_result", 0, UINT32_MAX));
-    c.heartbeat_timeout = required.read<double>("heartbeat_timeout");
+    c.heartbeat_timeout = required.value<double>("heartbeat_timeout");
     if (!(c.heartbeat_timeout > 0.0 && c.heartbeat_timeout <= 60.0)) {
       throw std::invalid_argument("parameter heartbeat_timeout must be above 0, at most 60 s");
     }

@@ -2,11 +2,15 @@
 //
 // The receive thread only reads and hands each frame to on_frame, so on_frame must be quick. The
 // send thread takes frames in the order of TxQueue and adds the safe frames of silent commands. A
-// lost bus is reopened every reconnect period; waiting commands are forgotten and safe frames are
-// sent first. Events are one-off: those waiting when the bus is lost are dropped and new ones are
-// refused until it is back, while stop frames are kept. A safe frame that could not be sent is
-// retried until it is sent or a newer command of its id arrives. stop() sends every safe frame
-// before the threads end.
+// lost bus is reopened every reconnect period; safe frames are sent first, then the newest command
+// of each id that is younger than command_timeout (older ones are forgotten). Events are one-off:
+// those waiting when the bus is lost are dropped and new ones are refused until it is back, while
+// stop frames are kept. A safe frame that could not be sent is retried until it is sent or a newer
+// command of its id arrives. stop() sends every safe frame before the threads end.
+//
+// Latest command wins: each id (a board and a frame type) has one waiting command, a newer one takes
+// its place and is counted in DriverStats::replaced. A board that was silent for board_silent_ns and is
+// heard again has restarted: what waited for it is dropped, only commands given after that are sent.
 //
 // A board (node = id >> id_shift) can be stopped and started while the others run. Stopping drops what
 // waits for it, then sends its safe frames once, as stop() would; stops already accepted still go
@@ -43,6 +47,8 @@ struct DriverOptions
   std::vector<int> rx_cpus;  // the thread pins itself to these at start, empty: not pinned
   std::vector<int> tx_cpus;
   int id_shift = 5;  // a stop drops what waits for its board: node = id >> id_shift
+  // A board heard again after this long a silence has restarted: what waits for it is dropped. 0: off
+  int64_t board_silent_ns = 0;
   // sending the key id makes the watchdog forget these ids, e.g. a change of control mode
   std::map<uint16_t, std::vector<uint16_t>> cancels;
 };
@@ -70,6 +76,7 @@ struct DriverStats
   uint64_t sent = 0;
   uint64_t send_failed = 0;    // given up after retries
   uint64_t events_refused = 0;  // event queue full or bus lost
+  uint64_t replaced = 0;       // commands a newer one of the same board and type took the place of
   uint64_t reconnects = 0;
   uint64_t kernel_dropped = 0;
   uint64_t error_frames = 0;

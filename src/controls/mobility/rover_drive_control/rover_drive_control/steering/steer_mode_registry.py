@@ -20,7 +20,7 @@ class SteerModeSpec:
 
 class SteerModeRegistry:
     """The modes in the order an operator steps through them. Defined once, here, from
-    config/steering.yaml; every other package learns them from mobility/steer_modes.
+    configs/mobility/nodes/steering.yaml; every other package learns them from mobility/steer_modes.
 
     Example:
         registry = SteerModeRegistry.from_settings(

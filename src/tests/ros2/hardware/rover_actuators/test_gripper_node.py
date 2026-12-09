@@ -21,7 +21,7 @@ from rover_test_utils import (
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
-CONFIG = full(SHARE / "config" / "arm.yaml")
+CONFIG = full(SHARE / "config" / "arm.yaml", directions=True)
 PROGRAM = Path(get_package_prefix("rover_actuators")) / "lib/rover_actuators/gripper_actuator_node"
 NAME, STATUS = "gripper_actuator", "gripper_actuator: gripper"
 COMMAND, HEARTBEAT, START, CHECK = 18, 0, 20, 31

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from configs_values import full
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_joints.joint_names import JOINTS
 from sensor_msgs.msg import JointState
 from wheel_frames import HEARTBEAT, MOTORS, NODES, frame, motors  # noqa: F401
 
@@ -15,7 +15,8 @@ CONFIG = full(SHARE / "config" / "wheels.yaml")
 def argv(**params):
     executable = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     out = [str(executable / "wheel_actuator_node"), "--ros-args", "--params-file", str(CONFIG)]
-    for name, value in params.items():
+    # no estop node runs beside these tests: a silent e-stop has its own tests
+    for name, value in {"estop_timeout": 0.0, **params}.items():
         out += ["-p", f"{name}:={value}"]
     return out
 

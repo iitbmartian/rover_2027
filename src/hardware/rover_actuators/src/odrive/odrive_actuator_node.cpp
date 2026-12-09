@@ -34,16 +34,21 @@ public:
   explicit OdriveActuatorNode(const rclcpp::NodeOptions & options)
   : rclcpp::Node("odrive_actuator", options), required_(*this, "odrive")
   {
-    const OdriveConfig config = read_config();
-    arm_ = std::make_unique<OdriveArm>(config);
-    heartbeat_timeout_ = config.heartbeat_timeout;
-    active_ = config.active;
-
+    const auto given = required_.value<std::string>("class");
+    if (given != "odrive") {
+      throw std::invalid_argument(
+              "parameter class is " + given + ", but this node serves class odrive: the parameter "
+              "file is that of another board node");
+    }
     devices_ = required_.value<std::vector<std::string>>("devices");
     if (devices_.size() != kAxes) {
       throw std::invalid_argument("parameter devices must name two boards");
     }
-    diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, devices_);
+    const OdriveConfig config = read_config();
+    arm_ = std::make_unique<OdriveArm>(config);
+    heartbeat_timeout_ = config.heartbeat_timeout;
+    active_ = config.active;
+    diagnostics_ = std::make_unique<codec::DecoderDiagnostics>(*this, devices_);
     const double retry = declare_parameter<double>("start_retry_period", 0.5);
     if (!(retry >= 0.001 && retry <= 60.0)) {
       throw std::invalid_argument("parameter start_retry_period must be 0.001 to 60 s");
@@ -51,19 +56,19 @@ public:
 
     node_ids_ = config.node_ids;
     const auto tx_pattern = declare_parameter<std::string>("tx_topic", "can/{device}/tx");
-    const auto tx_qos = depth_param(*this, "tx_depth", 100);
+    const auto tx_qos = required_.depth("tx_depth");
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (active_[i]) {
         // each frame goes to the topic of its own board: the driver refuses another node's id
-        tx_[i] = create_publisher<CanFrame>(device_topic(tx_pattern, devices_[i]), tx_qos);
+        tx_[i] = create_publisher<CanFrame>(codec::device_topic(tx_pattern, devices_[i]), tx_qos);
       }
     }
     status_ = create_subscription<OdriveStatus>(
       declare_parameter<std::string>("status_topic", "odrive_status"),
-      depth_param(*this, "status_depth", 100),
+      required_.depth("status_depth"),
       [this](OdriveStatus::ConstSharedPtr msg) {on_status(*msg);});
     guard_ = std::make_unique<NodeGuard>(
-      *this, [this]() {stop();}, [this]() {
+      required_, [this]() {stop();}, [this]() {
         for (std::size_t i = 0; i < kAxes; ++i) {
           if (active_[i]) {
             ++diagnostics_->board(i).refused;
@@ -72,10 +77,10 @@ public:
       });
     commands_ = create_subscription<ArmCommand>(
       declare_parameter<std::string>("command_topic", "arm_position_commands"),
-      depth_param(*this, "command_depth", 10),
+      required_.depth("command_depth"),
       [this](ArmCommand::ConstSharedPtr msg) {on_command(*msg);});
     timer_ = create_wall_timer(std::chrono::duration<double>(retry), [this]() {tick();});
-    started_ = steady_seconds();
+    started_ = codec::steady_seconds();
   }
 
 private:
@@ -108,14 +113,16 @@ private:
   OdriveConfig read_config()
   {
     OdriveConfig c;
-    c.active = active_axes_param(*this);
+    c.active = codec::active_axes_param(*this);
 
     const auto ids = required_.value<std::vector<int64_t>>("node_ids");
+    const int64_t largest = required_.node_id_max();
     if (ids.size() != kAxes ||
-      std::any_of(ids.begin(), ids.end(), [](int64_t id) {return id < 0 || id > 63;}) ||
+      std::any_of(ids.begin(), ids.end(), [largest](int64_t id) {return id < 0 || id > largest;}) ||
       ids[0] == ids[1])
     {
-      throw std::invalid_argument("parameter node_ids must be two different ids, 0 to 63");
+      throw std::invalid_argument(
+              "parameter node_ids must be two different ids, 0 to " + std::to_string(largest));
     }
     c.node_ids = {static_cast<uint8_t>(ids[0]), static_cast<uint8_t>(ids[1])};
 
@@ -130,10 +137,10 @@ private:
                 "parameter max_velocity must not be negative and max_position not below min_position");
       }
     }
-    removed_param(*this, "directions", "shoulder.invert and elbow.invert in directions.yaml");
-    const std::array<const char *, kAxes> axes{"shoulder", "elbow"};
+    codec::removed_param(
+      *this, "directions", "<board>.invert of each axis in directions.yaml");
     for (std::size_t i = 0; i < kAxes; ++i) {
-      const bool invert = declare_parameter<bool>(std::string(axes[i]) + ".invert", false);
+      const bool invert = required_.value<bool>(devices_[i] + ".invert");
       c.directions[i] = invert ? -1.0 : 1.0;
     }
     for (std::size_t i = 0; i < kAxes; ++i) {
@@ -188,7 +195,7 @@ private:
     } else if (change == Change::kLostReady) {
       guard_->need_zero();  // when it is back, the arm does not start moving by itself
       // at most once a second for each axis: a noisy line flips the state many times a second
-      const double now = steady_seconds();
+      const double now = codec::steady_seconds();
       if (now - warned_[axis] >= 1.0) {
         warned_[axis] = now;
         RCLCPP_WARN(
@@ -202,7 +209,7 @@ private:
   // Once for every active axis that never had a status: no command moves the arm then.
   void warn_unheard()
   {
-    if (steady_seconds() - started_ < kStatusExpected) {
+    if (codec::steady_seconds() - started_ < kStatusExpected) {
       return;
     }
     for (std::size_t i = 0; i < kAxes; ++i) {
@@ -220,7 +227,7 @@ private:
   {
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (active_[i]) {
-        report(i, arm_->check(i, steady_seconds()), true);
+        report(i, arm_->check(i, codec::steady_seconds()), true);
       }
     }
     warn_unheard();
@@ -244,7 +251,7 @@ private:
         const AxisStatus status{msg.axis_error, msg.axis_state, msg.procedure_result};
         const bool ready = msg.ready && !msg.heartbeat_lost;
         report(
-          i, arm_->status(i, status, ready, steady_seconds(), age), msg.heartbeat_lost);
+          i, arm_->status(i, status, ready, codec::steady_seconds(), age), msg.heartbeat_lost);
       }
     }
     if (!known && unknown_.size() < kAxes * 2 && unknown_.insert(msg.axis).second) {
@@ -274,7 +281,7 @@ private:
   void apply(const ArmTarget & target)
   {
     std::vector<OutFrame> frames;
-    const Refusal refusal = arm_->command(target, steady_seconds(), frames);
+    const Refusal refusal = arm_->command(target, codec::steady_seconds(), frames);
     if (refusal != Refusal::kNone) {
       for (std::size_t i = 0; i < kAxes; ++i) {
         if (active_[i]) {
@@ -305,7 +312,7 @@ private:
   std::array<bool, kAxes> unheard_warned_{};
   std::array<double, kAxes> warned_{-1e9, -1e9};  // time of the last "no longer ready" of an axis
   std::set<std::string> unknown_;  // axis names already warned about
-  std::unique_ptr<DecoderDiagnostics> diagnostics_;
+  std::unique_ptr<codec::DecoderDiagnostics> diagnostics_;
   std::unique_ptr<OdriveArm> arm_;
   std::unique_ptr<NodeGuard> guard_;
   std::array<bool, kAxes> active_{};

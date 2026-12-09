@@ -39,7 +39,7 @@ def in_arm(node):
     node.on_joy(stick(buttons=NONE_DOWN))
     node.on_joy(stick(buttons=CONTEXT_BUTTON))
     node.on_joy(stick(buttons=DEADMAN))
-    assert node.context == "arm"
+    assert node.active_context == "arm"
 
 
 def test_the_drive_is_in_use_at_start_and_the_context_is_announced_and_latched(ros):

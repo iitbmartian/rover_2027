@@ -15,20 +15,23 @@ This file only composes: it decides the files, names and clock of each part, and
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py and
 the target's adapter launch). The arguments each of them takes are those of NodeSettings in
-rover_node_kit. twist_mux (config/mux.yaml) and the real adapter, which joins two packages in one
-process, are started here.
+rover_node_kit. twist_mux (configs/mobility/mux.yaml) and the real adapter, which joins two
+packages in one process, are started here.
 
-Every target also runs the e-stop (rover_safety), twist_mux (config/mux.yaml: cmd_vel_teleop and
-cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model). robot_state_publisher runs
-here, except for gazebo, where sim.launch.py starts it with the simulator's model. The transform
-odom -> base_footprint is wheel_odometry's where no state estimator runs (publish_tf in the
-target's file). The real rover's adapter is two nodes, drive_actuator in
-rover_actuators and drive_sensor in rover_sensors, in one process (drive_adapter), each with the
-real_drive.yaml and directions.yaml of its package. Parameters load in
-the order rover_limits.yaml, the drive node's own file in rover_drive_control, the domain's file,
-(real) directions.yaml, extra_params. The teleop and e-stop nodes take the domain's file, (real)
-directions.yaml and extra_params too. The drive nodes use placeholder names, mapped by
-rover_drive_control config/names.yaml; config/names.yaml here renames the exact names.
+Every target also runs the e-stop (rover_safety), twist_mux (configs/mobility/mux.yaml:
+cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
+robot_state_publisher runs here, except for gazebo, where sim.launch.py starts it with the
+simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state
+estimator runs (publish_tf in the target's file). The real rover's adapter is two nodes,
+drive_actuator in rover_actuators and drive_sensor in rover_sensors, in one process
+(drive_adapter), each with the real_drive.yaml and directions.yaml of its package. Parameters
+load in the order rover_limits.yaml, the drive node's own file in configs/mobility/nodes, the
+domain's file, (real) directions.yaml, extra_params, the clock (use_sim_time), then the files
+this launch writes for a value that has to win: remote for the wheel loops and the health node,
+publish_tf false for the odometry, the lockstep settings, publish_effort false for the Unity
+adapter. The teleop and e-stop nodes take the domain's file, (real) directions.yaml,
+extra_params and the clock. The drive nodes use placeholder names, mapped by
+rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
 
 import os
@@ -47,6 +50,7 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
+from rover_configs import ConfigFiles
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
@@ -61,7 +65,7 @@ MUX_RESPAWN_DELAY = 1.0  # s
 class Target:
     """The adapter of one domain: its package, its settings file in config/ and its clock.
 
-    Target("rover_unity", "unity_adapter.py", "unity_adapter", "drive/adapter.yaml", False)
+    Target("rover_unity", "unity_adapter.py", "unity_adapter", "unity_drive.yaml", False)
     """
 
     package: str
@@ -76,7 +80,7 @@ class Target:
 
 DOMAINS = {
     "gazebo": Target(
-        "rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "drive/adapter.yaml", True
+        "rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "gazebo_drive.yaml", True
     ),
     "real": Target(
         ADAPTERS, "drive_actuator", "drive_actuator", "real_drive.yaml", False, odometry=True
@@ -85,7 +89,7 @@ DOMAINS = {
         "rover_unity",
         "unity_adapter.py",
         "unity_adapter",
-        "drive/adapter.yaml",
+        "unity_drive.yaml",
         False,
         odometry=True,
     ),
@@ -105,10 +109,16 @@ ARGUMENTS = [  # name, default, choices, description
         "wheel odometry on mobility/wheel_odom; auto is true for every target but gazebo",
     ),
     ("use_sim_time", "auto", ["auto", *FLAG], "auto is true for gazebo only"),
-    ("extra_params", "", None, "one more parameter file, loaded last"),
+    (
+        "extra_params",
+        "",
+        None,
+        "one more parameter file, loaded after the target's files; the clock and the files this "
+        "launch writes (remote, publish_tf false, lockstep) follow it",
+    ),
     ("actuator_directions", "", None, "real: in place of rover_actuators config/directions.yaml"),
     ("sensor_directions", "", None, "real: in place of rover_sensors config/directions.yaml"),
-    ("names", "", None, "a file renaming some topics of config/names.yaml"),
+    ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     (
         "unity_control",
@@ -157,9 +167,9 @@ def raised_limits(limits, files):
 
 
 def remappings(extra=""):
-    """(name in the code, name to use) for what config/names.yaml, then extra, renames."""
+    """(name in the code, name to use) for what configs/mobility/names.yaml, then extra, renames."""
     names = {}
-    for path in [share("rover_bringup", "config", "names.yaml"), extra]:
+    for path in [ConfigFiles().path("mobility/names.yaml"), extra]:
         if not path:
             continue
         with open(path) as f:
@@ -258,7 +268,8 @@ def check_files(value, params, reading):
     SettingsFiles.refuse_renamed_nodes(
         value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
     )
-    drive_files = [PackageFiles().config(name) for name in NODE_FILES.values()]
+    files = PackageFiles()
+    drive_files = [files.node_file(name) for name in NODE_FILES]
     raised = raised_limits(params[0], drive_files + params[1:] + list(reading.values()))
     if raised:
         raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
@@ -277,9 +288,6 @@ def make_plan(context, targets):
     on = value("lockstep").lower() in ("true", "1")
     stepped, synced = lockstep(on, domain, mode, value("link"))
     params = [limits_file(), share(target.package, "config", target.settings)]
-    SettingsFiles.refuse_renamed_nodes(
-        value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
-    )
     reading = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
@@ -352,12 +360,11 @@ def drive(plan):
     nodes = ["swerve_kinematics"]  # it owns the steering modes, so it runs in every mode
     late = []
     if plan.mode != "twist":
-        remote = (
-            node_file("wheel_controller", {"remote": True})
-            if plan.mode == "setpoint"
-            else plan.synced
-        )
-        late.append(remote)
+        if plan.mode == "setpoint":  # the loops run in Unity: no effort comes here to judge
+            late.append(node_file("wheel_controller", {"remote": True}))
+            late.append(node_file("mobility_health", {"remote": True}))
+        else:
+            late.append(plan.synced)
         nodes.extend(["wheel_controller", "mobility_health"])
         if plan.on("publish_odom") or (
             plan.value("publish_odom") == "auto" and plan.target.odometry
@@ -438,7 +445,7 @@ def mux(remaps):
         executable="twist_mux",
         name="twist_mux",
         output="screen",
-        parameters=[share("rover_bringup", "config", "mux.yaml"), {"use_sim_time": False}],
+        parameters=[str(ConfigFiles().path("mobility/mux.yaml")), {"use_sim_time": False}],
         remappings=[("cmd_vel_out", renamed), *remaps],
         respawn=True,
         respawn_delay=MUX_RESPAWN_DELAY,

@@ -10,12 +10,12 @@
 
 using rover_actuators::ArmTarget;
 using rover_actuators::Change;
-using rover_actuators::Data;
+using rover_can::codec::Data;
 using rover_actuators::OdriveArm;
 using rover_actuators::OdriveConfig;
 using rover_actuators::OutFrame;
 using rover_actuators::Refusal;
-using rover_actuators::Type;
+using rover_can::codec::Type;
 
 namespace
 {

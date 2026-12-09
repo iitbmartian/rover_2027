@@ -12,6 +12,7 @@ class Probe(Node):
     def __init__(self, name="probe", **node_kwargs):
         super().__init__(name, **node_kwargs)
         self.rx = defaultdict(list)
+        self._service_clients = {}  # service name -> client; Node keeps its own list in _clients
 
     def listen(self, topic, msg_type, qos=10):
         self.create_subscription(
@@ -35,8 +36,9 @@ class Probe(Node):
 
     def call(self, srv_type, service, request, timeout=5.0):
         """Call a service and return its response. Fails when it is not served or does not reply."""
-        clients = self.__dict__.setdefault("_clients", {})
-        client = clients.setdefault(service, self.create_client(srv_type, service))
+        client = self._service_clients.get(service)
+        if client is None:
+            client = self._service_clients[service] = self.create_client(srv_type, service)
         wait_for(client.service_is_ready, timeout, f"the service {service}")
         future = client.call_async(request)
         wait_for(future.done, timeout, f"the answer of {service}")

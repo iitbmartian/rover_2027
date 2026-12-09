@@ -118,18 +118,18 @@ A safety state machine shows every state, every cause of a change and what happe
 
 ## Service call
 
-`mobility/arm` on `wheel_controller` (`std_srvs/srv/SetBool`).
+`safety/estop_request` on `estop` (`std_srvs/srv/SetBool`).
 
 ```mermaid
 sequenceDiagram
-    accTitle: Arming the drive
+    accTitle: Releasing the e-stop
     participant op as Operator
-    participant ctrl as wheel_controller
-    op->>ctrl: mobility/arm, data true
-    alt wheel setpoints moving
-        ctrl-->>op: success false, reason
-    else wheel setpoints still
-        ctrl-->>op: success true, armed
+    participant node as estop
+    op->>node: safety/estop_request, data false
+    alt last request closer than the hold-off
+        node-->>op: success false, refused
+    else hold-off passed
+        node-->>op: success true, released
     end
 ```
 

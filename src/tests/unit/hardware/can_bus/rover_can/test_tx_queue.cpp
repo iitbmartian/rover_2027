@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "rover_can/tx_queue.hpp"
 
@@ -157,4 +160,77 @@ TEST(TxQueue, ClearEventsKeepsStopsAndCommands)
   ASSERT_TRUE(queue.pop(f, milliseconds(0), &kind));
   EXPECT_EQ(kind, Kind::kCommand);
   EXPECT_FALSE(queue.pop(f, milliseconds(0)));
+}
+
+TEST(TxQueue, FiftyCommandsOfOneIdLeaveOneFrameTheNewest)
+{
+  TxQueue queue(4, 5);
+  for (uint8_t value = 1; value <= 50; ++value) {
+    queue.push(frame(33, value), Kind::kCommand);
+  }
+  EXPECT_EQ(queue.replaced(), 49u);
+  EXPECT_EQ(drain(queue), "33:50 ");
+  EXPECT_EQ(drain(queue), "");
+}
+
+TEST(TxQueue, EachTypeOfABoardHasItsOwnSlot)
+{
+  TxQueue queue(4, 5);
+  queue.push(frame(33, 1), Kind::kCommand);  // board 1, first type
+  queue.push(frame(34, 1), Kind::kCommand);  // board 1, second type: a slot of its own
+  queue.push(frame(33, 2), Kind::kCommand);
+  EXPECT_EQ(drain(queue), "33:2 34:1 ");
+  EXPECT_EQ(queue.replaced(), 1u);
+}
+
+TEST(TxQueue, ReplacedCountsOnlyCommandsTakenByNewerOnes)
+{
+  TxQueue queue(8, 0);
+  queue.push(frame(1, 1), Kind::kEvent);
+  queue.push(frame(1, 2), Kind::kEvent);  // events are all kept
+  queue.push(frame(2, 1), Kind::kStop);
+  queue.push(frame(2, 1), Kind::kStop);  // a repeated stop is one stop
+  queue.push_safe(frame(3, 0));
+  queue.push(frame(3, 5), Kind::kCommand);  // a command after a waiting safe frame of its id
+  EXPECT_EQ(queue.replaced(), 0u);
+  EXPECT_EQ(drain(queue), "2:1 1:1 1:2 3:5 ");
+}
+
+TEST(TxQueue, ACommandIsNotMergedWithAStopOrASafeFrameOfAnotherId)
+{
+  TxQueue queue(4, 0);
+  queue.push_safe(frame(1, 0));
+  queue.push(frame(2, 7), Kind::kCommand);
+  queue.push(frame(3, 0), Kind::kStop);
+  queue.push(frame(2, 8), Kind::kCommand);
+  EXPECT_EQ(drain(queue), "3:0 1:0 2:8 ");
+}
+
+TEST(TxQueue, AfterAStopTheNextCommandWaitsBehindItAndIsNotCounted)
+{
+  TxQueue queue(4, 0);
+  queue.push(frame(4, 1), Kind::kCommand);
+  queue.push(frame(4, 0), Kind::kStop);  // drops the waiting command
+  queue.push(frame(4, 2), Kind::kCommand);
+  EXPECT_EQ(queue.replaced(), 0u);
+  EXPECT_EQ(drain(queue), "4:0 4:2 ");
+}
+
+TEST(TxQueue, KeepCommandsSinceKeepsTheFreshOnesAndDropsSafeFrames)
+{
+  const auto steady_ns = [] {
+      return std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+  TxQueue queue(4, 0);
+  queue.push(frame(1, 1), Kind::kCommand);
+  queue.push_safe(frame(2, 0));
+  const auto kept = queue.keep_commands_since(steady_ns() - 1000000000);
+  EXPECT_EQ(kept, std::vector<uint16_t>({1}));
+  EXPECT_EQ(drain(queue), "1:1 ");
+
+  queue.push(frame(3, 1), Kind::kCommand);
+  // every command is older than a limit in the future
+  EXPECT_TRUE(queue.keep_commands_since(steady_ns() + 1000000000).empty());
+  EXPECT_EQ(drain(queue), "");
 }

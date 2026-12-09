@@ -66,9 +66,12 @@ class WindowView:
         )
         self.focus_label.pack(anchor="w", side="bottom", padx=12, pady=8)
 
-    def show_estop(self, engaged):
-        """STOP while driving is allowed, RELEASE while stopped."""
-        text, colour = ("RELEASE", "#2e7d32") if engaged else ("STOP", "#c62828")
+    def show_estop(self, engaged, unsent=False):
+        """STOP while driving is allowed, RELEASE while stopped, STOP NOT SENT while one waits."""
+        if unsent:
+            text, colour = "STOP NOT SENT", "#e65100"
+        else:
+            text, colour = ("RELEASE", "#2e7d32") if engaged else ("STOP", "#c62828")
         self.estop_button.configure(text=text, bg=colour, activebackground=colour)
 
     def show(self, status, down, aim):

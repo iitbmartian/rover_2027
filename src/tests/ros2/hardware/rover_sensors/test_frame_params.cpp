@@ -1,17 +1,22 @@
 // The CAN values of a board node come from its parameters alone: a layout is read as given, and a
-// value that is missing stops the node with a message that names it.
+// value that is missing stops the node with a message that names it. The reader is the one of the
+// actuator nodes, so one class is tested here and in rover_actuators.
 #include <gtest/gtest.h>
 
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
 #include "rover_sensors/shared/frame_params.hpp"
 
-using rover_sensors::RequiredParameters;
+using rover_sensors::RequiredParams;
 namespace codec = rover_can::codec;
+
+// The sensor nodes and the actuator nodes read their parameters with one class.
+static_assert(std::is_same_v<RequiredParams, rover_actuators::RequiredParams>);
 
 namespace
 {
@@ -38,7 +43,7 @@ std::vector<rclcpp::Parameter> feedback()
 std::string error_of(const rclcpp::Node::SharedPtr & node, const std::string & name)
 {
   try {
-    RequiredParameters(*node).message(name, {"quad_1", "quad_2"});
+    RequiredParams(*node, "wrist").message(name, {"quad_1", "quad_2"});
   } catch (const std::invalid_argument & error) {
     return error.what();
   }
@@ -47,10 +52,10 @@ std::string error_of(const rclcpp::Node::SharedPtr & node, const std::string & n
 
 }  // namespace
 
-TEST(RequiredParameters, ALayoutIsReadAsGiven)
+TEST(RequiredParams, ALayoutIsReadAsGiven)
 {
   auto node = node_with("layout", feedback());
-  const auto message = RequiredParameters(*node).message("feedback", {"quad_1", "quad_2"});
+  const auto message = RequiredParams(*node, "wrist").message("feedback", {"quad_1", "quad_2"});
   EXPECT_EQ(message.type, 2);
   EXPECT_EQ(message.length, 4);
   ASSERT_EQ(message.fields.size(), 2u);
@@ -62,7 +67,7 @@ TEST(RequiredParameters, ALayoutIsReadAsGiven)
   EXPECT_EQ(message.fields[1].mask, 0xFFu);
 }
 
-TEST(RequiredParameters, AMissingValueIsNamed)
+TEST(RequiredParams, AMissingValueIsNamedWithItsFile)
 {
   for (const std::string missing :
     {"feedback.type", "feedback.length", "feedback.quad_1.offset", "feedback.quad_1.type",
@@ -75,12 +80,13 @@ TEST(RequiredParameters, AMissingValueIsNamed)
       }
     }
     auto node = node_with("missing", given);
-    EXPECT_NE(error_of(node, "feedback").find("parameter " + missing + " is unset"),
-      std::string::npos) << missing;
+    const std::string error = error_of(node, "feedback");
+    EXPECT_NE(error.find("parameter " + missing + " is unset"), std::string::npos) << missing;
+    EXPECT_NE(error.find("configs/can/classes/wrist.yaml"), std::string::npos) << missing;
   }
 }
 
-TEST(RequiredParameters, AFieldOutsideItsFrameIsRefused)
+TEST(RequiredParams, AFieldOutsideItsFrameIsRefused)
 {
   std::vector<rclcpp::Parameter> given;
   for (const auto & parameter : feedback()) {
@@ -91,12 +97,58 @@ TEST(RequiredParameters, AFieldOutsideItsFrameIsRefused)
   EXPECT_NE(error_of(node, "feedback").find("feedback.quad_2.offset"), std::string::npos);
 }
 
-TEST(RequiredParameters, AnOptionalValueIsOnlyReadWhenGiven)
+TEST(RequiredParams, AnOptionalValueIsOnlyReadWhenGiven)
 {
   auto node = node_with("optional", {rclcpp::Parameter("a.invalid", -32768)});
-  const RequiredParameters required(*node);
+  const RequiredParams required(*node, "wrist");
   EXPECT_EQ(required.optional_integer("a.invalid"), -32768);
   EXPECT_FALSE(required.optional_integer("b.invalid"));
+}
+
+TEST(RequiredParams, ANodeThatDoesNotKnowItsClassYetStillNamesTheValue)
+{
+  auto node = node_with("classless", {});
+  try {
+    RequiredParams(*node, "").value<std::string>("class");
+    FAIL() << "no exception";
+  } catch (const std::invalid_argument & error) {
+    EXPECT_NE(std::string(error.what()).find("parameter class is unset"), std::string::npos);
+  }
+}
+
+TEST(RequiredParams, TheLargestTypeAndNodeIdFollowIdShift)
+{
+  auto node = node_with("shifted", {rclcpp::Parameter("id_shift", 6)});
+  const RequiredParams required(*node, "wrist");
+  EXPECT_EQ(required.type_max(), 63);
+  EXPECT_EQ(required.node_id_max(), 31);
+  auto standard = node_with("standard", {rclcpp::Parameter("id_shift", 5)});
+  const RequiredParams usual(*standard, "wrist");  // read once, however often it is asked
+  EXPECT_EQ(usual.type_max(), 31);
+  EXPECT_EQ(usual.node_id_max(), 63);
+}
+
+TEST(RequiredParams, AMissingIdShiftIsNamed)
+{
+  auto node = node_with("noshift", {});
+  EXPECT_THROW(RequiredParams(*node, "wrist").type_max(), std::invalid_argument);
+  auto zero = node_with("zeroshift", {rclcpp::Parameter("id_shift", 0)});
+  EXPECT_THROW(RequiredParams(*zero, "wrist").node_id_max(), std::invalid_argument);
+}
+
+// What codec::reading takes as its limit: the widest type of the message.
+TEST(LargestReading, FollowsTheTypesOfTheFields)
+{
+  using rover_sensors::largest_reading;
+  codec::Message wrist{2, 8, {{0, codec::Type::kUint16}, {2, codec::Type::kUint16}}};
+  EXPECT_EQ(largest_reading(wrist), 65535);
+  codec::Message gripper{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kUint8}}};
+  EXPECT_EQ(largest_reading(gripper), 255);
+  codec::Message mixed{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kInt16}}};
+  EXPECT_EQ(largest_reading(mixed), 32767);
+  codec::Message wide{2, 4, {{0, codec::Type::kUint32}}};
+  EXPECT_EQ(largest_reading(wide), 2147483647);
+  EXPECT_EQ(largest_reading(codec::Message{}), 0);
 }
 
 int main(int argc, char ** argv)

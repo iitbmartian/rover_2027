@@ -60,12 +60,18 @@ def test_model_joints_publishes_the_model_names(ros):
     assert dict(zip(out.name, out.position, strict=True))["FLE_joint"] == -0.5
 
 
-def test_mobility_nodes_launch_takes_the_four_nodes_and_the_stack_arguments():
+def test_mobility_nodes_launch_takes_the_drive_nodes_and_the_stack_arguments():
     path = Path(get_package_share_directory("rover_drive_control")) / "launch"
     spec = importlib.util.spec_from_file_location("nodes", path / "mobility_nodes.launch.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     arguments = [e for e in module.generate_launch_description().entities if hasattr(e, "name")]
     assert {a.name for a in arguments} >= {"nodes", "model", "params", "names", "use_sim_time"}
-    nodes = {"swerve_kinematics", "wheel_controller", "wheel_odometry", "model_joints"}
+    nodes = {
+        "swerve_kinematics",
+        "wheel_controller",
+        "wheel_odometry",
+        "model_joints",
+        "mobility_health",
+    }
     assert set(module.NODE_FILES) == nodes

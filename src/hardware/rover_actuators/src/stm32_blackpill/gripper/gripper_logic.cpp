@@ -9,7 +9,7 @@ std::optional<OutFrame> gripper_command(const GripperLayout & layout, double mot
   const double position =
     layout.servo_min + (servo + 1.0) / 2.0 * (layout.servo_max - layout.servo_min);
   if (!is_command(servo) || !put_motor(out.data, layout.motor, layout.pwm_max, motor) ||
-    !encode(out.data, layout.servo, position))
+    !codec::encode(out.data, layout.servo, position))
   {
     return std::nullopt;
   }

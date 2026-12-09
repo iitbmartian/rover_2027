@@ -20,6 +20,8 @@
   <test_depend>ament_cmake_gtest</test_depend>
   <depend>rover_description</depend>
   <depend>rover_drive_adapter</depend>
+  <depend>rover_drive_joints</depend>
+  <depend>rover_motor_model</depend>
   <depend>rover_drive_kinematics</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>

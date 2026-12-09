@@ -3,7 +3,7 @@ import time
 from dataclasses import asdict
 
 from rosgraph_msgs.msg import Clock
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_node_kit.node.parameters import NodeParameters
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray

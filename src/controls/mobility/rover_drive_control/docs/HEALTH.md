@@ -25,5 +25,11 @@ absent), `stale` (it came, then stopped) or `never_seen`.
 | `cmd_vel_silent` | warn | `cmd_vel` stopped while its last command asked for motion |
 | `idle` | ok | `cmd_vel` is quiet after a zero, or still to come |
 
+With `remote: true` in `configs/mobility/nodes/health.yaml` the wheel loops run on another machine (Unity in `setpoint` mode), so no
+effort command comes here. The command links then read `remote` and are not judged, and `no_commands` is never
+reported. `mobility.launch.py` sets it together with `remote` of `wheel_controller`.
+
 When several apply, their reasons are joined, so the upstream cause shows beside the symptom. Timeouts and the rate
-window are in `config/health.yaml`.
+window are in `configs/mobility/nodes/health.yaml`. The one exception is the wheel feedback timeout: its owner is
+`feedback_timeout` of `wheel_controller` in `configs/mobility/nodes/loops.yaml`, which health reads, so a wheel counts as stale
+in both at the same moment.

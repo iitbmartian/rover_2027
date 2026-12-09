@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 from rover_node_kit.values.rover_values import RoverValues
@@ -13,16 +14,18 @@ LIMITS = RoverValues.limits()
 # a limit that must not go above the file, and one that must not go below (a radius)
 LOWER_ONLY = {"min_turn_radius"}
 CONFIGS = [
-    Path(get_package_share_directory(pkg)) / "config" / name
-    for pkg, name in [
-        ("rover_drive_control", "steering.yaml"),
-        ("rover_teleop", "contexts/drive.yaml"),
-        ("rover_fakes", "mock.yaml"),
-        ("rover_gazebo", "drive/adapter.yaml"),
-        ("rover_unity", "drive/adapter.yaml"),
-        ("rover_actuators", "real_drive.yaml"),
-        ("rover_sensors", "real_drive.yaml"),
-    ]
+    ConfigFiles().path("mobility/nodes/steering.yaml"),
+    *(
+        Path(get_package_share_directory(pkg)) / "config" / name
+        for pkg, name in [
+            ("rover_teleop", "contexts/drive.yaml"),
+            ("rover_fakes", "mock.yaml"),
+            ("rover_gazebo", "gazebo_drive.yaml"),
+            ("rover_unity", "unity_drive.yaml"),
+            ("rover_actuators", "real_drive.yaml"),
+            ("rover_sensors", "real_drive.yaml"),
+        ]
+    ),
 ]
 
 

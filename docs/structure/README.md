@@ -29,6 +29,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `cameras`, `comms` | hardware | planned | [cameras](../../src/hardware/cameras/README.md), [comms](../../src/hardware/comms/README.md) |
 | `rover_drive_control` | controls/mobility | `mobility_nodes.launch.py` | [README](../../src/controls/mobility/rover_drive_control/README.md) |
 | `rover_drive_kinematics` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_kinematics/README.md) |
+| `rover_drive_joints` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_joints/README.md) |
 | `rover_drive_adapter` | controls/mobility | none, a library; each target has its adapter launch | [README](../../src/controls/mobility/rover_drive_adapter/README.md) |
 | `rover_safety` | controls/safety | `safety.launch.py` | [README](../../src/controls/safety/rover_safety/README.md) |
 | `rover_teleop` | controls/teleop | `teleop.launch.py` (`input:=keyboard`, `keyboard_terminal`, `joy`) | [README](../../src/controls/teleop/rover_teleop/README.md) |
@@ -40,6 +41,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_gazebo` | simulation | `adapter.launch.py` | [README](../../src/simulation/rover_gazebo/README.md) |
 | `gz_ros2_control` | simulation | none, a plugin | [README](../../src/simulation/gz_ros2_control/README.md) |
 | `rover_unity` | simulation | `adapter.launch.py`, `endpoint.launch.py` | [README](../../src/simulation/rover_unity/README.md) |
+| `rover_motor_model` | simulation | none, a library | [README](../../src/simulation/rover_motor_model/README.md) |
 | `rover_dashboard` | station | planned | [README](../../src/station/rover_dashboard/README.md) |
 | `rover_bringup` | bringup | `mobility.launch.py`, `sim.launch.py`, `pipeline.launch.py`, `can_hardware.launch.py` | [README](../../src/bringup/rover_bringup/README.md) |
 | `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |

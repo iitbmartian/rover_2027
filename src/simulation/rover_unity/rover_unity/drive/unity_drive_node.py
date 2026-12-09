@@ -1,6 +1,6 @@
 """The Unity adapter of the drive stack: Unity joint states to feedback, efforts to Unity.
 
-ros2 run rover_unity unity_adapter.py, with config/drive/adapter.yaml.
+ros2 run rover_unity unity_adapter.py, with config/unity_drive.yaml.
 
 Unity sends the eight joints as unity/joint_states (steering angle positive to the left, wheel speed
 positive forward, rad and rad/s), so no joint needs a sign. What goes back depends on who runs the
@@ -24,7 +24,7 @@ Stamps are Unity's physics time then, also on imu/data and odom.
 from nav_msgs.msg import Odometry
 from rclpy.time import Time as RosTime
 from rover_drive_adapter.adapter_node import AdapterNode
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_joints.joint_names import JOINTS
 from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
@@ -45,7 +45,7 @@ class UnityDriveNode(AdapterNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_UNITY
-    SETTINGS_FILE = "config/drive/adapter.yaml of rover_unity"
+    SETTINGS_FILE = "config/unity_drive.yaml of rover_unity"
 
     def __init__(self, **node_kwargs):
         super().__init__("unity_adapter", **node_kwargs)

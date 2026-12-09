@@ -67,7 +67,7 @@ CPP = {
     "wrist_actuator": (
         "rover_actuators",
         "wrist_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml"),
+        full(ACTUATION / "config" / "arm.yaml", directions=True),
         True,
     ),
     "base_sensor": (
@@ -79,7 +79,7 @@ CPP = {
     "base_actuator": (
         "rover_actuators",
         "base_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml"),
+        full(ACTUATION / "config" / "arm.yaml", directions=True),
         True,
     ),
     "gripper_sensor": (
@@ -91,7 +91,7 @@ CPP = {
     "gripper_actuator": (
         "rover_actuators",
         "gripper_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml"),
+        full(ACTUATION / "config" / "arm.yaml", directions=True),
         True,
     ),
     "odrive_sensor": (
@@ -103,7 +103,7 @@ CPP = {
     "odrive_actuator": (
         "rover_actuators",
         "odrive_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml"),
+        full(ACTUATION / "config" / "arm.yaml", directions=True),
         True,
     ),
     "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False),

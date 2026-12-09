@@ -1,4 +1,5 @@
-// The settings and the e-stop subscriptions of CommandGuard, for an arm actuator node.
+// The settings and the e-stop subscriptions of CommandGuard, for an actuator node. The settings have
+// no default in the code: the settings files of the package give them.
 #pragma once
 
 #include <chrono>
@@ -9,6 +10,7 @@
 
 #include "rclcpp/rclcpp.hpp"
 #include "rover_actuators/shared/command_guard.hpp"
+#include "rover_actuators/shared/required_params.hpp"
 #include "rover_can/codec/board_params.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/header.hpp"
@@ -17,42 +19,46 @@ namespace rover_actuators
 {
 
 // Example: in the constructor of an actuator node, then in the command callback:
-//   guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();}, [this]() {++refused_;});
+//   guard_ = std::make_unique<NodeGuard>(required, [this]() {stop();}, [this]() {++refused_;});
 //   if (!guard_->pass(command_is_zero, msg.header)) {return;}   // stopped or refused
 class NodeGuard
 {
 public:
-  // Declares obey_estop, estop_timeout, estop_topic, require_zero_after_stop, pause_as_zero
-  // and max_command_age.
+  // Reads obey_estop, estop_timeout, estop_topic, require_zero_after_stop, pause_as_zero and
+  // max_command_age, which all have to be set (std::invalid_argument naming one that is not).
+  // With obey_estop false no e-stop is heard, no silence is judged and no subscription is made:
+  // the node's commands pass the other rules only.
   // on_stop sends the stop: at once when the e-stop comes on, and for each command while it is on.
   // on_refuse counts a refused command.
-  NodeGuard(rclcpp::Node & node, std::function<void()> on_stop, std::function<void()> on_refuse)
-  : node_(node), on_stop_(std::move(on_stop)), on_refuse_(std::move(on_refuse))
+  NodeGuard(
+    const RequiredParams & required, std::function<void()> on_stop, std::function<void()> on_refuse)
+  : node_(required.node()), on_stop_(std::move(on_stop)), on_refuse_(std::move(on_refuse))
   {
     GuardConfig config;
-    config.obey_estop = node.declare_parameter<bool>("obey_estop", true);
-    config.estop_timeout = rover_can::codec::seconds_param(node, "estop_timeout", 1.5, true);
-    config.require_zero_after_stop = node.declare_parameter<bool>("require_zero_after_stop", true);
-    config.pause_as_zero = rover_can::codec::seconds_param(node, "pause_as_zero", 0.5);
-    config.max_command_age = rover_can::codec::seconds_param(node, "max_command_age", 0.5, true);
+    config.obey_estop = required.value<bool>("obey_estop");
+    config.estop_timeout = required.seconds("estop_timeout", true);
+    config.require_zero_after_stop = required.value<bool>("require_zero_after_stop");
+    config.pause_as_zero = required.seconds("pause_as_zero");
+    config.max_command_age = required.seconds("max_command_age", true);
     const double now = rover_can::codec::steady_seconds();
     guard_ = CommandGuard(config, now);
-    const auto topic = node.declare_parameter<std::string>("estop_topic", "safety/estop");
+    const auto topic = required.value<std::string>("estop_topic");
     if (!config.obey_estop) {
       return;
     }
-    // As rover_node_kit's EstopFollower: a latched e-stop sent before the start, and live only publishers.
+    // As rover_node_kit's EstopFollower: a latched e-stop sent before the start, and live only
+    // publishers.
     // The latched subscription cannot match a live publisher, which is not worth a warning.
     auto callback = [this](std_msgs::msg::Bool::ConstSharedPtr msg) {on_estop(msg->data);};
-    live_ = node.create_subscription<std_msgs::msg::Bool>(
+    live_ = node_.create_subscription<std_msgs::msg::Bool>(
       topic, rclcpp::QoS(rclcpp::KeepLast(10)).reliable(), callback);
     rclcpp::SubscriptionOptions quiet;
     quiet.use_default_callbacks = false;
-    latched_ = node.create_subscription<std_msgs::msg::Bool>(
+    latched_ = node_.create_subscription<std_msgs::msg::Bool>(
       topic, rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local(), callback, quiet);
     if (config.estop_timeout > 0.0) {
       // no commands may be flowing: the stop is also sent when the silence begins
-      watchdog_ = node.create_wall_timer(
+      watchdog_ = node_.create_wall_timer(
         std::chrono::duration<double>(config.estop_timeout / 4.0), [this]() {
           const bool now_stopped = guard_.stopped(rover_can::codec::steady_seconds());
           if (now_stopped && !silent_) {

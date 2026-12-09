@@ -22,14 +22,18 @@ can_bus:
     rx_batch: 64                # most frames taken in one read
     rx_timing: true             # time the receive thread (diagnostics rx.*), on while measuring, see porting plan stage 1
     rx_depth: 1000              # history of each rx topic, nothing is thinned
-    tx_depth: 100               # history of each tx topic, unless the board sets its own
+    # Latest command wins: a command frame waiting for the bus is replaced by the newer one of its board and
+    # type (the count is `replaced` in diagnostics), so a board never gets an old command after a stall or
+    # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
+    # that is sent one-off events takes a few more: nodes.yaml, tx_depth.
+    tx_depth: 1                 # history of each tx topic, unless the board sets its own
     # the names of its topics and service are in rover_can config/can_topics.yaml
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz
 
     # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
-    # (a board may add tx_depth: its own history of its tx topic)
+    # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)
 
     # Boards running from the start, the others are stopped until can_bus/set_boards starts them: nothing
     # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a

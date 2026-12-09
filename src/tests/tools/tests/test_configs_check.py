@@ -7,6 +7,8 @@ import pytest
 pytestmark = pytest.mark.unit
 REPO = Path(__file__).resolve().parents[4]
 
+DEMO = "demo:\n  ros__parameters:\n    node_id: 3\n    bitrate: 250000\n"
+
 
 def copy_configs(tmp_path):
     shutil.copytree(
@@ -17,6 +19,15 @@ def copy_configs(tmp_path):
 
 def test_the_repository_passes():
     assert configs_check.ConfigsCheck(REPO).problems() == []
+
+
+@pytest.mark.parametrize("folder", ["mobility", "safety"])
+def test_the_mobility_and_safety_folders_are_ignored(tmp_path, folder):
+    root = copy_configs(tmp_path)
+    file = root / "configs" / folder / "demo.yaml"
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(DEMO)
+    assert configs_check.ConfigsCheck(root).problems() == []
 
 
 def test_a_load_error_is_a_problem(tmp_path):

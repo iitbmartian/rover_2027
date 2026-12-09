@@ -1,4 +1,4 @@
-#include "rover_actuators/stm32_blackpill/wheel/heartbeat_source.hpp"
+#include "rover_actuators/shared/heartbeat_source.hpp"
 
 namespace rover_actuators
 {
@@ -12,9 +12,9 @@ void HeartbeatSource::next()
   second_ = any_(random_);
 }
 
-std::pair<double, double> HeartbeatSource::of(std::size_t wheel) const
+std::pair<double, double> HeartbeatSource::of(std::size_t board) const
 {
-  const int offset = static_cast<int>(wheel);
+  const int offset = static_cast<int>(board);
   return {static_cast<double>(first_ + offset), static_cast<double>(second_ + offset)};
 }
 

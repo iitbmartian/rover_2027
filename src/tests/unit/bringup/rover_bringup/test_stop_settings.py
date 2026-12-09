@@ -5,14 +5,17 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 
 pytestmark = pytest.mark.unit
 
-# file -> the nodes in it that stop something on safety/estop
+# (package, file in its config/; package "configs": file below configs/) -> the nodes in it
+# that stop something on safety/estop
 FOLLOWERS = {
-    ("rover_drive_control", "steering.yaml"): ("swerve_kinematics",),
-    ("rover_drive_control", "loops.yaml"): ("wheel_controller",),
+    ("configs", "mobility/nodes/steering.yaml"): ("swerve_kinematics",),
+    ("configs", "mobility/nodes/loops.yaml"): ("wheel_controller",),
     ("rover_actuators", "real_drive.yaml"): ("drive_actuator",),
+    ("rover_actuators", "wheels.yaml"): ("wheel_actuator",),
     ("rover_actuators", "arm.yaml"): (
         "wrist_actuator",
         "base_actuator",
@@ -22,14 +25,17 @@ FOLLOWERS = {
 }
 TARGETS = (
     ("rover_fakes", "mock.yaml"),
-    ("rover_gazebo", "drive/adapter.yaml"),
-    ("rover_unity", "drive/adapter.yaml"),
+    ("rover_gazebo", "gazebo_drive.yaml"),
+    ("rover_unity", "unity_drive.yaml"),
     ("rover_actuators", "real_drive.yaml"),
 )
 
 
 def settings(package, name):
-    text = (Path(get_package_share_directory(package)) / "config" / name).read_text()
+    if package == "configs":
+        text = ConfigFiles().path(name).read_text()
+    else:
+        text = (Path(get_package_share_directory(package)) / "config" / name).read_text()
     return {node: block["ros__parameters"] for node, block in yaml.safe_load(text).items()}
 
 

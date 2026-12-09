@@ -52,8 +52,8 @@ class JoyMapperNode(OperatorNode):
         node = JoyMapperNode(cli_args=TeleopFiles().cli_args("teleop_joy"))
     """
 
-    def __init__(self, context=None, **node_kwargs):
-        super().__init__("teleop_joy", context=context, **node_kwargs)
+    def __init__(self, profile=None, **node_kwargs):
+        super().__init__("teleop_joy", profile=profile, **node_kwargs)
         read = self.read_setting
         self.settings = {name: read(name) for name in NUMBERS}
         self.device = DeviceMap(
@@ -119,7 +119,7 @@ class JoyMapperNode(OperatorNode):
             self.toggle_estop()
         if pressed("context"):
             self.toggle_context()
-        if pressed("mode") and self.context == self.profile.name:
+        if pressed("mode") and self.active_context == self.profile.name:
             self.request_next_mode()
         if pressed("scale_up"):
             self.change_scale(1)
@@ -140,11 +140,14 @@ class JoyMapperNode(OperatorNode):
 
     def estop_changed(self):
         self._reset_limiters()
-        self.get_logger().warn("E-STOP ON" if self.estop else "e-stop released")
+        if self.stop_unsent:
+            self.get_logger().error("STOP NOT SENT, sending again")
+        else:
+            self.get_logger().warn("E-STOP ON" if self.estop else "e-stop released")
 
     def tick(self):
         """Send one command from the latest targets, for the context in use."""
-        if self.context == self.arm_profile.name:
+        if self.active_context == self.arm_profile.name:
             self._tick_arm()
         else:
             self._tick_drive()

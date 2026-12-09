@@ -80,15 +80,22 @@ def every_bus(side):
     return found
 
 
-def full(path):
+def full(path, directions=False):
     """A copy of a node settings file with what configs/ gives its nodes laid over each block: what
     a test hands to --params-file. can_bus and can_manager get the boards of every bus, so one
-    process on a test bus serves them all."""
+    process on a test bus serves them all.
+
+    directions: the blocks of the directions.yaml beside the file are laid over too, for a node that
+    has to be told which way its motors turn (rover_actuators): the launch gives it that file."""
     path = Path(path)
     tree = yaml.safe_load(path.read_text())
+    sides = yaml.safe_load((path.parent / "directions.yaml").read_text()) if directions else {}
     for node, block in tree.items():
         values = every_bus(node) if node in (DRIVER, MANAGER) else node_values(node)
         block["ros__parameters"] = merged(block["ros__parameters"], values)
+        block["ros__parameters"] = merged(
+            block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {})
+        )
     out = Path(tempfile.mkdtemp(prefix="configs_")) / path.name
     out.write_text(yaml.safe_dump(tree, sort_keys=False))
     return out

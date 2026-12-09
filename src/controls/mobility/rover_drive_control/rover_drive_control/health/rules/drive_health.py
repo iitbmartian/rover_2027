@@ -10,6 +10,8 @@ from rover_drive_control.health.rules.arrival_log import ArrivalLog
 from rover_drive_control.health.rules.drive_verdict import DriveVerdict, StreamFacts
 from rover_drive_control.health.rules.wheel_links import WHEEL_JOINTS, LinkReport, WheelLinks
 
+REMOTE_LINK = LinkReport("remote", 0.0, 0.0, ())  # the loops run elsewhere, no effort comes here
+
 CMD_VEL, SETPOINTS = "cmd_vel", "wheel_setpoints"  # keys of the streams that have no wheel
 
 
@@ -22,7 +24,7 @@ class WheelReport:
 
     wheel: str
     feedback: LinkReport  # the wheel's data coming in
-    command: LinkReport  # the effort command going out
+    command: LinkReport  # the effort command going out, state "remote" when none is expected
 
 
 @dataclass(frozen=True)
@@ -55,10 +57,14 @@ class DriveHealth:
         health.take_setpoints(now=1.0)
         health.take_cmd_vel(moving=True, now=1.0)
         health.report(now=1.1).state             # "ok"
+
+    With remote=True the wheel loops run on another machine and this one never sees an effort
+    command, so the command links are not judged and no_commands is never raised.
     """
 
-    def __init__(self, limits):
+    def __init__(self, limits, remote=False):
         self._limits = limits
+        self._remote = remote
         window = limits.rate_window
         self._feedback, self._commands, self._streams = (ArrivalLog(window) for _ in range(3))
         self._feedback_links = WheelLinks(self._feedback, limits.feedback_timeout)
@@ -66,6 +72,11 @@ class DriveHealth:
         self._moving = False
         self._estop = None
         self._drive_state, self._drive_reason = None, ""
+
+    @property
+    def limits(self):
+        """The HealthLimits this judges by."""
+        return self._limits
 
     def take_feedback(self, joints, now):
         """The joints that a feedback message carried usable data for."""
@@ -100,7 +111,7 @@ class DriveHealth:
             wheel: WheelReport(
                 wheel,
                 self._feedback_links.report(wheel, now),
-                self._command_links.report(wheel, now),
+                REMOTE_LINK if self._remote else self._command_links.report(wheel, now),
             )
             for wheel in WHEEL_JOINTS
         }
@@ -111,6 +122,7 @@ class DriveHealth:
             cmd_vel=self._cmd_vel_state(cmd_vel_age),
             cmd_vel_moving=self._moving,
             estop=self._estop,
+            commands_expected=not self._remote,
         )
         verdict = DriveVerdict.judge(wheels, facts)
         return DriveReport(

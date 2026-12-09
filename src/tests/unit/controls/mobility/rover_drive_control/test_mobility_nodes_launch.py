@@ -61,6 +61,7 @@ def test_the_limits_come_first_then_its_file_then_the_given_ones_then_the_clock(
         "target.yaml",
     ]
     assert parameters[3:] == [{"use_sim_time": False}, "/a/late.yaml"]
+    assert Path(parameters[1]).parent.as_posix().endswith("mobility/nodes")
 
 
 def test_health_adds_the_health_node_with_its_own_file_and_names(monkeypatch):

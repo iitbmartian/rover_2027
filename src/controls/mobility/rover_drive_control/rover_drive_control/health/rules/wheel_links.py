@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_node_kit.values.wheels import WHEELS
 
 # wheel -> {"steer": its steering joint, "drive": its drive joint}

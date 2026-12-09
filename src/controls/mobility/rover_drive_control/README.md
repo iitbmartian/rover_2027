@@ -31,14 +31,14 @@ The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_un
 | `odometry/` | odometry node and pose integration |
 | `model/` | model joint node and its name map |
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
-| `settings.py` | required parameters, config files and names |
-| `config/` | `steering.yaml`, `loops.yaml`, `odometry.yaml`, `model.yaml`, `health.yaml`, `names.yaml` |
+| `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |
+| `config/` | `model.yaml` and `names.yaml`; the tuned `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` are in `configs/mobility/nodes/` |
 
 ## Steering modes
 
 `cmd_vel` means body motion in every mode; in `explicit` mode `linear.x` drives and `mobility/steer_rate_cmd` (`Float64`, rad/s, left positive) turns all four wheels. Each counts as zero after `command_timeout`.
 
-The modes are defined once, in `config/steering.yaml` (`modes`, `mode_map`, and `mode` for the one at start). No other
+The modes are defined once, in `configs/mobility/nodes/steering.yaml` (`modes`, `mode_map`, and `mode` for the one at start). No other
 package carries a list of modes.
 
 | Name | Type | Use |
@@ -60,7 +60,8 @@ names them, as `fl: no feedback for 0.4 s`.
 ## Safety
 
 The drive runs whenever the e-stop is released and its inputs are fresh. It holds the wheels still on an e-stop, judges
-feedback per wheel (a stale wheel gets zero effort and a warning, the others keep driving), waits for a zero command
+feedback per wheel (a stale wheel gets zero effort and a warning that the log repeats at most every `stale_log_period`,
+the others keep driving; a wheel that never reported is not logged), waits for a zero command
 after a release and holds the wheels when the setpoints go stale. The rules, the `remote: true` behaviour and the
 states are in [docs/SAFETY.md](docs/SAFETY.md). The e-stop is software only.
 
@@ -84,7 +85,8 @@ ros2 launch rover_drive_control mobility_nodes.launch.py health:=true           
 
 ## Settings
 
-Every value is in `config/`, and a node started without its file stops and names the missing parameter. A target's
+Every value is in a YAML file, and a node started without its file stops and names the missing parameter. The tuned
+files are in [configs/mobility/nodes/](../../../../configs/mobility/README.md), read through `ConfigFiles`. A target's
 file, such as `rover_fakes/config/mock.yaml`, is loaded after these. Speeds and angle limits are in
 `rover_description/config/rover_limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.
 

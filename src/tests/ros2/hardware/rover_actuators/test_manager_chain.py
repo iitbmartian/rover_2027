@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, release_estop
+from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_estop
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -27,6 +27,7 @@ from rover_msgs.msg import (
 )
 from rover_test_utils import NodeProcess, Probe, wait_for
 from sensor_msgs.msg import JointState
+from wheel_common import MOTORS
 from wheel_common import command as drive_command
 
 # firmware_boards put the folder of the driver's tests on the path
@@ -38,7 +39,8 @@ REPO = Path(__file__).resolve().parents[5]
 LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 ODRIVES = (6, 7)
 HEALTH = ("can/health", "can/can1/health")  # the managers of the drive bus and of the payload bus
-BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base", "gripper")
+WHEEL_BOARDS = ("fr", "fl", "br", "bl")
+BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base", "gripper")
 NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
@@ -168,10 +170,18 @@ def rates(watch, boards, window=2.0):
 
 
 def assert_unchanged(base, now, except_for):
+    """Every rate, but those of the boards in except_for, is within 20% (and 2) of what it was.
+
+    The wheels topic carries all four wheels in one count, so stopping a wheel takes its quarter
+    off that count: what is compared is what the wheels still running gave before.
+    """
+    running = [w for w in WHEEL_BOARDS if w not in except_for]
     for kind, (was, is_now) in enumerate(zip(base, now, strict=True)):
         for name, count in was.items():
-            if name not in except_for:
-                assert is_now[name] >= 0.8 * count - 2, (kind, name, count, is_now[name])
+            if name in except_for:
+                continue
+            wanted = count * len(running) / len(WHEEL_BOARDS) if name == "wheels" else count
+            assert is_now[name] >= 0.8 * wanted - 2, (kind, name, wanted, is_now[name])
 
 
 def safe_ids(name):
@@ -269,10 +279,15 @@ def check_missing_heartbeat(watch, boards):
     watch.wait_states(dict.fromkeys(quiet, BoardHealth.UNHEALTHY))
     assert all("heartbeat" in watch.boards()[n].reason for n in quiet)
     watch.healthy(["fr", "br", "bl", "shoulder", "elbow"], 1.0)
-    # the wheel actuator counts the commands it still sends to the silent wheel, from can/health
+    # the wheel actuator sends no duty to the wheel without a heartbeat reply and counts what it
+    # holds back, from can/health; the other wheels go on
     before = {w: watch.counted(w) for w in ("fl", "fr")}
-    wait_for(lambda: watch.counted("fl") > before["fl"] + 10, 5.0, "commands to a silent fl")
+    wait_for(lambda: watch.counted("fl") > before["fl"] + 10, 5.0, "commands held back from fl")
     assert watch.counted("fr") == before["fr"]
+    sent = {w: len(boards.frames(can_id(NODE[w], MOTORS))) for w in ("fl", "fr")}
+    time.sleep(0.3)
+    assert len(boards.frames(can_id(NODE["fl"], MOTORS))) == sent["fl"]
+    assert len(boards.frames(can_id(NODE["fr"], MOTORS))) > sent["fr"]
     boards.mute = set()
     watch.healthy()
     boards.silent = {6}  # an ODrive that is off

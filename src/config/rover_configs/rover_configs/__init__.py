@@ -11,6 +11,7 @@ Example:
 
 from rover_configs.board_nodes import BOARD_NODES, BoardNode, BoardNodes
 from rover_configs.can_parameters import CanParameters
+from rover_configs.config_files import ConfigFiles
 from rover_configs.consistency import ConsistencyCheck
 from rover_configs.launch_files import LaunchFiles
 from rover_configs.loader import ConfigError, ConfigLoader
@@ -26,6 +27,7 @@ __all__ = [
     "CanClass",
     "CanParameters",
     "ConfigError",
+    "ConfigFiles",
     "ConfigLoader",
     "ConsistencyCheck",
     "FieldLayout",

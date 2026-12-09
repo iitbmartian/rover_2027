@@ -254,6 +254,7 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
     "name,value",
     [
         ("update_rate", 0.0),
+        ("duty_depth", 0.0),
         ("send_on_arrival", 1.0),
         ("min_send_interval", 0.0),
         ("min_send_interval", 0.02),  # above the period
@@ -274,6 +275,15 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
     values = {"backend": "dryrun", name: value}
     with pytest.raises(ValueError, match=name.split(".")[-1]):
         DriveActuatorNode(parameter_overrides=settings(**values))
+
+
+def test_the_duty_topic_keeps_only_the_newest_duty(ros):
+    node = DriveActuatorNode(parameter_overrides=settings(require_health=False, backend="elec"))
+    try:
+        [info] = node.get_publishers_info_by_topic("hw/drive/duty")
+        assert info.qos_profile.depth == 1  # duty_depth of real_drive.yaml: latest wins
+    finally:
+        node.destroy_node()
 
 
 def test_a_bad_value_cannot_be_set_while_running(ros):

@@ -4,7 +4,7 @@
 wheel_controller:
   ros__parameters:
     update_rate: 100.0          # Hz
-    feedback_timeout: 0.2       # s, older feedback gives zero effort
+    feedback_timeout: 0.2       # s, older feedback gives zero effort; mobility_health reads this value too
     setpoint_timeout: 0.3       # s
     stale_brake: true           # setpoints stale while feedback is fresh: hold the wheels still, false only cuts the effort
     remote_reset_time: 0.1      # s, remote: the enable is dropped this long when braking ends, so the loops reset
@@ -13,6 +13,7 @@ wheel_controller:
     estop_timeout: 1.5          # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     cos_scaling: true           # drive target times cos(steering error)
     steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
+    stale_log_period: 5.0       # s, a wheel's lost feedback is logged at most this often (a wheel that never reported is not logged)
     diagnostics_rate: 5.0       # Hz
     state_rate: 10.0            # Hz of mobility/state, which is also sent at every change
     feedback_msg: wheel_feedback   # or joint_states, the plain mirror

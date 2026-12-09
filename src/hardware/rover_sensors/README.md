@@ -3,7 +3,9 @@
 Everything the rover reads: the frames of the CAN boards turned into reading topics. It is the sibling of
 [`rover_actuators`](../rover_actuators/README.md), which sends to the boards, and uses the same folders by controller
 type. `rover_can` owns the bus, and its `can_manager` judges the heartbeat replies. Sensor drivers of their own (IMU,
-GPS and others) get a folder of their own when they come.
+GPS and others) get a folder of their own when they come. The package depends on `rover_actuators` for one header,
+`RequiredParams`, the reader of board parameters that both packages use: a value with no default in the code, and a
+message that names the parameter and its files when one is missing.
 
 ![From a CAN frame to a reading topic: the board sensor node and its decoder, and odrive_sensor](diagrams/sensor_path.svg)
 

@@ -1,7 +1,7 @@
 """The one place of the wheel names and a helper for lists in another order."""
 
 import pytest
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_drive_kinematics.geometry.rover_geometry import STATIONS
 from rover_node_kit.values.wheels import CAN_ORDER, WHEELS, WheelOrder
 

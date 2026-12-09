@@ -1,10 +1,8 @@
 """Change the steering mode the way a front end does: through mobility/set_steer_mode."""
 
-import os
-
 import rclpy
 import yaml
-from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 from rover_msgs.msg import SteerModeRoles, SteerModes
 from rover_msgs.srv import SetSteerMode
 from std_msgs.msg import String
@@ -50,8 +48,8 @@ class SteerModeCall:
 
 
 class OfferedModes:
-    """The modes of the real config/steering.yaml, as mobility would publish them, so a teleop test
-    needs no mobility node and defines no mode of its own.
+    """The modes of the real configs/mobility/nodes/steering.yaml, as mobility would publish them,
+    so a teleop test needs no mobility node and defines no mode of its own.
 
     Example:
         OfferedModes.teach(node, "crab")
@@ -60,8 +58,7 @@ class OfferedModes:
     @staticmethod
     def message():
         """The SteerModes message for the modes of steering.yaml."""
-        share = get_package_share_directory("rover_drive_control")
-        with open(os.path.join(share, "config", "steering.yaml"), encoding="utf-8") as file:
+        with open(ConfigFiles().path("mobility/nodes/steering.yaml"), encoding="utf-8") as file:
             settings = yaml.safe_load(file)["swerve_kinematics"]["ros__parameters"]
         rows = [
             SteerModeRoles(name=m, linear_x=r[0], linear_y=r[1], angular_z=r[2])

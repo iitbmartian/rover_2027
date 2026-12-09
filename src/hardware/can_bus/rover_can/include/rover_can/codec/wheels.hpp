@@ -11,7 +11,7 @@ namespace rover_can::codec
 {
 
 constexpr std::size_t kWheels = 4;
-// the order of the arrays of rover_msgs/DriveCommand
+// the order of the wheels in hw/drive/duty (rover_drive_adapter's joint names)
 constexpr std::array<const char *, kWheels> kWheelNames{"fr", "fl", "br", "bl"};
 
 // "{w}" and "{device}" are the wheel in lower case, "{W}" in upper case.

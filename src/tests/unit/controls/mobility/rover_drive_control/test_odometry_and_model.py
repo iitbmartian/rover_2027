@@ -3,9 +3,9 @@
 import math
 
 import pytest
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_control.model.model_joint_map import ModelJointMap
 from rover_drive_control.odometry.pose_integrator import Pose, PoseIntegrator
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from sensor_msgs.msg import JointState
 

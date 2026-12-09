@@ -1,8 +1,8 @@
 """Body motion commands to a steering angle and a wheel speed for each wheel.
 
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
-config/steering.yaml. The velocity command always means body motion. In explicit mode the shared
-steering angle is moved by the steering rate command.
+configs/mobility/nodes/steering.yaml. The velocity command always means body motion. In
+explicit mode the shared steering angle is moved by the steering rate command.
 
 The steering modes are defined here and nowhere else. The node serves set_steer_mode, publishes the
 mode in use on steering_mode and the list of modes, with what each asks of the operator, on
@@ -14,9 +14,9 @@ import math
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
-from rover_drive_adapter.joints.joint_names import JOINTS, STEER_JOINTS
-from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.swerve.swerve_limits import MODES, SwerveLimits
 from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver

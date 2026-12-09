@@ -25,7 +25,9 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-CONFIG = full(Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml")
+CONFIG = full(
+    Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml", directions=True
+)
 SENSOR_CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml")
 AXIS_STATE, CONTROLLER_MODE, INPUT_POS = 7, 11, 12
 
@@ -247,6 +249,7 @@ def test_an_old_status_does_not_count_and_a_mismatch_of_the_files_is_said(ros):
         "shoulder.invert:=1.0",
         "gear_ratios:=[0.0, 50.0]",
         "input_pos.length:=4",
+        "class:=wrist",  # the file of another board node
     ],
 )
 def test_bad_parameters_stop_the_node(parameter):

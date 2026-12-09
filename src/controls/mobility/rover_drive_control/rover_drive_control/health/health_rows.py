@@ -67,7 +67,7 @@ class HealthRows:
         faults = [
             _words(name, link)
             for name, link in (("feedback", feedback), ("commands", command))
-            if link.state != "ok"
+            if link.state not in ("ok", "remote")
         ]
         return Row(
             f"{HealthRows.TOP}/{report.wheel}",

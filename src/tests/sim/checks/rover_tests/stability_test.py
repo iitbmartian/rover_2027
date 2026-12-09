@@ -34,8 +34,8 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_node_kit.node.topic_names import SETPOINTS, STEER_AIM
 from rover_test_utils.estop import EstopRelease

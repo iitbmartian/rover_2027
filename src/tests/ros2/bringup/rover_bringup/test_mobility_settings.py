@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_test_utils import yaml_parameters
@@ -12,9 +13,9 @@ pytestmark = pytest.mark.ros
 
 FILES = [
     ("rover_fakes", "mock.yaml"),
-    ("rover_gazebo", "drive/adapter.yaml"),
+    ("rover_gazebo", "gazebo_drive.yaml"),
     ("rover_actuators", "real_drive.yaml"),
-    ("rover_unity", "drive/adapter.yaml"),
+    ("rover_unity", "unity_drive.yaml"),
 ]
 GAINS = (
     "kp ki kd kv ks kr out_limit i_limit hold_i_limit d_filter_tau slew_rate deadzone "
@@ -33,7 +34,8 @@ def test_the_controller_reads_every_setting(ros, package, name):
         declared = set(node.get_parameters_by_prefix(""))
         known = declared | {f"{kind}.{gain}" for kind in ("steer", "drive") for gain in GAINS}
         given = yaml_parameters(path(package, name), "wheel_controller")
-        given.update(yaml_parameters(path("rover_drive_control", "loops.yaml"), "wheel_controller"))
+        loops = ConfigFiles().path("mobility/nodes/loops.yaml")
+        given.update(yaml_parameters(loops, "wheel_controller"))
         assert given
         assert [n for n in given if n not in known] == []
     finally:

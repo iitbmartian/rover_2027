@@ -6,7 +6,7 @@ from dataclasses import dataclass, fields
 
 @dataclass(frozen=True)
 class PidGains:
-    """Gains and limits of one loop. The rover's values are in config/loops.yaml.
+    """Gains and limits of one loop. The rover's values are in configs/mobility/nodes/loops.yaml.
 
     Example:
         >>> PidGains(kp=0.3, ki=1.0).out_limit

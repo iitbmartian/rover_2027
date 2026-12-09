@@ -35,7 +35,7 @@ public:
   BoardSensorNode(const std::string & name, const rclcpp::NodeOptions & options)
   : rclcpp::Node(name, options)
   {
-    decoder_ = make_decoder(RequiredParameters(*this).read<std::string>("class"), *this);
+    decoder_ = make_decoder(RequiredParams(*this, "").value<std::string>("class"), *this);
     reader_ = std::make_unique<BoardReader>(*this, decoder_->boards());
     reader_->status(
       [this](std::size_t board, diagnostic_msgs::msg::DiagnosticStatus & status) {
