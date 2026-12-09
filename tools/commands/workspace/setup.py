@@ -61,7 +61,7 @@ class SetupCommand(Command):
                 return
             if attempt < INSTALL_TRIES:
                 print(
-                    f"rosdep install failed (try {attempt} of {INSTALL_TRIES}): updating the package index"
+                    f"rosdep install failed (try {attempt} of {INSTALL_TRIES}), updating the index"
                 )
                 context.shell.sudo(["apt-get", "update"])
         sys.exit(code)
