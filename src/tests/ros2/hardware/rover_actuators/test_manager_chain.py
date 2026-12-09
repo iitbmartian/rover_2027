@@ -225,11 +225,30 @@ def container_of(launch):
     return [int(p) for p in out.stdout.split()]
 
 
+def status_rows(text):
+    """{row name: line} of what `rover can status` printed, such as 'board fr' or 'bus can0'.
+
+    A line is the level, the row name and its message: 'ok     board fr: healthy: heartbeat ok'.
+    """
+    found = {}
+    for line in text.splitlines():
+        words = line.split(maxsplit=1)
+        if len(words) == 2 and words[0] in ("ok", "warn", "error"):
+            found[words[1].split(": ", 1)[0]] = line
+    return found
+
+
 def check_status():
-    text = cli("status")
-    assert "bus vcan0" in text and all(f"\n{n} " in text for n in BOARDS), text
-    text = cli("status", "fr", "wrist")
-    assert "\nfr " in text and "\nwrist " in text and "\nelbow " not in text, text
+    # the supervisor answers: a row per bus (named as in configs/can/buses.yaml, not by its
+    # interface), a row per board, the machine and the overall row last
+    rows = status_rows(cli("status"))
+    wanted = ["bus can0", "bus can1", *(f"board {n}" for n in BOARDS), "overall"]
+    assert [n for n in wanted if n not in rows] == [], rows
+    assert all(rows[n].startswith("ok ") for n in wanted), rows
+    assert rows["overall"].endswith(f"2 buses and {len(BOARDS)} boards ok"), rows["overall"]
+    # named boards: their rows and the overall row, no other board and no bus
+    rows = status_rows(cli("status", "fr", "wrist"))
+    assert sorted(rows) == ["board fr", "board wrist", "overall"], rows
     assert "unknown board" in cli("stop", "nothing", ok=False)
 
 

@@ -89,6 +89,34 @@ def test_a_driver_that_is_not_active_triggers():
     assert found == "bus can1 driver inactive"
 
 
+@pytest.mark.parametrize("state", ["waiting", "unconfigured", "inactive"])
+def test_bring_up_never_triggers_a_snapshot(state):
+    trigger = SnapshotTrigger("can_supervisor", holdoff=0.0)
+    coming_up = [
+        row("bus can0", "warn", f"driver {state}", driver=state, keeper="bringing up"),
+        row("bus can1", "warn", f"driver {state}", driver=state, keeper="bringing up"),
+    ]
+    assert trigger.check(coming_up, 0.0) is None
+    assert trigger.check(coming_up, 1.0) is None
+
+
+def test_a_driver_that_does_not_come_up_triggers_once_the_keeper_gave_up():
+    trigger = SnapshotTrigger("can_supervisor", holdoff=0.0)
+    waiting = [row("bus can0", "warn", "x", driver="unconfigured", keeper="bringing up")]
+    assert trigger.check(waiting, 0.0) is None
+    gave_up = [row("bus can0", "warn", "x", driver="unconfigured", keeper="gave up after 5 tries")]
+    assert trigger.check(gave_up, 1.0) == "bus can0 driver unconfigured"
+
+
+def test_a_board_lost_while_the_drivers_come_up_still_triggers():
+    trigger = SnapshotTrigger("can_supervisor", holdoff=0.0)
+    rows = [
+        row("bus can0", "warn", "driver waiting", driver="waiting", keeper="bringing up"),
+        row("board fr", "error", "lost: no frame"),
+    ]
+    assert trigger.check(rows, 0.0) == "board fr lost"
+
+
 def test_bus_off_and_under_voltage_trigger():
     trigger = SnapshotTrigger("can_supervisor", holdoff=0.0)
     assert (

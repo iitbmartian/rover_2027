@@ -89,8 +89,9 @@ leaves a driver that was stopped that way alone.
 
 ## Snapshots
 
-A new problem triggers a snapshot: a board lost or unhealthy, a bus off or not connected, a driver that is not active,
-an under-voltage. A problem that appears within `snapshot_holdoff` of the last snapshot waits for it. The service
+A new problem triggers a snapshot: a board lost or unhealthy, a bus off or not connected, a driver that is not active
+after its bring-up, an under-voltage. A driver the supervisor is still bringing up in order counts as normal. A
+problem that appears within `snapshot_holdoff` of the last snapshot waits for it. The service
 `can/supervisor/snapshot` (`std_srvs/Trigger`) writes one on request.
 
 A snapshot is a folder `<date>_<time>_<reason>` in `log_dir` (`~/.ros/can_log/snapshots`), the newest

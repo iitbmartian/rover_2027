@@ -175,7 +175,7 @@ ros2 service call /can/supervisor/snapshot std_srvs/srv/Trigger   # write a snap
 ls ~/.ros/can_log/snapshots                                        # one folder per snapshot: frames.jsonl, report.txt
 ```
 
-A snapshot is written when a board gets lost or unhealthy, a bus goes off, a driver is not active or the supply dips.
+A snapshot is written when a board gets lost or unhealthy, a bus goes off, a driver is not active after its bring-up or the supply dips.
 `report.txt` holds every status with its keys, `frames.jsonl` the last frames of each board, one JSON line each (`t`,
 `board`, `dir`, `type`, `data` as hex). Symptoms and causes: [debugging](../../../../docs/can/debugging.md).
 

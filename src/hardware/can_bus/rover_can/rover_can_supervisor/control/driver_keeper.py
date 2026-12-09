@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 STARTING, UP, STOPPED, GAVE_UP = "starting", "up", "stopped", "gave up"
+BRINGING_UP = "bringing up"  # the note of a driver in its starting phase
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,7 @@ class DriverKeeper:
     def note(self):
         """What the keeper does with the driver, in words; empty when nothing special."""
         if self._phase == STARTING:
-            return "bringing up"
+            return BRINGING_UP
         if self._phase == STOPPED:
             return "left inactive" if self._left_alone else "stopped by command"
         if self._phase == GAVE_UP:

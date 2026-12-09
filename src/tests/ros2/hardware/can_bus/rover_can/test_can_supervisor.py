@@ -47,7 +47,26 @@ class Rig:
         return self.status().get("overall", DiagnosticStatus())
 
     def wait_overall(self, test, what, timeout=20.0):
-        wait_for(lambda: test(self.overall()), timeout, f"overall status: {what}")
+        try:
+            wait_for(lambda: test(self.overall()), timeout, f"overall status: {what}")
+        except AssertionError as failure:
+            raise AssertionError(f"{failure}; it says {self.overall().message!r}") from None
+
+    def wait_settled(self, timeout=30.0):
+        """Wait until every driver is up and every keeper is done bringing it up.
+
+        A driver deactivated before that is taken as stopped by somebody, and left alone.
+        """
+
+        def settled():
+            rows = self.status().values()
+            kept = any(item.key == "keeper" for row in rows for item in row.values)
+            return self.overall().level == DiagnosticStatus.OK and not kept
+
+        try:
+            wait_for(settled, timeout, "every driver up and settled")
+        except AssertionError as failure:
+            raise AssertionError(f"{failure}; it says {self.overall().message!r}") from None
 
     def control(self, action, boards=(), bus=""):
         request = CanControl.Request(action=action, boards=list(boards), bus=bus)
@@ -114,7 +133,7 @@ def test_it_activates_every_driver_one_bus_after_the_other(rig, supervisor):
 
 @pytest.mark.limit(60)
 def test_a_lost_board_and_an_inactive_driver_show_in_the_status(rig, supervisor):
-    wait_for(lambda: active(rig), 30.0, "every driver active")
+    rig.wait_settled()
     second = buses(rig)[1]
     board = next(iter(rig.managers[second].boards))
     rig.managers[second].boards[board] = (BoardHealth.LOST, 3.0)
@@ -208,13 +227,20 @@ def test_a_driver_that_fell_to_unconfigured_is_brought_back(rig, supervisor):
 
 @pytest.mark.limit(60)
 def test_a_lost_board_makes_a_snapshot_the_status_names(rig, ros, supervisor):
-    wait_for(lambda: active(rig), 30.0, "every driver active")
+    rig.wait_settled()
     first = buses(rig)[0]
     board = next(iter(rig.managers[first].boards))
+    assert "snapshot " not in rig.overall().message, "the bring-up took a snapshot"
     rig.managers[first].boards[board] = (BoardHealth.LOST, 2.0)
-    rig.wait_overall(lambda s: "snapshot " in s.message, "a snapshot named")
+
+    def names_the_lost_board(overall):
+        if "snapshot " not in overall.message:
+            return False
+        report = Path(overall.message.rsplit("snapshot ", 1)[1]) / "report.txt"
+        return report.is_file() and report.read_text().startswith(f"reason: board {board} lost")
+
+    rig.wait_overall(names_the_lost_board, f"a snapshot of board {board} lost")
     folder = Path(rig.overall().message.rsplit("snapshot ", 1)[1])
-    assert (folder / "report.txt").read_text().startswith(f"reason: board {board} lost")
     assert (folder / "frames.jsonl").is_file()
     again = rig.probe.call(Trigger, NAMES["snapshot_service"], Trigger.Request(), timeout=10.0)
     assert again.success and Path(again.message).is_dir()
