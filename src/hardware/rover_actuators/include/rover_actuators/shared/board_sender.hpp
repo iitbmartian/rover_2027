@@ -12,12 +12,16 @@
 #include <utility>
 #include <vector>
 
-#include "rover_actuators/motors/arm_params.hpp"
+#include "rover_actuators/shared/frame_params.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
 
 namespace rover_actuators
 {
 
+// Example: the board of a node with parameter device set to wrist:
+//   BoardSender link(*this);        // can/wrist/tx, diagnostics, heartbeat numbers
+//   link.start(node_id);            // the heartbeat begins
+//   link.send(*motor_pair_command(layout, 0.5, 0.0));
 class BoardSender
 {
 public:

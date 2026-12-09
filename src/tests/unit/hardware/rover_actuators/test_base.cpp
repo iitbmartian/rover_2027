@@ -1,7 +1,7 @@
 // Link base command frames, byte for byte as the firmware reads them.
 #include <gtest/gtest.h>
 
-#include "rover_actuators/motors/arm_logic.hpp"
+#include "rover_actuators/arm/motor_pair.hpp"
 
 using namespace rover_actuators;  // NOLINT
 

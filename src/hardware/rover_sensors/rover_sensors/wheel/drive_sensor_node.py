@@ -24,8 +24,8 @@ from rover_node_kit.safety.freshness import Freshness
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
-from rover_sensors.drive.board_gate import BoardGate
-from rover_sensors.drive.wheel_track import WheelTrack
+from rover_sensors.wheel.board_gate import BoardGate
+from rover_sensors.wheel.wheel_track import WheelTrack
 
 NUMBERS = (
     "feedback_max_wait",

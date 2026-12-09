@@ -1,4 +1,4 @@
-#include "rover_actuators/guard/command_guard.hpp"
+#include "rover_actuators/shared/command_guard.hpp"
 
 namespace rover_actuators
 {

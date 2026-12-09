@@ -9,7 +9,7 @@
 #include "rover_can/codec/board_params.hpp"
 #include "rover_can/codec/stream.hpp"
 #include "rover_msgs/msg/gripper_readings.hpp"
-#include "rover_sensors/motors/board_reader.hpp"
+#include "rover_sensors/shared/board_reader.hpp"
 
 namespace rover_sensors
 {

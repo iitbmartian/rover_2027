@@ -7,9 +7,9 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
-from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
+from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
-from rover_sensors.drive.drive_sensor_node import DriveSensorNode
+from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
 from rover_test_utils import yaml_parameters
 
 CAN = Path(get_package_share_directory("rover_can"))

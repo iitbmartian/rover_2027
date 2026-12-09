@@ -10,10 +10,9 @@
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
-#include "rover_actuators/motors/arm_logic.hpp"
-#include "rover_actuators/motors/board_sender.hpp"
-#include "rover_actuators/motors/gripper_logic.hpp"
-#include "rover_actuators/guard/guard_node.hpp"
+#include "rover_actuators/gripper/gripper_logic.hpp"
+#include "rover_actuators/shared/board_sender.hpp"
+#include "rover_actuators/shared/node_guard.hpp"
 #include "rover_msgs/msg/gripper_command.hpp"
 #include "rover_msgs/msg/gripper_readings.hpp"
 

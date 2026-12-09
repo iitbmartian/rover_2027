@@ -11,9 +11,9 @@
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
-#include "rover_actuators/motors/arm_params.hpp"
-#include "rover_actuators/guard/guard_node.hpp"
 #include "rover_actuators/odrive/odrive_logic.hpp"
+#include "rover_actuators/shared/frame_params.hpp"
+#include "rover_actuators/shared/node_guard.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
 #include "rover_can/codec/odrive_params.hpp"
 #include "rover_msgs/msg/arm_command.hpp"

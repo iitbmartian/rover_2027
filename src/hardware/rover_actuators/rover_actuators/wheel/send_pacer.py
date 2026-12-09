@@ -9,6 +9,13 @@ class SendPacer:
     min_interval  smallest spacing of two sends of new data
     period        spacing of the repeats
     repeat_after  silence after a send of new data before the first repeat
+
+    Example:
+        pacer = SendPacer(min_interval=0.008, period=0.01, repeat_after=0.02)
+        if pacer.offer(now):  # a new effort arrived
+            send(effort)
+            pacer.sent(now)
+        # else it waits: the timer fires at pacer.due and sends the newest effort
     """
 
     def __init__(self, min_interval, period, repeat_after):

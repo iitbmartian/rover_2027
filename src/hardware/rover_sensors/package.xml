@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_sensors</name>
   <version>0.1.0</version>
-  <description>What the rover reads: CAN board frames to reading topics and wheel feedback; IMU and GPS drivers later</description>
+  <description>What the rover reads: CAN board frames of every actuator kind as reading topics, and wheel feedback; IMU and GPS drivers later</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

@@ -4,7 +4,7 @@ import math
 
 from rover_msgs.msg import WheelBoardState
 
-from rover_sensors.drive.rate_window import RateWindow
+from rover_sensors.wheel.rate_window import RateWindow
 
 
 class WheelTrack:

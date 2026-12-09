@@ -1,1 +1,1 @@
-"""The sending half of the real drive adapter."""
+"""The wheel actuators of the real rover: the sending half of the drive adapter."""

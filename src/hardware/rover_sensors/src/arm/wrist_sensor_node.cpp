@@ -6,7 +6,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_msgs/msg/wrist_readings.hpp"
-#include "rover_sensors/motors/board_reader.hpp"
+#include "rover_sensors/shared/board_reader.hpp"
 
 namespace rover_sensors
 {

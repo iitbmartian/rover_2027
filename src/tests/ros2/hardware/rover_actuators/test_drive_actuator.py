@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
-from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
+from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
 from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE

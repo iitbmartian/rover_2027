@@ -11,7 +11,7 @@ from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth, WheelBoardState, WheelModuleState
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
-from rover_sensors.drive.drive_sensor_node import DriveSensorNode
+from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
 from rover_test_utils import (
     NodeProcess,
     assert_clean_exit,

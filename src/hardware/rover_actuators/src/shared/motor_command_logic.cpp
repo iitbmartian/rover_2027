@@ -1,22 +1,18 @@
-#include "rover_actuators/motors/arm_logic.hpp"
+#include "rover_actuators/shared/motor_command.hpp"
 
 #include <cmath>
 
 namespace rover_actuators
 {
-namespace
-{
 
-bool normalised(double command)
+bool is_command(double command)
 {
   return std::isfinite(command) && std::abs(command) <= 1.0;
 }
 
-}  // namespace
-
 bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double command)
 {
-  if (!normalised(command)) {
+  if (!is_command(command)) {
     return false;
   }
   const double pwm = std::round(std::abs(command) * pwm_max);
@@ -30,31 +26,6 @@ bool put_motor(Data & data, const MotorFields & motor, int pwm_max, double comma
   }
   data = out;
   return true;
-}
-
-std::optional<OutFrame> motor_pair_command(
-  const MotorPairLayout & layout, double first, double second)
-{
-  OutFrame out{layout.frame, {}};
-  if (!put_motor(out.data, layout.first, layout.pwm_max, first) ||
-    !put_motor(out.data, layout.second, layout.pwm_max, second))
-  {
-    return std::nullopt;
-  }
-  return out;
-}
-
-std::optional<OutFrame> gripper_command(const GripperLayout & layout, double motor, double servo)
-{
-  OutFrame out{layout.frame, {}};
-  const double position =
-    layout.servo_min + (servo + 1.0) / 2.0 * (layout.servo_max - layout.servo_min);
-  if (!normalised(servo) || !put_motor(out.data, layout.motor, layout.pwm_max, motor) ||
-    !encode(out.data, layout.servo, position))
-  {
-    return std::nullopt;
-  }
-  return out;
 }
 
 }  // namespace rover_actuators

@@ -1,5 +1,8 @@
 # The electronics interface
 
+What `rover_actuators` sends to each actuator kind: wheels on `can0`; wrist, link base, gripper and the ODrives on
+`can1`. Folders and nodes are in the [README](../README.md).
+
 ## Chain
 
 ```
@@ -69,6 +72,17 @@ The gripper and the ODrives are split: `gripper_sensor` and `odrive_sensor` (`ro
 (`rover_msgs/OdriveStatus`) carries each ODrive's heartbeat and whether the axis is ready; without a ready status
 younger than `heartbeat_timeout` the arm's commands are refused.
 
+## Shoulder and elbow ODrives
+
+| Topic | Type | Content |
+|---|---|---|
+| `arm_position_commands` | `rover_msgs/ArmCommand` | joint position (rad), or velocity (rad/s) with `pos_vel` false |
+| `odrive_status` | `rover_msgs/OdriveStatus` | from `odrive_sensor`: whether an axis is ready |
+
+`odrive_actuator` sends closed loop, then position control, to each active axis until its status confirms it, then
+the setpoints (node ids 6 and 7, frame types in `configs/can/classes/odrive.yaml`). Nothing is sent unless every
+active axis is ready.
+
 ## What the board firmware still has to change
 
 Found by reading the firmware.
@@ -109,7 +123,7 @@ The wheel board measures and keeps the steering angle and its zero (`configs/boa
 
 ## Known gaps
 
-- By its code the wheel firmware stops the motors after 200 ms without a PWM command (not tried).
+- By its code the wheel firmware stops the motors after 200 ms without a PWM command.
   `rover_can` also zeros them after its `command_timeout`.
 - There is no hardware e-stop in this software.
 
@@ -119,7 +133,7 @@ Each has a guess in a `config/real_drive.yaml` (here or `rover_sensors`) or the 
 
 | # | Question | Guess now |
 |---|---|---|
-| Q2 | Does the wheel firmware stop the motors when commands stop? | its code does, after 200 ms; not tried |
+| Q2 | Does the wheel firmware stop the motors when commands stop? | its code does, after 200 ms |
 | Q3 | Drive encoder counts per wheel turn, gear ratios, motor constants, deadband, maximum duty, bus voltage | 1024 counts, 24 V, ratio 50 drive and 100 steering, deadband 0.05, maximum 0.9 |
 | Q4 | Real steering range, and which way positive counts turn | 90 degrees each way, left positive |
 | Q5 | For each motor: does positive duty move the joint the way its encoder counts up? | yes |

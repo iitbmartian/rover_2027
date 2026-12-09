@@ -1,27 +1,51 @@
 # rover_sensors
 
-Everything the rover reads: the frames of the CAN boards turned into reading topics. Sending to the
-boards is `rover_actuators`; `rover_can` owns the bus. Sensor drivers of their own (IMU, GPS and
-others) come later and are not implemented yet.
+Everything the rover reads: the frames of the CAN boards turned into reading topics. It is the sibling of
+[`rover_actuators`](../rover_actuators/README.md), which sends to the boards, and uses the same folders by
+actuator kind. `rover_can` owns the bus, and its `can_manager` judges the heartbeat replies. Sensor drivers of
+their own (IMU, GPS and others) get a folder of their own when they come.
 
+## Sensor kinds
 
-| Node | Boards | In | Out |
-|---|---|---|---|
-| `wheel_sensor` | the four wheel boards | `can/{fr,fl,br,bl}/rx` | `hw/drive/wheel_state`, `hw/drive/limit`, `diagnostics` |
-| `wrist_sensor` | wrist | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
-| `base_sensor` | link base | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
-| `gripper_sensor` | gripper | `can/gripper/rx` | `gripper_readings`, `diagnostics`: ERROR while not streaming |
-| `odrive_sensor` | shoulder and elbow ODrives | `can/{shoulder,elbow}/rx` | `odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` |
-| `drive_sensor` | the reading half of the real drive adapter (Python) | `hw/drive/wheel_state`, `can/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` |
+| Kind | Node | Input topic | Output | Board | Bus |
+|---|---|---|---|---|---|
+| wheel | `wheel_sensor` | `can/{fr,fl,br,bl}/rx` | `hw/drive/wheel_state`, `hw/drive/limit`, `diagnostics` | four wheel boards | `can0` |
+| wheel | `drive_sensor` (Python) | `hw/drive/wheel_state`, `can/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
+| arm | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` | wrist | `can1` |
+| arm | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` | link base | `can1` |
+| gripper | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` (ERROR while not streaming) | gripper | `can1` |
+| odrive | `odrive_sensor` | `can/{shoulder,elbow}/rx` | `odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` | shoulder and elbow ODrives | `can1` |
 
-Sensor nodes send nothing to a bus, and do not judge the heartbeat replies: `can_manager` of `rover_can` does.
-The board nodes start with `rover_bringup`'s `can_hardware.launch.py`, `drive_sensor` with its
-`mobility.launch.py domain:=real`.
+Sensor nodes send nothing to a bus. The board nodes start with `rover_bringup`'s `can_hardware.launch.py`,
+`drive_sensor` with its `mobility.launch.py domain:=real`. Topics are listed in `contract.yaml`.
+
+## Where things are
+
+| To change | Look in |
+|---|---|
+| how a wheel frame becomes `WheelBoardState`, the READY rule | `wheel/` (C++), `board_state.hpp` and `wheel_frame_codec.hpp` |
+| how states become wheel feedback | `rover_sensors/wheel/` (Python, `drive_sensor`) |
+| wrist and link base readings, the limit switches | `arm/` |
+| the gripper readings and the streaming check | `gripper/` |
+| ODrive readiness from heartbeats | `odrive/` |
+| a board's rx topic, frame counts and diagnostics entry | `shared/board_reader.hpp` |
+| settings and received layouts | `config/` |
+
+```text
+include/rover_sensors/<kind>/   headers of the logic
+src/<kind>/                     <name>_node.cpp (thin ROS node), <name>_logic.cpp (logic)
+rover_sensors/wheel/            Python: drive_sensor_node.py, board_gate.py, wheel_track.py, rate_window.py
+  kinds: wheel/  arm/ (wrist, link base)  gripper/  odrive/  shared/
+```
+
+A new kind follows the steps of [Add an actuator kind](../rover_actuators/README.md#add-an-actuator-kind), reading side:
+a `<kind>_sensor_node.cpp` with a `BoardReader`, its logic beside it, the layout of the board in
+`configs/can/classes/`.
 
 ## Boards
 
 - Settings and received layouts are in `config/wheels.yaml` and `config/arm.yaml`; the sending side's are in
-  `rover_actuators`.
+  `rover_actuators`. The byte codec is `rover_can`'s `rover_can_codec`.
 - `diagnostics` has one status `<node>: <board>` per board: `board`, `decoded`, `ignored` (short or unreadable
   frames, WARN while new ones come), `refused` (always 0).
 
@@ -66,22 +90,12 @@ in `rover_actuators`). Change the file and restart; as it is, it changes nothing
 
 Directions of the wheel motors and sensors are set in the wheel firmware (`configs/boards/`).
 
-## Layout
-
-| Folder | Holds |
-|---|---|
-| `src/{wheel,motors,odrive}/*_node.cpp` | one component and executable each, class `rover_sensors::<Name>Node` |
-| `src/*/*_logic.cpp`, `include/rover_sensors/` | logic without ROS, and `motors/board_reader.hpp`: one board's rx topic, frame counts and diagnostics entry |
-| `rover_sensors/drive/` | the Python drive adapter |
-| `config/` | settings and the layouts of **received** frames |
-
-The byte codec and the helpers shared with the sending side are `rover_can`'s `rover_can_codec`.
-
 ## Run
 
 ```bash
 rover build rover_sensors
-rover test rover_sensors
+rover test unit rover_sensors     # logic: frame decoding, readiness, wheel tracking
+rover test ros2 rover_sensors     # nodes with fake boards and contract
 ```
 
 Topics are listed in `contract.yaml`.

@@ -4,7 +4,7 @@ import math
 
 import pytest
 from rover_msgs.msg import WheelBoardState
-from rover_sensors.drive.wheel_track import WheelTrack
+from rover_sensors.wheel.wheel_track import WheelTrack
 
 pytestmark = pytest.mark.unit
 

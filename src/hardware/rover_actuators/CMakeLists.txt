@@ -19,7 +19,7 @@ find_package(rover_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
-# Logic without ROS: every src/<feature>/*_logic.cpp.
+# Logic without ROS: every src/<kind>/*_logic.cpp (wheel, arm, gripper, odrive, shared).
 file(GLOB LOGIC CONFIGURE_DEPENDS src/*/*_logic.cpp)
 add_library(rover_actuators_core STATIC ${LOGIC})
 target_include_directories(rover_actuators_core PUBLIC
@@ -27,7 +27,7 @@ target_include_directories(rover_actuators_core PUBLIC
 set_target_properties(rover_actuators_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(rover_actuators_core PUBLIC rover_can::rover_can_codec)
 
-# One component and one executable for each src/<feature>/<name>_node.cpp. The class is
+# One component and one executable for each src/<kind>/<name>_node.cpp. The class is
 # rover_actuators::<Name>Node with every part of the name capitalised, for example
 # wheel_actuator_node.cpp -> rover_actuators::WheelActuatorNode.
 file(GLOB NODES CONFIGURE_DEPENDS src/*/*_node.cpp)
@@ -64,7 +64,7 @@ install(TARGETS rover_actuators_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rover_can)
-# drive_actuator (Python)
+# drive_actuator (Python, rover_actuators/wheel/)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/drive_actuator

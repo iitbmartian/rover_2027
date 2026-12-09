@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
+from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
@@ -19,7 +19,7 @@ from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
 from rover_safety.estop.estop_node import EstopNode
-from rover_sensors.drive.drive_sensor_node import DriveSensorNode
+from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
 from rover_test_utils import (

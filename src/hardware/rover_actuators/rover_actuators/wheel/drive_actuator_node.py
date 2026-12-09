@@ -23,14 +23,21 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
 
-from rover_actuators.drive.board_stop import BoardStop
-from rover_actuators.drive.send_pacer import SendPacer
+from rover_actuators.wheel.board_stop import BoardStop
+from rover_actuators.wheel.send_pacer import SendPacer
 
 TOPICS = ("duty_topic", "health_topics", "applied_effort_topic")
 TOPICS_FILE = "config/can_topics.yaml of rover_can"
 
 
 class DriveActuatorNode(EffortIntake, Node):
+    """The node drive_actuator: efforts in, duty out, zero while a wheel board is not healthy.
+
+    Example:
+        node = DriveActuatorNode()  # settings: real_drive.yaml and can_topics.yaml
+        rclpy.spin(node)
+    """
+
     # keys of joints.<joint>: which way a motor turns is set on its board (configs/boards)
     JOINT_KEYS = ("deadband",)
     SETTINGS_FILE = "config/real_drive.yaml of rover_actuators"

@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_actuators</name>
   <version>0.1.0</version>
-  <description>Commands to the CAN boards, and the real drive adapter's sending half</description>
+  <description>Every actuator of the rover: wheels, steering, arm joints and gripper, as commands to the CAN boards</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -14,9 +14,9 @@
   <depend>rclpy</depend>
   <depend>rover_can</depend>
   <depend>rover_drive_adapter</depend>
-  <depend>sensor_msgs</depend>
-  <depend>rover_node_kit</depend>
   <depend>rover_msgs</depend>
+  <depend>rover_node_kit</depend>
+  <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
   <test_depend>ament_cmake_gtest</test_depend>
 

@@ -32,6 +32,10 @@ struct AxisReading
   bool heartbeat_lost = false;  // the heartbeat of a ready axis stopped
 };
 
+// Example: a heartbeat frame of the shoulder (axis 0), then whether its arm may be commanded:
+//   OdriveReadiness readiness(config);
+//   const auto reading = readiness.heartbeat(0, frame.data, frame.length, now);
+//   const bool ready = readiness.ready(0, now);
 class OdriveReadiness
 {
 public:

@@ -12,7 +12,7 @@ from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
-from rover_actuators.drive.drive_actuator_node import DriveActuatorNode
+from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
@@ -23,7 +23,7 @@ from rover_msgs.msg import (
     WristReadings,
 )
 from rover_msgs.srv import CanControl
-from rover_sensors.drive.drive_sensor_node import DriveSensorNode
+from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
 from rover_test_utils import NodeProcess, Probe, wait_for
 
 CAN = Path(get_package_share_directory("rover_can"))

@@ -21,6 +21,11 @@ namespace rover_sensors
 
 namespace codec = rover_can::codec;
 
+// Example: in a sensor node whose parameter device is wrist, with one reading type 2:
+//   BoardReader board_(*this);                     // can/wrist/rx, diagnostics entry
+//   board_.start({2}, [this](const CanFrame & frame) -> std::optional<bool> {
+//     return frame.type == 2 ? std::optional<bool>(publish(frame)) : std::nullopt;
+//   });
 class BoardReader
 {
 public:

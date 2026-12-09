@@ -28,6 +28,14 @@ enum class Verdict
   kStale,  // refused: stamped too long ago
 };
 
+// Example: the guard of one actuator, asked about every command:
+//   CommandGuard guard(GuardConfig{}, now);
+//   guard.estop(false, now);                       // safety/estop said released
+//   switch (guard.check(command_is_zero, age, now)) {
+//     case Verdict::kSend: send(frame); break;
+//     case Verdict::kStop: send(stop_frame); break;
+//     default: ++refused;
+//   }
 class CommandGuard
 {
 public:

@@ -5,11 +5,10 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_actuators/motors/arm_logic.hpp"
+#include "rover_actuators/shared/motor_command.hpp"
 #include "rover_can/codec/board_params.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
@@ -56,16 +55,6 @@ inline MotorFields motor_param(
   motor.positive_direction =
     node.declare_parameter<bool>(motor_name + ".invert", invert) ? 0 : 1;
   return motor;
-}
-
-// swap_motors of directions.yaml: the two motors are plugged in the other way round, so each command
-// goes into the other motor's bytes. A motor's invert stays with its command.
-inline void swap_motors_param(rclcpp::Node & node, MotorPairLayout & layout)
-{
-  if (node.declare_parameter<bool>("swap_motors", false)) {
-    std::swap(layout.first.direction, layout.second.direction);
-    std::swap(layout.first.pwm, layout.second.pwm);
-  }
 }
 
 // <name>.pwm_max, the PWM of a command of 1: it has to fit every motor's pwm field.

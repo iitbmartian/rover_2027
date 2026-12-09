@@ -1,7 +1,20 @@
-#include "rover_actuators/motors/gripper_logic.hpp"
+#include "rover_actuators/gripper/gripper_logic.hpp"
 
 namespace rover_actuators
 {
+
+std::optional<OutFrame> gripper_command(const GripperLayout & layout, double motor, double servo)
+{
+  OutFrame out{layout.frame, {}};
+  const double position =
+    layout.servo_min + (servo + 1.0) / 2.0 * (layout.servo_max - layout.servo_min);
+  if (!is_command(servo) || !put_motor(out.data, layout.motor, layout.pwm_max, motor) ||
+    !encode(out.data, layout.servo, position))
+  {
+    return std::nullopt;
+  }
+  return out;
+}
 
 void ServoHold::command(double servo, double now)
 {

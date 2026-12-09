@@ -4,9 +4,9 @@
 
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
-#include "rover_actuators/motors/arm_logic.hpp"
-#include "rover_actuators/motors/board_sender.hpp"
-#include "rover_actuators/guard/guard_node.hpp"
+#include "rover_actuators/arm/motor_pair_params.hpp"
+#include "rover_actuators/shared/board_sender.hpp"
+#include "rover_actuators/shared/node_guard.hpp"
 #include "rover_msgs/msg/base_command.hpp"
 
 namespace rover_actuators

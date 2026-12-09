@@ -8,7 +8,7 @@
 #include <optional>
 #include <vector>
 
-#include "rover_actuators/motors/arm_logic.hpp"
+#include "rover_actuators/shared/motor_command.hpp"
 #include "rover_can/codec/odrive.hpp"
 
 namespace rover_actuators
@@ -65,6 +65,12 @@ struct ArmTarget
 
 enum class Refusal {kNone, kNotReady, kBadValue, kOutOfLimit};
 
+// Example: one arm command, after the statuses of rover_sensors came in:
+//   OdriveArm arm(config);
+//   arm.status(0, shoulder_status, ready, now);
+//   std::vector<OutFrame> frames;
+//   const ArmTarget target{true, {0.3, -0.2}, {}};
+//   if (arm.command(target, now, frames) == Refusal::kNone) {send(frames);}
 class OdriveArm
 {
 public:

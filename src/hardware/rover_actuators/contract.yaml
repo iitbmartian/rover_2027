@@ -1,6 +1,7 @@
 package: rover_actuators
 status: active
-# the can/<board>/rx and can/<board>/tx topics are the other side of rover_can
+# One entry per actuator kind: wheel (wheel_actuator, drive_actuator), arm (wrist_actuator, base_actuator),
+# gripper (gripper_actuator), odrive (odrive_actuator). The can/<board>/tx topics are the other side of rover_can.
 subscribes:
   - {topic: hw/drive/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "effort is duty, -1 to 1, 8 joints"}
   - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from the can_manager of each bus, also can/can1/health: wheel_actuator counts commands to a silent board; drive_actuator sends zero duty unless all four are healthy"}

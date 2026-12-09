@@ -8,7 +8,7 @@
 #include <utility>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_actuators/guard/command_guard.hpp"
+#include "rover_actuators/shared/command_guard.hpp"
 #include "rover_can/codec/board_params.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/header.hpp"
@@ -16,6 +16,9 @@
 namespace rover_actuators
 {
 
+// Example: in the constructor of an actuator node, then in the command callback:
+//   guard_ = std::make_unique<NodeGuard>(*this, [this]() {stop();}, [this]() {++refused_;});
+//   if (!guard_->pass(command_is_zero, msg.header)) {return;}   // stopped or refused
 class NodeGuard
 {
 public:
