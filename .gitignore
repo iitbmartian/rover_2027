@@ -34,3 +34,6 @@ venv/
 .coverage
 # recordings of `rover bag record`
 /bags/
+
+# helper checkouts of parallel work
+.claude/worktrees/
