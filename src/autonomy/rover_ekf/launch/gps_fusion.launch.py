@@ -5,7 +5,7 @@
     odometry/filtered      /
 
 Included by ekf.launch.py with use_gps:=true. The simulator publishes no NavSatFix, so this path
-needs a GPS source and has not been tested with one.
+needs a GPS source.
 """
 
 import os

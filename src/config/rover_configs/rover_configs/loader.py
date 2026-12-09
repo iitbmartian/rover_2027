@@ -229,6 +229,7 @@ class ConfigLoader:
                     class_name=class_name,
                     chip=node.hardware("chip", str),
                     crystal_hz=node.hardware("crystal_hz", int),
+                    tx_depth=node.value("tx_depth", int, None),
                 )
             )
         return tuple(found)

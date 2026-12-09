@@ -20,6 +20,7 @@ import ROS.
 rover build
 rover sim                                   # in one terminal
 ros2 launch rover_ekf ekf.launch.py use_sim_time:=true   # in another
+ros2 launch rover_ekf gps_fusion.launch.py                # GPS conversion alone, started by use_gps:=true
 ```
 
 | Argument | Default | Does |
@@ -44,3 +45,13 @@ in `config/ekf_rover_gazebo*.yaml`. Wheel positions, radius and signs come from 
 - A wheel is lost after 0.1 s without data, so its source has to be faster than 10 Hz.
 - `wheel_<name>/noise_mode` is a test input. Do not send it to a driving rover.
 - The wheel chain reads the drive stack's `mobility/joint_states`, so a drive stack adapter has to run.
+
+## Test
+
+```bash
+rover test rover_ekf
+```
+
+Suites: `src/tests/unit/autonomy/rover_ekf` (the maths modules) and `src/tests/ros2/autonomy/rover_ekf` (nodes, launch
+files, processes, settings files, contract). The estimator check against ground truth is
+`ros2 run rover_tests estimation_check.py [seconds]`.

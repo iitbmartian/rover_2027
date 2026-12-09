@@ -19,8 +19,8 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 
 | File | Holds | Read by |
 |---|---|---|
-| `can/buses.yaml` | `can0` and `can1`: interface, bit rate, `restart_ms`, `txqueuelen`, controller, crystal; `id_shift`; MCP2515 timing | `CanParameters`, `setup_can.sh` values, firmware build |
-| `can/nodes.yaml` | every board: `node_id`, bus, class, chip, crystal | `CanParameters`, board nodes, firmware build |
+| `can/buses.yaml` | `can0` and `can1`: interface, bit rate, `restart_ms`, `txqueuelen` (4: the kernel queue holds about 1 ms of frames), controller, crystal; `id_shift`; MCP2515 timing | `CanParameters`, `setup_can.sh` values, firmware build |
+| `can/nodes.yaml` | every board: `node_id`, bus, class, chip, crystal, and optionally `tx_depth` (history of its tx topic, default `driver.yaml` `tx_depth` 1) | `CanParameters`, board nodes, firmware build |
 | `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, priorities, buffers, health | launch files, `setup_can.sh` |
 | `can/classes/<class>.yaml` | every frame in and out: type, length, fields with scale and unit, period, timeout, kind, safe bytes, `at_start`, `cancels`; class settings | `CanParameters`, actuator and sensor nodes, firmware build |
 | `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |

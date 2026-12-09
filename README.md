@@ -63,7 +63,7 @@ src/
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity
   hardware/     can_bus/ (CAN), rover_actuators, rover_sensors, input/ (rover_joy); planned: cameras/, comms/
-  controls/     mobility/ (drive control and kinematics); planned: arm, bio
+  controls/     mobility/ (drive control, kinematics, adapter), safety/ (e-stop), teleop/ (operator input); planned: arm, bio
   station/      planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
@@ -89,11 +89,11 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 
 | Area | Package | Owner | State | Notes |
 |---|---|---|:---:|---|
-| Autonomy | `rover_ekf` | Nishant Miglani | 🧪 | GPS untested |
-| Autonomy | `rover_nav2` | Ram Singhal | 🧪 | real rover settings untested |
+| Autonomy | `rover_ekf` | Nishant Miglani | 🧪 | |
+| Autonomy | `rover_nav2` | Ram Singhal | 🧪 | |
 | Autonomy | `rover_slam` | Sohan Kalidas Chelekar | 🧪 | |
 | Autonomy | `rover_perception` | Ram Singhal | 📋 | |
-| Hardware | `rover_can` | Ram Singhal, Ritvik Nainawatee | 🧪 | real boards pending |
+| Hardware | `rover_can` | Ram Singhal, Ritvik Nainawatee | 🧪 | |
 | Hardware | `rover_actuators` | Ram Singhal | 🧪 | |
 | Hardware | `rover_sensors` | Ram Singhal | 🚧 | more sensors to come |
 | Hardware | `rover_joy` | Ram Singhal | 🧪 | |
@@ -102,7 +102,7 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 | Controls | `rover_drive_adapter`, `rover_safety`, `rover_teleop` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `arm`, `bio` | Ram Singhal | 📋 | |
 | Simulation | `rover_gazebo`, `gz_ros2_control` | Pradyun (`rover_gazebo`), Ram Singhal | 🏆 | |
-| Simulation | `rover_unity` | Apratim Anand | 🚧 | board behaviour to be confirmed |
+| Simulation | `rover_unity` | Apratim Anand | 🚧 | |
 | Interfaces | `rover_msgs`, `rover_description` | Ram Singhal | 🏆 | |
 | Common | `rover_node_kit` | Ram Singhal | 🏆 | |
 | Config | `rover_configs` | Ram Singhal | 🧪 | |
@@ -122,7 +122,7 @@ state changes. Planned packages are folders with a short README and a `COLCON_IG
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to make a change
 - [CLAUDE.md](CLAUDE.md): which skill to use for which task
-- [docs/structure](docs/structure/README.md): where code goes
+- [docs/structure](docs/structure/README.md): where code goes, and a table of every package with its launch file and README
 - [docs/porting](docs/porting/README.md): bringing in existing code
 - [docs/can](docs/can/README.md): the CAN architecture
 - [docs/hardware](docs/hardware/README.md): computers, boards and buses

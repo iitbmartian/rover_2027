@@ -30,7 +30,8 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 rover build
 # the e-stop starts released: the rover moves on the first command (start_stopped: true in estop.yaml starts it stopped)
 rover sim                # flat ground, or: rover sim ledge, bars, marsyard, empty_world
-ros2 launch rover_gazebo adapter.launch.py use_sim_time:=true   # the drive adapter alone, files given by rover_bringup
+ros2 launch rover_gazebo adapter.launch.py use_sim_time:=true   # the drive adapter alone, files given by rover_bringup (arguments of NodeSettings)
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard   # simulator and drive stack
 ```
 
 ## Interfaces
@@ -41,3 +42,14 @@ stack's settings in `config/drive/adapter.yaml`, the bridged sensors in `config/
 
 `docs/DESIGN.md` explains the suspension and the fixes to the CAD export, `docs/INTEGRATION.md` the topics,
 frames and driving modes.
+
+## Test
+
+```bash
+rover test rover_gazebo        # unit and ros2 suites
+rover test sim rover_gazebo    # needs the simulator
+```
+
+Suites: `src/tests/unit/simulation/rover_gazebo` (adapter launch, joint order and torques, suspension relay, C++ rocker
+coupler and command watchdog) and `src/tests/ros2/simulation/rover_gazebo` (adapter node, contract, ground truth
+transform, settings). Simulator checks and measurements: `src/tests/sim/checks`.

@@ -167,6 +167,7 @@ class Node:
     class_name: str
     chip: str | None  # None: to be confirmed
     crystal_hz: int | None  # None: to be confirmed
+    tx_depth: int | None = None  # history of can/<name>/tx; None: the driver's tx_depth
 
 
 @dataclass(frozen=True)

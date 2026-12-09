@@ -1,4 +1,4 @@
-# Unity + X2 dataset pipeline — runbook
+# Unity + X2 dataset pipeline: runbook
 
 Hammer / mallet / ArUco detection data from `mars_1`, plain Unity and repainted by
 Reactor X2. Record each trajectory once in Unity, replay it into X2 once per scenario,
@@ -94,14 +94,4 @@ Options: `--unity-every N`, `--prompts B00,A21`, `--no-unity`, `--split a=train,
 
 ## Files
 
-| File | Role |
-|---|---|
-| `Assets/SynthCapture/TrajectoryRecording.cs` | Orchestrates a recording; writes `meta.json` last |
-| `Assets/SynthCapture/SequenceRecorder.cs` | Per-frame JPEG, YOLO txt, `boxes.csv`, `frames.csv` |
-| `Assets/SynthCapture/InstanceLabeler.cs` | Occlusion-correct boxes from an ID-mask render (shared with `YoloCapture`) |
-| `Assets/SynthCapture/ObjectScatter.cs`, `TrajectoryDriver.cs` | Seeded object layout beside a seeded route; Ackermann route following |
-| `Assets/SynthCapture/Editor/RecordTrajectoryWindow.cs` | The menu window and the batch entry point |
-| `my-world/app/lib/sequence.ts`, `recorder.ts` | Replay into X2 at exact fps; save the output with timing |
-| `my-world/app/components/SequenceSource.tsx`, `BatchRunner.tsx` | The "Recorded" source and the batch runner |
-| `my-world/app/api/seq/...`, `api/record` | Serve frames; write runs (validated paths, disk floor, no overwrite of finished runs) |
-| `align_x2.py`, `test_align_x2.py`, `build_yolo_dataset.py` | This folder |
+Every file and its role: [FILES.md](FILES.md).

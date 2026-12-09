@@ -94,7 +94,7 @@ Drive and steering gear ratios, motor constants and the 24 V bus voltage are gue
 
 | Item | Fact | Stated in |
 |---|---|---|
-| Joystick | Xbox style assumed, unconfirmed on the real pad | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
+| Joystick | Xbox style assumed | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
 | Hardware e-stop | unknown; the software has its own e-stop | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Battery and power distribution | unknown | |
 

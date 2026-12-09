@@ -57,10 +57,25 @@ ros2 launch rover_actuators actuators.launch.py          # every actuator node, 
 ros2 launch rover_bringup can_hardware.launch.py        # the driver, every board node and can_manager
 ```
 
+Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can` `config/can_topics.yaml`),
+`wheel_params`, `arm_params` and `actuator_directions` (files of this package's `config/`). The arm nodes and
+`drive_actuator` follow `safety/estop` (`obey_estop`, `estop_timeout`): they send stop frames while it is on, and the
+arm moves only with the `estop` node of `rover_safety` running. The e-stop starts released.
+
 The CAN interface has to be up first, see `rover_can`. Do not start `rover_can`'s own launch file as well, and do
 not run it next to the electronics `can_controller` and `mobility_can` nodes. A restarted driver sends zero to the
 motors and waits for a new command. Every node reports in `diagnostics`, one status `<node>: <board>` per board
 with `board`, `refused` (commands not sent because a value was not finite or out of range) and what else it counts.
+
+## Latest command wins
+
+Every command path keeps the newest command only. `hw/drive/duty` (`duty_depth` in `real_drive.yaml`), the command
+topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishers (`tx_depth`) have a history of 1,
+and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame per board, so a
+board is never queued more than its newest `motors` frame. `drive_actuator` holds back at most one effort (`SendPacer`)
+and sends the newest. The heartbeat logic is unchanged: `drive_actuator` gives zero duty until `can/health` shows
+every wheel board healthy, which needs its heartbeat replies after a restart. What the board firmware does with the
+commands it receives: [INTERFACE](docs/INTERFACE.md#what-the-board-firmware-does-with-commands).
 
 ## Add an actuator kind
 

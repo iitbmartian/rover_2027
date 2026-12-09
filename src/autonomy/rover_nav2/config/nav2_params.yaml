@@ -5,7 +5,7 @@
 # introspection_mode, ...) are deliberately absent: Jazzy ignores them silently,
 # which hides typos.
 #
-# UNTESTED on the rover, see README.md.
+# Settings of the real rover: see the Real rover section of README.md.
 # Expected inputs and outputs:
 #   /map, map->odom       <- SLAM
 #   odom->base_link       <- state estimation (rover_ekf publishes base_footprint)

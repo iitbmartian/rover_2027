@@ -122,7 +122,7 @@ def test_the_drive_bus_carries_the_wheel_frames(config):
         "channel": "can0",
         "bitrate": 500000,
         "restart_ms": 100,
-        "txqueuelen": 64,
+        "txqueuelen": 4,
         "id_shift": 5,
     }
     assert driver["devices"] == list(WHEELS)
@@ -143,6 +143,26 @@ def test_the_payload_bus_carries_the_arm_classes(config):
     manager = CanParameters(config).can_manager("can1")["class"]["odrive"]
     assert "heartbeat_request" not in manager and manager["heartbeat"] == "heartbeat"
     assert manager["message"]["heartbeat"] == {"type": 1, "length": 6}
+
+
+def test_a_board_that_sends_events_has_its_own_tx_depth_and_the_wheels_use_the_default(config):
+    parameters = CanParameters(config)
+    arm = parameters.can_bus("can1")["device"]
+    assert {name: arm[name].get("tx_depth") for name in ARM} == {
+        "wrist": None,
+        "shoulder": 4,
+        "elbow": 4,
+        "base": None,
+        "gripper": 4,
+    }
+    assert all("tx_depth" not in d for d in parameters.can_bus("can0")["device"].values())
+    # only the driver has a tx topic per board
+    assert all("tx_depth" not in d for d in parameters.can_manager("can1")["device"].values())
+
+
+def test_the_driver_default_is_latest_wins():
+    driver = yaml.safe_load((CONFIGS / "can" / "driver.yaml").read_text())
+    assert driver["can_bus"]["ros__parameters"]["tx_depth"] == 1
 
 
 def test_each_bus_has_its_own_driver_and_manager(config):

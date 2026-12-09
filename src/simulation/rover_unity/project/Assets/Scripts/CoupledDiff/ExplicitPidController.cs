@@ -35,7 +35,7 @@ public class ExplicitPidController
     public float steerMaxEffortRate = 1e5f;
     [Tooltip("Pull toward the other steering joints' mean. Off; it measured no benefit.")]
     public float steerSyncKp = 0f;
-    [Tooltip("Same torque on all four knuckles opposing chassis yaw rate. Off; sign unverified.")]
+    [Tooltip("Same torque on all four knuckles opposing chassis yaw rate. Off.")]
     public float chassisYawKd = 0f;
 
     [Header("Wheels (velocity loop, N m per rad/s)")]

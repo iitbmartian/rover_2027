@@ -43,7 +43,7 @@ file `rover_configs` writes for the node; a missing one stops the node and names
 include/rover_sensors/<controller>/   headers of the logic and the decoders
 src/<controller>/                     <name>_node.cpp (the plugin, a few lines), <name>_logic.cpp (logic)
 rover_sensors/stm32_blackpill/        Python: drive_sensor_node.py, board_gate.py, wheel_track.py, rate_window.py
-  controllers: stm32_blackpill/ (wheel/ arm/)  odrive/  shared/
+include/ and src/ hold the folders stm32_blackpill/ (wheel/, arm/), odrive/ and shared/
 ```
 
 The `CMakeLists.txt` globs find every `*_logic.cpp` and `*_node.cpp` below `src/`, at any depth. The plugin of a node
@@ -61,6 +61,33 @@ beside the others in `stm32_blackpill/`, a line in `BoardSensorNode::make_decode
 ```bash
 rover build rover_sensors
 ros2 launch rover_sensors sensors.launch.py                       # every sensor node, boards:=wrist,gripper for some
-rover test unit rover_sensors     # logic: frame decoding, readiness, wheel tracking
-rover test ros2 rover_sensors     # nodes with fake boards and contract
+ros2 launch rover_bringup can_hardware.launch.py                  # driver, every board node and can_manager together
 ```
+
+Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can`
+`config/can_topics.yaml`), `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions` (files of this package's
+`config/`). The CAN interface has to be up first, see `rover_can`.
+
+## Topics
+
+| Node | Reads | Publishes |
+|---|---|---|
+| `wheel_sensor` | `can/{fr,fl,br,bl}/rx` | `hw/drive/wheel_state`, `hw/drive/limit`, `diagnostics` |
+| `drive_sensor` (real drive adapter) | `hw/drive/wheel_state`, `mobility/applied_effort`, `can/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
+| `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
+| `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
+| `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |
+| `odrive_sensor` | `can/{shoulder,elbow}/rx` | `odrive_status`, `diagnostics` |
+
+Types and QoS are in `contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`,
+`real_drive.yaml`); ids and frame layouts are in `configs/can/`.
+
+## Test
+
+```bash
+rover test unit rover_sensors     # logic: frame decoding, readiness, wheel tracking
+rover test ros2 rover_sensors     # nodes with fake boards, launch and contract
+```
+
+Suites: `src/tests/unit/hardware/rover_sensors` and `src/tests/ros2/hardware/rover_sensors`. The path from a frame to a
+reading is drawn from `diagrams/sensor_path.flow.yaml`.

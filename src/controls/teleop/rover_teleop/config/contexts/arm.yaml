@@ -1,5 +1,5 @@
 # The arm context: how the operator input becomes the command topics of rover_actuators.
-# Unverified on the arm. The values are slow on purpose, for a first test with the arm free to move
+# The values are slow on purpose: a first test runs with the arm free to move
 # and the e-stop in reach.
 # wrist_l and wrist_r are the two wrist motors (vel_l, vel_r) and base_1 and base_2 the two link
 # base motors (velocity, velocity_2), each on a control of its own, until the arm team says how

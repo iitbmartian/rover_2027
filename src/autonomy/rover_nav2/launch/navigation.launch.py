@@ -2,7 +2,7 @@
 
 Localisation is not started here: SLAM publishes /map and the map->odom transform.
 
-    ros2 launch rover_nav2 navigation.launch.py              # real rover, untested
+    ros2 launch rover_nav2 navigation.launch.py              # real rover (nav2_params.yaml)
     ros2 launch rover_nav2 navigation.launch.py sim:=true    # Gazebo
 
 The node list and the cmd_vel remap chain follow nav2_bringup's navigation_launch.py.

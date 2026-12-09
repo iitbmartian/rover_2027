@@ -27,4 +27,25 @@ ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: false}"   #
 ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    # stop
 ```
 
-Settings and names are in `config/estop.yaml`.
+## Settings
+
+| Key in `config/estop.yaml` | Value | Meaning |
+|---|---|---|
+| `estop_topic`, `request_service` | `safety/estop`, `safety/estop_request` | the state topic and the service |
+| `holdoff` | 0.7 s | a release this soon after the last request is refused |
+| `publish_rate` | 2.0 Hz | steady publishing, besides every change |
+| `start_stopped` | `false` | `true` starts with the stop on |
+
+The launch file loads `rover_limits.yaml` of `rover_description` first, then `config/estop.yaml`, then the arguments
+`params`, `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`. `rover_bringup`
+`mobility.launch.py` includes it for every target.
+
+## Test
+
+```bash
+rover test rover_safety
+```
+
+Suites: `src/tests/unit/controls/safety/rover_safety` (latch logic, launch file, single owner of the topic) and
+`src/tests/ros2/controls/safety/rover_safety` (the node with fake neighbours, the launch). The latch diagram is drawn
+from `diagrams/estop_latch.flow.yaml` to `diagrams/estop_latch.svg`.

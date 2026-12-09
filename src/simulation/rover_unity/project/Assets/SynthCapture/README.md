@@ -41,7 +41,7 @@ Datasets/yolo/
   labels/train/left_cam_000000.txt
 ```
 
-Each label line is `class_id cx cy w h`, normalised 0–1, origin top-left.
+Each label line is `class_id cx cy w h`, normalised 0 to 1, origin top-left.
 
 5. **Verify before training.** Turn on *Save Debug Mask* for a short run and
    look at one `*_mask.png`: every labelled object should be one flat colour,
@@ -51,8 +51,8 @@ Each label line is `class_id cx cy w h`, normalised 0–1, origin top-left.
 ## How the boxes are made
 
 Each capture renders the scene twice. The second pass swaps every material for
-a flat unlit colour — a unique colour per labelled instance, black for
-everything else including terrain — so the box comes from pixels the camera can
+a flat unlit colour: a unique colour per labelled instance, black for
+everything else including terrain, so the box comes from pixels the camera can
 actually see. Objects hidden behind a ridge or another rover part are correctly
 dropped or tightened, which projecting bounds corners would not do.
 

@@ -1,8 +1,10 @@
 # rover_node_kit
 
-Code shared by the rover's nodes, so every target behaves the same. An input that is not finite never becomes a
-command, setpoints beyond `RoverValues.plausible_limits()` are left out the same way, and a time in the future is
-not fresh.
+Code shared by the rover's nodes, so every target behaves the same. It is a Python library in the `common` group: every
+group may import it, it has no node and no launch file of its own, and it depends on `rover_msgs` and `rover_description` (for the limits file). An input that
+is not finite never becomes a command, setpoints beyond `RoverValues.plausible_limits()` are left out the same way, and
+a time in the future is not fresh.
+
 
 | To change | Look in |
 |---|---|
@@ -20,9 +22,23 @@ not fresh.
 
 Wheel feedback and joint names are in [rover_drive_adapter](../../controls/mobility/rover_drive_adapter/README.md).
 
-## Run
+## Use
+
+A package launch file declares the four arguments of `NodeSettings` and builds each node's parameters from them:
+
+```python
+settings = NodeSettings.read(context)
+Node(..., parameters=settings.parameters(own_files), remappings=list(settings.renames))
+```
+
+A node asks the e-stop with `EstopClient(node).stop()` or `.release()` and follows the state with `EstopFollower`.
 
 ```bash
 rover build rover_node_kit
 rover test rover_node_kit
 ```
+
+## Test
+
+Suites: `src/tests/unit/common/rover_node_kit` (helpers, node parts, `NodeSettings`, parameter files, wheel values) and
+`src/tests/ros2/common/rover_node_kit` (`EstopFollower`, `EstopClient`, node shutdown).

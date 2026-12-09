@@ -62,26 +62,9 @@ ros2 run rover_tests estimation_check.py 60     # while driving
 ```
 
 ROS-TCP delivers Unity's messages once per rendered frame, so at editor frame rates the IMU stamps come in
-bunches. Not tried in the Unity editor here; roll and pitch signs on a slope are not tested.
+bunches.
 
-## Lockstep and the rover's link
-
-```bash
-ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort lockstep:=true link:=rover
-```
-
-Unity steps its physics only when `unity_adapter` answers, so frame rate and ROS-TCP timing leave the loop,
-and ROS runs on Unity's physics time (`/clock`). The adapter puts the rover's CAN link back in between:
-reading rate, delay, jitter, losses, the steering sensor's step. Without `link:=` there is no delay.
-
-| `link:=` | Readings | Use |
-|---|---|---|
-| `rover` | 55 Hz | boards as the electronics team described them, not yet confirmed |
-| `rover_fast` | 180 Hz | the most the C++ CAN chain was seen to carry on the Pi |
-| `rover_today` | 5 Hz | the one real board today, driving breaks up |
-
-The delays in the three files are measured on the Pi 5 with the C++ driver. Not tried in the Unity editor.
-
+## Lockstep and the rover's link`lockstep:=true link:=rover` with `unity_control:=effort` makes Unity step its physics only when `unity_adapter` answers, with therover's CAN link (rate, delay, jitter, losses) put back in between. Presets are `config/links/<name>.yaml`: `rover`, `rover_fast`,`rover_today`. Commands, the table of presets and the reasons: [docs/LOCKSTEP.md](docs/LOCKSTEP.md).
 ## E-stop
 
 `safety/estop` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
@@ -100,4 +83,9 @@ rad/s, effort -1 to 1. Unity sends its joints in that convention already, so no 
 ## Not here yet
 
 Lidar and camera topics, and the auto tuner.
-Nothing in this package has run against Unity itself, only against a fake one.
+
+## Test
+
+`rover test rover_unity`. Suites: `src/tests/unit/simulation/rover_unity` (adapter launch, drive parts, endpoint, link
+emulator) and `src/tests/ros2/simulation/rover_unity` (adapter, lockstep, sensors, contract, launch, drive through a
+fake Unity). The tests run against a fake Unity (`src/tests/support/fakes/fake_unity.py`), not the editor.

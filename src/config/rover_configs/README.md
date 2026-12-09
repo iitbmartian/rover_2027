@@ -77,3 +77,12 @@ Generate a board folder (header and `board.yaml`):
 rover build rover_configs
 ros2 run rover_configs write_board_header fr build/firmware/stm32/wheel_fr
 ```
+
+## Test
+
+```bash
+rover test rover_configs
+```
+
+Suites: `src/tests/unit/config/rover_configs` (loader, board nodes, wheel boards, data folder). The repository rule
+`configs_check` loads `configs/` on every `rover check`.

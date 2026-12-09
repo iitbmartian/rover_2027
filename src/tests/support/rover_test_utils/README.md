@@ -1,6 +1,6 @@
 # rover_test_utils
 
-Helpers shared by the ROS tests of every package. The tests are in `.rover_tests`, which lists this package as a
+Helpers shared by the ROS tests of every package. `rover_tests` lists this package as a
 `test_depend`. Its pytest plugin loads by itself, so a suite needs no setup.
 
 ## Test layers
@@ -37,6 +37,9 @@ Every test has a time limit of 120 s, set per test with `@pytest.mark.limit(30)`
 | `yaml_parameters`, `unknown_parameters` | keys in a params file that the node never declares |
 | `frames.tree_problems` | loops, two parents and several roots in a frame tree |
 | `frames.FrameTree` | the expected tree of [frames.yaml](../../ros2/frames.yaml), also read by the `frame_check` rule |
+| `EstopRelease` | releases the e-stop through `safety/estop_request` as a person does, then sends the neutral `cmd_vel` the drive waits for |
+| `SteerModeCall`, `OfferedModes` | call `mobility/set_steer_mode` and read `mobility/steer_modes` in a test |
+| `RosSession`, `isolate_domain` | a ROS context on its own domain for one test file |
 
 ## Rules for tests
 
@@ -44,3 +47,8 @@ Every test has a time limit of 120 s, set per test with `@pytest.mark.limit(30)`
 - Test on simulated time with `ClockPublisher`, not on the wall clock.
 - Give every bad input a test: a non-finite value must never become a full command.
 - A launch test needs its own rclpy context, because another test may already have started the default one.
+
+## Test
+
+The package's own tests are in `rover_test_utils/test` (frames, graph, parameters, session, waiting):
+`python3 -m pytest src/tests/support/rover_test_utils/test -m unit`, or `rover test rover_test_utils`.

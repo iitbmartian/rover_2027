@@ -33,13 +33,26 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 `use_sim_time`, then starts `teleop_joy`. A node started by hand loads `TeleopFiles("xbox").list()` (or
 `"keyboard"`) with `--params-file`; one without them stops and names the missing parameter.
 
+## Interfaces
+
+| Direction | Name | Type |
+|---|---|---|
+| in | `mobility/steer_mode`, `mobility/steer_modes`, `mobility/steer_aim` | `String`, `SteerModes`, `Float64` |
+| in | `safety/estop`, `joy` (`teleop_joy` only) | `Bool`, `Joy` |
+| out | `cmd_vel_teleop`, `mobility/steer_rate_cmd` | `TwistStamped`, `Float64` |
+| out | `wrist_commands`, `base_commands`, `gripper_commands`, `arm_position_commands` | `WristCommand`, `BaseCommand`, `GripperCommand`, `ArmCommand` |
+| out | `teleop/context` (`drive` or `arm`, latched) | `String` |
+| service call | `safety/estop_request`, `mobility/set_steer_mode` | `SetBool`, `SetSteerMode` |
+
+`contract.yaml` holds the QoS and notes.
+
 ## Controls
 
 Keyboard drive: `W` `S` drive, `A` `D` steer, `1` to `4` pick a mode from the list, `C` sweeps the wheels home,
 `Space` stops, `Shift` boosts, `+` `-` change the scale, `X` is the e-stop, `M` switches context.
 Keyboard arm: the key pairs of `devices/keyboard.yaml` (plus, minus), listed on the screen.
 Joystick: hold the dead man button. The sticks drive or move the arm joints, by the numbers in
-`devices/xbox.yaml` (not confirmed on the real pad). The context button switches, B is the e-stop and A asks for the
+`devices/xbox.yaml`. The context button switches, B is the e-stop and A asks for the
 next mode (drive only).
 
 ## Behaviour
@@ -57,7 +70,7 @@ next mode (drive only).
 
 - Wrist and link base: each has two motors, and no file says how they combine into pitch, roll or lift. Each motor
   gets a control of its own (`wrist_l`, `wrist_r`, `base_1`, `base_2`) until the arm team defines it.
-- No arm kinematics or MoveIt: the commands are joint velocities. `arm.yaml` values are slow and unverified.
+- No arm kinematics or MoveIt: the commands are joint velocities. `arm.yaml` values are slow starting points.
 - The receivers keep the limits (`odrive_actuator` `max_velocity`) and the arm boards stop on silence.
 
 ## A new context
@@ -65,3 +78,13 @@ next mode (drive only).
 There are two, `DriveContext` and `ArmContext`, and `OperatorNode` builds both. A third (drill, bio) adds a
 folder like `arm/` with its `TeleopContext`, a file in `config/contexts/`, an outputs class like `ArmOutputs`
 and its name in `OperatorNode`. A new kind of output adds one class in `channels/`.
+
+## Test
+
+```bash
+rover test rover_teleop
+```
+
+Suites: `src/tests/unit/controls/teleop/rover_teleop` (keys, shaping, contexts, launch file) and
+`src/tests/ros2/controls/teleop/rover_teleop` (nodes with fake neighbours: arm, e-stop, idle, joystick stop,
+shutdown). The flow is drawn from `diagrams/teleop_flow.flow.yaml` to `diagrams/teleop_flow.svg`.
