@@ -27,7 +27,7 @@ values to registers. A decision (`if` on a command, a limit or a time) belongs i
 
 The example drives one joint by effort (-1 to 1). It lists every file of a board named `joint_demo`. The two files
 under `ros/` stand in for the ROS package configuration: a rover board points its `file:` entries at
-`src/hardware/*/config`. It leaves out `can:`, as the firmware tests README describes.
+`src/hardware/**/config`. It leaves out `can:`, as the firmware tests README describes.
 
 **Warning: a flashed example drives whatever is wired to the motor pins.** A joint can move into its end stop or a
 person. A person checks pins and `MAX_OUTPUT` against the real board, unloads the joint and keeps the power stop in
@@ -216,7 +216,7 @@ void joint_hal_poll(joint_hal_t *self)
 
 A CubeMX project holds one `joint_hal_t`, calls `joint_hal_start` in `USER CODE BEGIN 2` and `joint_hal_poll` in the
 main loop. The reply from `joint_take_reply` goes to the CAN driver ([external CAN](can-controller.md)) with id
-`NODE_ID << 5 | STATUS_TYPE`. The id shift is `id_shift` in `rover_can`'s `can_bus.yaml`.
+`NODE_ID << 5 | STATUS_TYPE`. The id shift is `id_shift` in `configs/can/buses.yaml`.
 
 File `firmware/stm32/joint_demo/main.c`:
 

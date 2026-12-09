@@ -49,3 +49,12 @@ namespace, so the grid is on `/map`, not `/rtabmap/map` as in RTAB-Map's own doc
 `config/rtabmap.yaml`, one block per node. The launch file reads it: it cannot be given to a node with
 `--params-file`. [`docs/RTABMAP_PIPELINE.md`](docs/RTABMAP_PIPELINE.md) explains the main choices, what was
 measured and what to check when the map looks wrong.
+
+## Test
+
+```bash
+rover test rover_slam
+```
+
+Suites: `src/tests/unit/autonomy/rover_slam` (description) and `src/tests/ros2/autonomy/rover_slam` (launch file,
+parameters). `rover_bringup` `pipeline.launch.py` starts SLAM with the simulator and navigation.

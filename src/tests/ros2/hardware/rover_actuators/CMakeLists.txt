@@ -1,6 +1,7 @@
 find_package(rover_actuators REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
+find_package(sensor_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 file(GLOB CASES CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/test_*.cpp)
 foreach(source ${CASES})
@@ -8,7 +9,7 @@ foreach(source ${CASES})
   ament_add_ros_isolated_gtest(rover_actuators_ros2_${name} ${source})
   if(TARGET rover_actuators_ros2_${name})
     target_link_libraries(rover_actuators_ros2_${name} rover_actuators::rover_actuators_core
-      rclcpp::rclcpp ${rover_msgs_TARGETS} ${diagnostic_msgs_TARGETS})
+      rclcpp::rclcpp ${rover_msgs_TARGETS} ${diagnostic_msgs_TARGETS} ${sensor_msgs_TARGETS})
   endif()
 endforeach()
 # the Python tests of this suite: a suite with a CMakeLists.txt has to register them itself

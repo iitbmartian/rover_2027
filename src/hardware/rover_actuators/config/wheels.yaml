@@ -1,42 +1,29 @@
-# The four wheel boards: what is SENT to them. What is received is in rover_sensors config/wheels.yaml.
-# A value that stands in both has to be the same (a test compares). Read at start only. A field is
-# <name>.offset (first byte), .type (uint8, int8, uint16, int16, uint32, int32, float32, little endian),
-# .scale (value = raw * scale) and, where only some bits count, .mask (applied to the raw bytes). Types
-# and lengths of what is sent (drive_pwm, steer_pwm, heartbeat, sensor_check_request) and the node ids
-# are also in rover_can's can_bus.yaml: change both, a test (test_shared_values.py) compares them.
+# The four wheel boards: how the node that sends to them behaves. What is received is in rover_sensors
+# config/wheels.yaml. Read at start only. Node ids and the frame layouts come from configs/ at the
+# repository root (class wheel), given to the node after this file.
 wheel_actuator:
   ros__parameters:
-    node_id: {fr: 1, fl: 2, br: 3, bl: 4}
-
     # topic names: rover_can's config/can_topics.yaml
 
-    command_depth: 1        # drive_command: only the newest counts
-    tx_depth: 100           # history of each can/<wheel>/tx
+    command_depth: 1        # hw/drive/duty: only the newest counts, no replay after a stall
+    tx_depth: 1             # history of each can/<wheel>/tx: the newest frame of a board is the one sent
     diagnostics_rate: 2.0   # Hz
+    command_timeout: 0.5    # s without a duty command, after the first one, before the diagnostics warn
     health_timeout: 2.0     # s: an older can/health (the manager's, 2 Hz) counts no silent board
 
-    # pwm_max (full duty) is set once, in rover_actuators config/real_drive.yaml (drive_actuator.pwm_max).
-    # Here a pwm above the 8 bit field (255) refuses the whole drive command.
-
-    # sent
-    sensor_check_request:     # the board answers with sensor_check, only when asked
-      type: 3
-      length: 0
-      period: 1.0             # s between requests, 0: never ask (sensor_check_<w> is then not published)
-    drive_pwm:
-      type: 8
-      length: 2
-      direction: {offset: 0, type: uint8, scale: 1.0}       # 1: positive duty
-      pwm: {offset: 1, type: uint8, scale: 1.0}
-    steer_pwm:
-      type: 7
-      length: 2
-      direction: {offset: 0, type: uint8, scale: 1.0}
-      pwm: {offset: 1, type: uint8, scale: 1.0}
-    heartbeat:
-      type: 2
-      length: 2
-      first: {offset: 0, type: uint8, scale: 1.0}
-      second: {offset: 1, type: uint8, scale: 1.0}
-      period: 0.1           # s between heartbeats
-      value_max: 252        # the numbers sent are random up to this, plus 0..3 for the wheel
+    # The stop guard of the arm nodes, set to leave the wheels alone. The wheels hold still against an
+    # e-stop by braking with the motors: drive_actuator passes the controller's braking effort
+    # (estop_brake of real_drive.yaml) and this node sends that duty on, so it must not replace it by
+    # zero. A silent e-stop is judged by drive_actuator, whose own estop_timeout (1.5 s) counts it as
+    # engaged: this node judges none, and with obey_estop false it makes no subscription to the topic.
+    # Set obey_estop true to have the board node send zero duty instead: an engaged e-stop, or none
+    # heard for estop_timeout, gives every board a zero duty frame for each command and once when the
+    # silence begins.
+    obey_estop: false       # true: safety/estop gives the boards zero duty. false: it is not heard, no silence is judged
+    estop_topic: safety/estop       # read only while obey_estop is true
+    estop_timeout: 1.5      # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); read only while obey_estop is true
+    # The two rules of the arm that wait for a zero command and refuse an old one are off here: the
+    # wheels have always taken the newest command at once, and drive_actuator zeroes the duty itself.
+    require_zero_after_stop: false  # true: after the start or an e-stop, commands are refused until a zero command comes
+    pause_as_zero: 0.5      # s between two commands that count as a zero (used with require_zero_after_stop)
+    max_command_age: 0.0    # s, a non zero command stamped longer ago is refused, 0: off

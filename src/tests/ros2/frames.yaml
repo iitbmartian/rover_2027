@@ -1,0 +1,54 @@
+# The one expected TF tree: for each child frame its parent, the node that publishes it, static or
+# moving, and how old a moving one may be (s). Read by tools/lint/frame_check.py and by the system
+# frame tests. The model frames follow rover_description/urdf, the rest the launch files.
+future_tolerance: 0.1  # s a stamp may be ahead of the clock
+other_names: {}  # frame_id values that name no transform -> why
+frames:
+  odom: {parent: map, owner: rtabmap, kind: moving, max_age: 1.0}
+  base_footprint:
+    parent: odom
+    owner: [ekf_filter_node, gt_odom_tf, rgbd_odometry, icp_odometry]  # by odom_source
+    kind: moving
+    max_age: 0.5
+  # the rover model
+  base_link: {parent: base_footprint, owner: robot_state_publisher, kind: static, max_age: null}
+  chassis_link: {parent: base_link, owner: robot_state_publisher, kind: static, max_age: null}
+  FLS: {parent: chassis_link, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  LCON: {parent: FLS, owner: robot_state_publisher, kind: static, max_age: null}
+  FLE: {parent: FLS, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  FLD: {parent: FLE, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  FRS: {parent: chassis_link, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  RCON: {parent: FRS, owner: robot_state_publisher, kind: static, max_age: null}
+  FRE: {parent: FRS, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  FRD: {parent: FRE, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  BRS: {parent: chassis_link, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  BRE: {parent: BRS, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  BRD: {parent: BRE, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  Rdiffcon2: {parent: BRS, owner: robot_state_publisher, kind: static, max_age: null}
+  BLS: {parent: chassis_link, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  BLE: {parent: BLS, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  BLD: {parent: BLE, owner: robot_state_publisher, kind: moving, max_age: 0.5}
+  Ldiffcon2: {parent: BLS, owner: robot_state_publisher, kind: static, max_age: null}
+  Differential: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
+  Ldiff: {parent: Differential, owner: robot_state_publisher, kind: static, max_age: null}
+  Ldiffcon: {parent: Ldiff, owner: robot_state_publisher, kind: static, max_age: null}
+  Rdiff: {parent: Differential, owner: robot_state_publisher, kind: static, max_age: null}
+  Rdiffcon: {parent: Rdiff, owner: robot_state_publisher, kind: static, max_age: null}
+  imu_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
+  lidar3d_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
+  camera_link: {parent: chassis_link, owner: robot_state_publisher, kind: static, max_age: null}
+  camera_optical_frame: {parent: camera_link, owner: robot_state_publisher, kind: static, max_age: null}
+
+# What each target publishes. model: which model frames robot_state_publisher gives there. A frame
+# under frames is published too, with the values given here in place of the ones above. Every
+# drive target hangs from odom through base_footprint where something owns odom.
+targets:
+  # No state estimator: wheel_odometry owns odom to base_footprint (the target's own file).
+  mock: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  bench: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  real: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
+  can_hardware: {}  # the CAN system and the board nodes alone, no frame
+  gazebo: {model: all}  # sim.launch.py alone: no owner of odom, the tree starts at base_footprint
+  pipeline: {model: all, frames: {odom: {}, base_footprint: {}}}
+  # the ekf with estimation:=true, wheel_odometry without
+  unity: {model: all, frames: {base_footprint: {owner: [ekf_filter_node, wheel_odometry]}}}

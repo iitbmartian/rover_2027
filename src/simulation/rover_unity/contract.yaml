@@ -1,11 +1,22 @@
 # Unity is on the other end of a ROS-TCP endpoint. Its own side (MobilityBridge in the Unity project)
 # reads mobility/wheel_setpoints, mobility/controller_config, mobility/controller_enable and
-# mobility/estop in setpoint mode, cmd_vel, mobility/steer_mode and mobility/estop in twist mode, and
+# safety/estop in setpoint mode, cmd_vel, mobility/steer_mode and safety/estop in twist mode, and
 # publishes unity/controller_state, and unity/imu and unity/odom from RoverImu. The names in the Unity project are the absolute ones, so
 # renaming a topic with names:= breaks the bridge.
-# The adapter (unity/joint_states in, unity/effort_cmd out) is unity_adapter in rover_actuators, its
-# entries there are marked by: unity. The endpoint only forwards what Unity subscribes to and publishes.
+# Entries marked by: unity belong to the drive adapter, unity_adapter. The endpoint only forwards what
+# Unity subscribes to and publishes.
 package: rover_unity
 status: active
-subscribes: []
-publishes: []
+subscribes:
+  - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s", source: "MobilityBridge in the Unity project"}
+  - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps", source: "RoverImu in the Unity project"}
+  - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity", source: "RoverImu in the Unity project"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: unity, note: "effort -1 to 1 per joint"}
+publishes:
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: unity}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "mirror of wheel_feedback"}
+  - {topic: imu/data, type: sensor_msgs/msg/Imu, frame: imu_link, by: unity, note: "unity/imu with ROS time"}
+  - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
+  - {topic: unity/step_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, only: lockstep, note: "answer to a state: t, duration, 8 efforts"}
+  - {topic: clock, type: rosgraph_msgs/msg/Clock, by: unity, only: lockstep, note: "Unity's physics time"}
+  - {topic: unity/effort_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, note: "with publish_effort, 8 efforts: steer fl fr bl br, drive fl fr bl br"}

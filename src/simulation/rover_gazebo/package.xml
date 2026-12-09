@@ -19,10 +19,16 @@
   <depend>yaml-cpp</depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <depend>rover_description</depend>
-  <depend>rover_kinematics</depend>
+  <depend>rover_drive_adapter_kit</depend>
+  <depend>rover_drive_joints</depend>
+  <depend>rover_motor_model</depend>
+  <depend>rover_drive_kinematics</depend>
   <depend>rover_msgs</depend>
-  <depend>rover_ros_utils</depend>
+  <depend>rover_node_kit</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>controller_manager_msgs</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>

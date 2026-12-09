@@ -1,6 +1,7 @@
 # Three stages and one required check. 1 lint runs first, then 2 unit and 3 ros2 side by side.
 # Stage 3 also tests the firmware boards a change reaches (src/tests/ros2/firmware/README.md).
 # A pull request tests the packages it touches, their dependents and the suites that read them.
+# Test jobs run in the dependency image (docker.yml) or, when it is missing, ros:jazzy-ros-base plus setup.
 # Pushes to main and the weekly run cover everything. The workflow runs on every pull request, so the
 # required check `gate` always reports. src/tests/README.md gives the same commands for a laptop.
 name: CI
@@ -33,6 +34,9 @@ jobs:
       compare: ${{ steps.select.outputs.compare }}
       boards: ${{ steps.select.outputs.boards }}
       chips: ${{ steps.select.outputs.chips }}
+      build: ${{ steps.select.outputs.build }}
+      ignore: ${{ steps.select.outputs.ignore }}
+      image: ${{ steps.image.outputs.image }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -52,6 +56,15 @@ jobs:
           python3 src/tests/tools/run/affected.py ${BASE:+"origin/$BASE"} | tee selection.txt
           cat selection.txt >> "$GITHUB_OUTPUT"
           { echo '### selection'; echo '```text'; cat selection.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # the dependency image of this tree's inputs when docker.yml published it, else the base image;
+      # a change to an input has a new hash, so it is never tested against an older image
+      - name: Choose the test image
+        id: image
+        shell: bash
+        run: |
+          python3 docker/ci_image.py choose "ghcr.io/${GITHUB_REPOSITORY,,}/ci" | tee image.txt
+          cat image.txt >> "$GITHUB_OUTPUT"
+          { echo '### test image'; echo '```text'; cat image.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   lint:
     name: 1 lint
@@ -96,10 +109,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     container:
-      image: ros:jazzy-ros-base
+      image: ${{ needs.scope.outputs.image }}
       options: --cap-add NET_ADMIN
     env:
       NAMES: ${{ needs.scope.outputs.names }}
+      BUILD: ${{ needs.scope.outputs.build }}
+      IGNORE: ${{ needs.scope.outputs.ignore }}
+      ROVER_SUITES: ${{ needs.scope.outputs.names }}
     steps:
       - name: Install checkout tools
         run: apt-get update && apt-get install -y git git-lfs
@@ -119,7 +135,7 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build packages
-        run: tools/rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+        run: tools/rover build -- --event-handlers console_cohesion+ ${BUILD:+--packages-up-to $BUILD --packages-ignore $IGNORE}
       - name: Test repository tools
         shell: bash
         run: |
@@ -158,10 +174,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container:
-      image: ros:jazzy-ros-base
+      image: ${{ needs.scope.outputs.image }}
       options: --cap-add NET_ADMIN
     env:
       NAMES: ${{ needs.scope.outputs.names }}
+      BUILD: ${{ needs.scope.outputs.build }}
+      IGNORE: ${{ needs.scope.outputs.ignore }}
+      ROVER_SUITES: ${{ needs.scope.outputs.names }}
     steps:
       - name: Install checkout tools
         run: apt-get update && apt-get install -y git git-lfs
@@ -181,7 +200,7 @@ jobs:
           ip link set up vcan0
           echo "BUS_TESTS_REQUIRED=1" >> "$GITHUB_ENV"
       - name: Build packages
-        run: tools/rover build -- --event-handlers console_cohesion+ ${NAMES:+--packages-up-to $NAMES rover_tests}
+        run: tools/rover build -- --event-handlers console_cohesion+ ${BUILD:+--packages-up-to $BUILD --packages-ignore $IGNORE}
       - name: Check the dependency graph
         shell: bash
         run: |
@@ -247,7 +266,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     container:
-      image: ros:jazzy-ros-base
+      image: ${{ needs.scope.outputs.image }}
       options: --cap-add NET_ADMIN
     env:
       BOARDS: ${{ needs.scope.outputs.boards }}

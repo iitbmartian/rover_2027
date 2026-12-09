@@ -9,10 +9,14 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>rclpy</depend>
+  <depend>rover_drive_adapter_kit</depend>
+  <depend>rover_drive_joints</depend>
   <depend>rover_msgs</depend>
-  <depend>rover_ros_utils</depend>
+  <depend>rover_node_kit</depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <!-- ROS-TCP-Endpoint, pinned in deps/third_party.repos -->

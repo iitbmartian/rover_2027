@@ -2,7 +2,7 @@
 
 Localisation is not started here: SLAM publishes /map and the map->odom transform.
 
-    ros2 launch rover_nav2 navigation.launch.py              # real rover, untested
+    ros2 launch rover_nav2 navigation.launch.py              # real rover (nav2_params.yaml)
     ros2 launch rover_nav2 navigation.launch.py sim:=true    # Gazebo
 
 The node list and the cmd_vel remap chain follow nav2_bringup's navigation_launch.py.
@@ -54,7 +54,7 @@ def servers(context):
     remappings = [("/tf", "tf"), ("/tf_static", "tf_static")]
     # Raw velocity, before the smoother and the collision monitor. The smoother
     # publishes cmd_vel_smoothed, which the collision monitor reads.
-    raw_velocity = remappings + [("cmd_vel", "cmd_vel_nav")]
+    raw_velocity = remappings + [("cmd_vel", "cmd_vel_raw")]
 
     def server(package, executable, remaps=remappings, **kwargs):
         return Node(
@@ -89,7 +89,7 @@ def servers(context):
             output="screen",
             parameters=[
                 os.path.join(pkg_share, "config", "goal_cancel.yaml"),
-                {"use_sim_time": use_sim_time},
+                {"use_sim_time": use_sim_time, "zero_topic": LaunchConfiguration("cmd_vel_topic")},
             ],
         ),
         server("nav2_controller", "controller_server", raw_velocity),
@@ -169,7 +169,7 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "cmd_vel_topic",
-                default_value="cmd_vel",
+                default_value="cmd_vel_nav",
                 description="Where the collision monitor sends the velocity commands",
             ),
             DeclareLaunchArgument(

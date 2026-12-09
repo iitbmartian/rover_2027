@@ -1,0 +1,190 @@
+"""Joystick control: joy in, drive or arm commands, the mode out, and calls on the e-stop service.
+
+Hold the dead man button to move. The sticks are shaped by a deadband and expo, and the command is
+limited in how fast it may change. The e-stop button stops and releases, the mode button steps
+through the steering modes, the context button switches between driving and the arm, and two
+buttons or one axis set the speed scale. Every axis and button number is a parameter
+(config/devices/xbox.yaml), -1 disables it.
+
+With the dead man let go, or joy lost, the command brakes to zero, a few zeros are sent and the
+node goes quiet. While the e-stop is on it sends zero all the time.
+
+Run: ros2 launch rover_teleop teleop.launch.py input:=joy
+"""
+
+from geometry_msgs.msg import Twist
+from rclpy.qos import qos_profile_sensor_data
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from sensor_msgs.msg import Joy
+
+from rover_teleop.arm.arm_context import ArmContext
+from rover_teleop.input.device_map import DeviceMap
+from rover_teleop.input.joy_frame import JoyFrame
+from rover_teleop.input.stale_input import StaleInput
+from rover_teleop.mapping.operator_node import OperatorNode
+from rover_teleop.shaping.axis_shaper import AxisShaper
+from rover_teleop.shaping.dead_man import DeadMan
+from rover_teleop.shaping.edge_detector import EdgeDetector
+from rover_teleop.shaping.slew_limiter import SlewLimiter
+
+DRIVE_AXES = ("vx", "vy", "wz")
+AXES = (*DRIVE_AXES, "scale", *(joint.name for joint in ArmContext.JOINTS))
+BUTTONS = ("deadman", "estop", "mode", "context", "scale_up", "scale_down")
+NUMBERS = (
+    "accel",
+    "decel",
+    "stop_decel",
+    "yaw_accel",
+    "yaw_brake_factor",
+    "deadband",
+    "expo",
+    "joy_timeout",
+)
+KINDS = (("axis", AXES), ("invert", AXES), ("button", BUTTONS))  # parameter prefix, controls
+STILL = (0.0, 0.0, 0.0)
+
+
+class JoyMapperNode(OperatorNode):
+    """Turns sensor_msgs/Joy into the commands of the context in use, at update_rate.
+
+    Example:
+        node = JoyMapperNode(cli_args=TeleopFiles().cli_args("teleop_joy"))
+    """
+
+    def __init__(self, profile=None, **node_kwargs):
+        super().__init__("teleop_joy", profile=profile, **node_kwargs)
+        read = self.read_setting
+        self.settings = {name: read(name) for name in NUMBERS}
+        self.device = DeviceMap(
+            {k: read(f"axis_{k}") for k in AXES},
+            {k: read(f"invert_{k}") for k in AXES},
+            {k: read(f"button_{k}") for k in BUTTONS},
+        )
+        require_deadman, topic = read("require_deadman"), read("joy_topic")
+        self._guard()
+        self.shaper = AxisShaper(self.settings["deadband"], self.settings["expo"])
+        self.dead_man = DeadMan(require_deadman)
+        self.edges = EdgeDetector()
+        self.joy = StaleInput(self.settings["joy_timeout"])
+        accel, decel, yaw = (
+            self.settings["accel"],
+            self.settings["decel"],
+            self.settings["yaw_accel"],
+        )
+        self.limiters = [
+            SlewLimiter(accel, decel),
+            SlewLimiter(accel, decel),
+            SlewLimiter(yaw, self.settings["yaw_brake_factor"] * yaw),
+        ]
+        self.targets = STILL  # shaped vx, vy, wz
+        self.arm_targets = {}  # shaped deflection of each arm joint
+        self.enabled = False
+        self.create_subscription(Joy, topic, self.on_joy, qos_profile_sensor_data)
+        self.wall_timer(self.dt, self.tick)
+
+    def _guard(self):
+        """Refuse a bad number now and a change of any joystick setting while running."""
+        fixed = (*NUMBERS, *(f"{kind}_{k}" for kind, keys in KINDS for k in keys))
+        NodeParameters.guard(
+            self,
+            list(NUMBERS),
+            positive=("joy_timeout",),
+            fixed=(*fixed, "require_deadman", "joy_topic"),
+        )
+        if self.settings["deadband"] >= 1.0 or self.settings["expo"] > 1.0:
+            raise ValueError("parameter deadband must be below 1 and expo at most 1")
+
+    def on_joy(self, msg):
+        """Act on the buttons that were pressed and keep the stick targets."""
+        frame = JoyFrame.of(msg)
+        self._buttons(frame)
+        shape = self.shaper.shape
+        self.targets = tuple(shape(self.device.axis(frame, k)) for k in DRIVE_AXES)
+        self.arm_targets = {
+            joint.name: shape(self.device.axis(frame, joint.name)) for joint in ArmContext.JOINTS
+        }
+        self.enabled = self.dead_man.allows(self.device, frame.buttons)
+        self.edges.take(frame)
+        self.joy.heard(self.wall_time())
+
+    def _buttons(self, frame):
+        def pressed(key):
+            return self.edges.newly_pressed(self.device, frame, key)
+
+        # A stop button already down in the first message may stop the rover, but never releases it.
+        if self.edges.pressed(self.device, frame, "estop") and (
+            not self.edges.first or not self.estop
+        ):
+            self.toggle_estop()
+        if pressed("context"):
+            self.toggle_context()
+        if pressed("mode") and self.active_context == self.profile.name:
+            self.request_next_mode()
+        if pressed("scale_up"):
+            self.change_scale(1)
+        if pressed("scale_down"):
+            self.change_scale(-1)
+        if self.device.has_axis(frame, "scale"):
+            self.speed.from_axis(self.device.axis(frame, "scale"))
+
+    def _reset_limiters(self):
+        for limiter in self.limiters:
+            limiter.reset()
+
+    def mode_changed(self):
+        self._reset_limiters()
+
+    def context_changed(self):
+        self._reset_limiters()
+
+    def estop_changed(self):
+        self._reset_limiters()
+        if self.stop_unsent:
+            self.get_logger().error("STOP NOT SENT, sending again")
+        else:
+            self.get_logger().warn("E-STOP ON" if self.estop else "e-stop released")
+
+    def tick(self):
+        """Send one command from the latest targets, for the context in use."""
+        if self.active_context == self.arm_profile.name:
+            self._tick_arm()
+        else:
+            self._tick_drive()
+
+    def _may_move(self, centred):
+        """True while joy is fresh, the dead man is held and, after a switch, input was centred."""
+        centred_once = self.centre.passes(centred)
+        return self.joy.fresh(self.wall_time()) and self.enabled and centred_once
+
+    def _tick_arm(self):
+        if self.estop:
+            self.send_arm({})
+            return
+        driving = self._may_move(not any(self.arm_targets.values()))
+        self.send_arm(self.arm_targets if driving else {}, engaged=driving, braking=not driving)
+
+    def _tick_drive(self):
+        if self.estop:
+            self.send(Twist())
+            return
+        driving = self._may_move(not any(self.targets))
+        targets = self.targets if driving else STILL
+        # dead man let go or joy lost: stop harder than easing the stick back
+        brake = None if driving else self.settings["stop_decel"]
+        gains = self.gains()
+        x, y, z = (target * self.full(gain) for target, gain in zip(targets, gains, strict=False))
+        twist = Twist()
+        twist.linear.x = self.limiters[0].step(x, self.dt, brake)
+        twist.linear.y = self.limiters[1].step(y, self.dt, brake)
+        # a jog rate is not ramped, the angle it integrates into is already smooth
+        twist.angular.z = z if gains[2].jog else self.limiters[2].step(z, self.dt)
+        self.send(twist, engaged=driving)
+
+
+def main():
+    NodeProcess.run(JoyMapperNode, on_exit=lambda node: node.send_stop())
+
+
+if __name__ == "__main__":
+    main()

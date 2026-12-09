@@ -1,0 +1,9 @@
+# Who drives: twist_mux passes the highest source that is still talking on to cmd_vel.
+twist_mux:
+  ros__parameters:
+    use_stamped: true           # geometry_msgs/TwistStamped in and out
+    topics:                     # priority: the higher wins; timeout in s of silence before it yields
+      teleop: {topic: cmd_vel_teleop, timeout: 0.5, priority: 100}
+      navigation: {topic: cmd_vel_nav, timeout: 0.5, priority: 10}
+    locks:                      # true blocks every input. The nodes that move also follow the stop
+      estop: {topic: safety/estop, timeout: 0.0, priority: 255}   # timeout 0: the lock never ages

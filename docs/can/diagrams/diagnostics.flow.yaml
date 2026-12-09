@@ -1,0 +1,31 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Where the CAN diagnostics come from and who reads them
+description: >-
+  Read-only collectors inside can_supervisor look at the kernel interface, the MCP2515, the Pi's supply and the frames
+  of each board. The supervisor judges them with the health of the managers, publishes can/status, and writes a
+  snapshot of the last frames when something goes wrong. rover can doctor, ros2 topic echo and the aggregator for
+  rqt_robot_monitor read can/status.
+width: 860
+columns: [105, 320, 535, 750]
+gap: 30
+nodes:
+  iface: {kind: check, col: 0, row: 0, width: 190, text: Interface check, note: "ip, tc: state, counters"}
+  ctrl: {kind: check, col: 1, row: 0, width: 190, text: Controller check, note: "interrupts, irq, dmesg"}
+  power: {kind: check, col: 2, row: 0, width: 190, text: Power check, note: "vcgencmd, SoC"}
+  boards: {kind: check, col: 3, row: 0, width: 190, text: Board check, note: "rates, replies, values"}
+  sup: {kind: step, col: 1.5, row: 1, width: 260, text: can_supervisor, note: "judges, with CanHealth of the managers"}
+  pub: {kind: step, col: 1.5, row: 2, width: 260, text: "Publish can/status", note: "latched DiagnosticArray"}
+  doctor: {kind: pass, col: 0, row: 3, width: 190, text: rover can doctor, note: "PASS, WARN, FAIL"}
+  echo: {kind: pass, col: 1, row: 3, width: 190, text: ros2 topic echo, note: "every key"}
+  agg: {kind: pass, col: 2, row: 3, width: 190, text: aggregator, note: "tree for rqt"}
+  snap: {kind: pass, col: 3, row: 3, width: 190, text: Snapshot folder, note: "on a new fault"}
+edges:
+  - {from: iface, to: sup, route: join}
+  - {from: ctrl, to: sup, route: join}
+  - {from: power, to: sup, route: join}
+  - {from: boards, to: sup, route: join}
+  - {from: sup, to: pub}
+  - {from: pub, to: doctor, route: fan}
+  - {from: pub, to: echo, route: fan}
+  - {from: pub, to: agg, route: fan}
+  - {from: pub, to: snap, route: fan}

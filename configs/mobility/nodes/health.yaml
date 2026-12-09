@@ -1,0 +1,15 @@
+# mobility_health: shows whether data comes from every wheel and commands go to every wheel.
+# The stale limit of the wheel feedback is feedback_timeout of wheel_controller in loops.yaml, read from there.
+# A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
+
+mobility_health:
+  ros__parameters:
+    publish_rate: 2.0           # Hz of mobility/health
+    rate_window: 2.0            # s over which the rates shown are counted
+    command_timeout: 0.3        # s without a wheel joint in the effort command before it counts stale
+    setpoint_timeout: 0.3       # s without wheel setpoints before they count silent
+    cmd_vel_timeout: 0.5        # s without cmd_vel before it counts silent, as command_timeout of swerve_kinematics
+    zero_command: 0.001         # a cmd_vel this small on every axis asks for no motion, as in swerve_kinematics
+    feedback_msg: wheel_feedback   # or joint_states, the plain mirror
+    cmd_vel_stamped: true       # TwistStamped, false reads Twist, as in swerve_kinematics
+    remote: false               # true: the loops run elsewhere, no effort comes here, so commands are not judged (the same as wheel_controller)

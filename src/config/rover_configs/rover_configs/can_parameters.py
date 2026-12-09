@@ -1,0 +1,83 @@
+"""The parameters rover_can's can_bus and can_manager read, built for one bus.
+
+Only the values that come from configs/ are built: the bus, the boards and their classes. The
+driver's and the manager's own settings (priorities, buffers, timeouts) stay in rover_can's
+settings files.
+"""
+
+from rover_configs.loader import ConfigError
+
+
+class CanParameters:
+    """Builds the can_bus and can_manager parameters of one bus.
+
+    Example:
+        >>> parameters = CanParameters(ConfigLoader().load())  # doctest: +SKIP
+        >>> parameters.can_bus("can1")["device"]["wrist"]  # doctest: +SKIP
+        {'node_id': 9, 'class': 'wrist'}
+    """
+
+    def __init__(self, config):
+        self._config = config
+
+    def can_bus(self, bus):
+        """{parameter: value} of can_bus for `bus`; ConfigError for a bus without boards."""
+        found = self._common(bus)
+        found["restart_ms"] = self._config.bus(bus).restart_ms
+        found["txqueuelen"] = self._config.bus(bus).txqueuelen
+        for node in self._config.nodes_on(bus):  # only the driver has a tx topic per board
+            if node.tx_depth is not None:
+                found["device"][node.name]["tx_depth"] = node.tx_depth
+        found["class"] = {c.name: self._driver_class(c) for c in self._classes(bus)}
+        return found
+
+    def can_manager(self, bus):
+        """{parameter: value} of can_manager for `bus`; ConfigError for a bus without boards."""
+        found = self._common(bus)
+        found["class"] = {c.name: self._manager_class(c) for c in self._classes(bus)}
+        return found
+
+    def _common(self, bus):
+        nodes = self._config.nodes_on(bus)
+        if not nodes:
+            raise ConfigError(f"can/nodes.yaml: no board is on bus {bus}")
+        return {
+            "channel": self._config.bus(bus).interface,
+            "bitrate": self._config.bus(bus).bitrate,
+            "id_shift": self._config.id_shift,
+            "devices": [n.name for n in nodes],
+            "device": {n.name: {"node_id": n.node_id, "class": n.class_name} for n in nodes},
+            "classes": [c.name for c in self._classes(bus)],
+        }
+
+    def _classes(self, bus):
+        names = dict.fromkeys(n.class_name for n in self._config.nodes_on(bus))
+        return tuple(self._config.can_class(name) for name in names)
+
+    @staticmethod
+    def _driver_class(can_class):
+        frames = can_class.frames_to("tx")
+        found = {"tx": [f.name for f in frames]}
+        for frame in frames:
+            entry = {"type": frame.type, "kind": frame.kind, "length": frame.length}
+            if frame.safe is not None:
+                entry["safe"] = list(frame.safe)
+            if frame.at_start is not None:
+                entry["at_start"] = frame.at_start
+            if frame.cancels:
+                entry["cancels"] = list(frame.cancels)
+            found[frame.name] = entry
+        return found
+
+    @staticmethod
+    def _manager_class(can_class):
+        found = {
+            "rx": [f.name for f in can_class.frames_to("rx")],
+            "tx": [f.name for f in can_class.frames_to("tx")],
+        }
+        if can_class.heartbeat is not None:
+            found["heartbeat"] = can_class.heartbeat
+        if can_class.heartbeat_request is not None:
+            found["heartbeat_request"] = can_class.heartbeat_request
+        found["message"] = {f.name: {"type": f.type, "length": f.length} for f in can_class.frames}
+        return found

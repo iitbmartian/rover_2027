@@ -27,9 +27,10 @@ from pathlib import Path
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
+
 REPO = Path(__file__).resolve().parents[4]
-SRC = REPO / "src"
-TESTS = SRC / "tests"
+TESTS = REPO / "src" / "tests"
 HERE = Path(__file__).resolve().parent
 RESULTS = REPO / "test-results"
 COVERAGE = RESULTS / "coverage"
@@ -53,26 +54,29 @@ class Result:
     retried: list
 
 
-def suites(folder):
+def suites(folder, repo=REPO):
     """Name of the tested package -> the folder with its tests of this layer."""
+    src, tests = repo / "src", repo / "src" / "tests"
     found = {}
-    for xml in sorted(SRC.glob("**/package.xml")):
+    for xml in sorted(src.glob("**/package.xml")):
         pkg = xml.parent
-        if TESTS in pkg.parents or (pkg / "COLCON_IGNORE").exists():
+        if (pkg / "COLCON_IGNORE").exists():
             continue
-        suite = TESTS / folder / pkg.relative_to(SRC)
+        # a package inside src/tests (rover_fakes) has its suite at <layer>/support/<name>
+        base = next((b for b in (tests, src) if b in pkg.parents), repo)
+        suite = tests / folder / pkg.relative_to(base)
         if suite.is_dir():
             found[ET.parse(xml).getroot().findtext("name").strip()] = suite
-    own = TESTS / "support" / "rover_test_utils" / "test"
+    own = tests / "support" / "rover_test_utils" / "test"
     if folder != "sim" and own.is_dir():
         found["rover_test_utils"] = own
     return found
 
 
-def system_suites():
+def system_suites(tests=TESTS):
     """system_<name> -> (folder of the suite, packages whose change selects it)."""
     found = {}
-    for file in sorted((TESTS / "ros2" / "system").glob("*/expectations.yaml")):
+    for file in sorted((tests / "ros2" / "system").glob("*/expectations.yaml")):
         packages = yaml.safe_load(file.read_text(encoding="utf-8"))["packages"]
         found[f"system_{file.parent.name}"] = (file.parent, set(packages))
     return found

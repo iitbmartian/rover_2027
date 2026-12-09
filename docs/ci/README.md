@@ -60,18 +60,27 @@ In `ci.yml` terms:
 
 A new push to a pull request cancels its older run. A run on `main` that has started is left to finish.
 
-A second workflow, `docker` ([docker.yml](../../.github/workflows/docker.yml)), builds `docker/Dockerfile.ci` for
-amd64 and arm64. It runs on a pull request that changes `docker/`, `deps/` or the workflow itself, and on a push to
-`main` that changes `docker/` or `deps/`. The push publishes `ghcr.io/<repository>/ci:jazzy`. It is separate from
-`gate`, and the test jobs of `CI` use the image `ros:jazzy-ros-base`.
+## The dependency image
 
-## Not yet proven
+[docker/Dockerfile.ci](../../docker/Dockerfile.ci) is the one dependency image for CI and local checks:
+`ros:jazzy-ros-base` pinned by digest, plus everything `tools/rover setup --ci` installs (the `setup.apt` list, rosdep
+keys of every package and of `deps/`, git-lfs, ccache, pre-commit). It holds no source code.
+[docker/ci_image.py](../../docker/ci_image.py) lists its inputs (`docker/`, `deps/`, every `package.xml` and
+`tools/config.yaml`), hashes them and writes the build context from them alone.
 
-| Item | Proven when |
+| Where | What happens |
 |---|---|
-| coverage comparison with `main` | a pull request's `gate` compares against the numbers a run on `main` stored |
-| `3 firmware`, with the STM32 compiler and ESP32 core installs | the first board |
-| simulator tests in the Windows container | a run with the dependency image |
+| `docker` workflow ([docker.yml](../../.github/workflows/docker.yml)), pull request changing an input | builds for amd64 and arm64, pushes nothing |
+| `docker` workflow, push to `main` changing an input | publishes `ghcr.io/<repository>/ci:jazzy` and `ci:<input hash>` |
+| `0 scope` of `CI` | picks `ci:<input hash>` when it is published, else `ros:jazzy-ros-base` |
+| `2 unit`, `3 ros2`, `3 firmware` | run in the picked image, then `tools/rover setup --ci`, which in the image only imports `deps/` |
+| `in_jazzy.py setup` and `tools\rover.cmd setup` | build `rover-jazzy:<input hash>` locally once; a new hash builds again |
+
+A pull request that changes an input has a new hash, so its tests run on the base image plus setup and never on an
+older image. So does the push to `main` that changes one, until `docker` has published.
+
+A person makes the package public once, in GitHub: Packages, `rover_2027/ci`, Package settings, Change visibility,
+Public. Until then the scope job cannot see it and every run falls back to the base image.
 
 ## Outside CI
 

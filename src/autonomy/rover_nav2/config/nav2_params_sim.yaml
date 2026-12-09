@@ -9,7 +9,7 @@
 #     /camera/depth_points (started by rover_bringup pipeline.launch.py; rover_gazebo's own
 #     /camera/points is mis-framed, see there). Not the fused /obstacle_cloud,
 #     which nothing in sim publishes.
-#     A collision_monitor source with no data zeroes /cmd_vel outright.
+#     A collision_monitor source with no data zeroes cmd_vel_nav outright.
 #   - odom topic is /odom, Gazebo's ground truth, not /odometry/filtered. Nav2
 #     reads only its twist, for velocity feedback, so it is right whichever
 #     odom_source rover_slam runs with; the pose comes from TF.
@@ -17,7 +17,7 @@
 #     0.7225 m up at the chassis origin, and rover_slam publishes
 #     odom -> base_footprint, so heights are measured from the ground here.
 #   - Ackermann: MPPI's Ackermann motion model and the Smac hybrid-A* planner,
-#     both filled in at launch from min_turn_radius in rover_limits.yaml.
+#     both filled in at launch from min_turn_radius in limits.yaml.
 #     swerve_kinematics runs in ackermann mode and turns a spin in place into no
 #     motion, so the Spin recovery is left out of the behaviour trees as well.
 #   - looser transform_tolerance: with odom_source:=lidar, odom -> base_footprint
@@ -161,11 +161,11 @@ controller_server:
       temperature: 0.1
       gamma: 0.015
 
-      # rover_kinematics' ackermann mode caps yaw rate at |vx| / min_turn_radius,
+      # rover_drive_kinematics' ackermann mode caps yaw rate at |vx| / min_turn_radius,
       # so DiffDrive's spins in place would come out as no motion at all.
       motion_model: "Ackermann"
       AckermannConstraints:
-        min_turning_r: -1.0  # from rover_limits.yaml, filled in at launch
+        min_turning_r: -1.0  # from limits.yaml, filled in at launch
       visualize: true             # cheap in sim, useful in RViz
       regenerate_noises: true
 
@@ -409,7 +409,7 @@ planner_server:
       # REEDS_SHEPP rather than DUBIN because MPPI's vx_min is negative, so the
       # rover can reverse into a plan.
       motion_model_for_search: "REEDS_SHEPP"
-      minimum_turning_radius: -1.0  # from rover_limits.yaml, filled in at launch
+      minimum_turning_radius: -1.0  # from limits.yaml, filled in at launch
       angle_quantization_bins: 72
       analytic_expansion_ratio: 3.5
       analytic_expansion_max_length: 3.0
@@ -511,15 +511,15 @@ velocity_smoother:
     velocity_timeout: 1.0
 
 collision_monitor:
-  # Last link in the velocity chain: cmd_vel_smoothed -> cmd_vel. A source with
-  # no data for longer than source_timeout stops the rover: cmd_vel is zeroed.
+  # Last link in the velocity chain: cmd_vel_smoothed -> cmd_vel_nav. A source with
+  # no data for longer than source_timeout stops the rover: cmd_vel_nav is zeroed.
   ros__parameters:
     use_sim_time: true
     enable_stamped_cmd_vel: true
     base_frame_id: base_footprint
     odom_frame_id: "odom"
     cmd_vel_in_topic: "cmd_vel_smoothed"
-    cmd_vel_out_topic: "cmd_vel"
+    cmd_vel_out_topic: "cmd_vel_nav"
     state_topic: "collision_monitor_state"
     transform_tolerance: 0.5
     source_timeout: 1.0
@@ -536,7 +536,7 @@ collision_monitor:
       visualize: false
       enabled: true
     # Must be a topic that actually publishes: a source with no data for longer
-    # than source_timeout makes collision_monitor zero /cmd_vel.
+    # than source_timeout makes collision_monitor zero cmd_vel_nav.
     observation_sources: ["lidar"]
     lidar:
       type: "pointcloud"

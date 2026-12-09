@@ -3,9 +3,9 @@
 import pytest
 
 pytest.importorskip("rclpy")
-from rover_test_utils.system.expectations import FlowTopic, Frames  # noqa: E402
+from rover_test_utils.system.expectations import FlowTopic  # noqa: E402
 from rover_test_utils.system.flow_probe import Sample, flow_problems  # noqa: E402
-from rover_test_utils.system.frame_probe import frame_problems  # noqa: E402
+from rover_test_utils.system.frame_probe import message_problems  # noqa: E402
 from rover_test_utils.system.stack import exited_processes  # noqa: E402
 
 pytestmark = pytest.mark.unit
@@ -39,28 +39,29 @@ def test_bad_data_is_reported(found, word):
     assert word in "\n".join(flow_problems(SPEC, found))
 
 
-FRAMES = Frames(
-    broadcasters=["state"],
-    edges=[{"parent": "odom", "child": "base"}],
-    messages=[{"topic": "/odom", "frame": "odom", "child": "base"}],
-)
+def by_wheel(stamps):
+    """Samples of a merged topic: (wheel, stamp) pairs, in arrival order, 0.01 s apart."""
+    return [Sample(i * 0.01, s, 100.5, wheel) for i, (wheel, s) in enumerate(stamps)]
 
 
-def frames(broadcasters=("state",), edges=(("odom", "base"),), messages=None):
-    messages = {"/odom": ("odom", "base")} if messages is None else messages
-    return "\n".join(frame_problems(FRAMES, broadcasters, edges, messages))
+def test_two_sources_out_of_order_with_each_other_pass_with_per():
+    spec = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5, per="wheel")
+    found = by_wheel([("fr", 100.02), ("fl", 100.01), ("fr", 100.04), ("fl", 100.03)])
+    assert flow_problems(spec, found) == []
+    merged = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5)  # no per
+    assert "backwards" in "\n".join(flow_problems(merged, found))
 
 
-def test_the_expected_frames_pass():
-    assert frames() == ""
+def test_one_source_going_back_is_named():
+    spec = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5, per="wheel")
+    found = by_wheel([("fr", 100.02), ("fl", 100.01), ("fr", 100.01), ("fl", 100.03)])
+    assert flow_problems(spec, found) == ["/w: stamps go backwards (wheel fr)"]
 
 
-def test_frame_faults_are_reported():
-    assert "missing" in frames(edges=())
-    assert "two parents" in frames(edges=(("odom", "base"), ("map", "base")))
-    assert "second broadcaster" not in frames()
-    assert "other" in frames(broadcasters=("state", "other"))
-    assert "/odom" in frames(messages={"/odom": ("map", "base")})
+def test_a_message_with_other_frame_names_is_reported():
+    entry = {"topic": "/odom", "frame": "odom", "child": "base"}
+    assert message_problems([entry], {"/odom": ("odom", "base")}) == []
+    assert "/odom" in message_problems([entry], {"/odom": ("map", "base")})[0]
 
 
 def test_a_process_that_ended_is_found_in_the_launch_output():

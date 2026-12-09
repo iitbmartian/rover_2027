@@ -95,3 +95,20 @@ def test_the_badge_scripts_and_the_rover_command_exist_where_ci_calls_them():
     assert {"render_badges.py", "publish_badges.py"} <= {Path(s).name for s in scripts}
     assert [s for s in scripts if not (repo / s).is_file()] == []
     assert "tools/rover setup --ci" in text and "./rover" not in text
+
+
+@pytest.mark.parametrize("job", ["unit", "ros2"])
+def test_a_targeted_build_is_narrowed_to_the_selection(job):
+    build = next(s for s in jobs()[job]["steps"] if s.get("name") == "Build packages")
+    assert "--packages-up-to $BUILD --packages-ignore $IGNORE" in build["run"]
+    env = jobs()[job]["env"]
+    assert env["BUILD"] == "${{ needs.scope.outputs.build }}"
+    assert env["IGNORE"] == "${{ needs.scope.outputs.ignore }}"
+    assert env["ROVER_SUITES"] == "${{ needs.scope.outputs.names }}"
+    assert {"build", "ignore"} <= set(jobs()["scope"]["outputs"])
+
+
+def test_the_rosdep_check_reads_the_source_folder_only():
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    line = re.search(r"rosdep check --from-paths (.*?) --", text)
+    assert line[1].split() == ["src"]

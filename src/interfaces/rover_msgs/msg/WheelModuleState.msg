@@ -10,6 +10,9 @@ uint16 HEALTH_REPORTED=16   # the source reports sensor health, so MAG_OK and IM
 uint16 MAG_OK=32            # steering absolute encoder healthy
 uint16 IMU_OK=64            # steering rate sensor healthy
 uint16 LIMIT_SWITCH=128     # steering limit switch active
+uint16 LIMIT_LEFT=256       # left steering limit switch pressed
+uint16 LIMIT_RIGHT=512      # right steering limit switch pressed
+uint16 STEER_CUT=1024       # the wheel board is holding back the steering command
 
 string wheel                          # fl, fr, bl or br
 builtin_interfaces/Time sample_time   # when this wheel's newest data was taken, node clock

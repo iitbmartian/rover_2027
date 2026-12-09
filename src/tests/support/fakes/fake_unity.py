@@ -9,8 +9,9 @@ effort mode    follows unity/effort_cmd: wheel speed lags the effort, steering t
 import time
 
 from rclpy.node import Node
-from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import DRIVE_JOINTS, JOINTS, STEER_JOINTS, make_joint_state
+from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_node_kit.node.qos import LATCHED
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, Float64MultiArray, String
 
@@ -88,7 +89,7 @@ class FakeUnity(Node):
             self.wheel_angle[j] for j in DRIVE_JOINTS
         ]
         velocity = [rates[j] for j in STEER_JOINTS] + [self.speed[j] for j in DRIVE_JOINTS]
-        self.pub.publish(make_joint_state(stamp, JOINTS, position=position, velocity=velocity))
+        self.pub.publish(JointStateMsg.make(stamp, JOINTS, position=position, velocity=velocity))
 
 
 def main():

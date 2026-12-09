@@ -76,7 +76,7 @@ public class MobilityBridge : MonoBehaviour
     public string setpointTopic = "/mobility/wheel_setpoints";
     public string configTopic = "/mobility/controller_config";
     public string enableTopic = "/mobility/controller_enable";
-    public string estopTopic = "/mobility/estop";
+    public string estopTopic = "/safety/estop";
     public string controllerStateTopic = "/unity/controller_state";
     public string stepTopic = "/unity/step_cmd";
     [Tooltip("Setpoint mode: advance the steering setpoint along its rate between ROS " +
@@ -101,7 +101,7 @@ public class MobilityBridge : MonoBehaviour
              "before the connection starts. 0 = leave the connector's setting.")]
     public int readerPollMs = 0;
 
-    [Header("Motor model (setpoint and effort modes); same numbers as unity_mobility.yaml")]
+    [Header("Motor model (setpoint and effort modes); numbers set here, no settings file mirrors them")]
     public float busVoltage = 24f;          // V
     public float kt = 0.03f;                // N m / A, motor side
     public float ke = 0.03f;                // V s / rad, motor side
@@ -661,7 +661,7 @@ public class MobilityBridge : MonoBehaviour
     /// One step of the 8 loops of ROS, here at the physics rate: no transport delay
     /// inside the loop. ROS keeps the safety state machine: wheel_controller enables the loops
     /// while running and while braking on an e-stop (its setpoints are then zero speed, so the
-    /// wheels are held still, as on every target). Disarmed, stale or no enable: u = 0.
+    /// wheels are held still, as on every target). Stale or no enable: u = 0.
     /// </summary>
     void RunController(float dt)
     {

@@ -1,0 +1,95 @@
+# configs
+
+The one source of the rover's CAN and board configuration. ROS launch files and the STM32 firmware
+build read these files; no other package keeps a copy of a value that lives here. The YAML stays in this
+folder. The Python library that reads it is the ament package
+[rover_configs](../src/config/rover_configs/README.md), which reads this folder in a checkout and installs it
+to its share folder.
+
+![Who reads configs: the YAML is loaded by ConfigLoader, then checked in lint, turned into can_bus and can_manager parameters, and written into the board header](../src/config/rover_configs/diagrams/readers.svg)
+
+The three YAML groups are loaded into one frozen `RoverConfig`. From there the lint rule checks it,
+`CanParameters` builds the parameters of `can_bus` and `can_manager` for each bus, and the firmware build
+writes a board's header.
+
+By default the wheel boards are on `can0` and the arm boards on `can1`. To move a board, change its `bus:` in
+`can/nodes.yaml` and build; `node_id` stays unique on its bus (`rover check`).
+
+## What lives here
+
+| File | Holds | Read by |
+|---|---|---|
+| `can/buses.yaml` | `can0` and `can1`: interface, bit rate, `restart_ms`, `txqueuelen` (4: the kernel queue holds about 1 ms of frames), controller, crystal; `id_shift`; MCP2515 timing | `CanParameters`, `setup_can.sh` values, firmware build |
+| `can/nodes.yaml` | every board: `node_id`, bus, class, chip, crystal, and optionally `tx_depth` (history of its tx topic, default `driver.yaml` `tx_depth` 1) | `CanParameters`, board nodes, firmware build |
+| `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, priorities, buffers, health | launch files, `setup_can.sh` |
+| `can/classes/<class>.yaml` | every frame in and out: type, length, fields with scale and unit, period, timeout, kind, safe bytes, `at_start`, `cancels`; class settings | `CanParameters`, actuator and sensor nodes, firmware build |
+| `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
+| [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
+
+## Mobility and safety
+
+`mobility/` and `safety/` hold the tuned settings of the drive stack and the e-stop as ROS parameter files (layout in
+[mobility/README.md](mobility/README.md)). They are not CAN data: `ConfigLoader` and `configs_check` ignore them, and
+`ConfigFiles` finds a file by its path, from the installed share or from this checkout. `mobility/names.yaml`, `mobility/mux.yaml` and `mobility/nodes/*.yaml` are here; the other files arrive from
+their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.md)).
+
+## Where a node gets its values
+
+The build writes one parameter file per node into `share/rover_configs/ros/<node>.yaml`; launch files give it
+after the node's own behaviour settings (`LaunchFiles`). The `configs_check` rule fails when a package's files
+define an id, a bus value, a frame, a field layout, a PWM range, a bus timeout or an interface name.
+
+The wheel boards run class `wheel`; the wheel firmware has to speak these frames.
+
+## Buses
+
+Both buses are on the Raspberry Pi 5, each through its own MCP2515 on SPI, at 500 kbit/s.
+
+| Bus | Role | Boards |
+|---|---|---|
+| `can0` | drive | `fr`, `fl`, `br`, `bl` |
+| `can1` | payload | `wrist`, `shoulder`, `elbow`, `base`, `gripper`; bio and drill boards join here |
+
+A node id is unique on its bus; the same id may appear on both buses. The bus id of a frame is
+`node_id << id_shift | type`.
+
+A value still to be read from the hardware is written `to_be_confirmed`. It loads as `None`, is listed in
+`RoverConfig.unconfirmed`, and the firmware header writer refuses it. Known contradiction: the link base
+firmware today uses node 9, the same as the wrist; here the base is node 8, and one board has to be
+reflashed before both share `can1`.
+
+## Use
+
+```python
+from rover_configs import CanParameters, ConfigLoader
+
+config = ConfigLoader().load()            # the installed share, or configs/ in a source tree
+config.can_id("fl", "sensors")            # 68
+config.frame("wrist", "feedback").decode(data)
+CanParameters(config).can_bus("can1")     # the parameters can_bus reads for that bus
+```
+
+`ConfigLoader` stops with the file and the key on a missing value, a key given twice, an unknown bus or
+class, or a missing board file. `ConsistencyCheck` lists what loads but does not fit together.
+
+## Add a board
+
+A bio board on the payload bus, as an example:
+
+1. Add one line to `can/nodes.yaml` with a node id that is free on `can1`:
+   `drill: {node_id: 11, bus: can1, class: drill, chip: to_be_confirmed, crystal_hz: to_be_confirmed}`.
+2. Add `can/classes/drill.yaml` with `class: drill`, the `heartbeat` and `heartbeat_request` frame names
+   and every frame under `frames:`, in the format described at the top of `can/classes/wheel.yaml`. A
+   board of an existing class skips this step.
+3. Add `boards/drill.yaml` with `board: drill` and its calibration values.
+4. Run `python3 src/tests/tools/lint/configs_check.py`; it reports a repeated id, a frame over 8 bytes, a
+   field outside its frame or type, and a missing class or board file.
+
+The driver and manager of `can1` pick the board up from `CanParameters`, with its topics
+`can/drill/rx` and `can/drill/tx`.
+
+## Tests
+
+- `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can values
+  where the content is the same), consistency.
+- `src/tests/tools/tests/test_configs_check.py`: the lint rule.

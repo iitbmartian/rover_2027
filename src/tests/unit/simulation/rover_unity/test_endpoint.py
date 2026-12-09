@@ -75,10 +75,12 @@ class FakeSubscriber:
         pass
 
 
-def test_the_estop_is_also_heard_latched_and_other_topics_are_not():
+def test_the_estop_and_the_steer_mode_are_also_heard_latched_and_other_topics_are_not():
     from rclpy.qos import QoSDurabilityPolicy
 
     endpoint.patch_subscriber(FakeSubscriber)
-    stop = FakeSubscriber("/mobility/estop", object, None)
-    assert stop.made == [("volatile", None), ("latched", QoSDurabilityPolicy.TRANSIENT_LOCAL)]
+    latched = [("volatile", None), ("latched", QoSDurabilityPolicy.TRANSIENT_LOCAL)]
+    assert FakeSubscriber("/safety/estop", object, None).made == latched
+    # Unity started in twist mode after the last mode change still learns the mode in use
+    assert FakeSubscriber("/mobility/steer_mode", object, None).made == latched
     assert FakeSubscriber("/mobility/setpoints", object, None).made == [("volatile", None)]

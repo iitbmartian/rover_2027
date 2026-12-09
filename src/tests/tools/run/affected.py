@@ -9,8 +9,8 @@ everything is selected.
 | Changed | Selected |
 |---|---|
 | docs/, any *.md, .claude/skills/, issue templates | nothing |
-| src/<group>/<package> | the package, its dependents, and the suites that read any of them |
-| src/tests/<layer>/<group>/<package> | that suite, and the suites that read the package |
+| src/<path>/<package> | the package, its dependents, and the suites that read any of them |
+| src/tests/<layer>/<path>/<package> | that suite, and the suites that read the package |
 | src/tests/ros2/system/<name> | as a change of the suite of rover_bringup, which launches it |
 | firmware/<chip>/<board>, src/tests/ros2/firmware/<board>, config/<board>.yaml | that board |
 | a ROS YAML file or driver folder that a board's board.yaml names | that board |
@@ -18,8 +18,9 @@ everything is selected.
 | anything else: root files, .github, docker, deps, tools, shared test code, unknown paths | all |
 
 Output: packages (all, the changed packages, or empty), names (suites to run, empty with all),
-compare (packages whose coverage is compared with main), boards (all, or the boards) and chips
-(the chips of those boards, empty when there is no board to test).
+compare (packages whose coverage is compared with main), boards (all, or the boards), chips
+(the chips of those boards, empty when there is no board to test), and build and ignore (the
+packages a narrowed run builds and leaves out, see build_scope.py; empty: build everything).
 """
 
 import ast
@@ -30,6 +31,7 @@ from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
 import dep_lint  # noqa: E402
+from build_scope import BuildScope  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
 from board_tests.manifest import Catalogue  # noqa: E402
@@ -45,6 +47,8 @@ class Selection:
     names: list = field(default_factory=list)
     compare: list = field(default_factory=list)
     boards: object = field(default_factory=list)
+    build: list = field(default_factory=list)
+    ignore: list = field(default_factory=list)
 
     def lines(self, root):
         catalogue = Catalogue.of_repository(root)
@@ -56,10 +60,14 @@ class Selection:
             f"compare={' '.join(self.compare)}",
             f"boards={boards}",
             f"chips={' '.join(catalogue.chips(names))}",
+            f"build={' '.join(self.build)}",
+            f"ignore={' '.join(self.ignore)}",
         ]
 
 
 ALL = Selection(packages="all", boards="all")
+# folders at the repository root that hold the data of one package: folder -> package
+DATA_OWNERS = {"configs": "rover_configs"}
 
 
 def source_packages(root):
@@ -87,7 +95,8 @@ def suite_reads(root, packages):
     for name, (folder, _) in packages.items():
         found = set()
         for layer in LAYERS:
-            for path in (tests / layer / Path(*folder.parts[1:])).rglob("*"):
+            inside = folder.parts[1:]
+            for path in (tests / layer / Path(*inside)).rglob("*"):
                 if path.suffix == ".py":
                     found |= _strings_and_imports(path)
                 elif path.suffix == ".cpp":
@@ -136,10 +145,11 @@ def classify(path, packages, boards):
     if parts[:2] == ("src", "tests") and len(parts) > 4 and parts[2] in LAYERS:
         if parts[2:4] == ("ros2", "firmware"):
             return "board", parts[4]
-        folder = PurePosixPath("src", *parts[3:5])
-        name = next((n for n, (f, _) in packages.items() if f == folder), None)
+        name = _owner(PurePosixPath("src", *parts[3:]), packages)
         return ("suite", name) if name else ("all", None)
-    owner = _owner(path, packages) if parts[0] == "src" else None
+    if parts[0] in DATA_OWNERS and DATA_OWNERS[parts[0]] in packages:
+        return "package", DATA_OWNERS[parts[0]]  # YAML data of a package that lives at the root
+    owner = _owner(path, packages)
     return ("package", owner) if owner else ("all", None)
 
 
@@ -187,9 +197,13 @@ def select(root, files):
     readers = {n for n, found in reads.items() if found & run}
     # a number is comparable when every suite that can run the package's code is selected
     alone = {n for n in suites if dependents({n}, packages) == {n}}
+    names = sorted(run | readers)
+    build, ignore = BuildScope(root).of(names) if names else ([], [])
     return Selection(
+        build=build,
+        ignore=ignore,
         packages=" ".join(sorted(changed | suites)),
-        names=sorted(run | readers),
+        names=names,
         compare=sorted(dependents(changed, packages) | alone),
         boards=sorted(chosen & set(boards)),
     )

@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_drive_control.steering.swerve_kinematics_node import main
+
+main()

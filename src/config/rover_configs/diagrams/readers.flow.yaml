@@ -1,0 +1,30 @@
+title: Who reads configs
+description: >-
+  buses.yaml, nodes.yaml, classes and boards are loaded by rover_configs into one frozen RoverConfig.
+  The consistency check runs on it in lint. CanParameters builds the parameters of can_bus and
+  can_manager for each bus; the wheel nodes and the STM32 firmware build read frames and board values.
+  ConfigFiles finds the ROS parameter files of mobility/ and safety/ by path, with no loading step.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  buses: {kind: trigger, col: 0, row: 0, width: 230, text: can/buses.yaml, note: "can0 drive, can1 payload"}
+  nodes: {kind: trigger, col: 1, row: 0, width: 230, text: can/nodes.yaml, note: "board, id, bus, class"}
+  classes: {kind: trigger, col: 2, row: 0, width: 230, text: "can/classes/ and boards/", note: "frames, calibration"}
+  load: {kind: step, col: 1, row: 1, width: 260, text: Load with ConfigLoader, note: "fails on a missing or repeated value"}
+  check: {kind: check, col: 0, row: 2, width: 230, text: Run configs_check, note: "lint rule"}
+  params: {kind: step, col: 1, row: 2, width: 230, text: Build CanParameters, note: "one set per bus"}
+  firmware: {kind: step, col: 2, row: 2, width: 230, text: Write board header, note: "STM32 build"}
+  ros: {kind: pass, col: 1, row: 3, width: 260, text: "can_bus, can_manager", note: "can/<board>/rx and tx"}
+  tuned: {kind: trigger, col: 0, row: 4, width: 230, text: "mobility/ and safety/", note: "ROS parameter files"}
+  files: {kind: step, col: 1, row: 4, width: 260, text: Find with ConfigFiles, note: "share first, then the checkout"}
+  launch: {kind: pass, col: 2, row: 4, width: 230, text: "Launch files, RoverValues", note: "given to the nodes as they are"}
+edges:
+  - {from: buses, to: load, route: join}
+  - {from: nodes, to: load}
+  - {from: classes, to: load, route: join}
+  - {from: load, to: check, route: fan}
+  - {from: load, to: params}
+  - {from: load, to: firmware, route: fan}
+  - {from: params, to: ros}
+  - {from: tuned, to: files}
+  - {from: files, to: launch}

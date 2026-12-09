@@ -39,7 +39,7 @@ period or timeout its `ros:` place too. A message's `file` and `key` point at a 
 `{type, length, <field>: {offset, type, scale, mask}}`.
 
 A CAN board talks to `rover_can`'s `can_bus` node (`can: {device: ..., bus_file: ...}` when they differ from the
-board's name and `config/can_bus.yaml`). A Wi-Fi board, or a CAN board that should be driven through its own node,
+board's name and `configs/can/driver.yaml`). A Wi-Fi board, or a CAN board that should be driven through its own node,
 overrides `TalkSuite.make_driver` with a `RosDriver`, as the sample's `test_talk.py` does.
 
 The repository rules (`test_check.py`) require the manifest, `host.cpp` and the four files, and refuse chip headers

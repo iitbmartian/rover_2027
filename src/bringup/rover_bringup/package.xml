@@ -7,12 +7,20 @@
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_actuators</exec_depend>
   <exec_depend>rover_sensors</exec_depend>
   <exec_depend>rover_can</exec_depend>
+  <exec_depend>rover_configs</exec_depend>
   <exec_depend>rclcpp_components</exec_depend>
-  <exec_depend>rover_ros_utils</exec_depend>
+  <exec_depend>rover_node_kit</exec_depend>
+  <exec_depend>rover_safety</exec_depend>
+  <exec_depend>rover_teleop</exec_depend>
+  <exec_depend>rover_joy</exec_depend>
+  <exec_depend>twist_mux</exec_depend>
+  <exec_depend>rover_drive_adapter_kit</exec_depend>
+  <exec_depend>rover_motor_model</exec_depend>
   <exec_depend>rover_gazebo</exec_depend>
   <exec_depend>rover_ekf</exec_depend>
   <exec_depend>rover_slam</exec_depend>
@@ -21,8 +29,10 @@
   <exec_depend>controller_manager</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>ros2topic</exec_depend>
+  <exec_depend>ros2service</exec_depend>
+  <exec_depend>rover_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
-  <exec_depend>rover_mobility</exec_depend>
+  <exec_depend>rover_drive_control</exec_depend>
 
   <exec_depend>rover_unity</exec_depend>
   <exec_depend>joy</exec_depend>

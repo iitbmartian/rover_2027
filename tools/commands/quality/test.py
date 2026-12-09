@@ -13,6 +13,7 @@ STAGES = ("lint", "unit", "ros2", "sim", "coverage")
 
 class TestCommand(Command):
     name = "test"
+    trailing = "targets"
     group = "Quality"
     usage = "test [stage] [package ...]"
     description = "all tests, one stage, or the tests of packages"

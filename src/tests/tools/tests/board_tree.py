@@ -12,15 +12,15 @@ sources: [logic.c]
 build: [make]
 driver: [src/hardware/lamp_driver]
 settings:
-  NODE_ID: {value: 12, ros: {file: src/hardware/bus/config/bus.yaml, key: bus.node_id}}
+  NODE_ID: {value: 12, ros: {file: src/hardware/can_bus/config/bus.yaml, key: bus.node_id}}
   COMMAND_TIMEOUT_MS:
     value: 200
-    ros: {file: src/hardware/bus/config/bus.yaml, key: bus.timeout, factor: 1000}
+    ros: {file: src/hardware/can_bus/config/bus.yaml, key: bus.timeout, factor: 1000}
   DRIVE_TYPE: {value: 18}
   DRIVE_LENGTH: {value: 2}
   DRIVE_SPEED_SCALE: {value: 0.5}
 messages:
-  drive: {to: board, file: src/hardware/bus/config/bus.yaml, key: bus.drive}
+  drive: {to: board, file: src/hardware/can_bus/config/bus.yaml, key: bus.drive}
 """
 HEADER = """
 #pragma once
@@ -45,7 +45,7 @@ def board_repo(root, changes=None):
         f"{BOARD}/config.h": HEADER,
         f"{BOARD}/logic.c": '#include "config.h"\n',
         f"{SUITE}/host.cpp": "",
-        "src/hardware/bus/config/bus.yaml": ROS,
+        "src/hardware/can_bus/config/bus.yaml": ROS,
         **{f"{SUITE}/test_{n}.py": TEST for n in ("settings", "frames", "talk", "build")},
         **(changes or {}),
     }

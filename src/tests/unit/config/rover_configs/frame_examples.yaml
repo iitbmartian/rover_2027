@@ -1,0 +1,24 @@
+# Byte examples of every wheel message, for whoever writes a codec (ROS, firmware, fakes). Not a
+# parameter file. `data` is hex in bus order; `values` are in the units of
+# configs/can/classes/wheel.yaml, null: the unknown marker. Node 1 is fr, 2 fl, 3 br, 4 bl; can_id = node << 5 | type.
+examples:
+  # drive current 1.25 A, steer current -0.5 A, wheel 6.7 rad/s forward, steering 0.5 rad left
+  - {message: sensors, node: 1, can_id: 0x024, data: "7d00ceff2c1a8813",
+     values: {drive_current: 1.25, steer_current: -0.5, drive_velocity: 6.7, steer_angle: 0.5}}
+  # nothing known: every field carries -32768
+  - {message: sensors, node: 4, can_id: 0x084, data: "0080008000800080",
+     values: {drive_current: null, steer_current: null, drive_velocity: null, steer_angle: null}}
+  # drive 50 % forward, steering 25 % right, sequence 7
+  - {message: motors, node: 2, can_id: 0x049, data: "f40106ff07",
+     values: {drive: 0.5, steer: -0.25, sequence: 7}}
+  # the driver's safe frame
+  - {message: motors, node: 2, can_id: 0x049, data: "0000000000",
+     values: {drive: 0.0, steer: 0.0, sequence: 0}}
+  - {message: heartbeat, node: 3, can_id: 0x062, data: "c864",
+     values: {first: 200, second: 100}}
+  # answer to the request above: sum 300, state restarted (bit 0), version 1, hash 0xbeef
+  - {message: heartbeat_reply, node: 3, can_id: 0x066, data: "2c010101efbe0700",
+     values: {sum: 300, state: 1, protocol_version: 1, config_hash: 48879, last_sequence: 7,
+              overflows: 0}}
+  - {message: limit, node: 1, can_id: 0x02a, data: "0100",
+     values: {left: 1, right: 0}}

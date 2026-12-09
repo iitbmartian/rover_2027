@@ -16,6 +16,17 @@ SIDES = ("subscribes", "publishes", "bridged_from_gazebo")
 NAMED_SIDES = ("services", "actions")  # entries have a name and a type instead of a topic
 
 
+# folders under src that hold no contract, config or launch file of the team's packages
+NOT_OURS = {"tests", "third_party", "gz_ros2_control", "project"}
+
+
+def source_files(root, pattern):
+    """Files of the pattern in src, in folders at any depth."""
+    src = root / "src"
+    found = src.rglob(pattern)
+    return sorted(p for p in found if not NOT_OURS & set(p.relative_to(src).parts))
+
+
 def check(path):
     data = yaml.safe_load(path.read_text()) or {}
     where = path.relative_to(REPO)
@@ -42,7 +53,7 @@ def check(path):
 
 
 def main():
-    files = sorted((REPO / "src").glob("*/*/contract.yaml"))
+    files = source_files(REPO, "contract.yaml")
     errors = [e for f in files for e in check(f)]
     for e in errors:
         print("contract_check:", e)

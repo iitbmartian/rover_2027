@@ -1,103 +1,95 @@
 # rover_sensors
 
-Everything the rover reads: the frames of the CAN boards turned into reading topics. Sending to the
-boards is `rover_actuators`; `rover_can` owns the bus. Sensor drivers of their own (IMU, GPS and
-others) come later and are not implemented yet.
+Everything the rover reads: the frames of the CAN boards turned into reading topics. It is the sibling of
+[`rover_actuators`](../rover_actuators/README.md), which sends to the boards, and uses the same folders by controller
+type. `rover_can` owns the bus, and its `can_manager` judges the heartbeat replies. Sensor drivers of their own (IMU,
+GPS and others) get a folder of their own when they come. The package depends on `rover_actuators` for one header,
+`RequiredParams`, the reader of board parameters that both packages use: a value with no default in the code, and a
+message that names the parameter and its files when one is missing.
 
-**Nothing here has been run on the hardware.**
+![From a CAN frame to a reading topic: the board sensor node and its decoder, and odrive_sensor](diagrams/sensor_path.svg)
 
-| Node | Boards | In | Out |
-|---|---|---|---|
-| `wheel_sensor` | the four wheel boards | `can/{fr,fl,br,bl}/rx` | `encoder_data_{FR,FL,BR,BL}`, `sensor_check_{w}`, `ls_{w}`, `diagnostics` |
-| `wrist_sensor` | wrist | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
-| `base_sensor` | link base | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
-| `gripper_sensor` | gripper | `can/gripper/rx` | `gripper_readings`, `diagnostics`: ERROR while not streaming |
-| `odrive_sensor` | shoulder and elbow ODrives | `can/{shoulder,elbow}/rx` | `odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` |
-| `drive_sensor` | the reading half of the real drive adapter (Python) | `encoder_data_*`, `sensor_check_*`, `ls_*`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` |
+## Boards and controllers
 
-Sensor nodes send nothing to a bus, and do not judge the heartbeat replies: `can_manager` of `rover_can` does.
-The board nodes start with `rover_bringup`'s `can_hardware.launch.py`, `drive_sensor` with its
-`mobility.launch.py domain:=real`.
+The controller of each board is the one the [hardware page](../../../docs/hardware/README.md) and the
+[firmware README](../../../firmware/README.md) state.
 
-## Boards
+| Board | Controller | Class | Node | Bus |
+|---|---|---|---|---|
+| `fr`, `fl`, `br`, `bl` | STM32 Black Pill, MCP2515 | `wheel` | `wheel_sensor` | `can0` |
+| `wrist` | STM32 Black Pill, MCP2515 | `wrist` | `wrist_sensor` | `can1` |
+| `base` | STM32 Black Pill, MCP2515 | `base` | `base_sensor` | `can1` |
+| `gripper` | STM32 Black Pill, MCP2515 | `gripper` | `gripper_sensor` | `can1` |
+| `shoulder`, `elbow` | ODrive (CANSimple) | `odrive` | `odrive_sensor` | `can1` |
 
-- Settings and received layouts are in `config/wheels.yaml` and `config/arm.yaml`; the sending side's are in
-  `rover_actuators`.
-- `diagnostics` has one status `<node>: <board>` per board: `board`, `decoded`, `ignored` (short or unreadable
-  frames, WARN while new ones come), `refused` (always 0).
+Every Black Pill board runs one node class, `BoardSensorNode`, which picks a decoder by the board class that
+`configs/can/nodes.yaml` gives it. Frame layouts, scales and ids come only from `configs/can/`, through the parameter
+file `rover_configs` writes for the node; a missing one stops the node and names it. Nodes, topics and settings are in
+[INTERFACE](docs/INTERFACE.md), topics also in `contract.yaml`.
 
-### Wheel boards
+## Where things are
 
-- Every motor, sensor and limit frame is published when it arrives, stamped (`encoder_data`) with the time
-  the kernel got it. Nothing is repeated, so a silent board gives silent topics. `has_motor` and
-  `has_sensor` say which fields of `rover_msgs/WheelEncoders` are filled.
-- `sensor_check_<w>` is `[mag_ok, imu_ok]`, once per reply to the check `wheel_actuator` asks for, `ls_<w>` is
-  `[left, right]` limit switch, each 0 or 1.
-- The status also shows the last sensor check; WARN on a steering sensor fault, ERROR `disabled: <error>` for a
-  board no longer read after an error (the others go on).
-
-## Drive sensor
-
-`drive_sensor` turns wheel counts into `mobility/wheel_feedback` and `mobility/joint_states`: steering filter,
-wheel speed, sensor health, limit switches, steering zero. A change of a wheel's sensor health is warned about at most
-once a second per wheel, so a noisy sensor line does not fill the log.
-
-`rover_sensors.feedback.FeedbackNode` (joint mapping `joints.<joint>.*`, source timeout, feedback out) is also the
-base of the simulated targets' adapters in `rover_actuators`. The effort in the feedback is what `drive_actuator`
-published last on `mobility/applied_effort`; NaN when there is none within `applied_effort_timeout`.
-Every `encoder_data` sample is used, at the time in its header. `backend: dryrun` subscribes nothing.
-Parameters are in `config/real_drive.yaml`, names in `rover_can/config/can_topics.yaml`.
-
-### Feedback timing
-
-With `feedback_on_complete`, `wheel_feedback` is published once for every complete set: new motor and sensor data
-from all four wheels, so its rate follows the boards (the slower of the two frames). When no set completes for
-`feedback_max_wait`, the timer publishes what is fresh at `update_rate`. The commands are sent by `drive_actuator`, on its own timer.
-A steering angle is dropped when either part it needs is older than `source_timeout`. A sample stamped more than
-`max_stamp_offset` from the node clock is dropped and warned about.
-
-### Steering zero
-
-With the wheels straight: `ros2 param set /drive_sensor zero_steer all` (or `fl` ..), then copy the logged offsets
-into `config/real_drive.yaml` under `wheels`.
-
-## Directions and swaps
-
-Every two way choice about what is read is in `config/directions.yaml` (what is sent: the file of the same name
-in `rover_actuators`). Change the file and restart; as it is, it changes nothing.
-
-| Node | Setting | `true` / `false` |
-|---|---|---|
-| `drive_sensor` | `wheels.<w>.steer_magnet.invert`, `.steer_counter.invert`, `.steer_gyro.invert` | `true`: that steering sensor counts the other way |
-| `drive_sensor` | `wheels.<w>.drive_counter.invert` | `true`: wheel speed and angle change sign |
-| `wheel_sensor`, `base_sensor` | `<w>.swap_limit_switches`, `swap_limit_switches` | `true`: left and right exchanged in `ls_<w>`, `ls_base` |
-| `wheel_sensor`, `base_sensor` | `<w>.limit_pressed_is_one`, `limit_pressed_is_one` | `false`: a pressed switch reads 0 |
-
-The old `joints.<joint>.sign` stops `drive_sensor` with a message.
-
-**Warning, steering.** The motor's `invert` (`rover_actuators`) and the three `steer_*` readings
-(`rover_sensors`) are set separately, and a wrong pair cannot be told from a rewired board. The steering loop
-then drives the wheel away from its target to its mechanical end. **Nothing in software stops it**: a pressed
-steering limit switch only sets `LIMIT_SWITCH` in `mobility/wheel_feedback` and writes a log line, no node
-reacts to it. After any change: wheels off the ground, e-stop in reach, turn one wheel by hand and check that its
-angle counts up to the left, then give one small steering command and check that the wheel stops at the target.
-
-## Layout
-
-| Folder | Holds |
+| To change | Look in |
 |---|---|
-| `src/<name>_node.cpp` | one component and executable each, class `rover_sensors::<Name>Node` |
-| `src/*_logic.cpp`, `include/rover_sensors/` | logic without ROS, and `board_reader.hpp`: one board's rx topic, frame counts and diagnostics entry |
-| `rover_sensors/` | Python modules |
-| `config/` | settings and the layouts of **received** frames |
+| how a wheel frame becomes `WheelBoardState`, the READY rule | `stm32_blackpill/wheel/` (C++) |
+| how states become wheel feedback | `rover_sensors/stm32_blackpill/` (Python, `drive_sensor`) |
+| wrist and link base readings, the limit switches | `stm32_blackpill/arm/` |
+| the gripper readings and the streaming check | `stm32_blackpill/arm/gripper_decoder.hpp` |
+| which decoder a board class gets | `stm32_blackpill/board_sensor_node.hpp` |
+| ODrive readiness from heartbeats | `odrive/` |
+| a board's rx topic, frame counts, diagnostics | `shared/board_reader.hpp` |
+| reading a frame layout from parameters | `shared/frame_params.hpp` |
+| settings | `config/` |
 
-The byte codec and the helpers shared with the sending side are `rover_can`'s `rover_can_codec`.
+```text
+include/rover_sensors/<controller>/   headers of the logic and the decoders
+src/<controller>/                     <name>_node.cpp (the plugin, a few lines), <name>_logic.cpp (logic)
+rover_sensors/stm32_blackpill/        Python: drive_sensor_node.py, board_gate.py, wheel_track.py, rate_window.py
+include/ and src/ hold the folders stm32_blackpill/ (wheel/, arm/), odrive/ and shared/
+```
+
+The `CMakeLists.txt` globs find every `*_logic.cpp` and `*_node.cpp` below `src/`, at any depth. The plugin of a node
+is `rover_sensors::<Name>Node` for `<name>_node.cpp`.
+
+## Add a board class
+
+For a new Black Pill class, add `configs/can/classes/<class>.yaml` and a node line in `can/nodes.yaml`, a decoder
+beside the others in `stm32_blackpill/`, a line in `BoardSensorNode::make_decoder`, and a
+`<class>_sensor_node.cpp` of a few lines like `wrist_sensor_node.cpp`. For `rover_configs`, add the class to
+`NodeParameters`.
 
 ## Run
 
 ```bash
 rover build rover_sensors
-rover test rover_sensors
+ros2 launch rover_sensors sensors.launch.py                       # every sensor node, boards:=wrist,gripper for some
+ros2 launch rover_can can.launch.py                               # the drivers, managers and the supervisor, the other half
 ```
 
-Topics are listed in `contract.yaml`.
+Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can`
+`config/can_topics.yaml`), `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions` (files of this package's
+`config/`). The CAN interface has to be up first, see `rover_can`.
+
+## Topics
+
+| Node | Reads | Publishes |
+|---|---|---|
+| `wheel_sensor` | `can/{fr,fl,br,bl}/rx` | `hw/drive/wheel_state`, `hw/drive/limit`, `diagnostics` |
+| `drive_sensor` (real drive adapter) | `hw/drive/wheel_state`, `mobility/applied_effort`, `can/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
+| `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
+| `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
+| `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |
+| `odrive_sensor` | `can/{shoulder,elbow}/rx` | `odrive_status`, `diagnostics` |
+
+Types and QoS are in `contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`); the drive
+settings are in `configs/mobility/targets/real_drive.yaml`; ids and frame layouts are in `configs/can/`.
+
+## Test
+
+```bash
+rover test unit rover_sensors     # logic: frame decoding, readiness, wheel tracking
+rover test ros2 rover_sensors     # nodes with fake boards, launch and contract
+```
+
+Suites: `src/tests/unit/hardware/rover_sensors` and `src/tests/ros2/hardware/rover_sensors`. The path from a frame to a
+reading is drawn from `diagrams/sensor_path.flow.yaml`.

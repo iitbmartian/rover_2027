@@ -22,7 +22,7 @@ DATA = {
     "services": [{"name": "/reset", "type": "t/srv/Reset", "server": "talker", "clients": []}],
     "actions": [],
     "flow": {"window": 1.0, "topics": []},
-    "frames": {"broadcasters": [], "edges": [], "messages": []},
+    "frames": {"target": "demo", "messages": []},
     "stop": {},
 }
 

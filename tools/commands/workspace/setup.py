@@ -1,10 +1,13 @@
 """rover setup: install what the repository needs."""
 
 import os
+import sys
 from pathlib import Path
 
 from ..base import Command
 from ..quality.check import Hooks
+
+INSTALL_TRIES = 3
 
 
 class SetupCommand(Command):
@@ -46,7 +49,22 @@ class SetupCommand(Command):
             context.shell.run(["vcs", "import", paths.third_party], stdin=stdin)
         options = ["--from-paths", paths.source, "--ignore-src", "-r", "-y"]
         options += ["--rosdistro", context.settings.ros.distro]
-        context.ros.run(["rosdep", "install", *options])
+        self._install_dependencies(options)
+
+    def _install_dependencies(self, options):
+        """rosdep install, tried again after a fresh package index: a mirror can drop a version of a
+        package while the third party import runs, and the install then ends with a 404."""
+        context = self._context
+        for attempt in range(1, INSTALL_TRIES + 1):
+            code = context.ros.run(["rosdep", "install", *options], check=False)
+            if code == 0:
+                return
+            if attempt < INSTALL_TRIES:
+                print(
+                    f"rosdep install failed (try {attempt} of {INSTALL_TRIES}), updating the index"
+                )
+                context.shell.sudo(["apt-get", "update"])
+        sys.exit(code)
 
     def _developer_tools(self):
         shell = self._context.shell

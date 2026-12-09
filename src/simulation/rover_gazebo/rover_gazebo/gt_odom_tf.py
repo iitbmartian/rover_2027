@@ -9,7 +9,7 @@ from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import ParameterDescriptor
 from rclpy.node import Node
-from rover_ros_utils.runner import run_node
+from rover_node_kit.node.runner import NodeProcess
 from tf2_ros import TransformBroadcaster
 
 FRAMES = ("odom_frame_id", "base_frame_id")
@@ -56,4 +56,4 @@ class GtOdomTfNode(Node):
 
 
 def main():
-    run_node(GtOdomTfNode)
+    NodeProcess.run(GtOdomTfNode)

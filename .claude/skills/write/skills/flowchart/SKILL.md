@@ -62,7 +62,7 @@ Flowchart symbols follow the common core of
 slanted data, double-sided rectangle for a process detailed elsewhere. State, sequence and node graphs keep
 their own conventions.
 
-A diagram of a safety behaviour (e-stop, arming, timeouts) is traced edge by edge against the code, and names
+A diagram of a safety behaviour (e-stop, stale feedback, timeouts) is traced edge by edge against the code, and names
 whether it covers software, hardware or both.
 
 ## Check

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import DRIVER_FILE, full
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import (
@@ -25,14 +26,17 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-CONFIG = Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml"
+CONFIG = full(
+    Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml", directions=True
+)
 COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT = 18, 0, 1, 2, 10
 
 
 def node(name, **params):
     program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     argv = [str(program / f"{name}_node"), "--ros-args", "--params-file", str(CONFIG)]
-    for key, value in params.items():
+    # no estop node runs beside these tests: the watchdog of a silent e-stop has its own
+    for key, value in {"estop_timeout": 0.0, **params}.items():
         argv += ["-p", f"{key}:={value}"]
     return NodeProcess(argv)
 
@@ -230,6 +234,9 @@ def test_topic_names_are_settings(ros):
         ("wrist_actuator", {"command.pwm_max": 256}, "pwm_max"),
         ("wrist_actuator", {"command.vel_l.positive_direction": 2}, "positive_direction"),
         ("base_actuator", {"heartbeat.value_max": 300}, "value_max"),
+        # the parameter file of another board node: the class has to be the node's own
+        ("wrist_actuator", {"class": "base"}, "class is base, but this node serves class wrist"),
+        ("base_actuator", {"class": "wrist"}, "class is wrist, but this node serves class base"),
     ],
 )
 def test_a_bad_parameter_stops_the_node(ros, name, params, word):
@@ -240,9 +247,9 @@ def test_a_bad_parameter_stops_the_node(ros, name, params, word):
 
 
 def test_the_frames_are_ones_the_driver_accepts():
-    """arm.yaml and can_bus.yaml name the same boards, message types and lengths."""
-    bus_file = Path(get_package_share_directory("rover_can")) / "config" / "can_bus.yaml"
-    bus = yaml_parameters(bus_file, "can_bus")
+    """arm.yaml and the driver file name the same boards, message types and lengths."""
+    bus_file = DRIVER_FILE
+    bus = yaml_parameters(full(bus_file), "can_bus")
     names = ("wrist_actuator", "base_actuator", "gripper_actuator", "odrive_actuator")
     arm = {name: yaml_parameters(CONFIG, name) for name in names}
 
@@ -266,3 +273,25 @@ def test_the_frames_are_ones_the_driver_accepts():
     for board, node_id in zip(p["devices"], p["node_ids"], strict=True):
         for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
             accepted(board, node_id, p[f"{message}.type"], p[f"{message}.length"])
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    "name,file",
+    [
+        ("wheel_actuator", "wheel.yaml"),
+        ("wrist_actuator", "wrist.yaml"),
+        ("base_actuator", "base.yaml"),
+        ("gripper_actuator", "gripper.yaml"),
+        ("odrive_actuator", "odrive.yaml"),
+    ],
+)
+def test_a_node_started_without_configs_names_the_file(ros, name, file):
+    """The CAN values have no default in the code: a node without its generated file stops."""
+    program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
+    argv = [str(program / f"{name}_node"), "--ros-args", "-p", "device:=wrist"]
+    with NodeProcess(argv) as process:
+        code = process.wait_exit(15.0)
+        assert code not in (None, 0), process.output()
+        assert "is unset" in process.output(), process.output()
+        assert f"configs/can/classes/{file}" in process.output(), process.output()

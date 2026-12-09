@@ -1,9 +1,16 @@
 package: rover_gazebo
 status: active
-# the drive stack's adapter for this simulator is gazebo_adapter in rover_actuators (contract entries by: gazebo)
+# entries marked by: gazebo belong to the drive adapter, gazebo_adapter
 subscribes:
+  - {topic: gz/joint_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "the simulator's joint states, from its joint_state_broadcaster", source: "joint_state_broadcaster in the simulator"}
+  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: gazebo}
   - {topic: odom, type: nav_msgs/msg/Odometry, note: "ground truth, for gt_odom_tf"}
 publishes:
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: gazebo}
+  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: gazebo}
+  - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, by: gazebo, note: "model joint names, for model_joints"}
+  - {topic: steer_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
+  - {topic: wheel_pid_controller/commands, type: std_msgs/msg/Float64MultiArray, by: gazebo, note: "joint torques, N m"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: "odom -> base_footprint, only when gt_odom_tf.py runs"}
 bridged_from_gazebo:
   - {topic: clock, type: rosgraph_msgs/msg/Clock}

@@ -10,7 +10,7 @@ How to check a change before a pull request, and what each machine can show. The
 | lint | `pre-commit run --all-files` | pre-commit |
 | rules | `tools/rover check --rules` | Python, PyYAML |
 | tool tests | `python3 -m pytest src/tests/tools/tests` | Python, pytest |
-| build | `tools/rover build -- --packages-up-to <names> rover_tests` | ROS 2 Jazzy |
+| build | `tools/rover build -- --packages-up-to <build> --packages-ignore <ignore>` | ROS 2 Jazzy |
 | unit | `tools/rover test --layer unit --cov <names>` | build |
 | ros | `tools/rover test --layer ros --cov <names>` | build |
 | rostest | `tools/rover test --layer rostest <names>` | build |
@@ -19,7 +19,8 @@ How to check a change before a pull request, and what each machine can show. The
 | hardware | a person, from a checklist | the rover |
 
 `<names>` is the `names=` line of `src/tests/tools/run/affected.py <base>`: the changed packages, their dependents
-and the suites that read them. [What a change runs](../ci/selection.md) has the rules. C# in Unity and firmware builds are run by a person with those tools.
+and the suites that read them. `<build>` and `<ignore>` are the lines of those names, empty for a full build.
+[What a change runs](../ci/selection.md) has the rules. C# in Unity and firmware builds are run by a person with those tools.
 [src/tests/README.md](../../src/tests/README.md) explains each command.
 
 ## Where it runs
@@ -57,7 +58,3 @@ as executable. `in_jazzy.py` copies the files into a Docker volume with the line
 Remove the cache and images with `docker volume rm rover-jazzy` and `docker image rm <image>`.
 
 `docker/Dockerfile.ci` holds tools only and is a separate image from this one.
-
-## Unverified
-
-The dependency image from `setup`, a full build, the gtest rung, `--cov` and the sim rung in a container.

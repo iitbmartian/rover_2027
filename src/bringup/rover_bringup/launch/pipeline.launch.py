@@ -5,6 +5,9 @@
     ros2 launch rover_bringup pipeline.launch.py localization:=true
     ros2 launch rover_bringup pipeline.launch.py nav_rviz:=true
 
+Navigation sends cmd_vel_nav and a teleop cmd_vel_teleop; twist_mux of the drive stack passes the
+teleop on while it talks. The collision monitor checks navigation's commands only.
+
 Exactly one node owns each transform in map -> odom -> base_footprint: RTAB-Map the first, and
 the EKF under odom_source:=ekf (the default) the second, otherwise the odometry node that
 rover_slam starts for the chosen odom_source.
@@ -24,7 +27,6 @@ from launch.actions import (
     ExecuteProcess,
     GroupAction,
     IncludeLaunchDescription,
-    LogInfo,
     OpaqueFunction,
     TimerAction,
 )
@@ -57,7 +59,7 @@ def renamed(context):
 
 
 def drive_stack_names(context):
-    """Apply the renamed mobility/ topics to the estimators and navigation too.
+    """Apply the renamed mobility/ and safety/ topics to the estimators and navigation too.
 
     cmd_vel is not remapped here: inside Nav2 the same name is used before the smoother and the
     collision monitor. Navigation is given its output topic instead.
@@ -65,7 +67,7 @@ def drive_stack_names(context):
     return [
         SetRemap(src=old, dst=new)
         for old, new in renamed(context).items()
-        if old.startswith("mobility/")
+        if old.startswith(("mobility/", "safety/"))
     ]
 
 
@@ -94,7 +96,7 @@ ARGUMENTS = [
     ("viz", "true", ["true", "false"], "rtabmap_viz"),
     ("rviz", "false", ["true", "false"], "RViz with the SLAM layout"),
     ("dense_map", "false", ["true", "false"], "assemble a dense cloud map"),
-    ("names", "", None, "a file renaming some topics of config/names.yaml"),
+    ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     ("nav_rviz", "false", ["true", "false"], "RViz with the Nav2 goal tool"),
 ]
 
@@ -116,27 +118,17 @@ def included(package, launch_file, names=(), **given):
 def navigation(context):
     """Navigation, and what has to hold while it drives."""
 
-    def on(name):
-        return LaunchConfiguration(name).perform(context).lower() in ("true", "1")
-
     # Nav2 asks for a body motion. In an explicit steering mode the same command would sweep the
     # wheels instead, so the mode is set when navigation starts.
     names = renamed(context)
     set_mode = ExecuteProcess(
         cmd=[
             "ros2",
-            "topic",
-            "pub",
-            "--once",
-            "--wait-matching-subscriptions",
-            "1",  # swerve_kinematics
-            "--qos-reliability",
-            "reliable",
-            "--qos-durability",
-            "transient_local",
-            names.get("mobility/steer_mode", "mobility/steer_mode"),
-            "std_msgs/msg/String",
-            "{data: ackermann}",
+            "service",
+            "call",  # waits until swerve_kinematics serves it
+            names.get("mobility/set_steer_mode", "mobility/set_steer_mode"),
+            "rover_msgs/srv/SetSteerMode",
+            "{mode: ackermann}",
         ],  # fmt: skip
         output="screen",
     )
@@ -145,20 +137,13 @@ def navigation(context):
         "navigation.launch.py",
         sim="true",
         use_sim_time="true",
-        cmd_vel_topic=names.get("cmd_vel", "cmd_vel"),
+        cmd_vel_topic=names.get("cmd_vel_nav", "cmd_vel_nav"),  # an input of twist_mux
         # navigation keeps to the simulator's top speeds, like the drive stack and the teleop
         limits_override=os.path.join(
-            get_package_share_directory("rover_actuators"), "config", "gazebo_mobility.yaml"
+            get_package_share_directory("rover_gazebo"), "config", "gazebo_drive.yaml"
         ),
     )
-    actions = [navigate, set_mode]
-    if on("teleop") or on("teleop_gui"):
-        warning = (
-            "WARNING: teleop and navigation both publish cmd_vel, and teleop is not checked "
-            "by the collision monitor"
-        )
-        actions.insert(0, LogInfo(msg=warning))
-    return [TimerAction(period=NAV2_DELAY, actions=actions)]
+    return [TimerAction(period=NAV2_DELAY, actions=[navigate, set_mode])]
 
 
 def generate_launch_description():

@@ -1,6 +1,7 @@
 """Check a parameter file against the node that is meant to read it."""
 
 import yaml
+from rclpy.parameter import Parameter
 
 
 def flatten(tree, prefix=""):
@@ -24,6 +25,15 @@ def yaml_parameters(path, node_name):
         block = (doc.get(key) or {}).get("ros__parameters") or {}
         out.update(flatten(block))
     return out
+
+
+def file_overrides(node_name, *files, **values):
+    """parameter_overrides of a node: what the files give node_name, then values."""
+    params = {}
+    for path in files:
+        params.update(yaml_parameters(path, node_name))
+    params.update(values)
+    return [Parameter(name, value=value) for name, value in params.items()]
 
 
 def unknown_parameters(node, params):

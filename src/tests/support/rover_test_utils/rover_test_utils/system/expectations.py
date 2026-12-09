@@ -1,6 +1,6 @@
 """What a launched system must look like, read from expectations.yaml."""
 
-from dataclasses import dataclass, fields
+from dataclasses import MISSING, dataclass, field, fields
 from pathlib import Path
 
 import yaml
@@ -12,11 +12,12 @@ class Record:
     @classmethod
     def from_dict(cls, data):
         names = [f.name for f in fields(cls)]
-        missing = sorted(set(names) - set(data))
+        required = {f.name for f in fields(cls) if f.default is MISSING}
+        missing = sorted(required - set(data))
         unknown = sorted(set(data) - set(names))
         if missing or unknown:
             raise ValueError(f"{cls.__name__}: missing {missing}, unknown {unknown} in {data}")
-        return cls(**{n: cls.convert(n, data[n]) for n in names})
+        return cls(**{n: cls.convert(n, data[n]) for n in names if n in data})
 
     @classmethod
     def convert(cls, name, value):
@@ -25,9 +26,17 @@ class Record:
 
 @dataclass(frozen=True)
 class Launch(Record):
+    """A launch file; `also` lists launch files started beside it, in order, for a system that
+    several packages launch (a Launch of their own, without `also`)."""
+
     package: str
     file: str
     arguments: dict
+    also: tuple = field(default=())
+
+    @classmethod
+    def convert(cls, name, value):
+        return tuple(map(Launch.from_dict, value)) if name == "also" else value
 
 
 @dataclass(frozen=True)
@@ -67,6 +76,9 @@ class FlowTopic(Record):
     min_hz: float
     max_hz: float
     max_age: float | None  # s from the header stamp to arrival, null: no header
+    # a message field that names the source, as wheel. Stamps are compared within each source, for a
+    # topic that merges sources arriving in any order. Empty: the topic is one source
+    per: str = field(default="")
 
 
 @dataclass(frozen=True)
@@ -81,8 +93,7 @@ class Flow(Record):
 
 @dataclass(frozen=True)
 class Frames(Record):
-    broadcasters: list  # nodes that may publish tf or tf_static
-    edges: list  # {parent, child}
+    target: str  # the target of src/tests/ros2/frames.yaml whose transforms are expected
     messages: list  # {topic, frame, child}: header.frame_id and child_frame_id of data
 
 

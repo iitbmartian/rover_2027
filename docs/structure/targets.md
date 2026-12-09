@@ -1,24 +1,34 @@
 # Targets
 
 Mock, Gazebo, Unity and the real rover run the same drive stack. Only the adapter and its settings file
-differ. Every adapter and its file is in `rover_actuators`; the real rover's adapter is two nodes,
-`drive_actuator` there and `drive_sensor` with a file of its own in `rover_sensors`.
+differ. Each adapter and its file are in the target's package: `rover_gazebo`, `rover_unity`, `rover_fakes` (mock,
+with its own launch) or, for the real rover, two nodes, `drive_actuator` in `rover_actuators` and `drive_sensor` with
+a file of its own in `rover_sensors`.
 
 ```
-teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
+teleop, navigation -> twist_mux -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
                                           ^                    ^                            |
                                           +--- wheel_feedback and joint_states <------------+
 ```
+
+The names at and above the adapter are listed once, in
+[interfaces.yaml](../../src/tests/ros2/system/interfaces.yaml), and the frames in
+[frames.yaml](../../src/tests/ros2/frames.yaml). `model_joints` publishes `joint_states` on every target; the
+simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs to the state estimator, and to
+`wheel_odometry` where none runs.
 
 ## Which file holds what
 
 | File | Holds |
 |---|---|
-| `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
-| `rover_description/config/rover_motors.yaml` | gearbox, motor, joint plant and encoder numbers for every adapter and the fake wheels |
-| `rover_mobility/config/mobility.yaml`, `rover_mobility/config/teleop.yaml` | settings shared by every target |
-| the target's file (`mock.yaml`, `gazebo_mobility.yaml`, `unity.yaml`, `real_drive.yaml`) | its adapter's parameters (real: also `rover_sensors/config/real_drive.yaml`), and only what differs from the shared files for any other node |
-| `rover_bringup/config/names.yaml` | topic and service names, applied as remaps |
+| `configs/mobility/limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
+| `rover_description/config/rover_motors.yaml` | gearbox, motor and encoder numbers for every adapter and the fake wheels |
+| `rover_motor_model/config/joint_plants.yaml` | inertia and friction of the simulated joints (mock, Gazebo, Unity, fake wheels) |
+| `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
+| `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
+| `rover_teleop/config/`, `rover_safety/config/estop.yaml` | operator input and the e-stop, shared by every target |
+| the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `configs/mobility/targets/real_drive.yaml`) | its adapter's parameters (real: the sending and the reading half in the one file), and only what differs from the shared files for any other node |
+| `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |
 
 ## Units
 
@@ -32,13 +42,13 @@ teleop or navigation -> cmd_vel -> swerve_kinematics -> wheel_controller -> effo
 An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joints.<joint>.deadband`), with a
 hysteresis (`start_effort` on, `stop_effort` off, held per joint) so a small noisy effort does not chatter, then turns
 it into its own command: a motor model to joint torque in a simulator, direction and PWM on the rover. Encoder
-counts, offsets and directions (simulators: `joints.<joint>.sign`, `cmd_sign`; the rover: `config/directions.yaml`) are
-applied there too, so nothing above
-the adapter depends on the target.
+counts, offsets and directions are applied below the effort too (simulators: `joints.<joint>.sign` and `cmd_sign` in
+the adapter; the rover's wheels: `invert` in `configs/boards/<wheel>.yaml`, on the board), so nothing above the
+adapter depends on the target.
 
 ## Unity
 
-`domain:=unity` starts the ROS-TCP endpoint (package `rover_unity`) and `unity_adapter` (package `rover_actuators`). `unity_control:=`
+`domain:=unity` starts the ROS-TCP endpoint (package `rover_unity`) and `unity_adapter` (package `rover_unity`). `unity_control:=`
 says who closes the wheel loops:
 
 | Mode | Loops | Why |
@@ -55,12 +65,12 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
 
 ## Adding a target
 
-1. Make an adapter node in `rover_actuators` from `rover_actuators.adapter.AdapterNode` (the command half on
-   `rover_sensors.feedback.FeedbackNode`). It gets `mobility/effort_cmd` with a watchdog
+1. Make an adapter node in the target's package from `AdapterNode` of `rover_drive_adapter_kit` (`EffortIntake` on
+   `FeedbackNode`). It gets `mobility/effort_cmd` with a watchdog
    and publishes `mobility/wheel_feedback` and `mobility/joint_states`: steering angle positive to the left,
    wheel speed positive forward, rad and rad/s, joints `fl_steer` to `br_drive`. Fill `pos`, `vel`, then call
    `publish_feedback()`. Send `self.duty(joint, effort)` to the actuator and zero on exit.
-2. Write its settings file in `rover_actuators/config`. An adapter belongs to one target, so the file lists every parameter of the adapter.
+2. Write its settings file in that package's `config`. An adapter belongs to one target, so the file lists every parameter of the adapter.
 3. Add one line to `DOMAINS` in `mobility.launch.py`.
 4. Add it to `test_parameter_files.py` and run the acceptance drive, `ros2 run rover_tests scripted_drive.py`.
 
@@ -69,7 +79,7 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 ## Rules for new work
 
 - Parameters: one rule, in [parameters.md](parameters.md#one-rule).
-- A limit lives in `rover_limits.yaml` only.
+- A limit lives in `limits.yaml` only.
 - Topic names are relative in code and renamed by remapping, not by a parameter per topic.
 - Anything that differs between targets belongs in the adapter or its file, not in a shared node.
 - A value fixed by physics or a protocol is a value in YAML too.
@@ -79,4 +89,5 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 - A `names:=` file reaches estimation and navigation only through `pipeline.launch.py`. Their own launch files
   use the default names.
 - Unity: lockstep with a link emulator, lidar, and the sensor topics of the Gazebo target (odometry, IMU, clock).
-- The real rover has no startup for its model, sensors or autonomy yet.
+- The real rover has no startup for its sensors or autonomy yet.
+- Gazebo without `pipeline.launch.py` has no `odom` frame: its tree starts at `base_footprint`.

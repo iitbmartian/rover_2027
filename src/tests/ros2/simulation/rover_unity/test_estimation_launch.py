@@ -11,7 +11,7 @@ import rclpy
 from ament_index_python.packages import get_package_share_directory
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from nav_msgs.msg import Odometry
-from rover_ros_utils.topics import JOINTS
+from rover_drive_joints.joint_names import JOINTS
 from rover_test_utils import isolate_domain
 from sensor_msgs.msg import Imu, JointState
 from tf2_msgs.msg import TFMessage

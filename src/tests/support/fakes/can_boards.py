@@ -8,28 +8,29 @@ import time
 from pathlib import Path
 
 import pytest
+from configs_values import CONFIG, safe_frames
 from rover_test_utils import wait_for
 
 CHANNEL = "vcan0"
 NO_CHANNEL = "nocan9"  # an interface that does not exist
 FRAME = struct.Struct("=IB3x8s")  # struct can_frame
 FLAGS = 0xE0000000  # extended, remote and error frames
-SHIFT = 5
+SHIFT = CONFIG.id_shift
+
+
+def on_every_bus(channel=CHANNEL):
+    """The channel argument of can.launch.py that puts every bus with boards on one interface."""
+    return ",".join(f"{b.name}={channel}" for b in CONFIG.buses if CONFIG.nodes_on(b.name))
 
 
 def can_id(node, kind):
     return node << SHIFT | kind
 
 
-# what config/can_bus.yaml says is safe: id -> bytes
-WHEEL_SAFE = {can_id(node, kind): bytes(2) for node in (1, 2, 3, 4) for kind in (7, 8)}
-SAFE_AT_START = {
-    **WHEEL_SAFE,
-    can_id(9, 18): bytes(4),  # wrist
-    can_id(8, 18): bytes(4),  # link base
-    can_id(10, 18): bytes([0, 128, 0]),  # gripper: no PWM, servo in the middle
-}
-NOT_AT_START = (can_id(6, 13), can_id(7, 13))  # input_vel of the two ODrives
+# what configs/can/classes says is safe: id -> bytes
+SAFE_AT_START = safe_frames()
+WHEEL_SAFE = {i: d for i, d in SAFE_AT_START.items() if i >> SHIFT <= 4}
+NOT_AT_START = tuple(safe_frames(at_start=False))  # input_vel of the two ODrives
 
 
 def have_bus():

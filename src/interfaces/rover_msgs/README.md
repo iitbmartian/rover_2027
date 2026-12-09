@@ -1,14 +1,17 @@
 # rover_msgs
 
-Messages, services and actions shared between packages. Other packages depend on this one and on nothing else
+Messages and services shared between packages (it sits in the `interfaces` group). Other packages depend on this one and on nothing else
 from the repo, so a change here reaches everyone.
 
 | Message | Purpose |
 |---|---|
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
-| `DriveCommand` | Raw commands of the four wheel boards, from the real drive adapter to `rover_actuators` |
-| `WheelEncoders` | Raw readings of one wheel board, published by `rover_actuators` |
+| `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/duty` JointState replaces it, and the `motors` frame of class wheel carries the values |
+| `WheelEncoders` | Deprecated, kept because messages are append only: nothing publishes or reads it. `WheelBoardState` replaces it |
+| `WheelBoardState`, `WheelLimitEvent` | Wheel board readings in physical units and steering limit changes, for `rover_sensors` |
+| `DriveState` | What the drive is doing and why: state, e-stop, steering mode and the wheels with old feedback, for `mobility/state` |
+| `SteerModes`, `SteerModeRoles` | The steering modes the drive offers and what each asks of the operator, for `mobility/steer_modes` |
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |
@@ -20,9 +23,10 @@ from the repo, so a change here reaches everyone.
 | Service | Purpose |
 |---|---|
 | `CanBoards` | Stops or starts boards on the CAN bus (the driver's gate), served by `rover_can`'s `can_bus` |
-| `CanControl` | Start, stop, restart or ask about the CAN bus or single boards (`can_manager`) |
+| `CanControl` | Start, stop, restart or ask about the CAN bus or single boards: `can_manager` for its bus, `can_supervisor` for every bus (`bus` names one) |
+| `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 
-There are no actions yet.
+There are no actions yet. The e-stop service `safety/estop_request` uses `std_srvs/srv/SetBool`, so it has no file here.
 
 ## Rules
 
@@ -32,7 +36,12 @@ There are no actions yet.
 - From Python, pass floats to float fields.
 - New files are found by a glob, so adding a message needs no CMake change.
 
+## Test
+
 ```bash
-colcon build --packages-select rover_msgs
-colcon test --packages-select rover_msgs
+rover build rover_msgs
+rover test rover_msgs
 ```
+
+Suites: `src/tests/unit/interfaces/rover_msgs` (messages and the steer mode service) and
+`src/tests/ros2/interfaces/rover_msgs`. The rule `message_check` compares the files with `origin/main`.

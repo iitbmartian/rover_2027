@@ -16,15 +16,21 @@ A value has one home. A node does not keep a second copy of a limit another node
 
 | Value | Home | Others |
 |---|---|---|
-| wheel names and order (`fl fr bl br`), the CAN order (`fr fl br bl`) | `rover_ros_utils/wheels.py`: `WHEELS`, `CAN_ORDER`, `check_order`, `to_canonical`, `from_canonical` | `command_order` in the target files and the C++ `kWheelNames` are proved equal by `test_shared_values.py`. The EKF still has its own `wheel_rl`, `wheel_rr` (on hold) |
-| motor, gearbox, joint plant, encoder counts | `rover_description/config/rover_motors.yaml`, read by `rover_ros_utils.rover_config.rover_motors()` | mock, Gazebo, Unity, real adapter, fake wheels and `sim.launch.py` take their defaults from it. A target file lists a key only to change it |
+| wheel names and order (`fl fr bl br`), the CAN order (`fr fl br bl`) | `rover_node_kit/values/wheels.py`: `WHEELS`, `CAN_ORDER`, `WheelOrder` | `command_order` in the target files and the C++ `kWheelNames` are proved equal by `test_shared_values.py`. The EKF still has its own `wheel_rl`, `wheel_rr` (on hold) |
+| motor, gearbox, encoder counts | `rover_description/config/rover_motors.yaml`, read by `RoverValues.motors()` of `rover_node_kit/values` | mock, Gazebo, Unity, real adapter, fake wheels and `sim.launch.py` take their defaults from it. A target file lists a key only to change it |
+| joint plant (inertia, friction of a simulated joint) | `rover_motor_model/config/joint_plants.yaml`, read by `motor_settings.py` of that package | the mock, Gazebo and Unity adapters and the fake wheels take their defaults from it. No real adapter reads it. A target file lists a key only to change it |
 | largest plausible joint speed and angle | `plausible` in `rover_description/config/rover_motors.yaml`, read by `rover_config.plausible_limits()` | a measured or commanded value beyond it is dropped like one that is not finite, on every target |
-| PWM of a full wrist, link base or gripper command | `command.pwm_max` of the board in `rover_actuators/config/arm.yaml` | |
-| PWM scale (255, the 8 bit field) | `rover_actuators/protocol.py`: `PWM_FIELD_MAX` | the adapter and fake wheels defaults use it. `drive_actuator.pwm_max` and `elec_fake_wheels.pwm_max` in `real_drive.yaml` and `kPwmField` in `wheel_node.cpp` are compared with it by a test |
-| topic and service names of the CAN nodes | `rover_can/config/can_topics.yaml`, loaded by every launch of one of them | the code defaults repeat them, `test_can_topics.py` proves them equal and that renaming in the file alone works |
-| CAN node ids, board table, frame types and lengths | `rover_can/config/can_bus.yaml` (read by the driver) | `wheels.yaml` and `arm.yaml` repeat them because each C++ node reads its own file at start. `test_shared_values.py` fails if they differ |
-| speeds, yaw rates, turn radius, steering range | `rover_description/config/rover_limits.yaml`, read by `rover_config.rover_limits()` | `SwerveLimits`, `TeleopCore`, the mock adapter, fake wheels and Nav2 take their defaults from it. `test_limits_parity.py` checks that no settings file goes above it |
-| adapter defaults (rate, timeouts, duty) | in code, once per adapter | the target file lists them for the operator, `test_parameter_files.py` proves they are equal (mock, Gazebo, Unity, real) |
+| PWM of a full wrist, link base or gripper command | `pwm_max` in `configs/boards/<board>.yaml` | |
+| duty scale of a wheel command | the `motors` fields and `settings.motors_raw_max` in `configs/can/classes/wheel.yaml` | |
+| topic and service names of the CAN nodes | `rover_can/config/can_topics.yaml`, loaded by every launch of one of them | the C++ nodes and `fake_wheels` repeat them as code defaults, `drive_actuator` and `drive_sensor` take them from the file alone; `test_can_topics.py` proves both, and that renaming in the file alone works. `estop_topic` of the guarded board nodes is not one of them: it stays in `arm.yaml` and `wheels.yaml` as the e-stop placeholder that `configs/mobility/names.yaml` renames for the whole rover |
+| every CAN setting: buses, node ids, frames, layouts, bus timeouts | `configs/` ([README](../../configs/README.md)), given to each node by its launch file | the C++ fallback values repeat them; the `configs_check` rule refuses a copy in a package's files |
+| speeds, yaw rates, turn radius, steering range | `configs/mobility/limits.yaml`, read through `ConfigFiles`, as `RoverValues.limits()` | `SwerveLimits`, `TeleopCore`, the mock adapter, fake wheels and Nav2 take their defaults from it. `test_limits_parity.py` checks that no settings file goes above it |
+| the drive nodes' own settings (loops, steering modes, odometry, health) | `configs/mobility/nodes/{loops,steering,odometry,health}.yaml`, found through `ConfigFiles` of `rover_configs` ([README](../../configs/mobility/README.md)) | `PackageFiles` of `rover_drive_control` names the file of each node, and `mobility.launch.py` loads it after the limits and before the target's file |
+| the real rover's drive settings (`drive_actuator`, `drive_sensor`, `wheel_controller` and `wheel_odometry` overrides) | `configs/mobility/targets/real_drive.yaml`, one file for both halves of the real adapter | `mobility.launch.py` loads it for the real target; no launch pairs two files |
+| `estop_timeout` of the drive nodes | `configs/mobility/estop_timeout.yaml`, one `/**` block | `wheel_controller`, `swerve_kinematics` (through `PackageFiles`) and `drive_actuator` load it; the arm nodes keep a copy in `arm.yaml` until the arm owners agree |
+| `require_health` and `health_timeout` of the wheel boards | `configs/mobility/board_health.yaml`, one `/**` block | `drive_actuator` and `drive_sensor`; `wheel_actuator` keeps a copy of `health_timeout` in `wheels.yaml`, kept equal by a test |
+| the exact topic and service names of the drive stack, and the `twist_mux` sources | `configs/mobility/names.yaml` and `configs/mobility/mux.yaml`, read through `ConfigFiles` | `interface_check` compares the names with the one list, `interfaces.yaml`. The placeholders of each drive node stay in `rover_drive_control/config/names.yaml` |
+| adapter settings (rate, timeouts, duty) | the target's settings file | the drive adapters read them from YAML alone, `test_parameter_files.py` proves a missing one stops the node (mock, Gazebo, Unity, real) |
 
 A new shared value gets a class or frozen dataclass as its home. The module functions named above move into
 classes through a planned task of their own.
@@ -67,7 +73,8 @@ reorganisation. New and changed code follows the rule now.
 
 ## Files
 
-- Configuration is YAML in the package's `config/` folder,
+- Configuration is YAML in the package's `config/` folder (or, for a setting a person tunes for the whole
+  drive stack, in `configs/mobility/`, read through `rover_configs`),
   [named](../../.claude/skills/write/skills/content/references/naming.md) for its subject: `config/<subject>.yaml`,
   or `config/<feature>/<subject>.yaml` ([folders.md](folders.md#config-and-launch)). A package with a single file may
   call it `config.yaml`.
@@ -83,4 +90,4 @@ reorganisation. New and changed code follows the rule now.
 - Boards run from compiled values and use the
   [firmware form](../../.claude/skills/code/skills/structure/references/firmware.md#configuration).
 
-When a second package needs a helper such as `params.py`, move it to `interfaces`, do not copy it.
+When a second package needs a helper such as `params.py`, move it to `common`, do not copy it.

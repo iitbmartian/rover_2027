@@ -3,12 +3,13 @@
 import math
 
 import pytest
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.geometry.rover_geometry import Station
 from rover_ekf.body_fit import BodyFit, Sample
 from rover_ekf.imu_covariance import orientation_covariance
 from rover_ekf.stations import load_wheels
 from rover_ekf.wheel_split import EncoderSplitter
 from rover_ekf.wheel_velocity import WheelVelocity, twist_covariance
-from rover_kinematics.geometry import Station, default_path
 
 pytestmark = pytest.mark.unit
 
@@ -24,7 +25,7 @@ class NoNoise:
 
 
 def test_the_wheels_are_the_four_stations_of_the_geometry():
-    radius, wheels = load_wheels(default_path())
+    radius, wheels = load_wheels(GeometryLoader.default_path())
     assert radius == 0.14985
     assert {w: (s.x, s.y) for w, s in wheels.items()} == {
         "wheel_fl": (0.372365, 0.218),
@@ -42,7 +43,7 @@ def test_a_geometry_file_that_cannot_be_read_names_the_parameter():
 
 @pytest.fixture
 def splitter():
-    return EncoderSplitter(load_wheels(default_path())[1])
+    return EncoderSplitter(load_wheels(GeometryLoader.default_path())[1])
 
 
 def split(splitter, stamp, positions=None, velocities=None):

@@ -59,7 +59,7 @@ def test_system_suites_run_when_one_of_their_packages_is_selected():
         return [n for n, _ in found if n.startswith("system_")]
 
     assert names("system", ["rover_can"]) == ["system_can_hardware"]
-    assert names("system", ["rover_mobility"]) == ["system_mobility"]
+    assert names("system", ["rover_drive_control"]) == ["system_mobility"]
     assert names("ros2", None) == ["system_can_hardware", "system_mobility"]
     assert names("system", ["rover_nav2"]) == []
     assert names("rostest", None) == []
@@ -72,3 +72,15 @@ def test_only_a_system_suite_may_skip_as_a_whole_for_the_bus(monkeypatch):
     assert run_layer.without_bus("rover_can", failed, 0, 3) == failed
     monkeypatch.setenv("BUS_TESTS_REQUIRED", "1")
     assert run_layer.without_bus("system_can_hardware", failed, 0, 3) == failed
+
+
+def test_a_package_inside_the_tests_folder_has_a_suite_under_support():
+    suite = run_layer.suites("ros2")["rover_fakes"]
+    assert suite == run_layer.TESTS / "ros2" / "support" / "rover_fakes"
+
+
+def test_a_package_of_the_config_group_has_its_suite_run():
+    assert (
+        run_layer.suites("unit")["rover_configs"]
+        == run_layer.TESTS / "unit" / "config" / "rover_configs"
+    )

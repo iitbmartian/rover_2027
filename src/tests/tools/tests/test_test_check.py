@@ -110,3 +110,20 @@ def test_a_launch_test_carries_the_marker_on_its_description(tmp_path):
     assert "needs @pytest.mark.rostest" in problems(tree(tmp_path / "bad", text))
     marked = text.replace("def generate", "@pytest.mark.rostest\ndef generate")
     assert problems(tree(tmp_path / "good", marked)) == ""
+
+
+@pytest.mark.parametrize("folder", ["unit", "unit/system/thing", "sim/checks", "unit/nobody"])
+def test_a_test_folder_that_no_layer_runs_is_reported(tmp_path, folder):
+    extra = {f"src/tests/{folder}/test_lost.py": CALL}
+    found = problems(tree(tmp_path, extra=extra))
+    assert f"src/tests/{folder}/test_lost.py: no layer runs it" in found
+
+
+def test_the_suite_of_a_config_package_is_run(tmp_path):
+    extra = {
+        "src/config/rover_configs/package.xml": package("rover_configs"),
+        "src/tests/unit/config/rover_configs/test_a.py": (
+            "import pytest\npytestmark = pytest.mark.unit\n"
+        ),
+    }
+    assert "no layer runs it" not in problems(tree(tmp_path, extra=extra))

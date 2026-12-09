@@ -21,24 +21,33 @@
   <exec_depend>lifecycle_msgs</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>tf2_ros_py</exec_depend>
-  <exec_depend>rover_kinematics</exec_depend>
-  <exec_depend>rover_ros_utils</exec_depend>
+  <exec_depend>rover_drive_kinematics</exec_depend>
+  <exec_depend>rover_node_kit</exec_depend>
   <exec_depend>rover_bringup</exec_depend>
+  <exec_depend>rover_test_utils</exec_depend>
   <exec_depend>rover_msgs</exec_depend>
   <!-- One line per package that has a suite in src/tests, kept sorted. `rover create` adds them. -->
   <test_depend>rover_actuators</test_depend>
   <test_depend>rover_bringup</test_depend>
   <test_depend>rover_can</test_depend>
+  <test_depend>rover_configs</test_depend>
   <test_depend>rover_description</test_depend>
   <test_depend>rover_ekf</test_depend>
+  <test_depend>rover_fakes</test_depend>
   <test_depend>rover_gazebo</test_depend>
-  <test_depend>rover_kinematics</test_depend>
-  <test_depend>rover_mobility</test_depend>
+  <test_depend>rover_joy</test_depend>
+  <test_depend>rover_drive_adapter_kit</test_depend>
+  <test_depend>rover_drive_joints</test_depend>
+  <test_depend>rover_drive_kinematics</test_depend>
+  <test_depend>rover_drive_control</test_depend>
   <test_depend>rover_msgs</test_depend>
+  <test_depend>rover_motor_model</test_depend>
   <test_depend>rover_nav2</test_depend>
-  <test_depend>rover_ros_utils</test_depend>
+  <test_depend>rover_node_kit</test_depend>
+  <test_depend>rover_safety</test_depend>
   <test_depend>rover_sensors</test_depend>
   <test_depend>rover_slam</test_depend>
+  <test_depend>rover_teleop</test_depend>
   <test_depend>rover_unity</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_index_python</test_depend>

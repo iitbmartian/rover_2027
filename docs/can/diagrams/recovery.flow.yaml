@@ -1,0 +1,32 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: A lost bus and a board that returns
+description: >-
+  After a lost bus the safe frames go first, then the newest young commands. A board heard again after silent_after
+  has restarted, so what waited for it is dropped, and the wheel actuator holds duty until the heartbeat reply is right.
+width: 860
+columns: [140, 430, 720]
+gap: 24
+nodes:
+  b0: {kind: trigger, col: 0, row: 0, width: 240, text: Bus lost}
+  b1: {kind: step, col: 0, row: 1, width: 240, text: Commands wait in their slots, note: "events refused, stops kept"}
+  b2: {kind: step, col: 0, row: 2, width: 240, text: Reopen the bus, note: "every reconnect_period"}
+  b3: {kind: step, col: 0, row: 3, width: 240, text: Safe frames go first}
+  b4: {kind: step, col: 0, row: 4, width: 240, text: Newest command of each type, note: "if younger than command_timeout"}
+  b5: {kind: pass, col: 0, row: 5, width: 240, text: Bus carries current values}
+  r0: {kind: trigger, col: 1, row: 0, width: 240, text: Board heard again}
+  r1: {kind: decision, col: 1, row: 1.5, width: 240, text: "Silent longer\nthan silent_after?"}
+  r2: {kind: step, col: 1, row: 3, width: 240, text: Board has restarted, note: "what waited for it is dropped"}
+  r3: {kind: step, col: 1, row: 4, width: 240, text: Wheel actuator holds duty, note: "until the heartbeat reply is right"}
+  r4: {kind: pass, col: 1, row: 5, width: 240, text: Current duty goes out}
+  n1: {kind: step, col: 2, row: 3, width: 240, text: "No restart, nothing dropped", note: "bus lost or board stopped"}
+edges:
+  - {from: b0, to: b1}
+  - {from: b1, to: b2}
+  - {from: b2, to: b3}
+  - {from: b3, to: b4}
+  - {from: b4, to: b5}
+  - {from: r0, to: r1}
+  - {from: r1, to: r2, label: "yes"}
+  - {from: r1, to: n1, route: side-down, label: "no"}
+  - {from: r2, to: r3}
+  - {from: r3, to: r4}

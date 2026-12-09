@@ -148,8 +148,9 @@ def test_the_graph_matches_the_contract(stack):
     assert [p for p in problems if not p.endswith("not in the contract")] == []
     actions = {f"/{a['name']}/_action/status" for a in contract["actions"]}
     assert actions <= {topic for topic, _ in probe.get_topic_names_and_types()}
-    assert [i.node_name for i in probe.get_publishers_info_by_topic("/cmd_vel")] == [
-        "collision_monitor"
+    assert sorted(i.node_name for i in probe.get_publishers_info_by_topic("/cmd_vel_nav")) == [
+        "collision_monitor",
+        "goal_cancel",
     ]
 
 
@@ -178,11 +179,11 @@ def test_a_silent_obstacle_source_stops_the_rover(stack):
         return msg
 
     def speeds():
-        return [m.twist.linear.x for m in probe.messages("/cmd_vel", last=5)]
+        return [m.twist.linear.x for m in probe.messages("/cmd_vel_nav", last=5)]
 
-    probe.listen("/cmd_vel", TwistStamped)
+    probe.listen("/cmd_vel_nav", TwistStamped)
     probe.every(0.05, command, TwistStamped, "/cmd_vel_smoothed")
-    probe.wait_for_messages("/cmd_vel", 5)
+    probe.wait_for_messages("/cmd_vel_nav", 5)
     assert speeds() == [0.0] * 5
     probe.every(0.1, empty_cloud, PointCloud2, "/lidar/points")
     wait_for(lambda: speeds() == [pytest.approx(0.2)] * 5, 10.0, "the command to pass")

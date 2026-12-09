@@ -1,0 +1,16 @@
+# The drive context: how the operator input becomes motion. The steering modes are defined in
+# configs/mobility/nodes/steering.yaml and learned from mobility/steer_modes. The speed limits
+# are in configs/mobility/limits.yaml, loaded before this file.
+/**:
+  ros__parameters:
+    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
+    speed_scale: 1.0           # part of full speed at start, at most 1
+
+teleop_joy:
+  ros__parameters:
+    speed_scale: 0.5           # a stick is less exact than a key, so it starts slower
+    accel: 1.0                 # m/s^2, 0 = no limit
+    decel: 2.0                 # m/s^2
+    stop_decel: 4.0            # m/s^2, braking when the dead man is let go or joy is lost, 0 = at once
+    yaw_accel: 2.0             # rad/s^2
+    yaw_brake_factor: 2.0      # braking in yaw is this times yaw_accel

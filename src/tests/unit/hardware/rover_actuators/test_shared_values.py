@@ -7,7 +7,9 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from board_files import board_files
-from rover_ros_utils.wheels import CAN_ORDER, WHEELS
+from configs_values import DRIVER_FILE, every_bus, merged
+from rover_configs import ConfigFiles
+from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 
 pytestmark = pytest.mark.unit
 
@@ -30,21 +32,19 @@ def params(name, node):
     return config(name)[node]["ros__parameters"]
 
 
-def reading(name):
-    """The settings file of the reading half, in rover_sensors."""
-    return share_of("rover_sensors") / "config" / name
-
-
 def can_bus():
-    return yaml.safe_load((CAN / "config" / "can_bus.yaml").read_text())["can_bus"][
-        "ros__parameters"
-    ]
+    """The driver settings with the boards and classes of every bus, from configs/."""
+    settings = yaml.safe_load((DRIVER_FILE).read_text())["can_bus"]
+    return merged(settings["ros__parameters"], every_bus("can_bus"))
 
 
 def test_wheel_orders_of_the_targets():
-    assert params("gazebo_mobility.yaml", "gazebo_adapter")["command_order"] == list(WHEELS)
-    assert params("unity.yaml", "unity_adapter")["command_order"] == list(WHEELS)
-    assert params("real_drive.yaml", "drive_actuator")["command_order"] == list(CAN_ORDER)
+    for package, node, file in (
+        ("rover_gazebo", "gazebo_adapter", "gazebo_drive.yaml"),
+        ("rover_unity", "unity_adapter", "unity_drive.yaml"),
+    ):
+        text = (share_of(package) / "config" / file).read_text()
+        assert yaml.safe_load(text)[node]["ros__parameters"]["command_order"] == list(WHEELS)
 
 
 def test_the_can_files_list_the_wheels_in_the_can_order():
@@ -54,12 +54,12 @@ def test_the_can_files_list_the_wheels_in_the_can_order():
 
 
 def test_the_cpp_node_has_the_can_order():
-    hpp = (SRC / "hardware/rover_can/include/rover_can/codec/wheels.hpp").read_text()
+    hpp = (SRC / "hardware/can_bus/rover_can/include/rover_can/codec/wheels.hpp").read_text()
     names = re.search(r"kWheelNames\{([^}]*)\}", hpp).group(1)
     assert re.findall(r'"(\w+)"', names) == list(CAN_ORDER)
 
 
-# the motors, plants and encoders: rover_motors.yaml is their one home
+# the motors and encoders: rover_motors.yaml is their one home, the plants are in joint_plants.yaml
 
 
 def motors_yaml():
@@ -67,44 +67,47 @@ def motors_yaml():
     return yaml.safe_load(path.read_text())["rover_motors"]
 
 
+def plants_yaml():
+    path = Path(get_package_share_directory("rover_motor_model")) / "config" / "joint_plants.yaml"
+    return yaml.safe_load(path.read_text())["joint_plants"]
+
+
 def test_the_motor_constants_of_the_code_are_those_of_the_file():
     from dataclasses import asdict
 
-    from rover_actuators.fake_wheels_node import PARAMETERS
-    from rover_actuators.motor import (
+    from rover_motor_model.motor_settings import (
         DRIVE_MOTOR,
         DRIVE_PLANT,
         STEER_MOTOR,
         STEER_PLANT,
         MotorParams,
     )
-    from rover_sensors.drive_sensor_node import DEFAULTS
 
-    file = motors_yaml()
+    file, plants = motors_yaml(), plants_yaml()
     assert asdict(DRIVE_MOTOR) == file["drive_motor"] == asdict(MotorParams())
     assert asdict(STEER_MOTOR) == file["steer_motor"]
     for plant, name in ((DRIVE_PLANT, "drive_plant"), (STEER_PLANT, "steer_plant")):
-        assert {k: getattr(plant, k) for k in file[name]} == file[name]
-    enc = file["encoders"]
-    assert DEFAULTS["steer.mag_counts_per_rev"] == enc["steer_mag_counts_per_rev"]
-    assert DEFAULTS["steer.quad_counts_per_rev"] == enc["steer_quad_counts_per_rev"]
-    assert DEFAULTS["steer.imu_scale"] == enc["steer_imu_scale"]
-    assert DEFAULTS["drive.ticks_per_rev"] == enc["drive_ticks_per_rev"]
-    assert PARAMETERS["mag_counts_per_rev"] == enc["steer_mag_counts_per_rev"]
-    assert PARAMETERS["quad_counts_per_rev"] == enc["steer_quad_counts_per_rev"]
-    assert PARAMETERS["imu_scale"] == enc["steer_imu_scale"]
-    assert PARAMETERS["ticks_per_rev"] == enc["drive_ticks_per_rev"]
-    assert PARAMETERS["steer_motor.gear_ratio"] == file["steer_motor"]["gear_ratio"]
-    assert PARAMETERS["drive_plant.coulomb"] == file["drive_plant"]["coulomb"]
+        assert {k: getattr(plant, k) for k in plants[name]} == plants[name]
+
+
+def test_the_plants_left_the_motors_file():
+    assert not {"drive_plant", "steer_plant"} & set(motors_yaml())
 
 
 @pytest.mark.parametrize(
-    "name", ["mock.yaml", "gazebo_mobility.yaml", "unity.yaml", "real_drive.yaml"]
+    "package, name",
+    [
+        ("rover_fakes", "mock_drive.yaml"),
+        ("rover_gazebo", "gazebo_drive.yaml"),
+        ("rover_unity", "unity_drive.yaml"),
+        ("configs", "mobility/targets/real_drive.yaml"),
+    ],
 )
-def test_a_target_file_does_not_repeat_the_motors(name):
-    text = (ACTUATION / "config" / name).read_text()
-    if name == "real_drive.yaml":
-        text += "\n" + reading(name).read_text()
+def test_a_target_file_does_not_repeat_the_motors(package, name):
+    if package == "configs":
+        text = ConfigFiles().path(name).read_text()
+    else:
+        text = (share_of(package) / "config" / name).read_text()
     for key in (
         "drive_motor:",
         "steer_motor:",
@@ -116,34 +119,8 @@ def test_a_target_file_does_not_repeat_the_motors(name):
         assert not [ln for ln in text.splitlines() if key in ln and not ln.lstrip().startswith("#")]
 
 
-# the PWM scale: the 8 bit field of the wheel boards, protocol.PWM_FIELD_MAX
-
-
-def test_the_pwm_scale_has_one_value_and_the_others_follow():
-    from rover_actuators.drive_actuator_node import DEFAULTS
-    from rover_actuators.fake_wheels_node import PARAMETERS
-    from rover_actuators.protocol import PWM_FIELD_MAX, duty_to_dir_pwm
-
-    assert PWM_FIELD_MAX == 255
-    assert DEFAULTS["pwm_max"] == PARAMETERS["pwm_max"] == PWM_FIELD_MAX
-    assert duty_to_dir_pwm(1.0) == (True, PWM_FIELD_MAX)
-    real = config("real_drive.yaml")
-    assert real["drive_actuator"]["ros__parameters"]["pwm_max"] <= PWM_FIELD_MAX
-    assert (
-        real["elec_fake_wheels"]["ros__parameters"]["pwm_max"]
-        == real["drive_actuator"]["ros__parameters"]["pwm_max"]
-    )
-    # the board's protocol: the pwm byte is uint8, and the C++ node checks the same width
-    wheel = params("wheels.yaml", "wheel")
-    for message in ("drive_pwm", "steer_pwm"):
-        assert wheel[message]["pwm"]["type"] == "uint8"
-    cpp = (SRC / "hardware/rover_actuators/src/wheel_actuator_node.cpp").read_text()
-    assert int(re.search(r"kPwmField = (\d+)", cpp).group(1)) == PWM_FIELD_MAX
-
-
-# the CAN node ids and the board table: can_bus.yaml (rover_can) is read by the driver, the files of
-# rover_actuators by the decoders and the adapters. They are read separately at start, so they are
-# compared here
+# the CAN node ids and the board table: configs/ gives them to the drivers and to the board nodes;
+# these checks guard what the builder hands to each
 
 
 def board_table():
@@ -187,13 +164,8 @@ def test_the_board_ids_are_those_of_the_boards():
 
 def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
     wheel = params("wheels.yaml", "wheel")
-    for message, bus_name in (
-        ("drive_pwm", "drive_pwm"),
-        ("steer_pwm", "steer_pwm"),
-        ("heartbeat", "heartbeat"),
-        ("sensor_check_request", "sensor_check"),
-    ):
-        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", bus_name)
+    for message in ("motors", "heartbeat"):
+        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
     arm = config("arm.yaml")
     for board, messages in (
         ("wrist", ("command", "heartbeat")),

@@ -19,7 +19,7 @@ renders with `scripts/render_check.py`. The rover examples are snapshots: reread
 
 ## Algorithm
 
-The e-stop request rule, from `estop_latch.py` in `rover_mobility`.
+The e-stop request rule, from `estop_latch.py` in `rover_drive_control`.
 
 ```mermaid
 flowchart TD
@@ -75,7 +75,7 @@ The `gate` job also needs `scope` and `lint`. Those two edges are cut because th
 ## ROS 2 node graph
 
 Rounded boxes are nodes, slanted boxes are topics, and arrows point the way the data moves. The source is
-`contract.yaml` of `rover_mobility`, cut to the drive command and e-stop path.
+`contract.yaml` of `rover_drive_control`, cut to the drive command and e-stop path.
 
 ```mermaid
 flowchart LR
@@ -85,8 +85,8 @@ flowchart LR
     kin(swerve_kinematics)
     ctrl(wheel_controller)
     cmd[/cmd_vel/]
-    req[/mobility/estop_request/]
-    state[/mobility/estop, latched/]
+    req[/safety/estop_request/]
+    state[/safety/estop, latched/]
     set[/mobility/wheel_setpoints/]
     effort[/mobility/effort_cmd/]
     teleop --> cmd --> kin --> set --> ctrl --> effort
@@ -118,18 +118,18 @@ A safety state machine shows every state, every cause of a change and what happe
 
 ## Service call
 
-`mobility/arm` on `wheel_controller` (`std_srvs/srv/SetBool`).
+`safety/estop_request` on `estop` (`std_srvs/srv/SetBool`).
 
 ```mermaid
 sequenceDiagram
-    accTitle: Arming the drive
+    accTitle: Releasing the e-stop
     participant op as Operator
-    participant ctrl as wheel_controller
-    op->>ctrl: mobility/arm, data true
-    alt wheel setpoints moving
-        ctrl-->>op: success false, reason
-    else wheel setpoints still
-        ctrl-->>op: success true, armed
+    participant node as estop
+    op->>node: safety/estop_request, data false
+    alt last request closer than the hold-off
+        node-->>op: success false, refused
+    else hold-off passed
+        node-->>op: success true, released
     end
 ```
 
@@ -178,5 +178,5 @@ For folders and file lists, use a plain text tree in a `text` fence: it diffs an
 ```text
 src/
   controls/
-    rover_mobility/
+    rover_drive_control/
 ```

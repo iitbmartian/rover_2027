@@ -1,7 +1,7 @@
 """When drive_actuator sends: a fake clock drives the pacer and its one timer."""
 
 import pytest
-from rover_actuators.pacer import SendPacer
+from rover_actuators.stm32_blackpill.send_pacer import SendPacer
 
 pytestmark = pytest.mark.unit
 
@@ -61,6 +61,17 @@ def test_data_inside_the_spacing_waits_for_its_end_and_the_newest_wins():
         c.data(t, 2 + k)
     c.run_to(0.118)
     assert c.sends[-2:] == [(0.109, 1, False), (pytest.approx(0.109 + MIN), 4, False)]
+
+
+def test_fifty_efforts_inside_one_spacing_give_one_send_with_the_newest():
+    c = Clocked()
+    c.data(0.109, 1)  # sent at once, the spacing then runs to 0.109 + MIN
+    for k in range(50):
+        c.data(0.109 + (k + 1) * 1e-5, 2 + k)  # all 0.5 ms or less after the send
+    c.run_to(0.109 + MIN + 1e-6)
+    later = [(v, repeat) for t, v, repeat in c.sends if t > 0.109]
+    assert later[0] == (51, False)  # one send with the last effort, the 49 before it dropped
+    assert 2 not in [v for _, v, _ in c.sends] and 50 not in [v for _, v, _ in c.sends]
 
 
 @pytest.mark.parametrize("rate", [150, 1000, 20000])

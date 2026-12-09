@@ -8,7 +8,7 @@ on the Unity connection:
     TCP_NODELAY   small writes go out at once
     TCP_QUICKACK  re-armed after every read, so Unity's own Nagle does not wait either
 
-The estop topic is also subscribed latched (patch_subscriber).
+The estop and steer mode topics are also subscribed latched (patch_subscriber).
 
 ROS_IP and ROS_TCP_PORT are parameters, as in the stock launch.
 """
@@ -17,8 +17,8 @@ import socket
 
 import rclpy
 from rclpy.event_handler import SubscriptionEventCallbacks
-from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import ESTOP
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.topic_names import ESTOP, STEER_MODE
 
 
 def patch_client_thread(client_thread):
@@ -43,11 +43,12 @@ def patch_client_thread(client_thread):
     client_thread.recvall = staticmethod(patched_recvall)
 
 
-def patch_subscriber(subscriber, latched_topics=(ESTOP,)):
+def patch_subscriber(subscriber, latched_topics=(ESTOP, STEER_MODE)):
     """Also hear the latched value of these topics, as subscribe_estop does for the Python nodes.
 
     Unity's connector cannot choose a QoS, and the stock subscriber is volatile only, so a stop sent
-    before Unity started Play would be missed. The extra subscription is latched and quiet: a
+    before Unity started Play would be missed, and so would the steering mode in use, which twist
+    mode needs at once. The extra subscription is latched and quiet: a
     publisher that is not latched cannot feed it, which is expected.
     """
     init = subscriber.__init__

@@ -1,5 +1,8 @@
-# Raw readings of one wheel board, published by rover_sensors on encoder_data_<wheel> once per CAN frame,
-# so no sample is lost. A frame carries only part of the readings: the flags say which are filled.
+# Deprecated: nothing publishes or reads it. It stays because messages are append only. Use
+# `WheelBoardState` (hw/drive/wheel_state), which `rover_sensors` fills in physical units from the `sensors`
+# frame of class wheel (configs/can/classes/wheel.yaml).
+# Raw readings of one wheel board, once per CAN frame. A frame carries only part of the readings: the flags
+# say which are filled.
 
 std_msgs/Header header  # when the kernel got the frame
 bool has_motor          # steer_quad, drive_quad and the currents are filled

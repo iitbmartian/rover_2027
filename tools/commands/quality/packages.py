@@ -24,7 +24,10 @@ class SourcePackages:
             sys.exit(f"unknown package: {', '.join(unknown)}. See `colcon list --names-only`")
 
     def suite(self, layer, name):
-        return self._tests / layer / self.folders()[name].relative_to(self._source)
+        folder = self.folders()[name]
+        bases = (self._tests, self._source)
+        base = next(b for b in bases if b in folder.parents)
+        return self._tests / layer / folder.relative_to(base)
 
     def with_cpp_tests(self, names, layers) -> list:
         """The named packages with a suite that has a CMakeLists.txt, so it holds gtests."""

@@ -4,10 +4,10 @@ mobility/joint_states is the same on every target, the outputs are <wheel>/steer
 """
 
 from rclpy.node import Node
-from rover_kinematics.geometry import default_path
-from rover_ros_utils.params import guard_parameters
-from rover_ros_utils.runner import run_node
-from rover_ros_utils.topics import JOINT_STATES
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.node.topic_names import JOINT_STATES
 from sensor_msgs.msg import JointState
 
 from rover_ekf.stations import feedback_stations, load_wheels
@@ -17,10 +17,10 @@ from rover_ekf.wheel_split import MIN_DT, EncoderSplitter
 class SteerWheelSplitterNode(Node):
     def __init__(self):
         super().__init__("steer_wheel_splitter")
-        self.declare_parameter("kinematics_file", default_path())
+        self.declare_parameter("kinematics_file", GeometryLoader.default_path())
         self.declare_parameter("min_dt", MIN_DT)  # s between two outputs of one wheel
         self.declare_parameter("frame_id", "base_footprint")
-        guard_parameters(self, ["min_dt"], fixed=("kinematics_file", "min_dt", "frame_id"))
+        NodeParameters.guard(self, ["min_dt"], fixed=("kinematics_file", "min_dt", "frame_id"))
         _, stations = load_wheels(self.get_parameter("kinematics_file").value)
         stations = feedback_stations(stations)
         self.splitter = EncoderSplitter(stations, self.get_parameter("min_dt").value)
@@ -48,4 +48,4 @@ class SteerWheelSplitterNode(Node):
 
 
 def main():
-    run_node(SteerWheelSplitterNode)
+    NodeProcess.run(SteerWheelSplitterNode)

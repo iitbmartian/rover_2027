@@ -1,0 +1,7 @@
+# model_joints: joint_states of the robot model.
+
+model_joints:
+  ros__parameters:
+    kinematics_file: ""   # wheel geometry, empty: rover_description/config/rover_kinematics.yaml
+    suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]
+    suspension_rest: [0.0, 0.0, 0.0, 0.0]   # rad, used until something reports the suspension

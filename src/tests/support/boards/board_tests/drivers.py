@@ -5,11 +5,12 @@ import subprocess
 import time
 
 import rclpy
+from configs_values import DRIVER_FILE, full
 from rover_msgs.msg import CanFrame
 
 from board_tests.codec import CODEC
 
-BUS_FILE = CODEC / "config" / "can_bus.yaml"
+BUS_FILE = DRIVER_FILE
 
 
 class RosDriver:
@@ -78,7 +79,9 @@ class CanBusDriver(RosDriver):
 
         run = [f"{get_package_prefix('rover_can')}/lib/rover_can/can_bus", "--ros-args"]
         run += ["--params-file", str(CODEC / "config" / "can_topics.yaml")]
-        run += ["--params-file", str(self._bus_file), "-p", "channel:=vcan0"]
+        # the shipped settings hold no boards: configs/ gives them
+        bus_file = full(self._bus_file) if self._bus_file == BUS_FILE else self._bus_file
+        run += ["--params-file", str(bus_file), "-p", "channel:=vcan0"]
         return run + ["-p", "rx_priority:=0", "-p", "tx_priority:=0"]
 
     def ready(self):

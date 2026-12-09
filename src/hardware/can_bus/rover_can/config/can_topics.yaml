@@ -1,0 +1,129 @@
+# Every ROS topic and service name of the CAN nodes: the driver, the board nodes, the drive adapter, the
+# bench wheels and the manager. Every launch of one of them loads this file before its settings file.
+# To rename, change it here. A name that two nodes share stands in both blocks: change both (a test
+# compares them). The code holds the same names as defaults (a test compares those too).
+# Names are relative. {device} is a board of configs/can/nodes.yaml; {w} is fr, fl, br or bl and {W} the same
+# in capitals. contract.yaml of rover_can, rover_actuators and rover_sensors list the names as set here.
+/**:
+  ros__parameters:
+    rx_topic: can/{device}/rx     # frames of a board, from can_bus to the board's nodes
+    tx_topic: can/{device}/tx     # frames for a board, from the board's actuator node to can_bus
+
+can_bus:
+  ros__parameters:
+    set_boards_service: can_bus/set_boards    # stops and starts single boards
+    diagnostics_topic: diagnostics
+
+# ---- wheel boards
+wheel_sensor:
+  ros__parameters:
+    state_topic: hw/drive/wheel_state
+    limit_topic: hw/drive/limit
+    diagnostics_topic: diagnostics
+wheel_actuator:
+  ros__parameters:
+    duty_topic: hw/drive/duty                 # from drive_actuator
+    health_topics: [can/health, can/can1/health]   # from every can_manager: a board may be on any bus
+    diagnostics_topic: diagnostics
+
+# ---- wrist
+wrist_sensor:
+  ros__parameters:
+    readings_topic: wrist_readings
+    diagnostics_topic: diagnostics
+
+wrist_actuator:
+  ros__parameters:
+    command_topic: wrist_commands
+    diagnostics_topic: diagnostics
+
+# ---- link base
+base_sensor:
+  ros__parameters:
+    readings_topic: base_readings
+    limit_switch_topic: ls_base
+    diagnostics_topic: diagnostics
+
+base_actuator:
+  ros__parameters:
+    command_topic: base_commands
+    diagnostics_topic: diagnostics
+
+# ---- ODrives
+odrive_sensor:
+  ros__parameters:
+    status_topic: odrive_status
+    diagnostics_topic: diagnostics
+
+odrive_actuator:
+  ros__parameters:
+    command_topic: arm_position_commands
+    status_topic: odrive_status               # from odrive_sensor
+    diagnostics_topic: diagnostics
+
+# ---- gripper
+gripper_sensor:
+  ros__parameters:
+    readings_topic: gripper_readings
+    diagnostics_topic: diagnostics
+
+gripper_actuator:
+  ros__parameters:
+    command_topic: gripper_commands
+    readings_topic: gripper_readings          # from gripper_sensor
+    diagnostics_topic: diagnostics
+
+# ---- drive adapter
+drive_sensor:                     # the drive adapter of the real rover, reading side
+  ros__parameters:
+    state_topic: hw/drive/wheel_state         # from wheel_sensor
+    health_topics: [can/health, can/can1/health]
+    applied_effort_topic: mobility/applied_effort   # from drive_actuator
+
+drive_actuator:                   # the drive adapter of the real rover, sending side
+  ros__parameters:
+    duty_topic: hw/drive/duty                 # to wheel_actuator
+    health_topics: [can/health, can/can1/health]
+    applied_effort_topic: mobility/applied_effort   # to drive_sensor
+
+fake_wheels:                      # bench stand in for the wheel boards, CAN driver and board nodes
+  ros__parameters:
+    duty_topic: hw/drive/duty
+    state_topic: hw/drive/wheel_state
+    health_topic: can/health
+
+can_manager:
+  ros__parameters:
+    health_topic: can/health
+    diagnostics_topic: diagnostics            # published, and read from the driver and board nodes
+    control_service: can/control              # rover can reads it here
+    reset_service: can/health/reset
+    set_boards_service: can_bus/set_boards    # the driver's board gate
+    # the driver's lifecycle services: ROS names them after the node, so they change only with it
+    get_state_service: can_bus/get_state
+    change_state_service: can_bus/change_state
+
+# ---- the payload bus (can1): its own driver and manager, named in configs/can/buses.yaml. The board
+# topics can/<board>/rx and tx are the same pattern as on can0.
+can_bus_can1:
+  ros__parameters:
+    set_boards_service: can_bus_can1/set_boards
+    diagnostics_topic: diagnostics
+
+can_manager_can1:
+  ros__parameters:
+    health_topic: can/can1/health
+    diagnostics_topic: diagnostics
+    control_service: can/can1/control
+    reset_service: can/can1/health/reset
+    set_boards_service: can_bus_can1/set_boards
+    get_state_service: can_bus_can1/get_state
+    change_state_service: can_bus_can1/change_state
+
+# ---- the supervisor: one per rover. It reads the health topics, the control service and the driver's
+# lifecycle services of every manager from the manager's block above, so those names stay in one place.
+can_supervisor:
+  ros__parameters:
+    status_topic: can/status                  # latched summary, DiagnosticArray
+    control_service: can/supervisor/control   # start, stop, restart, status of every bus
+    snapshot_service: can/supervisor/snapshot # writes a flight recorder snapshot

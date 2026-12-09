@@ -43,8 +43,8 @@ def test_the_mount_equals_the_model():
 
 
 def test_unity_sends_what_the_adapter_reads():
-    share = Path(get_package_share_directory("rover_actuators"))
-    text = (share / "config" / "unity.yaml").read_text()
+    share = Path(get_package_share_directory("rover_unity"))
+    text = (share / "config" / "unity_drive.yaml").read_text()
     for field, key in (("imuTopic", "imu_topic_in"), ("groundTruthTopic", "odom_topic_in")):
         topic = re.search(rf'{field} = "/([a-z_/]+)"', CS).group(1)
         assert re.search(rf"{key}: {topic}\b", text), key

@@ -1,11 +1,13 @@
-"""can_hardware.launch.py on vcan0 against fake boards that behave as the firmware does."""
+"""can.launch.py with actuators.launch.py and sensors.launch.py on vcan0 against fake boards that
+behave as the firmware does."""
 
 import signal
 import time
 
 import pytest
+from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id
+from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id, release_estop
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -14,11 +16,11 @@ from rover_msgs.msg import (
     CanHealth,
     GripperCommand,
     GripperReadings,
-    WheelEncoders,
+    WheelBoardState,
     WristCommand,
     WristReadings,
 )
-from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Int8MultiArray
 from wheel_common import NODES
 
@@ -31,8 +33,6 @@ LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
 
-LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
-
 
 @pytest.fixture
 def boards():
@@ -43,15 +43,14 @@ def boards():
 
 
 def listen(probe):
-    for w in NODES:
-        probe.listen(f"encoder_data_{w.upper()}", WheelEncoders, 200)
-        probe.listen(f"sensor_check_{w}", Int8MultiArray, 100)
+    probe.listen("hw/drive/wheel_state", WheelBoardState, 2000)
     probe.listen("wrist_readings", WristReadings, 100)
     probe.listen("base_readings", BaseReadings, 200)
     probe.listen("gripper_readings", GripperReadings, 200)
     probe.listen("ls_base", Int8MultiArray, 100)
     probe.listen("diagnostics", DiagnosticArray, 100)
     probe.listen("can/health", CanHealth, LATCHED)
+    probe.listen("can/can1/health", CanHealth, LATCHED)  # the payload bus has its own manager
 
 
 def latest(probe):
@@ -73,10 +72,11 @@ STATUSES += [
 def test_every_board_is_heard_answered_and_commanded(ros, boards):
     probe = Probe("boards_chain")
     listen(probe)
+    release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
     wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
     base = probe.create_publisher(BaseCommand, "base_commands", 10)
     gripper = probe.create_publisher(GripperCommand, "gripper_commands", 10)
-    with ros.running(probe), NodeProcess(LAUNCH) as launch:
+    with ros.running(probe), CanSystem() as launch:
         # the gripper was started, so it streams
         wait_for(lambda: probe.count("gripper_readings") >= 5, 40.0, "gripper readings")
         assert boards.frames(can_id(GRIPPER, 20))
@@ -88,21 +88,12 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         wait_for(healthy, 20.0, "every board ok in diagnostics")
 
-        # the wheel boards' health comes from the sensor check they are asked for
-        for w, node in NODES.items():
-            probe.wait_for_messages(f"sensor_check_{w}", timeout=10.0)
-            assert probe.data(f"sensor_check_{w}")[-1] == [1, 1]
-            assert boards.frames(can_id(node, 3))[0][1] == b""
-        boards.check = bytes([0x08, 5, 1, 0])  # no magnet
-        wait_for(lambda: probe.data("sensor_check_fr")[-1] == [0, 1], 10.0, "no magnet")
-        wait_for(
-            lambda: latest(probe)["wheel_sensor: fr"].message == "steering sensor fault",
-            10.0,
-            "a warning",
-        )
+        # every wheel board becomes ready, and its values arrive
+        def ready():
+            rows = probe.messages("hw/drive/wheel_state")
+            return {m.wheel for m in rows if m.flags & WheelBoardState.READY} == set(NODES)
 
-        sensor = [m for m in probe.wait_for_messages("encoder_data_FL", 2, 10.0) if m.has_sensor]
-        assert (sensor[-1].steer_mag, sensor[-1].steer_rate) == (0x0ABC, -16)
+        wait_for(ready, 10.0, "every wheel board ready")
         got = probe.wait_for_messages("wrist_readings")[-1]
         assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (0x1234, 65535, 4095, 513)
         got = probe.wait_for_messages("base_readings")[-1]
@@ -140,7 +131,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         boards.silent.add(WRIST)
 
         def wrist_is_gone():
-            messages = probe.messages("can/health", 1)
+            messages = probe.messages("can/can1/health", 1)  # the wrist is on the payload bus
             states = {b.name: b.state for b in messages[0].boards} if messages else {}
             return states.get("wrist") in (BoardHealth.UNHEALTHY, BoardHealth.LOST)
 

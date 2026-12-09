@@ -12,14 +12,16 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
+find_package(rover_actuators REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rover_can REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
-# Logic without ROS: every src/*_logic.cpp. Without one the core is headers only.
-file(GLOB LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
+# Logic without ROS: every *_logic.cpp below src/, in any depth (src/<controller>/<feature>/).
+# Without one the core is headers only.
+file(GLOB_RECURSE LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 if(LOGIC)
   add_library(rover_sensors_core STATIC ${LOGIC})
   set_target_properties(rover_sensors_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -30,12 +32,14 @@ else()
 endif()
 target_include_directories(rover_sensors_core ${SCOPE}
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(rover_sensors_core ${SCOPE} rover_can::rover_can_codec)
+# rover_actuators gives the one reader of board parameters (RequiredParams), headers only here
+target_link_libraries(rover_sensors_core ${SCOPE}
+  rover_can::rover_can_codec rover_actuators::rover_actuators_core)
 
-# One component and one executable for each src/<name>_node.cpp. The class is
+# One component and one executable for each <name>_node.cpp below src/, in any depth. The class is
 # rover_sensors::<Name>Node with every part of the name capitalised, for example
-# wheel_sensor_node.cpp -> rover_sensors::WheelSensorNode.
-file(GLOB NODES CONFIGURE_DEPENDS src/*_node.cpp)
+# src/stm32_blackpill/wheel_sensor_node.cpp -> rover_sensors::WheelSensorNode.
+file(GLOB_RECURSE NODES CONFIGURE_DEPENDS src/*_node.cpp)
 foreach(source ${NODES})
   get_filename_component(file ${source} NAME_WE)
   string(REGEX REPLACE "_node$" "" name ${file})
@@ -67,14 +71,14 @@ install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_sensors_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(rover_can)
+ament_export_dependencies(rover_can rover_actuators)
 
 ament_python_install_package(${PROJECT_NAME})
 file(GLOB SCRIPTS CONFIGURE_DEPENDS scripts/*)
 if(SCRIPTS)
   install(PROGRAMS ${SCRIPTS} DESTINATION lib/${PROJECT_NAME})
 endif()
-install(DIRECTORY config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config docs launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 
 ament_package()

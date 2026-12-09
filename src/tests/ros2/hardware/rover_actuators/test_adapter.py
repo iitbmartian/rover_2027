@@ -2,12 +2,16 @@
 
 import math
 import time
+from pathlib import Path
 
 import pytest
-from rover_actuators.adapter import AdapterNode
+from ament_index_python.packages import get_package_share_directory
+from rover_drive_adapter_kit.adapter_node import AdapterNode
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
-from rover_ros_utils.feedback import make_wheel_feedback, wheel_feedback_to_dicts
-from rover_ros_utils.topics import JOINTS, joint_state_to_dicts, make_joint_state
+from rover_test_utils import file_overrides
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
@@ -26,14 +30,18 @@ class Health(AdapterNode):
         return (wheel != "fr", True, wheel == "bl")
 
 
+MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
+
+
 def make(cls=AdapterNode, **kwargs):
-    node = cls("test_adapter", **kwargs)
+    overrides = file_overrides("mock_adapter", MOCK)
+    node = cls("test_adapter", parameter_overrides=overrides, **kwargs)
     node.feedback_pub, node.joint_pub = Sink(), Sink()
     return node
 
 
 def effort(node, values, names=JOINTS):
-    node.on_effort(make_joint_state(node.get_clock().now().to_msg(), names, effort=values))
+    node.on_effort(JointStateMsg.make(node.get_clock().now().to_msg(), names, effort=values))
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
@@ -71,8 +79,9 @@ def test_feedback_and_its_mirror_carry_the_same_values_and_flags(ros):
         node.publish_feedback()
         feedback, mirror = node.feedback_pub.msgs[-1], node.joint_pub.msgs[-1]
         assert feedback.header.stamp == mirror.header.stamp
-        pos, vel, present = wheel_feedback_to_dicts(feedback)
-        mirror_pos, mirror_vel, _ = joint_state_to_dicts(mirror)
+        pos, vel, present = WheelFeedbackMsg.to_dicts(feedback)
+        mirror_pos, mirror_vel, _ = JointStateMsg.to_dicts(mirror)
+        assert mirror_pos.pop("fl_drive") == 12.5  # the wheel angle, for the robot model
         assert (pos, vel, sorted(present)) == (mirror_pos, mirror_vel, sorted(mirror.name))
         modules = {m.wheel: m for m in feedback.modules}
         m = WheelModuleState
@@ -111,10 +120,10 @@ def test_joint_defaults_and_parameters_map_the_source(ros):
 def test_a_value_that_is_not_finite_never_counts_as_fresh(bad):
     flags = WheelModuleState.STEER_VALID | WheelModuleState.DRIVE_VALID
     stamp = WheelFeedback().header.stamp
-    msg = make_wheel_feedback(
+    msg = WheelFeedbackMsg.make(
         stamp, 0, 0, [{"wheel": "fl", "flags": flags, "steer_position": bad, "drive_velocity": bad}]
     )
-    assert wheel_feedback_to_dicts(msg) == ({}, {}, [])
+    assert WheelFeedbackMsg.to_dicts(msg) == ({}, {}, [])
 
 
 def test_an_effort_names_only_the_joints_it_refreshes(ros):

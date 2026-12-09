@@ -1,0 +1,21 @@
+# The motors, gearboxes and encoders of the rover, the one home of these numbers. Read through
+# RoverValues of rover_node_kit by the mock, Gazebo, Unity and real adapters, the fake wheels and
+# sim.launch.py. The simulated joints (drive_plant, steer_plant) are in rover_motor_model.
+# A target's settings file lists a key here only to change it for that target.
+# The motor numbers are guesses until they are measured on the real motors.
+rover_motors:
+  # motor and gearbox: torque = G * kt * (u * v_bus - ke * G * omega) / R, at the joint
+  drive_motor: {v_bus: 24.0, gear_ratio: 50.0, kt: 0.03, ke: 0.03, resistance: 0.5, efficiency: 1.0, max_torque: 150.0}   # no load 16 rad/s, stall 72 N m
+  steer_motor: {v_bus: 24.0, gear_ratio: 100.0, kt: 0.03, ke: 0.03, resistance: 0.5, efficiency: 1.0, max_torque: 150.0}  # no load 8 rad/s, stall 144 N m
+  # the wheel boards' sensors, as the real adapter reads them and the fake wheels send them
+  encoders:
+    steer_mag_counts_per_rev: 4096.0   # AS5600 absolute angle, 12 bit
+    # from the team's fr wheel firmware code (docs/plans/2026-12-09-fr-wheel-firmware-review.md),
+    # still to be confirmed by electronics
+    steer_quad_counts_per_rev: 16128.0 # counts per steering turn
+    steer_imu_scale: 0.00109083        # rad/s per raw count of the steering rate (BNO055: 1/16 deg/s)
+    drive_ticks_per_rev: 10562.0       # counts per wheel turn, same source, to be confirmed
+  # a joint reading or setpoint beyond these is a fault, not a value: dropped like one that is not finite
+  plausible:
+    max_joint_speed: 200.0         # rad/s, steering or drive, far above the no load speeds
+    max_joint_angle: 1000000000.0  # rad, a drive wheel's angle accumulates

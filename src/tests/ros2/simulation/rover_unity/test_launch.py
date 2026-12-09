@@ -13,7 +13,7 @@ import pytest
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from rover_ros_utils.qos import LATCHED
+from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import isolate_domain
 from std_msgs.msg import Bool, String
 

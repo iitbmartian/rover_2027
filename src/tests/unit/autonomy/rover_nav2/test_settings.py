@@ -10,8 +10,8 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from nav2_common.launch import RewrittenYaml
-from rover_kinematics.geometry import default_path, load_geometry
-from rover_kinematics.swerve import SwerveLimits
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_nav2.rover_values import capped, capped_file, limits, rewrites
 
 pytestmark = pytest.mark.unit
@@ -115,8 +115,8 @@ def test_the_sim_file_names_both_installed_trees():
 
 def outline_half_extents():
     """How far the wheels reach from the centre at any steering angle, along x and y."""
-    geometry = load_geometry(default_path())
-    with open(default_path()) as f:
+    geometry = GeometryLoader.load(GeometryLoader.default_path())
+    with open(GeometryLoader.default_path()) as f:
         width = yaml.safe_load(f)["rover"]["geometry"]["wheel_width"]
     sweep = math.hypot(geometry.wheel_radius, width / 2)
     return (

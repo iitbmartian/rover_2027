@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_drive_joints</name>
+  <version>0.1.0</version>
+  <description>The vocabulary of the drive: the eight joint names and the wheel feedback and JointState codecs.</description>
+  <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
+  <license>TODO</license>
+
+  <depend>rover_msgs</depend>
+  <depend>rover_node_kit</depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <test_depend>builtin_interfaces</test_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

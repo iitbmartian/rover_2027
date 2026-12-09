@@ -1,0 +1,29 @@
+# Topic and service names of the drive stack, the same on every target. The code uses the names
+# on the left, relative, and mobility.launch.py remaps them to the names on the right.
+# To rename for one machine, copy the lines to change into a file and pass names:=<file>.
+# Names a target's adapter has with its own hardware or simulator are parameters in its
+# settings file instead.
+names:
+  cmd_vel: cmd_vel
+  cmd_vel_teleop: cmd_vel_teleop
+  cmd_vel_nav: cmd_vel_nav
+  joy: joy
+  mobility/steer_mode: mobility/steer_mode
+  mobility/steer_modes: mobility/steer_modes
+  mobility/set_steer_mode: mobility/set_steer_mode
+  mobility/steer_aim: mobility/steer_aim
+  mobility/steer_rate_cmd: mobility/steer_rate_cmd
+  mobility/state: mobility/state
+  mobility/wheel_setpoints: mobility/wheel_setpoints
+  mobility/joint_states: mobility/joint_states
+  mobility/wheel_feedback: mobility/wheel_feedback
+  mobility/effort_cmd: mobility/effort_cmd
+  safety/estop: safety/estop
+  safety/estop_request: safety/estop_request
+  mobility/wheel_odom: mobility/wheel_odom
+  mobility/diagnostics: mobility/diagnostics
+  mobility/health: mobility/health
+  mobility/controller_config: mobility/controller_config
+  mobility/controller_enable: mobility/controller_enable
+  mobility/suspension_states: mobility/suspension_states
+  teleop/context: teleop/context

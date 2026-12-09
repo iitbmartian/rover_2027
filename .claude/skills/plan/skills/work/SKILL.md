@@ -96,7 +96,7 @@ Approval is the first option, or the person saying so in words. A question, sile
 "yes, but" keeps the gate closed. After a change, show the changed lines and poll again.
 
 The person who asked for the work approves the plan. Code owners review the pull request. Flag shared areas
-(`src/interfaces`, `docker`, `deps`, `.github`, `tools`, root files) above the skeleton.
+(`src/interfaces`, `src/common`, `docker`, `deps`, `.github`, `tools`, root files) above the skeleton.
 
 In a plan mode session, present the skeleton with `ExitPlanMode`, and save the plan right after approval.
 

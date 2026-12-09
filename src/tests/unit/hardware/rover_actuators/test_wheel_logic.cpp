@@ -1,23 +1,117 @@
-#include "gtest/gtest.h"
-#include "rover_actuators/wheel_logic.hpp"
+// The motors frame, the heartbeat numbers and the held back boards of the wheel node.
+#include <gtest/gtest.h>
 
-using namespace rover_actuators;  // NOLINT
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
-TEST(WheelFrames, WritesOnlyWhatFits)
+#include "rover_actuators/shared/heartbeat_source.hpp"
+#include "rover_actuators/stm32_blackpill/wheel/motor_frame_codec.hpp"
+#include "rover_actuators/stm32_blackpill/wheel/silent_boards.hpp"
+
+using rover_actuators::Duties;
+using rover_actuators::HeartbeatSource;
+using rover_actuators::MotorFrameCodec;
+using rover_actuators::SilentBoards;
+using rover_can::codec::Data;
+using rover_can::codec::Message;
+using rover_can::codec::Type;
+
+namespace
 {
-  const Message pwm{8, 2, {{0, Type::kUint8}, {1, Type::kUint8}}};
-  EXPECT_EQ(write(pwm, {1, 200}), (Data{1, 200}));
-  EXPECT_FALSE(write(pwm, {1, 256}));
-  EXPECT_FALSE(write(pwm, {1}));
+
+MotorFrameCodec codec()
+{
+  return MotorFrameCodec(
+    Message{9, 5, {{0, Type::kInt16, 0.001}, {2, Type::kInt16, 0.001}, {4, Type::kUint8, 1.0}}});
 }
 
-TEST(WheelCommand, Refusals)
+std::vector<std::string> names()
 {
-  EXPECT_EQ(refusal("drive", 4, {0, 1, 254, 255}, 255), "");
-  EXPECT_NE(refusal("drive", 3, {0, 0, 0, 0}, 255), "");
-  EXPECT_NE(refusal("drive", 4, {0, 0, 0}, 255), "");
-  EXPECT_NE(refusal("drive", 4, {0, 0, 0, 0, 0}, 255), "");
-  EXPECT_NE(refusal("drive", 4, {0, 0, 0, 256}, 255), "");
-  EXPECT_NE(refusal("drive", 4, {-1, 0, 0, 0}, 255), "");
-  EXPECT_NE(refusal("drive", 4, {128, 0, 0, 0}, 127), "");
+  std::vector<std::string> out;
+  for (const char * w : {"fr", "fl", "br", "bl"}) {
+    out.push_back(std::string(w) + "_drive");
+    out.push_back(std::string(w) + "_steer");
+  }
+  return out;
+}
+
+}  // namespace
+
+TEST(MotorFrame, BytesAndSequence)
+{
+  uint8_t sequence = 6;
+  const auto data = codec().frame({0.5, -0.25}, sequence);
+  ASSERT_TRUE(data);
+  EXPECT_EQ(*data, (Data{0xf4, 0x01, 0x06, 0xff, 7, 0, 0, 0}));
+  sequence = 255;
+  codec().frame({0.0, 0.0}, sequence);
+  EXPECT_EQ(sequence, 1);  // 0 is the safe frame
+}
+
+TEST(MotorFrame, AWrongCommandIsRefusedWhole)
+{
+  Duties duties;
+  std::vector<double> effort(8, 0.5);
+  EXPECT_EQ(codec().read(names(), effort, duties), "");
+  EXPECT_DOUBLE_EQ(duties[3].steer, 0.5);
+  for (const double bad : {1.5, -1.5, std::numeric_limits<double>::quiet_NaN()}) {
+    effort[5] = bad;
+    EXPECT_NE(codec().read(names(), effort, duties), "");
+  }
+  EXPECT_DOUBLE_EQ(duties[2].steer, 0.5);  // left alone
+  EXPECT_NE(codec().read(names(), std::vector<double>(7, 0.0), duties), "");
+  auto missing = names();
+  missing[0] = "other";
+  EXPECT_NE(codec().read(missing, std::vector<double>(8, 0.0), duties), "");
+}
+
+TEST(Heartbeat, EachBoardHasItsOwnNumbers)
+{
+  HeartbeatSource source(252, 1);
+  source.next();
+  const auto first = source.of(0);
+  const auto last = source.of(3);
+  EXPECT_DOUBLE_EQ(last.first, first.first + 3);
+  EXPECT_DOUBLE_EQ(last.second, first.second + 3);
+  EXPECT_LE(last.first, 255.0);
+}
+
+TEST(Heartbeat, TheNumbersStayInTheRangeAndChangeWithEveryDraw)
+{
+  HeartbeatSource source(252, 7);
+  source.next();
+  const auto before = source.of(0);
+  bool changed = false;
+  for (int i = 0; i < 20; ++i) {
+    source.next();
+    const auto now = source.of(0);
+    EXPECT_GE(now.first, 0.0);
+    EXPECT_LE(now.second, 252.0);
+    changed = changed || now != before;
+  }
+  EXPECT_TRUE(changed);
+}
+
+TEST(SilentBoards, ABoardIsHeldOnlyWhileTheReportThatNamedItIsFresh)
+{
+  SilentBoards silent(4, 2.0);
+  EXPECT_FALSE(silent.held(1, 5.0));  // no report yet: nothing is held
+  silent.heard(10.0);
+  silent.set(1, true);
+  EXPECT_TRUE(silent.held(1, 11.0));
+  EXPECT_FALSE(silent.held(0, 11.0));
+  EXPECT_FALSE(silent.held(1, 12.5));  // the report is older than 2 s
+  silent.heard(12.5);
+  EXPECT_TRUE(silent.held(1, 13.0));  // a new report that still names it
+  silent.set(1, false);
+  EXPECT_FALSE(silent.held(1, 13.0));  // it answers again
+}
+
+TEST(SilentBoards, ABoardThatDoesNotExistIsAMistake)
+{
+  SilentBoards silent(4, 2.0);
+  EXPECT_THROW(silent.set(4, true), std::out_of_range);
+  EXPECT_THROW(silent.held(4, 0.0), std::out_of_range);
 }

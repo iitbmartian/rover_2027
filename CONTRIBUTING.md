@@ -4,16 +4,16 @@ Run `tools/rover setup` once. The [rover command](tools/README.md) lists the com
 
 ## Make a change
 
-1. Work on the branch of the group you change: `simulation`, `autonomy`, `controls`, `hardware`, `interfaces` or
-   `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
+1. Work on the branch of the group you change: `simulation`, `autonomy`, `controls`, `hardware`, `interfaces`, `config`,
+   `common`, `description`, `station` or `bringup`. Start it from an up to date `main`. Nothing goes straight to `main`.
 2. Keep the change inside one package where you can.
 3. `rover check` and `rover test <package>`.
 4. Commit with a gitmoji and the imperative: `✨ Add ...`, `🐛 Fix ...`, `✅ Add tests ...`, `♻️ Refactor ...`,
    `📝 Update docs`, `🔧 Change config`, `🔥 Remove ...`.
 5. Rebase on `origin/main`, push, open a pull request. It needs one approval and green checks.
 
-Changes to `src/interfaces/`, `docker/`, `deps/`, `.github/`, `tools/` and the root files affect everyone. Say so
-in the pull request.
+Changes to `src/interfaces/`, `src/description/`, `src/common/`, `src/config/`, `configs/`, `docker/`, `deps/`,
+`.github/`, `tools/` and the root files affect everyone. Say so in the pull request.
 
 ## I want to
 
@@ -28,8 +28,8 @@ in the pull request.
 
 ## Rules
 
-- A package depends on the base packages in `src/interfaces` and on packages of its own group, nothing else in
-  `src/`.
+- A package depends on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`,
+  `rover_drive_joints`, `rover_drive_adapter_kit` and packages of its own group, nothing else in `src/`.
 - Every package that publishes or subscribes has a `contract.yaml` listing its topics, services and actions.
   Topic names are relative, launch files remap them.
 - Logic sits in plain classes, nodes are thin, dependencies come in through the constructor.

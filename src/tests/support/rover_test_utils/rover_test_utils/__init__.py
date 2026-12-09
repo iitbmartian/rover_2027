@@ -4,6 +4,7 @@ from rover_test_utils.fakes import FakeControllerManager
 from rover_test_utils.graph import contract_problems, load_contract
 from rover_test_utils.params import (
     changed_defaults,
+    file_overrides,
     missing_parameters,
     unknown_parameters,
     yaml_parameters,
@@ -21,6 +22,7 @@ __all__ = [
     "assert_clean_exit",
     "changed_defaults",
     "contract_problems",
+    "file_overrides",
     "isolate_domain",
     "load_contract",
     "missing_parameters",

@@ -1,0 +1,65 @@
+# ODrive class (shoulder and elbow): today's frames. Format: see wheel.yaml. The heartbeat has no
+# request: every heartbeat of the right length counts.
+class: odrive
+heartbeat: heartbeat
+
+frames:
+  heartbeat:
+    direction: rx
+    type: 1
+    length: 6
+    period: 0.1
+    timeout: 0.5                # s, an older heartbeat does not make an axis ready
+    fields:
+      axis_error: {offset: 0, type: uint32, scale: 1.0, unit: bits}
+      axis_state: {offset: 4, type: uint8, scale: 1.0, unit: state}
+      procedure_result: {offset: 5, type: uint8, scale: 1.0, unit: state}
+  estop:
+    direction: tx
+    type: 2
+    length: 0
+    kind: stop
+    cancels: [input_vel]
+    fields: {}
+  axis_state:
+    direction: tx
+    type: 7
+    length: 4
+    kind: event
+    fields:
+      state: {offset: 0, type: uint32, scale: 1.0, unit: state}
+  controller_mode:
+    direction: tx
+    type: 11
+    length: 8
+    kind: event
+    cancels: [input_vel]
+    fields:
+      control_mode: {offset: 0, type: uint32, scale: 1.0, unit: state}
+      input_mode: {offset: 4, type: uint32, scale: 1.0, unit: state}
+  input_pos:
+    direction: tx
+    type: 12
+    length: 8
+    kind: command
+    cancels: [input_vel]
+    fields:                     # torque feed forward bytes stay zero
+      position: {offset: 0, type: float32, scale: 1.0, unit: turn}
+      velocity_ff: {offset: 4, type: int16, scale: 0.001, unit: turn/s}
+  input_vel:
+    direction: tx
+    type: 13
+    length: 8
+    kind: command
+    # zero velocity only after velocity was used: in position control it would act on the arm
+    safe: [0, 0, 0, 0, 0, 0, 0, 0]
+    at_start: false
+    fields:
+      velocity: {offset: 0, type: float32, scale: 1.0, unit: turn/s}
+
+settings:
+  closed_loop_state: 8
+  position_mode: 3
+  velocity_mode: 2
+  passthrough_input: 1
+  success_result: 0

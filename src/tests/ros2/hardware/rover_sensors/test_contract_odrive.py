@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import full
 from rover_test_utils import NodeProcess, Probe, contract_problems, load_contract
 
 SHARE = Path(get_package_share_directory("rover_sensors"))
@@ -13,7 +14,7 @@ pytestmark = pytest.mark.ros
 def test_the_node_matches_the_contract(ros):
     program = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
     argv = [str(program / "odrive_sensor_node"), "--ros-args", "--params-file"]
-    argv.append(str(SHARE / "config" / "arm.yaml"))
+    argv.append(str(full(SHARE / "config" / "arm.yaml")))
     watcher = Probe("contract_watcher")
     with ros.running(watcher), NodeProcess(argv) as process:
         problems = contract_problems(watcher, CONTRACT, ["odrive_sensor"], timeout=15)

@@ -1,14 +1,16 @@
-"""A silent commander gets safe frames on the bus, and a hung driver is reported."""
+"""A silent commander gets safe frames on the bus and is reported, as is a hung driver."""
 
 import time
 
 import pytest
 from can_boards import can_id
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-from rover_msgs.msg import CanHealth, DriveCommand
+from rover_msgs.msg import CanHealth
 from rover_test_utils import wait_for
 from rover_test_utils.system.fault import Commander, FaultInjector
 from rover_test_utils.system.stack import LaunchedStack
+from sensor_msgs.msg import JointState
+from wheel_frames import motors
 
 pytestmark = pytest.mark.rostest
 
@@ -22,32 +24,28 @@ def stack(boards, expected):
 
 
 class Drive:
-    """drive_command at full rate, watched as frames on the bus."""
+    """hw/drive/duty at full rate, watched as frames on the bus."""
 
     def __init__(self, observer, expected, boards):
         self.settings = expected.stop
         self._boards = boards
-        pwm = self.settings["pwm"]
-        command = DriveCommand(
-            drive_direction=[True] * 4,
-            drive_pwm=[pwm] * 4,
-            explicit_direction=[True] * 4,
-            explicit_pwm=[0] * 4,
-        )
+        duty = self.settings["duty"]
+        names = [f"{w}_{m}" for w in ("fr", "fl", "br", "bl") for m in ("drive", "steer")]
+        command = JointState(name=names, effort=[duty, 0.0] * 4)
         self.commander = Commander(
-            observer, DriveCommand, "/drive_command", command, self.settings["rate"]
+            observer, JointState, "/hw/drive/duty", command, self.settings["rate"]
         )
         wait_for(
-            lambda: self.sent(bytes([1, pwm]), time.monotonic() - 0.5),
+            lambda: self.sent(motors(round(duty * 1000))[:4], time.monotonic() - 0.5),
             expected.timeouts.startup,
-            "the drive command on the bus",
+            "the duty command on the bus",
         )
 
     def sent(self, data, since):
-        """Every wheel got these bytes as its newest drive frame after `since`."""
+        """Every wheel got this drive and steer duty in its newest motors frame after `since`."""
         for node in self.settings["wheel_nodes"]:
-            frames = self._boards.frames(can_id(node, self.settings["drive_type"]), since)
-            if not frames or bytes(frames[-1][-1]) != data:
+            frames = self._boards.frames(can_id(node, self.settings["motors_type"]), since)
+            if not frames or bytes(frames[-1][-1])[:4] != data:
                 return False
         return True
 
@@ -61,9 +59,9 @@ def test_a_silent_commander_gets_safe_frames(drive):
     drive.commander.silence()
     silenced = time.monotonic()
     wait_for(
-        lambda: drive.sent(bytes(2), silenced),
+        lambda: drive.sent(bytes(4), silenced),
         drive.settings["deadline"],
-        "zero drive frames to every wheel",
+        "zero motors frames to every wheel",
     )
 
 
@@ -85,10 +83,6 @@ def test_a_hung_driver_is_reported(observer, expected, stack):
         fault.thaw()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: neither can_bus nor wheel_actuator reports that drive_command stopped",
-)
 def test_a_silent_commander_is_reported(drive, observer):
     observer.listen("/diagnostics", DiagnosticArray)
     drive.commander.silence()

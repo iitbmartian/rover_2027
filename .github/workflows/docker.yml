@@ -1,30 +1,49 @@
+# Builds the dependency image docker/Dockerfile.ci from the inputs docker/ci_image.py lists. A push to main
+# publishes ghcr.io/<repository>/ci:jazzy and ci:<input hash>; ci.yml runs its test jobs in the hash tag.
+# A pull request that changes an input builds the image without pushing it.
 name: docker
 on:
   pull_request:
-    paths: ["docker/**", "deps/**", ".github/workflows/docker.yml"]
+    paths: ["docker/**", "deps/**", "**/package.xml", "tools/config.yaml", ".github/workflows/docker.yml"]
   push:
     branches: [main]
-    paths: ["docker/**", "deps/**"]
+    paths: ["docker/**", "deps/**", "**/package.xml", "tools/config.yaml"]
+  workflow_dispatch:
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
   packages: write
 jobs:
   image:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Write the build context
+        id: context
+        run: |
+          pip install pyyaml
+          python3 docker/ci_image.py context "$RUNNER_TEMP/context"
+          echo "hash=$(python3 docker/ci_image.py hash)" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - uses: docker/login-action@v4
-        if: github.event_name == 'push'
+        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
         with:
-          context: .
+          context: ${{ runner.temp }}/context
           file: docker/Dockerfile.ci
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name == 'push' }}
-          tags: ghcr.io/${{ github.repository }}/ci:jazzy
+          push: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/${{ github.repository }}/ci:jazzy
+            ghcr.io/${{ github.repository }}/ci:${{ steps.context.outputs.hash }}

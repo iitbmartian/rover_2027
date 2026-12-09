@@ -1,0 +1,23 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: One board YAML feeds ROS and the firmware
+description: >-
+  ConfigLoader reads configs/ (class wheel, nodes.yaml, boards/) into frozen data; the gear ratio comes from rover_description. ParameterComposer gives the
+  ROS nodes their parameters; HeaderWriter writes the board header and board.yaml, and refuses while a
+  value is to be confirmed. The board framework compares both with the YAML.
+width: 860
+columns: [150, 430, 710]
+nodes:
+  yaml:   {kind: trigger, col: 0, row: 0, width: 240, text: configs YAML, note: "class wheel, nodes, boards/fr"}
+  load:   {kind: step, col: 0, row: 1, width: 240, text: ConfigLoader.load, note: "missing key: error with key and file"}
+  tbc:    {kind: decision, col: 1, row: 1, text: "Any value to\nbe confirmed?"}
+  ros:    {kind: step, col: 0, row: 2, width: 240, text: ParameterComposer, note: "parameters of four nodes"}
+  header: {kind: step, col: 1, row: 2, width: 240, text: HeaderWriter.write, note: "board_config.h and board.yaml"}
+  stop:   {kind: fail, col: 2, row: 1, width: 240, text: Header refused, note: "lists each key and file"}
+  check:  {kind: check, col: 1, row: 3, width: 240, text: SettingsCheck, note: "header, board.yaml and YAML agree"}
+edges:
+  - {from: yaml, to: load}
+  - {from: load, to: tbc}
+  - {from: load, to: ros, label: "always"}
+  - {from: tbc, to: stop, label: "yes"}
+  - {from: tbc, to: header, label: "no"}
+  - {from: header, to: check}

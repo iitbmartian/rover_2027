@@ -4,19 +4,41 @@
 
 | Group | Holds | Test |
 |---|---|---|
-| `interfaces` | messages, frame names, code every group may use, `rover_dashboard` | would two groups need it? |
+| `interfaces` | messages, services, actions, frame names | is it a definition two groups read? |
+| `description` | robot model: `rover_description` (URDF, meshes, geometry data) | is it the robot's shape that two groups read? |
+| `common` | node code every group may use: `rover_node_kit` | would two groups need it? |
+| `config` | the reader of configs/: `rover_configs` (CAN and board values for ROS and firmware) | is it code that loads the shared YAML? |
 | `hardware` | drivers that talk to a device: CAN, cameras, sensors, joystick, radio, actuators | does it open a port, socket or device file? |
 | `controls` | turns a wanted motion into actuator commands: mobility, arm, bio | does it close a loop on an actuator? |
 | `autonomy` | estimation, mapping, planning, perception | would it still make sense on another robot's drivers? |
 | `simulation` | robot model, worlds, simulator bridges and plugins | is it useless without the simulator? |
+| `station` | base station applications: `rover_dashboard` | does it run beside the operator? |
 | `bringup` | launch files and per-machine settings that connect groups | does it start things from two groups? |
 | `tests` | all tests and test tools | |
 
-A group depends on `interfaces` and itself, never on another group (`dep_lint.py`). Groups talk over topics,
-services and actions defined by `rover_msgs` or standard messages.
+Folders inside a group sort packages by subject, at any depth. A package's group is its first folder under
+`src`:
 
-When two groups need the same code or data (kinematics, wheel geometry, CAN ids, QoS profiles), it moves to a
-package in `interfaces`. Do not copy it, and do not add a line to `dep_lint_allow.yaml` to reach across.
+```
+src/
+  interfaces/   rover_msgs
+  description/  rover_description
+  common/       rover_node_kit
+  config/       rover_configs (reads configs/)
+  controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_joints  rover_drive_adapter_kit)
+                safety/ (rover_safety)  teleop/ (rover_teleop)  arm/  bio/
+  hardware/     can_bus/ (rover_can)  rover_actuators  rover_sensors
+                input/ (rover_joy)  cameras/  comms/
+  autonomy/  simulation/  station/  bringup/  tests/
+configs/        CAN classes, node ids and board calibration (YAML), read by rover_configs and the firmware build
+```
+
+Any group may depend on `interfaces`, `description`, `common`, `config`, `rover_drive_kinematics`, `rover_drive_joints` and `rover_drive_adapter_kit` (in
+`controls/mobility`). Otherwise it depends on its own group only; `bringup` and `tests` depend on anything
+(`dep_lint.py`). Groups talk over topics, services and actions defined by `rover_msgs` or standard messages.
+
+When two groups need the same code or data (wheel geometry, CAN ids, QoS profiles), it moves to a package in
+`common` or `interfaces`. Do not copy it, and do not add a line to `dep_lint_allow.yaml` to reach across.
 
 ## One package or several
 

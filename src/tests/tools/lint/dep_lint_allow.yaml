@@ -1,10 +1,10 @@
 # Exceptions of dep_lint. Each entry needs a reason in the pull request.
 # layering: a dependency across groups, "package: [dependency]"
 layering:
+  rover_teleop: [rover_joy] # teleop.launch.py input:=joy includes joy.launch.py of rover_joy, so one launch gives the whole joystick input
   rover_slam: [rover_gazebo] # slam.launch.py starts gt_odom_tf.py for ground truth odometry
 # undeclared: uses that package.xml does not list yet; remove the line with the fix
 undeclared:
   gz_ros2_control: [gz, gz-plugin, gz-sim] # upstream copy, kept as it is
   rover_gazebo: [PIL] # tools/make_marsyard.py, run by hand
-  rover_ros_utils: [ament_index_python]
   rover_slam: [rover_gazebo]

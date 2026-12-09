@@ -16,10 +16,10 @@ isolate_domain()
 
 @pytest.mark.rostest
 def generate_test_description():
-    path = get_package_share_directory("rover_bringup") + "/launch/mobility.launch.py"
+    path = get_package_share_directory("rover_fakes") + "/launch/mock.launch.py"
     stack = launch.actions.IncludeLaunchDescription(
         PythonLaunchDescriptionSource(path),
-        launch_arguments={"domain": "mock", "publish_odom": "true"}.items(),
+        launch_arguments={"publish_odom": "true"}.items(),
     )
     drive = launch_ros.actions.Node(
         package="rover_tests", executable="scripted_drive.py", output="screen"

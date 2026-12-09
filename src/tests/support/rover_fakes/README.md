@@ -1,0 +1,56 @@
+# rover_fakes
+
+Stand-ins for hardware, for tests and bench checks. It sits in the `tests` group, reads `mobility.launch.py` of `rover_bringup` for the
+mock stack, and has three launch files that start only fakes or the mock drive stack.
+
+| Launch file | Starts |
+|---|---|
+| `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `mock_adapter` as the adapter (`domain` is `mock`) |
+| `bench.launch.py` | the real rover's drive stack on `fake_wheels` |
+| `fakes.launch.py` | one fake alone: `node:=mock_adapter` (default) or `node:=fake_wheels` |
+
+## Fake wheel boards
+
+| Stand-in | For | File |
+|---|---|---|
+| `FakeWheelBoard` | one board on the CAN bus: heartbeat reply, motors and their timeout, sensor and limit frames | `rover_fakes/wheels/wheel_board.py` |
+| `fake_wheels` | the boards, `can_bus` and the board nodes, as ROS topics only | `rover_fakes/wheels/fake_wheels_node.py` |
+
+The CAN tests put `FakeWheelBoard` on `vcan0` through `src/tests/support/fakes/firmware_boards.py`.
+
+## Mock drive adapter
+
+`mock_adapter` takes `mobility/effort_cmd` and publishes `mobility/wheel_feedback` and
+`mobility/joint_states`, the names of the real adapter. Each joint is a DC motor driving an inertia with
+friction. It shows that the pipeline works; it is not the rover's physics.
+
+## Run
+
+```bash
+rover build rover_fakes
+ros2 launch rover_fakes mock.launch.py input:=keyboard      # arguments of mobility.launch.py
+ros2 launch rover_fakes mock.launch.py publish_odom:=true   # as the system check mobility runs it
+ros2 launch rover_fakes bench.launch.py                     # the real adapter on fake wheel boards
+ros2 launch rover_fakes fakes.launch.py node:=fake_wheels   # one fake alone
+```
+
+The mock stack starts the e-stop released, so the rover moves on the first command. `fakes.launch.py` takes `params`,
+`late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`.
+
+| Task | File |
+|---|---|
+| the motor simulation node | `rover_fakes/mock/mock_adapter_node.py` |
+| its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
+| the launch files | `launch/` |
+
+Topics: `mobility/effort_cmd` and `hw/drive/duty` in, `mobility/wheel_feedback`, `mobility/joint_states`,
+`hw/drive/wheel_state` and `can/health` out, with types and QoS in [`contract.yaml`](contract.yaml).
+
+## Test
+
+```bash
+rover test rover_fakes
+```
+
+Suites: `src/tests/ros2/support/rover_fakes` (fake wheels, mock adapter, wheel board). `src/tests/ros2/system/mobility`
+starts `mock.launch.py` as real processes.

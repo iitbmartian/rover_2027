@@ -34,8 +34,8 @@ entries and the three round limit. A small fix and a question about the code ski
 | GitHub text | The person approves the exact text before it is posted. |
 | Merge | A person merges, approves and closes. |
 | Credit lines | Git and GitHub text is the person's own, free of AI co-author trailers, session links and "Generated with" lines. |
-| Dependencies | A package depends on `src/interfaces` and its own group. `src/bringup` and `src/tests` reach across groups. |
-| Shared areas | Changes to `src/interfaces`, `docker`, `deps`, `.github`, `tools` and root files affect everyone. Say so in the pull request. |
+| Dependencies | A package depends on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`, `rover_drive_joints`, `rover_drive_adapter_kit` and its own group. `src/bringup` and `src/tests` reach across groups. |
+| Shared areas | Changes to `src/interfaces`, `src/description`, `src/common`, `src/config`, `configs`, `docker`, `deps`, `.github`, `tools` and root files affect everyone. Say so in the pull request. |
 | Object-oriented | Everything is class based, with data in frozen dataclasses. Required entry functions are thin shells. C firmware uses a struct with its functions. |
 | Names | Plain words from the team's domain: [naming](.claude/skills/write/skills/content/references/naming.md). |
 | Nodes | Logic lives in plain classes, nodes stay thin, topic names are relative and listed in `contract.yaml`. |
@@ -156,7 +156,7 @@ trust the folder, so the categories load. Each category README summarises its sk
 | [porting](docs/porting/README.md) | porting phases and the plan template |
 | [autonomy port](docs/porting/autonomy.md) | plan for EKF, SLAM and Nav2 |
 | [Gazebo port](docs/porting/rover_gazebo.md) | plan for the Gazebo simulation |
-| [mobility port](docs/porting/rover_mobility.md) | plan for the drive stack |
+| [mobility port](docs/porting/rover_drive_control.md) | plan for the drive stack |
 | [Unity port](docs/porting/rover_unity.md) | plan for the ROS side of the Unity simulation |
 
 ## Checks before reporting a task done

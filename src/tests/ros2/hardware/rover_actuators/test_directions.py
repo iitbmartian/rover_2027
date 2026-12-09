@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from rclpy.parameter import Parameter
-from rover_actuators.drive_actuator_node import DriveActuatorNode
+from configs_values import full
 from rover_msgs.msg import (
     ArmCommand,
     BaseCommand,
@@ -18,14 +17,13 @@ from rover_msgs.msg import (
     OdriveStatus,
     WristCommand,
 )
-from rover_ros_utils.topics import JOINTS
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
 
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 DIRECTIONS = SHARE / "config" / "directions.yaml"
-ARM = SHARE / "config" / "arm.yaml"
+ARM = full(SHARE / "config" / "arm.yaml")
 COMMAND, INPUT_POS = 18, 12
 
 
@@ -85,10 +83,25 @@ def first_command(ros, board, files, params):
 
 @pytest.mark.limit(40)
 @pytest.mark.parametrize("board", BOARDS)
-@pytest.mark.parametrize("file", [True, False], ids=["with the file", "code defaults"])
-def test_the_file_as_it_is_changes_no_byte(ros, board, file):
-    files = [ARM, DIRECTIONS] if file else [ARM]
-    assert first_command(ros, board, files, {}) == BOARDS[board][1]
+def test_the_file_as_it_is_changes_no_byte(ros, board):
+    assert first_command(ros, board, [ARM, DIRECTIONS], {}) == BOARDS[board][1]
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    "node,setting",
+    [
+        ("wrist_actuator", "vel_l.invert"),
+        ("base_actuator", "velocity.invert"),
+        ("gripper_actuator", "motor.invert"),
+        ("odrive_actuator", "shoulder.invert"),
+    ],
+)
+def test_a_node_without_its_directions_stops_and_names_the_first(ros, node, setting):
+    """No direction has a default in the code: the file that sets them is part of the start."""
+    with NodeProcess(argv(node, [ARM], {})) as process:
+        assert process.wait_exit(15.0) not in (None, 0), process.output()
+        assert f"parameter {setting} is unset" in process.output(), process.output()
 
 
 @pytest.mark.limit(40)
@@ -141,34 +154,11 @@ def test_an_odrive_axis_is_turned_by_its_invert(ros, setting):
     assert positions(ros, params) == pytest.approx(expected, rel=1e-6)
 
 
-def drive_node(**changed):
-    values = {**leaves("drive_actuator"), **changed, "backend": "dryrun"}
-    return DriveActuatorNode(parameter_overrides=[Parameter(n, value=v) for n, v in values.items()])
-
-
-def directions_sent(node):
-    """The direction of every joint in a command of 0.5 on all of them."""
-    drive, _, steer, _ = node.commands(dict.fromkeys(JOINTS, 0.5))
-    rows = {f"{w}_drive": d for w, d in zip(node.order, drive, strict=True)}
-    rows.update({f"{w}_steer": d for w, d in zip(node.order, steer, strict=True)})
-    return rows
-
-
-@pytest.mark.parametrize("joint", JOINTS)
-def test_a_drive_motor_is_turned_by_its_invert(ros, joint):
-    node = drive_node(**{f"joints.{joint}.invert": True})
-    try:
-        assert directions_sent(node) == {j: j != joint for j in JOINTS}
-    finally:
-        node.destroy_node()
-
-
 def test_every_setting_of_the_file_is_flipped_here():
     blocks = yaml.safe_load(DIRECTIONS.read_text())
     found = {(block, name) for block in blocks for name in leaves(block)}
     tested = {(f"{board}_actuator", setting) for board, setting in FLIPPED}
     tested |= {("odrive_actuator", axis) for axis in AXES}
-    tested |= {("drive_actuator", f"joints.{joint}.invert") for joint in JOINTS}
     assert found == tested
 
 
@@ -188,16 +178,6 @@ def test_every_setting_of_the_file_is_flipped_here():
     ],
 )
 def test_an_old_setting_stops_the_node(ros, node, params, word):
-    with NodeProcess(argv(node, [ARM], params)) as process:
+    with NodeProcess(argv(node, [ARM, DIRECTIONS], params)) as process:
         assert process.wait_exit(15.0) not in (None, 0), process.output()
         assert word in process.output(), process.output()
-
-
-def test_the_old_sign_of_a_drive_motor_is_refused(ros):
-    with pytest.raises(ValueError, match="invert"):
-        drive_node(**{"joints.fl_drive.cmd_sign": -1.0})
-
-
-def test_a_joint_that_does_not_exist_is_refused(ros):
-    with pytest.raises(ValueError, match="fl_stear"):
-        drive_node(**{"joints.fl_stear.invert": True})

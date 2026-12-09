@@ -3,20 +3,21 @@
 import math
 
 import pytest
-from rover_kinematics.geometry import default_path, load_geometry
-from rover_kinematics.swerve import MODES
-from rover_ros_utils.topics import JOINTS, make_joint_state
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_drive_kinematics.swerve.swerve_limits import MODES
 from rover_tests.stability_test import SUITES, joint_targets
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.unit
 
-STATIONS = load_geometry(default_path()).stations
+STATIONS = GeometryLoader.load(GeometryLoader.default_path()).stations
 
 
 def setpoints(angles, speeds):
     stamp = JointState().header.stamp
-    return make_joint_state(
+    return JointStateMsg.make(
         stamp, JOINTS, position=angles + [math.nan] * 4, velocity=[0.0] * 4 + speeds
     )
 

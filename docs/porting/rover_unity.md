@@ -25,7 +25,7 @@ After:
 |---|---|
 | `simulation/rover_unity` | `unity_adapter` on the shared adapter, endpoint, `config/unity.yaml`, `launch/endpoint.launch.py`, `contract.yaml` |
 | `bringup/rover_bringup` | `domain:=unity`, `unity_control:=setpoint\|effort\|twist`, `start_endpoint`, `ros_ip` |
-| `controls/rover_mobility` | `wheel_controller` remote mode with the e-stop braking |
+| `controls/mobility/rover_drive_control` | `wheel_controller` remote mode with the e-stop braking |
 | `deps/third_party.repos` | ROS-TCP-Endpoint at a tag |
 
 ## Changes

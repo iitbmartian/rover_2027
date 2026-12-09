@@ -1,14 +1,18 @@
 """A silent or dead part of the drive stack stops the wheels and is reported."""
 
 import pytest
-from diagnostic_msgs.msg import DiagnosticArray
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import TwistStamped
-from rover_test_utils import wait_for
+from rover_test_utils import settle, wait_for
+from rover_test_utils.estop import EstopRelease
 from rover_test_utils.system.fault import Commander, FaultInjector
 from rover_test_utils.system.stack import LaunchedStack
 from sensor_msgs.msg import JointState
+from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.rostest
+
+WHEELS = ("bl", "br", "fl", "fr")
 
 
 @pytest.fixture
@@ -22,7 +26,7 @@ def stack(expected):
 class Drive:
     """The stack driving forward, watched at its setpoints, efforts and diagnostics."""
 
-    def __init__(self, observer, expected, stack):
+    def __init__(self, observer, expected, stack, release=True):
         self.settings = expected.stop
         self.timeout = expected.timeouts.startup
         self.fault = FaultInjector(stack)
@@ -30,12 +34,15 @@ class Drive:
         observer.listen("/mobility/wheel_setpoints", JointState)
         observer.listen("/mobility/effort_cmd", JointState)
         observer.listen("/mobility/diagnostics", DiagnosticArray)
+        if release:
+            EstopRelease(observer).wait(self.timeout)
         drive = self.settings["drive"]
         command = TwistStamped()
         command.twist.linear.x = drive["speed"]
         self.commander = Commander(observer, TwistStamped, "/cmd_vel", command, drive["rate"])
-        wait_for(self.moving, self.timeout, "the wheels to be commanded")
-        wait_for(lambda: self.state() == "running", self.timeout, "the controller to run")
+        if release:
+            wait_for(self.moving, self.timeout, "the wheels to be commanded")
+            wait_for(lambda: self.state() == "running", self.timeout, "the controller to run")
 
     def _last(self, topic):
         found = self._observer.messages(topic, last=1)
@@ -57,10 +64,29 @@ class Drive:
         msg = self._last("/mobility/effort_cmd")
         return msg and msg.effort and not any(msg.effort)
 
+    def status(self, name):
+        """The newest diagnostic status of this name, none yet: None."""
+        for msg in reversed(self._observer.messages("/mobility/diagnostics")):
+            for status in msg.status:
+                if status.name == name:
+                    return status
+        return None
+
     def state(self):
-        msg = self._last("/mobility/diagnostics")
-        found = [s.message for s in msg.status if s.name == "mobility/controller"] if msg else []
-        return found[0] if found else None
+        """The controller state. Its status names the state first, as "feedback_stale; fl: no
+        feedback for 0.4 s". A running drive says "running", or only names its stale wheels."""
+        found = self.status("mobility/controller")
+        if not found:
+            return None
+        first = found.message.split(";")[0]
+        return "running" if ":" in first else first
+
+    def stale_wheels(self):
+        """The wheels the controller status names as stale, sorted, as ["fl", "fr"]."""
+        found = self.status("mobility/controller")
+        values = {item.key: item.value for item in found.values} if found else {}
+        text = values.get("stale_wheels", "")
+        return sorted(part.split(":")[0] for part in text.split(", ")) if text else []
 
 
 @pytest.fixture
@@ -75,13 +101,15 @@ def test_a_silent_commander_stops_the_wheels(drive):
     wait_for(drive.stopped, drive.settings["deadline"], "zero wheel speed setpoints")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: swerve_kinematics zeroes a stale cmd_vel but no diagnostic reports it",
-)
 def test_a_silent_commander_is_reported(drive):
+    wait_for(lambda: drive.status("mobility/cmd_vel"), drive.timeout, "the first cmd_vel report")
+    assert drive.status("mobility/cmd_vel").level == DiagnosticStatus.OK
     drive.commander.silence()
-    wait_for(lambda: drive.state() != "running", drive.settings["deadline"], "a diagnostic")
+    wait_for(
+        lambda: drive.status("mobility/cmd_vel").level == DiagnosticStatus.WARN,
+        drive.settings["deadline"],
+        "the silent cmd_vel warning",
+    )
 
 
 def test_dead_kinematics_brake_and_are_reported(drive):
@@ -94,18 +122,41 @@ def test_dead_kinematics_brake_and_are_reported(drive):
 
 
 def test_dead_feedback_cuts_the_effort_and_is_reported(drive):
+    """Feedback is judged per wheel. With the adapter dead every wheel is stale: each gets zero
+    effort and is named in the warning, and only then is the state feedback_stale."""
     drive.fault.kill("mock_adapter")
+
+    def reported():
+        top = drive.status("mobility/controller")
+        warned = top is not None and top.level == DiagnosticStatus.WARN
+        named = drive.stale_wheels() == list(WHEELS)
+        return warned and named and drive.state() == "feedback_stale" and drive.no_effort()
+
     wait_for(
-        lambda: drive.state() == "feedback_stale" and drive.no_effort(),
+        reported,
         drive.settings["deadline"],
-        "zero effort and the feedback_stale diagnostic",
+        "zero effort and a feedback_stale warning that names every wheel",
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="finding: estop_timeout is 0 in mobility.yaml, so a hung estop node goes unnoticed",
-)
 def test_a_hung_estop_node_stops_the_wheels(drive):
     drive.fault.freeze("estop")
     wait_for(drive.stopped, drive.settings["deadline"], "zero wheel speed setpoints")
+
+
+def test_a_restarted_estop_node_stops_the_wheels_until_a_release(drive):
+    drive.fault.kill("estop")
+    wait_for(drive.stopped, drive.settings["deadline"], "zero wheel speed setpoints")
+    settle(3.0)  # the new node is up and the command keeps coming
+    assert drive.stopped()
+
+
+def test_nothing_moves_while_the_stop_is_on(observer, expected, stack):
+    """The e-stop starts released (start_stopped false), so the test asks for the stop first."""
+    request = SetBool.Request(data=True)
+    answer = observer.call(SetBool, "/safety/estop_request", request, expected.timeouts.startup)
+    assert answer.success, answer.message
+    drive = Drive(observer, expected, stack, release=False)
+    wait_for(lambda: drive.state() == "braking", drive.timeout, "a stopped controller")
+    settle(3.0)
+    assert drive.stopped()

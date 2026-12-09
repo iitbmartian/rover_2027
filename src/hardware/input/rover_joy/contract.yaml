@@ -1,0 +1,6 @@
+package: rover_joy
+status: active
+subscribes:
+  - {topic: joy/set_feedback, type: sensor_msgs/msg/JoyFeedback, note: "rumble, from nobody today", source: "a tool that asks the pad to rumble"}
+publishes:
+  - {topic: joy, type: sensor_msgs/msg/Joy}

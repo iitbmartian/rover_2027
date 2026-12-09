@@ -32,7 +32,8 @@ repository rules.
 | repository rules | `rover check --rules` | a rule finds a problem |
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
-[src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires.
+[src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires. `message_check` also fails
+when an old field of `rover_msgs` gains, loses or changes its default.
 
 Report only means the findings appear in the job summary and the step passes:
 
@@ -56,7 +57,7 @@ skip check and the upload of results run always.
 | Checks | Command | Fails when |
 |---|---|---|
 | dependencies install | `tools/rover setup --ci` | a dependency cannot be installed |
-| packages build | `rover build` | a build error |
+| the [selected packages](selection.md#what-a-targeted-run-builds) build | `rover build` | a build error |
 | the rules and runners themselves | `python3 -m pytest src/tests/tools/tests` | a test fails |
 | Python units | `rover test --layer unit [package ...]` | a test fails, or a package with unit tests runs none |
 | C++ units | `python3 src/tests/tools/run/gtest.py unit [--packages ...]` | a test fails, or a target runs none |
@@ -108,7 +109,7 @@ board.
 
 ## What the test jobs share
 
-- `2 unit`, `3 ros2` and `3 firmware` run in `ros:jazzy-ros-base` and set `BUS_TESTS_REQUIRED=1`, so a CAN test
+- `2 unit`, `3 ros2` and `3 firmware` run in the dependency image ([README](README.md#the-dependency-image)) and set `BUS_TESTS_REQUIRED=1`, so a CAN test
   without the bus fails. `3 firmware` also sets `BOARD_BUILD_REQUIRED=1`.
 - A failed Python or board test runs once more, and a failed C++ target runs once more. A pass on the retry passes
   the job and is listed in the summary. Treat it as a flaky test to fix. Tool tests and rules run once.

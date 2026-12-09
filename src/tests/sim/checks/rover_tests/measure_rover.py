@@ -36,10 +36,11 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
-from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import STEER_AIM, STEER_MODE
+from rover_node_kit.node.topic_names import STEER_AIM
+from rover_test_utils.estop import EstopRelease
+from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64, String
+from std_msgs.msg import Float64
 
 ROCKERS = ("FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint")
 
@@ -148,9 +149,10 @@ class Measure(Node):
         self.aim_at_start = 0.0  # rad, what the aim actually was when driving began
         self.create_subscription(Float64, STEER_AIM, self.on_aim, 10)
         self.create_subscription(Odometry, "odom", self.on_odom, 20)
-        self.create_subscription(JointState, "joint_states", self.on_joints, 20)
+        self.create_subscription(JointState, "gz/joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.mode = SteerModeCall(self)
+        self.release = EstopRelease(self)
 
     def on_aim(self, msg):
         self.aim = msg.data
@@ -207,6 +209,15 @@ class Measure(Node):
                 return True
         return False
 
+    def release_estop(self, timeout=30.0):
+        """The e-stop starts released; this sends the neutral and releases a stop if one is on."""
+        end = time.time() + timeout
+        while time.time() < end and rclpy.ok():
+            if self.release.step():
+                return True
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return False
+
     def set_coupling_gains(self, stiffness, damping):
         """None once every gain given is applied, else why not."""
         if stiffness is None and damping is None:
@@ -242,6 +253,10 @@ class Measure(Node):
             print(json.dumps({"error": error}))
             return 1
 
+        if not self.release_estop():
+            print(json.dumps({"error": "the e-stop was not released"}))
+            return 1
+
         # Let it bed in before anything is commanded, so settling is not counted
         # against the manoeuvre.
         self.spin(a.settle)
@@ -252,6 +267,23 @@ class Measure(Node):
         if a.test == "explicit":
             return self.run_explicit()
 
+        manoeuvre = self.manoeuvre(a)
+        if manoeuvre is None:
+            print(json.dumps({"error": f"unknown test {a.test}"}))
+            return 1
+        mode, t = manoeuvre
+
+        self.mode.set(mode)
+        self.spin(0.5)
+        self.spin(a.duration, t)
+        self.send(Twist())
+        self.spin(0.5)
+
+        return self.summarise(start, mode)
+
+    @staticmethod
+    def manoeuvre(a):
+        """(steering mode, Twist) of the named test, or None for an unknown name."""
         t = Twist()
         mode = "ackermann"
         if a.test == "settle":
@@ -271,16 +303,8 @@ class Measure(Node):
         elif a.test == "obstacle":
             t.linear.x = a.speed
         else:
-            print(json.dumps({"error": f"unknown test {a.test}"}))
-            return 1
-
-        self.mode.publish(String(data=mode))
-        self.spin(0.5)
-        self.spin(a.duration, t)
-        self.send(Twist())
-        self.spin(0.5)
-
-        return self.summarise(start, mode)
+            return None
+        return mode, t
 
     def run_explicit(self):
         """Aim the wheels, then drive along them, and see whether the rover agrees.
@@ -292,7 +316,7 @@ class Measure(Node):
         """
         a = self.args
         mode = "explicit"
-        self.mode.publish(String(data=mode))
+        self.mode.set(mode)
 
         # Entering the mode sweeps the wheels to straight ahead. Publish nothing while
         # that runs, so the command timeout leaves the sweep alone to finish.

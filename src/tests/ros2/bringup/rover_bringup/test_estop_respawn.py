@@ -1,4 +1,4 @@
-# The estop node is started again when it dies, and the new one takes a stop request.
+# The estop node is started again when it dies, and the new one starts released.
 import os
 import signal
 import time
@@ -15,16 +15,15 @@ from ament_index_python.packages import get_package_share_directory
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from rover_test_utils import isolate_domain
 from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 isolate_domain()
 
 
 @pytest.mark.rostest
 def generate_test_description():
-    path = get_package_share_directory("rover_bringup") + "/launch/mobility.launch.py"
-    stack = launch.actions.IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(path), launch_arguments={"domain": "mock"}.items()
-    )
+    path = get_package_share_directory("rover_fakes") + "/launch/mock.launch.py"
+    stack = launch.actions.IncludeLaunchDescription(PythonLaunchDescriptionSource(path))
     return launch.LaunchDescription([stack, launch_testing.actions.ReadyToTest()])
 
 
@@ -35,7 +34,7 @@ def estop_pids():
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             words = (proc / "cmdline").read_bytes().split(b"\0")
-            if any(w.endswith(b"lib/rover_mobility/estop") for w in words):
+            if any(w.endswith(b"lib/rover_safety/estop") for w in words):
                 if domain in (proc / "environ").read_bytes().split(b"\0"):
                     found.add(int(proc.name))
         except OSError:
@@ -44,15 +43,15 @@ def estop_pids():
 
 
 class TestEstopRespawn(unittest.TestCase):
-    def test_a_killed_estop_node_comes_back_and_stops(self):
+    def test_a_killed_estop_node_comes_back_released(self):
         context = rclpy.context.Context()
         rclpy.init(context=context)
         node = rclpy.create_node("respawn_check", context=context)
         executor = rclpy.executors.SingleThreadedExecutor(context=context)
         executor.add_node(node)
         states = []
-        node.create_subscription(Bool, "mobility/estop", lambda m: states.append(m.data), 10)
-        ask = node.create_publisher(Bool, "mobility/estop_request", 10)
+        node.create_subscription(Bool, "safety/estop", lambda m: states.append(m.data), 10)
+        ask = node.create_client(SetBool, "safety/estop_request")
 
         def until(condition, what, timeout=20.0):
             end = time.monotonic() + timeout
@@ -63,19 +62,25 @@ class TestEstopRespawn(unittest.TestCase):
             self.fail(what)
 
         until(lambda: states and estop_pids(), "no estop node")
+        self.assertFalse(states[-1], "the stack must start released")
+
+        def stopped():
+            if ask.service_is_ready() and not states[-1]:
+                ask.call_async(SetBool.Request(data=True))
+                end = time.monotonic() + 1.0
+                while time.monotonic() < end:
+                    executor.spin_once(timeout_sec=0.1)
+            return states[-1]
+
+        until(stopped, "the stop")
         old = estop_pids()
         for pid in old:
             os.kill(pid, signal.SIGKILL)
         until(lambda: estop_pids() - old, "the estop node was not started again")
         states.clear()
         until(lambda: states, "the new node does not publish")
-        self.assertFalse(states[-1], "the new node must not start stopped")
-
-        def stopped():
-            ask.publish(Bool(data=True))
-            return states and states[-1]
-
-        until(stopped, "the new node does not take a stop request")
+        self.assertFalse(states[-1], "the new node must start released, a stop does not survive it")
+        until(stopped, "the new node does not take a stop")
         node.destroy_node()
         rclpy.shutdown(context=context)
 

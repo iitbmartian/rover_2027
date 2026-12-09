@@ -1,8 +1,8 @@
 package: rover_sensors
 status: active
-# the can/<board>/rx topics are the other side of rover_can; each test takes the entries of the
-# node it runs (by: the board,
-# or adapter for the drive adapter)
+# the can/<board>/rx topics are the other side of rover_can. wheel, wrist, base and gripper are the
+# STM32 Black Pill boards (one node class, BoardSensorNode), odrive the ODrives. Each test takes the
+# entries of the node it runs (by: the board, or adapter for the drive adapter)
 subscribes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
@@ -15,32 +15,13 @@ subscribes:
   - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: odrive}
   # the reading half of the real drive adapter, drive_sensor; the sending half is drive_actuator of rover_actuators
   - {topic: mobility/applied_effort, type: sensor_msgs/msg/JointState, qos: "reliable", by: adapter, note: "the effort last sent, for the feedback"}
-  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, by: adapter}
-  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, by: adapter}
-  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, by: adapter}
+  - {topic: hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, by: adapter}
+  - {topic: can/health, type: rover_msgs/msg/CanHealth, by: adapter}
+  - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, by: adapter, source: "the can_manager of can1, same type as can/health"}
 publishes:
-  - {topic: encoder_data_FR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
-  - {topic: encoder_data_FL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
-  - {topic: encoder_data_BR, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
-  - {topic: encoder_data_BL, type: rover_msgs/msg/WheelEncoders, qos: "reliable", note: "once per motor or sensor frame", by: wheel}
-  - {topic: sensor_check_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
-  - {topic: sensor_check_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
-  - {topic: sensor_check_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
-  - {topic: sensor_check_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[mag_ok, imu_ok], once per sensor check reply", by: wheel}
-  - {topic: ls_fr, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
-  - {topic: ls_fl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
-  - {topic: ls_br, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
-  - {topic: ls_bl, type: std_msgs/msg/Int8MultiArray, qos: "reliable", note: "[left, right] limit switch, once per limit frame", by: wheel}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "wheel_sensor: one status per board: decoded, ignored, sensor check values, disabled after an error", by: wheel}
+  - {topic: hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, qos: "reliable", note: "once per sensor frame, with the board's flags", by: wheel}
+  - {topic: hw/drive/limit, type: rover_msgs/msg/WheelLimitEvent, qos: "reliable", note: "once per limit frame", by: wheel}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "wheel_sensor: one status per board", by: wheel}
   - {topic: wrist_readings, type: rover_msgs/msg/WristReadings, by: wrist}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: wrist, note: "one status wrist_sensor: wrist: board, decoded, ignored, refused"}
   - {topic: base_readings, type: rover_msgs/msg/BaseReadings, by: base}

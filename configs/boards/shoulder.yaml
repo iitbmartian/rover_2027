@@ -1,0 +1,4 @@
+# The shoulder ODrive (axis 1). Node id and bus: ../can/nodes.yaml.
+board: shoulder
+gear_ratio: 100.0               # motor turns per joint turn
+zero_offset_turns: 0.0          # motor turns at joint 0, NOT CALIBRATED

@@ -1,0 +1,33 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: What can.launch.py starts and what can_supervisor does with it
+description: >-
+  can.launch.py starts a driver and a manager per bus and one supervisor. The supervisor configures and activates the
+  drivers bus after bus, polls their lifecycle state, reads the health of each manager, brings back a driver that fell
+  by itself, forwards start, stop and restart to the managers, and publishes the one summary can/status.
+width: 860
+columns: [126, 430, 734]
+gap: 26
+nodes:
+  launch: {kind: trigger, col: 1, row: 0, width: 232, text: ros2 launch rover_can can.launch.py}
+  drv: {kind: step, col: 0, row: 1, width: 232, text: "can_bus, per bus", note: "autostart false"}
+  sup: {kind: step, col: 1, row: 1, width: 232, text: can_supervisor, note: "one per rover, sends no frame"}
+  mgr: {kind: step, col: 2, row: 1, width: 232, text: "can_manager, per bus", note: "judges the boards"}
+  up: {kind: step, col: 1, row: 2, width: 232, text: "Configure, activate", note: "bus after bus, then the manager hears it"}
+  poll: {kind: step, col: 1, row: 3, width: 232, text: "Poll GetState, read CanHealth", note: "every period"}
+  fell: {kind: decision, col: 1, row: 4, text: "Driver\nfell by\nitself?"}
+  heal: {kind: step, col: 0, row: 4, width: 232, text: "Activate it again", note: "after recover_after, limited tries"}
+  status: {kind: step, col: 1, row: 5, width: 232, text: "Publish can/status", note: "bus, board, system, overall"}
+  users: {kind: pass, col: 1, row: 6, width: 232, text: "rover can status, doctor", note: "rqt monitor, snapshot on a fault"}
+  cmd: {kind: trigger, col: 2, row: 2, width: 232, text: "rover can stop|start", note: "or restart"}
+  fwd: {kind: step, col: 2, row: 3, width: 232, text: "Forward to the managers", note: "a stop is never recovered"}
+edges:
+  - {from: launch, to: drv, route: fan}
+  - {from: launch, to: sup}
+  - {from: launch, to: mgr, route: fan}
+  - {from: sup, to: up}
+  - {from: up, to: poll}
+  - {from: poll, to: fell}
+  - {from: fell, to: heal, label: "yes"}
+  - {from: fell, to: status, label: "no"}
+  - {from: status, to: users}
+  - {from: cmd, to: fwd}

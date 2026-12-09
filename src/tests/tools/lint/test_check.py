@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Fail if a package lacks the tests that its contents call for.
 
-The tests of src/<group>/<name> live in src/tests/<layer>/<group>/<name>, with the layers unit,
-ros2 and sim. Every package needs a suite, listed as a test_depend in rover_tests/package.xml.
+The tests of src/<path>/<name> live in src/tests/<layer>/<path>/<name>, with the layers unit,
+ros2 and sim, and those of src/tests/support/<name>
+in src/tests/<layer>/support/<name>. Every package needs a suite, listed as a test_depend in
+rover_tests/package.xml.
   contract.yaml           a test that calls contract_problems
   launch/**/*.launch.py   per file: a test file that names it
   parameter files         per file: a test file that names it, and a test calling unknown_parameters
   every test_*.py         a layer marker that belongs to its folder
   ros2/system/<name>      an expectations.yaml that lists existing packages
   a suite CMakeLists.txt  a COLCON_IGNORE next to it
+A test file in a folder that no layer runs fails.
 A call counts when a test function reaches it. A file counts as named when its name is a string in
 the package's own tests, or in a test that also names the package.
 test_check_allow.yaml holds the exceptions: packages (name: reason) and files (paths still
@@ -24,10 +27,14 @@ from pathlib import Path
 import firmware_check
 import yaml
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "run"))
+import run_layer  # noqa: E402
+
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("test_check_allow.yaml")
 LAYERS = {"unit": {"unit"}, "ros2": {"ros", "rostest"}, "sim": {"sim"}}
-GROUPS = ("interfaces", "autonomy", "simulation", "hardware", "controls", "bringup")
+# folders of a layer that hold no package suite
+NOT_MIRRORED = {"system", "firmware", "checks"}
 HELPERS = "rover_test_utils"
 CONTAINER = "rover_tests"
 MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
@@ -161,8 +168,15 @@ def marker_problems(layer, files, base):
     return found
 
 
+def mirror(root, pkg):
+    """The path of a package's suites below src/tests/<layer>."""
+    bases = (root / "src" / "tests", root / "src")
+    base = next((b for b in bases if b in pkg.parents), root)
+    return pkg.relative_to(base)
+
+
 def suites(root, pkg):
-    rel = pkg.relative_to(root / "src")
+    rel = mirror(root, pkg)
     return {layer: root / "src" / "tests" / layer / rel for layer in LAYERS}
 
 
@@ -181,17 +195,33 @@ def layout_problems(root, pkgs):
     tests = root / "src" / "tests"
     found = [
         f"{cmake.parent.relative_to(root).as_posix()} has a CMakeLists.txt and no COLCON_IGNORE"
-        for cmake in sorted(tests.glob("*/*/*/CMakeLists.txt"))
-        if cmake.parts[-4] in LAYERS and not (cmake.parent / "COLCON_IGNORE").exists()
+        for layer in LAYERS
+        for cmake in sorted((tests / layer).rglob("CMakeLists.txt"))
+        if not (cmake.parent / "COLCON_IGNORE").exists()
     ]
-    mirrored = {p.relative_to(root / "src") for p in pkgs.values()}
+    mirrored = {mirror(root, p) for p in pkgs.values()}
     for layer in LAYERS:
-        for group in GROUPS:
-            for suite in sorted((tests / layer / group).glob("*")):
-                rel = Path(group, suite.name)
-                if rel not in mirrored and test_files(suite):
-                    where = rel.as_posix()
-                    found.append(f"src/tests/{layer}/{where} has no package src/{where}")
+        folders = {f.parent.relative_to(tests / layer) for f in test_files(tests / layer)}
+        for rel in sorted(folders):
+            if not rel.parts or rel.parts[0] in NOT_MIRRORED:
+                continue
+            if not mirrored & {rel, *rel.parents}:
+                where = rel.as_posix()
+                found.append(f"src/tests/{layer}/{where} has no package src/{where}")
+    return found
+
+
+def unrun_problems(root):
+    """Test files outside every folder the runners take: run_layer.py, and board_runner.py."""
+    found = []
+    for layer in LAYERS:
+        top = root / "src" / "tests" / layer
+        runs = set(run_layer.suites(layer, root).values())
+        if layer == "ros2":
+            runs |= {top / "system", top / "firmware"}
+        for file in test_files(top):
+            if file.name.startswith("test_") and not runs & set(file.parents):
+                found.append(f"{file.relative_to(root).as_posix()}: no layer runs it")
     return found
 
 
@@ -200,7 +230,7 @@ def package_problems(root, name, pkg, every, listed):
     folders = suites(root, pkg)
     files = [f for folder in folders.values() for f in test_files(folder)]
     if not files:
-        where = pkg.relative_to(root / "src").as_posix()
+        where = mirror(root, pkg).as_posix()
         return [f"has no tests, expected them in src/tests/<layer>/{where}"], {}
     own = [every[f] for f in files if f in every]
     others = [v for f, v in every.items() if f not in files]
@@ -250,7 +280,8 @@ def problems(root, allow):
         found += [text for path, text in missing.items() if path not in allowed]
         errors += [f"{name}: {p}" for p in found]
     errors += [f"allow entry {p} is no longer needed, remove it" for p in sorted(allowed - needed)]
-    errors += layout_problems(root, pkgs) + firmware_check.problems(root)
+    errors += layout_problems(root, pkgs) + unrun_problems(root)
+    errors += firmware_check.problems(root)
     for suite in sorted((root / "src" / "tests" / "ros2" / "firmware").glob("*")):
         errors += marker_problems("ros2", test_files(suite), root)
     return errors + system_problems(root, pkgs)
@@ -264,7 +295,7 @@ def main():
     print(f"test_check: checked {len(packages(REPO))} packages, {len(errors)} problems")
     if errors:
         print(
-            "fix: add what is named above in src/tests/<layer>/<group>/<package>/. "
+            "fix: add what is named above in src/tests/<layer>/<path of the package>/. "
             "See src/tests/README.md"
         )
     return 1 if errors else 0

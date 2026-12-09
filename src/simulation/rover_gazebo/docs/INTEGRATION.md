@@ -15,7 +15,7 @@
 | `/mobility/effort_cmd` | `sensor_msgs/JointState` | in | the drive stack's efforts, -1 to 1 per joint, read by `gazebo_adapter` |
 | `/mobility/wheel_feedback`, `/mobility/joint_states` | `rover_msgs/WheelFeedback`, `sensor_msgs/JointState` | out | the wheel angles and speeds, published by `gazebo_adapter` |
 
-The drive stack (`rover_mobility`, see its README) turns `cmd_vel` into efforts. The `gazebo_adapter` node turns
+The drive stack (`rover_drive_control`, see its README) turns `cmd_vel` into efforts. The `gazebo_adapter` node turns
 the efforts into the joint torques on the two `*_pid_controller/commands` topics.
 
 Onboard sensors, all bridged from Gazebo:

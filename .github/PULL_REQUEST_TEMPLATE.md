@@ -14,4 +14,5 @@ Test report:
 - [ ] `contract.yaml` updated for new or changed topics
 - [ ] dependencies in `package.xml`
 - [ ] tests added or updated
-- [ ] touches a shared area (`src/interfaces/`, `docker/`, `deps/`, `.github/`)? Say so above
+- [ ] touches a shared area (`src/interfaces/`, `src/description/`, `src/common/`, `src/config/`, `configs/`,
+      `docker/`, `deps/`, `.github/`)? Say so above

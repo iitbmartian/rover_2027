@@ -1,0 +1,60 @@
+# The drive stack in Unity (rover_bringup mobility.launch.py domain:=unity). Unity sends its
+# joints already in the stack's convention (rad and rad/s, steering positive to the left, wheel speed
+# positive forward), so no joint needs a sign here.
+# To lower the top speed, see configs/mobility/limits.yaml.
+wheel_controller:
+  ros__parameters:
+    update_rate: 100.0
+    steer_release: 0.035        # rad: do not brake a parked wheel while it steers
+    # gains in effort per rad and per rad/s. Unity's wheel hulls scrub about 20 N m when steering,
+    # so the steering gain is higher than on the other targets. In setpoint mode these are sent to
+    # Unity, which runs the loops. In effort mode the loops run here over TCP and this steering
+    # gain oscillates at low frame rates, use kp 1.8 there.
+    steer: {kp: 5.5, ki: 1.0, kd: 0.04, kr: 0.15, i_limit: 0.4, deadzone: 0.002}
+    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+
+unity_adapter:
+  ros__parameters:
+    update_rate: 100.0
+    effort_timeout: 0.25
+    source_timeout: 0.15        # s, a joint with no sample from Unity this long is dropped
+    feedback_topic: unity/joint_states
+    effort_topic: unity/effort_cmd
+    # lockstep (launch lockstep:=true, effort mode): Unity steps physics only when this node answers
+    lockstep: false
+    step_topic: unity/step_cmd
+    physics_dt: 0.005           # Unity's physics step (RoverSolverSettings)
+    max_step: 0.01              # s of physics per exchange at most, the grain of /clock
+    reply_timeout: 0.2          # s of wall time to wait for the controller's answer
+    link:                       # the link emulated in lockstep; link:=<name> loads ../links/<name>.yaml
+      fb_rate: 100.0            # Hz of wheel readings, 0 is every physics state
+      fb_delay: 0.0             # s, reading to controller
+      fb_jitter: 0.0            # s, up to this much more, per reading
+      fb_drop: 0.0              # chance a reading is lost
+      cmd_delay: 0.0            # s, controller to motors
+      cmd_jitter: 0.0
+      cmd_drop: 0.0
+      steer_quant: 0.0          # rad, steering angle step of the sensor, 0 is exact
+      drive_vel_mode: instant   # instant, or diff: wheel angle change between readings
+      vel_noise: 0.0            # rad/s, noise on every speed
+      seed: 1
+    imu_topic_in: unity/imu             # Unity's simulated IMU (RoverImu.cs), republished with ROS time
+    imu_topic_out: imu/data
+    odom_topic_in: unity/odom           # ground truth, for judging estimation only
+    odom_topic_out: odom
+    command_order: [fl, fr, bl, br]     # the wheel order of the effort array Unity reads: fixed in
+                                        # MobilityPid.cs Wheels, Tools/Parity fails if this differs
+    publish_effort: true        # the launch sets false for setpoint and twist mode
+    publish_on_new_data: false
+    # how an effort of -1 to 1 becomes Unity's command. Unity applies its own motor model to it, and
+    # in setpoint mode it runs the same shaping with the MobilityBridge inspector values, which
+    # Tools/Parity checks against this file (deadband, max_duty, effort_timeout, start/stop_effort).
+    deadband: 0.0               # effort needed to overcome static friction
+    start_effort: 0.001          # an effort from this size turns the duty on
+    stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
+    max_duty: 1.0               # largest duty
+
+# Without estimation:=true no state estimator runs, so wheel odometry owns odom -> base_footprint.
+wheel_odometry:
+  ros__parameters:
+    publish_tf: true

@@ -6,9 +6,12 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from rover_actuators.drive_actuator_node import DriveActuatorNode
-from rover_actuators.fake_wheels_node import FakeWheelsNode
-from rover_sensors.drive_sensor_node import DriveSensorNode
+from configs_values import DRIVER_FILE, MANAGER_FILE
+from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
+from rover_can_supervisor.can_supervisor_node import CanSupervisorNode
+from rover_configs import ConfigFiles
+from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
+from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import yaml_parameters
 
 CAN = Path(get_package_share_directory("rover_can"))
@@ -23,12 +26,14 @@ TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
 SHARED = TOPICS["/**"]["ros__parameters"]
 
 
-NODES = [name for name in TOPICS if name != "/**"]
+# the driver and manager of the second bus (configs/can/buses.yaml): same nodes, other names
+ALIASES = {"can_bus_can1": "can_bus", "can_manager_can1": "can_manager"}
+NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # ROS names the lifecycle services after the driver's node, so these follow it and not the file
 FIXED = ("get_state_service", "change_state_service")
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
-    "can_bus": ("rover_can", "can_bus", CAN / "config" / "can_bus.yaml", True),
+    "can_bus": ("rover_can", "can_bus", DRIVER_FILE, True),
     "wheel_sensor": (
         "rover_sensors",
         "wheel_sensor_node",
@@ -89,7 +94,7 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "can_manager": ("rover_can", "can_manager", CAN / "config" / "can_manager.yaml", False),
+    "can_manager": ("rover_can", "can_manager", MANAGER_FILE, False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 
@@ -97,7 +102,8 @@ SENSORS = Path(get_package_share_directory("rover_sensors"))
 PYTHON = {
     "drive_sensor": DriveSensorNode,
     "drive_actuator": DriveActuatorNode,
-    "elec_fake_wheels": FakeWheelsNode,
+    "fake_wheels": FakeWheelsNode,
+    "can_supervisor": CanSupervisorNode,
 }
 
 
@@ -106,7 +112,7 @@ def names_of(node):
 
 
 def is_name(key):
-    return key.endswith(("_topic", "_service"))
+    return key.endswith(("_topic", "_topics", "_service"))
 
 
 @pytest.mark.unit
@@ -116,6 +122,24 @@ def test_every_can_node_has_a_block_and_only_names():
     for node in NODES:
         assert all(is_name(k) for k in names_of(node)), node
         assert not set(SHARED) & set(names_of(node)), f"{node} repeats a shared pattern"
+
+
+@pytest.mark.unit
+def test_the_second_bus_names_every_name_of_the_first():
+    for alias, node in ALIASES.items():
+        assert sorted(names_of(alias)) == sorted(names_of(node)), alias
+        assert all(
+            alias.removeprefix(node + "_") in v or k == "diagnostics_topic"
+            for k, v in names_of(alias).items()
+            if k in names_of(node)
+        ), alias
+
+
+# Settings that end in _topic and belong to other homes: `joints` lists joint names. `estop_topic`
+# is the placeholder of the e-stop that every guarded node of the rover reads (rover_node_kit
+# ESTOP, safety/estop). configs/mobility/names.yaml renames it with the drive stack. A second home
+# in the CAN names file would leave drive_actuator on the old name in the renaming test.
+NOT_CAN_NAMES = ("joints", "estop_topic")
 
 
 @pytest.mark.unit
@@ -129,7 +153,19 @@ def test_no_other_settings_file_holds_a_name():
             if node not in blocks:
                 continue
             given = yaml_parameters(path, node)
-            assert [k for k in given if is_name(k) and k != "joints"] == [], f"{path.name}: {node}"
+            names = [k for k in given if is_name(k) and k not in NOT_CAN_NAMES]
+            assert names == [], f"{path.name}: {node}"
+
+
+@pytest.mark.unit
+def test_the_estop_placeholder_is_the_one_name_of_the_e_stop():
+    """The settings of every guarded node give the e-stop name that configs/mobility/names.yaml
+    renames, so the guard and drive_actuator stay on one topic."""
+    renamed = yaml.safe_load(ConfigFiles().path("mobility/names.yaml").read_text())["names"]
+    for path in (ACTUATION / "config" / "arm.yaml", ACTUATION / "config" / "wheels.yaml"):
+        for node, block in yaml.safe_load(path.read_text()).items():
+            if "estop_topic" in block["ros__parameters"]:
+                assert block["ros__parameters"]["estop_topic"] in renamed, f"{path.name}: {node}"
 
 
 @pytest.mark.unit
@@ -137,15 +173,16 @@ def test_the_two_ends_of_a_name_agree():
     def pick(node, key):
         return names_of(node)[key]
 
-    for sender in ("drive_actuator", "elec_fake_wheels"):
-        assert pick(sender, "command_topic") == pick("wheel_actuator", "command_topic")
-    for reader in ("drive_sensor", "elec_fake_wheels"):
-        assert pick(reader, "feedback_topic") == pick("wheel_sensor", "encoder_topic")
-        assert pick(reader, "sensor_check_topic") == pick("wheel_sensor", "sensor_check_topic")
-    assert pick("drive_sensor", "limit_switch_topic") == pick("wheel_sensor", "limit_switch_topic")
+    for sender in ("drive_actuator", "fake_wheels"):
+        assert pick(sender, "duty_topic") == pick("wheel_actuator", "duty_topic")
+    assert pick("fake_wheels", "health_topic") == pick("can_manager", "health_topic")
+    managers = [pick(m, "health_topic") for m in ("can_manager", "can_manager_can1")]
+    for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
+        assert pick(consumer, "health_topics") == managers
+    for reader in ("drive_sensor", "fake_wheels"):
+        assert pick(reader, "state_topic") == pick("wheel_sensor", "state_topic")
     applied = "applied_effort_topic"
     assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
-    assert pick("wheel_actuator", "health_topic") == pick("can_manager", "health_topic")
     assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")
     assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
     assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
@@ -160,7 +197,9 @@ def renamed(folder, prefix="moved/"):
         values = block["ros__parameters"]
         for key in values:
             if key not in FIXED:
-                values[key] = prefix + values[key]
+                given = values[key]
+                moved = isinstance(given, list)
+                values[key] = [prefix + n for n in given] if moved else prefix + given
     path = folder / "can_topics.yaml"
     path.write_text(yaml.safe_dump(tree))
     return path

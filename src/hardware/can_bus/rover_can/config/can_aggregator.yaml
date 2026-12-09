@@ -1,0 +1,27 @@
+# diagnostic_aggregator analyzers for can/status, so rqt_robot_monitor shows a tree: CAN / Buses,
+# Boards and System. The statuses of can_supervisor are named "can_supervisor: bus can0",
+# "can_supervisor: board fr", "can_supervisor: system" and "can_supervisor: overall".
+# Start it on can/status (docs/can/supervisor.md):
+#   ros2 run diagnostic_aggregator aggregator_node --ros-args \
+#     --params-file $(ros2 pkg prefix rover_can)/share/rover_can/config/can_aggregator.yaml \
+#     -r __node:=analyzers -r /diagnostics:=/can/status
+#   ros2 run rqt_robot_monitor rqt_robot_monitor
+analyzers:
+  ros__parameters:
+    path: CAN
+    can:
+      type: diagnostic_aggregator/GenericAnalyzer
+      path: CAN
+      analyzers:
+        buses:
+          type: diagnostic_aggregator/GenericAnalyzer
+          path: Buses
+          contains: ["can_supervisor: bus "]
+        boards:
+          type: diagnostic_aggregator/GenericAnalyzer
+          path: Boards
+          contains: ["can_supervisor: board "]
+        system:
+          type: diagnostic_aggregator/GenericAnalyzer
+          path: System
+          contains: ["can_supervisor: system", "can_supervisor: overall"]

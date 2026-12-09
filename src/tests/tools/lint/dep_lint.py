@@ -4,9 +4,9 @@
 Read from the sources: Python imports, C++ includes, find_package in CMakeLists.txt, and package
 names given to launch actions and share lookups. Each name must be in package.xml. The tests of a
 package may use what its package.xml or rover_tests/package.xml lists.
-Layers: the interfaces group is the base, apart from rover_dashboard, which is an application.
-Other groups may depend on the base and on their own group. bringup and tests may depend on
-anything.
+A package's group is its first folder under src, at whatever depth the package sits.
+Layers: every group may depend on the base groups interfaces, description, common and config, on the
+shared packages of SHARED, and on its own group. bringup and tests may depend on anything.
 dep_lint_allow.yaml holds the exceptions: layering and undeclared, each "package: [name, ...]".
 An entry of undeclared that is no longer needed fails.
 """
@@ -21,8 +21,9 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("dep_lint_allow.yaml")
-BASE_GROUP = "interfaces"
-NOT_BASE = {"rover_dashboard"}
+BASE_GROUPS = {"interfaces", "description", "common", "config"}
+# packages outside the base groups that every group may use
+SHARED = {"rover_drive_kinematics", "rover_drive_joints", "rover_drive_adapter_kit"}
 FREE = {"bringup", "tests"}
 TAGS = [
     "depend",
@@ -47,6 +48,7 @@ KEYS = {
     "gmock": ["ament_cmake_gmock", "gmock"],
     "Eigen3": ["eigen"],
     "Eigen": ["eigen"],
+    "rover_can_supervisor": ["rover_can"],  # the Python package inside the rover_can package
 }
 # build tool modules and the folders of system headers
 NOT_A_PACKAGE = {"setuptools", "sys", "linux", "net", "netinet", "arpa", "bits", "asm"} | {
@@ -67,7 +69,7 @@ NODE_CALLS = {"Node", "LifecycleNode", "ComposableNode"} | {
 
 
 def load_packages(root):
-    """{name: (group, folder)} for every package.xml under src, skipping third_party."""
+    """{name: (group, folder)} of every package under src, skipping third_party."""
     src = root / "src"
     found = {}
     for xml in sorted(src.glob("*/**/package.xml")):
@@ -75,6 +77,11 @@ def load_packages(root):
         if group != "third_party" and not (xml.parent / "COLCON_IGNORE").exists():
             found[ET.parse(xml).getroot().findtext("name").strip()] = (group, xml.parent)
     return found
+
+
+def mirror(root, folder):
+    """The path of a package's suites below src/tests/<layer>: its folder below src."""
+    return folder.relative_to(root / "src" if root / "src" in folder.parents else root)
 
 
 def manifest(folder):
@@ -152,10 +159,12 @@ def units(root, pkgs):
         return
     shared = manifest(runner[1]) | {"rover_tests"}
     fakes = {p.stem for p in (src / "tests" / "support" / "fakes").glob("*.py")}
+    # the board test framework is a test helper on the pytest path, like the fakes
+    fakes |= {p.parent.name for p in (src / "tests" / "support" / "boards").glob("*/__init__.py")}
     for name, (group, folder) in pkgs.items():
         if group == "tests":
             continue
-        rel = folder.relative_to(src).as_posix()
+        rel = mirror(root, folder).as_posix()
         suites = [src / "tests" / layer / rel for layer in ("unit", "ros2", "sim")]
         uses = set().union(set(), *(folder_uses(s) for s in suites if s.is_dir()))
         # test modules import one another across the layers of one package
@@ -170,7 +179,7 @@ def provided(use, declared):
 
 def layer_ok(pkgs, group, dep):
     dep_group = pkgs[dep][0]
-    return dep_group == group or (dep_group == BASE_GROUP and dep not in NOT_BASE)
+    return dep_group == group or dep_group in BASE_GROUPS or dep in SHARED
 
 
 def layer_problems(pkgs, key, group, used, declared, allowed):
@@ -211,7 +220,7 @@ def main():
     if errors:
         print(
             "fix: list the name in package.xml, or drop the use. What two groups share goes to "
-            "src/interfaces. See docs/structure/layout.md"
+            "src/common, src/description or src/interfaces. See docs/structure/layout.md"
         )
     return 1 if errors else 0
 

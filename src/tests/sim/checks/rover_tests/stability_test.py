@@ -7,7 +7,7 @@ world for you) and pick a suite:
     ros2 run rover_tests stability_test.py --suite obstacle   # worlds/ledge.sdf, bars.sdf
 
 Each scenario selects a mode, (for explicit) sweeps the aim, then holds and/or drives, recording
-/joint_states (1 kHz), /odom, /imu/data and the drive stack's setpoints.
+/gz/joint_states (1 kHz), /odom, /imu/data and the drive stack's setpoints.
 
     shake      chassis vibration from the IMU: vertical-accel std and roll/pitch-rate
                RMS. The Harmonic rocker-coupling oscillation shows up here as ~27 m/s^2
@@ -34,18 +34,14 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, qos_profile_sensor_data
 from rosgraph_msgs.msg import Clock
-from rover_kinematics.geometry import default_path, load_geometry
-from rover_ros_utils.qos import LATCHED
-from rover_ros_utils.topics import (
-    DRIVE_JOINTS,
-    SETPOINTS,
-    STEER_AIM,
-    STEER_JOINTS,
-    STEER_MODE,
-    joint_state_to_dicts,
-)
+from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
+from rover_node_kit.node.topic_names import SETPOINTS, STEER_AIM
+from rover_test_utils.estop import EstopRelease
+from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Float64, String
+from std_msgs.msg import Float64
 
 STEER = ("FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint")
 WHEEL = ("FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint")
@@ -171,7 +167,7 @@ SUITES = {
 def joint_targets(msg, stations):
     """Setpoints of the drive stack as joint targets: (steering angles, wheel speeds) in the
     order FL, FR, BL, BR with each joint's sign. None if a wheel is missing."""
-    pos, vel, _ = joint_state_to_dicts(msg)
+    pos, vel, _ = JointStateMsg.to_dicts(msg)
     if not all(j in pos for j in STEER_JOINTS) or not all(j in vel for j in DRIVE_JOINTS):
         return None
     steer = [st.steer_sign * pos[j] for st, j in zip(stations, STEER_JOINTS, strict=True)]
@@ -325,16 +321,17 @@ class Tester(Node):
         self.js, self.odom, self.imu, self.steer_t, self.wheel_t = [], [], [], [], []
         self.aim = None
         self.driving = False  # the drive stack has published setpoints
-        self.stations = load_geometry(default_path()).stations
+        self.stations = GeometryLoader.load(GeometryLoader.default_path()).stations
         deep = QoSProfile(depth=500)
         self.create_subscription(Clock, "clock", self.on_clock, deep)
-        self.create_subscription(JointState, "joint_states", self.on_js, deep)
+        self.create_subscription(JointState, "gz/joint_states", self.on_js, deep)
         self.create_subscription(Odometry, "odom", self.on_odom, deep)
         self.create_subscription(Imu, "imu/data", self.on_imu, qos_profile_sensor_data)
         self.create_subscription(Float64, STEER_AIM, lambda m: setattr(self, "aim", m.data), 10)
         self.create_subscription(JointState, SETPOINTS, self.on_setpoints, deep)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode_pub = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.mode_call = SteerModeCall(self)
+        self.release = EstopRelease(self)
 
     # -- recording ------------------------------------------------------------
     def on_clock(self, m):
@@ -389,6 +386,15 @@ class Tester(Node):
                 self.send(twist)
             rclpy.spin_once(self, timeout_sec=0.005)
 
+    def release_estop(self, timeout=30.0):
+        """The e-stop starts released; this sends the neutral and releases a stop if one is on."""
+        end = time.time() + timeout
+        while time.time() < end and rclpy.ok():
+            if self.release.step():
+                return True
+            rclpy.spin_once(self, timeout_sec=0.05)
+        return False
+
     def wait_ready(self, timeout=60.0):
         end = time.time() + timeout
         while time.time() < end and rclpy.ok():
@@ -400,7 +406,7 @@ class Tester(Node):
     # -- one scenario ---------------------------------------------------------
     def run(self, sc, limits):
         self.send(Twist())
-        self.mode_pub.publish(String(data=sc["mode"]))
+        self.mode_call.set(sc["mode"])
         explicit = sc["mode"] == "explicit"
         self.spin_for(3.0 if explicit else 2.5, Twist() if not explicit else None)
 
@@ -512,6 +518,9 @@ def main():
     node = Tester()
     if not node.wait_ready():
         print(json.dumps({"error": "no clock, joint states or setpoints; is the sim running?"}))
+        return 2
+    if not node.release_estop():
+        print(json.dumps({"error": "the e-stop was not released; is the estop node running?"}))
         return 2
     node.spin_for(3.0)  # let the suspension bed in and the coupling capture rest
 

@@ -46,3 +46,36 @@ def test_the_parts_of_a_service_are_compared_apart():
 
 def test_a_constant_string_keeps_its_hash():
     assert Interface.parse('string C="a # b"\n').parts[0].constants["C"] == ("string", '"a # b"')
+
+
+DEFAULTS = 'uint8 mode 1\nfloat64 gain\nstring tag "a # b"  # note\nint32[] steps [1, 2]\n'
+
+
+@pytest.mark.parametrize(
+    "new,word",
+    [
+        (DEFAULTS.replace("mode 1", "mode 2"), "default of mode was 1, is 2"),
+        (DEFAULTS.replace("mode 1", "mode"), "default of mode was 1, is none"),
+        (DEFAULTS.replace("gain", "gain 0.5"), "default of gain was none, is 0.5"),
+        (DEFAULTS.replace("a # b", "a # c"), "default of tag"),
+        (DEFAULTS.replace("[1, 2]", "[1, 3]"), "default of steps"),
+    ],
+)
+def test_a_changed_default_fails(new, word):
+    assert word in problems(new, DEFAULTS)
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        DEFAULTS + "uint8 extra 4\n",
+        DEFAULTS.replace("# note", "# other"),
+        DEFAULTS.replace("mode 1", "mode    1   # first"),
+    ],
+)
+def test_new_fields_with_defaults_and_comments_pass(new):
+    assert problems(new, DEFAULTS) == ""
+
+
+def test_a_changed_string_constant_fails():
+    assert "constant C" in problems('string C="a # c"\n', 'string C="a # b"\n')

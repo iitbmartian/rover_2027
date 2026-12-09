@@ -1,0 +1,6 @@
+# The gripper board's values. Node id, bus, chip and crystal: ../can/nodes.yaml.
+board: gripper
+pwm_max: 255                    # the board scales this byte to its own timer period
+servo:
+  min_value: 0                  # byte of a command of -1 (a 1000 us pulse)
+  max_value: 255                # byte of a command of 1 (2000 us), not below min_value

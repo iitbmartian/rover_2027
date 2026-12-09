@@ -1,0 +1,46 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Drive data from the joystick to the wheel boards and back
+description: >-
+  joy_node publishes joy. teleop_joy sends cmd_vel_teleop to twist_mux and safety/estop_request to estop.
+  estop publishes safety/estop. twist_mux publishes cmd_vel, swerve_kinematics turns it into
+  mobility/wheel_setpoints and wheel_controller into mobility/effort_cmd. On the real rover drive_actuator
+  sends hw/drive/duty unless can/health blocks it, wheel_actuator and can_bus send CAN frames, and the board
+  answers. can_bus, wheel_sensor and drive_sensor turn the answer into mobility/wheel_feedback and
+  mobility/joint_states, which feed wheel_odometry and model_joints.
+width: 860
+columns: [250, 660]
+gaps: {12: 64}
+nodes:
+  joy:     {kind: trigger, col: 0, row: 0, width: 300, text: joy_node, note: "gamepad"}
+  teleop:  {kind: step, col: 0, row: 1, width: 300, text: teleop_joy, note: "also mobility/steer_mode and\nsteer_rate_cmd to swerve_kinematics"}
+  mux:     {kind: step, col: 0, row: 2, width: 300, text: twist_mux, note: "also takes cmd_vel_nav"}
+  estop:   {kind: check, col: 1, row: 2, width: 250, text: estop, note: "also stops kinematics,\ncontroller and drive_actuator"}
+  kin:     {kind: step, col: 0, row: 3, width: 300, text: swerve_kinematics}
+  ctrl:    {kind: step, col: 0, row: 4, width: 300, text: wheel_controller, note: "eight loops"}
+  act:     {kind: step, col: 0, row: 5, width: 300, text: drive_actuator, note: "in simulation one adapter replaces\nthis box down to drive_sensor"}
+  manager: {kind: check, col: 1, row: 5, width: 250, text: can_manager, note: "also read by wheel_actuator\nand drive_sensor"}
+  wact:    {kind: step, col: 0, row: 6, width: 300, text: wheel_actuator, note: "sends the heartbeat too"}
+  bustx:   {kind: step, col: 0, row: 7, width: 300, text: can_bus, note: "sending"}
+  board:   {kind: trigger, col: 0, row: 8, width: 300, text: Wheel board, note: "FR 1, FL 2, BR 3, BL 4"}
+  busrx:   {kind: step, col: 0, row: 9, width: 300, text: can_bus, note: "receiving"}
+  wsens:   {kind: step, col: 0, row: 10, width: 300, text: wheel_sensor}
+  dsens:   {kind: step, col: 0, row: 11, width: 300, text: drive_sensor, note: "feedback also returns to\nswerve_kinematics and wheel_controller"}
+  odom:    {kind: step, col: 0, row: 12, width: 300, text: wheel_odometry, note: "mobility/wheel_odom, tf odom"}
+  model:   {kind: step, col: 1, row: 12, width: 250, text: model_joints, note: "joint_states for the model"}
+edges:
+  - {from: joy, to: teleop, label: joy}
+  - {from: teleop, to: mux, label: cmd_vel_teleop}
+  - {from: teleop, to: estop, label: safety/estop_request, route: side-down}
+  - {from: estop, to: mux, label: safety/estop}
+  - {from: mux, to: kin, label: cmd_vel}
+  - {from: kin, to: ctrl, label: mobility/wheel_setpoints}
+  - {from: ctrl, to: act, label: mobility/effort_cmd}
+  - {from: manager, to: act, label: can/health}
+  - {from: act, to: wact, label: hw/drive/duty}
+  - {from: wact, to: bustx, label: "can/<w>/tx"}
+  - {from: bustx, to: board, label: "motors and heartbeat frames"}
+  - {from: board, to: busrx, label: "sensors, reply and limit frames"}
+  - {from: busrx, to: wsens, label: "can/<w>/rx"}
+  - {from: wsens, to: dsens, label: hw/drive/wheel_state}
+  - {from: dsens, to: odom, label: mobility/wheel_feedback}
+  - {from: dsens, to: model, label: mobility/joint_states}

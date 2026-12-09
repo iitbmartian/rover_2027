@@ -1,0 +1,8 @@
+# The joints with inertia and friction of the simulated motors, the one home of these numbers.
+# They exist only in a simulated joint, so no real adapter reads them: the mock, Gazebo and
+# Unity adapters and the fake wheels take them through motor_settings.py. A target's settings
+# file lists a key here only to change it for that target (drive_plant.inertia, ...).
+# The motors and gearboxes are in rover_description/config/rover_motors.yaml.
+joint_plants:
+  drive_plant: {inertia: 0.3, viscous: 0.5, coulomb: 2.0}    # kg m^2, N m s/rad, N m
+  steer_plant: {inertia: 0.05, viscous: 2.0, coulomb: 3.0}

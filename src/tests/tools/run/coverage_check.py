@@ -77,11 +77,19 @@ def judge_changed(report, changed):
     return [], [text]
 
 
+def package_of(name):
+    """The folder with the package.xml above a file; the third part of the path without one."""
+    for folder in Path(name).parents:
+        if (REPO / folder / "package.xml").is_file():
+            return folder.name
+    return name.split("/")[2]
+
+
 def per_package(report):
-    """{package: percent} of a report whose files are src/<group>/<package>/..."""
+    """{package: percent} of a report whose files are src/<path>/<package>/..."""
     packages = {}
     for name, found in report.items():
-        packages.setdefault(name.split("/")[2], {})[name] = found
+        packages.setdefault(package_of(name), {})[name] = found
     return {package: round(total(files), 2) for package, files in sorted(packages.items())}
 
 

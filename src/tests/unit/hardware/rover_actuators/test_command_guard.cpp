@@ -3,7 +3,7 @@
 
 #include <optional>
 
-#include "rover_actuators/command_guard.hpp"
+#include "rover_actuators/shared/command_guard.hpp"
 
 using rover_actuators::CommandGuard;
 using rover_actuators::GuardConfig;

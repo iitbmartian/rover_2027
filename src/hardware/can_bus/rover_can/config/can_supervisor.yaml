@@ -1,0 +1,51 @@
+# can_supervisor (rover_can): the lifecycle of every CAN driver and the one summary can/status.
+# Every key is read at start and none has a value in code. Topic and service names are in
+# can_topics.yaml, the buses and boards in configs/can. can.launch.py sets topics_file, driver_file,
+# buses and manager_expected for the launch it belongs to.
+can_supervisor:
+  ros__parameters:
+    buses: ""                   # comma list of buses to watch, empty: every bus with boards
+    manager_expected: true      # false: no can_manager runs, so none is waited for
+
+    # the summary and the lifecycle
+    period: 0.5                 # s between two lifecycle polls
+    status_rate: 2.0            # Hz of can/status: latched, and sent again at this rate for dashboards and late subscribers
+    manager_timeout: 3.0        # s without CanHealth: the manager is silent (it publishes at 2 Hz)
+    state_timeout: 2.0          # s without a GetState answer: the driver does not answer
+    confirm_timeout: 10.0       # s an active driver waits for its manager to hear it, before the next bus
+    command_timeout: 15.0       # s one forwarded start, stop or restart may take (the manager waits 3 s per step)
+    recover: true               # bring back a driver that fell to unconfigured (never after a stop)
+    recover_after: 2.0          # s a driver stays down before this, and between two tries
+    max_retries: 5              # failed steps in a row before the supervisor gives up on the driver
+
+    # collectors of the machine, each off with false; n/a where the machine lacks the source
+    collect_period: 2.0         # s between readings of ip, /proc and the Pi firmware
+    command_limit: 3.0          # s a program (ip, tc, ps, vcgencmd, dmesg) may run
+    interface_check: true       # ip: state, bitrate, error counts, configs/ against the interface
+    controller_check: true      # MCP2515 interrupts, irq thread priority
+    power_check: true           # vcgencmd get_throttled and the SoC temperature
+    setup_command: "sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh"   # named in a mismatch
+    flat_after: 5.0             # s without an mcp251x interrupt, while boards are silent: warn
+    kernel_log: false           # also show the last CAN lines of dmesg (can need permission)
+    log_lines: 5                # newest CAN lines of the kernel log
+    log_window: 60.0            # s of kernel log to read
+    temperature_warn: 80.0      # degrees C of the SoC
+
+    # what the boards' frames say
+    board_details: true         # decode can/<board>/rx and tx: rates, replies, last values
+    rate_window: 2.0            # s over which a frame rate is measured
+    # a rate below this share of its class's period is a warning. The supervisor counts on its own best
+    # effort subscription, which loses frames when the computer is busy (76 of 100 Hz seen on a loaded
+    # CI runner), so only a board at half its rate or less is reported. can_manager judges lost boards.
+    rate_fraction: 0.5
+    latency_warn: 0.05          # s from heartbeat request to reply
+    restart_window: 30.0        # s a restart counts as recent
+
+    # flight recorder
+    recorder: true              # write snapshots of the last frames when something goes wrong
+    snapshot_frames: 500        # frames kept per board, rx and tx together
+    snapshot_window: 10.0       # s of frames a snapshot holds at most
+    snapshot_files: 5           # newest snapshots kept
+    snapshot_holdoff: 30.0      # s between two snapshots
+    snapshot_notice: 120.0      # s the overall status names the newest snapshot
+    log_dir: ~/.ros/can_log/snapshots   # where snapshots go

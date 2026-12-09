@@ -1,0 +1,23 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: What happens to a frame handed to the driver
+description: >-
+  A command takes the slot of its board and type and replaces a waiting one. An event waits in order. A stop drops
+  what waits for its board and goes first.
+width: 860
+columns: [90, 400, 730]
+gap: 40
+nodes:
+  kind: {kind: decision, col: 0, row: 1, width: 130, text: "Kind of\nframe?"}
+  c1: {kind: step, col: 1, row: 0, width: 250, text: Take the slot of board and type, note: "replaced ones count in replaced"}
+  e1: {kind: step, col: 1, row: 1, width: 250, text: Queue the event, note: "refused when the bus is lost"}
+  s1: {kind: step, col: 1, row: 2, width: 250, text: Drop what waits for the board, note: "a repeated stop adds nothing"}
+  c2: {kind: pass, col: 2, row: 0, width: 220, text: Newest value goes out}
+  e2: {kind: pass, col: 2, row: 1, width: 220, text: Events go out in order}
+  s2: {kind: pass, col: 2, row: 2, width: 220, text: Stop goes first}
+edges:
+  - {from: kind, to: c1, route: tree, label: command}
+  - {from: kind, to: e1, route: tree, label: event}
+  - {from: kind, to: s1, route: tree, label: stop}
+  - {from: c1, to: c2}
+  - {from: e1, to: e2}
+  - {from: s1, to: s2}

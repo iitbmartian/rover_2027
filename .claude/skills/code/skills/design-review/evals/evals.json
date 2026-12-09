@@ -49,7 +49,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Is the code in rover_comms ok?",
+      "prompt": "Is the code in comms ok?",
       "expected_output": "Ranked findings with file and line, with no edits.",
       "expectations": [
         "Code is read in full",

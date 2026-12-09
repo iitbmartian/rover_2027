@@ -1,0 +1,27 @@
+title: How operator input becomes commands
+description: >-
+  One input controls everything. rover_joy publishes joy for teleop_joy, or the keyboard goes to teleop_rover or
+  teleop_rover_gui. In the drive context the teleop sends cmd_vel_teleop and mobility/steer_rate_cmd for twist_mux and
+  swerve_kinematics, and asks swerve_kinematics for a steering mode through mobility/set_steer_mode. In the arm context it
+  sends wrist_commands, base_commands, gripper_commands and arm_position_commands to rover_actuators. In both it calls the
+  service safety/estop_request of the estop node of rover_safety, which publishes the state on safety/estop.
+width: 860
+columns: [150, 430, 710]
+gap: 90
+nodes:
+  joy:    {kind: trigger, col: 0, row: 0, width: 230, text: rover_joy, note: "joy, input:=joy"}
+  keys:   {kind: trigger, col: 2, row: 0, width: 230, text: keyboard, note: "keys, input:=keyboard"}
+  mapper: {kind: step, col: 0, row: 1, width: 230, text: teleop_joy, note: "drive or arm, one at a time"}
+  front:  {kind: step, col: 2, row: 1, width: 240, text: "teleop_rover,\nteleop_rover_gui", note: "drive or arm, one at a time"}
+  drive:  {kind: step, col: 0, row: 2, width: 230, text: "twist_mux, then\nswerve_kinematics", note: "drive commands, mode"}
+  safety: {kind: check, col: 1, row: 2, width: 200, text: "rover_safety:\nestop", note: "estop_request"}
+  arm:    {kind: step, col: 2, row: 2, width: 230, text: rover_actuators, note: "arm commands"}
+edges:
+  - {from: joy, to: mapper}
+  - {from: keys, to: front}
+  - {from: mapper, to: drive}
+  - {from: front, to: arm}
+  - {from: mapper, to: safety}
+  - {from: front, to: safety}
+  - {from: mapper, to: arm}
+  - {from: front, to: drive}

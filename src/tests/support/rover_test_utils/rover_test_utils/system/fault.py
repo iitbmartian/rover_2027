@@ -19,7 +19,7 @@ class FaultInjector:
         for entry in self._proc.glob("[0-9]*"):
             try:
                 words = (entry / "cmdline").read_bytes().split(b"\0")
-                if wanted in words and os.getpgid(int(entry.name)) == self._stack.group:
+                if wanted in words and os.getpgid(int(entry.name)) in self._stack.groups:
                     found.append(int(entry.name))
             except (OSError, ProcessLookupError):
                 continue  # it ended while we looked

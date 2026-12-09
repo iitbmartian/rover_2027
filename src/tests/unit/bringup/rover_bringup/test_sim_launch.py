@@ -7,8 +7,9 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
-from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo
-from rover_actuators.motor import DRIVE_MOTOR, back_emf_damping, motor_torque
+from launch.actions import DeclareLaunchArgument, GroupAction, LogInfo, OpaqueFunction
+from rover_motor_model.motor_model import MotorModel
+from rover_motor_model.motor_settings import DRIVE_MOTOR
 
 pytestmark = pytest.mark.unit
 
@@ -48,6 +49,26 @@ def test_the_simulator_starts_the_gazebo_stack_and_no_second_simulator(monkeypat
     )
 
 
+def test_the_terminal_and_the_window_teleop_are_not_started_together(monkeypatch):
+    sim = load("sim")
+    recorded_includes(monkeypatch, sim)
+    context = LaunchContext()
+    entities = sim.generate_launch_description().entities
+    for action in entities:
+        if isinstance(action, DeclareLaunchArgument):
+            context.launch_configurations[action.name] = "".join(
+                part.text for part in action.default_value or []
+            )
+    start = next(a for a in entities if isinstance(a, OpaqueFunction))
+    context.launch_configurations.update(teleop="true", teleop_gui="true")
+    with pytest.raises(RuntimeError, match="teleop:=true and teleop_gui:=true"):
+        start.execute(context)
+    context.launch_configurations.update(teleop="true", teleop_gui="auto")
+    assert start.execute(context)  # the terminal teleop alone is fine
+    context.launch_configurations.update(teleop="false", teleop_gui="auto")
+    assert start.execute(context)  # and so is the window, which is what auto means
+
+
 def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeypatch):
     mobility = load("mobility")
     seen = recorded_includes(monkeypatch, mobility)
@@ -56,8 +77,9 @@ def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeyp
         context.launch_configurations[name] = default
     context.launch_configurations.update(domain="gazebo", include_sim="true", input="keyboard")
     mobility.setup(context)
-    assert len(seen) == 1
-    assert (seen[0]["drive_stack"], seen[0]["teleop"], seen[0]["teleop_gui"]) == (
+    simulators = [given for given in seen if "drive_stack" in given]
+    assert len(simulators) == 1
+    assert (simulators[0]["drive_stack"], simulators[0]["teleop"], simulators[0]["teleop_gui"]) == (
         "false",
         "false",
         "false",
@@ -89,6 +111,6 @@ def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path
     values = [float(a.split(":=")[1]) for a in sim.back_emf(settings)]
     assert values == pytest.approx([4.5, 18.0])
     motor = DRIVE_MOTOR
-    assert motor_torque(motor, 0.0, 1.0) == pytest.approx(-back_emf_damping(motor))
+    assert MotorModel.torque(motor, 0.0, 1.0) == pytest.approx(-MotorModel.back_emf_damping(motor))
     settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")
     assert [float(a.split(":=")[1]) for a in sim.back_emf(settings)] == [0.0, 0.0]

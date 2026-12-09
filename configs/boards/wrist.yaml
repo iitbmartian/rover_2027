@@ -1,0 +1,3 @@
+# The wrist board's values. Node id, bus, chip and crystal: ../can/nodes.yaml.
+board: wrist
+pwm_max: 255                    # PWM of a command of 1 (the board's timer period)

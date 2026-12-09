@@ -1,36 +1,58 @@
 # One line per package, its tests included. The last matching line wins.
 
 # everything else: repo files, tools, docker, etc.
-*                          @ramsinghal08
+*                               @ramsinghal08
 
 # autonomy
-/src/**/rover_ekf/           @NishantM747
-/src/**/rover_nav2/          @ramsinghal08
-/src/**/rover_slam/          @sohanchelekar276
+/src/**/rover_ekf/              @NishantM747
+/src/**/rover_nav2/             @ramsinghal08
+/src/**/rover_slam/             @sohanchelekar276
 
 # hardware
-/src/**/rover_can/           @ramsinghal08 @RitvikNainawatee1
-/src/**/rover_actuators/     @ramsinghal08
-/src/**/rover_sensors/       @ramsinghal08
+/src/**/rover_can/              @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_actuators/        @ramsinghal08
+/src/**/rover_sensors/          @ramsinghal08
+/src/**/rover_joy/              @ramsinghal08
 
 # controls
-/src/**/rover_mobility/      @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_adapter_kit/    @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_joints/     @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_motor_model/      @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_kinematics/ @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_safety/           @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_teleop/           @ramsinghal08
+
+# shared: interfaces, description, config, common, bringup
+/src/**/rover_msgs/             @ramsinghal08 @madhav48
+/src/**/rover_description/      @ramsinghal08 @ApratimAnand336
+/src/**/rover_configs/          @ramsinghal08 @madhav48
+/src/**/rover_node_kit/         @ramsinghal08 @madhav48
+/src/**/rover_bringup/          @ramsinghal08 @madhav48
 
 # simulation
-/src/**/rover_gazebo/        @Pradyun-307
-/src/**/rover_unity/         @ApratimAnand336
+/src/**/rover_gazebo/           @Pradyun-307
+/src/**/rover_unity/            @ApratimAnand336
+/src/**/gz_ros2_control/        @Pradyun-307
 
 # microcontroller code
-/firmware/                   @Saikiran-Guruprasad
+/firmware/                      @Saikiran-Guruprasad
 
 # CI: workflows, test tools, shared test code and its documentation
-/.github/                    @ramsinghal08 @madhav48
-/src/tests/tools/            @ramsinghal08 @madhav48
-/src/tests/support/          @ramsinghal08 @madhav48
-/src/tests/ros2/system/      @ramsinghal08 @madhav48
-/src/tests/README.md         @ramsinghal08 @madhav48
-/src/tests/pytest.ini        @ramsinghal08 @madhav48
-/docs/ci/                    @ramsinghal08 @madhav48
+/.github/                       @ramsinghal08 @madhav48
+/src/tests/tools/               @ramsinghal08 @madhav48
+/src/tests/support/             @ramsinghal08 @madhav48
+# no owners, anyone may change these: the line has to come after the support line above
+/src/**/rover_fakes/
+/src/**/rover_tests/
+/src/tests/ros2/system/         @ramsinghal08 @madhav48
+/src/tests/README.md            @ramsinghal08 @madhav48
+/src/tests/pytest.ini           @ramsinghal08 @madhav48
+/docs/ci/                       @ramsinghal08 @madhav48
+
+# the Claude skills and the instructions of the repository
+/.claude/                      @ramsinghal08 @madhav48
+/CLAUDE.md                      @ramsinghal08 @madhav48
 
 # the rover command
-/tools/                      @ramsinghal08 @madhav48
+/tools/                         @ramsinghal08 @madhav48
