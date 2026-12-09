@@ -67,3 +67,26 @@ def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
     nodes = started(monkeypatch, boards="wrist")
     names = [Path(p).name for p in nodes["wrist_actuator"]["parameters"]]
     assert names == ["can_topics.yaml", "arm.yaml", "directions.yaml", "wrist_actuator.yaml"]
+
+
+@pytest.mark.parametrize(
+    ("argument", "block", "new"),
+    [
+        ("wheel_params", "wheel", "wheel_actuator or wheel_sensor"),
+        ("arm_params", "odrive", "odrive_actuator or odrive_sensor"),
+    ],
+)
+def test_a_file_with_an_old_node_block_stops_the_launch(
+    monkeypatch, tmp_path, argument, block, new
+):
+    old = tmp_path / "old.yaml"
+    old.write_text(f"{block}:\n  ros__parameters: {{estop_brake: false}}\n")
+    with pytest.raises(RuntimeError, match=new):
+        started(monkeypatch, **{argument: str(old)})
+
+
+def test_a_misspelt_direction_stops_the_launch(monkeypatch, tmp_path):
+    path = tmp_path / "directions.yaml"
+    path.write_text("wrist_actuator: {ros__parameters: {vel_x: {invert: true}}}\n")
+    with pytest.raises(RuntimeError, match="not a setting of"):
+        started(monkeypatch, actuator_directions=str(path))

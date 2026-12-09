@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[4]
 RUN = "ros2 run rover_can can_control"
 DRIVE = "--service can/control"
 PAYLOAD = "--service can/can1/control"
+SUPERVISOR = "can/supervisor/control"
 
 
 @pytest.fixture
@@ -29,9 +30,22 @@ def dry(capsys):
     return run
 
 
-@pytest.mark.parametrize("action", ["start", "stop", "restart", "status"])
+@pytest.mark.parametrize("action", ["start", "stop", "restart"])
 def test_every_action_reaches_every_bus(dry, action):
     assert dry(action) == (0, [f"{RUN} {action} {DRIVE}", f"{RUN} {action} {PAYLOAD}"])
+
+
+def test_status_of_everything_asks_the_supervisor(dry):
+    assert dry("status") == (0, [f"{RUN} status --service {SUPERVISOR}"])
+
+
+def test_status_of_a_bus_or_boards_asks_the_managers(dry):
+    assert dry("status", "--bus", "can1") == (0, [f"{RUN} status {PAYLOAD}"])
+    assert dry("status", "wrist") == (0, [f"{RUN} status wrist {PAYLOAD}"])
+
+
+def test_doctor_runs_the_checklist_of_rover_can(dry):
+    assert dry("doctor") == (0, ["ros2 run rover_can can_doctor"])
 
 
 @pytest.mark.parametrize(
@@ -78,3 +92,26 @@ def test_a_bus_that_fails_leaves_the_others_to_be_reached(monkeypatch):
     monkeypatch.setattr("shell.ros.RosShell.run", run)
     assert App(REPO, "posix").run(["can", "stop"]) == 1
     assert sent == ["can/control", "can/can1/control"]
+
+
+def test_status_falls_back_to_the_managers_when_the_supervisor_does_not_answer(monkeypatch, capsys):
+    sent = []
+
+    def run(self, command, check=True, cwd=None):
+        sent.append(command[-1])
+        return 1 if len(sent) == 1 else 0  # only the supervisor fails
+
+    monkeypatch.setattr("shell.ros.RosShell.run", run)
+    assert App(REPO, "posix").run(["can", "status"]) == 0
+    assert sent == [SUPERVISOR, "can/control", "can/can1/control"]
+    assert "can_supervisor does not answer" in capsys.readouterr().out
+
+
+def test_status_stops_at_the_supervisor_when_it_answers(monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        "shell.ros.RosShell.run",
+        lambda self, command, check=True, cwd=None: sent.append(command[-1]) or 0,
+    )
+    assert App(REPO, "posix").run(["can", "status"]) == 0
+    assert sent == [SUPERVISOR]

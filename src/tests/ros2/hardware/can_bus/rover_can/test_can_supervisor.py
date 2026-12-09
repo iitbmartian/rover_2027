@@ -1,0 +1,220 @@
+"""can_supervisor as a real process beside fake drivers and managers. It brings the drivers up in
+order and shows a lost board and an inactive driver in can/status. It forwards stop, start and
+restart to the managers without undoing a stop. It brings a fallen driver back and writes a
+snapshot."""
+
+import signal
+import time
+from pathlib import Path
+
+import pytest
+import yaml
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from configs_values import CONFIG, DRIVER_FILE
+from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
+from fake_can_stack import LATCHED, FakeCanDriver, FakeCanManager
+from lifecycle_msgs.msg import Transition
+from rover_can_supervisor.bus_watch import BusWatches
+from rover_msgs.msg import BoardHealth
+from rover_msgs.srv import CanControl
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
+from std_srvs.srv import Trigger
+
+pytestmark = pytest.mark.ros
+
+SHARE = Path(get_package_share_directory("rover_can"))
+PREFIX = Path(get_package_prefix("rover_can")) / "lib" / "rover_can"
+TOPICS = SHARE / "config" / "can_topics.yaml"
+NAMES = yaml.safe_load(TOPICS.read_text())["can_supervisor"]["ros__parameters"]
+CONFIGURE, ACTIVATE = Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE
+# faster than the shipped values, so a test waits seconds and not minutes
+SETTINGS = {"period": 0.2, "recover_after": 1.0, "snapshot_holdoff": 0.0, "collect_period": 1.0}
+
+
+class Rig:
+    """The fake buses of configs/can, a probe on can/status and the supervisor process."""
+
+    def __init__(self, probe, drivers, managers, events, folder):
+        self.probe, self.drivers, self.managers = probe, drivers, managers
+        self.events, self.folder = events, folder  # events: (driver, transition), in order
+
+    def status(self):
+        """{status name without its prefix: DiagnosticStatus} of the newest can/status."""
+        found = self.probe.messages("can/status", 1)
+        return {s.name.split(": ", 1)[1]: s for s in found[0].status} if found else {}
+
+    def overall(self):
+        return self.status().get("overall", DiagnosticStatus())
+
+    def wait_overall(self, test, what, timeout=20.0):
+        wait_for(lambda: test(self.overall()), timeout, f"overall status: {what}")
+
+    def control(self, action, boards=(), bus=""):
+        request = CanControl.Request(action=action, boards=list(boards), bus=bus)
+        return self.probe.call(CanControl, NAMES["control_service"], request, timeout=20.0)
+
+
+def command(folder, **given):
+    values = {
+        "topics_file": TOPICS,
+        "driver_file": DRIVER_FILE,
+        "log_dir": folder / "snapshots",
+        **SETTINGS,
+        **given,
+    }
+    out = [str(PREFIX / "can_supervisor"), "--ros-args", "--params-file", str(TOPICS)]
+    out += ["--params-file", str(SHARE / "config" / "can_supervisor.yaml")]
+    for name, value in values.items():
+        out += ["-p", f"{name}:={value}"]
+    return out
+
+
+@pytest.fixture
+def rig(ros, tmp_path):
+    watches = BusWatches(CONFIG, TOPICS).of("")
+    events = []
+    drivers = {w.bus: FakeCanDriver(w.driver, events=events) for w in watches}
+    healthy = {w.bus: {n: (BoardHealth.HEALTHY, 10.0) for n in w.boards} for w in watches}
+    managers = {w.bus: FakeCanManager(w, drivers[w.bus], healthy[w.bus]) for w in watches}
+    probe = Probe("supervisor_probe")
+    probe.listen("can/status", DiagnosticArray, LATCHED)
+    with ros.running(probe, *drivers.values(), *managers.values()):
+        yield Rig(probe, drivers, managers, events, tmp_path)
+
+
+@pytest.fixture
+def supervisor(rig):
+    with NodeProcess(command(rig.folder)) as process:
+        yield process
+        assert process.alive(), process.output()
+        assert_clean_exit(process.stop(signal.SIGINT, 15.0), process.output())
+
+
+def buses(rig):
+    return [name for name in rig.managers]
+
+
+def active(rig):
+    return all(rig.drivers[bus].state == "active" for bus in buses(rig))
+
+
+@pytest.mark.limit(60)
+def test_it_activates_every_driver_one_bus_after_the_other(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    first, second = (rig.drivers[bus].get_name() for bus in buses(rig))
+    assert rig.events == [
+        (first, CONFIGURE),
+        (first, ACTIVATE),
+        (second, CONFIGURE),
+        (second, ACTIVATE),
+    ]
+    rig.wait_overall(lambda s: s.level == DiagnosticStatus.OK, "ok")
+    assert rig.overall().message.startswith(f"{len(buses(rig))} buses and ")
+
+
+@pytest.mark.limit(60)
+def test_a_lost_board_and_an_inactive_driver_show_in_the_status(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    second = buses(rig)[1]
+    board = next(iter(rig.managers[second].boards))
+    rig.managers[second].boards[board] = (BoardHealth.LOST, 3.0)
+    rig.drivers[second].state = "inactive"  # somebody deactivated it: nobody undoes that
+    rig.wait_overall(
+        lambda s: s.message.startswith(f"{second}: driver inactive; board {board} lost for "),
+        "inactive driver and lost board",
+    )
+    assert rig.overall().level == DiagnosticStatus.ERROR
+    assert rig.status()[f"board {board}"].level == DiagnosticStatus.ERROR
+    assert rig.status()[f"bus {second}"].level == DiagnosticStatus.WARN
+    time.sleep(3.0)
+    assert rig.drivers[second].state == "inactive"
+
+
+@pytest.mark.limit(90)
+def test_stop_start_and_restart_reach_the_manager_of_the_bus(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    first, second = buses(rig)
+
+    stopped = rig.control("stop", bus=second)
+    assert stopped.success, stopped.message
+    assert stopped.message == f"{second}: stop done"
+    assert rig.managers[second].commands == [("stop", ())]
+    assert rig.managers[first].commands == []
+    time.sleep(3.0)  # longer than recover_after: a stop stays a stop
+    assert rig.drivers[second].state == "inactive"
+    rig.wait_overall(
+        lambda s: f"{second}: driver inactive (stopped by command)" in s.message, "stop"
+    )
+
+    started = rig.control("start", bus=second)
+    assert started.success, started.message
+    wait_for(lambda: rig.drivers[second].state == "active", 10.0, "driver active again")
+
+    restarted = rig.control("restart")
+    assert restarted.success, restarted.message
+    assert [line.split(":")[0] for line in restarted.message.splitlines()] == [first, second]
+    assert all(("restart", ()) in m.commands for m in rig.managers.values())
+
+
+@pytest.mark.limit(60)
+def test_boards_go_to_their_manager_and_a_bad_request_is_refused(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    first, second = buses(rig)
+    own = next(iter(rig.managers[first].boards))
+    other = next(iter(rig.managers[second].boards))
+    answer = rig.control("stop", [own, other])
+    assert answer.success, answer.message
+    assert rig.managers[first].commands == [("stop", (own,))]
+    assert rig.managers[second].commands == [("stop", (other,))]
+    assert all(d.state == "active" for d in (rig.drivers[first], rig.drivers[second]))
+
+    refused = rig.control("stop", ["nobody"])
+    assert not refused.success
+    assert refused.message.startswith("unknown board nobody")
+    assert rig.control("pause").message.startswith("action must be")
+
+
+@pytest.mark.limit(60)
+def test_a_failing_manager_gives_a_failed_answer_with_its_reason(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    first, second = buses(rig)
+    rig.managers[second].fail = True
+    answer = rig.control("restart")
+    assert not answer.success
+    assert answer.message.splitlines() == [f"{first}: restart done", f"{second}: restart failed"]
+
+
+@pytest.mark.limit(60)
+def test_status_through_the_service_lists_every_row(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    rig.wait_overall(lambda s: s.level == DiagnosticStatus.OK, "ok")
+    answer = rig.control("status")
+    assert answer.success
+    assert answer.message.splitlines()[-1].startswith("ok     overall:")
+    assert any(
+        line.split(":")[0].endswith("bus " + buses(rig)[0]) for line in answer.message.splitlines()
+    )
+
+
+@pytest.mark.limit(60)
+def test_a_driver_that_fell_to_unconfigured_is_brought_back(rig, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    first = buses(rig)[0]
+    before = len(rig.drivers[first].steps)
+    rig.drivers[first].state = "unconfigured"  # its process restarted, say
+    wait_for(lambda: rig.drivers[first].state == "active", 15.0, "the driver back")
+    assert rig.drivers[first].steps[before:] == [CONFIGURE, ACTIVATE]
+
+
+@pytest.mark.limit(60)
+def test_a_lost_board_makes_a_snapshot_the_status_names(rig, ros, supervisor):
+    wait_for(lambda: active(rig), 30.0, "every driver active")
+    first = buses(rig)[0]
+    board = next(iter(rig.managers[first].boards))
+    rig.managers[first].boards[board] = (BoardHealth.LOST, 2.0)
+    rig.wait_overall(lambda s: "snapshot " in s.message, "a snapshot named")
+    folder = Path(rig.overall().message.rsplit("snapshot ", 1)[1])
+    assert (folder / "report.txt").read_text().startswith(f"reason: board {board} lost")
+    assert (folder / "frames.jsonl").is_file()
+    again = rig.probe.call(Trigger, NAMES["snapshot_service"], Trigger.Request(), timeout=10.0)
+    assert again.success and Path(again.message).is_dir()

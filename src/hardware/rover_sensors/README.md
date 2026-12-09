@@ -63,7 +63,7 @@ beside the others in `stm32_blackpill/`, a line in `BoardSensorNode::make_decode
 ```bash
 rover build rover_sensors
 ros2 launch rover_sensors sensors.launch.py                       # every sensor node, boards:=wrist,gripper for some
-ros2 launch rover_bringup can_hardware.launch.py                  # driver, every board node and can_manager together
+ros2 launch rover_can can.launch.py                               # the drivers, managers and the supervisor, the other half
 ```
 
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can`

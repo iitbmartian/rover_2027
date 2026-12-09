@@ -53,7 +53,7 @@ files end in `_logic.cpp`. File names stay unique in the package, since class an
 ```bash
 rover build rover_actuators
 ros2 launch rover_actuators actuators.launch.py          # every actuator node, boards:=wrist,gripper for some
-ros2 launch rover_bringup can_hardware.launch.py        # the driver, every board node and can_manager
+ros2 launch rover_can can.launch.py                      # the drivers, managers and the supervisor, the other half
 ```
 
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can` `config/can_topics.yaml`),

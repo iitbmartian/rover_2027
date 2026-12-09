@@ -48,6 +48,7 @@ KEYS = {
     "gmock": ["ament_cmake_gmock", "gmock"],
     "Eigen3": ["eigen"],
     "Eigen": ["eigen"],
+    "rover_can_supervisor": ["rover_can"],  # the Python package inside the rover_can package
 }
 # build tool modules and the folders of system headers
 NOT_A_PACKAGE = {"setuptools", "sys", "linux", "net", "netinet", "arpa", "bits", "asm"} | {

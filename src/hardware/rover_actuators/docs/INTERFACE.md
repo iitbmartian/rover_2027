@@ -12,7 +12,8 @@ wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> wheel_sensor (rover_sensor
 wheel_sensor -- hw/drive/wheel_state, hw/drive/limit --> drive_sensor (rover_sensors)
 ```
 
-Start both with `ros2 launch rover_bringup can_hardware.launch.py`, check that the channel is `can0`
+Start `ros2 launch rover_can can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
+`mobility.launch.py domain:=real can:=true`. Check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
 either, it also publishes `hw/drive/duty`.

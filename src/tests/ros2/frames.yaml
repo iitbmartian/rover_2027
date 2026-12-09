@@ -47,7 +47,7 @@ targets:
   mock: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
   bench: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
   real: {model: all, frames: {base_footprint: {owner: wheel_odometry}}}
-  can_hardware: {}  # the board nodes alone, no frame
+  can_hardware: {}  # the CAN system and the board nodes alone, no frame
   gazebo: {model: all}  # sim.launch.py alone: no owner of odom, the tree starts at base_footprint
   pipeline: {model: all, frames: {odom: {}, base_footprint: {}}}
   # the ekf with estimation:=true, wheel_odometry without

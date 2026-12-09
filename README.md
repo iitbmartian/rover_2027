@@ -42,7 +42,7 @@ The container has no windows, so start the simulator with `--headless`.
 | `rover check` | style and repository rules |
 | `rover create <group> <name>` | new package with its tests |
 | `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
-| `rover can start`, `stop`, `restart`, `status [board ...]` | the CAN bus or single boards |
+| `rover can start`, `stop`, `restart`, `status [board ...]`, `doctor` | the CAN bus or single boards, and its checklist |
 | `rover topics`, `nodes`, `graph` | look at the running system |
 | `rover launch <name>` | start a launch file by its short name |
 | `rover bag record`, `play` | record or replay |

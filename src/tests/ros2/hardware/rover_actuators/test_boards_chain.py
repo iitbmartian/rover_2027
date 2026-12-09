@@ -1,9 +1,11 @@
-"""can_hardware.launch.py on vcan0 against fake boards that behave as the firmware does."""
+"""can.launch.py with actuators.launch.py and sensors.launch.py on vcan0 against fake boards that
+behave as the firmware does."""
 
 import signal
 import time
 
 import pytest
+from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id, release_estop
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -18,7 +20,7 @@ from rover_msgs.msg import (
     WristCommand,
     WristReadings,
 )
-from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Int8MultiArray
 from wheel_common import NODES
 
@@ -30,8 +32,6 @@ pytestmark = pytest.mark.ros
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
-
-LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 
 
 @pytest.fixture
@@ -76,7 +76,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
     wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
     base = probe.create_publisher(BaseCommand, "base_commands", 10)
     gripper = probe.create_publisher(GripperCommand, "gripper_commands", 10)
-    with ros.running(probe), NodeProcess(LAUNCH) as launch:
+    with ros.running(probe), CanSystem() as launch:
         # the gripper was started, so it streams
         wait_for(lambda: probe.count("gripper_readings") >= 5, 40.0, "gripper readings")
         assert boards.frames(can_id(GRIPPER, 20))

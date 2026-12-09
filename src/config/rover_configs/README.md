@@ -43,7 +43,7 @@ refuses a board that has one. The gear ratio comes from `rover_description/confi
 guess.
 
 The wheel boards run class `wheel`. The wheel nodes, `can_bus` and `can_manager` take its frames from the parameter
-files of configs/; `can_hardware.launch.py` adds each board's `config_hash` from `ParameterComposer` to `wheel_sensor`.
+files of configs/; the launch of `rover_sensors` adds each board's `config_hash` from `ParameterComposer` to `wheel_sensor`, and `can_supervisor` compares it with the one the board reports.
 
 ## Use
 

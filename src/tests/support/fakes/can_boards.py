@@ -18,6 +18,11 @@ FLAGS = 0xE0000000  # extended, remote and error frames
 SHIFT = CONFIG.id_shift
 
 
+def on_every_bus(channel=CHANNEL):
+    """The channel argument of can.launch.py that puts every bus with boards on one interface."""
+    return ",".join(f"{b.name}={channel}" for b in CONFIG.buses if CONFIG.nodes_on(b.name))
+
+
 def can_id(node, kind):
     return node << SHIFT | kind
 

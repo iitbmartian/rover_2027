@@ -72,7 +72,7 @@ sends nothing: **the boards need their own timeout** (F3 above).
 
 ### Stopping single boards
 
-Commands: `rover can stop fr fl` and `rover can start fr fl` ([README](../../src/hardware/can_bus/rover_can/README.md#run)),
+Commands: `rover can stop fr fl` and `rover can start fr fl` ([README](../../src/hardware/can_bus/rover_can/README.md#one-launch-file)),
 or the service they call: `ros2 service call /can_bus/set_boards rover_msgs/srv/CanBoards "{boards: [fr, fl], enable: false}"`.
 
 | Stopping a board | Starting it again |

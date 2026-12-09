@@ -31,6 +31,7 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover create <group> <name>` | new package with its tests |
 | `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
 | `rover can start`, `stop`, `restart`, `status [board ...]` | every CAN bus or single boards |
+| `rover can doctor` | checklist of the CAN system, a fix for every WARN and FAIL |
 | `rover topics`, `nodes`, `graph` | look at the running system |
 | `rover launch <name>` | start a launch file by its short name |
 | `rover bag record`, `play` | record or replay |
@@ -73,6 +74,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 |---|---|
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
+| `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 
 ### ROS 2
 
@@ -100,7 +102,10 @@ file. `test lint <package>` runs the hooks on that package, and the repository r
 
 `rover can` acts on every bus of [buses.yaml](../configs/can/buses.yaml), one after the other. A bus that fails or
 has no manager running is named, the others are still reached, and the exit code is not zero. A board name goes to
-the manager of its bus, from [nodes.yaml](../configs/can/nodes.yaml).
+the manager of its bus, from [nodes.yaml](../configs/can/nodes.yaml). `rover can status` with no board and no bus asks
+`can_supervisor` first, which answers for every bus at once, and falls back to the managers when it is not running.
+`rover can doctor` reads `can/status` once, runs the machine checks itself when no supervisor answers, and prints one
+PASS, WARN or FAIL line with a fix each; the exit code is not zero on a FAIL ([debugging](../docs/can/debugging.md)).
 
 ## Settings
 

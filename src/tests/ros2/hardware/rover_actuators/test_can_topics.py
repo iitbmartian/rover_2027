@@ -8,6 +8,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import NO_CHANNEL, require_bus
+from can_system import CanSystem
 from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
@@ -226,8 +227,6 @@ def graph(probe):
 def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     require_bus()
     topics = renamed(tmp_path)
-    launch = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
-    launch.append(f"topics:={topics}")
     lib = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     limits = ConfigFiles().path("mobility/limits.yaml")
     readers = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
@@ -252,7 +251,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     boards = FirmwareBoards()
     home = {"HOME": str(tmp_path)}
     try:
-        with ros.running(probe), NodeProcess(launch, env=home) as stack:
+        with ros.running(probe), CanSystem(topics=topics, env=home) as stack:
             with NodeProcess(actuator) as drive, NodeProcess(sensor) as feedback:
                 probe.wait_for_messages("moved/hw/drive/wheel_state", timeout=30.0)
                 for board in ("wrist", "base", "gripper"):

@@ -10,9 +10,10 @@
 | [architecture](architecture.md) | data path, threads and priorities, startup |
 | [driver](driver.md) | latest command wins, lost bus, stops and safe frames, diagnostics |
 | [manager](manager.md) | health states, heartbeats, control, log |
+| [supervisor](supervisor.md) | lifecycle of the drivers, `can/status`, collectors, snapshots, `rover can doctor` |
 | [frames](frames.md) | id layout, frame classes, adding a message |
 | [setup](setup.md) | `config.txt`, `setup_can.sh`, real-time limits |
-| [debugging](debugging.md) | seeing and decoding frames, symptoms |
+| [debugging](debugging.md) | seeing and decoding frames, symptoms, the status keys |
 
 Commands to run, the steps for "no data is coming" and the tests are in the
 [package README](../../src/hardware/can_bus/rover_can/README.md).
@@ -27,8 +28,11 @@ The design document and diagram are a dated record: drawn before the gripper boa
 board nodes were split into `rover_sensors` and `rover_actuators` (they show the old package names).
 
 Packages: `src/hardware/can_bus/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
-`src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system is
-started by `rover_bringup`'s `can_hardware.launch.py`.
+`src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system, the
+drivers, managers and the supervisor, is started by `rover_can` `can.launch.py`, the board nodes by `actuators.launch.py` and
+`sensors.launch.py`, or all of them by `rover_bringup` `mobility.launch.py domain:=real can:=true`.
+The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx` (history 1, latest command wins), not
+inside one process.
 
 ## Files that must match the firmware
 
@@ -41,22 +45,23 @@ Bus id: [`node << id_shift | type`](frames.md#id-layout). A change to a frame, i
 | driver and manager settings, board calibration | `configs/can/driver.yaml`, `manager.yaml`, `configs/boards/` |
 | scales shared by targets | `src/description/rover_description/config/rover_motors.yaml` |
 
-## can_hardware.launch.py arguments
+## can.launch.py arguments
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `buses` | every bus with boards | e.g. `can0`; one `can_bus` and `can_manager` per bus, those of `can1` named `can_bus_can1`, `can_manager_can1` |
-| `channel` | from `configs/can/buses.yaml` | CAN interface for every bus started (tests: `vcan0`) |
-| `composed` | `true` | one component container with intra-process messages, `false`: a process for each node |
-| `respawn` | `true` | restart a process that died, a new container gets every component again |
-| `boards` | empty: all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards` |
-| `manager` | `true` | start `can_manager` of `rover_can` in a process of its own (left out when it is not built) |
+| `buses` | every bus with boards | one name or a comma list, e.g. `can1`; the driver of `can1` is `can_bus_can1`, its manager `can_manager_can1` |
+| `channel` | from `configs/can/buses.yaml` | the CAN interface (tests: `vcan0`): one name with one bus, or `bus=interface` pairs, e.g. `can0=vcan0,can1=vcan0` |
+| `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards`; a bus with none of them is left out |
+| `composed` | `true` | the drivers in one component container, `false`: a process for each |
+| `respawn` | `true` | restart a process that died, a new container gets every driver again |
+| `manager` | `true` | start `can_manager` for each bus |
+| `supervisor` | `true` | start `can_supervisor`; the drivers then start with `autostart` false |
 | `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
 | `can_params` | `rover_configs` `can/driver.yaml` | drivers; boards and frames follow from `configs/` |
-| `wheel_params` | `rover_actuators/config/wheels.yaml` | wheel boards, what is sent |
-| `wheel_sensor_params` | `rover_sensors/config/wheels.yaml` | wheel boards, readings |
-| `arm_params` | `rover_actuators/config/arm.yaml` | wrist, link base, gripper, ODrives, what is sent |
-| `arm_sensor_params` | `rover_sensors/config/arm.yaml` | the arm, readings |
-| `actuator_directions` | `rover_actuators/config/directions.yaml` | which way every motor and the servo turns, swapped motors |
-| `sensor_directions` | `rover_sensors/config/directions.yaml` | which way every sensor counts, the limit switches |
 | `manager_params` | `rover_configs` `can/manager.yaml` | `can_manager` |
+| `supervisor_params` | `rover_can/config/can_supervisor.yaml` | `can_supervisor` |
+
+The board nodes have their own launch files with their own arguments: `actuators.launch.py` takes `boards`, `respawn`,
+`topics`, `wheel_params`, `arm_params` and `actuator_directions`, `sensors.launch.py` takes `boards`, `respawn`, `topics`,
+`wheel_sensor_params`, `arm_sensor_params` and `sensor_directions`. These are the names `can_hardware.launch.py` had, with
+the same defaults. `can_hardware.launch.py` itself is gone.

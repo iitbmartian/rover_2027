@@ -20,8 +20,8 @@ written for. The board class (`wheel`, `wrist`, `base`, `gripper`) is the parame
 writes from `configs/can/nodes.yaml`; it selects the decoder of that class. A new class of Black Pill board adds a
 decoder in `stm32_blackpill/` and a line in `BoardSensorNode::make_decoder`.
 
-Sensor nodes send nothing to a bus. The board nodes start with `rover_bringup`'s `can_hardware.launch.py` or
-`sensors.launch.py`, `drive_sensor` with `mobility.launch.py domain:=real`.
+Sensor nodes send nothing to a bus. The board nodes start with `sensors.launch.py` (or `mobility.launch.py domain:=real can:=true`),
+`drive_sensor` with `mobility.launch.py domain:=real`.
 
 ## Values
 

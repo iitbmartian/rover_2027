@@ -9,7 +9,9 @@ Commands to run it are in the package README. The dated design document is in [R
 
 `can_manager` opens its own raw socket on the same interface and never sends. Linux gives every socket a copy of each
 frame, also of those the driver sends, so the manager sees both directions without subscribing to the topics,
-which would load the driver. One `can_bus` and one `can_manager` run per bus (`can0` drive, `can1` payload).
+which would load the driver. One `can_bus` and one `can_manager` run per bus (`can0` drive, `can1` payload), and one `can_supervisor` for the rover.
+The board nodes of `rover_sensors` and `rover_actuators` are other processes and reach the driver over the topics
+`can/<board>/rx` and `tx`, with history 1 on the way to the bus, so the latest command still wins.
 
 ## Threads and priorities
 
@@ -31,8 +33,11 @@ large, otherwise it is smaller.
 
 `can_bus` is a lifecycle node. Configure reads and checks the parameters (a bad one, also one of the wrong type such
 as `1` where `1.0` is meant, is logged by name and the node stays unconfigured). Activate opens the bus and starts
-the threads. With `autostart` the node does both itself. A missing or down interface is no error: the node is active,
+the threads. `can.launch.py` starts the driver with `autostart` false and [`can_supervisor`](supervisor.md) configures and
+activates it, a bus after the one before it. Started alone, or with `supervisor:=false`, the node does both itself
+(`autostart` true in `configs/can/driver.yaml`). A missing or down interface is no error: the node is active,
 reports disconnected and retries every `reconnect_period`. Deactivate, shutdown, SIGINT and SIGTERM send the safe
 frames before the bus closes ([safe frames](driver.md#stops-and-safe-frames)).
 
-Related pages: [driver](driver.md), [manager](manager.md), [frames](frames.md), [setup](setup.md).
+Related pages: [driver](driver.md), [manager](manager.md), [supervisor](supervisor.md), [frames](frames.md),
+[setup](setup.md).

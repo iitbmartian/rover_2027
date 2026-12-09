@@ -11,6 +11,26 @@ subscribes:
   - {topic: can/base/tx, type: rover_msgs/msg/CanFrame}
   - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager, note: "can_manager: what the driver (<driver_node>: ...) and the board nodes (hardware_id a board) report"}
+  - {topic: can/health, type: rover_msgs/msg/CanHealth, by: supervisor, note: "can_supervisor: the manager of the first bus"}
+  - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, by: supervisor, source: "can_manager_can1, the manager of the second bus (configs/can/buses.yaml): one topic per manager, named in can_topics.yaml"}
+  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, by: supervisor, note: "can_supervisor, with board_details or recorder on: decodes the frames and keeps the last ones for a snapshot"}
+  - {topic: can/fr/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/fl/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/br/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/bl/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/wrist/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/base/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
 publishes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame}
@@ -24,8 +44,12 @@ publishes:
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}
   - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", by: manager, note: "can_manager: health and traffic, at publish_rate and at every change of health"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager}
+  - {topic: can/status, type: diagnostic_msgs/msg/DiagnosticArray, qos: "reliable, transient local, depth 1", by: supervisor, note: "can_supervisor: one status per bus, per board, one for the machine and one overall with its reason"}
 services:
   - {name: can_bus/set_boards, type: rover_msgs/srv/CanBoards, note: "stops and starts single boards"}
   - {name: can/control, type: rover_msgs/srv/CanControl, by: manager, note: "start, stop, restart or status, of the whole stack or of boards"}
   - {name: can/health/reset, type: std_srvs/srv/Trigger, by: manager, note: "counters back to zero"}
+  - {name: can/supervisor/control, type: rover_msgs/srv/CanControl, by: supervisor, note: "start, stop, restart or status of every bus, one bus or boards; forwards to the managers"}
+  - {name: can/supervisor/snapshot, type: std_srvs/srv/Trigger, by: supervisor, note: "writes a flight recorder snapshot of the last frames"}
 # can_manager calls can_bus/get_state, can_bus/change_state and can_bus/set_boards (rover_msgs/srv/CanBoards)
+# can_supervisor calls can_bus/get_state and can_bus/change_state of every driver (configure, activate) and can/control of every manager

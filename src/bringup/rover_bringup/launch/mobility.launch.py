@@ -1,6 +1,7 @@
 """Start the drive stack for one target: the real rover, the Gazebo simulator or Unity.
 
 ros2 launch rover_bringup mobility.launch.py domain:=real
+ros2 launch rover_bringup mobility.launch.py domain:=real can:=true
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
@@ -14,9 +15,11 @@ launch, rover_fakes mock.launch.py.
 This file only composes: it decides the files, names and clock of each part, and includes the launch
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py and
-the target's adapter launch). The arguments each of them takes are those of NodeSettings in
-rover_node_kit. twist_mux (configs/mobility/mux.yaml) and the real adapter, which joins two
-packages in one process, are started here.
+the target's adapter launch), and with domain:=real can:=true the CAN system: rover_can
+can.launch.py, rover_actuators actuators.launch.py and rover_sensors sensors.launch.py. The
+arguments each of them takes are those of NodeSettings in rover_node_kit. twist_mux
+(configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
+started here.
 
 Every target also runs the e-stop (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
@@ -138,6 +141,19 @@ ARGUMENTS = [  # name, default, choices, description
     ),
     ("actuator_directions", "", None, "real: in place of rover_actuators config/directions.yaml"),
     ("sensor_directions", "", None, "real: in place of rover_sensors config/directions.yaml"),
+    (
+        "can",
+        "false",
+        FLAG,
+        "real: also start the CAN system, as rover_can can.launch.py with rover_actuators "
+        "actuators.launch.py and rover_sensors sensors.launch.py beside it",
+    ),
+    (
+        "can_channel",
+        "",
+        None,
+        "real with can: the channel argument of can.launch.py, empty: configs/can",
+    ),
     ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     (
@@ -345,6 +361,26 @@ def simulation(plan):
     return []
 
 
+def can_system(plan):
+    """The CAN system of the real rover, as the three launch files side by side: the drivers,
+    managers and supervisor, then the board nodes. The adapter's directions files go to the board
+    nodes too, so one file decides which way a motor turns."""
+    if not plan.on("can"):
+        return []
+    if plan.domain != "real":
+        raise RuntimeError("can:=true starts the CAN system of the real rover: use domain:=real")
+    can = {"channel": plan.value("can_channel")} if plan.value("can_channel") else {}
+    actuators = {"actuator_directions": plan.value("actuator_directions")}
+    sensors = {"sensor_directions": plan.value("sensor_directions")}
+    return [
+        include("rover_can", "can.launch.py", **can),
+        include(
+            "rover_actuators", "actuators.launch.py", **{k: v for k, v in actuators.items() if v}
+        ),
+        include("rover_sensors", "sensors.launch.py", **{k: v for k, v in sensors.items() if v}),
+    ]
+
+
 def adapter(plan):
     """The target's adapter: its package's launch file, or the real rover's process."""
     if plan.domain == "real":
@@ -451,6 +487,7 @@ def setup(context, targets=DOMAINS):
     estimate = estimation(plan.on("estimation"), plan.domain, plan.sim_time, plan.remaps)
     return [
         *simulation(plan),
+        *can_system(plan),
         *estimate,
         mux(plan.remaps),
         *model(plan),

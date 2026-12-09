@@ -1,5 +1,6 @@
-"""can_hardware.launch.py hands every board node the directions.yaml of its side, and it and
-mobility.launch.py refuse parameter files that would be ignored."""
+"""mobility.launch.py refuses parameter files that would be ignored: a block of an old node, a
+direction that does not exist. The board launch files do the same, see the tests of rover_actuators
+and rover_sensors."""
 
 import importlib.util
 from pathlib import Path
@@ -11,30 +12,7 @@ from launch.actions import DeclareLaunchArgument
 
 pytestmark = pytest.mark.unit
 
-LAUNCH = Path(get_package_share_directory("rover_bringup")) / "launch" / "can_hardware.launch.py"
-
-
-@pytest.mark.parametrize("side,other", [("actuator", "sensor"), ("sensor", "actuator")])
-def test_a_board_node_gets_the_directions_of_its_side(side, other):
-    spec = importlib.util.spec_from_file_location("can_hardware", LAUNCH)
-    launch = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(launch)
-    context = LaunchContext()
-    context.launch_configurations.update(
-        topics="names",
-        arm_params="settings",
-        channel="",
-        boards="",
-        actuator_directions="actuator_file",
-        sensor_directions="sensor_file",
-    )
-    files = launch.parameters_of(context, f"wrist_{side}", "arm_params")
-    assert files[:3] == ["names", "settings", f"{side}_file"]
-    assert files[3].endswith(f"wrist_{side}.yaml")
-    assert f"{other}_file" not in files
-    bus = launch.parameters_of(context, "can_bus", "arm_params")
-    assert bus[:2] == ["names", "settings"]
-    assert f"{side}_file" not in bus
+LAUNCH = Path(get_package_share_directory("rover_bringup")) / "launch" / "mobility.launch.py"
 
 
 def load(name):
@@ -58,8 +36,6 @@ def started(launch, **given):
 @pytest.mark.parametrize(
     "name,argument,block,new",
     [
-        ("can_hardware", "arm_params", "odrive", "odrive_actuator or odrive_sensor"),
-        ("can_hardware", "wheel_params", "wheel", "wheel_actuator or wheel_sensor"),
         ("mobility", "extra_params", "can_adapter", "drive_actuator or drive_sensor"),
     ],
 )
@@ -77,8 +53,6 @@ def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument
 @pytest.mark.parametrize(
     "name,argument,content",
     [
-        ("can_hardware", "sensor_directions", "wheel_sensor: {fl: {swap_limit_switch: true}}"),
-        ("can_hardware", "actuator_directions", "wrist_actuator: {vel_x: {invert: true}}"),
         ("mobility", "actuator_directions", "drive_actuator: {joints: {fl_stear: {invert: true}}}"),
         ("mobility", "sensor_directions", "drive_sensor: {wheels: {fx: {invert: true}}}"),
     ],
@@ -93,3 +67,58 @@ def test_a_misspelt_direction_stops_the_launch(tmp_path, name, argument, content
     start, context = started(load(name), **given)
     with pytest.raises(RuntimeError, match="not a setting of"):
         start(context)
+
+
+class FakePlan:
+    """The part of the launch's Plan that can_system reads."""
+
+    def __init__(self, domain, **given):
+        self.domain = domain
+        self._given = {"can": "true", "can_channel": "", "actuator_directions": "", **given}
+        self._given.setdefault("sensor_directions", "")
+
+    def value(self, name):
+        return self._given[name]
+
+    def on(self, name):
+        return self._given[name] == "true"
+
+
+@pytest.fixture
+def includes(monkeypatch):
+    """The launches the mobility launch includes for the CAN system: (package, file, arguments)."""
+    launch = load("mobility")
+    calls = []
+    monkeypatch.setattr(
+        launch, "include", lambda package, file, **args: calls.append((package, file, args))
+    )
+    return launch, calls
+
+
+def test_can_true_includes_the_three_can_launch_files_of_the_real_rover(includes):
+    launch, calls = includes
+    launch.can_system(FakePlan("real", can_channel="can0=vcan0,can1=vcan0"))
+    assert calls == [
+        ("rover_can", "can.launch.py", {"channel": "can0=vcan0,can1=vcan0"}),
+        ("rover_actuators", "actuators.launch.py", {}),
+        ("rover_sensors", "sensors.launch.py", {}),
+    ]
+
+
+def test_the_directions_of_the_adapter_go_to_the_board_nodes_too(includes):
+    launch, calls = includes
+    launch.can_system(FakePlan("real", actuator_directions="a.yaml", sensor_directions="s.yaml"))
+    assert calls[1][2] == {"actuator_directions": "a.yaml"}
+    assert calls[2][2] == {"sensor_directions": "s.yaml"}
+
+
+def test_can_false_starts_no_can_system(includes):
+    launch, calls = includes
+    assert launch.can_system(FakePlan("real", can="false")) == []
+    assert calls == []
+
+
+def test_can_true_on_another_target_is_refused(includes):
+    launch, _ = includes
+    with pytest.raises(RuntimeError, match="domain:=real"):
+        launch.can_system(FakePlan("gazebo"))

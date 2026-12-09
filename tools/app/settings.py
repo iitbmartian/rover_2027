@@ -104,6 +104,7 @@ class Sim:
 class Can:
     package: str
     executable: str
+    doctor: str  # the executable of the checklist
     actions: tuple
     configs: str
     topics: str

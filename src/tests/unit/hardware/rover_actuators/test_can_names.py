@@ -8,6 +8,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
+from rover_can_supervisor.can_supervisor_node import CanSupervisorNode
 from rover_configs import ConfigFiles
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
@@ -102,6 +103,7 @@ PYTHON = {
     "drive_sensor": DriveSensorNode,
     "drive_actuator": DriveActuatorNode,
     "fake_wheels": FakeWheelsNode,
+    "can_supervisor": CanSupervisorNode,
 }
 
 

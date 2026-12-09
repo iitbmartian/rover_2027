@@ -10,6 +10,7 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
@@ -74,7 +75,9 @@ target_link_libraries(can_manager PRIVATE
   ${std_srvs_TARGETS}
   rclcpp::rclcpp)
 install(TARGETS can_manager DESTINATION lib/${PROJECT_NAME})
-install(PROGRAMS scripts/can_control DESTINATION lib/${PROJECT_NAME})
+# The supervisor is Python: its node and rules are the package rover_can_supervisor.
+ament_python_install_package(rover_can_supervisor)
+install(PROGRAMS scripts/can_control scripts/can_supervisor scripts/can_doctor DESTINATION lib/${PROJECT_NAME})
 
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})

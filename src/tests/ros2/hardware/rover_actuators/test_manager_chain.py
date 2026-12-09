@@ -1,4 +1,4 @@
-"""The real can_manager beside the real driver and its gate, through can_hardware.launch.py on vcan0
+"""The real can_manager beside the real driver and its gate, through can.launch.py on vcan0
 with fake boards: health, start, stop and restart by rover can, the log, and a driver that dies.
 
 The fake boards' socket does not hear its own frames, so every frame it records was sent by the
@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
+from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray
 from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_estop
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -25,7 +26,7 @@ from rover_msgs.msg import (
     WristCommand,
     WristReadings,
 )
-from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
 from wheel_common import MOTORS
 from wheel_common import command as drive_command
@@ -36,7 +37,6 @@ from can_boards import SAFE_AT_START, require_bus  # isort: skip
 pytestmark = pytest.mark.ros
 
 REPO = Path(__file__).resolve().parents[5]
-LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 ODRIVES = (6, 7)
 HEALTH = ("can/health", "can/can1/health")  # the managers of the drive bus and of the payload bus
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
@@ -364,7 +364,7 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
     boards = rover_boards
     probe = Probe("manager_chain")
     watch = Watch(probe)
-    with ros.running(probe), NodeProcess(LAUNCH, env={"HOME": str(tmp_path)}) as launch:
+    with ros.running(probe), CanSystem(env={"HOME": str(tmp_path)}) as launch:
         watch.healthy(timeout=40.0)
         time.sleep(1.0)
         before = rates(watch, boards)
@@ -385,8 +385,9 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
 def test_launch_arguments_reach_separate_processes(ros, rover_boards, tmp_path):
     probe = Probe("separate")
     watch = Watch(probe)
-    command = [*LAUNCH, "composed:=false", "boards:=fr,fl", "respawn:=false"]
-    with ros.running(probe), NodeProcess(command, env={"HOME": str(tmp_path)}) as launch:
+    can = ("composed:=false", "boards:=fr,fl")
+    system = CanSystem(can, respawn=False, env={"HOME": str(tmp_path)})
+    with ros.running(probe), system as launch:
         # wrist and base are on can1, a bus that stays down while no board of it is named
         stopped = dict.fromkeys(("br", "bl"), BoardHealth.STOPPED)
         watch.wait_states(

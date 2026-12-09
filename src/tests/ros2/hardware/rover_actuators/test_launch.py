@@ -1,5 +1,6 @@
-"""can_hardware.launch.py: every node starts in the container, matches contract.yaml and the
-parameter files, and stops cleanly. It runs on vcan0, or without a bus where there is none."""
+"""can.launch.py with actuators.launch.py and sensors.launch.py: every node starts, the supervisor
+activates the drivers, the board nodes match contract.yaml and the parameter files, and everything
+stops cleanly. It runs on vcan0, or without a bus where there is none."""
 
 import time
 import unittest
@@ -11,7 +12,7 @@ import pytest
 import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
-from can_boards import CHANNEL, NO_CHANNEL, have_bus
+from can_boards import CHANNEL, NO_CHANNEL, have_bus, on_every_bus
 from configs_values import full
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
@@ -31,7 +32,6 @@ from rover_test_utils import (
 
 isolate_domain()
 
-BRINGUP = Path(get_package_share_directory("rover_bringup"))
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 DECODERS = {
@@ -56,14 +56,21 @@ def share_of(node):
 @pytest.mark.launch_test
 @pytest.mark.rostest
 def generate_test_description():
-    include = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(str(BRINGUP / "launch" / "can_hardware.launch.py")),
-        launch_arguments={
-            "channel": CHANNEL if have_bus() else NO_CHANNEL,
-            "respawn": "false",
-        }.items(),
-    )
-    return LaunchDescription([include, ReadyToTest()])
+    channel = on_every_bus(CHANNEL if have_bus() else NO_CHANNEL)
+    includes = [
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(
+                str(Path(get_package_share_directory(package)) / "launch" / file)
+            ),
+            launch_arguments={**arguments, "respawn": "false"}.items(),
+        )
+        for package, file, arguments in (
+            ("rover_can", "can.launch.py", {"channel": channel}),
+            ("rover_actuators", "actuators.launch.py", {}),
+            ("rover_sensors", "sensors.launch.py", {}),
+        )
+    ]
+    return LaunchDescription([*includes, ReadyToTest()])
 
 
 class Declared:
@@ -76,7 +83,7 @@ class Declared:
         return dict.fromkeys(self.names)
 
 
-class TestCanHardware(unittest.TestCase):
+class TestCanSystem(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.context = rclpy.context.Context()
@@ -100,7 +107,7 @@ class TestCanHardware(unittest.TestCase):
         self.node.destroy_client(client)
         return future.result()
 
-    def test_1_the_driver_activates_by_itself(self):
+    def test_1_the_supervisor_activates_the_driver(self):
         deadline = time.monotonic() + 20.0
         while True:
             state = self.call(GetState, "can_bus/get_state", GetState.Request()).current_state

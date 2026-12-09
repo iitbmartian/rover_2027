@@ -73,10 +73,10 @@ targets:
     tf_root: odom
     rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}
   real:
-    launch: "ros2 launch rover_bringup can_hardware.launch.py & ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy"
+    launch: "ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy can:=true"
     sink: drive_actuator
     source: drive_sensor
-    nodes: [can_bus, can_manager, can_bus_can1, can_manager_can1, wheel_actuator, wheel_sensor, drive_actuator, drive_sensor, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [can_bus, can_manager, can_bus_can1, can_manager_can1, can_supervisor, wheel_actuator, wheel_sensor, drive_actuator, drive_sensor, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     hardware: true
     rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}

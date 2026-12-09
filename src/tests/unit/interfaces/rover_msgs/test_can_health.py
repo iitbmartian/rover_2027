@@ -21,6 +21,7 @@ def test_the_service_fields_are_stable():
     assert CanControl.Request.get_fields_and_field_types() == {
         "action": "string",
         "boards": "sequence<string>",
+        "bus": "string",
     }
     answer = {"success": "boolean", "message": "string"}
     assert CanBoards.Response.get_fields_and_field_types() == answer

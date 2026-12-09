@@ -1,5 +1,6 @@
-"""can.launch.py: the node starts, matches contract.yaml and can_bus.yaml, and stops cleanly. It
-runs on vcan0, or without a bus where there is none."""
+"""can.launch.py of one bus, without manager and supervisor: the driver starts and activates itself,
+matches contract.yaml and driver.yaml, and stops cleanly. It runs on vcan0, or without a bus where
+there is none. The supervisor and the manager have their own tests."""
 
 import os
 import time
@@ -12,7 +13,7 @@ import pytest
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, have_bus
-from configs_values import DRIVER_FILE, every_bus, node_values
+from configs_values import CONFIG, DRIVER_FILE, every_bus, node_values
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -41,10 +42,13 @@ def generate_test_description():
     include = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(SHARE / "launch" / "can.launch.py")),
         launch_arguments={
+            "buses": CONFIG.buses[0].name,
             "channel": CHANNEL if have_bus() else NO_CHANNEL,
             "composed": "false",
             "respawn": "false",
-            "params": str(DRIVER_FILE),
+            "manager": "false",
+            "supervisor": "false",
+            "can_params": str(DRIVER_FILE),
         }.items(),
     )
     return LaunchDescription([include, ReadyToTest()])

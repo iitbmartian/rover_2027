@@ -1,6 +1,8 @@
-# A person's command to the CAN bus, served by rover_can's can_manager.
+# A person's command to the CAN bus, served by rover_can's can_manager (its own bus) and by
+# can_supervisor (every bus: it forwards to the manager of each).
 string action     # start, stop, restart or status
 string[] boards   # empty: the whole stack
+string bus        # can_supervisor only: empty: every bus. can_manager ignores it
 ---
 bool success
 string message

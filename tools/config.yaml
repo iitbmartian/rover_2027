@@ -92,9 +92,10 @@ sim:
 can:
   package: rover_can
   executable: can_control
-  actions: [start, stop, restart, status]
+  doctor: can_doctor  # rover can doctor: the checklist of the CAN system
+  actions: [start, stop, restart, status, doctor]
   configs: configs  # its can/ names the buses and the bus of each board
-  topics: src/hardware/can_bus/rover_can/config/can_topics.yaml  # the control service of each manager
+  topics: src/hardware/can_bus/rover_can/config/can_topics.yaml  # the control service of each manager and of the supervisor
 
 shortcuts:
   commands:  # rover <name> -> ros2 <arguments>
@@ -107,7 +108,7 @@ launch:
     sim: [rover_bringup, sim.launch.py]
     pipeline: [rover_bringup, pipeline.launch.py]
     mobility: [rover_bringup, mobility.launch.py]
-    can: [rover_bringup, can_hardware.launch.py]
+    can: [rover_can, can.launch.py]
 
 bag:
   folder: bags  # recordings, ignored by git

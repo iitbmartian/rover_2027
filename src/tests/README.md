@@ -87,7 +87,7 @@ Each suite starts a launch file as real processes and compares it with the `expe
 | Suite | Launch | Needs |
 |---|---|---|
 | `ros2/system/mobility` | `rover_fakes` `mock.launch.py publish_odom:=true` | the workspace |
-| `ros2/system/can_hardware` | `can_hardware.launch.py channel:=vcan0` | `vcan0`; skipped without it, required in CI |
+| `ros2/system/can_hardware` | `can.launch.py channel:=can0=vcan0,can1=vcan0` with `actuators.launch.py` and `sensors.launch.py` | `vcan0`; skipped without it, required in CI |
 
 | File | Checks |
 |---|---|

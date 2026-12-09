@@ -3,10 +3,11 @@
 <package format="3">
   <name>rover_can</name>
   <version>0.1.0</version>
-  <description>CAN bus driver: frames in and out, routed by node id</description>
+  <description>CAN bus driver (frames in and out, routed by node id), its manager and one supervisor of the drivers' lifecycle and the CAN health</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>diagnostic_msgs</depend>
   <depend>lifecycle_msgs</depend>
   <depend>rclcpp</depend>
@@ -14,6 +15,9 @@
   <depend>rclcpp_lifecycle</depend>
   <depend>rover_msgs</depend>
   <depend>std_srvs</depend>
+  <!-- scripts/can_supervisor and rover_can_supervisor: the node, the launch file and its settings checks -->
+  <exec_depend>rover_node_kit</exec_depend>
+  <exec_depend>diagnostic_aggregator</exec_depend>
   <!-- scripts/can_control -->
   <exec_depend>rclpy</exec_depend>
   <exec_depend>ament_index_python</exec_depend>

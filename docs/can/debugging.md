@@ -7,6 +7,7 @@ Commands and checks for [rover_can](../../src/hardware/can_bus/rover_can/README.
 `configs/can/buses.yaml`; the names below are those of `config/can_topics.yaml`.
 
 The first steps for "no data is coming" are in the [package README](../../src/hardware/can_bus/rover_can/README.md#no-data-is-coming).
+`rover can doctor` runs the usual checks for you and prints a fix for each ([supervisor](supervisor.md#rover-can-doctor)).
 Heartbeat request and reply of a board are types 2 and 6 ([ids](frames.md#id-layout)).
 
 Control and reset of the manager: `ros2 service call /can/control rover_msgs/srv/CanControl ...` (`/can/can1/control`
@@ -22,7 +23,7 @@ frame to `fr` (a board may move). Send on `vcan0` unless a person stands clear o
 |---|---|
 | real bus | `candump -td -ta can0` (add `-L` for a log file line format), `canbusload can0@500000` |
 | virtual bus | `sudo modprobe vcan`, `sudo ip link add dev vcan0 type vcan`, `sudo ip link set up vcan0`, then `candump vcan0` |
-| fake boards | `FakeWheelBoard` of `rover_fakes` answers on `vcan0` ([rover_fakes](../../src/tests/support/rover_fakes/README.md)); start `can.launch.py channel:=vcan0 composed:=false` |
+| fake boards | `FakeWheelBoard` of `rover_fakes` answers on `vcan0` ([rover_fakes](../../src/tests/support/rover_fakes/README.md)); start `can.launch.py buses:=can0 channel:=vcan0 composed:=false` |
 
 A decoded live view is planned as `rover can monitor` (issue #63).
 
@@ -39,6 +40,40 @@ config.frame("fl", "sensors").decode(bytes.fromhex("0A00 F6FF 0000 0000"))
 ```
 
 By hand: [the byte layout](frames.md#id-layout). The topic `can/<device>/rx` carries the raw `CanFrame`, so `ros2 topic echo /can/fl/rx` shows the same bytes.
+
+## Read can/status
+
+`ros2 topic echo /can/status --once` shows every status of [can_supervisor](supervisor.md#canstatus) with its keys; `rover can status` shows the rows as text.
+`overall` gives the reason in one line. If the supervisor is not running, `rover can doctor` reads the interface, the controller and the supply itself.
+
+| Key or message | Reads as | Next |
+|---|---|---|
+| `iface_state` `ERROR-PASSIVE` or `BUS-OFF`, `iface_bus_off` rising | the controller saw too many errors: wiring, termination, bit rate | check the 120 ohm at both ends, `bitrate` of both sides |
+| `iface_bitrate` or `iface_txqueuelen` differs from `configs/` | the interface was set up by hand or by an old script | run the `setup_can.sh` line the message names |
+| `iface_rx_dropped` or `iface_qdisc_drops` rising | the kernel dropped frames: the Pi is too slow for this load | `canbusload`, `irq_priority`, `rx_cpus` |
+| `ctrl_interrupt_rate` is 0 while a board is `lost` | the MCP2515 raises no interrupt: wiring, crystal or the interrupt pin | `dmesg | grep mcp251x`, the overlay in `config.txt` ([setup](setup.md)) |
+| `ctrl_irq_priority` differs from `irq_priority` | the irq thread runs at normal priority, the chip's two buffers overflow | activate the driver, it sets it; the `rtprio` limit ([setup](setup.md)) |
+| `power_under_voltage_now` true, or a board with `restarts` above 0 | a supply dip resets the boards | the supply and its cable first; the firmware second |
+| `heartbeat_delay` or `heartbeat_latency_ms` high | the reply of the board is late: a loaded bus or a slow loop | `canbusload`, the board's loop period |
+| `<frame>.rate` under its class's rate | frames are missing or the board loop is slow | `candump`, the board's period in `configs/can/classes/` |
+| `heartbeat_reply.config_hash` differs from the launch's | the board runs another configuration than the nodes | restart the node, or reflash the board |
+| `sequence_lag` large | the board accepts fewer motors frames than are sent | the bus load, the board's receive overflows (`heartbeat_reply.overflows`) |
+| `overall` names a `snapshot` folder | something went wrong and the last frames are saved | open `report.txt`, then `frames.jsonl` |
+
+A snapshot's `report.txt` is the status at the time, with every key. `frames.jsonl` has one JSON line per frame: `t`
+(the supervisor's steady clock, s), `board`, `dir` (`rx` from the board, `tx` to it), `type` and `data` as hex. Read it
+with the class file of the board, for example:
+
+```python
+import json
+from rover_configs import ConfigLoader
+
+config = ConfigLoader().load()
+for line in open("frames.jsonl"):
+    frame = json.loads(line)
+    layout = {f.type: f for f in config.can_class(config.node(frame["board"]).class_name).frames}[frame["type"]]
+    print(frame["t"], frame["board"], layout.name, layout.decode(bytes.fromhex(frame["data"])[: layout.length]))
+```
 
 ## Symptoms
 

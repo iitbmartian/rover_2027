@@ -2,10 +2,14 @@
 
 `can_manager` of [rover_can](../../src/hardware/can_bus/rover_can/README.md): health and traffic of the boards.
 Back to the [CAN overview](README.md). Commands (`rover can status|stop|start`) are in the
-[package README](../../src/hardware/can_bus/rover_can/README.md#run); settings are in `configs/can/manager.yaml`.
+[package README](../../src/hardware/can_bus/rover_can/README.md#one-launch-file); settings are in `configs/can/manager.yaml`.
 
 It runs in a process of its own, one per bus, with its own raw socket ([data path](architecture.md#data-path)), and
 **never sends**.
+
+[`can_supervisor`](supervisor.md) sits above the managers: it reads their `CanHealth` and forwards `start`, `stop` and
+`restart` to them, and the managers keep doing the real work. It judges nothing about a board itself, and it never
+activates a driver that a manager stopped on command.
 
 ## Health states
 

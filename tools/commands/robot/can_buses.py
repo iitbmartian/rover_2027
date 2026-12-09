@@ -60,6 +60,14 @@ class CanBuses:
             found.setdefault(known[board], []).append(board)
         return found
 
+    def supervisor_service(self) -> str:
+        """The control service of can_supervisor, which answers for every bus."""
+        topics = yaml.safe_load(self._topics_file.read_text(encoding="utf-8"))
+        try:
+            return topics["can_supervisor"]["ros__parameters"]["control_service"]
+        except KeyError:
+            sys.exit(f"{self._topics_file}: can_supervisor has no control_service")
+
     def _service(self, manager):
         topics = yaml.safe_load(self._topics_file.read_text(encoding="utf-8"))
         try:

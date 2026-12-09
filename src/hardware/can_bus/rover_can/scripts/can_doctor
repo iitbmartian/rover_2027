@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_can_supervisor.doctor.can_doctor_node import main
+
+main()

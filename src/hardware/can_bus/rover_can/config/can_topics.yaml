@@ -119,3 +119,11 @@ can_manager_can1:
     set_boards_service: can_bus_can1/set_boards
     get_state_service: can_bus_can1/get_state
     change_state_service: can_bus_can1/change_state
+
+# ---- the supervisor: one per rover. It reads the health topics, the control service and the driver's
+# lifecycle services of every manager from the manager's block above, so those names stay in one place.
+can_supervisor:
+  ros__parameters:
+    status_topic: can/status                  # latched summary, DiagnosticArray
+    control_service: can/supervisor/control   # start, stop, restart, status of every bus
+    snapshot_service: can/supervisor/snapshot # writes a flight recorder snapshot

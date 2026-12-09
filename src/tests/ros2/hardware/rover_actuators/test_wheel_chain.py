@@ -1,13 +1,15 @@
-"""can_hardware.launch.py between fake wheel boards on vcan0 and ROS topics."""
+"""can.launch.py with the board node launch files between fake wheel boards on vcan0 and ROS
+topics."""
 
 import signal
 import struct
 import time
 
 import pytest
+from can_system import CanSystem
 from firmware_boards import FirmwareBoards, can_id, release_estop
 from rover_msgs.msg import WheelBoardState, WheelLimitEvent
-from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
 from wheel_common import HEARTBEAT, MOTORS, NODES, command, motors
 
@@ -15,8 +17,6 @@ from wheel_common import HEARTBEAT, MOTORS, NODES, command, motors
 from can_boards import require_bus  # isort: skip
 
 pytestmark = pytest.mark.ros
-
-LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def test_duty_reaches_the_boards_and_their_state_comes_back(ros, boards):
     release_estop(
         probe
     )  # the wheel node hears no e-stop (wheels.yaml); the arm nodes of the launch do
-    with ros.running(probe), NodeProcess(LAUNCH) as launch:
+    with ros.running(probe), CanSystem() as launch:
 
         def ready():
             rows = probe.messages("hw/drive/wheel_state")
@@ -79,7 +79,7 @@ def test_a_restarted_wheel_board_is_sent_the_newest_duty_and_nothing_old(ros, bo
     def raw_drives(since):
         return [struct.unpack("<hhB", bytes(d))[0] for _, d in boards.frames(ident, since)]
 
-    with ros.running(probe), NodeProcess(LAUNCH) as launch:
+    with ros.running(probe), CanSystem() as launch:
         wait_for(lambda: boards.frames(can_id(fr, HEARTBEAT)), 40.0, "the first heartbeat of fr")
         probe.create_timer(0.01, lambda: duty.publish(command(drive=(level[0], 0.0, 0.0, 0.0))))
         wait_for(lambda: 100 in raw_drives(0.0), 20.0, "duty 0.1 on the bus")
