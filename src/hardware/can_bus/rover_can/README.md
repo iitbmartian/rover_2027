@@ -85,6 +85,49 @@ frame = CanFrame(node_id=2, type=9, length=5, data=[...])   # motors of fl; the 
 node.create_publisher(CanFrame, "can/fl/tx", 1).publish(frame)
 ```
 
+## What the launch files start
+
+| Launch file | Starts |
+|---|---|
+| `can.launch.py` | the driver `can_bus` of one bus (`bus:=`), in `can_container` or as its own process. No manager, no board nodes |
+| `can_hardware.launch.py` | one `can_manager` process per bus, and one `can_container` with the driver of every bus and every actuator and sensor node of the chosen boards; `composed:=false` gives each its own process |
+
+- `can_bus` is the only lifecycle node. It configures and activates itself (`autostart`), so no lifecycle manager
+  is needed. Stop and start go through `can_manager` (`rover can stop|start|restart`).
+- `can_manager` and the board nodes (`wheel_actuator`, `wheel_sensor`, `wrist_actuator`, ...) are ordinary nodes.
+- With `respawn:=true` a dead container is started again after 2 s under a new name (`can_container_1`), and a dead
+  manager or process is restarted by launch.
+
+## Check the nodes and their status
+
+```bash
+ros2 node list | grep -E "can_|_actuator|_sensor"      # can_bus, can_manager, can_container, one node per board group
+ros2 lifecycle get /can_bus                            # active; /can_bus_can1 for the second bus
+ros2 component list                                    # what runs in can_container (driver and board nodes)
+rover can status                                       # health of every board: healthy, unhealthy, lost, stopped, unknown
+rover can status fr wrist                             # only some boards (each goes to the manager of its bus)
+rover can status --bus can1                            # every board of one bus
+ros2 topic echo /can/health --once                     # the same as CanHealth messages (/can/can1/health for can1)
+ros2 topic echo /diagnostics --once | grep -B2 -A6 can # one status for the bus and one per board
+ros2 topic hz /can/fr/rx                               # frames per second of one board (sensors come at 50 Hz)
+ros2 topic echo /can/fr/tx --once                      # the last frame sent to it
+ros2 param get /can_bus channel                        # the interface the driver uses
+ros2 service call /can/health/reset std_srvs/srv/Trigger   # counters and gaps back to zero
+```
+
+What to look for:
+
+| You see | It means | Next |
+|---|---|---|
+| `ros2 lifecycle get /can_bus` says `inactive` or `unconfigured` | configure or activate failed, the diagnostics message says why (a bad parameter is logged by name) | read the log, fix the file in `configs/can/`, `rover can start` |
+| a board is `lost` | no frame at all for `silent_after` (1 s) | `candump -td -ta can0`: power, wiring, bit rate |
+| a board is `unhealthy` | frames arrive but the heartbeat reply is missing or wrong | `candump can0,022:7FF,026:7FF`; compare the reply sum, see [manager](../../../../docs/can/manager.md#heartbeats) |
+| a board is `stopped` | stopped by command, or `can_bus` is deactivated | `rover can start` |
+| `diagnostics` shows `refused` rising on `wheel_actuator` | duty is held back from a board that is not healthy | fix the board's health first |
+| `driver_replaced` rising in the bus status | newer commands replaced waiting ones: the bus is slower than the command rate | [latest command wins](#latest-command-wins), `canbusload can0@500000` |
+
+Logs of the manager, with every health change and command: `~/.ros/can_log/can_manager.csv`.
+
 ## No data is coming
 
 Stop at the first step that fails.
