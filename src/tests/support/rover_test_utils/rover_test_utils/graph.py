@@ -32,10 +32,19 @@ def load_contract(path, by=None, on=()):
 
 
 def parse_qos(text):
-    """'reliable, transient local, depth 1' -> a dict of reliability, durability and depth."""
+    """'reliable, transient local, depth 1' -> a dict of reliability, durability and depth.
+
+    'sensor data' is the profile of rclpy.qos.qos_profile_sensor_data: best effort, volatile,
+    depth 5.
+    """
     out = {}
     for part in (p.strip().lower() for p in text.split(",")):
-        if part == "reliable":
+        if part == "sensor data":
+            out.update(
+                reliability=ReliabilityPolicy.BEST_EFFORT, durability=DurabilityPolicy.VOLATILE
+            )
+            out["depth"] = 5
+        elif part == "reliable":
             out["reliability"] = ReliabilityPolicy.RELIABLE
         elif part == "best effort":
             out["reliability"] = ReliabilityPolicy.BEST_EFFORT

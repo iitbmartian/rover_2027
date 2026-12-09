@@ -9,7 +9,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.utilities import perform_substitutions
+from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
 
 pytestmark = pytest.mark.unit
 
@@ -93,8 +93,11 @@ def test_joy_includes_the_launch_file_of_rover_joy_with_the_arguments_it_was_giv
     source = included[0].launch_description_source
     assert Path(source.path).name == "joy.launch.py" and "rover_joy" in source.path
     context = LaunchContext()
+    # launch_arguments holds plain strings or substitutions, as it was given; execute() normalizes
     given = {
-        perform_substitutions(context, key): perform_substitutions(context, value)
+        perform_substitutions(context, normalize_to_list_of_substitutions(key)): (
+            perform_substitutions(context, normalize_to_list_of_substitutions(value))
+        )
         for key, value in included[0].launch_arguments
     }
     assert given["params"] == "/a/one.yaml" and given["use_sim_time"] == "true"

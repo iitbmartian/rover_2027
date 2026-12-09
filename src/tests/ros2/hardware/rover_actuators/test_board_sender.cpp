@@ -27,6 +27,7 @@ rclcpp::NodeOptions heartbeat_options(int value_max = 255, double period = 0.01)
 {
   return rclcpp::NodeOptions()
          .append_parameter_override("tx_depth", 1)
+         .append_parameter_override("id_shift", 5)
          .append_parameter_override("heartbeat.period", period)
          .append_parameter_override("heartbeat.type", 0)
          .append_parameter_override("heartbeat.length", 2)

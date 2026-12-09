@@ -1,5 +1,7 @@
 """The call-and-report helper of the e-stop client and the steer mode channel, with fake nodes."""
 
+import sys
+
 import pytest
 from rover_node_kit.node.service_call import ServiceCall
 
@@ -47,6 +49,28 @@ class FakeLog:
 
     def warn(self, text):
         self.lines.append(("warn", text))
+
+
+class SiteLog(FakeLog):
+    """Like the logger of rclpy: a line of code that logs keeps the severity of its first call,
+    and a call with another severity from the same line raises ValueError."""
+
+    def __init__(self):
+        super().__init__()
+        self.sites = {}
+
+    def _say(self, level, text):
+        caller = sys._getframe(2)  # the line that called info or warn
+        site = (caller.f_code.co_filename, caller.f_lineno)
+        if self.sites.setdefault(site, level) != level:
+            raise ValueError("Logger severity cannot be changed between calls.")
+        self.lines.append((level, text))
+
+    def info(self, text):
+        self._say("info", text)
+
+    def warn(self, text):
+        self._say("warn", text)
 
 
 class FakeNode:
@@ -111,3 +135,16 @@ def test_a_success_is_logged_as_info():
     call.send("req", "stop")
     node.client.futures[0].finish(Answer(True, "stopped"))
     assert node.log.lines == [("info", "e-stop stop: stopped")]
+
+
+def test_answers_of_both_severities_are_logged_by_lines_of_their_own():
+    node, call = make()
+    node.log = SiteLog()
+    node.client.ready = False
+    call.send("req", "stop")  # warn: the service is down
+    node.client.ready = True
+    call.send("req", "stop")
+    node.client.futures[0].finish(Answer(True, "stopped"))  # info
+    call.send("req", "release")
+    node.client.futures[1].finish(Answer(False, "refused"))  # warn again
+    assert [level for level, _ in node.log.lines] == ["warn", "info", "warn"]

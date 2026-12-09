@@ -7,6 +7,7 @@ from rclpy.node import Node
 from rover_msgs.msg import GripperCommand
 from rover_teleop.channels.jog_channel import JogChannel
 from rover_test_utils import Probe, settle, wait_for
+from rover_test_utils.steer_mode import OfferedModes
 from sensor_msgs.msg import Joy
 
 pytestmark = pytest.mark.ros
@@ -34,6 +35,7 @@ def test_the_mapper_brakes_sends_the_zeros_and_goes_quiet(ros):
     with ros.running(probe):
         try:
             wait_for(lambda: node.count_subscribers("cmd_vel_teleop") > 0, 5, "a listener")
+            OfferedModes.teach(node, "ackermann")  # every output is off until the mode is known
 
             def drive(buttons):
                 node.on_joy(Joy(axes=[0.0, 1.0, 0.0, 0.0], buttons=buttons))

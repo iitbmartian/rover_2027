@@ -305,8 +305,14 @@ def test_an_estop_gives_every_board_zero_duty_and_its_release_lets_duty_through(
         settle(0.5)
         assert probe.stopped()
         probe.estop.publish(Bool(data=False))
-        probe.command.publish(command())  # at once, no zero command is asked for first
-        wait_for(lambda: probe.newest("fr")[:4] == motors(100, -500)[:4], 10.0, "duty again")
+
+        def duty_again():
+            # at once after the release. Sent on every try: the command can
+            # arrive before the release, which is on another topic, and is then refused
+            probe.command.publish(command())
+            return probe.newest("fr")[:4] == motors(100, -500)[:4]
+
+        wait_for(duty_again, 10.0, "duty again")
 
 
 @pytest.mark.limit(40)

@@ -48,6 +48,11 @@ class ServiceCall:
 
     def _report(self, success, message, wanted):
         log = self._node.get_logger()
-        (log.info if success else log.warn)(f"{self._label} {wanted}: {message}")
+        text = f"{self._label} {wanted}: {message}"
+        # one call site per severity: rclpy keeps one severity for each line that logs
+        if success:
+            log.info(text)
+        else:
+            log.warn(text)
         if self._on_answer is not None:
             self._on_answer(success, message)

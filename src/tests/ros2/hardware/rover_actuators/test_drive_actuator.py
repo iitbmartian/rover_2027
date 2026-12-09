@@ -285,8 +285,9 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
 def test_the_duty_topic_keeps_only_the_newest_duty(ros):
     node = DriveActuatorNode(parameter_overrides=settings(require_health=False, backend="elec"))
     try:
-        [info] = node.get_publishers_info_by_topic("hw/drive/duty")
-        assert info.qos_profile.depth == 1  # duty_depth of real_drive.yaml: latest wins
+        # duty_depth of real_drive.yaml: latest wins. The publisher's own profile, because
+        # discovery leaves the queue depth out: the graph shows 0.
+        assert node.duty_pub.qos_profile.depth == 1
     finally:
         node.destroy_node()
 

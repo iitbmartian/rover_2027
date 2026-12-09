@@ -64,8 +64,9 @@ def test_duty_reaches_the_boards_and_their_state_comes_back(ros, boards):
 @pytest.mark.limit(120)
 def test_a_restarted_wheel_board_is_sent_the_newest_duty_and_nothing_old(ros, boards):
     """fr is off for 1.5 s (more than silent_after) while duty 0.1 streams, then starts again with
-    its motors at zero and the duty is 0.2 from that moment. Nothing sent before the return may
-    reach it: every motors frame of fr after the return carries 0.2."""
+    its motors at zero and the duty is 0.2 from that moment. What was sent before the return
+    stays away from it. The motors frames of fr after the return are zero until the first 0.2
+    (the safe frame of the driver, as the board starts). Every one after that carries 0.2."""
     probe = Probe("wheel_restart")
     level = [0.1]
     duty = probe.create_publisher(JointState, "hw/drive/duty", 1)
@@ -89,7 +90,10 @@ def test_a_restarted_wheel_board_is_sent_the_newest_duty_and_nothing_old(ros, bo
         boards.power_on(fr)
         wait_for(lambda: 200 in raw_drives(returned), 20.0, "duty 0.2 sent to fr again")
         time.sleep(0.5)
-        assert set(raw_drives(returned)) == {200}, raw_drives(returned)[:20]
+        drives = raw_drives(returned)
+        first = drives.index(200)
+        assert set(drives[:first]) <= {0}, drives[:20]
+        assert set(drives[first:]) == {200}, drives[first : first + 20]
         assert boards.wheels[fr].duty[0] == pytest.approx(0.2)
         assert launch.alive(), launch.output()
         launch.stop(signal.SIGINT, 20.0)

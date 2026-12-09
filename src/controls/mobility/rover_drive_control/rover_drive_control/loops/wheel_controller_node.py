@@ -208,7 +208,11 @@ class WheelControllerNode(Node):
         before = set(self.stale.wheels())
         self.stale = self.inputs.stale(self.get_clock().now())
         for level, text in self.stale_log.lines(self.stale, self._seconds()):
-            getattr(self.get_logger(), level)(text)
+            # one call site per severity: rclpy keeps one severity for each line that logs
+            if level == "warn":
+                self.get_logger().warn(text)
+            else:
+                self.get_logger().info(text)
         return set(self.stale.wheels()) != before
 
     def _change_state(self, state):

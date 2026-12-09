@@ -10,7 +10,10 @@ class StaleLog:
     Example:
         log = StaleLog(period=5.0)
         for level, text in log.lines(stale, now_seconds):
-            getattr(logger, level)(text)
+            if level == "warn":
+                logger.warn(text)
+            else:
+                logger.info(text)
     """
 
     LOST = "wheel {}: feedback lost, its loops give zero effort"

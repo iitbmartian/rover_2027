@@ -11,13 +11,14 @@ pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_sensors"))
 PROGRAMS = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
-# executable, settings file, the first parameter the node reads from configs/
+# executable, settings file, the first parameter the node reads from configs/. The ODrive node
+# reads heartbeat.type against the largest type, which id_shift gives, so id_shift comes first.
 CASES = [
     ("wheel_sensor_node", "wheels.yaml", "class"),
     ("wrist_sensor_node", "arm.yaml", "class"),
     ("base_sensor_node", "arm.yaml", "class"),
     ("gripper_sensor_node", "arm.yaml", "class"),
-    ("odrive_sensor_node", "arm.yaml", "heartbeat.type"),
+    ("odrive_sensor_node", "arm.yaml", "id_shift"),
 ]
 
 

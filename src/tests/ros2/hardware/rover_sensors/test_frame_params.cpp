@@ -29,6 +29,7 @@ rclcpp::Node::SharedPtr node_with(const char * name, const std::vector<rclcpp::P
 std::vector<rclcpp::Parameter> feedback()
 {
   return {
+    rclcpp::Parameter("id_shift", 5),  // the largest frame type follows it
     rclcpp::Parameter("feedback.type", 2),
     rclcpp::Parameter("feedback.length", 4),
     rclcpp::Parameter("feedback.quad_1.offset", 0),

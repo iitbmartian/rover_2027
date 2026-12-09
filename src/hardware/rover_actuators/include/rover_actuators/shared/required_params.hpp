@@ -138,12 +138,12 @@ public:
     return found;
   }
 
-  // <name>.type, <name>.length and the fields <name>.<field> in the order of fields, which have to
-  // lie inside the length.
+  // <name>.type (up to type_max, so id_shift is read), <name>.length and the fields
+  // <name>.<field> in the order of fields, which have to lie inside the length.
   codec::Message message(const std::string & name, const std::vector<std::string> & fields) const
   {
     codec::Message found;
-    found.type = static_cast<uint8_t>(integer(name + ".type", 0, 255));
+    found.type = static_cast<uint8_t>(integer(name + ".type", 0, type_max()));
     found.length = static_cast<uint8_t>(integer(name + ".length", 0, 8));
     for (const auto & field_name : fields) {
       const std::string key = name + "." + field_name;

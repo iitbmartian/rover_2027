@@ -247,6 +247,7 @@ def test_a_release_by_another_teleop_reaches_the_first(ros):
 def test_speed_scale_changes_the_drive_speed_within_limits(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
+        OfferedModes.teach(core, "ackermann")  # every output is off until the mode is known
         core.change_scale(1)
         assert core.scale == 1.0
         for _ in range(5):
@@ -319,6 +320,7 @@ def test_an_old_or_future_joystick_message_is_not_used(ros, offset):
     node = joystick()
     sent = []
     node.send = lambda twist, engaged=True: sent.append(twist)
+    OfferedModes.teach(node, "ackermann")  # every output is off until the mode is known
     try:
         run_joystick(node, joy((0.0, 1.0, 0.0, 0.0)), 1.0)
         assert sent[-1].linear.x > 0.0

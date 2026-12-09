@@ -35,6 +35,15 @@ def test_parse_qos():
         parse_qos("reliable, sparkly")
 
 
+@pytest.mark.unit
+def test_parse_qos_knows_the_sensor_data_profile_the_teleop_contract_names():
+    assert parse_qos("sensor data") == {
+        "reliability": ReliabilityPolicy.BEST_EFFORT,
+        "durability": DurabilityPolicy.VOLATILE,
+        "depth": 5,
+    }
+
+
 @pytest.fixture
 def watcher(ros):
     p = Probe("watcher")

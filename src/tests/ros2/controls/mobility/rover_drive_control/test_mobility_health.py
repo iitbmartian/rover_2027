@@ -127,8 +127,13 @@ def say(adapter):
 
 
 def test_a_drive_whose_wheels_all_answer_is_ok_with_rates_and_ages(rig):
-    wait_for(lambda: rig.top() and rig.top().level == DiagnosticStatus.OK, 10, "an ok drive")
-    assert rig.top().message == "all wheels send data and receive commands"
+    # ok is also the level of "cmd_vel never heard", which the first reports say: wait for the words
+    wait_for(
+        lambda: rig.top() and rig.top().message == "all wheels send data and receive commands",
+        10,
+        "an ok drive",
+    )
+    assert rig.top().level == DiagnosticStatus.OK
     assert [s.name for s in rig.array().status] == [
         HEALTH,
         *(f"{HEALTH}/{w}" for w in WHEELS),

@@ -42,6 +42,13 @@ def in_arm(node):
     assert node.active_context == "arm"
 
 
+def in_arm_keyboard(core):
+    """Switch a keyboard node to the arm and let go of every key once: the arm waits for that
+    before a key moves it (see test_a_key_held_over_a_switch_waits_for_a_release)."""
+    core.toggle_context()
+    core.command(set(), False)
+
+
 def test_the_drive_is_in_use_at_start_and_the_context_is_announced_and_latched(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
@@ -59,6 +66,7 @@ def test_a_key_moves_the_shoulder_in_velocity_control_and_the_drive_stays_quiet(
         core.toggle_context()
         wait_for(lambda: probe.count("cmd_vel_teleop") >= 1, 5, "the drive stop of the switch")
         drive_before = probe.count("cmd_vel_teleop")
+        core.command(set(), False)  # the keys are let go once, which opens the arm
         for _ in range(10):
             core.command({"r", "w"}, False)  # R is a shoulder key and W a drive key
         sent = probe.wait_for_messages("arm_position_commands", 10)[-10:]
@@ -71,7 +79,7 @@ def test_a_key_moves_the_shoulder_in_velocity_control_and_the_drive_stays_quiet(
 def test_the_top_value_is_scaled_by_the_arm_speed_scale_and_the_drive_has_its_own(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
-        core.toggle_context()
+        in_arm_keyboard(core)
         top = core.get_parameter("top_shoulder").value
         assert core.scale == pytest.approx(core.get_parameter("arm_speed_scale").value)
         for _ in range(200):
@@ -85,7 +93,7 @@ def test_the_top_value_is_scaled_by_the_arm_speed_scale_and_the_drive_has_its_ow
 def test_a_joint_whose_top_value_is_zero_never_moves(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
-        core.toggle_context()
+        in_arm_keyboard(core)
         assert core.set_parameters([Parameter("top_shoulder", value=0.0)])[0].successful
         for _ in range(20):
             core.command({"r", "t"}, False)
@@ -97,7 +105,7 @@ def test_a_joint_whose_top_value_is_zero_never_moves(ros):
 def test_every_key_released_ends_in_zeros_and_then_silence(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
-        core.toggle_context()
+        in_arm_keyboard(core)
         for _ in range(20):
             core.command({"r"}, False)
         settle(0.2)
@@ -117,7 +125,7 @@ def test_every_key_released_ends_in_zeros_and_then_silence(ros):
 def test_the_gripper_servo_stays_where_it_was_when_everything_stops(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
-        core.toggle_context()
+        in_arm_keyboard(core)
         for _ in range(100):
             core.command({"b"}, False)  # servo plus
         settle(0.3)

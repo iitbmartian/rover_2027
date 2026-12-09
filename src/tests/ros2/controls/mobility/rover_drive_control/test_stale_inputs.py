@@ -181,16 +181,21 @@ def test_the_loops_of_a_recovered_wheel_start_from_a_fresh_integrator(controller
 
 
 class Lines:
-    """A logger that keeps what is said."""
+    """A logger that keeps what is said. `said` holds the lines about a wheel; the lines about a
+    change of the controller state, which a start or a loss brings too, are in `everything`."""
 
     def __init__(self):
-        self.said = []
+        self.everything = []
+
+    @property
+    def said(self):
+        return [(level, text) for level, text in self.everything if text.startswith("wheel ")]
 
     def warn(self, text):
-        self.said.append(("warn", text))
+        self.everything.append(("warn", text))
 
     def info(self, text):
-        self.said.append(("info", text))
+        self.everything.append(("info", text))
 
 
 def test_a_wheel_that_never_reported_is_not_logged_as_lost(controller):
@@ -228,7 +233,7 @@ def test_the_state_after_a_loss_is_published_once_with_the_new_state_and_wheels(
 
 def test_the_diagnostics_warn_with_the_lost_wheel(controller):
     controller.diagnostics.publisher = Sink()
-    feed(controller)
+    feed(controller, speed_setpoint=0.5)  # a loop at its limit is a warning too: stay below it
     lose(controller, "fl")
     controller.step()
     controller.publish_diagnostics()

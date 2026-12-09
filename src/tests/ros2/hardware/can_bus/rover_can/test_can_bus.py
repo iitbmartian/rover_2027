@@ -24,6 +24,7 @@ from configs_values import DRIVER_FILE, full
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
+from rcl_interfaces.srv import GetParameters
 from rover_msgs.msg import CanFrame
 from rover_msgs.srv import CanBoards
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
@@ -671,8 +672,11 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
     with running_node(ros, probe):
 
         def depth(board):
-            infos = probe.get_subscriptions_info_by_topic(f"can/{board}/tx")
-            return next(i.qos_profile.depth for i in infos if i.node_name == "can_bus")
+            # Discovery leaves the queue depth out (the graph shows 0 for every subscription),
+            # so read the parameter the subscription's KeepLast is made from.
+            request = GetParameters.Request(names=[f"device.{board}.tx_depth"])
+            answer = probe.call(GetParameters, "can_bus/get_parameters", request)
+            return answer.values[0].integer_value
 
         # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
         assert {name: depth(name) for name in ("fr", "wrist", "shoulder", "gripper")} == {

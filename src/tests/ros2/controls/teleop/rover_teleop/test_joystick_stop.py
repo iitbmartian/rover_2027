@@ -2,6 +2,7 @@
 
 import pytest
 from nodes import joystick
+from rover_test_utils.steer_mode import OfferedModes
 from sensor_msgs.msg import Joy
 
 pytestmark = pytest.mark.ros
@@ -16,6 +17,7 @@ def joy(forward, buttons=HELD):
 def node_at_speed():
     """A joystick node driving at its full stick speed, with the commands it sends collected."""
     node = joystick()
+    OfferedModes.teach(node, "ackermann")  # every output is off until the mode is known
     node.sent = []
     node.send = lambda twist, engaged=True: node.sent.append(twist)
     for _ in range(int(3.0 / node.dt)):

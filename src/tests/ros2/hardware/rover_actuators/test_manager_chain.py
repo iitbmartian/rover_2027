@@ -284,10 +284,13 @@ def check_missing_heartbeat(watch, boards):
     before = {w: watch.counted(w) for w in ("fl", "fr")}
     wait_for(lambda: watch.counted("fl") > before["fl"] + 10, 5.0, "commands held back from fl")
     assert watch.counted("fr") == before["fr"]
-    sent = {w: len(boards.frames(can_id(NODE[w], MOTORS))) for w in ("fl", "fr")}
+    since = time.monotonic()
     time.sleep(0.3)
-    assert len(boards.frames(can_id(NODE["fl"], MOTORS))) == sent["fl"]
-    assert len(boards.frames(can_id(NODE["fr"], MOTORS))) > sent["fr"]
+    # can_bus repeats the safe frame of a board that waits for a command (command_timeout of
+    # configs/can/driver.yaml), so fl still sees zero frames and only those
+    held = {bytes(d) for _, d in boards.frames(can_id(NODE["fl"], MOTORS), since)}
+    assert held <= {bytes(5)}, held
+    assert {bytes(d) for _, d in boards.frames(can_id(NODE["fr"], MOTORS), since)} - {bytes(5)}
     boards.mute = set()
     watch.healthy()
     boards.silent = {6}  # an ODrive that is off
