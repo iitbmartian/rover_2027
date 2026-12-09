@@ -118,7 +118,9 @@ def test_each_target_has_its_own_adapter(monkeypatch, domain):
         assert ADAPTER_FILE[domain] in seen.includes
         # the adapter's launch file owns the settings file: only the files after it are given
         assert seen.files(ADAPTER_FILE[domain]) == []
-        assert seen.args(ADAPTER_FILE[domain])["use_sim_time"] == "false"
+        # the simulator publishes /clock, so the Gazebo adapter follows it; the others use wall time
+        clock = "true" if domain == "gazebo" else "false"
+        assert seen.args(ADAPTER_FILE[domain])["use_sim_time"] == clock
 
 
 def test_the_mock_adapter_is_the_node_of_fakes_launch(monkeypatch):
@@ -150,10 +152,7 @@ def test_wheel_odometry_publishes_tf_in_the_files_of_the_targets_without_an_esti
     owners = [
         domain
         for domain, target in TARGETS.items()
-        if "wheel_odometry"
-        in yaml.safe_load(
-            Path(mobility.share(target.package, "config", target.settings)).read_text()
-        )
+        if "wheel_odometry" in yaml.safe_load(Path(target.file()).read_text())
     ]
     assert sorted(owners) == ["mock", "real", "unity"]
 
@@ -266,19 +265,25 @@ def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domai
     assert TELEOP not in seen.includes
 
 
-def test_the_real_adapter_is_one_process_with_the_files_of_both_packages(monkeypatch, tmp_path):
+def test_the_real_adapter_is_one_process_with_one_target_file_and_the_directions_of_both(
+    monkeypatch, tmp_path
+):
     extra = tmp_path / "extra.yaml"
     extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
     node = started(monkeypatch, "real", extra_params=str(extra)).nodes["drive_adapter"]
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    both = ["real_drive.yaml", "real_drive.yaml", "directions.yaml", "directions.yaml"]
-    wanted = ["can_topics.yaml", "rover_limits.yaml", *both, "extra.yaml"]
+    owners = ["estop_timeout.yaml", "board_health.yaml"]
+    directions = ["directions.yaml", "directions.yaml"]
+    wanted = ["can_topics.yaml", "limits.yaml", *owners, "real_drive.yaml", *directions]
+    wanted.append("extra.yaml")
     assert names == wanted
-    for file in ("real_drive.yaml", "directions.yaml"):
-        own = [p for p in node["parameters"] if str(p).endswith(file)]
-        assert own == [
-            mobility.share(p, "config", file) for p in ("rover_actuators", "rover_sensors")
-        ]
+    assert node["parameters"][-1] == {"use_sim_time": False}
+    own = [p for p in node["parameters"] if str(p).endswith("directions.yaml")]
+    assert own == [
+        mobility.share(p, "config", "directions.yaml") for p in ("rover_actuators", "rover_sensors")
+    ]
+    real = Path(next(p for p in node["parameters"] if "real_drive" in str(p)))
+    assert real.parent.name == "targets"
 
 
 def test_the_mobility_launch_offers_no_mock_and_asks_for_the_domain():

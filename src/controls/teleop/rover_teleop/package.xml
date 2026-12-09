@@ -14,6 +14,7 @@
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
+  <exec_depend>rover_configs</exec_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>rover_joy</exec_depend>
   <exec_depend>launch</exec_depend>

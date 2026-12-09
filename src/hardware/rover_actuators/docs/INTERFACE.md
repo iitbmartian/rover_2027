@@ -158,7 +158,7 @@ The wheel board measures and keeps the steering angle and its zero (`configs/boa
 
 ## Open questions
 
-Each has a guess in a `config/real_drive.yaml` (here or `rover_sensors`) or the model, and is one setting to change.
+Each has a guess in `configs/mobility/targets/real_drive.yaml` or the model, and is one setting to change.
 
 | # | Question | Guess now |
 |---|---|---|

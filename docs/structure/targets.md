@@ -21,12 +21,13 @@ simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs
 
 | File | Holds |
 |---|---|
-| `rover_description/config/rover_limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
-| `rover_description/config/rover_motors.yaml` | gearbox, motor, joint plant and encoder numbers for every adapter and the fake wheels |
+| `configs/mobility/limits.yaml` | speeds, turn radius, steering range. A target may only lower them. Full stick or key means the target's own top speed |
+| `rover_description/config/rover_motors.yaml` | gearbox, motor and encoder numbers for every adapter and the fake wheels |
+| `rover_motor_model/config/joint_plants.yaml` | inertia and friction of the simulated joints (mock, Gazebo, Unity, fake wheels) |
 | `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
 | `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
 | `rover_teleop/config/`, `rover_safety/config/estop.yaml` | operator input and the e-stop, shared by every target |
-| the target's file (`rover_fakes/config/mock.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `real_drive.yaml`) | its adapter's parameters (real: also `rover_sensors/config/real_drive.yaml`), and only what differs from the shared files for any other node |
+| the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `configs/mobility/targets/real_drive.yaml`) | its adapter's parameters (real: the sending and the reading half in the one file), and only what differs from the shared files for any other node |
 | `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |
 
 ## Units
@@ -64,7 +65,7 @@ them with `names:=` breaks the bridge. Unity's own sensors are not on the stack'
 
 ## Adding a target
 
-1. Make an adapter node in the target's package from `AdapterNode` of `rover_drive_adapter` (`EffortIntake` on
+1. Make an adapter node in the target's package from `AdapterNode` of `rover_drive_adapter_kit` (`EffortIntake` on
    `FeedbackNode`). It gets `mobility/effort_cmd` with a watchdog
    and publishes `mobility/wheel_feedback` and `mobility/joint_states`: steering angle positive to the left,
    wheel speed positive forward, rad and rad/s, joints `fl_steer` to `br_drive`. Fill `pos`, `vel`, then call
@@ -78,7 +79,7 @@ The wheel loops run in `wheel_controller`, in ROS. A target does not get its own
 ## Rules for new work
 
 - Parameters: one rule, in [parameters.md](parameters.md#one-rule).
-- A limit lives in `rover_limits.yaml` only.
+- A limit lives in `limits.yaml` only.
 - Topic names are relative in code and renamed by remapping, not by a parameter per topic.
 - Anything that differs between targets belongs in the adapter or its file, not in a shared node.
 - A value fixed by physics or a protocol is a value in YAML too.

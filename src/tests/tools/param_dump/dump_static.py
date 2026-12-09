@@ -125,9 +125,11 @@ class StaticDump:
             files = PackageFiles()
             return [(n, settings.parameters(files.parameters(n))) for n in dict.fromkeys(names)]
         if action.package == "rover_safety":
+            from rover_configs import ConfigFiles
+
             share = self._packages.share
             own = [
-                os.path.join(share("rover_description"), "config", "rover_limits.yaml"),
+                str(ConfigFiles().path("mobility/limits.yaml")),
                 os.path.join(share("rover_safety"), "config", "estop.yaml"),
             ]
             return [("estop", settings.parameters(own))]

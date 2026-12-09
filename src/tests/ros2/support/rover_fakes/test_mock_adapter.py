@@ -1,4 +1,4 @@
-"""The mock adapter: its contract entries (by: mock), the keys of mock.yaml, bad values, exit."""
+"""The mock adapter: contract entries (by: mock), keys of mock_drive.yaml, bad values, exit."""
 
 import signal
 from pathlib import Path
@@ -25,7 +25,7 @@ from sensor_msgs.msg import JointState
 pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_fakes"))
-SETTINGS = SHARE / "config" / "mock.yaml"
+SETTINGS = SHARE / "config" / "mock_drive.yaml"
 
 
 def mock(**values):
@@ -48,7 +48,7 @@ def test_every_key_of_the_mock_settings_is_declared(ros, monkeypatch):
     monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
     node = mock()
     try:
-        params = yaml_parameters(SHARE / "config" / "mock.yaml", node.get_name())
+        params = yaml_parameters(SHARE / "config" / "mock_drive.yaml", node.get_name())
         motors = ("v_bus", "gear_ratio", "kt", "ke", "resistance", "efficiency", "max_torque")
         known = {f"{m}_motor.{f}" for m in ("steer", "drive") for f in motors}
         known |= {
@@ -79,7 +79,7 @@ def test_the_adapter_stops_cleanly_even_with_a_stopped_clock(ros, sig, tmp_path)
     probe = Probe("process_watcher")
     name = f"mock_adapter_{int(sig)}"  # not a node an earlier test left in the discovery cache
     script = f"{get_package_prefix('rover_fakes')}/lib/rover_fakes/mock_adapter"
-    renamed = tmp_path / "mock.yaml"  # the file's block under the name of this run
+    renamed = tmp_path / "mock_drive.yaml"  # the file's block under the name of this run
     renamed.write_text(SETTINGS.read_text().replace("mock_adapter:", f"{name}:"))
     with ros.running(probe):
         extra = ("--ros-args", "--params-file", str(renamed), "-p", "use_sim_time:=true")

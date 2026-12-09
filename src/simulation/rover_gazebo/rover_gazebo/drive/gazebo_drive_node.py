@@ -11,7 +11,7 @@ activate them itself and hold zero torque until then.
 """
 
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_adapter.adapter_node import AdapterNode
+from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_motor_model.motor_parameters import MotorParameters

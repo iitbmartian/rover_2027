@@ -8,6 +8,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from board_files import board_files
 from configs_values import DRIVER_FILE, every_bus, merged
+from rover_configs import ConfigFiles
 from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 
 pytestmark = pytest.mark.unit
@@ -29,11 +30,6 @@ def config(name):
 
 def params(name, node):
     return config(name)[node]["ros__parameters"]
-
-
-def reading(name):
-    """The settings file of the reading half, in rover_sensors."""
-    return share_of("rover_sensors") / "config" / name
 
 
 def can_bus():
@@ -63,7 +59,7 @@ def test_the_cpp_node_has_the_can_order():
     assert re.findall(r'"(\w+)"', names) == list(CAN_ORDER)
 
 
-# the motors, plants and encoders: rover_motors.yaml is their one home
+# the motors and encoders: rover_motors.yaml is their one home, the plants are in joint_plants.yaml
 
 
 def motors_yaml():
@@ -71,10 +67,15 @@ def motors_yaml():
     return yaml.safe_load(path.read_text())["rover_motors"]
 
 
+def plants_yaml():
+    path = Path(get_package_share_directory("rover_motor_model")) / "config" / "joint_plants.yaml"
+    return yaml.safe_load(path.read_text())["joint_plants"]
+
+
 def test_the_motor_constants_of_the_code_are_those_of_the_file():
     from dataclasses import asdict
 
-    from rover_drive_adapter.motor.motor_settings import (
+    from rover_motor_model.motor_settings import (
         DRIVE_MOTOR,
         DRIVE_PLANT,
         STEER_MOTOR,
@@ -82,26 +83,31 @@ def test_the_motor_constants_of_the_code_are_those_of_the_file():
         MotorParams,
     )
 
-    file = motors_yaml()
+    file, plants = motors_yaml(), plants_yaml()
     assert asdict(DRIVE_MOTOR) == file["drive_motor"] == asdict(MotorParams())
     assert asdict(STEER_MOTOR) == file["steer_motor"]
     for plant, name in ((DRIVE_PLANT, "drive_plant"), (STEER_PLANT, "steer_plant")):
-        assert {k: getattr(plant, k) for k in file[name]} == file[name]
+        assert {k: getattr(plant, k) for k in plants[name]} == plants[name]
+
+
+def test_the_plants_left_the_motors_file():
+    assert not {"drive_plant", "steer_plant"} & set(motors_yaml())
 
 
 @pytest.mark.parametrize(
     "package, name",
     [
-        ("rover_fakes", "mock.yaml"),
+        ("rover_fakes", "mock_drive.yaml"),
         ("rover_gazebo", "gazebo_drive.yaml"),
         ("rover_unity", "unity_drive.yaml"),
-        ("rover_actuators", "real_drive.yaml"),
+        ("configs", "mobility/targets/real_drive.yaml"),
     ],
 )
 def test_a_target_file_does_not_repeat_the_motors(package, name):
-    text = (share_of(package) / "config" / name).read_text()
-    if name == "real_drive.yaml":
-        text += "\n" + reading(name).read_text()
+    if package == "configs":
+        text = ConfigFiles().path(name).read_text()
+    else:
+        text = (share_of(package) / "config" / name).read_text()
     for key in (
         "drive_motor:",
         "steer_motor:",

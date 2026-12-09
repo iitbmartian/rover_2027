@@ -10,7 +10,7 @@ sends `cmd_vel_teleop` (to `twist_mux`), `mobility/steer_rate_cmd` and the steer
 `mobility/set_steer_mode` (to `swerve_kinematics`). The arm sends `wrist_commands`, `base_commands`,
 `gripper_commands` and `arm_position_commands` (to `rover_actuators`). Both call `safety/estop_request`
 (`EstopClient`) and follow `safety/estop`. The teleop holds no mode name and no limit: modes come from
-`mobility/steer_modes`, the speed limits from `rover_limits.yaml`, every name and number from `config/`.
+`mobility/steer_modes`, the speed limits from `configs/mobility/limits.yaml`, every name and number from `config/`.
 
 | Folder | Holds |
 |---|---|

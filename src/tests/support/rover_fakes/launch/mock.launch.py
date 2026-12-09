@@ -3,8 +3,8 @@
 ros2 launch rover_fakes mock.launch.py input:=keyboard
 
 The arguments are those of rover_bringup mobility.launch.py, which builds the stack; the mock is
-its one target here, with config/mock.yaml. Wheel odometry runs and publishes tf, since no state
-estimator does.
+its one target here, with config/mock_drive.yaml. Wheel odometry runs and publishes tf, since no
+state estimator does.
 """
 
 import importlib.util
@@ -33,7 +33,7 @@ class MockStack:
                 "rover_fakes",
                 "mock_adapter",
                 "mock_adapter",
-                "mock.yaml",
+                "mock_drive.yaml",
                 False,
                 odometry=True,
                 launch_file="fakes.launch.py",

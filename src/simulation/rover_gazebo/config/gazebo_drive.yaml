@@ -1,7 +1,7 @@
 # Top speed of this target: full stick means this. To lower it, add
 #   /**:
 #     ros__parameters:
-#       max_speed: 0.5        # m/s, never above rover_limits.yaml
+#       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
 # The drive stack in Gazebo (rover_bringup/mobility.launch.py domain:=gazebo). Joint names and
 # signs come from the rover geometry.
 wheel_controller:

@@ -1,0 +1,9 @@
+# The one owner of estop_timeout for the drive stack. Every node that stops the wheels when the
+# e-stop goes silent loads this file: wheel_controller, swerve_kinematics (their launch lists it
+# after limits.yaml) and drive_actuator of the real rover (mobility.launch.py).
+# estop_timeout: s without a safety/estop message that count as an e-stop, 0: off. The estop node
+# publishes at 2 Hz, so use 1 or more. The arm nodes keep their own copy in rover_actuators
+# config/arm.yaml until the arm and CAN owners agree to share this one.
+/**:
+  ros__parameters:
+    estop_timeout: 1.5

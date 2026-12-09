@@ -35,23 +35,23 @@ The classes are those of [nodes.yaml](../../configs/can/nodes.yaml); no board th
   here (`obey_estop: false` in `wheels.yaml`): the wheels hold still against an e-stop by braking with the motors,
   `drive_actuator` passes the braking effort, and the node sends that duty on. With `obey_estop: true` an engaged
   or silent e-stop gives every board a zero duty frame, held back boards included. A silent e-stop is judged by
-  `drive_actuator`, by its own `estop_timeout`.
+  `drive_actuator`, by `estop_timeout` of `configs/mobility/estop_timeout.yaml`.
 
 ### Drive adapter
 
 On the real rover the adapter is two nodes: `drive_actuator` turns `mobility/effort_cmd` into `hw/drive/duty`, and
 `drive_sensor` of `rover_sensors` turns the boards' wheel states into `mobility/wheel_feedback`. Neither opens the
 bus. What the real and simulated adapters share (`EffortIntake`, `AdapterNode`, `FeedbackNode`, `DutyShaper`) is in
-[rover_drive_adapter](../../src/controls/mobility/rover_drive_adapter/README.md), the joint names and message codecs in
+[rover_drive_adapter_kit](../../src/controls/mobility/rover_drive_adapter_kit/README.md), the joint names and message codecs in
 [rover_drive_joints](../../src/controls/mobility/rover_drive_joints/README.md) and the simulated motor model in
 [rover_motor_model](../../src/simulation/rover_motor_model/README.md).
 `mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (a crash ends
 both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` starts one alone, given
-`can_topics.yaml` of `rover_can` and `config/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
+`can_topics.yaml` of `rover_can` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
 
 `drive_actuator` sends zero on silence, on exit and while a wheel board is not healthy, passes the braking effort
 on e-stop, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.
-When it sends (`config/real_drive.yaml`):
+When it sends (`configs/mobility/targets/real_drive.yaml`):
 
 | Event | `hw/drive/duty` goes out |
 |---|---|

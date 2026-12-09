@@ -17,9 +17,9 @@ from functools import partial
 
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from rover_drive_adapter.command.effort_intake import EffortIntake
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
+from rover_drive_adapter_kit.command.effort_intake import EffortIntake
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_msgs.msg import CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
@@ -37,13 +37,13 @@ class DriveActuatorNode(EffortIntake, Node):
     """The node drive_actuator: efforts in, duty out, zero while a wheel board is not healthy.
 
     Example:
-        node = DriveActuatorNode()  # settings: real_drive.yaml and can_topics.yaml
+        node = DriveActuatorNode()  # settings: real_drive.yaml, the two owners, can_topics.yaml
         rclpy.spin(node)
     """
 
     # keys of joints.<joint>: which way a motor turns is set on its board (configs/boards)
     JOINT_KEYS = ("deadband",)
-    SETTINGS_FILE = "config/real_drive.yaml of rover_actuators"
+    SETTINGS_FILE = "configs/mobility/targets/real_drive.yaml, board_health.yaml"
 
     def __init__(self, **node_kwargs):
         super().__init__("drive_actuator", **OVERRIDABLE, **node_kwargs)
@@ -75,7 +75,7 @@ class DriveActuatorNode(EffortIntake, Node):
 
         name_of = RequiredSettings(self, TOPICS_FILE).read
         topics = {name: name_of(name) for name in TOPICS}
-        EstopFollower(self, self.on_estop)
+        EstopFollower(self, self.on_estop, source="configs/mobility/estop_timeout.yaml")
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         for topic in topics["health_topics"]:

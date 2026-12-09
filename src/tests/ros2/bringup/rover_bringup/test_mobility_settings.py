@@ -12,9 +12,9 @@ from rover_test_utils import yaml_parameters
 pytestmark = pytest.mark.ros
 
 FILES = [
-    ("rover_fakes", "mock.yaml"),
+    ("rover_fakes", "mock_drive.yaml"),
     ("rover_gazebo", "gazebo_drive.yaml"),
-    ("rover_actuators", "real_drive.yaml"),
+    ("configs", "mobility/targets/real_drive.yaml"),
     ("rover_unity", "unity_drive.yaml"),
 ]
 GAINS = (
@@ -24,6 +24,8 @@ GAINS = (
 
 
 def path(package, name):
+    if package == "configs":  # a file below configs/
+        return ConfigFiles().path(name)
     return Path(get_package_share_directory(package)) / "config" / name
 
 

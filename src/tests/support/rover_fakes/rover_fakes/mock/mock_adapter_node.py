@@ -8,7 +8,7 @@ import math
 import random
 from dataclasses import replace
 
-from rover_drive_adapter.adapter_node import AdapterNode
+from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_motor_model.joint_plant import JointPlant
 from rover_motor_model.motor_parameters import MotorParameters
@@ -31,7 +31,7 @@ class MockAdapterNode(AdapterNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_MOCK
-    SETTINGS_FILE = "config/mock.yaml of rover_fakes"
+    SETTINGS_FILE = "config/mock_drive.yaml of rover_fakes"
 
     def __init__(self, **node_kwargs):
         super().__init__("mock_adapter", **node_kwargs)

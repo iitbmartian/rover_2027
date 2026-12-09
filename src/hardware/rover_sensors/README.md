@@ -81,8 +81,8 @@ Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topi
 | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |
 | `odrive_sensor` | `can/{shoulder,elbow}/rx` | `odrive_status`, `diagnostics` |
 
-Types and QoS are in `contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`,
-`real_drive.yaml`); ids and frame layouts are in `configs/can/`.
+Types and QoS are in `contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`); the drive
+settings are in `configs/mobility/targets/real_drive.yaml`; ids and frame layouts are in `configs/can/`.
 
 ## Test
 

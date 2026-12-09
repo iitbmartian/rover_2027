@@ -29,7 +29,7 @@ Changes to `src/interfaces/`, `src/description/`, `src/common/`, `src/config/`, 
 ## Rules
 
 - A package depends on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`,
-  `rover_drive_joints`, `rover_drive_adapter` and packages of its own group, nothing else in `src/`.
+  `rover_drive_joints`, `rover_drive_adapter_kit` and packages of its own group, nothing else in `src/`.
 - Every package that publishes or subscribes has a `contract.yaml` listing its topics, services and actions.
   Topic names are relative, launch files remap them.
 - Logic sits in plain classes, nodes are thin, dependencies come in through the constructor.

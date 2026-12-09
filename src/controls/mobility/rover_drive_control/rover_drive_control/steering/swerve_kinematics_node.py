@@ -29,7 +29,7 @@ from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 
-from rover_drive_control.settings import PackageFiles
+from rover_drive_control.settings import ESTOP_FILE, PackageFiles
 from rover_drive_control.steering.mode_switch import ModeSwitch
 from rover_drive_control.steering.steer_mode_registry import SteerModeRegistry
 from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
@@ -55,7 +55,7 @@ class SwerveKinematicsNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("swerve_kinematics", **node_kwargs)
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
-        for name in (*NUMBERS, "estop_timeout", "feedback_msg"):
+        for name in (*NUMBERS, "feedback_msg"):
             read(name)
         NodeParameters.guard(
             self, NUMBERS, positive=("update_rate", "diagnostics_rate"), fixed=NUMBERS
@@ -76,7 +76,7 @@ class SwerveKinematicsNode(Node):
         self.mode_pub = self.create_publisher(String, "steering_mode", LATCHED)
         self.modes_pub = self.create_publisher(SteerModes, "steering_modes", LATCHED)
         self.create_service(SetSteerMode, "set_steer_mode", self.on_set_mode)
-        EstopFollower(self, self.on_estop)
+        EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
         FeedbackSubscription.create(self, self.on_feedback)
         self.setpoint_pub = self.create_publisher(JointState, "wheel_targets", 10)
         self.aim_pub = self.create_publisher(Float64, "steering_aim", 10)

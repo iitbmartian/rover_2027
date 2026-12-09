@@ -6,6 +6,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
+from rover_configs import ConfigFiles
 
 from rover_node_kit.launch.node_settings import NodeSettings
 
@@ -36,7 +37,7 @@ class AdapterLaunch:
     def nodes(self, context):
         """The adapter's Node action, for the settings in `context`."""
         settings = NodeSettings.read(context)
-        limits = Path(get_package_share_directory("rover_description")) / "config"
+        limits = ConfigFiles().path("mobility/limits.yaml")
         own = Path(get_package_share_directory(self._package)) / "config" / self._settings
         return [
             Node(
@@ -44,7 +45,7 @@ class AdapterLaunch:
                 executable=self._executable,
                 name=self._name,
                 output="screen",
-                parameters=settings.parameters([str(limits / "rover_limits.yaml"), str(own)]),
+                parameters=settings.parameters([str(limits), str(own)]),
                 remappings=list(settings.renames),
             )
         ]

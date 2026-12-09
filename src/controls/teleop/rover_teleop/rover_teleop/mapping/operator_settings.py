@@ -1,6 +1,6 @@
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 
-SOURCE = "the config files of rover_teleop and rover_limits.yaml of rover_description"
+SOURCE = "the config files of rover_teleop and configs/mobility/limits.yaml"
 NAMES = (
     "cmd_topic",
     "frame_id",

@@ -39,7 +39,7 @@ def test_it_starts_the_estop_node_again_when_it_dies(monkeypatch):
 def test_the_limits_come_first_then_its_file_then_wall_time(monkeypatch):
     (node,) = started(monkeypatch)
     names = [Path(p).name for p in node["parameters"][:-1]]
-    assert names == ["rover_limits.yaml", "estop.yaml"]
+    assert names == ["limits.yaml", "estop.yaml"]
     assert node["parameters"][-1] == {"use_sim_time": False}
 
 

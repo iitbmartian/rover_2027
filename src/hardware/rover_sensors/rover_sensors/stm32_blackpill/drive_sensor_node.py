@@ -16,7 +16,7 @@ from functools import partial
 from rclpy.clock import ClockType
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
-from rover_drive_adapter.feedback.feedback_node import FeedbackNode
+from rover_drive_adapter_kit.feedback.feedback_node import FeedbackNode
 from rover_msgs.msg import CanHealth, WheelBoardState, WheelFeedback, WheelModuleState
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
@@ -55,7 +55,7 @@ class DriveSensorNode(FeedbackNode):
     """
 
     SOURCE = WheelFeedback.SOURCE_REAL
-    SETTINGS_FILE = "config/real_drive.yaml of rover_sensors"
+    SETTINGS_FILE = "configs/mobility/targets/real_drive.yaml, board_health.yaml"
     INGESTS_JOINT_STATES = False  # it reads state_topic
 
     def __init__(self, **node_kwargs):

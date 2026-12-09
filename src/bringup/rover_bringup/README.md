@@ -59,13 +59,13 @@ Wheel odometry starts by itself (`publish_odom:=auto`) on every target but Gazeb
 Arguments of `mobility.launch.py`: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,
 `publish_odom`, `use_sim_time`, `extra_params`, `actuator_directions` and `sensor_directions` (real), `names`, `keyboard_prefix`, and for Unity `unity_control` (`setpoint`, `effort`, `twist`), `lockstep`, `link`, `estimation`, `start_endpoint`, `ros_ip`.
 
-A node's files load in this order: `rover_limits.yaml`, the node's own file (`configs/mobility/nodes/`), the target's file, (real) the directions,
+A node's files load in this order: `configs/mobility/limits.yaml`, the node's own file (`configs/mobility/nodes/`), the target's file, (real) the directions,
 `extra_params`, the clock (`use_sim_time`), then the files the launch writes for a value that has to win: `remote` for
 the wheel loops and `mobility_health` (Unity `setpoint` mode), `publish_tf: false` for the odometry (with
 `estimation:=true`), and the lockstep and `publish_effort: false` files of the Unity adapter. So `extra_params` cannot
 undo those.
 
-Topic names are in `configs/mobility/names.yaml`, the rover's limits in `rover_description/config/rover_limits.yaml`. See
+Topic names are in `configs/mobility/names.yaml`, the rover's limits in `configs/mobility/limits.yaml`. See
 [targets](../../../docs/structure/targets.md).
 
 ## CAN hardware

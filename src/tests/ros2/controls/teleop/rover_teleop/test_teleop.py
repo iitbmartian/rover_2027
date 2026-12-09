@@ -135,7 +135,7 @@ def test_a_node_without_its_files_stops_and_names_the_parameter_and_the_files(ro
         KeyboardNode()
 
 
-def test_the_limits_come_from_rover_limits_yaml_alone(ros):
+def test_the_limits_come_from_limits_yaml_alone(ros):
     core = keyboard()
     try:
         for name in ("max_speed", "max_yaw_rate", "max_spin_rate"):

@@ -23,7 +23,7 @@ missing joint, never a NaN position.
 | Package | Uses |
 |---|---|
 | `rover_drive_control` | joint names and `FeedbackSubscription` in the five drive nodes and `mobility_health` |
-| `rover_drive_adapter` | joint names and both codecs in `EffortIntake` and `FeedbackNode` |
+| `rover_drive_adapter_kit` | joint names and both codecs in `EffortIntake` and `FeedbackNode` |
 | `rover_gazebo`, `rover_unity`, `rover_fakes` | joint names and `JointStateMsg` in their adapters and fakes |
 
 ## Run
@@ -48,6 +48,5 @@ that are NaN, a list of the wrong length, a module flagged invalid).
 
 ## History
 
-The joint names and the message codecs were `joints/` and `messages/` of `rover_drive_adapter`. That package keeps one
-line re-export files at the old paths until step 2W of
-[the mobility plan](../../../docs/plans/2026-12-09-mobility-structure.md). New code imports from this package.
+The joint names and the message codecs were `joints/` and `messages/` of `rover_drive_adapter`, now
+`rover_drive_adapter_kit`. The old paths are gone, so every import comes from this package.

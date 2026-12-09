@@ -45,6 +45,6 @@ Suite: `src/tests/unit/simulation/rover_motor_model` (`test_plant_model.py` for 
 
 ## History
 
-These four modules were `motor/` of `rover_drive_adapter`, which still has one line re-export files at the old paths
-until the shims are removed (step 2W of [the mobility plan](../../../docs/plans/2026-12-09-mobility-structure.md)).
-The plant settings `drive_plant` and `steer_plant` still sit in `rover_motors.yaml` until step 4d.
+These four modules were `motor/` of `rover_drive_adapter`, now `rover_drive_adapter_kit`. The old paths are gone, so
+every import comes from this package.
+The plant settings `drive_plant` and `steer_plant` are in `config/joint_plants.yaml` of this package; they left `rover_motors.yaml` of `rover_description` and no real adapter reads them.

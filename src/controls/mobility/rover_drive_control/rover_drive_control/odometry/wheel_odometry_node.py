@@ -2,7 +2,7 @@
 
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
 configs/mobility/nodes/odometry.yaml. TF is off there, because the state estimate normally
-owns the odom transform. The mock has no estimator, so mock.yaml turns it on.
+owns the odom transform. The mock has no estimator, so mock_drive.yaml turns it on.
 """
 
 import math

@@ -44,7 +44,7 @@ for pkg in (
 ):
     sys.path.insert(0, str(REPO / "src" / pkg))
 
-from rover_drive_adapter.command.duty_shaper import DutyShaper  # noqa: E402
+from rover_drive_adapter_kit.command.duty_shaper import DutyShaper  # noqa: E402
 from rover_drive_control.loops.wheel_controller import WheelController  # noqa: E402
 from rover_drive_control.pid.pid_gains import PidGains as PIDGains  # noqa: E402
 

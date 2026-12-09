@@ -52,16 +52,19 @@ def test_a_node_that_is_not_a_drive_node_is_refused(monkeypatch):
         started(monkeypatch, nodes="twist_mux")
 
 
-def test_the_limits_come_first_then_its_file_then_the_given_ones_then_the_clock(monkeypatch):
+def test_limits_estop_timeout_and_its_file_come_first_then_given_files_and_the_clock(
+    monkeypatch,
+):
     seen = started(monkeypatch, params="/a/target.yaml", late_params="/a/late.yaml")
     parameters = seen["wheel_controller"]["parameters"]
-    assert [Path(p).name for p in parameters[:3]] == [
-        "rover_limits.yaml",
+    assert [Path(p).name for p in parameters[:4]] == [
+        "limits.yaml",
+        "estop_timeout.yaml",
         "loops.yaml",
         "target.yaml",
     ]
-    assert parameters[3:] == [{"use_sim_time": False}, "/a/late.yaml"]
-    assert Path(parameters[1]).parent.as_posix().endswith("mobility/nodes")
+    assert parameters[4:] == [{"use_sim_time": False}, "/a/late.yaml"]
+    assert Path(parameters[2]).parent.as_posix().endswith("mobility/nodes")
 
 
 def test_health_adds_the_health_node_with_its_own_file_and_names(monkeypatch):
@@ -73,7 +76,7 @@ def test_health_adds_the_health_node_with_its_own_file_and_names(monkeypatch):
         "wheel_odometry",
     ]
     health = seen["mobility_health"]
-    assert [Path(p).name for p in health["parameters"][:2]] == ["rover_limits.yaml", "health.yaml"]
+    assert [Path(p).name for p in health["parameters"][:2]] == ["limits.yaml", "health.yaml"]
     assert ("health_report", "mobility/health") in health["remappings"]
     assert health["executable"] == "mobility_health"
 

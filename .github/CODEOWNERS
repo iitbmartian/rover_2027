@@ -16,7 +16,7 @@
 
 # controls
 /src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn
-/src/**/rover_drive_adapter/    @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_drive_adapter_kit/    @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_joints/     @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_motor_model/      @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_kinematics/ @ApratimAnand336 @emphiasarmlorn

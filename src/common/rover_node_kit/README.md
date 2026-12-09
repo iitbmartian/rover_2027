@@ -33,7 +33,7 @@ Node(..., parameters=settings.parameters(own_files), remappings=list(settings.re
 ```
 
 A node asks the e-stop with `EstopClient(node, retry_period).stop()` or `.release()` and follows the state with
-`EstopFollower`. `EstopFollower` needs `estop_timeout` in the node's file.
+`EstopFollower`. `EstopFollower` needs `estop_timeout`, which `configs/mobility/estop_timeout.yaml` gives the drive nodes.
 
 ```bash
 rover build rover_node_kit

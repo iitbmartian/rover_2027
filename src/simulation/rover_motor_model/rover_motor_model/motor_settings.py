@@ -1,14 +1,29 @@
-"""The motor and joint numbers, defaults from rover_description/config/rover_motors.yaml.
+"""The motor and joint numbers. The motors come from rover_description/config/rover_motors.yaml,
+the joints with inertia and friction from config/joint_plants.yaml of this package.
 
 The motor numbers are guesses until they are measured on the real motors.
 """
 
 import math
+import os
 from dataclasses import dataclass
 
+import yaml
+from ament_index_python.packages import get_package_share_directory
 from rover_node_kit.values.rover_values import RoverValues
 
-MOTORS = RoverValues.motors()  # rover_motors.yaml, the one home of the numbers
+MOTORS = RoverValues.motors()  # rover_motors.yaml, the one home of the motor numbers
+
+
+def read_plants():
+    """{drive_plant, steer_plant} of config/joint_plants.yaml, each a dict of PlantParams values."""
+    share = get_package_share_directory("rover_motor_model")
+    path = os.path.join(share, "config", "joint_plants.yaml")
+    with open(path, encoding="utf-8") as file:
+        return yaml.safe_load(file)["joint_plants"]
+
+
+PLANTS = read_plants()  # joint_plants.yaml, the one home of the plant numbers
 
 
 @dataclass(frozen=True)
@@ -55,5 +70,5 @@ class PlantParams:
 
 DRIVE_MOTOR = MotorParams(**MOTORS["drive_motor"])
 STEER_MOTOR = MotorParams(**MOTORS["steer_motor"])
-DRIVE_PLANT = PlantParams(**MOTORS["drive_plant"])
-STEER_PLANT = PlantParams(**MOTORS["steer_plant"])
+DRIVE_PLANT = PlantParams(**PLANTS["drive_plant"])
+STEER_PLANT = PlantParams(**PLANTS["steer_plant"])

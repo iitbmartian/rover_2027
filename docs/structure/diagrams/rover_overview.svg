@@ -66,7 +66,7 @@
 <text x="757" y="528.9" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_ekf</text>
 <text x="757" y="546.9" font-size="13" fill="#424a53" text-anchor="middle">odometry filter</text>
 <polygon points="310,640.4 520,640.4 530,650.4 530,723.4 520,733.4 310,733.4 300,723.4 300,650.4" fill="#dbf0fc" stroke="#1d7aa8" stroke-width="1.6"/>
-<text x="415" y="666.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_drive_adapter</text>
+<text x="415" y="666.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_drive_adapter_kit</text>
 <text x="415" y="684.4" font-size="13" fill="#424a53" text-anchor="middle">one per target, out:</text>
 <text x="415" y="701.4" font-size="13" fill="#424a53" text-anchor="middle">mobility/wheel_feedback,</text>
 <text x="415" y="718.4" font-size="13" fill="#424a53" text-anchor="middle">mobility/joint_states</text>

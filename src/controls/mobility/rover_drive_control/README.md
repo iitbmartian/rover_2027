@@ -87,8 +87,8 @@ ros2 launch rover_drive_control mobility_nodes.launch.py health:=true           
 
 Every value is in a YAML file, and a node started without its file stops and names the missing parameter. The tuned
 files are in [configs/mobility/nodes/](../../../../configs/mobility/README.md), read through `ConfigFiles`. A target's
-file, such as `rover_fakes/config/mock.yaml`, is loaded after these. Speeds and angle limits are in
-`rover_description/config/rover_limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.
+file, such as `rover_fakes/config/mock_drive.yaml`, is loaded after these. Speeds and angle limits are in
+`configs/mobility/limits.yaml`. Topic names are in `config/names.yaml` and `contract.yaml`.
 
 ## Test
 

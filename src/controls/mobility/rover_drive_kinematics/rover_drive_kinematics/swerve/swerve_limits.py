@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from rover_node_kit.values.rover_values import RoverValues
 
-LIMITS = RoverValues.limits()  # rover_description/config/rover_limits.yaml, the one home
+LIMITS = RoverValues.limits()  # configs/mobility/limits.yaml, the one home
 MODES = ("ackermann", "crab", "spot", "explicit")
 
 

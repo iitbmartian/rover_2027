@@ -14,7 +14,7 @@ not here.
 | angle wrapping and rate limits | `angles/` |
 
 Wheel order is FL, FR, BL, BR, angles are positive to the left and speeds positive forward. Speed, yaw, spin and turn
-radius limits come from `rover_description/config/rover_limits.yaml`, the wheel geometry from
+radius limits come from `configs/mobility/limits.yaml`, the wheel geometry from
 `rover_description/config/rover_kinematics.yaml`.
 
 ## Run

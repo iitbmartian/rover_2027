@@ -8,6 +8,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
+from rover_configs import ConfigFiles
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import yaml_parameters
@@ -132,6 +133,13 @@ def test_the_second_bus_names_every_name_of_the_first():
         ), alias
 
 
+# Settings that end in _topic and belong to other homes: `joints` lists joint names. `estop_topic`
+# is the placeholder of the e-stop that every guarded node of the rover reads (rover_node_kit
+# ESTOP, safety/estop). configs/mobility/names.yaml renames it with the drive stack. A second home
+# in the CAN names file would leave drive_actuator on the old name in the renaming test.
+NOT_CAN_NAMES = ("joints", "estop_topic")
+
+
 @pytest.mark.unit
 def test_no_other_settings_file_holds_a_name():
     files = [f for share in (CAN, ACTUATION, SENSORS) for f in (share / "config").glob("*.yaml")]
@@ -143,7 +151,19 @@ def test_no_other_settings_file_holds_a_name():
             if node not in blocks:
                 continue
             given = yaml_parameters(path, node)
-            assert [k for k in given if is_name(k) and k != "joints"] == [], f"{path.name}: {node}"
+            names = [k for k in given if is_name(k) and k not in NOT_CAN_NAMES]
+            assert names == [], f"{path.name}: {node}"
+
+
+@pytest.mark.unit
+def test_the_estop_placeholder_is_the_one_name_of_the_e_stop():
+    """The settings of every guarded node give the e-stop name that configs/mobility/names.yaml
+    renames, so the guard and drive_actuator stay on one topic."""
+    renamed = yaml.safe_load(ConfigFiles().path("mobility/names.yaml").read_text())["names"]
+    for path in (ACTUATION / "config" / "arm.yaml", ACTUATION / "config" / "wheels.yaml"):
+        for node, block in yaml.safe_load(path.read_text()).items():
+            if "estop_topic" in block["ros__parameters"]:
+                assert block["ros__parameters"]["estop_topic"] in renamed, f"{path.name}: {node}"
 
 
 @pytest.mark.unit

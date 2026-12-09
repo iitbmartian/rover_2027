@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.time import Time
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_configs import ConfigFiles
+from rover_drive_joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth, WheelBoardState, WheelModuleState
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
@@ -35,12 +36,15 @@ class Sink:
         self.msgs.append(msg)
 
 
-# the files the launch gives the node
+# the files the launch gives the node: the CAN topic names, the board health pair of its one owner,
+# then the real target's one file
+REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 FILES = (
     Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
-    SHARE / "config" / "real_drive.yaml",
+    ConfigFiles().path("mobility/board_health.yaml"),
+    REAL_DRIVE,
 )
-ARGS = ["--ros-args", "--params-file", str(FILES[0]), "--params-file", str(FILES[1])]
+ARGS = ["--ros-args", *(a for path in FILES for a in ("--params-file", str(path)))]
 
 
 def adapter(**values):
@@ -134,7 +138,7 @@ def test_every_key_of_the_settings_file_is_declared(ros, monkeypatch):
     monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
     node = adapter()
     try:
-        params = yaml_parameters(SHARE / "config" / "real_drive.yaml", "drive_sensor")
+        params = yaml_parameters(REAL_DRIVE, "drive_sensor")
         assert params and unknown_parameters(node, params) == []
         assert len(JOINTS) == 8
     finally:

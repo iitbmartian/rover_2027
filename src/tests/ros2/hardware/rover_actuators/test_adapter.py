@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_drive_adapter.adapter_node import AdapterNode
-from rover_drive_adapter.joints.joint_names import JOINTS
-from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
-from rover_drive_adapter.messages.wheel_feedback_msg import WheelFeedbackMsg
+from rover_drive_adapter_kit.adapter_node import AdapterNode
+from rover_drive_joints.joint_names import JOINTS
+from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_test_utils import file_overrides
 from sensor_msgs.msg import JointState
@@ -30,7 +30,7 @@ class Health(AdapterNode):
         return (wheel != "fr", True, wheel == "bl")
 
 
-MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
 
 
 def make(cls=AdapterNode, **kwargs):

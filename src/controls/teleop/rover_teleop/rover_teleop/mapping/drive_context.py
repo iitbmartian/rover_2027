@@ -5,7 +5,7 @@ class DriveContext:
     """The drive base: the gains of the roles that mobility gives to the sticks and keys.
 
     The top values are parameters. max_speed, max_yaw_rate and max_spin_rate come from
-    rover_description/config/rover_limits.yaml, the one home of the rover's limits, and
+    configs/mobility/limits.yaml, the one home of the rover's limits, and
     max_steer_rate from config/contexts/drive.yaml.
 
     Example:

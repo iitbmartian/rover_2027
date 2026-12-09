@@ -37,7 +37,7 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 | the ODrive start sequence, readiness, position and velocity frames | `odrive/` |
 | e-stop, zero first, stale commands; the heartbeat of each board; frame settings | `shared/` |
 | frame layouts and node ids | `configs/can/classes/`, `configs/can/nodes.yaml` |
-| behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`, `real_drive.yaml` |
+| behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`; the drive settings are in `configs/mobility/targets/real_drive.yaml` |
 
 ```text
 include/rover_actuators/  stm32_blackpill/ (board_actuator_node.hpp, wheel/, motor_pair/, gripper/)  odrive/  shared/
@@ -72,7 +72,7 @@ with `board`, `refused` (commands not sent because a value was not finite or out
 
 ## Latest command wins
 
-Every command path keeps the newest command only. `hw/drive/duty` (`duty_depth` in `real_drive.yaml`), the command
+Every command path keeps the newest command only. `hw/drive/duty` (`duty_depth` in `configs/mobility/targets/real_drive.yaml`), the command
 topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishers (`tx_depth`) have a history of 1,
 and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame per board, so a
 board is never queued more than its newest `motors` frame. `drive_actuator` holds back at most one effort (`SendPacer`)

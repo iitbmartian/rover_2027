@@ -49,7 +49,7 @@ from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
 from rover_drive_control.outputs.remote_output import RemoteOutput
 from rover_drive_control.outputs.state_output import StateOutput
 from rover_drive_control.pid.gain_parameters import GainParameters
-from rover_drive_control.settings import PackageFiles
+from rover_drive_control.settings import ESTOP_FILE, PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
 NUMBERS = (
@@ -85,7 +85,7 @@ class WheelControllerNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("wheel_controller", **OVERRIDABLE, **node_kwargs)
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
-        for name in (*NUMBERS, "estop_timeout", "feedback_msg"):
+        for name in (*NUMBERS, "feedback_msg"):
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=POSITIVE, fixed=NUMBERS)
         self.remote = bool(read("remote"))
@@ -109,7 +109,7 @@ class WheelControllerNode(Node):
 
         self.create_subscription(JointState, "wheel_targets", self.on_setpoints, 10)
         FeedbackSubscription.create(self, self.on_feedback)
-        EstopFollower(self, self.on_estop)
+        EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
         StateSubscription.create(self, "steering_mode", self.on_mode)
         self.effort = EffortOutput(self)
         self.diagnostics = LoopDiagnostics(self)

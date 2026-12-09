@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_drive_adapter.adapter_node import AdapterNode
-from rover_drive_adapter.command.duty_shaper import DutyShaper
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_drive_adapter_kit.adapter_node import AdapterNode
+from rover_drive_adapter_kit.command.duty_shaper import DutyShaper
+from rover_drive_joints.joint_names import JOINTS
 from rover_test_utils import file_overrides
 
 pytestmark = pytest.mark.ros
@@ -33,7 +33,7 @@ def test_the_cap_scales_the_effort_instead_of_clipping_it():
     assert DutyShaper.shape(0.9, 0.05, 0.9) < DutyShaper.shape(1.0, 0.05, 0.9)
 
 
-MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
 
 
 def adapter(**values):

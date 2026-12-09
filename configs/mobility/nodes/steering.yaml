@@ -1,4 +1,5 @@
-# swerve_kinematics, and the one place the steering modes are defined. Speeds, turn radius and steering range are in rover_description/config/rover_limits.yaml.
+# swerve_kinematics, and the one place the steering modes are defined. Speeds, turn radius and steering range are in configs/mobility/limits.yaml.
+# estop_timeout is in configs/mobility/estop_timeout.yaml, the one owner of it, loaded before this file.
 # A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
 
 swerve_kinematics:
@@ -8,7 +9,6 @@ swerve_kinematics:
     diagnostics_rate: 2.0       # Hz of the mobility/cmd_vel status, sent once a cmd_vel has come
     release_settle: 0.2         # s after an e-stop release in which a zero command does not end the wait for a new one
     zero_command: 0.001         # a command this small on every axis asks for no motion
-    estop_timeout: 1.5          # s without a safety/estop message that count as an e-stop, 0: off (the estop node publishes at 2 Hz, use 1 or more); the same in the three nodes that stop the wheels
     mode: ackermann             # the mode at start, one of modes
     modes: [ackermann, crab, spot, explicit]   # the modes offered, in the order an operator steps through them
     mode_map:                   # what the axes (linear x, linear y, angular z) of an operator mean in each mode

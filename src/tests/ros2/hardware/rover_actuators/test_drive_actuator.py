@@ -9,7 +9,8 @@ import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rclpy.parameter import Parameter
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_configs import ConfigFiles
+from rover_drive_joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.node.qos import LATCHED
@@ -40,12 +41,16 @@ def parameters(**values):
     return [Parameter(name, value=value) for name, value in values.items()]
 
 
-# the files the launch gives the node
+# the files the launch gives the node: the CAN topic names, the e-stop timeout and the board health
+# pair of their one owners, then the real target's one file
+REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 FILES = (
     Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
-    SHARE / "config" / "real_drive.yaml",
+    ConfigFiles().path("mobility/estop_timeout.yaml"),
+    ConfigFiles().path("mobility/board_health.yaml"),
+    REAL_DRIVE,
 )
-ARGS = ["--ros-args", "--params-file", str(FILES[0]), "--params-file", str(FILES[1])]
+ARGS = ["--ros-args", *(a for path in FILES for a in ("--params-file", str(path)))]
 
 
 def settings(**values):
@@ -310,13 +315,13 @@ def test_the_dry_run_matches_its_part_of_the_contract(ros):
         assert contract_problems(watcher, own, ["drive_actuator"], timeout=10) == []
 
 
-@pytest.mark.parametrize("file", ["real_drive.yaml"])
+@pytest.mark.parametrize("file", [REAL_DRIVE])
 def test_every_key_of_the_settings_files_is_declared(ros, monkeypatch, file):
     # only what the code declares counts, not every key it was given
     monkeypatch.setitem(OVERRIDABLE, "automatically_declare_parameters_from_overrides", False)
     node = adapter()
     try:
-        params = yaml_parameters(SHARE / "config" / file, "drive_actuator")
+        params = yaml_parameters(file, "drive_actuator")
         assert params and unknown_parameters(node, params) == []
     finally:
         node.destroy_node()

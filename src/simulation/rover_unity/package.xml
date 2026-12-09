@@ -9,7 +9,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>rclpy</depend>
-  <depend>rover_drive_adapter</depend>
+  <depend>rover_drive_adapter_kit</depend>
   <depend>rover_drive_joints</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>

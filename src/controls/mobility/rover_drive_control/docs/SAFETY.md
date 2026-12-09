@@ -31,7 +31,7 @@
 
 ## Timeouts
 
-`estop_timeout` (1.5 s) of `swerve_kinematics` and `wheel_controller` here, and of `drive_actuator` in
+`estop_timeout` (1.5 s, one file: `configs/mobility/estop_timeout.yaml`) of `swerve_kinematics` and `wheel_controller` here, and of `drive_actuator` in
 `rover_actuators`: that long without a `safety/estop` message counts as an e-stop, so a dead or frozen `estop` node
 stops the wheels. The age is wall time, also on simulated time. The arm nodes of `rover_actuators` have the same
 setting in `arm.yaml`.

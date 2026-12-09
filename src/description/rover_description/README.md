@@ -1,6 +1,6 @@
 # rover_description
 
-The rover model and the numbers every group reads about it: shape, kinematics, limits and motors. It is in the
+The rover model and the numbers every group reads about it: shape, kinematics, footprint and motors. It is in the
 `description` group, so simulation, controls, autonomy and bringup all depend on it. Its one node is
 `robot_state_publisher`, started by `description.launch.py` with the model.
 
@@ -10,7 +10,6 @@ The rover model and the numbers every group reads about it: shape, kinematics, l
 | `meshes/` | STL files, in Git LFS |
 | `launch/description.launch.py` | `robot_state_publisher` with the model |
 | `config/rover_kinematics.yaml` | wheel and rocker geometry derived from the CAD |
-| `config/rover_limits.yaml` | speeds, yaw and spin rates, turn radius and steering range; the one home of the limits, a target's file may only lower them |
 | `config/rover_motors.yaml` | motors, gearboxes and encoders, the one home of the motor numbers |
 | `config/rover_footprint.yaml` | the space the rover takes up, for navigation and mapping |
 | `rviz/rover.rviz` | the model in RViz |
@@ -40,5 +39,5 @@ resolve there.
 rover test rover_description
 ```
 
-Suites: `src/tests/unit/description/rover_description` (model, launch file) and
-`src/tests/ros2/description/rover_description` (limits). Frame names are checked against `src/tests/ros2/frames.yaml`.
+Suite: `src/tests/unit/description/rover_description` (model, launch file). The limits file is tested in
+`src/tests/ros2/config/rover_configs`. Frame names are checked against `src/tests/ros2/frames.yaml`.

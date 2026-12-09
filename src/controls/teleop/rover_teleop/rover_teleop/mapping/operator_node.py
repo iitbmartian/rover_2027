@@ -12,7 +12,7 @@ for one through the service mobility/set_steer_mode.
 The operator controls one context at a time, the drive or the arm. A button or key switches: the
 context that was in use stops once, the new one waits for centred input, and the choice is
 announced on the context topic and in the log. Every value comes from the YAML files of this
-package and rover_limits.yaml, and a missing one stops the node by name.
+package and configs/mobility/limits.yaml, and a missing one stops the node by name.
 """
 
 import time

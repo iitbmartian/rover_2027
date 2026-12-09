@@ -40,7 +40,7 @@ NODES = {
 
 def mock_parameters(name):
     out = {}
-    mock = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+    mock = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
     for path in (PackageFiles().node_file(name), mock):
         out.update(yaml_parameters(path, name))
     return out
@@ -79,7 +79,7 @@ def test_names_yaml_names_every_node():
 def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     watcher = Probe("watcher")
     controller = build("wheel_controller")
-    settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
+    settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
     mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
     nodes = [
         build("swerve_kinematics"),

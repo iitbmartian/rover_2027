@@ -43,10 +43,14 @@ STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 LOOPS = ConfigFiles().path("mobility/nodes/loops.yaml")
 ODOMETRY = ConfigFiles().path("mobility/nodes/odometry.yaml")
 MODEL = config("rover_drive_control", "model.yaml")
-MOCK = config("rover_fakes", "mock.yaml")
+MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
-LIMITS = config("rover_description", "rover_limits.yaml")
+LIMITS = ConfigFiles().path("mobility/limits.yaml")
+# the one owners of the e-stop timeout and of the board health pair
+ESTOP_TIMEOUT = ConfigFiles().path("mobility/estop_timeout.yaml")
+BOARD_HEALTH = ConfigFiles().path("mobility/board_health.yaml")
+REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 # the topic names of the CAN side, loaded beside real_drive.yaml
 CAN_TOPICS = config("rover_can", "can_topics.yaml")
 ESTOP = config("rover_safety", "estop.yaml")
@@ -66,8 +70,8 @@ def merged(node_name, files):
 
 # node, files it is started with, the file that must equal the code defaults
 CASES = [
-    (SwerveKinematicsNode, [STEERING], None),
-    (WheelControllerNode, [LOOPS], None),
+    (SwerveKinematicsNode, [ESTOP_TIMEOUT, STEERING], None),
+    (WheelControllerNode, [ESTOP_TIMEOUT, LOOPS], None),
     (WheelOdometryNode, [ODOMETRY], None),
     (ModelJointsNode, [MODEL], None),
     (EstopNode, [ESTOP], None),
@@ -122,8 +126,8 @@ REAL = [
 
 
 def real_files(package):
-    files = [config(package, name) for name in ("real_drive.yaml", "directions.yaml")]
-    return [CAN_TOPICS, *files]
+    owners = [ESTOP_TIMEOUT, BOARD_HEALTH, REAL_DRIVE]
+    return [CAN_TOPICS, *owners, config(package, "directions.yaml")]
 
 
 @pytest.mark.parametrize("make,name,package", REAL, ids=[r[1] for r in REAL])

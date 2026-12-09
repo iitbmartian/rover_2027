@@ -13,6 +13,7 @@ from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
+from rover_configs import ConfigFiles
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
@@ -109,6 +110,8 @@ CPP = {
     "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
+# the drive adapter files below configs/mobility: its two timeouts and the real target's one file
+DRIVE_FILES = ("estop_timeout.yaml", "board_health.yaml", "targets/real_drive.yaml")
 
 
 PYTHON = {
@@ -226,15 +229,13 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     launch = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
     launch.append(f"topics:={topics}")
     lib = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
-    limits = Path(get_package_share_directory("rover_description")) / "config" / "rover_limits.yaml"
+    limits = ConfigFiles().path("mobility/limits.yaml")
     readers = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
+    drive = [ConfigFiles().path(f"mobility/{name}") for name in DRIVE_FILES]
     drive_programs = []
-    for program, share in (
-        (lib / "drive_actuator", ACTUATION),
-        (readers / "drive_sensor", SENSORS),
-    ):
+    for program in (lib / "drive_actuator", readers / "drive_sensor"):
         command = [str(program), "--ros-args"]
-        for path in (topics, limits, share / "config" / "real_drive.yaml"):
+        for path in (topics, limits, *drive):
             command += ["--params-file", str(path)]
         drive_programs.append(command)
     actuator, sensor = drive_programs

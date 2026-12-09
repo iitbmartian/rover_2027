@@ -23,7 +23,7 @@ Stamps are Unity's physics time then, also on imu/data and odom.
 
 from nav_msgs.msg import Odometry
 from rclpy.time import Time as RosTime
-from rover_drive_adapter.adapter_node import AdapterNode
+from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.joint_names import JOINTS
 from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import NodeParameters

@@ -30,7 +30,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_drive_control` | controls/mobility | `mobility_nodes.launch.py` | [README](../../src/controls/mobility/rover_drive_control/README.md) |
 | `rover_drive_kinematics` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_kinematics/README.md) |
 | `rover_drive_joints` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_joints/README.md) |
-| `rover_drive_adapter` | controls/mobility | none, a library; each target has its adapter launch | [README](../../src/controls/mobility/rover_drive_adapter/README.md) |
+| `rover_drive_adapter_kit` | controls/mobility | none, a library; each target has its adapter launch | [README](../../src/controls/mobility/rover_drive_adapter_kit/README.md) |
 | `rover_safety` | controls/safety | `safety.launch.py` | [README](../../src/controls/safety/rover_safety/README.md) |
 | `rover_teleop` | controls/teleop | `teleop.launch.py` (`input:=keyboard`, `keyboard_terminal`, `joy`) | [README](../../src/controls/teleop/rover_teleop/README.md) |
 | `arm`, `bio` | controls | planned | [arm](../../src/controls/arm/README.md), [bio](../../src/controls/bio/README.md) |

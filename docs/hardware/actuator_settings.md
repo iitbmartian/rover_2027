@@ -27,8 +27,8 @@ there `obey_estop` is `false`: it hears no e-stop, judges no silence and makes n
 against an e-stop by braking with the motors: `drive_actuator` follows `safety/estop` and `can/health`, passes the
 braking effort of the controller while `estop_brake` is `true`, and the wheel node sends that duty on. With
 `obey_estop` `true` the node would replace it by a zero duty for every board, and the rover could roll. The silent
-e-stop is judged by `drive_actuator` alone, by its own `estop_timeout` of 1.5 s, which the stop settings test keeps
-equal in every node that follows the e-stop. In `wheels.yaml` `require_zero_after_stop` is `false` and
+e-stop is judged by `drive_actuator` alone, by the `estop_timeout` of 1.5 s in `configs/mobility/estop_timeout.yaml`, which the stop settings test keeps
+equal to the copies in `arm.yaml`. In `wheels.yaml` `require_zero_after_stop` is `false` and
 `max_command_age` is `0`, so the wheels take the newest command at once.
 
 ## Directions and swaps

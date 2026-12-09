@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("dep_lint_allow.yaml")
 BASE_GROUPS = {"interfaces", "description", "common", "config"}
 # packages outside the base groups that every group may use
-SHARED = {"rover_drive_kinematics", "rover_drive_joints", "rover_drive_adapter"}
+SHARED = {"rover_drive_kinematics", "rover_drive_joints", "rover_drive_adapter_kit"}
 FREE = {"bringup", "tests"}
 TAGS = [
     "depend",

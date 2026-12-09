@@ -76,7 +76,7 @@ firmware/       microcontroller code (STM32, ESP32), not built by colcon
 ```
 
 Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`,
-`rover_drive_joints`, `rover_drive_adapter` and their own group, not on other groups. Only `src/bringup` and `src/tests` reach across groups.
+`rover_drive_joints`, `rover_drive_adapter_kit` and their own group, not on other groups. Only `src/bringup` and `src/tests` reach across groups.
 
 ## Owners and status
 
@@ -99,7 +99,7 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 | Hardware | `rover_joy` | Ram Singhal | 🧪 | |
 | Hardware | `cameras`, `comms` | Ram Singhal | 📋 | |
 | Controls | `rover_drive_control` | Apratim Anand, Aarav Barnwal | 🧪 | |
-| Controls | `rover_drive_adapter`, `rover_drive_joints`, `rover_safety`, `rover_teleop` | Apratim Anand, Aarav Barnwal | 🧪 | |
+| Controls | `rover_drive_adapter_kit`, `rover_drive_joints`, `rover_safety`, `rover_teleop` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `arm`, `bio` | Ram Singhal | 📋 | |
 | Simulation | `rover_gazebo`, `gz_ros2_control` | Pradyun (`rover_gazebo`), Ram Singhal | 🏆 | |
 | Simulation | `rover_unity` | Apratim Anand | 🚧 | |

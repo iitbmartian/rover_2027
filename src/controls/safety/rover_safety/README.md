@@ -38,9 +38,9 @@ ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    #
 | `start_stopped` | `false` | `true` starts with the stop on |
 
 These three have no value in code: the node started without `config/estop.yaml` stops and names the missing key. In the
-same way every node that follows `safety/estop` with a watchdog needs `estop_timeout` in its own file.
+same way every node that follows `safety/estop` with a watchdog needs `estop_timeout`: the drive nodes load it from `configs/mobility/estop_timeout.yaml`, the arm nodes keep their own.
 
-The launch file loads `rover_limits.yaml` of `rover_description` first, then `config/estop.yaml`, then the arguments
+The launch file loads `configs/mobility/limits.yaml` first, then `config/estop.yaml`, then the arguments
 `params`, `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`. `rover_bringup`
 `mobility.launch.py` includes it for every target.
 

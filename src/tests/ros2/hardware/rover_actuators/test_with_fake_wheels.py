@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
-from rover_drive_adapter.joints.joint_names import JOINTS
+from rover_configs import ConfigFiles
+from rover_drive_joints.joint_names import JOINTS
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import WheelFeedback
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
@@ -31,16 +32,18 @@ SCRIPT = str(
 
 
 CAN_TOPICS = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
+# the e-stop timeout and board health pair of their one owners, and the real target's one file
+DRIVE_FILES = [
+    ConfigFiles().path(f"mobility/{name}")
+    for name in ("estop_timeout.yaml", "board_health.yaml", "targets/real_drive.yaml")
+]
 
 
 def adapters():
     """The two halves with the files the launch gives them."""
     nodes = []
-    for make, name, share in (
-        (DriveActuatorNode, "drive_actuator", SHARE),
-        (DriveSensorNode, "drive_sensor", SENSORS),
-    ):
-        files = (CAN_TOPICS, share / "config" / "real_drive.yaml")
+    for make, name in ((DriveActuatorNode, "drive_actuator"), (DriveSensorNode, "drive_sensor")):
+        files = (CAN_TOPICS, *DRIVE_FILES)
         nodes.append(make(parameter_overrides=file_overrides(name, *files)))
     return nodes
 
@@ -85,7 +88,8 @@ def test_the_program_sends_zero_duty_on_exit(ros):
     probe = Probe("can_side")
     probe.listen("hw/drive/duty", JointState, 200)
     command = [SCRIPT, "--ros-args", "--params-file", str(CAN_TOPICS)]
-    command += ["--params-file", str(SHARE / "config" / "real_drive.yaml")]
+    for path in DRIVE_FILES:
+        command += ["--params-file", str(path)]
     with ros.running(probe), NodeProcess(command) as node:
         wait_for(lambda: probe.count("hw/drive/duty") > 5, 40, "commands")
         code = node.stop(signal.SIGINT)

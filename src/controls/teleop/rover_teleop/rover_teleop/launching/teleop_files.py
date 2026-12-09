@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
+from rover_configs import ConfigFiles
 
 # in the order a later file wins; the device files are added after these
 CONFIG = ("names.yaml", "operator.yaml", "contexts/drive.yaml", "contexts/arm.yaml")
@@ -17,9 +18,9 @@ class TeleopFiles:
 
     Example:
         >>> TeleopFiles("xbox").list(["/a/target.yaml"])  # doctest: +SKIP
-        ['.../rover_limits.yaml', '.../names.yaml', ..., '.../xbox.yaml', '/a/target.yaml']
+        ['.../limits.yaml', '.../names.yaml', ..., '.../xbox.yaml', '/a/target.yaml']
         >>> TeleopFiles("keyboard").cli_args()  # doctest: +SKIP
-        ['--ros-args', '--params-file', '.../rover_limits.yaml', ...]
+        ['--ros-args', '--params-file', '.../limits.yaml', ...]
     """
 
     def __init__(self, device=None):
@@ -30,11 +31,8 @@ class TeleopFiles:
     def list(self, extra=()):
         """The shared limits, the teleop files, the device files, then `extra`."""
         teleop = Path(get_package_share_directory("rover_teleop")) / "config"
-        limits = Path(get_package_share_directory("rover_description")) / "config"
-        files = [
-            limits / "rover_limits.yaml",
-            *(teleop / name for name in (*CONFIG, *self._devices)),
-        ]
+        limits = ConfigFiles().path("mobility/limits.yaml")
+        files = [limits, *(teleop / name for name in (*CONFIG, *self._devices))]
         return [*(str(f) for f in files), *extra]
 
     def cli_args(self, extra=()):

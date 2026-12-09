@@ -1,7 +1,7 @@
 # The drive stack in Unity (rover_bringup mobility.launch.py domain:=unity). Unity sends its
 # joints already in the stack's convention (rad and rad/s, steering positive to the left, wheel speed
 # positive forward), so no joint needs a sign here.
-# To lower the top speed, see rover_description/config/rover_limits.yaml.
+# To lower the top speed, see configs/mobility/limits.yaml.
 wheel_controller:
   ros__parameters:
     update_rate: 100.0

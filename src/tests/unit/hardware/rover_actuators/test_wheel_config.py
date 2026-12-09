@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 from configs_values import node_values
+from rover_configs import ConfigFiles
 from wheel_common import NODES
 
 pytestmark = pytest.mark.unit
@@ -32,10 +33,12 @@ def test_the_wheels_follow_the_braking_effort_of_the_drive_and_not_the_estop_the
     """drive_actuator passes the braking effort of an e-stop (the motors hold the wheels still); a
     wheel node that obeyed the e-stop would replace it by zero duty."""
     wheel = settings("wheels.yaml", "wheel_actuator")
-    drive = settings("real_drive.yaml", "drive_actuator")
+    drive = yaml.safe_load(ConfigFiles().path("mobility/targets/real_drive.yaml").read_text())
+    owner = yaml.safe_load(ConfigFiles().path("mobility/estop_timeout.yaml").read_text())
     assert wheel["obey_estop"] is False
-    assert drive["estop_brake"] is True
-    assert drive["estop_timeout"] == 1.5  # the silent e-stop is judged here, not by the wheel node
+    assert drive["drive_actuator"]["ros__parameters"]["estop_brake"] is True
+    # the silent e-stop is judged by drive_actuator, with the one timeout, not by the wheel node
+    assert owner["/**"]["ros__parameters"]["estop_timeout"] == 1.5
     # the guard's settings stay complete, so that true is a one word change
     for key in ("estop_topic", "estop_timeout", "require_zero_after_stop", "pause_as_zero"):
         assert key in wheel, key

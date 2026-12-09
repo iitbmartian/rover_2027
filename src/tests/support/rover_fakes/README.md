@@ -40,7 +40,7 @@ The mock stack starts the e-stop released, so the rover moves on the first comma
 | Task | File |
 |---|---|
 | the motor simulation node | `rover_fakes/mock/mock_adapter_node.py` |
-| its settings: noise, encoder counts, shaping | `config/mock.yaml` |
+| its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
 | the launch files | `launch/` |
 
 Topics: `mobility/effort_cmd` and `hw/drive/duty` in, `mobility/wheel_feedback`, `mobility/joint_states`,

@@ -42,7 +42,7 @@ def test_it_starts_the_adapter_with_its_own_file_after_the_limits(monkeypatch):
         "unity_adapter",
     )
     assert [Path(p).name for p in node["parameters"][:-1]] == [
-        "rover_limits.yaml",
+        "limits.yaml",
         "unity_drive.yaml",
     ]
     assert node["parameters"][-1] == {"use_sim_time": False}

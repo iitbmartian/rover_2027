@@ -1,5 +1,5 @@
 # The drive stack on the mock target, headless. Read from mock.launch.py, mobility.launch.py, the node code,
-# the drive node files (configs/mobility/nodes), configs/mobility/mux.yaml, mock.yaml and the contracts, and checked against a run of the launch.
+# the drive node files (configs/mobility/nodes), configs/mobility/mux.yaml, mock_drive.yaml and the contracts, and checked against a run of the launch.
 launch:
   package: rover_fakes
   file: mock.launch.py
@@ -149,7 +149,7 @@ outside_inputs:
   /mobility/suspension_states: the Gazebo adapter only, rest angles here
 flow:
   window: 4.0  # s
-  topics:  # nominal rates: mock.yaml, mobility.yaml. Half of nominal passes, for a loaded runner
+  topics:  # nominal rates: mock_drive.yaml, mobility.yaml. Half of nominal passes, for a loaded runner
     - {name: /mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, min_hz: 100.0, max_hz: 240.0, max_age: 0.5}
     - {name: /mobility/joint_states, type: sensor_msgs/msg/JointState, min_hz: 100.0, max_hz: 240.0, max_age: 0.5}
     - {name: /mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, min_hz: 50.0, max_hz: 120.0, max_age: 0.5}
@@ -158,7 +158,7 @@ flow:
     - {name: /mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, min_hz: 3.0, max_hz: 7.0, max_age: 0.5}
     - {name: /safety/estop, type: std_msgs/msg/Bool, min_hz: 1.4, max_hz: 2.8, max_age: null}
 frames:
-  # no state estimator runs here, so wheel_odometry publishes odom to base_footprint (mock.yaml)
+  # no state estimator runs here, so wheel_odometry publishes odom to base_footprint (mock_drive.yaml)
   target: mock
   messages:
     - {topic: /mobility/wheel_odom, frame: odom, child: base_footprint}

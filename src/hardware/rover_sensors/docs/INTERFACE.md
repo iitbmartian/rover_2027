@@ -54,10 +54,10 @@ the integrated speed (a gap longer than `max_gap` is not integrated), the steeri
 `steer_rate_window`. A wheel that is not `READY`, or not healthy in a `can/health` younger than `health_timeout`, is
 left out. The board fuses the steering angle and keeps its zero, so ROS has no steering filter and no zero offset.
 
-`drive_sensor` is built on `FeedbackNode` of `rover_drive_adapter` (joint mapping `joints.<joint>.*`, source timeout,
+`drive_sensor` is built on `FeedbackNode` of `rover_drive_adapter_kit` (joint mapping `joints.<joint>.*`, source timeout,
 feedback out), as are the simulated targets' adapters. The effort in the feedback is what `drive_actuator` published
 last on `mobility/applied_effort`; NaN when there is none within `applied_effort_timeout`. Every wheel state is used,
-at the time in its header. `backend: dryrun` subscribes nothing. Parameters are in `config/real_drive.yaml`.
+at the time in its header. `backend: dryrun` subscribes nothing. Parameters are in `drive_sensor` of `configs/mobility/targets/real_drive.yaml`; `require_health` and `health_timeout` come from `configs/mobility/board_health.yaml`.
 
 ### Feedback timing
 

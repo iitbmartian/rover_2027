@@ -8,6 +8,7 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.utilities import perform_substitutions
 
 pytestmark = pytest.mark.unit
@@ -22,10 +23,20 @@ def load():
     return launch
 
 
+class PathSource(PythonLaunchDescriptionSource):
+    """A launch file source that keeps its path. Before the file is loaded, `location` holds a
+    substitution in some versions of launch."""
+
+    def __init__(self, path):
+        self.path = path
+        super().__init__(path)
+
+
 def run(monkeypatch, **given):
     """({node name: the arguments of its Node action}, [the IncludeLaunchDescription actions])."""
     launch = load()
     seen = {}
+    monkeypatch.setattr(launch, "PythonLaunchDescriptionSource", PathSource)
     monkeypatch.setattr(launch, "Node", lambda **kw: seen.setdefault(kw["name"], kw))
     entities = launch.generate_launch_description().entities
     context = LaunchContext()
@@ -80,7 +91,7 @@ def test_joy_includes_the_launch_file_of_rover_joy_with_the_arguments_it_was_giv
     _, included = run(monkeypatch, input="joy", params="/a/one.yaml", use_sim_time="true")
     assert len(included) == 1
     source = included[0].launch_description_source
-    assert source.location.endswith("joy.launch.py") and "rover_joy" in source.location
+    assert Path(source.path).name == "joy.launch.py" and "rover_joy" in source.path
     context = LaunchContext()
     given = {
         perform_substitutions(context, key): perform_substitutions(context, value)
@@ -95,7 +106,7 @@ def test_the_joystick_node_loads_the_joystick_files_and_the_keyboard_the_keyboar
 ):
     joy = files(started(monkeypatch, input="joy")["teleop_joy"])
     keys = files(started(monkeypatch, input="keyboard")["teleop_rover_gui"])
-    common = ["rover_limits.yaml", "names.yaml", "operator.yaml", "drive.yaml", "arm.yaml"]
+    common = ["limits.yaml", "names.yaml", "operator.yaml", "drive.yaml", "arm.yaml"]
     assert joy == [*common, "xbox.yaml"]
     assert keys == [*common, "keyboard.yaml"]
 

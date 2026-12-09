@@ -1,0 +1,11 @@
+# The one owner of the board health pair of the real drive adapter. drive_actuator and drive_sensor
+# both read it (mobility.launch.py loads it for the real adapter only).
+# require_health: zero duty unless all four wheel boards are healthy in can/health, and a wheel
+#                 counts only while its board is healthy
+# health_timeout: s, an older can/health (the manager's, 2 Hz) counts as none
+# wheel_actuator keeps a copy of health_timeout in rover_actuators config/wheels.yaml until the CAN
+# owner agrees to load this file in the board launches (test_wheel_config.py keeps them equal).
+/**:
+  ros__parameters:
+    require_health: true
+    health_timeout: 2.0
