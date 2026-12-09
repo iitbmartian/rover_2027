@@ -1,42 +1,74 @@
-# Joystick. The axis and button numbers are for an Xbox style pad and are not confirmed on the real
-# one: check them with `ros2 topic echo joy`. -1 disables an axis or button. All read at start.
+# Joystick: the Logitech F310 with its switch on X (XInput), read as an Xbox 360 pad. Keep its Mode
+# light off, or the left stick and the d-pad swap. The README of this package has the table of
+# controls. Check the indices with `ros2 topic echo joy`. All are read at start; -1 disables one.
 #
-# One axis or button can serve in both contexts: the drive uses vx, vy, wz and the arm the joint
-# names, and only the context in use is read. Some drivers rest a trigger axis at 1 (not 0):
-# leave a trigger off unless `joy` shows 0 at rest.
+#   axes:    0 LX  1 LY  2 LT  3 RX  4 RY  5 RT  6 d-pad left/right  7 d-pad up/down
+#   buttons: 0 A  1 B  2 X  3 Y  4 LB  5 RB  6 Back  7 Start  8 logo  9 LS  10 RS
+#
+# Sticks and the d-pad read +1 up and left. The triggers rest at 1 and read -1 fully pulled.
+# An arm control adds axis_<name>, buttons_<name> [plus, minus] and triggers_<name> [plus, minus].
+# The directions of the arm motors and joints are still to be checked on the arm.
 teleop_joy:
   ros__parameters:
+    drive_and_arm: true        # false: the context button switches between driving and the arm
     axis_vx: 1                 # left stick up and down
     axis_vy: 0                 # left stick left and right, crab
-    axis_wz: 3                 # right stick left and right
+    axis_wz: 0                 # left stick left and right, as A and D
     axis_scale: -1             # a throttle axis for the speed scale
-    axis_wrist_l: 0            # left stick left and right
-    axis_wrist_r: 3            # right stick left and right
-    axis_base_1: -1
-    axis_base_2: -1
-    axis_shoulder: 1           # left stick up and down
-    axis_elbow: 4              # right stick up and down
-    axis_gripper: 7            # d-pad up and down
-    axis_gripper_servo: 6      # d-pad left and right
     invert_vx: false
     invert_vy: false
     invert_wz: false
     invert_scale: false
-    invert_wrist_l: false
-    invert_wrist_r: false
-    invert_base_1: false
-    invert_base_2: false
+    # arm: axis, buttons [plus, minus], triggers [plus, minus], invert
+    axis_shoulder: 4           # right stick up and down
+    buttons_shoulder: [-1, -1]
+    triggers_shoulder: [-1, -1]
     invert_shoulder: false
+    axis_base_1: 3             # right stick left and right, both link base motors
+    buttons_base_1: [-1, -1]
+    triggers_base_1: [-1, -1]
+    invert_base_1: false
+    axis_base_2: 3
+    buttons_base_2: [-1, -1]
+    triggers_base_2: [-1, -1]
+    invert_base_2: false
+    axis_elbow: -1
+    buttons_elbow: [-1, -1]
+    triggers_elbow: [5, 2]     # RT forward, LT back
     invert_elbow: false
+    axis_gripper: 6            # d-pad left and right
+    buttons_gripper: [-1, -1]
+    triggers_gripper: [-1, -1]
     invert_gripper: false
+    axis_gripper_servo: 7      # d-pad up and down, push and pull
+    buttons_gripper_servo: [-1, -1]
+    triggers_gripper_servo: [-1, -1]
     invert_gripper_servo: false
-    button_deadman: 4          # LB, hold to move
-    button_estop: 1            # B, e-stop and release
-    button_mode: 0             # A, next steering mode (drive only)
-    button_context: 7          # Start, switch between driving and the arm
+    axis_wrist_rotate: -1
+    buttons_wrist_rotate: [2, 1]  # X anticlockwise, B clockwise
+    triggers_wrist_rotate: [-1, -1]
+    invert_wrist_rotate: false
+    axis_wrist_tilt: -1
+    buttons_wrist_tilt: [3, 0]    # Y forward, A back
+    triggers_wrist_tilt: [-1, -1]
+    invert_wrist_tilt: false
+    wrist_tilt_same_way: false    # true: tilt turns both wrist motors the same way, rotation opposite
+    # each wrist motor on its own, added to the mix; off on this pad
+    axis_wrist_l: -1
+    buttons_wrist_l: [-1, -1]
+    triggers_wrist_l: [-1, -1]
+    invert_wrist_l: false
+    axis_wrist_r: -1
+    buttons_wrist_r: [-1, -1]
+    triggers_wrist_r: [-1, -1]
+    invert_wrist_r: false
+    button_deadman: -1         # set one (LB was 4) and require_deadman to hold it to move
+    button_estop: 7            # Start, e-stop and release
+    button_mode: 6             # Back, next steering mode, once per press
+    button_context: -1         # unused with drive_and_arm
     button_scale_up: 5         # RB
-    button_scale_down: -1
-    require_deadman: true
+    button_scale_down: 4       # LB
+    require_deadman: false     # the sticks alone move, like the keys; let go and it brakes
     deadband: 0.08             # part of full stick, below 1
     expo: 0.3                  # 0 linear, 1 cubic
     joy_timeout: 0.5           # s without joy before stopping
