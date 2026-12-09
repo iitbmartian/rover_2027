@@ -20,7 +20,7 @@ nodes:
   safety:   {kind: check, col: 2, row: 1.5, width: 190, text: estop, note: "rover_safety latch"}
   mux:      {kind: decision, col: 1, row: 2, text: twist_mux, note: "teleop 100, nav 10"}
   swerve:   {kind: check, col: 1, row: 3, width: 240, text: swerve_kinematics, note: "also reads safety/estop"}
-  wc:       {kind: check, col: 1, row: 4, width: 240, text: wheel_controller, note: "state, service mobility/arm"}
+  wc:       {kind: check, col: 1, row: 4, width: 240, text: wheel_controller, note: "state"}
   simad:    {kind: test, col: 0, row: 5, width: 220, text: "gazebo_adapter\nunity_adapter\nmock_adapter", note: "one runs per target"}
   da:       {kind: trigger, col: 1, row: 5, width: 240, text: drive_actuator, note: "rover_actuators, real target"}
   sims:     {kind: test, col: 0, row: 6, width: 220, text: Gazebo or Unity, note: "simulator physics"}
@@ -39,7 +39,7 @@ edges:
   - {from: pad, to: joy}
   - {from: joy, to: teleop, label: "joy  Joy"}
   - {from: teleop, to: mux, label: "cmd_vel_teleop  TwistStamped"}
-  - {from: teleop, to: safety, label: "safety/estop_request  Bool", route: side-down}
+  - {from: teleop, to: safety, label: "safety/estop_request  SetBool service", route: side-down}
   - {from: nav, to: mux, label: "cmd_vel_nav  TwistStamped", route: side-down}
   - {from: safety, to: mux, label: "safety/estop  Bool", route: side-down}
   - {from: mux, to: swerve, label: "cmd_vel  TwistStamped"}

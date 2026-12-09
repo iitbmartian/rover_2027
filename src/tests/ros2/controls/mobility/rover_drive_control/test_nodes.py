@@ -18,10 +18,11 @@ from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_msgs.msg import WheelModuleState
+from rover_msgs.srv import SetSteerMode
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import Probe, wait_for
-from std_msgs.msg import Bool, String
+from std_msgs.msg import Bool
 
 pytestmark = pytest.mark.ros
 
@@ -58,7 +59,7 @@ def swerve(ros):
 
 @pytest.fixture
 def controller(ros):
-    node = build(WheelControllerNode, auto_arm=True)
+    node = build(WheelControllerNode)
     node.effort.publisher = Sink()
     yield node
     node.destroy_node()
@@ -143,8 +144,8 @@ def test_a_clock_that_jumps_back_makes_the_command_stale(swerve):
 
 
 def test_spot_mode_is_accepted(swerve):
-    swerve.on_mode(String(data="spot"))
-    assert swerve.solver.mode == "spot"
+    answer = swerve.on_set_mode(SetSteerMode.Request(mode="spot"), SetSteerMode.Response())
+    assert answer.success and swerve.solver.mode == "spot"
 
 
 def feed(node, velocity=0.0, speed_setpoint=5.0):
@@ -210,14 +211,11 @@ def test_without_braking_an_estop_cuts_the_effort(controller):
     assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
 
 
-def test_there_is_no_braking_without_feedback_or_when_disarmed(controller):
+def test_there_is_no_braking_without_feedback(controller):
     controller.on_estop(True)
     assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
-    feed(controller)
-    controller.armed = False
-    assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
     controller.on_estop(False)
-    assert last_effort(controller) == [0.0] * 8 and controller.state == "disarmed"
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "feedback_stale"
 
 
 def test_the_shutdown_hook_leaves_no_effort(controller):
@@ -227,7 +225,7 @@ def test_the_shutdown_hook_leaves_no_effort(controller):
 
 @pytest.fixture
 def remote(ros):
-    node = build(WheelControllerNode, auto_arm=True, remote=True)
+    node = build(WheelControllerNode, remote=True)
     node.effort.publisher, node.remote_output.publisher = Sink(), Sink()
     yield node
     node.destroy_node()
@@ -242,8 +240,8 @@ def test_a_remote_controller_enables_the_loops_only_while_they_may_run(remote):
     assert not enabled(remote) and remote.state == "feedback_stale"
     feed(remote)
     assert enabled(remote) and remote.state == "running"
-    remote.armed = False
-    assert not enabled(remote) and remote.state == "disarmed"
+    remote.inputs.feedback_time = {}
+    assert not enabled(remote) and remote.state == "feedback_stale"
     assert remote.effort.publisher.msgs == []  # the loops elsewhere send the effort
 
 
@@ -264,8 +262,8 @@ def test_a_remote_estop_cuts_the_loops_without_feedback_or_braking(remote):
     remote.machine.estop_brake = False
     assert not enabled(remote) and remote.state == "estop"
     remote.machine.estop_brake = True
-    remote.armed = False
-    assert not enabled(remote) and remote.state == "estop"  # disarmed
+    remote.inputs.feedback_time = {}
+    assert not enabled(remote) and remote.state == "estop"  # feedback lost again
 
 
 def test_a_remote_controller_cuts_the_loops_when_the_setpoints_go_stale(remote):
@@ -289,21 +287,6 @@ def test_a_restarted_node_learns_that_the_estop_is_on(ros, make):
         node = build(make)
         with ros.running(node):
             wait_for(lambda: node.estop, 10, "the e-stop")
-
-
-@pytest.mark.parametrize("qos", [LATCHED, 10], ids=["sent_before_the_start", "live_only"])
-def test_the_steer_mode_is_heard(ros, qos):
-    sender = Probe("mode_sender")
-    publisher = sender.create_publisher(String, "mobility/steer_mode", qos)
-    with ros.running(sender):
-        if qos == LATCHED:
-            publisher.publish(String(data="spot"))  # before the node exists
-        node = build(SwerveKinematicsNode)
-        with ros.running(node):
-            if qos != LATCHED:
-                wait_for(lambda: publisher.get_subscription_count() > 0, 10, "the subscription")
-                publisher.publish(String(data="spot"))
-            wait_for(lambda: node.solver.mode == "spot", 10, "the steer mode")
 
 
 @pytest.mark.parametrize(

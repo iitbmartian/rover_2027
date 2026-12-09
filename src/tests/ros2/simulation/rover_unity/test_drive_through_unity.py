@@ -25,7 +25,7 @@ class Stack:
 
     def __init__(self, ros, mode):
         remote = mode == "setpoint"
-        controller = [Parameter("auto_arm", value=True), Parameter("remote", value=remote)]
+        controller = [Parameter("remote", value=remote)]
         adapter = file_overrides("unity_adapter", SETTINGS, publish_effort=not remote)
         self.unity = FakeUnity(mode)
         self.operator = Probe("operator")

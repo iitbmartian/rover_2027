@@ -37,11 +37,11 @@ from rosgraph_msgs.msg import Clock
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
-from rover_node_kit.node.qos import LATCHED
-from rover_node_kit.node.topic_names import SETPOINTS, STEER_AIM, STEER_MODE
+from rover_node_kit.node.topic_names import SETPOINTS, STEER_AIM
 from rover_test_utils.estop import EstopRelease
+from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Float64, String
+from std_msgs.msg import Float64
 
 STEER = ("FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint")
 WHEEL = ("FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint")
@@ -330,7 +330,7 @@ class Tester(Node):
         self.create_subscription(Float64, STEER_AIM, lambda m: setattr(self, "aim", m.data), 10)
         self.create_subscription(JointState, SETPOINTS, self.on_setpoints, deep)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode_pub = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.mode_call = SteerModeCall(self)
         self.release = EstopRelease(self)
 
     # -- recording ------------------------------------------------------------
@@ -387,7 +387,7 @@ class Tester(Node):
             rclpy.spin_once(self, timeout_sec=0.005)
 
     def release_estop(self, timeout=30.0):
-        """The rover starts stopped. Asked once, a later stop stays."""
+        """The e-stop starts released; this sends the neutral and releases a stop if one is on."""
         end = time.time() + timeout
         while time.time() < end and rclpy.ok():
             if self.release.step():
@@ -406,7 +406,7 @@ class Tester(Node):
     # -- one scenario ---------------------------------------------------------
     def run(self, sc, limits):
         self.send(Twist())
-        self.mode_pub.publish(String(data=sc["mode"]))
+        self.mode_call.set(sc["mode"])
         explicit = sc["mode"] == "explicit"
         self.spin_for(3.0 if explicit else 2.5, Twist() if not explicit else None)
 

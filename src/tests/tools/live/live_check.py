@@ -93,7 +93,7 @@ class LiveCheck:
         from drive.drive_rig import DriveRig
 
         teleop = self._expected.teleop
-        pad = JoyPad.load(REPO / teleop["device"], REPO / teleop["context"])
+        pad = JoyPad.load(REPO / teleop["device"], REPO / teleop["steering"])
         script = DriveScript(DriveRig(node, self._expected), pad, self._expected)
         results = script.run(kill=kill)
         for result in results:

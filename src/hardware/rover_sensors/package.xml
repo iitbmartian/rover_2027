@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_sensors</name>
   <version>0.1.0</version>
-  <description>What the rover reads: CAN board frames of every actuator kind as reading topics, and wheel feedback; IMU and GPS drivers later</description>
+  <description>What the rover reads: CAN board frames as reading topics, by controller type (STM32 Black Pill boards, ODrive), and wheel feedback; IMU and GPS drivers later</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
@@ -17,6 +17,9 @@
   <depend>rover_node_kit</depend>
   <exec_depend>sensor_msgs</exec_depend>
   <depend>rover_can</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>rover_configs</exec_depend>
   <depend>rover_msgs</depend>
   <depend>std_msgs</depend>

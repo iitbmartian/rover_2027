@@ -3,6 +3,10 @@
 Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are in
 config/steering.yaml. The velocity command always means body motion. In explicit mode the shared
 steering angle is moved by the steering rate command.
+
+The steering modes are defined here and nowhere else. The node serves set_steer_mode, publishes the
+mode in use on steering_mode and the list of modes, with what each asks of the operator, on
+steering_modes. Both topics are latched.
 """
 
 import math
@@ -14,16 +18,20 @@ from rover_drive_adapter.joints.joint_names import JOINTS, STEER_JOINTS
 from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
-from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_drive_kinematics.swerve.swerve_limits import MODES, SwerveLimits
 from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
+from rover_msgs.msg import SteerModeRoles, SteerModes
+from rover_msgs.srv import SetSteerMode
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
+from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64
+from std_msgs.msg import Float64, String
 
 from rover_drive_control.settings import PackageFiles
-from rover_drive_control.state_subscription import StateSubscription
+from rover_drive_control.steering.mode_switch import ModeSwitch
+from rover_drive_control.steering.steer_mode_registry import SteerModeRegistry
 from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
 
 LIMIT_NAMES = tuple(vars(SwerveLimits()))
@@ -54,6 +62,8 @@ class SwerveKinematicsNode(Node):
         )
         self.dt = 1.0 / read("update_rate")
         self.session = self._make_session(read)
+        self.registry = self._make_registry(read)
+        self.mode_switch = ModeSwitch(self.solver, self.registry)
         self.seeded = not read("seed_from_feedback")
 
         if read("cmd_vel_stamped"):
@@ -63,7 +73,9 @@ class SwerveKinematicsNode(Node):
         else:
             self.create_subscription(Twist, "velocity_command", self.on_cmd, 10)
         self.create_subscription(Float64, "steering_rate_command", self.on_steer_rate, 10)
-        StateSubscription.create(self, "steering_mode", self.on_mode)
+        self.mode_pub = self.create_publisher(String, "steering_mode", LATCHED)
+        self.modes_pub = self.create_publisher(SteerModes, "steering_modes", LATCHED)
+        self.create_service(SetSteerMode, "set_steer_mode", self.on_set_mode)
         EstopFollower(self, self.on_estop)
         FeedbackSubscription.create(self, self.on_feedback)
         self.setpoint_pub = self.create_publisher(JointState, "wheel_targets", 10)
@@ -71,7 +83,16 @@ class SwerveKinematicsNode(Node):
         self.diag_pub = self.create_publisher(DiagnosticArray, "status_report", 10)
         self.create_timer(self.dt, self.step)
         self.create_timer(1.0 / read("diagnostics_rate"), self.publish_diagnostics)
+        self.publish_modes()
         self.get_logger().info(f"swerve kinematics up, mode={self.solver.mode}")
+
+    def _make_registry(self, read):
+        order = list(read("modes"))
+        roles = {mode: read(f"mode_map.{mode}") for mode in order}
+        registry = SteerModeRegistry.from_settings(order, roles, MODES)
+        if self.solver.mode not in registry.names:
+            raise ValueError(f"parameter mode: {self.solver.mode} is not in modes {order}")
+        return registry
 
     def _make_session(self, read):
         limits = SwerveLimits(**{n: float(read(n)) for n in LIMIT_NAMES})
@@ -110,14 +131,25 @@ class SwerveKinematicsNode(Node):
             return
         self.session.take_steer_rate(msg.data, self.get_clock().now())
 
-    def on_mode(self, msg):
-        """Switch the steering mode."""
-        try:
-            if msg.data.strip().lower() != self.solver.mode:
-                self.solver.set_mode(msg.data)
-                self.get_logger().info(f"steer mode -> {self.solver.mode}")
-        except ValueError as e:
-            self.get_logger().warn(str(e))
+    def on_set_mode(self, request, response):
+        """Serve set_steer_mode: switch the mode, or answer why not."""
+        answer = self.mode_switch.request(request.mode)
+        response.success, response.message = answer.success, answer.message
+        if answer.changed:
+            self.mode_pub.publish(String(data=self.solver.mode))
+            self.get_logger().info(f"steer mode -> {self.solver.mode}")
+        elif not answer.success:
+            self.get_logger().warn(answer.message)
+        return response
+
+    def publish_modes(self):
+        """Announce the mode in use and the modes on offer, once, for whoever starts later too."""
+        rows = [
+            SteerModeRoles(name=n, linear_x=x, linear_y=y, angular_z=z)
+            for n, x, y, z in self.registry.rows()
+        ]
+        self.modes_pub.publish(SteerModes(modes=rows))
+        self.mode_pub.publish(String(data=self.solver.mode))
 
     def on_estop(self, engaged):
         """Follow the e-stop."""

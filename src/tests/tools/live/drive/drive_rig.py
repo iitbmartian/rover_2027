@@ -41,8 +41,7 @@ class DriveRig:
                 qos,
             )
         self._joy = node.create_publisher(Joy, expected.topic("joy").name, 10)
-        self._request = node.create_publisher(Bool, expected.topic("estop_request").name, 10)
-        self._arm = node.create_client(SetBool, expected.services["arm"]["name"])
+        self._request = node.create_client(SetBool, expected.services["estop_request"]["name"])
         node.create_timer(1.0 / expected.drive["joy_rate"], self._stream)
 
     def _stream(self):
@@ -63,10 +62,6 @@ class DriveRig:
         msg = self._last("estop", fresh=2.0)
         return None if msg is None else msg.data
 
-    def armed(self):
-        msg = self._last("state", fresh=FRESH)
-        return msg is not None and msg.armed
-
     def steer_mode(self):
         msg = self._last("mode")
         return None if msg is None else msg.data
@@ -84,12 +79,9 @@ class DriveRig:
         valid = [] if msg is None else msg.modules
         return {m.wheel: m.drive_velocity for m in valid if m.flags & m.DRIVE_VALID}
 
-    def arm(self, on):
-        if self._arm.wait_for_service(timeout_sec=self._expected.drive["deadline"]):
-            self._arm.call_async(SetBool.Request(data=on))
-
     def request_estop(self, on):
-        self._request.publish(Bool(data=on))
+        if self._request.wait_for_service(timeout_sec=self._expected.drive["deadline"]):
+            self._request.call_async(SetBool.Request(data=on))
         time.sleep(self._expected.drive["press"])
 
     def kill(self, name):

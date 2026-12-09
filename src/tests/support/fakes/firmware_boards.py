@@ -22,6 +22,21 @@ PERIODS = {  # s between readings
 }
 
 
+def release_estop(probe, period=0.5):
+    """Publish safety/estop as released on a timer, as the estop node does at 2 Hz.
+
+    The arm boards count a missing e-stop message as an e-stop after estop_timeout (1.5 s) and
+    answer every command with a stop, so a test that sends them commands needs a publisher.
+
+    Example:
+        >>> release_estop(probe)  # doctest: +SKIP
+    """
+    from std_msgs.msg import Bool
+
+    released = probe.create_publisher(Bool, "safety/estop", 10)
+    probe.create_timer(period, lambda: released.publish(Bool(data=False)))
+
+
 class FirmwareBoards(Boards):
     def __init__(self):
         self.started = False  # the gripper streams only after its start message

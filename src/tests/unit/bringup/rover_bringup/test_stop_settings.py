@@ -1,4 +1,4 @@
-"""The stop settings shipped for every target: start stopped, and a missing e-stop stops."""
+"""The stop settings shipped for every target: start released, and a missing e-stop stops."""
 
 from pathlib import Path
 
@@ -40,8 +40,8 @@ def test_every_stop_node_counts_a_silent_estop_as_engaged(package, name):
         assert given[node]["estop_timeout"] == 1.5, node
 
 
-def test_the_estop_starts_engaged_and_no_target_changes_that():
-    assert settings("rover_safety", "estop.yaml")["estop"]["start_stopped"] is True
+def test_the_estop_starts_released_and_no_target_changes_that():
+    assert settings("rover_safety", "estop.yaml")["estop"]["start_stopped"] is False
     for package, name in TARGETS:
         for node, given in settings(package, name).items():
             assert "start_stopped" not in given, (name, node)

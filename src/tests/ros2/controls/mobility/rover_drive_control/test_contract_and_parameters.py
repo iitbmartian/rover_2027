@@ -8,6 +8,7 @@ from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS
+from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
@@ -33,6 +34,7 @@ NODES = {
     "wheel_controller": WheelControllerNode,
     "wheel_odometry": WheelOdometryNode,
     "model_joints": ModelJointsNode,
+    "mobility_health": MobilityHealthNode,
 }
 
 
@@ -73,13 +75,17 @@ def test_names_yaml_names_every_node():
 
 
 def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
-    from rclpy.parameter import Parameter
-
     watcher = Probe("watcher")
-    controller = build("wheel_controller", Parameter("auto_arm", value=True))
+    controller = build("wheel_controller")
     settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock.yaml"
     mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
-    nodes = [build("swerve_kinematics"), controller, build("wheel_odometry"), mock]
+    nodes = [
+        build("swerve_kinematics"),
+        controller,
+        build("wheel_odometry"),
+        build("mobility_health"),
+        mock,
+    ]
     publisher = watcher.create_publisher(TwistStamped, "cmd_vel", 10)
 
     def send():
@@ -90,8 +96,8 @@ def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     watcher.create_timer(0.05, send)
     watcher.listen("mobility/wheel_odom", Odometry)
     with ros.running(watcher, *nodes):
-        contract = load_contract(SHARE / "contract.yaml")
-        names = [n.get_name() for n in nodes[:3]]  # the mock adapter is the neighbour
+        contract = load_contract(SHARE / "contract.yaml", on=("health",))
+        names = [n.get_name() for n in nodes[:4]]  # the mock adapter is the neighbour
         assert contract_problems(watcher, contract, names, timeout=10) == []
 
         def moving():

@@ -1,10 +1,11 @@
-"""Release the e-stop as a person does. It starts stopped, so a check asks before it drives."""
+"""Release the e-stop as a person does. It starts released, so a check sends the neutral."""
 
 import math
 import time
 
 from geometry_msgs.msg import TwistStamped
 from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 from rover_test_utils.waiting import settle, wait_for
 
@@ -14,7 +15,7 @@ SENT = 0.1  # s for the neutral to arrive before a command follows
 
 
 class EstopRelease:
-    """Asks on safety/estop_request until safety/estop says released, and never again after.
+    """Calls safety/estop_request until safety/estop says released, and never again after.
 
     The drive then waits for a zero command, as from an operator with the stick in neutral, so one
     is sent on cmd_vel.
@@ -28,7 +29,7 @@ class EstopRelease:
         self._engaged = None  # what the estop node last said
         self._asked = -math.inf
         self._since = None  # when the release was first seen
-        self._request = node.create_publisher(Bool, "safety/estop_request", 10)
+        self._request = node.create_client(SetBool, "safety/estop_request")
         node.create_subscription(Bool, "safety/estop", self._heard, 10)
         self._neutral = node.create_publisher(TwistStamped, "cmd_vel", 10)
 
@@ -50,10 +51,10 @@ class EstopRelease:
                 self._released = True
             return self._released
         waited = time.monotonic() - self._asked >= RETRY
-        listening = self._request.get_subscription_count() > 0
+        listening = self._request.service_is_ready()
         if self._engaged and waited and listening:
             self._asked = time.monotonic()
-            self._request.publish(Bool(data=False))
+            self._request.call_async(SetBool.Request(data=False))
         return self._released
 
     def wait(self, timeout):

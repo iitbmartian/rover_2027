@@ -7,7 +7,7 @@ from geometry_msgs.msg import TwistStamped
 from rover_test_utils import NodeProcess, Probe, wait_for
 from rover_test_utils.estop import EstopRelease
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.rostest
 
@@ -21,7 +21,10 @@ class Operator:
         self.probe = probe
         probe.listen("mobility/wheel_setpoints", JointState)
         self.source = probe.create_publisher(TwistStamped, topic, 10)
-        self.request = probe.create_publisher(Bool, "safety/estop_request", 10)
+
+    def ask(self, stop):
+        """Call the e-stop service and wait for its answer."""
+        self.probe.call(SetBool, "safety/estop_request", SetBool.Request(data=stop))
 
     def hold(self, speed, seconds):
         """Send the speed for a while; the largest wheel speed asked for in that time."""
@@ -51,10 +54,10 @@ def test_a_held_command_needs_a_zero_after_the_release(ros, source):
             release.wait(30)
             operator.hold(0.0, 0.5)
             assert operator.hold(0.5, 2.0) > 0.1
-            operator.request.publish(Bool(data=True))
+            operator.ask(True)
             operator.hold(0.5, 2.0)  # long enough for the mux to have passed nothing
             assert operator.hold(0.5, 0.5) <= STILL
-            operator.request.publish(Bool(data=False))
+            operator.ask(False)
             operator.hold(0.5, 0.5)  # the stop is on its way off
             assert operator.hold(0.5, 3.0) <= STILL
             operator.hold(0.0, 0.5)
@@ -87,9 +90,9 @@ def test_a_teleop_that_goes_quiet_after_the_release_does_not_hold_the_goal_back(
             release.wait(30)
             operator.hold(0.0, 0.5)
             assert operator.hold(0.5, 2.0) > 0.1
-            operator.request.publish(Bool(data=True))
+            operator.ask(True)
             operator.hold(0.5, 2.0)
-            operator.request.publish(Bool(data=False))
+            operator.ask(False)
             for _ in range(5):  # five zeros from the teleop right after the release, then quiet
                 teleop.publish(TwistStamped())
                 time.sleep(0.1)
@@ -131,10 +134,10 @@ def test_a_navigation_goal_moves_at_once_after_a_release(ros):
             release.wait(30)
             operator.hold(0.0, 0.5)
             assert operator.hold(0.5, 2.0) > 0.1
-            operator.request.publish(Bool(data=True))
+            operator.ask(True)
             operator.hold(0.5, 2.0)
             assert operator.hold(0.5, 0.5) <= STILL
-            operator.request.publish(Bool(data=False))
+            operator.ask(False)
             time.sleep(1.5)  # the release, then the zero of goal_cancel; no sender of ours
             # the goal's first command moves the rover, with no zero from the test
             assert operator.hold(0.5, 1.0) > 0.1

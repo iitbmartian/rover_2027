@@ -8,10 +8,8 @@
 
 wheel_controller:
   ros__parameters:
-    auto_arm: false            # arm by hand: ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
     # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
     feedback_timeout: 0.2
-    disarm_on_stale: true      # a lost or restarted wheel board: stopped until armed again
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
     # static friction is compensated once, by the deadband below, so ks is 0 here (the base value is 0.03)

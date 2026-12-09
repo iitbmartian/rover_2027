@@ -1,13 +1,22 @@
-# Topic names of the teleop nodes. A rename is a change here.
+# Topic and service names of the teleop nodes, relative. A rename is a change here, or a names file
+# of the launch. Every front end reads this file, and a missing key stops it by name.
 /**:
   ros__parameters:
-    cmd_topic: cmd_vel_teleop   # twist_mux of rover_bringup passes it on to cmd_vel
-    frame_id: base_footprint
-    mode_topic: mobility/steer_mode
+    cmd_topic: cmd_vel_teleop          # drive velocity, twist_mux of rover_bringup passes it on to cmd_vel
+    frame_id: base_footprint           # frame of cmd_topic
+    mode_topic: mobility/steer_mode    # the steering mode in use, from swerve_kinematics
+    modes_topic: mobility/steer_modes  # the steering modes on offer
+    mode_service: mobility/set_steer_mode
     aim_topic: mobility/steer_aim
     jog_topic: mobility/steer_rate_cmd
     estop_topic: safety/estop
-    request_topic: safety/estop_request
+    request_service: safety/estop_request
+    context_topic: teleop/context      # which context the operator controls, drive or arm
+    # the command topics of rover_actuators, one for each message that the arm takes
+    wrist_topic: wrist_commands        # rover_msgs/WristCommand
+    base_topic: base_commands          # rover_msgs/BaseCommand
+    gripper_topic: gripper_commands    # rover_msgs/GripperCommand
+    joint_topic: arm_position_commands # rover_msgs/ArmCommand, sent in velocity control
 
 teleop_joy:
   ros__parameters:

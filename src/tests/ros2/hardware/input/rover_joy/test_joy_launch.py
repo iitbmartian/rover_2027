@@ -45,3 +45,12 @@ def test_the_launch_starts_joy_node_with_the_listed_names_and_settings(ros):
             assert unknown_parameters(Declared(probe, "joy_node"), params) == []
     finally:
         launch.stop()
+
+
+def test_the_launch_declares_the_arguments_that_an_including_launch_file_passes():
+    launch = NodeProcess(["ros2", "launch", "rover_joy", "joy.launch.py", "--show-args"])
+    code = launch.wait_exit()
+    text = launch.output()
+    assert code == 0, text
+    for name in ("params", "late_params", "names", "use_sim_time"):
+        assert f"'{name}'" in text

@@ -89,10 +89,11 @@ class FakeBoards:
             a, b = count, 200
             self.send(can_id(NODES["fr"], 2), bytes([a, b]))  # the host's
             if "fr" not in self.silent:
-                self.send(can_id(NODES["fr"], 0), bytes(8))
+                self.send(can_id(NODES["fr"], 4), bytes(8))  # sensors of the wheel class
                 if not self.no_reply:
                     total = a + b + (1 if self.wrong_reply else 0)
-                    self.send(can_id(NODES["fr"], 6), total.to_bytes(2, "little"))
+                    # heartbeat_reply of the wheel class: 8 bytes, the sum first, the rest zero
+                    self.send(can_id(NODES["fr"], 6), total.to_bytes(2, "little") + bytes(6))
             self.send(can_id(NODES["wrist"], 0), bytes([a, b]))  # the host's
             if "wrist" not in self.silent:
                 self.send(can_id(NODES["wrist"], 2), bytes(8))
@@ -280,8 +281,8 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         assert fr.rx_frames > 20 and fr.tx_frames > 10
         assert 0 <= fr.heartbeat_delay < 0.1 and fr.wrong_heartbeats > 0
         types = {t.name: t for t in fr.types}
-        assert types["motor"].frames > 10 and types["heartbeat"].sent
-        assert types["motor"].longest_gap > 0.5  # the silence above
+        assert types["sensors"].frames > 10 and types["heartbeat"].sent
+        assert types["sensors"].longest_gap > 0.5  # the silence above
 
         reset = manager.probe.create_client(Trigger, "can/health/reset")
         assert manager.call(reset, Trigger.Request()).success

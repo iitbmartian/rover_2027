@@ -1,0 +1,7 @@
+# What every operator front end shares, whatever it controls and whatever device it reads.
+# Loaded after names.yaml and before the contexts and the devices.
+/**:
+  ros__parameters:
+    update_rate: 50.0          # Hz, commands are sent this often while the operator moves something
+    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux or a board can hand over
+    speed_scale_step: 0.1      # part of full speed that one press of the scale keys or buttons changes

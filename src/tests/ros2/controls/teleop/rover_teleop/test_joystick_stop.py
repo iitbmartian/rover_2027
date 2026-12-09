@@ -1,8 +1,7 @@
 """Letting go of the dead man, or losing the joystick, brakes harder than easing off the stick."""
 
 import pytest
-from rclpy.duration import Duration
-from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
+from nodes import joystick
 from sensor_msgs.msg import Joy
 
 pytestmark = pytest.mark.ros
@@ -16,7 +15,7 @@ def joy(forward, buttons=HELD):
 
 def node_at_speed():
     """A joystick node driving at its full stick speed, with the commands it sends collected."""
-    node = JoyMapperNode()
+    node = joystick()
     node.sent = []
     node.send = lambda twist, engaged=True: node.sent.append(twist)
     for _ in range(int(3.0 / node.dt)):
@@ -59,7 +58,7 @@ def test_losing_the_joystick_brakes_at_stop_decel(ros):
     node = node_at_speed()
     try:
         top = node.sent[-1].linear.x
-        node.joy.last = node.get_clock().now() - Duration(seconds=10)
+        node.joy.heard(node.wall_time() - 10.0)
         got = speed_after(node, 0.1, None)
         assert got == pytest.approx(top - node.settings["stop_decel"] * 0.1, abs=0.02)
     finally:

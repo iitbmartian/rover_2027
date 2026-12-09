@@ -1,0 +1,69 @@
+"""sensors.launch.py starts one node per sensor kind, or those of the boards named."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+import rover_configs.board_launch as board_launch
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchContext
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+
+pytestmark = pytest.mark.unit
+
+PATH = Path(get_package_share_directory("rover_sensors")) / "launch" / "sensors.launch.py"
+KINDS = ["wheel", "wrist", "base", "gripper", "odrive"]
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("sensors_launch", PATH)
+    launch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launch)
+    return launch
+
+
+def started(monkeypatch, **given):
+    """{node name: the arguments of its Node action}, from the default arguments and `given`."""
+    seen = {}
+    monkeypatch.setattr(board_launch, "Node", lambda **kw: seen.setdefault(kw["name"], kw))
+    entities = load().generate_launch_description().entities
+    context = LaunchContext()
+    for entity in entities:
+        if isinstance(entity, DeclareLaunchArgument):
+            entity.execute(context)
+    context.launch_configurations.update(given)
+    for entity in entities:
+        if isinstance(entity, OpaqueFunction):
+            entity.execute(context)
+    return seen
+
+
+def test_it_declares_boards_respawn_and_its_files():
+    declared = {
+        e.name
+        for e in load().generate_launch_description().entities
+        if isinstance(e, DeclareLaunchArgument)
+    }
+    assert {"boards", "respawn", "topics", "sensor_directions"} <= declared
+
+
+def test_it_starts_every_sensor_node_by_default(monkeypatch):
+    nodes = started(monkeypatch)
+    assert sorted(nodes) == sorted(f"{kind}_sensor" for kind in KINDS)
+    assert {n["package"] for n in nodes.values()} == {"rover_sensors"}
+
+
+def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):
+    nodes = started(monkeypatch, boards="wrist, gripper")
+    assert sorted(nodes) == ["gripper_sensor", "wrist_sensor"]
+
+
+def test_an_unknown_board_stops_the_launch(monkeypatch):
+    with pytest.raises(ValueError, match="nowhere"):
+        started(monkeypatch, boards="nowhere")
+
+
+def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
+    nodes = started(monkeypatch, boards="wrist")
+    names = [Path(p).name for p in nodes["wrist_sensor"]["parameters"]]
+    assert names == ["can_topics.yaml", "arm.yaml", "directions.yaml", "wrist_sensor.yaml"]

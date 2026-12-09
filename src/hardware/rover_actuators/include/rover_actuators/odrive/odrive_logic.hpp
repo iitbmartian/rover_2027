@@ -17,12 +17,14 @@ namespace rover_actuators
 using rover_can::codec::AxisStatus;
 using rover_can::codec::kAxes;
 
+// Ids, gear ratios, zero offsets, frame layouts, states and the heartbeat timeout have no value
+// here: configs/ gives them (configs/can/nodes.yaml, classes/odrive.yaml, boards/<axis>.yaml).
 struct OdriveConfig
 {
   std::array<bool, kAxes> active{true, true};
-  std::array<uint8_t, kAxes> node_ids{6, 7};
-  std::array<double, kAxes> gear_ratios{100.0, 50.0};  // motor turns per joint turn
-  std::array<double, kAxes> zero_offsets_turns{0.0, 0.0};  // motor turns at joint 0
+  std::array<uint8_t, kAxes> node_ids{};
+  std::array<double, kAxes> gear_ratios{};  // motor turns per joint turn
+  std::array<double, kAxes> zero_offsets_turns{};  // motor turns at joint 0
   std::array<double, kAxes> directions{1.0, 1.0};  // +1 or -1
 
   // Limits at the joint, 0: none. A command outside a limit is refused whole.
@@ -33,22 +35,22 @@ struct OdriveConfig
   std::array<double, kAxes> max_position{0.0, 0.0};
 
   // type and length of each frame; node_id is filled per axis
-  FrameSpec axis_state{0, 7, 4};
-  FrameSpec controller_mode{0, 11, 8};
-  FrameSpec input_pos{0, 12, 8};
-  FrameSpec input_vel{0, 13, 8};
+  FrameSpec axis_state;
+  FrameSpec controller_mode;
+  FrameSpec input_pos;
+  FrameSpec input_vel;
 
   // bytes without a field, such as the torque feed forward, are sent as zero
   Field requested_state;
   Field control_mode, input_mode;
   Field position, velocity_ff, velocity;
 
-  uint32_t closed_loop_state = 8;
-  uint32_t position_mode = 3;
-  uint32_t velocity_mode = 2;
-  uint32_t passthrough_input = 1;
+  uint32_t closed_loop_state = 0;
+  uint32_t position_mode = 0;
+  uint32_t velocity_mode = 0;
+  uint32_t passthrough_input = 0;
 
-  double heartbeat_timeout = 0.5;  // s, an older status does not make an axis ready
+  double heartbeat_timeout = 0.0;  // s, an older status does not make an axis ready
   // s, the control mode is sent again this long after it was last sent, while commands flow: a
   // dropped frame heals, repeating the same mode is harmless. 0 sends it only on a change.
   double mode_resend_period = 1.0;

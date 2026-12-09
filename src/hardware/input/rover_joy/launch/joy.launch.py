@@ -1,26 +1,48 @@
-"""Run the joystick driver: ros2 launch rover_joy joy.launch.py"""
+"""Run the joystick driver, alone or included by the launch file of the operator input.
 
-import os
+ros2 launch rover_joy joy.launch.py
+ros2 launch rover_joy joy.launch.py params:=/path/pad.yaml names:=/path/names.yaml
 
-import yaml
+The driver publishes joy. Its settings are config/joy.yaml and its topic name config/names.yaml; a
+names file given as an argument adds to that name. It runs on wall time unless use_sim_time:=true.
+The arguments params, late_params, names and use_sim_time are those of NodeSettings in
+rover_node_kit.
+"""
+
+from pathlib import Path
+
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
+from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
+from rover_node_kit.launch.node_settings import NodeSettings
 
 
-def generate_launch_description():
-    config = os.path.join(get_package_share_directory("rover_joy"), "config")
-    with open(os.path.join(config, "names.yaml")) as f:
-        names = yaml.safe_load(f)["names"]
-    return LaunchDescription(
-        [
+class JoyLaunch:
+    """The launch description of the joystick driver."""
+
+    def description(self):
+        """The four NodeSettings arguments, then the driver."""
+        return LaunchDescription([*NodeSettings.arguments(), OpaqueFunction(function=self._start)])
+
+    @staticmethod
+    def _start(context):
+        settings = NodeSettings.read(context)
+        config = Path(get_package_share_directory("rover_joy")) / "config"
+        own = dict(NodeSettings.renames_of(str(config / "names.yaml")))
+        renames = {**own, **dict(settings.renames)}  # a name that is given beats the file's
+        return [
             Node(
                 package="joy",
                 executable="joy_node",
                 name="joy_node",
                 output="screen",
-                parameters=[os.path.join(config, "joy.yaml")],
-                remappings=[(old, new) for old, new in names.items() if old != new],
+                parameters=settings.parameters([str(config / "joy.yaml")]),
+                remappings=list(renames.items()),
             )
         ]
-    )
+
+
+def generate_launch_description():
+    """Entry point of ros2 launch."""
+    return JoyLaunch().description()

@@ -1,0 +1,6 @@
+# Asks the drive to change its steering mode, served by swerve_kinematics of rover_drive_control as
+# mobility/set_steer_mode. The reply says whether the mode is now in use, and why not when it is refused.
+string mode       # a name from mobility/steer_modes, such as crab
+---
+bool success      # true: the mode is in use now, or was already
+string message    # what happened, or the reason for a refusal

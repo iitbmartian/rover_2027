@@ -1,6 +1,6 @@
 package: rover_safety
 status: active
-subscribes:
-  - {topic: safety/estop_request, type: std_msgs/msg/Bool, note: "true stops, false releases (after the hold-off); from the teleops or anyone"}
 publishes:
   - {topic: safety/estop, type: std_msgs/msg/Bool, qos: "reliable, transient local, depth 1", note: "the one owner of the stop: at start, on change and steadily"}
+services:
+  - {name: safety/estop_request, type: std_srvs/srv/SetBool, note: "estop; data true stops, false releases. A release closer than the hold-off to the last request is refused (success false, message says why). Called by the teleops, a dashboard or any client"}

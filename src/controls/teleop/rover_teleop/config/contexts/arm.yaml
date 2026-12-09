@@ -1,0 +1,21 @@
+# The arm context: how the operator input becomes the command topics of rover_actuators.
+# Unverified on the arm. The values are slow on purpose, for a first test with the arm free to move
+# and the e-stop in reach.
+# wrist_l and wrist_r are the two wrist motors (vel_l, vel_r) and base_1 and base_2 the two link
+# base motors (velocity, velocity_2), each on a control of its own, until the arm team says how
+# the pairs combine.
+# The receivers keep their own limits: odrive_actuator refuses a velocity above its max_velocity,
+# and every arm board stops on silence. A top value is what a full deflection means.
+/**:
+  ros__parameters:
+    arm_speed_scale: 0.3       # part of every top value at start, at most 1
+    arm_ramp: 2.0              # 1/s, full deflection after 1/arm_ramp s, 0 = no limit
+    arm_stop_ramp: 4.0         # 1/s, the same when the dead man is let go or joy is lost, 0 = at once
+    top_wrist_l: 1.0           # of full PWM at full deflection, 0: the joint stays off
+    top_wrist_r: 1.0           # of full PWM
+    top_base_1: 1.0            # of full PWM
+    top_base_2: 1.0            # of full PWM
+    top_shoulder: 0.1          # rad/s at the joint
+    top_elbow: 0.1             # rad/s at the joint
+    top_gripper: 1.0           # of full PWM
+    top_gripper_servo: 0.5     # of the servo range (-1 to 1) per s. It starts in the middle, 0

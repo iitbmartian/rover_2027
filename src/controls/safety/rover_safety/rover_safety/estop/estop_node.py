@@ -1,6 +1,6 @@
-"""Owner of the stop topic. Anyone asks on the request topic, only this node publishes the state.
+"""Owner of the stop topic. Anyone asks through the request service, only this node publishes it.
 
-Both names are parameters (config/estop.yaml), today safety/estop and safety/estop_request.
+Both names are parameters (config/estop.yaml): topic safety/estop, service safety/estop_request.
 """
 
 import time
@@ -10,8 +10,9 @@ from rclpy.node import Node
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.node.topic_names import ESTOP, ESTOP_REQUEST
+from rover_node_kit.node.topic_names import ESTOP, ESTOP_SRV
 from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 from rover_safety.estop.estop_latch import EstopLatch
 
@@ -19,6 +20,7 @@ from rover_safety.estop.estop_latch import EstopLatch
 class EstopNode(Node):
     """Publishes the latch at start, at every change and at publish_rate, on wall time.
 
+    Starts released; start_stopped:=true starts it stopped.
     Example:
         ros2 run rover_safety estop --ros-args --params-file <share>/config/estop.yaml
     """
@@ -28,19 +30,19 @@ class EstopNode(Node):
         declare = self.declare_parameter
         holdoff = float(declare("holdoff", 0.7).value)  # s
         rate = float(declare("publish_rate", 2.0).value)  # Hz
-        stopped = bool(declare("start_stopped", True).value)
+        stopped = bool(declare("start_stopped", False).value)
         state_topic = declare("estop_topic", ESTOP).value
-        request_topic = declare("request_topic", ESTOP_REQUEST).value
+        request_service = declare("request_service", ESTOP_SRV).value
         names = ["holdoff", "publish_rate", "start_stopped"]
         NodeParameters.guard(
             self,
             names,
             positive=("publish_rate",),
-            fixed=tuple(names + ["estop_topic", "request_topic"]),
+            fixed=tuple(names + ["estop_topic", "request_service"]),
         )
         self.latch = EstopLatch(holdoff, stopped)
         self.pub = self.create_publisher(Bool, state_topic, LATCHED)
-        self.create_subscription(Bool, request_topic, self.on_request, 10)
+        self.create_service(SetBool, request_service, self.on_request)
         # wall time: the nodes that follow judge the age of these messages on wall time
         wall = Clock(clock_type=ClockType.STEADY_TIME)
         self.create_timer(1.0 / rate, self.publish, clock=wall)
@@ -50,13 +52,17 @@ class EstopNode(Node):
         """Send the state as it is now."""
         self.pub.publish(Bool(data=self.latch.engaged))
 
-    def on_request(self, msg):
-        """Apply a request, and tell everyone at once when it changed the state."""
+    def on_request(self, request, response):
+        """Apply a request, answer it, and tell everyone at once when it changed the state."""
         before = self.latch.engaged
-        engaged = self.latch.request(bool(msg.data), time.monotonic())
-        if engaged != before:
-            self.get_logger().warn("E-STOP ON" if engaged else "e-stop released")
+        answer = self.latch.ask(bool(request.data), time.monotonic())
+        response.success, response.message = answer.success, answer.message
+        if self.latch.engaged != before:
+            self.get_logger().warn("E-STOP ON" if self.latch.engaged else "e-stop released")
             self.publish()
+        elif not answer.success:
+            self.get_logger().info(answer.message)
+        return response
 
 
 def main():

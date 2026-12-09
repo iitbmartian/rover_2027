@@ -12,7 +12,7 @@ from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
-from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
+from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
@@ -23,7 +23,7 @@ from rover_msgs.msg import (
     WristReadings,
 )
 from rover_msgs.srv import CanControl
-from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
+from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import NodeProcess, Probe, wait_for
 
 CAN = Path(get_package_share_directory("rover_can"))
@@ -246,6 +246,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     probe.listen("moved/gripper_readings", GripperReadings, 100)
     probe.listen("moved/odrive_status", OdriveStatus, 100)
     probe.listen("moved/can/health", CanHealth, 10)
+    probe.listen("moved/can/can1/health", CanHealth, 10)  # the payload bus has its own manager
     control = probe.create_client(CanControl, "moved/can/control")
     boards = FirmwareBoards()
     home = {"HOME": str(tmp_path)}
@@ -258,8 +259,10 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
 
                 # healthy needs the heartbeats to pass both ways on the moved rx and tx topics
                 def healthy():
-                    messages = probe.messages("moved/can/health", 1)
-                    states = {b.name: b.state for b in messages[0].boards} if messages else {}
+                    states = {}
+                    for topic in ("moved/can/health", "moved/can/can1/health"):
+                        messages = probe.messages(topic, 1)
+                        states |= {b.name: b.state for b in messages[0].boards} if messages else {}
                     wanted = (*WHEELS, "wrist", "base", "gripper")
                     return all(states.get(n) == 1 for n in wanted)
 

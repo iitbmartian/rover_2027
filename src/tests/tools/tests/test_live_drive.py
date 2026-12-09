@@ -16,10 +16,11 @@ pytestmark = pytest.mark.unit
 REPO = TOOLS.parents[2]
 EXPECTED = ExpectedStack.load(TOOLS / "live" / "live_stack.yaml", "mock")
 TELEOP = REPO / "src" / "controls" / "teleop" / "rover_teleop" / "config"
+STEERING = REPO / "src/controls/mobility/rover_drive_control/config/steering.yaml"
 
 
 def pad():
-    return JoyPad.load(TELEOP / "devices" / "xbox.yaml", TELEOP / "contexts" / "drive.yaml")
+    return JoyPad.load(TELEOP / "devices" / "xbox.yaml", STEERING)
 
 
 def test_the_mapping_comes_from_the_teleop_files(tmp_path):
@@ -28,11 +29,10 @@ def test_the_mapping_comes_from_the_teleop_files(tmp_path):
         "teleop_joy:\n  ros__parameters:\n    axis_vx: 2\n    invert_vx: true\n"
         "    button_deadman: 6\n    button_estop: 3\n    button_mode: 1\n"
     )
-    found = JoyPad.load(device, TELEOP / "contexts" / "drive.yaml")
+    found = JoyPad.load(device, STEERING)
     frame = found.frame(stick=0.5, held=("deadman",))
     assert frame.axes[2] == -0.5
     assert frame.buttons[6] == 1 and sum(frame.buttons) == 1
-    assert not found.has("arm")
 
 
 def test_a_neutral_frame_holds_nothing():
@@ -53,7 +53,6 @@ class FakeRover:
         self.joy = pad()
         self.frame = self.joy.frame()
         self.stopped_by_estop = True
-        self.is_armed = False
         self.mode = "ackermann"
         self.dead = set()
         self.log = []
@@ -78,13 +77,10 @@ class FakeRover:
         pushed = any(self.frame.axes)
         stopped = self.stopped_by_estop and "estop" not in self.faults
         teleop = "teleop" not in self.dead or "orphan" in self.faults
-        return held and pushed and not stopped and self.is_armed and teleop
+        return held and pushed and not stopped and teleop
 
     def estop(self):
         return self.stopped_by_estop
-
-    def armed(self):
-        return self.is_armed
 
     def steer_mode(self):
         return self.mode
@@ -98,9 +94,6 @@ class FakeRover:
             return {}
         value = 3.0 if self._driving() else 0.0
         return {w: value for w in EXPECTED.wheels}
-
-    def arm(self, on):
-        self.is_armed = on
 
     def request_estop(self, on):
         self.stopped_by_estop = on
@@ -132,7 +125,6 @@ def test_a_healthy_stack_passes_every_step():
     assert failed(results) == []
     assert [r.name for r in results] == [
         "release_estop",
-        "arm",
         "drive",
         "deadman",
         "mode",

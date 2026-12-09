@@ -9,6 +9,7 @@ Example:
     ['fr', 'fl', 'br', 'bl']
 """
 
+from rover_configs.board_nodes import BOARD_NODES, BoardNode, BoardNodes
 from rover_configs.can_parameters import CanParameters
 from rover_configs.consistency import ConsistencyCheck
 from rover_configs.launch_files import LaunchFiles
@@ -17,6 +18,9 @@ from rover_configs.model import Board, Bus, CanClass, FieldLayout, FrameLayout, 
 from rover_configs.node_parameters import NodeParameters
 
 __all__ = [
+    "BOARD_NODES",
+    "BoardNode",
+    "BoardNodes",
     "Board",
     "Bus",
     "CanClass",

@@ -4,25 +4,22 @@ import time
 
 import pytest
 from geometry_msgs.msg import TwistStamped
+from nodes import JOYSTICK_ARGS, SecondKeyboard, joystick, keyboard
 from rclpy.parameter import Parameter
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from rover_safety.estop.estop_node import EstopNode
-from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
 from rover_test_utils import Probe, settle, wait_for
+from rover_test_utils.steer_mode import OfferedModes
 from sensor_msgs.msg import Joy
 from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.ros
 
 NAN, INF = float("nan"), float("inf")
 HELD = [0, 0, 0, 0, 1, 0]  # the dead man
 ESTOP_BUTTON = [0, 1, 0, 0, 0, 0]
-
-
-class Second(KeyboardNode):
-    def __init__(self):
-        super().__init__("teleop_second")
 
 
 def listener(name="estop_listener"):
@@ -35,9 +32,24 @@ def listener(name="estop_listener"):
 HOLDOFF = 0.3
 
 
+class FakeOwner(Probe):
+    """Serves safety/estop_request, records every call and answers as told."""
+
+    def __init__(self, success=True, message="ok"):
+        super().__init__("fake_estop_owner")
+        self.calls = []
+        self._answer = (success, message)
+        self.create_service(SetBool, "safety/estop_request", self._serve)
+
+    def _serve(self, request, response):
+        self.calls.append(request.data)
+        response.success, response.message = self._answer
+        return response
+
+
 def owner():
     """The node that owns the stop, with a short hold-off to keep the tests quick."""
-    given = {"holdoff": HOLDOFF, "start_stopped": False}
+    given = {"holdoff": HOLDOFF}
     return EstopNode(parameter_overrides=[Parameter(k, value=v) for k, v in given.items()])
 
 
@@ -54,18 +66,62 @@ def late_values(ros):
         return {m.data for m in late.messages("safety/estop")}
 
 
-def test_a_starting_teleop_publishes_nothing_on_the_estop_or_its_request(ros):
-    probe = listener()
-    probe.listen("safety/estop_request", Bool)
-    with ros.running(probe):
-        with ros.running(KeyboardNode(), JoyMapperNode()):
+def test_a_starting_teleop_publishes_nothing_on_the_estop_and_calls_nothing(ros):
+    probe, owner_fake = listener(), FakeOwner()
+    with ros.running(probe, owner_fake):
+        with ros.running(keyboard(), joystick()):
             settle(1.5)
         assert probe.messages("safety/estop") == []
-        assert probe.messages("safety/estop_request") == []
+        assert owner_fake.calls == []
+
+
+def test_a_press_calls_the_service_with_stop_and_a_press_while_stopped_with_release(ros):
+    fake, core = FakeOwner(), keyboard()
+    with ros.running(fake, core):
+        wait_for(core.stop_client._client.service_is_ready, 5, "the service")
+        core.toggle_estop()
+        wait_for(lambda: fake.calls == [True], 5, "the stop call")
+        core._apply_estop(True)  # what the owner's state topic would tell
+        core.toggle_estop()
+        wait_for(lambda: fake.calls == [True, False], 5, "the release call")
+
+
+def test_the_estop_button_calls_the_service(ros):
+    fake, node = FakeOwner(), joystick()
+    with ros.running(fake, node):
+        wait_for(node.stop_client._client.service_is_ready, 5, "the service")
+        node.on_joy(joy(buttons=[0] * 6))
+        node.on_joy(joy(buttons=ESTOP_BUTTON))
+        wait_for(lambda: fake.calls == [True], 5, "the stop call")
+
+
+def test_a_refused_release_is_reported_and_the_teleop_stays_stopped(ros):
+    message = "refused: released less than holdoff after the last request"
+    fake, core = FakeOwner(success=False, message=message), keyboard()
+    answers = []
+    core.stop_client._on_answer = lambda ok, text: answers.append((ok, text))
+    with ros.running(fake, core):
+        wait_for(core.stop_client._client.service_is_ready, 5, "the service")
+        core._apply_estop(True)
+        core.toggle_estop()
+        wait_for(lambda: answers == [(False, message)], 5, "the refusal")
+        assert core.estop
+
+
+def test_a_missing_service_is_reported_without_blocking(ros):
+    core = keyboard()
+    answers = []
+    core.stop_client._on_answer = lambda ok, text: answers.append((ok, text))
+    try:
+        core.toggle_estop()
+        assert len(answers) == 1 and not answers[0][0]
+        assert "not available" in answers[0][1]
+    finally:
+        core.destroy_node()
 
 
 def test_the_teleop_never_publishes_on_the_estop_topic(ros):
-    probe, core = listener(), KeyboardNode()
+    probe, core = listener(), keyboard()
     with ros.running(probe, core):
         core.toggle_estop()
         settle(1.5)
@@ -73,7 +129,7 @@ def test_the_teleop_never_publishes_on_the_estop_topic(ros):
 
 
 def test_a_starting_teleop_learns_the_stop_and_does_not_release_it(ros):
-    probe, core = listener(), KeyboardNode()
+    probe, core = listener(), keyboard()
     estop = EstopNode(parameter_overrides=[Parameter("start_stopped", value=True)])
     with ros.running(probe, estop, core):
         wait_for(lambda: core.estop, 5, "the teleop to learn the stop")
@@ -82,7 +138,7 @@ def test_a_starting_teleop_learns_the_stop_and_does_not_release_it(ros):
 
 
 def test_a_press_asks_the_owner_and_the_teleop_follows_its_answer(ros):
-    probe, core, estop = listener(), KeyboardNode(), owner()
+    probe, core, estop = listener(), keyboard(), owner()
     with ros.running(probe, estop, core):
         core.toggle_estop()
         wait_for(lambda: core.estop, 5, "the teleop to follow the stop")
@@ -92,7 +148,7 @@ def test_a_press_asks_the_owner_and_the_teleop_follows_its_answer(ros):
 
 
 def test_while_stopped_the_teleop_sends_zero_and_the_owner_repeats_the_stop(ros):
-    probe, core, estop = listener(), KeyboardNode(), owner()
+    probe, core, estop = listener(), keyboard(), owner()
     with ros.running(probe, estop, core):
         core.toggle_estop()
         wait_for(lambda: core.estop, 5, "the stop")
@@ -105,7 +161,7 @@ def test_while_stopped_the_teleop_sends_zero_and_the_owner_repeats_the_stop(ros)
 
 
 def test_a_held_key_or_double_press_does_not_release(ros):
-    core, estop = KeyboardNode(), owner()
+    core, estop = keyboard(), owner()
     with ros.running(estop, core):
         for _ in range(5):
             core.toggle_estop()
@@ -122,7 +178,7 @@ def test_a_held_key_or_double_press_does_not_release(ros):
 
 
 def test_a_release_by_another_teleop_reaches_the_first(ros):
-    probe, first, second, estop = listener(), KeyboardNode(), Second(), owner()
+    probe, first, second, estop = listener(), keyboard(), SecondKeyboard(), owner()
     with ros.running(probe, estop, first, second):
         first.toggle_estop()
         wait_for(lambda: second.estop, 5, "the second teleop to hear the stop")
@@ -134,7 +190,7 @@ def test_a_release_by_another_teleop_reaches_the_first(ros):
 
 
 def test_speed_scale_changes_the_drive_speed_within_limits(ros):
-    probe, core = listener(), KeyboardNode()
+    probe, core = listener(), keyboard()
     with ros.running(probe, core):
         core.change_scale(1)
         assert core.scale == 1.0
@@ -161,14 +217,13 @@ def run_joystick(node, msg, seconds):
 
 def driven(ros, msg, mode="ackermann", seconds=3.0, **params):
     """The command after the stick was held for long enough to ramp up."""
-    probe, node = listener(), JoyMapperNode()
+    probe, node = listener(), joystick()
     for name, value in params.items():
         node.settings[name] = value
     with ros.running(probe):
         try:
             wait_for(lambda: node.count_subscribers("cmd_vel_teleop") > 0, 5, "a listener")
-            if mode != node.mode:
-                node.set_mode(mode)
+            OfferedModes.teach(node, mode)
             run_joystick(node, msg, seconds)
             settle(0.3)
             return probe.messages("cmd_vel_teleop")[-1].twist
@@ -206,17 +261,13 @@ def test_bad_axes_and_a_released_dead_man_give_zero(ros, msg):
 
 @pytest.mark.parametrize("offset", [-10.0, 10.0])
 def test_an_old_or_future_joystick_message_is_not_used(ros, offset):
-    from rclpy.duration import Duration
-
-    node = JoyMapperNode()
+    node = joystick()
     sent = []
     node.send = lambda twist, engaged=True: sent.append(twist)
     try:
         run_joystick(node, joy((0.0, 1.0, 0.0, 0.0)), 1.0)
         assert sent[-1].linear.x > 0.0
-        shift = Duration(seconds=abs(offset))
-        now = node.get_clock().now()
-        node.joy.last = now - shift if offset < 0 else now + shift
+        node.joy.heard(node.wall_time() + offset)
         for _ in range(100):
             node.tick()
         assert sent[-1].linear.x == 0.0
@@ -225,7 +276,7 @@ def test_an_old_or_future_joystick_message_is_not_used(ros, offset):
 
 
 def test_the_estop_button_stops_and_a_later_press_releases(ros):
-    node, estop = JoyMapperNode(), owner()
+    node, estop = joystick(), owner()
     with ros.running(estop, node):
         node.on_joy(joy(buttons=[0] * 6))
         node.on_joy(joy(buttons=ESTOP_BUTTON))
@@ -237,7 +288,7 @@ def test_the_estop_button_stops_and_a_later_press_releases(ros):
 
 
 def test_a_button_down_at_start_does_not_release(ros):
-    node = JoyMapperNode()
+    node = joystick()
     node._apply_estop(True)
     try:
         node.on_joy(joy(buttons=ESTOP_BUTTON))
@@ -246,15 +297,18 @@ def test_a_button_down_at_start_does_not_release(ros):
         node.destroy_node()
 
 
-def test_the_mode_button_steps_through_the_modes(ros):
-    node = JoyMapperNode()
+def test_the_mode_button_asks_for_the_next_mode_of_the_list_mobility_published(ros):
+    node = joystick()
+    asked = []
+    node.mode_channel.choose = asked.append
     try:
-        seen = []
-        for _ in range(4):
+        node.on_joy(joy(buttons=[0] * 6))  # a button down in the first message is no press
+        for current in ("ackermann", "crab", "spot", "explicit"):
+            OfferedModes.teach(node, current)
             node.on_joy(joy(buttons=[1, 0, 0, 0, 0, 0]))
             node.on_joy(joy(buttons=[0] * 6))
-            seen.append(node.mode)
-        assert seen == ["crab", "spot", "explicit", "ackermann"]
+        assert asked == ["crab", "spot", "explicit", "ackermann"]
+        assert node.mode == "explicit"  # only mobility changes the mode in use
     finally:
         node.destroy_node()
 
@@ -269,22 +323,15 @@ def test_the_mode_button_steps_through_the_modes(ros):
         ("accel", -1.0),
         ("speed_scale", 0.0),
         ("speed_scale", 1.5),
-        ("initial_mode", "fly"),
     ],
 )
-def test_bad_parameters_are_refused(ros, monkeypatch, name, value):
-    declare = JoyMapperNode.declare_parameter
-
-    def with_bad_value(self, key, default=None, *args, **kwargs):
-        return declare(self, key, value if key == name else default, *args, **kwargs)
-
-    monkeypatch.setattr(JoyMapperNode, "declare_parameter", with_bad_value)
-    with pytest.raises(ValueError):
-        JoyMapperNode()
+def test_bad_parameters_are_refused(ros, name, value):
+    with pytest.raises(ValueError, match=name):
+        JoyMapperNode(cli_args=JOYSTICK_ARGS, parameter_overrides=[Parameter(name, value=value)])
 
 
 def test_a_changed_joystick_setting_is_refused_while_running(ros):
-    node = JoyMapperNode()
+    node = joystick()
     try:
         result = node.set_parameters([Parameter("deadband", value=0.2)])[0]
         assert not result.successful

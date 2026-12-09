@@ -3,8 +3,8 @@
 
 #include <cmath>
 
-#include "rover_sensors/wheel/board_state.hpp"
-#include "rover_sensors/wheel/wheel_frame_codec.hpp"
+#include "rover_sensors/stm32_blackpill/wheel/board_state.hpp"
+#include "rover_sensors/stm32_blackpill/wheel/wheel_frame_codec.hpp"
 
 using rover_can::codec::Data;
 using rover_can::codec::Message;
@@ -12,6 +12,9 @@ using rover_can::codec::Type;
 using rover_sensors::BoardState;
 using rover_sensors::StateBits;
 using rover_sensors::WheelFrameCodec;
+
+// the bit numbers of configs/can/classes/wheel.yaml settings.state_bits
+constexpr StateBits kBits{0, 1, 2, 3, 4};
 
 TEST(WheelFrame, ValuesAndUnknownMarkers)
 {
@@ -30,7 +33,7 @@ TEST(WheelFrame, ValuesAndUnknownMarkers)
 
 TEST(Board, ReadyOnlyAfterAReplyThatFits)
 {
-  BoardState board(StateBits{}, 1, 0xbeef);
+  BoardState board(kBits, 1, 0xbeef);
   EXPECT_EQ(board.flags(), 0);
   board.reply(1, 1, 0xbeef);  // restarted
   EXPECT_EQ(board.flags(), 0);
@@ -44,7 +47,7 @@ TEST(Board, ReadyOnlyAfterAReplyThatFits)
 
 TEST(Board, LimitsAndStateBits)
 {
-  BoardState board(StateBits{}, 1, -1);
+  BoardState board(kBits, 1, -1);
   board.reply(0b11000, 1, 7);
   EXPECT_EQ(
     board.flags(), BoardState::kReady | BoardState::kSteerCut | BoardState::kFilterFault);

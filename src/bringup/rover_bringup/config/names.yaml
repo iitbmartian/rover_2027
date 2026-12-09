@@ -9,6 +9,8 @@ names:
   cmd_vel_nav: cmd_vel_nav
   joy: joy
   mobility/steer_mode: mobility/steer_mode
+  mobility/steer_modes: mobility/steer_modes
+  mobility/set_steer_mode: mobility/set_steer_mode
   mobility/steer_aim: mobility/steer_aim
   mobility/steer_rate_cmd: mobility/steer_rate_cmd
   mobility/state: mobility/state
@@ -18,7 +20,6 @@ names:
   mobility/effort_cmd: mobility/effort_cmd
   safety/estop: safety/estop
   safety/estop_request: safety/estop_request
-  mobility/arm: mobility/arm
   mobility/wheel_odom: mobility/wheel_odom
   mobility/diagnostics: mobility/diagnostics
   mobility/controller_config: mobility/controller_config

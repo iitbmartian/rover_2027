@@ -1,4 +1,5 @@
-"""Mock, simulator and real rover start the same core nodes with the same shared files."""
+"""Mock, simulator and real rover start the same core through the same package launch files, with
+the same shared files. Read from what mobility.launch.py includes; nothing is started."""
 
 import importlib.util
 from pathlib import Path
@@ -7,6 +8,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchContext
+from launch.actions import LogInfo
 from rover_drive_control.settings import PackageFiles
 from rover_node_kit.node import topic_names as topics
 from rover_safety.estop import estop_node
@@ -26,22 +28,57 @@ mock_spec.loader.exec_module(mock)
 TARGETS = {**mobility.DOMAINS, **mock.MockStack().targets}
 
 CORE = ["swerve_kinematics", "wheel_controller", "wheel_odometry"]
-ESTOP = "estop"
-MUX = "twist_mux"
-MODEL = "robot_state_publisher"
+# the package launch file of each target's adapter, and the real rover's own process
+ADAPTER_FILE = {
+    "gazebo": "rover_gazebo/adapter.launch.py",
+    "unity": "rover_unity/adapter.launch.py",
+    "mock": "rover_fakes/fakes.launch.py",
+}
+DRIVE = "rover_drive_control/mobility_nodes.launch.py"
+SAFETY = "rover_safety/safety.launch.py"
+TELEOP = "rover_teleop/teleop.launch.py"
+MODEL = "rover_description/description.launch.py"
 
 
-def expected(domain, adapter, core=tuple(CORE)):
-    """The node names of a target. Gazebo's simulator launch starts the model and owns odom."""
-    model = [] if domain == "gazebo" else [MODEL]
-    return sorted([adapter, ESTOP, MUX, "model_joints", *model, *core])
+class Started:
+    """What one start included (package/launch file -> its arguments) and ran itself (nodes)."""
+
+    def __init__(self):
+        self.includes = {}
+        self.nodes = {}
+
+    def args(self, launch_file):
+        return self.includes[launch_file]
+
+    def files(self, launch_file, argument="params"):
+        """The file names of a comma separated argument."""
+        text = self.includes[launch_file][argument]
+        return [Path(p).name for p in text.split(",") if p]
+
+    def late(self, launch_file):
+        """{node: its parameters} of the late files of an include, which hold one block per node."""
+        found = {}
+        for path in self.includes[launch_file]["late_params"].split(","):
+            if path:
+                for node, block in yaml.safe_load(Path(path).read_text()).items():
+                    found[node] = block["ros__parameters"]
+        return found
+
+    def drive_nodes(self):
+        return self.includes[DRIVE]["nodes"].split(",")
 
 
 def started(monkeypatch, domain, **arguments):
-    """{node name, or the executable of a process without one: the arguments of its Node action}."""
-    seen = {}
+    """The Started of a domain with the default arguments, and what is given."""
+    seen = Started()
+
+    def include(package, launch_file, **given):
+        seen.includes[f"{package}/{launch_file}"] = {k: str(v) for k, v in given.items()}
+        return LogInfo(msg=launch_file)
+
+    monkeypatch.setattr(mobility, "include", include)
     monkeypatch.setattr(
-        mobility, "Node", lambda **kw: seen.setdefault(kw.get("name", kw["executable"]), kw)
+        mobility, "Node", lambda **kw: seen.nodes.setdefault(kw.get("name", kw["executable"]), kw)
     )
     context = LaunchContext()
     for name, default, _, _ in mobility.ARGUMENTS:
@@ -49,11 +86,6 @@ def started(monkeypatch, domain, **arguments):
     context.launch_configurations.update({"publish_odom": "true", **arguments}, domain=domain)
     mobility.setup(context, TARGETS)
     return seen
-
-
-def files(node):
-    names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    return [n for n in names if not n.startswith("mobility_")]  # not the mode's own file
 
 
 def shared(domain, settings):
@@ -64,16 +96,34 @@ def shared(domain, settings):
 
 @pytest.mark.parametrize("domain", list(TARGETS))
 def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, domain):
-    nodes = started(monkeypatch, domain)
-    target = TARGETS[domain]
-    settings = Path(target.settings).name
-    adapter = "drive_adapter" if domain == "real" else target.node  # one process, two nodes
-    assert sorted(nodes) == expected(domain, adapter)
-    for name in CORE:
-        wanted = ["rover_limits.yaml", mobility.NODE_FILES[name], *shared(domain, settings)]
-        assert files(nodes[name])[: len(wanted)] == wanted
-        assert nodes[name]["package"] == "rover_drive_control"
-    assert nodes[adapter]["package"] == ("rover_bringup" if domain == "real" else target.package)
+    seen = started(monkeypatch, domain)
+    settings = Path(TARGETS[domain].settings).name
+    assert seen.drive_nodes()[0] == "swerve_kinematics"
+    assert set(seen.drive_nodes()) <= set(CORE)
+    assert seen.args(DRIVE)["model"] == "true"
+    assert seen.files(DRIVE) == shared(domain, settings)
+    assert SAFETY in seen.includes and "twist_mux" in seen.nodes
+    assert (MODEL in seen.includes) == (domain != "gazebo")  # sim.launch.py owns gazebo's model
+
+
+@pytest.mark.parametrize("domain", list(TARGETS))
+def test_each_target_has_its_own_adapter(monkeypatch, domain):
+    seen = started(monkeypatch, domain)
+    if domain == "real":  # one process of two packages, in rover_bringup
+        node = seen.nodes["drive_adapter"]
+        assert node["package"] == "rover_bringup" and "name" not in node
+        assert not set(ADAPTER_FILE.values()) & set(seen.includes)
+    else:
+        assert ADAPTER_FILE[domain] in seen.includes
+        # the adapter's launch file owns the settings file: only the files after it are given
+        assert seen.files(ADAPTER_FILE[domain]) == []
+        assert seen.args(ADAPTER_FILE[domain])["use_sim_time"] == "false"
+
+
+def test_the_mock_adapter_is_the_node_of_fakes_launch(monkeypatch):
+    assert (
+        started(monkeypatch, "mock").args("rover_fakes/fakes.launch.py")["node"] == "mock_adapter"
+    )
 
 
 @pytest.mark.parametrize("name,value", [("max_speed", 2.0), ("min_turn_radius", 0.5)])
@@ -86,8 +136,8 @@ def test_a_file_that_loosens_a_limit_is_refused(monkeypatch, tmp_path, name, val
 
 @pytest.mark.parametrize("domain", list(TARGETS))
 def test_wheel_odometry_starts_by_itself_where_no_simulator_owns_odom(monkeypatch, domain):
-    nodes = started(monkeypatch, domain, publish_odom="auto")
-    assert ("wheel_odometry" in nodes) == (domain != "gazebo")
+    seen = started(monkeypatch, domain, publish_odom="auto")
+    assert ("wheel_odometry" in seen.drive_nodes()) == (domain != "gazebo")
 
 
 def test_wheel_odometry_publishes_tf_in_the_files_of_the_targets_without_an_estimator():
@@ -110,41 +160,37 @@ def test_wheel_odometry_publishes_tf_in_the_files_of_the_targets_without_an_esti
 
 
 def test_a_state_estimator_takes_odom_from_wheel_odometry(monkeypatch):
-    nodes = started(monkeypatch, "unity", estimation="true", publish_odom="auto")
-    assert given(nodes["wheel_odometry"]) == {"publish_tf": False}
+    seen = started(monkeypatch, "unity", estimation="true", publish_odom="auto")
+    assert seen.late(DRIVE)["wheel_odometry"] == {"publish_tf": False}
 
 
 def test_a_file_may_lower_a_limit(monkeypatch, tmp_path):
     extra = tmp_path / "slow.yaml"
     extra.write_text("swerve_kinematics:\n  ros__parameters:\n    max_speed: 0.3\n")
-    nodes = started(monkeypatch, "mock", extra_params=str(extra))
-    assert files(nodes["swerve_kinematics"])[-1] == "slow.yaml"
+    seen = started(monkeypatch, "mock", extra_params=str(extra))
+    assert seen.files(DRIVE)[-1] == "slow.yaml"
 
 
 @pytest.mark.parametrize("domain", list(TARGETS))
-def test_teleop_takes_the_targets_overrides(monkeypatch, domain):
+def test_teleop_takes_the_targets_overrides_on_wall_time(monkeypatch, domain):
     settings = Path(TARGETS[domain].settings).name
-    nodes = started(monkeypatch, domain, input="joy")
-    assert files(nodes["teleop_joy"]) == [
-        "rover_limits.yaml",
-        "names.yaml",
-        "drive.yaml",
-        "xbox.yaml",
-        "keyboard.yaml",
-        "joy.yaml",
-        *shared(domain, settings),
-    ]
-    assert nodes["teleop_joy"]["parameters"][-1] == {"use_sim_time": False}
+    seen = started(monkeypatch, domain, input="joy")
+    assert seen.args(TELEOP)["input"] == "joy"
+    assert seen.files(TELEOP) == shared(domain, settings)
+    assert seen.args(TELEOP)["use_sim_time"] == "false"
+
+
+def test_no_input_starts_no_teleop(monkeypatch):
+    assert TELEOP not in started(monkeypatch, "mock", input="none").includes
 
 
 def test_a_targets_top_speed_is_what_full_stick_means(monkeypatch, tmp_path):
     extra = tmp_path / "slow.yaml"
     extra.write_text("/**:\n  ros__parameters:\n    max_speed: 0.3\n")
-    nodes = started(monkeypatch, "mock", input="keyboard", extra_params=str(extra))
+    seen = started(monkeypatch, "mock", input="keyboard", extra_params=str(extra))
     # the later file wins, for the teleop that sends and the solver that clips
-    for name in ("teleop_rover_gui", "swerve_kinematics"):
-        assert files(nodes[name])[-1] == "slow.yaml"
-        assert files(nodes[name])[0] == "rover_limits.yaml"
+    for launch_file in (TELEOP, DRIVE, SAFETY):
+        assert seen.files(launch_file)[-1] == "slow.yaml"
 
 
 def test_the_names_file_lists_every_name_of_the_code():
@@ -153,23 +199,29 @@ def test_the_names_file_lists_every_name_of_the_code():
     code = {v for k, v in vars(topics).items() if k.isupper() and isinstance(v, str)}
     for node in CORE:  # the names behind the drive nodes' placeholders
         code |= {exact for _, exact in PackageFiles().remappings(node)}
-    code |= {estop_node.ESTOP_REQUEST, "joy"}
+    code |= {estop_node.ESTOP_SRV, "joy"}
     assert set(given) == code
     assert all(old == new for old, new in given.items()), "the defaults rename nothing"
 
 
-def test_a_renamed_topic_is_remapped_on_every_node(monkeypatch, tmp_path):
+def test_a_renamed_topic_is_given_to_every_part(monkeypatch, tmp_path):
     names = tmp_path / "names.yaml"
     names.write_text("names:\n  cmd_vel: rover/cmd_vel\n")
-    nodes = started(monkeypatch, "mock", names=str(names), input="keyboard")
-    renamed = ("cmd_vel", "rover/cmd_vel")
-    for name, node in nodes.items():
-        # a drive node's placeholders come first, and carry the new name themselves
-        drive = [*CORE, "model_joints"]
-        own = PackageFiles().remappings(name, [renamed]) if name in drive else []
-        own = [("cmd_vel_out", "rover/cmd_vel")] if name == MUX else own
-        assert node["remappings"] == [*own, renamed], name
-    assert ("velocity_command", "rover/cmd_vel") in nodes["swerve_kinematics"]["remappings"]
+    seen = started(monkeypatch, "mock", names=str(names), input="keyboard")
+    for launch_file, given in seen.includes.items():
+        if "names" in given:  # the package launch files read it with NodeSettings
+            renamed = yaml.safe_load(Path(given["names"]).read_text())["names"]
+            assert renamed == {"cmd_vel": "rover/cmd_vel"}, launch_file
+    assert {DRIVE, SAFETY, TELEOP, MODEL, ADAPTER_FILE["mock"]} <= set(seen.includes)
+    assert seen.nodes["twist_mux"]["remappings"] == [
+        ("cmd_vel_out", "rover/cmd_vel"),
+        ("cmd_vel", "rover/cmd_vel"),
+    ]
+
+
+def test_without_a_renamed_name_no_names_file_is_given(monkeypatch):
+    seen = started(monkeypatch, "mock", input="keyboard")
+    assert {given["names"] for given in seen.includes.values() if "names" in given} == {""}
 
 
 def test_an_unknown_name_is_refused(monkeypatch, tmp_path):
@@ -179,54 +231,45 @@ def test_an_unknown_name_is_refused(monkeypatch, tmp_path):
         started(monkeypatch, "mock", names=str(names))
 
 
-def given(node):
-    """The parameters of the node's own file, the last one when it is not a shared file."""
-    last = node["parameters"][-1]
-    if not isinstance(last, str) or not Path(last).name.startswith("mobility_"):
-        return {}
-    return yaml.safe_load(Path(last).read_text())[node["name"]]["ros__parameters"]
-
-
 def test_unity_setpoint_mode_lets_unity_run_the_wheel_loops(monkeypatch):
-    nodes = started(monkeypatch, "unity")
-    assert given(nodes["wheel_controller"]) == {"remote": True}
-    assert given(nodes["unity_adapter"]) == {"publish_effort": False}
-    assert given(nodes["swerve_kinematics"]) == {}
+    seen = started(monkeypatch, "unity")
+    assert seen.late(DRIVE) == {"wheel_controller": {"remote": True}}
+    assert seen.late(ADAPTER_FILE["unity"]) == {"unity_adapter": {"publish_effort": False}}
 
 
 def test_unity_effort_mode_runs_the_wheel_loops_here(monkeypatch):
-    nodes = started(monkeypatch, "unity", unity_control="effort")
-    assert given(nodes["wheel_controller"]) == {} and given(nodes["unity_adapter"]) == {}
+    seen = started(monkeypatch, "unity", unity_control="effort")
+    assert seen.late(DRIVE) == {} and seen.late(ADAPTER_FILE["unity"]) == {}
 
 
-def test_unity_twist_mode_runs_no_drive_stack(monkeypatch):
-    nodes = started(monkeypatch, "unity", unity_control="twist", input="joy")
-    assert sorted(nodes) == expected("unity", "unity_adapter", ("joy_node", "teleop_joy"))
-    assert given(nodes["unity_adapter"]) == {"publish_effort": False}
+def test_unity_twist_mode_runs_only_the_owner_of_the_steering_modes(monkeypatch):
+    seen = started(monkeypatch, "unity", unity_control="twist", input="joy")
+    assert seen.drive_nodes() == ["swerve_kinematics"]
+    assert seen.args(TELEOP)["input"] == "joy"
+    assert seen.late(ADAPTER_FILE["unity"]) == {"unity_adapter": {"publish_effort": False}}
 
 
 def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
-    nodes = started(monkeypatch, "mock", unity_control="twist")
-    assert sorted(nodes) == expected("mock", "mock_adapter")
+    seen = started(monkeypatch, "mock", unity_control="twist")
+    assert seen.drive_nodes() == CORE
 
 
 @pytest.mark.parametrize("domain", list(TARGETS))
 def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domain):
-    nodes = started(monkeypatch, domain, input="none")
-    assert nodes["estop"]["package"] == "rover_safety"
-    assert nodes["estop"]["executable"] == "estop"
-    assert nodes["estop"]["parameters"][-1] == {"use_sim_time": False}
-    assert files(nodes["estop"])[:2] == ["rover_limits.yaml", "estop.yaml"]
+    seen = started(monkeypatch, domain, input="none")
+    assert seen.args(SAFETY)["use_sim_time"] == "false"
+    assert seen.files(SAFETY) == shared(domain, Path(TARGETS[domain].settings).name)
+    assert TELEOP not in seen.includes
 
 
 def test_the_real_adapter_is_one_process_with_the_files_of_both_packages(monkeypatch, tmp_path):
     extra = tmp_path / "extra.yaml"
     extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
-    node = started(monkeypatch, "real", extra_params=str(extra))["drive_adapter"]
-    assert node["package"] == "rover_bringup" and "name" not in node  # it would rename both
+    node = started(monkeypatch, "real", extra_params=str(extra)).nodes["drive_adapter"]
+    names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
     both = ["real_drive.yaml", "real_drive.yaml", "directions.yaml", "directions.yaml"]
     wanted = ["can_topics.yaml", "rover_limits.yaml", *both, "extra.yaml"]
-    assert files(node) == wanted
+    assert names == wanted
     for file in ("real_drive.yaml", "directions.yaml"):
         own = [p for p in node["parameters"] if str(p).endswith(file)]
         assert own == [

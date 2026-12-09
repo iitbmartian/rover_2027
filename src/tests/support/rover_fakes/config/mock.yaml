@@ -3,9 +3,6 @@
 #     ros__parameters:
 #       max_speed: 0.5        # m/s, never above rover_limits.yaml
 # Motor model only, no simulator.
-wheel_controller:
-  ros__parameters:
-    auto_arm: true
 
 # No state estimator runs here, so wheel odometry owns odom -> base_footprint.
 wheel_odometry:

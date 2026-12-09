@@ -33,6 +33,15 @@ class Probe(Node):
         rows = [list(m.data) for m in self.messages(topic)]
         return rows[-last:] if last else rows
 
+    def call(self, srv_type, service, request, timeout=5.0):
+        """Call a service and return its response. Fails when it is not served or does not reply."""
+        clients = self.__dict__.setdefault("_clients", {})
+        client = clients.setdefault(service, self.create_client(srv_type, service))
+        wait_for(client.service_is_ready, timeout, f"the service {service}")
+        future = client.call_async(request)
+        wait_for(future.done, timeout, f"the answer of {service}")
+        return future.result()
+
     def count(self, topic):
         return len(self.rx[topic])
 

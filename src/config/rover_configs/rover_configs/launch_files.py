@@ -42,6 +42,10 @@ class LaunchFiles:
             raise ValueError(f"no boards on bus {', '.join(sorted(unknown))}")
         return [b for b in used if b.name in names]
 
+    def boards(self):
+        """Every board of configs/can/nodes.yaml, with its class_name and bus."""
+        return tuple(self._config.nodes)
+
     def nodes_on(self, bus):
         """The boards of one bus."""
         return self._config.nodes_on(bus)
@@ -64,6 +68,16 @@ class LaunchFiles:
             self._renamed(settings, "can_manager", bus.manager, None if first else bus.name),
             self.node(bus.manager),
         ]
+
+    @staticmethod
+    def override(name, values, prefix="override"):
+        """A parameter file with `values` under the node `name`: a block of the node's own name is
+        the one that beats the settings files of a separate process."""
+        with tempfile.NamedTemporaryFile(
+            "w", prefix=f"{prefix}_", suffix=".yaml", delete=False
+        ) as f:
+            yaml.safe_dump({name: {"ros__parameters": values}}, f)
+        return f.name
 
     @staticmethod
     def _installed():

@@ -16,7 +16,7 @@ nodes:
   mux:     {kind: step, col: 0, row: 2, width: 300, text: twist_mux, note: "also takes cmd_vel_nav"}
   estop:   {kind: check, col: 1, row: 2, width: 250, text: estop, note: "also stops kinematics,\ncontroller and drive_actuator"}
   kin:     {kind: step, col: 0, row: 3, width: 300, text: swerve_kinematics}
-  ctrl:    {kind: step, col: 0, row: 4, width: 300, text: wheel_controller, note: "eight loops, arming"}
+  ctrl:    {kind: step, col: 0, row: 4, width: 300, text: wheel_controller, note: "eight loops"}
   act:     {kind: step, col: 0, row: 5, width: 300, text: drive_actuator, note: "in simulation one adapter replaces\nthis box down to drive_sensor"}
   manager: {kind: check, col: 1, row: 5, width: 250, text: can_manager, note: "also read by wheel_actuator\nand drive_sensor"}
   wact:    {kind: step, col: 0, row: 6, width: 300, text: wheel_actuator, note: "sends the heartbeat too"}

@@ -661,7 +661,7 @@ public class MobilityBridge : MonoBehaviour
     /// One step of the 8 loops of ROS, here at the physics rate: no transport delay
     /// inside the loop. ROS keeps the safety state machine: wheel_controller enables the loops
     /// while running and while braking on an e-stop (its setpoints are then zero speed, so the
-    /// wheels are held still, as on every target). Disarmed, stale or no enable: u = 0.
+    /// wheels are held still, as on every target). Stale or no enable: u = 0.
     /// </summary>
     void RunController(float dt)
     {

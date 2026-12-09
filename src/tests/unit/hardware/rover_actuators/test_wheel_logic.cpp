@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "rover_actuators/wheel/heartbeat_source.hpp"
-#include "rover_actuators/wheel/motor_frame_codec.hpp"
+#include "rover_actuators/stm32_blackpill/wheel/heartbeat_source.hpp"
+#include "rover_actuators/stm32_blackpill/wheel/motor_frame_codec.hpp"
 
 using rover_actuators::Duties;
 using rover_actuators::HeartbeatSource;

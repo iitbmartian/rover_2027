@@ -11,7 +11,7 @@ from rover_drive_adapter.joints.joint_names import JOINTS
 from rover_msgs.msg import BoardHealth, CanHealth, WheelBoardState, WheelModuleState
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
-from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
+from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import (
     NodeProcess,
     assert_clean_exit,
@@ -51,8 +51,10 @@ def adapter(**values):
     return node
 
 
-def feed(node, age=0.0, wheels=WHEELS, flags=WheelBoardState.READY, speed=2.0, angle=0.3):
-    now = node.get_clock().now().nanoseconds
+def feed(node, age=0.0, wheels=WHEELS, flags=WheelBoardState.READY, speed=2.0, angle=0.3, now=None):
+    """States stamped `age` s before `now` (ns; default: the node clock)."""
+    if now is None:
+        now = node.get_clock().now().nanoseconds
     for wheel in wheels:
         msg = WheelBoardState(wheel=wheel, flags=flags, drive_velocity=speed, steer_angle=angle)
         msg.drive_current, msg.steer_current = 1.5, math.nan
@@ -67,8 +69,9 @@ def modules(node):
 def test_states_become_feedback_with_an_integrated_wheel_angle(ros):
     node = adapter()
     try:
-        feed(node, age=0.05)
-        feed(node)
+        now = node.get_clock().now().nanoseconds  # one reading: the stamps are 0.05 s apart
+        feed(node, age=0.05, now=now)
+        feed(node, now=now)
         got = modules(node)["fl"]
         assert got.steer_position == pytest.approx(0.3)
         assert got.drive_velocity == pytest.approx(2.0)

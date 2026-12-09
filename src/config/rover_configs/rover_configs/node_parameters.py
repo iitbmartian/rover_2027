@@ -95,6 +95,7 @@ class NodeParameters:
             "heartbeat": self._heartbeat(wheel),
         }
         sensor = {
+            "class": wheel.name,
             "node_id": ids,
             "protocol_version": wheel.settings["protocol_version"],
             "state_bits": dict(wheel.settings["state_bits"]),
@@ -112,7 +113,7 @@ class NodeParameters:
             "command": command,
             "heartbeat": self._heartbeat(can_class),
         }
-        sensor = {"device": node.name}
+        sensor = {"device": node.name, "class": can_class.name}
         sensor.update({name: layout(can_class.frame(name)) for name in readings})
         return node, actuator, sensor
 

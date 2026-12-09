@@ -1,4 +1,5 @@
-"""Build sensor_msgs/Joy contents from the joystick mapping of rover_teleop."""
+"""Build sensor_msgs/Joy contents from the joystick mapping of rover_teleop, and know the steering
+modes from the steering settings of rover_drive_control that the mode button steps through."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +18,7 @@ class JoyPad:
     """The pad as teleop_joy reads it. An index of -1 is a control the pad has not got.
 
     Example:
-        JoyPad.load("devices/xbox.yaml", "contexts/drive.yaml").frame(0.5, held=("deadman",))
+        JoyPad.load("devices/xbox.yaml", "steering.yaml").frame(0.5, held=("deadman",))
     """
 
     axes: dict  # control -> index
@@ -26,13 +27,14 @@ class JoyPad:
     modes: tuple
 
     @classmethod
-    def load(cls, device, context):
+    def load(cls, device, steering):
         pad = cls._parameters(device)
 
         def indexes(prefix):
             return {k[len(prefix) :]: v for k, v in pad.items() if k.startswith(prefix)}
 
-        modes = tuple(cls._parameters(context)["modes"])
+        data = yaml.safe_load(Path(steering).read_text(encoding="utf-8"))
+        modes = tuple(data["swerve_kinematics"]["ros__parameters"]["modes"])
         return cls(indexes("axis_"), indexes("invert_"), indexes("button_"), modes)
 
     @staticmethod

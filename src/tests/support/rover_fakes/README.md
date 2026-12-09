@@ -21,10 +21,11 @@ friction. It shows that the pipeline works; it is not the rover's physics.
 ```bash
 rover build
 ros2 launch rover_fakes mock.launch.py input:=keyboard
+ros2 launch rover_fakes fakes.launch.py node:=fake_wheels   # one fake alone: mock_adapter or fake_wheels
 ```
 
-The launch starts the drive stack of `rover_bringup` `mobility.launch.py` with the same arguments. The rover
-starts stopped: press RELEASE before driving.
+The launch starts the drive stack of `rover_bringup` `mobility.launch.py` with the same arguments. The e-stop
+starts released, so the rover moves on the first command.
 
 | Task | File |
 |---|---|

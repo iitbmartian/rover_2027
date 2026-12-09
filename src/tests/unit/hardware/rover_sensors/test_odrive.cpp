@@ -19,6 +19,9 @@ OdriveReadingConfig config()
   c.heartbeat_error = {0, Type::kUint32};
   c.heartbeat_state = {4, Type::kUint8};
   c.heartbeat_result = {5, Type::kUint8};
+  c.closed_loop_state = 8;     // configs/can/classes/odrive.yaml settings
+  c.success_result = 0;
+  c.heartbeat_timeout = 0.5;   // the timeout of the heartbeat frame there
   return c;
 }
 

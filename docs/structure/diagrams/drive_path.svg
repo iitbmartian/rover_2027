@@ -52,7 +52,7 @@
 <text x="455" y="455.7" font-size="13" fill="#424a53" text-anchor="middle">also reads safety/estop</text>
 <polygon points="345,540.7 565,540.7 575,550.7 575,589.7 565,599.7 345,599.7 335,589.7 335,550.7" fill="#dbf0fc" stroke="#1d7aa8" stroke-width="1.6"/>
 <text x="455" y="566.7" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">wheel_controller</text>
-<text x="455" y="584.7" font-size="13" fill="#424a53" text-anchor="middle">state, service mobility/arm</text>
+<text x="455" y="584.7" font-size="13" fill="#424a53" text-anchor="middle">state</text>
 <rect x="20" y="669.7" width="220" height="99" rx="3" fill="#d3e3f6" stroke="#0b4f86" stroke-width="1.6"/><rect x="20" y="669.7" width="7" height="99" rx="2" fill="#0b4f86"/>
 <text x="130" y="695.7" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">gazebo_adapter</text>
 <text x="130" y="715.7" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">unity_adapter</text>
@@ -102,7 +102,7 @@
 <text x="467" y="1757.7" font-size="13" fill="#424a53" text-anchor="middle">publishes cmd_vel_nav, top</text>
 <text x="486.7" y="95.5" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">joy  Joy</text>
 <text x="558" y="202.5" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel_teleop  TwistStamped</text>
-<text x="663.3" y="151" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">safety/estop_request  Bool</text>
+<text x="696.4" y="151" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">safety/estop_request  SetBool service</text>
 <text x="320.5" y="235.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel_nav  TwistStamped</text>
 <text x="572.8" y="235.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">safety/estop  Bool</text>
 <text x="536" y="380.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel  TwistStamped</text>

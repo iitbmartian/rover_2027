@@ -39,7 +39,7 @@ tools\rover.cmd test coverage
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=joy      # variant, then Play in Unity
 ```
-**Pass:** press B to release, hold LB with the sticks centred, push forward: the rover drives. Releasing LB stops it.
+**Pass:** the e-stop starts released. Hold LB with the sticks centred, push forward: the rover drives. Releasing LB stops it.
 A steps through ackermann, crab, spot and explicit, and each moves as named.
 <details><summary>If it fails: follow the command down to the wheels</summary>
 
@@ -48,11 +48,11 @@ Full stick in ackermann is 0.5 m/s, or 3.34 rad/s on every wheel.
 | `ros2 topic echo` or command | Expected | Look at |
 |---|---|---|
 | `/joy` | `axes[1]` +1 forward, `buttons[4]` LB, `[1]` B, `[0]` A | `devices/xbox.yaml` of `rover_teleop` (numbers unconfirmed) |
-| `/safety/estop` | false after B, 2 Hz | `estop` log; a second B within 0.7 s is ignored |
+| `/safety/estop` | false at start, 2 Hz; true after B, false after a second B | `estop` log; a second B within 0.7 s is ignored |
 | `/cmd_vel_teleop` | 50 Hz while LB held, `linear.x` 0.5 | `ros2 node info /teleop_joy` |
 | `/cmd_vel` | the same | `rover_bringup/config/mux.yaml` |
 | `/mobility/wheel_setpoints` | last four `velocity` 3.34, 100 Hz | log `waiting for a new command`: centre the stick |
-| `/mobility/state` | `state` 1, `armed` true | its `reason` |
+| `/mobility/state` | `state` 1 | its `reason` |
 | `/mobility/effort_cmd` | -1 to 1, eight joints | `/mobility/diagnostics` |
 | `/wheel_pid_controller/commands` (Gazebo) | torques, N m | `ros2 control list_controllers`: all active |
 | `/unity/joint_states` (Unity) | arriving; Unity runs the loops, so `effort_cmd` is silent | `unity_endpoint` log, `127.0.0.1:10000` |
@@ -66,7 +66,7 @@ Full stick in ackermann is 0.5 m/s, or 3.34 rad/s on every wheel.
 ros2 launch rover_fakes mock.launch.py input:=joy
 python3 src/tests/tools/live/live_check.py mock --drive --kill
 ```
-**Pass:** `graph: 0 problems` and 8 steps `pass`. Then in the M2 run with the pad: stick held forward, B to stop, B to
+**Pass:** `graph: 0 problems` and 7 steps `pass`. Then in the M2 run with the pad: stick held forward, B to stop, B to
 release, **the wheels stay still** until the stick is centred and pushed again. Every sender sends one zero after a
 release before it moves the rover, however long after: wait a minute after B, then run
 `ros2 topic pub -r 20 /cmd_vel_teleop geometry_msgs/msg/TwistStamped "{twist: {linear: {x: 0.3}}}"` with the pad
@@ -79,12 +79,12 @@ sends one 0.3 s after each release on `cmd_vel_nav` ([rover_nav2](../../src/auto
 
 | Do while driving | Expected | Look at |
 |---|---|---|
-| press B | `/safety/estop` true; setpoint speeds 0; `/mobility/state` `state` 4 | `ros2 topic info -v /safety/estop`: one publisher |
+| press B | `/safety/estop` true; setpoint speeds 0; `/mobility/state` `state` 3 | `ros2 topic info -v /safety/estop`: one publisher |
 | release with the stick held | speeds stay 0, log `e-stop released, waiting for a new command` | `steering/command_gate.py` |
 | keyboard teleop: release, then hold `W` | still; let go and press again: drives | the same |
 | `pkill -9 -f "__node:=teleop_joy( \|$)"` | stop within about 1.5 s, `cmd_vel silent` on `/mobility/diagnostics` | `command_timeout` in `steering.yaml` |
 | `pkill -9 -f "__node:=joy_node( \|$)"`, or unplug the pad | the teleop brakes after 0.5 s | `joy_timeout` |
-| `pkill -9 -f "__node:=estop( \|$)"` | stop within about 2 s; it respawns stopped | `estop_timeout` 1.5 s |
+| `pkill -9 -f "__node:=estop( \|$)"` | stop within about 2 s; it respawns released (no stop is kept) | `estop_timeout` 1.5 s |
 | `pkill -STOP` the same, 5 s, then `-CONT` | stops, then stays still with the stick held | the same |
 </details>
 
@@ -124,26 +124,26 @@ ros2 launch rover_bringup can_hardware.launch.py buses:=can0 boards:=fr
 **bypasses the e-stop**): positive drives forward and steers left.
 ```bash
 ros2 launch rover_bringup can_hardware.launch.py
-ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy      # B releases, then:
-ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy      # then release the e-stop
 ```
-**Pass:** each wheel drives and steers the commanded way, B stops them, unplugging one board stops all four until
-armed again, and each limit switch blocks steering in its direction only.
+**Pass:** each wheel drives and steers the commanded way and B stops them. Unplugging one board stops that wheel alone
+while the other three keep driving, and it runs again by itself when the board is back. Each limit switch blocks
+steering in its direction only.
 <details><summary>If it fails</summary>
 
 | Check, in order | Expected | Look at |
 |---|---|---|
 | M2 table down to `/mobility/effort_cmd` | the same values | as there |
 | `rover can status` | four wheel boards healthy | M4 table |
-| `/mobility/state` | `state` 1; 2 is disarmed, 3 stopped | arming is refused while setpoints move |
+| `/mobility/state` | `state` 1; 2 is stopped, 5 is no wheel with fresh feedback | `reason` names wheels with old feedback |
 | `/hw/drive/duty` | 100 Hz; `0.05 + 0.85 x effort`, at most 0.9 | log `drive stopped: wheel board not healthy` |
 | `candump can0,029:7FF` | non zero while driving | `/diagnostics` `wheel_actuator: fr` |
 | `/mobility/wheel_feedback` | `source` 4, 50 Hz, four wheels, `flags` 127 | `drive_sensor` log `no source data` |
 | `/mobility/wheel_odom` | `twist.linear.x` follows the command | wheel signs, `configs/boards/<wheel>.yaml` |
-| unplug one board, replug | `state` 2, duty 0, stays disarmed | `/can/health`: `state` 2, then 3 |
+| unplug one board, replug | `state` stays 1, `reason` names that wheel, its duty 0 while the other three keep driving, it runs again alone | `/can/health`: `state` 2, then 3 |
 | press a limit switch | `/hw/drive/limit` names that side; reverse works | `limit.swap`, `invert` in the board file |
-| `sudo ip link set can0 down`, then rerun `setup_can.sh` | motors stop, stays disarmed | `/can/health` `connected` |
-| `live_check.py real --drive --wheels-off-ground --kill`, pad unplugged | 8 steps `pass` | the step named |
+| `sudo ip link set can0 down`, then rerun `setup_can.sh` | motors stop, run again when the bus is back | `/can/health` `connected` |
+| `live_check.py real --drive --wheels-off-ground --kill`, pad unplugged | 7 steps `pass` | the step named |
 </details>
 
 ## M6 arm on its bus
@@ -191,7 +191,7 @@ through the release.
 | lift the rover and repeat M5 | passes | M5 table |
 | 3 m along a tape, `/mobility/wheel_odom` `pose.pose.position` | `x` near 3; record the error and drift | wheel radius, steering zero |
 | wheels fighting or oscillating | steady speeds on `/mobility/wheel_feedback` | gains in `real_drive.yaml`, untuned on hardware |
-| drive disarms by itself | `/can/health` counters flat | `/diagnostics`, `candump -l can0` |
+| drive stops by itself | `/can/health` counters flat | `/diagnostics`, `candump -l can0` |
 </details>
 
 ## Results so far

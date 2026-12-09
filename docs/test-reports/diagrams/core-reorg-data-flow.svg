@@ -37,7 +37,7 @@
 <text x="250" y="359" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">swerve_kinematics</text>
 <rect x="100" y="409" width="300" height="59" rx="7" fill="#f3f5f7" stroke="#57606a" stroke-width="1.6"/>
 <text x="250" y="435" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">wheel_controller</text>
-<text x="250" y="453" font-size="13" fill="#424a53" text-anchor="middle">eight loops, arming</text>
+<text x="250" y="453" font-size="13" fill="#424a53" text-anchor="middle">eight loops</text>
 <rect x="100" y="502" width="300" height="76" rx="7" fill="#f3f5f7" stroke="#57606a" stroke-width="1.6"/>
 <text x="250" y="528" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">drive_actuator</text>
 <text x="250" y="546" font-size="13" fill="#424a53" text-anchor="middle">in simulation one adapter replaces</text>

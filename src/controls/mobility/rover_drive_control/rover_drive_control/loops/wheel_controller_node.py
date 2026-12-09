@@ -4,23 +4,26 @@ Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are 
 config/loops.yaml. Gains are the groups steer.* and drive.*; one joint can override them, as
 fl_drive.kp.
 
-With disarm_on_stale (the real rover) a wheel without fresh feedback disarms the drive, so a board
-that comes back does not move until the operator arms again.
+There is no arming: the loops run whenever the e-stop is released and the setpoints are fresh.
+Feedback is judged per wheel. A wheel with old feedback gets zero effort and a reset loop, and
+runs again on its own, with fresh integrators, when its feedback is fresh again. The other wheels
+keep running meanwhile, the state stays "running", and the stale wheels are named in the reason
+of the drive state and as a warning in the diagnostics. Only when no wheel has fresh feedback is
+the state "feedback_stale".
 
 With remote: true something else runs the loops. This node then only owns the gains and the safety
 states, and publishes the loop settings and an enable. The enable is true while running and while
 braking on an e-stop: the loops elsewhere then keep holding the wheels on the stopped setpoints
 that swerve_kinematics sends, and cut the effort only when it goes false. When braking ends the
-enable is dropped for remote_reset_time, so those loops reset too.
+enable is dropped for remote_reset_time, so those loops reset too. The enable is one flag for
+all the loops there, so it also goes false while any wheel has old feedback.
 
-Arming is refused while the wheel setpoints are moving: kinematics keeps ramping while disarmed,
-and the loops would start at the full setpoint. With feedback fresh and the setpoints stale after
-having been fresh (a dead kinematics node), the wheels are held still like on an e-stop
-(stale_brake).
+With feedback fresh and the setpoints stale after having been fresh (a dead kinematics node), the
+wheels are held still like on an e-stop (stale_brake).
 """
 
 from rclpy.node import Node
-from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
+from rover_drive_adapter.joints.joint_names import JOINTS, STEER_JOINTS
 from rover_drive_adapter.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.swerve.swerve_limits import MODES
@@ -29,9 +32,7 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.estop_follower import EstopFollower
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
-from std_srvs.srv import SetBool
 
-from rover_drive_control.loops.arming import ArmingRule
 from rover_drive_control.loops.drive_state import (
     ACTIVE_STATES,
     BRAKING_STATES,
@@ -39,6 +40,8 @@ from rover_drive_control.loops.drive_state import (
     StateInputs,
 )
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
+from rover_drive_control.loops.remote_reset import RemoteResetRule
+from rover_drive_control.loops.stale_feedback import StaleFeedback
 from rover_drive_control.loops.wheel_controller import WheelController
 from rover_drive_control.outputs.effort_output import EffortOutput
 from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
@@ -56,7 +59,6 @@ NUMBERS = (
     "steer_release",
     "diagnostics_rate",
     "state_rate",
-    "arm_max_speed",
     "remote_reset_time",
     "remote_config_period",
 )
@@ -71,7 +73,7 @@ POSITIVE = (
 
 
 class WheelControllerNode(Node):
-    """Owns the arming flag and the effort command; zero effort unless the state allows it.
+    """Owns the effort command; zero effort unless the state allows it.
 
     Example:
         node = WheelControllerNode(cli_args=PackageFiles().cli_args("wheel_controller"))
@@ -83,13 +85,11 @@ class WheelControllerNode(Node):
         for name in (*NUMBERS, "estop_timeout", "feedback_msg"):
             read(name)
         NodeParameters.guard(self, NUMBERS, positive=POSITIVE, fixed=NUMBERS)
-        self.armed = bool(read("auto_arm"))
         self.remote = bool(read("remote"))
         # run the loops once per feedback message, instead of every tick on possibly old data
         self.sync = bool(read("sync_to_feedback"))
-        self.disarm_on_stale = bool(read("disarm_on_stale"))
         self.dt = 1.0 / read("update_rate")
-        self.rule = ArmingRule(float(read("arm_max_speed")), float(read("remote_reset_time")))
+        self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
         self.machine = DriveStateMachine(
             bool(read("estop_brake")), bool(read("stale_brake")), self.remote
         )
@@ -99,6 +99,7 @@ class WheelControllerNode(Node):
         self.inputs = LoopInputs(limits)
         self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
         self.estop = False
+        self.stale = StaleFeedback()  # the wheels with old feedback at the last step
         self.steer_mode = ""  # not known until someone says
         self.last_u = dict.fromkeys(JOINTS, 0.0)
 
@@ -106,7 +107,6 @@ class WheelControllerNode(Node):
         FeedbackSubscription.create(self, self.on_feedback)
         EstopFollower(self, self.on_estop)
         StateSubscription.create(self, "steering_mode", self.on_mode)
-        self.create_service(SetBool, "set_armed", self.on_arm)
         self.effort = EffortOutput(self)
         self.diagnostics = LoopDiagnostics(self)
         self.state_output = StateOutput(self)
@@ -116,7 +116,7 @@ class WheelControllerNode(Node):
             self.remote_output = RemoteOutput(self, self.ctl.config(), read("remote_config_period"))
         self.create_timer(1.0 / read("diagnostics_rate"), self.publish_diagnostics)
         self.create_timer(1.0 / read("state_rate"), self.publish_state)
-        self.get_logger().info(f"wheel controller up, armed={self.armed}")
+        self.get_logger().info("wheel controller up")
 
     @property
     def state(self):
@@ -165,36 +165,15 @@ class WheelControllerNode(Node):
         if mode in MODES:
             self.steer_mode = mode
 
-    def on_arm(self, request, response):
-        """Arm or disarm; arming is refused while the setpoints are moving."""
-        fresh = self.inputs.setpoints_fresh(self.get_clock().now())
-        if request.data and not self.armed and fresh:
-            setpoints = self.inputs.setpoints
-            moving = self.rule.moving(setpoints, DRIVE_JOINTS)
-            if moving:
-                response.success = False
-                response.message = (
-                    f"not armed: the wheel setpoints are moving ({moving[0]} "
-                    f"{setpoints[moving[0]]:.2f} rad/s), stop the command first"
-                )
-                self.get_logger().warn(response.message)
-                return response
-        self.armed = request.data
-        self.ctl.reset()
-        response.success, response.message = True, f"armed={self.armed}"
-        self.get_logger().info(response.message)
-        return response
-
     # -- loop --------------------------------------------------------------
     def step(self, from_feedback=False):
         """Judge the state and send the effort, or the enable of the remote loops."""
-        self._disarm_if_stale()
         state = self._judge()
         if state != self.state:
             self._change_state(state)
             self.publish_state()
         if self.remote:
-            self.remote_output.enable(state, self._seconds())
+            self.remote_output.enable(state, self._seconds(), complete=not self.stale)
             return
         if state not in ACTIVE_STATES:
             u = dict.fromkeys(JOINTS, 0.0)
@@ -204,24 +183,30 @@ class WheelControllerNode(Node):
             u = self._run_loops(state)
         self._send(u, self.inputs.stamp if from_feedback else None)
 
-    def _disarm_if_stale(self):
-        now = self.get_clock().now()
-        if self.disarm_on_stale and self.armed and not self.inputs.alive(now):
-            self.armed = False
-            self.get_logger().warn("disarmed: a wheel has no fresh feedback, arm again to drive")
-
     def _judge(self):
         now = self.get_clock().now()
         inputs = self.inputs
+        self._follow_stale(inputs.stale(now))
         return self.machine.judge(
             StateInputs(
                 estop=self.estop,
-                armed=self.armed,
-                alive=inputs.alive(now),
+                any_fresh=not self.stale.everything,
                 fresh=inputs.setpoints_fresh(now),
                 had_setpoints=inputs.setpoint_time is not None,
             )
         )
+
+    def _follow_stale(self, stale):
+        """Keep the stale wheels, say when one is lost or back, and tell the readers."""
+        before, self.stale = set(self.stale.wheels()), stale
+        now = set(stale.wheels())
+        if now == before:
+            return
+        for wheel in sorted(now - before):
+            self.get_logger().warn(f"wheel {wheel}: feedback lost, its loops give zero effort")
+        for wheel in sorted(before - now):
+            self.get_logger().info(f"wheel {wheel}: feedback is back, its loops run again")
+        self.publish_state()
 
     def _change_state(self, state):
         text = f"controller state: {self.state} -> {state}"
@@ -232,7 +217,7 @@ class WheelControllerNode(Node):
         else:
             self.get_logger().warn(text)
         if self.remote:
-            until = self.rule.reset_until(self.state, state, self._seconds())
+            until = self.reset_rule.until(self.state, state, self._seconds())
             self.remote_output.drop_until(until)
         if state in BRAKING_STATES:
             self.ctl.reset()
@@ -243,10 +228,11 @@ class WheelControllerNode(Node):
     def _run_loops(self, state):
         inputs = self.inputs
         dt = inputs.step_time(self.get_clock().now()) if self.sync else self.dt
+        stale = self.stale.joints
         if state != "running":
-            return self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt)
+            return self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt, stale=stale)
         return self.ctl.update(
-            inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates
+            inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates, stale
         )
 
     def _seconds(self):
@@ -258,7 +244,7 @@ class WheelControllerNode(Node):
 
     def publish_state(self):
         """Publish what the drive is doing and why."""
-        self.state_output.send(self.machine, self.armed, self.estop, self.steer_mode)
+        self.state_output.send(self.machine, self.estop, self.steer_mode, self.stale)
 
     def publish_diagnostics(self):
         """Publish the state and the error of every loop."""

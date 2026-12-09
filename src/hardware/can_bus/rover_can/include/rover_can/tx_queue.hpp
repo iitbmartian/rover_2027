@@ -1,16 +1,19 @@
 // What waits to be sent. No ROS. Thread safe.
 //
-// Stop frames go first, then events (all of them, in order), then commands, where only the newest
-// frame of each id is kept, so old commands never pile up. A stop drops the waiting events and
-// commands of its board (node = id >> id_shift), so that e.g. a queued enable never follows an
-// e-stop.
+// Stop frames go first, then events (all of them, in order), then commands, where each id (a board
+// and a frame type) has one waiting slot: the newest command takes it, so old commands never pile up
+// and the latest always wins. Each command that a newer one took the place of is counted in
+// replaced(). A stop drops the waiting events and commands of its board (node = id >> id_shift), so
+// that e.g. a queued enable never follows an e-stop.
 #pragma once
 
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <mutex>
+#include <vector>
 
 #include "rover_can/frame.hpp"
 
@@ -43,6 +46,15 @@ public:
 
   void close();           // wakes pop, frames still waiting can be taken
   void clear_commands();  // forget waiting commands, after the bus was lost
+
+  // After the bus was lost: forgets the waiting safe frames and every waiting command taken in before
+  // `limit_ns` (steady clock, ns since its epoch). Gives the ids of the commands it keeps, the newest
+  // of each id.
+  std::vector<uint16_t> keep_commands_since(int64_t limit_ns);
+
+  // Commands that a newer command of the same id replaced before they were sent. Safe frames and
+  // stops are not counted.
+  uint64_t replaced();
   std::size_t clear_events();  // forget waiting events and say how many
 
 private:
@@ -52,6 +64,7 @@ private:
     Frame frame;
     bool waiting = false;
     bool safe = false;  // from the watchdog
+    int64_t stamp_ns = 0;  // steady clock, when it was taken in
   };
   void drop_waiting(int board);  // drop_board with mutex_ held
   bool any_command() const;
@@ -65,6 +78,7 @@ private:
   std::deque<Frame> events_;
   std::map<uint16_t, Command> commands_;  // newest per id
   uint16_t next_command_ = 0;           // round robin, so a busy low id cannot starve the others
+  uint64_t replaced_ = 0;
   bool closed_ = false;
 };
 

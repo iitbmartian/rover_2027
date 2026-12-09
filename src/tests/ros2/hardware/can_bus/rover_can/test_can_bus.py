@@ -41,7 +41,10 @@ DEVICES = {
     "base": 8,
     "gripper": 10,
 }
-DRIVE_FR = can_id(1, 8)
+MOTORS = 9  # type of the wheel class's motors frame: drive, steer and sequence, 5 bytes
+COMMAND = bytes([1, 100, 0, 0, 1])  # a motors command that is not the safe frame
+SAFE = bytes(5)  # the safe frame of motors
+DRIVE_FR = can_id(1, MOTORS)
 HEARTBEAT_FR = can_id(1, 2)
 
 
@@ -196,7 +199,7 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
     probe = Probe()
     with running_node(ros, probe) as (_, tx):
         cases = [
-            (frame(1, 8, [1, 100]), DRIVE_FR, bytes([1, 100])),
+            (frame(1, MOTORS, COMMAND), DRIVE_FR, COMMAND),
             (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
             (frame(9, 18, range(4)), can_id(9, 18), bytes(range(4))),
             (frame(6, 2), can_id(6, 2), b""),  # estop
@@ -221,31 +224,31 @@ def test_wrong_frames_are_refused(ros, boards):
     with running_node(ros, probe) as (node, tx):
         since = time.monotonic()
         for msg in (
-            frame(1, 8, [9, 9, 9]),  # too long
-            frame(1, 8, [9]),  # too short
-            frame(1, 8, [9, 9], length=9),  # more than a frame holds
-            frame(1, 30, [9, 9]),  # no such type
-            frame(1, 40, [9, 9]),  # type does not fit in the id
-            frame(20, 8, [9, 9]),  # no such board
-            frame(6, 8, [9, 9]),  # a wheel type sent to an ODrive
+            frame(1, MOTORS, [9] * 6),  # too long
+            frame(1, MOTORS, [9] * 4),  # too short
+            frame(1, MOTORS, [9] * 5, length=9),  # more than a frame holds
+            frame(1, 30, [9] * 5),  # no such type
+            frame(1, 32 + MOTORS, [9] * 5),  # type does not fit in the id
+            frame(20, MOTORS, [9] * 5),  # no such board
+            frame(6, MOTORS, [9] * 5),  # a wheel type sent to an ODrive
         ):
             tx.publish(msg)
         # a board's topic only takes frames of that board
-        tx.publish(frame(2, 8, [9, 9]), board="fr")
+        tx.publish(frame(2, MOTORS, [9] * 5), board="fr")
         tx.publish(frame(9, 18, [9] * 4), board="base")
-        tx.publish(frame(1, 8, [9, 9]), board="elbow")
+        tx.publish(frame(1, MOTORS, [9] * 5), board="elbow")
         tx.publish(frame(1, 2, [7, 7]))
         boards.wait_for_frame(HEARTBEAT_FR, bytes([7, 7]), since)
         settle(0.3)
         assert node.alive(), node.output()
         ours = {ident for _, ident, _ in list(boards.rows)}
-        assert not ours & {can_id(1, 30), can_id(20, 8), can_id(6, 8)}, ours
+        assert not ours & {can_id(1, 30), can_id(20, MOTORS), can_id(6, MOTORS)}, ours
         # nothing sent on the wrong board's topic got out (safe frames hold no 9)
         assert [i for _, i, d in list(boards.rows) if 9 in d] == []
-        # 40 would wrap to type 8 of the same node
+        # 32 + MOTORS would wrap to the motors type of the same node
         bad = [d for _, i, d in list(boards.rows) if i < can_id(2, 0) and 9 in d]
         assert bad == []
-        assert all(len(d) == 2 for _, d in boards.frames(DRIVE_FR))
+        assert all(len(d) == 5 for _, d in boards.frames(DRIVE_FR))
 
 
 @pytest.mark.limit(30)
@@ -264,18 +267,17 @@ def test_safe_frames_are_sent_at_start(ros, boards):
 @pytest.mark.limit(40)
 def test_a_silent_command_gets_its_safe_frame(ros, boards):
     with running_node(ros, Probe()) as (_, tx):
-        command = bytes([1, 100])
-        tx.publish(frame(1, 8, command))
+        tx.publish(frame(1, MOTORS, COMMAND))
         tx.publish(frame(6, 13, [1] * 8))  # ODrive velocity, so that its safe frame applies
-        start = boards.wait_for_frame(DRIVE_FR, command)
+        start = boards.wait_for_frame(DRIVE_FR, COMMAND)
         end = time.monotonic() + 0.8
         while time.monotonic() < end:
-            tx.publish(frame(1, 8, command))
+            tx.publish(frame(1, MOTORS, COMMAND))
             time.sleep(0.02)
-        boards.wait_for_frame(DRIVE_FR, bytes(2), since=start)
+        boards.wait_for_frame(DRIVE_FR, SAFE, since=start)
         rows = boards.frames(DRIVE_FR, since=start)
-        first_zero = next(i for i, (_, d) in enumerate(rows) if d == bytes(2))
-        assert all(d == command for _, d in rows[:first_zero])
+        first_zero = next(i for i, (_, d) in enumerate(rows) if d == SAFE)
+        assert all(d == COMMAND for _, d in rows[:first_zero])
         silence = rows[first_zero][0] - rows[first_zero - 1][0]
         assert 0.15 <= silence <= 0.6, f"safe frame after {silence:.3f} s"
         assert rows[first_zero - 1][0] - start > 0.6, "zeros while commands were still arriving"
@@ -288,13 +290,13 @@ def test_a_silent_command_gets_its_safe_frame(ros, boards):
 def test_safe_frames_are_sent_on_exit(ros, boards, sig):
     # a long timeout, so that only the exit can send the zeros
     with running_node(ros, Probe(), command_timeout=30.0) as (node, tx):
-        boards.wait_for_frame(DRIVE_FR, bytes(2))
+        boards.wait_for_frame(DRIVE_FR, SAFE)
         since = time.monotonic()
         for ident in WHEEL_SAFE:
-            tx.publish(frame(ident >> 5, ident & 31, [1, 100]))
+            tx.publish(frame(ident >> 5, ident & 31, COMMAND))
         tx.publish(frame(7, 13, [1] * 8))
         for ident in WHEEL_SAFE:
-            boards.wait_for_frame(ident, bytes([1, 100]), since)
+            boards.wait_for_frame(ident, COMMAND, since)
         boards.wait_for_frame(can_id(7, 13), bytes([1] * 8), since)
         code = node.stop(sig)
         assert_clean_exit(code, node.output())
@@ -323,7 +325,7 @@ def test_a_missing_channel_is_reported_and_survived(ros):
     probe = Probe()
     probe.listen("diagnostics", DiagnosticArray)
     with running_node(ros, probe, channel=NO_CHANNEL) as (node, tx):
-        tx.publish(frame(1, 8, [1, 100]))
+        tx.publish(frame(1, MOTORS, COMMAND))
         wait_for(
             lambda: any(says_disconnected(s) for s in diagnostics_of(probe)),
             10.0,
@@ -504,7 +506,7 @@ class Traffic:
     def run(self):
         while not self.stop.is_set():
             for node in (1, 2):
-                self.tx.publish(frame(node, 8, [1, 100]))
+                self.tx.publish(frame(node, MOTORS, COMMAND))
                 self.tx.publish(frame(node, 2, [7, 7]))
                 self.boards.send(can_id(node, 1), b"\x01")
             time.sleep(0.02)
@@ -526,32 +528,31 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
     client = probe.create_client(CanBoards, "can_bus/set_boards")
     with running_node(ros, probe) as (node, tx), Traffic(tx, boards):
         wait_until_heard(probe, boards)
-        boards.wait_for_frame(DRIVE_FR, bytes([1, 100]))
+        boards.wait_for_frame(DRIVE_FR, COMMAND)
         settle(0.5)
 
         before = time.monotonic()
         settle(1.0)
-        normal = len(boards.frames(can_id(2, 8), before))
+        normal = len(boards.frames(can_id(2, MOTORS), before))
 
         since = time.monotonic()
         result = set_boards(probe, client, ["fr"], False)
         assert result.success and result.message == "stopped: fr", result.message
-        for ident in (DRIVE_FR, can_id(1, 7)):
-            boards.wait_for_frame(ident, bytes(2), since)
+        boards.wait_for_frame(DRIVE_FR, SAFE, since)
         settle(0.2)
         quiet = time.monotonic()
         probe.rx.clear()
         settle(1.0)
         # nothing at all to fr: no command, heartbeat or safe frame (type 1 is the fake board's own)
         assert [i for i, _ in of_board(boards, 1, quiet) if i != can_id(1, 1)] == []
-        # its safe frames went out once: drive and steer zeros after the last command
-        last = [i for i, d in of_board(boards, 1, since) if d == bytes(2)]
-        assert sorted(last) == [can_id(1, 7), DRIVE_FR], last
+        # its safe frame went out once: zeros after the last command
+        last = [i for i, d in of_board(boards, 1, since) if d == SAFE]
+        assert last == [DRIVE_FR], last
         assert probe.count("can/fr/rx") == 0
         assert probe.count("can/fl/rx") > 20
-        during = len(boards.frames(can_id(2, 8), quiet))
+        during = len(boards.frames(can_id(2, MOTORS), quiet))
         assert during > 0.7 * normal, f"fl got {during} commands in 1 s, {normal} before"
-        assert bytes(2) not in [d for _, d in boards.frames(can_id(2, 8), since)]
+        assert SAFE not in [d for _, d in boards.frames(can_id(2, MOTORS), since)]
 
         values = wait_for_values(probe, lambda v: v["stopped"] == "fr", "stopped: fr")
         assert int(values["refused_stopped"]) > 0 and int(values["ignored_stopped"]) > 0
@@ -561,7 +562,7 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
 
         since = time.monotonic()
         assert set_boards(probe, client, ["fr"], True).message == "all boards running"
-        boards.wait_for_frame(DRIVE_FR, bytes([1, 100]), since)
+        boards.wait_for_frame(DRIVE_FR, COMMAND, since)
         wait_for(lambda: probe.count("can/fr/rx") > 5, 5.0, "frames of fr again")
         values = wait_for_values(probe, lambda v: v["stopped"] == "", "nothing stopped")
         assert node.alive(), node.output()
@@ -573,24 +574,24 @@ def test_nothing_is_replayed_when_a_board_starts(ros, boards):
     client = probe.create_client(CanBoards, "can_bus/set_boards")
     # a long timeout, so that only stop and start can send zeros
     with running_node(ros, probe, command_timeout=30.0) as (_, tx):
-        boards.wait_for_frame(DRIVE_FR, bytes(2))
+        boards.wait_for_frame(DRIVE_FR, SAFE)
         tx.publish(frame(6, 13, [1] * 8))  # velocity used on the shoulder only
         boards.wait_for_frame(can_id(6, 13), bytes([1] * 8))
         since = time.monotonic()
         assert set_boards(probe, client, ["shoulder", "elbow"], False).success
         boards.wait_for_frame(can_id(6, 13), bytes(8), since)
-        tx.publish(frame(1, 8, [1, 100]))
-        boards.wait_for_frame(DRIVE_FR, bytes([1, 100]), since)
+        tx.publish(frame(1, MOTORS, COMMAND))
+        boards.wait_for_frame(DRIVE_FR, COMMAND, since)
         assert set_boards(probe, client, ["fr"], False).success
-        boards.wait_for_frame(DRIVE_FR, bytes(2), boards.wait_for_frame(DRIVE_FR, bytes([1, 100])))
-        tx.publish(frame(1, 8, [1, 55]))  # refused
+        boards.wait_for_frame(DRIVE_FR, SAFE, boards.wait_for_frame(DRIVE_FR, COMMAND))
+        tx.publish(frame(1, MOTORS, [1, 55, 0, 0, 2]))  # refused
         tx.publish(frame(6, 7, [8, 0, 0, 0]))  # refused
         settle(0.5)
         since = time.monotonic()
         assert set_boards(probe, client, [], True).success
-        boards.wait_for_frame(DRIVE_FR, bytes(2), since)
+        boards.wait_for_frame(DRIVE_FR, SAFE, since)
         settle(0.5)
-        assert [d for _, d in boards.frames(DRIVE_FR, since)] == [bytes(2)]
+        assert [d for _, d in boards.frames(DRIVE_FR, since)] == [SAFE]
         assert of_board(boards, 6, since) == [] and of_board(boards, 7, since) == []
         assert boards.frames(can_id(7, 13)) == []  # never used, so no safe frame at all
 
@@ -610,7 +611,7 @@ def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
         assert future.result().success
 
     with running_node(ros, probe):
-        boards.wait_for_frame(DRIVE_FR, bytes(2))
+        boards.wait_for_frame(DRIVE_FR, SAFE)
         refused = set_boards(probe, client, ["fl", "nose", "tail"], False)
         assert not refused.success
         assert "nose" in refused.message and "tail" in refused.message, refused.message
@@ -622,7 +623,7 @@ def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
         settle(0.2)
         since = time.monotonic()
         transition(Transition.TRANSITION_ACTIVATE)
-        boards.wait_for_frame(can_id(2, 8), bytes(2), since)
+        boards.wait_for_frame(can_id(2, MOTORS), SAFE, since)
         settle(0.5)
         transition(Transition.TRANSITION_DEACTIVATE)
         settle(0.3)
@@ -641,7 +642,7 @@ def test_boards_left_out_of_start_boards_hear_nothing(ros, boards):
     client = probe.create_client(CanBoards, "can_bus/set_boards")
     since = time.monotonic()
     with running_node(ros, probe, start_boards="[fr,fl]") as (node, _):
-        boards.wait_for_frame(can_id(2, 8), bytes(2), since)
+        boards.wait_for_frame(can_id(2, MOTORS), SAFE, since)
         settle(0.5)
         sent_to = {i >> 5 for _, i, _ in list(boards.rows)}
         assert sent_to == {1, 2}, sent_to

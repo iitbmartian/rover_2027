@@ -1,16 +1,25 @@
-# Keyboard feel of the two front ends. One block per node name.
+# Keyboard feel of the two front ends, and the arm keys. A node reads the block of its own name
+# and the shared block.
+/**:
+  ros__parameters:
+    boost: 2.5                 # Shift multiplier, drive speed only
+    # Arm keys, [plus, minus]: one lowercase letter each, none used twice and none of
+    # w a s d c x q m, which mean something in every context.
+    keys_wrist_l: [y, h]
+    keys_wrist_r: [u, j]
+    keys_base_1: [i, k]
+    keys_base_2: [o, l]
+    keys_shoulder: [r, f]
+    keys_elbow: [t, g]
+    keys_gripper: [z, v]
+    keys_gripper_servo: [b, n]
+
 teleop_rover:
   ros__parameters:
-    # False on purpose: the terminal teleop times raw keypresses (hold_time, boost) against its own
-    # clock, and a sim time clock stays at zero until /clock arrives, so a key would never lapse.
-    use_sim_time: false
-    boost: 2.5                 # Shift multiplier, drive speed only
-    hold_time: 0.4             # s a key stays live after its last repeat
+    hold_time: 0.4             # s a key stays live after its last repeat. The terminal has no key release
 
 teleop_rover_gui:
   ros__parameters:
-    boost: 2.5                 # Shift multiplier, drive speed only
-    hold_time: 0.4             # s, used by the terminal teleop only
     key_release_debounce_ms: 250  # ms a KeyRelease is pending, so an autorepeat KeyPress cancels it.
                                # Must exceed the key repeat interval plus load delay; 150 was too
                                # little on a loaded machine.

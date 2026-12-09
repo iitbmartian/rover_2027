@@ -4,7 +4,6 @@
 # To lower the top speed, see rover_description/config/rover_limits.yaml.
 wheel_controller:
   ros__parameters:
-    auto_arm: true
     update_rate: 100.0
     steer_release: 0.035        # rad: do not brake a parked wheel while it steers
     # gains in effort per rad and per rad/s. Unity's wheel hulls scrub about 20 N m when steering,

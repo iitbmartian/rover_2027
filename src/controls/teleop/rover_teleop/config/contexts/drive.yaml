@@ -1,46 +1,14 @@
-# The drive context: modes and how the operator input becomes motion. The speed limits are in
-# rover_description/config/rover_limits.yaml.
-
-teleop_rover:
+# The drive context: how the operator input becomes motion. The steering modes are defined in
+# rover_drive_control/config/steering.yaml and learned from mobility/steer_modes. The speed limits
+# are in rover_description/config/rover_limits.yaml, loaded before this file.
+/**:
   ros__parameters:
     max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
-    update_rate: 50.0          # Hz
-    speed_scale_step: 0.1
-    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux can hand over
-    mode_map:                  # gains of (linear x, linear y, angular z): speed, yaw, spin, aim or none
-      ackermann: [speed, none, yaw]
-      crab: [speed, speed, none]
-      spot: [none, none, spin]
-      explicit: [speed, none, aim]
-    speed_scale: 1.0           # part of full speed at start
-
-teleop_rover_gui:
-  ros__parameters:
-    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
-    update_rate: 50.0          # Hz
-    speed_scale_step: 0.1
-    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux can hand over
-    mode_map:                  # gains of (linear x, linear y, angular z): speed, yaw, spin, aim or none
-      ackermann: [speed, none, yaw]
-      crab: [speed, speed, none]
-      spot: [none, none, spin]
-      explicit: [speed, none, aim]
-    speed_scale: 1.0           # part of full speed at start
+    speed_scale: 1.0           # part of full speed at start, at most 1
 
 teleop_joy:
   ros__parameters:
-    max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
-    update_rate: 50.0          # Hz
-    speed_scale_step: 0.1
-    idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux can hand over
-    mode_map:                  # gains of (linear x, linear y, angular z): speed, yaw, spin, aim or none
-      ackermann: [speed, none, yaw]
-      crab: [speed, speed, none]
-      spot: [none, none, spin]
-      explicit: [speed, none, aim]
-    speed_scale: 0.5           # part of full speed at start
-    modes: [ackermann, crab, spot, explicit]
-    initial_mode: ackermann
+    speed_scale: 0.5           # a stick is less exact than a key, so it starts slower
     accel: 1.0                 # m/s^2, 0 = no limit
     decel: 2.0                 # m/s^2
     stop_decel: 4.0            # m/s^2, braking when the dead man is let go or joy is lost, 0 = at once

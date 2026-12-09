@@ -3,7 +3,7 @@ import tkinter as tk
 LEGEND = (
     "W/S forward-reverse    A/D left-right (mode-dependent)\n"
     "C sweep to straight (explicit)    Space stop    Shift boost\n"
-    "1 Ackermann  2 Crab  3 Spot  4 Explicit\n"
+    "1 to 4 pick a steering mode    M drive or arm\n"
     "X e-stop / release    +/- speed    Q / Esc quit"
 )
 
@@ -12,10 +12,10 @@ class WindowView:
     """The widgets of the teleop window. Holds no driving state.
 
     Example:
-        view = WindowView(tk.Tk(), on_estop=node.toggle_estop)
+        view = WindowView(tk.Tk(), on_estop=node.toggle_estop, arm_legend="shoulder R/F")
     """
 
-    def __init__(self, root, on_estop):
+    def __init__(self, root, on_estop, arm_legend):
         pad = {"padx": 12, "pady": 4}
 
         # takefocus=0 and no focus on click, so the drive keys keep working
@@ -52,9 +52,10 @@ class WindowView:
         self.aim_var = tk.StringVar(value="")
         tk.Label(root, textvariable=self.aim_var, font=("TkFixedFont", 12)).pack(anchor="w", **pad)
 
-        tk.Label(root, text=LEGEND, justify="left", font=("TkDefaultFont", 9), fg="#555555").pack(
-            anchor="w", **pad
-        )
+        text = f"{LEGEND}\nArm keys: {arm_legend}"
+        tk.Label(
+            root, text=text, justify="left", wraplength=390, font=("TkDefaultFont", 9), fg="#555555"
+        ).pack(anchor="w", **pad)
 
         self.focus_var = tk.StringVar(value="click here, then drive with the keyboard")
         self.focus_label = tk.Label(
@@ -71,7 +72,7 @@ class WindowView:
         self.estop_button.configure(text=text, bg=colour, activebackground=colour)
 
     def show(self, status, down, aim):
-        """The mode line, the held keys and the aim readout ("" hides it)."""
+        """The mode line, the held keys and a detail line (the aim, or the arm joints moving)."""
         self.mode_var.set(status)
         for key, label in self.key_labels.items():
             label.configure(fg="#000000" if down[key] else "#aaaaaa")

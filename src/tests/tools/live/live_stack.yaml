@@ -1,9 +1,9 @@
 # What live_check.py expects of a running drive stack, per target. Names are those of the tree
 # (rover_bringup config/names.yaml). {sink} and {source} are the target's adapter nodes.
-# Joystick numbers and modes come from the rover_teleop files below.
+# Joystick numbers come from the rover_teleop device file, the steering modes from rover_drive_control.
 teleop:
   device: src/controls/teleop/rover_teleop/config/devices/xbox.yaml
-  context: src/controls/teleop/rover_teleop/config/contexts/drive.yaml
+  steering: src/controls/mobility/rover_drive_control/config/steering.yaml
 
 wheels: [fl, fr, bl, br]
 drive_joint: "{wheel}_drive"
@@ -28,10 +28,10 @@ topics:
   joy: {name: /joy, type: sensor_msgs/msg/Joy, publishers: [], subscribers: [teleop_joy]}
   teleop_command: {name: /cmd_vel_teleop, type: geometry_msgs/msg/TwistStamped, publishers: [teleop_joy], subscribers: [twist_mux]}
   command: {name: /cmd_vel, type: geometry_msgs/msg/TwistStamped, publishers: [twist_mux], subscribers: [swerve_kinematics]}
-  mode: {name: /mobility/steer_mode, type: std_msgs/msg/String, publishers: [teleop_joy], subscribers: [swerve_kinematics], qos: "reliable, transient local"}
+  mode: {name: /mobility/steer_mode, type: std_msgs/msg/String, publishers: [swerve_kinematics], subscribers: [wheel_controller, teleop_joy], qos: "reliable, transient local"}
+  modes: {name: /mobility/steer_modes, type: rover_msgs/msg/SteerModes, publishers: [swerve_kinematics], subscribers: [teleop_joy], qos: "reliable, transient local"}
   steer_rate: {name: /mobility/steer_rate_cmd, type: std_msgs/msg/Float64, publishers: [teleop_joy], subscribers: [swerve_kinematics]}
   steer_aim: {name: /mobility/steer_aim, type: std_msgs/msg/Float64, publishers: [swerve_kinematics], subscribers: [teleop_joy]}
-  estop_request: {name: /safety/estop_request, type: std_msgs/msg/Bool, publishers: [teleop_joy], subscribers: [estop]}
   estop: {name: /safety/estop, type: std_msgs/msg/Bool, publishers: [estop], subscribers: [swerve_kinematics, wheel_controller, teleop_joy, twist_mux], qos: "reliable, transient local"}
   setpoints: {name: /mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], subscribers: [wheel_controller]}
   effort: {name: /mobility/effort_cmd, type: sensor_msgs/msg/JointState, publishers: [wheel_controller], subscribers: ["{sink}"]}
@@ -39,7 +39,7 @@ topics:
   state: {name: /mobility/state, type: rover_msgs/msg/DriveState, publishers: [wheel_controller], subscribers: [], one_sided: subscribers, qos: "reliable, transient local"}
 
 services:
-  arm: {name: /mobility/arm, type: std_srvs/srv/SetBool}
+  estop_request: {name: /safety/estop_request, type: std_srvs/srv/SetBool}  # called by teleop_joy, served by estop
 
 # rates: [min, max] Hz, null: not known yet, any data passes. tf_root null: the target has no tree.
 targets:

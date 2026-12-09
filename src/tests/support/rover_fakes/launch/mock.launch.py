@@ -30,7 +30,14 @@ class MockStack:
         spec.loader.exec_module(self.mobility)
         self.targets = {
             "mock": self.mobility.Target(
-                "rover_fakes", "mock_adapter", "mock_adapter", "mock.yaml", False, odometry=True
+                "rover_fakes",
+                "mock_adapter",
+                "mock_adapter",
+                "mock.yaml",
+                False,
+                odometry=True,
+                launch_file="fakes.launch.py",
+                launch_arguments=(("node", "mock_adapter"),),
             )
         }
 

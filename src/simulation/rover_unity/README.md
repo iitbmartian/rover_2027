@@ -29,6 +29,8 @@ The endpoint needs ROS-TCP-Endpoint, pinned in `deps/third_party.repos` and impo
 rover build
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 # then press Play in Unity
+ros2 launch rover_unity endpoint.launch.py      # the ROS-TCP endpoint alone
+ros2 launch rover_unity adapter.launch.py       # the drive adapter alone, files given by rover_bringup
 ```
 
 The launch starts the endpoint on `127.0.0.1:10000`. Use `ros_ip:=` to bind another address, or
@@ -42,7 +44,7 @@ The launch starts the endpoint on `127.0.0.1:10000`. Use `ros_ip:=` to bind anot
 |---|---|---|---|
 | `setpoint` (default) | teleop, kinematics, `wheel_controller` with `remote: true`, adapter | `mobility/wheel_setpoints`, `mobility/controller_config`, `mobility/controller_enable` | in Unity, every physics step (a C# copy of the PID, tested against the Python one) |
 | `effort` | everything | `unity/effort_cmd` | in ROS, over TCP |
-| `twist` | teleop, adapter | `cmd_vel`, `mobility/steer_mode` | Unity's own servos |
+| `twist` | teleop, adapter, `swerve_kinematics` (only for the steering modes) | `cmd_vel`, `mobility/steer_mode` | Unity's own servos |
 
 Unity renders at about 10 frames per second in the editor and handles ROS messages once per frame, so in
 `effort` mode the delay inside the loop makes the steering oscillate. `setpoint` mode is the one to use
@@ -82,11 +84,11 @@ The delays in the three files are measured on the Pi 5 with the C++ driver. Not 
 
 ## E-stop
 
-`safety/estop` holds the wheels still on every target, and starts engaged: release it as in
+`safety/estop` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
 [rover_drive_control](../../controls/mobility/rover_drive_control/README.md#e-stop). In `setpoint` mode `wheel_controller` keeps its
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
-and the steering where it is, so the loops in Unity hold the wheels. With feedback lost or the controller
-disarmed the enable goes false and Unity cuts the effort. In `twist` mode Unity listens to `safety/estop`
+and the steering where it is, so the loops in Unity hold the wheels. With feedback lost from any wheel the enable goes false and Unity
+cuts the effort. In `twist` mode Unity listens to `safety/estop`
 itself and stops following `cmd_vel`.
 
 ## Interfaces

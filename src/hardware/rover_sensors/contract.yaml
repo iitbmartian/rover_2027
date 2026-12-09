@@ -1,8 +1,8 @@
 package: rover_sensors
 status: active
-# the can/<board>/rx topics are the other side of rover_can; each test takes the entries of the
-# node it runs (by: the board,
-# or adapter for the drive adapter)
+# the can/<board>/rx topics are the other side of rover_can. wheel, wrist, base and gripper are the
+# STM32 Black Pill boards (one node class, BoardSensorNode), odrive the ODrives. Each test takes the
+# entries of the node it runs (by: the board, or adapter for the drive adapter)
 subscribes:
   - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
   - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}

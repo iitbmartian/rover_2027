@@ -42,7 +42,7 @@ install(PROGRAMS
   scripts/gazebo_adapter.py
   scripts/gt_odom_tf.py
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY config worlds models docs DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY config worlds models docs launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 ament_environment_hooks("${CMAKE_CURRENT_SOURCE_DIR}/hooks/resource_paths.dsv.in")
 

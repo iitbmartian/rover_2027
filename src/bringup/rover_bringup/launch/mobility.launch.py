@@ -11,6 +11,13 @@ The nodes are the same everywhere. Only the adapter and its settings file change
 target's package: rover_gazebo, rover_unity or rover_actuators. The mock target has its own
 launch, rover_fakes mock.launch.py.
 
+This file only composes: it decides the files, names and clock of each part, and includes the launch
+file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
+mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py and
+the target's adapter launch). The arguments each of them takes are those of NodeSettings in
+rover_node_kit. twist_mux (config/mux.yaml) and the real adapter, which joins two packages in one
+process, are started here.
+
 Every target also runs the e-stop (rover_safety), twist_mux (config/mux.yaml: cmd_vel_teleop and
 cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model). robot_state_publisher runs
 here, except for gazebo, where sim.launch.py starts it with the simulator's model. The transform
@@ -26,7 +33,7 @@ rover_drive_control config/names.yaml; config/names.yaml here renames the exact 
 
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
@@ -38,16 +45,15 @@ from launch.actions import (
     OpaqueFunction,
 )
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, LaunchConfiguration
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
-from launch_ros.parameter_descriptions import ParameterValue
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
+from rover_teleop.launching.teleop_files import TeleopFiles
 
 # the real adapter's two packages: it sends from one and reads in the other
 ADAPTERS = "rover_actuators"
 SENSORS = "rover_sensors"
-ESTOP_RESPAWN_DELAY = 1.0  # s
 MUX_RESPAWN_DELAY = 1.0  # s
 
 
@@ -64,6 +70,8 @@ class Target:
     settings: str
     sim_time: bool
     odometry: bool = False  # whether publish_odom:=auto starts wheel_odometry
+    launch_file: str = "adapter.launch.py"  # the package's launch file for the adapter
+    launch_arguments: tuple = ()  # of (name, value) that file needs besides the settings
 
 
 DOMAINS = {
@@ -172,45 +180,7 @@ def node_file(node, values):
 
 def teleop_files(overrides):
     """The parameter files of every operator input node, the target's own (overrides) last."""
-    config = ["names.yaml", "contexts/drive.yaml", "devices/xbox.yaml", "devices/keyboard.yaml"]
-    files = [limits_file(), *(share("rover_teleop", "config", name) for name in config)]
-    return files + [share("rover_joy", "config", "joy.yaml"), *overrides]
-
-
-def teleop(kind, prefix, overrides, remaps):
-    """The operator input nodes. They run on wall time in every domain."""
-    files = [*teleop_files(overrides), {"use_sim_time": False}]
-
-    def node(package, executable, name, **extra):
-        return Node(
-            package=package,
-            executable=executable,
-            name=name,
-            output="screen",
-            parameters=files,
-            remappings=remaps,
-            **extra,
-        )
-
-    if kind == "keyboard":
-        return [node("rover_teleop", "teleop_rover_gui", "teleop_rover_gui")]
-    if kind == "keyboard_terminal":
-        return [node("rover_teleop", "teleop_rover", "teleop_rover", prefix=prefix or None)]
-    if kind == "joy":
-        return [
-            node("joy", "joy_node", "joy_node"),
-            node("rover_teleop", "teleop_joy", "teleop_joy"),
-        ]
-    return []
-
-
-def drive_settings(drive, name, params, remaps):
-    """(parameter files, remappings) of a node. A drive node gets its own file under the target's
-    and its placeholder names; any other node gets what it was given."""
-    if name not in NODE_FILES:
-        return params, remaps
-    files = [params[0], drive.config(NODE_FILES[name]), *params[1:]]
-    return files, drive.remappings(name, remaps) + remaps
+    return TeleopFiles().list(overrides)
 
 
 def real_files(domain, params, value):
@@ -228,108 +198,236 @@ def real_files(domain, params, value):
     return reading
 
 
-def setup(context, targets=DOMAINS):
+def flag(on):
+    return "true" if on else "false"
+
+
+def include(package, launch_file, **arguments):
+    """The launch file of a package, started with these launch arguments."""
+    source = PythonLaunchDescriptionSource(share(package, "launch", launch_file))
+    given = {name: str(value) for name, value in arguments.items()}
+    return IncludeLaunchDescription(source, launch_arguments=given.items())
+
+
+def names_file(remaps):
+    """A names file of NodeSettings for these (name in the code, name to use) pairs; none: ''."""
+    if not remaps:
+        return ""
+    with tempfile.NamedTemporaryFile(
+        "w", prefix="mobility_names_", suffix=".yaml", delete=False
+    ) as f:
+        yaml.safe_dump({"names": dict(remaps)}, f)
+    return f.name
+
+
+@dataclass(frozen=True)
+class Plan:
+    """What the arguments decide for one start: the target, its files, names and clock."""
+
+    value: object  # reads a launch argument
+    domain: str
+    target: Target
+    mode: str  # unity: setpoint, effort or twist; the other targets: effort
+    sim_time: bool
+    overrides: tuple  # the target's settings file, directions (real), extra_params
+    remaps: list
+    names: str  # file of the renames, '' for none
+    reading: dict = field(default_factory=dict)  # real: the actuator's files -> the sensors'
+    stepped: object = None  # lockstep: the adapter's file
+    synced: object = None  # lockstep: the wheel controller's file
+
+    def on(self, name):
+        return self.value(name).lower() in ("true", "1")
+
+    def settings(self, clock=None):
+        """The NodeSettings arguments every included launch file takes, but the extra files."""
+        sim = self.sim_time if clock is None else clock
+        return {"names": self.names, "use_sim_time": flag(sim)}
+
+
+def clock(value, target, stepped):
+    """Whether the stack runs on /clock: the target decides, use_sim_time overrides."""
+    sim_time = target.sim_time or stepped is not None
+    if value("use_sim_time") != "auto":
+        return value("use_sim_time").lower() in ("true", "1")
+    return sim_time
+
+
+def check_files(value, params, reading):
+    """RuntimeError for a file with a block of a node that is gone or that loosens a limit."""
+    SettingsFiles.refuse_renamed_nodes(
+        value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
+    )
+    drive_files = [PackageFiles().config(name) for name in NODE_FILES.values()]
+    raised = raised_limits(params[0], drive_files + params[1:] + list(reading.values()))
+    if raised:
+        raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
+
+
+def make_plan(context, targets):
+    """The Plan for the arguments of this start; RuntimeError for a combination that is refused."""
+
     def value(name):
         return LaunchConfiguration(name).perform(context)
 
-    def on(name):
-        return value(name).lower() in ("true", "1")
-
     domain = value("domain")
     target = targets[domain]
-    adapter, sim_time = target.node, target.sim_time
     # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
     mode = value("unity_control") if domain == "unity" else "effort"
-    stepped, synced = lockstep(on("lockstep"), domain, mode, value("link"))
-    sim_time = sim_time or stepped is not None
-    if value("use_sim_time") != "auto":
-        sim_time = on("use_sim_time")
+    on = value("lockstep").lower() in ("true", "1")
+    stepped, synced = lockstep(on, domain, mode, value("link"))
     params = [limits_file(), share(target.package, "config", target.settings)]
-    drive = PackageFiles()
     SettingsFiles.refuse_renamed_nodes(
         value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
     )
     reading = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
-    drive_files = [drive.config(name) for name in NODE_FILES.values()]
-    raised = raised_limits(params[0], drive_files + params[1:] + list(reading.values()))
-    if raised:
-        raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
-    overrides = params[1:]  # the domain's file, directions and extra_params
-    params.append({"use_sim_time": sim_time})
+    check_files(value, params, reading)
     remaps = remappings(value("names"))
+    return Plan(
+        value,
+        domain,
+        target,
+        mode,
+        clock(value, target, stepped),
+        tuple(params[1:]),
+        remaps,
+        names_file(remaps),
+        reading,
+        stepped,
+        synced,
+    )
 
-    # real: the nodes at the CAN side take their topic names from the one file of them
-    can_names = [share("rover_can", "config", "can_topics.yaml")] if domain == "real" else []
 
-    def node(package, executable, name, extra=None, **options):
-        names_file = can_names if name == adapter else []
-        files, renames = drive_settings(drive, name, names_file + params, remaps)
-        return Node(
-            package=package,
-            executable=executable,
-            name=name,
-            output="screen",
-            parameters=files + ([extra] if extra else []),
-            remappings=renames,
-            **options,
-        )
-
-    sent = node_file("unity_adapter", {"publish_effort": False}) if mode != "effort" else stepped
-    actions = []
-    if domain == "gazebo" and on("include_sim"):
-        source = PythonLaunchDescriptionSource(share("rover_bringup", "launch", "sim.launch.py"))
+def simulation(plan):
+    """The simulator or the Unity endpoint, where the target has one and it is asked for."""
+    if plan.domain == "gazebo" and plan.on("include_sim"):
         # the stack and the teleop are started here, so the simulator launch starts neither
         arguments = {
-            "world": value("world"),
-            "gui": value("gui"),
+            "world": plan.value("world"),
+            "gui": plan.value("gui"),
             "drive_stack": "false",
             "teleop": "false",
             "teleop_gui": "false",
         }
-        include = IncludeLaunchDescription(source, launch_arguments=arguments.items())
-        actions.append(GroupAction(actions=[include], scoped=True, forwarding=False))
-    if domain == "unity" and on("start_endpoint"):
-        source = PythonLaunchDescriptionSource(share("rover_unity", "launch", "endpoint.launch.py"))
-        actions.append(
-            IncludeLaunchDescription(source, launch_arguments={"ros_ip": value("ros_ip")}.items())
-        )
-    actions += estimation(on("estimation"), domain, sim_time, remaps)
-    actions.append(mux(remaps))
-    if domain != "gazebo":  # sim.launch.py starts it with the simulator's own model
-        actions.append(robot_model(sim_time, remaps))
-    actions.append(node("rover_drive_control", "model_joints", "model_joints"))
-    # the real rover's two adapter nodes are one process
-    both = real_adapter(can_names + params, reading, remaps) if reading else None
-    actions.append(both or node(target.package, target.executable, adapter, sent))
-    # the owner of safety/estop, on every target and with or without a teleop; wall time, since
-    # the hold-off is a person's timing. Started again if it dies: the nodes that follow count the
-    # silence as a stop, and the new one starts stopped, until a person releases it.
-    estop_file = share("rover_safety", "config", "estop.yaml")
-    actions.append(
-        Node(
-            package="rover_safety",
-            executable="estop",
-            name="estop",
-            output="screen",
-            # its own file under the target's, so a target or extra_params still wins
-            parameters=[params[0], estop_file, *overrides, {"use_sim_time": False}],
-            remappings=remaps,
-            respawn=True,
-            respawn_delay=ESTOP_RESPAWN_DELAY,
-        )
+        sim = include("rover_bringup", "sim.launch.py", **arguments)
+        return [GroupAction(actions=[sim], scoped=True, forwarding=False)]
+    if plan.domain == "unity" and plan.on("start_endpoint"):
+        return [include("rover_unity", "endpoint.launch.py", ros_ip=plan.value("ros_ip"))]
+    return []
+
+
+def adapter(plan):
+    """The target's adapter: its package's launch file, or the real rover's process."""
+    if plan.domain == "real":
+        can_names = [share("rover_can", "config", "can_topics.yaml")]
+        return [real_adapter(can_names + params_of(plan), plan.reading, plan.remaps)]
+    target = plan.target
+    # unity setpoint and twist: Unity runs the wheel loops or follows cmd_vel, so no effort goes out
+    sent = (
+        node_file("unity_adapter", {"publish_effort": False})
+        if plan.mode != "effort"
+        else plan.stepped
     )
-    if mode == "twist":
-        return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
-    actions.append(node("rover_drive_control", "swerve_kinematics", "swerve_kinematics"))
-    remote = node_file("wheel_controller", {"remote": True}) if mode == "setpoint" else synced
-    actions.append(node("rover_drive_control", "wheel_controller", "wheel_controller", remote))
-    if on("publish_odom") or (value("publish_odom") == "auto" and target.odometry):
-        # a running state estimator owns odom -> base_footprint, else the target's file decides
-        silent = node_file("wheel_odometry", {"publish_tf": False}) if on("estimation") else None
-        actions.append(node("rover_drive_control", "wheel_odometry", "wheel_odometry", silent))
-    return actions + teleop(value("input"), value("keyboard_prefix"), overrides, remaps)
+    return [
+        include(
+            target.package,
+            target.launch_file,
+            **dict(target.launch_arguments),
+            params=",".join(plan.overrides[1:]),  # the settings file is the adapter launch's own
+            late_params=sent or "",
+            **plan.settings(),
+        )
+    ]
+
+
+def params_of(plan):
+    """The real adapter's parameter entries: the limits, the target's files, then the clock."""
+    return [limits_file(), *plan.overrides, {"use_sim_time": plan.sim_time}]
+
+
+def drive(plan):
+    """The drive nodes of rover_drive_control, and model_joints, in one include."""
+    nodes = ["swerve_kinematics"]  # it owns the steering modes, so it runs in every mode
+    late = []
+    if plan.mode != "twist":
+        remote = (
+            node_file("wheel_controller", {"remote": True})
+            if plan.mode == "setpoint"
+            else plan.synced
+        )
+        late.append(remote)
+        nodes.append("wheel_controller")
+        if plan.on("publish_odom") or (
+            plan.value("publish_odom") == "auto" and plan.target.odometry
+        ):
+            # a running state estimator owns odom -> base_footprint, else the target's file decides
+            silent = (
+                node_file("wheel_odometry", {"publish_tf": False})
+                if plan.on("estimation")
+                else None
+            )
+            late.append(silent)
+            nodes.append("wheel_odometry")
+    return [
+        include(
+            "rover_drive_control",
+            "mobility_nodes.launch.py",
+            nodes=",".join(nodes),
+            model="true",
+            params=",".join(plan.overrides),
+            late_params=",".join(f for f in late if f),
+            **plan.settings(),
+        )
+    ]
+
+
+def safety(plan):
+    """The e-stop owner, on every target, with or without a teleop, on wall time: the hold-off is
+    a person's timing."""
+    return include(
+        "rover_safety", "safety.launch.py", params=",".join(plan.overrides), **plan.settings(False)
+    )
+
+
+def teleop(plan):
+    """The operator input nodes, on wall time in every domain; none for input:=none."""
+    kind = plan.value("input")
+    if kind == "none":
+        return []
+    return [
+        include(
+            "rover_teleop",
+            "teleop.launch.py",
+            input=kind,
+            keyboard_prefix=plan.value("keyboard_prefix"),
+            params=",".join(plan.overrides),
+            **plan.settings(False),
+        )
+    ]
+
+
+def model(plan):
+    """robot_state_publisher; gazebo has it from sim.launch.py with the simulator's own model."""
+    if plan.domain == "gazebo":
+        return []
+    return [include("rover_description", "description.launch.py", **plan.settings())]
+
+
+def setup(context, targets=DOMAINS):
+    plan = make_plan(context, targets)
+    estimate = estimation(plan.on("estimation"), plan.domain, plan.sim_time, plan.remaps)
+    return [
+        *simulation(plan),
+        *estimate,
+        mux(plan.remaps),
+        *model(plan),
+        *adapter(plan),
+        safety(plan),
+        *drive(plan),
+        *teleop(plan),
+    ]
 
 
 def mux(remaps):
@@ -344,20 +442,6 @@ def mux(remaps):
         remappings=[("cmd_vel_out", renamed), *remaps],
         respawn=True,
         respawn_delay=MUX_RESPAWN_DELAY,
-    )
-
-
-def robot_model(sim_time, remaps):
-    """robot_state_publisher: the frames of the rover model under base_footprint."""
-    model = share("rover_description", "urdf", "rover.urdf.xacro")
-    description = ParameterValue(Command(["xacro ", model]), value_type=str)
-    return Node(
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        name="robot_state_publisher",
-        output="screen",
-        parameters=[{"robot_description": description, "use_sim_time": sim_time}],
-        remappings=remaps,
     )
 
 

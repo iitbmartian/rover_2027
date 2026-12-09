@@ -13,7 +13,6 @@ from functools import partial
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import OpaqueFunction
-from launch_ros.actions import Node
 
 
 class BenchStack:
@@ -33,14 +32,7 @@ class BenchStack:
     def description(self):
         arguments = self.mobility.declared_arguments(self.targets, default="real")
         setup = partial(self.mobility.setup, targets=self.targets)
-        names = os.path.join(get_package_share_directory("rover_can"), "config", "can_topics.yaml")
-        boards = Node(
-            package="rover_fakes",
-            executable="fake_wheels",
-            name="fake_wheels",
-            output="screen",
-            parameters=[names],
-        )
+        boards = self.mobility.include("rover_fakes", "fakes.launch.py", node="fake_wheels")
         return LaunchDescription([*arguments, OpaqueFunction(function=setup), boards])
 
 

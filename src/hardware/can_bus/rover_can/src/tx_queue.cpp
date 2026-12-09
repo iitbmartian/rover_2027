@@ -4,6 +4,16 @@
 
 namespace rover_can
 {
+namespace
+{
+
+int64_t steady_ns()
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+}  // namespace
 
 TxQueue::TxQueue(std::size_t event_capacity, int id_shift)
 : capacity_(event_capacity), id_shift_(id_shift) {}
@@ -13,7 +23,11 @@ bool TxQueue::push(const Frame & frame, Kind kind)
   {
     std::lock_guard<std::mutex> lock(mutex_);
     if (kind == Kind::kCommand) {
-      commands_[frame.id] = {frame, true};
+      Command & slot = commands_[frame.id];
+      if (slot.waiting && !slot.safe) {
+        ++replaced_;  // the newest command takes the slot
+      }
+      slot = {frame, true, false, steady_ns()};
     } else if (kind == Kind::kEvent) {
       if (events_.size() >= capacity_) {
         return false;
@@ -151,6 +165,27 @@ void TxQueue::clear_commands()
   for (auto & entry : commands_) {
     entry.second.waiting = false;
   }
+}
+
+std::vector<uint16_t> TxQueue::keep_commands_since(int64_t limit_ns)
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  std::vector<uint16_t> kept;
+  for (auto & entry : commands_) {
+    Command & command = entry.second;
+    if (command.waiting && !command.safe && command.stamp_ns >= limit_ns) {
+      kept.push_back(entry.first);
+    } else {
+      command.waiting = false;
+    }
+  }
+  return kept;
+}
+
+uint64_t TxQueue::replaced()
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  return replaced_;
 }
 
 std::size_t TxQueue::clear_events()

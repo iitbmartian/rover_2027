@@ -89,11 +89,6 @@ topics:
       swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
       wheel_controller: ["reliable, transient local", "reliable, volatile"]
       twist_mux: ["best effort, volatile"]
-  - name: /safety/estop_request
-    type: std_msgs/msg/Bool
-    publishers: {}
-    subscribers:
-      estop: ["reliable, volatile"]
   - name: /mobility/joint_states
     type: sensor_msgs/msg/JointState
     publishers:
@@ -107,10 +102,15 @@ topics:
     subscribers: {}
   - name: /mobility/steer_mode
     type: std_msgs/msg/String
-    publishers: {}
+    publishers:
+      swerve_kinematics: ["reliable, transient local"]
     subscribers:
-      swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
       wheel_controller: ["reliable, transient local", "reliable, volatile"]
+  - name: /mobility/steer_modes
+    type: rover_msgs/msg/SteerModes
+    publishers:
+      swerve_kinematics: ["reliable, transient local"]
+    subscribers: {}
   - name: /mobility/wheel_feedback
     type: rover_msgs/msg/WheelFeedback
     publishers:
@@ -137,14 +137,13 @@ topics:
       robot_state_publisher: ["reliable, volatile"]
     subscribers: {}
 services:
-  - {name: /mobility/arm, type: std_srvs/srv/SetBool, server: wheel_controller, clients: []}
+  - {name: /mobility/set_steer_mode, type: rover_msgs/srv/SetSteerMode, server: swerve_kinematics, clients: []}
+  - {name: /safety/estop_request, type: std_srvs/srv/SetBool, server: estop, clients: []}
 actions: []
 # subscribed and published by nothing in this launch (input:=none)
 outside_inputs:
   /cmd_vel_teleop: a teleop
   /cmd_vel_nav: the autonomy stack
-  /safety/estop_request: a teleop or any operator tool
-  /mobility/steer_mode: a teleop
   /mobility/steer_rate_cmd: a teleop
   /mobility/suspension_states: the Gazebo adapter only, rest angles here
 flow:

@@ -16,6 +16,7 @@ NODE_FILES = {
     "wheel_controller": "loops.yaml",
     "wheel_odometry": "odometry.yaml",
     "model_joints": "model.yaml",
+    "mobility_health": "health.yaml",
 }
 
 

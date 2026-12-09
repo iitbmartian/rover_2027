@@ -22,8 +22,21 @@ def test_wheel_limit_event():
 def test_drive_state():
     from rover_msgs.msg import DriveState
 
-    msg = DriveState(state=DriveState.BRAKING, armed=True, reason="e-stop")
-    assert msg.state == 4 and DriveState.SETPOINTS_STALE == 7
+    msg = DriveState(state=DriveState.BRAKING, reason="e-stop")
+    assert msg.state == 3 and DriveState.SETPOINTS_STALE == 6
+
+
+def test_drive_state_has_no_arming():
+    from rover_msgs.msg import DriveState
+
+    assert list(DriveState.get_fields_and_field_types()) == [
+        "header",
+        "state",
+        "estop",
+        "steer_mode",
+        "reason",
+    ]
+    assert not hasattr(DriveState, "DISARMED")
 
 
 def test_wheel_module_state_limit_flags():

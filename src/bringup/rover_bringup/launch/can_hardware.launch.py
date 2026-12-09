@@ -21,91 +21,11 @@ from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
-from rover_configs import LaunchFiles
-from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+from rover_configs import BoardNodes, LaunchFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 
 RESPAWN_DELAY = 2.0  # s
 
-# (package, plugin, executable, node name, parameter file argument). The drivers come after these,
-# so that the board nodes are listening before a driver reads the first frame.
-NODES = (
-    # wheel boards
-    (
-        "rover_sensors",
-        "rover_sensors::WheelSensorNode",
-        "wheel_sensor_node",
-        "wheel_sensor",
-        "wheel_sensor_params",
-    ),
-    (
-        "rover_actuators",
-        "rover_actuators::WheelActuatorNode",
-        "wheel_actuator_node",
-        "wheel_actuator",
-        "wheel_params",
-    ),
-    # wrist
-    (
-        "rover_sensors",
-        "rover_sensors::WristSensorNode",
-        "wrist_sensor_node",
-        "wrist_sensor",
-        "arm_sensor_params",
-    ),
-    (
-        "rover_actuators",
-        "rover_actuators::WristActuatorNode",
-        "wrist_actuator_node",
-        "wrist_actuator",
-        "arm_params",
-    ),
-    # link base
-    (
-        "rover_sensors",
-        "rover_sensors::BaseSensorNode",
-        "base_sensor_node",
-        "base_sensor",
-        "arm_sensor_params",
-    ),
-    (
-        "rover_actuators",
-        "rover_actuators::BaseActuatorNode",
-        "base_actuator_node",
-        "base_actuator",
-        "arm_params",
-    ),
-    # gripper
-    (
-        "rover_sensors",
-        "rover_sensors::GripperSensorNode",
-        "gripper_sensor_node",
-        "gripper_sensor",
-        "arm_sensor_params",
-    ),
-    (
-        "rover_actuators",
-        "rover_actuators::GripperActuatorNode",
-        "gripper_actuator_node",
-        "gripper_actuator",
-        "arm_params",
-    ),
-    # ODrives
-    (
-        "rover_sensors",
-        "rover_sensors::OdriveSensorNode",
-        "odrive_sensor_node",
-        "odrive_sensor",
-        "arm_sensor_params",
-    ),
-    (
-        "rover_actuators",
-        "rover_actuators::OdriveActuatorNode",
-        "odrive_actuator_node",
-        "odrive_actuator",
-        "arm_params",
-    ),
-)
 DRIVER = ("rover_can", "rover_can::CanBusNode", "can_bus")
 
 
@@ -140,18 +60,10 @@ def buses(context):
 
 
 def parameters_of(context, name, argument):
-    """A board node: the names first, so that a node's own file may still set one, then its own
-    file and directions, then its file of configs/."""
-    files = ["topics", argument]
-    for side in ("actuator", "sensor"):
-        if name.endswith(f"_{side}"):
-            files.append(f"{side}_directions")
-    parameters = [LaunchConfiguration(a).perform(context) for a in files]
-    parameters.append(LaunchFiles().node(name))
-    if name == "wheel_sensor":  # a board flashed with other values than configs/ is not ready
-        composed = ParameterComposer.installed().for_node(name)
-        parameters.append(override(name, {"config_hash": composed["config_hash"]}))
-    return parameters
+    """The files of a board node or driver: see BoardNodes.parameters."""
+    return BoardNodes().parameters(
+        name, argument, lambda file: LaunchConfiguration(file).perform(context)
+    )
 
 
 def bus_parameters(context, bus, side):
@@ -181,13 +93,13 @@ def container(respawn, restarts):
         # load request sent to them is never answered.
         components = [
             ComposableNode(
-                package=package,
-                plugin=plugin,
-                name=name,
-                parameters=parameters_of(context, name, argument),
+                package=node.package,
+                plugin=node.plugin,
+                name=node.name,
+                parameters=parameters_of(context, node.name, node.params),
                 extra_arguments=[{"use_intra_process_comms": True}],
             )
-            for package, plugin, _, name, argument in NODES
+            for node in BoardNodes().select()
         ] + [
             ComposableNode(
                 package=DRIVER[0],
@@ -277,15 +189,15 @@ def start(context):
         manager(context, respawn)
         + [
             Node(
-                package=package,
-                executable=executable,
-                name=name,
-                parameters=parameters_of(context, name, argument),
+                package=node.package,
+                executable=node.executable,
+                name=node.name,
+                parameters=parameters_of(context, node.name, node.params),
                 output="screen",
                 respawn=respawn,
                 respawn_delay=RESPAWN_DELAY,
             )
-            for package, _, executable, name, argument in NODES
+            for node in BoardNodes().select()
         ]
         + [
             Node(

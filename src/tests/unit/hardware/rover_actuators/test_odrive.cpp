@@ -22,9 +22,21 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
+// The values of configs/can/classes/odrive.yaml, nodes.yaml and boards/: the config has no default.
 OdriveConfig config()
 {
   OdriveConfig c;
+  c.node_ids = {6, 7};
+  c.gear_ratios = {100.0, 50.0};
+  c.axis_state = {0, 7, 4};
+  c.controller_mode = {0, 11, 8};
+  c.input_pos = {0, 12, 8};
+  c.input_vel = {0, 13, 8};
+  c.closed_loop_state = 8;
+  c.position_mode = 3;
+  c.velocity_mode = 2;
+  c.passthrough_input = 1;
+  c.heartbeat_timeout = 0.5;
   c.requested_state = {0, Type::kUint32};
   c.control_mode = {0, Type::kUint32};
   c.input_mode = {4, Type::kUint32};

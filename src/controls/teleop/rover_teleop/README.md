@@ -1,55 +1,67 @@
 # rover_teleop
 
-Operator input to commands. The drive base is the one context today; arm and drill get their own later.
+Operator input to commands, for the drive base and the arm. One input controls everything: the joystick, the
+keyboard window or the keyboard in a terminal, never two at once.
 
-![Joystick and keyboard input become commands for twist_mux and swerve_kinematics, and requests for rover_safety](diagrams/teleop_flow.svg)
+![One input, joystick or keyboard, gives the drive commands, the arm commands and the calls for the e-stop](diagrams/teleop_flow.svg)
 
-`rover_joy` publishes `joy` for `teleop_joy`. The keyboard drives `teleop_rover` and `teleop_rover_gui`. Each sends
-`cmd_vel_teleop` to `twist_mux` (started by `rover_bringup`, which passes it on as `cmd_vel`),
-`mobility/steer_mode` and `mobility/steer_rate_cmd` to `swerve_kinematics`, and `safety/estop_request` to the
-`estop` node of `rover_safety`. The teleops follow its answer on `safety/estop`.
+The operator controls one **context** at a time, drive or arm, and switches with a button or the key `M`. The drive
+sends `cmd_vel_teleop` (to `twist_mux`), `mobility/steer_rate_cmd` and the steering mode request
+`mobility/set_steer_mode` (to `swerve_kinematics`). The arm sends `wrist_commands`, `base_commands`,
+`gripper_commands` and `arm_position_commands` (to `rover_actuators`). Both call `safety/estop_request`
+(`EstopClient`) and follow `safety/estop`. The teleop holds no mode name and no limit: modes come from
+`mobility/steer_modes`, the speed limits from `rover_limits.yaml`, every name and number from `config/`.
 
 | Folder | Holds |
 |---|---|
 | `input/` | `JoyFrame`, `DeviceMap` (control to index), `StaleInput` |
-| `shaping/` | `AxisShaper`, `SlewLimiter`, `EdgeDetector`, `DeadMan`, `SpeedScale` |
-| `channels/` | `TwistChannel`, `RateChannel`, `IdleGate`, `ChoiceChannel`, `RequestChannel`, `JogChannel` (ready for arm and drill) |
-| `mapping/` | `JoyMapperNode`, `OperatorNode`, `TeleopContext`, `DriveContext` |
-| `keyboard/` | terminal and window front ends |
-| `config/` | `names.yaml`, `devices/`, `contexts/drive.yaml` |
+| `shaping/` | `AxisShaper`, `SlewLimiter`, `EdgeDetector`, `DeadMan`, `SpeedScale`, `CentreGate` |
+| `arm/` | `ArmContext`, `ArmOutputs`, `ArmMixer` (deflections to message fields), `ArmKeys` |
+| `channels/` | `TwistChannel`, `RateChannel`, `IdleGate`, `ChoiceChannel`, `JogChannel` (any stamped message of jog values) |
+| `mapping/` | `OperatorNode` base, `OperatorSettings`, `JoyMapperNode`, `LearnedModes`, `ContextSwitch`, `TeleopContext`, `DriveContext` |
+| `keyboard/` | terminal and window front ends, `KeyboardNode` |
+| `launching/` | `TeleopFiles`, the parameter files of a node |
+| `config/` | `names.yaml`, `operator.yaml`, `contexts/{drive,arm}.yaml`, `devices/{xbox,keyboard}.yaml` |
 
 ## Run
 
 ```bash
-share=$(ros2 pkg prefix rover_teleop)/share/rover_teleop/config
-files="--params-file $share/names.yaml --params-file $share/contexts/drive.yaml"
-ros2 run rover_teleop teleop_rover --ros-args $files --params-file $share/devices/keyboard.yaml
-ros2 run rover_teleop teleop_rover_gui --ros-args $files --params-file $share/devices/keyboard.yaml
-ros2 launch rover_joy joy.launch.py
-ros2 run rover_teleop teleop_joy --ros-args $files --params-file $share/devices/xbox.yaml
+ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_terminal, or joy
 ```
+
+`input:=joy` includes `joy.launch.py` of `rover_joy` with the same `params`, `late_params`, `names` and
+`use_sim_time`, then starts `teleop_joy`. A node started by hand loads `TeleopFiles("xbox").list()` (or
+`"keyboard"`) with `--params-file`; one without them stops and names the missing parameter.
 
 ## Controls
 
-Keyboard: `W` `S` drive, `A` `D` steer, `1` to `4` pick ackermann, crab, spot or explicit, `+` `-` change the
-speed scale, `Space` stops, `X` is the e-stop. The window reads real key presses and releases, so two keys can be
-held at once.
-Joystick: hold the dead man button to drive. The numbers are in `config/devices/xbox.yaml` and are not confirmed
-on the real pad.
+Keyboard drive: `W` `S` drive, `A` `D` steer, `1` to `4` pick a mode from the list, `C` sweeps the wheels home,
+`Space` stops, `Shift` boosts, `+` `-` change the scale, `X` is the e-stop, `M` switches context.
+Keyboard arm: the key pairs of `devices/keyboard.yaml` (plus, minus), listed on the screen.
+Joystick: hold the dead man button. The sticks drive or move the arm joints, by the numbers in
+`devices/xbox.yaml` (not confirmed on the real pad). The context button switches, B is the e-stop and A asks for the
+next mode (drive only).
 
 ## Behaviour
 
-- Letting go of the dead man, or losing `joy` for `joy_timeout`, brakes at `stop_decel`.
-- An idle teleop sends `idle_zeros` zeros and then nothing, so a command mux can hand over. `swerve_kinematics` takes
-  those zeros as a deliberate stop. A teleop lost while asking for motion is warned about on `mobility/diagnostics`.
-- While the e-stop is on, zero is sent all the time.
-- After a release the drive waits for a new zero. Joystick: hold the dead man with the sticks centred, then push.
-  Keyboard: the first press after a release may only end the wait; let go and press again.
-- In explicit mode the steering rate goes on `mobility/steer_rate_cmd`; `cmd_vel` always means body motion.
-- The e-stop button, `X` and the STOP button send a request to `rover_safety`, which decides. A button already
-  down in the first `joy` message may stop, and never releases. Starting a teleop changes nothing.
+- A dead man let go, or `joy` lost for `joy_timeout`, brakes at `stop_decel` (drive) or `arm_stop_ramp` (arm).
+  A few zeros go out and the node falls quiet, so a mux or a board timeout takes over. Input ages run on wall time.
+- A switch stops the old context once. The new one waits until sticks are centred or keys are let go.
+- While the e-stop is on, zero is sent all the time. A press only asks `rover_safety`, which answers, and a refusal or
+  a missing service is logged. A stop button already down in the first `joy` message may stop, never releases.
+- After a release the drive waits for a new zero. A button down in the first `joy` message does nothing else.
+- The gripper servo is a position the operator moves; it stays where it is when everything stops.
+- `Q` or Ctrl-C sends one zero on every output used before the node leaves.
+
+## Not done, and why
+
+- Wrist and link base: each has two motors, and no file says how they combine into pitch, roll or lift. Each motor
+  gets a control of its own (`wrist_l`, `wrist_r`, `base_1`, `base_2`) until the arm team defines it.
+- No arm kinematics or MoveIt: the commands are joint velocities. `arm.yaml` values are slow and unverified.
+- The receivers keep the limits (`odrive_actuator` `max_velocity`) and the arm boards stop on silence.
 
 ## A new context
 
-Add a `TeleopContext` (gains, modes, limits, names) beside `mapping/drive_context.py` and a file in
-`config/contexts/`. A new kind of output adds one class in `channels/`.
+There are two, `DriveContext` and `ArmContext`, and `OperatorNode` builds both. A third (drill, bio) adds a
+folder like `arm/` with its `TeleopContext`, a file in `config/contexts/`, an outputs class like `ArmOutputs`
+and its name in `OperatorNode`. A new kind of output adds one class in `channels/`.

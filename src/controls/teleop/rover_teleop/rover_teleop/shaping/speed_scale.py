@@ -11,9 +11,9 @@ class SpeedScale:
         0.75
     """
 
-    def __init__(self, value):
+    def __init__(self, value, name="speed_scale"):
         if value > 1.0:
-            raise ValueError(f"parameter speed_scale must be at most 1, got {value}")
+            raise ValueError(f"parameter {name} must be at most 1, got {value}")
         self.value = float(value)
 
     def step(self, direction, size):

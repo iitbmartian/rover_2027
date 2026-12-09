@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_share_directory
-from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
+from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
@@ -19,8 +19,9 @@ from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
 from rover_safety.estop.estop_node import EstopNode
-from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
+from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
+from rover_teleop.launching.teleop_files import TeleopFiles
 from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
 from rover_test_utils import (
     changed_defaults,
@@ -48,15 +49,10 @@ LIMITS = config("rover_description", "rover_limits.yaml")
 # the topic names of the CAN side, loaded beside real_drive.yaml
 CAN_TOPICS = config("rover_can", "can_topics.yaml")
 ESTOP = config("rover_safety", "estop.yaml")
-TELEOP = [
-    config("rover_teleop", name)
-    for name in (
-        "names.yaml",
-        "contexts/drive.yaml",
-        "devices/xbox.yaml",
-        "devices/keyboard.yaml",
-    )
-]
+TELEOP = {
+    KeyboardNode: TeleopFiles("keyboard").list(),
+    JoyMapperNode: TeleopFiles("xbox").list(),
+}
 
 
 def merged(node_name, files):
@@ -77,8 +73,8 @@ CASES = [
     (MockAdapterNode, [MOCK], None),
     (GazeboDriveNode, [GAZEBO], None),
     (UnityDriveNode, [UNITY], None),
-    (KeyboardNode, TELEOP, None),
-    (JoyMapperNode, TELEOP, None),
+    (KeyboardNode, TELEOP[KeyboardNode], None),
+    (JoyMapperNode, TELEOP[JoyMapperNode], None),
 ]
 # these start only with their files and names, as the launch files give them
 DRIVE = {
@@ -100,6 +96,8 @@ EXEMPT = ("key_release_debounce_ms", "zero_steer")
 @pytest.mark.parametrize("make,files,same_as_code", CASES, ids=[c[0].__name__ for c in CASES])
 def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
     args = {"cli_args": PackageFiles().cli_args(DRIVE[make])} if make in DRIVE else {}
+    if make in TELEOP:
+        args = {"cli_args": TeleopFiles("keyboard" if make is KeyboardNode else "xbox").cli_args()}
     if make in ADAPTERS:
         args = {"parameter_overrides": file_overrides(ADAPTERS[make], *files)}
     node = make(**args)

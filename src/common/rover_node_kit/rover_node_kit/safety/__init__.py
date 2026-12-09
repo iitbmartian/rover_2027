@@ -1,1 +1,1 @@
-"""The software e-stop follower and input freshness."""
+"""The software e-stop follower and client, and input freshness."""

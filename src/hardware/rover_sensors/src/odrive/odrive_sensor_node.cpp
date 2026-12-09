@@ -13,11 +13,11 @@
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/odrive_status.hpp"
 #include "rover_sensors/odrive/odrive_logic.hpp"
+#include "rover_sensors/shared/frame_params.hpp"
 
 namespace rover_sensors
 {
 
-namespace codec = rover_can::codec;
 using rover_msgs::msg::CanFrame;
 using rover_msgs::msg::OdriveStatus;
 
@@ -30,7 +30,10 @@ public:
     const OdriveReadingConfig config = read_config();
     readiness_ = std::make_unique<OdriveReadiness>(config);
     active_ = config.active;
-    devices_ = codec::axis_devices_param(*this);
+    devices_ = RequiredParameters(*this).read<std::vector<std::string>>("devices");
+    if (devices_.size() != kAxes) {
+      throw std::invalid_argument("parameter devices must name two boards");
+    }
     diagnostics_ = std::make_unique<codec::DecoderDiagnostics>(*this, devices_);
     const double check = declare_parameter<double>("check_period", 0.5);
     if (!(check >= 0.001 && check <= 60.0)) {
@@ -54,17 +57,17 @@ public:
 private:
   OdriveReadingConfig read_config()
   {
+    const RequiredParameters required(*this);
     OdriveReadingConfig c;
     c.active = codec::active_axes_param(*this);
-    heartbeat_type_ = codec::type_param(*this, "heartbeat.type", 1);
-    c.heartbeat_error = codec::field_param(*this, "heartbeat.axis_error", 0, "uint32");
-    c.heartbeat_state = codec::field_param(*this, "heartbeat.axis_state", 4, "uint8");
-    c.heartbeat_result = codec::field_param(*this, "heartbeat.procedure_result", 5, "uint8");
+    heartbeat_type_ = static_cast<uint8_t>(required.integer("heartbeat.type", 0, 31));
+    c.heartbeat_error = required.field("heartbeat.axis_error");
+    c.heartbeat_state = required.field("heartbeat.axis_state");
+    c.heartbeat_result = required.field("heartbeat.procedure_result");
     c.closed_loop_state = static_cast<uint32_t>(
-      codec::int_param(*this, "closed_loop_state", 8, 0, UINT32_MAX));
-    c.success_result = static_cast<uint32_t>(
-      codec::int_param(*this, "success_result", 0, 0, UINT32_MAX));
-    c.heartbeat_timeout = declare_parameter<double>("heartbeat_timeout", 0.5);
+      required.integer("closed_loop_state", 0, UINT32_MAX));
+    c.success_result = static_cast<uint32_t>(required.integer("success_result", 0, UINT32_MAX));
+    c.heartbeat_timeout = required.read<double>("heartbeat_timeout");
     if (!(c.heartbeat_timeout > 0.0 && c.heartbeat_timeout <= 60.0)) {
       throw std::invalid_argument("parameter heartbeat_timeout must be above 0, at most 60 s");
     }

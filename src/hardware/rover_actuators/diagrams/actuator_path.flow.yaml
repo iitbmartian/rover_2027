@@ -1,8 +1,9 @@
 # Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
 title: From a command topic to a CAN frame in rover_actuators
 description: >-
-  Every actuator node (wheel_actuator, wrist_actuator, base_actuator, gripper_actuator, odrive_actuator) takes a
-  command topic. The guard answers an engaged or silent e-stop, an unhealthy wheel board, a command that waits for
+  Every actuator node takes a command topic: the generic STM32 Black Pill node (wrist_actuator, base_actuator,
+  gripper_actuator, each with the shape of its class), wheel_actuator for the four wheel boards, and
+  odrive_actuator for the ODrives. The guard answers an engaged or silent e-stop, an unhealthy wheel board, a command that waits for
   a zero first and a stale command with a stop or a refusal. A value that is not finite or out of range is refused
   and counted in diagnostics. A good command becomes a frame from the layout of rover_configs and goes out on
   can/<board>/tx, with a heartbeat for each board, to rover_can, which writes the bus: can0 for the wheels, can1
@@ -15,7 +16,7 @@ nodes:
   stop:    {kind: fail, col: 2, row: 1, width: 200, text: Stop frame, note: "zero duty, PWM or velocity"}
   range:   {kind: decision, col: 1, row: 2, text: "Finite and\nin range?"}
   refused: {kind: skipped, col: 2, row: 2, width: 200, text: Refused, note: "counted in diagnostics"}
-  frame:   {kind: step, col: 1, row: 3, width: 260, text: Actuator node, note: "frame from the rover_configs class"}
+  frame:   {kind: step, col: 1, row: 3, width: 260, text: Board node, note: "frame from the rover_configs class"}
   beat:    {kind: step, col: 0, row: 3, width: 240, text: Heartbeat, note: "two numbers every heartbeat.period"}
   tx:      {kind: check, col: 1, row: 4, width: 260, text: "can/<board>/tx", note: "rover_can writes the bus"}
   board:   {kind: pass, col: 1, row: 5, width: 260, text: Board, note: "can0 wheels, can1 arm boards"}

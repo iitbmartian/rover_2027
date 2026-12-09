@@ -1,17 +1,17 @@
 title: How the e-stop latch answers a request
 description: >-
-  The estop node starts stopped (start_stopped). A stop request on safety/estop_request stops. A release request
-  releases only when the request before it is older than holdoff, otherwise the state stays as it is.
+  The estop node starts released (start_stopped false). A stop request through the service safety/estop_request stops. A release request
+  releases only when the request before it is older than holdoff, otherwise the state stays as it is and the answer is a refusal.
 width: 860
 columns: [200, 480, 730]
 gap: 50
 nodes:
-  request: {kind: trigger, col: 0, row: 0, width: 240, text: A request arrives, note: "safety/estop_request"}
+  request: {kind: trigger, col: 0, row: 0, width: 240, text: A request arrives, note: "service safety/estop_request"}
   stop:    {kind: decision, col: 0, row: 1, text: "Stop\nrequest?"}
   old:     {kind: decision, col: 1, row: 2, text: "Previous request\nolder than holdoff?"}
-  stopped: {kind: fail, col: 0, row: 3, width: 220, text: Stopped, note: "also at node start"}
-  release: {kind: pass, col: 1, row: 3, width: 200, text: Released}
-  keep:    {kind: skipped, col: 2, row: 3, width: 220, text: State unchanged}
+  stopped: {kind: fail, col: 0, row: 3, width: 220, text: Stopped, note: "at node start only if start_stopped"}
+  release: {kind: pass, col: 1, row: 3, width: 200, text: Released, note: "also at node start"}
+  keep:    {kind: skipped, col: 2, row: 3, width: 220, text: State unchanged, note: "answer: refused"}
 edges:
   - {from: request, to: stop}
   - {from: stop, to: stopped, label: "yes"}

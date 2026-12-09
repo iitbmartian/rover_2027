@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, JOINTS, STEER_JOINTS
 from rover_node_kit.safety.freshness import Freshness
 
+from rover_drive_control.loops.stale_feedback import StaleFeedback
+
 
 @dataclass(frozen=True)
 class InputLimits:
@@ -57,10 +59,15 @@ class LoopInputs:
                 self.velocity.pop(joint, None)  # the loop then works the rate out itself
         self.stamp = stamp if (stamp.sec or stamp.nanosec) else None
 
-    def alive(self, now):
-        """True while all eight joints have fresh feedback."""
+    def stale(self, now):
+        """The joints with feedback older than the timeout, and their ages, as StaleFeedback."""
         timeout = self.limits.feedback_timeout
-        return all(Freshness.fresh(now, self.feedback_time.get(j), timeout) for j in JOINTS)
+        ages = {}
+        for joint in JOINTS:
+            then = self.feedback_time.get(joint)
+            if not Freshness.fresh(now, then, timeout):
+                ages[joint] = max(0.0, Freshness.age(now, then))
+        return StaleFeedback(ages)
 
     def setpoints_fresh(self, now):
         """True within the setpoint timeout."""

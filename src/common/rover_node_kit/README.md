@@ -10,7 +10,10 @@ not fresh.
 | how parameters are read, checked and required | `node/parameters.py` (`NodeParameters`, `RequiredSettings`) |
 | topic names and QoS profiles | `node/topic_names.py`, `node/qos.py` |
 | which parameter files a launch file refuses | `launch/settings_files.py` |
+| the arguments `params`, `late_params`, `names` and `use_sim_time` of a package launch file | `launch/node_settings.py` (`NodeSettings`) |
+| the launch file of one drive adapter node | `launch/adapter_launch.py` (`AdapterLaunch`) |
 | how a node follows `safety/estop`, and its `estop_timeout` | `safety/estop_follower.py` |
+| how a node asks the e-stop service, without blocking | `safety/estop_client.py` (`EstopClient`) |
 | when an input counts as old | `safety/freshness.py` |
 | which wheel boards a fresh `can/health` reports healthy | `safety/board_health.py` (`BoardHealthReports`) |
 | wheel names and order, shared motor and limit values, clamp | `values/` |

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards
+from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, release_estop
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -37,6 +37,7 @@ pytestmark = pytest.mark.ros
 REPO = Path(__file__).resolve().parents[5]
 LAUNCH = ["ros2", "launch", "rover_bringup", "can_hardware.launch.py", "channel:=vcan0"]
 ODRIVES = (6, 7)
+HEALTH = ("can/health", "can/can1/health")  # the managers of the drive bus and of the payload bus
 BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base", "gripper")
 NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))
 LATCHED = QoSProfile(
@@ -91,7 +92,8 @@ def rover_boards():
 class Watch:
     def __init__(self, probe):
         self.probe = probe
-        probe.listen("can/health", CanHealth, LATCHED)
+        for topic in HEALTH:
+            probe.listen(topic, CanHealth, LATCHED)
         for name, topic in OUTPUTS.items():
             kind = {
                 "wrist": WristReadings,
@@ -109,6 +111,7 @@ class Watch:
             base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
+        release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
         probe.listen("diagnostics", DiagnosticArray, 100)
 
     def counted(self, wheel):
@@ -120,8 +123,11 @@ class Watch:
         return 0
 
     def boards(self):
-        messages = self.probe.messages("can/health", 1)
-        return {b.name: b for b in messages[0].boards} if messages else {}
+        found = {}
+        for topic in HEALTH:
+            messages = self.probe.messages(topic, 1)
+            found |= {b.name: b for b in messages[0].boards} if messages else {}
+        return found
 
     def wait_states(self, wanted, timeout=15.0):
         def reached():
@@ -214,7 +220,7 @@ def check_status():
     assert "bus vcan0" in text and all(f"\n{n} " in text for n in BOARDS), text
     text = cli("status", "fr", "wrist")
     assert "\nfr " in text and "\nwrist " in text and "\nelbow " not in text, text
-    assert "no such board" in cli("stop", "nothing", ok=False)
+    assert "unknown board" in cli("stop", "nothing", ok=False)
 
 
 def check_one_board(watch, boards, before):
@@ -363,11 +369,14 @@ def test_launch_arguments_reach_separate_processes(ros, rover_boards, tmp_path):
     watch = Watch(probe)
     command = [*LAUNCH, "composed:=false", "boards:=fr,fl", "respawn:=false"]
     with ros.running(probe), NodeProcess(command, env={"HOME": str(tmp_path)}) as launch:
-        stopped = dict.fromkeys(("br", "bl", "wrist", "base"), BoardHealth.STOPPED)
+        # wrist and base are on can1, a bus that stays down while no board of it is named
+        stopped = dict.fromkeys(("br", "bl"), BoardHealth.STOPPED)
         watch.wait_states(
             {"fr": BoardHealth.HEALTHY, "fl": BoardHealth.HEALTHY, **stopped}, timeout=40.0
         )
         assert probe.messages("can/health", 1)[0].connected
-        assert rover_boards.sent_to("br", 0.0) == []
+        assert not {"wrist", "base"} & set(watch.boards())
+        for name in ("br", "bl", "wrist", "base"):
+            assert rover_boards.sent_to(name, 0.0) == [], name
         assert launch.alive(), launch.output()
         launch.stop(signal.SIGINT, 20.0)

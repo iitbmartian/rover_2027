@@ -5,6 +5,7 @@ import sys
 
 import pytest
 from geometry_msgs.msg import TwistStamped
+from nodes import KEYBOARD_ARGS
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 
 pytestmark = pytest.mark.ros
@@ -16,7 +17,7 @@ TERMINAL = "from rover_teleop.keyboard.terminal_teleop import main; main()"
 def test_the_terminal_teleop_sends_a_stop_when_interrupted(ros, sig):
     probe = Probe("listener")
     probe.listen("cmd_vel_teleop", TwistStamped)
-    with ros.running(probe), NodeProcess([sys.executable, "-c", TERMINAL]) as node:
+    with ros.running(probe), NodeProcess([sys.executable, "-c", TERMINAL, *KEYBOARD_ARGS]) as node:
         wait_for(lambda: probe.count("cmd_vel_teleop") >= 1, 40, "the teleop to publish")
         settle(1.0)  # its idle zeros are out
         before = probe.count("cmd_vel_teleop")

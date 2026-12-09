@@ -16,13 +16,14 @@ namespace rover_sensors
 using rover_can::codec::AxisStatus;
 using rover_can::codec::kAxes;
 
+// The values come from configs/can/classes/odrive.yaml, so none is written here but the axes.
 struct OdriveReadingConfig
 {
   std::array<bool, kAxes> active{true, true};
   rover_can::codec::Field heartbeat_error, heartbeat_state, heartbeat_result;
-  uint32_t closed_loop_state = 8;
-  uint32_t success_result = 0;
-  double heartbeat_timeout = 0.5;  // s, an older heartbeat does not make an axis ready
+  uint32_t closed_loop_state = 0;  // axis_state of a ready axis
+  uint32_t success_result = 0;     // procedure_result of a ready axis
+  double heartbeat_timeout = 0.0;  // s, an older heartbeat does not make an axis ready
 };
 
 struct AxisReading

@@ -21,11 +21,10 @@ from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rover_drive_adapter.joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_drive_adapter.messages.joint_state_msg import JointStateMsg
-from rover_node_kit.node.qos import LATCHED
-from rover_node_kit.node.topic_names import CMD_VEL, JOINT_STATES, SETPOINTS, STEER_MODE, WHEEL_ODOM
+from rover_node_kit.node.topic_names import CMD_VEL, JOINT_STATES, SETPOINTS, WHEEL_ODOM
 from rover_test_utils.estop import EstopRelease
+from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import JointState
-from std_msgs.msg import String
 
 # (label, mode, vx, vy, wz, seconds[, check])  check: 'all' (default), 'steer_only' or 'hold'
 SEQUENCES = {
@@ -104,7 +103,7 @@ class ScriptedDriveNode(Node):
             "max_hold_jitter_deg": declare("max_hold_jitter_deg", 0.5),
         }
         self.cmd = self.create_publisher(TwistStamped, CMD_VEL, 10)
-        self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.mode = SteerModeCall(self)
         self.create_subscription(JointState, SETPOINTS, self.on_setpoints, 10)
         self.create_subscription(JointState, JOINT_STATES, self.on_joints, 10)
         self.create_subscription(Odometry, WHEEL_ODOM, self.on_odometry, 10)
@@ -139,7 +138,7 @@ class ScriptedDriveNode(Node):
             return False
         label, mode = self.sequence[self.index][:2]
         check = self.sequence[self.index][6] if len(self.sequence[self.index]) > 6 else "all"
-        self.mode.publish(String(data=mode))
+        self.mode.ask(mode)
         self.started = now
         self.current = {
             "label": label,
@@ -177,7 +176,7 @@ class ScriptedDriveNode(Node):
         if now == 0.0:
             return  # simulated time has not started
         if not self.release.step():
-            return  # the rover starts stopped
+            return  # the release and the neutral are not sent yet
         if self.begin is None:
             self.begin = now
         if now - self.begin < self.start_delay:

@@ -1,5 +1,17 @@
 """The e-stop rule, with no ROS in it."""
 
+from dataclasses import dataclass
+
+REFUSED = "refused: released less than holdoff after the last request"
+
+
+@dataclass(frozen=True)
+class EstopAnswer:
+    """What the latch tells the one who asked: success, and a short message for a person."""
+
+    success: bool
+    message: str
+
 
 class EstopLatch:
     """Stops at once, releases only on a deliberate request.
@@ -30,3 +42,15 @@ class EstopLatch:
         elif not held:
             self.engaged = False
         return self.engaged
+
+    def ask(self, stop, now):
+        """Apply a request like `request`, and answer it: an EstopAnswer.
+
+        A stop is always ok. A release is refused only when it was too early and the stop stays on.
+        """
+        engaged = self.request(stop, now)
+        if stop:
+            return EstopAnswer(True, "stopped")
+        if engaged:
+            return EstopAnswer(False, REFUSED)
+        return EstopAnswer(True, "released")

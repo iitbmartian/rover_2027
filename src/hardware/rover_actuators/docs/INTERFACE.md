@@ -1,6 +1,6 @@
 # The electronics interface
 
-What `rover_actuators` sends to each actuator kind: wheels on `can0`; wrist, link base, gripper and the ODrives on
+What `rover_actuators` sends to each board: wheels on `can0`; wrist, link base, gripper and the ODrives on
 `can1`. Folders and nodes are in the [README](../README.md).
 
 ## Chain
@@ -103,12 +103,11 @@ Found by reading the firmware.
 
 ```bash
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=keyboard   # with rover_fakes bench.launch.py
-ros2 service call mobility/arm std_srvs/srv/SetBool "{data: true}"
 ```
 
 ## Before every rover test
 
-Run with the wheels off the ground and the controller disarmed.
+Run with the wheels off the ground and the e-stop engaged, and release it only when a step needs motion.
 
 1. **Every wheel board answers.** `rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
    `hw/drive/wheel_state` values change.
@@ -116,6 +115,9 @@ Run with the wheels off the ground and the controller disarmed.
 3. **Angles are right.** The angles in `mobility/wheel_feedback` follow the real
    wheels in direction and settle within about 0.2 s.
 4. **No dropped samples.** `drive_sensor` does not warn about samples stamped far from the node clock.
+5. **A lost board stops its wheel alone.** With a small command driving, unplug one wheel board: `mobility/state` keeps
+   `state` 1 and its `reason` names that wheel (`fl: no feedback for 0.4 s`), that wheel's duty goes to zero and the other three
+   keep theirs. Plug the board back in and the wheel runs again by itself.
 
 ## Steering zero
 

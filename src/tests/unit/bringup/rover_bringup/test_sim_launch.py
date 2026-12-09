@@ -57,8 +57,9 @@ def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeyp
         context.launch_configurations[name] = default
     context.launch_configurations.update(domain="gazebo", include_sim="true", input="keyboard")
     mobility.setup(context)
-    assert len(seen) == 1
-    assert (seen[0]["drive_stack"], seen[0]["teleop"], seen[0]["teleop_gui"]) == (
+    simulators = [given for given in seen if "drive_stack" in given]
+    assert len(simulators) == 1
+    assert (simulators[0]["drive_stack"], simulators[0]["teleop"], simulators[0]["teleop_gui"]) == (
         "false",
         "false",
         "false",

@@ -14,6 +14,7 @@ The rover model, shared by simulation, controls and autonomy.
 ```bash
 rover build rover_description
 xacro install/rover_description/share/rover_description/urdf/rover.urdf.xacro
+ros2 launch rover_description description.launch.py   # robot_state_publisher with the model, use_sim_time:=true for /clock
 ```
 
 `controllers_file` has no default. The launch file that starts a simulator passes the controller settings.

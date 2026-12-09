@@ -6,8 +6,10 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 |---|---|
 | `sim.launch.py` | Gazebo, controllers, suspension controller, the robot model, the drive stack, teleop |
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
-| `mobility.launch.py` | the drive stack for `domain:=gazebo`, `unity` or `real`; the mock has `rover_fakes` `mock.launch.py` |
+| `mobility.launch.py` | the drive stack for `domain:=gazebo`, `unity` or `real`, as includes of the package launch files below, plus `twist_mux` and the real adapter; the mock has `rover_fakes` `mock.launch.py` |
 | `can_hardware.launch.py` | the real CAN system: driver, the sensor and actuator node of every board, `can_manager` |
+
+Each package with nodes has its own launch file that starts only its own nodes: `rover_can` `can.launch.py`, `rover_actuators` `actuators.launch.py`, `rover_sensors` `sensors.launch.py`, `rover_safety` `safety.launch.py`, `rover_teleop` `teleop.launch.py`, `rover_description` `description.launch.py`, `rover_drive_control` `mobility_nodes.launch.py`, `rover_joy` `joy.launch.py`, `rover_gazebo` and `rover_unity` `adapter.launch.py`, `rover_unity` `endpoint.launch.py`, `rover_fakes` `fakes.launch.py`, `rover_ekf`, `rover_slam` and `rover_nav2` their own. The launch files here only compose them: `mobility.launch.py` decides the files, names and clock of each part and includes the launch file of safety, drive control, teleop, description and the target's adapter, with the arguments `params`, `late_params`, `names` and `use_sim_time` (`NodeSettings` in `rover_node_kit`). `can_hardware.launch.py` keeps its one component container here, since only this package may depend on both `rover_actuators` and `rover_sensors`; it takes its board nodes and their files from `BoardNodes` of `rover_configs`, as `actuators.launch.py` and `sensors.launch.py` do.
 
 `pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. The SLAM database is deleted at every start unless
 `delete_db_on_start:=false`.
@@ -39,14 +41,13 @@ ros2 launch rover_fakes bench.launch.py          # the real adapter on fake whee
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard   # then press Play in Unity
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
-ros2 service call /mobility/arm std_srvs/srv/SetBool "{data: true}"   # the real rover starts disarmed
 ```
 
 Every target, the simulators too, starts with the e-stop engaged. Release it with `X` or the RELEASE button of a
 teleop, the joystick e-stop button, or:
 
 ```bash
-ros2 topic pub --once /safety/estop_request std_msgs/msg/Bool "{data: false}"
+ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: false}"
 ```
 
 After a release the drive moves once it has heard a zero command, also from a program that starts later.

@@ -1,13 +1,11 @@
 """An idle teleop sends its braking zeros and goes quiet, and the jog channel publishes joints."""
 
 import pytest
-from control_msgs.msg import JointJog
 from geometry_msgs.msg import TwistStamped
-from rclpy.duration import Duration
+from nodes import joystick, keyboard
 from rclpy.node import Node
+from rover_msgs.msg import GripperCommand
 from rover_teleop.channels.jog_channel import JogChannel
-from rover_teleop.keyboard.keyboard_node import KeyboardNode
-from rover_teleop.mapping.joy_mapper_node import JoyMapperNode
 from rover_test_utils import Probe, settle, wait_for
 from sensor_msgs.msg import Joy
 
@@ -31,7 +29,7 @@ def ticks(probe, node, tick, count):
 
 
 def test_the_mapper_brakes_sends_the_zeros_and_goes_quiet(ros):
-    probe, node = listening(), JoyMapperNode()
+    probe, node = listening(), joystick()
     held, let_go = [0, 0, 0, 0, 1, 0], [0] * 6
     with ros.running(probe):
         try:
@@ -48,14 +46,14 @@ def test_the_mapper_brakes_sends_the_zeros_and_goes_quiet(ros):
             assert ticks(probe, node, node.tick, 10) == []
             # holding the dead man with the sticks centred is not idle
             node.on_joy(Joy(axes=[0.0] * 4, buttons=held))
-            node.joy.last = node.get_clock().now() + Duration(seconds=0)
+            node.joy.heard(node.wall_time())
             assert len(ticks(probe, node, node.tick, 10)) == 10
         finally:
             node.destroy_node()
 
 
 def test_a_keyboard_with_no_key_goes_quiet(ros):
-    probe, node = listening(), KeyboardNode()
+    probe, node = listening(), keyboard()
     with ros.running(probe):
         try:
             wait_for(lambda: node.count_subscribers("cmd_vel_teleop") > 0, 5, "a listener")
@@ -65,13 +63,15 @@ def test_a_keyboard_with_no_key_goes_quiet(ros):
             node.destroy_node()
 
 
-def test_the_jog_channel_publishes_joint_velocities(ros):
-    probe, node = listening("arm/joint_jog", JointJog), Node("jog_source")
-    channel = JogChannel(node, "arm/joint_jog", ("base", "elbow"))
+def test_the_jog_channel_publishes_its_fields_and_holds_a_position_on_stop(ros):
+    probe, node = listening("gripper_commands", GripperCommand), Node("jog_source")
+    channel = JogChannel(node, "gripper_commands", GripperCommand, ("motor", "servo"), ("servo",))
     with ros.running(probe, node):
-        wait_for(lambda: node.count_subscribers("arm/joint_jog") > 0, 5, "a listener")
-        channel.send((0.5, -0.5))
-        msg = probe.wait_for_messages("arm/joint_jog", 1)[-1]
-        assert (list(msg.joint_names), list(msg.velocities)) == (["base", "elbow"], [0.5, -0.5])
+        wait_for(lambda: node.count_subscribers("gripper_commands") > 0, 5, "a listener")
+        channel.send((0.5, -0.25))
+        channel.stop()
+        sent = probe.wait_for_messages("gripper_commands", 2)
+        assert [(m.motor, m.servo) for m in sent] == [(0.5, -0.25), (0.0, -0.25)]
+        assert sent[0].header.stamp.sec or sent[0].header.stamp.nanosec
         with pytest.raises(ValueError):
             channel.send((1.0,))

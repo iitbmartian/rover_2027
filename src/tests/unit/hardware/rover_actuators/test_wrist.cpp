@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include "rover_actuators/arm/motor_pair.hpp"
+#include "rover_actuators/stm32_blackpill/motor_pair/motor_pair.hpp"
 
 using namespace rover_actuators;  // NOLINT
 

@@ -1,7 +1,7 @@
 """Drive a running stack through the joystick and judge what the wheels do. No ROS here.
 
-The rig gives: send(frame), estop(), armed(), steer_mode(), efforts() and speeds() as {wheel: value}
-of fresh messages only, arm(on), request_estop(on), kill(name), wait(condition, timeout), pause(s).
+The rig gives: send(frame), estop(), steer_mode(), efforts() and speeds() as {wheel: value}
+of fresh messages only, request_estop(on), kill(name), wait(condition, timeout), pause(s).
 """
 
 from dataclasses import dataclass
@@ -27,7 +27,7 @@ class DriveScript:
         DriveScript(rig, pad, expected).run(kill=True)
     """
 
-    STEPS = ("release_estop", "arm", "drive", "deadman", "mode", "estop")
+    STEPS = ("release_estop", "drive", "deadman", "mode", "estop")
     KILL_STEPS = ("kill_estop", "kill_teleop")
 
     def __init__(self, rig, pad, expected):
@@ -97,15 +97,6 @@ class DriveScript:
         self._rig.send(self._pad.frame(held=("deadman",)))
         self._rig.pause(NEUTRAL)
         self._rig.send(self._pad.frame())
-
-    def _arm(self):
-        self._rig.arm(False)
-        self._expect(lambda: not self._rig.armed(), "disarm")
-        if self._pad.has("arm"):
-            self._press("arm")
-        else:
-            self._rig.arm(True)
-        self._expect(self._rig.armed, "arming")
 
     def _drive(self):
         self._push()

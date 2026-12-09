@@ -154,7 +154,7 @@
 <text x="446.7" y="219.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">joy  Joy</text>
 <text x="518" y="341.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel_teleop  TwistStamped</text>
 <text x="617.3" y="404.1" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel_nav</text>
-<text x="253.9" y="281.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">safety/estop_request</text>
+<text x="230.8" y="281.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">safety/estop_request service</text>
 <text x="216.7" y="404.1" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">safety/estop  Bool</text>
 <text x="767.1" y="341.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">map</text>
 <text x="496" y="464.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel  TwistStamped</text>

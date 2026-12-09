@@ -5,13 +5,16 @@ else. `rover_teleop` turns `joy` into commands.
 
 ```bash
 ros2 launch rover_joy joy.launch.py
+ros2 launch rover_joy joy.launch.py params:=/path/pad.yaml names:=/path/names.yaml use_sim_time:=false
 ```
 
-Device settings are in `config/joy.yaml`, the topic name in `config/names.yaml`.
+Device settings are in `config/joy.yaml`, the topic name in `config/names.yaml`. The launch file takes the four
+arguments `params`, `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`, so another launch
+file can include it. `rover_teleop` does so for `input:=joy`. A name given in `names` beats the one in `config/names.yaml`.
 
 ## Status
 
-Built. `joy.launch.py` starts `joy_node` with `config/joy.yaml` and the topic name from `config/names.yaml`.
+Built. `joy.launch.py` starts `joy_node` with `config/joy.yaml` and the topic name from `config/names.yaml`, on wall time.
 The launch test is in `src/tests/ros2/hardware/input/rover_joy`.
 
 ## Settings

@@ -13,6 +13,7 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         (share, ["package.xml", "contract.yaml"]),
         (share + "/config", glob("config/*.yaml")),
+        (share + "/launch", glob("launch/*.py")),
         (share + "/config/devices", glob("config/devices/*.yaml")),
         (share + "/config/contexts", glob("config/contexts/*.yaml")),
     ],

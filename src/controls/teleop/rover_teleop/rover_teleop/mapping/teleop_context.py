@@ -26,23 +26,23 @@ OFF = Gain("")
 
 @dataclass(frozen=True)
 class TeleopContext:
-    """Everything that is particular to the thing being driven: gains, modes, limits and names.
+    """The gains of one thing the operator controls. No name, limit or mode is held here: names
+    and values are read from the YAML files, and the steering modes are learned from mobility
+    (see LearnedModes).
 
     Example:
-        >>> TeleopContext({}, {"slow": ("none",) * 3}, {}, {}).modes
-        ('slow',)
+        >>> TeleopContext("drive", {"speed": Gain("max_speed")}).gain("none").limit
+        ''
     """
 
+    name: str
     gains: Mapping  # gain name -> Gain
-    mode_map: Mapping  # mode -> gain names of (linear x, linear y, angular z)
-    limits: Mapping  # parameter -> default top value
-    names: Mapping  # parameter -> default topic or frame
-
-    @property
-    def modes(self):
-        """The modes in their order."""
-        return tuple(self.mode_map)
 
     def gain(self, name):
-        """The Gain of a name in mode_map, "none" for an output that is off."""
+        """The Gain of a role name, "none" for an output that is off."""
         return OFF if name == "none" else self.gains[name]
+
+    @property
+    def limits(self):
+        """The parameters that hold the top values of the gains."""
+        return sorted({gain.limit for gain in self.gains.values() if gain.limit})

@@ -4,7 +4,7 @@
 #include <cmath>
 #include <limits>
 
-#include "rover_actuators/gripper/gripper_logic.hpp"
+#include "rover_actuators/stm32_blackpill/gripper/gripper_logic.hpp"
 
 using namespace rover_actuators;  // NOLINT
 

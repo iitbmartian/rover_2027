@@ -16,6 +16,8 @@ per node into `share/rover_configs/ros/`.
 | `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes |
 | `rover_configs/consistency.py` | `ConsistencyCheck` |
 | `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node |
+| `rover_configs/board_nodes.py` | `BoardNodes`: the actuator and sensor node of every board class, their parameter files |
+| `rover_configs/board_launch.py` | `BoardLaunch`: the launch description of the board nodes of one side, for `actuators.launch.py` and `sensors.launch.py` (imports `launch`, so only launch files import it) |
 | `rover_configs/write_parameters.py` | writes the parameter file of every node, run by the build |
 | `rover_configs/wheel_boards/board_config.py` | `WheelConfig`, `BoardConfig`, `FrameLayout`, `FieldLayout` |
 | `rover_configs/wheel_boards/config_loader.py` | `ConfigLoader` of the wheel boards; a missing value stops with its key and file |

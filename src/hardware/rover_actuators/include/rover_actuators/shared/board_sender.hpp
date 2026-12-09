@@ -1,4 +1,4 @@
-// The sending side of one board of the wrist, base or gripper: its tx topic, the heartbeat numbers it
+// The sending side of one STM32 board: its tx topic, the heartbeat numbers it
 // is sent, the count of refused commands and its diagnostics entry. The replies are not read here:
 // can_manager of rover_can judges them and reports the board's health.
 #pragma once
@@ -13,28 +13,31 @@
 #include <vector>
 
 #include "rover_actuators/shared/frame_params.hpp"
+#include "rover_actuators/shared/required_params.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
 
 namespace rover_actuators
 {
 
 // Example: the board of a node with parameter device set to wrist:
-//   BoardSender link(*this);        // can/wrist/tx, diagnostics, heartbeat numbers
+//   const RequiredParams required(*this, "wrist");
+//   BoardSender link(*this, required);   // can/wrist/tx, diagnostics, heartbeat numbers
 //   link.start(node_id);            // the heartbeat begins
 //   link.send(*motor_pair_command(layout, 0.5, 0.0));
+// The heartbeat frame (type, length, fields), its period and value_max have no default: configs/
+// gives them, and a missing one stops the node with its name.
 class BoardSender
 {
 public:
   using Status = std::function<void (diagnostic_msgs::msg::DiagnosticStatus &)>;
 
   // Declares device, heartbeat.*, diagnostics_topic, diagnostics_rate, tx_topic and tx_depth.
-  explicit BoardSender(rclcpp::Node & node)
+  BoardSender(rclcpp::Node & node, const RequiredParams & required)
   : node_(node), device_(device_param(node)), random_(std::random_device{}())
   {
-    beat_ = message_param(
-      node, "heartbeat", 0, 2, {{"first", 0, "uint8"}, {"second", 1, "uint8"}});
-    period_ = seconds_param(node, "heartbeat.period", 0.1, true);
-    value_max_ = static_cast<int>(int_param(node, "heartbeat.value_max", 255, 0, 1 << 20));
+    beat_ = required.message("heartbeat", {"first", "second"});
+    period_ = required.seconds("heartbeat.period", true);
+    value_max_ = static_cast<int>(required.integer("heartbeat.value_max", 0, 1 << 20));
     if (!write(beat_, {static_cast<double>(value_max_), static_cast<double>(value_max_)})) {
       throw std::invalid_argument("parameter heartbeat.value_max does not fit in the heartbeat");
     }

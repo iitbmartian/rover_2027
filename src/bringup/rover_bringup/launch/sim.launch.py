@@ -281,7 +281,15 @@ def generate_launch_description():
 
     # the Tkinter window: it needs a display, no terminal
     def teleop_gui(remaps):
-        return mobility_launch().teleop("keyboard", "", [target], remaps)[0]
+        mobility = mobility_launch()
+        return mobility.include(
+            TELEOP,
+            "teleop.launch.py",
+            input="keyboard",
+            params=target,
+            names=mobility.names_file(remaps),
+            use_sim_time="false",
+        )
 
     # Controllers can only be spawned once the model, and with it the controller
     # manager, exists inside the simulator.

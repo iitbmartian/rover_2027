@@ -16,11 +16,11 @@ topics:
   cmd_vel_teleop: {type: geometry_msgs/msg/TwistStamped, publishers: [teleops]}
   cmd_vel_nav: {type: geometry_msgs/msg/TwistStamped, publishers: [collision_monitor, goal_cancel]}
   cmd_vel: {type: geometry_msgs/msg/TwistStamped, publishers: [twist_mux], required: [twist_mux]}
-  mobility/steer_mode: {type: std_msgs/msg/String, publishers: [teleops]}
+  mobility/steer_mode: {type: std_msgs/msg/String, publishers: [swerve_kinematics], required: [swerve_kinematics]}
+  mobility/steer_modes: {type: rover_msgs/msg/SteerModes, publishers: [swerve_kinematics], required: [swerve_kinematics]}
   mobility/steer_rate_cmd: {type: std_msgs/msg/Float64, publishers: [teleops]}
   mobility/steer_aim: {type: std_msgs/msg/Float64, publishers: [swerve_kinematics], required: [swerve_kinematics]}
   mobility/state: {type: rover_msgs/msg/DriveState, publishers: [wheel_controller], required: [wheel_controller]}
-  safety/estop_request: {type: std_msgs/msg/Bool, publishers: [teleops]}
   safety/estop: {type: std_msgs/msg/Bool, publishers: [estop], required: [estop]}
   mobility/wheel_setpoints: {type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], required: [swerve_kinematics]}
   mobility/controller_config: {type: std_msgs/msg/String, publishers: [wheel_controller]}
@@ -35,8 +35,9 @@ topics:
   joint_states: {type: sensor_msgs/msg/JointState, publishers: [model_joints], required: [model_joints]}
 
 services:
-  mobility/arm: {type: std_srvs/srv/SetBool}
+  mobility/set_steer_mode: {type: rover_msgs/srv/SetSteerMode}  # served by swerve_kinematics, called by the teleops
+  safety/estop_request: {type: std_srvs/srv/SetBool}  # served by estop, called by the teleops
 
 # topics every running drive stack has, whatever its target
-every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/estop, safety/estop_request,
+every_target: [cmd_vel_teleop, cmd_vel_nav, cmd_vel, safety/estop,
                mobility/effort_cmd, mobility/wheel_feedback, mobility/joint_states, joint_states]

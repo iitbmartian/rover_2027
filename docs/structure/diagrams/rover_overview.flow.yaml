@@ -52,7 +52,7 @@ edges:
   - {from: joy, to: teleop, label: "joy  Joy"}
   - {from: teleop, to: mux, label: "cmd_vel_teleop  TwistStamped"}
   - {from: nav2, to: mux, label: "cmd_vel_nav"}
-  - {from: teleop, to: safety, label: "safety/estop_request", route: side-down}
+  - {from: teleop, to: safety, label: "safety/estop_request service", route: side-down}
   - {from: safety, to: mux, label: "safety/estop  Bool"}
   - {from: safety, to: drive, route: fan}
   - {from: slam, to: nav2, label: "map"}

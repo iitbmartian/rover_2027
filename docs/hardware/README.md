@@ -23,7 +23,12 @@ How the Jetson, the NUC and the Pi share the work and connect to each other: unk
 | ESP32, classic, Arduino core | the ESP32 boards | team knowledge |
 | ESP32 | biobox and others | [firmware](../../firmware/README.md) |
 
-Which board is an F401 and which an F411: unknown. The firmware source is outside this repository today.
+Which board is an F401 and which an F411: unknown, except fr (F411, [nodes.yaml](../../configs/can/nodes.yaml)).
+The firmware source is outside this repository today.
+
+Which node drives which board, and which controller each one has: [actuators](actuators.md#controller-of-each-board).
+The wheels, wrist, link base and gripper are STM32 Black Pill boards; the shoulder and elbow are ODrives; no board
+in `configs/can/nodes.yaml` is an ESP32.
 
 ## CAN controllers
 

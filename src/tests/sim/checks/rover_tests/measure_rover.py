@@ -36,11 +36,11 @@ from nav_msgs.msg import Odometry
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
-from rover_node_kit.node.qos import LATCHED
-from rover_node_kit.node.topic_names import STEER_AIM, STEER_MODE
+from rover_node_kit.node.topic_names import STEER_AIM
 from rover_test_utils.estop import EstopRelease
+from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64, String
+from std_msgs.msg import Float64
 
 ROCKERS = ("FLS_joint", "BLS_joint", "BRS_joint", "FRS_joint")
 
@@ -151,7 +151,7 @@ class Measure(Node):
         self.create_subscription(Odometry, "odom", self.on_odom, 20)
         self.create_subscription(JointState, "gz/joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
-        self.mode = self.create_publisher(String, STEER_MODE, LATCHED)
+        self.mode = SteerModeCall(self)
         self.release = EstopRelease(self)
 
     def on_aim(self, msg):
@@ -210,7 +210,7 @@ class Measure(Node):
         return False
 
     def release_estop(self, timeout=30.0):
-        """The rover starts stopped. Asked once, a later stop stays."""
+        """The e-stop starts released; this sends the neutral and releases a stop if one is on."""
         end = time.time() + timeout
         while time.time() < end and rclpy.ok():
             if self.release.step():
@@ -273,7 +273,7 @@ class Measure(Node):
             return 1
         mode, t = manoeuvre
 
-        self.mode.publish(String(data=mode))
+        self.mode.set(mode)
         self.spin(0.5)
         self.spin(a.duration, t)
         self.send(Twist())
@@ -316,7 +316,7 @@ class Measure(Node):
         """
         a = self.args
         mode = "explicit"
-        self.mode.publish(String(data=mode))
+        self.mode.set(mode)
 
         # Entering the mode sweeps the wheels to straight ahead. Publish nothing while
         # that runs, so the command timeout leaves the sweep alone to finish.

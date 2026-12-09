@@ -1,7 +1,7 @@
 """The drive runs only while every wheel board is healthy in a fresh report."""
 
 import pytest
-from rover_actuators.wheel.board_stop import BoardStop
+from rover_actuators.stm32_blackpill.board_stop import BoardStop
 from rover_msgs.msg import BoardHealth
 
 pytestmark = pytest.mark.unit

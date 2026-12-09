@@ -5,6 +5,7 @@ import math
 import pytest
 from rover_teleop.input.device_map import DeviceMap
 from rover_teleop.input.joy_frame import JoyFrame
+from rover_teleop.input.stale_input import StaleInput
 from rover_teleop.mapping.teleop_context import Gain
 from rover_teleop.shaping.axis_shaper import AxisShaper
 from rover_teleop.shaping.dead_man import DeadMan
@@ -61,3 +62,25 @@ def test_the_dead_man_and_the_speed_scale():
 def test_a_gain_follows_the_scale_and_boost_only_when_told():
     assert Gain("a", scaled=True, boosted=True).value(2.0, 0.5, 3.0) == 3.0
     assert Gain("a", jog=True).value(2.0, 0.5, 3.0) == 2.0
+
+
+def test_an_input_is_fresh_for_the_timeout_and_never_before_it_was_heard():
+    stale = StaleInput(0.5)
+    assert not stale.fresh(10.0)
+    stale.heard(10.0)
+    assert stale.fresh(10.4) and stale.fresh(10.5)
+    assert not stale.fresh(10.6)
+
+
+def test_an_input_stamped_in_the_future_is_not_fresh():
+    stale = StaleInput(0.5)
+    stale.heard(10.0)
+    assert not stale.fresh(9.0)
+
+
+def test_a_button_down_in_the_first_frame_is_a_press_for_the_stop_only():
+    edges, down = EdgeDetector(), JoyFrame(buttons=(1,))
+    assert edges.pressed(PAD, down, "deadman")
+    assert not edges.newly_pressed(PAD, down, "deadman")
+    edges.take(JoyFrame(buttons=(0,)))
+    assert edges.newly_pressed(PAD, down, "deadman")

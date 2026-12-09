@@ -4,9 +4,9 @@ their names, parameters and topics are those of the two executables. A crash end
 driver's safe frames then stop the wheels.
 """
 
-from rover_actuators.wheel.drive_actuator_node import DriveActuatorNode
+from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_node_kit.node.runner import NodeProcess
-from rover_sensors.wheel.drive_sensor_node import DriveSensorNode
+from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 
 
 def main():

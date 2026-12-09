@@ -2,7 +2,7 @@
 
 import pytest
 from rover_msgs.msg import BoardHealth
-from rover_sensors.wheel.board_gate import BoardGate
+from rover_sensors.stm32_blackpill.board_gate import BoardGate
 
 pytestmark = pytest.mark.unit
 

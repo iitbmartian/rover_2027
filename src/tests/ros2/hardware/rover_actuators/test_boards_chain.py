@@ -5,7 +5,7 @@ import time
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id
+from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id, release_estop
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -50,6 +50,7 @@ def listen(probe):
     probe.listen("ls_base", Int8MultiArray, 100)
     probe.listen("diagnostics", DiagnosticArray, 100)
     probe.listen("can/health", CanHealth, LATCHED)
+    probe.listen("can/can1/health", CanHealth, LATCHED)  # the payload bus has its own manager
 
 
 def latest(probe):
@@ -71,6 +72,7 @@ STATUSES += [
 def test_every_board_is_heard_answered_and_commanded(ros, boards):
     probe = Probe("boards_chain")
     listen(probe)
+    release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
     wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
     base = probe.create_publisher(BaseCommand, "base_commands", 10)
     gripper = probe.create_publisher(GripperCommand, "gripper_commands", 10)
@@ -129,7 +131,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         boards.silent.add(WRIST)
 
         def wrist_is_gone():
-            messages = probe.messages("can/health", 1)
+            messages = probe.messages("can/can1/health", 1)  # the wrist is on the payload bus
             states = {b.name: b.state for b in messages[0].boards} if messages else {}
             return states.get("wrist") in (BoardHealth.UNHEALTHY, BoardHealth.LOST)
 

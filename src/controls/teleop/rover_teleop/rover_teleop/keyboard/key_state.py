@@ -8,13 +8,16 @@ class KeyState:
     was force stopped while held is ignored until it is really released.
 
     Example:
-        keys = KeyState(root.after, root.after_cancel, lambda: 250)
-        keys.press("w")
+        >>> keys = KeyState(lambda ms, fn, key: key, lambda timer: None, lambda: 250)
+        >>> keys.press("w")
+        >>> keys.down["w"]
+        True
     """
 
-    def __init__(self, after, after_cancel, debounce_ms):
+    def __init__(self, after, after_cancel, debounce_ms, keys=DRIVE_KEYS):
         self._after, self._after_cancel, self._debounce_ms = after, after_cancel, debounce_ms
-        self.down = {k: False for k in (*DRIVE_KEYS, "shift")}
+        self._motion = tuple(keys)  # the keys that move something, and so are dropped on a stop
+        self.down = {k: False for k in (*self._motion, "shift")}
         self._pending = {}  # key -> timer id, a pending "maybe released"
         self._suppressed = set()
 
@@ -39,13 +42,13 @@ class KeyState:
         self.down[key] = False
         self._suppressed.discard(key)
 
-    def clear_drive_keys(self):
-        """Space, mode switches and e-stop: stop driving now.
+    def clear_motion_keys(self):
+        """Space, mode and context switches and e-stop: stop moving now.
 
-        A key that is still held (and so still autorepeating) must not resume driving, so it is
+        A key that is still held (and so still autorepeating) must not resume moving, so it is
         ignored until it is really released. A key that is not held works at its next press.
         """
-        for key in DRIVE_KEYS:
+        for key in self._motion:
             if self.down[key] or key in self._pending:
                 self._suppressed.add(key)
             self.down[key] = False

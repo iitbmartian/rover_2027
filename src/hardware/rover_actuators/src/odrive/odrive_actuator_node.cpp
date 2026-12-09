@@ -14,6 +14,7 @@
 #include "rover_actuators/odrive/odrive_logic.hpp"
 #include "rover_actuators/shared/frame_params.hpp"
 #include "rover_actuators/shared/node_guard.hpp"
+#include "rover_actuators/shared/required_params.hpp"
 #include "rover_can/codec/decoder_diagnostics.hpp"
 #include "rover_can/codec/odrive_params.hpp"
 #include "rover_msgs/msg/arm_command.hpp"
@@ -31,14 +32,17 @@ class OdriveActuatorNode : public rclcpp::Node
 {
 public:
   explicit OdriveActuatorNode(const rclcpp::NodeOptions & options)
-  : rclcpp::Node("odrive_actuator", options)
+  : rclcpp::Node("odrive_actuator", options), required_(*this, "odrive")
   {
     const OdriveConfig config = read_config();
     arm_ = std::make_unique<OdriveArm>(config);
     heartbeat_timeout_ = config.heartbeat_timeout;
     active_ = config.active;
 
-    devices_ = axis_devices_param(*this);
+    devices_ = required_.value<std::vector<std::string>>("devices");
+    if (devices_.size() != kAxes) {
+      throw std::invalid_argument("parameter devices must name two boards");
+    }
     diagnostics_ = std::make_unique<DecoderDiagnostics>(*this, devices_);
     const double retry = declare_parameter<double>("start_retry_period", 0.5);
     if (!(retry >= 0.001 && retry <= 60.0)) {
@@ -86,9 +90,19 @@ private:
     return {values[0], values[1]};
   }
 
-  uint32_t value_param(const std::string & name, uint32_t fallback)
+  uint32_t value_param(const std::string & name)
   {
-    return static_cast<uint32_t>(int_param(*this, name, fallback, 0, UINT32_MAX));
+    return static_cast<uint32_t>(required_.integer(name, 0, UINT32_MAX));
+  }
+
+  // A pair that configs/ gives: no default.
+  std::array<double, kAxes> required_pair(const std::string & name)
+  {
+    const auto values = required_.value<std::vector<double>>(name);
+    if (values.size() != kAxes || !std::isfinite(values[0]) || !std::isfinite(values[1])) {
+      throw std::invalid_argument("parameter " + name + " must be two numbers");
+    }
+    return {values[0], values[1]};
   }
 
   OdriveConfig read_config()
@@ -96,7 +110,7 @@ private:
     OdriveConfig c;
     c.active = active_axes_param(*this);
 
-    const auto ids = declare_parameter<std::vector<int64_t>>("node_ids", {6, 7});
+    const auto ids = required_.value<std::vector<int64_t>>("node_ids");
     if (ids.size() != kAxes ||
       std::any_of(ids.begin(), ids.end(), [](int64_t id) {return id < 0 || id > 63;}) ||
       ids[0] == ids[1])
@@ -105,8 +119,8 @@ private:
     }
     c.node_ids = {static_cast<uint8_t>(ids[0]), static_cast<uint8_t>(ids[1])};
 
-    c.gear_ratios = pair_param("gear_ratios", c.gear_ratios);
-    c.zero_offsets_turns = pair_param("zero_offsets_turns", c.zero_offsets_turns);
+    c.gear_ratios = required_pair("gear_ratios");
+    c.zero_offsets_turns = required_pair("zero_offsets_turns");
     c.max_velocity = pair_param("max_velocity", c.max_velocity);
     c.min_position = pair_param("min_position", c.min_position);
     c.max_position = pair_param("max_position", c.max_position);
@@ -128,25 +142,23 @@ private:
       }
     }
 
-    c.axis_state = frame_param(*this, "axis_state", 0, 7, 4);
-    c.requested_state = command_field(*this, "axis_state.state", c.axis_state, 0, "uint32");
-    c.controller_mode = frame_param(*this, "controller_mode", 0, 11, 8);
-    c.control_mode =
-      command_field(*this, "controller_mode.control_mode", c.controller_mode, 0, "uint32");
-    c.input_mode =
-      command_field(*this, "controller_mode.input_mode", c.controller_mode, 4, "uint32");
-    c.input_pos = frame_param(*this, "input_pos", 0, 12, 8);
-    c.position = command_field(*this, "input_pos.position", c.input_pos, 0, "float32");
-    c.velocity_ff = command_field(*this, "input_pos.velocity_ff", c.input_pos, 4, "int16", 0.001);
-    c.input_vel = frame_param(*this, "input_vel", 0, 13, 8);
-    c.velocity = command_field(*this, "input_vel.velocity", c.input_vel, 0, "float32");
+    c.axis_state = frame_param(required_, "axis_state", 0);
+    c.requested_state = command_field(required_, "axis_state.state", c.axis_state);
+    c.controller_mode = frame_param(required_, "controller_mode", 0);
+    c.control_mode = command_field(required_, "controller_mode.control_mode", c.controller_mode);
+    c.input_mode = command_field(required_, "controller_mode.input_mode", c.controller_mode);
+    c.input_pos = frame_param(required_, "input_pos", 0);
+    c.position = command_field(required_, "input_pos.position", c.input_pos);
+    c.velocity_ff = command_field(required_, "input_pos.velocity_ff", c.input_pos);
+    c.input_vel = frame_param(required_, "input_vel", 0);
+    c.velocity = command_field(required_, "input_vel.velocity", c.input_vel);
 
-    c.closed_loop_state = value_param("closed_loop_state", 8);
-    c.position_mode = value_param("position_mode", 3);
-    c.velocity_mode = value_param("velocity_mode", 2);
-    c.passthrough_input = value_param("passthrough_input", 1);
+    c.closed_loop_state = value_param("closed_loop_state");
+    c.position_mode = value_param("position_mode");
+    c.velocity_mode = value_param("velocity_mode");
+    c.passthrough_input = value_param("passthrough_input");
 
-    c.heartbeat_timeout = declare_parameter<double>("heartbeat_timeout", 0.5);
+    c.heartbeat_timeout = required_.value<double>("heartbeat_timeout");
     if (!(c.heartbeat_timeout > 0.0 && c.heartbeat_timeout <= 60.0)) {
       throw std::invalid_argument("parameter heartbeat_timeout must be above 0, at most 60 s");
     }
@@ -286,6 +298,7 @@ private:
 
   static constexpr double kStatusExpected = 5.0;  // s after the start
 
+  const RequiredParams required_;
   double heartbeat_timeout_ = 0.0;
   double started_ = 0.0;
   std::array<bool, kAxes> heard_{};

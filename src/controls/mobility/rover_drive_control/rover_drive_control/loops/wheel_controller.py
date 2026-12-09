@@ -47,13 +47,18 @@ class WheelController:
         for pid in self.pids.values():
             pid.reset()
 
-    def update(self, setpoints, positions, velocities, dt, setpoint_rates=None):
-        """setpoints: angle rad for steering, speed rad/s for drive. Returns {joint: u}."""
+    def update(self, setpoints, positions, velocities, dt, setpoint_rates=None, stale=()):
+        """setpoints: angle rad for steering, speed rad/s for drive. Returns {joint: u}.
+
+        `stale` names the joints whose feedback is old. Each gets zero effort and a reset loop of
+        its own, and the other loops go on. A stale steering joint also stops the drive loop of
+        its wheel, which needs the steering angle, and a stale drive joint leaves its steering
+        loop running."""
         rates = setpoint_rates or {}
         out = {}
         for w in self.wheels:
             s, d = f"{w}_steer", f"{w}_drive"
-            if s not in setpoints or not math.isfinite(positions.get(s, math.nan)):
+            if s in stale or not self._usable(setpoints, positions, s):
                 # no usable steering measurement: no effort, and no state kept for later
                 out[s] = out[d] = 0.0
                 self.pids[s].reset()
@@ -77,12 +82,16 @@ class WheelController:
             if self.steer_release > 0.0 and abs(target) < 1e-6 and abs(error) > self.steer_release:
                 self.pids[d].reset()
                 out[d] = 0.0
-            elif math.isfinite(velocities.get(d, math.nan)):
+            elif d not in stale and math.isfinite(velocities.get(d, math.nan)):
                 out[d] = self.pids[d].update(target, velocities[d], dt)
             else:
                 out[d] = 0.0
                 self.pids[d].reset()
         return out
+
+    @staticmethod
+    def _usable(setpoints, positions, steer):
+        return steer in setpoints and math.isfinite(positions.get(steer, math.nan))
 
     def config(self):
         """The gains of every joint as plain values, for something else running the same loops.

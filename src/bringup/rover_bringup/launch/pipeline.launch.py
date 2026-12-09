@@ -124,18 +124,11 @@ def navigation(context):
     set_mode = ExecuteProcess(
         cmd=[
             "ros2",
-            "topic",
-            "pub",
-            "--once",
-            "--wait-matching-subscriptions",
-            "1",  # swerve_kinematics
-            "--qos-reliability",
-            "reliable",
-            "--qos-durability",
-            "transient_local",
-            names.get("mobility/steer_mode", "mobility/steer_mode"),
-            "std_msgs/msg/String",
-            "{data: ackermann}",
+            "service",
+            "call",  # waits until swerve_kinematics serves it
+            names.get("mobility/set_steer_mode", "mobility/set_steer_mode"),
+            "rover_msgs/srv/SetSteerMode",
+            "{mode: ackermann}",
         ],  # fmt: skip
         output="screen",
     )
