@@ -1,9 +1,21 @@
-# CAN architecture
+# CAN overview
 
 - [rover_can_architecture.pdf](rover_can_architecture.pdf): the design document (4 pages): overview, threads and cores, topics and
   counters, setting up the Pi, results, why there are no receive workers, failures, open items.
 - [rover_can_architecture.png](rover_can_architecture.png): the overview diagram.
 - `rover_can_architecture.tex`: source of the document, build with `pdflatex` (twice).
+
+| Page | Topic |
+|---|---|
+| [architecture](architecture.md) | data path, threads and priorities, startup |
+| [driver](driver.md) | latest command wins, lost bus, stops and safe frames, diagnostics |
+| [manager](manager.md) | health states, heartbeats, control, log |
+| [frames](frames.md) | id layout, frame classes, adding a message |
+| [setup](setup.md) | `config.txt`, `setup_can.sh`, real-time limits |
+| [debugging](debugging.md) | seeing and decoding frames, symptoms |
+
+Commands to run, the steps for "no data is coming" and the tests are in the
+[package README](../../src/hardware/can_bus/rover_can/README.md).
 
 Bit rate: the Pi runs the bus at 250 kbit today and the target is 500 kbit. `bitrate` in
 `configs/can/buses.yaml` holds the target, 500000, for `can0` and `can1`. Set it to 250000 for the Pi until the move.
@@ -16,29 +28,11 @@ board nodes were split into `rover_sensors` and `rover_actuators` (they show the
 
 Packages: `src/hardware/can_bus/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
 `src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system is
-started by `rover_bringup`'s `can_hardware.launch.py`. The measurements behind the numbers are not in the repository.
-
-## Transmit
-
-The driver keeps one waiting command per board and frame type: a newer command takes the place of an older one that is
-not sent yet (latest wins, `tx_depth` 1 in `configs/can/driver.yaml`; a board in `nodes.yaml` may set a deeper
-`tx_depth`). The count is `replaced` in the driver statistics.
-
-The newest command is also the only one that reaches a board after a pause:
-
-| Where | What keeps the newest command only |
-|---|---|
-| `hw/drive/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings), one frame per board for each duty |
-| `can/<board>/tx` | history `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (4 for the ODrives and the gripper, which are sent one-off events) |
-| driver | one slot per board and frame type, stops, safe frames and events keep their own handling |
-| bus lost | safe frames first, then the newest command of each type if it is younger than `command_timeout`; older ones are forgotten |
-| board back | a board heard again after `silent_after` of silence has restarted: what waited for it is dropped, only newer commands are sent |
-| kernel queue | `txqueuelen` 4 in `buses.yaml`, about 1 ms of frames at 500 kbit/s |
-| board | drains its receive buffer and applies the last command only, treats an old sequence as stale, holds PWM 0 until the first fresh command: [the firmware items F1 to F5](../../src/hardware/rover_actuators/docs/INTERFACE.md#what-the-board-firmware-does-with-commands) |
+started by `rover_bringup`'s `can_hardware.launch.py`.
 
 ## Files that must match the firmware
 
-Bus id: `node << id_shift | type`. A change to a frame, id, scale or period goes into the firmware and these files.
+Bus id: [`node << id_shift | type`](frames.md#id-layout). A change to a frame, id, scale or period goes into the firmware and these files.
 
 | What | File |
 |---|---|
