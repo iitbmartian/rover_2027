@@ -57,7 +57,10 @@ earlier command is undone. A stop of the whole stack is not applied again to a r
 
 Each change of health is a log line. `log_dir/can_manager.csv` holds health changes, commands and, every
 `rate_period`, the frames and bytes of each board in that period. At `log_max_bytes` it is renamed to
-`can_manager.1.csv` and so on; `log_files` are kept. The bus load is an estimate from the frames seen.
+`can_manager.1.csv` and so on; `log_files` are kept. One manager runs per bus, each with its own file. The
+manager of the first bus writes into `log_dir`. The manager of every other bus writes into a subfolder named
+after its bus, such as `~/.ros/can_log/can1/can_manager.csv` (rover_configs `LaunchFiles.manager`). The bus
+load is an estimate from the frames seen.
 
 Run it alone:
 

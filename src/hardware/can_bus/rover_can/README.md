@@ -209,7 +209,8 @@ What to look for:
 | `diagnostics` shows `refused` rising on `wheel_actuator` | duty is held back from a board that is not healthy | fix the board's health first |
 | `driver_replaced` rising in the bus status | newer commands replaced waiting ones: the bus is slower than the command rate | [latest command wins](../../../../docs/can/driver.md), `canbusload can0@500000` |
 
-Logs of the manager, with every health change and command: `~/.ros/can_log/can_manager.csv`.
+Logs of the managers, with every health change and command: `~/.ros/can_log/can_manager.csv` for `can0`, and
+`~/.ros/can_log/<bus>/can_manager.csv` for each other bus, such as `can1`.
 
 ## No data is coming
 

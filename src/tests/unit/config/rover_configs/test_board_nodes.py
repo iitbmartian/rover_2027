@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
@@ -101,6 +102,18 @@ def test_a_configuration_that_is_not_consistent_writes_no_file(tmp_path):
     with pytest.raises(ConfigError, match="node_id 9"):
         ParameterWriter(ConfigLoader(configs).load()).write(tmp_path / "ros")
     assert not (tmp_path / "ros").exists()
+
+
+def test_each_manager_logs_into_a_folder_of_its_own(tmp_path):
+    config = ConfigLoader(REPO / "configs").load()
+    ParameterWriter(config).write(tmp_path)
+    files = LaunchFiles(config, tmp_path)
+    settings = REPO / "configs" / "can" / "manager.yaml"
+    folders = {}
+    for bus in files.buses():
+        given = yaml.safe_load(Path(files.manager(bus, settings)[0]).read_text())
+        folders[bus.manager] = given[bus.manager]["ros__parameters"]["log_dir"]
+    assert folders == {"can_manager": "~/.ros/can_log", "can_manager_can1": "~/.ros/can_log/can1"}
 
 
 def test_the_temporary_files_of_a_launch_are_removed_when_it_ends(monkeypatch):

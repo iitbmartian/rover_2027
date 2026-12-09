@@ -223,8 +223,10 @@ def check_stopped(watch, boards, names, since):
 
 
 def log_rows(folder):
+    """Rows of every manager's log: the first bus's in folder, each other bus's in a subfolder named
+    after the bus (rover_configs LaunchFiles.manager), rotated files included."""
     out = []
-    for path in sorted(Path(folder).glob("can_manager*.csv"), reverse=True):
+    for path in sorted(Path(folder).rglob("can_manager*.csv"), reverse=True):
         with open(path, newline="") as f:
             out += list(csv.DictReader(f))
     return out
@@ -389,7 +391,9 @@ def check_log(folder):
     states = {r["state"] for r in rows if r["event"] == "health" and r["board"] == "fl"}
     assert {"healthy", "unhealthy", "stopped"} <= states, states
     details = [r["detail"] for r in rows if r["event"] == "command"]
-    assert "stop fr" in details and "restart all" in details and "restart wrist,base" in details
+    # a board of can0, the whole stack (each manager logs it as "all"), two boards of can1
+    wanted = ["stop fr", "restart all", "restart wrist,base"]
+    assert [d for d in wanted if d not in details] == [], details
     counted = [r for r in rows if r["event"] == "counts" and r["board"] == "base"]
     assert any(int(r["rx_frames"]) > 50 and int(r["tx_frames"]) > 5 for r in counted)
 

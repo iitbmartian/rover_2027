@@ -25,7 +25,7 @@ can_manager:
     reapply_period: 1.0         # s between attempts to apply the choice of boards again
 
     # log file can_manager.csv: health changes, commands, counts of each board every rate_period
-    log_dir: ~/.ros/can_log     # empty: no log file
+    log_dir: ~/.ros/can_log     # empty: no log file; the manager of each later bus: log_dir/<bus>/
     log_max_bytes: 5000000      # a full file is renamed to can_manager.1.csv and so on
     log_files: 5                # files kept, the one being written included
 
