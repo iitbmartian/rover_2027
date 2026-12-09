@@ -59,7 +59,7 @@ edges:
   - {from: mux, to: drive, label: "cmd_vel  TwistStamped"}
   - {from: drive, to: adapter, label: "mobility/effort_cmd"}
   - {from: adapter, to: drive}
-  - {from: adapter, to: ekf, label: "mobility/joint_states", route: tree}
+  - {from: adapter, to: ekf, label: "joint_states", route: tree}
   - {from: ekf, to: nav2, route: lane}
   - {from: adapter, to: mock, route: fan}
   - {from: adapter, to: gazebo, route: fan}

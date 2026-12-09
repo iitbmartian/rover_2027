@@ -159,7 +159,7 @@
 <text x="767.1" y="341.2" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">map</text>
 <text x="496" y="464.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel  TwistStamped</text>
 <text x="480.4" y="586.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">mobility/effort_cmd</text>
-<text x="609.7" y="525.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">mobility/joint_states</text>
+<text x="609.7" y="525.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">joint_states</text>
 <text x="614.1" y="783.6" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">wrist_commands</text>
 <text x="633.3" y="945.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">can/&lt;board&gt;/tx</text>
 <text x="621.8" y="1067.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">can0, can1</text>
