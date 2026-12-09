@@ -61,3 +61,46 @@ def test_a_held_command_needs_a_zero_after_the_release(ros, source):
             assert operator.hold(0.5, 2.0) > 0.1
     finally:
         stack.stop()
+
+
+@pytest.mark.limit(120)
+def test_a_navigation_goal_moves_at_once_after_a_release(ros):
+    """Nav2 sends no zero of its own: goal_cancel sends one, so no stall after the release."""
+    stack = NodeProcess(["ros2", "launch", "rover_fakes", "mock.launch.py"])
+    cancel = NodeProcess(
+        [
+            "ros2",
+            "run",
+            "rover_nav2",
+            "goal_cancel",
+            "--ros-args",
+            "-r",
+            "__node:=goal_cancel",
+        ]
+    )
+    probe = Probe("goal_probe")
+    operator = Operator(probe, "cmd_vel_nav")
+    release = EstopRelease(probe)
+    try:
+        with ros.running(probe):
+            wait_for(lambda: probe.count("mobility/wheel_setpoints") > 0, 40, "the stack")
+            wait_for(lambda: probe.count_subscribers("cmd_vel_nav") > 0, 20, "the mux")
+            wait_for(
+                lambda: "goal_cancel"
+                in [i.node_name for i in probe.get_publishers_info_by_topic("cmd_vel_nav")],
+                20,
+                "goal_cancel",
+            )
+            release.wait(30)
+            operator.hold(0.0, 0.5)
+            assert operator.hold(0.5, 2.0) > 0.1
+            operator.request.publish(Bool(data=True))
+            operator.hold(0.5, 2.0)
+            assert operator.hold(0.5, 0.5) <= STILL
+            operator.request.publish(Bool(data=False))
+            time.sleep(1.5)  # the release, then the zero of goal_cancel; no sender of ours
+            # the goal's first command moves the rover, with no zero from the test
+            assert operator.hold(0.5, 1.0) > 0.1
+    finally:
+        cancel.stop()
+        stack.stop()

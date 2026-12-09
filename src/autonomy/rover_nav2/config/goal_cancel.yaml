@@ -1,4 +1,6 @@
-# The actions whose goals an e-stop cancels.
+# The actions whose goals an e-stop cancels, and the zero sent after the release.
 goal_cancel:
   ros__parameters:
     actions: [navigate_to_pose, navigate_through_poses, follow_waypoints]
+    zero_topic: cmd_vel_nav     # the input of twist_mux that autonomy uses
+    zero_delay: 0.3             # s after the release; above release_settle of the drive (0.2 s)

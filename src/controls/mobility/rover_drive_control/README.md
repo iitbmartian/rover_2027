@@ -58,6 +58,7 @@ The adapters of every target (mock, Gazebo, Unity, real) are in `rover_actuators
   sends the zero of the stop, and its held stick follows. Only a zero ends the wait, however long after the release
   the first command comes, so a program that drives sends one zero first. The wait is one for the whole drive:
   `cmd_vel` does not name its sender, so a zero from any of them ends it.
+  Nav2 sends no zero itself: `goal_cancel` of `rover_nav2` sends one after each release.
 - `mobility/arm true` is refused while a wheel speed setpoint is above `arm_max_speed`: `swerve_kinematics` keeps
   ramping while disarmed, so arming at once would start the loops at the full setpoint. Stop the command, then arm.
   Without fresh setpoints it is accepted.

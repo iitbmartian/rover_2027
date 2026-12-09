@@ -72,8 +72,8 @@ release before it moves the rover, however long after: wait a minute after B, th
 `ros2 topic pub -r 20 /cmd_vel_teleop geometry_msgs/msg/TwistStamped "{twist: {linear: {x: 0.3}}}"` with the pad
 untouched: the wheels stay still.
 
-Known limits: the wait is one for the whole drive, so a zero from any sender ends it. A Nav2 goal sends no zero
-before it moves ([rover_nav2](../../src/autonomy/rover_nav2/README.md#e-stop)). The arm nodes also accept a pause of
+Known limits: the wait is one for the whole drive, so a zero from any sender ends it. Nav2 sends no zero, so `goal_cancel`
+sends one 0.3 s after each release on `cmd_vel_nav` ([rover_nav2](../../src/autonomy/rover_nav2/README.md#e-stop)): a goal sent after a release moves at once. The arm nodes also accept a pause of
 `pause_as_zero` in place of a zero. Unity `twist` mode follows `cmd_vel` and has no wait.
 <details><summary>If it fails</summary>
 

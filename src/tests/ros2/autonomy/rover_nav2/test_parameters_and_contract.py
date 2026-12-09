@@ -148,8 +148,9 @@ def test_the_graph_matches_the_contract(stack):
     assert [p for p in problems if not p.endswith("not in the contract")] == []
     actions = {f"/{a['name']}/_action/status" for a in contract["actions"]}
     assert actions <= {topic for topic, _ in probe.get_topic_names_and_types()}
-    assert [i.node_name for i in probe.get_publishers_info_by_topic("/cmd_vel_nav")] == [
-        "collision_monitor"
+    assert sorted(i.node_name for i in probe.get_publishers_info_by_topic("/cmd_vel_nav")) == [
+        "collision_monitor",
+        "goal_cancel",
     ]
 
 

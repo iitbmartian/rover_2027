@@ -14,7 +14,7 @@ subscribes:
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: map to odom to base_footprint}
   - {topic: tf_static, type: tf2_msgs/msg/TFMessage}
 publishes:
-  - {topic: cmd_vel_nav, type: geometry_msgs/msg/TwistStamped, note: "from collision_monitor only, into twist_mux"}
+  - {topic: cmd_vel_nav, type: geometry_msgs/msg/TwistStamped, note: "collision_monitor, and one zero from goal_cancel after an e-stop release; into twist_mux"}
   - {topic: cmd_vel_raw, type: geometry_msgs/msg/TwistStamped, note: controller and behaviors}
   - {topic: cmd_vel_smoothed, type: geometry_msgs/msg/TwistStamped}
   - {topic: collision_monitor_state, type: nav2_msgs/msg/CollisionMonitorState}
