@@ -13,6 +13,7 @@
   <exec_depend>python3-yaml</exec_depend>
   <exec_depend>rover_description</exec_depend>
   <exec_depend>action_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
   <!-- The metapackage brings every server and plugin named in config/. nav2_bringup is left out
        on purpose: it depends on Gazebo, RViz and slam_toolbox. -->
   <exec_depend>navigation2</exec_depend>
