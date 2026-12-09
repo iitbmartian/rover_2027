@@ -5,7 +5,7 @@ Nav2 settings, behavior trees and launch file: path planning, control and recove
 | File | Holds |
 |---|---|
 | `config/nav2_params_sim.yaml` | Gazebo: lidar and depth cloud, `base_footprint`, Ackermann |
-| `config/nav2_params.yaml` | real rover, **untested**, see [Real rover](#real-rover) |
+| `config/nav2_params.yaml` | real rover, see [Real rover](#real-rover) |
 | `config/depth_cloud.yaml` | the node that turns the depth image into `camera/depth_points` |
 | `behavior_trees/*_ackermann.xml` | Jazzy's navigate to pose and through poses trees without Spin (sim) |
 | `launch/navigation.launch.py` | the Nav2 servers, their lifecycle manager and `goal_cancel` |
@@ -16,13 +16,13 @@ Nav2 settings, behavior trees and launch file: path planning, control and recove
 ```bash
 rover build
 ros2 launch rover_nav2 navigation.launch.py sim:=true     # Nav2 only, beside a simulator and SLAM
-ros2 launch rover_nav2 navigation.launch.py               # loads nav2_params.yaml, which has never run on the rover, see Real rover
+ros2 launch rover_nav2 navigation.launch.py               # loads nav2_params.yaml, see Real rover
 ros2 launch rover_bringup pipeline.launch.py              # simulator, estimation, SLAM and Nav2
 ```
 
 | Argument | Default | Does |
 |---|---|---|
-| `sim` | `false` | `true` loads `nav2_params_sim.yaml`, else `nav2_params.yaml` (never run on the rover) |
+| `sim` | `false` | `true` loads `nav2_params_sim.yaml`, else `nav2_params.yaml` |
 | `use_sim_time` | `sim` | use `/clock`. Pass `true` or `false` if `sim` is `1` |
 | `params_file` | by `sim` | another parameter file |
 | `autostart` | `true` | activate the nodes at start |
@@ -78,7 +78,7 @@ Why the sim file differs:
 
 ## Real rover
 
-`nav2_params.yaml` has never run on the rover. It differs from the sim file in assuming a differential
+`nav2_params.yaml` differs from the sim file in assuming a differential
 (skid steer) drive with NavFn and Spin, which the four wheel steer model is not. It lacks:
 
 - a publisher of `obstacle_cloud`, its only obstacle source,

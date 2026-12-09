@@ -24,7 +24,8 @@ class CanBuses:
     """
 
     def __init__(self, configs, topics_file):
-        sys.path.append(str(configs))  # rover_configs, read from this checkout without a build
+        # rover_configs, read from this checkout without a build
+        sys.path.append(str(configs.parent / "src" / "config" / "rover_configs"))
         from rover_configs import ConfigError, ConfigLoader
 
         try:

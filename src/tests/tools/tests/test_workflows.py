@@ -108,9 +108,7 @@ def test_a_targeted_build_is_narrowed_to_the_selection(job):
     assert {"build", "ignore"} <= set(jobs()["scope"]["outputs"])
 
 
-def test_the_rosdep_check_reads_every_folder_that_holds_a_package():
-    repo = WORKFLOWS.parents[1]
-    rooted = {p.parent.name for p in repo.glob("*/package.xml")}
+def test_the_rosdep_check_reads_the_source_folder_only():
     text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
     line = re.search(r"rosdep check --from-paths (.*?) --", text)
-    assert rooted and rooted | {"src"} <= set(line[1].split())
+    assert line[1].split() == ["src"]

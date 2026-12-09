@@ -141,7 +141,7 @@ failed=${failed:-$lint_failed}
     echo "== $script"
     PYTHONDONTWRITEBYTECODE=1 python3 ".claude/skills/$script"
   done
-  folders=$(printf '%s\n' "$changed_files" | grep -E '^(src|configs)/' | cut -d/ -f1-3 | sort -u |
+  folders=$(printf '%s\n' "$changed_files" | grep -E '^src/' | cut -d/ -f1-3 | sort -u |
     while read -r d; do [ -d "$d" ] && echo "$d"; done)
   if [ -n "$folders" ]; then
     echo "== find_duplicates.py"

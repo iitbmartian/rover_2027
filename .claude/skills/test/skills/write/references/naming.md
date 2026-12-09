@@ -4,7 +4,7 @@ New files follow this. A test name reads as a sentence.
 
 | Thing | Pattern | Example |
 |---|---|---|
-| suite folder | `src/tests/<layer>/<group>/<package>/` | `src/tests/unit/hardware/bus/rover_can/` |
+| suite folder | `src/tests/<layer>/<group>/<package>/` | `src/tests/unit/hardware/can_bus/rover_can/` |
 | unit or node test file | `test_<subject>.py`, `test_<subject>.cpp` | `test_estop_latch.py` |
 | launch, contract, parameter test | `test_<what>_launch.py`, `test_contract.py`, `test_parameters.py` | `test_can_launch.py` |
 | Python test | `test_<subject>_<condition>_<result>` | `test_latch_after_restart_stays_stopped` |

@@ -39,7 +39,7 @@ setup:
 create:  # rover create <group> <name>
   # folders under src a new package can go into
   groups:
-    [interfaces, common, controls, controls/mobility, hardware, hardware/bus, hardware/drive,
+    [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can_bus,
      hardware/input, autonomy, simulation, station, bringup]
   # a new package gets these. Set license once the project has chosen one.
   license: TODO
@@ -93,7 +93,7 @@ can:
   executable: can_control
   actions: [start, stop, restart, status]
   configs: configs  # its can/ names the buses and the bus of each board
-  topics: src/hardware/bus/rover_can/config/can_topics.yaml  # the control service of each manager
+  topics: src/hardware/can_bus/rover_can/config/can_topics.yaml  # the control service of each manager
 
 shortcuts:
   commands:  # rover <name> -> ros2 <arguments>

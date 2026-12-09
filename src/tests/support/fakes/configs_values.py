@@ -10,8 +10,8 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 CONFIGS = REPO / "configs"
-if str(CONFIGS) not in sys.path:
-    sys.path.insert(0, str(CONFIGS))
+if str(REPO / "src" / "config" / "rover_configs") not in sys.path:
+    sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 
 from rover_configs import ConfigLoader, NodeParameters  # noqa: E402
 

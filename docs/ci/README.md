@@ -82,15 +82,6 @@ older image. So does the push to `main` that changes one, until `docker` has pub
 A person makes the package public once, in GitHub: Packages, `rover_2027/ci`, Package settings, Change visibility,
 Public. Until then the scope job cannot see it and every run falls back to the base image.
 
-## Not yet proven
-
-| Item | Proven when |
-|---|---|
-| coverage comparison with `main` | a pull request's `gate` compares against the numbers a run on `main` stored |
-| `3 firmware`, with the STM32 compiler and ESP32 core installs | the first board |
-| simulator tests in the Windows container | a run with the dependency image |
-| test jobs in the published image | a run on `main` after the first publish shows `kind=image` in its summary |
-
 ## Outside CI
 
 - **Simulator tests** are run by a person. For a change in how the rover moves or is wired, run

@@ -38,7 +38,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[5]
 for pkg in (
     "controls/mobility/rover_drive_control",
-    "hardware/drive/rover_actuators",
+    "hardware/rover_actuators",
     "controls/mobility/rover_drive_kinematics",
     "common/rover_node_kit",
 ):

@@ -19,4 +19,4 @@ max-statements = 60
 # the template strings hold generated code, long lines there are fine
 "tools/commands/create/templates/*.py" = ["E501"]
 # CAD generators, run only when the model changes, kept as they are
-"src/interfaces/rover_description/tools/*.py" = ["E501", "E741", "F841", "C901", "PLR0915"]
+"src/description/rover_description/tools/*.py" = ["E501", "E741", "F841", "C901", "PLR0915"]

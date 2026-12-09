@@ -79,5 +79,8 @@ def test_a_package_inside_the_tests_folder_has_a_suite_under_support():
     assert suite == run_layer.TESTS / "ros2" / "support" / "rover_fakes"
 
 
-def test_a_package_at_the_repository_root_has_its_suite_run():
-    assert run_layer.suites("unit")["rover_configs"] == run_layer.TESTS / "unit" / "configs"
+def test_a_package_of_the_config_group_has_its_suite_run():
+    assert (
+        run_layer.suites("unit")["rover_configs"]
+        == run_layer.TESTS / "unit" / "config" / "rover_configs"
+    )

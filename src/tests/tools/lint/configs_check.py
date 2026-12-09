@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO / "configs"))
+sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 from rover_configs import ConfigError, ConfigLoader, ConsistencyCheck  # noqa: E402
 
 CAN_KEYS = {
@@ -31,7 +31,7 @@ CAN_KEYS = {
     "cancels",
 }
 INTERFACE = re.compile(r"""(?:["']|=)v?can\d["']""")
-SKIPPED = {"tests", "third_party", "gz_ros2_control"}
+SKIPPED = {"rover_configs", "tests", "third_party", "gz_ros2_control"}
 # not settings: topic names and contracts
 NOT_SETTINGS = {"contract.yaml", "can_topics.yaml"}
 

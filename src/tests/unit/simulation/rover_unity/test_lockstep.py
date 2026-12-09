@@ -11,7 +11,7 @@ from rover_unity.lockstep.lockstep import Lockstep
 pytestmark = pytest.mark.unit
 
 LINKS = Path(__file__).resolve().parents[4] / "simulation/rover_unity/config/links"
-MOTORS = LINKS.parents[3] / "interfaces/rover_description/config/rover_motors.yaml"
+MOTORS = LINKS.parents[3] / "description/rover_description/config/rover_motors.yaml"
 
 
 def stepping(**link):

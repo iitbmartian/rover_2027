@@ -20,7 +20,7 @@ After:
 
 | Package | Holds |
 |---|---|
-| `interfaces/rover_description` | robot model, meshes, geometry data, model generators |
+| `description/rover_description` | robot model, meshes, geometry data, model generators |
 | `controls/mobility/rover_drive_kinematics` | driving maths for the five modes and input limits, no ROS |
 | `common/rover_node_kit` | node runner (clean shutdown) and parameter helpers |
 | `controls/rover_teleop` | keyboard teleop, usable on the real rover too |
@@ -36,7 +36,7 @@ Topics and node names stay as they are.
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| S1 | Model into `interfaces/rover_description` | autonomy and controls need frames and geometry, and may not depend on simulation | low | model expands, link tree is sound |
+| S1 | Model into `description/rover_description` | autonomy and controls need frames and geometry, and may not depend on simulation | low | model expands, link tree is sound |
 | S2 | Driving maths into `controls/mobility/rover_drive_kinematics` | real mobility needs the same maths | low | compared with the recorded outputs |
 | S3 | Shutdown and parameter helpers into `common/rover_node_kit` | teleop and simulator nodes both need them | low | shutdown tests |
 | S4 | Teleop into `controls/rover_teleop` | it is not simulator code | low | key logic tests |

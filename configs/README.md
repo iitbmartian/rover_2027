@@ -1,11 +1,12 @@
 # configs
 
 The one source of the rover's CAN and board configuration. ROS launch files and the STM32 firmware
-build read these files; no other package keeps a copy of a value that lives here. The folder is also the
-small ament package `rover_configs`, which installs the YAML to its share folder and carries the Python
-library that reads it.
+build read these files; no other package keeps a copy of a value that lives here. The YAML stays in this
+folder. The Python library that reads it is the ament package
+[rover_configs](../src/config/rover_configs/README.md), which reads this folder in a checkout and installs it
+to its share folder.
 
-![Who reads configs: the YAML is loaded by ConfigLoader, then checked in lint, turned into can_bus and can_manager parameters, and written into the board header](diagrams/readers.svg)
+![Who reads configs: the YAML is loaded by ConfigLoader, then checked in lint, turned into can_bus and can_manager parameters, and written into the board header](../src/config/rover_configs/diagrams/readers.svg)
 
 The three YAML groups are loaded into one frozen `RoverConfig`. From there the lint rule checks it,
 `CanParameters` builds the parameters of `can_bus` and `can_manager` for each bus, and the firmware build
@@ -23,7 +24,7 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, priorities, buffers, health | launch files, `setup_can.sh` |
 | `can/classes/<class>.yaml` | every frame in and out: type, length, fields with scale and unit, period, timeout, kind, safe bytes, `at_start`, `cancels`; class settings | `CanParameters`, actuator and sensor nodes, firmware build |
 | `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
-| `rover_configs/` | `ConfigLoader`, `CanParameters`, `ConsistencyCheck` | launch files, tools, tests |
+| [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
 ## Where a node gets its values
 
@@ -55,7 +56,7 @@ reflashed before both share `can1`.
 ```python
 from rover_configs import CanParameters, ConfigLoader
 
-config = ConfigLoader().load()            # the installed share, or this folder in a source tree
+config = ConfigLoader().load()            # the installed share, or configs/ in a source tree
 config.can_id("fl", "sensors")            # 68
 config.frame("wrist", "feedback").decode(data)
 CanParameters(config).can_bus("can1")     # the parameters can_bus reads for that bus
@@ -82,6 +83,6 @@ The driver and manager of `can1` pick the board up from `CanParameters`, with it
 
 ## Tests
 
-- `src/tests/unit/configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can values
+- `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can values
   where the content is the same), consistency.
 - `src/tests/tools/tests/test_configs_check.py`: the lint rule.

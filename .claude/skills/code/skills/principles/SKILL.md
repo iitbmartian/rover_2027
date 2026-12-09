@@ -56,7 +56,7 @@ Data values and their starting settings live in YAML:
 Search before naming anything new: the package, its group, the
 [shared packages](../../../../../README.md#structure), the
 [homes of shared values](../../../../../docs/structure/parameters.md#where-the-shared-values-live) and, for bus
-frames, the [CAN codec](../../../../../src/hardware/bus/rover_can/README.md). Search by behaviour as well
+frames, the [CAN codec](../../../../../src/hardware/can_bus/rover_can/README.md). Search by behaviour as well
 as by name: the unit, the message type, the formula.
 
 Merge copies that **must change together**, meaning one reason would edit all of them.

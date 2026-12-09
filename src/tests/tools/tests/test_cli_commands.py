@@ -149,11 +149,11 @@ def test_packages_may_follow_an_option(dry):
     assert dry("test", "unit", "--nothing")[0] == 2
 
 
-def test_a_package_at_the_repository_root_is_known(dry):
+def test_a_package_of_the_config_group_is_known(dry):
     code, lines = dry("test", "--layer", "unit", "rover_configs")
     assert lines == [f"{RUN_LAYER} unit --packages rover_configs"]
 
 
-def test_setup_resolves_the_dependencies_of_the_root_packages(dry):
+def test_setup_resolves_the_dependencies_of_every_package(dry):
     _, lines = dry("setup", "--ci")
-    assert any("rosdep install --from-paths src configs --ignore-src" in line for line in lines)
+    assert any("rosdep install --from-paths src --ignore-src" in line for line in lines)

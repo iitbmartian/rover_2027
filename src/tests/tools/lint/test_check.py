@@ -2,8 +2,7 @@
 """Fail if a package lacks the tests that its contents call for.
 
 The tests of src/<path>/<name> live in src/tests/<layer>/<path>/<name>, with the layers unit,
-ros2 and sim; those of a package at the repository root (configs) in
-src/tests/<layer>/<folder>, and those of src/tests/support/<name>
+ros2 and sim, and those of src/tests/support/<name>
 in src/tests/<layer>/support/<name>. Every package needs a suite, listed as a test_depend in
 rover_tests/package.xml.
   contract.yaml           a test that calls contract_problems
@@ -36,7 +35,6 @@ ALLOW = Path(__file__).with_name("test_check_allow.yaml")
 LAYERS = {"unit": {"unit"}, "ros2": {"ros", "rostest"}, "sim": {"sim"}}
 # folders of a layer that hold no package suite
 NOT_MIRRORED = {"system", "firmware", "checks"}
-ROOT_PACKAGES = ("configs",)  # packages outside src, at the repository root
 HELPERS = "rover_test_utils"
 CONTAINER = "rover_tests"
 MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
@@ -44,8 +42,7 @@ MARKER = re.compile(r"pytest\.mark\.(unit|ros|rostest|sim)\b")
 
 def packages(root):
     found = {}
-    rooted = [root / folder / "package.xml" for folder in ROOT_PACKAGES]
-    for xml in sorted((root / "src").glob("**/package.xml")) + [x for x in rooted if x.is_file()]:
+    for xml in sorted((root / "src").glob("**/package.xml")):
         pkg = xml.parent
         if (pkg / "COLCON_IGNORE").exists() or "third_party" in pkg.parts:
             continue

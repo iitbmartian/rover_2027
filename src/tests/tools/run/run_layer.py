@@ -28,7 +28,6 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
-import dep_lint  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[4]
 TESTS = REPO / "src" / "tests"
@@ -58,9 +57,8 @@ class Result:
 def suites(folder, repo=REPO):
     """Name of the tested package -> the folder with its tests of this layer."""
     src, tests = repo / "src", repo / "src" / "tests"
-    rooted = [repo / name / "package.xml" for name in dep_lint.ROOT_PACKAGES]
     found = {}
-    for xml in sorted(src.glob("**/package.xml")) + [x for x in rooted if x.is_file()]:
+    for xml in sorted(src.glob("**/package.xml")):
         pkg = xml.parent
         if (pkg / "COLCON_IGNORE").exists():
             continue

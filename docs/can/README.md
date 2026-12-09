@@ -9,13 +9,13 @@ Bit rate: the Pi runs the bus at 250 kbit today and the target is 500 kbit. `bit
 `configs/can/buses.yaml` holds the target, 500000, for `can0` and `can1`. Set it to 250000 for the Pi until the move.
 
 Boards: the frames of every board are listed in
-`src/hardware/drive/rover_actuators/docs/INTERFACE.md`, with what their firmware still has to change. The wheel boards
+`src/hardware/rover_actuators/docs/INTERFACE.md`, with what their firmware still has to change. The wheel boards
 send their telemetry only every 500 ms today, too slow for the drive adapter, whose timeouts stay as they are.
 The design document and diagram are a dated record: drawn before the gripper board was added and before the
 board nodes were split into `rover_sensors` and `rover_actuators` (they show the old package names).
 
-Packages: `src/hardware/bus/rover_can` (bus driver), `src/hardware/drive/rover_sensors` (frames to readings),
-`src/hardware/drive/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system is
+Packages: `src/hardware/can_bus/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
+`src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system is
 started by `rover_bringup`'s `can_hardware.launch.py`. The measurements behind the numbers are not in the repository.
 
 ## Files that must match the firmware
@@ -27,4 +27,4 @@ Bus id: `node << id_shift | type`. A change to a frame, id, scale or period goes
 | buses, boards, node ids | `configs/can/buses.yaml`, `configs/can/nodes.yaml` |
 | every frame both ways: type, length, fields, safe bytes, periods | `configs/can/classes/<class>.yaml` |
 | driver and manager settings, board calibration | `configs/can/driver.yaml`, `manager.yaml`, `configs/boards/` |
-| scales shared by targets | `src/interfaces/rover_description/config/rover_motors.yaml` |
+| scales shared by targets | `src/description/rover_description/config/rover_motors.yaml` |

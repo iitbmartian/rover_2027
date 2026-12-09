@@ -11,7 +11,6 @@
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
   <depend>rover_configs</depend>
-  <depend>rover_wheel_boards</depend>
   <depend>sensor_msgs</depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rover_can</exec_depend>

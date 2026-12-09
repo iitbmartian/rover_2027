@@ -56,15 +56,18 @@ The container has no windows, so start the simulator with `--headless`.
 
 ```
 src/
-  interfaces/   messages and robot description (rover_msgs, rover_description)
+  interfaces/   messages (rover_msgs)
+  description/  robot model (rover_description)
   common/       shared node helpers (rover_node_kit)
+  config/       rover_configs, the reader of configs/
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity
-  hardware/     bus/ (CAN), drive/ (actuators, sensors); planned: input/ (joystick), cameras/, comms/
+  hardware/     can_bus/ (CAN), rover_actuators, rover_sensors; planned: input/ (joystick), cameras/, comms/
   controls/     mobility/ (drive control and kinematics); planned: arm, bio
   station/      planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
+configs/        the CAN and board YAML read by rover_configs
 tools/          the rover command
 docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
 deps/           third-party sources for vcstool
@@ -72,7 +75,7 @@ firmware/       microcontroller code (STM32, ESP32), not built by colcon
 .claude/skills/ the team's agent skills, indexed in CLAUDE.md
 ```
 
-Packages depend on `src/interfaces`, `src/common`, `rover_drive_kinematics` and their own group, not on other
+Packages depend on `src/interfaces`, `src/description`, `src/common`, `rover_drive_kinematics` and their own group, not on other
 groups. Only `src/bringup` and `src/tests` reach across groups.
 
 ## Owners and status

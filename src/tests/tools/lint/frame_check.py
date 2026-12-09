@@ -19,7 +19,7 @@ sys.path.append(str(REPO / "src" / "tests" / "support" / "rover_test_utils" / "r
 from frames import MODEL_OWNER, FrameTree, tree_problems  # noqa: E402
 
 TREE = "src/tests/ros2/frames.yaml"
-URDF = "src/interfaces/rover_description/urdf"
+URDF = "src/description/rover_description/urdf"
 FLAGS = ("--frame-id", "--child-frame-id")  # of static_transform_publisher
 
 

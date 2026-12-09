@@ -8,6 +8,8 @@ import struct
 from dataclasses import replace
 
 from rover_configs import ConfigLoader
+from rover_configs.wheel_boards.config_loader import ConfigLoader as WheelConfigLoader
+from rover_configs.wheel_boards.parameter_composer import config_hash
 from rover_drive_adapter.motor.joint_plant import JointPlant
 from rover_drive_adapter.motor.motor_settings import (
     DRIVE_MOTOR,
@@ -16,8 +18,6 @@ from rover_drive_adapter.motor.motor_settings import (
     STEER_PLANT,
 )
 from rover_node_kit.values.rover_values import RoverValues
-from rover_wheel_boards.config_loader import ConfigLoader as WheelConfigLoader
-from rover_wheel_boards.parameter_composer import config_hash
 
 
 class FakeWheelBoard:

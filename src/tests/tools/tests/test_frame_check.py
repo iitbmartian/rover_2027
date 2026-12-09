@@ -27,7 +27,7 @@ URDF = """
 def problems(tmp_path, tree=TREE, urdf=URDF, extra=None):
     files = {
         "src/tests/ros2/frames.yaml": tree,
-        "src/interfaces/rover_description/urdf/rover.urdf.xacro": urdf,
+        "src/description/rover_description/urdf/rover.urdf.xacro": urdf,
     }
     files.update(extra or {})
     return "\n".join(frame_check.FrameCheck(write(tmp_path, files)).problems())
@@ -62,7 +62,7 @@ def test_a_model_frame_missing_from_the_urdf_is_reported(tmp_path):
         ("src/g/p/launch/a.launch.py", 'P = {"odom_frame": "bsae"}\n'),
         ("src/g/p/launch/b.launch.py", 'A = ["--frame-id", "base", "--child-frame-id", "bsae"]\n'),
         (
-            "src/interfaces/rover_description/urdf/g.xacro",
+            "src/description/rover_description/urdf/g.xacro",
             "<robot><gazebo><gz_frame_id>bsae</gz_frame_id></gazebo></robot>",
         ),
     ],

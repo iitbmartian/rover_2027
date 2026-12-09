@@ -58,7 +58,3 @@ as executable. `in_jazzy.py` copies the files into a Docker volume with the line
 Remove the cache and images with `docker volume rm rover-jazzy` and `docker image rm <image>`.
 
 `docker/Dockerfile.ci` holds tools only and is a separate image from this one.
-
-## Unverified
-
-The dependency image from `setup`, a full build, the gtest rung, `--cov` and the sim rung in a container.

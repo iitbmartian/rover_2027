@@ -119,9 +119,11 @@ def test_a_test_folder_that_no_layer_runs_is_reported(tmp_path, folder):
     assert f"src/tests/{folder}/test_lost.py: no layer runs it" in found
 
 
-def test_the_suite_of_a_root_package_is_run(tmp_path):
+def test_the_suite_of_a_config_package_is_run(tmp_path):
     extra = {
-        "configs/package.xml": package("rover_configs"),
-        "src/tests/unit/configs/test_a.py": "import pytest\npytestmark = pytest.mark.unit\n",
+        "src/config/rover_configs/package.xml": package("rover_configs"),
+        "src/tests/unit/config/rover_configs/test_a.py": (
+            "import pytest\npytestmark = pytest.mark.unit\n"
+        ),
     }
     assert "no layer runs it" not in problems(tree(tmp_path, extra=extra))

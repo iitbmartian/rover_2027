@@ -20,7 +20,8 @@ def repo(tmp_path_factory):
             "src/hardware/reader/package.xml": package("reader"),
             "src/hardware/faked/package.xml": package("faked"),
             "src/hardware/alone/package.xml": package("alone"),
-            "src/hardware/bus/rover_can/package.xml": package("rover_can"),
+            "src/hardware/can_bus/rover_can/package.xml": package("rover_can"),
+            "src/config/rover_configs/package.xml": package("rover_configs"),
             "src/tests/support/rover_tests/package.xml": package("rover_tests", "demo", "alone"),
             "src/tests/support/rover_test_utils/package.xml": package("rover_test_utils"),
             "src/tests/unit/hardware/reader/test_a.py": 'SHARE = "demo"\n',
@@ -128,7 +129,7 @@ def test_firmware_selects_boards(repo, changed, boards):
 
 def test_a_board_yaml_or_the_codec_in_ros_selects_boards_too(repo):
     assert select(repo, "src/hardware/alone/config/wrist.yaml").boards == ["wrist"]
-    assert select(repo, "src/hardware/bus/rover_can/src/codec.cpp").boards == ["wheel", "wrist"]
+    assert select(repo, "src/hardware/can_bus/rover_can/src/codec.cpp").boards == ["wheel", "wrist"]
 
 
 def test_a_suite_change_of_a_used_package_is_not_compared_with_main(repo):
@@ -141,12 +142,12 @@ def test_the_manifest_names_the_ros_files_and_drivers_of_a_board(tmp_path):
     root = board_repo(
         tmp_path,
         {
-            "src/hardware/bus/package.xml": package("bus"),
+            "src/hardware/can_bus/package.xml": package("bus"),
             "src/hardware/lamp_driver/package.xml": package("lamp_driver"),
             "firmware/esp32/other/main.cpp": "",
         },
     )
-    assert select(root, "src/hardware/bus/config/bus.yaml").boards == ["lamp"]
+    assert select(root, "src/hardware/can_bus/config/bus.yaml").boards == ["lamp"]
     assert select(root, "src/hardware/lamp_driver/src/node.cpp").boards == ["lamp"]
     assert select(root, "src/hardware/lamp_driver/README.md").boards == []
 
@@ -232,3 +233,7 @@ def test_no_package_of_the_repository_misses_a_dependency_in_its_build(changed):
     for suite, uses in run_layer.system_suites().values():
         if uses & set(found.names):
             assert uses <= set(found.build), suite
+
+
+def test_the_yaml_of_configs_selects_the_rover_configs_package(repo):
+    assert select(repo, "configs/can/nodes.yaml").names == ["rover_configs"]

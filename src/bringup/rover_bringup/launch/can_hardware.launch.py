@@ -22,8 +22,8 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
 from rover_configs import LaunchFiles
+from rover_configs.wheel_boards.parameter_composer import ParameterComposer
 from rover_node_kit.launch.settings_files import SettingsFiles
-from rover_wheel_boards.parameter_composer import ParameterComposer
 
 RESPAWN_DELAY = 2.0  # s
 

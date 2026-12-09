@@ -10,10 +10,9 @@ class SourcePackages:
         self._tests = tests
 
     def folders(self) -> dict:
-        """Name of every package in src and at the repository root -> its folder."""
+        """Name of every package in src -> its folder."""
         found = {}
-        rooted = self._source.parent.glob("*/package.xml")
-        for xml in (*self._source.glob("**/package.xml"), *rooted):
+        for xml in self._source.glob("**/package.xml"):
             if not (xml.parent / "COLCON_IGNORE").exists():
                 found[ET.parse(xml).getroot().findtext("name").strip()] = xml.parent
         return found
@@ -26,7 +25,7 @@ class SourcePackages:
 
     def suite(self, layer, name):
         folder = self.folders()[name]
-        bases = (self._tests, self._source, self._source.parent)
+        bases = (self._tests, self._source)
         base = next(b for b in bases if b in folder.parents)
         return self._tests / layer / folder.relative_to(base)
 

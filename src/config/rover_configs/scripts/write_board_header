@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_configs.wheel_boards.header_writer import main
+
+main()
