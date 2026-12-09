@@ -22,6 +22,18 @@ class Sample:
     arrived: float  # s, steady clock
     stamp: float | None  # s, header stamp
     now: float  # s, ROS time at arrival
+    source: str = ""  # the value of the FlowTopic's per field; empty for a topic of one source
+
+
+def backwards(samples):
+    """The sources whose stamps go backwards, each compared only with its own earlier stamps."""
+    last, found = {}, set()
+    for sample in samples:
+        before = last.get(sample.source)
+        if before is not None and sample.stamp < before:
+            found.add(sample.source)
+        last[sample.source] = sample.stamp
+    return sorted(found)
 
 
 def flow_problems(spec, samples):
@@ -39,8 +51,10 @@ def flow_problems(spec, samples):
         found.append(f"{spec.name}: a stamp is {max(ages):.2f} s old, at most {spec.max_age}")
     if min(ages) < -CLOCK_SLACK:
         found.append(f"{spec.name}: a stamp is {-min(ages):.2f} s in the future")
-    if any(b.stamp < a.stamp for a, b in zip(samples, samples[1:], strict=False)):
-        found.append(f"{spec.name}: stamps go backwards")
+    going_back = backwards(samples)
+    if going_back:
+        sources = f" ({spec.per} {', '.join(going_back)})" if spec.per else ""
+        found.append(f"{spec.name}: stamps go backwards{sources}")
     return found
 
 
@@ -55,15 +69,16 @@ class FlowProbe:
             node.create_subscription(
                 get_message(spec.type),
                 spec.name,
-                lambda msg, name=spec.name: self._record(name, msg),
+                lambda msg, spec=spec: self._record(spec, msg),
                 ANY_PUBLISHER,
             )
 
-    def _record(self, name, msg):
+    def _record(self, spec, msg):
         header = getattr(msg, "header", None)
         stamp = header and header.stamp.sec + header.stamp.nanosec * 1e-9
         now = self._node.get_clock().now().nanoseconds * 1e-9
-        self._samples[name].append(Sample(time.monotonic(), stamp, now))
+        source = str(getattr(msg, spec.per)) if spec.per else ""
+        self._samples[spec.name].append(Sample(time.monotonic(), stamp, now, source))
 
     def problems(self):
         """Wait until every topic speaks, then judge one window of data."""

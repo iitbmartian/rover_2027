@@ -8,8 +8,11 @@ from rover_test_utils.estop import EstopRelease
 from rover_test_utils.system.fault import Commander, FaultInjector
 from rover_test_utils.system.stack import LaunchedStack
 from sensor_msgs.msg import JointState
+from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.rostest
+
+WHEELS = ("bl", "br", "fl", "fr")
 
 
 @pytest.fixture
@@ -70,8 +73,20 @@ class Drive:
         return None
 
     def state(self):
+        """The controller state. Its status names the state first, as "feedback_stale; fl: no
+        feedback for 0.4 s". A running drive says "running", or only names its stale wheels."""
         found = self.status("mobility/controller")
-        return found.message if found else None
+        if not found:
+            return None
+        first = found.message.split(";")[0]
+        return "running" if ":" in first else first
+
+    def stale_wheels(self):
+        """The wheels the controller status names as stale, sorted, as ["fl", "fr"]."""
+        found = self.status("mobility/controller")
+        values = {item.key: item.value for item in found.values} if found else {}
+        text = values.get("stale_wheels", "")
+        return sorted(part.split(":")[0] for part in text.split(", ")) if text else []
 
 
 @pytest.fixture
@@ -107,11 +122,20 @@ def test_dead_kinematics_brake_and_are_reported(drive):
 
 
 def test_dead_feedback_cuts_the_effort_and_is_reported(drive):
+    """Feedback is judged per wheel. With the adapter dead every wheel is stale: each gets zero
+    effort and is named in the warning, and only then is the state feedback_stale."""
     drive.fault.kill("mock_adapter")
+
+    def reported():
+        top = drive.status("mobility/controller")
+        warned = top is not None and top.level == DiagnosticStatus.WARN
+        named = drive.stale_wheels() == list(WHEELS)
+        return warned and named and drive.state() == "feedback_stale" and drive.no_effort()
+
     wait_for(
-        lambda: drive.state() == "feedback_stale" and drive.no_effort(),
+        reported,
         drive.settings["deadline"],
-        "zero effort and the feedback_stale diagnostic",
+        "zero effort and a feedback_stale warning that names every wheel",
     )
 
 
@@ -127,7 +151,11 @@ def test_a_restarted_estop_node_stops_the_wheels_until_a_release(drive):
     assert drive.stopped()
 
 
-def test_nothing_moves_before_a_release(observer, expected, stack):
+def test_nothing_moves_while_the_stop_is_on(observer, expected, stack):
+    """The e-stop starts released (start_stopped false), so the test asks for the stop first."""
+    request = SetBool.Request(data=True)
+    answer = observer.call(SetBool, "/safety/estop_request", request, expected.timeouts.startup)
+    assert answer.success, answer.message
     drive = Drive(observer, expected, stack, release=False)
     wait_for(lambda: drive.state() == "braking", drive.timeout, "a stopped controller")
     settle(3.0)

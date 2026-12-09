@@ -28,7 +28,13 @@ TOPICS = SHARE / "config" / "can_topics.yaml"
 NAMES = yaml.safe_load(TOPICS.read_text())["can_supervisor"]["ros__parameters"]
 CONFIGURE, ACTIVATE = Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE
 # faster than the shipped values, so a test waits seconds and not minutes
-SETTINGS = {"period": 0.2, "recover_after": 1.0, "snapshot_holdoff": 0.0, "collect_period": 1.0}
+SETTINGS = {
+    "period": 0.2,
+    "status_rate": 5.0,
+    "recover_after": 1.0,
+    "snapshot_holdoff": 0.0,
+    "collect_period": 1.0,
+}
 
 
 class Rig:

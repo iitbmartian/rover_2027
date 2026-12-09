@@ -7,7 +7,8 @@ Run with `ros2 launch rover_can can.launch.py` (supervisor:=true), or alone:
 One node per rover. It configures and activates every driver in the order of
 configs/can/buses.yaml and brings a fallen one back when recover is on. It forwards `start`, `stop`
 and `restart` to the manager of each bus. It publishes the latched summary can/status as a
-DiagnosticArray: a status per bus, per board, one for the machine and one overall with its reason.
+DiagnosticArray at status_rate: a status per bus, per board, one for the machine and one overall
+with its reason. A late subscriber gets the newest at once, a volatile one within 1/status_rate s.
 It sends no frame and never changes a board: a driver's lifecycle and the managers' commands are
 all it uses. A stop it forwarded stays a stop. Read-only collectors add the interface, the
 controller, the supply, the boards' frames and a flight recorder snapshot
@@ -98,6 +99,10 @@ class CanSupervisorNode(Node):
             Trigger, s.snapshot_service, self._on_snapshot, callback_group=self._group
         )
         self.create_timer(s.period, self._cycle, callback_group=self._group)
+        # its own timer and group: it keeps its rate beside the lifecycle poll and frame bursts
+        self.create_timer(
+            1.0 / s.status_rate, self._publish, callback_group=MutuallyExclusiveCallbackGroup()
+        )
         self.create_timer(
             s.collect_period, self._collect, callback_group=MutuallyExclusiveCallbackGroup()
         )
@@ -203,7 +208,6 @@ class CanSupervisorNode(Node):
             steps = self._rules.steps(self._steady())
         for bus, step in steps:
             self._links[bus].change_state(step, partial(self._on_step, bus, step))
-        self._publish()
 
     def _collect(self):
         now = self._steady()

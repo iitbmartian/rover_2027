@@ -30,6 +30,7 @@ class SettingsReader:
             (*NUMBERS, *COUNTS),
             positive=(
                 "period",
+                "status_rate",
                 "manager_timeout",
                 "state_timeout",
                 "collect_period",

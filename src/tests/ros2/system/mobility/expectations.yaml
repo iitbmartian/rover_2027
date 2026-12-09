@@ -43,6 +43,12 @@ topics:
     type: rover_msgs/msg/DriveState
     publishers:
       wheel_controller: ["reliable, transient local"]
+    subscribers:
+      mobility_health: ["reliable, transient local", "reliable, volatile"]
+  - name: /mobility/health
+    type: diagnostic_msgs/msg/DiagnosticArray
+    publishers:
+      mobility_health: ["reliable, volatile"]
     subscribers: {}
   - name: /mobility/steer_rate_cmd
     type: std_msgs/msg/Float64
@@ -70,6 +76,7 @@ topics:
       twist_mux: ["reliable, volatile"]
     subscribers:
       swerve_kinematics: ["reliable, volatile"]
+      mobility_health: ["reliable, volatile"]
   - name: /mobility/diagnostics
     type: diagnostic_msgs/msg/DiagnosticArray
     publishers:
@@ -82,6 +89,7 @@ topics:
       wheel_controller: ["reliable, volatile"]
     subscribers:
       mock_adapter: ["reliable, volatile"]
+      mobility_health: ["reliable, volatile"]
   - name: /safety/estop
     type: std_msgs/msg/Bool
     publishers:
@@ -89,6 +97,7 @@ topics:
     subscribers:
       swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
       wheel_controller: ["reliable, transient local", "reliable, volatile"]
+      mobility_health: ["reliable, transient local", "reliable, volatile"]
       twist_mux: ["best effort, volatile"]
   - name: /mobility/joint_states
     type: sensor_msgs/msg/JointState
@@ -120,6 +129,7 @@ topics:
       swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]
       wheel_odometry: ["reliable, volatile"]
+      mobility_health: ["reliable, volatile"]
   - name: /mobility/wheel_odom
     type: nav_msgs/msg/Odometry
     publishers:
@@ -131,6 +141,7 @@ topics:
       swerve_kinematics: ["reliable, volatile"]
     subscribers:
       wheel_controller: ["reliable, volatile"]
+      mobility_health: ["reliable, volatile"]
   - name: /tf
     type: tf2_msgs/msg/TFMessage
     publishers:

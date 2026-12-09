@@ -17,7 +17,7 @@ keep doing the real work and remember a deliberate stop.
 | bring the drivers up | `can.launch.py` starts each `can_bus` with `autostart: false`. The supervisor configures and activates them in the order of `configs/can/buses.yaml`, a bus after the one before it, and waits until the bus's manager hears the driver (`confirm_timeout`) |
 | keep them up | it asks every driver for its lifecycle state each `period` and brings back a driver that fell to `unconfigured`, after `recover_after` s, at most `max_retries` times |
 | leave a stop alone | a driver that is `inactive` was deactivated by somebody (`rover can stop`, the manager, `ros2 lifecycle set`), so the supervisor never activates it. A restarted supervisor meets such a driver the same way |
-| summarise | one latched `DiagnosticArray` on `can/status` |
+| summarise | one latched `DiagnosticArray` on `can/status`, sent again every `1 / status_rate` s on a timer of its own, so a volatile subscriber gets it too. Nothing goes on `/diagnostics` |
 | forward commands | `can/supervisor/control` sends `start`, `stop` or `restart` to the manager of each bus |
 | read the machine | collectors for the interface, the MCP2515, the supply and the boards' frames |
 | keep evidence | a snapshot of the last frames when something goes wrong |
@@ -66,7 +66,7 @@ warning. `rover can doctor` lists it as `not checked`.
 | interface | `ip -json -details -statistics link show <iface>`, `tc -json -statistics qdisc show dev <iface>` | the interface is down, or its bitrate, `txqueuelen` or `restart_ms` differs from `configs/can/buses.yaml` (the message names the `setup_can.sh` line), the controller is error warning, passive or bus off, the bus-off count rose |
 | controller | `/proc/interrupts`, `ps -eo pid,cls,rtprio,comm`, and with `kernel_log: true` `dmesg --since` | the mcp251x interrupt count stays flat for `flat_after` s while a board is silent, or the irq thread priority differs from `irq_priority` of `configs/can/driver.yaml` |
 | power | `vcgencmd get_throttled`, `vcgencmd measure_temp`, or the firmware file and the thermal zone | under-voltage, throttling, a capped frequency, or the SoC above `temperature_warn` |
-| board | `can/<board>/rx` and `tx`, decoded with the layouts of `configs/can/classes` | a periodic frame arrives below `rate_fraction` of its class's period, the heartbeat reply takes longer than `latency_warn`, or the reply's `config_hash` is not the one the launch gives the node |
+| board | `can/<board>/rx` and `tx`, decoded with the layouts of `configs/can/classes` | a periodic frame arrives below `rate_fraction` (0.5) of its class's period, the heartbeat reply takes longer than `latency_warn`, or the reply's `config_hash` is not the one the launch gives the node |
 | flight recorder | `can/<board>/rx` and `tx` | writes a snapshot on a trigger |
 
 A switch in `config/can_supervisor.yaml` turns each collector off. The collectors run every `collect_period` s in their

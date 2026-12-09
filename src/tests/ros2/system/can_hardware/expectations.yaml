@@ -207,7 +207,6 @@ topics:
       can_bus_can1: ["reliable, volatile"]
       can_manager: ["reliable, volatile"]
       can_manager_can1: ["reliable, volatile"]
-      can_supervisor: ["reliable, volatile"]
       gripper_actuator: ["reliable, volatile"]
       gripper_sensor: ["reliable, volatile"]
       odrive_actuator: ["reliable, volatile"]
@@ -300,8 +299,10 @@ outside_inputs:
   /arm_position_commands: no arm control node yet (contract gap)
 flow:
   window: 4.0  # s
-  topics:  # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files
-    - {name: /hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 80.0, max_hz: 260.0, max_age: 0.5}
+  # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files. per: a field
+  # that names the source; stamps only go forward within one source (each wheel board has its own rx topic)
+  topics:
+    - {name: /hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 80.0, max_hz: 260.0, max_age: 0.5, per: wheel}
     - {name: /wrist_readings, type: rover_msgs/msg/WristReadings, min_hz: 2.5, max_hz: 6.5, max_age: 0.5}
     - {name: /base_readings, type: rover_msgs/msg/BaseReadings, min_hz: 40.0, max_hz: 130.0, max_age: 0.5}
     - {name: /gripper_readings, type: rover_msgs/msg/GripperReadings, min_hz: 10.0, max_hz: 26.0, max_age: 0.5}

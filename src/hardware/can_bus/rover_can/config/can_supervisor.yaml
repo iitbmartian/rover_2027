@@ -8,7 +8,8 @@ can_supervisor:
     manager_expected: true      # false: no can_manager runs, so none is waited for
 
     # the summary and the lifecycle
-    period: 0.5                 # s between the lifecycle poll and the publication of can/status
+    period: 0.5                 # s between two lifecycle polls
+    status_rate: 2.0            # Hz of can/status: latched, and sent again at this rate for dashboards and late subscribers
     manager_timeout: 3.0        # s without CanHealth: the manager is silent (it publishes at 2 Hz)
     state_timeout: 2.0          # s without a GetState answer: the driver does not answer
     confirm_timeout: 10.0       # s an active driver waits for its manager to hear it, before the next bus
@@ -33,7 +34,10 @@ can_supervisor:
     # what the boards' frames say
     board_details: true         # decode can/<board>/rx and tx: rates, replies, last values
     rate_window: 2.0            # s over which a frame rate is measured
-    rate_fraction: 0.8          # a rate below this share of its class's period is a warning
+    # a rate below this share of its class's period is a warning. The supervisor counts on its own best
+    # effort subscription, which loses frames when the computer is busy (76 of 100 Hz seen on a loaded
+    # CI runner), so only a board at half its rate or less is reported. can_manager judges lost boards.
+    rate_fraction: 0.5
     latency_warn: 0.05          # s from heartbeat request to reply
     restart_window: 30.0        # s a restart counts as recent
 

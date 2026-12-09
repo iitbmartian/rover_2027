@@ -39,6 +39,24 @@ def test_bad_data_is_reported(found, word):
     assert word in "\n".join(flow_problems(SPEC, found))
 
 
+def by_wheel(stamps):
+    """Samples of a merged topic: (wheel, stamp) pairs, in arrival order, 0.01 s apart."""
+    return [Sample(i * 0.01, s, 100.5, wheel) for i, (wheel, s) in enumerate(stamps)]
+
+
+def test_two_sources_out_of_order_with_each_other_pass_with_per():
+    spec = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5, per="wheel")
+    found = by_wheel([("fr", 100.02), ("fl", 100.01), ("fr", 100.04), ("fl", 100.03)])
+    assert flow_problems(spec, found) == []
+    assert "backwards" in "\n".join(flow_problems(SPEC, found))
+
+
+def test_one_source_going_back_is_named():
+    spec = FlowTopic(name="/w", type="t", min_hz=5.0, max_hz=200.0, max_age=0.5, per="wheel")
+    found = by_wheel([("fr", 100.02), ("fl", 100.01), ("fr", 100.01), ("fl", 100.03)])
+    assert flow_problems(spec, found) == ["/w: stamps go backwards (wheel fr)"]
+
+
 def test_a_message_with_other_frame_names_is_reported():
     entry = {"topic": "/odom", "frame": "odom", "child": "base"}
     assert message_problems([entry], {"/odom": ("odom", "base")}) == []

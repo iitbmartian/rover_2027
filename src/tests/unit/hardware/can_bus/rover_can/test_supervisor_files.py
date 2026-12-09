@@ -47,6 +47,12 @@ def test_a_setting_that_is_a_number_is_one_in_the_file():
         assert isinstance(values[name], bool), name
 
 
+def test_can_status_is_sent_again_at_least_once_a_second():
+    """A volatile subscriber, as a dashboard or the system flow check, hears it within a second."""
+    values = block(CONFIG / "can_supervisor.yaml", "can_supervisor")
+    assert values["status_rate"] >= 1.0
+
+
 def test_the_watches_follow_buses_yaml_and_the_manager_blocks_of_the_names_file():
     config = ConfigLoader(REPO / "configs").load()
     first, second = BusWatches(config, TOPICS).of("")

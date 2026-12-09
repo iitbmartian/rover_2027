@@ -3,6 +3,7 @@
 SOURCE = "config/can_supervisor.yaml of rover_can"
 NUMBERS = (
     "period",
+    "status_rate",
     "manager_timeout",
     "state_timeout",
     "confirm_timeout",

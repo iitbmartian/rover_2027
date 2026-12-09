@@ -76,6 +76,9 @@ class FlowTopic(Record):
     min_hz: float
     max_hz: float
     max_age: float | None  # s from the header stamp to arrival, null: no header
+    # a message field that names the source, as wheel. Stamps are compared within each source, for a
+    # topic that merges sources arriving in any order. Empty: the topic is one source
+    per: str = field(default="")
 
 
 @dataclass(frozen=True)
