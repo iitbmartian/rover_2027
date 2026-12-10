@@ -8,6 +8,8 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
 ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy arm:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true control_mode:=dynamic
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true autotune:=true
 
 The nodes are the same everywhere. Only the adapter and its settings file change, both in the
 target's package: rover_gazebo, rover_unity or rover_actuators. The mock target has its own
@@ -35,6 +37,8 @@ estop_timeout.yaml of configs/mobility (for the nodes that follow the e-stop wit
 drive node's own file in configs/mobility/nodes, the domain's file, (real) directions.yaml,
 extra_params, the clock (use_sim_time), then the files
 this launch writes for a value that has to win: remote for the wheel loops and the health node,
+control_mode for the wheel loops when control_mode:= is given, gain_changes for them with
+autotune:=true,
 publish_tf false for the odometry, the lockstep settings, publish_effort false for the Unity
 adapter. The teleop and e-stop nodes take the domain's file, (real) directions.yaml,
 extra_params and the clock. The drive nodes use placeholder names, mapped by
@@ -179,6 +183,21 @@ ARGUMENTS = [  # name, default, choices, description
         FLAG,
         "also start the arm controls (rover_arm_control arm_nodes.launch.py): arm/jog of the "
         "teleop becomes the arm board commands",
+    ),
+    (
+        "autotune",
+        "false",
+        FLAG,
+        "run the PID auto tuner (configs/mobility/nodes/autotune.yaml) in place of "
+        "swerve_kinematics, with gain_changes true on wheel_controller; stop the stack after the "
+        "tuner's report",
+    ),
+    (
+        "control_mode",
+        "file",
+        ["file", "classic", "dynamic"],
+        "wheel loops: file keeps control_mode of loops.yaml and the target's file; classic or "
+        "dynamic (the add-ons of configs/mobility/nodes/dynamic.yaml) sets it",
     ),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
     ("ros_ip", "127.0.0.1", None, "unity: bind address of the endpoint"),
@@ -329,6 +348,17 @@ def make_plan(context, targets):
     target = targets[domain]
     # unity: the wheel loops run in Unity (setpoint), here (effort), or Unity follows cmd_vel
     mode = value("unity_control") if domain == "unity" else "effort"
+    if value("control_mode") == "dynamic" and mode != "effort":
+        raise RuntimeError(
+            "control_mode:=dynamic needs the wheel loops here: unity_control:=effort"
+        )
+    if value("autotune").lower() in ("true", "1") and (
+        mode != "effort" or value("control_mode") == "dynamic"
+    ):
+        raise RuntimeError(
+            "autotune:=true tunes the classic loops here: needs unity_control:=effort and no "
+            "control_mode:=dynamic (its observers change the loops it measures)"
+        )
     on = value("lockstep").lower() in ("true", "1")
     stepped, synced = lockstep(on, domain, mode, value("link"))
     params = [limits_file(), target.file()]
@@ -426,14 +456,19 @@ def params_of(plan):
 
 def drive(plan):
     """The drive nodes of rover_drive_control, and model_joints, in one include."""
-    nodes = ["swerve_kinematics"]  # it owns the steering modes, so it runs in every mode
-    late = []
+    # swerve_kinematics owns the steering modes, so it runs in every mode, but for a tuning run:
+    # the tuner is then the only publisher of the wheel setpoints
+    tuning = plan.on("autotune")
+    nodes = ["autotune" if tuning else "swerve_kinematics"]
+    late = [node_file("wheel_controller", {"gain_changes": True})] if tuning else []
     if plan.mode != "twist":
         if plan.mode == "setpoint":  # the loops run in Unity: no effort comes here to judge
             late.append(node_file("wheel_controller", {"remote": True}))
             late.append(node_file("mobility_health", {"remote": True}))
         else:
             late.append(plan.synced)
+        if plan.value("control_mode") != "file":
+            late.append(node_file("wheel_controller", {"control_mode": plan.value("control_mode")}))
         nodes.extend(["wheel_controller", "mobility_health"])
         if plan.on("publish_odom") or (
             plan.value("publish_odom") == "auto" and plan.target.odometry

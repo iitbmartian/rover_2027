@@ -9,16 +9,22 @@ subscribes:
   - {topic: safety/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
+  - {topic: imu/data, type: sensor_msgs/msg/Imu, only: "control_mode: dynamic", note: "wheel_controller: gyro and specific force for the slope estimate and the slip detector, turned into base_link axes by the fixed transform from its frame"}
+  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, only: "health", note: "mobility_health: the guard values of wheel_controller's joints, for its wheel rows"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "from the adapter"}
   - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; from gazebo_adapter, rest angles on the other targets"}
 publishes:
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "swerve_kinematics: the mode in use, at start and at every change. wheel_controller, Unity and diagnostics follow it"}
   - {topic: mobility/steer_modes, type: rover_msgs/msg/SteerModes, qos: "reliable, transient local, depth 1", note: "swerve_kinematics: the modes on offer in operator order, and what each of linear x, linear y and angular z means (speed, yaw, spin, aim, none). Once, at start"}
-  - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
+  - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s; from autotune in place of swerve_kinematics during a tuning run"}
+  - {topic: mobility/autotune/status, type: rover_msgs/msg/AutotuneStatus, only: "autotune", note: "autotune: the phase and every line of a tuning run, the joint it is about, a warning flag"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
-  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the wheels with old feedback) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
-  - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, only: "health", note: "mobility_health: the drive first (state, reason in words), then one status per wheel fl fr bl br with the feedback and command state, age in s and rate in Hz"}
+  - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the wheels with old feedback) and per joint error, with control_mode dynamic also the guard's state, current, heat and duty window per joint; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
+  - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, only: "health", note: "mobility_health: the drive first (state, reason in words), then one status per wheel fl fr bl br with the feedback and command state, age in s and rate in Hz; with control_mode dynamic also the guard values of the wheel's two joints, a warning while one is not ok"}
+  - {topic: mobility/guard, type: rover_msgs/msg/DriveGuard, only: "control_mode: dynamic", note: "wheel_controller: the safety guard's alarm, its reason and the joints that cannot progress or hold hot, at diagnostics_rate. The values per joint are on mobility/diagnostics"}
+  - {topic: mobility/slip, type: rover_msgs/msg/DriveSlip, only: "control_mode: dynamic", note: "wheel_controller: slip of the rover and of each wheel, ground speed per wheel, at diagnostics_rate while the slip detector runs"}
+  - {topic: mobility/slope, type: rover_msgs/msg/SlopeEstimate, only: "control_mode: dynamic", note: "wheel_controller: pitch, roll and the slope term in use, at diagnostics_rate while the slope term runs"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
   - {topic: mobility/state, type: rover_msgs/msg/DriveState, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, e-stop, steering mode and reason (which names the wheels with old feedback), at every change and at state_rate"}
   - {topic: joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names and signs"}

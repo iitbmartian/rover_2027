@@ -6,7 +6,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
-from rover_drive_control.settings import ESTOP_FILE, ESTOP_FOLLOWERS, PackageFiles
+from rover_drive_control.settings import ESTOP_FILE, ESTOP_FOLLOWERS, EXTRA_FILES, PackageFiles
 
 pytestmark = pytest.mark.unit
 
@@ -66,7 +66,8 @@ def test_no_drive_file_repeats_a_timeout_of_the_two_owners(package, name):
 def test_every_drive_node_that_follows_the_estop_loads_the_one_file(node):
     files = PackageFiles().parameters(node)
     names = [Path(p).name for p in files]
-    assert names[:2] == ["limits.yaml", "estop_timeout.yaml"] and len(names) == 3
+    extra = len(EXTRA_FILES.get(node, ()))  # loaded after the node's own file
+    assert names[:2] == ["limits.yaml", "estop_timeout.yaml"] and len(names) == 3 + extra
 
 
 def test_the_drive_nodes_that_only_show_the_state_load_no_timeout():

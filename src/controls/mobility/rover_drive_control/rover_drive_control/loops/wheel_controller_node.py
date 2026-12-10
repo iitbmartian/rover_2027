@@ -20,12 +20,18 @@ all the loops there, so it also goes false while any wheel has old feedback.
 
 With feedback fresh and the setpoints stale after having been fresh (a dead kinematics node), the
 wheels are held still like on an e-stop (stale_brake).
+
+control_mode picks the loops: classic, the eight PIDs, or dynamic, the same PIDs with the add-ons
+that configs/mobility/nodes/dynamic.yaml turns on (dynamic/node/dynamic_mode.py). The mode is read
+at start. With gain_changes: true a gain may be set while running, checked like a start value and
+applied without a jump; otherwise a change is refused.
 """
 
 from rclpy.node import Node
-from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
+from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
+from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.swerve.swerve_limits import MODES
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
@@ -33,12 +39,15 @@ from rover_node_kit.safety.estop_follower import EstopFollower
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
+from rover_drive_control.dynamic.dynamic_settings import DynamicSettings
+from rover_drive_control.dynamic.node.dynamic_mode import DynamicMode
 from rover_drive_control.loops.drive_state import (
     ACTIVE_STATES,
     BRAKING_STATES,
     DriveStateMachine,
     StateInputs,
 )
+from rover_drive_control.loops.loop_gains import LoopGains
 from rover_drive_control.loops.loop_inputs import InputLimits, LoopInputs
 from rover_drive_control.loops.remote_reset import RemoteResetRule
 from rover_drive_control.loops.stale_feedback import StaleFeedback
@@ -48,7 +57,6 @@ from rover_drive_control.outputs.effort_output import EffortOutput
 from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
 from rover_drive_control.outputs.remote_output import RemoteOutput
 from rover_drive_control.outputs.state_output import StateOutput
-from rover_drive_control.pid.gain_parameters import GainParameters
 from rover_drive_control.settings import ESTOP_FILE, PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
@@ -100,7 +108,13 @@ class WheelControllerNode(Node):
             read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
         )
         self.inputs = LoopInputs(limits)
+        self.dynamic_settings = DynamicSettings.read(read, wheel_radius=1.0)
+        self.mode = self._mode(str(read("control_mode")).strip().lower())
+        self.gain_changes = bool(read("gain_changes"))
         self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
+        self.dynamic = None
+        if self.mode == "dynamic":
+            self.dynamic = DynamicMode(self, self.ctl, self._dynamic_settings())
         self.estop = False
         self.stale = StaleFeedback()  # the wheels with old feedback at the last step
         self.stale_log = StaleLog(float(read("stale_log_period")))
@@ -120,22 +134,39 @@ class WheelControllerNode(Node):
             self.remote_output = RemoteOutput(self, self.ctl.config(), read("remote_config_period"))
         self.create_timer(1.0 / read("diagnostics_rate"), self.publish_diagnostics)
         self.create_timer(1.0 / read("state_rate"), self.publish_state)
-        self.get_logger().info("wheel controller up")
+        parts = ""
+        if self.dynamic is not None:
+            on = [name for name, used in self.dynamic_settings.parts.items() if used]
+            parts = ": " + ", ".join(on)
+        self.get_logger().info(f"wheel controller up, control_mode {self.mode}{parts}")
 
     @property
     def state(self):
         """The safety state, see loops/drive_state.py."""
         return self.machine.state
 
+    def _mode(self, mode):
+        if mode not in ("classic", "dynamic"):
+            raise ValueError(f"parameter control_mode must be classic or dynamic, got {mode!r}")
+        if mode == "dynamic" and self.remote:
+            raise ValueError("control_mode dynamic needs remote false: the loops run in this node")
+        if mode == "dynamic":
+            problems = self.dynamic_settings.problems()
+            if problems:
+                raise ValueError("configs/mobility/nodes/dynamic.yaml: " + "; ".join(problems))
+        return mode
+
+    def _dynamic_settings(self):
+        """The settings with the park distances in wheel radians, from the rover's geometry."""
+        radius = GeometryLoader.load(GeometryLoader.default_path()).wheel_radius
+        read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
+        return DynamicSettings.read(read, wheel_radius=radius)
+
     def _make_loops(self, cos_scaling, steer_release):
-        gains = GainParameters(self)
-        steer, drive = gains.shared("steer"), gains.shared("drive")
-        overrides = {}
-        for joint in JOINTS:
-            own = gains.joint(joint, steer if joint in STEER_JOINTS else drive)
-            if own:
-                overrides[joint] = own
-        gains.refuse_changes(("steer", "drive", *JOINTS))
+        dynamic = self.dynamic_settings if self.mode == "dynamic" else None
+        self.gains = LoopGains(self, dynamic)
+        steer, drive, overrides = self.gains.resolved()
+        self.gains.watch(self.gain_changes, self._apply_gains)
         return WheelController(
             WHEELS,
             steer,
@@ -144,6 +175,14 @@ class WheelControllerNode(Node):
             per_joint_gains=overrides,
             steer_release=steer_release,
         )
+
+    def _apply_gains(self, names):
+        """After an accepted gain change: every joint's loop takes its gains without a jump."""
+        for joint, gains in self.gains.per_joint().items():
+            self.ctl.set_gains(joint, gains)
+        if self.remote_output is not None:
+            self.remote_output.configure(self.ctl.config())
+        self.get_logger().info("gains changed: " + ", ".join(sorted(names)))
 
     # -- inputs ------------------------------------------------------------
     def on_setpoints(self, msg):
@@ -220,6 +259,8 @@ class WheelControllerNode(Node):
         if state == "running":
             self.get_logger().info(text)
             self.ctl.reset()  # fresh integrators every time the loops start again
+            if self.dynamic is not None:
+                self.dynamic.reset()
             self.inputs.restart_clock()
         else:
             self.get_logger().warn(text)
@@ -238,7 +279,8 @@ class WheelControllerNode(Node):
         stale = self.stale.joints
         if state != "running":
             return self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt, stale=stale)
-        return self.ctl.update(
+        loops = self.dynamic or self.ctl
+        return loops.update(
             inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates, stale
         )
 
@@ -254,8 +296,10 @@ class WheelControllerNode(Node):
         self.state_output.send(self.machine, self.estop, self.steer_mode, self.stale)
 
     def publish_diagnostics(self):
-        """Publish the state and the error of every loop."""
+        """Publish the state and the error of every loop, and the dynamic mode's reports."""
         self.diagnostics.send(self)
+        if self.dynamic is not None:
+            self.dynamic.report()
 
     def stop(self):
         """Leave no effort behind."""

@@ -60,3 +60,7 @@ unity_adapter:
 wheel_odometry:
   ros__parameters:
     publish_tf: true
+
+autotune:
+  ros__parameters:
+    domain: unity                # the target in the tuner's report

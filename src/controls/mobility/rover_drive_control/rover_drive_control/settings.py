@@ -19,7 +19,10 @@ TUNED_FILES = {
     "wheel_controller": "mobility/nodes/loops.yaml",
     "wheel_odometry": "mobility/nodes/odometry.yaml",
     "mobility_health": "mobility/nodes/health.yaml",
+    "autotune": "mobility/nodes/autotune.yaml",
 }
+# node name -> more tuned files, loaded after its own file in this order, below configs/
+EXTRA_FILES = {"wheel_controller": ("mobility/nodes/dynamic.yaml",)}
 # the limits of the whole drive stack, below configs/; every node loads it first
 LIMITS_FILE = "mobility/limits.yaml"
 # the e-stop timeout of the nodes that stop the wheels when the e-stop goes silent, below configs/
@@ -76,9 +79,10 @@ class PackageFiles:
 
     def parameters(self, node):
         """The parameter files of a node: the shared rover limits first, the e-stop timeout for a
-        node that follows the e-stop with one, then the node's own file."""
+        node that follows the e-stop with one, then the node's own file and its extra files."""
         shared = [LIMITS_FILE, *([ESTOP_FILE] if node in ESTOP_FOLLOWERS else [])]
-        return [*(str(self._configs.path(name)) for name in shared), self.node_file(node)]
+        extra = [str(self._configs.path(name)) for name in EXTRA_FILES.get(node, ())]
+        return [*(str(self._configs.path(name)) for name in shared), self.node_file(node), *extra]
 
     def remappings(self, node, renames=()):
         """(placeholder, exact name) pairs of a node. renames: (exact, new) pairs of a machine."""

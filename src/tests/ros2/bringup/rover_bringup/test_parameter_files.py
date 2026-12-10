@@ -16,6 +16,7 @@ from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.tuning.autotune_node import AutotuneNode
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
@@ -41,6 +42,8 @@ def config(package, name):
 
 STEERING = ConfigFiles().path("mobility/nodes/steering.yaml")
 LOOPS = ConfigFiles().path("mobility/nodes/loops.yaml")
+DYNAMIC = ConfigFiles().path("mobility/nodes/dynamic.yaml")
+AUTOTUNE = ConfigFiles().path("mobility/nodes/autotune.yaml")
 ODOMETRY = ConfigFiles().path("mobility/nodes/odometry.yaml")
 MODEL = config("rover_drive_control", "model.yaml")
 MOCK = config("rover_fakes", "mock_drive.yaml")
@@ -71,7 +74,8 @@ def merged(node_name, files):
 # node, files it is started with, the file that must equal the code defaults
 CASES = [
     (SwerveKinematicsNode, [ESTOP_TIMEOUT, STEERING], None),
-    (WheelControllerNode, [ESTOP_TIMEOUT, LOOPS], None),
+    (WheelControllerNode, [ESTOP_TIMEOUT, LOOPS, DYNAMIC], None),
+    (AutotuneNode, [AUTOTUNE], None),
     (WheelOdometryNode, [ODOMETRY], None),
     (ModelJointsNode, [MODEL], None),
     (EstopNode, [ESTOP], None),
@@ -85,6 +89,7 @@ CASES = [
 DRIVE = {
     SwerveKinematicsNode: "swerve_kinematics",
     WheelControllerNode: "wheel_controller",
+    AutotuneNode: "autotune",
     WheelOdometryNode: "wheel_odometry",
     ModelJointsNode: "model_joints",
 }

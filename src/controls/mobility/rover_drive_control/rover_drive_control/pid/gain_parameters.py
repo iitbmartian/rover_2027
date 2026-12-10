@@ -46,6 +46,36 @@ class GainParameters:
 
         self._node.add_on_set_parameters_callback(on_set)
 
+    def follow_changes(self, prefixes, apply):
+        """Accept a later change of a gain under these prefixes when it passes the start checks,
+        then call apply(names) with the changed names."""
+
+        def on_set(parameters):
+            for p in parameters:
+                head, _, field = p.name.partition(".")
+                if head not in prefixes or not field:
+                    continue
+                if field not in GAIN_FIELDS:
+                    return SetParametersResult(successful=False, reason=f"unknown gain {p.name}")
+                value = p.value
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    if not (field in OPTIONAL_GAINS and value is None):
+                        return SetParametersResult(successful=False, reason=f"{p.name}: a number")
+                    continue
+                try:
+                    PidGains(**{field: float(value)}).check(head)
+                except ValueError as error:
+                    return SetParametersResult(successful=False, reason=str(error))
+            return SetParametersResult(successful=True)
+
+        def after(parameters):
+            names = [p.name for p in parameters if p.name.partition(".")[0] in prefixes]
+            if names:
+                apply(names)
+
+        self._node.add_on_set_parameters_callback(on_set)
+        self._node.add_post_set_parameters_callback(after)
+
     def _given(self, prefix):
         group = NodeParameters.group(self._node, prefix)
         unknown = sorted(set(group) - set(GAIN_FIELDS))

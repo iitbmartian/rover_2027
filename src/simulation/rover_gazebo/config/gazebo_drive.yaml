@@ -39,3 +39,7 @@ gazebo_adapter:
     back_emf_in_physics: true
     # the motors are those of rover_description/config/rover_motors.yaml, the same as in mock, so
     # gains carry over
+
+autotune:
+  ros__parameters:
+    domain: gazebo                # the target in the tuner's report

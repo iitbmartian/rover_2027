@@ -22,7 +22,7 @@ topics:
   mobility/steer_aim: {type: std_msgs/msg/Float64, publishers: [swerve_kinematics], required: [swerve_kinematics]}
   mobility/state: {type: rover_msgs/msg/DriveState, publishers: [wheel_controller], required: [wheel_controller]}
   safety/estop: {type: std_msgs/msg/Bool, publishers: [estop], required: [estop]}
-  mobility/wheel_setpoints: {type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], required: [swerve_kinematics]}
+  mobility/wheel_setpoints: {type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics, autotune], required: [swerve_kinematics]}  # autotune in its place with autotune:=true
   mobility/controller_config: {type: std_msgs/msg/String, publishers: [wheel_controller]}
   mobility/controller_enable: {type: std_msgs/msg/Bool, publishers: [wheel_controller]}
   mobility/effort_cmd: {type: sensor_msgs/msg/JointState, publishers: [wheel_controller], required: [wheel_controller]}
@@ -33,6 +33,10 @@ topics:
   mobility/wheel_odom: {type: nav_msgs/msg/Odometry, publishers: [wheel_odometry]}
   mobility/health: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [mobility_health]}  # started with health:=true
   mobility/diagnostics: {type: diagnostic_msgs/msg/DiagnosticArray, publishers: [swerve_kinematics, wheel_controller, adapters]}
+  mobility/guard: {type: rover_msgs/msg/DriveGuard, publishers: [wheel_controller]}  # control_mode dynamic
+  mobility/slip: {type: rover_msgs/msg/DriveSlip, publishers: [wheel_controller]}  # control_mode dynamic
+  mobility/slope: {type: rover_msgs/msg/SlopeEstimate, publishers: [wheel_controller]}  # control_mode dynamic
+  mobility/autotune/status: {type: rover_msgs/msg/AutotuneStatus, publishers: [autotune]}  # autotune:=true
   joint_states: {type: sensor_msgs/msg/JointState, publishers: [model_joints], required: [model_joints]}
 
 services:

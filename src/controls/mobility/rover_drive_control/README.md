@@ -26,7 +26,8 @@ The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_un
 |---|---|
 | `steering/` | kinematics node, the mode registry and mode switch, command gate and timeouts, explicit mode's steering rate |
 | `loops/` | controller node, the eight loops, safety states, loop inputs |
-| `pid/` | one loop and its gains |
+| `pid/` | one loop and its gains, with its options (2-DOF reference, friction push, Smith predictor), all off by default |
+| `dynamic/` | the dynamic mode: `load/` slope and observer, `safety/` guard, `slip/`, `node/` its topics |
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
 | `odometry/` | odometry node and pose integration |
 | `model/` | model joint node and its name map |
@@ -48,6 +49,22 @@ package carries a list of modes.
 | `mobility/steer_modes` | `rover_msgs/msg/SteerModes`, latched | the modes in operator order, and per mode what linear x, linear y and angular z mean: `speed`, `yaw`, `spin`, `aim` (a steering rate) or `none` |
 
 A front end learns the modes from `mobility/steer_modes` and asks for one through the service, as `rover_teleop` does.
+
+## Control modes
+
+`control_mode` in `configs/mobility/nodes/loops.yaml` picks how `wheel_controller` runs its loops, read at start:
+
+| Mode | Loops |
+|---|---|
+| `classic` (default) | the eight PIDs |
+| `dynamic` | the same PIDs with the add-ons `configs/mobility/nodes/dynamic.yaml` turns on: the slope term (IMU), the steering observers, the slip detector, and the safety guard with the park supervisor |
+
+`mobility.launch.py control_mode:=dynamic` sets it for one start. `dynamic` needs `remote: false` and the IMU on
+`imu/data`. It publishes `mobility/guard` (the guard's alarm), `mobility/slip` and `mobility/slope`; the guard's
+values per joint are in `mobility/diagnostics` and in each wheel's row of `mobility/health`. The real rover stays
+on `classic` until the bench signs off the values marked "estimate".
+
+`gain_changes: true` lets a gain change while running, checked like a start value and applied without a jump.
 
 ## Drive state
 

@@ -5,6 +5,8 @@
 wheel_controller:
   ros__parameters:
     update_rate: 100.0          # Hz
+    control_mode: classic       # classic: the eight PIDs; dynamic: with the add-ons of configs/mobility/nodes/dynamic.yaml (needs remote false)
+    gain_changes: false         # true: a gain may be set while running (ros2 param set, the auto tuner), applied without a jump
     feedback_timeout: 0.2       # s, older feedback gives zero effort; mobility_health reads this value too
     setpoint_timeout: 0.3       # s
     stale_brake: true           # setpoints stale while feedback is fresh: hold the wheels still, false only cuts the effort

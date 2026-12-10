@@ -9,6 +9,17 @@
 # both in the folder above this one.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
+autotune:
+  ros__parameters:
+    domain: real
+    apply: false                # identify and report only until a bench session signs it off
+    drive:
+      excitation:
+        amps: [0.7, 1.4, 2.1]   # rad/s, about 0.1 to 0.3 m/s
+        rate: 10.0              # rad/s^2 ramps instead of steps
+      gate:
+        verify_amp: 1.0
+
 wheel_controller:
   ros__parameters:
     # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]

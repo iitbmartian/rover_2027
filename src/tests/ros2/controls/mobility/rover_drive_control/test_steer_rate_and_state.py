@@ -73,5 +73,6 @@ def test_mobility_nodes_launch_takes_the_drive_nodes_and_the_stack_arguments():
         "wheel_odometry",
         "model_joints",
         "mobility_health",
+        "autotune",
     }
     assert set(module.NODE_FILES) == nodes

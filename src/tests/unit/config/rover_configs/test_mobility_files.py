@@ -47,8 +47,17 @@ def test_every_node_file_exists_and_holds_the_block_of_its_node(node):
     assert node_parameters(node)
 
 
+def extra_files():
+    """EXTRA_FILES of settings.py: node name -> more files below configs/."""
+    for statement in ast.parse(SETTINGS.read_text(encoding="utf-8")).body:
+        if isinstance(statement, ast.Assign) and statement.targets[0].id == "EXTRA_FILES":
+            return ast.literal_eval(statement.value)
+    return {}
+
+
 def test_the_node_folder_holds_the_files_of_the_table_and_no_other():
     listed = {Path(p).name for p in tuned_files().values()}
+    listed |= {Path(p).name for files in extra_files().values() for p in files}
     found = {p.name for p in (REPO / "configs/mobility/nodes").glob("*.yaml")}
     assert found == listed
 
@@ -68,6 +77,12 @@ def test_the_names_and_the_mux_load():
     assert names and all(isinstance(v, str) for v in names.values())
     mux = yaml.safe_load(FILES.path("mobility/mux.yaml").read_text(encoding="utf-8"))
     assert "topics" in mux["twist_mux"]["ros__parameters"]
+
+
+def test_each_extra_file_holds_the_block_of_its_node():
+    for node, files in extra_files().items():
+        for relative in files:
+            assert parameters(relative, node)
 
 
 def blocks(relative):
@@ -118,7 +133,8 @@ def test_the_board_health_pair_has_one_file_and_the_wheel_board_copy_equals_it()
 
 def test_the_real_target_is_one_file_with_a_block_per_node():
     real = blocks("mobility/targets/real_drive.yaml")
-    assert sorted(real) == ["drive_actuator", "drive_sensor", "wheel_controller", "wheel_odometry"]
+    nodes = ["autotune", "drive_actuator", "drive_sensor", "wheel_controller", "wheel_odometry"]
+    assert sorted(real) == nodes
     assert not (REPO / "src/hardware/rover_actuators/config/real_drive.yaml").exists()
     assert not (REPO / "src/hardware/rover_sensors/config/real_drive.yaml").exists()
     sensor = real["drive_sensor"]["ros__parameters"]

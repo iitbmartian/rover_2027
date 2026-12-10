@@ -195,7 +195,7 @@ def test_the_names_file_lists_every_name_of_the_code():
     names = ConfigFiles().path("mobility/names.yaml")
     given = yaml.safe_load(names.read_text())["names"]
     code = {v for k, v in vars(topics).items() if k.isupper() and isinstance(v, str)}
-    for node in CORE:  # the names behind the drive nodes' placeholders
+    for node in [*CORE, "autotune"]:  # the names behind the drive nodes' placeholders
         code |= {exact for _, exact in PackageFiles().remappings(node)}
     code |= {estop_node.ESTOP_SRV, "joy"}
     teleop = Path(get_package_share_directory("rover_teleop")) / "config" / "names.yaml"
@@ -305,3 +305,21 @@ def test_arm_starts_the_arm_controls_with_the_targets_overrides_on_wall_time(mon
 
 def test_without_arm_no_arm_controls_start(monkeypatch):
     assert ARM not in started(monkeypatch, "mock", input="joy").includes
+
+
+@pytest.mark.parametrize("domain", ["gazebo", "real", "unity"])
+def test_control_mode_is_left_to_the_files_unless_given(monkeypatch, domain):
+    given = {"unity_control": "effort"} if domain == "unity" else {}
+    late = started(monkeypatch, domain, **given).late(DRIVE)
+    assert "control_mode" not in late.get("wheel_controller", {})
+
+
+@pytest.mark.parametrize("mode", ["classic", "dynamic"])
+def test_control_mode_given_at_launch_wins_over_the_files(monkeypatch, mode):
+    late = started(monkeypatch, "gazebo", control_mode=mode).late(DRIVE)
+    assert late["wheel_controller"]["control_mode"] == mode
+
+
+def test_dynamic_mode_is_refused_where_the_loops_run_in_unity(monkeypatch):
+    with pytest.raises(RuntimeError, match="unity_control:=effort"):
+        started(monkeypatch, "unity", control_mode="dynamic", unity_control="setpoint")

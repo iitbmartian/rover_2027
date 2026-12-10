@@ -57,13 +57,14 @@ def test_limits_estop_timeout_and_its_file_come_first_then_given_files_and_the_c
 ):
     seen = started(monkeypatch, params="/a/target.yaml", late_params="/a/late.yaml")
     parameters = seen["wheel_controller"]["parameters"]
-    assert [Path(p).name for p in parameters[:4]] == [
+    assert [Path(p).name for p in parameters[:5]] == [
         "limits.yaml",
         "estop_timeout.yaml",
         "loops.yaml",
+        "dynamic.yaml",  # the controller's extra file, read in both modes
         "target.yaml",
     ]
-    assert parameters[4:] == [{"use_sim_time": False}, "/a/late.yaml"]
+    assert parameters[5:] == [{"use_sim_time": False}, "/a/late.yaml"]
     assert Path(parameters[2]).parent.as_posix().endswith("mobility/nodes")
 
 
