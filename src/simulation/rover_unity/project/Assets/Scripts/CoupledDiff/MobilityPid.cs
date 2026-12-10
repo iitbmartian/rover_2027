@@ -33,6 +33,13 @@ namespace Mobility
         public double slew_rate;
         public double deadzone;
         public double zero_setpoint_eps = 1e-3;
+        public double ref_delay;           // s, 2-DOF reference delay (with ref_tau 0: off)
+        public double ref_tau;             // s, 2-DOF reference lag
+        public double kf;                  // friction push * sign(error), 0 is off
+        public double kf_band = 0.005;     // no friction push while |error| <= this
+        public double sp_k;                // Smith predictor model gain, 0 is off
+        public double sp_tau;              // s, its lag
+        public double sp_delay;            // s, the delay it covers
         public bool angular;
 
         public PidGains Clone() => (PidGains)MemberwiseClone();
@@ -61,6 +68,73 @@ namespace Mobility
         public static double Clamp(double x, double lo, double hi) => x < lo ? lo : x > hi ? hi : x;
     }
 
+    /// <summary>pid/reference_filter.py: the setpoint delayed by ref_delay, then lagged by ref_tau.</summary>
+    public class ReferenceFilter
+    {
+        System.Collections.Generic.Queue<double> delayed;
+        public double value;
+
+        public void Reset() { delayed = null; value = 0.0; }
+
+        public static bool Active(PidGains g) => g.ref_delay > 0.0 || g.ref_tau > 0.0;
+
+        public double Step(double setpoint, double dt, PidGains g)
+        {
+            int steps = (int)Math.Round(g.ref_delay / dt);
+            if (delayed == null)
+            {
+                delayed = new System.Collections.Generic.Queue<double>();
+                for (int i = 0; i < steps + 1; i++) delayed.Enqueue(setpoint);
+                value = setpoint;
+            }
+            delayed.Enqueue(setpoint);
+            while (delayed.Count > steps + 1) delayed.Dequeue();
+            double d = delayed.Peek();
+            if (g.ref_tau > 0.0)
+            {
+                double change = d - value;
+                if (g.angular) change = MathUtil.WrapAngle(change);
+                value += dt / (g.ref_tau + dt) * change;
+            }
+            else value = d;
+            return value;
+        }
+    }
+
+    /// <summary>pid/smith_predictor.py: a delay free first order model of a speed loop.</summary>
+    public class SmithPredictor
+    {
+        double model;
+        bool started;
+        System.Collections.Generic.Queue<double> history;
+        public double correction;
+
+        public void Reset() { started = false; model = 0.0; history = null; correction = 0.0; }
+
+        static int Steps(double dt, PidGains g) => (int)Math.Round(g.sp_delay / dt);
+
+        public double Corrected(double measurement, double dt, PidGains g)
+        {
+            if (!started)
+            {
+                started = true; model = measurement;
+                history = new System.Collections.Generic.Queue<double>();
+                for (int i = 0; i < Steps(dt, g) + 1; i++) history.Enqueue(measurement);
+            }
+            correction = model - history.Peek();
+            return measurement + correction;
+        }
+
+        public void Advance(double u, double dt, PidGains g)
+        {
+            if (!started) return;
+            double a = g.sp_tau > 0.0 ? Math.Exp(-dt / g.sp_tau) : 0.0;
+            model = a * model + (1.0 - a) * g.sp_k * u;
+            history.Enqueue(model);
+            while (history.Count > Steps(dt, g) + 1) history.Dequeue();
+        }
+    }
+
     public class Pid
     {
         public readonly PidGains g;
@@ -68,6 +142,8 @@ namespace Mobility
         public bool saturated;
         double prevMeas;
         bool havePrev;
+        readonly ReferenceFilter reference = new ReferenceFilter();
+        readonly SmithPredictor predictor = new SmithPredictor();
 
         public Pid(PidGains gains) { g = gains; Reset(); }
 
@@ -75,7 +151,11 @@ namespace Mobility
         {
             integral = 0.0; havePrev = false; prevMeas = 0.0;
             dState = 0.0; output = 0.0; saturated = false; error = 0.0;
+            reference.Reset(); predictor.Reset();
         }
+
+        static double Friction(PidGains g, double e) =>
+            g.kf <= 0.0 || Math.Abs(e) <= g.kf_band ? 0.0 : Math.CopySign(g.kf, e);
 
         /// <param name="measuredRate">Not finite = not available: finite-difference the measurement.</param>
         public double Update(double setpoint, double measurement, double dt,
@@ -87,8 +167,10 @@ namespace Mobility
                 return 0.0;
             }
             if (!(dt > 0.0)) return output;   // also a dt that is NaN
-            double reference = setpoint;
-            double e = reference - measurement;
+            double r = setpoint;
+            if (ReferenceFilter.Active(g)) r = reference.Step(setpoint, dt, g);
+            if (g.sp_k > 0.0) measurement = predictor.Corrected(measurement, dt, g);
+            double e = r - measurement;
             if (g.angular) e = MathUtil.WrapAngle(e);
             if (Math.Abs(e) < g.deadzone) e = 0.0;
             error = e;
@@ -111,6 +193,7 @@ namespace Mobility
             bool negative = BitConverter.DoubleToInt64Bits(setpoint) < 0;
             double sign = Math.Abs(setpoint) < g.zero_setpoint_eps ? 0.0 : (negative ? -1.0 : 1.0);
             double ff = g.kv * setpoint + g.ks * sign + g.kr * setpointRate;
+            if (g.kf > 0.0) ff += Friction(g, e);
             double p = g.kp * e;
 
             // Conditional integration: skip if it would push a saturated output further.
@@ -135,6 +218,7 @@ namespace Mobility
                 return 0.0;
             }
             output = u;
+            if (g.sp_k > 0.0) predictor.Advance(u, dt, g);
             return u;
         }
     }
