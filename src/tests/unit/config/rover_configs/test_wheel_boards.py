@@ -66,9 +66,11 @@ def filled(copied):
 def test_shipped_files_load_with_unknowns_as_none():
     config = loader().load()
     assert [b.node_id for b in config.boards] == [1, 2, 3, 4]
-    assert config.board("fl").chip is None and config.drive_counts_per_motor_rev is None
-    assert config.board("fr").chip == "stm32f411ceu"  # from the team's fr firmware
-    assert len(config.unconfirmed_for("fr")) == 1 + 12
+    assert config.board("fl").steer_zero is None and config.drive_counts_per_motor_rev is None
+    for name in ("fl", "fr", "bl", "br"):  # from the team's wheel firmware
+        board = config.board(name)
+        assert (board.chip, board.crystal_hz) == ("stm32f401ccu", 8000000)
+    assert len(config.unconfirmed_for("fr")) == 12
     assert config.gear_ratio == 50.0
 
 
@@ -160,7 +162,7 @@ def test_hash_differs_per_board_and_fits_16_bits():
 
 
 def test_header_refused_while_values_unconfirmed():
-    with pytest.raises(ConfigError, match="nodes.fl.chip"):
+    with pytest.raises(ConfigError, match="boards/fl.yaml: steer_zero"):
         HeaderWriter(loader().load()).text("fl")
 
 
@@ -179,7 +181,7 @@ def test_header_compiles_with_gcc(filled, tmp_path):
     main.write_text(
         '#include "board_config.h"\n#include "board_config.h"\n'
         "int main(void) { float f = SENSORS_STEER_ANGLE_SCALE * DRIVE_GEAR_RATIO;\n"
-        "  return !(f > 0 && NODE_ID == 4 && CHIP_STM32F401 && LIMIT_SWAP == 0\n"
+        "  return !(f > 0 && NODE_ID == 4 && CHIP_STM32F401CCU && LIMIT_SWAP == 0\n"
         "    && SENSORS_DRIVE_CURRENT_INVALID == -32768 && BOARD_NAME[0] == 'b'); }\n"
     )
     flags = ["-std=c11", "-Wall", "-Wextra", "-Werror"]
