@@ -31,9 +31,10 @@ be read. The steering motor's stall current and the driver's current limit are n
 
 **Before any test with the wheels powered:**
 
-1. Do not run steering with the committed gains. Use `kp` 2.5, `ki` 0.8, `kd` 0.05 (stable on the model up to 150 ms
-   of delay; not yet tried on the rover) or lower, and measure the real loop delay first.
-2. Do not start the auto tuner on the real rover with the committed gains: it excites the wheel through the running loops.
+1. The real rover's steering gains are now `kp` 2.5, `ki` 0.8, `kd` 0.05 in `configs/mobility/targets/real_drive.yaml` (stable on
+   the model up to 150 ms of delay; **not yet tried on the rover**). Do not use the `loops.yaml` steering gains on the
+   rover. Measure the real loop delay and recalculate as `configs/mobility/targets/README.md` says.
+2. Do not start the auto tuner on the real rover before the gains above are checked: it excites the wheel through the running loops.
 3. Wheels off the ground, and a bench supply with a current limit of 3 A on the steering motor if you can. **The e-stop is not
    a power cut**: with `estop_brake: true` (the controller and the adapter) an e-stop keeps the loops running to hold the
    wheels where they are, so unstable gains keep oscillating through it, and a silent e-stop signal for 1.5 s counts as an
