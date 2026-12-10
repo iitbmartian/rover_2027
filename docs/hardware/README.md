@@ -92,6 +92,8 @@ earlier rover model.
 The motor constants in [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) are
 fitted to the makers' data: [motors](motors.md) shows the working and what is still estimated.
 
+What each drive parameter does, how to tune it, and the questions still open before a run on the rover: [drive parameters](drive_parameters.md).
+
 ## Operator and power
 
 | Item | Fact | Stated in |

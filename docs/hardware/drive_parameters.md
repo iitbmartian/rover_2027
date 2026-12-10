@@ -1,0 +1,109 @@
+# Drive parameters: what each one does and how to tune it
+
+A look up for the drive's loops, limits, dynamic mode and auto tuner. Where a value lives: `configs/mobility/`. Every
+value is read from a file and a missing one stops the node, so a name below is also the key to set. The effort of a loop
+is a PWM duty in [-1, 1]. Units: drive loops rad/s of the wheel, steering loops rad of the steering axis.
+
+How to try a change: `ros2 param set /wheel_controller drive.kp 0.3` works with `gain_changes: true` and takes effect
+without a jump. Without it, edit the file and restart.
+
+## 1. The loop gains (`nodes/loops.yaml`, groups `steer`, `drive`, or one joint such as `fl_drive`)
+
+A loop is `u = kv*sp + ks*sign(sp) + kr*d(sp)/dt + P + I + D`. The feedforward terms (kv, ks, kr) do most of the work
+and come from the motor. P, I and D correct what the feedforward misses.
+
+| Key | Controls | Raise it and | Lower it and | Now (steer / drive) |
+|---|---|---|---|---|
+| `kp` | duty per error | faster, stiffer, then oscillation or chatter | sluggish, a larger steady error | 14.7 / 0.3 |
+| `ki` | duty per error and second | removes the steady error faster, then overshoot and hunting | a slow creep to target | 4.9 / 1.0 |
+| `kd` | duty per rate of the measurement | damps overshoot, then amplifies noise | more overshoot | 0.49 / 0 |
+| `kv` | duty per unit of setpoint, 1 / no load speed | the loop leads, less work for P and I | the loop lags the setpoint | 0 / 0.19 |
+| `kr` | duty per rad/s of setpoint rate (steering) | steering leads a moving target | steering lags a ramp | 0.61 / 0 |
+| `ks` | duty to break static friction, times sign(setpoint) | starts moving without a kick | wheel sticks at low speed | 0 / 0.016 |
+| `i_limit` | largest integral, duty | holds heavier loads, then slow recovery | cannot hold a slope | 0.3 / 0.5 |
+| `hold_i_limit` | largest integral at zero setpoint | a parked wheel brakes harder on a slope | the rover creeps downhill | none / 0.3 |
+| `d_filter_tau` | s, low pass of the D term | smoother D, more lag | noisier D | 0.01 / 0.02 |
+| `deadzone` | error counted as zero | quiet on target | hunts between encoder counts | 0.002 / 0 |
+| `slew_rate` | largest duty change per second, 0 off | gentler effort | abrupt effort | 0 / 0 |
+| `out_limit` | largest duty | more torque | less torque | 1 / 1 |
+| `zero_setpoint_eps` | setpoint counted as zero for `ks` and `hold_i_limit` | | | 0.001 |
+| `ref_delay`, `ref_tau` | the error is taken from the setpoint delayed and lagged (2-DOF) by what the feedforward can do | no integral windup on ramps | | 0, set by the tuner |
+| `kf`, `kf_band` | friction push towards the target outside the band | finishes the last bit of a move, a limit cycle with delay | | 0 (off) |
+| `sp_k`, `sp_tau`, `sp_delay` | Smith predictor of a delayed speed loop | stable gains with a slow link | | 0 (off) |
+
+Order to tune by hand: check kv and kr first (move at a steady speed, the error should be small with `kp` 0), then
+`kp` up to just before oscillation and back off by a third, then `ki`, `kd` last and only for steering. Set `ks` from the
+smallest duty that moves the wheel. The auto tuner does this on the model.
+
+Loop level keys: `update_rate` Hz of the loops; `feedback_timeout` s before a wheel's feedback is old (its loop is cut);
+`setpoint_timeout` s before setpoints are old (the wheels are held, `stale_brake`); `estop_brake` hold the wheels on an
+e-stop; `cos_scaling` drive target times cos(steering error), so a wheel does not push before it points right;
+`steer_release` rad of steering error above which a parked wheel rolls free; `control_mode` `classic` or `dynamic`;
+`gain_changes` allow gain changes while running.
+
+## 2. Limits and ramps
+
+| Key (file) | Controls | Now |
+|---|---|---|
+| `max_speed` (`limits.yaml`) | top speed, m/s; the drive reaches 0.79 with no load | 0.6 |
+| `max_yaw_rate`, `max_spin_rate` | turning rates, rad/s | 1.0, 0.785 |
+| `min_turn_radius` | m, tightest ackermann turn | 0.8 |
+| `steer_limit` | rad, steering range | 1.571 |
+| `max_wheel_turn_rate` (`steering.yaml`) | how fast a steering setpoint may move, rad/s; the axis turns 1.63 at most | 1.0 |
+| `speed_ramp_time`, `steer_ramp_time` | s from standstill to top speed, lock to lock | 1.2, 0.8 |
+
+A target's file may only lower a limit. Lower `max_speed` first on a new surface.
+
+## 3. Dynamic mode (`nodes/dynamic.yaml`, used with `control_mode: dynamic`)
+
+`parts.*` turn each add-on on or off: `slope_term`, `steer_observer`, `drive_observer` (off), `slip`, `guard`.
+
+| Key | Controls | Effect of a change |
+|---|---|---|
+| `slope_term.k_slope` | duty per unit sin(slope): the weight of a quarter rover over the stall torque | too high pushes uphill too hard, too low lets the rover sag; the parked calibration refines it |
+| `slope_term.max_duty`, `rate_limit`, `deadband` | largest slope duty, its slew per second, slopes below it ignored | limits how hard a wrong tilt can push |
+| `slope_term.cg_height` | m, shifts the load between front and rear wheels, 0 equal | wrong value shifts the parked hold between wheels |
+| `slope_estimator.tau` | s, how slowly the accelerometer corrects the gyro | smaller follows a tilt faster, more fooled by acceleration |
+| `observer.steer.b0`, `tau` | the loop's gain and lag (K / tau of the tuner's fit) | wrong b0 by 2x still works, a very wrong one acts late or hard |
+| `observer.steer.wo` | rad/s, observer speed | higher reacts faster to a load, amplifies noise and delay |
+| `observer.steer.hold_band`, `hold_cap` | parked inside the band the observer holds, at most this duty | keep the cap below the steering friction or a parked wheel creeps |
+| `observer.steer.ki_scale` | the PID's ki times this while the observer runs | the observer removes the steady error instead |
+| `slip.resid_abs`, `accel_thresh`, `speed_abs` | how far a wheel or the IMU may disagree with the wheels | lower flags slip sooner and falsely; higher misses a spin |
+| `guard.*.i_cont`, `i_peak`, `tau_th` | A held for long, A for a short time, s heat time constant | the heat limit falls from `i_peak` cold to `i_cont` at full heat; too low stops steering in place (7.5 A did in Gazebo) |
+| `guard.drive.rollaway`, `alpha_r`, `w_back` | a drive asked to move may not roll back faster than `w_back` rad/s | higher `alpha_r` pushes harder against a roll back |
+| `guard.drive.traction`, `lambda_max`, `dw_min` | the most push before a wheel slips, as a slip ratio and a speed margin | see the open questions |
+| `guard.*.t_report`, `t_conflict`, `heat_hold` | s of no progress before "limited", s of conflict before "overload", heat at which a parked hold is flagged | longer waits mean fewer false alarms and later ones |
+| `park.retrace`, `speed`, `max_distance`, `max_time` | a parked hold that overheats may back down the ground just driven | off leaves the alarm only |
+
+## 4. Auto tuner (`nodes/autotune.yaml`, `autotune:=true`)
+
+| Key | Controls |
+|---|---|
+| `apply`, `verify`, `verify_baseline` | apply gains at all (false: report only), check them on the rover, check the old gains on the same move |
+| `loops`, `drive_common_mode` | which loops, and one model for the four drives (on the ground the chassis couples them) |
+| `<loop>.excitation.amps`, `rates`, `hold` | size and speed of the identification moves; larger fits better and moves the rover more |
+| `<loop>.gate.tc_ratios`, `tc_min` | closed loop time constant over the delay, stiffest first; larger is gentler |
+| `<loop>.gate.ms_max`, `ms_max_perturbed` | peak sensitivity limits (1.5 means gain margin 3, phase margin 39 deg), nominal and with 1.3x gain and 1.5x delay |
+| `<loop>.gate.r2_min`, `snr_min`, `cond_max` | how good a fit and an excitation must be before any gain is computed |
+| `<loop>.gate.bounds`, `bound_hi_consistent` | a new gain must stay within these multiples of the present one |
+| `<loop>.gate.overshoot_max`, `verify_*`, `hold_jitter_max` | what the checking move may do, on the model and on the rover |
+| `max_duration`, `sat_abort_time`, `max_track_error` | aborts: run too long, duty at its limit, joint far from its setpoint |
+
+A refused joint keeps its gains. The report says why, in `~/.ros/mobility_autotune/`.
+
+## 5. Open questions before the real rover run
+
+None of these is answered in the repository. Each can stop or distort a run.
+
+| Question | Why it matters |
+|---|---|
+| Board values `to_be_confirmed` in `configs/boards/*.yaml`: motor and encoder names, `steer_zero`, current offsets and scales, limit switch `swap` and `normally_closed`, `drive_counts_per_motor_rev` | a wrong zero or sign steers the wheel the wrong way; the current scales feed the guard |
+| Steering motor stall current and resistance (1.9 ohm is an estimate), efficiency of the worm and of the 2:1 drive stage, bus voltage (24 V assumed) | the guard's ratings, the duty window and the observer's `b0` follow from them |
+| Guard ratings (`i_cont`, `i_peak`, `tau_th`) and the SmartElex 30D's own current limit and brake | placeholders; too low stops the rover, too high protects nothing |
+| CAN feedback rate and delay (about 20 Hz and 0.1 s assumed) | the real drive gains (`kp` 0.05, `ki` 0.3) were set for the old motor, so retune on the rover |
+| Steering angle resolution (8 or 12 bit) | sets the deadzone; 0.007 rad assumed [OPEN Q23] |
+| IMU on the rover: mounting, frame, rate, `imu/data` present | the slope term and the slip detector need it |
+| Rover mass (107.5 kg from the model) and the centre of gravity height | `k_slope` and the load shares |
+| Dynamic mode in Gazebo, flat world: `spot_cw` fails (steering stops 40 to 66 deg short, drives heat up) with traction off, and `crab_diagonal` calls a normal crab "sliding back" with traction on | not understood yet; keep `control_mode: classic` on the rover |
+| Tuner on the rover: drive identification needs the wheels on the ground, steering identification needs them free to scrub | run `apply: false` first on the stand, then on the ground |
+| Unity still has the old motor model | Unity gains are not those of the rover |
