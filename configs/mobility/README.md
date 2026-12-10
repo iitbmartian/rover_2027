@@ -18,7 +18,7 @@ finds them through `ConfigFiles`; nothing composes them. The files move here fro
 | `nodes/steering.yaml` | `swerve_kinematics`, steering `modes` and `mode_map` | control engineers, operators |
 | `nodes/odometry.yaml` | `wheel_odometry` | control engineers |
 | `nodes/health.yaml` | `mobility_health` | control engineers, electronics |
-| `targets/real_drive.yaml` | the real rover in one file: `wheel_controller` overrides, `drive_actuator`, `drive_sensor`, `wheel_odometry` | control engineers, electronics |
+| `targets/real_drive.yaml` ([how its gains were set, and what to recalculate](targets/README.md)) | the real rover in one file: `wheel_controller` overrides, `drive_actuator`, `drive_sensor`, `wheel_odometry` | control engineers, electronics |
 
 The node files are read by `PackageFiles` of `rover_drive_control` (its `TUNED_FILES` table names the file of each node).
 A node loads them in this order: the limits file, `estop_timeout.yaml` (nodes that follow the e-stop with a timeout), its node file, the target's file, then the files of the launch.
