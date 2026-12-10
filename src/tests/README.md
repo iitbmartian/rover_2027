@@ -15,6 +15,7 @@ The tests of `src/<group>/<package>` are in `src/tests/<layer>/<group>/<package>
 | `tools/local/` | | the checks in a Docker container |
 | `tools/live/` | | `live_check.py <target>`: graph, QoS, rates and TF of a running stack against `live_stack.yaml`; `--drive` drives it through `joy` and turns the wheels |
 | `tools/param_dump/` | | `param_dump.py`: dumps the parameters of each drive node per target and compares two dumps ([below](#parameter-dump)) |
+| `tools/drive_harness/` | | offline batches of the dynamic drive mode: `guard_batch.py` (false and missed alarms of the safety guard over random driving) and `tuner_batch.py` (the auto tuner on random plants, judged on the true plant); both need the workspace sourced, no ROS graph |
 | `tools/tests/` | `unit` | tests of the rules and runners |
 
 `ros2/system/<name>/` holds the [system checks](#system-checks) of one launch file.
