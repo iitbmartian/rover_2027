@@ -56,7 +56,7 @@ On Windows use `tools\rover.cmd`, or `py -3 src/tests/tools/local/in_jazzy.py la
 | `FAILED: no test ran` | marker and folder disagree, or a launch test lacks the `rostest` marker | fix the marker ([test folders](../../src/tests/README.md#where-a-test-lives)) |
 | `CAN bus tests were skipped` | a test was skipped for want of `vcan0` | read the "Create the virtual CAN bus" step |
 | `changed lines: ...% is required` | new code without a test | add tests for the listed lines |
-| `<package>: ...% is below main` | tests removed, or code added without tests | add tests |
+| `<package>: ...% is below main` | more than 1 percentage point lower than main: tests removed, or code added without tests (smaller moves come from ROS 2 timing and pass) | add tests |
 | passes locally, fails in CI | slow runner timing, an undeclared dependency, a file left out of git | compare with the job log |
 | listed under retried | a [flaky test](../../.claude/skills/test/skills/write/SKILL.md#flaky-tests) | fix the test |
 | `badges holds other content` | someone put files on the branch `badges` | move them off the branch, rerun the job |
