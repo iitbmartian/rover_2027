@@ -21,3 +21,4 @@
 teleop_joy:
   ros__parameters:
     joy_topic: joy
+    arm_mode_topic: teleop/arm_mode    # joint or ik, at start and at every press of the arm mode button
