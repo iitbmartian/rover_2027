@@ -9,7 +9,9 @@ Code that runs on the rover's microcontroller boards. It is outside `src/`: colc
 
 The boards, chips and CAN controllers are listed in [`../docs/hardware`](../docs/hardware/README.md).
 
-Empty for now: the code is added later.
+The STM32 projects (`stm32/Blackpill_*`) are copied as they are from the `wheel-f401-kf-update` branch of
+`MRT_STM32_26_27`, with one change: the wheel nodes ignore the AS5600 magnet status. They do not follow the rule
+below yet (no `board.yaml`, no tests), and their `board_config.h` is a placeholder.
 
 ## The rule for board code
 
