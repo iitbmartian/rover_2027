@@ -91,9 +91,9 @@ def test_feedback_is_canonical_and_torques_follow_the_joint_signs(ros):
         wait_for(lambda: probe.count("mobility/wheel_feedback") > 3, 10, "feedback")
         steer, drive = probe.data(STEER)[-1], probe.data(DRIVE)[-1]
         modules = probe.messages("mobility/wheel_feedback")[-1].modules
-    # half duty at standstill is half the stall torque, 144 N m steering and 72 N m drive
-    assert steer == pytest.approx([-72.0] * 4)
-    assert drive == pytest.approx([36.0, 36.0, 36.0, -36.0])
+    # half duty at standstill is half the stall torque, 44.53 N m steering and 123.89 N m drive
+    assert steer == pytest.approx([-22.263916] * 4)
+    assert drive == pytest.approx([61.943784, 61.943784, 61.943784, -61.943784])
     assert [m.steer_position for m in modules] == pytest.approx([-0.5] * 4)
 
 
