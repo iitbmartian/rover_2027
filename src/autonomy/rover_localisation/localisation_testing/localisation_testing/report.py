@@ -140,7 +140,8 @@ def overview_page(pdf, rows, info, results):
         f"runs: {len(results)} of {info['planned']} planned, total time {duration(info['total_s'])}"
         + (", CANCELLED" if info["cancelled"] else ""),
         f"worlds: {', '.join(info['worlds']) or '-'}",
-        f"sensor setups: {', '.join(info['setups']) or '-'}",
+        f"sensor setups: {', '.join(info['setups']) or '-'}    "
+        f"wheel input: {info.get('wheel_input', 'individual_wheels')}",
         f"quick tests: {', '.join(info['quick']) or '-'}    repeats: {info['repeats']}    "
         f"Gazebo: {'with window' if info['gui'] else 'headless'}",
     ]

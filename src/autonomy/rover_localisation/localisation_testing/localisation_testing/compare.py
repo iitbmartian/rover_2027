@@ -8,6 +8,7 @@ Run it with nothing else of the rover running. It takes about 75 s. GPS and the 
 
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 
@@ -15,6 +16,7 @@ import rclpy
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
+from rover_localization_base.base_settings import WHEEL_INPUTS
 from sensor_msgs.msg import JointState
 
 from localisation_testing import metrics, noise, running
@@ -37,11 +39,30 @@ START_UP = 8.0  # s for the launches
 STANDING = 6.0  # s of standing still before the drive
 
 
+def drive_stack_odometry(stamp, angle, omega):
+    """What the drive stack's wheel_odometry reports for all wheels steered alike at `angle` and
+    spinning at `omega`: no turn, and the speed it takes from the wheel radius it knows."""
+    speed = omega * WHEEL_RADIUS
+    msg = Odometry()
+    msg.header.stamp = stamp
+    msg.header.frame_id, msg.child_frame_id = "odom", "base_footprint"
+    msg.twist.twist.linear.x = speed * math.cos(angle)
+    msg.twist.twist.linear.y = speed * math.sin(angle)
+    msg.twist.twist.angular.z = 0.0
+    covariance = [0.0] * 36
+    covariance[0] = covariance[7] = covariance[35] = 0.01
+    covariance[14] = covariance[21] = covariance[28] = 1e6  # z, roll and pitch are not observed
+    msg.twist.covariance = covariance
+    return msg
+
+
 class Driver(Node):
     def __init__(self, scenario, algorithms):
         super().__init__("compare_filters")
         self.scale = RADIUS_SCALE[scenario]
         self.joints = self.create_publisher(JointState, "mobility/joint_states", 10)
+        # what the drive stack publishes, which the filters read in place of its wheel fit
+        self.wheel_odom = self.create_publisher(Odometry, "mobility/wheel_odom", 10)
         self.rows = {name: [] for name in algorithms}
         self.speeds = {name: [] for name in algorithms}
         self.usage = {}
@@ -70,6 +91,7 @@ class Driver(Node):
         msg = JointState(name=JOINTS, position=[0.0, angle] * 4, velocity=[omega, 0.0] * 4)
         msg.header.stamp = self.get_clock().now().to_msg()
         self.joints.publish(msg)
+        self.wheel_odom.publish(drive_stack_odometry(msg.header.stamp, angle, omega))
 
     def send(self):
         now = time.monotonic()
@@ -97,7 +119,14 @@ class Driver(Node):
         self.track_speed.append((self.seconds(), SPEED))
 
 
-def run(scenario, out_dir, algorithms=tuple(ALGORITHMS), name=None, base=""):
+def run(
+    scenario,
+    out_dir,
+    algorithms=tuple(ALGORITHMS),
+    name=None,
+    base="",
+    wheel_input="individual_wheels",
+):
     """Run one scenario, write <out_dir>/<name>.json and .log, return the result."""
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -109,10 +138,12 @@ def run(scenario, out_dir, algorithms=tuple(ALGORITHMS), name=None, base=""):
     with open(out / f"{name}.log", "w") as log:
         try:
             say("starting the filters")
-            processes.append(start(chain_command(noisy=use.noisy, base=base), log))
+            processes.append(start(chain_command(use.noisy, False, base, wheel_input), log))
             usage = {}
             for algorithm in algorithms:
-                processes.append(start(launch_command(algorithm, base=base), log))
+                processes.append(
+                    start(launch_command(algorithm, base=base, wheel_input=wheel_input), log)
+                )
                 usage[algorithm] = Usage(processes[-1].pid)
             time.sleep(START_UP)
             rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
@@ -122,7 +153,7 @@ def run(scenario, out_dir, algorithms=tuple(ALGORITHMS), name=None, base=""):
                 say("checking the parameters of the running nodes")
                 record = out / f"{name}_parameters.yaml"
                 driver.started = float("inf")  # stands still for as long as the check takes
-                checked = running.check(driver, base, algorithms, use, record, sim_time=False)
+                checked = running.check(driver, base, algorithms, use, record, False, wheel_input)
                 driver.started = time.monotonic()
                 say("driving")
                 while rclpy.ok() and not driver.done:
@@ -179,6 +210,7 @@ def main():
         "--algorithm", nargs="*", choices=list(ALGORITHMS), default=list(ALGORITHMS)
     )
     parser.add_argument("--out", default="test-results/localisation", help="folder of the results")
+    parser.add_argument("--wheel-input", default="individual_wheels", choices=WHEEL_INPUTS)
     args = parser.parse_args()
-    result = run(args.scenario, args.out, args.algorithm)
+    result = run(args.scenario, args.out, args.algorithm, wheel_input=args.wheel_input)
     print(table("quick", args.scenario, result))

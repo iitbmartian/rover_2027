@@ -317,6 +317,10 @@ TEST(Measurements, WhatAMessageGivesASource)
   }
   EXPECT_EQ(wheel_values({1, 2, 3}, c).at("vz"), std::make_pair(3.0, 14.0));
   EXPECT_EQ(body_values(0.4, c).at("vyaw"), std::make_pair(0.4, 35.0));
+  const auto odometry = odometry_values(0.1, -0.2, 0.4, c);  // wheel_input: wheel_odometry
+  EXPECT_EQ(odometry.at("vx"), std::make_pair(0.1, 0.0));
+  EXPECT_EQ(odometry.at("vy"), std::make_pair(-0.2, 7.0));
+  EXPECT_EQ(odometry.at("vyaw"), std::make_pair(0.4, 35.0));
   const auto q = rover_localization_base::quaternion_from_rpy(0.1, -0.2, 0.7);
   const auto imu = imu_values(q, {0.1, 0, 0, 0, 0.2, 0, 0, 0, 0.3}, {1, 2, 3},
     {0.5, 0, 0, 0, 0.6, 0, 0, 0, 0.7});

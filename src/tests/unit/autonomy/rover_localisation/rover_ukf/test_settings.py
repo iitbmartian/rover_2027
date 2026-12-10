@@ -8,6 +8,7 @@ from ament_index_python.packages import get_package_share_directory
 from rover_localization_base.base_settings import load_library_filter
 from rover_localization_base.rl_settings import (
     FILTER_SWITCHES,
+    STATE,
     filter_parameters,
     navsat_parameters,
     switches,
@@ -38,13 +39,14 @@ def test_the_file_as_shipped_fuses_the_wheels_only(settings):
         "wheel_chain": True,
         "high_rate": False,
         "use_sim_time": False,
+        "wheel_input": "individual_wheels",
     }
     params = filter_parameters(settings, on, "ukf")
     assert params["two_d_mode"] is True
     assert params["frequency"] == 50.0
     assert params["odom0"] == "wheel_fl/odom_relayed" and params["odom3"] == "wheel_rr/odom_relayed"
     assert [params[f"odom{i}_config"] for i in range(4)] == [WHEEL_FLAGS] * 4
-    assert params["odom4"] == "wheel_odom/body"
+    assert params["odom4"] == "mobility/wheel_odom"
     assert [i for i, v in enumerate(params["odom4_config"]) if v] == [11]  # vyaw only
     assert "imu0" not in params and "odom5" not in params
 
@@ -173,3 +175,32 @@ def test_the_launch_file_takes_every_value_from_the_file_unless_told_otherwise()
 def test_the_sigma_points_are_set_from_the_file(settings):
     params = filter_parameters(settings, switches(settings, FILTER_SWITCHES), "ukf")
     assert (params["alpha"], params["kappa"], params["beta"]) == (1.0, 0.0, 2.0)
+
+
+def test_wheel_odometry_replaces_the_wheels_and_the_other_sensors_follow_the_switches(settings):
+    on = switches(
+        settings,
+        FILTER_SWITCHES,
+        given(wheel_input="wheel_odometry", use_imu="true", use_gps="true"),
+    )
+    assert (on["use_imu"], on["use_gps"]) == (True, True)
+    params = filter_parameters(settings, on, "ukf")
+    assert params["odom0"] == "mobility/wheel_odom"
+    assert [STATE[i] for i, v in enumerate(params["odom0_config"]) if v] == ["vx", "vy", "vyaw"]
+    assert not any(key.startswith(("odom1", "odom2", "odom3", "odom4")) for key in params)
+    assert "imu0" in params and params["odom5"] == "odometry/gps"
+    plain = filter_parameters(
+        settings, switches(settings, FILTER_SWITCHES, given(wheel_input="wheel_odometry")), "ukf"
+    )
+    assert "imu0" not in plain and "odom5" not in plain
+
+
+def test_individual_wheels_and_the_other_sensors_follow_the_switches(settings):
+    on = switches(settings, FILTER_SWITCHES, given(wheel_input="individual_wheels", use_imu="true"))
+    params = filter_parameters(settings, on, "ukf")
+    assert on["use_imu"] is True and "imu0" in params and "odom4" in params
+
+
+def test_a_wheel_input_that_is_not_one_of_the_two_is_refused(settings):
+    with pytest.raises(ValueError, match="wheel_input"):
+        switches(settings, FILTER_SWITCHES, given(wheel_input="both"))

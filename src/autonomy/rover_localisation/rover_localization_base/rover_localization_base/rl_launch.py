@@ -25,6 +25,10 @@ BASE = "rover_localization_base"
 ARGUMENTS = (
     ("config_file", "the filter's own settings, its config/localization.yaml when empty"),
     ("base_config_file", "sensor and shared settings, localization_base.yaml when empty"),
+    (
+        "wheel_input",
+        "individual_wheels, or wheel_odometry: mobility/wheel_odom instead of the wheels",
+    ),
     ("use_imu", "also fuse the IMU (roll, pitch, rates), which runs the filter in 3D"),
     ("use_gps", "also fuse GPS position through navsat_transform_node"),
     ("gps_topic", "sensor_msgs/NavSatFix topic, used with use_gps"),
@@ -108,6 +112,7 @@ def filter_launch_description(package, make_node, load):
                     "wheel_odometry.launch.py",
                     high_rate=text["high_rate"],
                     use_sim_time=text["use_sim_time"],
+                    wheel_input=on["wheel_input"],
                     noisy_wheels=argument("noisy_wheels"),
                     base_config_file=base,
                 )

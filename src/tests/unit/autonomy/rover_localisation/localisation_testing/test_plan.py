@@ -40,6 +40,13 @@ def test_what_cannot_be_run_says_why(selection, text):
         make_plan(selection)
 
 
+def test_the_wheel_input_is_one_of_the_two_and_individual_wheels_by_default():
+    assert Selection(("ekf",)).wheel_input == "individual_wheels"
+    make_plan(Selection(("ekf",), quick=("clean",), wheel_input="wheel_odometry"))
+    with pytest.raises(ValueError, match="wheel input"):
+        make_plan(Selection(("ekf",), quick=("clean",), wheel_input="both"))
+
+
 def test_unity_has_its_own_scene_and_the_same_setups():
     cases = make_plan(
         Selection(("ekf",), ("mars_1",), ("wheels", "wheels_imu_gps"), simulator="unity")

@@ -67,6 +67,19 @@ def test_the_sensor_setup_decides_what_the_nodes_are_expected_to_have(changed):
     assert wanted["ekf_filter_node"]["publish_tf"] is False
 
 
+def test_wheel_odometry_is_expected_to_leave_the_imu_relay_and_the_sensors_as_chosen(changed):
+    wanted = forwarding.expected(
+        changed, ["ekf", "aekf"], SETUPS["wheels_imu"], wheel_input="wheel_odometry"
+    )
+    assert "wheel_fl" not in wanted and "steer_wheel_splitter" not in wanted
+    assert "covariance_relay" in wanted
+    assert wanted["ekf_filter_node"]["odom0"] == "mobility/wheel_odom"
+    assert wanted["ekf_filter_node"]["imu0"] == "imu_relay"
+    assert wanted["aekf_node"]["wheel_input"] == "wheel_odometry"
+    assert wanted["aekf_node"]["use_imu"] is True
+    assert wanted["aekf_node"]["sources.body_yaw.topic"] == "mobility/wheel_odom"
+
+
 def test_a_difference_between_chosen_and_running_is_named():
     wanted = {"a": {"x": 1.0, "flag": True, "list": [1.0, 2.0]}, "b": {"y": "odom"}}
     assert forwarding.mismatches(wanted, {"a": {**wanted["a"], "x": 1}, "b": wanted["b"]}) == []

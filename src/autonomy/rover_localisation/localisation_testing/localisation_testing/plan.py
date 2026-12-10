@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from rover_localization_base.base_settings import check_wheel_input
+
 from localisation_testing import noise
 from localisation_testing.drive import RADIUS_SCALE
 from localisation_testing.filters import ALGORITHMS
@@ -23,6 +25,7 @@ class Selection:
     gui: bool = False  # Gazebo with its window
     noise: tuple = ()  # (field of noise.FIELDS, value) that differ from the base file
     simulator: str = "gazebo"  # "gazebo" or "unity"
+    wheel_input: str = "individual_wheels"  # or "wheel_odometry": see rover_localization_base
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,7 @@ def make_plan(selection):
         raise ValueError("choose worlds with sensor setups, or a quick test")
     if not 1 <= selection.repeats <= MAX_REPEATS:
         raise ValueError(f"repeats must be 1 to {MAX_REPEATS}")
+    check_wheel_input(selection.wheel_input, "wheel input")
     noise.check(selection.noise)
     cases = []
     for repeat in range(1, selection.repeats + 1):

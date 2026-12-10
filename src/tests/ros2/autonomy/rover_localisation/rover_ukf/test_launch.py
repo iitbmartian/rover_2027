@@ -30,7 +30,6 @@ NODES = [
     "gps_relay",
     "covariance_relay",
     "steer_wheel_splitter",
-    "wheel_body_velocity",
     *WHEELS,
 ]
 
@@ -134,7 +133,7 @@ class TestEstimation(unittest.TestCase):
 @launch_testing.post_shutdown_test()
 class TestShutdown(unittest.TestCase):
     def test_our_nodes_leave_cleanly(self, proc_info):
-        ours = ("covariance_relay", "steer_wheel_", "wheel_body_velocity")
+        ours = ("covariance_relay", "steer_wheel_")
         for info in proc_info:
             if info.process_name.startswith(ours):
                 self.assertEqual(info.returncode, 0, info.process_name)

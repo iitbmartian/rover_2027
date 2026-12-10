@@ -26,8 +26,11 @@ std::optional<std::pair<Eigen::VectorXd, Eigen::VectorXd>> pick(
 
 // From the twist of a wheel's Odometry: linear (x, y, z) and the 36 covariance values.
 Values wheel_values(const std::array<double, 3> & linear, const std::array<double, 36> & covariance);
-// From the twist of wheel_odom/body: the yaw rate.
+// From the twist of mobility/wheel_odom: the yaw rate.
 Values body_values(double angular_z, const std::array<double, 36> & covariance);
+// From the twist of mobility/wheel_odom used as the only input: vx, vy and the yaw rate.
+Values odometry_values(
+  double linear_x, double linear_y, double angular_z, const std::array<double, 36> & covariance);
 // From an Imu. An IMU without orientation (first covariance element -1) gives the rates only.
 Values imu_values(
   const std::array<double, 4> & quaternion, const std::array<double, 9> & orientation_covariance,

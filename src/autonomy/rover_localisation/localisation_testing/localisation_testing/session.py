@@ -30,7 +30,7 @@ def case_command(case, selection, out):
     command += ["--kind", case.kind, "--world", case.world, "--setup", case.setup]
     command += ["--name", case.name, "--out", str(out), "--algorithm", *selection.algorithms]
     command += ["--base-config", str(base_path(case, out))]
-    command += ["--simulator", selection.simulator]
+    command += ["--simulator", selection.simulator, "--wheel-input", selection.wheel_input]
     return command + (["--gui"] if selection.gui else [])
 
 
@@ -77,6 +77,7 @@ class Session:
             "repeats": self.selection.repeats,
             "gui": self.selection.gui,
             "simulator": self.selection.simulator,
+            "wheel_input": self.selection.wheel_input,
             "noise": noise.defaults() | noise.check(self.selection.noise),
             "noise_changed": sorted(dict(self.selection.noise)),
             "planned": len(self.cases),

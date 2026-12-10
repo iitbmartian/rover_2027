@@ -12,7 +12,6 @@ pytestmark = pytest.mark.ros
 NODES = [
     "steer_wheel_splitter",
     "steer_wheel_relay",
-    "wheel_body_velocity",
     "covariance_relay",
     "gps_relay",
 ]
@@ -35,10 +34,8 @@ def test_an_interrupted_node_exits_without_a_traceback(ros, executable, sig):
 @pytest.mark.parametrize(
     "executable,parameter,name",
     [
-        ("wheel_body_velocity", "publish_rate:=0.0", "publish_rate"),
         ("gps_relay", "horizontal_variance:=0.0", "horizontal_variance"),
         ("gps_relay", "vertical_variance:=.nan", "vertical_variance"),
-        ("wheel_body_velocity", "publish_rate:=-5.0", "publish_rate"),
         ("steer_wheel_relay", "wheel:=wheel_xx", "wheel"),
         ("steer_wheel_relay", "wheel_radius:=0.0", "wheel_radius"),
         ("steer_wheel_relay", "noise_stddev:=-1.0", "noise_stddev"),

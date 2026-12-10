@@ -47,20 +47,27 @@ def given(**kwargs):
 
 def test_the_file_as_shipped_has_no_noise_and_the_normal_rate(settings):
     on = wheel_switches(settings)
-    assert on == {"noisy_wheels": False, "high_rate": False, "use_sim_time": False}
+    assert on == {
+        "noisy_wheels": False,
+        "high_rate": False,
+        "use_sim_time": False,
+        "wheel_input": "individual_wheels",
+    }
     nodes = node_parameters(settings, on)
-    assert sorted(nodes) == sorted(
-        ["covariance_relay", "steer_wheel_splitter", "wheel_body_velocity", *WHEELS]
-    )
+    assert sorted(nodes) == sorted(["covariance_relay", "steer_wheel_splitter", *WHEELS])
     assert nodes["steer_wheel_splitter"]["min_dt"] == 0.01
     assert [nodes[w]["wheel"] for w in WHEELS] == list(WHEELS)
     assert all("noise_stddev" not in nodes[w] for w in WHEELS)
-    assert nodes["wheel_body_velocity"]["use_sim_time"] is False
 
 
 def test_a_launch_argument_wins_over_the_file_and_an_empty_one_does_not(settings):
     on = wheel_switches(settings, given(noisy_wheels="True", high_rate="", use_sim_time="1"))
-    assert on == {"noisy_wheels": True, "high_rate": False, "use_sim_time": True}
+    assert on == {
+        "noisy_wheels": True,
+        "high_rate": False,
+        "use_sim_time": True,
+        "wheel_input": "individual_wheels",
+    }
     with pytest.raises(ValueError, match="true or false"):
         wheel_switches(settings, given(noisy_wheels="maybe"))
     with pytest.raises(ValueError, match="unknown switch"):
@@ -113,7 +120,6 @@ def test_the_frames_and_the_imu_variances_reach_the_chain_from_one_place(setting
     settings["imu"]["gyro_noise_stddev"] = 0.3
     nodes = node_parameters(settings, wheel_switches(settings))
     assert nodes["wheel_fl"]["odom_frame"] == "map"
-    assert nodes["wheel_body_velocity"]["child_frame_id"] == "rover"
     assert nodes["steer_wheel_splitter"]["frame_id"] == "rover"
     assert nodes["covariance_relay"]["angular_velocity_variance"] == pytest.approx([0.1] * 3)
 
@@ -123,3 +129,14 @@ def test_the_gps_relay_gets_floor_plus_noise_squared(settings):
     params = gps_relay_parameters(settings)
     assert (params["horizontal_variance"], params["vertical_variance"]) == (0.26, 1.01)
     assert params["origin_fixes"] == 25
+
+
+def test_with_wheel_odometry_only_the_imu_relay_is_left(settings):
+    on = wheel_switches(settings, given(wheel_input="wheel_odometry"))
+    assert on["wheel_input"] == "wheel_odometry"
+    assert list(node_parameters(settings, on)) == ["covariance_relay"]
+
+
+def test_a_wheel_input_that_is_not_one_of_the_two_is_refused(settings):
+    with pytest.raises(ValueError, match="wheel_input"):
+        wheel_switches(settings, given(wheel_input="body"))

@@ -277,7 +277,7 @@ def measure(node, begin, wall, sim_seconds):
 
 def run(  # noqa: PLR0915 - the stages of one run, in order
     world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None, base="",
-    simulator="gazebo",
+    simulator="gazebo", wheel_input="individual_wheels",
 ):  # fmt: skip
     """Run one world with one setup, write <out_dir>/<name>.json and .log, return the result.
 
@@ -316,11 +316,13 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
             else:
                 node.wait_for_unity(sim, use.gps)
             say("starting the filters")
-            launch(chain_command(use.noisy, use_sim_time=sim_time, base=base))
+            launch(chain_command(use.noisy, sim_time, base, wheel_input))
             if use.gps:
                 launch(gps_command(use_sim_time=sim_time, base=base))
             for algorithm in algorithms:
-                filter_process = launch(launch_command(algorithm, use.imu, use.gps, sim_time, base))
+                filter_process = launch(
+                    launch_command(algorithm, use.imu, use.gps, sim_time, base, wheel_input)
+                )
                 node.usage[algorithm] = Usage(filter_process.pid)
             # a filter that never publishes is reported as such, it does not stop the others
             deadline = time.monotonic() + 60
@@ -334,7 +336,7 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
                 node.spin_until(lambda: node.gps, "odometry/gps", 60, [sim])
             say("checking the parameters of the running nodes")
             checked = running.check(
-                node, base, algorithms, use, out / f"{name}_parameters.yaml", sim_time=sim_time
+                node, base, algorithms, use, out / f"{name}_parameters.yaml", sim_time, wheel_input
             )
             say("standing still")
             node.fixes.clear()

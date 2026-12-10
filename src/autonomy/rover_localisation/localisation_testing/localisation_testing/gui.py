@@ -28,6 +28,10 @@ QUICK_TEXT = {
     "noisy": "noisy wheels",
     "bias": "wheel radius 5 % off",
 }
+WHEEL_INPUT_TEXT = {
+    "individual_wheels": "individual wheels",
+    "wheel_odometry": "wheel odometry",
+}
 RESULT_COLUMNS = (
     ("case", 230), ("algorithm", 180), ("status", 100), ("rms m", 70), ("final m", 70),
     ("yaw deg", 70), ("cpu %", 60),
@@ -92,6 +96,12 @@ class App:
                 text="Start Unity yourself: each run waits for it to connect, press Play when "
                 "the status says so.",
             ).pack(side="left")
+        ttk.Label(options, text="   Wheel input:").pack(side="left")
+        self.wheel_input = tk.StringVar(window, "individual_wheels")
+        for value, label in WHEEL_INPUT_TEXT.items():
+            ttk.Radiobutton(options, text=label, variable=self.wheel_input, value=value).pack(
+                side="left"
+            )
         ttk.Label(options, text="   Repeats:").pack(side="left")
         self.repeats = tk.StringVar(window, "1")
         ttk.Spinbox(options, from_=1, to=50, width=4, textvariable=self.repeats).pack(side="left")
@@ -211,6 +221,7 @@ class App:
             gui=self.gui.get(),
             noise=self.noise_changes(),
             simulator=self.simulator,
+            wheel_input=self.wheel_input.get(),
         )
 
     def describe(self):

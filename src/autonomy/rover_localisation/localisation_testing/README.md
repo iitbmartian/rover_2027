@@ -21,6 +21,7 @@ ros2 launch localisation_testing localisation_testing.launch.py
 | Gazebo worlds | `empty_world`, `flat`, `marsyard`, `ledge`, `bars` |
 | quick tests, no Gazebo | clean, noisy wheels, wheel radius 5 % off |
 | Gazebo | headless, or with its window to watch |
+| wheel input | individual wheels (each wheel plus the yaw rate of `mobility/wheel_odom`) or wheel odometry (`mobility/wheel_odom` instead of the wheels), the same for every run of the session |
 | repeats | 1 to 50 |
 | sensor noise | wheel speed and steering, GPS, IMU gyro and accelerometer, IMU orientation variances |
 

@@ -26,7 +26,8 @@ def on(settings, **given):
 def test_the_names_are_flat_and_the_lists_of_states_are_one_text(settings):
     params = node_parameters(settings, on(settings, use_imu=True, use_gps=True))
     assert all(
-        isinstance(k, str) and "." in k or k.startswith(("use_", "publish_")) for k in params
+        isinstance(k, str) and "." in k or k.startswith(("use_", "publish_", "wheel_input"))
+        for k in params
     )
     words = {"y", "n", "yes", "no", "on", "off", "true", "false"}  # ROS reads these as booleans
     items = [i for v in params.values() if isinstance(v, list) for i in v]
@@ -76,3 +77,21 @@ def test_a_key_of_the_base_file_is_refused_here(tmp_path):
     path.write_text(yaml.safe_dump(data))
     with pytest.raises(ValueError, match="belong in localization_base.yaml"):
         load(path)
+
+
+def test_wheel_odometry_replaces_the_wheels_and_the_other_sensors_follow_the_switches(settings):
+    params = node_parameters(
+        settings, on(settings, wheel_input="wheel_odometry", use_imu=True, use_gps=True)
+    )
+    assert params["wheel_input"] == "wheel_odometry"
+    assert (params["use_imu"], params["use_gps"]) == (True, True)
+    assert params["sources.body_yaw.topic"] == "mobility/wheel_odom"
+    assert params["sources.body_yaw.fuse"] == "vx,vy,vyaw"
+    assert not any(key.startswith("sources.wheel_odometry") for key in params)
+
+
+def test_individual_wheels_keep_the_yaw_rate_of_the_drive_stack_only(settings):
+    params = node_parameters(settings, on(settings))
+    assert params["wheel_input"] == "individual_wheels"
+    assert params["sources.body_yaw.topic"] == "mobility/wheel_odom"
+    assert params["sources.body_yaw.fuse"] == "vyaw"

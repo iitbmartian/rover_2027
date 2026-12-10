@@ -4,6 +4,7 @@ No ROS here. The node (src/histogram_filter_node.cpp) declares its parameters wi
 """
 
 from rover_localization_base.base_settings import load_base, load_own_filter
+from rover_localization_base.rl_settings import own_filter_wheel_parameters
 
 SECTIONS = ("filter", "grid", "velocity")  # of this package's own file
 
@@ -41,4 +42,4 @@ def node_parameters(settings, on):
     if on["high_rate"]:
         params["filter.rate"] = settings["high_rate"]["rate"]
     params["use_sim_time"] = on["use_sim_time"]
-    return params
+    return own_filter_wheel_parameters(settings, on, params)

@@ -30,6 +30,12 @@ Values body_values(double angular_z, const std::array<double, 36> & c)
   return {{"vyaw", {angular_z, c[35]}}};
 }
 
+Values odometry_values(
+  double linear_x, double linear_y, double angular_z, const std::array<double, 36> & c)
+{
+  return {{"vx", {linear_x, c[0]}}, {"vy", {linear_y, c[7]}}, {"vyaw", {angular_z, c[35]}}};
+}
+
 Values imu_values(
   const std::array<double, 4> & q, const std::array<double, 9> & orientation_covariance,
   const std::array<double, 3> & rates, const std::array<double, 9> & rc)

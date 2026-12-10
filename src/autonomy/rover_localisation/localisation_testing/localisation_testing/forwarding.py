@@ -23,13 +23,18 @@ OWN_NODES = {
 }
 
 
-def expected(base_file, algorithms, use, sim_time=True):
+def expected(base_file, algorithms, use, sim_time=True, wheel_input="individual_wheels"):
     """{node: {parameter: value}} of a run with the sensor setup `use` (imu, gps, noisy)."""
     base = base_settings.load_base(base_file)
     clock = str(sim_time)
-    given = {"use_imu": str(use.imu), "use_gps": str(use.gps), "use_sim_time": clock}
+    given = {
+        "use_imu": str(use.imu),
+        "use_gps": str(use.gps),
+        "use_sim_time": clock,
+        "wheel_input": wheel_input,
+    }
     on = wheel_settings.wheel_switches(
-        base, {"noisy_wheels": str(use.noisy), "use_sim_time": clock}
+        base, {"noisy_wheels": str(use.noisy), "use_sim_time": clock, "wheel_input": wheel_input}
     )
     out = wheel_settings.node_parameters(base, on)
     if use.gps:

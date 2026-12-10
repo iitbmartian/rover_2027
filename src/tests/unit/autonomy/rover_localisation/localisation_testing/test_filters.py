@@ -39,6 +39,14 @@ def test_sensors_are_off_unless_asked_for():
     assert {"use_imu:=false", "use_gps:=false", "use_sim_time:=false"} <= set(command)
 
 
+@pytest.mark.parametrize("mode", ["individual_wheels", "wheel_odometry"])
+def test_the_wheel_input_reaches_the_chain_and_every_filter(mode):
+    assert f"wheel_input:={mode}" in chain_command(wheel_input=mode)
+    assert f"wheel_input:={mode}" in launch_command("ekf", wheel_input=mode)
+    assert "wheel_input:=individual_wheels" in launch_command("ekf")
+    assert "wheel_input:=individual_wheels" in chain_command()
+
+
 def test_the_run_starts_the_chain_and_the_gps_conversion():
     assert "noisy_wheels:=true" in chain_command(noisy=True)
     command = gps_command()

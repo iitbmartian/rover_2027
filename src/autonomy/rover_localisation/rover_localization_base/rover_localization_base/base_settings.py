@@ -21,7 +21,6 @@ SECTIONS = (
     "high_rate",
     "navsat",
     "steer_wheel_splitter",
-    "wheel_body_velocity",
     "wheels",
 )
 SWITCHES = (
@@ -32,8 +31,9 @@ SWITCHES = (
     "noisy_wheels",
     "high_rate",
     "use_sim_time",
+    "wheel_input",
 )
-SOURCES = ("wheels", "body_yaw", "imu", "gps")
+SOURCES = ("wheels", "body_yaw", "wheel_odometry", "imu", "gps")
 # what the base file gives a filter, and so may not be written in the filter's file
 SHARED_SECTIONS = ("switches", "frames", "sensors", "imu", "gps", "navsat", "sources")
 SHARED_KEYS = ("odom_frame", "child_frame", "base_link_frame", "world_frame", "two_d_mode")
@@ -71,10 +71,21 @@ def load_base(path=""):
     absent = [s for s in (*SWITCHES, "gps_topic") if s not in settings["switches"]]
     if absent:
         raise ValueError(f"{path}: switches lacks {absent}")
+    check_wheel_input(settings["switches"]["wheel_input"], f"{path}: switches.wheel_input")
     for section, keys in (("gps", ("horizontal_stddev", "vertical_stddev", "variance_floor")),):
         for key in keys:
             _not_negative(settings[section].get(key), f"{section}.{key}")
     return settings
+
+
+WHEEL_INPUTS = ("individual_wheels", "wheel_odometry")
+
+
+def check_wheel_input(value, where):
+    """The wheel input mode: individual_wheels or wheel_odometry, ValueError for anything else."""
+    if value not in WHEEL_INPUTS:
+        raise ValueError(f"{where} must be one of {list(WHEEL_INPUTS)}, got {value!r}")
+    return value
 
 
 def _not_negative(value, where):

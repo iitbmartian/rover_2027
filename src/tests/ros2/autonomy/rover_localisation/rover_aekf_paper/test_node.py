@@ -64,7 +64,7 @@ class Feed:
         probe.listen("tf", TFMessage)
         probe.listen("/diagnostics", DiagnosticArray)
         self.wheels = {w: probe.create_publisher(Odometry, f"{w}/odom_relayed", 10) for w in WHEELS}
-        self.body = probe.create_publisher(Odometry, "wheel_odom/body", 10)
+        self.body = probe.create_publisher(Odometry, "mobility/wheel_odom", 10)
         self.imu = probe.create_publisher(Imu, "imu_relay", 10)
         probe.create_timer(0.02, self.send)
 

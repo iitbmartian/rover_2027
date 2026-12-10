@@ -48,21 +48,28 @@ def base_argument(base):
     return [f"base_config_file:={base}"] if base else []
 
 
-def launch_command(name, imu=False, gps=False, use_sim_time=False, base=""):
+def launch_command(
+    name, imu=False, gps=False, use_sim_time=False, base="", wheel_input="individual_wheels"
+):
     """The ros2 launch command of one filter alone: no wheel chain, GPS conversion or transform."""
     algorithm = ALGORITHMS[name]
     return [
         "ros2", "launch", algorithm.package, algorithm.launch_file, f"odom_topic:={topic(name)}",
         f"use_imu:={flag(imu)}", f"use_gps:={flag(gps)}", f"use_sim_time:={flag(use_sim_time)}",
-        "wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false", *base_argument(base),
+        "wheel_chain:=false", "publish_tf:=false", "gps_conversion:=false",
+        f"wheel_input:={wheel_input}", *base_argument(base),
     ]  # fmt: skip
 
 
-def chain_command(noisy=False, use_sim_time=False, base=""):
-    """The wheel chain every filter reads. noisy puts the test noise on the wheels."""
+def chain_command(noisy=False, use_sim_time=False, base="", wheel_input="individual_wheels"):
+    """The wheel chain every filter reads. noisy puts the test noise on the wheels.
+
+    With wheel_input "wheel_odometry" it starts the IMU relay only.
+    """
     return [
         "ros2", "launch", "rover_localization_base", "wheel_odometry.launch.py",
-        f"noisy_wheels:={flag(noisy)}", f"use_sim_time:={flag(use_sim_time)}", *base_argument(base),
+        f"noisy_wheels:={flag(noisy)}", f"use_sim_time:={flag(use_sim_time)}",
+        f"wheel_input:={wheel_input}", *base_argument(base),
     ]  # fmt: skip
 
 

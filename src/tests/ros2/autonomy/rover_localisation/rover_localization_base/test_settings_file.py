@@ -20,7 +20,6 @@ FILE = LAUNCH.parent / "config" / "localization_base.yaml"
 NODES = [
     ("covariance_relay", "covariance_relay"),
     ("steer_wheel_splitter", "steer_wheel_splitter"),
-    ("wheel_body_velocity", "wheel_body_velocity"),
     ("steer_wheel_relay", "wheel_fl"),
     ("steer_wheel_relay", "wheel_fr"),
     ("steer_wheel_relay", "wheel_rl"),

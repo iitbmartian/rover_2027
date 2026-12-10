@@ -49,6 +49,12 @@ def test_everything_is_ticked_or_not_as_a_selection(app):
     assert "4 runs" in app.summary.cget("text")
 
 
+def test_the_wheel_input_is_individual_wheels_until_the_other_is_chosen(app):
+    assert app.selection().wheel_input == "individual_wheels"
+    app.wheel_input.set("wheel_odometry")
+    assert app.selection().wheel_input == "wheel_odometry"
+
+
 def test_what_is_missing_is_said_next_to_the_start_button(app):
     for variable in app.algorithms.values():
         variable.set(False)

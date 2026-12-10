@@ -243,6 +243,10 @@ TEST(Measurements, WhatAMessageGivesASource)
   const auto wheel = wheel_values({1, 2, 3}, c);
   EXPECT_EQ(wheel.at("vy"), std::make_pair(2.0, 7.0));
   EXPECT_EQ(body_values(0.4, c).at("vyaw"), std::make_pair(0.4, 35.0));
+  const auto odometry = odometry_values(0.1, -0.2, 0.4, c);  // wheel_input: wheel_odometry
+  EXPECT_EQ(odometry.at("vx"), std::make_pair(0.1, 0.0));
+  EXPECT_EQ(odometry.at("vy"), std::make_pair(-0.2, 7.0));
+  EXPECT_EQ(odometry.at("vyaw"), std::make_pair(0.4, 35.0));
   EXPECT_EQ(gps_values({5, 6, 7}, c).at("y"), std::make_pair(6.0, 7.0));
   const auto q = rover_localization_base::quaternion_from_rpy(0.1, -0.2, 0.7);
   const auto imu = imu_values(

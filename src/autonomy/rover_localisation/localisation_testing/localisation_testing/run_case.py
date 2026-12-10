@@ -8,6 +8,8 @@ import signal
 import sys
 import traceback
 
+from rover_localization_base.base_settings import WHEEL_INPUTS
+
 from localisation_testing.filters import ALGORITHMS
 from localisation_testing.simulators import SIMULATORS
 
@@ -36,6 +38,7 @@ def main(argv=None):
     parser.add_argument("--algorithm", nargs="+", choices=list(ALGORITHMS), required=True)
     parser.add_argument("--gui", action="store_true")
     parser.add_argument("--simulator", default="gazebo", choices=sorted(SIMULATORS))
+    parser.add_argument("--wheel-input", default="individual_wheels", choices=WHEEL_INPUTS)
     parser.add_argument("--base-config", default="", help="base settings file of the run")
     a = parser.parse_args(argv)
     cancel_on_signals()
@@ -45,10 +48,18 @@ def main(argv=None):
 
     try:
         if a.kind == "quick":
-            result = compare.run(a.setup, a.out, a.algorithm, a.name, a.base_config)
+            result = compare.run(a.setup, a.out, a.algorithm, a.name, a.base_config, a.wheel_input)
         else:
             result = sim_compare.run(
-                a.world, a.setup, a.out, a.algorithm, a.gui, a.name, a.base_config, a.simulator
+                a.world,
+                a.setup,
+                a.out,
+                a.algorithm,
+                a.gui,
+                a.name,
+                a.base_config,
+                a.simulator,
+                a.wheel_input,
             )
     except KeyboardInterrupt:
         print("cancelled", flush=True)

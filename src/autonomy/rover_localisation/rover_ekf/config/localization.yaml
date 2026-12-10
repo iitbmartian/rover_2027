@@ -41,7 +41,8 @@ ekf:
 # added here, it is passed on as odomN_<key> or imu0_<key>, for example `pose_rejection_threshold`.
 source_options:
   wheels: {differential: false, queue_size: 10}      # odom0 to odom3
-  body_yaw: {differential: false, queue_size: 10}    # odom4
+  body_yaw: {differential: false, queue_size: 10}    # odom4, with individual_wheels
+  wheel_odometry: {differential: false, queue_size: 10}  # odom0, with wheel_input: wheel_odometry
   imu: {differential: false, relative: false, queue_size: 10}   # imu0, only with use_imu
   gps: {differential: false, queue_size: 10}         # odom5, only with use_gps
 

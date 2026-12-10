@@ -4,7 +4,7 @@ No ROS here. The node (src/aekf_node.cpp) declares its parameters with their def
 """
 
 from rover_localization_base.base_settings import load_own_filter
-from rover_localization_base.rl_settings import flag
+from rover_localization_base.rl_settings import flag, own_filter_wheel_parameters
 
 SECTIONS = ("filter", "adaptation")  # of this package's own file
 
@@ -39,4 +39,4 @@ def node_parameters(settings, on):
         if key.endswith(".fuse"):
             params[key] = ",".join(value)
     params["use_sim_time"] = on["use_sim_time"]
-    return params
+    return own_filter_wheel_parameters(settings, on, params)

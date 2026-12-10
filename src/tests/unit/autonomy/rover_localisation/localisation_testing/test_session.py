@@ -48,7 +48,16 @@ def test_a_case_command_names_everything_chosen():
     assert built[built.index("--world") + 1] == "empty_world"
     assert built[built.index("--simulator") + 1] == "gazebo"
     unity = Selection(("ekf",), ("mars_1",), ("wheels",), simulator="unity")
-    assert case_command(make_plan(unity)[0], unity, "/tmp/x")[-1] == "unity"
+    command = case_command(make_plan(unity)[0], unity, "/tmp/x")
+    assert command[command.index("--simulator") + 1] == "unity"
+
+
+def test_the_wheel_input_goes_to_the_case():
+    case = make_plan(SELECTION)[0]
+    assert case_command(case, SELECTION, "/tmp/x")[-2:] == ["--wheel-input", "individual_wheels"]
+    chosen = Selection(("ekf",), ("empty_world",), ("wheels",), wheel_input="wheel_odometry")
+    built = case_command(make_plan(chosen)[0], chosen, "/tmp/x")
+    assert built[built.index("--wheel-input") + 1] == "wheel_odometry"
 
 
 def test_the_runs_stay_on_this_machine():

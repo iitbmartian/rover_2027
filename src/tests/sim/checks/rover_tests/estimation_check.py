@@ -1,7 +1,7 @@
 """Judge the IMU and the position filter against ground truth (Gazebo or Unity).
 
 Subscribes imu/data, odom (ground truth, odom = start pose, twist in base_footprint),
-odometry/filtered and wheel_odom/body. Pairs by header stamp and reports:
+odometry/filtered and mobility/wheel_odom. Pairs by header stamp and reports:
   IMU    : rate, gyro z against the true yaw rate (RMS, correlation), accel z at rest, roll/pitch
   filter : vx, vy, wz against truth (RMS), final x/y/yaw error and the distance driven
 
@@ -42,7 +42,7 @@ class Check(Node):
         self.create_subscription(Imu, "imu/data", lambda m: self.imu.append(m), 200)
         self.create_subscription(Odometry, "odom", lambda m: self.gt.append(m), 200)
         self.create_subscription(Odometry, "odometry/filtered", lambda m: self.ekf.append(m), 200)
-        self.create_subscription(Odometry, "wheel_odom/body", lambda m: self.wb.append(m), 200)
+        self.create_subscription(Odometry, "mobility/wheel_odom", lambda m: self.wb.append(m), 200)
 
 
 def nearest(times, t, tol):

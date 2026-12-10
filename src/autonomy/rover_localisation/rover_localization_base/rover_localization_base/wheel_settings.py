@@ -8,7 +8,7 @@ import copy
 from rover_localization_base.base_settings import gps_variances, imu_variances, load_base
 from rover_localization_base.rl_settings import WHEELS, switches
 
-SWITCHES = ("noisy_wheels", "high_rate", "use_sim_time")
+SWITCHES = ("noisy_wheels", "high_rate", "use_sim_time", "wheel_input")
 
 
 def load_wheel_settings(path=""):
@@ -30,20 +30,22 @@ def gps_relay_parameters(settings):
 
 
 def node_parameters(settings, on):
-    """{node name: parameters} of the wheel chain nodes. on is the result of wheel_switches()."""
+    """{node name: parameters} of the wheel chain nodes. on is the result of wheel_switches().
+
+    With wheel_input wheel_odometry the wheels need no relays: the filters read mobility/wheel_odom,
+    so only the IMU relay is left.
+    """
     odom, base = settings["frames"]["odom"], settings["frames"]["base"]
     out = {
         "covariance_relay": {"imu_topic": settings["imu"]["topic"], **imu_variances(settings)},
-        "steer_wheel_splitter": copy.deepcopy(settings["steer_wheel_splitter"])
-        | {"frame_id": base},
-        "wheel_body_velocity": copy.deepcopy(settings["wheel_body_velocity"])
-        | {"child_frame_id": base, "odom_frame": odom},
+    }
+    if on["wheel_input"] == "wheel_odometry":
+        return out
+    out["steer_wheel_splitter"] = copy.deepcopy(settings["steer_wheel_splitter"]) | {
+        "frame_id": base
     }
     if on["high_rate"]:
         out["steer_wheel_splitter"]["min_dt"] = settings["high_rate"]["min_dt"]
-    # the relays only copy stamps, so they do not need the 1 kHz /clock of a simulator
-    out["wheel_body_velocity"]["use_sim_time"] = on["use_sim_time"]
-
     wheels = settings["wheels"]
     unknown = sorted(set(wheels["per_wheel"]) - set(WHEELS))
     if unknown:

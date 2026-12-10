@@ -8,6 +8,8 @@ base_settings.load_library_filter. It imports no ROS, so they can be checked wit
 import copy
 import math
 
+from rover_localization_base.base_settings import check_wheel_input
+
 # the order of the 15 states of robot_localization, which every *_config list follows
 STATE = (
     ["x", "y", "z", "roll", "pitch", "yaw"]
@@ -16,7 +18,15 @@ STATE = (
 )
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 # the switches of base_settings a filter reads
-FILTER_SWITCHES = ("use_imu", "use_gps", "publish_tf", "wheel_chain", "high_rate", "use_sim_time")
+FILTER_SWITCHES = (
+    "use_imu",
+    "use_gps",
+    "publish_tf",
+    "wheel_chain",
+    "high_rate",
+    "use_sim_time",
+    "wheel_input",
+)
 # keys of a source that are not passed on to robot_localization as they are
 SOURCE_OWN = ("topic", "fuse", "two_d_mode")
 
@@ -32,13 +42,27 @@ def flag(value):
 
 
 def switches(settings, names, given=None):
-    """The switches of the file, those given as launch arguments (text, '' for none) win."""
-    out = {name: flag(settings["switches"][name]) for name in names}
+    """The switches of the file, those given as launch arguments (text, '' for none) win.
+
+    wheel_input is not a flag but a choice, individual_wheels or wheel_odometry. It only picks what
+    the wheels give; use_imu and use_gps are the same in both.
+    """
+    out = {}
+    for name in names:
+        value = settings["switches"][name]
+        out[name] = (
+            check_wheel_input(value, "switches.wheel_input")
+            if name == "wheel_input"
+            else flag(value)
+        )
     for name, value in (given or {}).items():
         if name not in names:
             raise ValueError(f"unknown switch {name}")
         if str(value).strip() != "":
-            out[name] = flag(value)
+            if name == "wheel_input":
+                out[name] = check_wheel_input(str(value).strip(), "wheel_input")
+            else:
+                out[name] = flag(value)
     return out
 
 
@@ -89,11 +113,16 @@ def filter_parameters(settings, on, section="ekf"):
     )
     sources = settings["sources"]
     queue = settings["high_rate"]["queue_size"] if on["high_rate"] else None
-    for i, wheel in enumerate(WHEELS):
-        topic = f"{wheel}/odom_relayed"
-        params |= source_parameters(f"odom{i}", sources["wheels"], topic, queue)
-    body = sources["body_yaw"]
-    params |= source_parameters("odom4", body, body["topic"], queue)
+    if on["wheel_input"] == "wheel_odometry":
+        # the drive stack's body velocity is the one input
+        body = sources["wheel_odometry"]
+        params |= source_parameters("odom0", body, body["topic"], queue)
+    else:
+        for i, wheel in enumerate(WHEELS):
+            topic = f"{wheel}/odom_relayed"
+            params |= source_parameters(f"odom{i}", sources["wheels"], topic, queue)
+        body = sources["body_yaw"]
+        params |= source_parameters("odom4", body, body["topic"], queue)
     if on["use_imu"]:
         imu = sources["imu"]
         params |= source_parameters("imu0", imu, imu["topic"], queue)
@@ -105,6 +134,26 @@ def filter_parameters(settings, on, section="ekf"):
         params["frequency"] = settings["high_rate"]["frequency"]
     params["publish_tf"] = on["publish_tf"]
     params["use_sim_time"] = on["use_sim_time"]
+    return params
+
+
+def own_filter_wheel_parameters(settings, on, params):
+    """Put the wheel input of wheel_input into the flat parameters of a filter written here.
+
+    With individual_wheels the `body_yaw` source gives the yaw rate next to the four wheels.
+    With wheel_odometry it replaces the wheels as the body source, from the topic of
+    `sources.wheel_odometry`, and gives vx, vy and the yaw rate. The node reads `wheel_input`
+    and subscribes accordingly.
+    """
+    for key in [k for k in params if k.startswith("sources.wheel_odometry.")]:
+        del params[key]
+    if on["wheel_input"] == "wheel_odometry":
+        source = settings["sources"]["wheel_odometry"]
+        if "fuse" in source:  # a filter whose sources have a fixed meaning has none
+            params["sources.body_yaw.fuse"] = ",".join(source["fuse"])
+        params["sources.body_yaw.topic"] = source["topic"]
+        params["sources.body_yaw.default_variance"] = source["default_variance"]
+    params["wheel_input"] = on["wheel_input"]
     return params
 
 

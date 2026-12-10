@@ -37,6 +37,7 @@ public:
   explicit HistogramFilterNode(const rclcpp::NodeOptions & options = rclcpp::NodeOptions())
   : Node("histogram_filter_node", options)
   {
+    declare_parameter<std::string>("wheel_input", "individual_wheels");
     declare_parameter<bool>("use_imu", false);
     declare_parameter<bool>("use_gps", false);
     declare_parameter<bool>("publish_tf", true);
@@ -62,7 +63,7 @@ public:
     declare_parameter<double>("velocity.smoothing_time", 0.5);  // s
     declare_parameter<double>("velocity.max_dt", 0.5);  // s
     declare_parameter<double>("sources.wheels.default_variance", 0.01);
-    declare_parameter<std::string>("sources.body_yaw.topic", "wheel_odom/body");
+    declare_parameter<std::string>("sources.body_yaw.topic", "mobility/wheel_odom");
     declare_parameter<double>("sources.body_yaw.default_variance", 0.01);
     declare_parameter<std::string>("sources.imu.topic", "imu_relay");
     declare_parameter<double>("sources.imu.default_variance", 0.01);
@@ -117,25 +118,40 @@ public:
     if (get_parameter("publish_tf").as_bool()) {
       tf_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
     }
+    // individual_wheels: each wheel's velocity and the yaw rate of the drive stack's wheel odometry.
+    // wheel_odometry: that odometry alone, as vx, vy and the yaw rate.
+    const auto wheel_input = get_parameter("wheel_input").as_string();
+    if (wheel_input != "individual_wheels" && wheel_input != "wheel_odometry") {
+      throw std::invalid_argument(
+        "parameter wheel_input must be individual_wheels or wheel_odometry, got " + wheel_input);
+    }
+    const bool odometry_only = wheel_input == "wheel_odometry";
     const double wheels_default = get_parameter("sources.wheels.default_variance").as_double();
-    for (const char * wheel : kWheels) {
-      subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
-        std::string(wheel) + "/odom_relayed", 10,
-        [this, name = std::string(wheel), wheels_default](nav_msgs::msg::Odometry::SharedPtr m) {
-          const auto & c = m->twist.covariance;
-          localizer_->velocity(
-            name, seconds(m->header.stamp),
-            {{"vx", {m->twist.twist.linear.x, c[0]}}, {"vy", {m->twist.twist.linear.y, c[7]}}},
-            wheels_default);
-        }));
+    if (!odometry_only) {
+      for (const char * wheel : kWheels) {
+        subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
+          std::string(wheel) + "/odom_relayed", 10,
+          [this, name = std::string(wheel), wheels_default](nav_msgs::msg::Odometry::SharedPtr m) {
+            const auto & c = m->twist.covariance;
+            localizer_->velocity(
+              name, seconds(m->header.stamp),
+              {{"vx", {m->twist.twist.linear.x, c[0]}}, {"vy", {m->twist.twist.linear.y, c[7]}}},
+              wheels_default);
+          }));
+      }
     }
     const double body_default = get_parameter("sources.body_yaw.default_variance").as_double();
     subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
       get_parameter("sources.body_yaw.topic").as_string(), 10,
-      [this, body_default](nav_msgs::msg::Odometry::SharedPtr m) {
-        localizer_->velocity(
-          "body_yaw", seconds(m->header.stamp),
-          {{"vyaw", {m->twist.twist.angular.z, m->twist.covariance[35]}}}, body_default);
+      [this, body_default, odometry_only](nav_msgs::msg::Odometry::SharedPtr m) {
+        const auto & t = m->twist;
+        AxisValues values = {
+          {"vyaw", {t.twist.angular.z, t.covariance[35]}}};
+        if (odometry_only) {
+          values["vx"] = {t.twist.linear.x, t.covariance[0]};
+          values["vy"] = {t.twist.linear.y, t.covariance[7]};
+        }
+        localizer_->velocity("body_yaw", seconds(m->header.stamp), values, body_default);
       }));
     if (get_parameter("use_imu").as_bool()) {
       imu_default_ = get_parameter("sources.imu.default_variance").as_double();

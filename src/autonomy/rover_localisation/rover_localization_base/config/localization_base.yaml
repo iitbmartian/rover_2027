@@ -9,10 +9,16 @@
 #   ros2 launch rover_localization_base wheel_odometry.launch.py noisy_wheels:=true
 
 switches:
+  # What the filters take from the drive stack (rover_drive_control, topics under mobility/):
+  #   individual_wheels  every wheel's own velocity (from mobility/joint_states, one relay per wheel) and
+  #                      the yaw rate of mobility/wheel_odom
+  #   wheel_odometry     mobility/wheel_odom instead (vx, vy, yaw rate): the wheel relays are not started
+  # The IMU and GPS follow use_imu and use_gps in both. For wheel data alone set both false.
+  wheel_input: individual_wheels
   use_imu: false        # fuse the IMU (see sensors.imu) and run the filter in 3D
   use_gps: false        # fuse GPS position through navsat_transform_node, from gps_topic
   publish_tf: true      # the filter publishes odom -> base_footprint
-  wheel_chain: true     # start the wheel chain, false when another filter already runs it
+  wheel_chain: true     # start the wheel relays, false when another filter already runs them
   noisy_wheels: false   # add the noise of `wheels.noise` to every wheel reading
   high_rate: false      # use every wheel sample, for feedback faster than 100 Hz (see `high_rate`)
   use_sim_time: false   # take time from /clock, true in a simulator
@@ -30,9 +36,13 @@ sensors:
   wheels:               # the four wheels, from wheel_X/odom_relayed
     fuse: [vx, vy, vz]  # vz is always 0 (a ground vehicle), which holds the height in 3D
     default_variance: 0.01
-  body_yaw:             # the yaw rate fitted to all four wheels
-    topic: wheel_odom/body
+  body_yaw:             # with individual_wheels: the yaw rate of the drive stack's wheel odometry
+    topic: mobility/wheel_odom
     fuse: [vyaw]        # vx and vy are left to the wheels
+    default_variance: 0.01
+  wheel_odometry:       # with wheel_input: wheel_odometry, instead of the wheels: the body velocity of the drive
+    topic: mobility/wheel_odom   # stack (rover_drive_control wheel_odometry), fitted to the four wheels there
+    fuse: [vx, vy, vyaw]
     default_variance: 0.01
   imu:                  # only with use_imu
     topic: imu_relay
@@ -90,15 +100,9 @@ navsat:
   broadcast_utm_transform: false
   publish_filtered_gps: false
 
-# ---- Wheel chain ----------------------------------------------------------------------------------
+# ---- Wheel relays (individual_wheels) ----------------------------------------------------------------------------------
 steer_wheel_splitter:
   min_dt: 0.01             # s between two outputs of one wheel
-
-wheel_body_velocity:
-  publish_rate: 50.0       # Hz
-  max_sample_age: 0.1      # s, older wheel data is lost input
-  report_period: 0.5       # s between diagnostics messages
-  max_output_gap: 0.5      # s of real time without an output before it is an error
 
 # The four wheel_X nodes. Everything but `noise` and `per_wheel` is given to all of them.
 # The wheel radius comes from the geometry file, `wheel_radius: <m>` here would override it.

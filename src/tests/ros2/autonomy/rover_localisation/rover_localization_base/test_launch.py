@@ -25,7 +25,6 @@ JOINTS = [f"{w}_{k}" for w in ("fl", "fr", "bl", "br") for k in ("drive", "steer
 NODES = [
     "covariance_relay",
     "steer_wheel_splitter",
-    "wheel_body_velocity",
     *WHEELS,
 ]
 
@@ -47,7 +46,7 @@ class TestWheelChain(unittest.TestCase):
         cls.context = rclpy.context.Context()
         rclpy.init(context=cls.context)
         cls.probe = Probe("launch_probe", context=cls.context)
-        cls.probe.listen("wheel_odom/body", Odometry)
+        cls.probe.listen("wheel_fl/odom_relayed", Odometry)
         cls.joints = cls.probe.create_publisher(JointState, "mobility/joint_states", 10)
         cls.modes = [
             cls.probe.create_publisher(WheelNoiseMode, f"{w}/noise_mode", 10) for w in WHEELS
@@ -87,9 +86,8 @@ class TestWheelChain(unittest.TestCase):
         for wheel in WHEELS:
             self.assertEqual(self.parameter(wheel, "noise_stddev").double_value, 3.3367)
             self.assertEqual(self.parameter(wheel, "wheel_radius").double_value, 0.14985)
-        self.assertFalse(self.parameter("wheel_body_velocity", "use_sim_time").bool_value)
 
-    def test_3_a_drive_gives_a_body_velocity(self):
+    def test_3_a_drive_gives_a_wheel_velocity(self):
         def drive():
             # noise mode with no spread makes every wheel read exactly 0.5 m/s straight ahead
             for pub in self.modes:
@@ -100,16 +98,16 @@ class TestWheelChain(unittest.TestCase):
             time.sleep(0.01)
 
         def at_speed():
-            rows = self.probe.messages("wheel_odom/body")
+            rows = self.probe.messages("wheel_fl/odom_relayed")
             return bool(rows) and abs(rows[-1].twist.twist.linear.x - 0.5) < 0.05
 
-        self.spin_until(at_speed, "0.5 m/s on wheel_odom/body", each=drive)
+        self.spin_until(at_speed, "0.5 m/s on wheel_fl/odom_relayed", each=drive)
 
 
 @launch_testing.post_shutdown_test()
 class TestShutdown(unittest.TestCase):
     def test_our_nodes_leave_cleanly(self, proc_info):
-        ours = ("covariance_relay", "steer_wheel_", "wheel_body_velocity")
+        ours = ("covariance_relay", "steer_wheel_")
         for info in proc_info:
             if info.process_name.startswith(ours):
                 self.assertEqual(info.returncode, 0, info.process_name)

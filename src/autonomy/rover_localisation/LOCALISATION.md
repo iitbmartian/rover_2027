@@ -33,17 +33,25 @@ each carry their own copy of the EKF core on purpose, so a fix in one core has t
 ## Data flow
 
 ```
-mobility/joint_states
-  -> steer_wheel_splitter   -> wheel_<w>/steer_encoder (drive and steer of one wheel)
-  -> steer_wheel_relay x4   -> wheel_<w>/odom_relayed  (that wheel's velocity in the body frame, with covariance)
-  -> wheel_body_velocity    -> wheel_odom/body         (one body velocity fitted to the four wheels)
-imu/data -> covariance_relay -> imu_relay              (IMU with the covariances the filters are given)
+rover_drive_control (the drive stack, not changed here)
+  mobility/joint_states -> steer_wheel_splitter -> wheel_<w>/steer_encoder (drive and steer of one wheel)
+                        -> steer_wheel_relay x4 -> wheel_<w>/odom_relayed  (that wheel's velocity in the body frame)
+  mobility/wheel_odom   (the body velocity fitted to the four wheels, from the drive stack's wheel_odometry)
+imu/data -> covariance_relay -> imu_relay                                  (IMU with the covariances the filters are given)
 
-wheel_<w>/odom_relayed, wheel_odom/body, imu_relay (use_imu), odometry/gps (use_gps)
-  -> one of the filters      -> odometry/filtered, tf odom -> base_footprint
+wheel_input: individual_wheels   wheel_<w>/odom_relayed, mobility/wheel_odom (yaw rate), imu_relay (use_imu),
+                                 odometry/gps (use_gps)  -> one of the filters
+wheel_input: wheel_odometry      mobility/wheel_odom (vx, vy, yaw rate) instead of the wheels, no wheel relay is
+                                 started; imu_relay and odometry/gps as above -> one of the filters
+
+one of the filters -> odometry/filtered, tf odom -> base_footprint
 
 gps/fix -> navsat_transform_node -> odometry/gps        (only with use_gps)
 ```
+
+The localisation packages fit no body velocity themselves: it is the drive stack's `mobility/wheel_odom`
+(`rover_drive_control`'s `wheel_odometry` node, which `rover_bringup` starts in the simulator). The IMU and the GPS are
+sensors of the rover, not of the drive stack, so they come in on their own topics.
 
 `<w>` is `fl`, `fr`, `rl`, `rr`.
 

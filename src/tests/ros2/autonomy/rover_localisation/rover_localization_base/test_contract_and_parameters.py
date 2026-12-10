@@ -13,7 +13,6 @@ WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 NODES = (
     "steer_wheel_splitter",
     "steer_wheel_relay",
-    "wheel_body_velocity",
     "covariance_relay",
     "gps_relay",
 )

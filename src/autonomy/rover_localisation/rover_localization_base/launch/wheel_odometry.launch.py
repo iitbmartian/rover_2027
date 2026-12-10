@@ -1,4 +1,7 @@
-"""The wheel chain every localization filter runs: joint states to wheel and body velocities.
+"""The wheel relays of the filters: mobility/joint_states to one body velocity per wheel, and the
+IMU covariance relay. The body velocity of the whole rover comes from the drive stack
+(mobility/wheel_odom), not from here. With wheel_input:=wheel_odometry only the IMU relay starts:
+the filters read that topic instead of the wheels.
 
 Needs a running robot or simulator. The settings are config/localization_base.yaml, an argument
 given here wins.
@@ -24,6 +27,11 @@ ARGUMENTS = (
     ("noisy_wheels", "", "inject the filter test noise into the wheel readings"),
     ("high_rate", "", "use every wheel sample, for feedback faster than 100 Hz"),
     ("use_sim_time", "", "take time from /clock, true in a simulator"),
+    (
+        "wheel_input",
+        "",
+        "individual_wheels, or wheel_odometry: mobility/wheel_odom instead of the wheels",
+    ),
 )  # an empty value means the value in the settings file
 
 
@@ -41,12 +49,11 @@ def nodes(context):
             parameters=[parameters[name]],
         )
 
-    return [
-        own("covariance_relay", "covariance_relay"),
-        own("steer_wheel_splitter", "steer_wheel_splitter"),
-        own("wheel_body_velocity", "wheel_body_velocity"),
-        *(own("steer_wheel_relay", wheel) for wheel in WHEELS),
-    ]
+    actions = [own("covariance_relay", "covariance_relay")]
+    if "steer_wheel_splitter" in parameters:  # not with wheel_odometry, the drive stack has done it
+        actions.append(own("steer_wheel_splitter", "steer_wheel_splitter"))
+        actions += [own("steer_wheel_relay", wheel) for wheel in WHEELS]
+    return actions
 
 
 def generate_launch_description():

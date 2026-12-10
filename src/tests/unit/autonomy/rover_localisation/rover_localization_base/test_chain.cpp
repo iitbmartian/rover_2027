@@ -5,7 +5,6 @@
 #include <limits>
 
 #include "rover_localization_base/angles.hpp"
-#include "rover_localization_base/body_fit.hpp"
 #include "rover_localization_base/chi_square.hpp"
 #include "rover_localization_base/geometry.hpp"
 #include "rover_localization_base/gps_covariance.hpp"
@@ -141,47 +140,6 @@ TEST(WheelVelocity, TheCovarianceOfAWheel)
   EXPECT_EQ(c[6], 0.05);
   EXPECT_EQ(c[14], kVzVariance);
   EXPECT_EQ(c[35], 1e3);
-}
-
-namespace
-{
-Sample sample(double vx, double vy, double stamp, double received, double var = 0.01)
-{
-  return {vx, vy, var, var, stamp, received};
-}
-}  // namespace
-
-TEST(BodyFit, ARigidTranslationAndATurnAreFoundFromTheFourWheels)
-{
-  const auto wheels = load_wheels(default_geometry_path());
-  BodyFit fit(wheels.stations);
-  const double vx = 0.4, vy = -0.1, w = 0.3;
-  for (size_t i = 0; i < 4; ++i) {
-    const auto & s = wheels.stations[i];
-    fit.add(i, sample(vx - w * s.y, vy + w * s.x, 1.0, 1.0));
-  }
-  const auto body = fit.step(1.0);
-  ASSERT_TRUE(body.has_value());
-  EXPECT_NEAR(body->vx, vx, 1e-9);
-  EXPECT_NEAR(body->vy, vy, 1e-9);
-  EXPECT_NEAR(body->wz, w, 1e-9);
-  EXPECT_FALSE(fit.step(1.0).has_value());  // nothing new
-}
-
-TEST(BodyFit, LostWheelsStaleStampsAndNonFiniteValuesGiveNothing)
-{
-  const auto wheels = load_wheels(default_geometry_path());
-  BodyFit fit(wheels.stations, 0.1);
-  EXPECT_EQ(fit.silent(0.0).size(), 4u);
-  for (size_t i = 0; i < 4; ++i) {
-    fit.add(i, sample(0.5, 0.0, 1.0, 1.0));
-  }
-  EXPECT_TRUE(fit.silent(1.05).empty());
-  EXPECT_EQ(fit.silent(1.5).size(), 4u);
-  fit.add(2, sample(0.5, 0.0, 0.5, 1.0));  // a stamp far from the others
-  EXPECT_FALSE(fit.step(1.0).has_value());
-  fit.add(2, sample(kNan, 0.0, 1.0, 1.0));
-  EXPECT_FALSE(fit.step(1.0).has_value());
 }
 
 TEST(Covariances, ImuAndGps)
