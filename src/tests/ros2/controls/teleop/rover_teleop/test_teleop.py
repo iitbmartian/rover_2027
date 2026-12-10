@@ -50,10 +50,10 @@ def drive_once(ros, mode, fwd, turn, boost=False):
 @pytest.mark.parametrize(
     "mode,linear_x,linear_y,angular_z",
     [
-        ("ackermann", 1.0, 0.0, 1.0),
-        ("crab", 1.0, 1.0, 0.0),
+        ("ackermann", 0.6, 0.0, 1.0),  # max_speed 0.6, max_yaw_rate 1.0
+        ("crab", 0.6, 0.6, 0.0),
         ("spot", 0.0, 0.0, 0.7854),
-        ("explicit", 1.0, 0.0, 0.0),  # the rate goes on its own topic
+        ("explicit", 0.6, 0.0, 0.0),  # the rate goes on its own topic
     ],
 )
 def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z):

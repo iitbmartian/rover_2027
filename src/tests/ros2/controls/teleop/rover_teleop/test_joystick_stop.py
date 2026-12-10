@@ -41,7 +41,7 @@ def test_releasing_the_dead_man_brakes_at_stop_decel(ros):
         stop_decel = node.settings["stop_decel"]
         assert stop_decel > node.settings["decel"]
         got = speed_after(node, 0.1, joy(1.0, buttons=[0] * 6))
-        assert got == pytest.approx(top - stop_decel * 0.1, abs=0.02)
+        assert got == pytest.approx(max(0.0, top - stop_decel * 0.1), abs=0.02)  # stops at zero
     finally:
         node.destroy_node()
 
@@ -62,6 +62,6 @@ def test_losing_the_joystick_brakes_at_stop_decel(ros):
         top = node.sent[-1].linear.x
         node.joy.heard(node.wall_time() - 10.0)
         got = speed_after(node, 0.1, None)
-        assert got == pytest.approx(top - node.settings["stop_decel"] * 0.1, abs=0.02)
+        assert got == pytest.approx(max(0.0, top - node.settings["stop_decel"] * 0.1), abs=0.02)
     finally:
         node.destroy_node()
