@@ -113,7 +113,7 @@ wheel_controller:
         t_hold: 1.0             # s
       steer:
         i_cont: 2.5             # A, the data sheet's rated current
-        i_peak: 12.6            # A, the estimated stall current (24 V / 1.9 ohm): turning in place scrubs the wheels and needs it; the heat model still cuts it with time (Gazebo: 7.5 A stopped spot turns)
+        i_peak: 7.5             # A (estimate); the stall is about 12.6 A (24 V / 1.9 ohm)
         tau_th: 60.0            # s (estimate)
         rollaway: false
         b0: 102.0               # b0 and a: the speed observer of the drives, unused for steering
