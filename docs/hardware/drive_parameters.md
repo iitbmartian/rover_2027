@@ -56,7 +56,7 @@ A target's file may only lower a limit. Lower `max_speed` first on a new surface
 
 ## 3. Dynamic mode (`nodes/dynamic.yaml`, used with `control_mode: dynamic`)
 
-`parts.*` turn each add-on on or off: `slope_term`, `steer_observer`, `drive_observer` (off), `slip`, `guard`.
+`parts.*` turn each add-on on or off: `slope_term`, `steer_observer`, `drive_observer` (off), `slip`, `guard` (the safety filter on the drives), `steer_guard` (the same filter on the steering joints, off, see section 6).
 
 | Key | Controls | Effect of a change |
 |---|---|---|
@@ -104,7 +104,45 @@ None of these is answered in the repository. Each can stop or distort a run.
 | Steering angle resolution (8 or 12 bit) | sets the deadzone; 0.007 rad assumed [OPEN Q23] |
 | IMU on the rover: mounting, frame, rate, `imu/data` present | the slope term and the slip detector need it |
 | Rover mass (107.5 kg from the model) and the centre of gravity height | `k_slope` and the load shares |
-| Steering current rating (`guard.steer.i_cont` 2.5 A is the motor's rated load current; its continuous limit is not published) | alone, `spot_cw` and `crab_diagonal` pass in Gazebo in dynamic mode, but over the 20 scenarios of the flat suite the steering heat budget runs out (holding a wheel on target draws about 4 A against 2.5 A) and the guard limits it, so a long mission could lose steering; set the rating from a measurement of the steering motor before dynamic mode runs on the rover |
+| Steering current rating, which keeps `parts.steer_guard` off (section 6; `guard.steer.i_cont` 2.5 A is the motor's rated load current; its continuous limit is not published) | alone, `spot_cw` and `crab_diagonal` pass in Gazebo in dynamic mode, but over the 20 scenarios of the flat suite the steering heat budget runs out (holding a wheel on target draws about 4 A against 2.5 A) and the guard limits it, so a long mission could lose steering; set the rating from a measurement of the steering motor before dynamic mode runs on the rover |
 | Traction rule in Gazebo: `crab_diagonal` once called a normal crab "sliding back" | seen in a single run, not understood; the ground speed of the traction rule needs filtering (proposed in the research code, not done) |
 | Tuner on the rover: drive identification needs the wheels on the ground, steering identification needs them free to scrub | run `apply: false` first on the stand, then on the ground |
 | Unity still has the old motor model | Unity gains are not those of the rover |
+
+## 6. The steering guard is off: the issue and how to settle it
+
+**What the guard does.** The safety filter (CBF) estimates each motor's current, turns it into a heat value, and narrows the
+duty window of the loop as the heat rises, from `i_peak` when cold down to `i_cont` at full heat. On the drives it also
+stops a roll back and reports a drive that cannot progress. `parts.steer_guard` puts the heat rule on the steering joints too.
+
+**The issue.** Its input on steering is a guess. `guard.steer.i_cont` (2.5 A) is the rated load current of the motor, not a
+published continuous limit, and the stall current and the winding resistance (1.9 ohm) are estimates. With no current
+sensor in use the guard takes the current from the duty and those estimates. In Gazebo, holding a wheel on target against
+scrub drew about 4 A by that estimate. Over the 20 scenarios of the flat suite the heat reached its limit and the guard
+cut the steering, so `spot_cw` and `crab_diagonal` failed, although both pass when run alone from a cold start.
+
+**What happens if this is ignored.**
+
+| Choice | Result |
+|---|---|
+| Turn `steer_guard` on with these estimates | steering may weaken or stop during a long mission, in a crab, a spot turn or a hold on a slope; the rover is then steered by a guard that is guessing |
+| Raise `i_cont` and `i_peak` until the failures go away | the filter protects nothing; a motor that really draws 4 A held for minutes overheats |
+| Leave it off for ever | no thermal protection of the steering motors beyond what the driver does |
+
+With `steer_guard: false` (now) the drives keep the filter, the steering joints run as in classic mode, and the rover is
+unprotected against a steering stall until a person watches the steering motors.
+
+**How to settle it.**
+
+1. Measure the steering motor on the bench: winding resistance, stall current at 24 V, the steering driver's current limit,
+   and whether the worm drive holds a load without current. Put them in `rover_motors.yaml` and `motors.md`.
+2. Fill in the board current offsets and scales in `configs/boards/*.yaml` (`to_be_confirmed` now). The guard then heats
+   its model with the measured current, and `guard.steer.use_measured` is already on.
+3. On the rover, log the steering current while holding on target, turning in place, crabbing and climbing a slope. Read it
+   on `mobility/diagnostics` (`current`, `current_source`, `heat`).
+4. Set `guard.steer.i_cont`, `i_peak` and `tau_th` from those logs and the motor's data, with a margin.
+5. Check: `guard_batch.py` with the new numbers (0 false alarms), then the flat suite in Gazebo with `steer_guard: true`
+   (no scenario cut by the guard, `spot_cw` and `crab_diagonal` pass), then a long run on the rover with the guard on.
+6. Only then set `parts.steer_guard: true` in `configs/mobility/nodes/dynamic.yaml`.
+
+Until then the dynamic mode stays off on the rover (section 5).

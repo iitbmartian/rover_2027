@@ -15,7 +15,7 @@ from rover_drive_control.dynamic.safety.cbf_settings import CbfSettings
 from rover_drive_control.dynamic.safety.park_supervisor import ParkSettings
 from rover_drive_control.dynamic.slip.slip_detector import SlipSettings
 
-PARTS = ("slope_term", "steer_observer", "drive_observer", "slip", "guard")
+PARTS = ("slope_term", "steer_observer", "drive_observer", "slip", "guard", "steer_guard")
 PARK_KEYS = ("retrace", "speed", "on_ground", "t_ground", "max_distance", "max_time", "quiet_time")
 
 

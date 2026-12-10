@@ -69,7 +69,7 @@ def test_a_bad_dynamic_value_stops_the_dynamic_mode_by_name(ros):
 
 def test_dynamic_builds_the_parts_dynamic_yaml_turns_on(dynamic):
     dyn = dynamic.dynamic
-    assert set(dyn.guard.j) == set(JOINTS) and dyn.park is not None
+    assert set(dyn.guard.j) == set(DRIVE_JOINTS) and dyn.park is not None  # steer_guard is off
     assert set(dyn.loops.observers) == set(STEER_JOINTS) and dyn.loops.drive_observer is None
     assert dyn.terrain is not None and dyn.terrain.term is not None and dyn.terrain.slip is not None
 
@@ -172,3 +172,32 @@ def test_a_gain_change_while_running_does_not_jump_the_effort(ros):
         assert after["fl_drive"] == pytest.approx(before["fl_drive"], abs=1e-3)
     finally:
         node.destroy_node()
+
+
+def test_steer_guard_puts_the_steering_joints_under_the_guard_too(ros):
+    node = build(control_mode="dynamic", parts__steer_guard=True)
+    try:
+        assert set(node.dynamic.guard.j) == set(JOINTS)
+        sp, pos, vel = still()
+        node.dynamic.update(sp, pos, vel, 0.01, {}, ())
+        node.diagnostics.publisher = Sink()
+        node.publish_diagnostics()
+        status = {
+            s.name: {kv.key for kv in s.values} for s in node.diagnostics.publisher.msgs[-1].status
+        }
+        assert "guard_state" in status["mobility/fl_steer"]
+    finally:
+        node.destroy_node()
+
+
+def test_without_steer_guard_the_steering_status_has_no_guard_values(dynamic):
+    sp, pos, vel = still()
+    dynamic.dynamic.update(sp, pos, vel, 0.01, {}, ())
+    dynamic.publish_diagnostics()
+    status = {
+        s.name: {kv.key for kv in s.values} for s in dynamic.diagnostics.publisher.msgs[-1].status
+    }
+    assert (
+        "guard_state" not in status["mobility/fl_steer"]
+        and "guard_state" in status["mobility/fl_drive"]
+    )
