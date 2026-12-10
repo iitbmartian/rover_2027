@@ -285,4 +285,13 @@ They run the real classes with the rover's own files, against a true plant that 
 The source's slope, observer and traction simulators (`dynamic_slope_sim`, `eso_sim`, `traction_sim`) are not carried over:
 their parts are equal to the source bit for bit (see above) and are covered by the unit tests; they await a Unity test bed.
 
-Not done yet: Gazebo runs in both modes, and the full test report.
+Steering guard (decision of 2026-12-11): `parts.steer_guard` in `dynamic.yaml` is off. The CBF filter runs on the drives only. On
+steering it holds a wheel on target at about 4 A in Gazebo against a continuous rating of 2.5 A that is an estimate, so over the
+20 scenarios of the flat suite its heat budget ran out and it cut the steering (`spot_cw`, `crab_diagonal`); alone from a cold
+start both pass in dynamic mode. The issue, the cost of ignoring it and the six steps that settle it are in section 6 of
+`docs/hardware/drive_parameters.md`. Not carried over from the source: the old stall guard, the overload retreat, the learning of the
+centre of gravity height, the standalone ADRC, and the slope, observer and traction simulators.
+
+Gazebo and the test report: [2026-12-11-mob-dynamic-control](../test-reports/2026-12-11-mob-dynamic-control.md). Dynamic mode stays off
+on the rover: it passes the mock and the offline batches, but in Gazebo the guard reports overloads on the drives in normal driving
+(crab, bars) that are not understood.
