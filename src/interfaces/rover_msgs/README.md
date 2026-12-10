@@ -21,6 +21,10 @@ from the repo, so a change here reaches everyone.
 | `ArmModes` | The arm modes on offer, such as joint and ik, for `arm/modes` |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
+| `DriveGuard` | The dynamic drive mode's safety alarm and the joints that cannot progress, for `mobility/guard` |
+| `DriveSlip`, `WheelSlip` | Slip of the whole rover and of each wheel from the slip detector, for `mobility/slip` |
+| `SlopeEstimate` | Gravity from the slope estimator and the slope term in use, for `mobility/slope` |
+| `AutotuneStatus` | Phase and lines of a drive auto tuning run, for `mobility/autotune/status` |
 
 | Service | Purpose |
 |---|---|
