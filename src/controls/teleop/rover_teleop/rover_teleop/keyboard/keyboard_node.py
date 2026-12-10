@@ -79,7 +79,7 @@ class KeyboardNode(OperatorNode):
         twist = Twist()
         twist.linear.x = fwd * self.full(gx, boost)
         twist.linear.y = turn * self.full(gy, boost)
-        twist.angular.z = turn * self.full(gz, boost)
+        twist.angular.z = self.turn_for_travel(fwd, turn * self.full(gz, boost))
         if gz.jog and self.recentre:
             twist.angular.z = self._sweep_home(self.full(gz))
         self.send(twist, engaged)

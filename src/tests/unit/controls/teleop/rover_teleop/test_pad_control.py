@@ -3,6 +3,7 @@
 import pytest
 from rover_teleop.input.joy_frame import JoyFrame
 from rover_teleop.input.pad_control import PadControl, WristMix
+from rover_teleop.shaping.square_stick import SquareStick
 
 pytestmark = pytest.mark.unit
 
@@ -63,3 +64,21 @@ def test_disabled_or_missing_indices_give_zero():
 )
 def test_the_wrist_mix(same_way, rotate, tilt, motors):
     assert WristMix(same_way).motors(rotate, tilt) == motors
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "squared"),
+    [
+        (0.7071, 0.7071, (1.0, 1.0)),  # a full diagonal of a round stick
+        (0.3536, 0.3536, (0.5, 0.5)),  # half way along the diagonal
+        (-0.7071, 0.7071, (-1.0, 1.0)),
+        (0.6, 0.0, (0.6, 0.0)),  # straight is left as it is
+        (0.0, 0.0, (0.0, 0.0)),
+    ],
+)
+def test_the_square_stick(x, y, squared):
+    assert SquareStick.pair(x, y) == pytest.approx(squared, abs=1e-3)
+
+
+def test_the_drive_squares_forward_with_both_sideways_uses():
+    assert SquareStick.drive(0.7071, 0.7071, 0.7071) == pytest.approx((1.0, 1.0, 1.0), abs=1e-3)

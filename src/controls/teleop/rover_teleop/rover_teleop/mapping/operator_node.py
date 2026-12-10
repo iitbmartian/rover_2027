@@ -129,6 +129,13 @@ class OperatorNode(Node):
             return 0.0
         return gain.value(self.get_parameter(gain.limit).value, self.scale, boost)
 
+    def turn_for_travel(self, speed, turn):
+        """The angular command for a forward `speed`: flipped while going backwards when the
+        turn follows the travel (ackermann), so the operator steers as in a car."""
+        speed_gain, _, turn_gain = self.gains()
+        backwards = speed_gain.limit and speed < 0.0
+        return -turn if turn_gain.follows_travel and backwards else turn
+
     @property
     def jogging(self):
         """True in a mode whose angular output is a rate the receiver integrates."""

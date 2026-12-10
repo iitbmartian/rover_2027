@@ -18,6 +18,7 @@ def keyboard():
 # dead man held, and each arm joint on one axis. The F310 file is checked by test_f310_mapping.
 CLASSIC = {
     "drive_and_arm": False,
+    "square_stick": False,
     "require_deadman": True,
     "axis_wz": 3,
     "axis_wrist_l": 0,

@@ -15,6 +15,7 @@ class Gain:
     scaled: bool = False  # follows the speed scale
     boosted: bool = False  # follows the boost key
     jog: bool = False  # a rate the receiver integrates: never ramped
+    follows_travel: bool = False  # a turn that flips when the rover goes backwards, as a car steers
 
     def value(self, top, scale, boost=1.0):
         """The command at full deflection."""

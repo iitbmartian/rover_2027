@@ -3,8 +3,11 @@ time, Back steps the mode once per press and Start is the e-stop."""
 
 import pytest
 from nodes import joystick
+from rover_node_kit.node.qos import LATCHED
+from rover_test_utils import Probe, wait_for
 from rover_test_utils.steer_mode import OfferedModes
 from sensor_msgs.msg import Joy
+from std_msgs.msg import String
 
 pytestmark = pytest.mark.ros
 
@@ -109,3 +112,60 @@ def test_the_drive_and_the_arm_move_at_once(node):
     assert node.sent[-1].linear.x > 0.0
     assert node.arm_sent[-1]["wrist_l"] == 1.0
     assert node.active_context == "drive"
+
+
+DIAGONAL = 0.7071  # a round stick pushed fully to a diagonal
+
+
+def test_a_full_diagonal_drives_as_fast_as_straight_ahead(node):
+    straight = drive(node, "ackermann", pad({LY: 1.0})).linear.x
+    diagonal = drive(node, "ackermann", pad({LY: DIAGONAL, LX: DIAGONAL}))
+    assert diagonal.linear.x == pytest.approx(straight, abs=1e-3)
+    assert diagonal.angular.z > 0.0
+
+
+def test_in_ackermann_back_and_left_turns_as_a_car_reversing_left(node):
+    forward_left = drive(node, "ackermann", pad({LY: 1.0, LX: 1.0}))
+    back_left = drive(node, "ackermann", pad({LY: -1.0, LX: 1.0}))
+    assert forward_left.angular.z > 0.0
+    assert back_left.linear.x < 0.0 and back_left.angular.z == pytest.approx(
+        -forward_left.angular.z, abs=1e-3
+    )
+
+
+@pytest.mark.parametrize("mode", ["crab", "spot"])
+def test_other_modes_do_not_flip_in_reverse(node, mode):
+    forward = drive(node, mode, pad({LY: 1.0, LX: 1.0}))
+    back = drive(node, mode, pad({LY: -1.0, LX: 1.0}))
+    assert (back.linear.y, back.angular.z) == pytest.approx(
+        (forward.linear.y, forward.angular.z), abs=1e-3
+    )
+
+
+LOGO = 8
+
+
+def test_the_logo_button_steps_the_arm_mode_once_per_press(node):
+    node.on_joy(pad())
+    assert node.arm_mode == "joint"
+    for _ in range(10):
+        node.on_joy(pad(pressed=(LOGO,)))
+    assert node.arm_mode == "ik"
+    node.on_joy(pad())
+    node.on_joy(pad(pressed=(LOGO,)))
+    assert node.arm_mode == "joint"
+
+
+def test_the_arm_mode_is_announced_latched(ros):
+    probe = Probe("arm_mode_probe")
+    probe.listen("teleop/arm_mode", String, LATCHED)
+    made = joystick(f310=True)
+    with ros.running(probe, made):
+        try:
+            wait_for(lambda: probe.messages("teleop/arm_mode"), 5, "the arm mode")
+            made.on_joy(pad())
+            made.on_joy(pad(pressed=(LOGO,)))
+            wait_for(lambda: probe.count("teleop/arm_mode") == 2, 5, "the new arm mode")
+            assert [m.data for m in probe.messages("teleop/arm_mode")] == ["joint", "ik"]
+        finally:
+            made.destroy_node()

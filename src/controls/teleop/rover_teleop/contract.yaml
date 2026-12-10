@@ -13,6 +13,7 @@ publishes:
   - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "arm context: each link base motor -1 to 1 of full PWM; position is left at 0, the board does not take it"}
   - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "arm context: motor -1 to 1 of full PWM, servo position -1 to 1 of its range, held when the operator stops"}
   - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "arm context: shoulder and elbow velocity in rad/s, with pos_vel false"}
+  - {topic: teleop/arm_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "teleop_joy only: the arm mode, joint or ik, at start and at every press; the arm commands do not change with it yet"}
   - {topic: teleop/context, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "the context the operator controls, drive or arm, at start and at every switch"}
 # the operator nodes call safety/estop_request (std_srvs/srv/SetBool, served by estop in rover_safety) with EstopClient:
 # a person's press asks for a stop, or for a release; the answer is logged. A stop that finds the service down is sent

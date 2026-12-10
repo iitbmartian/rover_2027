@@ -11,6 +11,7 @@
 teleop_joy:
   ros__parameters:
     drive_and_arm: true        # false: the context button switches between driving and the arm
+    square_stick: true         # a full diagonal of the left stick is full on both axes, as W and A
     axis_vx: 1                 # left stick up and down
     axis_vy: 0                 # left stick left and right, crab
     axis_wz: 0                 # left stick left and right, as A and D
@@ -68,6 +69,7 @@ teleop_joy:
     button_context: -1         # unused with drive_and_arm
     button_scale_up: 5         # RB
     button_scale_down: 4       # LB
+    button_arm_mode: 8         # Logitech logo, joint or ik arm mode, announced on teleop/arm_mode
     require_deadman: false     # the sticks alone move, like the keys; let go and it brakes
     deadband: 0.08             # part of full stick, below 1
     expo: 0.3                  # 0 linear, 1 cubic

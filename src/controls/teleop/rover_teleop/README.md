@@ -42,6 +42,7 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 | out | `cmd_vel_teleop`, `mobility/steer_rate_cmd` | `TwistStamped`, `Float64` |
 | out | `wrist_commands`, `base_commands`, `gripper_commands`, `arm_position_commands` | `WristCommand`, `BaseCommand`, `GripperCommand`, `ArmCommand` |
 | out | `teleop/context` (`drive` or `arm`, latched) | `String` |
+| out | `teleop/arm_mode` (`joint` or `ik`, latched, joystick only) | `String` |
 | service call | `safety/estop_request`, `mobility/set_steer_mode` | `SetBool`, `SetSteerMode` |
 
 `contract.yaml` holds the QoS and notes.
@@ -64,6 +65,7 @@ Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by t
 | Y, A | wrist tilt, forward and back |
 | Back | next steering mode, once per press |
 | Start | e-stop, and release |
+| Logitech logo | arm mode, joint or ik, announced on `teleop/arm_mode`; nothing takes the ik mode yet |
 | RB, LB | drive speed scale up, down |
 
 An arm control in the file is a stick axis, a button pair or a trigger pair (`axis_`, `buttons_`, `triggers_`).
@@ -82,6 +84,8 @@ the dead man.
   until it is answered, the outputs stay zero, and the window and the terminal show `STOP NOT SENT` (the log says it
   too). A release is sent once and never retried.
 - The number keys pick a steering mode in the drive context only, as the mode button of the joystick does.
+- In ackermann the turn flips when going backwards, as a car steers: back and left swings the rear to the left.
+  The joystick squares its left stick (`square_stick`), so a full diagonal is full speed and full turn, as two keys.
 - After a release the drive waits for a new zero. A button down in the first `joy` message does nothing else.
 - The gripper servo is a position the operator moves; it stays where it is when everything stops.
 - `Q` or Ctrl-C sends one zero on every output used before the node leaves.
