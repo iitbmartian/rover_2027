@@ -1,45 +1,43 @@
-"""Joystick control: joy in, drive and arm commands, the mode out, and calls on the e-stop service.
+"""Joystick control: joy in, drive commands and arm intent out, calls on mode and e-stop services.
 
 With drive_and_arm the drive and the arm are moved at once, each by its own controls; without it
 the context button switches between them. With require_deadman the dead man button is held to
 move. The sticks are shaped by a deadband and expo, and the command is limited in how fast it may
 change. The e-stop button stops and releases, the mode button steps through the steering modes
-once per press, and two buttons or one axis set the speed scale. An arm control is a stick axis, a
-pair of buttons or a pair of triggers; the wrist is moved as a rotation and a tilt, mixed into its
-two motors. Every number is a parameter (config/devices/xbox.yaml), -1 disables it.
+once per press, the arm mode button asks for the next arm mode, and two buttons or one axis set
+the drive speed scale. Each arm axis (as rover_msgs/ArmJog names them) is a stick axis, a pair of
+buttons or a pair of triggers, and goes out as the operator's intent on arm/jog. Every number is a
+parameter (config/devices/xbox.yaml), -1 disables it.
 
-With the dead man let go, or joy lost, the command brakes to zero, a few zeros are sent and the
-node goes quiet. While the e-stop is on it sends zero all the time.
+With the dead man let go, or joy lost, the drive brakes to zero and the arm intent goes to zero
+with its brake flag; a few zeros are sent and the node goes quiet. While the e-stop is on it sends
+zero all the time.
 
 Run: ros2 launch rover_teleop teleop.launch.py input:=joy
 """
 
 from geometry_msgs.msg import Twist
 from rclpy.qos import qos_profile_sensor_data
+from rover_drive_kinematics.angles.slew_limiter import SlewLimiter
 from rover_node_kit.node.parameters import NodeParameters
-from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import Joy
-from std_msgs.msg import String
 
 from rover_teleop.arm.arm_context import ArmContext
 from rover_teleop.input.device_map import DeviceMap
 from rover_teleop.input.joy_frame import JoyFrame
-from rover_teleop.input.pad_control import PadControl, WristMix
+from rover_teleop.input.pad_control import PadControl
 from rover_teleop.input.stale_input import StaleInput
 from rover_teleop.mapping.operator_node import OperatorNode
 from rover_teleop.shaping.axis_shaper import AxisShaper
 from rover_teleop.shaping.dead_man import DeadMan
 from rover_teleop.shaping.edge_detector import EdgeDetector
-from rover_teleop.shaping.slew_limiter import SlewLimiter
 from rover_teleop.shaping.square_stick import SquareStick
 
 DRIVE_AXES = ("vx", "vy", "wz")
 AXES = (*DRIVE_AXES, "scale")
-WRIST = ("wrist_rotate", "wrist_tilt")  # mixed into wrist_l and wrist_r by WristMix
-ARM = (*(joint.name for joint in ArmContext.JOINTS), *WRIST)
+ARM = ArmContext.AXES
 BUTTONS = ("deadman", "estop", "mode", "context", "scale_up", "scale_down", "arm_mode")
-ARM_MODES = ("joint", "ik")  # what the arm mode button steps through, announced on arm_mode_topic
 NUMBERS = (
     "accel",
     "decel",
@@ -50,7 +48,7 @@ NUMBERS = (
     "expo",
     "joy_timeout",
 )
-FLAGS = ("require_deadman", "drive_and_arm", "wrist_tilt_same_way", "square_stick")
+FLAGS = ("require_deadman", "drive_and_arm", "square_stick")
 KINDS = (  # parameter prefix, controls
     ("axis", (*AXES, *ARM)),
     ("invert", (*AXES, *ARM)),
@@ -87,10 +85,8 @@ class JoyMapperNode(OperatorNode):
             for k in ARM
         }
         require_deadman, topic = read("require_deadman"), read("joy_topic")
-        arm_mode_topic = read("arm_mode_topic")
         self.drive_and_arm = read("drive_and_arm")
         self.square_stick = read("square_stick")
-        self.wrist = WristMix(read("wrist_tilt_same_way"))
         self._guard()
         self.shaper = AxisShaper(self.settings["deadband"], self.settings["expo"])
         self.dead_man = DeadMan(require_deadman)
@@ -107,11 +103,8 @@ class JoyMapperNode(OperatorNode):
             SlewLimiter(yaw, self.settings["yaw_brake_factor"] * yaw),
         ]
         self.targets = STILL  # shaped vx, vy, wz
-        self.arm_targets = {}  # shaped deflection of each arm joint
+        self.arm_targets = {}  # shaped deflection of each arm axis
         self.enabled = False
-        self.arm_mode = ARM_MODES[0]
-        self._arm_mode_out = self.create_publisher(String, arm_mode_topic, LATCHED)
-        self._announce_arm_mode()
         self.create_subscription(Joy, topic, self.on_joy, qos_profile_sensor_data)
         self.wall_timer(self.dt, self.tick)
 
@@ -122,7 +115,7 @@ class JoyMapperNode(OperatorNode):
             self,
             list(NUMBERS),
             positive=("joy_timeout",),
-            fixed=(*fixed, *FLAGS, "joy_topic", "arm_mode_topic"),
+            fixed=(*fixed, *FLAGS, "joy_topic"),
         )
         if self.settings["deadband"] >= 1.0 or self.settings["expo"] > 1.0:
             raise ValueError("parameter deadband must be below 1 and expo at most 1")
@@ -142,12 +135,8 @@ class JoyMapperNode(OperatorNode):
         self.joy.heard(self.wall_time())
 
     def _arm(self, frame):
-        """The deflection of each arm joint, the wrist rotation and tilt mixed into its motors."""
-        value = {k: c.value(frame, self.shaper.shape) for k, c in self.arm_controls.items()}
-        left, right = self.wrist.motors(value.pop("wrist_rotate"), value.pop("wrist_tilt"))
-        value["wrist_l"] = max(-1.0, min(1.0, value["wrist_l"] + left))
-        value["wrist_r"] = max(-1.0, min(1.0, value["wrist_r"] + right))
-        return value
+        """The deflection of each arm axis."""
+        return {k: c.value(frame, self.shaper.shape) for k, c in self.arm_controls.items()}
 
     def _buttons(self, frame):
         def pressed(key):
@@ -163,23 +152,13 @@ class JoyMapperNode(OperatorNode):
         if pressed("mode") and self.active_context == self.profile.name:
             self.request_next_mode()
         if pressed("arm_mode"):
-            self.toggle_arm_mode()
+            self.request_next_arm_mode()
         if pressed("scale_up"):
             self.change_scale(1)
         if pressed("scale_down"):
             self.change_scale(-1)
         if self.device.has_axis(frame, "scale"):
             self.speed.from_axis(self.device.axis(frame, "scale"))
-
-    def toggle_arm_mode(self):
-        """Step between the arm modes and announce the new one. Nothing here moves differently
-        yet: the arm commands stay joint commands until an IK node takes the ik mode."""
-        self.arm_mode = ARM_MODES[(ARM_MODES.index(self.arm_mode) + 1) % len(ARM_MODES)]
-        self._announce_arm_mode()
-
-    def _announce_arm_mode(self):
-        self._arm_mode_out.publish(String(data=self.arm_mode))
-        self.get_logger().info(f"arm mode: {self.arm_mode}")
 
     def _reset_limiters(self):
         for limiter in self.limiters:

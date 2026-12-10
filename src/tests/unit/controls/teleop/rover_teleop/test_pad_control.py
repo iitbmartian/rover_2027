@@ -1,8 +1,8 @@
-"""PadControl: a stick axis, a button pair and a trigger pair as one value; WristMix: the wrist."""
+"""PadControl: a stick axis, a button pair and a trigger pair as one value."""
 
 import pytest
 from rover_teleop.input.joy_frame import JoyFrame
-from rover_teleop.input.pad_control import PadControl, WristMix
+from rover_teleop.input.pad_control import PadControl
 from rover_teleop.shaping.square_stick import SquareStick
 
 pytestmark = pytest.mark.unit
@@ -49,21 +49,6 @@ def test_an_axis_is_shaped_kept_in_range_and_inverted():
 def test_disabled_or_missing_indices_give_zero():
     assert not PadControl().used()
     assert PadControl(axis=20, buttons=(30, 31), triggers=(40, 41)).value(frame(), same) == 0.0
-
-
-@pytest.mark.parametrize(
-    ("same_way", "rotate", "tilt", "motors"),
-    [
-        (False, 1.0, 0.0, (1.0, 1.0)),
-        (False, 0.0, 1.0, (1.0, -1.0)),
-        (False, -1.0, 0.0, (-1.0, -1.0)),
-        (True, 1.0, 0.0, (1.0, -1.0)),
-        (True, 0.0, 1.0, (1.0, 1.0)),
-        (False, 1.0, 1.0, (1.0, 0.0)),  # kept in range
-    ],
-)
-def test_the_wrist_mix(same_way, rotate, tilt, motors):
-    assert WristMix(same_way).motors(rotate, tilt) == motors
 
 
 @pytest.mark.parametrize(

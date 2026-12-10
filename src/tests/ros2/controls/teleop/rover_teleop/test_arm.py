@@ -1,10 +1,9 @@
-"""The arm context: the command topics of rover_actuators, the switch with the drive, the stops."""
+"""The arm context: the operator's intent on arm/jog, the switch with the drive, the stops."""
 
 import pytest
 from geometry_msgs.msg import TwistStamped
 from nodes import joystick, keyboard
-from rclpy.parameter import Parameter
-from rover_msgs.msg import ArmCommand, GripperCommand, WristCommand
+from rover_msgs.msg import ArmJog
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, settle, wait_for
 from rover_test_utils.steer_mode import OfferedModes
@@ -14,23 +13,27 @@ from std_msgs.msg import String
 pytestmark = pytest.mark.ros
 
 DEADMAN = [0, 0, 0, 0, 1, 0, 0, 0]
-CONTEXT_BUTTON = [0, 0, 0, 0, 0, 0, 0, 1]  # button_context of xbox.yaml
+CONTEXT_BUTTON = [0, 0, 0, 0, 0, 0, 0, 1]  # button_context of the classic layout
 NONE_DOWN = [0] * 8
+AXES = ("base", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gripper", "gripper_servo")
 
 
 def listener():
     probe = Probe("arm_probe")
-    probe.listen("arm_position_commands", ArmCommand)
-    probe.listen("gripper_commands", GripperCommand)
-    probe.listen("wrist_commands", WristCommand)
+    probe.listen("arm/jog", ArmJog)
     probe.listen("cmd_vel_teleop", TwistStamped)
     probe.listen("teleop/context", String, LATCHED)
     return probe
 
 
+def moved(msg):
+    """The axes of an ArmJog that are not zero."""
+    return {axis: getattr(msg, axis) for axis in AXES if getattr(msg, axis)}
+
+
 def stick(shoulder=0.0, buttons=DEADMAN):
     axes = [0.0] * 8
-    axes[1] = shoulder  # axis_shoulder of xbox.yaml, the same index as the drive's vx
+    axes[1] = shoulder  # axis_shoulder of the classic layout, the same index as the drive's vx
     return Joy(axes=axes, buttons=list(buttons))
 
 
@@ -59,7 +62,7 @@ def test_the_drive_is_in_use_at_start_and_the_context_is_announced_and_latched(r
         assert probe.messages("teleop/context")[-1].data == "arm"
 
 
-def test_a_key_moves_the_shoulder_in_velocity_control_and_the_drive_stays_quiet(ros):
+def test_a_key_moves_the_shoulder_at_full_intent_and_the_drive_stays_quiet(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
         OfferedModes.teach(core, "ackermann")
@@ -69,37 +72,52 @@ def test_a_key_moves_the_shoulder_in_velocity_control_and_the_drive_stays_quiet(
         core.command(set(), False)  # the keys are let go once, which opens the arm
         for _ in range(10):
             core.command({"r", "w"}, False)  # R is a shoulder key and W a drive key
-        sent = probe.wait_for_messages("arm_position_commands", 10)[-10:]
-        assert all(not m.pos_vel for m in sent)
-        assert sent[-1].vel1 > 0.0 and sent[-1].vel2 == 0.0
+        sent = probe.wait_for_messages("arm/jog", 10)[-1]
+        assert moved(sent) == {"shoulder": 1.0} and not sent.brake
         settle(0.3)
         assert probe.count("cmd_vel_teleop") == drive_before
 
 
-def test_the_top_value_is_scaled_by_the_arm_speed_scale_and_the_drive_has_its_own(ros):
+@pytest.mark.parametrize(
+    ("key", "intent"),
+    [
+        ("y", {"wrist_roll": 1.0}),
+        ("h", {"wrist_roll": -1.0}),
+        ("u", {"wrist_pitch": 1.0}),
+        ("j", {"wrist_pitch": -1.0}),
+        ("i", {"base": 1.0}),
+        ("k", {"base": -1.0}),
+        ("r", {"shoulder": 1.0}),
+        ("f", {"shoulder": -1.0}),
+        ("t", {"elbow": 1.0}),
+        ("g", {"elbow": -1.0}),
+        ("z", {"gripper": 1.0}),
+        ("v", {"gripper": -1.0}),
+        ("b", {"gripper_servo": 1.0}),
+        ("n", {"gripper_servo": -1.0}),
+        ("o", {}),
+        ("l", {}),
+    ],
+)
+def test_each_arm_key_moves_its_axis(ros, key, intent):
+    core = keyboard()
+    try:
+        assert {k: v for k, v in core.arm_keys.deflections({key}).items() if v} == intent
+    finally:
+        core.destroy_node()
+
+
+def test_the_scale_keys_change_nothing_in_the_arm_and_the_intent_stays_full(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
+        drive_scale = core.scale
         in_arm_keyboard(core)
-        top = core.get_parameter("top_shoulder").value
-        assert core.scale == pytest.approx(core.get_parameter("arm_speed_scale").value)
-        for _ in range(200):
+        core.change_scale(-1)
+        for _ in range(5):
             core.command({"r"}, False)
-        last = probe.wait_for_messages("arm_position_commands", 1)[-1]
-        assert last.vel1 == pytest.approx(top * core.scale)
+        assert probe.wait_for_messages("arm/jog", 1)[-1].shoulder == 1.0
         core.toggle_context()
-        assert core.scale == pytest.approx(core.get_parameter("speed_scale").value)
-
-
-def test_a_joint_whose_top_value_is_zero_never_moves(ros):
-    probe, core = listener(), keyboard()
-    with ros.running(probe, core):
-        in_arm_keyboard(core)
-        assert core.set_parameters([Parameter("top_shoulder", value=0.0)])[0].successful
-        for _ in range(20):
-            core.command({"r", "t"}, False)
-        wait_for(lambda: probe.count("arm_position_commands") >= 1, 5, "a command")
-        last = probe.messages("arm_position_commands")[-1]
-        assert last.vel1 == 0.0 and last.vel2 > 0.0
+        assert core.scale == pytest.approx(drive_scale)
 
 
 def test_every_key_released_ends_in_zeros_and_then_silence(ros):
@@ -109,35 +127,20 @@ def test_every_key_released_ends_in_zeros_and_then_silence(ros):
         for _ in range(20):
             core.command({"r"}, False)
         settle(0.2)
-        before = probe.count("arm_position_commands")
+        before = probe.count("arm/jog")
         for _ in range(200):
             core.command(set(), False)
         settle(0.3)
-        tail = probe.messages("arm_position_commands")[before:]
-        assert tail[-1].vel1 == 0.0
-        count = probe.count("arm_position_commands")
+        tail = probe.messages("arm/jog")[before:]
+        assert tail and moved(tail[-1]) == {}
+        count = probe.count("arm/jog")
         for _ in range(20):
             core.command(set(), False)
         settle(0.2)
-        assert probe.count("arm_position_commands") == count
+        assert probe.count("arm/jog") == count
 
 
-def test_the_gripper_servo_stays_where_it_was_when_everything_stops(ros):
-    probe, core = listener(), keyboard()
-    with ros.running(probe, core):
-        in_arm_keyboard(core)
-        for _ in range(100):
-            core.command({"b"}, False)  # servo plus
-        settle(0.3)
-        servo = probe.messages("gripper_commands")[-1].servo
-        assert servo > 0.0
-        core.send_stop()
-        settle(0.3)
-        last = probe.messages("gripper_commands")[-1]
-        assert (last.motor, last.servo) == (0.0, servo)
-
-
-def test_the_e_stop_sends_zero_on_the_arm_topics(ros):
+def test_the_e_stop_sends_zero_on_arm_jog(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
         core.toggle_context()
@@ -145,8 +148,18 @@ def test_the_e_stop_sends_zero_on_the_arm_topics(ros):
         for _ in range(20):
             core.command({"r", "t"}, False)
         settle(0.3)
-        last = probe.messages("arm_position_commands")[-1]
-        assert (last.vel1, last.vel2) == (0.0, 0.0)
+        assert moved(probe.messages("arm/jog")[-1]) == {}
+
+
+def test_a_stop_not_sent_sends_zero_with_the_brake(ros):
+    probe, core = listener(), keyboard()
+    with ros.running(probe, core):
+        core.toggle_estop()  # no e-stop service: the stop stays unsent
+        assert core.stop_unsent
+        for _ in range(5):
+            core.send_arm({"shoulder": 1.0}, engaged=True)
+        last = probe.wait_for_messages("arm/jog", 1)[-1]
+        assert moved(last) == {} and last.brake
 
 
 def test_a_key_held_over_a_switch_waits_for_a_release(ros):
@@ -156,25 +169,25 @@ def test_a_key_held_over_a_switch_waits_for_a_release(ros):
         for _ in range(10):
             core.command({"r"}, False)  # still held
         settle(0.3)
-        assert all(m.vel1 == 0.0 for m in probe.messages("arm_position_commands"))
+        assert all(m.shoulder == 0.0 for m in probe.messages("arm/jog"))
         core.command(set(), False)
         for _ in range(10):
             core.command({"r"}, False)
-        wait_for(lambda: probe.messages("arm_position_commands")[-1].vel1 > 0.0, 5, "the arm")
+        wait_for(lambda: probe.messages("arm/jog")[-1].shoulder > 0.0, 5, "the arm")
 
 
 def test_the_context_button_switches_and_the_stick_then_moves_the_arm_only(ros):
     probe, node = listener(), joystick()
     with ros.running(probe, node):
         in_arm(node)
-        for _ in range(100):
+        for _ in range(10):
             node.on_joy(stick(0.0))
             node.tick()
-        for _ in range(100):
+        for _ in range(10):
             node.on_joy(stick(1.0))
             node.tick()
         settle(0.3)
-        assert probe.messages("arm_position_commands")[-1].vel1 > 0.0
+        assert probe.messages("arm/jog")[-1].shoulder == 1.0
         assert probe.messages("cmd_vel_teleop")[-1].twist.linear.x == 0.0
 
 
@@ -187,17 +200,33 @@ def test_a_stick_pushed_at_the_switch_waits_to_be_centred(ros):
             node.on_joy(stick(1.0))
             node.tick()
         settle(0.3)
-        assert all(m.vel1 == 0.0 for m in probe.messages("arm_position_commands"))
+        assert all(m.shoulder == 0.0 for m in probe.messages("arm/jog"))
         node.on_joy(stick(0.0))
         node.tick()
-        for _ in range(100):
+        for _ in range(10):
             node.on_joy(stick(1.0))
             node.tick()
         settle(0.3)
-        assert probe.messages("arm_position_commands")[-1].vel1 > 0.0
+        assert probe.messages("arm/jog")[-1].shoulder == 1.0
 
 
-def test_the_arm_brakes_at_the_stop_ramp_when_the_dead_man_is_let_go(ros):
+def test_letting_go_of_the_dead_man_sends_zero_with_the_brake(ros):
+    probe, node = listener(), joystick()
+    with ros.running(probe, node):
+        in_arm(node)
+        node.tick()  # centred after the switch
+        for _ in range(10):
+            node.on_joy(stick(1.0))
+            node.tick()
+        wait_for(lambda: probe.count("arm/jog") >= 11, 5, "the shoulder moving")
+        assert probe.messages("arm/jog")[-1].shoulder == 1.0
+        node.on_joy(stick(1.0, buttons=NONE_DOWN))
+        node.tick()
+        wait_for(lambda: probe.messages("arm/jog")[-1].brake, 5, "the brake")
+        assert moved(probe.messages("arm/jog")[-1]) == {}
+
+
+def test_the_arm_brakes_when_the_dead_man_is_let_go(ros):
     node = joystick()
     sent = []
     try:

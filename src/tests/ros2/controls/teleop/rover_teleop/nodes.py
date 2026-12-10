@@ -15,23 +15,22 @@ def keyboard():
 
 
 # The layout the behaviour tests are written for: one context at a time with a switch button, the
-# dead man held, and each arm joint on one axis. The F310 file is checked by test_f310_mapping.
+# dead man held, and each arm axis on one stick axis. The F310 file is checked by test_f310_mapping.
 CLASSIC = {
     "drive_and_arm": False,
     "square_stick": False,
     "require_deadman": True,
     "axis_wz": 3,
-    "axis_wrist_l": 0,
-    "axis_wrist_r": 3,
-    "axis_base_1": -1,
-    "axis_base_2": -1,
+    "axis_wrist_roll": 0,
+    "axis_wrist_pitch": 3,
+    "axis_base": -1,
     "axis_shoulder": 1,
     "axis_elbow": 4,
     "axis_gripper": 7,
     "axis_gripper_servo": 6,
     "triggers_elbow": [-1, -1],
-    "buttons_wrist_rotate": [-1, -1],
-    "buttons_wrist_tilt": [-1, -1],
+    "buttons_wrist_roll": [-1, -1],
+    "buttons_wrist_pitch": [-1, -1],
     "button_deadman": 4,
     "button_estop": 1,
     "button_mode": 0,

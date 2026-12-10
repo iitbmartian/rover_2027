@@ -56,28 +56,3 @@ class PadControl:
     @staticmethod
     def _button(frame, i):
         return 1.0 if 0 <= i < len(frame.buttons) and frame.buttons[i] == 1 else 0.0
-
-
-@dataclass(frozen=True)
-class WristMix:
-    """Turns the wrist rotation and tilt into the two wrist motors, a differential wrist.
-
-    By default rotation turns both motors the same way and tilt turns them opposite ways;
-    `tilt_same_way` swaps the two. Each motor is kept in [-1, 1].
-
-    Example:
-        >>> WristMix().motors(rotate=1.0, tilt=0.0)
-        (1.0, 1.0)
-        >>> WristMix().motors(rotate=0.0, tilt=1.0)
-        (1.0, -1.0)
-    """
-
-    tilt_same_way: bool = False
-
-    def motors(self, rotate, tilt):
-        """(wrist_l, wrist_r)."""
-        same, opposite = (tilt, rotate) if self.tilt_same_way else (rotate, tilt)
-        return (
-            max(-1.0, min(1.0, same + opposite)),
-            max(-1.0, min(1.0, same - opposite)),
-        )

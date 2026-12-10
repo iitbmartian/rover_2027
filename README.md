@@ -82,7 +82,7 @@ src/
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity, rover_motor_model (plant models)
   hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy); planned: cameras/, comms/
-  controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (e-stop), teleop/ (operator input); planned: arm, bio
+  controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (e-stop), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
   station/      planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
@@ -120,7 +120,8 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 | Controls | `rover_drive_control` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `rover_drive_adapter_kit`, `rover_drive_joints`, `rover_safety` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `rover_teleop` | Ram Singhal | 🧪 | |
-| Controls | `arm`, `bio` | Ram Singhal | 📋 | |
+| Controls | `rover_arm_kinematics`, `rover_arm_control` | Ram Singhal | 🚧 | joint mode only; IK holds the arm still |
+| Controls | `bio` | Ram Singhal | 📋 | |
 | Simulation | `rover_gazebo`, `gz_ros2_control` | Pradyun | 🏆 | |
 | Simulation | `rover_unity` | Apratim Anand | 🚧 | |
 | Simulation | `rover_motor_model` | Apratim Anand, Aarav Barnwal | 🧪 | |

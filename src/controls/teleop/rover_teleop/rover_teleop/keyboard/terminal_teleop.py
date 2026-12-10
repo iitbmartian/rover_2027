@@ -7,12 +7,13 @@
     Shift               boost, hold shift with a letter key
     1 / 2 / 3 / 4       Ackermann / crab / spot / explicit
     X                   e-stop; press again to release
-    + / -               speed scale
+    + / -               drive speed scale
     M                   switch between driving and the arm
     Q or Ctrl-C         quit
 
-In the arm context each joint has a pair of keys (plus, minus), set in config/devices/keyboard.yaml
-and listed when the node starts. The speed scale of the arm is its own.
+In the arm context each arm axis has a pair of keys (plus, minus), set in
+config/devices/keyboard.yaml and listed when the node starts. The arm gets only that intent on
+arm/jog; its speeds are set in configs/arm/limits.yaml, so + and - do nothing there.
 
 What A and D do in each mode:
 
@@ -36,7 +37,7 @@ service mobility/set_steer_mode (the modes are those mobility lists on mobility/
 subscribes to std_msgs/Float64 on mobility/steer_aim to show and recentre the explicit angle.
 In explicit mode the steering rate goes on mobility/steer_rate_cmd
 (std_msgs/Float64), which swerve_kinematics integrates, which is why the angle survives a key
-release. The arm publishes the command topics of rover_actuators. Every name is in
+release. The arm keys publish rover_msgs/ArmJog on arm/jog. Every name is in
 config/names.yaml. Terminal keyboards send no key-release event, so a key is held for hold_time
 seconds after the last repeat and then lapses, and, since most terminals only auto-repeat one
 held key at a time, holding two keys together (e.g. W+A for an arc) can drop one of them early.

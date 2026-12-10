@@ -3,6 +3,8 @@ time, Back steps the mode once per press and Start is the e-stop."""
 
 import pytest
 from nodes import joystick
+from rover_msgs.msg import ArmModes
+from rover_msgs.srv import SetArmMode
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, wait_for
 from rover_test_utils.steer_mode import OfferedModes
@@ -86,15 +88,15 @@ def test_start_is_the_estop_and_b_no_longer_is(node):
     ("msg", "moved"),
     [
         (pad({RY: 1.0}), {"shoulder": 1.0}),
-        (pad({RX: 1.0}), {"base_1": 1.0, "base_2": 1.0}),
+        (pad({RX: 1.0}), {"base": 1.0}),
         (pad({RT: -1.0}), {"elbow": 1.0}),
         (pad({LT: -1.0}), {"elbow": -1.0}),
         (pad({DX: 1.0}), {"gripper": 1.0}),
         (pad({DY: -1.0}), {"gripper_servo": -1.0}),
-        (pad(pressed=(X,)), {"wrist_l": 1.0, "wrist_r": 1.0}),
-        (pad(pressed=(B,)), {"wrist_l": -1.0, "wrist_r": -1.0}),
-        (pad(pressed=(Y,)), {"wrist_l": 1.0, "wrist_r": -1.0}),
-        (pad(pressed=(A,)), {"wrist_l": -1.0, "wrist_r": 1.0}),
+        (pad(pressed=(X,)), {"wrist_roll": 1.0}),
+        (pad(pressed=(B,)), {"wrist_roll": -1.0}),
+        (pad(pressed=(Y,)), {"wrist_pitch": 1.0}),
+        (pad(pressed=(A,)), {"wrist_pitch": -1.0}),
     ],
 )
 def test_each_arm_control(node, msg, moved):
@@ -110,7 +112,7 @@ def test_the_arm_does_not_move_at_rest(node):
 def test_the_drive_and_the_arm_move_at_once(node):
     drive(node, "ackermann", pad({LY: 1.0}, pressed=(X,)), seconds=0.5)
     assert node.sent[-1].linear.x > 0.0
-    assert node.arm_sent[-1]["wrist_l"] == 1.0
+    assert node.arm_sent[-1]["wrist_roll"] == 1.0
     assert node.active_context == "drive"
 
 
@@ -143,29 +145,85 @@ def test_other_modes_do_not_flip_in_reverse(node, mode):
 
 
 LOGO = 8
+OLD_ARM_TOPICS = {
+    "/wrist_commands",
+    "/base_commands",
+    "/gripper_commands",
+    "/arm_position_commands",
+    "/teleop/arm_mode",
+}
 
 
-def test_the_logo_button_steps_the_arm_mode_once_per_press(node):
-    node.on_joy(pad())
-    assert node.arm_mode == "joint"
-    for _ in range(10):
-        node.on_joy(pad(pressed=(LOGO,)))
-    assert node.arm_mode == "ik"
+class FakeArmMode(Probe):
+    """Stands in for arm_mode of rover_arm_control: the modes and the mode in use, latched, and
+    arm/set_mode, which takes every mode it is asked for and reports it."""
+
+    def __init__(self):
+        super().__init__("fake_arm_mode")
+        self.asked = []
+        self.create_publisher(ArmModes, "arm/modes", LATCHED).publish(
+            ArmModes(modes=["joint", "ik"])
+        )
+        self.state = self.create_publisher(String, "arm/mode", LATCHED)
+        self.state.publish(String(data="joint"))
+        self.create_service(SetArmMode, "arm/set_mode", self._serve)
+
+    def _serve(self, request, response):
+        self.asked.append(request.mode)
+        self.state.publish(String(data=request.mode))
+        response.success, response.message = True, "ok"
+        return response
+
+
+def press_logo(node):
     node.on_joy(pad())
     node.on_joy(pad(pressed=(LOGO,)))
-    assert node.arm_mode == "joint"
 
 
-def test_the_arm_mode_is_announced_latched(ros):
-    probe = Probe("arm_mode_probe")
-    probe.listen("teleop/arm_mode", String, LATCHED)
-    made = joystick(f310=True)
-    with ros.running(probe, made):
-        try:
-            wait_for(lambda: probe.messages("teleop/arm_mode"), 5, "the arm mode")
-            made.on_joy(pad())
-            made.on_joy(pad(pressed=(LOGO,)))
-            wait_for(lambda: probe.count("teleop/arm_mode") == 2, 5, "the new arm mode")
-            assert [m.data for m in probe.messages("teleop/arm_mode")] == ["joint", "ik"]
-        finally:
-            made.destroy_node()
+def test_the_logo_button_asks_for_the_next_arm_mode_and_wraps(ros):
+    arm, made = FakeArmMode(), joystick(f310=True)
+    with ros.running(arm, made):
+        wait_for(lambda: made.arm_mode == "joint", 10, "the arm mode")
+
+        def asked_once():  # a press before the service is up is logged and sent nowhere
+            if not arm.asked:
+                press_logo(made)
+            return bool(arm.asked)
+
+        wait_for(asked_once, 10, "the call")
+        wait_for(lambda: made.arm_mode == "ik", 10, "the switch to ik")
+        assert arm.asked == ["ik"]
+        press_logo(made)
+        wait_for(lambda: made.arm_mode == "joint", 10, "the switch back to joint")
+        assert arm.asked == ["ik", "joint"]
+
+
+def test_the_logo_button_asks_nothing_before_the_arm_modes_are_known(node):
+    asked = []
+    node.arm_mode_channel.choose = asked.append
+    press_logo(node)
+    node.on_arm_mode(String(data="joint"))
+    press_logo(node)
+    assert asked == []
+    node.on_arm_modes(ArmModes(modes=["joint", "ik"]))
+    press_logo(node)
+    assert asked == ["ik"]
+
+
+def test_the_arm_mode_alone_is_not_enough_either(node):
+    asked = []
+    node.arm_mode_channel.choose = asked.append
+    node.on_arm_modes(ArmModes(modes=["joint", "ik"]))
+    press_logo(node)
+    assert asked == []
+
+
+def test_no_arm_motor_topic_and_no_arm_mode_topic_is_published(node):
+    published = {
+        name
+        for name, _ in node.get_publisher_names_and_types_by_node(
+            node.get_name(), node.get_namespace()
+        )
+    }
+    assert "/arm/jog" in published
+    assert not published & OLD_ARM_TOPICS

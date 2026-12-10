@@ -1,0 +1,15 @@
+package: rover_arm_control
+status: active
+subscribes:
+  - {topic: arm/jog, type: rover_msgs/msg/ArmJog, note: "arm_joint_control, arm_ik: deflection per axis, -1 to 1; gripper_servo is a rate; brake ramps down with arm_stop_ramp. Older than jog_timeout counts as let go"}
+  - {topic: arm/mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "arm_joint_control moves the arm only in joint; arm_ik warns in ik"}
+  - {topic: safety/estop, type: std_msgs/msg/Bool, note: "arm_joint_control: true stops at once, zeros with the servo held; live and latched publishers are both heard"}
+publishes:
+  - {topic: arm/mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "arm_mode: the mode in use, at start and at every change"}
+  - {topic: arm/modes, type: rover_msgs/msg/ArmModes, qos: "reliable, transient local, depth 1", note: "arm_mode: the modes on offer in operator order, once at start"}
+  - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "arm_joint_control: the two wrist motors, -1 to 1, mixed from wrist_roll and wrist_pitch"}
+  - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "arm_joint_control: both link base motors, -1 to 1; position 0"}
+  - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "arm_joint_control: motor -1 to 1, servo the held position -1 to 1"}
+  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "arm_joint_control: shoulder vel1 and elbow vel2 in rad/s, velocity control. Every command topic: at update_rate while moving, then idle_zeros zeros, then nothing"}
+services:
+  - {name: arm/set_mode, type: rover_msgs/srv/SetArmMode, note: "arm_mode; success false with the reason for a mode that is not on arm/modes"}

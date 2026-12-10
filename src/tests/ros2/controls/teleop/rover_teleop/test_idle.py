@@ -3,9 +3,6 @@
 import pytest
 from geometry_msgs.msg import TwistStamped
 from nodes import joystick, keyboard
-from rclpy.node import Node
-from rover_msgs.msg import GripperCommand
-from rover_teleop.channels.jog_channel import JogChannel
 from rover_test_utils import Probe, settle, wait_for
 from rover_test_utils.steer_mode import OfferedModes
 from sensor_msgs.msg import Joy
@@ -63,17 +60,3 @@ def test_a_keyboard_with_no_key_goes_quiet(ros):
             assert len(ticks(probe, node, lambda: node.drive(1.0, 0.0, False), 8)) == 8
         finally:
             node.destroy_node()
-
-
-def test_the_jog_channel_publishes_its_fields_and_holds_a_position_on_stop(ros):
-    probe, node = listening("gripper_commands", GripperCommand), Node("jog_source")
-    channel = JogChannel(node, "gripper_commands", GripperCommand, ("motor", "servo"), ("servo",))
-    with ros.running(probe, node):
-        wait_for(lambda: node.count_subscribers("gripper_commands") > 0, 5, "a listener")
-        channel.send((0.5, -0.25))
-        channel.stop()
-        sent = probe.wait_for_messages("gripper_commands", 2)
-        assert [(m.motor, m.servo) for m in sent] == [(0.5, -0.25), (0.0, -0.25)]
-        assert sent[0].header.stamp.sec or sent[0].header.stamp.nanosec
-        with pytest.raises(ValueError):
-            channel.send((1.0,))

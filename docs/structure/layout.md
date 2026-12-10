@@ -26,7 +26,8 @@ src/
   common/       rover_node_kit
   config/       rover_configs (reads configs/)
   controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_joints  rover_drive_adapter_kit)
-                safety/ (rover_safety)  teleop/ (rover_teleop)  arm/  bio/
+                safety/ (rover_safety)  teleop/ (rover_teleop)  bio/
+                arm/ (rover_arm_control  rover_arm_kinematics)
   hardware/     can_bus/ (rover_can)  rover_actuators  rover_sensors
                 input/ (rover_joy)  cameras/  comms/
   autonomy/  simulation/  station/  bringup/  tests/

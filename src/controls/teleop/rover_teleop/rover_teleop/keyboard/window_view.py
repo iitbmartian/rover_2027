@@ -75,7 +75,7 @@ class WindowView:
         self.estop_button.configure(text=text, bg=colour, activebackground=colour)
 
     def show(self, status, down, aim):
-        """The mode line, the held keys and a detail line (the aim, or the arm joints moving)."""
+        """The mode line, the held keys and a detail line (the aim, or the arm axes moving)."""
         self.mode_var.set(status)
         for key, label in self.key_labels.items():
             label.configure(fg="#000000" if down[key] else "#aaaaaa")

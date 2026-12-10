@@ -17,6 +17,7 @@
   <exec_depend>rover_node_kit</exec_depend>
   <exec_depend>rover_safety</exec_depend>
   <exec_depend>rover_teleop</exec_depend>
+  <exec_depend>rover_arm_control</exec_depend>
   <exec_depend>rover_joy</exec_depend>
   <exec_depend>twist_mux</exec_depend>
   <exec_depend>rover_drive_adapter_kit</exec_depend>

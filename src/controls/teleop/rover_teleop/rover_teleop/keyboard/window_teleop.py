@@ -3,9 +3,9 @@
 Same keys and modes as terminal_teleop.py -- see its docstring for the full mode
 explanation. W/S forward-reverse, A/D left-right (meaning depends on mode), C sweep
 to straight (explicit only), Space stop, Shift boost, 1/2/3/4 pick the
-mode, +/- change the speed scale, M switches between driving and the arm, X or the button
-stops (e-stop) and releases, Q or Escape quit. In the arm context each joint has a pair of keys,
-shown in the window and set in config/devices/keyboard.yaml.
+mode, +/- change the drive speed scale, M switches between driving and the arm, X or the button
+stops (e-stop) and releases, Q or Escape quit. In the arm context each arm axis has a pair of
+keys, shown in the window and set in config/devices/keyboard.yaml.
 
 The only real difference from terminal_teleop.py is how keys are read: this window gets
 real, independent press and release events per key from the OS (X11/Wayland), rather
@@ -96,7 +96,7 @@ class WindowTeleop(KeyboardNode):
     def _refresh_ui(self):
         stopped = "   STOP NOT SENT" if self.stop_unsent else "   E-STOP" if self.estop else ""
         if self.active_context == self.arm_profile.name:
-            status = f"Arm   x{self.scale:.1f}{stopped}"
+            status = f"Arm{stopped}"
             moving = self.arm_keys.moving({k for k, down in self.keys.down.items() if down})
             detail = ", ".join(moving)
         else:

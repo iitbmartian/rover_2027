@@ -33,6 +33,12 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 `ConfigFiles` finds a file by its path, from the installed share or from this checkout. `mobility/names.yaml`, `mobility/mux.yaml` and `mobility/nodes/*.yaml` are here; the other files arrive from
 their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.md)).
 
+## Arm
+
+`arm/` holds the tuned settings of the arm controls as ROS parameter files: the top values, ramps and wrist mix,
+the arm modes, and the names ([arm/README.md](arm/README.md)). Like `mobility/`, they are not CAN data, and `ConfigFiles`
+finds a file by its path.
+
 ## Where a node gets its values
 
 The build writes one parameter file per node into `share/rover_configs/ros/<node>.yaml`; launch files give it

@@ -1,0 +1,20 @@
+# The exact topic and service name behind each placeholder of a node. arm_nodes.launch.py remaps
+# them. The e-stop is named by rover_node_kit (safety/estop). Every name on the right is listed in
+# configs/arm/names.yaml, which may rename it for one machine.
+
+arm_mode:
+  set_mode: arm/set_mode
+  mode_in_use: arm/mode
+  modes_on_offer: arm/modes
+
+arm_joint_control:
+  jog: arm/jog
+  mode_in_use: arm/mode
+  wrist_command: wrist_commands
+  base_command: base_commands
+  gripper_command: gripper_commands
+  joint_command: arm_position_commands
+
+arm_ik:
+  jog: arm/jog
+  mode_in_use: arm/mode

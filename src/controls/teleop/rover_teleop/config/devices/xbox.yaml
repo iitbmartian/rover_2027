@@ -6,8 +6,9 @@
 #   buttons: 0 A  1 B  2 X  3 Y  4 LB  5 RB  6 Back  7 Start  8 logo  9 LS  10 RS
 #
 # Sticks and the d-pad read +1 up and left. The triggers rest at 1 and read -1 fully pulled.
-# An arm control adds axis_<name>, buttons_<name> [plus, minus] and triggers_<name> [plus, minus].
-# The directions of the arm motors and joints are still to be checked on the arm.
+# Each arm axis adds axis_<axis>, buttons_<axis> [plus, minus], triggers_<axis> [plus, minus] and
+# invert_<axis>, and goes out on arm/jog as -1 to 1. The wrist mix, the top values and the motor
+# directions are in configs/arm, read by rover_arm_control; they are still to be checked on the arm.
 teleop_joy:
   ros__parameters:
     drive_and_arm: true        # false: the context button switches between driving and the arm
@@ -20,56 +21,42 @@ teleop_joy:
     invert_vy: false
     invert_wz: false
     invert_scale: false
-    # arm: axis, buttons [plus, minus], triggers [plus, minus], invert
+    # arm, one control per axis of rover_msgs/ArmJog
+    axis_base: 3               # right stick left and right, both link base motors
+    buttons_base: [-1, -1]
+    triggers_base: [-1, -1]
+    invert_base: false
     axis_shoulder: 4           # right stick up and down
     buttons_shoulder: [-1, -1]
     triggers_shoulder: [-1, -1]
     invert_shoulder: false
-    axis_base_1: 3             # right stick left and right, both link base motors
-    buttons_base_1: [-1, -1]
-    triggers_base_1: [-1, -1]
-    invert_base_1: false
-    axis_base_2: 3
-    buttons_base_2: [-1, -1]
-    triggers_base_2: [-1, -1]
-    invert_base_2: false
     axis_elbow: -1
     buttons_elbow: [-1, -1]
     triggers_elbow: [5, 2]     # RT forward, LT back
     invert_elbow: false
+    axis_wrist_pitch: -1
+    buttons_wrist_pitch: [3, 0]   # Y forward, A back
+    triggers_wrist_pitch: [-1, -1]
+    invert_wrist_pitch: false
+    axis_wrist_roll: -1
+    buttons_wrist_roll: [2, 1]    # X anticlockwise, B clockwise
+    triggers_wrist_roll: [-1, -1]
+    invert_wrist_roll: false
     axis_gripper: 6            # d-pad left and right
     buttons_gripper: [-1, -1]
     triggers_gripper: [-1, -1]
     invert_gripper: false
-    axis_gripper_servo: 7      # d-pad up and down, push and pull
+    axis_gripper_servo: 7      # d-pad up and down, push and pull: a rate of the servo position
     buttons_gripper_servo: [-1, -1]
     triggers_gripper_servo: [-1, -1]
     invert_gripper_servo: false
-    axis_wrist_rotate: -1
-    buttons_wrist_rotate: [2, 1]  # X anticlockwise, B clockwise
-    triggers_wrist_rotate: [-1, -1]
-    invert_wrist_rotate: false
-    axis_wrist_tilt: -1
-    buttons_wrist_tilt: [3, 0]    # Y forward, A back
-    triggers_wrist_tilt: [-1, -1]
-    invert_wrist_tilt: false
-    wrist_tilt_same_way: false    # true: tilt turns both wrist motors the same way, rotation opposite
-    # each wrist motor on its own, added to the mix; off on this pad
-    axis_wrist_l: -1
-    buttons_wrist_l: [-1, -1]
-    triggers_wrist_l: [-1, -1]
-    invert_wrist_l: false
-    axis_wrist_r: -1
-    buttons_wrist_r: [-1, -1]
-    triggers_wrist_r: [-1, -1]
-    invert_wrist_r: false
     button_deadman: -1         # set one (LB was 4) and require_deadman to hold it to move
     button_estop: 7            # Start, e-stop and release
     button_mode: 6             # Back, next steering mode, once per press
     button_context: -1         # unused with drive_and_arm
     button_scale_up: 5         # RB
     button_scale_down: 4       # LB
-    button_arm_mode: 8         # Logitech logo, joint or ik arm mode, announced on teleop/arm_mode
+    button_arm_mode: 8         # Logitech logo, asks arm/set_mode for the next arm mode of arm/modes
     require_deadman: false     # the sticks alone move, like the keys; let go and it brakes
     deadband: 0.08             # part of full stick, below 1
     expo: 0.3                  # 0 linear, 1 cubic

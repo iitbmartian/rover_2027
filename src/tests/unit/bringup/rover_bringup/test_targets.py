@@ -290,3 +290,18 @@ def test_the_mobility_launch_offers_no_mock_and_asks_for_the_domain():
     domain = next(a for a in mobility.declared_arguments() if a.name == "domain")
     assert domain.default_value is None
     assert sorted(domain.choices) == ["gazebo", "real", "unity"]
+
+
+ARM = "rover_arm_control/arm_nodes.launch.py"
+
+
+@pytest.mark.parametrize("domain", list(TARGETS))
+def test_arm_starts_the_arm_controls_with_the_targets_overrides_on_wall_time(monkeypatch, domain):
+    settings = Path(TARGETS[domain].settings).name
+    seen = started(monkeypatch, domain, input="joy", arm="true")
+    assert seen.files(ARM) == shared(domain, settings)
+    assert seen.args(ARM)["use_sim_time"] == "false"
+
+
+def test_without_arm_no_arm_controls_start(monkeypatch):
+    assert ARM not in started(monkeypatch, "mock", input="joy").includes

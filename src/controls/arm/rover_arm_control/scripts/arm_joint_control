@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_arm_control.joint.arm_joint_control_node import main
+
+main()

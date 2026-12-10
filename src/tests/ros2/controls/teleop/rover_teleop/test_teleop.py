@@ -27,7 +27,7 @@ from std_msgs.msg import Float64, String
 
 pytestmark = pytest.mark.ros
 
-COMMON = ("names.yaml", "operator.yaml", "contexts/drive.yaml", "contexts/arm.yaml")
+COMMON = ("names.yaml", "operator.yaml", "contexts/drive.yaml")
 FILES = {
     "keyboard": (*COMMON, "devices/keyboard.yaml"),
     "joystick": (*COMMON, "devices/xbox.yaml"),

@@ -20,7 +20,7 @@
 <path d="M415 733.4 L415 835.4 L250 835.4 L250 853.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M415 733.4 L415 853.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M415 733.4 L415 835.4 L580 835.4 L580 853.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
-<path d="M674.3 789.1 L580 789.1 L580 853.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M676 789.1 L580 789.1 L580 853.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M250 929.4 L250 975.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M415 929.4 L415 975.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M580 929.4 L580 975.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
@@ -70,10 +70,10 @@
 <text x="415" y="684.4" font-size="13" fill="#424a53" text-anchor="middle">one per target, out:</text>
 <text x="415" y="701.4" font-size="13" fill="#424a53" text-anchor="middle">mobility/wheel_feedback,</text>
 <text x="415" y="718.4" font-size="13" fill="#424a53" text-anchor="middle">mobility/joint_states</text>
-<rect x="674.3" y="759.6" width="141.4" height="59" rx="7" fill="#eaecef" stroke="#6e7781" stroke-width="1.6" stroke-dasharray="6 4"/>
-<path transform="translate(700.3 789.1)" d="M-6 -4 L-1 0 L-6 4 M0 -4 L5 0 L0 4" fill="none" stroke="#6e7781" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="757" y="785.6" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">controls/arm</text>
-<text x="757" y="803.6" font-size="13" fill="#424a53" text-anchor="middle">not built yet</text>
+<polygon points="686,751.1 804,751.1 814,761.1 814,817.1 804,827.1 686,827.1 676,817.1 676,761.1" fill="#dbf0fc" stroke="#1d7aa8" stroke-width="1.6"/>
+<text x="745" y="777.1" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">controls/arm</text>
+<text x="745" y="795.1" font-size="13" fill="#424a53" text-anchor="middle">joint mode,</text>
+<text x="745" y="812.1" font-size="13" fill="#424a53" text-anchor="middle">ik holds still</text>
 <rect x="16" y="853.4" width="138" height="76" rx="3" fill="#d3e3f6" stroke="#0b4f86" stroke-width="1.6"/><rect x="16" y="853.4" width="7" height="76" rx="2" fill="#0b4f86"/>
 <text x="85" y="879.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_fakes</text>
 <text x="85" y="897.4" font-size="13" fill="#424a53" text-anchor="middle">mock_adapter,</text>
@@ -160,7 +160,7 @@
 <text x="496" y="464.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">cmd_vel  TwistStamped</text>
 <text x="480.4" y="586.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">mobility/effort_cmd</text>
 <text x="609.7" y="525.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">joint_states</text>
-<text x="614.1" y="783.6" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">wrist_commands</text>
+<text x="615.8" y="783.6" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">wrist_commands</text>
 <text x="633.3" y="945.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">can/&lt;board&gt;/tx</text>
 <text x="621.8" y="1067.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">can0, can1</text>
 <text x="603.5" y="1189.9" font-size="13" fill="#7b838c" text-anchor="middle" font-weight="600">can0</text>

@@ -27,7 +27,7 @@ class KeyboardNode(OperatorNode):
         super().__init__(node_name, profile=profile, **node_kwargs)
         self.read_setting("boost")
         NodeParameters.guard(self, ["boost"], positive=("boost",), fixed=("boost",))
-        pairs = {joint.name: self.read_setting(f"keys_{joint.name}") for joint in ArmContext.JOINTS}
+        pairs = {axis: self.read_setting(f"keys_{axis}") for axis in ArmContext.AXES}
         self.arm_keys = ArmKeys(pairs, reserved=FIXED_KEYS)
 
     def mode_of_key(self, key):
@@ -85,7 +85,7 @@ class KeyboardNode(OperatorNode):
         self.send(twist, engaged)
 
     def jog(self, deflections):
-        """Build and publish one arm command from the deflection of each joint."""
+        """Publish the arm intent from the deflection of each arm axis."""
         if self.estop:
             self.send_arm({})
             return

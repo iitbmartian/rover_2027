@@ -12,13 +12,11 @@
     estop_topic: safety/estop
     request_service: safety/estop_request
     context_topic: teleop/context      # which context the operator controls, drive or arm
-    # the command topics of rover_actuators, one for each message that the arm takes
-    wrist_topic: wrist_commands        # rover_msgs/WristCommand
-    base_topic: base_commands          # rover_msgs/BaseCommand
-    gripper_topic: gripper_commands    # rover_msgs/GripperCommand
-    joint_topic: arm_position_commands # rover_msgs/ArmCommand, sent in velocity control
+    arm_jog_topic: arm/jog             # rover_msgs/ArmJog, the operator's intent per arm axis
+    arm_mode_topic: arm/mode           # the arm mode in use, from arm_mode of rover_arm_control
+    arm_modes_topic: arm/modes         # the arm modes on offer
+    arm_mode_service: arm/set_mode     # rover_msgs/SetArmMode, asks for an arm mode
 
 teleop_joy:
   ros__parameters:
     joy_topic: joy
-    arm_mode_topic: teleop/arm_mode    # joint or ik, at start and at every press of the arm mode button

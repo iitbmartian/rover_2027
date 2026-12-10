@@ -5,6 +5,7 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
+ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy arm:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
 
@@ -14,10 +15,11 @@ launch, rover_fakes mock.launch.py.
 
 This file only composes: it decides the files, names and clock of each part, and includes the launch
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
-mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py and
-the target's adapter launch), and with domain:=real can:=true the CAN system: rover_can
-can.launch.py, rover_actuators actuators.launch.py and rover_sensors sensors.launch.py. The
-arguments each of them takes are those of NodeSettings in rover_node_kit. twist_mux
+mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
+with arm:=true rover_arm_control arm_nodes.launch.py, and the target's adapter launch), and with
+domain:=real can:=true the CAN system: rover_can can.launch.py, rover_actuators actuators.launch.py
+and rover_sensors sensors.launch.py. The arguments each of them takes are those of NodeSettings in
+rover_node_kit. twist_mux
 (configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
 started here.
 
@@ -171,6 +173,13 @@ ARGUMENTS = [  # name, default, choices, description
         "lockstep: the rover link to emulate, rover_unity config/links/<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
+    (
+        "arm",
+        "false",
+        FLAG,
+        "also start the arm controls (rover_arm_control arm_nodes.launch.py): arm/jog of the "
+        "teleop becomes the arm board commands",
+    ),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
     ("ros_ip", "127.0.0.1", None, "unity: bind address of the endpoint"),
 ]
@@ -475,6 +484,21 @@ def teleop(plan):
     ]
 
 
+def arm(plan):
+    """The arm controls with arm:=true, on wall time: the arm is not simulated, and its ramps and
+    timeouts are a person's timing."""
+    if not plan.on("arm"):
+        return []
+    return [
+        include(
+            "rover_arm_control",
+            "arm_nodes.launch.py",
+            params=",".join(plan.overrides),
+            **plan.settings(False),
+        )
+    ]
+
+
 def model(plan):
     """robot_state_publisher; gazebo has it from sim.launch.py with the simulator's own model."""
     if plan.domain == "gazebo":
@@ -495,6 +519,7 @@ def setup(context, targets=DOMAINS):
         safety(plan),
         *drive(plan),
         *teleop(plan),
+        *arm(plan),
     ]
 
 
