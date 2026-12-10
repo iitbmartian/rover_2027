@@ -51,6 +51,18 @@ def test_a_package_below_main_fails_when_it_was_selected():
     assert errors == ["p: 70.0% is below main 80.0%"]
 
 
+def test_a_package_within_the_tolerance_of_main_passes():
+    close = {"packages": {"p": 70.9, "q": 80.0}}  # 70.0 now: 0.9 below, as timing moves it
+    assert coverage_check.evaluate(report(7), {}, close, ["p"])[0] == []
+
+
+def test_a_package_just_beyond_the_tolerance_fails():
+    beyond = {"packages": {"p": 71.1, "q": 80.0}}  # 70.0 now: 1.1 below
+    assert coverage_check.evaluate(report(7), {}, beyond, ["p"])[0] == [
+        "p: 70.0% is below main 71.1%"
+    ]
+
+
 def test_a_package_outside_the_selection_is_left_alone():
     assert coverage_check.evaluate(report(10, other=0), {}, MAIN, ["p"])[0] == []
 
