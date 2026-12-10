@@ -1,0 +1,63 @@
+# The red zone detector. IRC 2027 (rulebook 3.0): any area or object marked red is a contaminated
+# no-go zone, 10% of the mission's points lost per entry. The detector values come from the
+# redzone_cv kit (config_default.json), tuned on handheld test videos; retune on rover footage.
+red_zone:
+  ros__parameters:
+    process_rate: 10.0             # Hz, frames detected per second; about 5 ms each at 640 px
+    detector:
+      # image geometry
+      work_width: 640              # px, frames are resized to this width
+      patch: 16                    # px, 16 catches smaller objects than 32
+      roi_top: 0.45                # ground ROI starts at this fraction of the height, sky not scored
+      # strip just ahead of the wheels that the soil model keeps learning from
+      strip_top: 0.85
+      strip_x0: 0.25
+      strip_x1: 0.75
+      # soil model
+      gmm_features: [a, b, C, S, logtex]  # L left out: shadows would look anomalous
+      gmm_k: 3
+      reg_covar: 0.001             # on standardised features
+      samples_per_component: 20    # fewer samples per component lowers gmm_k
+      tau_percentile: 99.0         # anomaly threshold: this percentile of soil scores
+      trim_frac: 0.02              # a stray red object in the calibration is not learned as soil
+      trim_min_samples: 100
+      # red gate, against today's soil in robust SDs
+      z_a: 3.0
+      min_sd_a: 1.5                # Lab units, floor so a tiny soil spread does not over-trigger
+      hue_margin_deg: 5.0          # deg
+      # pixel path for small or far objects
+      pix_z_a: 3.0
+      red_frac_min: 0.3
+      # spatial and temporal filtering
+      min_cells: 2
+      ema_alpha: 0.5
+      confirm: 0.5                 # at ema_alpha 0.5 one flagged frame confirms a cell; raise to wait for more
+      # self-supervised update; a refit takes about 20 ms
+      self_update: true
+      update_every_s: 2.0          # s
+      buffer_max: 4000
+      pixel_buffer_frames: 60
+      update_pixel_samples: 1500
+      anchor_min_frac: 0.3         # Recon samples always make up this share
+      anchor_min_samples: 500
+      guard_z_a: 2.0               # never learn patches redder than this as soil
+      min_update_samples: 50
+      overlay_alpha: 0.45
+    calibration:
+      frames: 10                   # with every 5, about 1.7 s of a 30 Hz camera
+      every: 5
+      region: roi                  # roi: whole ground ROI, strip: only the strip ahead of the wheels
+      at_start: false              # the operator calls red_zone/calibrate on clean soil (Recon)
+      pixel_samples: 3000
+    points:
+      samples_per_side: 4          # up to 16 points per 16 px cell
+      min_depth: 0.3               # m
+      max_depth: 10.0              # m, colour is unreliable farther out
+      depth_max_age: 0.2           # s between the colour and the depth stamps
+      millimetres: 0.001           # m per unit of a 16UC1 depth image (REP 118)
+    qos:
+      color_image: {depth: 5, reliability: best_effort, durability: volatile}
+      depth_image: {depth: 5, reliability: best_effort, durability: volatile}
+      camera_info: {depth: 5, reliability: best_effort, durability: volatile}
+      zone_points: {depth: 5, reliability: best_effort, durability: volatile}
+      zone_overlay: {depth: 5, reliability: best_effort, durability: volatile}

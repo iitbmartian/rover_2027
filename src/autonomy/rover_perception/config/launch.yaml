@@ -1,0 +1,2 @@
+# Starting values of the arguments of red_zone.launch.py.
+use_sim_time: false   # use /clock
