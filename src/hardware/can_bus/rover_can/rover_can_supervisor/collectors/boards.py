@@ -209,9 +209,19 @@ class BoardPlans:
 
     @staticmethod
     def of(config, hashes, boards=None):
-        """Plans for `boards` (default: all). hashes: {board: config_hash} that the launch gives."""
+        """Plans for `boards` (default: all). hashes: {board: config_hash} that the launch gives;
+        a negative one is not checked, as wheel_sensor does not check it."""
         return [
-            BoardPlan(n.name, n.node_id, config.can_class(n.class_name), hashes.get(n.name))
+            BoardPlan(
+                n.name,
+                n.node_id,
+                config.can_class(n.class_name),
+                BoardPlans._checked(hashes.get(n.name)),
+            )
             for n in config.nodes
             if boards is None or n.name in boards
         ]
+
+    @staticmethod
+    def _checked(value):
+        return value if value is not None and value >= 0 else None

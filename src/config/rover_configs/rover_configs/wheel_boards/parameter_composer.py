@@ -13,6 +13,7 @@ from rover_configs.wheel_boards.config_loader import ConfigLoader
 HEARTBEAT_REPLY = "heartbeat_reply"
 RECEIVED = ("sensors", "limit", HEARTBEAT_REPLY)
 SENT = ("motors", "heartbeat")
+NOT_CHECKED = -1  # config_hash of a board whose reported hash wheel_sensor does not compare
 
 
 def config_hash(config, wheel):
@@ -81,10 +82,20 @@ class ParameterComposer:
         return {
             "node_id": self._node_ids(),
             "protocol_version": c.protocol_version,
-            "config_hash": {b.wheel: config_hash(c, b.wheel) for b in c.boards},
+            "config_hash": {b.wheel: self._wanted_hash(b.wheel) for b in c.boards},
             "state_bits": dict(c.state_bits),
             **{name: self._layout(name) for name in RECEIVED},
         }
+
+    def _wanted_hash(self, wheel):
+        """The hash the board must report, or NOT_CHECKED while its values are to be confirmed.
+
+        write_board_header refuses such a board, so its firmware runs a placeholder header whose
+        hash can never match: checking it would keep the board from ever being ready.
+        """
+        if self._config.unconfirmed_for(wheel):
+            return NOT_CHECKED
+        return config_hash(self._config, wheel)
 
     def _size(self, name):
         frame = self._config.frame(name)

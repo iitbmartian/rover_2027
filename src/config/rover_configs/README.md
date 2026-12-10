@@ -43,7 +43,7 @@ refuses a board that has one. The gear ratio comes from `rover_description/confi
 guess.
 
 The wheel boards run class `wheel`. The wheel nodes, `can_bus` and `can_manager` take its frames from the parameter
-files of configs/; the launch of `rover_sensors` adds each board's `config_hash` from `ParameterComposer` to `wheel_sensor`, and `can_supervisor` compares it with the one the board reports.
+files of configs/; the launch of `rover_sensors` adds each board's `config_hash` from `ParameterComposer` to `wheel_sensor`, and `can_supervisor` compares it with the one the board reports. While a board still has values to be confirmed, its `config_hash` is -1 and neither checks it: `write_board_header` refuses that board, so its firmware cannot carry the hash.
 
 ## Use
 

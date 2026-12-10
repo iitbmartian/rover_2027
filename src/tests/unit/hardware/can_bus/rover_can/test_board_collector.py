@@ -4,17 +4,22 @@ import struct
 from pathlib import Path
 
 import pytest
-from rover_can_supervisor.collectors.boards import BoardCollector, BoardOptions, BoardPlan
+from rover_can_supervisor.collectors.boards import (
+    BoardCollector,
+    BoardOptions,
+    BoardPlan,
+    BoardPlans,
+)
 from rover_configs import ConfigLoader
 from rover_configs.wheel_boards.config_loader import ConfigLoader as WheelLoader
-from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+from rover_configs.wheel_boards.parameter_composer import config_hash
 
 pytestmark = pytest.mark.unit
 
 CONFIG = ConfigLoader(Path(__file__).resolve().parents[6] / "configs").load()
 OPTIONS = BoardOptions(rate_window=2.0, rate_fraction=0.8, latency_warn=0.05, restart_window=30.0)
 ROOT = Path(__file__).resolve().parents[6] / "configs"
-HASH = ParameterComposer(WheelLoader(ROOT).load()).for_node("wheel_sensor")["config_hash"]["fr"]
+HASH = config_hash(WheelLoader(ROOT).load(), "fr")
 
 
 def sensors(drive_current=100, steer_current=0, velocity=2000, angle=5000):
@@ -116,6 +121,16 @@ def test_a_config_hash_that_differs_from_the_launch_is_a_warning():
         "restart the node or reflash the board"
     )
     assert "differs" in values["heartbeat_reply.config_hash"]
+
+
+def test_a_hash_the_launch_does_not_check_is_shown_without_a_warning():
+    plans = BoardPlans.of(CONFIG, {"fr": -1}, boards=["fr"])
+    assert plans[0].expected_hash is None
+    c = BoardCollector(plans, OPTIONS)
+    c.take("fr", "rx", 6, reply(hash_value=0), 1.0)
+    level, text, values = detail(c, 1.1)
+    assert (level, text) == ("ok", "")
+    assert values["heartbeat_reply.config_hash"] == "0x0000"
 
 
 def test_restarts_are_counted_from_the_restarted_bit_and_age_out():

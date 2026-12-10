@@ -159,6 +159,18 @@ def test_hash_differs_per_board_and_fits_16_bits():
     assert len(hashes) == 4 and all(0 <= h < 65536 for h in hashes)
 
 
+def test_sensor_checks_no_hash_of_a_board_with_values_to_be_confirmed():
+    # no header can be written for such a board, so no firmware on it can carry the hash
+    hashes = ParameterComposer(loader().load()).for_node("wheel_sensor")["config_hash"]
+    assert hashes == {"fr": -1, "fl": -1, "br": -1, "bl": -1}
+
+
+def test_sensor_checks_the_hash_of_a_confirmed_board(filled):
+    config = loader(filled).load()
+    hashes = ParameterComposer(config).for_node("wheel_sensor")["config_hash"]
+    assert hashes == {b.wheel: config_hash(config, b.wheel) for b in config.boards}
+
+
 def test_header_refused_while_values_unconfirmed():
     with pytest.raises(ConfigError, match="nodes.fl.chip"):
         HeaderWriter(loader().load()).text("fl")

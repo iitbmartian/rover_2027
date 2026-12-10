@@ -43,7 +43,8 @@ diagnostics rates, the active ODrive axes and the wiring in `config/directions.y
 - Every sensor frame becomes one `rover_msgs/WheelBoardState`, stamped with the time the kernel got it: currents,
   wheel speed (rad/s), steering angle (rad), NaN for a value the board marks unknown, and `flags`.
 - `READY` is set only after a heartbeat reply of a board that has not just restarted and has the right protocol
-  version and config hash (`config_hash.<w>`, given by the launch file; -1: not checked).
+  version and config hash (`config_hash.<w>`, given by the launch file; -1: not checked, which the launch
+  gives while values of that board in `configs/` are still to be confirmed).
 - Every limit frame is a `rover_msgs/WheelLimitEvent` on `hw/drive/limit`; the board itself blocks that steering
   direction.
 
