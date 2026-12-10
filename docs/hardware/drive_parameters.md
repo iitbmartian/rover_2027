@@ -7,6 +7,42 @@ is a PWM duty in [-1, 1]. Units: drive loops rad/s of the wheel, steering loops 
 How to try a change: `ros2 param set /wheel_controller drive.kp 0.3` works with `gain_changes: true` and takes effect
 without a jump. Without it, edit the file and restart.
 
+## 0. Read before the first test on the rover
+
+**What went wrong.** The steering gains of `loops.yaml` (`kp` 14.7, `ki` 4.9, `kd` 0.49) were scaled from the old simulated
+motor to keep its loop bandwidth. That is right in simulation, where the feedback has no delay. The real chain (20 Hz
+wheel data, CAN) has about 100 ms. On the model of the real steering motor (1.63 rad/s per unit duty) these gains are
+**unstable from about 50 ms of delay** (peak sensitivity 9 at 30 ms, unbounded from 50 ms). The steering oscillates around its
+angle. The adapter makes it worse: any effort of 0.01 or more becomes a duty of at least 0.059 (about 0.1 rad/s), which
+overshoots the PID's old 0.7 deg deadzone, so even good gains hunt there. This is the likely cause of a steering motor that
+overheated on the bench.
+
+**What the motor saw (model, 1.9 ohm assumed).**
+
+| Steering gains | Peak | RMS | Result |
+|---|---|---|---|
+| committed (`kp` 14.7), deadzone 0.4 deg | 17 A | 6.1 A, 2.4 times the 2.5 A rating | keeps oscillating, heat limit reached in about 10 s |
+| committed, deadzone 5 deg | 19 A on the first swing | 0 A once parked | oscillation hidden, gains still unstable |
+| `kp` 2.5, `ki` 0.8, `kd` 0.05, deadzone 5 deg | 4.6 A | 1.0 A | settles in two swings |
+
+**Nothing protects the steering motor.** Classic mode has no current guard, `steer_guard` is off, the adapter caps duty at 0.9
+and has no current limit, and the board current scales are not filled in (`to_be_confirmed`), so the current cannot even
+be read. The steering motor's stall current and the driver's current limit are not measured.
+
+**Before any test with the wheels powered:**
+
+1. Do not run steering with the committed gains. Use `kp` 2.5, `ki` 0.8, `kd` 0.05 (stable on the model up to 150 ms
+   of delay; not yet tried on the rover) or lower, and measure the real loop delay first.
+2. Do not start the auto tuner on the real rover with the committed gains: it excites the wheel through the running loops.
+3. Wheels off the ground, and a bench supply with a current limit of 3 A on the steering motor if you can. **The e-stop is not
+   a power cut**: with `estop_brake: true` (the controller and the adapter) an e-stop keeps the loops running to hold the
+   wheels where they are, so unstable gains keep oscillating through it, and a silent e-stop signal for 1.5 s counts as an
+   e-stop too. Keep a real power switch for the motors within reach, and check that the e-stop node is running.
+4. Stop at the first sign of hunting. A steering motor at standstill that buzzes or twitches is drawing current.
+5. The real-rover steering deadzone is 5 deg (`real_drive.yaml`): it stops a parked wheel from correcting inside it. It
+   hides hunting, it does not fix the gains, and it accepts a steering error of up to 5 deg.
+6. A single wheel is blocked by the board health gate (`require_health`); see the open questions in section 5.
+
 ## 1. The loop gains (`nodes/loops.yaml`, groups `steer`, `drive`, or one joint such as `fl_drive`)
 
 A loop is `u = kv*sp + ks*sign(sp) + kr*d(sp)/dt + P + I + D`. The feedforward terms (kv, ks, kr) do most of the work
