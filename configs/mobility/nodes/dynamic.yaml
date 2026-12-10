@@ -10,7 +10,8 @@ wheel_controller:
       steer_observer: true      # disturbance observer on each steering loop
       drive_observer: false     # one observer on the mean of the drive wheels
       slip: true                # slip detector (IMU), holds the slope correction while slipping
-      guard: true               # current, heat, roll-away and traction filter, and the park supervisor
+      guard: true               # the CBF safety filter of the drives (heat, roll-away, traction) and the park supervisor
+      steer_guard: false        # the same filter on the steering joints: off until their current rating is measured (docs/hardware/drive_parameters.md, section 6)
     slope_estimator:
       tau: 1.0                  # s, how slowly the accelerometer corrects the gyro
       filter_tau: 0.1           # s, low pass on the accelerometer and the body speed

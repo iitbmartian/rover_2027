@@ -72,6 +72,8 @@ class DynamicMode:
         out, rules = {}, {}
         for joint in JOINTS:
             kind = "steer" if joint.endswith("_steer") else "drive"
+            if kind == "steer" and not settings.parts["steer_guard"]:
+                continue  # steering ratings not measured: drive_parameters.md, section 6
             out[joint] = MotorElectrics(**{k: float(motors[f"{kind}_motor"][k]) for k in keys})
             rules[joint] = settings.guard[kind]
         return CbfFilter(out, rules)
