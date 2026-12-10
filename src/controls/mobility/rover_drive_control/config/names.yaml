@@ -20,6 +20,10 @@ wheel_controller:
   loop_config: mobility/controller_config
   loop_enable: mobility/controller_enable
   status_report: mobility/diagnostics
+  imu: imu/data
+  guard_report: mobility/guard
+  slip_report: mobility/slip
+  slope_report: mobility/slope
 
 mobility_health:
   velocity_command: cmd_vel
@@ -27,6 +31,13 @@ mobility_health:
   wheel_effort: mobility/effort_cmd
   drive_state: mobility/state
   health_report: mobility/health
+  status_report: mobility/diagnostics
+
+autotune:
+  wheel_targets: mobility/wheel_setpoints
+  wheel_effort: mobility/effort_cmd
+  drive_state: mobility/state
+  autotune_status: mobility/autotune/status
 
 wheel_odometry:
   body_odometry: mobility/wheel_odom

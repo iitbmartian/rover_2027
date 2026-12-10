@@ -28,3 +28,7 @@ mock_adapter:
     # the motors (drive_motor, steer_motor) are in rover_description/config/rover_motors.yaml and
     # the plants (drive_plant, steer_plant) in rover_motor_model/config/joint_plants.yaml, add one
     # here only to change it for this target
+
+autotune:
+  ros__parameters:
+    domain: mock                # the target in the tuner's report

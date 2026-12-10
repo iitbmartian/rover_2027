@@ -3,7 +3,8 @@
 import math
 from dataclasses import dataclass
 
-from rover_drive_control.health.rules.drive_verdict import ERROR, OK
+from rover_drive_control.health.guard_values import GuardValues
+from rover_drive_control.health.rules.drive_verdict import ERROR, OK, WARN
 
 STATE_WORDS = {"never_seen": "never seen", "stale": "stale", "missing": "missing"}
 
@@ -33,9 +34,12 @@ class HealthRows:
     TOP = "mobility/health"
 
     @staticmethod
-    def of(report):
-        """The rows of `report`. Ages in s have two decimals, or "never"; rates in Hz have one."""
-        return [HealthRows._drive(report), *(HealthRows._wheel(w) for w in report.wheels.values())]
+    def of(report, guard=None):
+        """The rows of `report`. Ages in s have two decimals, or "never"; rates in Hz have one.
+        guard: {wheel: {key: text}} of GuardValues, added to each wheel's row (dynamic mode)."""
+        guard = guard or {}
+        wheels = (HealthRows._wheel(w, guard.get(w.wheel, {})) for w in report.wheels.values())
+        return [HealthRows._drive(report), *wheels]
 
     @staticmethod
     def _drive(report):
@@ -52,7 +56,7 @@ class HealthRows:
         return Row(HealthRows.TOP, report.level, report.reason, values)
 
     @staticmethod
-    def _wheel(report):
+    def _wheel(report, guard):
         feedback, command = report.feedback, report.command
         values = {
             "feedback_state": feedback.state,
@@ -69,11 +73,11 @@ class HealthRows:
             for name, link in (("feedback", feedback), ("commands", command))
             if link.state not in ("ok", "remote")
         ]
+        warnings = GuardValues.faults(guard)
+        level = ERROR if faults else WARN if warnings else OK
+        values.update(guard)
         return Row(
-            f"{HealthRows.TOP}/{report.wheel}",
-            ERROR if faults else OK,
-            "; ".join(faults) or "ok",
-            values,
+            f"{HealthRows.TOP}/{report.wheel}", level, "; ".join(faults + warnings) or "ok", values
         )
 
 

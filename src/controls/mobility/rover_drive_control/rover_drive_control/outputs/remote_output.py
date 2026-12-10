@@ -24,6 +24,11 @@ class RemoteOutput:
         node.create_timer(period, lambda: self._config_pub.publish(self.config_msg))
         node.get_logger().info("remote mode: the wheel loops run elsewhere")
 
+    def configure(self, config):
+        """New loop settings, sent now and at every period after."""
+        self.config_msg = String(data=json.dumps(config))
+        self._config_pub.publish(self.config_msg)
+
     def drop_until(self, until):
         """Hold the enable false until this time (s). None changes nothing."""
         if until is not None:

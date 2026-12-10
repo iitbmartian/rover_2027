@@ -50,7 +50,7 @@ src/controls/mobility/rover_drive_control/rover_drive_control/
   tuning/         new feature folder: autotune_node.py, excitation.py, system_id.py,
                   tuning_rules.py, gain_gate.py, tuning_run.py
   loops/          wheel_controller_node.py (+ mode, + gain changes), wheel_controller.py (+ hooks)
-src/interfaces/rover_msgs/msg/   DriveGuard.msg  WheelGuard.msg  WheelSlip.msg  SlopeEstimate.msg
+src/interfaces/rover_msgs/msg/   DriveGuard.msg  DriveSlip.msg  WheelSlip.msg  SlopeEstimate.msg
                                  AutotuneStatus.msg   (new)
 configs/mobility/nodes/          loops.yaml (+ control_mode, gain_changes)  dynamic.yaml (new)
                                  autotune.yaml (new)
@@ -67,7 +67,7 @@ src/tests/...                    the suites below
 |---|---|---|---|---|
 | S1 | `control_mode` in `loops.yaml`, `classic` or `dynamic`; launch argument `control_mode:=` of the same name, its default read from that file | one switch, YAML first | low | launch test, parameter test |
 | S2 | `dynamic.yaml` holds every add-on's values, each part with its own `enabled`; read only in `dynamic` mode | one file to tune, `classic` reads nothing new | low | `unknown_parameters`, missing value stops the node |
-| S3 | Five new messages in `rover_msgs` in place of the source's JSON strings, listed below the table | messages live in `rover_msgs` | shared area: append only, `message_check` | message test, contracts |
+| S3 | Five new messages in `rover_msgs` (DriveGuard, DriveSlip, WheelSlip, SlopeEstimate, AutotuneStatus) in place of the source's JSON strings, listed below the table | messages live in `rover_msgs` | shared area: append only, `message_check` | message test, contracts |
 | S4 | `dynamic/` and `tuning/` feature folders in `rover_drive_control` | same group, one user each, no new package | low | `shape_check`, `dep_lint` |
 | S5 | `autotune` node, its file `configs/mobility/nodes/autotune.yaml`, launch argument `autotune:=false` | starts only on request | medium: moves the wheels | node test, mock run |
 | S6 | `PidGains` gets `ref_delay`, `ref_tau` (2-DOF), `kf`, `kf_band` (friction), `sp_k`, `sp_tau`, `sp_delay` (Smith predictor), all 0 by default; `Pid.update` gets `u_add` and `u_lim` | the hooks the add-ons and the tuner use | medium: the core loop | characterization: bit identical outputs with defaults |
@@ -78,19 +78,21 @@ The messages of S3:
 
 | Message | Holds |
 |---|---|
-| `DriveGuard` | the whole drive: state, kind, reason, one `WheelGuard` per joint |
-| `WheelGuard` | one joint: estimated current, heat, duty limit, state |
-| `WheelSlip` | one wheel: slip ratio, slipping or stuck |
+| `DriveGuard` | the guard's alarm: kind, reason, the joints that cannot progress or hold hot |
+| `DriveSlip`, `WheelSlip` | the whole rover and each wheel: slipping, stuck, slip ratio, ground speed |
 | `SlopeEstimate` | pitch and roll from the slope estimator, the slope gain in use |
 | `AutotuneStatus` | stage, joint, result and reason of a tuning run |
 
-`WheelSlip` holds one wheel, so a sixth message, `DriveSlip`, carries the four of them with a
-header, as `DriveGuard` carries the `WheelGuard`s. Drafts below, from what the source publishes
-as JSON. They are written into `rover_msgs` only after approval.
+`WheelSlip` holds one wheel, so `DriveSlip` carries the four of them with a header. `WheelGuard` is
+dropped (review 2026-12-10, Apratim Anand): the guard's state per joint goes as values on each joint's
+status in `mobility/diagnostics`, which `mobility_health` copies into its wheel rows on `mobility/health`.
+`DriveGuard` keeps only the alarm, which the planner needs whether or not the health node runs.
+Approved 2026-12-10, from what the source publishes as JSON:
 
 ```text
-# DriveGuard.msg: the dynamic mode's safety filter and parked supervisor. wheel_controller
-# publishes it on mobility/guard while control_mode is dynamic.
+# DriveGuard.msg: the dynamic mode's safety alarm, for the operator and the planner. wheel_controller
+# publishes it on mobility/guard while control_mode is dynamic. The guard's state per joint
+# (current, heat, duty window) is in mobility/diagnostics and mobility/health.
 uint8 NONE=0              # no alarm
 uint8 ALARM=1             # alarm only, the operator or planner acts
 uint8 RETRACE=2           # parked hold overheating: retracing the path just driven
@@ -98,25 +100,8 @@ uint8 HOLD=3              # retrace ended, holding until a drive command arrives
 std_msgs/Header header
 uint8 alarm
 string reason             # why the alarm is up, empty without one
-string[] cannot_progress  # joints in LIMITED or OVERLOAD: the planner's cue
-WheelGuard[] joints       # all 8
-```
-
-```text
-# WheelGuard.msg: one joint under the safety filter, an element of DriveGuard.
-uint8 OK=0                # within its ratings
-uint8 LIMITED=1           # asked to move, a limit binds and it makes no progress
-uint8 OVERLOAD=2          # holding needs more than the heat budget or full duty
-uint8 HOLD_HOT=3          # parked above the continuous rating, heat budget nearly spent
-string joint              # e.g. fl_drive
-uint8 state
-float32 current           # A, the current the heat model uses, signed like the duty
-bool current_measured     # true: the board's sensor, false: the motor model
-float32 heat              # 1 = the continuous rating held for long
-float32 duty_low          # duty window given to the PID, -1 to 1
-float32 duty_high
-bool traction_limited     # the traction rule holds the push back
-bool sensor_mismatch      # measured and modelled current disagree
+string[] cannot_progress  # joints the guard reports as limited or overloaded: the planner's cue
+string[] hot_holds        # parked drives holding above their rating with the heat budget nearly spent
 ```
 
 ```text
@@ -262,5 +247,30 @@ Different from the layout above:
 - `dynamic.yaml` values marked "estimate" follow from the motor data and await the bench: the guard's
   ratings and the steering observer's model.
 
-Not done yet: the five (six) messages, waiting for approval of the drafts above; the node, launch argument
-and contract; the auto tuner; the harness tools; Gazebo runs.
+Node wiring (S1, S2, S3, S8, B1 to B3):
+
+| Part | Check |
+|---|---|
+| `control_mode` in `loops.yaml`, `control_mode:=` of `mobility.launch.py` (default `file`: the files decide) | launch unit tests; dynamic refused with Unity setpoint mode and with `remote: true` |
+| `dynamic.yaml` loaded after `loops.yaml` for `wheel_controller` (`EXTRA_FILES` of `settings.py`), read in both modes | parameter tests; a bad value stops the dynamic mode by name |
+| IMU on `imu/data`, turned into `base_link` axes by the fixed transform from its frame | node test |
+| measured currents from `WheelFeedback` into the guard (NaN: no sensor) | node test |
+| `mobility/guard`, `mobility/slip`, `mobility/slope`; the guard's values per joint on `mobility/diagnostics` and in each wheel's row of `mobility/health` | node and unit tests, wiring expectations |
+| `gain_changes`: a set gain checked like a start value and applied to every loop of its group without a jump; refused when false | node tests |
+| mock scripted drive | classic PASS; dynamic PASS, steering p95 0.11 to 0.17 deg against 0.11 to 0.52 in classic |
+
+Auto tuner (S5, C3):
+
+| Part | Check |
+|---|---|
+| `tuning/model`, `tuning/checks`, `tuning/gate`: fit, SIMC, gate, candidate search, observer gate | equal to the source on 24 synthetic plants (fit values, reasons, gains, metrics), 15 unit tests |
+| `tuning/run` and `autotune_node.py`: the run phases, the fits, apply, verify, rollback, report | node tests; a whole run on the mock through `wheel_controller`: PASS in 58 s |
+| `configs/mobility/nodes/autotune.yaml`; `autotune:=true` of `mobility.launch.py` (in place of `swerve_kinematics`, `gain_changes` true); `real_drive.yaml`: `apply: false` | launch and parameter tests |
+
+Different from the source: the tuner reads and sets the gains through `wheel_controller`'s parameters and
+the drive state from `mobility/state` (the source had JSON topics for both); it refuses Unity setpoint
+mode and `control_mode:=dynamic`; the steering identification ramps are 0.4 and 0.8 rad/s (the new
+steering motor turns 1.63 rad/s at most); `rover_drive_control` gets an exec dependency on `python3-scipy`
+(the fit's filter and 1-D search).
+
+Not done yet: the harness tools; Gazebo runs in both modes.

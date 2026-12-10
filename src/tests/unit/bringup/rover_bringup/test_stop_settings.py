@@ -7,7 +7,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
-from rover_drive_control.settings import PackageFiles
+from rover_drive_control.settings import EXTRA_FILES, PackageFiles
 
 pytestmark = pytest.mark.unit
 
@@ -68,7 +68,8 @@ def test_no_drive_file_repeats_the_board_health_pair_or_sets_a_brake_timeout(pac
 @pytest.mark.parametrize("node", ("swerve_kinematics", "wheel_controller"))
 def test_every_drive_node_that_follows_the_brake_loads_the_limits_and_its_own_file(node):
     names = [Path(p).name for p in PackageFiles().parameters(node)]
-    assert names[0] == "limits.yaml" and len(names) == 2
+    extra = len(EXTRA_FILES.get(node, ()))  # loaded after the node's own file
+    assert names[0] == "limits.yaml" and len(names) == 2 + extra
 
 
 @pytest.mark.parametrize("package, name", BOARD_FILES)

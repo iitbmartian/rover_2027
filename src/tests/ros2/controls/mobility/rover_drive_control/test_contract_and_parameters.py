@@ -14,6 +14,7 @@ from rover_drive_control.odometry.wheel_odometry_node import WheelOdometryNode
 from rover_drive_control.pid.pid_gains import GAIN_FIELDS
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
+from rover_drive_control.tuning.autotune_node import AutotuneNode
 from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_test_utils import (
@@ -35,6 +36,7 @@ NODES = {
     "wheel_odometry": WheelOdometryNode,
     "model_joints": ModelJointsNode,
     "mobility_health": MobilityHealthNode,
+    "autotune": AutotuneNode,
 }
 
 

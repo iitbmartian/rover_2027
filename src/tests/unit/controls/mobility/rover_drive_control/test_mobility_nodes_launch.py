@@ -55,8 +55,13 @@ def test_a_node_that_is_not_a_drive_node_is_refused(monkeypatch):
 def test_limits_and_its_file_come_first_then_given_files_and_the_clock(monkeypatch):
     seen = started(monkeypatch, params="/a/target.yaml", late_params="/a/late.yaml")
     parameters = seen["wheel_controller"]["parameters"]
-    assert [Path(p).name for p in parameters[:3]] == ["limits.yaml", "loops.yaml", "target.yaml"]
-    assert parameters[3:] == [{"use_sim_time": False}, "/a/late.yaml"]
+    assert [Path(p).name for p in parameters[:4]] == [
+        "limits.yaml",
+        "loops.yaml",
+        "dynamic.yaml",  # the controller's extra file, read in both modes
+        "target.yaml",
+    ]
+    assert parameters[4:] == [{"use_sim_time": False}, "/a/late.yaml"]
     assert Path(parameters[1]).parent.as_posix().endswith("mobility/nodes")
 
 

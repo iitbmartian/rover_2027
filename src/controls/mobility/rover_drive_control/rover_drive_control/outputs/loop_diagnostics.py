@@ -34,6 +34,12 @@ class LoopDiagnostics:
                 KeyValue(key="error", value=f"{error:.4f}"),
                 KeyValue(key="effort", value=f"{controller.last_u.get(joint, 0.0):.3f}"),
             ]
+            if controller.dynamic is not None:  # the safety filter's state of this joint
+                values = controller.dynamic.joint_values(joint)
+                status.values += [KeyValue(key=k, value=v) for k, v in values.items()]
+                if values.get("guard_state", "ok") != "ok":
+                    status.level = DiagnosticStatus.WARN
+                    status.message = "guard: " + values["guard_state"]
             array.status.append(status)
         self.publisher.publish(array)
 

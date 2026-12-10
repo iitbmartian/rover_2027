@@ -82,7 +82,8 @@ topics:
     publishers:
       swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]
-    subscribers: {}
+    subscribers:
+      mobility_health: ["reliable, volatile"]  # the guard values, control_mode dynamic
   - name: /mobility/effort_cmd
     type: sensor_msgs/msg/JointState
     publishers:
