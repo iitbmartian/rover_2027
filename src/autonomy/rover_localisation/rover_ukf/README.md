@@ -14,8 +14,8 @@ This package has no code of its own: the launch file wires the filter to the whe
 ## Run
 
 ```bash
-./rover build
-./rover sim                                   # in one terminal
+rover build
+rover sim                                   # in one terminal
 ros2 launch rover_ukf ukf.launch.py use_sim_time:=true   # in another
 ```
 

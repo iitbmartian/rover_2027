@@ -4,12 +4,12 @@ Tests and compares the localisation algorithms, from a window or from the comman
 are in [`../LOCALISATION.md`](../LOCALISATION.md).
 
 Simulator and performance tests of localisation go in `sim/` here. Unit, node and launch tests go in
-`src/tests/autonomy/<package>`.
+`src/tests/<layer>/autonomy/rover_localisation/<package>`.
 
 ## The window
 
 ```bash
-./rover build
+rover build
 source install/setup.bash
 ros2 launch localisation_testing localisation_testing.launch.py
 ```
@@ -101,7 +101,7 @@ computer, so compare processor numbers within a run, not between machines.
 ## Without the window
 
 ```bash
-./rover test --layer sim localisation_testing                          # empty_world and marsyard, all setups
+rover test --layer sim localisation_testing                          # empty_world and marsyard, all setups
 ros2 run localisation_testing compare_in_sim.py --world empty_world --setup wheels_imu_gps --repeats 3
 ros2 run localisation_testing compare_in_sim.py --world bars --setup wheels_imu --algorithm ekf ukf_custom --gui
 ros2 run localisation_testing compare_in_sim.py --setup wheels_imu_gps --set gps_horizontal=0.5

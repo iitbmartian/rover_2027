@@ -21,7 +21,7 @@ imports no ROS either. The package builds optimised (Release) unless the build s
 ## Run
 
 ```bash
-./rover build rover_localization_base
+rover build rover_localization_base
 ros2 launch rover_localization_base wheel_odometry.launch.py use_sim_time:=true
 ```
 

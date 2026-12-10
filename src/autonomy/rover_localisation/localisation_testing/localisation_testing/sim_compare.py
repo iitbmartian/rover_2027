@@ -18,8 +18,8 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rclpy.signals import SignalHandlerOptions
-from rover_drive_io.topics import CMD_VEL, STEER_MODE
-from rover_ros_utils.qos import LATCHED
+from rover_node_kit.node.qos import LATCHED
+from rover_node_kit.node.topic_names import CMD_VEL, STEER_MODE
 from sensor_msgs.msg import Imu, JointState, NavSatFix
 from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster

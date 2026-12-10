@@ -22,13 +22,15 @@
   <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-psutil</exec_depend>
   <exec_depend>python3-tk</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+  <exec_depend>python3-psutil</exec_depend>
+  <exec_depend>python3-pytest</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>rover_msgs</exec_depend>
   <exec_depend>rover_bringup</exec_depend>
-  <exec_depend>rover_drive_io</exec_depend>
-  <exec_depend>rover_ros_utils</exec_depend>
+  <exec_depend>rover_node_kit</exec_depend>
   <exec_depend>rover_localization_base</exec_depend>
   <exec_depend>rover_ekf</exec_depend>
   <exec_depend>rover_ukf</exec_depend>

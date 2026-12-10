@@ -20,8 +20,8 @@ parameters for the launch file. It builds optimised (Release) unless the build s
 ## Run
 
 ```bash
-./rover build
-./rover sim                                    # in one terminal
+rover build
+rover sim                                    # in one terminal
 ros2 launch rover_aekf_paper aekf_paper.launch.py use_sim_time:=true   # in another
 ```
 

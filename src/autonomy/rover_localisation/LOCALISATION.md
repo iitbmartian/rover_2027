@@ -25,9 +25,9 @@ each carry their own copy of the EKF core on purpose, so a fix in one core has t
 
 ## Rules
 
-1. A localisation package lives in this folder. Make it with `./rover new localisation <name>`.
+1. A localisation package lives in this folder. Make it with `rover create autonomy <name>`, then move it here and its tests to `src/tests/<layer>/autonomy/rover_localisation/<name>`.
 2. Simulator and performance tests of localisation are in `localisation_testing/sim/`. Unit, node and launch
-   tests are in `src/tests/autonomy/<package>`, like those of every package. `./rover check` enforces both.
+   tests are in `src/tests/<layer>/autonomy/rover_localisation/<package>`, like those of every package. `rover check` enforces both.
 3. A new method or comparison case is described in this file.
 
 ## Data flow
@@ -127,7 +127,7 @@ Choose algorithms, sensor setups, worlds, quick tests, headless or with Gazebo's
 
 ## Simulator comparison
 
-`./rover test --layer sim localisation_testing` (about 25 minutes), the window, or
+`rover test --layer sim localisation_testing` (about 25 minutes), the window, or
 `ros2 run localisation_testing compare_in_sim.py --world marsyard --setup wheels_imu`.
 All chosen filters get the same data. The truth is the simulator's `odom`. Each setup is a test case in
 `sim/test_empty_world.py` and in `sim/test_marsyard.py`:
