@@ -69,7 +69,7 @@ A target's file may only lower a limit. Lower `max_speed` first on a new surface
 | `observer.steer.hold_band`, `hold_cap` | parked inside the band the observer holds, at most this duty | keep the cap below the steering friction or a parked wheel creeps |
 | `observer.steer.ki_scale` | the PID's ki times this while the observer runs | the observer removes the steady error instead |
 | `slip.resid_abs`, `accel_thresh`, `speed_abs` | how far a wheel or the IMU may disagree with the wheels | lower flags slip sooner and falsely; higher misses a spin |
-| `guard.*.i_cont`, `i_peak`, `tau_th` | A held for long, A for a short time, s heat time constant | the heat limit falls from `i_peak` cold to `i_cont` at full heat; too low stops steering in place (7.5 A did in Gazebo) |
+| `guard.*.i_cont`, `i_peak`, `tau_th` | A held for long, A for a short time, s heat time constant | the allowed current falls from `i_peak` cold to `i_cont` at full heat; holding a scrubbing wheel on target draws about 4 A, so steering uses its heat budget in a few minutes |
 | `guard.drive.rollaway`, `alpha_r`, `w_back` | a drive asked to move may not roll back faster than `w_back` rad/s | higher `alpha_r` pushes harder against a roll back |
 | `guard.drive.traction`, `lambda_max`, `dw_min` | the most push before a wheel slips, as a slip ratio and a speed margin | see the open questions |
 | `guard.*.t_report`, `t_conflict`, `heat_hold` | s of no progress before "limited", s of conflict before "overload", heat at which a parked hold is flagged | longer waits mean fewer false alarms and later ones |
@@ -104,6 +104,7 @@ None of these is answered in the repository. Each can stop or distort a run.
 | Steering angle resolution (8 or 12 bit) | sets the deadzone; 0.007 rad assumed [OPEN Q23] |
 | IMU on the rover: mounting, frame, rate, `imu/data` present | the slope term and the slip detector need it |
 | Rover mass (107.5 kg from the model) and the centre of gravity height | `k_slope` and the load shares |
-| Dynamic mode in Gazebo, flat world: `spot_cw` fails (steering stops 40 to 66 deg short, drives heat up) with traction off, and `crab_diagonal` calls a normal crab "sliding back" with traction on | not understood yet; keep `control_mode: classic` on the rover |
+| Steering current rating (`guard.steer.i_cont` 2.5 A is the motor's rated load current; its continuous limit is not published) | alone, `spot_cw` and `crab_diagonal` pass in Gazebo in dynamic mode, but over the 20 scenarios of the flat suite the steering heat budget runs out (holding a wheel on target draws about 4 A against 2.5 A) and the guard limits it, so a long mission could lose steering; set the rating from a measurement of the steering motor before dynamic mode runs on the rover |
+| Traction rule in Gazebo: `crab_diagonal` once called a normal crab "sliding back" | seen in a single run, not understood; the ground speed of the traction rule needs filtering (proposed in the research code, not done) |
 | Tuner on the rover: drive identification needs the wheels on the ground, steering identification needs them free to scrub | run `apply: false` first on the stand, then on the ground |
 | Unity still has the old motor model | Unity gains are not those of the rover |
