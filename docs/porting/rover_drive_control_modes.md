@@ -273,4 +273,16 @@ mode and `control_mode:=dynamic`; the steering identification ramps are 0.4 and 
 steering motor turns 1.63 rad/s at most); `rover_drive_control` gets an exec dependency on `python3-scipy`
 (the fit's filter and 1-D search).
 
-Not done yet: the harness tools; Gazebo runs in both modes.
+Offline batches (`src/tests/tools/drive_harness/`, tests in `src/tests/tools/tests/test_drive_harness.py`).
+They run the real classes with the rover's own files, against a true plant that differs from what the code assumes (battery
+20 to 26.5 V, winding 0.8 to 1.3 x, delay, 20 Hz held feedback, noise):
+
+| Batch | Result |
+|---|---|
+| `guard_batch.py`: the safety guard over random driving, 400 normal and 100 overload cases | 0 false alarms in 276 normal cases, 100 of 100 overloads found (median 5.3 s, longest 78 s); 20 of 124 wall and curb cases alarm, as the plan expects |
+| `tuner_batch.py`: the tuner on 200 drive and 200 steering plants | 0 unstable and 0 unsafe accepts (gains x 2 still settle); drive 200 accepted, steering 125 accepted and 75 refused, mostly for predicted overshoot, the `kr` bound and the perturbed margin |
+
+The source's slope, observer and traction simulators (`dynamic_slope_sim`, `eso_sim`, `traction_sim`) are not carried over:
+their parts are equal to the source bit for bit (see above) and are covered by the unit tests; they await a Unity test bed.
+
+Not done yet: Gazebo runs in both modes, and the full test report.
