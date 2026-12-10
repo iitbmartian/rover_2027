@@ -1,0 +1,155 @@
+# wheel_controller, control_mode dynamic: the add-ons around the eight loops (rover_drive_control
+# dynamic/). Loaded after loops.yaml on every target; read in both modes, used only in dynamic.
+# Values are the research code's, checked in its tests, or follow from the motors
+# (docs/hardware/motors.md, a rover of 107.5 kg on wheels of 0.15 m). "estimate": to be measured.
+
+wheel_controller:
+  ros__parameters:
+    parts:                      # which add-ons dynamic turns on
+      slope_term: true          # duty that holds the rover's weight on a slope (IMU)
+      steer_observer: true      # disturbance observer on each steering loop
+      drive_observer: false     # one observer on the mean of the drive wheels
+      slip: true                # slip detector (IMU), holds the slope correction while slipping
+      guard: true               # current, heat, roll-away and traction filter, and the park supervisor
+    slope_estimator:
+      tau: 1.0                  # s, how slowly the accelerometer corrects the gyro
+      filter_tau: 0.1           # s, low pass on the accelerometer and the body speed
+      still_speed: 0.03         # m/s, body speed that counts as standing
+      still_trust: 0.5          # trust while standing steady and the slip detector objects
+      still_mag_tol: 0.03       # standing counts only with |f| within this share of G
+      still_tau: 1.0            # s
+      still_time: 1.0           # s
+      still_jump: 0.5           # m/s^2
+      max_mismatch: 0.15        # no correction while ||g_meas| - G| / G is above this
+      max_accel: 3.0            # m/s^2, no correction above this own acceleration
+      start_speed: 0.05         # m/s, the estimate starts only below this
+    slope_term:
+      # duty per unit sin(slope): the weight of a quarter rover, 107.5 * 9.81 * 0.15 / 4 N m, over
+      # the 123.9 N m one unit of duty gives at standstill. The parked calibration refines it.
+      k_slope: 0.319
+      cg_height: 0.0            # m, 0 gives equal load shares (not measured)
+      max_duty: 0.4             # largest slope duty of one wheel
+      deadband: 0.02            # |sin| below this gives 0
+      rate_limit: 1.0           # duty/s
+      min_share: 0.25
+      imu_timeout: 0.2          # s, an older IMU sample ramps the term to 0
+    slope_calibrator:
+      enabled: true
+      min_slope_deg: 8.0
+      still_speed: 0.01         # m/s
+      settle_time: 1.5          # s
+      sample_time: 2.0          # s
+      max_steer_dev: 0.15       # rad
+      alpha: 0.5
+      k_low: 0.5
+      k_high: 2.0
+    observer:
+      steer:                    # order 2, on the steering angle
+        b0: 102.0               # rad/s^2 per duty: 1.63 rad/s per duty over tau (estimate)
+        tau: 0.016              # s (estimate); the auto tuner's fit replaces both
+        wo: 15.0                # rad/s, well below 1 / loop delay
+        out_limit: 0.3
+        rate_limit: 2.0         # duty/s
+        hold_band: 0.007        # rad, parked on target: the observer holds
+        hold_cap: 0.02          # duty kept while held, below the steering friction
+        ki_scale: 0.25          # the steering ki times this while the observer runs
+      drive:                    # order 1, on the mean drive wheel speed
+        b0: 205.0               # rad/s^2 per duty, the motor model with the rover's weight
+        tau: 0.026              # s, the same
+        wo: 8.0
+        out_limit: 0.3
+        rate_limit: 2.0
+        hold_band: 0.0
+        hold_cap: .inf
+        ki_scale: 0.25
+    slip:
+      resid_abs: 0.12           # m/s, a wheel this far from the rigid fit slips
+      resid_rel: 0.25
+      accel_thresh: 1.2         # m/s^2
+      speed_abs: 0.12           # m/s
+      speed_rel: 0.25
+      filter_tau: 0.1           # s
+      ref_tau: 0.3              # s
+      on_time: 0.1              # s
+      off_time: 0.4             # s
+      max_latch: 3.0            # s
+      stuck_cmd: 0.08           # m/s
+      stuck_progress: 0.2
+      stuck_time: 0.8           # s
+    guard:
+      drive:
+        i_cont: 11.0            # A, the data sheet's rated current (25 % on); continuous is less (estimate)
+        i_peak: 30.0            # A, half the 60 A stall (estimate)
+        tau_th: 60.0            # s (estimate)
+        rollaway: true
+        b0: 205.0               # rad/s^2 per duty, as observer.drive
+        a: 38.4                 # 1/s, 1 / tau of the same model
+        alpha_r: 3.0            # 1/s
+        w_back: 0.4             # rad/s, 6 cm/s backwards against the command
+        wo: 15.0                # rad/s
+        move_min: 0.2           # rad/s
+        err_min: 0.05           # rad
+        bind_tol: 0.02
+        progress_frac: 0.25
+        t_progress: 3.0         # s
+        t_report: 2.0           # s
+        t_conflict: 0.3         # s
+        use_measured: true
+        meas_tau: 0.2           # s
+        meas_timeout: 0.3       # s
+        k_tau: 5.0              # s
+        k_min_current: 1.0      # A
+        xcheck_abs: 2.0         # A
+        xcheck_rel: 0.5
+        xcheck_time: 3.0        # s
+        traction: true
+        lambda_max: 0.3
+        dw_min: 1.5             # rad/s
+        alpha_t: 15.0           # 1/s
+        ground_timeout: 0.3     # s
+        t_slip_report: 1.0      # s
+        w_stall: 0.3            # rad/s
+        heat_hold: 0.9
+        t_hold: 1.0             # s
+      steer:
+        i_cont: 2.5             # A, the data sheet's rated current
+        i_peak: 7.5             # A (estimate)
+        tau_th: 60.0            # s (estimate)
+        rollaway: false
+        b0: 102.0               # b0 and a: the speed observer of the drives, unused for steering
+        a: 62.5
+        alpha_r: 3.0
+        w_back: 0.4
+        wo: 15.0
+        move_min: 0.2
+        err_min: 0.05           # rad of steering error that counts as asked to move
+        bind_tol: 0.02
+        progress_frac: 0.25
+        t_progress: 3.0
+        t_report: 2.0
+        t_conflict: 0.3
+        use_measured: true
+        meas_tau: 0.2
+        meas_timeout: 0.3
+        k_tau: 5.0
+        k_min_current: 0.3      # A
+        xcheck_abs: 1.0         # A
+        xcheck_rel: 0.5
+        xcheck_time: 3.0
+        traction: false
+        lambda_max: 0.3
+        dw_min: 1.5
+        alpha_t: 15.0
+        ground_timeout: 0.3
+        t_slip_report: 1.0
+        w_stall: 0.3
+        heat_hold: 0.9
+        t_hold: 1.0
+    park:
+      retrace: true             # a parked hold that overheats may retrace the path just driven
+      speed: 0.1                # m/s while retracing
+      on_ground: 0.8            # load under this times i_cont is gentler ground
+      t_ground: 1.0             # s
+      max_distance: 2.0         # m
+      max_time: 20.0            # s
+      quiet_time: 0.5           # s of stopped commands that clears an overload alarm

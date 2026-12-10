@@ -84,6 +84,92 @@ The messages of S3:
 | `SlopeEstimate` | pitch and roll from the slope estimator, the slope gain in use |
 | `AutotuneStatus` | stage, joint, result and reason of a tuning run |
 
+`WheelSlip` holds one wheel, so a sixth message, `DriveSlip`, carries the four of them with a
+header, as `DriveGuard` carries the `WheelGuard`s. Drafts below, from what the source publishes
+as JSON. They are written into `rover_msgs` only after approval.
+
+```text
+# DriveGuard.msg: the dynamic mode's safety filter and parked supervisor. wheel_controller
+# publishes it on mobility/guard while control_mode is dynamic.
+uint8 NONE=0              # no alarm
+uint8 ALARM=1             # alarm only, the operator or planner acts
+uint8 RETRACE=2           # parked hold overheating: retracing the path just driven
+uint8 HOLD=3              # retrace ended, holding until a drive command arrives
+std_msgs/Header header
+uint8 alarm
+string reason             # why the alarm is up, empty without one
+string[] cannot_progress  # joints in LIMITED or OVERLOAD: the planner's cue
+WheelGuard[] joints       # all 8
+```
+
+```text
+# WheelGuard.msg: one joint under the safety filter, an element of DriveGuard.
+uint8 OK=0                # within its ratings
+uint8 LIMITED=1           # asked to move, a limit binds and it makes no progress
+uint8 OVERLOAD=2          # holding needs more than the heat budget or full duty
+uint8 HOLD_HOT=3          # parked above the continuous rating, heat budget nearly spent
+string joint              # e.g. fl_drive
+uint8 state
+float32 current           # A, the current the heat model uses, signed like the duty
+bool current_measured     # true: the board's sensor, false: the motor model
+float32 heat              # 1 = the continuous rating held for long
+float32 duty_low          # duty window given to the PID, -1 to 1
+float32 duty_high
+bool traction_limited     # the traction rule holds the push back
+bool sensor_mismatch      # measured and modelled current disagree
+```
+
+```text
+# DriveSlip.msg: wheel slip from the slip detector, on mobility/slip.
+std_msgs/Header header
+bool any                  # a wheel or the whole rover slips
+bool vehicle              # the whole rover slides: the IMU disagrees with the wheels
+bool stuck                # the wheels turn and the rover does not move
+float32 reference_vx      # m/s, body speed reference, forward positive
+float32 reference_vy      # m/s, left positive
+WheelSlip[] wheels        # all 4
+```
+
+```text
+# WheelSlip.msg: one wheel, an element of DriveSlip.
+string wheel              # fl, fr, bl or br
+bool slipping
+float32 slip_ratio        # (wheel speed - ground speed) / ground speed, along the roll direction
+float32 residual          # m/s, wheel speed minus the rigid-body fit of all 4
+float32 ground_speed      # m/s, the ground under the wheel along its roll direction
+```
+
+```text
+# SlopeEstimate.msg: gravity from the slope estimator and the slope term in use, on
+# mobility/slope.
+std_msgs/Header header
+bool ready                # false: no estimate yet, the slope term is 0
+float32 trust             # 0 to 1
+float32 pitch             # rad, nose down positive (REP 103)
+float32 roll              # rad, left side up positive (REP 103)
+float32 k_slope           # duty per unit sin(slope), in use
+float32 cg_height         # m, in use
+uint32 learned            # parked calibrations applied since start
+float32 max_duty          # largest slope duty added this step, -1 to 1
+```
+
+```text
+# AutotuneStatus.msg: progress of a tuning run, from autotune on mobility/autotune/status.
+uint8 WAIT=0              # waiting for the drive to run and the e-stop to be released
+uint8 PRECHECK=1          # noise at rest, feedback jitter
+uint8 SETTLE=2
+uint8 EXCITE=3            # moving the wheels to identify each joint
+uint8 FIT=4               # model fit and gain rules
+uint8 APPLYING=5          # new gains set, verified, rolled back on a miss
+uint8 FINISHED=6
+uint8 ABORTED=7
+std_msgs/Header header
+uint8 phase
+string joint              # the joint this line is about, empty for the whole run
+bool warning              # a rejection, rollback or abort
+string text               # the line, as the operator should read it
+```
+
 ### Code
 
 | ID | Change | Why | Risk | Check |
@@ -151,4 +237,30 @@ Edge cases the tests must cover:
 
 ## Result
 
-To be filled after building.
+In progress. Done so far, each checked against the source on the same random inputs, bit for bit:
+
+| Part | Check |
+|---|---|
+| PID options (S6) and `MobilityPid.cs` (S7) | 120,000 steps equal to the PID before the port with the options off; Unity parity 0 difference in 6 cases, 2 of them with every option on |
+| `dynamic/load/`: slope estimator, slope term, calibrator, observer | 120,000 to 240,000 random steps each |
+| `dynamic/safety/`: CBF filter, park supervisor | 225,000 steps x 8 joints, all four joint states and 5,332 events |
+| `dynamic/slip/` | 200,000 steps, and a stuck rover |
+| `dynamic_loops.py`, the whole tick | 120,000 steps x 8 joints against the source controller, every alarm path |
+
+Different from the layout above:
+
+- The guard is the CBF filter only. The source wrote it as the replacement for its older stall guard
+  (probe, retry, blocked), so `stall_guard.py` is not carried over.
+- The overload retreat is not carried over: the source turns it off with the CBF filter, and navigation owns
+  backing out. The parked retrace stays, as the plan says.
+- Learning the centre of gravity height is not carried over: off in the source, and it gave no usable value.
+- More, smaller files than listed, for the size rules. `load/` also holds `slope_term.py` and `vector3.py`.
+  `safety/` holds `cbf_settings.py`, `driven_path.py`, `park_retrace.py` and `rules/` (joint state, measured
+  current, traction, roll-away, reports). `dynamic/terrain.py` holds the IMU side the source kept in its node.
+- `WheelController.update` takes `post`, the filter's hard rule after each drive loop; unused it changes nothing.
+- `rover_drive_control` gets an exec dependency on `python3-numpy` (the observer's gain).
+- `dynamic.yaml` values marked "estimate" follow from the motor data and await the bench: the guard's
+  ratings and the steering observer's model.
+
+Not done yet: the five (six) messages, waiting for approval of the drafts above; the node, launch argument
+and contract; the auto tuner; the harness tools; Gazebo runs.

@@ -11,6 +11,7 @@
   <depend>rclpy</depend>
   <depend>ament_index_python</depend>
   <depend>python3-yaml</depend>
+  <exec_depend>python3-numpy</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <depend>rover_drive_joints</depend>

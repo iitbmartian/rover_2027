@@ -57,12 +57,14 @@ class WheelController:
         stale=(),
         added=None,
         windows=None,
+        post=None,
     ):
         """setpoints: angle rad for steering, speed rad/s for drive. Returns {joint: u}.
 
         `added` ({joint: duty}) and `windows` ({joint: (low, high)}) come from the dynamic mode:
         a duty added before the clamp and a narrower duty window (Pid.update u_add and u_lim).
-        Without them the loops are the plain PIDs.
+        `post(joint, u)` -> u runs on each drive loop's output after its PID (the safety filter's
+        hard rule). Without them the loops are the plain PIDs.
 
         `stale` names the joints whose feedback is old. Each gets zero effort and a reset loop of
         its own, and the other loops go on. A stale steering joint also stops the drive loop of
@@ -101,6 +103,8 @@ class WheelController:
                 out[d] = self.pids[d].update(
                     target, velocities[d], dt, **self._extra(d, added, windows)
                 )
+                if post is not None:
+                    out[d] = post(d, out[d])
             else:
                 out[d] = 0.0
                 self.pids[d].reset()
