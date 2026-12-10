@@ -50,6 +50,17 @@ def test_an_unhealthy_board_fails_and_an_unknown_one_warns():
     assert find(found, "board fl")[0].level == "WARN"
 
 
+def test_an_unhealthy_board_is_sent_to_the_board_nodes_when_nobody_beats_it():
+    quiet = "no heartbeat for more than 0.5 s, none is being sent to it"
+    found = verdicts(bus("can0", ["fr"], health=health(board("fr", "unhealthy", reason=quiet))))
+    [verdict] = find(found, "board fr")
+    assert verdict.level == "FAIL"
+    assert "actuators.launch.py" in verdict.fix
+    wrong = "wrong heartbeat reply for more than 0.5 s"
+    found = verdicts(bus("can0", ["fr"], health=health(board("fr", "unhealthy", reason=wrong))))
+    assert "firmware" in find(found, "board fr")[0].fix
+
+
 def test_a_slow_board_warns_with_its_rate():
     slow = board("fl", extra_level="warn", extra_text="sensors 20 of 50 Hz")
     found = verdicts(bus("can0", ["fl"], health=health(slow)))
@@ -113,6 +124,17 @@ def test_the_interface_check_names_a_wrong_bitrate_and_the_fix():
     assert verdict.level == "WARN"
     assert "bitrate is 250000, configs say 500000" in verdict.text
     assert SETUP in verdict.fix or SETUP in verdict.text
+
+
+def test_an_error_passive_interface_names_its_bus_in_the_fix():
+    expected = InterfaceExpectation("can1", 500000, 4, 100)
+    runner = FakeRunner(
+        {"ip -json -details -statistics link show can1": (0, ip_output(state="ERROR-PASSIVE"))}
+    )
+    report = InterfaceCollector(expected, runner, SETUP, 3.0).collect()
+    [verdict] = find(verdicts(bus("can1", reports=(report,))), "can1: interface")
+    assert (verdict.level, verdict.text) == ("WARN", "can1: interface is ERROR-PASSIVE")
+    assert "--bus can1" in verdict.fix
 
 
 def test_an_interface_that_is_fine_passes():
