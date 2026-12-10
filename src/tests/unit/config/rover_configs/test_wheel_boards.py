@@ -69,7 +69,7 @@ def test_shipped_files_load_with_unknowns_as_none():
     assert config.board("fl").chip is None and config.drive_counts_per_motor_rev is None
     assert config.board("fr").chip == "stm32f411ceu"  # from the team's fr firmware
     assert len(config.unconfirmed_for("fr")) == 1 + 12
-    assert config.gear_ratio == 50.0
+    assert config.gear_ratio == 377.2
 
 
 def test_config_is_frozen():

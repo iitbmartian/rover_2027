@@ -15,7 +15,7 @@ wheel_controller:
     feedback_timeout: 0.2
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
-    # static friction is compensated once, by the deadband below, so ks is 0 here (the base value is 0.03)
+    # static friction is compensated once, by the deadband below, so ks is 0 here (the base value is 0.016)
     drive: {kp: 0.05, ki: 0.3, ks: 0.0}
     # [OPEN Q23] above the noise of the absolute angle, or parked steering hunts between counts (set when
     # the angle was thought to be 8 bit, not retuned for the 12 bit one)

@@ -255,7 +255,7 @@ def test_speed_scale_changes_the_drive_speed_within_limits(ros):
         assert core.scale == pytest.approx(0.5)
         core.drive(1.0, 1.0, False)
         t = probe.wait_for_messages("cmd_vel_teleop", 1)[-1].twist
-        assert (t.linear.x, t.angular.z) == pytest.approx((0.5, 0.5))
+        assert (t.linear.x, t.angular.z) == pytest.approx((0.3, 0.5))  # max_speed 0.6
         for _ in range(20):
             core.change_scale(-1)
         assert core.scale == pytest.approx(0.1)
@@ -290,10 +290,10 @@ def driven(ros, msg, mode="ackermann", seconds=3.0, **params):
 @pytest.mark.parametrize(
     "mode,expected",
     [
-        ("ackermann", (0.5, 0.0, 0.5)),
-        ("crab", (0.5, 0.5, 0.0)),
+        ("ackermann", (0.3, 0.0, 0.5)),  # half of max_speed 0.6 and of max_yaw_rate 1.0
+        ("crab", (0.3, 0.3, 0.0)),
         ("spot", (0.0, 0.0, 0.3927)),
-        ("explicit", (0.5, 0.0, 0.0)),  # the rate goes on its own topic
+        ("explicit", (0.3, 0.0, 0.0)),  # the rate goes on its own topic
     ],
 )
 def test_full_stick_in_each_mode(ros, mode, expected):

@@ -10,6 +10,8 @@ wheel_controller:
     # so the steering gain is higher than on the other targets. In setpoint mode these are sent to
     # Unity, which runs the loops. In effort mode the loops run here over TCP and this steering
     # gain oscillates at low frame rates, use kp 1.8 there.
+    # Unity's motor model is still the earlier model motor (MobilityBridge inspector: 50:1 and 100:1,
+    # 0.5 ohm), not rover_motors.yaml, so these gains stay those tuned for it.
     steer: {kp: 5.5, ki: 1.0, kd: 0.04, kr: 0.15, i_limit: 0.4, deadzone: 0.002}
     drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
