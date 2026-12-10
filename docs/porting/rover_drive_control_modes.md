@@ -293,5 +293,5 @@ start both pass in dynamic mode. The issue, the cost of ignoring it and the six 
 centre of gravity height, the standalone ADRC, and the slope, observer and traction simulators.
 
 Gazebo and the test report: [2026-12-11-mob-dynamic-control](../test-reports/2026-12-11-mob-dynamic-control.md). Dynamic mode stays off
-on the rover: it passes the mock and the offline batches, but in Gazebo the guard reports overloads on the drives in normal driving
-(crab, bars) that are not understood.
+on the rover until the steering rating is measured and the traction rule has a filtered ground speed: the guard's drive overloads in
+Gazebo came from that rule (section 7 of the drive parameters guide), which is now off.

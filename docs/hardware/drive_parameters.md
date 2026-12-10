@@ -69,9 +69,10 @@ A target's file may only lower a limit. Lower `max_speed` first on a new surface
 | `observer.steer.hold_band`, `hold_cap` | parked inside the band the observer holds, at most this duty | keep the cap below the steering friction or a parked wheel creeps |
 | `observer.steer.ki_scale` | the PID's ki times this while the observer runs | the observer removes the steady error instead |
 | `slip.resid_abs`, `accel_thresh`, `speed_abs` | how far a wheel or the IMU may disagree with the wheels | lower flags slip sooner and falsely; higher misses a spin |
-| `guard.*.i_cont`, `i_peak`, `tau_th` | A held for long, A for a short time, s heat time constant | the allowed current falls from `i_peak` cold to `i_cont` at full heat; holding a scrubbing wheel on target draws about 4 A, so steering uses its heat budget in a few minutes |
+| `guard.*.i_cont`, `i_peak`, `tau_th` | A held for long, A for a short time, s heat time constant. The drive's `i_peak` 30 A caps the standstill duty at 0.5 (cold) and 0.18 (full heat); classic allows 1 | the allowed current falls from `i_peak` cold to `i_cont` at full heat; holding a scrubbing wheel on target draws about 4 A, so steering uses its heat budget in a few minutes |
 | `guard.drive.rollaway`, `alpha_r`, `w_back` | a drive asked to move may not roll back faster than `w_back` rad/s | higher `alpha_r` pushes harder against a roll back |
-| `guard.drive.traction`, `lambda_max`, `dw_min` | the most push before a wheel slips, as a slip ratio and a speed margin | see the open questions |
+| `guard.drive.b0`, `a` | the drive's speed model: rad/s^2 per duty (stall torque over the inertia of the wheel and a quarter of the rover) and 1 / tau | wrong by 2x still works; they set how much push roll-away asks for |
+| `guard.drive.traction`, `lambda_max`, `dw_min` | the most push before a wheel slips, as a slip ratio and a speed margin; **off** | its ground speed is the slip detector's, from the IMU; crossing a bar it read the rover as sliding back and cut the drive push to 0 (section 7) |
 | `guard.*.t_report`, `t_conflict`, `heat_hold` | s of no progress before "limited", s of conflict before "overload", heat at which a parked hold is flagged | longer waits mean fewer false alarms and later ones |
 | `park.retrace`, `speed`, `max_distance`, `max_time` | a parked hold that overheats may back down the ground just driven | off leaves the alarm only |
 
@@ -146,3 +147,20 @@ unprotected against a steering stall until a person watches the steering motors.
 6. Only then set `parts.steer_guard: true` in `configs/mobility/nodes/dynamic.yaml`.
 
 Until then the dynamic mode stays off on the rover (section 5).
+
+## 7. Why the drive guard reported overloads in normal driving (found 2026-12-11)
+
+In Gazebo, dynamic mode raised `overload` on the drives while the rover crabbed and crossed the bars, at heat 0.03 to 0.38,
+so not from heat. The log of one drive showed the cause: asked for +2.7 rad/s with the wheel at 0.1, its duty window was
+`[-0.47, 0.0]` (no forward push at all). The traction rule had cut the push to zero, because the ground speed it
+compares the wheel with comes from the slip detector's IMU reference, and the impact of a bar made that reference read the
+rover as sliding back. Roll-away then asked for push the window did not allow: a conflict for 0.3 s is the `overload`.
+The wheels turned at half speed meanwhile.
+
+Fixed by `guard.drive.traction: false`, and by correcting the drive speed model (`b0` 137 and `a` 26.2, the motor model
+with the inertia of a quarter of the rover; 205 and 38.4 were wrong). In the bars world the alarms fell from 8 or more to 2
+and the wheel speed failure went. **What is left:** the traction rule is switched off, so a spinning wheel is not limited
+(the slip detector still reports it), and the drive's 30 A `i_peak` caps the standstill duty at 0.5, so a bar that needs
+more push than that still raises `overload` (a real call, but the rating is an estimate). To switch traction on again, filter the
+ground speed first (a Kalman filter on the IMU and wheel speeds was proposed in the research code, not built) and check
+it on the bars and the crab.
