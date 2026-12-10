@@ -241,7 +241,7 @@ local_costmap:
       # reaches 1.08 m x 0.77 m.
       footprint: "from rover_description"
       footprint_padding: 0.05
-      plugins: ["voxel_layer", "inflation_layer"]
+      plugins: ["voxel_layer", "red_zone_layer", "inflation_layer"]
       filters: ["keepout_filter"]
       keepout_filter:
         plugin: "nav2_costmap_2d::KeepoutFilter"
@@ -249,6 +249,25 @@ local_costmap:
         filter_info_topic: "keepout_costmap_filter_info"
         override_lethal_cost: true
         lethal_override_cost: 200
+      red_zone_layer:
+        # IRC red no-go zones (rulebook 3.0) from rover_perception's red_zone node. A layer of its
+        # own, so no lidar or depth raytrace clears a painted zone that has no height, and so it
+        # marks only: a zone stays once it is out of view. The detector sends only red cells, so
+        # every height counts, ground included. Silent when red_zone does not run.
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        combination_method: 1
+        observation_sources: red_zone
+        red_zone:
+          topic: /red_zone/points
+          data_type: "PointCloud2"
+          clearing: false
+          marking: true
+          min_obstacle_height: -1.0
+          max_obstacle_height: 2.0
+          obstacle_max_range: 8.0
+          obstacle_min_range: 0.0
+          expected_update_rate: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         cost_scaling_factor: 1.5
@@ -292,7 +311,7 @@ global_costmap:
       transform_tolerance: 0.3
       footprint: "from rover_description"
       footprint_padding: 0.05
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "red_zone_layer", "inflation_layer"]
       filters: ["keepout_filter", "speed_filter"]
       keepout_filter:
         plugin: "nav2_costmap_2d::KeepoutFilter"
@@ -327,6 +346,25 @@ global_costmap:
         # The squished grid from rover_slam.
         map_topic: /map
         map_subscribe_transient_local: true
+      red_zone_layer:
+        # IRC red no-go zones (rulebook 3.0) from rover_perception's red_zone node. A layer of its
+        # own, so no lidar or depth raytrace clears a painted zone that has no height, and so it
+        # marks only: a zone stays once it is out of view. The detector sends only red cells, so
+        # every height counts, ground included. Silent when red_zone does not run.
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: true
+        combination_method: 1
+        observation_sources: red_zone
+        red_zone:
+          topic: /red_zone/points
+          data_type: "PointCloud2"
+          clearing: false
+          marking: true
+          min_obstacle_height: -1.0
+          max_obstacle_height: 2.0
+          obstacle_max_range: 8.0
+          obstacle_min_range: 0.0
+          expected_update_rate: 0.0
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         # Low scaling factor keeps the plan near the centre of free space.
