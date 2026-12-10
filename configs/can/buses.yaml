@@ -19,7 +19,7 @@ buses:
     # tries again when the queue is full (rover_can driver, 20 ms), so a short queue only delays a frame.
     txqueuelen: 4
     controller: mcp2515
-    crystal_hz: to_be_confirmed # of the Pi's MCP2515, 8000000 or 16000000
+    crystal_hz: 16000000        # of the Pi's MCP2515, oscillator= in its config.txt
   can1:
     role: payload               # arm today; bio and drill boards join this bus
     driver: can_bus_can1
@@ -29,9 +29,13 @@ buses:
     restart_ms: 100
     txqueuelen: 4               # as can0
     controller: mcp2515
-    crystal_hz: to_be_confirmed
+    crystal_hz: 16000000
 
-# MCP2515 bit timing registers CNF1, CNF2, CNF3 at 500 kbit/s, by crystal. Used by boards with an MCP2515.
+# MCP2515 bit timing registers CNF1, CNF2, CNF3 at 500 kbit/s, by crystal, for boards with an
+# MCP2515. The wheel firmware writes these same values (MRT_STM32_26_27 CANSPI.c). Each reaches
+# 500 kbit/s at a 75 % sample point. CNF3 bit 7 carries SOF; its low three bits hold PS2.
 mcp2515_timing:
-  hz_8000000: [0, 145, 1]       # 0x00 0x91 0x01
-  hz_16000000: [0, 181, 1]      # 0x00 0xB5 0x01
+  # tq 250 ns. SYNC 1 + PROP 2 + PS1 3 + PS2 2 = 8 tq.
+  hz_8000000: [0, 145, 129]     # 0x00 0x91 0x81
+  # tq 125 ns. SYNC 1 + PROP 6 + PS1 5 + PS2 4 = 16 tq.
+  hz_16000000: [0, 229, 131]    # 0x00 0xE5 0x83

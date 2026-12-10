@@ -78,9 +78,9 @@ def test_a_field_reads_and_writes_its_bytes(config):
 
 
 def test_unconfirmed_values_are_none_and_listed(config):
-    assert config.node("fl").chip is None
-    assert config.node("fr").chip == "stm32f411ceu"  # from the team's fr firmware
-    assert config.bus("can0").crystal_hz is None
+    assert config.node("wrist").chip is None and config.node("wrist").crystal_hz is None
+    assert config.node("fr").chip == "stm32f401ccu"  # from the team's wheel firmware
+    assert config.bus("can0").crystal_hz == 16000000  # read from the Pi
     assert ("boards/fr.yaml", "steer_zero") in config.unconfirmed
     assert ("can/classes/wheel.yaml", "settings.drive_counts_per_motor_rev") in config.unconfirmed
 
