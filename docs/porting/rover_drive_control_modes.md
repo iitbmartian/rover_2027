@@ -1,6 +1,6 @@
 # Port plan: drive control modes
 
-Status: proposed
+Status: approved by Apratim Anand on 2026-12-10
 
 ## Summary
 

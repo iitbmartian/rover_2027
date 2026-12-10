@@ -26,6 +26,13 @@ class PidGains:
     slew_rate: float = 0.0  # largest |du/dt| in 1/s, 0 is off
     deadzone: float = 0.0  # a smaller |error| counts as zero
     zero_setpoint_eps: float = 1e-3
+    ref_delay: float = 0.0  # s, 2-DOF reference delay; with ref_tau 0 too the reference is off
+    ref_tau: float = 0.0  # s, 2-DOF reference lag
+    kf: float = 0.0  # friction feedforward, times sign(error), 0 is off
+    kf_band: float = 0.005  # no friction push while |error| is at most this
+    sp_k: float = 0.0  # Smith predictor model gain per unit effort, 0 is off
+    sp_tau: float = 0.0  # s, its lag
+    sp_delay: float = 0.0  # s, the loop delay it covers
     angular: bool = False  # wrap the error to [-pi, pi)
 
     def check(self, prefix):

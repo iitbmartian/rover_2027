@@ -7,6 +7,8 @@ Drives both with the same input sequences and fails if any output differs by mor
   faults  the same plus inputs that are not finite (NaN and infinite setpoints, measurements and
           rates, a NaN, zero and negative dt); the loops must give zero effort exactly like pid.py
   signs   negative zero setpoints with zero_setpoint_eps 0
+  options the clean and faults sequences with every option of the PID on (2-DOF reference,
+          friction push, Smith predictor)
   huge    finite but absurd inputs (1e308 setpoints, measurements and rates, a huge and an infinite
           dt) that overflow inside a loop; both must reset and carry on with finite outputs
   shape   rover_actuators DutyShaper.shape (deadband, max_duty) and the effort timeout rule, which
@@ -22,6 +24,7 @@ Needs the Unity editor's bundled Roslyn compiler and .NET runtime: set UNITY_EDI
 folder (default ~/Unity/Hub/Editor/6000.1.17f1/Editor). The editor is not started.
 """
 
+import dataclasses
 import json
 import math
 import os
@@ -59,7 +62,14 @@ NAMES = [f"{w}_steer" for w in WHEELS] + [f"{w}_drive" for w in WHEELS]
 NAN, INF = math.nan, math.inf
 
 
-def make_controller(zero_eps=1e-3):
+# the PID's options, each on, for the "options" case
+OPTIONS = {
+    "steer": dict(ref_delay=0.02, ref_tau=0.03, kf=0.05, kf_band=0.005),
+    "drive": dict(ref_tau=0.05, sp_k=6.0, sp_tau=0.08, sp_delay=0.03),
+}
+
+
+def make_controller(zero_eps=1e-3, options=False):
     steer = PIDGains(
         kp=1.8,
         ki=0.8,
@@ -91,6 +101,10 @@ def make_controller(zero_eps=1e-3):
             zero_setpoint_eps=zero_eps,
         )
     }
+    if options:
+        steer = dataclasses.replace(steer, **OPTIONS["steer"])
+        drive = dataclasses.replace(drive, **OPTIONS["drive"])
+        over = {j: dataclasses.replace(g, **OPTIONS["drive"]) for j, g in over.items()}
     return WheelController(
         WHEELS, steer, drive, cos_scaling=True, per_joint_gains=over, steer_release=0.035
     )
@@ -151,7 +165,7 @@ def inject(k, step, faults=FAULTS):
 def run_case(kind, n=4000, dt=0.005):
     """Returns (config, steps, python outputs)."""
     rnd = random.Random(7)
-    ctl = make_controller(0.0 if kind == "signs" else 1e-3)
+    ctl = make_controller(0.0 if kind == "signs" else 1e-3, options=kind.startswith("options"))
     cfg = ctl.config()
     steps, out = [], []
     th = [0.0] * 4
@@ -178,7 +192,7 @@ def run_case(kind, n=4000, dt=0.005):
             "vel": list(om),
             "reset": k in (1500, 3200),
         }
-        if kind == "faults":
+        if kind in ("faults", "options_faults"):
             inject(k, step)
         elif kind == "huge":
             inject(k, step, HUGE)
@@ -327,7 +341,7 @@ def build_and_run(cases_json):
 
 
 def main():
-    kinds = ("clean", "faults", "signs", "huge")
+    kinds = ("clean", "faults", "signs", "huge", "options", "options_faults")
     cases, py = [], []
     for kind in kinds:
         cfg, steps, out = run_case(kind)

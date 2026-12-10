@@ -40,6 +40,13 @@ wheel_controller:
       zero_setpoint_eps: 0.001  # a smaller setpoint counts as zero
       slew_rate: 0.0            # 1/s, 0 is off
       out_limit: 1.0
+      ref_delay: 0.0            # s, 2-DOF reference delay (with ref_tau 0: off); the auto tuner sets both
+      ref_tau: 0.0              # s, 2-DOF reference lag
+      kf: 0.0                   # friction push towards the target, 0 is off
+      kf_band: 0.005            # rad, no friction push inside this error
+      sp_k: 0.0                 # Smith predictor model gain, rad/s per duty, 0 is off
+      sp_tau: 0.0               # s, its lag
+      sp_delay: 0.0             # s, the loop delay it covers
     drive:                      # speed loop on the wheel
       kp: 0.3
       ki: 1.0
@@ -54,6 +61,13 @@ wheel_controller:
       zero_setpoint_eps: 0.001
       slew_rate: 0.0
       out_limit: 1.0
+      ref_delay: 0.0            # s, 2-DOF reference delay (with ref_tau 0: off); the auto tuner sets both
+      ref_tau: 0.0              # s, 2-DOF reference lag
+      kf: 0.0                   # friction push towards the target, 0 is off
+      kf_band: 0.005            # rad/s, no friction push inside this error
+      sp_k: 0.0                 # Smith predictor model gain, rad/s per duty, 0 is off
+      sp_tau: 0.0               # s, its lag
+      sp_delay: 0.0             # s, the loop delay it covers
     # One joint can override any gain, for example:
     # br_drive:
     #   kp: 0.35

@@ -47,8 +47,22 @@ class WheelController:
         for pid in self.pids.values():
             pid.reset()
 
-    def update(self, setpoints, positions, velocities, dt, setpoint_rates=None, stale=()):
+    def update(
+        self,
+        setpoints,
+        positions,
+        velocities,
+        dt,
+        setpoint_rates=None,
+        stale=(),
+        added=None,
+        windows=None,
+    ):
         """setpoints: angle rad for steering, speed rad/s for drive. Returns {joint: u}.
+
+        `added` ({joint: duty}) and `windows` ({joint: (low, high)}) come from the dynamic mode:
+        a duty added before the clamp and a narrower duty window (Pid.update u_add and u_lim).
+        Without them the loops are the plain PIDs.
 
         `stale` names the joints whose feedback is old. Each gets zero effort and a reset loop of
         its own, and the other loops go on. A stale steering joint also stops the drive loop of
@@ -70,6 +84,7 @@ class WheelController:
                 dt,
                 measured_rate=velocities.get(s),
                 setpoint_rate=rates.get(s, 0.0),
+                **self._extra(s, added, windows),
             )
             error = Angles.wrap(setpoints[s] - positions[s])
             if not math.isfinite(error):
@@ -83,11 +98,30 @@ class WheelController:
                 self.pids[d].reset()
                 out[d] = 0.0
             elif d not in stale and math.isfinite(velocities.get(d, math.nan)):
-                out[d] = self.pids[d].update(target, velocities[d], dt)
+                out[d] = self.pids[d].update(
+                    target, velocities[d], dt, **self._extra(d, added, windows)
+                )
             else:
                 out[d] = 0.0
                 self.pids[d].reset()
         return out
+
+    def set_gains(self, joint, gains):
+        """New gains for one joint while running, without a jump (Pid.set_gains)."""
+        self.pids[joint].set_gains(gains)
+
+    def gains(self, joint):
+        return self.pids[joint].g
+
+    @staticmethod
+    def _extra(joint, added, windows):
+        """The dynamic mode's inputs of one joint, only those given."""
+        extra = {}
+        if added and joint in added:
+            extra["u_add"] = added[joint]
+        if windows and joint in windows:
+            extra["u_lim"] = windows[joint]
+        return extra
 
     @staticmethod
     def _usable(setpoints, positions, steer):
