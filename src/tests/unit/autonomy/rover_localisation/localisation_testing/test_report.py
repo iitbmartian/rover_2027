@@ -66,3 +66,11 @@ def test_the_report_has_a_pdf_and_the_tables(tmp_path):
 def test_a_session_cancelled_before_any_result_still_reports(tmp_path):
     info = {**INFO, "cancelled": True}
     assert write_report([], info, tmp_path)["report.pdf"].exists()
+
+
+def test_a_run_with_wheel_odometry_is_a_case_of_its_own_in_the_report():
+    usual = result()
+    other = {**result(), "wheel_input": "wheel_odometry"}
+    rows = run_rows([usual, other])
+    assert len({row["setup"] for row in rows}) == 2
+    assert any(row["setup"].endswith("[wheel_odometry]") for row in rows)

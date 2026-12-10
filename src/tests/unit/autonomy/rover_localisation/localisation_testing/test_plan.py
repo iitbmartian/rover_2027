@@ -41,10 +41,24 @@ def test_what_cannot_be_run_says_why(selection, text):
 
 
 def test_the_wheel_input_is_one_of_the_two_and_individual_wheels_by_default():
-    assert Selection(("ekf",)).wheel_input == "individual_wheels"
-    make_plan(Selection(("ekf",), quick=("clean",), wheel_input="wheel_odometry"))
+    assert Selection(("ekf",)).wheel_inputs == ("individual_wheels",)
+    make_plan(Selection(("ekf",), quick=("clean",), wheel_inputs=("wheel_odometry",)))
     with pytest.raises(ValueError, match="wheel input"):
-        make_plan(Selection(("ekf",), quick=("clean",), wheel_input="both"))
+        make_plan(Selection(("ekf",), quick=("clean",), wheel_inputs=("both",)))
+    with pytest.raises(ValueError, match="at least one wheel input"):
+        make_plan(Selection(("ekf",), quick=("clean",), wheel_inputs=()))
+
+
+def test_every_wheel_input_is_a_run_of_its_own_with_its_own_files():
+    both = ("individual_wheels", "wheel_odometry")
+    cases = make_plan(
+        Selection(("ekf",), ("flat",), ("wheels", "wheels_imu"), ("clean",), 2, wheel_inputs=both)
+    )
+    assert len(cases) == 2 * 2 * (2 + 1)
+    assert len({c.name for c in cases}) == len(cases)
+    assert {c.wheel_input for c in cases} == set(both)
+    assert "flat_wheels_r1" in {c.name for c in cases}  # the usual one keeps its name
+    assert "flat_wheels_wheel_odometry_r1" in {c.name for c in cases}
 
 
 def test_unity_has_its_own_scene_and_the_same_setups():

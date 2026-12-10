@@ -36,6 +36,13 @@ def status_of(errors):
     return OK if errors.get("finite") else "not a number"
 
 
+def setup_label(result):
+    """The sensor setup, with the wheel input when it is not the usual one."""
+    mode = result.get("wheel_input", "individual_wheels")
+    suffix = "" if mode == "individual_wheels" else f" [{mode}]"
+    return f"{result['setup']}{suffix}"
+
+
 def run_rows(results):
     """One row per run and algorithm."""
     rows = []
@@ -43,6 +50,7 @@ def run_rows(results):
         for name in result["algorithms"]:
             errors = result.get("filters", {}).get(name)
             row = {k: result.get(k) for k in ("kind", "world", "setup", "repeat")}
+            row["setup"] = setup_label(result)
             row |= {k: result.get(k) for k in ("wall_s", "drive_s", "real_time_factor")}
             row["path_length"] = result.get("path_length")
             row["algorithm"] = name
@@ -141,7 +149,7 @@ def overview_page(pdf, rows, info, results):
         + (", CANCELLED" if info["cancelled"] else ""),
         f"worlds: {', '.join(info['worlds']) or '-'}",
         f"sensor setups: {', '.join(info['setups']) or '-'}    "
-        f"wheel input: {info.get('wheel_input', 'individual_wheels')}",
+        f"wheel input: {', '.join(info.get('wheel_inputs', ['individual_wheels']))}",
         f"quick tests: {', '.join(info['quick']) or '-'}    repeats: {info['repeats']}    "
         f"Gazebo: {'with window' if info['gui'] else 'headless'}",
     ]
@@ -227,7 +235,7 @@ def settings_page(pdf, info, results):
         checked = result.get("parameters_checked")
         body.append(
             [
-                f"{result['world']} / {result['setup']} {result.get('repeat', 1)}",
+                f"{result['world']} / {setup_label(result)} {result.get('repeat', 1)}",
                 f"{checked} as chosen" if checked else "not checked",
                 *(text(measured.get(key), digits) for key, digits in MEASURED),
             ]
@@ -239,7 +247,7 @@ def settings_page(pdf, info, results):
 
 
 def run_page(pdf, result):
-    title = f"{result['world']} / {result['setup']}, run {result.get('repeat', 1)}"
+    title = f"{result['world']} / {setup_label(result)}, run {result.get('repeat', 1)}"
     figure = page(title)
     if "error" in result:
         figure.text(0.05, 0.85, "The run failed:\n\n" + result["error"][-2500:], va="top",

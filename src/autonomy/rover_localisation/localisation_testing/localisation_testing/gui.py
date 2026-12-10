@@ -75,6 +75,9 @@ class App:
         self.quick = self.checks(
             choices, 3, "Quick tests (no Gazebo)", {q: QUICK_TEXT[q] for q in QUICK}, []
         )
+        self.wheel_inputs = self.checks(
+            choices, 4, "Wheel input", WHEEL_INPUT_TEXT, ["individual_wheels"]
+        )
 
         self.noise_defaults = noise.defaults()
         self.noise = self.noise_fields(window)
@@ -96,12 +99,6 @@ class App:
                 text="Start Unity yourself: each run waits for it to connect, press Play when "
                 "the status says so.",
             ).pack(side="left")
-        ttk.Label(options, text="   Wheel input:").pack(side="left")
-        self.wheel_input = tk.StringVar(window, "individual_wheels")
-        for value, label in WHEEL_INPUT_TEXT.items():
-            ttk.Radiobutton(options, text=label, variable=self.wheel_input, value=value).pack(
-                side="left"
-            )
         ttk.Label(options, text="   Repeats:").pack(side="left")
         self.repeats = tk.StringVar(window, "1")
         ttk.Spinbox(options, from_=1, to=50, width=4, textvariable=self.repeats).pack(side="left")
@@ -221,7 +218,7 @@ class App:
             gui=self.gui.get(),
             noise=self.noise_changes(),
             simulator=self.simulator,
-            wheel_input=self.wheel_input.get(),
+            wheel_inputs=chosen(self.wheel_inputs),
         )
 
     def describe(self):
@@ -290,7 +287,8 @@ class App:
             number, total, case = value
             self.progress.config(value=number - 1)
             self.case = (
-                f"run {number} of {total}: {case.world} / {case.setup}, repeat {case.repeat}"
+                f"run {number} of {total}: {case.world} / {case.setup}, "
+                f"{case.wheel_input}, repeat {case.repeat}"
             )
             self.status.config(text=self.case)
         elif kind == "line":
