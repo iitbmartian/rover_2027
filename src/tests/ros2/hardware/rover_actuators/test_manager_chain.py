@@ -20,6 +20,7 @@ from rover_msgs.msg import (
     BaseCommand,
     BaseReadings,
     BoardHealth,
+    CanFrame,
     CanHealth,
     GripperReadings,
     WheelBoardState,
@@ -94,8 +95,11 @@ def rover_boards():
 class Watch:
     def __init__(self, probe):
         self.probe = probe
+        self.explain = None  # what a failed wait adds to its message, set once the system runs
         for topic in HEALTH:
             probe.listen(topic, CanHealth, LATCHED)
+        for name in BOARDS:  # what the board nodes publish for the driver to send
+            probe.listen(f"can/{name}/tx", CanFrame, 1000)
         for name, topic in OUTPUTS.items():
             kind = {
                 "wrist": WristReadings,
@@ -140,7 +144,8 @@ class Watch:
             wait_for(reached, timeout, "health")
         except AssertionError:
             found = {n: (b.state, b.reason) for n, b in self.boards().items()}
-            raise AssertionError(f"wanted {wanted}, health is {found}") from None
+            more = f"\n{self.explain()}" if self.explain else ""
+            raise AssertionError(f"wanted {wanted}, health is {found}{more}") from None
 
     def healthy(self, names=BOARDS, timeout=20.0):
         self.wait_states(dict.fromkeys(names, BoardHealth.HEALTHY), timeout)
@@ -181,6 +186,27 @@ def rates(watch, boards, window=2.0):
             frames = boards.sent_to(name, since, since + window)
             beats[name] = sum(kind == beat for kind, _ in frames)
     return out, beats
+
+
+def heartbeat_path(watch, boards, window=1.0):
+    """Over the last window: the frames each board node published on can/<board>/tx, and the
+    heartbeats the driver put on the bus. Published heartbeats missing on the bus were lost between
+    node and driver; a gripper node publishes heartbeats only while gripper_readings arrive."""
+    since = time.monotonic() - window
+    rows = []
+    for name in BOARDS:
+        if name in ("shoulder", "elbow"):
+            continue  # an ODrive sends its own heartbeat
+        beat = 2 if NODE[name] in WHEELS else 0
+        published = [m.type for t, m in watch.probe.rx[f"can/{name}/tx"] if t >= since]
+        on_bus = sum(kind == beat for kind, _ in boards.sent_to(name, since))
+        rows.append(
+            f"{name}: {published.count(beat)} heartbeats published of {len(published)} frames "
+            f"(types {sorted(set(published))}), {on_bus} on the bus"
+        )
+    readings = sum(t >= since for t, _ in watch.probe.rx[OUTPUTS["gripper"]])
+    rows.append(f"gripper_readings: {readings}")
+    return f"in the last {window} s:\n" + "\n".join(rows)
 
 
 def assert_unchanged(base, now, except_for):
@@ -404,10 +430,12 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
     probe = Probe("manager_chain")
     watch = Watch(probe)
     with ros.running(probe), CanSystem(env={"HOME": str(tmp_path)}) as launch:
-        try:
-            watch.healthy(timeout=40.0)
-        except AssertionError as failure:  # the launch files say why a driver did not come up
-            raise AssertionError(f"{failure}\n{cli_text('status')}\n{launch.output()}") from None
+        # a wait that fails says where each heartbeat stops, what the supervisor shows and what
+        # the launch files printed (why a driver did not come up)
+        watch.explain = lambda: (
+            f"{heartbeat_path(watch, boards)}\n{cli_text('status')}\n{launch.output()}"
+        )
+        watch.healthy(timeout=40.0)
         time.sleep(1.0)
         before = rates(watch, boards)
         assert min(before[0].values()) >= 3 and min(before[1].values()) >= 10, before
