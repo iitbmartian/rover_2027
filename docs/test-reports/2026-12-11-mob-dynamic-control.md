@@ -47,8 +47,11 @@ Change: `rover_drive_control` gets a second control mode (`dynamic`) and the PID
 
 | World | Failed checks | Allowed |
 |---|---|---|
-| Flat | 8 (the 5 `explicit_*`, and `crab_diagonal` steering, wheel speed and motion) | 8 |
-| Bars | 2 (`ackermann_over` wheel speed and progress) | 3 |
+| Flat | 7 (the 5 `explicit_*`, and `crab_diagonal` steering at 4.4 deg and heading); no guard event | 8 |
+| Bars | 2 (`ackermann_over` steering at 6.5 deg and progress); 2 guard `overload` events | 3 |
+
+Both after the fix below (drive traction off, drive speed model corrected). Before it: flat 8, bars 2 with the wheels at half speed
+and 8 or more guard `overload` events.
 
 ## Failures
 
@@ -57,7 +60,7 @@ Change: `rover_drive_control` gets a second control mode (`dynamic`) and the PID
 | Flat suite over its mark (9 against 8) in `classic` | the five `explicit_*` motion checks (the test expects the wheels at the aim it set, they come out at about 0 deg), and marginal steering tracking at about 3 deg | No: 10 failed before any change |
 | Goal test | an extra `goal_cancel` publisher on `cmd_vel_nav` (wiring, not the drive) | No |
 | `spot_cw` and `crab_diagonal` in a long dynamic run | the guard on the steering joints used up its heat budget (a held wheel draws about 4 A against an estimated 2.5 A rating) and cut the steering; alone from a cold start both pass | Yes, in dynamic mode only; fixed by `parts.steer_guard: false`, see section 6 of [drive_parameters](../hardware/drive_parameters.md) |
-| `crab_diagonal` wheel speed, `ackermann_over` in dynamic mode | the guard reports `overload` on the drives at low heat (0.03 to 0.38) while the rover crabs or crosses the bars; roll-away or traction fires in normal driving | Yes, in dynamic mode only; not understood, the reason `dynamic` stays off on the rover |
+| `crab_diagonal` wheel speed, `ackermann_over` in dynamic mode | the guard reported `overload` on the drives at low heat (0.03 to 0.38): the traction rule took its ground speed from the slip detector's IMU reference, which read the rover as sliding back, and cut the drive push to 0; roll-away then asked for push the window did not allow | Yes, in dynamic mode only; fixed by `guard.drive.traction: false` and the corrected drive speed model (section 7 of [drive_parameters](../hardware/drive_parameters.md)); 2 alarms remain in the bars world, where the 30 A `i_peak` (duty 0.5 at standstill) is below what a bar needs |
 
 ## Not run
 
@@ -68,6 +71,7 @@ Change: `rover_drive_control` gets a second control mode (`dynamic`) and the PID
 | Unity | the Unity motor model is still the old one; only `MobilityPid.cs` parity was run |
 | The rover | a person runs it: the steering ratings, the board current scales and the CAN delay are open (section 5 of the drive parameters guide) |
 | Repeats of the Gazebo runs | each dynamic run is a single run; flat steering p95 values move by 1 to 2 checks from run to run |
+| Full `rover test` after the traction fix | only the suites that read `dynamic.yaml` were rerun (drive control unit and ROS, bringup parameters, configs) |
 
 ## Reproduce
 
