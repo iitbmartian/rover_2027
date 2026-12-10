@@ -91,7 +91,7 @@ the body had picked up any real speed. All four wheels solve the identical angle
 mode, but nothing guarantees they arrive at a snapped target in perfect lockstep, and
 that brief mismatch is what showed up as a real yaw kick on the chassis.
 
-The fix rate-limits the solved angle itself (`max_wheel_turn_rate`, 2 rad/s by default)
+The fix rate-limits the solved angle itself (`max_wheel_turn_rate`, 2 rad/s at the time, 1 rad/s since the motor calibration)
 and drives each wheel at however much of the desired ground velocity actually lies along
 wherever it is presently pointed, not the full magnitude, so a wheel still mid-turn eases
 off rather than scrubbing sideways at full speed. This also smooths ackermann and spot,

@@ -189,7 +189,8 @@ def test_no_mode_drives_faster_than_max_speed(mode, want):
 def test_crab_keeps_the_direction_when_the_speed_is_clamped():
     angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (2.5, 2.5, 0.0))
     vx, vy, _ = BodyFit.solve(GEO, angles, speeds)
-    assert (vx, vy) == pytest.approx((math.sqrt(0.5), math.sqrt(0.5)), abs=2e-3)
+    half = 0.6 / math.sqrt(2.0)  # max_speed 0.6 along the diagonal
+    assert (vx, vy) == pytest.approx((half, half), abs=2e-3)
 
 
 def test_a_mode_change_does_not_carry_the_ramp_of_an_ignored_axis():

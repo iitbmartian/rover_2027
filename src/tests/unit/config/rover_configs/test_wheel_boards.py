@@ -71,7 +71,7 @@ def test_shipped_files_load_with_unknowns_as_none():
         board = config.board(name)
         assert (board.chip, board.crystal_hz) == ("stm32f401ccu", 8000000)
     assert len(config.unconfirmed_for("fr")) == 12
-    assert config.gear_ratio == 50.0
+    assert config.gear_ratio == 377.2
 
 
 def test_config_is_frozen():
