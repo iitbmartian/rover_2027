@@ -17,6 +17,10 @@ class HelpCommand(Command):
         super().__init__(context)
         self._index = index
 
+    @property
+    def completions(self) -> list:
+        return list(self._index.commands)
+
     def arguments(self, parser):
         parser.add_argument("topic", nargs="?", help="a command")
 
