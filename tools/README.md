@@ -58,6 +58,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 ## All commands and options
 
 <!-- commands -->
+
 ### Workspace
 
 | Command | Does |
@@ -83,6 +84,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
+| `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 
 ### ROS 2
 

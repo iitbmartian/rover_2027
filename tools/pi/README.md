@@ -5,8 +5,8 @@ How to set up the Pi, check the four wheel boards, drive, test one wheel and rec
 ## Safety first
 
 - Lift all wheels off the ground for any first test.
-- Keep a switch that cuts motor power within reach. **The e-stop is not a power cut**: with `estop_brake: true` the
-  control loops keep driving the motors to hold the wheels while the e-stop is on.
+- Keep a switch that cuts motor power within reach. **The brake is not a power cut**: with `brake_hold: true` the
+  control loops keep driving the motors to hold the wheels while the brake is on.
 - The real-rover gains come from datasheets and an assumed delay. They have **not** been tried on the rover
   ([where they come from](../../configs/mobility/targets/README.md)).
 - Motor and sensor directions are not verified. A reversed one makes steering run away from its target.
@@ -44,13 +44,23 @@ cp tools/pi/{rover.sh,spin.py,wheel_gui.py,record_bag.py} ~/
 echo 'export ROS_DOMAIN_ID=10' >> ~/.bashrc
 ```
 
-Later, build only what changed:
+Later, from your computer, copy only what changed and build only the packages that need it:
 
 ```bash
-colcon build --symlink-install --packages-select <package>
+PI=<user>@<pi-address> tools/pi/sync.py       # -n shows what it would do, --all builds everything
 ```
 
-With symlink install, a change to an existing Python or YAML file often needs only a restart of the node.
+It always builds with `--symlink-install` and without the tests (`-DBUILD_TESTING=OFF`). An edit to an existing
+Python, YAML or launch file needs no build, only a restart of the node. A new or deleted file, C++, CMake or package
+files rebuild that package; messages and C++ headers also rebuild the packages that depend on them. Put this in the
+Pi's `~/.colcon/defaults.yaml` so a plain `colcon build` there does the same:
+
+```yaml
+build:
+  symlink-install: true
+  cmake-args: [-DBUILD_TESTING=OFF]
+  packages-skip: [rover_tests]
+```
 
 ## 2. After every reboot
 
@@ -94,11 +104,17 @@ Then move each wheel by hand and watch `/hw/drive/wheel_state` (section 5):
 
 ## 5. Run the stack
 
-`rover.sh` starts CAN, actuators, sensors and mobility for all four wheels, with the joystick and the e-stop engaged:
+`rover stack` starts CAN, actuators, sensors and mobility for all four wheels. The brake node always starts
+released, so the script engages the brake as soon as it answers. Start the stack on the Pi and the joystick on the
+operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
 ```bash
-bash ~/rover.sh start      # status, watch, estop, log, stop
+rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
+rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
+rover stack status               # also: watch, brake, log, record [name], unrecord, stop
 ```
+
+`rover stack` runs `bash tools/pi/rover.sh <action>` of this checkout, which does the same without the CLI.
 
 Or one terminal each:
 
@@ -106,27 +122,25 @@ Or one terminal each:
 rover launch can
 rover ros2 launch rover_actuators actuators.launch.py boards:=fr,fl,br,bl
 rover ros2 launch rover_sensors sensors.launch.py boards:=fr,fl,br,bl
-printf 'estop:\n  ros__parameters:\n    start_stopped: true\n' > ~/estop_stopped.yaml
-rover launch mobility domain:=real input:=joy extra_params:=$HOME/estop_stopped.yaml
+rover launch mobility domain:=real input:=joy
+rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"   # it starts released
 ```
 
-Without `extra_params` the e-stop starts **released**.
-
 ```bash
-ros2 topic echo /hw/drive/wheel_state --qos-reliability best_effort   # all four wheels
+ros2 topic echo /hw/drive/fl/wheel_state --qos-reliability best_effort   # one topic per wheel
 candump can0,029:7FF,049:7FF,069:7FF,089:7FF                          # drive, steer, sequence; 0 = stop
 ```
 
-Unless all four boards are healthy, every motor gets zero.
+A wheel whose board is not healthy gets zero; the other wheels still drive.
 
 ## 6. Drive
 
 ```bash
-rover ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: false}"   # release
-rover ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    # stop
+rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   # release
+rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"    # stop
 ```
 
-Logitech F310 (switch on X): **Start** e-stop and release, left stick drive and steer, **Back** next steering mode,
+Logitech F310 (switch on X): **Start** brake and release, left stick drive and steer, **Back** next steering mode,
 **RB** and **LB** speed up and down. The other controls move the arm.
 
 Keyboard window, with `input:=none` for mobility so only one input drives:
@@ -134,7 +148,7 @@ Keyboard window, with `input:=none` for mobility so only one input drives:
 ```bash
 ssh -Y <user>@<pi-address>
 cd ~/rover_2027_main && source install/setup.bash
-ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X e-stop, W S drive, A D steer, 1-4 mode
+ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S drive, A D steer, 1-4 mode
 ```
 
 ## 7. Test one wheel
@@ -142,14 +156,14 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X e-stop, W S d
 Works for any of `fr`, `fl`, `br`, `bl`. Lift the wheel and unplug the other motors.
 
 **Window with sensors** (CAN, actuators and sensors running, mobility stopped, because both publish
-`/hw/drive/duty`):
+`/hw/drive/<wheel>/duty`):
 
 ```bash
 python3 ~/wheel_gui.py br
 ```
 
 Hold a button to run a motor, for at most 3 s. Start at power 0.10. Forward must read a positive speed, left must
-raise the angle. It has no e-stop of its own once mobility is stopped.
+raise the angle. It has no brake of its own once mobility is stopped.
 
 **Drive motor only, no ROS** (stop the stack first):
 
@@ -158,16 +172,10 @@ bash ~/rover.sh stop
 python3 ~/spin.py br 100       # 10 % forward for 2 s; -100 backward
 ```
 
-**Drive with some boards missing** (bench only): add this to the file given as `extra_params`. Only wheels with
-fresh feedback are driven. Remove it afterwards.
+**Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no duty from its
+own wheel node and gives no feedback, and the other wheels still drive.
 
-```yaml
-drive_actuator:
-  ros__parameters:
-    require_health: false
-```
-
-To keep the e-stop from braking with the motors on the bench, also set `estop_brake: false` under
+To keep the brake from holding the wheels with the motors on the bench, set `brake_hold: false` under
 `drive_actuator` and `wheel_controller`.
 
 ## 8. Record and stop
@@ -190,7 +198,7 @@ index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack wit
 | `ERROR-PASSIVE` on `can0` | nothing acknowledges: boards off, wiring or 120 ohm terminators |
 | `none is being sent to it` | the actuator node of that board is not running |
 | `config_hash ..., the launch has ...` | set `CONFIG_HASH` and reflash |
-| all motor frames zero | e-stop on, or a board unhealthy or not ready |
+| all motor frames zero | brake on, or that board unhealthy or not ready |
 | steering angle unknown or wrong | AS5600 magnet or wiring; steering zero |
 | `mobility.launch.py can:=true` fails with `No such file or directory: ''` | known bug: start CAN, actuators and sensors separately, then `can:=false` |
 | a launch ignores Ctrl+C when started in the background | `bash ~/rover.sh stop` |
