@@ -23,7 +23,7 @@ rover_node_kit. twist_mux
 (configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
 started here.
 
-Every target also runs the e-stop (rover_safety), twist_mux (configs/mobility/mux.yaml:
+Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
 robot_state_publisher runs here, except for gazebo, where sim.launch.py starts it with the
 simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state
@@ -31,12 +31,11 @@ estimator runs (publish_tf in the target's file). The real rover's adapter is tw
 drive_actuator in rover_actuators and drive_sensor in rover_sensors, in one process
 (drive_adapter), with the one file configs/mobility/targets/real_drive.yaml and the
 directions.yaml of each package. Parameters load in the order configs/mobility/limits.yaml, the
-estop_timeout.yaml of configs/mobility (for the nodes that follow the e-stop with a timeout), the
 drive node's own file in configs/mobility/nodes, the domain's file, (real) directions.yaml,
 extra_params, the clock (use_sim_time), then the files
 this launch writes for a value that has to win: remote for the wheel loops and the health node,
 publish_tf false for the odometry, the lockstep settings, publish_effort false for the Unity
-adapter. The teleop and e-stop nodes take the domain's file, (real) directions.yaml,
+adapter. The teleop and brake nodes take the domain's file, (real) directions.yaml,
 extra_params and the clock. The drive nodes use placeholder names, mapped by
 rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
@@ -58,7 +57,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
 from rover_configs import ConfigFiles
-from rover_drive_control.settings import ESTOP_FILE, NODE_FILES, PackageFiles
+from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
 
@@ -415,12 +414,12 @@ def adapter(plan):
 
 
 def params_of(plan):
-    """The real adapter's parameter entries, a later file winning: the limits, the e-stop timeout
-    and the board health pair (one file each), the target's file, the directions of rover_actuators
+    """The real adapter's parameter entries, a later file winning: the limits, the board health
+    pair (one file), the target's file, the directions of rover_actuators
     and of rover_sensors, extra_params, then the clock."""
     target, sent, *extra = plan.overrides
-    shared = [ConfigFiles().path(name) for name in (ESTOP_FILE, BOARD_HEALTH_FILE)]
-    files = [limits_file(), *map(str, shared), target, sent, plan.sensor_directions, *extra]
+    shared = ConfigFiles().path(BOARD_HEALTH_FILE)
+    files = [limits_file(), str(shared), target, sent, plan.sensor_directions, *extra]
     return [*files, {"use_sim_time": plan.sim_time}]
 
 
@@ -460,7 +459,7 @@ def drive(plan):
 
 
 def safety(plan):
-    """The e-stop owner, on every target, with or without a teleop, on wall time: the hold-off is
+    """The brake owner, on every target, with or without a teleop, on wall time: the hold-off is
     a person's timing."""
     return include(
         "rover_safety", "safety.launch.py", params=",".join(plan.overrides), **plan.settings(False)

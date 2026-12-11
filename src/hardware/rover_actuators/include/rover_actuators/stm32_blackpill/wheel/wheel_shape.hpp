@@ -30,7 +30,7 @@ namespace rover_actuators
 // missing or a duty that is not finite or outside -1..1 is refused whole: three wheels sent and one
 // dropped would drive the rover sideways. A board that is silent in a report younger than
 // health_timeout is sent no duty, the command is counted for it in `refused`, and its sequence
-// number stands still until it answers again. An e-stop that the node hears (obey_estop of its
+// number stands still until it answers again. A brake that the node hears (obey_brake of its
 // guard, false in wheels.yaml: drive_actuator passes the braking effort) sends every board a zero
 // duty. After command_timeout without a command (the first one starts the clock) the diagnostics
 // warn.
@@ -121,7 +121,7 @@ public:
     return out;
   }
 
-  // Zero duty for every board, held back or not: all an e-stop does here.
+  // Zero duty for every board, held back or not: all a brake does here.
   Frames stop()
   {
     Frames out;

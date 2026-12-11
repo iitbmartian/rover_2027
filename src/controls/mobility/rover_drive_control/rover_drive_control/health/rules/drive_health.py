@@ -34,7 +34,7 @@ class DriveReport:
     Made by DriveHealth.report; see its example.
     """
 
-    state: str  # ok, idle, estop, cmd_vel_silent, commands_lost, no_feedback, wheel_silent, ...
+    state: str  # ok, idle, brake, cmd_vel_silent, commands_lost, no_feedback, wheel_silent, ...
     level: str  # ok, warn or error
     reason: str  # in plain words
     wheels: dict  # wheel -> WheelReport, in the wheel order
@@ -42,7 +42,7 @@ class DriveReport:
     cmd_vel_rate: float  # Hz
     setpoint_age: float  # s
     setpoint_rate: float  # Hz
-    estop: bool | None  # None until the e-stop is heard
+    brake: bool | None  # None until the brake is heard
     drive_state: str | None  # what wheel_controller says, None until it has said it
     drive_reason: str
 
@@ -70,7 +70,7 @@ class DriveHealth:
         self._feedback_links = WheelLinks(self._feedback, limits.feedback_timeout)
         self._command_links = WheelLinks(self._commands, limits.command_timeout)
         self._moving = False
-        self._estop = None
+        self._brake = None
         self._drive_state, self._drive_reason = None, ""
 
     @property
@@ -97,9 +97,9 @@ class DriveHealth:
         self._moving = moving
         self._streams.note(CMD_VEL, now)
 
-    def set_estop(self, engaged):
-        """The e-stop as last heard."""
-        self._estop = bool(engaged)
+    def set_brake(self, engaged):
+        """The brake as last heard."""
+        self._brake = bool(engaged)
 
     def set_drive_state(self, state, reason):
         """What wheel_controller says about the drive, passed through to the report."""
@@ -121,7 +121,7 @@ class DriveHealth:
             setpoints_flow=setpoint_age <= limits.setpoint_timeout,
             cmd_vel=self._cmd_vel_state(cmd_vel_age),
             cmd_vel_moving=self._moving,
-            estop=self._estop,
+            brake=self._brake,
             commands_expected=not self._remote,
         )
         verdict = DriveVerdict.judge(wheels, facts)
@@ -134,7 +134,7 @@ class DriveHealth:
             cmd_vel_rate=log.rate(CMD_VEL, now),
             setpoint_age=setpoint_age,
             setpoint_rate=log.rate(SETPOINTS, now),
-            estop=self._estop,
+            brake=self._brake,
             drive_state=self._drive_state,
             drive_reason=self._drive_reason,
         )

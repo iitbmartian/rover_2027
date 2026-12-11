@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_estop
+from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -117,7 +117,7 @@ class Watch:
             base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
-        release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
+        release_brake(probe)  # the released state, as the brake node publishes it
         probe.listen("diagnostics", DiagnosticArray, 100)
 
     def counted(self, wheel):

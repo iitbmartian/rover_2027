@@ -1,4 +1,4 @@
-"""Which commands may move the rover: their age, the e-stop and the wait after its release. No ROS.
+"""Which commands may move the rover: their age, the brake and the wait after its release. No ROS.
 
 Times are rclpy Time objects passed in by the caller.
 """
@@ -42,9 +42,9 @@ class TimedCommand:
 
 
 class CommandGate:
-    """Closed during an e-stop, and after its release until the sender lets go.
+    """Closed during a brake, and after its release until the sender lets go.
 
-    A teleop that has not heard the release yet still sends the zero of the e-stop: a zero within
+    A teleop that has not heard the release yet still sends the zero of the brake: a zero within
     `settle` seconds of the release does not count, its held stick follows right after. Only a zero
     opens the gate, however long the sender was silent: twist_mux passes nothing during a stop, so
     silence says nothing about the stick.
@@ -57,24 +57,24 @@ class CommandGate:
 
     def __init__(self, settle):
         self.settle = settle  # s
-        self.estop = False
+        self.brake = False
         self.hold = False
-        self.released = None  # when the e-stop was last released
+        self.released = None  # when the brake was last released
 
     @property
     def open(self):
         """True when commands may move the rover."""
-        return not (self.estop or self.hold)
+        return not (self.brake or self.hold)
 
     def engage(self):
-        """The e-stop is on."""
-        self.estop = True
+        """The brake is on."""
+        self.brake = True
 
     def release(self, now):
-        """The e-stop is off. True when it was on, and the gate now waits for a new command."""
-        if not self.estop:
+        """The brake is off. True when it was on, and the gate now waits for a new command."""
+        if not self.brake:
             return False
-        self.estop, self.hold, self.released = False, True, now
+        self.brake, self.hold, self.released = False, True, now
         return True
 
     def command_arrived(self, now, let_go):

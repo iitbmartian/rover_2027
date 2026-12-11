@@ -1,7 +1,7 @@
-"""The e-stop latch: stop at once, release only on a deliberate request."""
+"""The brake latch: stop at once, release only on a deliberate request."""
 
 import pytest
-from rover_safety.estop.estop_latch import EstopLatch
+from rover_safety.brake.brake_latch import BrakeLatch
 
 pytestmark = pytest.mark.unit
 
@@ -9,12 +9,15 @@ HOLDOFF = 0.7
 
 
 def latch(stopped=False):
-    return EstopLatch(HOLDOFF, stopped)
+    """A latch, engaged by a request at time 0 when stopped."""
+    made = BrakeLatch(HOLDOFF)
+    if stopped:
+        made.request(True, 0.0)
+    return made
 
 
-def test_it_starts_released_or_stopped_as_told():
+def test_it_starts_released():
     assert not latch().engaged
-    assert latch(stopped=True).engaged
 
 
 def test_a_stop_request_engages_at_once_and_repeats_harmlessly():
@@ -48,9 +51,9 @@ def test_a_release_when_not_engaged_stays_released():
     assert e.request(False, 1.0) is False
 
 
-def test_a_stop_from_the_start_is_released_only_by_a_request():
+def test_a_stop_is_released_only_by_a_request():
     e = latch(stopped=True)
-    assert e.request(False, 0.0) is False
+    assert e.request(False, HOLDOFF + 0.01) is False
 
 
 def test_a_stop_is_answered_ok():

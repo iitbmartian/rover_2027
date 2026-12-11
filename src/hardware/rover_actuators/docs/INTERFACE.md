@@ -20,10 +20,10 @@ either, it also publishes `hw/drive/duty`.
 
 One duty command is four `motors` frames of 5 bytes, one per board, each on the `can/<board>/tx` of its board and
 with a sequence number of its own. A board that `can/health` calls unhealthy, lost or stopped is sent none until it
-answers again. `wheel_actuator` does not follow `safety/estop` as shipped (`obey_estop: false` in `wheels.yaml`): the
-drive holds the wheels still with the motors by passing the braking effort of an e-stop, which reaches the boards as
-the duty of the command. A silent e-stop is judged by `drive_actuator` (`estop_timeout`). With `obey_estop: true` an
-engaged `safety/estop`, or none heard for `estop_timeout`, gives every board a `motors` frame with zero duty instead.
+answers again. `wheel_actuator` does not follow `safety/brake` as shipped (`obey_brake: false` in `wheels.yaml`): the
+drive holds the wheels still with the motors by passing the braking effort of a brake, which reaches the boards as
+the duty of the command. With `obey_brake: true` an engaged `safety/brake` gives every board a `motors` frame with
+zero duty instead.
 
 | Topic | Type | Content |
 |---|---|---|
@@ -135,7 +135,7 @@ ros2 launch rover_bringup mobility.launch.py domain:=real input:=keyboard   # wi
 
 ## Before every rover test
 
-Run with the wheels off the ground and the e-stop engaged, and release it only when a step needs motion.
+Run with the wheels off the ground and the brake engaged, and release it only when a step needs motion.
 
 1. **Every wheel board answers.** `rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
    `hw/drive/wheel_state` values change.
@@ -169,7 +169,7 @@ Each has a guess in `configs/mobility/targets/real_drive.yaml` or the model, and
 | Q5 | For each motor: does positive duty move the joint the way its encoder counts up? | yes |
 | Q6 | Which joystick and which axis and button layout? Is a dead man wanted? | Xbox style, dead man on LB |
 | Q7 | Real wheelbase, track and wheel radius. The electronics code assumes 0.90 by 0.70 m | model values, 0.745 by 0.436 m, radius 0.150 m |
-| Q8 | Is there a hardware e-stop, and should ROS see it? | software e-stop only |
+| Q8 | Is there a hardware e-stop, and should ROS see it? | software brake only |
 | Q15 | Gains on the rover | simulator gains, lower drive gains |
 | Q16 | Send rate of the motor and sensor frames, and their delay | 20 Hz or more, 100 Hz control. The firmware sends at 2 Hz today |
 | Q18 | Is `direction` true forward on every motor? | yes |

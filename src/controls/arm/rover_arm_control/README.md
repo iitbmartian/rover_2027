@@ -4,11 +4,11 @@ The arm controls. `rover_teleop` sends only the operator's intent on `arm/jog` (
 asks for a mode on `arm/set_mode`; this package owns the modes, the top values, the ramps, the mixing and the four
 command topics of `rover_actuators`.
 
-![rover_teleop feeds arm_mode and arm_joint_control; in joint mode with no e-stop arm_joint_control publishes to rover_actuators, otherwise it holds still](diagrams/arm_flow.svg)
+![rover_teleop feeds arm_mode and arm_joint_control; in joint mode with no brake arm_joint_control publishes to rover_actuators, otherwise it holds still](diagrams/arm_flow.svg)
 
 | Node | Does |
 |---|---|
-| `arm_mode` | serves `arm/set_mode`, publishes `arm/mode` and `arm/modes` (both latched). Does not follow the e-stop: the mode moves nothing |
+| `arm_mode` | serves `arm/set_mode`, publishes `arm/mode` and `arm/modes` (both latched). Does not follow the brake: the mode moves nothing |
 | `arm_joint_control` | in joint mode: ramps each axis of `arm/jog`, mixes the wrist and the link base, publishes `wrist_commands`, `base_commands`, `gripper_commands` and `arm_position_commands`. The one publisher of those four |
 | `arm_ik` | in ik mode: warns at most every 5 s that IK is not mapped yet while the operator jogs. Publishes nothing |
 
@@ -35,7 +35,6 @@ The axes and the mixing are in [rover_arm_kinematics](../rover_arm_kinematics/RE
 | `arm/modes.yaml` | `modes` in operator order and `start_mode` |
 | `arm/limits.yaml` | `arm_speed_scale`, `arm_ramp`, `arm_stop_ramp`, `top_<axis>` per axis, `pitch_same_way`, `invert_<motor>` |
 | `arm/nodes/joint.yaml` | `update_rate`, `jog_timeout`, `idle_zeros` |
-| `mobility/estop_timeout.yaml` | `estop_timeout`, the one owner |
 
 A top value times `arm_speed_scale` is what a full deflection sends. `gripper_servo` on `arm/jog` is a rate: the
 position starts at 0, moves by deflection times its top per second, stays in -1 to 1 and is held when let go.
@@ -47,8 +46,8 @@ The safe state is every velocity at zero with the gripper servo held where it wa
 | When | `arm_joint_control` |
 |---|---|
 | the mode is not `joint`, or not known yet | holds still: on leaving joint it stops the ramps and sends one zero, then ignores `arm/jog` |
-| the e-stop is engaged, or `safety/estop` is silent for `estop_timeout` | the same, until it is released |
-| no `arm/jog` for `jog_timeout`, or `brake` is set | ramps down with `arm_stop_ramp` |
+| the brake is engaged (the last `safety/brake` heard; none heard counts as released) | the same, until it is released |
+| no `arm/jog` for `jog_timeout`, or its `brake` field is true (the operator let go) | ramps down with `arm_stop_ramp` |
 | the arm is idle | `idle_zeros` zeros, then nothing, so the boards' own timeouts take over |
 | at the start, back in joint, or released | ignores every `arm/jog` with an axis deflected. The first one with none sends one zero on all four topics, the servo held, which unlocks the boards of `rover_actuators` (their `pause_as_zero` is off); the jogs after it move the arm. A stick held through a stop moves nothing until it is let go |
 | the process exits | one zero, when anything was sent |

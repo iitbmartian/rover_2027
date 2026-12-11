@@ -63,7 +63,7 @@ public:
     return alone(out);
   }
 
-  // Motor power zero, the servo where it was last commanded: all an e-stop does here. Nothing
+  // Motor power zero, the servo where it was last commanded: all a brake does here. Nothing
   // before the first command.
   Frames stop()
   {

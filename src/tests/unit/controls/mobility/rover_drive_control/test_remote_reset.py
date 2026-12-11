@@ -14,7 +14,7 @@ def test_the_enable_is_dropped_only_when_a_brake_ends():
         ("running", "braking"),
         ("feedback_stale", "running"),
         ("braking_stale", "running"),
-        ("braking", "estop"),
+        ("braking", "brake"),
         ("init", "running"),
     ]:
         assert RULE.until(old, new, 10.0) is None

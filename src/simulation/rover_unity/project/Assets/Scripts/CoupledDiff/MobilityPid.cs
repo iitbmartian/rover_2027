@@ -8,7 +8,7 @@ using System;
 /// editor (mars_1, ~10 fps) that puts ~100 ms of delay inside the loop and the steering
 /// oscillates. Run here at the physics rate (200 Hz), the loop has no transport delay,
 /// like RoverDriveController's mode 5. ROS still owns kinematics, gains and the
-/// e-stop; only the loop arithmetic runs here.
+/// brake; only the loop arithmetic runs here.
 ///
 /// Keep it identical to the Python: Tools/Parity runs both on the same inputs, including
 /// inputs that are not finite, and fails on any difference (run it after changing either

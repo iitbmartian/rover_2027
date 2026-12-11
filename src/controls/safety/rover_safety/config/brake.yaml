@@ -1,0 +1,7 @@
+# The brake owner. Renaming the stop is a change of the two names here (and of the nodes that follow).
+brake:
+  ros__parameters:
+    brake_topic: safety/brake             # std_msgs/Bool, the state
+    request_service: safety/brake_request   # std_srvs/SetBool, true stops, false releases, the answer says if it did
+    holdoff: 0.7                # s, a release this soon after the last request is ignored (held key, double click)
+    publish_rate: 2.0           # Hz, the state is also published at every change

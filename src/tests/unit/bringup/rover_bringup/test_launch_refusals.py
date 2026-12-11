@@ -41,7 +41,7 @@ def started(launch, **given):
 )
 def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument, block, new):
     old = tmp_path / "old.yaml"
-    old.write_text(f"{block}:\n  ros__parameters: {{estop_brake: false}}\n")
+    old.write_text(f"{block}:\n  ros__parameters: {{brake_hold: false}}\n")
     given = {argument: str(old)}
     if name == "mobility":
         given["domain"] = "real"

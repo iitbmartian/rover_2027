@@ -1,5 +1,5 @@
 // The wheel shape of the generic board node: one JointState of eight duties becomes a motors frame for
-// each of four boards, a silent board is held back, an e-stop gives zero duty to all.
+// each of four boards, a silent board is held back, a brake gives zero duty to all.
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -183,7 +183,7 @@ TEST(WheelShape, OnlyACommandOfEightZerosIsAStopCommand)
   EXPECT_FALSE(wheels.shape.zero(JointState()));  // an empty command is no zero
 }
 
-TEST(WheelShape, AnEstopGivesEveryBoardZeroDutyAndTheNextSequence)
+TEST(WheelShape, ABrakeGivesEveryBoardZeroDutyAndTheNextSequence)
 {
   Wheels wheels;
   wheels.shape.frames(command());  // sequence 1

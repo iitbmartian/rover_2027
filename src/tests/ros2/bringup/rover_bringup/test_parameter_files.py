@@ -19,7 +19,7 @@ from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematics
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
-from rover_safety.estop.estop_node import EstopNode
+from rover_safety.brake.brake_node import BrakeNode
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.launching.teleop_files import TeleopFiles
@@ -47,13 +47,12 @@ MOCK = config("rover_fakes", "mock_drive.yaml")
 GAZEBO = config("rover_gazebo", "gazebo_drive.yaml")
 UNITY = config("rover_unity", "unity_drive.yaml")
 LIMITS = ConfigFiles().path("mobility/limits.yaml")
-# the one owners of the e-stop timeout and of the board health pair
-ESTOP_TIMEOUT = ConfigFiles().path("mobility/estop_timeout.yaml")
+# the one owner of the board health pair
 BOARD_HEALTH = ConfigFiles().path("mobility/board_health.yaml")
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 # the topic names of the CAN side, loaded beside real_drive.yaml
 CAN_TOPICS = config("rover_can", "can_topics.yaml")
-ESTOP = config("rover_safety", "estop.yaml")
+BRAKE = config("rover_safety", "brake.yaml")
 TELEOP = {
     KeyboardNode: TeleopFiles("keyboard").list(),
     JoyMapperNode: TeleopFiles("xbox").list(),
@@ -70,11 +69,11 @@ def merged(node_name, files):
 
 # node, files it is started with, the file that must equal the code defaults
 CASES = [
-    (SwerveKinematicsNode, [ESTOP_TIMEOUT, STEERING], None),
-    (WheelControllerNode, [ESTOP_TIMEOUT, LOOPS], None),
+    (SwerveKinematicsNode, [STEERING], None),
+    (WheelControllerNode, [LOOPS], None),
     (WheelOdometryNode, [ODOMETRY], None),
     (ModelJointsNode, [MODEL], None),
-    (EstopNode, [ESTOP], None),
+    (BrakeNode, [BRAKE], None),
     (MockAdapterNode, [MOCK], None),
     (GazeboDriveNode, [GAZEBO], None),
     (UnityDriveNode, [UNITY], None),
@@ -93,7 +92,7 @@ ADAPTERS = {
     MockAdapterNode: "mock_adapter",
     GazeboDriveNode: "gazebo_adapter",
     UnityDriveNode: "unity_adapter",
-    EstopNode: "estop",
+    BrakeNode: "brake",
 }
 # set by the window only, or an action asked for at run time
 EXEMPT = ("key_release_debounce_ms", "zero_steer")
@@ -126,7 +125,7 @@ REAL = [
 
 
 def real_files(package):
-    owners = [ESTOP_TIMEOUT, BOARD_HEALTH, REAL_DRIVE]
+    owners = [BOARD_HEALTH, REAL_DRIVE]
     return [CAN_TOPICS, *owners, config(package, "directions.yaml")]
 
 
@@ -154,8 +153,7 @@ NEEDED = [
     (MockAdapterNode, "mock_adapter", [MOCK], "feedback_topic"),
     (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "update_rate"),
     (UnityDriveNode, "unity_adapter", [UNITY], "max_duty"),
-    (EstopNode, "estop", [ESTOP], "holdoff"),
-    (EstopNode, "estop", [ESTOP], "start_stopped"),
+    (BrakeNode, "brake", [BRAKE], "holdoff"),
     (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "min_send_interval"),
     (DriveActuatorNode, "drive_actuator", real_files("rover_actuators"), "duty_topic"),
     (DriveSensorNode, "drive_sensor", real_files("rover_sensors"), "source_timeout"),

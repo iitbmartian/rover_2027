@@ -1,8 +1,7 @@
-// The settings and the e-stop subscriptions of CommandGuard, for an actuator node. The settings have
+// The settings and the brake subscriptions of CommandGuard, for an actuator node. The settings have
 // no default in the code: the settings files of the package give them.
 #pragma once
 
-#include <chrono>
 #include <functional>
 #include <optional>
 #include <string>
@@ -24,50 +23,37 @@ namespace rover_actuators
 class NodeGuard
 {
 public:
-  // Reads obey_estop, estop_timeout, estop_topic, require_zero_after_stop, pause_as_zero and
-  // max_command_age, which all have to be set (std::invalid_argument naming one that is not).
-  // With obey_estop false no e-stop is heard, no silence is judged and no subscription is made:
+  // Reads obey_brake, brake_topic, require_zero_after_stop, pause_as_zero and max_command_age,
+  // which all have to be set (std::invalid_argument naming one that is not). Only a message
+  // engages the brake: silence keeps the last state heard, released before the first one.
+  // With obey_brake false no brake is heard and no subscription is made:
   // the node's commands pass the other rules only.
-  // on_stop sends the stop: at once when the e-stop comes on, and for each command while it is on.
+  // on_stop sends the stop: at once when the brake comes on, and for each command while it is on.
   // on_refuse counts a refused command.
   NodeGuard(
     const RequiredParams & required, std::function<void()> on_stop, std::function<void()> on_refuse)
   : node_(required.node()), on_stop_(std::move(on_stop)), on_refuse_(std::move(on_refuse))
   {
     GuardConfig config;
-    config.obey_estop = required.value<bool>("obey_estop");
-    config.estop_timeout = required.seconds("estop_timeout", true);
+    config.obey_brake = required.value<bool>("obey_brake");
     config.require_zero_after_stop = required.value<bool>("require_zero_after_stop");
     config.pause_as_zero = required.seconds("pause_as_zero", true);
     config.max_command_age = required.seconds("max_command_age", true);
-    const double now = rover_can::codec::steady_seconds();
-    guard_ = CommandGuard(config, now);
-    const auto topic = required.value<std::string>("estop_topic");
-    if (!config.obey_estop) {
+    guard_ = CommandGuard(config);
+    const auto topic = required.value<std::string>("brake_topic");
+    if (!config.obey_brake) {
       return;
     }
-    // As rover_node_kit's EstopFollower: a latched e-stop sent before the start, and live only
+    // As rover_node_kit's BrakeFollower: a latched brake sent before the start, and live only
     // publishers.
     // The latched subscription cannot match a live publisher, which is not worth a warning.
-    auto callback = [this](std_msgs::msg::Bool::ConstSharedPtr msg) {on_estop(msg->data);};
+    auto callback = [this](std_msgs::msg::Bool::ConstSharedPtr msg) {on_brake(msg->data);};
     live_ = node_.create_subscription<std_msgs::msg::Bool>(
       topic, rclcpp::QoS(rclcpp::KeepLast(10)).reliable(), callback);
     rclcpp::SubscriptionOptions quiet;
     quiet.use_default_callbacks = false;
     latched_ = node_.create_subscription<std_msgs::msg::Bool>(
       topic, rclcpp::QoS(rclcpp::KeepLast(1)).reliable().transient_local(), callback, quiet);
-    if (config.estop_timeout > 0.0) {
-      // no commands may be flowing: the stop is also sent when the silence begins
-      watchdog_ = node_.create_wall_timer(
-        std::chrono::duration<double>(config.estop_timeout / 4.0), [this]() {
-          const bool now_stopped = guard_.stopped(rover_can::codec::steady_seconds());
-          if (now_stopped && !silent_) {
-            guard_.need_zero();
-            on_stop_();
-          }
-          silent_ = now_stopped;
-        });
-    }
   }
 
   // True: this command is to be sent. False: it was answered with a stop or refused (counted, and
@@ -92,7 +78,7 @@ public:
       case Verdict::kWaitZero:
         RCLCPP_WARN_THROTTLE(
           node_.get_logger(), *node_.get_clock(), 1000,
-          "command refused: it needs a zero command (or a pause) after the start, an e-stop or a "
+          "command refused: it needs a zero command (or a pause) after the start, a brake or a "
           "lost board");
         break;
     }
@@ -100,15 +86,14 @@ public:
     return false;
   }
 
-  // The next command has to be a zero (or follow a pause), as after an e-stop.
+  // The next command has to be a zero (or follow a pause), as after a brake.
   void need_zero() {guard_.need_zero();}
 
 private:
-  void on_estop(bool engaged)
+  void on_brake(bool engaged)
   {
-    const double now = rover_can::codec::steady_seconds();
-    const bool was = guard_.stopped(now);
-    guard_.estop(engaged, now);
+    const bool was = guard_.stopped();
+    guard_.brake(engaged);
     if (engaged && !was) {
       on_stop_();
     }
@@ -116,8 +101,6 @@ private:
 
   rclcpp::Node & node_;
   CommandGuard guard_;
-  bool silent_ = false;  // the stop of a missing e-stop is sent
-  rclcpp::TimerBase::SharedPtr watchdog_;
   std::function<void()> on_stop_, on_refuse_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr live_, latched_;
 };

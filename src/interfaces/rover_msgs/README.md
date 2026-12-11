@@ -10,7 +10,8 @@ from the repo, so a change here reaches everyone.
 | `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/duty` JointState replaces it, and the `motors` frame of class wheel carries the values |
 | `WheelEncoders` | Deprecated, kept because messages are append only: nothing publishes or reads it. `WheelBoardState` replaces it |
 | `WheelBoardState`, `WheelLimitEvent` | Wheel board readings in physical units and steering limit changes, for `rover_sensors` |
-| `DriveState` | What the drive is doing and why: state, e-stop, steering mode and the wheels with old feedback, for `mobility/state` |
+| `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
+| `DriveState` | Deprecated, kept because messages are append only: nothing publishes or reads it. `DriveStatus` replaces it, with brake naming |
 | `SteerModes`, `SteerModeRoles` | The steering modes the drive offers and what each asks of the operator, for `mobility/steer_modes` |
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
@@ -29,7 +30,7 @@ from the repo, so a change here reaches everyone.
 | `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 | `SetArmMode` | Changes the arm mode, served by `arm_mode` of `rover_arm_control` as `arm/set_mode` |
 
-There are no actions yet. The e-stop service `safety/estop_request` uses `std_srvs/srv/SetBool`, so it has no file here.
+There are no actions yet. The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
 
 ## Rules
 

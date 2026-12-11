@@ -1,7 +1,7 @@
-"""The e-stop client sends a stop again until it is answered, and a release never again."""
+"""The brake client sends a stop again until it is answered, and a release never again."""
 
 import pytest
-from rover_node_kit.safety.estop_client import EstopClient
+from rover_node_kit.safety.brake_client import BrakeClient
 from test_service_call import Answer, FakeNode
 
 pytestmark = pytest.mark.unit
@@ -24,7 +24,7 @@ class TickingNode(FakeNode):
 
 def make():
     node, seen = TickingNode(), []
-    client = EstopClient(node, 0.02, on_unsent=seen.append)
+    client = BrakeClient(node, 0.02, on_unsent=seen.append)
     return node, client, seen
 
 
@@ -37,7 +37,7 @@ def test_a_stop_with_the_service_down_is_unsent_and_says_so_once():
     assert client.stop_unsent and seen == [True]
     assert node.client.futures == []
     assert [text for _, text in node.log.lines] == [
-        "e-stop stop: no answer: safety/estop_request is not available"
+        "brake stop: no answer: safety/brake_request is not available"
     ]  # the retries are quiet
 
 

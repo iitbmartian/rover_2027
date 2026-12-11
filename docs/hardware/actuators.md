@@ -32,10 +32,9 @@ The classes are those of [nodes.yaml](../../configs/can/nodes.yaml); no board th
   `refused`. A report older than `health_timeout` holds nothing back. `diagnostics` has one status
   `wheel_actuator: <w>` per board, WARN while commands are refused or after `command_timeout` without one.
 - The stop guard of the arm nodes is part of this node too ([settings](actuator_settings.md)), and is switched off
-  here (`obey_estop: false` in `wheels.yaml`): the wheels hold still against an e-stop by braking with the motors,
-  `drive_actuator` passes the braking effort, and the node sends that duty on. With `obey_estop: true` an engaged
-  or silent e-stop gives every board a zero duty frame, held back boards included. A silent e-stop is judged by
-  `drive_actuator`, by `estop_timeout` of `configs/mobility/estop_timeout.yaml`.
+  here (`obey_brake: false` in `wheels.yaml`): the wheels hold still against a brake by braking with the motors,
+  `drive_actuator` passes the braking effort, and the node sends that duty on. With `obey_brake: true` an engaged
+  brake gives every board a zero duty frame, held back boards included.
 
 ### Drive adapter
 
@@ -49,14 +48,14 @@ bus. What the real and simulated adapters share (`EffortIntake`, `AdapterNode`, 
 both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` starts one alone, given
 `can_topics.yaml` of `rover_can` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
 
-`drive_actuator` sends zero on silence, on exit and while a wheel board is not healthy, passes the braking effort
-on e-stop, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.
+`drive_actuator` sends zero when efforts stop coming, on exit and while a wheel board is not healthy, passes the braking effort
+on brake, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.
 When it sends (`configs/mobility/targets/real_drive.yaml`):
 
 | Event | `hw/drive/duty` goes out |
 |---|---|
 | a new effort | at once; two sends are at least `min_send_interval` (8 ms) apart, so a flood of efforts gives at most 125 commands a second, each with the newest effort |
-| an e-stop engages | at once, whatever the spacing |
+| a brake engages | at once, whatever the spacing |
 | no new effort for `repeat_after` (20 ms) | the last effort again, then at `update_rate` (100 Hz); zeros once `effort_timeout` passed |
 | `send_on_arrival: false` | only at `update_rate`: an effort waits up to 10 ms |
 
@@ -70,7 +69,7 @@ adapters use the same names: [rover_gazebo](../../src/simulation/rover_gazebo/RE
 ```bash
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
 ros2 launch rover_fakes bench.launch.py        # beside mobility.launch.py, no boards
-ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: false}"   # releases (the node starts released)
+ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   # releases (the node starts released)
 ```
 
 ## Arm boards

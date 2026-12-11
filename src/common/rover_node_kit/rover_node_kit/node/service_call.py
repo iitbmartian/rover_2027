@@ -4,12 +4,12 @@
 class ServiceCall:
     """Calls a service without waiting. Each answer goes to the log and to `on_answer`.
 
-    The e-stop client and the steer mode channel are both this with their own request. A call to
+    The brake client and the steer mode channel are both this with their own request. A call to
     a service that is not up is reported at once and sent nowhere.
 
     Example:
-        call = ServiceCall(node, SetBool, "safety/estop_request", "e-stop")
-        call.send(SetBool.Request(data=True), "stop")  # logs "e-stop stop: <the answer>"
+        call = ServiceCall(node, SetBool, "safety/brake_request", "brake")
+        call.send(SetBool.Request(data=True), "stop")  # logs "brake stop: <the answer>"
         call.send(SetBool.Request(data=True), "stop", quiet=True)  # a retry: no word if it is down
     """
 

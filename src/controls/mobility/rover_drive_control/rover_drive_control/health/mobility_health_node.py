@@ -4,7 +4,7 @@ Run with `ros2 launch rover_drive_control mobility_nodes.launch.py health:=true`
 configs/mobility/nodes/health.yaml. Read the result with `ros2 topic echo /mobility/health`.
 
 The node only listens: it publishes no command, so nothing needs a safe state on exit. It reads the
-wheel feedback, the effort command, the wheel setpoints, cmd_vel, the e-stop and the drive state,
+wheel feedback, the effort command, the wheel setpoints, cmd_vel, the brake and the drive state,
 and publishes one DiagnosticArray at publish_rate. The rules are in health/rules/drive_health.py.
 
 With remote: true the wheel loops run on another machine, as for wheel_controller, so no effort
@@ -17,10 +17,10 @@ configs/mobility/nodes/loops.yaml, so the two never disagree on when a wheel cou
 from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
-from rover_msgs.msg import DriveState
+from rover_msgs.msg import DriveStatus
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
 from rover_drive_control.health.health_diagnostics import HealthDiagnostics
@@ -39,7 +39,7 @@ LIMIT_NAMES = (
 )
 NUMBERS = (*LIMIT_NAMES, "publish_rate", "zero_command")
 POSITIVE = (*LIMIT_NAMES, "publish_rate")  # feedback_timeout is the controller's, see __init__
-STATE_NAMES = {getattr(DriveState, state.upper()): state for state in REASONS}
+STATE_NAMES = {getattr(DriveStatus, state.upper()): state for state in REASONS}
 
 
 class MobilityHealthNode(Node):
@@ -70,8 +70,8 @@ class MobilityHealthNode(Node):
             )
         else:
             self.create_subscription(Twist, "velocity_command", self.on_cmd, 10)
-        EstopFollower(self, self.on_estop, watchdog=False)
-        StateSubscription.create(self, "drive_state", self.on_drive_state, DriveState)
+        BrakeFollower(self, self.on_brake)
+        StateSubscription.create(self, "drive_state", self.on_drive_state, DriveStatus)
         self.diagnostics = HealthDiagnostics(self)
         self.create_timer(1.0 / read("publish_rate"), self.publish_health)
         self.get_logger().info("mobility health up")
@@ -98,9 +98,9 @@ class MobilityHealthNode(Node):
         moving = any(not abs(v) <= self.zero_command for v in body)
         self.health.take_cmd_vel(moving, self._seconds())
 
-    def on_estop(self, engaged):
-        """Follow the e-stop."""
-        self.health.set_estop(engaged)
+    def on_brake(self, engaged):
+        """Follow the brake."""
+        self.health.set_brake(engaged)
 
     def on_drive_state(self, msg):
         """Pass on what wheel_controller says about the drive."""

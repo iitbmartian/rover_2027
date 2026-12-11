@@ -1,6 +1,6 @@
 """What every operator front end shares: the outputs, the stop, the mode, the context and the scale.
 
-The e-stop is owned by the estop node of rover_safety. A press here only calls the request service,
+The brake is owned by the brake node of rover_safety. A press here only calls the request service,
 and the node follows the stop topic. A teleop that starts sends nothing about it. A stop press
 zeroes the outputs at once. If the service is not up the stop is sent again on every tick until it
 is answered, the outputs stay zero, and the front end shows STOP NOT SENT (stop_unsent) beside the
@@ -26,8 +26,8 @@ from rclpy.node import Node
 from rover_msgs.msg import ArmModes, SteerModes
 from rover_msgs.srv import SetArmMode
 from rover_node_kit.node.qos import LATCHED
-from rover_node_kit.safety.estop_client import EstopClient
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_client import BrakeClient
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from std_msgs.msg import Float64, String
 
 from rover_teleop.arm.arm_context import ArmContext
@@ -81,14 +81,14 @@ class OperatorNode(Node):
         self.create_subscription(String, names["arm_mode_topic"], self.on_arm_mode, LATCHED)
         self.create_subscription(Float64, names["aim_topic"], self._on_aim, 10)
         self._announced = self.create_publisher(String, names["context_topic"], LATCHED)
-        self.estop = False  # what the estop node says
-        self.stop_client = EstopClient(
+        self.brake = False  # what the brake node says
+        self.stop_client = BrakeClient(
             self,
             1.0 / read("update_rate"),
             service=names["request_service"],
             on_unsent=self._stop_unsent_changed,
         )
-        EstopFollower(self, self._apply_estop, watchdog=False, topic=names["estop_topic"])
+        BrakeFollower(self, self._apply_brake, topic=names["brake_topic"])
 
         self.mode = ""  # the mode mobility reports, empty until it has
         self.aim = 0.0  # rad, the angle the receiver integrated from the jog output
@@ -144,14 +144,14 @@ class OperatorNode(Node):
 
     @property
     def stop_unsent(self):
-        """True while a stop that was pressed has not reached the e-stop service."""
+        """True while a stop that was pressed has not reached the brake service."""
         return self.stop_client.stop_unsent
 
-    def toggle_estop(self):
-        """X, the STOP button or the joystick button: ask for a stop, or for a release of the stop.
-        The estop node decides, and this follows its answer. A stop press zeroes the outputs first.
+    def toggle_brake(self):
+        """X, the BRAKE button or the joystick button: ask for a stop, or for a release of the stop.
+        The brake node decides, and this follows its answer. A stop press zeroes the outputs first.
         """
-        if self.estop:
+        if self.brake:
             self.stop_client.release()
         else:
             self.send_stop()
@@ -160,23 +160,23 @@ class OperatorNode(Node):
     def _stop_unsent_changed(self, unsent):
         log = self.get_logger()
         if unsent:
-            log.error("STOP NOT SENT: the e-stop service did not take it, sending again each tick")
+            log.error("STOP NOT SENT: the brake service did not take it, sending again each tick")
             self.send_stop()
         else:
             log.warn("the stop was sent")
-        self.estop_changed()
+        self.brake_changed()
 
-    def _apply_estop(self, on):
+    def _apply_brake(self, on):
         if on:
             self.stop_client.stopped()
-        if on != self.estop:
-            self.estop = on
+        if on != self.brake:
+            self.brake = on
             self.recentre = False
             if not on:
                 self.arm_jog.rest_again()  # arm_joint_control waits for a jog at rest
-            self.estop_changed()
+            self.brake_changed()
 
-    def estop_changed(self):
+    def brake_changed(self):
         """A front end drops its held keys and shows the new state."""
 
     def change_scale(self, direction):

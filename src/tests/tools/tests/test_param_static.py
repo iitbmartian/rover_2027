@@ -18,7 +18,7 @@ DRIVE = {
     "wheel_controller",
     "mobility_health",
     "model_joints",
-    "estop",
+    "brake",
     "twist_mux",
 }
 

@@ -15,8 +15,7 @@ CONFIG = full(SHARE / "config" / "wheels.yaml")
 def argv(**params):
     executable = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     out = [str(executable / "wheel_actuator_node"), "--ros-args", "--params-file", str(CONFIG)]
-    # no estop node runs beside these tests: a silent e-stop has its own tests
-    for name, value in {"estop_timeout": 0.0, **params}.items():
+    for name, value in params.items():
         out += ["-p", f"{name}:={value}"]
     return out
 

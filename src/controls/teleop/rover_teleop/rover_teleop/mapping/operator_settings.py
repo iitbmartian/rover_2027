@@ -9,7 +9,7 @@ NAMES = (
     "mode_service",
     "aim_topic",
     "jog_topic",
-    "estop_topic",
+    "brake_topic",
     "request_service",
     "context_topic",
     "arm_jog_topic",

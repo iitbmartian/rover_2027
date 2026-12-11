@@ -1,4 +1,4 @@
-"""The window of zeros after an e-stop release."""
+"""The window of zeros after a brake release."""
 
 import pytest
 from rover_nav2.release_zeros import ReleaseZeros

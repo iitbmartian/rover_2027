@@ -111,8 +111,8 @@ CPP = {
     "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the drive adapter files below configs/mobility: its two timeouts and the real target's one file
-DRIVE_FILES = ("estop_timeout.yaml", "board_health.yaml", "targets/real_drive.yaml")
+# the drive adapter files below configs/mobility: its board health pair and the real target's file
+DRIVE_FILES = ("board_health.yaml", "targets/real_drive.yaml")
 
 
 PYTHON = {

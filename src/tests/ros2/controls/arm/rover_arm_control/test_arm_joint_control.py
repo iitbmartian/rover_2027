@@ -1,5 +1,5 @@
 """arm_joint_control turns arm/jog into the four arm command topics in joint mode, and holds the
-arm still on an e-stop, a silent jog and in any other mode."""
+arm still on a brake, a silent jog and in any other mode."""
 
 import pytest
 from rover_msgs.msg import ArmCommand, ArmJog, BaseCommand, GripperCommand, WristCommand
@@ -19,7 +19,7 @@ TOPICS = {
 
 
 class Operator:
-    """The fake neighbours: the arm mode, the e-stop and a jog every 20 ms while `jog` is set."""
+    """The fake neighbours: the arm mode, the brake and a jog every 20 ms while `jog` is set."""
 
     def __init__(self):
         self.probe = Probe("arm_operator")
@@ -27,7 +27,7 @@ class Operator:
         for topic, message in TOPICS.items():
             self.probe.listen(topic, message)
         self._mode = self.probe.create_publisher(String, "arm/mode", LATCHED)
-        self.estop = self.probe.create_publisher(Bool, "safety/estop", 10)
+        self.brake = self.probe.create_publisher(Bool, "safety/brake", 10)
         self._jog = self.probe.create_publisher(ArmJog, "arm/jog", 10)
         self.probe.create_timer(0.02, self._send)
 
@@ -48,7 +48,7 @@ def jog(**axes):
 
 
 def node(**params):
-    return build("arm_joint_control", estop_timeout=0.0, **params)
+    return build("arm_joint_control", **params)
 
 
 def wrist_is(operator, vel_l, vel_r):
@@ -102,7 +102,7 @@ def test_roll_and_pitch_together_never_drive_a_wrist_motor_past_one_alone(ros):
         wait_for(lambda: wrist_is(operator, 0.3, 0.0), 10, "the wrist command")
 
 
-def test_an_estop_sends_zeros_with_the_servo_held_and_a_held_jog_waits_for_rest_after_it(ros):
+def test_a_brake_sends_zeros_with_the_servo_held_and_a_held_jog_waits_for_rest_after_it(ros):
     operator = Operator()
     with ros.running(operator.probe, node(arm_ramp=0.0)):
         operator.mode("joint")
@@ -114,7 +114,7 @@ def test_an_estop_sends_zeros_with_the_servo_held_and_a_held_jog_waits_for_rest_
             10,
             "the servo to move",
         )
-        operator.estop.publish(Bool(data=True))
+        operator.brake.publish(Bool(data=True))
         wait_for(
             lambda: wrist_is(operator, 0.0, 0.0) and operator.last("base_commands").velocity == 0.0,
             10,
@@ -123,7 +123,7 @@ def test_an_estop_sends_zeros_with_the_servo_held_and_a_held_jog_waits_for_rest_
         held = operator.last("gripper_commands").servo
         assert held > 0.0
         assert quiet(operator)
-        operator.estop.publish(Bool(data=False))
+        operator.brake.publish(Bool(data=False))
         assert quiet(operator, 0.5)  # the stick is still held: nothing moves after the release
         before = unlock(operator)  # let go
         settle(0.3)

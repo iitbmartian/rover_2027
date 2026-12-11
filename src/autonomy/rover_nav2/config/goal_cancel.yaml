@@ -1,4 +1,4 @@
-# The actions whose goals an e-stop cancels, and the zeros sent after the release.
+# The actions whose goals a brake cancels, and the zeros sent after the release.
 goal_cancel:
   ros__parameters:
     actions: [navigate_to_pose, navigate_through_poses, follow_waypoints]

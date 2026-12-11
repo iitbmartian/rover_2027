@@ -1,5 +1,5 @@
 // The one actuator node of the STM32 Blackpill boards: a command topic, one frame or more for each
-// command, the tx topic and heartbeat of each board it serves, diagnostics, the e-stop guard and the
+// command, the tx topic and heartbeat of each board it serves, diagnostics, the brake guard and the
 // refused count. What differs between board classes is a Shape, chosen by the entry file of the
 // class (src/stm32_blackpill/<class>_actuator_node.cpp): the wrist, base and gripper have one board
 // each, the wheels four boards that one command serves. Ids, frame layouts, heartbeat, depths and
@@ -17,7 +17,7 @@
 //   void received(const Command &);                 // every command, first, even a stopped one
 //   bool zero(const Command &) const;               // a stop command, always obeyed
 //   std::optional<Frames> frames(const Command &);  // a frame for each board sent one; nullopt: refuse
-//   Frames stop();                                  // the frames of an e-stop, empty: none
+//   Frames stop();                                  // the frames of a brake, empty: none
 //   std::string describe(const Command &) const;    // why it was refused, for the warning
 #pragma once
 
@@ -39,10 +39,10 @@ namespace rover_actuators
 // With node_id unset, the constructor throws: parameter node_id is unset: it comes from
 // configs/can/classes/wrist.yaml, ... With a parameter class that names another class than the
 // shape's (the file of another board node), it throws too, naming both.
-// Safety: an engaged or silent e-stop (obey_estop, estop_timeout) answers every command with the
+// Safety: an engaged brake (obey_brake) answers every command with the
 // shape's stop frames, and the guard's other rules (zero first, stale command) refuse a command and
-// count it for every board. A node whose obey_estop is false hears no e-stop: the wheel node is set
-// so, as drive_actuator passes the braking effort of an e-stop and has its own estop_timeout.
+// count it for every board. A node whose obey_brake is false hears no brake: the wheel node is set
+// so, as drive_actuator passes the braking effort of a brake.
 template<typename Shape>
 class BoardActuatorNode : public rclcpp::Node
 {

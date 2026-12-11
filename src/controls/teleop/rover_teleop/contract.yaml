@@ -4,16 +4,16 @@ subscribes:
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "the mode in use; every drive output is off until it is known"}
   - {topic: mobility/steer_modes, type: rover_msgs/msg/SteerModes, qos: "reliable, transient local, depth 1", note: "the modes on offer and the role of each axis in each; the teleop defines no mode of its own"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared steering angle in the explicit mode, rad"}
-  - {topic: safety/estop, type: std_msgs/msg/Bool, note: "follows a stop or release from anyone"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, note: "follows a stop or release from anyone"}
   - {topic: arm/mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "the arm mode in use; the arm mode button asks for the one after it"}
   - {topic: arm/modes, type: rover_msgs/msg/ArmModes, qos: "reliable, transient local, depth 1", note: "the arm modes on offer; the arm mode button does nothing until they are known"}
   - {topic: joy, type: sensor_msgs/msg/Joy, qos: "sensor data", note: "teleop_joy only"}
 publishes:
   - {topic: cmd_vel_teleop, type: geometry_msgs/msg/TwistStamped, frame: base_footprint, note: "drive context; quiet when idle, so twist_mux hands over"}
   - {topic: mobility/steer_rate_cmd, type: std_msgs/msg/Float64, note: "drive context, explicit mode: steering rate, rad/s, left positive"}
-  - {topic: arm/jog, type: rover_msgs/msg/ArmJog, note: "arm: the operator's intent, -1 to 1 per arm axis, brake when let go or the input is lost; a few zeros, then quiet. After an e-stop release or a new arm/mode the zeros come again while the arm input is at rest, since arm_joint_control waits for one"}
+  - {topic: arm/jog, type: rover_msgs/msg/ArmJog, note: "arm: the operator's intent, -1 to 1 per arm axis, brake when let go or the input is lost; a few zeros, then quiet. After a brake release or a new arm/mode the zeros come again while the arm input is at rest, since arm_joint_control waits for one"}
   - {topic: teleop/context, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "the context the operator controls, drive or arm, at start and at every switch"}
-# the operator nodes call safety/estop_request (std_srvs/srv/SetBool, served by estop in rover_safety) with EstopClient:
+# the operator nodes call safety/brake_request (std_srvs/srv/SetBool, served by brake in rover_safety) with BrakeClient:
 # a person's press asks for a stop, or for a release; the answer is logged. A stop that finds the service down is sent
 # again on every tick until it is answered (the front ends show STOP NOT SENT); a release is sent once
 # the operator nodes call mobility/set_steer_mode (rover_msgs/srv/SetSteerMode, served by swerve_kinematics of

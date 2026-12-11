@@ -5,7 +5,7 @@ import time
 import pytest
 from geometry_msgs.msg import TwistStamped
 from rover_test_utils import NodeProcess, Probe, wait_for
-from rover_test_utils.estop import EstopRelease
+from rover_test_utils.brake import BrakeRelease
 from sensor_msgs.msg import JointState
 from std_srvs.srv import SetBool
 
@@ -23,8 +23,8 @@ class Operator:
         self.source = probe.create_publisher(TwistStamped, topic, 10)
 
     def ask(self, stop):
-        """Call the e-stop service and wait for its answer."""
-        self.probe.call(SetBool, "safety/estop_request", SetBool.Request(data=stop))
+        """Call the brake service and wait for its answer."""
+        self.probe.call(SetBool, "safety/brake_request", SetBool.Request(data=stop))
 
     def hold(self, speed, seconds):
         """Send the speed for a while; the largest wheel speed asked for in that time."""
@@ -46,7 +46,7 @@ def test_a_held_command_needs_a_zero_after_the_release(ros, source):
     stack = NodeProcess(["ros2", "launch", "rover_fakes", "mock.launch.py"])
     probe = Probe("release_probe")
     operator = Operator(probe, source)
-    release = EstopRelease(probe)
+    release = BrakeRelease(probe)
     try:
         with ros.running(probe):
             wait_for(lambda: probe.count("mobility/wheel_setpoints") > 0, 40, "the stack")
@@ -76,7 +76,7 @@ def test_a_teleop_that_goes_quiet_after_the_release_does_not_hold_the_goal_back(
     probe = Probe("masked_probe")
     operator = Operator(probe, "cmd_vel_nav")
     teleop = probe.create_publisher(TwistStamped, "cmd_vel_teleop", 10)
-    release = EstopRelease(probe)
+    release = BrakeRelease(probe)
     try:
         with ros.running(probe):
             wait_for(lambda: probe.count("mobility/wheel_setpoints") > 0, 40, "the stack")
@@ -120,7 +120,7 @@ def test_a_navigation_goal_moves_at_once_after_a_release(ros):
     )
     probe = Probe("goal_probe")
     operator = Operator(probe, "cmd_vel_nav")
-    release = EstopRelease(probe)
+    release = BrakeRelease(probe)
     try:
         with ros.running(probe):
             wait_for(lambda: probe.count("mobility/wheel_setpoints") > 0, 40, "the stack")

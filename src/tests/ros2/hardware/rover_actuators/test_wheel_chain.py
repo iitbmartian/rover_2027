@@ -7,7 +7,7 @@ import time
 
 import pytest
 from can_system import CanSystem
-from firmware_boards import FirmwareBoards, can_id, release_estop
+from firmware_boards import FirmwareBoards, can_id, release_brake
 from rover_msgs.msg import WheelBoardState, WheelLimitEvent
 from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
@@ -33,9 +33,9 @@ def test_duty_reaches_the_boards_and_their_state_comes_back(ros, boards):
     probe.listen("hw/drive/wheel_state", WheelBoardState, 2000)
     probe.listen("hw/drive/limit", WheelLimitEvent, 100)
     duty = probe.create_publisher(JointState, "hw/drive/duty", 1)
-    release_estop(
+    release_brake(
         probe
-    )  # the wheel node hears no e-stop (wheels.yaml); the arm nodes of the launch do
+    )  # the wheel node hears no brake (wheels.yaml); the arm nodes of the launch do
     with ros.running(probe), CanSystem() as launch:
 
         def ready():
@@ -70,9 +70,9 @@ def test_a_restarted_wheel_board_is_sent_the_newest_duty_and_nothing_old(ros, bo
     probe = Probe("wheel_restart")
     level = [0.1]
     duty = probe.create_publisher(JointState, "hw/drive/duty", 1)
-    release_estop(
+    release_brake(
         probe
-    )  # the wheel node hears no e-stop (wheels.yaml); the arm nodes of the launch do
+    )  # the wheel node hears no brake (wheels.yaml); the arm nodes of the launch do
     fr = NODES["fr"]
     ident = can_id(fr, MOTORS)
 

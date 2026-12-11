@@ -6,7 +6,7 @@ subscribes:
   - {topic: cmd_vel, type: geometry_msgs/msg/TwistStamped, source: "twist_mux, started by rover_bringup", note: "body motion in every mode, x forward, y left. frame_id is not checked (teleop sends base_footprint). Zero after command_timeout; Twist with cmd_vel_stamped false"}
   - {topic: mobility/steer_rate_cmd, type: std_msgs/msg/Float64, note: "explicit mode: steering rate of all wheels, rad/s, left positive. Zero after command_timeout"}
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, note: "wheel_controller: the mode in use, from swerve_kinematics; live and latched publishers are both heard"}
-  - {topic: safety/estop, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "from the adapter"}
@@ -20,10 +20,10 @@ publishes:
   - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the wheels with old feedback) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
   - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, only: "health", note: "mobility_health: the drive first (state, reason in words), then one status per wheel fl fr bl br with the feedback and command state, age in s and rate in Hz"}
   - {topic: mobility/wheel_odom, type: nav_msgs/msg/Odometry, frame: odom}
-  - {topic: mobility/state, type: rover_msgs/msg/DriveState, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, e-stop, steering mode and reason (which names the wheels with old feedback), at every change and at state_rate"}
+  - {topic: mobility/state, type: rover_msgs/msg/DriveStatus, qos: "reliable, transient local, depth 1", note: "wheel_controller: state, brake, steering mode and reason (which names the wheels with old feedback), at every change and at state_rate"}
   - {topic: joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names and signs"}
   - {topic: mobility/controller_config, type: std_msgs/msg/String, qos: "reliable, transient local", only: "remote: true", note: "gains for the loops that run elsewhere"}
-  - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on an e-stop, false for remote_reset_time when a brake ends; replaces the effort"}
+  - {topic: mobility/controller_enable, type: std_msgs/msg/Bool, only: "remote: true", note: "true while running or braking on a brake, false for remote_reset_time when a brake ends; replaces the effort"}
   - {topic: tf, type: tf2_msgs/msg/TFMessage, only: "publish_tf: true", note: "wheel_odometry, only with publish_tf"}
 services:
   - {name: mobility/set_steer_mode, type: rover_msgs/srv/SetSteerMode, note: "swerve_kinematics; success false with the reason for a mode that is not on mobility/steer_modes"}

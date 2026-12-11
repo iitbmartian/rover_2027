@@ -4,7 +4,8 @@
 usage: live_check.py <mock|bench|gazebo|unity|real> [--drive] [--kill] [--wheels-off-ground]
 
 Start the stack first, with input:=joy, and source the workspace. --drive turns the wheels, --kill
-also kills the e-stop node (it respawns) and the teleop (it stays dead, so restart the stack).
+also kills the brake node (it respawns released, and the wheels keep turning) and the teleop (it
+stays dead, so restart the stack).
 On the real rover --drive needs --wheels-off-ground, said by the person standing at it.
 Exit status 0: no problem, 1: a problem or a failed step.
 """

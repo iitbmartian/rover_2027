@@ -18,10 +18,10 @@ class ParamMerger:
     also be a plain dict, which is a launch value such as {"use_sim_time": True}.
 
     Example:
-        >>> files = ["limits.yaml", "estop.yaml", {"use_sim_time": False}]
-        >>> merged = ParamMerger().merge("estop", files)
-        >>> merged["start_stopped"]
-        {'value': False, 'origin': 'estop.yaml'}
+        >>> files = ["limits.yaml", "brake.yaml", {"use_sim_time": False}]
+        >>> merged = ParamMerger().merge("brake", files)
+        >>> merged["holdoff"]
+        {'value': 0.7, 'origin': 'brake.yaml'}
     """
 
     def __init__(self, labeler=str):
