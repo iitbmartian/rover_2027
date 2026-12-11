@@ -41,6 +41,46 @@ def test_crab_stays_within_the_steer_limit(side):
     )
 
 
+def crab_then(want, first=(0.0, 0.6, 0.0), seconds=6.0):
+    """A solver after a full left crab, then `want` for the seconds: the speed it gives the body."""
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, first, 6.0)
+    forward, side = [], []
+    for _ in range(int(seconds / DT)):
+        angles, speeds = solver.step(want, DT)
+        forward.append(
+            sum(v * GEO.wheel_radius * math.cos(a) for a, v in zip(angles, speeds, strict=True)) / 4
+        )
+        side.append(
+            sum(v * GEO.wheel_radius * math.sin(a) for a, v in zip(angles, speeds, strict=True)) / 4
+        )
+    return angles, forward, side
+
+
+@pytest.mark.parametrize("forward", [0.0, 0.02, -0.02, 0.04, 0.05, -0.05])
+def test_crab_from_full_left_to_full_right_stays_at_the_limit_and_reverses(forward):
+    # a stick is never exactly sideways: a little forward must not turn the wheels the long way
+    angles, along, side = crab_then((forward, -0.6, 0.0))
+    assert max(abs(v) for v in along) < 0.01  # no forward bump on the way
+    assert side[-1] == pytest.approx(-0.6, abs=0.01)
+    assert all(a == pytest.approx(math.pi / 2, abs=0.01) for a in angles)  # the wheels never left
+
+
+def test_crab_a_diagonal_is_not_snapped_to_sideways():
+    # 60 deg from forward is far from sideways: the wheels turn to it, the rover goes forward too
+    want = (0.6 * math.cos(math.radians(-60)), 0.6 * math.sin(math.radians(-60)), 0.0)
+    angles, along, side = crab_then(want)
+    assert all(a == pytest.approx(math.radians(-60), abs=0.02) for a in angles)
+    assert along[-1] > 0.25 and side[-1] < -0.45
+
+
+def test_crab_just_outside_the_snap_still_follows_the_stick():
+    # 0.1 of the sideways speed is the snap; 0.2 is 11 deg off sideways and is followed
+    solver = SwerveSolver(GEO, mode="crab")
+    out = settle(solver, (0.12, 0.6, 0.0), 6.0)[0]
+    assert out == pytest.approx([math.atan2(0.6, 0.12)] * 4, abs=0.02)
+
+
 def test_a_left_turn_counter_steers_the_rear():
     (fl, fr, bl, br), _ = settle(SwerveSolver(GEO), (0.5, 0.0, 0.5))
     assert fl > 0 and fr > 0 and bl < 0 and br < 0

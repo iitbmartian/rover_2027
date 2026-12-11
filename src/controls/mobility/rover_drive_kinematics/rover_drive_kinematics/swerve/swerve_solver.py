@@ -84,6 +84,10 @@ class SwerveSolver:
             fast = math.hypot(vx, vy)
             if fast > top:  # clamp the length, so a diagonal keeps its direction
                 vx, vy = vx * top / fast, vy * top / fast
+            if abs(vx) <= self.limits.crab_lateral_snap * abs(vy):
+                # a stick is never exactly sideways, and a few percent forward would turn the wheels
+                # 180 deg the long way round when the sideways command changes sign
+                vx = 0.0
         self.have[0] = Ramp.toward(self.have[0], SteerFold.within(vx, top), line_step)
         self.have[1] = Ramp.toward(self.have[1], SteerFold.within(vy, top), line_step)
 
