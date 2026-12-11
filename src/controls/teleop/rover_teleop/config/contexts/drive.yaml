@@ -8,7 +8,7 @@
 
 teleop_joy:
   ros__parameters:
-    speed_scale: 0.5           # a stick is less exact than a key, so it starts slower
+    speed_scale: 1.0           # a full stick is full speed, max_speed of limits.yaml; the scale buttons are off in devices/xbox.yaml
     accel: 1.0                 # m/s^2, 0 = no limit
     decel: 2.0                 # m/s^2
     stop_decel: 4.0            # m/s^2, slowing when the dead man is let go or joy is lost (not the brake), 0 = at once
