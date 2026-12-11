@@ -21,6 +21,7 @@ from rover_configs import (  # noqa: E402
     ConsistencyCheck,
     NodeParameters,
 )
+from rover_configs.loader import Section  # noqa: E402
 
 pytestmark = pytest.mark.unit
 ARM = ("wrist", "shoulder", "elbow", "base", "gripper")
@@ -56,6 +57,11 @@ def test_the_split_of_the_boards_over_the_buses(config):
 def test_values_are_frozen(config):
     with pytest.raises(dataclasses.FrozenInstanceError):
         config.node("fr").node_id = 5
+
+
+def test_a_section_lists_its_keys_in_file_order():
+    section = Section("can/nodes.yaml", {"fr": {"node_id": 1}, "fl": {"node_id": 2}})
+    assert list(section.keys()) == list(section) == ["fr", "fl"]
 
 
 def test_the_bus_id_of_a_frame(config):

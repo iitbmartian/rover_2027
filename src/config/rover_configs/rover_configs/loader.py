@@ -75,9 +75,13 @@ class Section:
         """The raw values of this mapping."""
         return self._values
 
-    def keys(self):
+    def __iter__(self):
         """The keys of this mapping, in file order."""
-        return tuple(self._values)
+        return iter(tuple(self._values))
+
+    def keys(self):
+        """The keys of this mapping, in file order, the same as iterating it."""
+        return iter(self)
 
     def section(self, key):
         """The mapping at the single `key` (dots belong to the name) as a Section."""
@@ -161,7 +165,7 @@ class ConfigLoader:
             classes=tuple(classes.values()),
             boards=tuple(self._board(n.name) for n in nodes),
             mcp2515_timing=tuple(
-                (int(k.removeprefix("hz_")), tuple(timing.value(k, list))) for k in timing.keys()
+                (int(k.removeprefix("hz_")), tuple(timing.value(k, list))) for k in timing
             ),
             unconfirmed=tuple(self._unconfirmed),
         )
@@ -189,7 +193,7 @@ class ConfigLoader:
 
     def _buses(self, file):
         buses = file.section("buses")
-        return tuple(self._bus(buses.section(name), name) for name in buses.keys())
+        return tuple(self._bus(buses.section(name), name) for name in buses)
 
     @staticmethod
     def _bus(bus, name):
@@ -210,7 +214,7 @@ class ConfigLoader:
     def _nodes(file, bus_names, classes):
         nodes = file.section("nodes")
         found = []
-        for name in nodes.keys():
+        for name in nodes:
             node = nodes.section(name)
             bus, class_name = node.value("bus", str), node.value("class", str)
             if bus not in bus_names:
@@ -246,7 +250,7 @@ class ConfigLoader:
             self._record_unconfirmed(f"can/classes/{path.name}", settings, "settings")
             classes[name] = CanClass(
                 name=name,
-                frames=tuple(self._frame(frames.section(f), f) for f in frames.keys()),
+                frames=tuple(self._frame(frames.section(f), f) for f in frames),
                 heartbeat=file.value("heartbeat", str, None),
                 heartbeat_request=file.value("heartbeat_request", str, None),
                 settings=_frozen(file.value("settings", dict, {})),
@@ -261,7 +265,7 @@ class ConfigLoader:
             direction=frame.value("direction", str),
             type=frame.value("type", int),
             length=frame.value("length", int),
-            fields=tuple(self._field(fields.section(f), f) for f in fields.keys()),
+            fields=tuple(self._field(fields.section(f), f) for f in fields),
             kind=frame.value("kind", str, None),
             safe=None if safe is None else tuple(safe),
             at_start=frame.value("at_start", bool, None),

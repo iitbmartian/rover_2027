@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.append(
     str(Path(__file__).resolve().parents[3] / "support/rover_test_utils/rover_test_utils")
 )
-from frames import tree_problems  # noqa: E402
+from frames import tree_problems
 
 SIDES = (("pub", "publisher", "publishers"), ("sub", "subscriber", "subscribers"))
 

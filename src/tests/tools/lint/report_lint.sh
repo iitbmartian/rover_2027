@@ -35,7 +35,8 @@ report() { # report <title> <command ...>
 cpp_dirs() { git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control'; }
 
 case ${1:-} in
-  python) report "ruff UP SIM RUF PT" ruff check --extend-select UP,SIM,RUF,PT --statistics . ;;
+  # UP, SIM and RUF block through ruff.toml; these rules wait for their clean-up in #49
+  python) report "ruff PT SIM RUF" ruff check --extend-select PT,SIM102,SIM105,SIM115,SIM117,RUF007,RUF012 --statistics . ;;
   cpp)
     mapfile -t files < <(cpp_dirs)
     report "ament_uncrustify" ament_uncrustify "${files[@]}"

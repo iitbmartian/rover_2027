@@ -10,9 +10,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
-from board_tests.manifest import LINKS, MANIFEST, Catalogue  # noqa: E402
+from board_tests.manifest import LINKS, MANIFEST, Catalogue
 
-SUITE_FILES = tuple(f"test_{n}.py" for n in ("settings", "frames", "talk", "build")) + ("host.cpp",)
+SUITE_FILES = (*(f"test_{n}.py" for n in ("settings", "frames", "talk", "build")), "host.cpp")
 CHIP_HEADER = re.compile(
     r'^\s*#\s*include\s*[<"]((?:stm32|esp_|esp32|Arduino|WiFi|Wire|SPI|HardwareSerial|freertos/|'
     r'driver/|main\.h|cmsis|core_cm)[^">]*)[">]',

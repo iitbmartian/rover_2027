@@ -200,8 +200,19 @@ def test_a_narrowed_build_holds_what_the_selected_tests_need(built):
     found = select(built, "src/controls/demo/demo/node.py")
     assert found.names == ["demo", "user"]
     assert found.build == sorted(
-        ["base", "demo", "user", "in_test", "in_cmake", "in_fake", "in_system", "undeclared"]
-        + ["checked", "rover_tests", "rover_test_utils"]
+        [
+            "base",
+            "demo",
+            "user",
+            "in_test",
+            "in_cmake",
+            "in_fake",
+            "in_system",
+            "undeclared",
+            "checked",
+            "rover_tests",
+            "rover_test_utils",
+        ]
     )
     assert found.ignore == ["alone"]
 
