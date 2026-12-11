@@ -19,7 +19,7 @@ modes come from `mobility/steer_modes`, arm modes from `arm/modes`, the speed li
 | Folder | Holds |
 |---|---|
 | `input/` | `JoyFrame`, `DeviceMap` (control to index), `StaleInput` |
-| `shaping/` | `AxisShaper` (and `SlewLimiter` from `rover_drive_kinematics`), `EdgeDetector`, `DeadMan`, `SpeedScale`, `CentreGate` |
+| `shaping/` | `AxisShaper` (and `SlewLimiter` from `rover_node_kit`), `EdgeDetector`, `DeadMan`, `SpeedScale`, `CentreGate` |
 | `arm/` | `ArmContext` (the axes, read from `ArmJog`), `ArmKeys` |
 | `channels/` | `TwistChannel`, `RateChannel`, `IdleGate`, `ChoiceChannel` (steering or arm mode), `ArmJogChannel` |
 | `mapping/` | `OperatorNode` base, `OperatorSettings`, `JoyMapperNode`, `LearnedModes`, `ContextSwitch`, `TeleopContext`, `DriveContext` |

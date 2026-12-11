@@ -1,6 +1,6 @@
 import math
 
-from rover_drive_kinematics.angles.ramp import Ramp
+from rover_node_kit.values.ramp import Ramp
 
 
 class SlewLimiter:
