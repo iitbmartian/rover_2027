@@ -182,7 +182,7 @@ To keep the brake from holding the wheels with the motors on the bench, set `bra
 
 ```bash
 mkdir -p ~/bags
-python3 ~/record_bag.py ~/bags/test_$(date +%m%d_%H%M%S)      # every topic; Ctrl+C to close
+rover stack record <name>    # every topic but the raw CAN frames, plus candump; rover stack unrecord closes it
 candump -l can0                                               # every CAN frame, in this folder
 df -h ~                                                       # a bag grows about 1 GB an hour
 ```
