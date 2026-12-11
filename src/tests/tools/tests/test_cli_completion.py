@@ -22,7 +22,7 @@ def script():
 
 def complete(script, line):
     """The words bash offers for the command line, completed at its end."""
-    words = line.split(" ")
+    words = ["rover", *line.split(" ")]
     program = "\n".join(
         [
             script,
