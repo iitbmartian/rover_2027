@@ -22,6 +22,7 @@ class CommandOutputs:
         outputs = CommandOutputs(node, TOPICS, idle_zeros=5)
         outputs.send(MotorSplit(WristMix(), inverts).motors(values), active=True)
         outputs.stop()
+        outputs.zero()  # the stick is at rest after a stop: unlock the boards
     """
 
     def __init__(self, node, topics, idle_zeros):
@@ -47,9 +48,17 @@ class CommandOutputs:
 
     def stop(self):
         """One zero on every topic, the servo held, once anything was sent. Then quiet."""
-        self._idle_sent = self._idle_zeros
         if self.used:
-            self._publish({"gripper_servo": self._servo})
+            self.zero()
+        self._idle_sent = self._idle_zeros
+
+    def zero(self):
+        """One zero on every topic, the servo held, even before anything was sent. Then quiet.
+
+        A zero is what unlocks the actuator boards after their start or an e-stop.
+        """
+        self._publish({"gripper_servo": self._servo})
+        self._idle_sent = self._idle_zeros
 
     def _publish(self, motors):
         def value(name):

@@ -151,6 +151,61 @@ def test_the_e_stop_sends_zero_on_arm_jog(ros):
         assert moved(probe.messages("arm/jog")[-1]) == {}
 
 
+def quiet_arm(core):
+    """Move the shoulder, let go and wait until the idle zeros on arm/jog have ended."""
+    in_arm_keyboard(core)
+    for _ in range(5):
+        core.command({"r"}, False)
+    for _ in range(50):
+        core.command(set(), False)
+    settle(0.3)
+
+
+def test_a_release_sends_a_jog_at_rest_while_the_arm_keys_are_let_go(ros):
+    probe, core = listener(), keyboard()
+    with ros.running(probe, core):
+        quiet_arm(core)
+        core._apply_estop(True)
+        core._apply_estop(False)  # released between two ticks: arm_joint_control waits for rest
+        before = probe.count("arm/jog")
+        for _ in range(20):
+            core.command(set(), False)
+        wait_for(lambda: probe.count("arm/jog") > before, 5, "a jog at rest after the release")
+        settle(0.2)
+        assert all(moved(m) == {} for m in probe.messages("arm/jog")[before:])
+
+
+def test_a_release_sends_no_jog_at_rest_while_an_arm_key_is_held(ros):
+    probe, core = listener(), keyboard()
+    with ros.running(probe, core):
+        quiet_arm(core)
+        core._apply_estop(True)
+        core._apply_estop(False)
+        before = probe.count("arm/jog")
+        for _ in range(20):
+            core.command({"r"}, False)  # held through the release
+        wait_for(lambda: probe.count("arm/jog") >= before + 20, 5, "the held key")
+        assert all(m.shoulder > 0.0 for m in probe.messages("arm/jog")[before:])
+
+
+def test_a_new_arm_mode_sends_a_jog_at_rest(ros):
+    probe, core = listener(), keyboard()
+    with ros.running(probe, core):
+        core.on_arm_mode(String(data="joint"))
+        quiet_arm(core)
+        before = probe.count("arm/jog")
+        core.on_arm_mode(String(data="joint"))  # the same mode again: nothing
+        for _ in range(20):
+            core.command(set(), False)
+        settle(0.3)
+        assert probe.count("arm/jog") == before
+        core.on_arm_mode(String(data="ik"))
+        for _ in range(20):
+            core.command(set(), False)
+        wait_for(lambda: probe.count("arm/jog") > before, 5, "a jog at rest after the switch")
+        assert all(moved(m) == {} for m in probe.messages("arm/jog")[before:])
+
+
 def test_a_stop_not_sent_sends_zero_with_the_brake(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):

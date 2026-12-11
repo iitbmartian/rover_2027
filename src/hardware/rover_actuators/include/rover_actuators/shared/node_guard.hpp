@@ -38,7 +38,7 @@ public:
     config.obey_estop = required.value<bool>("obey_estop");
     config.estop_timeout = required.seconds("estop_timeout", true);
     config.require_zero_after_stop = required.value<bool>("require_zero_after_stop");
-    config.pause_as_zero = required.seconds("pause_as_zero");
+    config.pause_as_zero = required.seconds("pause_as_zero", true);
     config.max_command_age = required.seconds("max_command_age", true);
     const double now = rover_can::codec::steady_seconds();
     guard_ = CommandGuard(config, now);

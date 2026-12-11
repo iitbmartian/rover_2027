@@ -11,9 +11,10 @@ struct GuardConfig
 {
   bool obey_estop = true;  // false: the e-stop is not heard at all
   double estop_timeout = 0.0;  // s without an e-stop message that count as an e-stop, 0: off
-  // After the start, an e-stop or a lost board, commands are refused until a zero command comes or
-  // two commands come more than pause_as_zero s apart: what is held down then does not start the
-  // motion by itself. The first command after such an event is never let through by time alone.
+  // After the start, an e-stop or a lost board, commands are refused until a zero command comes or,
+  // with pause_as_zero above 0, two commands come more than pause_as_zero s apart: what is held
+  // down then does not start the motion by itself. pause_as_zero 0: off, only a zero command ends
+  // the wait. The first command after such an event is never let through by time alone.
   bool require_zero_after_stop = true;
   double pause_as_zero = 0.5;
   // A command stamped longer ago than this is refused, 0: off. A zero command is always obeyed.
@@ -24,7 +25,7 @@ enum class Verdict
 {
   kSend,  // the command goes on
   kStop,  // the e-stop is on: send a stop instead (motor power zero, velocity zero)
-  kWaitZero,  // refused: it needs a zero command (or a pause) first
+  kWaitZero,  // refused: it needs a zero command (or a pause, when that is on) first
   kStale,  // refused: stamped too long ago
 };
 

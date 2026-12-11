@@ -19,6 +19,7 @@ from std_msgs.msg import String
 from rover_arm_control.joint.command_outputs import TOPICS, CommandOutputs
 from rover_arm_control.joint.jog_intent import JogIntent
 from rover_arm_control.joint.joint_command import JointCommand
+from rover_arm_control.joint.neutral_gate import Admit, NeutralGate
 from rover_arm_control.settings import ESTOP_FILE, JOINT_FILE, LIMITS_FILE
 
 JOINT_MODE = "joint"
@@ -32,8 +33,10 @@ class ArmJointControlNode(Node):
 
     Holds still, with one zero on entering, in any mode but joint and before the mode is known,
     and while the e-stop is engaged; the jog is ignored then. A jog older than jog_timeout counts
-    as let go and ramps down with the stop ramp. Back in joint, or after a release, the arm moves
-    again from the next jog. A missing parameter stops the start, naming it and its file.
+    as let go and ramps down with the stop ramp. At the start, back in joint and after a release the
+    arm waits for a jog with no deflection: that one sends a zero, which unlocks the actuator
+    boards, and the jogs after it move the arm. A stick held through a stop moves nothing. A
+    missing parameter stops the start, naming it and its file.
 
     Example:
         node = ArmJointControlNode(cli_args=PackageFiles().cli_args("arm_joint_control"))
@@ -58,6 +61,7 @@ class ArmJointControlNode(Node):
         self.estop = False
         self._jog = None  # the last JogIntent, None once it may not move the arm
         self._jog_time = None
+        self._gate = NeutralGate()  # shut: the stick has to be at rest before the arm moves
         self.create_subscription(ArmJog, "jog", self.on_jog, 10)
         self.create_subscription(String, "mode_in_use", self.on_mode, LATCHED)
         EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
@@ -75,10 +79,16 @@ class ArmJointControlNode(Node):
         return self.mode != JOINT_MODE or self.estop
 
     def on_jog(self, msg):
-        """Take the operator's deflections, unless the arm is held."""
+        """Take the operator's deflections, unless the arm is held or waits for rest."""
         if self.holding:
             return
-        self._jog = JogIntent.of(msg)
+        intent = JogIntent.of(msg)
+        admit = self._gate.admit(intent)
+        if admit is Admit.IGNORE:
+            return
+        if admit is Admit.UNLOCK:
+            self._outputs.zero()
+        self._jog = intent
         self._jog_time = self.get_clock().now()
 
     def on_mode(self, msg):
@@ -97,8 +107,9 @@ class ArmJointControlNode(Node):
             self.stop()
 
     def stop(self):
-        """Ramps to zero at once, one zero with the servo held, forget the jog."""
+        """Ramps to zero at once, one zero with the servo held, forget the jog, wait for rest."""
         self._command.reset()
+        self._gate.shut()
         self._outputs.stop()
         self._jog = None
 

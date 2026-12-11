@@ -11,7 +11,7 @@ subscribes:
   - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "-1 to 1"}
   - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings, qos: "reliable", note: "from rover_sensors: whether the gripper streams"}
-  - {topic: safety/estop, type: std_msgs/msg/Bool, qos: "reliable", note: "also a latched subscription; wrist, base, gripper and odrive actuators (obey_estop): the arm stops and its motors stay powered where they hold. wheel_actuator is set to obey_estop false and makes none: drive_actuator passes the braking effort, which the wheels hold still with"}
+  - {topic: safety/estop, type: std_msgs/msg/Bool, qos: "reliable", note: "also a latched subscription; wrist, base, gripper and odrive actuators (obey_estop): the arm stops and its motors stay powered where they hold; after a release, as after the start, a command that is not zero is refused until a zero command comes (pause_as_zero 0 in arm.yaml: a pause does not count). wheel_actuator is set to obey_estop false and makes none: drive_actuator passes the braking effort, which the wheels hold still with"}
   - {topic: odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "from rover_sensors: whether an ODrive is ready"}
   # the sending half of the real drive adapter, drive_actuator (its reading half is in rover_sensors)
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
