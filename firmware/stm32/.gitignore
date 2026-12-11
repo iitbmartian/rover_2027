@@ -1,0 +1,14 @@
+# STM32CubeIDE build output and workspace files
+Debug/
+Release/
+build/
+.metadata/
+*.o
+*.d
+*.su
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.cyclo
