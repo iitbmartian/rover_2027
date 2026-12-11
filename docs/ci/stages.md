@@ -28,7 +28,7 @@ repository rules.
 |---|---|---|
 | whitespace, YAML, XML, merge markers, large files, shebangs, line endings, secrets | `rover check` | a hook reports or rewrites a file |
 | ruff and ruff format | `rover check` | a finding, or a file needs formatting |
-| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the extra ruff rules, `ament_uncrustify` and `ament_cpplint` report only |
+| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_uncrustify`, `ament_cpplint`, `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the extra ruff rules report only |
 | repository rules | `rover check --rules` | a rule finds a problem |
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
@@ -45,7 +45,8 @@ Report only means the findings appear in the job summary and the step passes:
 | `shell` | `shellcheck` |
 | `workflows` | `actionlint` |
 
-A linter that is not installed prints `not run`.
+A linter that is not installed prints `not run`. `ament_cpplint` reads the `CPPLINT.cfg` files: the one at the root
+turns off the copyright check, since no file carries a copyright line.
 
 ## 2 unit
 
