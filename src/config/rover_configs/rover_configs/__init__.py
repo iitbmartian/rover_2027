@@ -18,6 +18,7 @@ from rover_configs.launch_files import LaunchFiles
 from rover_configs.loader import ConfigError, ConfigLoader
 from rover_configs.model import Board, Bus, CanClass, FieldLayout, FrameLayout, Node, RoverConfig
 from rover_configs.node_parameters import NodeParameters
+from rover_configs.plain_yaml import PlainYaml
 
 __all__ = [
     "BoardNode",
@@ -36,5 +37,6 @@ __all__ = [
     "LaunchFiles",
     "Node",
     "NodeParameters",
+    "PlainYaml",
     "RoverConfig",
 ]
