@@ -6,9 +6,9 @@ is sent (WheelDuties): one missing or bad value sends none, and no applied effor
 send_on_arrival a new effort is sent at once, two sends at least min_send_interval apart, and the
 last effort is repeated at update_rate
 once none arrived for repeat_after. A brake that engages is sent at once. Without send_on_arrival
-only the timer sends, at update_rate. Unless every wheel board is healthy in can/health, the duty is
-zero (BoardStop). With every send the effort that went to the motors is published on
-mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
+only the timer sends, at update_rate. A wheel whose board is silent gets no duty from its own wheel
+node (wheel_shape), the other wheels are still driven. With every send the effort that went to the
+motors is published on mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
 
 The duty topics keep duty_depth messages (1: latest wins): a slow reader gets the newest duty.
 The pacer (send_pacer.py) holds at most one effort back.
@@ -16,29 +16,24 @@ The pacer (send_pacer.py) holds at most one effort back.
 backend: dryrun only logs the commands.
 """
 
-from functools import partial
-
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
 from rover_drive_adapter_kit.command.effort_intake import EffortIntake
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_msgs.msg import CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
-from rover_actuators.stm32_blackpill.board_stop import BoardStop
 from rover_actuators.stm32_blackpill.send_pacer import SendPacer
 from rover_actuators.stm32_blackpill.wheel_duties import WheelDuties
 
-TOPICS = ("duty_topic", "health_topics", "applied_effort_topic")
+TOPICS = ("duty_topic", "applied_effort_topic")
 TOPICS_FILE = "config/can_topics.yaml of rover_can"
 
 
 class DriveActuatorNode(EffortIntake, Node):
-    """The node drive_actuator: efforts in, duty out, zero while a wheel board is not healthy.
+    """The node drive_actuator: efforts in, duty out.
 
     Example:
         node = DriveActuatorNode()  # settings: real_drive.yaml, the two owners, can_topics.yaml
@@ -47,7 +42,7 @@ class DriveActuatorNode(EffortIntake, Node):
 
     # keys of joints.<joint>: which way a motor turns is set on its board (configs/boards)
     JOINT_KEYS = ("deadband",)
-    SETTINGS_FILE = "configs/mobility/targets/real_drive.yaml, board_health.yaml"
+    SETTINGS_FILE = "configs/mobility/targets/real_drive.yaml"
 
     def __init__(self, **node_kwargs):
         super().__init__("drive_actuator", **OVERRIDABLE, **node_kwargs)
@@ -75,17 +70,11 @@ class DriveActuatorNode(EffortIntake, Node):
 
         self.stopped = False  # exiting: nothing but zeros from now on
         self._init_pacing(p)
-        self._init_board_stop(p)
 
         name_of = RequiredSettings(self, TOPICS_FILE).read
         topics = {name: name_of(name) for name in TOPICS}
         BrakeFollower(self, self.on_brake)
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
-        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        for topic in topics["health_topics"]:
-            self.create_subscription(
-                CanHealth, topic, partial(self.on_health, source=topic), latched
-            )
         self.duties = WheelDuties(topics["duty_topic"])
         self.duty_pubs = None
         if self.backend == "elec":
@@ -96,26 +85,6 @@ class DriveActuatorNode(EffortIntake, Node):
         else:
             self.get_logger().warn("backend = dryrun: commands are only logged")
         self.timer = self.create_timer(1.0 / self.rate, self.step)
-
-    def _init_board_stop(self, p):
-        required = p("require_health")
-        timeout = float(p("health_timeout"))
-        if not isinstance(required, bool):
-            raise ValueError("parameter require_health must be true or false")
-        names = ["health_timeout"]
-        NodeParameters.guard(self, names, positive=names, fixed=(*names, "require_health"))
-        self.board_stop = BoardStop(required, timeout)
-
-    def on_health(self, msg, source=""):
-        """can_manager's report. A board that stops answering is acted on at once."""
-        now = self._seconds()
-        was = self.board_stop.blocked(now)
-        self.board_stop.take(msg.boards, now, source)
-        blocked = self.board_stop.blocked(now)
-        if blocked and not was:
-            self.get_logger().warn(f"drive stopped: {blocked}")
-            if self.on_arrival:
-                self._send_paced()
 
     def _init_pacing(self, p):
         period = 1.0 / self.rate
@@ -173,7 +142,7 @@ class DriveActuatorNode(EffortIntake, Node):
         self.timer.reset()
 
     def send(self, u):
-        if self.stopped or self._cut() or self.board_stop.blocked(self._seconds()):
+        if self.stopped or self._cut():
             u = dict.fromkeys(JOINTS, 0.0)
         duty = {j: self.duty(j, u[j]) for j in JOINTS}
         problem = WheelDuties.problem(duty)

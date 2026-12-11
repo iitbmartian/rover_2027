@@ -84,7 +84,6 @@ drive_sensor:                     # the drive adapter of the real rover, reading
 drive_actuator:                   # the drive adapter of the real rover, sending side
   ros__parameters:
     duty_topic: hw/drive/{w}/duty             # to each wheel's actuator node
-    health_topics: [can/health, can/can1/health]
     applied_effort_topic: mobility/applied_effort   # to drive_sensor
 
 fake_wheels:                      # bench stand in for the wheel boards, CAN driver and board nodes

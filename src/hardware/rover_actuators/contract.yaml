@@ -10,7 +10,7 @@ subscribes:
   - {topic: hw/drive/fl/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "fl_actuator, as fr"}
   - {topic: hw/drive/br/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "br_actuator, as fr"}
   - {topic: hw/drive/bl/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "bl_actuator, as fr"}
-  - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from the can_manager of each bus, also can/can1/health: a wheel node counts the commands to its board while the board is silent; drive_actuator sends zero duty unless all four are healthy"}
+  - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from the can_manager of each bus, also can/can1/health: a wheel node counts the commands to its board while the board is silent"}
   - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", source: "the can_manager of can1", note: "the wheel nodes, as can/health"}
   - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "-1 to 1"}
   - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "-1 to 1"}
@@ -23,8 +23,6 @@ subscribes:
   # the sending half of the real drive adapter, drive_actuator (its reading half is in rover_sensors)
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
   - {topic: safety/brake, type: std_msgs/msg/Bool, by: adapter}
-  - {topic: can/health, type: rover_msgs/msg/CanHealth, by: adapter}
-  - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, by: adapter, source: "the can_manager of can1, same type as can/health"}
 publishes:
   - {topic: can/fr/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/fl/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}

@@ -181,7 +181,7 @@ def test_the_two_ends_of_a_name_agree():
         assert duty.replace("{w}", "{device}") == pick("wheel_actuator", "duty_topic")
     assert pick("fake_wheels", "health_topic") == pick("can_manager", "health_topic")
     managers = [pick(m, "health_topic") for m in ("can_manager", "can_manager_can1")]
-    for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
+    for consumer in ("drive_sensor", "wheel_actuator"):
         assert pick(consumer, "health_topics") == managers
     for reader in ("drive_sensor", "fake_wheels"):
         state = pick(reader, "state_topic").replace("{w}", "{device}")
