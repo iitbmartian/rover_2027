@@ -26,4 +26,5 @@ class SwerveLimits:
     explicit_max_steer_angle: float = LIMITS["steer_limit"]  # rad, clamp on the shared aim
     explicit_max_steer_rate: float = 1.0  # rad/s, ceiling on the sweep
     hold_epsilon: float = 1e-3  # m/s, below this a wheel holds its angle
+    crab_lateral_snap: float = 0.1  # crab: forward below this share of sideways is sideways
     steer_limit: float = LIMITS["steer_limit"]  # rad, how far the steering joints may turn
