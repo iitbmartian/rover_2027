@@ -7,13 +7,12 @@
     Shift               boost, hold shift with a letter key
     1 / 2 / 3 / 4       Ackermann / crab / spot / explicit
     X                   brake; press again to release
-    + / -               drive speed scale
     M                   switch between driving and the arm
     Q or Ctrl-C         quit
 
 In the arm context each arm axis has a pair of keys (plus, minus), set in
 config/devices/keyboard.yaml and listed when the node starts. The arm gets only that intent on
-arm/jog; its speeds are set in configs/arm/limits.yaml, so + and - do nothing there.
+arm/jog; its speeds are set in configs/arm/limits.yaml,
 
 What A and D do in each mode:
 
@@ -59,7 +58,7 @@ from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
 
 from rover_teleop.keyboard.escape_filter import EscapeFilter
-from rover_teleop.keyboard.keyboard_node import SCALE_KEYS, KeyboardNode
+from rover_teleop.keyboard.keyboard_node import KeyboardNode
 
 HELP = __doc__.split("With no key")[0]
 
@@ -91,9 +90,6 @@ class TerminalTeleop(KeyboardNode):
             print(f"\r  asked for mode: {mode}          ")
         elif low in self._keys:
             self._keys[low]()
-        elif ch in SCALE_KEYS:
-            self.change_scale(SCALE_KEYS[ch])
-            print(f"\r  speed x{self.scale:.1f}          ")
         elif low in "wasd" or low in self.arm_keys.keys:
             if low in "ad":
                 self.recentre = False  # aiming by hand overrides the sweep home
@@ -116,6 +112,7 @@ class TerminalTeleop(KeyboardNode):
         print(f"\r  control: {self.active_context}          ")
 
     def brake_changed(self):
+        super().brake_changed()
         self.drop_keys()
         if self.stop_unsent:
             state = "STOP NOT SENT, sending again"
