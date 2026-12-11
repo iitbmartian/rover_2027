@@ -1,10 +1,18 @@
 <a href="https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md"><img align="right" alt="Test Coverage" src="https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg"></a>
 
-# rover_2027
+# Rover Agni
 
-ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
-operator interfaces. It runs on the Jetson, the Intel NUC and development laptops. The boards, buses and
-computers are listed in [docs/hardware](docs/hardware/README.md).
+Rover Agni is the ROS 2 Jazzy software stack of the IIT Bombay Mars Rover Team. It runs on the rover's Jetson and
+Intel NUC, and on development laptops.
+
+The packages under `src/` drive and steer the rover, move the arm joint by joint, read joystick and keyboard input,
+and hold the e-stop. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
+topic names as the real one. On the rover, `rover_can` talks over CAN to the STM32 Blackpill and ODrive boards. On
+GitHub, CI lints each change and runs the unit and ROS 2 tests of the packages it touches.
+
+To start, follow [Setup](#setup) and open the simulator with `rover sim`. [Launch files](#launch-files) gives the
+command for each part of the rover, [docs/structure](docs/structure/README.md) maps every package, and
+[docs/hardware](docs/hardware/README.md) lists the boards, buses and computers.
 
 ## Setup
 
