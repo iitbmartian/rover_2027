@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Turn one drive motor at a low duty for a short time, straight over CAN, past the drive controller.
+"""Turn one drive motor at a low duty for a short time, straight over CAN.
 
 python3 spin.py fr          # forward, 30 % duty, 2 s
 python3 spin.py br -300     # backward
 Wheels off the ground. Ctrl+C stops; the board also stops 200 ms after the last frame.
 Stop the ROS stack first (bash ~/rover.sh stop): its zero frames would fight this.
 """
+
 import socket
 import struct
 import sys

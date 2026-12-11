@@ -2,6 +2,7 @@
 
 python3 record_bag.py <folder>
 """
+
 import sys
 
 import rosbag2_py
