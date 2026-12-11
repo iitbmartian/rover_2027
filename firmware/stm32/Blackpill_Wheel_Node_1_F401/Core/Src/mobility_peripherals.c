@@ -37,7 +37,7 @@ static bool drive_prev_valid = false;
 volatile int16_t drive_omega_mrad_s = 0;
 
 // steering angle: AS5600 + BNO055 gyro + TIM3 quad, fused (steer_filter.h); started by the first
-// AS5600 reading with its magnet seen, fed from i2c_poll and steer_poll
+// successful AS5600 read (magnet bit not checked for now), fed from i2c_poll and steer_poll
 SteerFilter steer_filter;
 
 uCAN_MSG tx_sensors;
@@ -226,8 +226,8 @@ void i2c_poll(void){
 			status_as = status_as_buf;
 			angle[0] = angle_buf[0]; // 0x0E: ANGLE bits 11:8
 			angle[1] = angle_buf[1]; // 0x0F: ANGLE bits 7:0
-			// every successful read is used, whatever the STATUS magnet bits say: without a magnet
-			// the angle is noise
+			// every successful read is used, whatever STATUS bit5 (MD, magnet detected) says: the MD
+			// check is off for now (to be improved later)
 			steer_filter_mag(&steer_filter, ((uint16_t)(angle[0] & 0x0F) << 8) | angle[1], now);
 			i2c_state = bno_ok ? I2C_BNO_STATUS : I2C_IDLE;
 			break;
@@ -316,7 +316,7 @@ static int16_t to_field(float v){
 // filtered AS5600 angle -> rad, sign INVERT_STEER_SENSOR (+ = left), minus STEER_ZERO (the
 // angle read with the wheel straight) -> 0.0001 rad, -pi..pi;
 // invalid while the filter has had no successful AS5600 read in the last
-// STEER_FILTER_MAG_TIMEOUT_MS
+// STEER_FILTER_MAG_TIMEOUT_MS (the magnet bit, STATUS bit5 MD, is not checked for now)
 static bool steer_angle_rad(float *out){
 	if (!steer_filter_valid(&steer_filter, HAL_GetTick())) return false;
 	float a = steer_filter_angle_rad(&steer_filter);
@@ -388,8 +388,8 @@ void CAN_Send_Sensors(void){
 	if (!CANSPI_TransmitMailbox(CANSPI_TXB0, &tx_sensors)) tx_drop_count++;
 }
 
-// I2C_debug LED condition: IMU running, AS5600 answering (as_ok is cleared on a failed read) and
-// no check of the magnet status - i.e. both sensors the steering filter depends on answer
+// I2C_debug LED condition: IMU running and AS5600 answering (as_ok is cleared on a failed read).
+// The AS5600 magnet-detected bit (STATUS bit5 MD) is not checked for now (to be improved later).
 bool i2c_sensors_ok(void){
 	return bno_ok && as_ok;
 }
@@ -429,6 +429,8 @@ static uint8_t dir_blocked(uint8_t dir){
 static uint8_t limit_left(void){ return dir_blocked(LIMIT_SWAP ? 1 : 0); }
 static uint8_t limit_right(void){ return dir_blocked(LIMIT_SWAP ? 0 : 1); }
 
+static void heartbeat_led_pulse(uint32_t now); // heartbeat LED, below CAN_Heartbeat
+
 // heartbeat_reply, DLC 8:
 //   data0-1 : uint16 LE sum of the request bytes
 //   data2   : state (STATE_BIT_*): restarted (boot until RESTARTED_HOLD_MS after the first reply),
@@ -460,6 +462,34 @@ void CAN_Heartbeat(void){
 	tx_heartbeat.frame.data6 = last_seq;
 	tx_heartbeat.frame.data7 = 0;
 	if (!CANSPI_Transmit(&tx_heartbeat)) tx_drop_count++;
+	else heartbeat_led_pulse(now);
+}
+
+// Heartbeat LED (PC13, the CAN_DEBUG LED): each heartbeat reply queued lights it for
+// HEARTBEAT_LED_ON_MS, then it stays dark at least HEARTBEAT_LED_OFF_MS before the next pulse.
+// ROS sends a heartbeat every 100 ms, so while they flow the LED blinks steadily; with no
+// heartbeats it stays dark. PC13 drives the Blackpill's on-board LED, which lights when the
+// pin is LOW: flip HEARTBEAT_LED_ON if your LED lights on HIGH instead.
+#define HEARTBEAT_LED_ON GPIO_PIN_RESET
+#define HEARTBEAT_LED_OFF (HEARTBEAT_LED_ON == GPIO_PIN_RESET ? GPIO_PIN_SET : GPIO_PIN_RESET)
+#define HEARTBEAT_LED_ON_MS 200u
+#define HEARTBEAT_LED_OFF_MS 200u
+static bool hb_led_lit = false;
+static uint32_t hb_led_tick = 0; // when the LED last changed
+
+static void heartbeat_led_pulse(uint32_t now){
+	if (hb_led_lit || now - hb_led_tick < HEARTBEAT_LED_OFF_MS) return;
+	HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, HEARTBEAT_LED_ON);
+	hb_led_lit = true;
+	hb_led_tick = now;
+}
+
+void heartbeat_led_poll(void){
+	uint32_t now = HAL_GetTick();
+	if (!hb_led_lit || now - hb_led_tick < HEARTBEAT_LED_ON_MS) return;
+	HAL_GPIO_WritePin(GPIOC, GPIO_PIN_13, HEARTBEAT_LED_OFF);
+	hb_led_lit = false;
+	hb_led_tick = now;
 }
 
 // TTL expiry / CAN re-init: zero both PWMs, leave DIR pins and cmd_dir_exp as commanded

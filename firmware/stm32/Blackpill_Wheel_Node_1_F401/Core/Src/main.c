@@ -58,7 +58,6 @@ UART_HandleTypeDef huart1;
 /* USER CODE BEGIN PV */
 static uint32_t last_sensors_tick = 0;
 static uint32_t last_bussoff_check_tick = 0;
-static volatile uint32_t counter = 0;
 volatile bool iwdg_reset_seen = false; // last reset came from the watchdog (Live Expressions)
 /* USER CODE END PV */
 
@@ -238,21 +237,17 @@ int main(void)
   		  if (HAL_GetTick() - last_sensors_tick >= BOARD_PERIOD_MS) last_sensors_tick = HAL_GetTick(); // resync if we fell behind
   		  CAN_Send_Sensors(); // currents + drive velocity + steering angle -> TXB0 mailbox
   	  }
-  	  if (counter==1000){
-  		  HAL_GPIO_TogglePin(GPIOC,GPIO_PIN_13);
-  		  counter = 0;
-  	  }
+  	  heartbeat_led_poll(); // PC13 (CAN_DEBUG): one ~200 ms blink per heartbeat reply
 
   	  limit_poll();
   	  steer_soft_limit_poll(); // +-STEER_SOFT_LIMIT_DEG from the calibrated front
 
-  	  HAL_GPIO_WritePin(I2C_debug_GPIO_Port, I2C_debug_Pin, i2c_sensors_ok() ? GPIO_PIN_SET : GPIO_PIN_RESET); // I2C_debug: high = BNO055 up + AS5600 answering with magnet
+  	  HAL_GPIO_WritePin(I2C_debug_GPIO_Port, I2C_debug_Pin, i2c_sensors_ok() ? GPIO_PIN_SET : GPIO_PIN_RESET); // I2C_debug: high = BNO055 up + AS5600 answering (magnet bit not checked)
   	  HAL_GPIO_WritePin(GPIOC, GPIO_PIN_14, CAN_checker ? GPIO_PIN_SET : GPIO_PIN_RESET); // SPI_debug: high = MCP2515 verified and in normal mode
 
   	  CAN_ProcessRx();
   	  CANSPI_TxService(); // heartbeat / sensor-check / limit-switch frames -> TXB1/TXB2
 
-  	  counter++;
   	  delay_us(100);
     }
   /* USER CODE END 3 */
