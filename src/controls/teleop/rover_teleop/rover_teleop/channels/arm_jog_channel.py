@@ -15,9 +15,14 @@ class ArmJogChannel:
     ramp: the dead man let go, the input lost or a stop not sent. An axis that ArmJog does not
     carry is refused by name.
 
+    After an e-stop release or an arm mode change arm_joint_control holds the arm until it hears a
+    jog at rest. rest_again lets idle_zeros more zeros out from the next send that is at rest; a
+    send with an axis deflected carries the deflection as usual, and no zero.
+
     Example:
         jog = ArmJogChannel(node, "arm/jog", idle_zeros=5)
         jog.send({"wrist_roll": 1.0}, engaged=True, brake=False)
+        jog.rest_again()  # the e-stop was released
     """
 
     def __init__(self, node, topic, idle_zeros):
@@ -35,6 +40,10 @@ class ArmJogChannel:
         if not self._idle.passes(engaged, any(values.values())):
             return
         self._publish(values, brake)
+
+    def rest_again(self):
+        """Send idle_zeros zeros again once the axes are at rest, so arm_joint_control hears one."""
+        self._idle.restart()
 
     def stop(self):
         """One zero with the brake, if anything was sent: the arm stops with its stop ramp."""

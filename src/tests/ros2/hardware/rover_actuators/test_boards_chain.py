@@ -104,11 +104,11 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         probe.wait_for_messages("ls_base")
         assert probe.data("ls_base")[-1] == [1, 0]
 
-        # commands reach the bus as the boards read them. The first command after the start is
-        # refused (it starts the pause), the next one after a pause goes through.
-        wrist.publish(WristCommand(vel_l=0.1, vel_r=0.0))
-        base.publish(BaseCommand(velocity=0.1))
-        gripper.publish(GripperCommand(motor=0.1, servo=0.5))
+        # commands reach the bus as the boards read them. After the start each board waits for a
+        # zero command (arm.yaml has no pause_as_zero), then the next one goes through.
+        wrist.publish(WristCommand())
+        base.publish(BaseCommand())
+        gripper.publish(GripperCommand(motor=0.0, servo=0.5))
         time.sleep(1.0)
         since = time.monotonic()
         wrist.publish(WristCommand(vel_l=1.0, vel_r=-0.5))

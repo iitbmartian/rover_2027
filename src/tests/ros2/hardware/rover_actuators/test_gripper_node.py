@@ -91,7 +91,7 @@ class Board(Probe):
 @pytest.mark.limit(60)
 def test_gripper(ros):
     probe = Board()
-    with ros.running(probe), node() as process:
+    with ros.running(probe), node(pause_as_zero=0.5) as process:
         probe.connect()
         check_parameters(probe, NAME)
         assert probe.count_subscribers("can/gripper/rx") == 0  # it reads nothing from the bus

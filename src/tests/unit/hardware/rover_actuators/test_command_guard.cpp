@@ -102,6 +102,26 @@ TEST(Guard, ThePauseIsAGapBetweenTwoCommandsNotTimeSinceTheStart)
   EXPECT_EQ(stopped.check(false, std::nullopt, 9.1), Verdict::kWaitZero);
 }
 
+TEST(Guard, PauseAsZeroZeroIsOffSoOnlyAZeroCommandEndsTheWait)
+{
+  GuardConfig config;
+  config.pause_as_zero = 0.0;
+  CommandGuard guard(config, 0.0);
+  EXPECT_EQ(guard.check(false, std::nullopt, 0.1), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(false, std::nullopt, 60.0), Verdict::kWaitZero);  // a minute of silence
+  EXPECT_EQ(guard.check(false, std::nullopt, 600.0), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(true, std::nullopt, 600.1), Verdict::kSend);
+  EXPECT_EQ(guard.check(false, std::nullopt, 600.2), Verdict::kSend);
+
+  guard.estop(true, 601.0);  // a held command through an e-stop and a long quiet release
+  EXPECT_EQ(guard.check(false, std::nullopt, 601.1), Verdict::kStop);
+  guard.estop(false, 602.0);
+  EXPECT_EQ(guard.check(false, std::nullopt, 700.0), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(false, std::nullopt, 800.0), Verdict::kWaitZero);
+  EXPECT_EQ(guard.check(true, std::nullopt, 800.1), Verdict::kSend);
+  EXPECT_EQ(guard.check(false, std::nullopt, 800.2), Verdict::kSend);
+}
+
 TEST(Guard, AfterAnEstopMotionNeedsAZeroCommandOrAPause)
 {
   CommandGuard guard({}, 0.0);

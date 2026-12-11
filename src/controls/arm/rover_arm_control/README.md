@@ -20,7 +20,7 @@ Start them with `ros2 launch rover_arm_control arm_nodes.launch.py` (`nodes:=` p
 | Folder or file | Holds |
 |---|---|
 | `mode/` | `arm_mode` node and `ArmModeSwitch`, which accepts or refuses a mode |
-| `joint/` | `arm_joint_control` node; `JointCommand` (ramps, the held gripper servo), `JogIntent` (one `ArmJog`), `CommandOutputs` (the four messages and the idle zeros) |
+| `joint/` | `arm_joint_control` node; `JointCommand` (ramps, the held gripper servo), `JogIntent` (one `ArmJog`), `NeutralGate` (the wait for the stick at rest after a stop), `CommandOutputs` (the four messages, the idle zeros and the unlock zero) |
 | `ik/` | `arm_ik` node |
 | `settings.py` | each node's files below `configs/` and the names behind its placeholders (`PackageFiles`) |
 | `config/names.yaml` | placeholder to exact name, per node |
@@ -50,7 +50,7 @@ The safe state is every velocity at zero with the gripper servo held where it wa
 | the e-stop is engaged, or `safety/estop` is silent for `estop_timeout` | the same, until it is released |
 | no `arm/jog` for `jog_timeout`, or `brake` is set | ramps down with `arm_stop_ramp` |
 | the arm is idle | `idle_zeros` zeros, then nothing, so the boards' own timeouts take over |
-| back in joint, or released | moves again from the next `arm/jog` |
+| at the start, back in joint, or released | ignores every `arm/jog` with an axis deflected. The first one with none sends one zero on all four topics, the servo held, which unlocks the boards of `rover_actuators` (their `pause_as_zero` is off); the jogs after it move the arm. A stick held through a stop moves nothing until it is let go |
 | the process exits | one zero, when anything was sent |
 
 ## Tests
