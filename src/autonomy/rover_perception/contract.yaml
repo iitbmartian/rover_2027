@@ -1,0 +1,12 @@
+# What red_zone.launch.py uses and offers, with the names of config/names.yaml.
+package: rover_perception
+status: active
+subscribes:
+  - {topic: camera/image_raw, type: sensor_msgs/msg/Image, qos: "best effort, volatile, depth 5"}
+  - {topic: camera/depth_image, type: sensor_msgs/msg/Image, qos: "best effort, volatile, depth 5", note: registered to the colour image}
+  - {topic: camera/camera_info, type: sensor_msgs/msg/CameraInfo, qos: "best effort, volatile, depth 5"}
+publishes:
+  - {topic: red_zone/points, type: sensor_msgs/msg/PointCloud2, qos: "best effort, volatile, depth 5", note: "confirmed red cells in the camera optical frame, empty when none; for a costmap"}
+  - {topic: red_zone/overlay, type: sensor_msgs/msg/Image, qos: "best effort, volatile, depth 5", note: "bgr8 frame with the cells drawn, for the operator"}
+services:
+  - {name: red_zone/calibrate, type: std_srvs/srv/Trigger, note: "fit the soil model on the next frames, camera on clean soil"}

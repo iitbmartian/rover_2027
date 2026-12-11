@@ -36,6 +36,16 @@ map built so far. `depth_cloud.yaml` is for `rtabmap_util/point_cloud_xyz`, whic
 `camera/depth_image`, `camera/camera_info` and `camera/depth_points`. Without it the local costmap has the
 lidar only.
 
+## Red zones
+
+IRC 2027 (rulebook 3.0) makes every red area or object a no-go zone, 10% of the mission's points per entry. Both
+costmaps of both files have a `red_zone_layer` on `red_zone/points`, from the `red_zone` node of
+[rover_perception](../rover_perception/README.md). It is a layer of its own that only marks: a painted zone has no
+height, so a lidar or depth raytrace would clear it, and a zone stays once it is out of view. Points of every
+height count, ground included, since the detector sends red cells alone. The inflation layer comes after it, so
+the planner keeps the footprint away. With `red_zone` not running the layer stays empty and changes nothing.
+Start it with `ros2 launch rover_perception red_zone.launch.py` and calibrate it on clean soil.
+
 ## Interfaces
 
 Topics and actions are in [`contract.yaml`](contract.yaml). Velocity leaves through a chain, all
