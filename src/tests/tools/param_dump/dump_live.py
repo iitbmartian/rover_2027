@@ -14,8 +14,8 @@ class LiveDump:
     sourced workspace. Nodes of the tooling itself (`_ros2cli_*`, `live_check`) are left out.
 
     Example:
-        >>> LiveDump().dump("mock")["nodes"]["/estop"]["parameters"]  # doctest: +SKIP
-        {'start_stopped': False, ...}
+        >>> LiveDump().dump("mock")["nodes"]["/brake"]["parameters"]  # doctest: +SKIP
+        {'holdoff': 0.7, ...}
     """
 
     SKIPPED = ("/_ros2cli", "/live_check", "/launch_ros")

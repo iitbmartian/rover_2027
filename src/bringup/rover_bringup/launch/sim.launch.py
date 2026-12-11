@@ -310,7 +310,7 @@ def generate_launch_description():
         gui = arg("teleop_gui")
         window = gui in ("true", "1") or (gui == "auto" and not terminal)
         if terminal and window:
-            # two operators would both send cmd_vel_teleop and both ask the e-stop
+            # two operators would both send cmd_vel_teleop and both ask the brake
             raise RuntimeError(
                 "teleop:=true and teleop_gui:=true start two operator inputs; choose one of them"
             )

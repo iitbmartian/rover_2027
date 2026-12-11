@@ -21,7 +21,7 @@ absent), `stale` (it came, then stopped) or `never_seen`.
 | `commands_lost` | error | commands not reaching the wheels: setpoints and effort flow, and no feedback comes back |
 | `no_feedback` | error | no data coming from any wheel, and the commands stopped too: look upstream |
 | `no_setpoints`, `no_commands` | error | `swerve_kinematics` or `wheel_controller` goes quiet, or drops a wheel from the effort |
-| `estop` | warn | the e-stop holds or cuts the wheels on purpose |
+| `brake` | warn | the brake holds or cuts the wheels on purpose |
 | `cmd_vel_silent` | warn | `cmd_vel` stopped while its last command asked for motion |
 | `idle` | ok | `cmd_vel` is quiet after a zero, or still to come |
 

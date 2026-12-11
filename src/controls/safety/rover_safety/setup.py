@@ -16,5 +16,5 @@ setup(
     ],
     install_requires=["setuptools"],
     zip_safe=True,
-    entry_points={"console_scripts": ["estop = rover_safety.estop.estop_node:main"]},
+    entry_points={"console_scripts": ["brake = rover_safety.brake.brake_node:main"]},
 )

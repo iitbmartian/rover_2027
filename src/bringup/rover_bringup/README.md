@@ -30,9 +30,9 @@ rover sim ledge --headless         # no windows
 
 ## Drive stack
 
-Every target also starts the e-stop, `twist_mux` and `model_joints`. `twist_mux` ([configs/mobility/mux.yaml](../../../configs/mobility/mux.yaml)) is the one
+Every target also starts the brake, `twist_mux` and `model_joints`. `twist_mux` ([configs/mobility/mux.yaml](../../../configs/mobility/mux.yaml)) is the one
 publisher of `cmd_vel`: a teleop (`cmd_vel_teleop`) beats navigation (`cmd_vel_nav`) while it talks, and an engaged
-e-stop blocks both. The collision monitor checks navigation's commands only.
+brake blocks both. The collision monitor checks navigation's commands only.
 
 ```bash
 ros2 launch rover_fakes mock.launch.py
@@ -42,11 +42,11 @@ ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard   # t
 ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
 ```
 
-Every target starts the e-stop released (`start_stopped: false`), so the rover moves on the first command. Stop with `X`
-or the stop button of a teleop, or by the service, which also releases (the release waits `holdoff` after the last request):
+Every target starts the brake released, so the rover moves on the first command. Brake with `X` or the brake button
+of a teleop, or by the service, which also releases (the release waits `holdoff` after the last request):
 
 ```bash
-ros2 service call /safety/estop_request std_srvs/srv/SetBool "{data: true}"    # false releases
+ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"    # false releases
 ```
 
 After a release the drive moves once it has heard a zero command, also from a program that starts later.
@@ -78,8 +78,8 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true can_channel:
 of every bus and the supervisor), `rover_actuators` `actuators.launch.py` and `rover_sensors` `sensors.launch.py` (a node
 of each kind for every board). `can_channel` is the `channel` argument of `can.launch.py`, empty for the interfaces of
 `configs/can`, and the two directions files of `mobility.launch.py` go to the board nodes as well. The CAN interface has
-to be up first, see `rover_can`. The arm nodes move only with the `estop` node of `mobility.launch.py` running and
-released. The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx`; they no longer share a
+to be up first, see `rover_can`. The arm nodes stop while the brake is engaged, and
+move while the `brake` node is down. The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx`; they no longer share a
 component container with them. Every other argument of the three launch files is documented in
 [CAN](../../../docs/can/README.md#canlaunchpy-arguments); start them by hand when you need one of them.
 
@@ -96,5 +96,5 @@ rover test sim rover_bringup      # the simulator tests (test_sim.py, test_auton
 ```
 
 Suites: `src/tests/unit/bringup/rover_bringup` (launch files, targets, stop settings),
-`src/tests/ros2/bringup/rover_bringup` (mobility launch, mux, parameter files, e-stop respawn, release hold) and
+`src/tests/ros2/bringup/rover_bringup` (mobility launch, mux, parameter files, brake respawn, release hold) and
 `src/tests/sim/bringup/rover_bringup`. The system checks of `mobility` and `can_hardware` (the CAN system with the board nodes) are in `src/tests/ros2/system`.

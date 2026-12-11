@@ -25,11 +25,11 @@ from rover_msgs.srv import SetSteerMode
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64, String
 
-from rover_drive_control.settings import ESTOP_FILE, PackageFiles
+from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.mode_switch import ModeSwitch
 from rover_drive_control.steering.steer_mode_registry import SteerModeRegistry
 from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
@@ -46,7 +46,7 @@ NUMBERS = (
 
 
 class SwerveKinematicsNode(Node):
-    """Publishes wheel setpoints at a fixed rate; zero motion on e-stop and silent commands.
+    """Publishes wheel setpoints at a fixed rate; zero motion on brake and silent commands.
 
     Example:
         node = SwerveKinematicsNode(cli_args=PackageFiles().cli_args("swerve_kinematics"))
@@ -76,7 +76,7 @@ class SwerveKinematicsNode(Node):
         self.mode_pub = self.create_publisher(String, "steering_mode", LATCHED)
         self.modes_pub = self.create_publisher(SteerModes, "steering_modes", LATCHED)
         self.create_service(SetSteerMode, "set_steer_mode", self.on_set_mode)
-        EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
+        BrakeFollower(self, self.on_brake)
         FeedbackSubscription.create(self, self.on_feedback)
         self.setpoint_pub = self.create_publisher(JointState, "wheel_targets", 10)
         self.aim_pub = self.create_publisher(Float64, "steering_aim", 10)
@@ -112,9 +112,9 @@ class SwerveKinematicsNode(Node):
         return self.session.solver
 
     @property
-    def estop(self):
-        """True while the e-stop is on."""
-        return self.session.gate.estop
+    def brake(self):
+        """True while the brake is on."""
+        return self.session.gate.brake
 
     def on_cmd(self, twist):
         """Take a body motion command."""
@@ -151,10 +151,10 @@ class SwerveKinematicsNode(Node):
         self.modes_pub.publish(SteerModes(modes=rows))
         self.mode_pub.publish(String(data=self.solver.mode))
 
-    def on_estop(self, engaged):
-        """Follow the e-stop."""
-        if self.session.set_estop(engaged, self.get_clock().now()):
-            self.get_logger().info("e-stop released, waiting for a new command")
+    def on_brake(self, engaged):
+        """Follow the brake."""
+        if self.session.set_brake(engaged, self.get_clock().now()):
+            self.get_logger().info("brake released, waiting for a new command")
 
     def on_feedback(self, pos, _vel, _present, _stamp):
         """Seed the steering setpoints once from the measured angles."""

@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_safety</name>
   <version>0.1.0</version>
-  <description>The software e-stop: the one owner of the stop topic and its latch.</description>
+  <description>The software brake: the one owner of the stop topic and its latch.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
 

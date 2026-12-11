@@ -14,9 +14,9 @@ a time in the future is not fresh.
 | which parameter files a launch file refuses | `launch/settings_files.py` |
 | the arguments `params`, `late_params`, `names` and `use_sim_time` of a package launch file | `launch/node_settings.py` (`NodeSettings`) |
 | the launch file of one drive adapter node | `launch/adapter_launch.py` (`AdapterLaunch`) |
-| how a node follows `safety/estop`, and its `estop_timeout` | `safety/estop_follower.py` |
-| how a node asks the e-stop service, without blocking, and sends a stop again until it is answered | `safety/estop_client.py` (`EstopClient`) |
-| one non-blocking service call that logs its answer (the e-stop client and the steer mode channel) | `node/service_call.py` (`ServiceCall`) |
+| how a node follows `safety/brake`: the last state heard, released before the first | `safety/brake_follower.py` (`BrakeFollower`) |
+| how a node asks the brake service, without blocking, and sends a stop again until it is answered | `safety/brake_client.py` (`BrakeClient`) |
+| one non-blocking service call that logs its answer (the brake client and the steer mode channel) | `node/service_call.py` (`ServiceCall`) |
 | when an input counts as old | `safety/freshness.py` |
 | which wheel boards a fresh `can/health` reports healthy | `safety/board_health.py` (`BoardHealthReports`) |
 | wheel names and order, shared motor and limit values, clamp, rate limits (`Ramp`, `SlewLimiter` with its own braking rate, used by the drive, the teleop and the arm controls) | `values/` |
@@ -32,8 +32,8 @@ settings = NodeSettings.read(context)
 Node(..., parameters=settings.parameters(own_files), remappings=list(settings.renames))
 ```
 
-A node asks the e-stop with `EstopClient(node, retry_period).stop()` or `.release()` and follows the state with
-`EstopFollower`. `EstopFollower` needs `estop_timeout`, which `configs/mobility/estop_timeout.yaml` gives the drive nodes.
+A node asks the brake with `BrakeClient(node, retry_period).stop()` or `.release()` and follows the state with
+`BrakeFollower`, which keeps the last state heard and starts released.
 
 ```bash
 rover build rover_node_kit
@@ -43,4 +43,4 @@ rover test rover_node_kit
 ## Test
 
 Suites: `src/tests/unit/common/rover_node_kit` (helpers, node parts, `NodeSettings`, parameter files, wheel values) and
-`src/tests/ros2/common/rover_node_kit` (`EstopFollower`, `EstopClient`, node shutdown).
+`src/tests/ros2/common/rover_node_kit` (`BrakeFollower`, `BrakeClient`, node shutdown).

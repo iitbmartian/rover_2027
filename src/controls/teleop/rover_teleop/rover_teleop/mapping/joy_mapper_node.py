@@ -1,16 +1,16 @@
-"""Joystick control: joy in, drive commands and arm intent out, calls on mode and e-stop services.
+"""Joystick control: joy in, drive commands and arm intent out, calls on mode and brake services.
 
 With drive_and_arm the drive and the arm are moved at once, each by its own controls; without it
 the context button switches between them. With require_deadman the dead man button is held to
 move. The sticks are shaped by a deadband and expo, and the command is limited in how fast it may
-change. The e-stop button stops and releases, the mode button steps through the steering modes
+change. The brake button stops and releases, the mode button steps through the steering modes
 once per press, the arm mode button asks for the next arm mode, and two buttons or one axis set
 the drive speed scale. Each arm axis (as rover_msgs/ArmJog names them) is a stick axis, a pair of
 buttons or a pair of triggers, and goes out as the operator's intent on arm/jog. Every number is a
 parameter (config/devices/xbox.yaml), -1 disables it.
 
 With the dead man let go, or joy lost, the drive brakes to zero and the arm intent goes to zero
-with its brake flag; a few zeros are sent and the node goes quiet. While the e-stop is on it sends
+with its brake flag; a few zeros are sent and the node goes quiet. While the brake is on it sends
 zero all the time.
 
 Run: ros2 launch rover_teleop teleop.launch.py input:=joy
@@ -37,7 +37,7 @@ from rover_teleop.shaping.square_stick import SquareStick
 DRIVE_AXES = ("vx", "vy", "wz")
 AXES = (*DRIVE_AXES, "scale")
 ARM = ArmContext.AXES
-BUTTONS = ("deadman", "estop", "mode", "context", "scale_up", "scale_down", "arm_mode")
+BUTTONS = ("deadman", "brake", "mode", "context", "scale_up", "scale_down", "arm_mode")
 NUMBERS = (
     "accel",
     "decel",
@@ -143,10 +143,10 @@ class JoyMapperNode(OperatorNode):
             return self.edges.newly_pressed(self.device, frame, key)
 
         # A stop button already down in the first message may stop the rover, but never releases it.
-        if self.edges.pressed(self.device, frame, "estop") and (
-            not self.edges.first or not self.estop
+        if self.edges.pressed(self.device, frame, "brake") and (
+            not self.edges.first or not self.brake
         ):
-            self.toggle_estop()
+            self.toggle_brake()
         if pressed("context") and not self.drive_and_arm:
             self.toggle_context()
         if pressed("mode") and self.active_context == self.profile.name:
@@ -170,12 +170,12 @@ class JoyMapperNode(OperatorNode):
     def context_changed(self):
         self._reset_limiters()
 
-    def estop_changed(self):
+    def brake_changed(self):
         self._reset_limiters()
         if self.stop_unsent:
             self.get_logger().error("STOP NOT SENT, sending again")
         else:
-            self.get_logger().warn("E-STOP ON" if self.estop else "e-stop released")
+            self.get_logger().warn("BRAKE ON" if self.brake else "brake released")
 
     def tick(self):
         """Send one command from the latest targets, for the context in use or for both."""
@@ -193,14 +193,14 @@ class JoyMapperNode(OperatorNode):
         return self.joy.fresh(self.wall_time()) and self.enabled and centred_once
 
     def _tick_arm(self):
-        if self.estop:
+        if self.brake:
             self.send_arm({})
             return
         driving = self._may_move(not any(self.arm_targets.values()))
         self.send_arm(self.arm_targets if driving else {}, engaged=driving, braking=not driving)
 
     def _tick_drive(self):
-        if self.estop:
+        if self.brake:
             self.send(Twist())
             return
         driving = self._may_move(not any(self.targets))

@@ -41,7 +41,7 @@ class HealthRows:
     def _drive(report):
         values = {
             "state": report.state,
-            "estop": "unknown" if report.estop is None else str(report.estop),
+            "brake": "unknown" if report.brake is None else str(report.brake),
             "cmd_vel_age": _age(report.cmd_vel_age),
             "cmd_vel_rate": _rate(report.cmd_vel_rate),
             "setpoint_age": _age(report.setpoint_age),

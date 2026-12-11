@@ -1,13 +1,16 @@
-"""The real rover, command side: efforts to the duty of the wheel boards (hw/drive/duty).
+"""The real rover, command side: efforts to the duty of the wheel boards (hw/drive/{w}/duty).
 
-wheel_actuator sends the duty on (docs/INTERFACE.md). With send_on_arrival a new effort is sent at
-once, two sends at least min_send_interval apart, and the last effort is repeated at update_rate
-once none arrived for repeat_after. An e-stop that engages is sent at once. Without send_on_arrival
+Each wheel board has its duty topic, a JointState of its two joints, which its actuator node
+(fr_actuator, ...) sends on (docs/INTERFACE.md). All eight duties are checked before any of the four
+is sent (WheelDuties): one missing or bad value sends none, and no applied effort either. With
+send_on_arrival a new effort is sent at once, two sends at least min_send_interval apart, and the
+last effort is repeated at update_rate
+once none arrived for repeat_after. A brake that engages is sent at once. Without send_on_arrival
 only the timer sends, at update_rate. Unless every wheel board is healthy in can/health, the duty is
 zero (BoardStop). With every send the effort that went to the motors is published on
 mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
 
-The duty topic keeps duty_depth messages (1: latest wins): a slow reader gets the newest duty.
+The duty topics keep duty_depth messages (1: latest wins): a slow reader gets the newest duty.
 The pacer (send_pacer.py) holds at most one effort back.
 
 backend: dryrun only logs the commands.
@@ -23,11 +26,12 @@ from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_msgs.msg import CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
 from rover_actuators.stm32_blackpill.board_stop import BoardStop
 from rover_actuators.stm32_blackpill.send_pacer import SendPacer
+from rover_actuators.stm32_blackpill.wheel_duties import WheelDuties
 
 TOPICS = ("duty_topic", "health_topics", "applied_effort_topic")
 TOPICS_FILE = "config/can_topics.yaml of rover_can"
@@ -65,8 +69,8 @@ class DriveActuatorNode(EffortIntake, Node):
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
         NodeParameters.guard(self, [], fixed=("backend",))
-        self.estop = False
-        self.estop_brake = bool(p("estop_brake"))
+        self.brake = False
+        self.brake_hold = bool(p("brake_hold"))
         self.applied = {}  # the effort last sent to the motors
 
         self.stopped = False  # exiting: nothing but zeros from now on
@@ -75,16 +79,20 @@ class DriveActuatorNode(EffortIntake, Node):
 
         name_of = RequiredSettings(self, TOPICS_FILE).read
         topics = {name: name_of(name) for name in TOPICS}
-        EstopFollower(self, self.on_estop, source="configs/mobility/estop_timeout.yaml")
+        BrakeFollower(self, self.on_brake)
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         for topic in topics["health_topics"]:
             self.create_subscription(
                 CanHealth, topic, partial(self.on_health, source=topic), latched
             )
-        self.duty_pub = None
+        self.duties = WheelDuties(topics["duty_topic"])
+        self.duty_pubs = None
         if self.backend == "elec":
-            self.duty_pub = self.create_publisher(JointState, topics["duty_topic"], self.duty_depth)
+            self.duty_pubs = {
+                w: self.create_publisher(JointState, topic, self.duty_depth)
+                for w, topic in self.duties.topics.items()
+            }
         else:
             self.get_logger().warn("backend = dryrun: commands are only logged")
         self.timer = self.create_timer(1.0 / self.rate, self.step)
@@ -167,26 +175,31 @@ class DriveActuatorNode(EffortIntake, Node):
     def send(self, u):
         if self.stopped or self._cut() or self.board_stop.blocked(self._seconds()):
             u = dict.fromkeys(JOINTS, 0.0)
+        duty = {j: self.duty(j, u[j]) for j in JOINTS}
+        problem = WheelDuties.problem(duty)
+        if problem:
+            self.get_logger().error(f"no duty sent: {problem}", throttle_duration_sec=1.0)
+            return
         self.applied = dict(u)
-        duty = [self.duty(j, u[j]) for j in JOINTS]
         stamp = self.get_clock().now().to_msg()
-        if self.duty_pub is None:
+        if self.duty_pubs is None:
             self.get_logger().info(
-                f"duty ({' '.join(JOINTS)}) {[round(d, 3) for d in duty]}",
+                f"duty ({' '.join(JOINTS)}) {[round(duty[j], 3) for j in JOINTS]}",
                 throttle_duration_sec=1.0,
             )
         else:
-            self.duty_pub.publish(JointStateMsg.make(stamp, JOINTS, effort=duty))
+            for wheel, (names, values) in WheelDuties.split(duty).items():
+                self.duty_pubs[wheel].publish(JointStateMsg.make(stamp, names, effort=values))
         self.applied_pub.publish(
             JointStateMsg.make(stamp, JOINTS, effort=[self.applied[j] for j in JOINTS])
         )
 
     def _cut(self):
-        """With estop_brake the controller's braking effort passes, else an e-stop gives zero."""
-        return self.estop and not self.estop_brake
+        """With brake_hold the controller's braking effort passes, else a brake gives zero."""
+        return self.brake and not self.brake_hold
 
-    def on_estop(self, engaged):
-        changed, self.estop = engaged != self.estop, engaged
+    def on_brake(self, engaged):
+        changed, self.brake = engaged != self.brake, engaged
         if changed and self.on_arrival:
             if engaged:
                 self._send_paced()  # at once, whatever the spacing

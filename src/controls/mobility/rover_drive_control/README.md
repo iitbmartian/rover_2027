@@ -11,7 +11,7 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
 | Node | Does |
 |---|---|
 | `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
-| `wheel_controller` | the eight loops, e-stop and stale input checks, `mobility/state` |
+| `wheel_controller` | the eight loops, brake and stale input checks, `mobility/state` |
 | `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
 | `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
 | `mobility_health` | for debugging: whether data comes from every wheel and commands go to every wheel, on `mobility/health`; started with `health:=true` |
@@ -51,27 +51,28 @@ A front end learns the modes from `mobility/steer_modes` and asks for one throug
 
 ## Drive state
 
-`wheel_controller` publishes `rover_msgs/DriveState` on `mobility/state` (latched, at every change and at
-`state_rate`): the state, the e-stop, the steering mode in use and the reason. While wheels have old feedback the reason
-names them, as `fl: no feedback for 0.4 s`.
+`wheel_controller` publishes `rover_msgs/DriveStatus` on `mobility/state` (latched, at every change and at
+`state_rate`): the state, the brake, the steering mode in use and the reason. While wheels have old feedback the reason
+names them, as `fl: no feedback for 0.4 s`. Each state is the message constant of its name in capitals, as `brake_cut`
+is `BRAKE_CUT`.
 
-![The e-stop, feedback age and setpoint age decide the drive state](diagrams/drive_state.svg)
+![The brake, feedback age and setpoint age decide the drive state](diagrams/drive_state.svg)
 
 ## Safety
 
-The drive runs whenever the e-stop is released and its inputs are fresh. It holds the wheels still on an e-stop, judges
-feedback per wheel (a stale wheel gets zero effort and a warning that the log repeats at most every `stale_log_period`,
-the others keep driving; a wheel that never reported is not logged), waits for a zero command
-after a release and holds the wheels when the setpoints go stale. The rules, the `remote: true` behaviour and the
-states are in [docs/SAFETY.md](docs/SAFETY.md). The e-stop is software only.
+The drive runs whenever the brake is released and its inputs are fresh. It holds the wheels still on a brake, judges
+feedback per wheel (a stale wheel gets zero effort and a warning that the log repeats at most every
+`stale_log_period`, the others keep driving; a wheel that never reported is not logged), waits for a zero command after
+a release and holds the wheels when the setpoints go stale. The rules, the `remote: true` behaviour and the
+states are in [docs/SAFETY.md](docs/SAFETY.md). The brake is software only.
 
-## E-stop and operator input
+## Brake and operator input
 
-The `estop` node is in [rover_safety](../../safety/rover_safety/README.md): it serves `safety/estop_request`
-(`std_srvs/srv/SetBool`, true stops, false releases) and publishes `safety/estop`, which the drive follows. It starts
-released. The keyboard and joystick front ends are in [rover_teleop](../../teleop/rover_teleop/README.md).
-
-A silent `safety/estop` (`estop_timeout`, 1.5 s) and a silent `cmd_vel` (`command_timeout`) count as a stop and as zero: [docs/SAFETY.md](docs/SAFETY.md#timeouts).
+The `brake` node is in [rover_safety](../../safety/rover_safety/README.md): it serves `safety/brake_request`
+(`std_srvs/srv/SetBool`, true stops, false releases) and publishes `safety/brake`. It starts released, and only a
+person engages it. The drive keeps the last `safety/brake` state it heard. A silent `cmd_vel` (`command_timeout`)
+counts as zero: [docs/SAFETY.md](docs/SAFETY.md#timeouts). The keyboard and joystick front ends are in
+[rover_teleop](../../teleop/rover_teleop/README.md).
 
 ## Health
 

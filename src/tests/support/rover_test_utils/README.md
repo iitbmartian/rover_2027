@@ -37,7 +37,7 @@ Every test has a time limit of 120 s, set per test with `@pytest.mark.limit(30)`
 | `yaml_parameters`, `unknown_parameters` | keys in a params file that the node never declares |
 | `frames.tree_problems` | loops, two parents and several roots in a frame tree |
 | `frames.FrameTree` | the expected tree of [frames.yaml](../../ros2/frames.yaml), also read by the `frame_check` rule |
-| `EstopRelease` | releases the e-stop through `safety/estop_request` as a person does, then sends the neutral `cmd_vel` the drive waits for |
+| `BrakeRelease` | releases the brake through `safety/brake_request` as a person does, then sends the neutral `cmd_vel` the drive waits for |
 | `SteerModeCall`, `OfferedModes` | call `mobility/set_steer_mode` and read `mobility/steer_modes` in a test |
 | `RosSession`, `isolate_domain` | a ROS context on its own domain for one test file |
 

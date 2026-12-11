@@ -26,7 +26,7 @@ simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs
 | `rover_motor_model/config/joint_plants.yaml` | inertia and friction of the simulated joints (mock, Gazebo, Unity, fake wheels) |
 | `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
 | `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
-| `rover_teleop/config/`, `rover_safety/config/estop.yaml` | operator input and the e-stop, shared by every target |
+| `rover_teleop/config/`, `rover_safety/config/brake.yaml` | operator input and the brake, shared by every target |
 | the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `configs/mobility/targets/real_drive.yaml`) | its adapter's parameters (real: the sending and the reading half in the one file), and only what differs from the shared files for any other node |
 | `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |
 
@@ -58,7 +58,7 @@ says who closes the wheel loops:
 | `twist` | Unity's own servos follow `cmd_vel` | no drive stack runs, only teleop |
 
 In `setpoint` mode `wheel_controller` runs with `remote: true`. It still owns the gains and the safety states,
-and tells Unity through `mobility/controller_config` and `mobility/controller_enable`. The e-stop brakes as on the
+and tells Unity through `mobility/controller_config` and `mobility/controller_enable`. The brake holds the wheels as on the
 other targets: the enable stays true while braking, so Unity's loops hold the wheels on the stopped setpoints, and
 goes false when braking is not possible. Unity subscribes to the absolute names of `mobility/...`, so renaming
 them with `names:=` breaks the bridge. Unity's own sensors are not on the stack's names yet.

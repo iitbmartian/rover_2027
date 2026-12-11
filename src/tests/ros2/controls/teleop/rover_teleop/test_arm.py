@@ -140,11 +140,11 @@ def test_every_key_released_ends_in_zeros_and_then_silence(ros):
         assert probe.count("arm/jog") == count
 
 
-def test_the_e_stop_sends_zero_on_arm_jog(ros):
+def test_the_brake_sends_zero_on_arm_jog(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
         core.toggle_context()
-        core._apply_estop(True)
+        core._apply_brake(True)
         for _ in range(20):
             core.command({"r", "t"}, False)
         settle(0.3)
@@ -165,8 +165,8 @@ def test_a_release_sends_a_jog_at_rest_while_the_arm_keys_are_let_go(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
         quiet_arm(core)
-        core._apply_estop(True)
-        core._apply_estop(False)  # released between two ticks: arm_joint_control waits for rest
+        core._apply_brake(True)
+        core._apply_brake(False)  # released between two ticks: arm_joint_control waits for rest
         before = probe.count("arm/jog")
         for _ in range(20):
             core.command(set(), False)
@@ -179,8 +179,8 @@ def test_a_release_sends_no_jog_at_rest_while_an_arm_key_is_held(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
         quiet_arm(core)
-        core._apply_estop(True)
-        core._apply_estop(False)
+        core._apply_brake(True)
+        core._apply_brake(False)
         before = probe.count("arm/jog")
         for _ in range(20):
             core.command({"r"}, False)  # held through the release
@@ -211,7 +211,7 @@ def test_a_new_arm_mode_sends_a_jog_at_rest(ros):
 def test_a_stop_not_sent_sends_zero_with_the_brake(ros):
     probe, core = listener(), keyboard()
     with ros.running(probe, core):
-        core.toggle_estop()  # no e-stop service: the stop stays unsent
+        core.toggle_brake()  # no brake service: the stop stays unsent
         assert core.stop_unsent
         for _ in range(5):
             core.send_arm({"shoulder": 1.0}, engaged=True)

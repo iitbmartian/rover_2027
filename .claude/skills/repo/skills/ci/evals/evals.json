@@ -6,7 +6,7 @@
     {"query": "add a repository rule that bans absolute topic names", "should_trigger": true},
     {"query": "what does the gate job check?", "should_trigger": true},
     {"query": "run the tests of rover_can", "should_trigger": false},
-    {"query": "write a test for the e-stop latch", "should_trigger": false},
+    {"query": "write a test for the brake latch", "should_trigger": false},
     {"query": "open a PR", "should_trigger": false}
   ],
   "evals": [

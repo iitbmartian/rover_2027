@@ -1,4 +1,4 @@
-"""The call-and-report helper of the e-stop client and the steer mode channel, with fake nodes."""
+"""The call-and-report helper of the brake client and the steer mode channel, with fake nodes."""
 
 import sys
 
@@ -91,7 +91,7 @@ class Answer:
 
 def make(on_answer=None):
     node = FakeNode()
-    return node, ServiceCall(node, object, "safety/estop_request", "e-stop", on_answer)
+    return node, ServiceCall(node, object, "safety/brake_request", "brake", on_answer)
 
 
 def test_a_service_that_is_not_up_is_reported_at_once_and_nothing_is_sent():
@@ -100,7 +100,7 @@ def test_a_service_that_is_not_up_is_reported_at_once_and_nothing_is_sent():
     assert call.send("req", "stop") is False
     assert node.client.futures == []
     assert node.log.lines == [
-        ("warn", "e-stop stop: no answer: safety/estop_request is not available")
+        ("warn", "brake stop: no answer: safety/brake_request is not available")
     ]
 
 
@@ -117,7 +117,7 @@ def test_an_answer_goes_to_the_log_and_to_the_callback_with_its_wording():
     done = []
     assert call.send("req", "release", done.append) is True
     node.client.futures[0].finish(Answer(False, "refused: too soon"))
-    assert node.log.lines == [("warn", "e-stop release: refused: too soon")]
+    assert node.log.lines == [("warn", "brake release: refused: too soon")]
     assert answers == [(False, "refused: too soon")] and done == [True]
 
 
@@ -134,7 +134,7 @@ def test_a_success_is_logged_as_info():
     node, call = make()
     call.send("req", "stop")
     node.client.futures[0].finish(Answer(True, "stopped"))
-    assert node.log.lines == [("info", "e-stop stop: stopped")]
+    assert node.log.lines == [("info", "brake stop: stopped")]
 
 
 def test_answers_of_both_severities_are_logged_by_lines_of_their_own():

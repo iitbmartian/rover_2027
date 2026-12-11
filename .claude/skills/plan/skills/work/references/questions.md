@@ -11,7 +11,7 @@ answers it depends on are in.
 | 1 | Done check | what shows the work is finished |
 | 1 | Out of scope | what stays for later |
 | 2 | Behaviour | start, stop, restart, normal running |
-| 2 | Failure and safety | lost input, a dead node, e-stop, limits |
+| 2 | Failure and safety | lost input, a dead node, brake, limits |
 | 3 | Targets | which [targets](../../../../../../docs/structure/targets.md) it runs on |
 | 3 | What stays or goes | existing features, files and names that change or are removed |
 | 3 | Constraints | hardware, compute, date, dependencies |

@@ -14,9 +14,6 @@ installs them and finds them through `ConfigFiles`; the nodes of
 | `nodes/joint.yaml` | `arm_joint_control`: update rate, jog timeout, idle zeros | `arm_joint_control` | control engineers |
 | `names.yaml` | the exact topic and service names of the arm controls | `arm_nodes.launch.py` | each machine |
 
-`arm_joint_control` takes `estop_timeout` from [mobility/estop_timeout.yaml](../mobility/estop_timeout.yaml), its one
-owner.
-
 ## From the operator to the boards
 
 The teleop sends only intent: `arm/jog` (`rover_msgs/ArmJog`, one value from -1 to 1 per axis) and a request on

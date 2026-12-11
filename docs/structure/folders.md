@@ -5,11 +5,11 @@ Nest folders when that makes the search shorter. Group and package come first: [
 
 ## Feature folders
 
-A feature is one thing the package does, named in the rover's words: `estop`, `wheel`, `gripper`, `codec`.
+A feature is one thing the package does, named in the rover's words: `brake`, `wheel`, `gripper`, `codec`.
 
 - A feature folder holds its node and the logic that serves it, side by side.
-- The folder says what its files are about, and each file name says which part: `estop/estop_node.py`,
-  `estop/estop_latch.py`.
+- The folder says what its files are about, and each file name says which part: `brake/brake_node.py`,
+  `brake/brake_latch.py`.
 - Peers sit at one level. The drive targets `mock`, `gazebo`, `real` and `unity` are four sibling folders.
 - Code used by several features sits in their closest common parent. Code used by two groups moves to
   `src/common` ([layout.md](layout.md#which-group)).

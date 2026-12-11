@@ -7,11 +7,11 @@ import time
 
 import pytest
 from can_system import CanSystem
-from firmware_boards import FirmwareBoards, can_id, release_estop
+from firmware_boards import FirmwareBoards, can_id, release_brake
 from rover_msgs.msg import WheelBoardState, WheelLimitEvent
 from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
-from wheel_common import HEARTBEAT, MOTORS, NODES, command, motors
+from wheel_common import HEARTBEAT, MOTORS, NODES, command, duty, motors
 
 # firmware_boards put the folder of the driver's tests on the path
 from can_boards import require_bus  # isort: skip
@@ -30,21 +30,23 @@ def boards():
 @pytest.mark.limit(90)
 def test_duty_reaches_the_boards_and_their_state_comes_back(ros, boards):
     probe = Probe("wheel_chain")
-    probe.listen("hw/drive/wheel_state", WheelBoardState, 2000)
-    probe.listen("hw/drive/limit", WheelLimitEvent, 100)
-    duty = probe.create_publisher(JointState, "hw/drive/duty", 1)
-    release_estop(
+    for w in NODES:
+        probe.listen(f"hw/drive/{w}/wheel_state", WheelBoardState, 2000)
+    probe.listen("hw/drive/fr/limit", WheelLimitEvent, 100)
+    fr_duty = probe.create_publisher(JointState, "hw/drive/fr/duty", 1)
+    release_brake(
         probe
-    )  # the wheel node hears no e-stop (wheels.yaml); the arm nodes of the launch do
+    )  # the wheel node hears no brake (wheels.yaml); the arm nodes of the launch do
     with ros.running(probe), CanSystem() as launch:
 
         def ready():
-            rows = probe.messages("hw/drive/wheel_state")
+            rows = [m for w in NODES for m in probe.messages(f"hw/drive/{w}/wheel_state")]
             return {m.wheel for m in rows if m.flags & WheelBoardState.READY} == set(NODES)
 
         wait_for(ready, 40.0, "every wheel board ready")
         since = time.monotonic()
-        probe.create_timer(0.02, lambda: duty.publish(command(steer=(1.0, 0.0, 0.0, 0.0))))
+        steer = duty(command(steer=(1.0, 0.0, 0.0, 0.0)), "fr")
+        probe.create_timer(0.02, lambda: fr_duty.publish(steer))
 
         def sent():
             frames = boards.frames(can_id(NODES["fr"], MOTORS), since)
@@ -53,7 +55,7 @@ def test_duty_reaches_the_boards_and_their_state_comes_back(ros, boards):
         wait_for(sent, 10.0, "the duty on the bus")
         # fr steers into its left switch: the board reports it and blocks that way
         wait_for(
-            lambda: any(m.wheel == "fr" and m.left for m in probe.messages("hw/drive/limit")),
+            lambda: any(m.wheel == "fr" and m.left for m in probe.messages("hw/drive/fr/limit")),
             20.0,
             "the left limit switch of fr",
         )
@@ -69,10 +71,10 @@ def test_a_restarted_wheel_board_is_sent_the_newest_duty_and_nothing_old(ros, bo
     (the safe frame of the driver, as the board starts). Every one after that carries 0.2."""
     probe = Probe("wheel_restart")
     level = [0.1]
-    duty = probe.create_publisher(JointState, "hw/drive/duty", 1)
-    release_estop(
+    fr_duty = probe.create_publisher(JointState, "hw/drive/fr/duty", 1)
+    release_brake(
         probe
-    )  # the wheel node hears no e-stop (wheels.yaml); the arm nodes of the launch do
+    )  # the wheel node hears no brake (wheels.yaml); the arm nodes of the launch do
     fr = NODES["fr"]
     ident = can_id(fr, MOTORS)
 
@@ -81,7 +83,9 @@ def test_a_restarted_wheel_board_is_sent_the_newest_duty_and_nothing_old(ros, bo
 
     with ros.running(probe), CanSystem() as launch:
         wait_for(lambda: boards.frames(can_id(fr, HEARTBEAT)), 40.0, "the first heartbeat of fr")
-        probe.create_timer(0.01, lambda: duty.publish(command(drive=(level[0], 0.0, 0.0, 0.0))))
+        probe.create_timer(
+            0.01, lambda: fr_duty.publish(duty(command(drive=(level[0], 0.0, 0.0, 0.0)), "fr"))
+        )
         wait_for(lambda: 100 in raw_drives(0.0), 20.0, "duty 0.1 on the bus")
         boards.power_off(fr)
         time.sleep(1.5)

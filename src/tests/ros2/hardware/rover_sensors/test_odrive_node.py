@@ -1,11 +1,9 @@
-"""The odrive_sensor node as a process, with arm.yaml and fake ODrive heartbeats."""
+"""An ODrive's sensor node (shoulder_sensor) as a process, with arm.yaml and fake heartbeats."""
 
 import struct
-from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import full
+from board_node import BoardNode
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import CanFrame, OdriveStatus
@@ -21,9 +19,8 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_sensors"))
-CONFIG = full(SHARE / "config" / "arm.yaml")
-PROGRAM = Path(get_package_prefix("rover_sensors")) / "lib/rover_sensors/odrive_sensor_node"
+SHOULDER = BoardNode("shoulder")
+STATUS = "hw/arm/shoulder/odrive_status"
 
 
 class Declared:
@@ -34,19 +31,12 @@ class Declared:
         return dict.fromkeys(self.names)
 
 
-def node(**params):
-    argv = [str(PROGRAM), "--ros-args", "--params-file", str(CONFIG)]
-    for key, value in params.items():
-        argv += ["-p", f"{key}:={value}"]
-    return NodeProcess(argv)
-
-
 def check_parameters(probe, name):
     client = probe.create_client(ListParameters, f"{name}/list_parameters")
     assert client.wait_for_service(timeout_sec=10.0)
     future = client.call_async(ListParameters.Request())
     wait_for(future.done, 10.0, "the parameter list")
-    params = yaml_parameters(CONFIG, name)
+    params = yaml_parameters(SHOULDER.file, name)
     assert params
     assert unknown_parameters(Declared(future.result().result.names), params) == []
 
@@ -67,17 +57,19 @@ def counts(probe, name):
 def test_status_per_heartbeat_and_one_when_it_stops(ros):
     probe = Probe("odrive_sensor_probe")
     probe.listen("diagnostics", DiagnosticArray, 100)
-    probe.listen("odrive_status", OdriveStatus, 100)
+    probe.listen(STATUS, OdriveStatus, 100)
     board = probe.create_publisher(CanFrame, "can/shoulder/rx", 100)
-    with ros.running(probe), node() as process:
+    elbow = probe.create_publisher(CanFrame, "can/elbow/rx", 100)
+    with ros.running(probe), SHOULDER.process() as process:
         wait_for(board.get_subscription_count, 10.0, "a reader of the board's frames")
-        wait_for(lambda: probe.count_publishers("odrive_status"), 10.0, "odrive_status")
-        check_parameters(probe, "odrive_sensor")
+        wait_for(lambda: probe.count_publishers(STATUS), 10.0, STATUS)
+        check_parameters(probe, "shoulder_sensor")
+        assert elbow.get_subscription_count() == 0  # the elbow has a node of its own
         assert probe.count_publishers("can/shoulder/tx") == 0
         settle(0.3)
         board.publish(heartbeat(8, length=3))  # short
         board.publish(heartbeat(8))
-        (got,) = probe.wait_for_messages("odrive_status")
+        (got,) = probe.wait_for_messages(STATUS)
         assert (got.axis, got.axis_state, got.axis_error, got.procedure_result) == (
             "shoulder",
             8,
@@ -85,7 +77,7 @@ def test_status_per_heartbeat_and_one_when_it_stops(ros):
             0,
         )
         assert got.ready and not got.heartbeat_lost and got.header.stamp.sec == 7
-        lost = probe.wait_for_messages("odrive_status", 2, 5.0)[1]
+        lost = probe.wait_for_messages(STATUS, 2, 5.0)[1]
         assert (lost.axis, lost.ready, lost.heartbeat_lost, lost.axis_state) == (
             "shoulder",
             False,
@@ -94,22 +86,28 @@ def test_status_per_heartbeat_and_one_when_it_stops(ros):
         )
         assert lost.header.stamp.sec != 7
         settle(1.0)
-        assert probe.count("odrive_status") == 2  # once
+        assert probe.count(STATUS) == 2  # once
         board.publish(heartbeat(1))
-        idle = probe.wait_for_messages("odrive_status", 3, 5.0)[2]
+        idle = probe.wait_for_messages(STATUS, 3, 5.0)[2]
         assert not idle.ready and not idle.heartbeat_lost
         wait_for(
-            lambda: counts(probe, "odrive_sensor: shoulder").get("decoded") == "2", 10.0, "counts"
+            lambda: counts(probe, "shoulder_sensor: shoulder").get("decoded") == "2", 10.0, "counts"
         )
-        assert counts(probe, "odrive_sensor: shoulder")["ignored"] == "1"
-        assert counts(probe, "odrive_sensor: elbow")["ignored"] == "0"
+        assert counts(probe, "shoulder_sensor: shoulder")["ignored"] == "1"
         assert_clean_exit(process.stop(), process.output())
 
 
 @pytest.mark.parametrize(
-    "parameter", ["active_axes:=[3]", "check_period:=0.0", "heartbeat_timeout:=0.0"]
+    "parameter,word",
+    [
+        ("active_axes:=[1]", "active_axes is gone"),
+        ("check_period:=0.0", "check_period"),
+        ("heartbeat_timeout:=0.0", "heartbeat_timeout"),
+        ("axis:=3", "axis"),
+    ],
 )
-def test_bad_parameters_stop_the_node(parameter):
-    argv = [str(PROGRAM), "--ros-args", "--params-file", str(CONFIG), "-p", parameter]
-    with NodeProcess(argv) as process:
+def test_bad_parameters_stop_the_node(parameter, word):
+    name, value = parameter.split(":=")
+    with NodeProcess(SHOULDER.argv(**{name: value})) as process:
         assert process.wait_exit() not in (None, 0), process.output()
+        assert word in process.output(), process.output()

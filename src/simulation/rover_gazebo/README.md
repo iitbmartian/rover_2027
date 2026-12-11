@@ -28,7 +28,7 @@ time (`config/controllers.yaml`), as when the adapter or the clock bridge died.
 
 ```bash
 rover build
-# the e-stop starts released: the rover moves on the first command (start_stopped: true in estop.yaml starts it stopped)
+# the brake starts released: the rover moves on the first command
 rover sim                # flat ground, or: rover sim ledge, bars, marsyard, empty_world
 ros2 launch rover_gazebo adapter.launch.py use_sim_time:=true   # the drive adapter alone, files given by rover_bringup (arguments of NodeSettings)
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard   # simulator and drive stack

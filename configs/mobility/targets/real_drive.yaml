@@ -4,9 +4,8 @@
 #       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
 # The real rover, through rover_can, rover_actuators and rover_sensors: the wheel controller overrides,
 # the sending half (drive_actuator), the reading half (drive_sensor) and the wheel odometry in one file.
-# See docs/INTERFACE.md of rover_actuators and of rover_sensors. The e-stop timeout is in
-# estop_timeout.yaml and the board health pair (require_health, health_timeout) in board_health.yaml,
-# both in the folder above this one.
+# See docs/INTERFACE.md of rover_actuators and of rover_sensors. The board health pair
+# (require_health, health_timeout) is in board_health.yaml, in the folder above this one.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
 wheel_controller:
@@ -33,16 +32,16 @@ wheel_controller:
 drive_actuator:
   ros__parameters:
     update_rate: 100.0         # [ELEC] commands at 100 Hz
-    duty_depth: 1              # history of hw/drive/duty: latest wins, a reader never gets an old duty
-    # true: a new mobility/effort_cmd (and an e-stop that engages) is sent at once, the timer only
+    duty_depth: 1              # history of each hw/drive/<w>/duty: latest wins, a reader never gets an old duty
+    # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
     # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
     send_on_arrival: true
     # The next two go with update_rate: a file that changes it changes them too, or the node does not
     # start. min_send_interval at most 1/update_rate, repeat_after from 1/update_rate to effort_timeout.
-    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging e-stop)
+    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging brake)
     repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     backend: elec              # elec, or dryrun (commands only logged)
-    estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
+    brake_hold: true          # pass the controller's braking effort during a brake, false sends zero
     effort_timeout: 0.25
 
     # topic names: rover_can config/can_topics.yaml

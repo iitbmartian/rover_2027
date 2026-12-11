@@ -38,7 +38,7 @@ from rover_drive_joints.joint_names import DRIVE_JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_node_kit.node.topic_names import SETPOINTS, STEER_AIM
-from rover_test_utils.estop import EstopRelease
+from rover_test_utils.brake import BrakeRelease
 from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Float64
@@ -331,7 +331,7 @@ class Tester(Node):
         self.create_subscription(JointState, SETPOINTS, self.on_setpoints, deep)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode_call = SteerModeCall(self)
-        self.release = EstopRelease(self)
+        self.release = BrakeRelease(self)
 
     # -- recording ------------------------------------------------------------
     def on_clock(self, m):
@@ -386,8 +386,8 @@ class Tester(Node):
                 self.send(twist)
             rclpy.spin_once(self, timeout_sec=0.005)
 
-    def release_estop(self, timeout=30.0):
-        """The e-stop starts released; this sends the neutral and releases a stop if one is on."""
+    def release_brake(self, timeout=30.0):
+        """The brake starts released; this sends the neutral and releases a stop if one is on."""
         end = time.time() + timeout
         while time.time() < end and rclpy.ok():
             if self.release.step():
@@ -519,8 +519,8 @@ def main():
     if not node.wait_ready():
         print(json.dumps({"error": "no clock, joint states or setpoints; is the sim running?"}))
         return 2
-    if not node.release_estop():
-        print(json.dumps({"error": "the e-stop was not released; is the estop node running?"}))
+    if not node.release_brake():
+        print(json.dumps({"error": "the brake was not released; is the brake node running?"}))
         return 2
     node.spin_for(3.0)  # let the suspension bed in and the coupling capture rest
 

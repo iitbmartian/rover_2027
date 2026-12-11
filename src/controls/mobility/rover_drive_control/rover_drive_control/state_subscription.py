@@ -6,7 +6,7 @@ from std_msgs.msg import String
 
 
 class StateSubscription:
-    """Two subscriptions, as EstopFollower: a latched one for what was sent before the start, and a
+    """Two subscriptions, as BrakeFollower: a latched one for what was sent before the start, and a
     volatile one for publishers that are not latched. Holds no state.
 
     Example:

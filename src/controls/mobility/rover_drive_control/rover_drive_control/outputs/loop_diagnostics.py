@@ -47,7 +47,7 @@ class LoopDiagnostics:
         parts = (stale or controller.state,) if running else (controller.state, stale)
         top.message = "; ".join(part for part in parts if part)
         top.values = [
-            KeyValue(key="estop", value=str(controller.estop)),
+            KeyValue(key="brake", value=str(controller.brake)),
             KeyValue(key="stale_wheels", value=stale),
         ]
         return top

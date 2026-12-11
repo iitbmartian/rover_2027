@@ -1,6 +1,6 @@
 // The command shape of the STM32 boards that drive two motors from direction and PWM bytes (classes
 // wrist and base): which message they take, what its two numbers are called in the frame, and the
-// settings only they have. A shape plugs into BoardActuatorNode.
+// settings only they have. A shape plugs into ShapeActuator.
 #pragma once
 
 #include <cstdint>
@@ -55,7 +55,7 @@ struct BaseMotors
   static double second(const Message & msg) {return msg.velocity_2;}
 };
 
-// Example: BoardActuatorNode<MotorPairShape<WristMotors>> is the wrist node. The shape reads
+// Example: ShapeActuator<MotorPairShape<WristMotors>> is the wrist node. The shape reads
 // command.* (frame, both motors, pwm_max), the invert of each motor and swap_motors; a command of
 // -1 to 1 for each motor becomes |command| * pwm_max and a direction byte.
 template<typename Motors>
@@ -93,7 +93,7 @@ public:
     return alone(motor_pair_command(layout_, Motors::first(msg), Motors::second(msg)));
   }
 
-  // Motor power zero: all an e-stop does here.
+  // Motor power zero: all a brake does here.
   Frames stop() {return alone(motor_pair_command(layout_, 0.0, 0.0)).value_or(Frames{});}
 
   std::string describe(const Command & msg) const

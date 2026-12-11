@@ -19,7 +19,7 @@ Checked against the official [flowchart](https://mermaid.js.org/syntax/flowchart
 | predefined process (detailed elsewhere) | `a[[Home the arm]]` |
 | stored data | `a[(Bag file)]` |
 | preparation or gate | `a{{All checks pass}}` |
-| ROS node | `a(estop)` |
+| ROS node | `a(brake)` |
 | arrow, labelled arrow | `a --> b`, `a -->\|yes\| b` |
 | dotted, thick | `a -.-> b`, `a ==> b` |
 | group | `subgraph drive [Drive stack]` then lines, then `end` |
@@ -38,7 +38,7 @@ Checked against the official [flowchart](https://mermaid.js.org/syntax/flowchart
 | comment after a statement | put `%%` comments on their own line |
 | `;` in sequence message text | `#59;`, because `;` ends the statement |
 | `end` in sequence message or note text | wrap it: `(end)` |
-| state name with a space or hyphen | `state "E-stop on" as estop_on`, then use `estop_on` |
+| state name with a space or hyphen | `state "Brake on" as brake_on`, then use `brake_on` |
 | transition between inner states of two composite states | link the composite states |
 | `classDef` on `[*]` or composite states | style plain states only |
 | `direction` inside a subgraph is ignored | it applies only while the subgraph's nodes link inside it |

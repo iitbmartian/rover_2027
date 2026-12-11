@@ -13,7 +13,7 @@ class InterfaceList:
 
     Example:
         names = InterfaceList.load("src/tests/ros2/system/interfaces.yaml")
-        names.name_problems("safety/estop", "std_msgs/msg/Bool")
+        names.name_problems("safety/brake", "std_msgs/msg/Bool")
     """
 
     def __init__(self, data):

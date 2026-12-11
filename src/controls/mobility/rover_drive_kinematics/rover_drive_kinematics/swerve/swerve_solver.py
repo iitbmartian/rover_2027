@@ -55,7 +55,7 @@ class SwerveSolver:
         self.mode = name
 
     def reset_motion(self):
-        """Forget the ramped command, used on e-stop."""
+        """Forget the ramped command, used on brake."""
         self.have = [0.0, 0.0, 0.0]
 
     def step(self, want, dt):

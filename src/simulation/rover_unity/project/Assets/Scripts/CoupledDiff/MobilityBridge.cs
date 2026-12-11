@@ -76,7 +76,7 @@ public class MobilityBridge : MonoBehaviour
     public string setpointTopic = "/mobility/wheel_setpoints";
     public string configTopic = "/mobility/controller_config";
     public string enableTopic = "/mobility/controller_enable";
-    public string estopTopic = "/safety/estop";
+    public string brakeTopic = "/safety/brake";
     public string controllerStateTopic = "/unity/controller_state";
     public string stepTopic = "/unity/step_cmd";
     [Tooltip("Setpoint mode: advance the steering setpoint along its rate between ROS " +
@@ -137,7 +137,7 @@ public class MobilityBridge : MonoBehaviour
     [Tooltip("Setpoint mode: gains received from ROS (wheel_controller remote mode).")]
     public string gains = "none yet";
     public bool rosEnabled;
-    public bool estop;
+    public bool brake;
 
     RoverDriveController rc;
     ROSConnection ros;
@@ -229,10 +229,10 @@ public class MobilityBridge : MonoBehaviour
         }
         ros = ROSConnection.GetOrCreateInstance();
         ros.RegisterPublisher<JointStateMsg>(jointStateTopic);
-        // E-stop in every mode: setpoint mode zeroes u, twist mode holds the wheels still.
+        // Brake in every mode: setpoint mode zeroes u, twist mode holds the wheels still.
         // The connector has no QoS: the volatile and the latched subscription (a stop sent before Play)
         // are both made by the endpoint, see rover_unity/endpoint.py patch_subscriber.
-        ros.Subscribe<BoolMsg>(estopTopic, m => estop = m.data);
+        ros.Subscribe<BoolMsg>(brakeTopic, m => brake = m.data);
         if (rosControl == RosControl.Auto)
         {
             ros.RegisterPublisher<JointStateMsg>(controllerStateTopic);
@@ -660,7 +660,7 @@ public class MobilityBridge : MonoBehaviour
     /// <summary>
     /// One step of the 8 loops of ROS, here at the physics rate: no transport delay
     /// inside the loop. ROS keeps the safety state machine: wheel_controller enables the loops
-    /// while running and while braking on an e-stop (its setpoints are then zero speed, so the
+    /// while running and while braking on a brake (its setpoints are then zero speed, so the
     /// wheels are held still, as on every target). Stale or no enable: u = 0.
     /// </summary>
     void RunController(float dt)
@@ -711,8 +711,8 @@ public class MobilityBridge : MonoBehaviour
             }
             wantMode = null;
         }
-        // E-stop: a zero command, so the servos hold the wheels still (same as every target).
-        if (estop) rc.SetCommand(0f, 0f, 0f);
+        // Brake: a zero command, so the servos hold the wheels still (same as every target).
+        if (brake) rc.SetCommand(0f, 0f, 0f);
         else rc.SetCommand(twist.x, twist.y, twist.z);
     }
 

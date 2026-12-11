@@ -81,7 +81,7 @@ def servers(context):
     ]
 
     return [
-        # cancels every goal on e-stop
+        # cancels every goal on brake
         Node(
             package="rover_nav2",
             executable="goal_cancel",

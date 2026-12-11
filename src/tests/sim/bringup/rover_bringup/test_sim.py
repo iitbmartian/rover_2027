@@ -18,7 +18,7 @@ from rclpy.parameter import Parameter
 from rclpy.qos import qos_profile_sensor_data
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_test_utils import NodeProcess, Probe, wait_for
-from rover_test_utils.estop import EstopRelease
+from rover_test_utils.brake import BrakeRelease
 from rover_test_utils.waiting import settle
 from sensor_msgs.msg import JointState
 
@@ -77,7 +77,7 @@ def test_the_rover_spawns_and_drives_forward(probe):
         msg.twist.linear.x = 0.5
         pub.publish(msg)
 
-    release = EstopRelease(probe)
+    release = BrakeRelease(probe)
     sim = start_sim("flat.sdf")
     try:
         wait_until_ready(probe, sim)
@@ -135,7 +135,7 @@ def test_the_wheels_stop_when_what_commands_them_is_killed(probe, victim):
         velocity = dict(zip(latest.name, latest.velocity, strict=True))
         return max(abs(velocity[joint]) for joint in joints)
 
-    release = EstopRelease(probe)
+    release = BrakeRelease(probe)
     sim = start_sim("flat.sdf")
     try:
         wait_until_ready(probe, sim)

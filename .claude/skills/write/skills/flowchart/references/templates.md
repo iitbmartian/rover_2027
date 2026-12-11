@@ -12,18 +12,18 @@ renders with `scripts/render_check.py`. The rover examples are snapshots: reread
 | [Debugging decision tree](#debugging-decision-tree) | flowchart tree |
 | [CI pipeline](#ci-pipeline) | flowchart, left to right |
 | [ROS 2 node graph](#ros-2-node-graph) | flowchart, left to right |
-| [E-stop state machine](#e-stop-state-machine) | state |
+| [Brake state machine](#brake-state-machine) | state |
 | [Service call](#service-call) | sequence |
 | [Action](#action) | sequence |
 | [Hierarchy](#hierarchy) | mindmap or tree |
 
 ## Algorithm
 
-The e-stop request rule, from `estop_latch.py` in `rover_drive_control`.
+The brake request rule, from `brake_latch.py` in `rover_drive_control`.
 
 ```mermaid
 flowchart TD
-    accTitle: E-stop request rule
+    accTitle: Brake request rule
     accDescr: A stop request engages at once. A release request releases only after a quiet hold-off.
     start([Request arrives]) --> note[Measure time since the previous request, restart the hold-off]
     note --> stop{Stop requested?}
@@ -75,40 +75,39 @@ The `gate` job also needs `scope` and `lint`. Those two edges are cut because th
 ## ROS 2 node graph
 
 Rounded boxes are nodes, slanted boxes are topics, and arrows point the way the data moves. The source is
-`contract.yaml` of `rover_drive_control`, cut to the drive command and e-stop path.
+`contract.yaml` of `rover_drive_control`, cut to the drive command and brake path.
 
 ```mermaid
 flowchart LR
-    accTitle: Drive command and e-stop path
+    accTitle: Drive command and brake path
     teleop(teleop)
-    estop(estop)
+    brake(brake)
     kin(swerve_kinematics)
     ctrl(wheel_controller)
     cmd[/cmd_vel/]
-    req[/safety/estop_request/]
-    state[/safety/estop, latched/]
+    req[/safety/brake_request/]
+    state[/safety/brake, latched/]
     set[/mobility/wheel_setpoints/]
     effort[/mobility/effort_cmd/]
     teleop --> cmd --> kin --> set --> ctrl --> effort
-    teleop --> req --> estop --> state --> ctrl
+    teleop --> req --> brake --> state --> ctrl
 ```
 
 Write relative topic names, as the contract does. Quote a label that starts with `/` in a rectangle
 (`a["/cmd_vel"]`), because `[/` opens the slanted shape. For a graph with one publisher and one subscriber per topic, put the topic on the edge: `a -->|cmd_vel| b`.
 Show services and actions as dotted edges (`-.->`) and name them on the edge.
 
-## E-stop state machine
+## Brake state machine
 
-From `estop_latch.py` and `estop_node.py`: the hold-off is the `holdoff` parameter (0.7 s by default), and the
-starting state follows `start_stopped` (false by default). This is the software stop only.
+From `brake_latch.py` and `brake_node.py`: the hold-off is the `holdoff` parameter (0.7 s by default), and the node
+always starts released. This is the software brake only.
 
 ```mermaid
 stateDiagram-v2
-    accTitle: Software e-stop states
+    accTitle: Software brake states
     state "Released" as released
     state "Stopped" as stopped
-    [*] --> released: start_stopped false
-    [*] --> stopped: start_stopped true
+    [*] --> released: node start
     released --> stopped: stop request
     stopped --> released: release request after a quiet hold-off
     stopped --> stopped: stop request, or release within the hold-off
@@ -118,14 +117,14 @@ A safety state machine shows every state, every cause of a change and what happe
 
 ## Service call
 
-`safety/estop_request` on `estop` (`std_srvs/srv/SetBool`).
+`safety/brake_request` on `brake` (`std_srvs/srv/SetBool`).
 
 ```mermaid
 sequenceDiagram
-    accTitle: Releasing the e-stop
+    accTitle: Releasing the brake
     participant op as Operator
-    participant node as estop
-    op->>node: safety/estop_request, data false
+    participant node as brake
+    op->>node: safety/brake_request, data false
     alt last request closer than the hold-off
         node-->>op: success false, refused
     else hold-off passed
