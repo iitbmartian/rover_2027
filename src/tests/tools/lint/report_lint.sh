@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Linters that report and always pass, until the lint clean-up makes them blocking.
+# Extra linters. Blocking ones fail on a finding; the others report and pass until their clean-up.
 # usage: report_lint.sh <python|cpp|manifests|shell|workflows>
 set -uo pipefail
 cd "$(dirname "$0")/../../../.." || exit 1
+
+BLOCKING=" ament_lint_cmake ament_xmllint shellcheck actionlint "
+failed=0
 
 report() { # report <title> <command ...>
   local title=$1 output code=0
@@ -14,9 +17,17 @@ report() { # report <title> <command ...>
   output=$("$@" 2>&1) || code=$?
   echo "$output" | tail -n 60
   local result="clean"
-  [ "$code" -ne 0 ] && result="findings (report only)"
+  if [ "$code" -ne 0 ]; then
+    if [[ $BLOCKING == *" $title "* ]]; then
+      result="findings"
+      failed=1
+    else
+      result="findings (report only)"
+    fi
+  fi
   echo "$title: $result"
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    # shellcheck disable=SC2016
     printf '### %s: %s\n\n```text\n%s\n```\n\n' "$title" "$result" "$(echo "$output" | tail -n 20)" >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -43,4 +54,4 @@ case ${1:-} in
   workflows) report "actionlint" actionlint ;;
   *) echo "usage: report_lint.sh <python|cpp|manifests|shell|workflows>" >&2; exit 2 ;;
 esac
-exit 0
+exit "$failed"

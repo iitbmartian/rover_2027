@@ -48,7 +48,7 @@ if [ ${#dry[@]} -eq 0 ]; then
   passed=$(awk -F'|' -v p="$PKG" '{gsub(/ /, "", $2)} $2 == p {n += $3} END {print n + 0}' "$log")
   # gtests: result files of this package written by this run
   for xml in build/rover_tests/test_results/rover_tests/"$PKG"_*.gtest.xml; do
-    [ -f "$xml" ] && [ "$xml" -nt "$marker" ] || continue
+    if [ ! -f "$xml" ] || [ ! "$xml" -nt "$marker" ]; then continue; fi
     head=$(grep -m1 '<testsuites' "$xml")
     attr() { n=$(sed -n "s/.* $1=\"\([0-9]*\)\".*/\1/p" <<<"$head"); echo "${n:-0}"; }
     passed=$((passed + $(attr tests) - $(attr failures) - $(attr errors) - $(attr skipped)))

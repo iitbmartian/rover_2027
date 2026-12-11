@@ -134,7 +134,7 @@ irq_threads() {
     device="$(basename "$(readlink -f "/sys/class/net/$channel/device")")"
     names="$names|${device//./\\.}"
   fi
-  for number in $(awk -v names="($names)\$" '$NF ~ names {sub(":", "", $1); print $1}' /proc/interrupts); do
+  awk -v names="($names)\$" '$NF ~ names {sub(":", "", $1); print $1}' /proc/interrupts | while read -r number; do
     ps -e -o pid=,comm= | awk -v prefix="irq/$number-" 'index($2, prefix) == 1 {print $1}'
   done
 }
