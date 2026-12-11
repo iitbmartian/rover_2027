@@ -12,21 +12,18 @@ NAMES = (
     "estop_topic",
     "request_service",
     "context_topic",
-    "wrist_topic",
-    "base_topic",
-    "gripper_topic",
-    "joint_topic",
+    "arm_jog_topic",
+    "arm_mode_topic",
+    "arm_modes_topic",
+    "arm_mode_service",
 )
 NUMBERS = (
     "update_rate",
     "idle_zeros",
     "speed_scale_step",
     "speed_scale",
-    "arm_speed_scale",
-    "arm_ramp",
-    "arm_stop_ramp",
 )
-POSITIVE = ("update_rate", "idle_zeros", "speed_scale_step", "speed_scale", "arm_speed_scale")
+POSITIVE = NUMBERS
 
 
 class OperatorSettings:
@@ -51,5 +48,5 @@ class OperatorSettings:
             node,
             [*limits, *NUMBERS],
             positive=POSITIVE,
-            fixed=("update_rate", "speed_scale", "arm_speed_scale", "idle_zeros", *NAMES),
+            fixed=("update_rate", "speed_scale", "idle_zeros", *NAMES),
         )

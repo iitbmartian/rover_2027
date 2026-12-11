@@ -24,7 +24,7 @@ nodes:
   drive:   {kind: check, col: 2, row: 4, width: 230, text: rover_drive_control, note: "swerve kinematics,\nwheel controller"}
   ekf:     {kind: pass, col: 4, row: 4, width: 100, text: rover_ekf, note: "odometry filter"}
   adapter: {kind: check, col: 2, row: 5, width: 230, text: rover_drive_adapter_kit, note: "one per target, out:\nmobility/wheel_feedback,\nmobility/joint_states"}
-  arm:     {kind: skipped, col: 4, row: 5.5, width: 138, text: controls/arm, note: "not built yet"}
+  arm:     {kind: check, col: 4, row: 5.5, width: 138, text: controls/arm, note: "joint mode,\nik holds still"}
   mock:    {kind: test, col: 0, row: 6, width: 138, text: rover_fakes, note: "mock_adapter,\nno hardware"}
   gazebo:  {kind: test, col: 1, row: 6, width: 138, text: rover_gazebo, note: "gazebo_adapter"}
   unity:   {kind: test, col: 2, row: 6, width: 138, text: rover_unity, note: "unity_adapter"}

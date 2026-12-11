@@ -1,0 +1,74 @@
+"""arm_nodes.launch.py starts the arm nodes asked for, with their files and their exact names."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from launch import LaunchContext
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
+
+pytestmark = pytest.mark.unit
+
+PATH = Path(get_package_share_directory("rover_arm_control")) / "launch" / "arm_nodes.launch.py"
+
+
+def started(monkeypatch, **given):
+    spec = importlib.util.spec_from_file_location("arm_nodes", PATH)
+    launch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launch)
+    seen = {}
+    monkeypatch.setattr(launch, "Node", lambda **kw: seen.setdefault(kw["name"], kw))
+    entities = launch.generate_launch_description().entities
+    context = LaunchContext()
+    for entity in entities:
+        if isinstance(entity, DeclareLaunchArgument):
+            entity.execute(context)
+    context.launch_configurations.update(given)
+    for entity in entities:
+        if isinstance(entity, OpaqueFunction):
+            entity.execute(context)
+    return seen
+
+
+def test_by_default_it_starts_the_three_arm_nodes(monkeypatch):
+    assert sorted(started(monkeypatch)) == ["arm_ik", "arm_joint_control", "arm_mode"]
+
+
+def test_nodes_picks_what_starts_and_refuses_another_package_node(monkeypatch):
+    assert sorted(started(monkeypatch, nodes="arm_mode")) == ["arm_mode"]
+    with pytest.raises(RuntimeError, match="not an arm node: swerve_kinematics"):
+        started(monkeypatch, nodes="swerve_kinematics")
+
+
+def test_the_own_files_come_first_then_given_files_and_the_clock(monkeypatch):
+    seen = started(monkeypatch, params="/a/target.yaml", use_sim_time="true")
+    parameters = seen["arm_joint_control"]["parameters"]
+    assert [Path(p).name for p in parameters[:4]] == [
+        "limits.yaml",
+        "estop_timeout.yaml",
+        "joint.yaml",
+        "target.yaml",
+    ]
+    assert parameters[4] == {"use_sim_time": True}
+
+
+def test_the_placeholders_become_the_exact_names(monkeypatch):
+    remaps = dict(started(monkeypatch)["arm_joint_control"]["remappings"])
+    assert remaps == {
+        "jog": "arm/jog",
+        "mode_in_use": "arm/mode",
+        "wrist_command": "wrist_commands",
+        "base_command": "base_commands",
+        "gripper_command": "gripper_commands",
+        "joint_command": "arm_position_commands",
+    }
+
+
+def test_a_names_file_renames_an_exact_name_and_the_e_stop(monkeypatch, tmp_path):
+    names = tmp_path / "names.yaml"
+    names.write_text(yaml.safe_dump({"names": {"arm/jog": "left/jog", "safety/estop": "e"}}))
+    remaps = dict(started(monkeypatch, names=str(names))["arm_joint_control"]["remappings"])
+    assert remaps["jog"] == "left/jog"
+    assert remaps["safety/estop"] == "e"

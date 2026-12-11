@@ -7,12 +7,15 @@ is answered, the outputs stay zero, and the front end shows STOP NOT SENT (stop_
 log line. A release is sent once.
 
 The steering modes are defined by mobility. This learns them from mobility/steer_modes and asks
-for one through the service mobility/set_steer_mode.
+for one through the service mobility/set_steer_mode. The arm modes are defined by arm_mode of
+rover_arm_control in the same way: learned from arm/modes and arm/mode, asked for through
+arm/set_mode. The arm gets only the operator's intent, one value per axis on arm/jog.
 
 The operator controls one context at a time, the drive or the arm. A button or key switches: the
 context that was in use stops once, the new one waits for centred input, and the choice is
-announced on the context topic and in the log. Every value comes from the YAML files of this
-package and configs/mobility/limits.yaml, and a missing one stops the node by name.
+announced on the context topic and in the log. The speed scale is the drive's alone. Every value
+comes from the YAML files of this package and configs/mobility/limits.yaml, and a missing one stops
+the node by name.
 """
 
 import time
@@ -20,14 +23,15 @@ import time
 from geometry_msgs.msg import Twist
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
-from rover_msgs.msg import SteerModes
+from rover_msgs.msg import ArmModes, SteerModes
+from rover_msgs.srv import SetArmMode
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.safety.estop_client import EstopClient
 from rover_node_kit.safety.estop_follower import EstopFollower
 from std_msgs.msg import Float64, String
 
 from rover_teleop.arm.arm_context import ArmContext
-from rover_teleop.arm.arm_outputs import ArmOutputs
+from rover_teleop.channels.arm_jog_channel import ArmJogChannel
 from rover_teleop.channels.choice_channel import ChoiceChannel
 from rover_teleop.channels.idle_gate import IdleGate
 from rover_teleop.channels.rate_channel import RateChannel
@@ -56,26 +60,25 @@ class OperatorNode(Node):
         settings = OperatorSettings(self, (self.profile, self.arm_profile))
         self.read_setting = read = settings.read  # also for the settings of a front end
         names = settings.names
-        self.speeds = {
-            self.profile.name: SpeedScale(read("speed_scale")),
-            self.arm_profile.name: SpeedScale(read("arm_speed_scale"), "arm_speed_scale"),
-        }
-        self.contexts = ContextSwitch(tuple(self.speeds))
+        self.speed = SpeedScale(read("speed_scale"))  # the drive's: the arm gets intent alone
+        self.contexts = ContextSwitch((self.profile.name, self.arm_profile.name))
         self.centre = CentreGate()
         self.motion = TwistChannel(self, names["cmd_topic"], names["frame_id"])
         self.jog_rate = RateChannel(self, names["jog_topic"])
         self.idle = IdleGate(read("idle_zeros"))
-        self.arm_outputs = ArmOutputs(
-            self,
-            self.arm_profile,
-            ArmContext.JOINTS,
-            names,
-            (read("arm_ramp"), read("arm_stop_ramp"), read("idle_zeros")),
-        )
+        self.arm_jog = ArmJogChannel(self, names["arm_jog_topic"], read("idle_zeros"))
         self.mode_channel = ChoiceChannel(self, names["mode_service"])
         self.modes = LearnedModes(self.profile.gains)
         self.create_subscription(SteerModes, names["modes_topic"], self.on_modes, LATCHED)
         self.create_subscription(String, names["mode_topic"], self.on_mode, LATCHED)
+        self.arm_mode_channel = ChoiceChannel(
+            self, names["arm_mode_service"], service_type=SetArmMode, label="arm mode"
+        )
+        self.arm_modes = ()  # the arm modes on offer, empty until arm_mode has published them
+        self.arm_mode = ""  # the arm mode in use, empty until arm_mode has reported it
+        self._arm_mode_unknown_logged = False
+        self.create_subscription(ArmModes, names["arm_modes_topic"], self.on_arm_modes, LATCHED)
+        self.create_subscription(String, names["arm_mode_topic"], self.on_arm_mode, LATCHED)
         self.create_subscription(Float64, names["aim_topic"], self._on_aim, 10)
         self._announced = self.create_publisher(String, names["context_topic"], LATCHED)
         self.estop = False  # what the estop node says
@@ -108,13 +111,8 @@ class OperatorNode(Node):
         return self.contexts.current
 
     @property
-    def speed(self):
-        """The SpeedScale of the context in use."""
-        return self.speeds[self.active_context]
-
-    @property
     def scale(self):
-        """The part of full speed in use."""
+        """The part of full drive speed in use."""
         return self.speed.value
 
     def gains(self):
@@ -128,6 +126,13 @@ class OperatorNode(Node):
         if not gain.limit:
             return 0.0
         return gain.value(self.get_parameter(gain.limit).value, self.scale, boost)
+
+    def turn_for_travel(self, speed, turn):
+        """The angular command for a forward `speed`: flipped while going backwards when the
+        turn follows the travel (ackermann), so the operator steers as in a car."""
+        speed_gain, _, turn_gain = self.gains()
+        backwards = speed_gain.limit and speed < 0.0
+        return -turn if turn_gain.follows_travel and backwards else turn
 
     @property
     def jogging(self):
@@ -167,14 +172,15 @@ class OperatorNode(Node):
         if on != self.estop:
             self.estop = on
             self.recentre = False
-            self.arm_outputs.reset()
             self.estop_changed()
 
     def estop_changed(self):
         """A front end drops its held keys and shows the new state."""
 
     def change_scale(self, direction):
-        """One step faster (+1) or slower (-1) for the context in use."""
+        """One step faster (+1) or slower (-1) of the drive. In the arm context it does nothing."""
+        if self.active_context != self.profile.name:
+            return
         self.speed.step(direction, self.get_parameter("speed_scale_step").value)
 
     def toggle_context(self):
@@ -182,7 +188,6 @@ class OperatorNode(Node):
         input to be centred before it moves.
         """
         self.stop_context()
-        self.arm_outputs.reset()
         self.recentre = False
         self.centre.close()
         self._announce(self.contexts.step())
@@ -191,7 +196,7 @@ class OperatorNode(Node):
     def stop_context(self):
         """One zero on the outputs of the context in use."""
         if self.active_context == self.arm_profile.name:
-            self.arm_outputs.stop()
+            self.arm_jog.stop()
         else:
             self.send_stop_drive()
 
@@ -228,6 +233,25 @@ class OperatorNode(Node):
         if name:
             self.request_mode(name)
 
+    def on_arm_modes(self, msg):
+        """Learn the arm modes on offer from arm/modes."""
+        self.arm_modes = tuple(msg.modes)
+
+    def on_arm_mode(self, msg):
+        """Follow the arm mode in use, as arm/mode reports it."""
+        self.arm_mode = msg.data
+
+    def request_next_arm_mode(self):
+        """Ask arm_mode for the arm mode after the one in use, wrapping round. Nothing until both
+        the modes on offer and the mode in use are known; the first such press is logged."""
+        if self.arm_mode not in self.arm_modes:
+            if not self._arm_mode_unknown_logged:
+                self._arm_mode_unknown_logged = True
+                self.get_logger().warn("arm mode: the arm modes are not known yet, nothing asked")
+            return
+        index = self.arm_modes.index(self.arm_mode)
+        self.arm_mode_channel.choose(self.arm_modes[(index + 1) % len(self.arm_modes)])
+
     def send(self, twist, engaged=True):
         """Publish one drive command. engaged=False lets an idle stream of zeros end.
 
@@ -244,14 +268,13 @@ class OperatorNode(Node):
         self.motion.send(twist)
 
     def send_arm(self, deflections, engaged=True, braking=False):
-        """Publish one arm command from the deflection of each joint, each in [-1, 1].
+        """Publish the operator's arm intent, the deflection of each axis in [-1, 1].
 
-        braking: the dead man is let go or the input is lost, so the ramps stop harder.
+        braking: the dead man is let go or the input is lost, so arm_joint_control stops harder.
         """
         if self.stop_unsent:
             deflections, engaged, braking = {}, False, True
-        scale = self.speeds[self.arm_profile.name].value
-        self.arm_outputs.send(deflections, scale, self.dt, engaged, braking)
+        self.arm_jog.send(deflections, engaged, brake=braking)
 
     def send_stop_drive(self):
         """One zero on every drive output."""
@@ -261,4 +284,4 @@ class OperatorNode(Node):
     def send_stop(self):
         """One zero on every output that was used, for leaving."""
         self.send_stop_drive()
-        self.arm_outputs.stop()
+        self.arm_jog.stop()

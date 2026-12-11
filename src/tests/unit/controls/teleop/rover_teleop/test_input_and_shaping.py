@@ -3,6 +3,7 @@
 import math
 
 import pytest
+from rover_drive_kinematics.angles.slew_limiter import SlewLimiter
 from rover_teleop.input.device_map import DeviceMap
 from rover_teleop.input.joy_frame import JoyFrame
 from rover_teleop.input.stale_input import StaleInput
@@ -10,7 +11,6 @@ from rover_teleop.mapping.teleop_context import Gain
 from rover_teleop.shaping.axis_shaper import AxisShaper
 from rover_teleop.shaping.dead_man import DeadMan
 from rover_teleop.shaping.edge_detector import EdgeDetector
-from rover_teleop.shaping.slew_limiter import SlewLimiter
 from rover_teleop.shaping.speed_scale import MIN_SCALE, SpeedScale
 
 pytestmark = pytest.mark.unit

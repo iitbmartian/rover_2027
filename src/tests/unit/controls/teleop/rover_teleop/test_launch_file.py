@@ -109,7 +109,7 @@ def test_the_joystick_node_loads_the_joystick_files_and_the_keyboard_the_keyboar
 ):
     joy = files(started(monkeypatch, input="joy")["teleop_joy"])
     keys = files(started(monkeypatch, input="keyboard")["teleop_rover_gui"])
-    common = ["limits.yaml", "names.yaml", "operator.yaml", "drive.yaml", "arm.yaml"]
+    common = ["limits.yaml", "names.yaml", "operator.yaml", "drive.yaml"]
     assert joy == [*common, "xbox.yaml"]
     assert keys == [*common, "keyboard.yaml"]
 

@@ -6,7 +6,7 @@ from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
 
 # in the order a later file wins; the device files are added after these
-CONFIG = ("names.yaml", "operator.yaml", "contexts/drive.yaml", "contexts/arm.yaml")
+CONFIG = ("names.yaml", "operator.yaml", "contexts/drive.yaml")
 DEVICES = {"xbox": "devices/xbox.yaml", "keyboard": "devices/keyboard.yaml"}
 
 

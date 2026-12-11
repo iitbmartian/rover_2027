@@ -20,6 +20,8 @@
 /src/**/rover_drive_joints/     @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_motor_model/      @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_kinematics/ @ApratimAnand336 @emphiasarmlorn
+/src/**/rover_arm_control/     @ApratimAnand336
+/src/**/rover_arm_kinematics/  @ApratimAnand336
 /src/**/rover_safety/           @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_teleop/           @ramsinghal08
 

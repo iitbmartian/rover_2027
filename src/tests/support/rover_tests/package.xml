@@ -48,6 +48,8 @@
   <test_depend>rover_sensors</test_depend>
   <test_depend>rover_slam</test_depend>
   <test_depend>rover_teleop</test_depend>
+  <test_depend>rover_arm_kinematics</test_depend>
+  <test_depend>rover_arm_control</test_depend>
   <test_depend>rover_unity</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_index_python</test_depend>

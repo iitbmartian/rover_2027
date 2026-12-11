@@ -39,7 +39,7 @@ class DriveScript:
     def run(self, kill=False):
         results = []
         try:
-            for name in self.STEPS + (self.KILL_STEPS if kill else ()):
+            for name in self.steps(kill):
                 try:
                     getattr(self, f"_{name}")()
                 except StepFailed as error:
@@ -50,6 +50,11 @@ class DriveScript:
             self._rig.send(self._pad.frame())
             self._rig.request_estop(True)
         return results
+
+    def steps(self, kill=False):
+        """The steps to run: the dead man step only for a pad that has one."""
+        steps = [s for s in self.STEPS if s != "deadman" or self._pad.deadman]
+        return (*steps, *(self.KILL_STEPS if kill else ()))
 
     def _expect(self, condition, what):
         if not self._rig.wait(condition, self._set["deadline"]):

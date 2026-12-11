@@ -27,7 +27,7 @@ from std_msgs.msg import Float64, String
 
 pytestmark = pytest.mark.ros
 
-COMMON = ("names.yaml", "operator.yaml", "contexts/drive.yaml", "contexts/arm.yaml")
+COMMON = ("names.yaml", "operator.yaml", "contexts/drive.yaml")
 FILES = {
     "keyboard": (*COMMON, "devices/keyboard.yaml"),
     "joystick": (*COMMON, "devices/xbox.yaml"),
@@ -61,6 +61,19 @@ def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z)
     assert (twist.linear.x, twist.linear.y, twist.angular.z) == pytest.approx(
         (linear_x, linear_y, angular_z)
     )
+
+
+@pytest.mark.parametrize(
+    "mode,linear_y,angular_z",
+    [
+        ("ackermann", 0.0, -1.0),  # S and A: the rear swings left, as a car reversing left
+        ("crab", 1.0, 0.0),
+        ("spot", 0.0, 0.7854),
+    ],
+)
+def test_back_and_left_in_each_mode(ros, mode, linear_y, angular_z):
+    twist = drive_once(ros, mode, -1.0, 1.0)
+    assert (twist.linear.y, twist.angular.z) == pytest.approx((linear_y, angular_z))
 
 
 def test_explicit_mode_sends_the_steering_rate_on_its_own_topic(ros):

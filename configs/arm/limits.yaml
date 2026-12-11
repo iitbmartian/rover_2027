@@ -1,0 +1,25 @@
+# Limits of the arm in joint mode: what a full deflection of each axis means, how fast it ramps, and
+# how the wrist and link base axes become motors. Read by arm_joint_control of rover_arm_control.
+# The values are slow on purpose: a first test runs with the arm free to move and the e-stop in reach.
+# The receivers keep their own limits. odrive_actuator refuses a velocity above its max_velocity.
+# Every arm board stops on silence.
+/**:
+  ros__parameters:
+    arm_speed_scale: 0.3        # part of every top value, at most 1
+    arm_ramp: 2.0               # 1/s, full deflection after 1/arm_ramp s, 0 = no limit
+    arm_stop_ramp: 4.0          # 1/s, the same when the operator lets go, the jog goes silent or the e-stop stops, 0 = at once
+    top_base: 1.0               # of full PWM, each link base motor
+    top_shoulder: 0.1           # rad/s at the joint
+    top_elbow: 0.1              # rad/s at the joint
+    top_wrist_pitch: 1.0        # of full PWM, each wrist motor
+    top_wrist_roll: 1.0         # of full PWM, each wrist motor
+    top_gripper: 1.0            # of full PWM
+    top_gripper_servo: 0.5      # of the servo range (-1 to 1) per s; it starts in the middle, 0
+    # wrist: roll turns both motors the same way and pitch turns them opposite ways; true swaps the
+    # two, to be set from the bench check of the arm
+    pitch_same_way: false
+    # a motor that turns the wrong way for its axis, found on the bench
+    invert_wrist_l: false
+    invert_wrist_r: false
+    invert_base_1: false
+    invert_base_2: false

@@ -1,0 +1,12 @@
+# Topic and service names of the arm controls, the same on every target. The code uses the names on
+# the left, relative, and arm_nodes.launch.py of rover_arm_control remaps them to the names on the right.
+names:
+  arm/jog: arm/jog
+  arm/mode: arm/mode
+  arm/modes: arm/modes
+  arm/set_mode: arm/set_mode
+  wrist_commands: wrist_commands
+  base_commands: base_commands
+  gripper_commands: gripper_commands
+  arm_position_commands: arm_position_commands
+  safety/estop: safety/estop
