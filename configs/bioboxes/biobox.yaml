@@ -1,0 +1,57 @@
+# Parameters for all BIOBOX camera nodes.
+#
+# Each BIOBOX runs one camera_node in its own namespace:
+#   /biobox_N/camera_node  ->  publishes /biobox_N/image_raw/compressed
+#
+# The launch file reads this file to decide which BIOBOXes to start:
+# every "/<name>/camera_node" entry with enabled: true is launched.
+# To add a 5th box, copy a block and change the name, host and frame_id.
+ 
+# Defaults shared by every node (a box's own block overrides these).
+
+/**:
+  ros__parameters:
+    stream_port: 80            # ESP stream server (handler on "/")
+    stream_path: "/"
+    fps: 30.0                  # ROS publish rate (frames/s). Tune this after checking the stream.
+                               # Put "fps: X" in a box's own block to give that box its own rate.
+                               # Live change: ros2 param set /biobox_1/camera_node fps 15.0
+    publish_duplicates: false  # true = repeat the last frame so the topic always runs at fps
+    image_format: "bgr8; jpeg compressed bgr8"
+    connect_timeout: 3.0       # s
+    read_timeout: 5.0          # s without data before the stream counts as dead
+    reconnect_delay: 2.0       # s
+    stats_period: 10.0         # s between fps log lines (0 = off)
+    control_port: 81
+    http_timeout: 2.0
+ 
+/biobox_1/**:
+  ros__parameters:
+    enabled: true
+    host: "10.172.251.69"
+    frame_id: "biobox_1_camera"
+ 
+/biobox_2/**:
+  ros__parameters:
+    enabled: true
+    host: "10.166.113.70"
+    frame_id: "biobox_2_camera"
+ 
+/biobox_3/**:
+  ros__parameters:
+    enabled: true
+    host: "10.166.113.71"
+    frame_id: "biobox_3_camera"
+ 
+/biobox_4/**:
+  ros__parameters:
+    enabled: true
+    host: "10.166.113.72"
+    frame_id: "biobox_4_camera"
+ 
+# Viewer window settings. The list of boxes to show is filled in by the launch file.
+/biobox_viewer:
+  ros__parameters:
+    display_rate: 30.0
+    stale_after: 2.0           # s without a frame before "NO SIGNAL" is drawn
+ 
