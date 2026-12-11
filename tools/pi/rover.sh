@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
 #   ~/rover.sh start | stop | status | watch | brake | log | record [name] | unrecord
-# record: every topic (rosbag) and every CAN frame of each bus that is up, into ~/bags/<date>_<name>/.
+# record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
+# (candump), into ~/bags/<date>_<name>/.
 # stop closes a running recording first.
 # REPO=<folder> picks another checkout. The brake is engaged right after the start: Start on the gamepad releases it.
 # INPUT=none runs no input on the Pi, for a joystick on another computer (teleop.launch.py input:=joy there).
@@ -53,7 +54,7 @@ record() {
     local dir bus
     dir="$HOME/bags/$(date +%m%d_%H%M%S)${1:+_$1}"
     mkdir -p "$dir"
-    setsid nohup python3 "$HOME/record_bag.py" "$dir/bag" >"$dir/record.log" 2>&1 </dev/null &
+    setsid nohup python3 "$REPO/tools/pi/record_bag.py" "$dir/bag" >"$dir/record.log" 2>&1 </dev/null &
     for bus in can0 can1; do
         if ip link show "$bus" 2>/dev/null | grep -q "state UP"; then
             setsid nohup candump -L "$bus" >"$dir/$bus.log" 2>"$dir/candump_$bus.err" </dev/null &

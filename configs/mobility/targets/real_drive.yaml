@@ -70,7 +70,10 @@ drive_sensor:
     feedback_on_complete: true # publish as soon as every wheel has new data
     feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
     max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
-    sensor_depth: 1000         # history of the wheel_state subscription
+    # history of each wheel_state subscription: kept short, so a busy computer skips old samples
+    # and reads the newest instead of working through a backlog that is all too late (a 1000 deep
+    # queue held 17 s at 57 Hz and every sample was dropped by max_stamp_offset)
+    sensor_depth: 5
     source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
     applied_effort_timeout: 0.25  # s without mobility/applied_effort, then the efforts are NaN
     steer_rate_window: 0.04    # s over which the steering rate is taken from the angle
