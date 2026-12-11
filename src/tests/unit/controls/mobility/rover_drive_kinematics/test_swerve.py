@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from rover_drive_kinematics.angles.ramp import Ramp
+from rover_node_kit.values.ramp import Ramp
 from rover_drive_kinematics.angles.wrap import Angles
 from rover_drive_kinematics.forward.body_fit import BodyFit
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader

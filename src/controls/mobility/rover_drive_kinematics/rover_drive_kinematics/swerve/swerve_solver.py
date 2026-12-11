@@ -8,7 +8,7 @@ is FL, FR, BL, BR.
 
 import math
 
-from rover_drive_kinematics.angles.ramp import Ramp
+from rover_node_kit.values.ramp import Ramp
 from rover_drive_kinematics.angles.wrap import Angles
 from rover_drive_kinematics.swerve.steer_fold import SteerFold
 from rover_drive_kinematics.swerve.swerve_inverse import SwerveInverse

@@ -11,7 +11,7 @@ not here.
 | wanted motion to wheel angles and speeds | `swerve/` (`SwerveSolver`, `SwerveInverse`, `SwerveLimits`, `SteerFold`) |
 | body motion fitted to the four wheels | `forward/body_fit.py` |
 | wheel and suspension geometry from `rover_description` | `geometry/` (`GeometryLoader`, `RoverGeometry`) |
-| angle wrapping and rate limits, and `SlewLimiter` (a rate limit with its own braking rate, used by the teleop and the arm controls) | `angles/` |
+| angle wrapping (rate limits `Ramp` and `SlewLimiter` are in `rover_node_kit` `values/`) | `angles/` |
 
 Wheel order is FL, FR, BL, BR, angles are positive to the left and speeds positive forward. Speed, yaw, spin and turn
 radius limits come from `configs/mobility/limits.yaml`, the wheel geometry from

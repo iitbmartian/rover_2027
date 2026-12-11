@@ -18,7 +18,7 @@ Run: ros2 launch rover_teleop teleop.launch.py input:=joy
 
 from geometry_msgs.msg import Twist
 from rclpy.qos import qos_profile_sensor_data
-from rover_drive_kinematics.angles.slew_limiter import SlewLimiter
+from rover_node_kit.values.slew_limiter import SlewLimiter
 from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import Joy
