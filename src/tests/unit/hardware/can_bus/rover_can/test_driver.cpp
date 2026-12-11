@@ -342,7 +342,8 @@ TEST_F(DriverTest, AStopStaysAndIsNotReplacedOrMergedWithCommands)
   driver->send(frame(3, 7), Kind::kCommand);  // replaces 3:6 only
   release();
   EXPECT_TRUE(sent_is("99:0 3:1 3:7 ")) << text(wire.sent_copy());
-  EXPECT_EQ(driver->stats().replaced, 1u);  // only 3:6 was replaced, the stop and the dropped 3:5 are left out
+  // only 3:6 was replaced, the stop and the dropped 3:5 are left out
+  EXPECT_EQ(driver->stats().replaced, 1u);
 }
 
 TEST_F(DriverTest, ASafeFrameIsNotReplacedByCommandsOfAnotherType)
@@ -393,7 +394,8 @@ TEST_F(DriverTest, ABoardSpeakingAgainRightAfterALostBusKeepsTheNewestCommand)
   std::this_thread::sleep_for(milliseconds(80));  // longer than board_silent_ns
   hear(32);  // waits on the wire until the bus is back
   set_down(false);
-  EXPECT_TRUE(sent_is("33:7 ")) << text(wire.sent_copy());  // the silence was the bus, not the board
+  // the silence was the bus, not the board
+  EXPECT_TRUE(sent_is("33:7 ")) << text(wire.sent_copy());
 }
 
 TEST_F(DriverTest, AStoppedBoardStartedAgainIsNotTakenForARestartedOne)

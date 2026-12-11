@@ -1,8 +1,8 @@
 // What waits to be sent. No ROS. Thread safe.
 //
 // Stop frames go first, then events (all of them, in order), then commands, where each id (a board
-// and a frame type) has one waiting slot: the newest command takes it, so old commands never pile up
-// and the latest always wins. Each command that a newer one took the place of is counted in
+// and a frame type) has one waiting slot: the newest command takes it, so old commands never pile
+// up and the latest always wins. Each command that a newer one took the place of is counted in
 // replaced(). A stop drops the waiting events and commands of its board (node = id >> id_shift), so
 // that e.g. a queued enable never follows an e-stop.
 #pragma once
@@ -47,9 +47,9 @@ public:
   void close();           // wakes pop, frames still waiting can be taken
   void clear_commands();  // forget waiting commands, after the bus was lost
 
-  // After the bus was lost: forgets the waiting safe frames and every waiting command taken in before
-  // `limit_ns` (steady clock, ns since its epoch). Gives the ids of the commands it keeps, the newest
-  // of each id.
+  // After the bus was lost: forgets the waiting safe frames and every waiting command taken in
+  // before `limit_ns` (steady clock, ns since its epoch). Gives the ids of the commands it keeps,
+  // the newest of each id.
   std::vector<uint16_t> keep_commands_since(int64_t limit_ns);
 
   // Commands that a newer command of the same id replaced before they were sent. Safe frames and

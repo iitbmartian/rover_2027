@@ -1,5 +1,5 @@
-// What an arm command may do, before any frame is made: the e-stop and what follows it. No ROS. Times
-// are seconds of a clock that never jumps.
+// What an arm command may do, before any frame is made: the e-stop and what follows it. No ROS.
+// Times are seconds of a clock that never jumps.
 #pragma once
 
 #include <optional>

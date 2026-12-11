@@ -1,4 +1,5 @@
-// Parameters and helpers shared by the nodes that read a board's frames and the nodes that send them.
+// Parameters and helpers shared by the nodes that read a board's frames and the nodes that send
+// them.
 #pragma once
 
 #include <algorithm>
@@ -39,7 +40,8 @@ inline double seconds_param(
   return value;
 }
 
-// A setting that was replaced: refused, so that a file still setting it is not ignored without a word.
+// A setting that was replaced: refused, so that a file still setting it is not ignored without a
+// word.
 inline void removed_param(
   rclcpp::Node & node, const std::string & name,
   const std::string & instead)

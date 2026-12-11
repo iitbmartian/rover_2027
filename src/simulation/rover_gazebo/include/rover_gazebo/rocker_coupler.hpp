@@ -1,8 +1,8 @@
 // Virtual constraint torques that hold the rocker suspension. No ROS.
 //
-// Each constraint (a, b, ratio) asks for pos[a] - ratio * pos[b] to stay at its rest value, which is
-// captured once the rover has settled. A CAD nominal reference would push against the residual that
-// settling leaves behind and shove the rover along.
+// Each constraint (a, b, ratio) asks for pos[a] - ratio * pos[b] to stay at its rest value, which
+// is captured once the rover has settled. A CAD nominal reference would push against the residual
+// that settling leaves behind and shove the rover along.
 #pragma once
 
 #include <array>
@@ -60,7 +60,8 @@ public:
   void capture(const Values & pos);
   void set_rest_to_zero();
 
-  // One control step. Returns the torques in the order of the joint list. The rest pose must be set.
+  // One control step. Returns the torques in the order of the joint list. The rest pose must be
+  // set.
   Values step(const Values & pos, const Values & vel, double dt, const Gains & gains);
 
   // The torques of the last step, so a bad reading can leave them alone.

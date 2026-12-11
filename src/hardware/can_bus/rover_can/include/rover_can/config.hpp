@@ -1,5 +1,6 @@
-// The rules of configs/can/nodes.yaml and classes/: what may be sent to which board, and which values are allowed.
-// No ROS. A bad value throws std::invalid_argument whose message starts with the parameter name.
+// The rules of configs/can/nodes.yaml and classes/: what may be sent to which board, and which
+// values are allowed. No ROS. A bad value throws std::invalid_argument whose message starts with
+// the parameter name.
 #pragma once
 
 #include <cstdint>

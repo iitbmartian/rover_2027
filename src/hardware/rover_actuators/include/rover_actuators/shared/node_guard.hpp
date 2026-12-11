@@ -1,5 +1,5 @@
-// The settings and the e-stop subscriptions of CommandGuard, for an actuator node. The settings have
-// no default in the code: the settings files of the package give them.
+// The settings and the e-stop subscriptions of CommandGuard, for an actuator node. The settings
+// have no default in the code: the settings files of the package give them.
 #pragma once
 
 #include <chrono>

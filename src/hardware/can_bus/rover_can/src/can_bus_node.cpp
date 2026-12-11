@@ -65,8 +65,8 @@ public:
         set_boards(*request, *response);
       });
 
-    // here and not in configure: a node that is not configured or not active reports too, so this is
-    // not a lifecycle publisher either
+    // here and not in configure: a node that is not configured or not active reports too, so this
+    // is not a lifecycle publisher either
     diagnostics_ =
       rclcpp::create_publisher<DiagnosticArray>(*this, diagnostics_topic_, rclcpp::QoS(10));
     double rate = settings_.diagnostics_rate;
@@ -169,8 +169,9 @@ private:
     std::string name;
     uint8_t node_id = 0;
     rclcpp::Subscription<CanFrame>::SharedPtr subscription;  // its tx topic
-    // not a lifecycle publisher: rclcpp_lifecycle keeps those for good, one more at every configure.
-    // Only the driver publishes on it, and the driver runs only while the node is active.
+    // not a lifecycle publisher: rclcpp_lifecycle keeps those for good, one more at every
+    // configure. Only the driver publishes on it, and the driver runs only while the node is
+    // active.
     rclcpp::Publisher<CanFrame>::SharedPtr publisher;
     std::atomic<uint64_t> count{0};   // frames, written by the receive thread
     std::atomic<int64_t> last_ns{0};  // steady time of the newest frame

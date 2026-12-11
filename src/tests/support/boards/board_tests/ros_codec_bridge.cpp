@@ -1,4 +1,5 @@
-// C entry points to the ROS codec, so the board tests can call it. type is the order of codec::Type.
+// C entry points to the ROS codec, so the board tests can call it. type is the order of
+// codec::Type.
 #include <algorithm>
 #include <cstdint>
 

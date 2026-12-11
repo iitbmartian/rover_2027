@@ -1,5 +1,5 @@
-// The shoulder and elbow ODrives, the reading side: each heartbeat to odrive_status with whether the
-// axis is ready, and once more when a ready axis has gone silent.
+// The shoulder and elbow ODrives, the reading side: each heartbeat to odrive_status with whether
+// the axis is ready, and once more when a ready axis has gone silent.
 #include <chrono>
 #include <memory>
 #include <stdexcept>

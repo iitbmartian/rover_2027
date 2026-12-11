@@ -8,15 +8,17 @@
 // stop frames are kept. A safe frame that could not be sent is retried until it is sent or a newer
 // command of its id arrives. stop() sends every safe frame before the threads end.
 //
-// Latest command wins: each id (a board and a frame type) has one waiting command, a newer one takes
-// its place and is counted in DriverStats::replaced. A board that was silent for board_silent_ns and is
-// heard again has restarted: what waited for it is dropped, only commands given after that are sent.
+// Latest command wins: each id (a board and a frame type) has one waiting command, a newer one
+// takes its place and is counted in DriverStats::replaced. A board that was silent for
+// board_silent_ns and is heard again has restarted: what waited for it is dropped, only commands
+// given after that are sent.
 //
-// A board (node = id >> id_shift) can be stopped and started while the others run. Stopping drops what
-// waits for it, then sends its safe frames once, as stop() would; stops already accepted still go
-// out. From then on nothing is sent to it and its frames are not handed to on_frame. Starting lets it
-// through again with its commands forgotten: the safe frames of at_start rules are sent first.
-// The choice holds over stop() and start(). Each thread checks it with one atomic read per frame.
+// A board (node = id >> id_shift) can be stopped and started while the others run. Stopping drops
+// what waits for it, then sends its safe frames once, as stop() would; stops already accepted still
+// go out. From then on nothing is sent to it and its frames are not handed to on_frame. Starting
+// lets it through again with its commands forgotten: the safe frames of at_start rules are sent
+// first. The choice holds over stop() and start(). Each thread checks it with one atomic read per
+// frame.
 #pragma once
 
 #include <atomic>
@@ -47,7 +49,8 @@ struct DriverOptions
   std::vector<int> rx_cpus;  // the thread pins itself to these at start, empty: not pinned
   std::vector<int> tx_cpus;
   int id_shift = 5;  // a stop drops what waits for its board: node = id >> id_shift
-  // A board heard again after this long a silence has restarted: what waits for it is dropped. 0: off
+  // A board heard again after this long a silence has restarted: what waits for it is dropped.
+  // 0: off
   int64_t board_silent_ns = 0;
   // sending the key id makes the watchdog forget these ids, e.g. a change of control mode
   std::map<uint16_t, std::vector<uint16_t>> cancels;
