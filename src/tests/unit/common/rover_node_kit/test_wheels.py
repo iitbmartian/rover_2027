@@ -12,8 +12,8 @@ def test_the_canonical_names_and_the_modules_that_follow_them():
     assert WHEELS == ("fl", "fr", "bl", "br")
     assert sorted(CAN_ORDER) == sorted(WHEELS)
     assert STATIONS == ("FL", "FR", "BL", "BR")
-    assert STEER_JOINTS == tuple(f"{w}_steer" for w in WHEELS)
-    assert DRIVE_JOINTS == tuple(f"{w}_drive" for w in WHEELS)
+    assert tuple(f"{w}_steer" for w in WHEELS) == STEER_JOINTS
+    assert tuple(f"{w}_drive" for w in WHEELS) == DRIVE_JOINTS
 
 
 def test_a_list_in_the_can_order_is_mapped_to_the_canonical_one():

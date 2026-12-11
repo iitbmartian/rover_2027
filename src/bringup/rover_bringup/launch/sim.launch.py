@@ -334,5 +334,5 @@ def generate_launch_description():
     )
 
     return LaunchDescription(
-        args + [gz, rsp, bridge, spawn, after_spawn, after_jsb, drive_after_suspension, drive]
+        [*args, gz, rsp, bridge, spawn, after_spawn, after_jsb, drive_after_suspension, drive]
     )

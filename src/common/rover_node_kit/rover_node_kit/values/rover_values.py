@@ -55,7 +55,7 @@ class RoverValues:
         found = dict(PLAUSIBLE_DEFAULTS)
         found.update(RoverValues._read("rover_motors.yaml")["rover_motors"].get("plausible", {}))
         for name, value in found.items():
-            if not (isinstance(value, (int, float)) and math.isfinite(value) and value > 0.0):
+            if not (isinstance(value, int | float) and math.isfinite(value) and value > 0.0):
                 raise ValueError(
                     f"rover_motors.yaml: plausible.{name} must be above zero, got {value}"
                 )

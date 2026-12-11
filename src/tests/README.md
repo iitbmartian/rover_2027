@@ -29,8 +29,8 @@ Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test command
 
 | Stage | Command | Does |
 |---|---|---|
-| lint | `rover test lint` or `rover check` | pre-commit hooks and repository rules; `--rules` for the rules alone |
-| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | extra linters; the manifest, shell and workflow linters block, the others report and pass |
+| lint | `rover test lint` or `rover check` | pre-commit hooks, ruff with the rules in `ruff.toml`, and repository rules; `--rules` for the rules alone |
+| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | extra linters; the manifest, shell and workflow linters block, the pending ruff rules and the C++ linters report and pass |
 | unit | `python3 -m pytest src/tests/tools/tests` | tests of the rules and runners |
 | unit | `rover test unit [package ...]` | Python and C++ unit tests |
 | unit | `rover test --layer unit [package ...]` | Python unit tests |

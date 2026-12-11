@@ -30,11 +30,11 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
-import dep_lint  # noqa: E402
-from build_scope import BuildScope  # noqa: E402
+import dep_lint
+from build_scope import BuildScope
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
-from board_tests.manifest import Catalogue  # noqa: E402
+from board_tests.manifest import Catalogue
 
 REPO = Path(__file__).resolve().parents[4]
 LAYERS = ("unit", "ros2", "sim")

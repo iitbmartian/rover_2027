@@ -63,7 +63,7 @@ def changed_defaults(node, params):
     for name, value in params.items():
         if name in declared:
             default = declared[name].value
-            if not isinstance(default, (bool, int, float, str, type(None))):
+            if not isinstance(default, bool | int | float | str | None):
                 default = list(default)
             if default != value:
                 out[name] = (default, value)

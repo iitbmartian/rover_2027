@@ -27,23 +27,23 @@ repository rules.
 | Checks | Command | Fails when |
 |---|---|---|
 | whitespace, YAML, XML, merge markers, large files, shebangs, line endings, secrets | `rover check` | a hook reports or rewrites a file |
-| ruff and ruff format | `rover check` | a finding, or a file needs formatting |
-| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the extra ruff rules, `ament_uncrustify` and `ament_cpplint` report only |
+| ruff and ruff format | `rover check` | a finding of the rules in `ruff.toml`, `UP`, `SIM` and `RUF` among them, or a file needs formatting |
+| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the pending ruff rules, `ament_uncrustify` and `ament_cpplint` report only |
 | repository rules | `rover check --rules` | a rule finds a problem |
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
 [src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires. `message_check` also fails
 when an old field of `rover_msgs` gains, loses or changes its default.
 
-Report only means the findings appear in the job summary and the step passes:
+Each kind runs these linters. Report only means the findings appear in the job summary and the step passes:
 
-| Kind | Linters |
-|---|---|
-| `python` | ruff rules `UP`, `SIM`, `RUF`, `PT` |
-| `cpp` | `ament_uncrustify`, `ament_cpplint` |
-| `manifests` | `ament_lint_cmake`, `ament_xmllint` |
-| `shell` | `shellcheck` |
-| `workflows` | `actionlint` |
+| Kind | Blocking | Report only |
+|---|---|---|
+| `python` | | ruff rules `PT`, `SIM102`, `SIM105`, `SIM115`, `SIM117`, `RUF007`, `RUF012`, until their clean-up in issue #49 |
+| `cpp` | | `ament_uncrustify`, `ament_cpplint` |
+| `manifests` | `ament_lint_cmake`, `ament_xmllint` | |
+| `shell` | `shellcheck` | |
+| `workflows` | `actionlint` | |
 
 A linter that is not installed prints `not run`.
 

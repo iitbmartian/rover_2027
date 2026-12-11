@@ -41,7 +41,7 @@ class EstopNode(Node):
             self,
             names,
             positive=("publish_rate",),
-            fixed=tuple(names + ["estop_topic", "request_service"]),
+            fixed=(*names, "estop_topic", "request_service"),
         )
         self.latch = EstopLatch(holdoff, stopped)
         self.pub = self.create_publisher(Bool, state_topic, LATCHED)
