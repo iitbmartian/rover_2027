@@ -129,6 +129,15 @@ class Bag:
 
 
 @dataclass(frozen=True)
+class Stack:
+    script: str  # starts, stops and records the stack of the rover computer
+    actions: tuple
+    joy_package: str
+    joy_launch: str
+    joy_files: tuple  # parameter files of the joystick, below the repository
+
+
+@dataclass(frozen=True)
 class Settings:
     """Every value of the command.
 
@@ -150,6 +159,7 @@ class Settings:
     shortcuts: Shortcuts
     launch: Launch
     bag: Bag
+    stack: Stack
 
     @classmethod
     def load(cls, path: Path):

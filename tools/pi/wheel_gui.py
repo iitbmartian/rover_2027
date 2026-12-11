@@ -3,9 +3,9 @@
 
 python3 wheel_gui.py fr|fl|br|bl (see README.md here).
 """
-# Needs CAN, actuators and sensors running, and mobility stopped: it publishes the same topic.
+# Needs CAN, actuators and sensors running, and mobility stopped: it publishes the wheel's duty.
 # A motor runs only while its button is held, for at most MAX_PRESS seconds. Releasing, leaving or
-# closing the window, or an engaged e-stop sends zero. The board stops 200 ms after the last frame.
+# closing the window, or an engaged brake sends zero. The board stops 200 ms after the last frame.
 
 import math
 import sys
@@ -20,7 +20,6 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 
 WHEELS = ("fl", "fr", "bl", "br")
-NAMES = [f"{w}_{motor}" for motor in ("steer", "drive") for w in WHEELS]
 MAX_DUTY = 0.9  # max_duty of real_drive.yaml
 MAX_PRESS = 3.0  # s, a release lost on a stalled link must not leave the motor running
 BUTTONS = (  # text, motor, sign (contract: drive + forward, steering + left)
@@ -36,11 +35,14 @@ class WheelGui(Node):
         super().__init__("wheel_gui")
         self.wheel = wheel
         self.root, self.held, self.since, self.zeros = root, None, 0.0, 0
-        self.estop, self.state, self.state_time = False, None, 0.0
+        self.brake, self.state, self.state_time = False, None, 0.0
+        self.names = [f"{wheel}_drive", f"{wheel}_steer"]
         best = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
-        self.duty = self.create_publisher(JointState, "/hw/drive/duty", 1)
-        self.create_subscription(WheelBoardState, "/hw/drive/wheel_state", self.on_state, best)
-        self.create_subscription(Bool, "/safety/estop", self.on_estop, best)
+        self.duty = self.create_publisher(JointState, f"/hw/drive/{wheel}/duty", 1)
+        self.create_subscription(
+            WheelBoardState, f"/hw/drive/{wheel}/wheel_state", self.on_state, best
+        )
+        self.create_subscription(Bool, "/safety/brake", self.on_brake, best)
 
         root.title(f"{self.wheel} wheel test")
         self.power = tk.DoubleVar(value=0.10)
@@ -72,13 +74,13 @@ class WheelGui(Node):
         if msg.wheel == self.wheel:
             self.state, self.state_time = msg, time.monotonic()
 
-    def on_estop(self, msg):
-        self.estop = msg.data
+    def on_brake(self, msg):
+        self.brake = msg.data
         if msg.data:
             self.release()
 
     def press(self, motor, sign):
-        if not self.estop:
+        if not self.brake:
             self.held, self.since = (motor, sign), time.monotonic()
 
     def release(self):
@@ -89,13 +91,13 @@ class WheelGui(Node):
     def send(self, effort):
         msg = JointState()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.name = NAMES
-        msg.effort = [float(effort.get(n, 0.0)) for n in NAMES]
+        msg.name = self.names
+        msg.effort = [float(effort.get(n, 0.0)) for n in self.names]
         self.duty.publish(msg)
 
     def tick(self):
         rclpy.spin_once(self, timeout_sec=0.0)
-        for _ in range(20):  # drain the sensor frames of all four wheels
+        for _ in range(20):  # drain the sensor frames
             rclpy.spin_once(self, timeout_sec=0.0)
         now = time.monotonic()
         if self.held and now - self.since > MAX_PRESS:
@@ -131,7 +133,7 @@ class WheelGui(Node):
             f"steer angle  {math.degrees(s.steer_angle):7.1f} deg  (+ left)\n"
             f"drive speed  {s.drive_velocity:7.3f} rad/s (+ forward)\n"
             f"board        {', '.join(flags) or 'not ready'}"
-            + ("\nE-STOP ENGAGED" if self.estop else "")
+            + ("\nBRAKE ENGAGED" if self.brake else "")
         )
 
 

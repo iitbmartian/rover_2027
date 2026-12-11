@@ -115,3 +115,12 @@ bag:
   record_options: [--storage, mcap]
   record_all: [--all]  # `bag record` with no argument
   play_options: []
+
+stack:
+  script: tools/pi/rover.sh  # runs on the rover computer: CAN, actuators, sensors and mobility, with the brake on
+  actions: [start, stop, status, watch, record, unrecord, log]
+  joy_package: rover_teleop  # `rover stack joy`: the joystick of an operator computer, same settings as the rover
+  joy_launch: teleop.launch.py
+  joy_files:
+    - configs/mobility/targets/real_drive.yaml
+    - src/hardware/rover_actuators/config/directions.yaml
