@@ -24,6 +24,6 @@ fi
 rm -rf $T/Assets/Scripts/CoupledDiff && cp -r "$PROJ/Assets/Scripts/CoupledDiff" "$PROJ/Assets/Scripts/CoupledDiff.meta" $T/Assets/Scripts/
 cp "$HERE/RoverAcceptance.cs" $T/Assets/Test/ && cp "$HERE/TestBoot.cs" $T/Assets/Test/Editor/
 timeout 1800 "$UNITY" -batchmode -nographics -disable-assembly-updater -projectPath $T \
-  -executeMethod TestBoot.Run -logFile $WORK/$TAG.log -testOut $WORK/$TAG.json -suite "$SUITE" -set "$SETS"
-python3 "$HERE/summarise.py" $WORK/$TAG.json
+  -executeMethod TestBoot.Run -logFile "$WORK/$TAG.log" -testOut "$WORK/$TAG.json" -suite "$SUITE" -set "$SETS"
+python3 "$HERE/summarise.py" "$WORK/$TAG.json"
 echo "Delete $T when done (rm -rf $T) to free its Library."

@@ -21,14 +21,14 @@ It covers the whole repository for every change.
 
 ![Steps of 1 lint: install tools, check files, check Python, report extra lint, check repository rules.](diagrams/lint-steps.svg)
 
-Steps: install the lint tools, check files, check Python and its format, report the extra linters, check the
+Steps: install the lint tools, check files, check Python and its format, run the extra linters, check the
 repository rules.
 
 | Checks | Command | Fails when |
 |---|---|---|
 | whitespace, YAML, XML, merge markers, large files, shebangs, line endings, secrets | `rover check` | a hook reports or rewrites a file |
 | ruff and ruff format | `rover check` | a finding, or a file needs formatting |
-| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | report only |
+| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the extra ruff rules, `ament_uncrustify` and `ament_cpplint` report only |
 | repository rules | `rover check --rules` | a rule finds a problem |
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and

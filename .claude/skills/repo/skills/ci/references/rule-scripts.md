@@ -20,12 +20,13 @@ An allow entry needs a reason in the pull request. `test_check` fails on a stale
 
 ## Blocking and report only
 
-| Blocking | Report only, through `report_lint.sh` |
+| Blocking | Report only |
 |---|---|
-| pre-commit hooks, ruff and `ruff format` as set in `ruff.toml`, the rule scripts | extra ruff rules, `ament_uncrustify`, `ament_cpplint`, `ament_lint_cmake`, `ament_xmllint`, shellcheck, actionlint |
+| pre-commit hooks, ruff and `ruff format` as set in `ruff.toml`, the rule scripts, and through `report_lint.sh`: `ament_lint_cmake`, `ament_xmllint`, shellcheck, actionlint | through `report_lint.sh`: extra ruff rules, `ament_uncrustify`, `ament_cpplint` |
 
-Report-only findings appear in the job summary and the step passes. They become blocking with the lint cleanup pull
-request. Run one with `bash src/tests/tools/lint/report_lint.sh <python|cpp|manifests|shell|workflows>`.
+Report-only findings appear in the job summary and the step passes. Each becomes blocking once its findings are fixed,
+by adding its title to `BLOCKING` in `report_lint.sh`. Run one with
+`bash src/tests/tools/lint/report_lint.sh <python|cpp|manifests|shell|workflows>`.
 
 ## Runners
 
