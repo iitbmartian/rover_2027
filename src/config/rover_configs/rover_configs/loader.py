@@ -79,6 +79,10 @@ class Section:
         """The keys of this mapping, in file order."""
         return iter(tuple(self._values))
 
+    def keys(self):
+        """The keys of this mapping, in file order, the same as iterating it."""
+        return iter(self)
+
     def section(self, key):
         """The mapping at the single `key` (dots belong to the name) as a Section."""
         found = self._values.get(key, MISSING)
