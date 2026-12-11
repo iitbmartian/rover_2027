@@ -17,6 +17,6 @@ def test_it_starts_a_sensor_node_for_every_kind_of_board(ros):
     probe = Probe("sensors_launch_probe")
     try:
         with ros.running(probe):
-            wait_for(lambda: ALL <= running(probe), 30, "the sensor nodes")
+            wait_for(lambda: running(probe) >= ALL, 30, "the sensor nodes")
     finally:
         launch.stop()

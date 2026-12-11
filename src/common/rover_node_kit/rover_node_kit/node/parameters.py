@@ -22,7 +22,7 @@ class NodeParameters:
     @staticmethod
     def problem(name, value, signed, positive):
         """What is wrong with a numeric value, or None."""
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
+        if isinstance(value, bool) or not isinstance(value, int | float):
             return None
         if not math.isfinite(value):
             return f"parameter {name} must be a finite number, got {value}"

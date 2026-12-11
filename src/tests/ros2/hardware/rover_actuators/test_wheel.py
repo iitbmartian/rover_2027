@@ -274,7 +274,7 @@ def test_the_file_of_another_class_stops_the_node_and_names_both(ros):
 
 def test_a_silent_drive_command_is_warned_about_by_name_until_it_returns(ros):
     probe = Board()
-    command_line = argv() + ["-p", "command_timeout:=0.4", "-p", "diagnostics_rate:=20.0"]
+    command_line = [*argv(), "-p", "command_timeout:=0.4", "-p", "diagnostics_rate:=20.0"]
     with ros.running(probe), NodeProcess(command_line):
         wait_for(probe.ready, 10.0, "wheel_actuator")
 

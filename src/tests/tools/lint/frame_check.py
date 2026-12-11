@@ -124,7 +124,7 @@ class FrameCheck:
                 pairs = list(zip(keys, node.values, strict=True))
             elif isinstance(node, ast.Call):
                 pairs = [(k.arg, k.value) for k in node.keywords]
-            elif isinstance(node, (ast.List, ast.Tuple)):
+            elif isinstance(node, ast.List | ast.Tuple):
                 pairs = [
                     ("frame", after)
                     for before, after in zip(node.elts, node.elts[1:], strict=False)

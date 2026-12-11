@@ -7,7 +7,7 @@ from board_tests.talk import TalkSuite
 from std_msgs.msg import UInt8MultiArray
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from sample_board import CATALOGUE, SAMPLE  # noqa: E402
+from sample_board import CATALOGUE, SAMPLE
 
 pytestmark = pytest.mark.ros
 
