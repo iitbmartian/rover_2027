@@ -8,13 +8,14 @@ import struct
 
 import pytest
 from rclpy.duration import Duration
-from rover_msgs.msg import ArmCommand, CanFrame, GripperCommand, OdriveStatus, WristCommand
+from rover_msgs.msg import ArmCommand, GripperCommand, OdriveStatus, WristCommand
 from rover_node_kit.node.topic_names import BRAKE
-from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
+from rover_test_utils import Probe, assert_clean_exit, settle, wait_for
 from std_msgs.msg import Bool
 from test_gripper_node import Board as GripperBoard
 from test_gripper_node import node as gripper_node
-from test_odrive_node import CONFIG, PAUSE, SENSOR_CONFIG, ODrives, command_line
+from test_odrive_node import Arm
+from test_odrive_node import node as odrive_node
 from test_wrist_node import COMMAND, Orders, node
 
 pytestmark = pytest.mark.ros
@@ -110,45 +111,33 @@ def test_a_brake_stops_the_gripper_motor_and_keeps_the_servo(ros):
 
 @pytest.mark.limit(90)
 def test_a_brake_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
-    probe = Probe("odrive_probe")
-    tx = ("can/shoulder/tx", "can/elbow/tx")
-    for topic in tx:
-        probe.listen(topic, CanFrame, 1000)
-    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
+    probe = Arm()
     brake = probe.create_publisher(Bool, BRAKE, 10)
-    odrives = ODrives(probe)
-    odrives.state = 8
+    probe.ready = {"shoulder"}
     moving = ArmCommand(pos_vel=False, vel1=0.5, vel2=-0.5)
 
-    def velocities(topic):
+    def velocities():
         return [
-            struct.unpack("<f", bytes(m.data[:4]))[0]
-            for m in probe.messages(topic)
-            if m.type == INPUT_VEL
+            struct.unpack("<f", bytes(m.data[:4]))[0] for m in probe.sent("shoulder", INPUT_VEL)
         ]
 
-    argv = [*command_line("actuator", CONFIG), *PAUSE]  # unlocked by a pause
-    with ros.running(probe), NodeProcess(argv) as process:
-        with NodeProcess(command_line("sensor", SENSOR_CONFIG)):
-            wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
-            wait_for(brake.get_subscription_count, 15.0, "a reader of the brake")
-            commands.publish(moving)  # refused, starts the pause
-            settle(1.0)  # the next command comes after a pause, so it goes through
+    with ros.running(probe), odrive_node("shoulder") as process:
+        wait_for(probe.commands.get_subscription_count, 15.0, "a reader of the commands")
+        wait_for(brake.get_subscription_count, 15.0, "a reader of the brake")
+        settle(1.0)  # ready
 
-            def moves():
-                commands.publish(moving)
-                settle(0.2)
-                return any(v != 0.0 for v in velocities(tx[0]))
+        def moves():
+            probe.command(pos_vel=False, vel1=0.5, vel2=-0.5)  # a zero unlocks, then motion
+            return any(v != 0.0 for v in velocities())
 
-            wait_for(moves, 15.0, "motion")
-            brake.publish(Bool(data=True))
-            wait_for(lambda: velocities(tx[0])[-1] == 0.0, 10.0, "velocity zero")
-            wait_for(lambda: velocities(tx[1])[-1] == 0.0, 10.0, "velocity zero")
-            count = len(velocities(tx[0]))
-            commands.publish(moving)
-            wait_for(lambda: len(velocities(tx[0])) > count, 10.0, "an answer")
-            assert set(velocities(tx[0])[count:]) == {0.0}
-            assert_clean_exit(process.stop(), process.output())
+        wait_for(moves, 15.0, "motion")
+        brake.publish(Bool(data=True))
+        wait_for(lambda: velocities()[-1] == 0.0, 10.0, "velocity zero")
+        count = len(velocities())
+        probe.commands.publish(moving)
+        wait_for(lambda: len(velocities()) > count, 10.0, "an answer")
+        assert set(velocities()[count:]) == {0.0}
+        assert_clean_exit(process.stop(), process.output())
 
 
 @pytest.mark.limit(60)
@@ -269,43 +258,39 @@ def test_only_the_newest_command_is_taken_after_a_stall(ros):
 
 def limited_velocity(ros, setting):
     """The shoulder velocities sent for commands of 0.5 and 100 rad/s, with the setting."""
-    probe = Probe("odrive_probe")
-    probe.listen("can/shoulder/tx", CanFrame, 1000)
-    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
-    odrives = ODrives(probe)
-    odrives.state = 8
-    argv = [*command_line("actuator", CONFIG), *PAUSE, *setting]
-    with ros.running(probe), NodeProcess(argv), NodeProcess(command_line("sensor", SENSOR_CONFIG)):
-        wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
-        commands.publish(ArmCommand(pos_vel=False, vel1=0.5, vel2=0.0))  # refused, starts the pause
+    probe = Arm()
+    probe.ready = {"shoulder"}
+    with ros.running(probe), odrive_node("shoulder", **setting):
+        wait_for(probe.commands.get_subscription_count, 15.0, "a reader of the commands")
         settle(1.0)
+        probe.commands.publish(ArmCommand())  # a zero unlocks
+        settle(0.3)
         sent = []
         for speed in (0.5, 100.0):
-            for _ in range(60):  # until the arm is ready and it is answered
-                commands.publish(ArmCommand(pos_vel=False, vel1=speed, vel2=0.0))
+            for _ in range(60):  # until the axis is ready and it is answered
+                probe.commands.publish(ArmCommand(pos_vel=False, vel1=speed, vel2=0.0))
                 settle(0.2)
-                got = [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_VEL]
+                got = probe.sent("shoulder", INPUT_VEL)
                 if got and struct.unpack("<f", bytes(got[-1].data[:4]))[0] != 0.0:
                     break
             else:
-                got = [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_VEL]
+                got = probe.sent("shoulder", INPUT_VEL)
             sent.append(struct.unpack("<f", bytes(got[-1].data[:4]))[0] if got else None)
         return sent
 
 
 @pytest.mark.limit(120)
 def test_max_velocity_refuses_a_speed_above_it(ros):
-    first, second = limited_velocity(ros, ["-p", "max_velocity:=[1.0,1.0]"])
+    first, second = limited_velocity(ros, {"shoulder.max_velocity": 1.0})
     assert first == pytest.approx(0.5 * 100 / (2 * math.pi), rel=1e-3)
     assert second == first  # 100 rad/s was refused: the last setpoint stays
 
 
 @pytest.mark.limit(60)
-def test_a_flapping_odrive_says_no_longer_ready_at_most_once_a_second_per_axis(ros):
+def test_a_flapping_odrive_says_no_longer_ready_at_most_once_a_second(ros):
     probe = Probe("odrive_probe")
-    status = probe.create_publisher(OdriveStatus, "odrive_status", 100)
-    argv = [*command_line("actuator", CONFIG), "-p", "active_axes:=[1]"]
-    with ros.running(probe), NodeProcess(argv) as process:
+    status = probe.create_publisher(OdriveStatus, "hw/arm/shoulder/odrive_status", 100)
+    with ros.running(probe), odrive_node("shoulder") as process:
         wait_for(status.get_subscription_count, 15.0, "the actuator")
         for step in range(40):  # a noisy line: ready, not ready, ready ...
             msg = OdriveStatus(axis="shoulder", axis_state=8 if step % 2 == 0 else 1)
@@ -314,4 +299,4 @@ def test_a_flapping_odrive_says_no_longer_ready_at_most_once_a_second_per_axis(r
             status.publish(msg)
             settle(0.02)
         settle(0.3)
-        assert process.output().count("bldc 1 no longer ready") == 1
+        assert process.output().count("shoulder no longer ready") == 1

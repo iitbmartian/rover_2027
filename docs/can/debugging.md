@@ -87,4 +87,4 @@ for line in open("frames.jsonl"):
 | two boards collide | the same `node_id` on one bus: the link base firmware uses 9, the wrist's id, while `nodes.yaml` has 8 | `candump` shows frames of one id from two sources | reflash one board; ids are unique per bus |
 | bit rate mismatch | `bitrate` differs from the board's | error counters of `ip -s link show` rise, state goes to `BUS-OFF` | set both to the value of `buses.yaml` |
 | silent bus | the driver is deactivated, or a board is stopped | `rover can status`, `ros2 lifecycle get /can_bus` | `rover can start`; boards: `rover can restart <boards>` |
-| a board gets no duty after it restarted | `wheel_actuator` holds duty until the heartbeat reply is right again | `rover can status fr`: `unhealthy` or `lost`; `refused` of `wheel_actuator` in `diagnostics` | check the heartbeat steps above; the duty follows by itself |
+| a board gets no duty after it restarted | its actuator node (`fr_actuator`) holds duty until the heartbeat reply is right again | `rover can status fr`: `unhealthy` or `lost`; `refused` of `fr_actuator: fr` in `diagnostics` | check the heartbeat steps above; the duty follows by itself |

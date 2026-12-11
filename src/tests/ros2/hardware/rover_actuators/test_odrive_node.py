@@ -1,259 +1,217 @@
-"""odrive_sensor and odrive_actuator as processes, with their arm.yaml and two fake ODrives behind a
-fake CAN driver."""
+"""The actuator nodes of the two ODrives, shoulder_actuator and elbow_actuator (board_actuator_node,
+class odrive), as processes. Each reads arm_position_commands and uses only its own axis, and its
+readiness from hw/arm/<board>/odrive_status, played here by the probe. The parameters are the
+odrive_actuator block of arm.yaml and directions.yaml and what rover_configs writes for the
+board."""
 
 import math
 import struct
-import time
-from pathlib import Path
+from contextlib import contextmanager
 
 import pytest
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import full
+from board_node import BoardNode
 from diagnostic_msgs.msg import DiagnosticArray
-from rcl_interfaces.srv import ListParameters
 from rclpy.duration import Duration
 from rover_msgs.msg import ArmCommand, CanFrame, OdriveStatus
-from rover_test_utils import (
-    NodeProcess,
-    Probe,
-    assert_clean_exit,
-    settle,
-    unknown_parameters,
-    wait_for,
-    yaml_parameters,
-)
+from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
 
 pytestmark = pytest.mark.ros
 
-CONFIG = full(
-    Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml", directions=True
-)
-SENSOR_CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml")
-AXIS_STATE, CONTROLLER_MODE, INPUT_POS = 7, 11, 12
-# arm.yaml has pause_as_zero off; these tests unlock the ODrives with a pause instead of a zero
-PAUSE = ["-p", "pause_as_zero:=0.5"]
+AXIS_STATE, CONTROLLER_MODE, INPUT_POS, INPUT_VEL = 7, 11, 12, 13
+BOARDS = {"shoulder": (1, 6, 100.0), "elbow": (2, 7, 50.0)}  # axis, node id, gear ratio
 
 
-class Declared:
-    def __init__(self, names):
-        self.names = names
-
-    def get_parameters_by_prefix(self, prefix):
-        return dict.fromkeys(self.names)
+def field(offset, kind, scale=1.0):
+    return {"offset": offset, "type": kind, "scale": scale}
 
 
-class ODrives:
-    """Sends the heartbeats of the shoulder and elbow while `state` is not None."""
+def values(board):
+    """What rover_configs writes for the node of board: configs/can/classes/odrive.yaml, nodes.yaml
+    and boards/<board>.yaml."""
+    axis, node_id, gear_ratio = BOARDS[board]
+    return {
+        "class": "odrive",
+        "device": board,
+        "node_id": node_id,
+        "axis": axis,
+        "id_shift": 5,
+        "gear_ratio": gear_ratio,
+        "zero_offset_turns": 0.0,
+        "heartbeat_timeout": 0.5,
+        "axis_state": {"type": AXIS_STATE, "length": 4, "state": field(0, "uint32")},
+        "controller_mode": {
+            "type": CONTROLLER_MODE,
+            "length": 8,
+            "control_mode": field(0, "uint32"),
+            "input_mode": field(4, "uint32"),
+        },
+        "input_pos": {
+            "type": INPUT_POS,
+            "length": 8,
+            "position": field(0, "float32"),
+            "velocity_ff": field(4, "int16", 0.001),
+        },
+        "input_vel": {"type": INPUT_VEL, "length": 8, "velocity": field(0, "float32")},
+        "closed_loop_state": 8,
+        "position_mode": 3,
+        "velocity_mode": 2,
+        "passthrough_input": 1,
+    }
 
-    def __init__(self, probe):
-        self.clock = probe.get_clock()
-        self.state = None
-        self.publishers = {
-            node: probe.create_publisher(CanFrame, f"can/{name}/rx", 100)
-            for node, name in ((6, "shoulder"), (7, "elbow"))
+
+def node(board, **params):
+    actuator = BoardNode(f"{board}_actuator", "arm.yaml", "odrive_actuator", values(board), True)
+    return NodeProcess(actuator.argv(**params))
+
+
+class Arm(Probe):
+    """The CAN driver's side of both nodes, and the reading side: a status for each board that
+    `ready` names, ten times a second."""
+
+    def __init__(self):
+        super().__init__("odrive_probe")
+        self.ready = set()
+        self.commands = self.create_publisher(ArmCommand, "arm_position_commands", 10)
+        self.status = {
+            b: self.create_publisher(OdriveStatus, f"hw/arm/{b}/odrive_status", 100) for b in BOARDS
         }
-        probe.create_timer(0.1, self.beat)
+        for board in BOARDS:
+            self.listen(f"can/{board}/tx", CanFrame, 1000)
+        self.listen("diagnostics", DiagnosticArray, 100)
+        self.create_timer(0.1, self.beat)
+
+    def say(self, board, ready=True, age=0.0, axis=None):
+        msg = OdriveStatus(axis=axis or board, axis_state=8 if ready else 1, ready=ready)
+        msg.header.stamp = (self.get_clock().now() - Duration(seconds=age)).to_msg()
+        self.status[board].publish(msg)
 
     def beat(self):
-        if self.state is None:
-            return
-        for node, publisher in self.publishers.items():
-            msg = CanFrame(node_id=node, type=1, length=8)
-            msg.header.stamp = self.clock.now().to_msg()  # as the driver does
-            msg.data = list(struct.pack("<IBBBB", 0, self.state, 0, 0, 0))
-            publisher.publish(msg)
+        for board in BOARDS:
+            if board in self.ready:
+                self.say(board)
 
+    def sent(self, board, kind):
+        return [m for m in self.messages(f"can/{board}/tx") if m.type == kind]
 
-def command_line(half, config):
-    program = Path(get_package_prefix(f"rover_{half}s")) / "lib" / f"rover_{half}s"
-    argv = [str(program / f"odrive_{half}_node"), "--ros-args", "--params-file", str(config)]
-    return argv
+    def refused(self, board):
+        name = f"{board}_actuator: {board}"
+        rows = [s for m in self.messages("diagnostics") for s in m.status if s.name == name]
+        return int({v.key: v.value for v in rows[-1].values}["refused"]) if rows else None
 
-
-def board_counts(probe, board, half="actuator"):
-    name = f"odrive_{half}: {board}"
-    rows = [s for m in probe.messages("diagnostics") for s in m.status if s.name == name]
-    return {v.key: v.value for v in rows[-1].values} if rows else {}
-
-
-def test_start_commands_and_silence(ros):
-    probe = Probe("odrive_probe")
-    # one topic per board: a frame on the wrong one would be refused by the driver
-    tx = {6: "can/shoulder/tx", 7: "can/elbow/tx"}
-    for topic in tx.values():
-        probe.listen(topic, CanFrame, 100)
-    probe.listen("diagnostics", DiagnosticArray, 100)
-    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
-    odrives = ODrives(probe)
-    argv = [*command_line("actuator", CONFIG), *PAUSE]
-    sensor_argv = command_line("sensor", SENSOR_CONFIG)
-
-    def sent(since=None):
-        """(node, type) of the frames of each board, in order; since is a count per board."""
-        since = since or {6: 0, 7: 0}
-        for node, topic in tx.items():
-            assert {m.node_id for m in probe.messages(topic)} <= {node}  # its own board's topic
-        return {n: [m.type for m in probe.messages(t)[since[n] :]] for n, t in tx.items()}
-
-    def total(since=None):
-        return sum(len(kinds) for kinds in sent(since).values())
-
-    def counts():
-        return {n: len(probe.messages(t)) for n, t in tx.items()}
-
-    command = ArmCommand(pos_vel=True, pos1=math.pi, pos2=0.0, vel1=0.0, vel2=0.0)
-    start = [AXIS_STATE, CONTROLLER_MODE]
-    with ros.running(probe), NodeProcess(argv) as process, NodeProcess(sensor_argv):
-        # no heartbeat: the start sequence repeats, commands are dropped
-        wait_for(lambda: total() >= 8, 10.0, "two start sequences")
-        assert all(kinds[:4] == start * 2 for kinds in sent().values())
-        client = probe.create_client(ListParameters, "odrive_actuator/list_parameters")
-        assert client.wait_for_service(timeout_sec=10.0)
-        future = client.call_async(ListParameters.Request())
-        wait_for(future.done, 10.0, "the parameter list")
-        declared = Declared(future.result().result.names)
-        assert unknown_parameters(declared, yaml_parameters(CONFIG, "odrive_actuator")) == []
-        wait_for(odrives.publishers[6].get_subscription_count, 10.0, "the reading side")
-        commands.publish(command)
+    def command(self, **fields):
+        """Sent until it is heard: zero first, as the guard asks after the start."""
+        self.commands.publish(ArmCommand())
+        settle(0.1)
+        self.commands.publish(ArmCommand(**fields))
         settle(0.3)
-        assert all(k in (AXIS_STATE, CONTROLLER_MODE) for ks in sent().values() for k in ks)
 
-        # not ready: the command is refused, once on each board
-        shoulder = lambda: board_counts(probe, "shoulder")  # noqa: E731
-        wait_for(lambda: shoulder().get("refused") == "1", 10.0, "a refused command")
-        assert board_counts(probe, "elbow")["refused"] == "1"
-        short = CanFrame(node_id=6, type=1, length=3)  # heartbeat is 6 bytes
-        odrives.publishers[6].publish(short)
-        read = lambda board: board_counts(probe, board, "sensor")  # noqa: E731
-        wait_for(lambda: read("shoulder").get("ignored") == "1", 10.0, "an ignored frame")
-        assert read("shoulder")["board"] == "shoulder"
-        assert read("elbow")["ignored"] == "0"
 
-        odrives.state = 8
-        wait_for(lambda: int(read("elbow")["decoded"]) >= 2, 10.0, "decoded heartbeats")
+@contextmanager
+def both(ros, shoulder=(), elbow=()):
+    probe = Arm()
+    with (
+        ros.running(probe),
+        node("shoulder", **dict(shoulder)) as s,
+        node("elbow", **dict(elbow)) as e,
+    ):
+        wait_for(lambda: probe.commands.get_subscription_count() == 2, 15.0, "both nodes")
+        wait_for(lambda: all(probe.status[b].get_subscription_count() for b in BOARDS), 10.0, "")
+        yield probe, s, e
+
+
+@pytest.mark.limit(60)
+def test_each_node_starts_its_own_odrive_and_uses_only_its_axis(ros):
+    with both(ros) as (probe, shoulder, elbow):
+        # no status: the start sequence repeats on each board's own topic, with its own node id
+        wait_for(lambda: all(len(probe.sent(b, AXIS_STATE)) >= 2 for b in BOARDS), 10.0, "starts")
+        for board, (_, node_id, _) in BOARDS.items():
+            assert {m.node_id for m in probe.messages(f"can/{board}/tx")} == {node_id}
+        probe.ready = {"shoulder", "elbow"}
+        settle(1.5)  # confirmed: the start sequence stops
+        probe.command(pos_vel=True, pos1=math.pi, pos2=-math.pi / 2)
+        wait_for(lambda: all(probe.sent(b, INPUT_POS) for b in BOARDS), 10.0, "the setpoints")
+        turns = {b: struct.unpack("<f", bytes(probe.sent(b, INPUT_POS)[-1].data[:4]))[0]
+                 for b in BOARDS}  # fmt: skip
+        assert turns == {"shoulder": pytest.approx(50.0), "elbow": pytest.approx(-12.5)}
+        probe.command(pos_vel=False, vel1=0.0, vel2=2 * math.pi)
+        wait_for(lambda: all(probe.sent(b, INPUT_VEL) for b in BOARDS), 10.0, "the velocities")
+        speed = {b: struct.unpack("<f", bytes(probe.sent(b, INPUT_VEL)[-1].data[:4]))[0]
+                 for b in BOARDS}  # fmt: skip
+        assert speed == {"shoulder": 0.0, "elbow": pytest.approx(50.0)}
+        for process in (shoulder, elbow):
+            assert_clean_exit(process.stop(), process.output())
+
+
+@pytest.mark.limit(60)
+def test_the_other_axis_not_ready_does_not_stop_this_one(ros):
+    with both(ros) as (probe, _, elbow):
+        probe.ready = {"shoulder"}  # the elbow is silent
         settle(1.0)
-        quiet = counts()
-        settle(1.2)
-        assert total(quiet) == 0  # confirmed: the start sequence stopped
-
-        commands.publish(command)
-        wait_for(lambda: total(quiet) >= 4, 5.0, "the setpoints")
-        assert sent(quiet) == {6: [CONTROLLER_MODE, INPUT_POS], 7: [CONTROLLER_MODE, INPUT_POS]}
-        setpoint = probe.messages(tx[6])[quiet[6] + 1]
-        assert struct.unpack("<fhh", bytes(setpoint.data)) == (50.0, 0, 0)
-
-        odrives.state = None
-        time.sleep(1.0)
-        quiet = counts()
-        commands.publish(command)
-        settle(0.3)
-        # stale heartbeat: not ready, so no setpoint, only the start sequence being retried
-        assert all(INPUT_POS not in kinds for kinds in sent(quiet).values())
-        assert "heartbeat stopped" in process.output()
-
-        assert_clean_exit(process.stop(), process.output())
-    assert "heartbeat stopped" in process.output()
+        probe.command(pos_vel=True, pos1=1.0, pos2=1.0)
+        wait_for(lambda: probe.sent("shoulder", INPUT_POS), 10.0, "the shoulder's setpoint")
+        wait_for(lambda: probe.refused("elbow") == 2, 10.0, "the elbow's refusals")
+        assert probe.sent("elbow", INPUT_POS) == []
+        assert probe.refused("shoulder") == 0
+        wait_for(lambda: "odrive_status for 'elbow' yet" in elbow.output(), 10.0, "the warning")
 
 
-def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
-    probe = Probe("odrive_probe")
-    tx = ("can/shoulder/tx", "can/elbow/tx")
-    for topic in tx:
-        probe.listen(topic, CanFrame, 100)
-    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
-    odrives = ODrives(probe)
-    odrives.state = 8
-    command = ArmCommand(pos_vel=True, pos1=1.0)
-
-    def since(counts):
-        """The types sent to each board after counts of its frames."""
-        return [[m.type for m in probe.messages(t)[n:]] for t, n in zip(tx, counts, strict=True)]
-
-    def counts():
-        return [len(probe.messages(t)) for t in tx]
-
-    argv = [*command_line("actuator", CONFIG), *PAUSE]
-    with ros.running(probe), NodeProcess(argv) as process:
-        with NodeProcess(command_line("sensor", SENSOR_CONFIG)) as sensor:
-            wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
-            commands.publish(command)  # refused, starts the pause
-            settle(1.0)  # the next command comes after a pause, so it goes through
-
-            def commanded():
-                before = counts()
-                commands.publish(command)
-                settle(0.2)
-                return all(INPUT_POS in kinds for kinds in since(before))
-
-            wait_for(commanded, 15.0, "ready")
-            assert_clean_exit(sensor.stop(), sensor.output())
-        # the ODrives still send their heartbeats, nobody reads them
-        time.sleep(1.0)
-        before = counts()
-        commands.publish(command)
-        settle(0.8)
-        assert all(INPUT_POS not in kinds for kinds in since(before))
-        assert all(AXIS_STATE in kinds for kinds in since(before))  # started again
-        assert_clean_exit(process.stop(), process.output())
-    assert process.output().count("no longer ready, heartbeat stopped") == 2
-
-
-def test_an_old_status_does_not_count_and_a_mismatch_of_the_files_is_said(ros):
-    probe = Probe("odrive_probe")
-    probe.listen("can/shoulder/tx", CanFrame, 100)
-    status = probe.create_publisher(OdriveStatus, "odrive_status", 100)
-    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
-
-    def say(axis, age):
-        msg = OdriveStatus(axis=axis, axis_state=8, ready=True)
-        past = probe.get_clock().now() - Duration(seconds=age)
-        msg.header.stamp = past.to_msg()
-        status.publish(msg)
-
-    def setpoints():
-        return [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_POS]
-
-    argv = [*command_line("actuator", CONFIG), *PAUSE, "-p", "active_axes:=[1]"]
-    with ros.running(probe), NodeProcess(argv) as process:
-        wait_for(status.get_subscription_count, 15.0, "the actuator")
-        wait_for(commands.get_subscription_count, 10.0, "the actuator")
-        unheard = "no /odrive_status for active axis 'shoulder'"
-        wait_for(lambda: unheard in process.output(), 10.0, "the warning of the silence")
-        say("elbow", 0.0)  # active on the reading side only
-        wait_for(lambda: "names axis 'elbow'" in process.output(), 10.0, "the unknown axis")
-        commands.publish(ArmCommand(pos_vel=True, pos1=1.0))  # starts the pause
+@pytest.mark.limit(60)
+def test_its_own_axis_out_of_limit_refuses_only_this_one(ros):
+    limits = {"shoulder.min_position": -1.0, "shoulder.max_position": 1.0}
+    with both(ros, shoulder=limits, elbow=limits) as (probe, shoulder, _):
+        probe.ready = {"shoulder", "elbow"}
         settle(1.0)
+        probe.command(pos_vel=True, pos1=1.5, pos2=1.5)  # outside the shoulder's limit only
+        wait_for(lambda: probe.sent("elbow", INPUT_POS), 10.0, "the elbow's setpoint")
+        wait_for(lambda: probe.refused("shoulder") == 1, 10.0, "the shoulder's refusal")
+        assert probe.sent("shoulder", INPUT_POS) == []
+        assert "outside shoulder.max_velocity or min_position..max_position" in shoulder.output()
+        probe.commands.publish(ArmCommand(pos_vel=True, pos1=0.5, pos2=1.5))
+        wait_for(lambda: probe.sent("shoulder", INPUT_POS), 10.0, "inside the limit")
+
+
+@pytest.mark.limit(60)
+def test_an_old_status_does_not_count_and_another_boards_status_is_said(ros):
+    probe = Arm()
+    with ros.running(probe), node("shoulder") as process:
+        wait_for(probe.status["shoulder"].get_subscription_count, 15.0, "the actuator")
+        probe.say("shoulder", axis="elbow")  # a status of another board on this topic
+        wait_for(lambda: "names axis 'elbow'" in process.output(), 10.0, "the warning")
+        probe.command(pos_vel=True, pos1=1.0)
         for _ in range(5):  # what queued up while the process stood still
-            say("shoulder", 2.0)
+            probe.say("shoulder", age=2.0)
             settle(0.05)
-            commands.publish(ArmCommand(pos_vel=True, pos1=1.0))
+            probe.commands.publish(ArmCommand(pos_vel=True, pos1=1.0))
         settle(0.3)
-        assert setpoints() == []
+        assert probe.sent("shoulder", INPUT_POS) == []
         assert "does not count as fresh" in process.output()
+        probe.ready = {"shoulder"}
 
         def commanded():
-            say("shoulder", 0.0)
-            settle(0.05)
-            commands.publish(ArmCommand(pos_vel=True, pos1=1.0))
-            settle(0.05)
-            return setpoints()
+            probe.commands.publish(ArmCommand(pos_vel=True, pos1=1.0))
+            settle(0.1)
+            return probe.sent("shoulder", INPUT_POS)
 
         wait_for(commanded, 10.0, "a setpoint after a fresh status")
-        assert process.output().count(unheard) == 1
         assert_clean_exit(process.stop(), process.output())
 
 
+@pytest.mark.limit(30)
 @pytest.mark.parametrize(
-    "parameter",
+    "parameter,word",
     [
-        "active_axes:=[3]",
-        "shoulder.invert:=1.0",
-        "gear_ratios:=[0.0, 50.0]",
-        "input_pos.length:=4",
-        "class:=wrist",  # the file of another board node
+        ("axis:=3", "axis"),
+        ("shoulder.invert:=1.0", "invert"),
+        ("gear_ratio:=0.0", "gear_ratio"),
+        ("input_pos.length:=4", "offset"),
+        ("gear_ratios:=[0.0,50.0]", "gear_ratios is gone"),
+        ("active_axes:=[1]", "active_axes is gone"),
+        ("max_velocity:=1.0", "<board>.max_velocity"),
+        ("shoulder.max_velocity:=-1.0", "max_velocity"),
     ],
 )
-def test_bad_parameters_stop_the_node(parameter):
-    argv = [*command_line("actuator", CONFIG), "-p", parameter]
-    with NodeProcess(argv) as process:
-        assert process.wait_exit() not in (None, 0), process.output()
+def test_bad_parameters_stop_the_node(ros, parameter, word):
+    name, value = parameter.split(":=")
+    with node("shoulder", **{name: value}) as process:
+        assert process.wait_exit(15.0) not in (None, 0), process.output()
+        assert word in process.output(), process.output()

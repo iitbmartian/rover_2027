@@ -1,12 +1,13 @@
-# The four wheel boards: how the node that sends to them behaves. What is received is in rover_sensors
-# config/wheels.yaml. Read at start only. Node ids and the frame layouts come from configs/ at the
-# repository root (class wheel), given to the node after this file.
+# The wheel boards: how the node that sends to each of them behaves. One node per board, fr_actuator,
+# fl_actuator, br_actuator and bl_actuator: the launch gives each of them this block (class wheel). What
+# is received is in rover_sensors config/wheels.yaml. Read at start only. Node ids and the frame layouts
+# come from configs/ at the repository root (class wheel), given to each node after this file.
 wheel_actuator:
   ros__parameters:
     # topic names: rover_can's config/can_topics.yaml
 
-    command_depth: 1        # hw/drive/duty: only the newest counts, no replay after a stall
-    tx_depth: 1             # history of each can/<wheel>/tx: the newest frame of a board is the one sent
+    command_depth: 1        # hw/drive/<wheel>/duty: only the newest counts, no replay after a stall
+    tx_depth: 1             # history of can/<wheel>/tx: the newest frame is the one sent
     diagnostics_rate: 2.0   # Hz
     command_timeout: 0.5    # s without a duty command, after the first one, before the diagnostics warn
     health_timeout: 2.0     # s: an older can/health (the manager's, 2 Hz) counts no silent board
@@ -15,7 +16,7 @@ wheel_actuator:
     # brake by braking with the motors: drive_actuator passes the controller's braking effort
     # (brake_hold of real_drive.yaml) and this node sends that duty on, so it must not replace it by
     # zero. With obey_brake false it makes no subscription to the topic. Set obey_brake true to have
-    # the board node send zero duty instead: an engaged brake gives every board a zero duty frame for
+    # the board node send zero duty instead: an engaged brake gives the board a zero duty frame for
     # each command and once when it engages.
     obey_brake: false       # true: safety/brake gives the boards zero duty. false: it is not heard
     brake_topic: safety/brake       # read only while obey_brake is true

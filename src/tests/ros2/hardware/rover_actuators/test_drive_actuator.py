@@ -70,10 +70,16 @@ class Sink:
 
 
 def duties(node, u):
-    node.applied_pub, node.duty_pub = Sink(), Sink()
+    """The duty of the eight joints of one send, from the four wheel topics."""
+    node.applied_pub = Sink()
+    node.duty_pubs = {w: Sink() for w in WHEELS}
     node.send(u)
-    msg = node.duty_pub.msgs[-1]
-    return dict(zip(msg.name, msg.effort, strict=True))
+    out = {}
+    for wheel, sink in node.duty_pubs.items():
+        (msg,) = sink.msgs
+        assert list(msg.name) == [f"{wheel}_drive", f"{wheel}_steer"]
+        out.update(zip(msg.name, msg.effort, strict=True))
+    return out
 
 
 def test_the_duty_follows_the_deadband(ros):
@@ -87,6 +93,37 @@ def test_the_duty_follows_the_deadband(ros):
         assert sum(v != 0.0 for v in got.values()) == 2
     finally:
         node.destroy_node()
+
+
+def test_each_wheel_is_sent_its_own_two_joints(ros):
+    node = adapter()
+    try:
+        u = dict.fromkeys(JOINTS, 0.0)
+        u["br_drive"] = 1.0
+        got = duties(node, u)
+        assert sorted(got) == sorted(JOINTS) and got["br_drive"] == pytest.approx(0.9)
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, 1.5])
+def test_one_bad_joint_sends_no_duty_to_any_wheel(ros, bad):
+    node = adapter()
+    try:
+        real = node.duty
+        node.duty = lambda joint, u: bad if joint == "bl_steer" else real(joint, u)
+        node.applied_pub = Sink()
+        node.duty_pubs = {w: Sink() for w in WHEELS}
+        node.send(dict.fromkeys(JOINTS, 0.5))
+        assert all(sink.msgs == [] for sink in node.duty_pubs.values())
+        assert node.applied_pub.msgs == []  # nothing went to the motors
+    finally:
+        node.destroy_node()
+
+
+def test_a_duty_topic_without_the_wheel_is_refused_by_name(ros):
+    with pytest.raises(ValueError, match="duty_topic"):
+        adapter(duty_topic="hw/drive/duty")
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf])
@@ -238,18 +275,20 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
     """Real timer and executor."""
     source, sink = Probe("effort_source"), Probe("command_sink")
     pub = source.create_publisher(JointState, "mobility/effort_cmd", 10)
-    sink.listen("hw/drive/duty", JointState, 1000)
+    for w in WHEELS:
+        sink.listen(f"hw/drive/{w}/duty", JointState, 1000)
     node = DriveActuatorNode(parameter_overrides=settings(require_health=False))
     with ros.running(source, sink, node):
-        wait_for(lambda: pub.get_subscription_count() and sink.count("hw/drive/duty"), 10, "up")
-        start, before = time.monotonic(), sink.count("hw/drive/duty")
+        up = lambda: all(sink.count(f"hw/drive/{w}/duty") for w in WHEELS)  # noqa: E731
+        wait_for(lambda: pub.get_subscription_count() and up(), 10, "up")
+        start, before = time.monotonic(), sink.count("hw/drive/fr/duty")
         while time.monotonic() - start < 1.0:
             pub.publish(effort(0.5))
             time.sleep(0.001)
         pub.publish(effort(1.0))
-        wait_for(lambda: sink.messages("hw/drive/duty")[-1].effort[1] > 0.89, 5, "the last")
+        wait_for(lambda: sink.messages("hw/drive/fr/duty")[-1].effort[0] > 0.89, 5, "the last")
         elapsed = time.monotonic() - start
-        count = sink.count("hw/drive/duty") - before
+        count = sink.count("hw/drive/fr/duty") - before
     # 0.008 s apart at most, and no fewer than the repeat alone would give
     assert 50 * elapsed < count <= elapsed / 0.008 + 3
 
@@ -281,12 +320,16 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
         DriveActuatorNode(parameter_overrides=settings(**values))
 
 
-def test_the_duty_topic_keeps_only_the_newest_duty(ros):
+def test_the_four_duty_topics_keep_only_the_newest_duty(ros):
     node = DriveActuatorNode(parameter_overrides=settings(require_health=False, backend="elec"))
     try:
         # duty_depth of real_drive.yaml: latest wins. The publisher's own profile, because
         # discovery leaves the queue depth out: the graph shows 0.
-        assert node.duty_pub.qos_profile.depth == 1
+        assert sorted(node.duty_pubs) == sorted(WHEELS)
+        assert {p.topic_name for p in node.duty_pubs.values()} == {
+            f"/hw/drive/{w}/duty" for w in WHEELS
+        }
+        assert {p.qos_profile.depth for p in node.duty_pubs.values()} == {1}
     finally:
         node.destroy_node()
 

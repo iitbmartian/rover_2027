@@ -17,22 +17,31 @@ nodes:
   - {name: can_bus_can1, lifecycle: true}
   - {name: can_manager_can1, lifecycle: false}
   - {name: can_supervisor, lifecycle: false}
-  - {name: wheel_sensor, lifecycle: false}
-  - {name: wheel_actuator, lifecycle: false}
+  - {name: fr_sensor, lifecycle: false}
+  - {name: fr_actuator, lifecycle: false}
+  - {name: fl_sensor, lifecycle: false}
+  - {name: fl_actuator, lifecycle: false}
+  - {name: br_sensor, lifecycle: false}
+  - {name: br_actuator, lifecycle: false}
+  - {name: bl_sensor, lifecycle: false}
+  - {name: bl_actuator, lifecycle: false}
   - {name: wrist_sensor, lifecycle: false}
   - {name: wrist_actuator, lifecycle: false}
+  - {name: shoulder_sensor, lifecycle: false}
+  - {name: shoulder_actuator, lifecycle: false}
+  - {name: elbow_sensor, lifecycle: false}
+  - {name: elbow_actuator, lifecycle: false}
   - {name: base_sensor, lifecycle: false}
   - {name: base_actuator, lifecycle: false}
   - {name: gripper_sensor, lifecycle: false}
   - {name: gripper_actuator, lifecycle: false}
-  - {name: odrive_sensor, lifecycle: false}
-  - {name: odrive_actuator, lifecycle: false}
 topics:
   - name: /arm_position_commands
     type: rover_msgs/msg/ArmCommand
     publishers: {}
     subscribers:
-      odrive_actuator: ["reliable, volatile"]
+      shoulder_actuator: ["reliable, volatile"]
+      elbow_actuator: ["reliable, volatile"]
   - name: /base_commands
     type: rover_msgs/msg/BaseCommand
     publishers: {}
@@ -63,11 +72,11 @@ topics:
       can_bus: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      wheel_sensor: ["reliable, volatile"]
+      bl_sensor: ["reliable, volatile"]
   - name: /can/bl/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      wheel_actuator: ["reliable, volatile"]
+      bl_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus: ["reliable, volatile"]
@@ -77,11 +86,11 @@ topics:
       can_bus: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      wheel_sensor: ["reliable, volatile"]
+      br_sensor: ["reliable, volatile"]
   - name: /can/br/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      wheel_actuator: ["reliable, volatile"]
+      br_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus: ["reliable, volatile"]
@@ -91,11 +100,11 @@ topics:
       can_bus_can1: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      odrive_sensor: ["reliable, volatile"]
+      elbow_sensor: ["reliable, volatile"]
   - name: /can/elbow/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      odrive_actuator: ["reliable, volatile"]
+      elbow_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus_can1: ["reliable, volatile"]
@@ -105,11 +114,11 @@ topics:
       can_bus: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      wheel_sensor: ["reliable, volatile"]
+      fl_sensor: ["reliable, volatile"]
   - name: /can/fl/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      wheel_actuator: ["reliable, volatile"]
+      fl_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus: ["reliable, volatile"]
@@ -119,11 +128,11 @@ topics:
       can_bus: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      wheel_sensor: ["reliable, volatile"]
+      fr_sensor: ["reliable, volatile"]
   - name: /can/fr/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      wheel_actuator: ["reliable, volatile"]
+      fr_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus: ["reliable, volatile"]
@@ -147,25 +156,31 @@ topics:
       can_manager: ["reliable, transient local"]
     subscribers:
       can_supervisor: ["reliable, transient local"]
-      wheel_actuator: ["reliable, transient local"]
+      fr_actuator: ["reliable, transient local"]
+      fl_actuator: ["reliable, transient local"]
+      br_actuator: ["reliable, transient local"]
+      bl_actuator: ["reliable, transient local"]
   - name: /can/can1/health
     type: rover_msgs/msg/CanHealth
     publishers:
       can_manager_can1: ["reliable, transient local"]
     subscribers:
       can_supervisor: ["reliable, transient local"]
-      wheel_actuator: ["reliable, transient local"]
+      fr_actuator: ["reliable, transient local"]
+      fl_actuator: ["reliable, transient local"]
+      br_actuator: ["reliable, transient local"]
+      bl_actuator: ["reliable, transient local"]
   - name: /can/shoulder/rx
     type: rover_msgs/msg/CanFrame
     publishers:
       can_bus_can1: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      odrive_sensor: ["reliable, volatile"]
+      shoulder_sensor: ["reliable, volatile"]
   - name: /can/shoulder/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      odrive_actuator: ["reliable, volatile"]
+      shoulder_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus_can1: ["reliable, volatile"]
@@ -209,10 +224,18 @@ topics:
       can_manager_can1: ["reliable, volatile"]
       gripper_actuator: ["reliable, volatile"]
       gripper_sensor: ["reliable, volatile"]
-      odrive_actuator: ["reliable, volatile"]
-      odrive_sensor: ["reliable, volatile"]
-      wheel_actuator: ["reliable, volatile"]
-      wheel_sensor: ["reliable, volatile"]
+      shoulder_actuator: ["reliable, volatile"]
+      shoulder_sensor: ["reliable, volatile"]
+      elbow_actuator: ["reliable, volatile"]
+      elbow_sensor: ["reliable, volatile"]
+      fr_actuator: ["reliable, volatile"]
+      fr_sensor: ["reliable, volatile"]
+      fl_actuator: ["reliable, volatile"]
+      fl_sensor: ["reliable, volatile"]
+      br_actuator: ["reliable, volatile"]
+      br_sensor: ["reliable, volatile"]
+      bl_actuator: ["reliable, volatile"]
+      bl_sensor: ["reliable, volatile"]
       wrist_actuator: ["reliable, volatile"]
       wrist_sensor: ["reliable, volatile"]
     subscribers:
@@ -229,20 +252,65 @@ topics:
       gripper_sensor: ["reliable, volatile"]
     subscribers:
       gripper_actuator: ["reliable, volatile"]
-  - name: /hw/drive/duty
+  - name: /hw/drive/fr/duty
     type: sensor_msgs/msg/JointState
     publishers: {}
     subscribers:
-      wheel_actuator: ["reliable, volatile"]
-  - name: /hw/drive/limit
+      fr_actuator: ["reliable, volatile"]
+  - name: /hw/drive/fr/limit
     type: rover_msgs/msg/WheelLimitEvent
     publishers:
-      wheel_sensor: ["reliable, volatile"]
+      fr_sensor: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/drive/wheel_state
+  - name: /hw/drive/fr/wheel_state
     type: rover_msgs/msg/WheelBoardState
     publishers:
-      wheel_sensor: ["reliable, volatile"]
+      fr_sensor: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/drive/fl/duty
+    type: sensor_msgs/msg/JointState
+    publishers: {}
+    subscribers:
+      fl_actuator: ["reliable, volatile"]
+  - name: /hw/drive/fl/limit
+    type: rover_msgs/msg/WheelLimitEvent
+    publishers:
+      fl_sensor: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/drive/fl/wheel_state
+    type: rover_msgs/msg/WheelBoardState
+    publishers:
+      fl_sensor: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/drive/br/duty
+    type: sensor_msgs/msg/JointState
+    publishers: {}
+    subscribers:
+      br_actuator: ["reliable, volatile"]
+  - name: /hw/drive/br/limit
+    type: rover_msgs/msg/WheelLimitEvent
+    publishers:
+      br_sensor: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/drive/br/wheel_state
+    type: rover_msgs/msg/WheelBoardState
+    publishers:
+      br_sensor: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/drive/bl/duty
+    type: sensor_msgs/msg/JointState
+    publishers: {}
+    subscribers:
+      bl_actuator: ["reliable, volatile"]
+  - name: /hw/drive/bl/limit
+    type: rover_msgs/msg/WheelLimitEvent
+    publishers:
+      bl_sensor: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/drive/bl/wheel_state
+    type: rover_msgs/msg/WheelBoardState
+    publishers:
+      bl_sensor: ["reliable, volatile"]
     subscribers: {}
   - name: /ls_base
     type: std_msgs/msg/Int8MultiArray
@@ -255,14 +323,21 @@ topics:
     subscribers:
       base_actuator: ["reliable, transient local", "reliable, volatile"]
       gripper_actuator: ["reliable, transient local", "reliable, volatile"]
-      odrive_actuator: ["reliable, transient local", "reliable, volatile"]
+      shoulder_actuator: ["reliable, transient local", "reliable, volatile"]
+      elbow_actuator: ["reliable, transient local", "reliable, volatile"]
       wrist_actuator: ["reliable, transient local", "reliable, volatile"]
-  - name: /odrive_status
+  - name: /hw/arm/shoulder/odrive_status
     type: rover_msgs/msg/OdriveStatus
     publishers:
-      odrive_sensor: ["reliable, volatile"]
+      shoulder_sensor: ["reliable, volatile"]
     subscribers:
-      odrive_actuator: ["reliable, volatile"]
+      shoulder_actuator: ["reliable, volatile"]
+  - name: /hw/arm/elbow/odrive_status
+    type: rover_msgs/msg/OdriveStatus
+    publishers:
+      elbow_sensor: ["reliable, volatile"]
+    subscribers:
+      elbow_actuator: ["reliable, volatile"]
   - name: /wrist_commands
     type: rover_msgs/msg/WristCommand
     publishers: {}
@@ -291,7 +366,10 @@ services:
   - {name: /can_container/_container/unload_node, type: composition_interfaces/srv/UnloadNode, server: can_container, clients: []}
 actions: []
 outside_inputs:
-  /hw/drive/duty: drive_actuator of mobility.launch.py domain:=real
+  /hw/drive/fr/duty: drive_actuator of mobility.launch.py domain:=real
+  /hw/drive/fl/duty: drive_actuator of mobility.launch.py domain:=real
+  /hw/drive/br/duty: drive_actuator of mobility.launch.py domain:=real
+  /hw/drive/bl/duty: drive_actuator of mobility.launch.py domain:=real
   /safety/brake: the brake node of mobility.launch.py
   /wrist_commands: no arm control node yet (contract gap)
   /base_commands: no arm control node yet (contract gap)
@@ -302,7 +380,10 @@ flow:
   # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files. per: a field
   # that names the source; stamps only go forward within one source (each wheel board has its own rx topic)
   topics:
-    - {name: /hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 80.0, max_hz: 260.0, max_age: 0.5, per: wheel}
+    - {name: /hw/drive/fr/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: wheel}
+    - {name: /hw/drive/fl/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: wheel}
+    - {name: /hw/drive/br/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: wheel}
+    - {name: /hw/drive/bl/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: wheel}
     - {name: /wrist_readings, type: rover_msgs/msg/WristReadings, min_hz: 2.5, max_hz: 6.5, max_age: 0.5}
     - {name: /base_readings, type: rover_msgs/msg/BaseReadings, min_hz: 40.0, max_hz: 130.0, max_age: 0.5}
     - {name: /gripper_readings, type: rover_msgs/msg/GripperReadings, min_hz: 10.0, max_hz: 26.0, max_age: 0.5}
@@ -314,7 +395,7 @@ frames:
   messages: []
 stop:
   duty: 0.5
-  rate: 20.0  # Hz of hw/drive/duty
+  rate: 20.0  # Hz of each hw/drive/<w>/duty
   wheel_nodes: [1, 2, 3, 4]
   motors_type: 9  # configs/can/classes/wheel.yaml
   deadline: 3.0  # s: command_timeout 0.2, driver_timeout 2.0, and slack

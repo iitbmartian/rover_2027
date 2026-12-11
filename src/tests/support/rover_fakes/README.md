@@ -43,8 +43,8 @@ The mock stack starts the brake released, so the rover moves on the first comman
 | its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
 | the launch files | `launch/` |
 
-Topics: `mobility/effort_cmd` and `hw/drive/duty` in, `mobility/wheel_feedback`, `mobility/joint_states`,
-`hw/drive/wheel_state` and `can/health` out, with types and QoS in [`contract.yaml`](contract.yaml).
+Topics: `mobility/effort_cmd` and `hw/drive/<w>/duty` (one per wheel: fr, fl, br, bl) in,
+`mobility/wheel_feedback`, `mobility/joint_states`, `hw/drive/<w>/wheel_state` and `can/health` out, with types and QoS in [`contract.yaml`](contract.yaml).
 
 ## Test
 

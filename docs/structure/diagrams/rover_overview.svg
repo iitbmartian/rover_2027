@@ -24,7 +24,7 @@
 <path d="M250 929.4 L250 975.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M415 929.4 L415 975.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M580 929.4 L580 975.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
-<path d="M657.4 1013.4 L672.3 1013.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
+<path d="M657.4 1013.4 L674.7 1013.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M580 1051.4 L580 1097.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M580 1173.4 L580 1219.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
 <path d="M580 1173.4 L580 1183.4 L415 1183.4 L415 1219.4" fill="none" stroke="#7b838c" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#head)"/>
@@ -84,10 +84,10 @@
 <rect x="346" y="853.4" width="138" height="76" rx="3" fill="#d3e3f6" stroke="#0b4f86" stroke-width="1.6"/><rect x="346" y="853.4" width="7" height="76" rx="2" fill="#0b4f86"/>
 <text x="415" y="887.9" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_unity</text>
 <text x="415" y="905.9" font-size="13" fill="#424a53" text-anchor="middle">unity_adapter</text>
-<rect x="496.2" y="853.4" width="167.7" height="76" rx="22" fill="#f7e3ef" stroke="#9c4a77" stroke-width="1.6"/>
+<rect x="504.7" y="853.4" width="150.5" height="76" rx="22" fill="#f7e3ef" stroke="#9c4a77" stroke-width="1.6"/>
 <text x="580" y="879.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_actuators</text>
 <text x="580" y="897.4" font-size="13" fill="#424a53" text-anchor="middle">drive_actuator,</text>
-<text x="580" y="914.4" font-size="13" fill="#424a53" text-anchor="middle">wheel and arm nodes</text>
+<text x="580" y="914.4" font-size="13" fill="#424a53" text-anchor="middle">&lt;board&gt;_actuator</text>
 <rect x="181" y="975.4" width="138" height="76" rx="3" fill="#d3e3f6" stroke="#0b4f86" stroke-width="1.6"/><rect x="181" y="975.4" width="7" height="76" rx="2" fill="#0b4f86"/>
 <text x="250" y="1009.9" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">Gazebo</text>
 <text x="250" y="1027.9" font-size="13" fill="#424a53" text-anchor="middle">gz sim, physics</text>
@@ -98,10 +98,10 @@
 <text x="580" y="1001.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_can</text>
 <text x="580" y="1019.4" font-size="13" fill="#424a53" text-anchor="middle">SocketCAN drivers,</text>
 <text x="580" y="1036.4" font-size="13" fill="#424a53" text-anchor="middle">can_manager</text>
-<rect x="672.3" y="975.4" width="145.4" height="76" rx="22" fill="#f7e3ef" stroke="#9c4a77" stroke-width="1.6"/>
+<rect x="674.7" y="975.4" width="140.6" height="76" rx="22" fill="#f7e3ef" stroke="#9c4a77" stroke-width="1.6"/>
 <text x="745" y="1001.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">rover_sensors</text>
-<text x="745" y="1019.4" font-size="13" fill="#424a53" text-anchor="middle">wheel_sensor,</text>
-<text x="745" y="1036.4" font-size="13" fill="#424a53" text-anchor="middle">drive_sensor, arm</text>
+<text x="745" y="1019.4" font-size="13" fill="#424a53" text-anchor="middle">&lt;board&gt;_sensor,</text>
+<text x="745" y="1036.4" font-size="13" fill="#424a53" text-anchor="middle">drive_sensor</text>
 <rect x="511" y="1097.4" width="138" height="76" rx="22" fill="#f7e3ef" stroke="#9c4a77" stroke-width="1.6"/>
 <text x="580" y="1123.4" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">Raspberry Pi</text>
 <text x="580" y="1141.4" font-size="13" fill="#424a53" text-anchor="middle">can0 drive,</text>

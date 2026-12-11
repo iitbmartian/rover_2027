@@ -3,7 +3,7 @@
 # require_health: zero duty unless all four wheel boards are healthy in can/health, and a wheel
 #                 counts only while its board is healthy
 # health_timeout: s, an older can/health (the manager's, 2 Hz) counts as none
-# wheel_actuator keeps a copy of health_timeout in rover_actuators config/wheels.yaml until the CAN
+# the wheel actuator nodes keep a copy of health_timeout in rover_actuators config/wheels.yaml until the CAN
 # owner agrees to load this file in the board launches (test_wheel_config.py keeps them equal).
 /**:
   ros__parameters:

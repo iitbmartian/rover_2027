@@ -7,7 +7,7 @@ GPS and others) get a folder of their own when they come. The package depends on
 `RequiredParams`, the reader of board parameters that both packages use: a value with no default in the code, and a
 message that names the parameter and its files when one is missing.
 
-![From a CAN frame to a reading topic: the board sensor node and its decoder, and odrive_sensor](diagrams/sensor_path.svg)
+![From a CAN frame to a reading topic: the sensor node of a board and its decoder, and the ODrive check](diagrams/sensor_path.svg)
 
 ## Boards and controllers
 
@@ -16,14 +16,15 @@ The controller of each board is the one the [hardware page](../../../docs/hardwa
 
 | Board | Controller | Class | Node | Bus |
 |---|---|---|---|---|
-| `fr`, `fl`, `br`, `bl` | STM32 Black Pill, MCP2515 | `wheel` | `wheel_sensor` | `can0` |
+| `fr`, `fl`, `br`, `bl` | STM32 Black Pill, MCP2515 | `wheel` | `fr_sensor`, `fl_sensor`, `br_sensor`, `bl_sensor` | `can0` |
 | `wrist` | STM32 Black Pill, MCP2515 | `wrist` | `wrist_sensor` | `can1` |
 | `base` | STM32 Black Pill, MCP2515 | `base` | `base_sensor` | `can1` |
 | `gripper` | STM32 Black Pill, MCP2515 | `gripper` | `gripper_sensor` | `can1` |
-| `shoulder`, `elbow` | ODrive (CANSimple) | `odrive` | `odrive_sensor` | `can1` |
+| `shoulder`, `elbow` | ODrive (CANSimple) | `odrive` | `shoulder_sensor`, `elbow_sensor` | `can1` |
 
-Every Black Pill board runs one node class, `BoardSensorNode`, which picks a decoder by the board class that
-`configs/can/nodes.yaml` gives it. Frame layouts, scales and ids come only from `configs/can/`, through the parameter
+Every board has its own node, `<board>_sensor`, and every one runs the same program, `board_sensor_node` (plugin
+`rover_sensors::BoardSensorNode`). The node reads the board of its parameter `device` and picks a decoder by the board
+class that `configs/can/nodes.yaml` gives it (parameter `class`). Frame layouts, scales and ids come only from `configs/can/`, through the parameter
 file `rover_configs` writes for the node; a missing one stops the node and names it. Nodes, topics and settings are in
 [INTERFACE](docs/INTERFACE.md), topics also in `contract.yaml`.
 
@@ -36,14 +37,15 @@ file `rover_configs` writes for the node; a missing one stops the node and names
 | wrist and link base readings, the limit switches | `stm32_blackpill/arm/` |
 | the gripper readings and the streaming check | `stm32_blackpill/arm/gripper_decoder.hpp` |
 | which decoder a board class gets | `stm32_blackpill/board_sensor_node.hpp` |
-| ODrive readiness from heartbeats | `odrive/` |
+| ODrive readiness from heartbeats, its decoder | `odrive/` |
 | a board's rx topic, frame counts, diagnostics | `shared/board_reader.hpp` |
 | reading a frame layout from parameters | `shared/frame_params.hpp` |
 | settings | `config/` |
 
 ```text
 include/rover_sensors/<controller>/   headers of the logic and the decoders
-src/<controller>/                     <name>_node.cpp (the plugin, a few lines), <name>_logic.cpp (logic)
+src/board_sensor_node.cpp             the one plugin, a few lines
+src/<controller>/                     <name>_logic.cpp (logic)
 rover_sensors/stm32_blackpill/        Python: drive_sensor_node.py, board_gate.py, wheel_track.py, rate_window.py
 include/ and src/ hold the folders stm32_blackpill/ (wheel/, arm/), odrive/ and shared/
 ```
@@ -53,16 +55,16 @@ is `rover_sensors::<Name>Node` for `<name>_node.cpp`.
 
 ## Add a board class
 
-For a new Black Pill class, add `configs/can/classes/<class>.yaml` and a node line in `can/nodes.yaml`, a decoder
-beside the others in `stm32_blackpill/`, a line in `BoardSensorNode::make_decoder`, and a
-`<class>_sensor_node.cpp` of a few lines like `wrist_sensor_node.cpp`. For `rover_configs`, add the class to
-`NodeParameters`.
+For a new class, add `configs/can/classes/<class>.yaml` and a node line in `can/nodes.yaml`, a decoder beside the
+others (`stm32_blackpill/` or the folder of its controller) and a line in `BoardSensorNode::make_decoder`. The program
+`board_sensor_node` serves the new class as it is. For `rover_configs`, add the class to `NodeParameters` and the
+board nodes, and give the class a block `<class>_sensor` in `config/` and in `rover_can` `config/can_topics.yaml`.
 
 ## Run
 
 ```bash
 rover build rover_sensors
-ros2 launch rover_sensors sensors.launch.py                       # every sensor node, boards:=wrist,gripper for some
+ros2 launch rover_sensors sensors.launch.py                       # a sensor node per board, boards:=wrist,fr for some
 ros2 launch rover_can can.launch.py                               # the drivers, managers and the supervisor, the other half
 ```
 
@@ -74,14 +76,15 @@ Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topi
 
 | Node | Reads | Publishes |
 |---|---|---|
-| `wheel_sensor` | `can/{fr,fl,br,bl}/rx` | `hw/drive/wheel_state`, `hw/drive/limit`, `diagnostics` |
-| `drive_sensor` (real drive adapter) | `hw/drive/wheel_state`, `mobility/applied_effort`, `can/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
+| `fr_sensor` ... `bl_sensor` | `can/<wheel>/rx` | `hw/drive/<wheel>/wheel_state`, `hw/drive/<wheel>/limit`, `diagnostics` |
+| `drive_sensor` (real drive adapter) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `mobility/applied_effort`, `can/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
 | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
 | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
 | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |
-| `odrive_sensor` | `can/{shoulder,elbow}/rx` | `odrive_status`, `diagnostics` |
+| `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status`, `diagnostics` |
 
-Types and QoS are in `contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`); the drive
+Topic names are templates in `rover_can` `config/can_topics.yaml`, `{device}` the board. Types and QoS are in
+`contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`); the drive
 settings are in `configs/mobility/targets/real_drive.yaml`; ids and frame layouts are in `configs/can/`.
 
 ## Test

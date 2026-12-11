@@ -1,6 +1,7 @@
 """The real rover, reading side: wheel board states to feedback.
 
-wheel_sensor publishes one WheelBoardState per sensor frame (rover_actuators docs/INTERFACE.md).
+Each wheel's sensor node (fr_sensor ... bl_sensor) publishes one WheelBoardState per sensor frame on
+a topic of its own, hw/drive/<wheel>/wheel_state: state_topic with {w} in place of the wheel.
 The board measures the wheel speed and fuses the steering angle; this node integrates the speed into
 the wheel angle and takes the steering rate from the angle. A wheel counts while its board is ready
 and healthy in can/health. A set is complete when every wheel sent new data, and is then published
@@ -85,6 +86,8 @@ class DriveSensorNode(FeedbackNode):
         self.sent_time = None  # when it arrived
         name_of = RequiredSettings(self, TOPICS_FILE).read
         topics = {name: name_of(name) for name in TOPICS}
+        # checked with either backend, so a file without {w} fails on the bench too
+        topics["state_topic"] = {w: self.wheel_topic(topics["state_topic"], w) for w in WHEELS}
         if self.backend == "elec":
             self._connect(topics, int(values["sensor_depth"]))
         else:
@@ -93,9 +96,13 @@ class DriveSensorNode(FeedbackNode):
 
     def _connect(self, topics, depth):
         # reliable and deep, so a burst that waits for this process is not thinned
-        self.create_subscription(
-            WheelBoardState, topics["state_topic"], self.on_state, QoSProfile(depth=depth)
-        )
+        for wheel, topic in topics["state_topic"].items():
+            self.create_subscription(
+                WheelBoardState,
+                topic,
+                partial(self.on_state, wheel=wheel),
+                QoSProfile(depth=depth),
+            )
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         for topic in topics["health_topics"]:
             self.create_subscription(
@@ -103,11 +110,31 @@ class DriveSensorNode(FeedbackNode):
             )
         self.create_subscription(JointState, topics["applied_effort_topic"], self.on_applied, 10)
 
+    @staticmethod
+    def wheel_topic(template, wheel):
+        """The state topic of `wheel`: {w} in the template replaced by it.
+
+        Example:
+            >>> DriveSensorNode.wheel_topic("hw/drive/{w}/wheel_state", "fr")
+            'hw/drive/fr/wheel_state'
+        """
+        if "{w}" not in template:
+            raise ValueError(
+                f"parameter state_topic must hold {{w}}, one topic per wheel, got {template!r}"
+            )
+        return template.replace("{w}", wheel)
+
     # -- inputs ------------------------------------------------------------------
-    def on_state(self, msg):
-        """One sensor frame of one wheel."""
-        wheel = msg.wheel
-        if wheel not in self.tracks:
+    def on_state(self, msg, wheel=None):
+        """One sensor frame of one wheel. wheel: whose topic it came on; a state naming another
+        wheel is dropped."""
+        if wheel is None:
+            wheel = msg.wheel
+        if wheel not in self.tracks or msg.wheel != wheel:
+            self.get_logger().warn(
+                f"a state of wheel {msg.wheel!r} on the topic of {wheel!r} dropped",
+                throttle_duration_sec=5.0,
+            )
             return
         now = self.get_clock().now().nanoseconds
         stamp = msg.header.stamp.sec * 1_000_000_000 + msg.header.stamp.nanosec

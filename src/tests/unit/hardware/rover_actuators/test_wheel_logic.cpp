@@ -1,4 +1,4 @@
-// The motors frame, the heartbeat numbers and the held back boards of the wheel node.
+// The motors frame, the heartbeat numbers and the held back board of a wheel node.
 #include <gtest/gtest.h>
 
 #include <limits>
@@ -10,10 +10,10 @@
 #include "rover_actuators/stm32_blackpill/wheel/motor_frame_codec.hpp"
 #include "rover_actuators/stm32_blackpill/wheel/silent_boards.hpp"
 
-using rover_actuators::Duties;
 using rover_actuators::HeartbeatSource;
 using rover_actuators::MotorFrameCodec;
 using rover_actuators::SilentBoards;
+using rover_actuators::WheelDuty;
 using rover_can::codec::Data;
 using rover_can::codec::Message;
 using rover_can::codec::Type;
@@ -50,21 +50,33 @@ TEST(MotorFrame, BytesAndSequence)
   EXPECT_EQ(sequence, 1);  // 0 is the safe frame
 }
 
-TEST(MotorFrame, AWrongCommandIsRefusedWhole)
+TEST(MotorFrame, AWheelReadsItsOwnTwoJoints)
 {
-  Duties duties;
-  std::vector<double> effort(8, 0.5);
-  EXPECT_EQ(codec().read(names(), effort, duties), "");
-  EXPECT_DOUBLE_EQ(duties[3].steer, 0.5);
+  WheelDuty duty;
+  std::vector<double> effort{0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8};
+  EXPECT_EQ(codec().read(names(), effort, "br", duty), "");
+  EXPECT_DOUBLE_EQ(duty.drive, 0.5);
+  EXPECT_DOUBLE_EQ(duty.steer, 0.6);
+  // another wheel's joints alone are enough for this one
+  EXPECT_EQ(codec().read({"fr_steer", "fr_drive"}, {0.3, -0.2}, "fr", duty), "");
+  EXPECT_DOUBLE_EQ(duty.drive, -0.2);
+}
+
+TEST(MotorFrame, AMissingOrBadJointOfTheWheelIsRefused)
+{
+  WheelDuty duty{0.5, 0.5};
+  std::vector<double> effort(8, 0.0);
   for (const double bad : {1.5, -1.5, std::numeric_limits<double>::quiet_NaN()}) {
-    effort[5] = bad;
-    EXPECT_NE(codec().read(names(), effort, duties), "");
+    effort[3] = bad;  // fl_steer
+    EXPECT_NE(codec().read(names(), effort, "fl", duty).find("fl_steer"), std::string::npos);
   }
-  EXPECT_DOUBLE_EQ(duties[2].steer, 0.5);  // left alone
-  EXPECT_NE(codec().read(names(), std::vector<double>(7, 0.0), duties), "");
+  EXPECT_EQ(codec().read(names(), effort, "fr", duty), "");  // fl's value is not fr's business
+  duty = WheelDuty{0.5, 0.5};
+  EXPECT_NE(codec().read(names(), std::vector<double>(7, 0.0), "fr", duty), "");
   auto missing = names();
   missing[0] = "other";
-  EXPECT_NE(codec().read(missing, std::vector<double>(8, 0.0), duties), "");
+  EXPECT_NE(codec().read(missing, std::vector<double>(8, 0.0), "fr", duty), "");
+  EXPECT_DOUBLE_EQ(duty.steer, 0.5);  // left alone
 }
 
 TEST(Heartbeat, EachBoardHasItsOwnNumbers)

@@ -1,4 +1,4 @@
-"""actuators.launch.py starts one node per actuator kind, or those of the boards named."""
+"""actuators.launch.py starts one node per board, or those of the boards named."""
 
 import importlib.util
 from pathlib import Path
@@ -12,7 +12,8 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_actuators")) / "launch" / "actuators.launch.py"
-KINDS = ["wheel", "wrist", "base", "gripper", "odrive"]
+# the boards of configs/can/nodes.yaml
+BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "gripper", "shoulder", "elbow"]
 
 
 def load():
@@ -49,8 +50,14 @@ def test_it_declares_boards_respawn_and_its_files():
 
 def test_it_starts_every_actuator_node_by_default(monkeypatch):
     nodes = started(monkeypatch)
-    assert sorted(nodes) == sorted(f"{kind}_actuator" for kind in KINDS)
+    assert sorted(nodes) == sorted(f"{board}_actuator" for board in BOARDS)
     assert {n["package"] for n in nodes.values()} == {"rover_actuators"}
+    assert {n["executable"] for n in nodes.values()} == {"board_actuator_node"}
+
+
+def test_each_wheel_and_odrive_has_a_node_of_its_own(monkeypatch):
+    nodes = started(monkeypatch, boards="fr, elbow")
+    assert sorted(nodes) == ["elbow_actuator", "fr_actuator"]
 
 
 def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):

@@ -1,35 +1,50 @@
 package: rover_sensors
 status: active
-# the can/<board>/rx topics are the other side of rover_can. wheel, wrist, base and gripper are the
-# STM32 Black Pill boards (one node class, BoardSensorNode), odrive the ODrives. Each test takes the
-# entries of the node it runs (by: the board, or adapter for the drive adapter)
+# the can/<board>/rx topics are the other side of rover_can. Every board has its own node, <board>_sensor: one node
+# class, BoardSensorNode, program board_sensor_node. The wheel boards are fr, fl, br and bl; wrist, base and gripper
+# are the other STM32 Black Pill boards; shoulder and elbow are the ODrives. Each test takes the entries of the node it
+# runs (by: the board, or adapter for the drive adapter)
 subscribes:
-  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
-  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
-  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
-  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wheel}
+  - {topic: can/fr/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: fr}
+  - {topic: can/fl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: fl}
+  - {topic: can/br/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: br}
+  - {topic: can/bl/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: bl}
   - {topic: can/wrist/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: wrist}
   - {topic: can/base/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: base}
   - {topic: can/gripper/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: gripper}
-  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: odrive}
-  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: odrive}
+  - {topic: can/shoulder/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: shoulder}
+  - {topic: can/elbow/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", by: elbow}
   # the reading half of the real drive adapter, drive_sensor; the sending half is drive_actuator of rover_actuators
   - {topic: mobility/applied_effort, type: sensor_msgs/msg/JointState, qos: "reliable", by: adapter, note: "the effort last sent, for the feedback"}
-  - {topic: hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, by: adapter}
+  - {topic: hw/drive/fr/wheel_state, type: rover_msgs/msg/WheelBoardState, by: adapter}
+  - {topic: hw/drive/fl/wheel_state, type: rover_msgs/msg/WheelBoardState, by: adapter}
+  - {topic: hw/drive/br/wheel_state, type: rover_msgs/msg/WheelBoardState, by: adapter}
+  - {topic: hw/drive/bl/wheel_state, type: rover_msgs/msg/WheelBoardState, by: adapter}
   - {topic: can/health, type: rover_msgs/msg/CanHealth, by: adapter}
   - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, by: adapter, source: "the can_manager of can1, same type as can/health"}
 publishes:
-  - {topic: hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, qos: "reliable", note: "once per sensor frame, with the board's flags", by: wheel}
-  - {topic: hw/drive/limit, type: rover_msgs/msg/WheelLimitEvent, qos: "reliable", note: "once per limit frame", by: wheel}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "wheel_sensor: one status per board", by: wheel}
+  - {topic: hw/drive/fr/wheel_state, type: rover_msgs/msg/WheelBoardState, qos: "reliable", note: "once per sensor frame, with the board's flags", by: fr}
+  - {topic: hw/drive/fr/limit, type: rover_msgs/msg/WheelLimitEvent, qos: "reliable", note: "once per limit frame", by: fr}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status fr_sensor: fr", by: fr}
+  - {topic: hw/drive/fl/wheel_state, type: rover_msgs/msg/WheelBoardState, qos: "reliable", note: "once per sensor frame, with the board's flags", by: fl}
+  - {topic: hw/drive/fl/limit, type: rover_msgs/msg/WheelLimitEvent, qos: "reliable", note: "once per limit frame", by: fl}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status fl_sensor: fl", by: fl}
+  - {topic: hw/drive/br/wheel_state, type: rover_msgs/msg/WheelBoardState, qos: "reliable", note: "once per sensor frame, with the board's flags", by: br}
+  - {topic: hw/drive/br/limit, type: rover_msgs/msg/WheelLimitEvent, qos: "reliable", note: "once per limit frame", by: br}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status br_sensor: br", by: br}
+  - {topic: hw/drive/bl/wheel_state, type: rover_msgs/msg/WheelBoardState, qos: "reliable", note: "once per sensor frame, with the board's flags", by: bl}
+  - {topic: hw/drive/bl/limit, type: rover_msgs/msg/WheelLimitEvent, qos: "reliable", note: "once per limit frame", by: bl}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status bl_sensor: bl", by: bl}
   - {topic: wrist_readings, type: rover_msgs/msg/WristReadings, by: wrist}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: wrist, note: "one status wrist_sensor: wrist: board, decoded, ignored, refused"}
   - {topic: base_readings, type: rover_msgs/msg/BaseReadings, by: base}
   - {topic: ls_base, type: std_msgs/msg/Int8MultiArray, by: base, note: "[left, right], once per limit frame"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: base, note: "one status base_sensor: base: board, decoded, ignored, refused"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings, qos: "reliable", by: gripper}
-  - {topic: odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "one per heartbeat, and when a ready axis goes silent", by: odrive}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "gripper_sensor: gripper: frame counts and streaming", by: gripper}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "odrive_sensor: shoulder, elbow: frame counts", by: odrive}
+  - {topic: hw/arm/shoulder/odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "one per heartbeat, and when a ready axis goes silent", by: shoulder}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "shoulder_sensor: shoulder: frame counts", by: shoulder}
+  - {topic: hw/arm/elbow/odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "one per heartbeat, and when a ready axis goes silent", by: elbow}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "elbow_sensor: elbow: frame counts", by: elbow}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: adapter}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: adapter}

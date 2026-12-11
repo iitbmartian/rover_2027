@@ -18,9 +18,9 @@
 <polygon points="430,113 534.2,155 430,197 325.8,155" fill="#ffeec2" stroke="#946200" stroke-width="1.6"/>
 <text x="430" y="150" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">Any value to</text>
 <text x="430" y="170" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">be confirmed?</text>
-<rect x="30" y="231" width="240" height="59" rx="7" fill="#f3f5f7" stroke="#57606a" stroke-width="1.6"/>
+<rect x="23.9" y="231" width="252.2" height="59" rx="7" fill="#f3f5f7" stroke="#57606a" stroke-width="1.6"/>
 <text x="150" y="257" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">ParameterComposer</text>
-<text x="150" y="275" font-size="13" fill="#424a53" text-anchor="middle">parameters of four nodes</text>
+<text x="150" y="275" font-size="13" fill="#424a53" text-anchor="middle">wheel nodes, can_bus, can_manager</text>
 <rect x="310" y="231" width="240" height="59" rx="7" fill="#f3f5f7" stroke="#57606a" stroke-width="1.6"/>
 <text x="430" y="257" font-size="15" fill="#1f2328" text-anchor="middle" font-weight="600">HeaderWriter.write</text>
 <text x="430" y="275" font-size="13" fill="#424a53" text-anchor="middle">board_config.h and board.yaml</text>

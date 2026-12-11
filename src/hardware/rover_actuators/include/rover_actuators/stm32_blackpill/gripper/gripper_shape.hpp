@@ -1,6 +1,6 @@
 // The command shape of the gripper board (class gripper): one motor and one servo in one frame, the
 // start message the board needs before it streams (judged from gripper_readings, which rover_sensors
-// publishes), and holding the servo while the commands stop. A shape plugs into BoardActuatorNode.
+// publishes), and holding the servo while the commands stop. A shape plugs into ShapeActuator.
 #pragma once
 
 #include <chrono>
@@ -21,7 +21,7 @@
 namespace rover_actuators
 {
 
-// Example: BoardActuatorNode<GripperShape> is the gripper node. The shape reads command.*, the
+// Example: ShapeActuator<GripperShape> is the gripper node. The shape reads command.*, the
 // servo bytes and direction, start.*, sensor_check.*, state_depth and hold.*, all of which have to
 // be set (RequiredParams); it sends the start message every start.period
 // until the readings say the board streams (the heartbeat is paused meanwhile), and stops the motor

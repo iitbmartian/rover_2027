@@ -51,23 +51,27 @@ gripper_actuator:
     state_depth: 100              # history of its subscription to the readings topic
     diagnostics_rate: 2.0         # Hz, one status with the command counts and the heartbeat state
 
-odrive_actuator:
+odrive_actuator:                  # shoulder_actuator and elbow_actuator, one axis each
   ros__parameters:
-    # Where the lists have two entries they are [shoulder, elbow].
-    active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
-    # Limits at the joint, 0 = none. A command outside a limit is refused whole and counted in `refused`.
-    max_velocity: [0.0, 0.0]      # rad/s, at most this either way (also the feed forward of a position command)
-    min_position: [0.0, 0.0]      # rad, a position outside min_position..max_position is refused ...
-    max_position: [0.0, 0.0]      # ... when max_position is above min_position
+    # Limits at the joint, by board, 0 = none. A command outside a limit of its axis is refused and
+    # counted in `refused`; the other axis is not affected.
+    shoulder:
+      max_velocity: 0.0           # rad/s, at most this either way (also the feed forward of a position command)
+      min_position: 0.0           # rad, a position outside min_position..max_position is refused ...
+      max_position: 0.0           # ... when max_position is above min_position
+    elbow:
+      max_velocity: 0.0
+      min_position: 0.0
+      max_position: 0.0
     mode_resend_period: 1.0       # s, control mode sent again this often while commands flow, 0 off
     start_retry_period: 0.5       # s between start sequences until the status confirms
 
-    obey_brake: true              # safety/brake stops this board: velocity zero on both axes, powered, the arm holds. false: it is not heard
+    obey_brake: true              # safety/brake stops this board: velocity zero on its axis, powered, the arm holds. false: it is not heard
     brake_topic: safety/brake     # the brake state, from the brake node of rover_safety
     require_zero_after_stop: true # after the start, a brake or a lost ODrive, commands are refused until a zero command comes (arm_joint_control sends one once the arm stick is neutral); false: sent at once
     pause_as_zero: 0.0            # s between two commands that count as a zero, 0: off, so a pause never unlocks the arm
     max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
     command_depth: 1              # history of arm_position_commands: only the newest is kept, no replay after a stall
     tx_depth: 4                   # history of can/<device>/tx: closed loop and control mode go out together
-    status_depth: 100             # history of odrive_status
+    status_depth: 100             # history of hw/arm/<board>/odrive_status
     diagnostics_rate: 2.0         # Hz

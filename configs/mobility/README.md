@@ -12,7 +12,7 @@ finds them through `ConfigFiles`; nothing composes them. The files move here fro
 | `limits.yaml` | speeds, yaw rates, turn radius, steering range | control engineers |
 | `names.yaml` | the exact names of the drive stack, applied as remaps by `mobility.launch.py` (the placeholders of each node stay in `rover_drive_control/config/names.yaml`) | nobody; per machine |
 | `mux.yaml` | `twist_mux` sources, priorities, timeouts | control engineers, operators |
-| `board_health.yaml` | the one owner of `require_health` and `health_timeout` of `drive_actuator` and `drive_sensor` (`wheel_actuator` keeps a copy of `health_timeout` in `rover_actuators/config/wheels.yaml`, a test keeps them equal) | electronics |
+| `board_health.yaml` | the one owner of `require_health` and `health_timeout` of `drive_actuator` and `drive_sensor` (the wheel actuator nodes keep a copy of `health_timeout` in the `wheel_actuator` block of `rover_actuators/config/wheels.yaml`, a test keeps them equal) | electronics |
 | `nodes/loops.yaml` | `wheel_controller` | control engineers |
 | `nodes/steering.yaml` | `swerve_kinematics`, steering `modes` and `mode_map` | control engineers, operators |
 | `nodes/odometry.yaml` | `wheel_odometry` | control engineers |

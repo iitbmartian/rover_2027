@@ -7,7 +7,7 @@ from the repo, so a change here reaches everyone.
 |---|---|
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
-| `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/duty` JointState replaces it, and the `motors` frame of class wheel carries the values |
+| `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/<w>/duty` JointState of each wheel replaces it, and the `motors` frame of class wheel carries the values |
 | `WheelEncoders` | Deprecated, kept because messages are append only: nothing publishes or reads it. `WheelBoardState` replaces it |
 | `WheelBoardState`, `WheelLimitEvent` | Wheel board readings in physical units and steering limit changes, for `rover_sensors` |
 | `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |

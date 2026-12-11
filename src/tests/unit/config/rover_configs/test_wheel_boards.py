@@ -142,15 +142,27 @@ def test_unknown_without_marker_and_wrong_length_are_refused():
 
 def test_composed_parameters():
     composer = ParameterComposer(loader().load())
-    actuator = composer.for_node("wheel_actuator")
+    actuator = composer.for_node("fr_actuator")
     assert actuator["motors"]["drive"] == {"offset": 0, "type": "int16", "scale": 0.001}
-    assert composer.for_node("wheel_sensor")["sensors"]["steer_angle"]["invalid"] == -32768
+    assert (actuator["device"], actuator["node_id"]) == ("fr", 1)
+    sensor = composer.for_node("bl_sensor")
+    assert sensor["sensors"]["steer_angle"]["invalid"] == -32768
+    assert (sensor["device"], sensor["node_id"]) == ("bl", 4)
     bus = composer.for_node("can_bus")["class"]["wheel"]
     assert bus["motors"] == {"type": 9, "length": 5, "kind": "command", "safe": [0] * 5}
     manager = composer.for_node("can_manager")["class"]["wheel"]
     assert manager["message"]["heartbeat_reply"] == {"type": 6, "length": 8}
-    with pytest.raises(KeyError):
-        composer.for_node("other")
+    for other in ("other", "wheel_sensor", "wrist_sensor", "fr_driver"):
+        with pytest.raises(KeyError):
+            composer.for_node(other)
+
+
+def test_each_wheel_sensor_gets_the_hash_of_its_own_board():
+    config = loader().load()
+    composer = ParameterComposer(config)
+    for board in config.boards:
+        given = composer.for_node(f"{board.wheel}_sensor")["config_hash"]
+        assert given == config_hash(config, board.wheel) == composer.config_hashes()[board.wheel]
 
 
 def test_hash_differs_per_board_and_fits_16_bits():

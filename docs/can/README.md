@@ -65,3 +65,9 @@ The board nodes have their own launch files with their own arguments: `actuators
 `topics`, `wheel_params`, `arm_params` and `actuator_directions`, `sensors.launch.py` takes `boards`, `respawn`, `topics`,
 `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions`. These are the names `can_hardware.launch.py` had, with
 the same defaults. `can_hardware.launch.py` itself is gone.
+
+Each board of `configs/can/nodes.yaml` has its own two processes, `<board>_sensor` and `<board>_actuator` (18 for
+the 9 boards), both of one executable per side (`board_sensor_node`, `board_actuator_node`) that does what the board's
+class asks. `boards:=fr` starts fr's node of that side only; a name that is no board stops the launch. The settings
+files keep one block per class (`wheel_sensor`, `odrive_actuator`, ...): the launch gives each node the block of its
+class under its own name, and a block under the node's own name in a file of yours wins.
