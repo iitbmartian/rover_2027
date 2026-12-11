@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from rover_configs.loader import PACKAGE, ConfigLoader
+from rover_configs.plain_yaml import PlainYaml
 
 
 class LaunchFiles:
@@ -99,6 +100,6 @@ class LaunchFiles:
         with tempfile.NamedTemporaryFile(
             "w", prefix=f"{prefix}_", suffix=".yaml", delete=False
         ) as f:
-            yaml.safe_dump(content, f)
+            yaml.dump(content, f, Dumper=PlainYaml)
         atexit.register(Path(f.name).unlink, missing_ok=True)
         return f.name
