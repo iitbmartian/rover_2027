@@ -29,26 +29,22 @@ def settings(name, node):
     return yaml.safe_load((folder / name).read_text())[node]["ros__parameters"]
 
 
-def test_the_wheels_follow_the_braking_effort_of_the_drive_and_not_the_estop_themselves():
-    """drive_actuator passes the braking effort of an e-stop (the motors hold the wheels still); a
-    wheel node that obeyed the e-stop would replace it by zero duty."""
+def test_the_wheels_follow_the_braking_effort_of_the_drive_and_not_the_brake_themselves():
+    """drive_actuator passes the braking effort of a brake (the motors hold the wheels still); a
+    wheel node that obeyed the brake would replace it by zero duty."""
     wheel = settings("wheels.yaml", "wheel_actuator")
     drive = yaml.safe_load(ConfigFiles().path("mobility/targets/real_drive.yaml").read_text())
-    owner = yaml.safe_load(ConfigFiles().path("mobility/estop_timeout.yaml").read_text())
-    assert wheel["obey_estop"] is False
-    assert drive["drive_actuator"]["ros__parameters"]["estop_brake"] is True
-    # the silent e-stop is judged by drive_actuator, with the one timeout, not by the wheel node
-    assert owner["/**"]["ros__parameters"]["estop_timeout"] == 1.5
+    assert wheel["obey_brake"] is False
+    assert drive["drive_actuator"]["ros__parameters"]["brake_hold"] is True
     # the guard's settings stay complete, so that true is a one word change
-    for key in ("estop_topic", "estop_timeout", "require_zero_after_stop", "pause_as_zero"):
+    for key in ("brake_topic", "require_zero_after_stop", "pause_as_zero"):
         assert key in wheel, key
 
 
 def test_every_board_node_has_the_whole_guard_in_its_file():
     guard = {
-        "obey_estop",
-        "estop_topic",
-        "estop_timeout",
+        "obey_brake",
+        "brake_topic",
         "require_zero_after_stop",
         "pause_as_zero",
         "max_command_age",

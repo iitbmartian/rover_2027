@@ -1,4 +1,4 @@
-"""safety.launch.py starts the estop node with its settings after the shared limits."""
+"""safety.launch.py starts the brake node with its settings after the shared limits."""
 
 import importlib.util
 from pathlib import Path
@@ -30,16 +30,16 @@ def started(monkeypatch, **given):
     return seen
 
 
-def test_it_starts_the_estop_node_again_when_it_dies(monkeypatch):
+def test_it_starts_the_brake_node_again_when_it_dies(monkeypatch):
     (node,) = started(monkeypatch)
-    assert (node["package"], node["executable"], node["name"]) == ("rover_safety", "estop", "estop")
+    assert (node["package"], node["executable"], node["name"]) == ("rover_safety", "brake", "brake")
     assert node["respawn"] is True
 
 
 def test_the_limits_come_first_then_its_file_then_wall_time(monkeypatch):
     (node,) = started(monkeypatch)
     names = [Path(p).name for p in node["parameters"][:-1]]
-    assert names == ["limits.yaml", "estop.yaml"]
+    assert names == ["limits.yaml", "brake.yaml"]
     assert node["parameters"][-1] == {"use_sim_time": False}
 
 

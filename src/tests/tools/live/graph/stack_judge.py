@@ -27,7 +27,7 @@ class StackJudge:
     """The differences between what was seen and an ExpectedStack, as lines of text.
 
     Example:
-        StackJudge(expected).nodes(["estop"])
+        StackJudge(expected).nodes(["brake"])
     """
 
     def __init__(self, expected):

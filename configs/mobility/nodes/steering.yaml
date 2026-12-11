@@ -1,5 +1,4 @@
 # swerve_kinematics, and the one place the steering modes are defined. Speeds, turn radius and steering range are in configs/mobility/limits.yaml.
-# estop_timeout is in configs/mobility/estop_timeout.yaml, the one owner of it, loaded before this file.
 # A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
 
 swerve_kinematics:
@@ -7,7 +6,7 @@ swerve_kinematics:
     update_rate: 100.0          # Hz
     command_timeout: 0.5        # s without cmd_vel or steer_rate_cmd before it counts as zero
     diagnostics_rate: 2.0       # Hz of the mobility/cmd_vel status, sent once a cmd_vel has come
-    release_settle: 0.2         # s after an e-stop release in which a zero command does not end the wait for a new one
+    release_settle: 0.2         # s after a brake release in which a zero command does not end the wait for a new one
     zero_command: 0.001         # a command this small on every axis asks for no motion
     mode: ackermann             # the mode at start, one of modes
     modes: [ackermann, crab, spot, explicit]   # the modes offered, in the order an operator steps through them

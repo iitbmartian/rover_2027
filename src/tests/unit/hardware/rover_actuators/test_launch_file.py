@@ -80,7 +80,7 @@ def test_a_file_with_an_old_node_block_stops_the_launch(
     monkeypatch, tmp_path, argument, block, new
 ):
     old = tmp_path / "old.yaml"
-    old.write_text(f"{block}:\n  ros__parameters: {{estop_brake: false}}\n")
+    old.write_text(f"{block}:\n  ros__parameters: {{brake_hold: false}}\n")
     with pytest.raises(RuntimeError, match=new):
         started(monkeypatch, **{argument: str(old)})
 

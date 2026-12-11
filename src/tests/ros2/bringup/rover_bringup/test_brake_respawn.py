@@ -1,4 +1,4 @@
-# The estop node is started again when it dies, and the new one starts released.
+# The brake node is started again when it dies, and the new one starts released.
 import os
 import signal
 import time
@@ -27,14 +27,14 @@ def generate_test_description():
     return launch.LaunchDescription([stack, launch_testing.actions.ReadyToTest()])
 
 
-def estop_pids():
-    """The estop nodes of this test, told apart from others by the ROS domain."""
+def brake_pids():
+    """The brake nodes of this test, told apart from others by the ROS domain."""
     domain = f"ROS_DOMAIN_ID={os.environ.get('ROS_DOMAIN_ID', '')}".encode()
     found = set()
     for proc in Path("/proc").glob("[0-9]*"):
         try:
             words = (proc / "cmdline").read_bytes().split(b"\0")
-            if any(w.endswith(b"lib/rover_safety/estop") for w in words):
+            if any(w.endswith(b"lib/rover_safety/brake") for w in words):
                 if domain in (proc / "environ").read_bytes().split(b"\0"):
                     found.add(int(proc.name))
         except OSError:
@@ -42,16 +42,16 @@ def estop_pids():
     return found
 
 
-class TestEstopRespawn(unittest.TestCase):
-    def test_a_killed_estop_node_comes_back_released(self):
+class TestBrakeRespawn(unittest.TestCase):
+    def test_a_killed_brake_node_comes_back_released(self):
         context = rclpy.context.Context()
         rclpy.init(context=context)
         node = rclpy.create_node("respawn_check", context=context)
         executor = rclpy.executors.SingleThreadedExecutor(context=context)
         executor.add_node(node)
         states = []
-        node.create_subscription(Bool, "safety/estop", lambda m: states.append(m.data), 10)
-        ask = node.create_client(SetBool, "safety/estop_request")
+        node.create_subscription(Bool, "safety/brake", lambda m: states.append(m.data), 10)
+        ask = node.create_client(SetBool, "safety/brake_request")
 
         def until(condition, what, timeout=20.0):
             end = time.monotonic() + timeout
@@ -61,7 +61,7 @@ class TestEstopRespawn(unittest.TestCase):
                     return
             self.fail(what)
 
-        until(lambda: states and estop_pids(), "no estop node")
+        until(lambda: states and brake_pids(), "no brake node")
         self.assertFalse(states[-1], "the stack must start released")
 
         def stopped():
@@ -73,10 +73,10 @@ class TestEstopRespawn(unittest.TestCase):
             return states[-1]
 
         until(stopped, "the stop")
-        old = estop_pids()
+        old = brake_pids()
         for pid in old:
             os.kill(pid, signal.SIGKILL)
-        until(lambda: estop_pids() - old, "the estop node was not started again")
+        until(lambda: brake_pids() - old, "the brake node was not started again")
         states.clear()
         until(lambda: states, "the new node does not publish")
         self.assertFalse(states[-1], "the new node must start released, a stop does not survive it")

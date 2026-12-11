@@ -6,7 +6,7 @@ reasons of all of them are joined, so the cause upstream shows beside the sympto
   wheels that send no feedback   commands_lost, no_feedback, wheel_silent
   setpoints that stopped         no_setpoints
   effort that is not sent        no_commands
-  the e-stop                     estop
+  the brake                     brake
   cmd_vel that stopped           cmd_vel_silent, idle
 """
 
@@ -21,13 +21,13 @@ class StreamFacts:
     """What the streams other than the wheels say.
 
     Example:
-        StreamFacts(setpoints_flow=True, cmd_vel="fresh", cmd_vel_moving=True, estop=False)
+        StreamFacts(setpoints_flow=True, cmd_vel="fresh", cmd_vel_moving=True, brake=False)
     """
 
     setpoints_flow: bool  # setpoints arrived within their timeout
     cmd_vel: str  # fresh, silent (it came and stopped) or never
     cmd_vel_moving: bool  # the last cmd_vel asked for motion
-    estop: bool | None  # None until the e-stop is heard
+    brake: bool | None  # None until the brake is heard
     commands_expected: bool = True  # False when the wheel loops run elsewhere: no effort arrives
 
 
@@ -65,7 +65,7 @@ class DriveVerdict:
             *DriveVerdict._feedback(wheels, facts),
             *DriveVerdict._setpoints(facts),
             *DriveVerdict._commands(wheels, facts),
-            *DriveVerdict._estop(facts),
+            *DriveVerdict._brake(facts),
             *DriveVerdict._cmd_vel(facts),
         ]
         faults = [p for p in problems if p.level != OK]
@@ -111,15 +111,15 @@ class DriveVerdict:
         return [_Problem("no_commands", ERROR, text)]
 
     @staticmethod
-    def _estop(facts):
-        if facts.estop is not True:
+    def _brake(facts):
+        if facts.brake is not True:
             return []
-        return [_Problem("estop", WARN, "e-stop engaged: the wheels are held or cut on purpose")]
+        return [_Problem("brake", WARN, "brake engaged: the wheels are held or cut on purpose")]
 
     @staticmethod
     def _cmd_vel(facts):
-        if facts.estop is True or facts.cmd_vel == "fresh":
-            return []  # the e-stop locks cmd_vel, so its silence is no news then
+        if facts.brake is True or facts.cmd_vel == "fresh":
+            return []  # the brake locks cmd_vel, so its silence is no news then
         if facts.cmd_vel == "never":
             text = "cmd_vel never heard: nothing has asked the wheels to move yet"
             return [_Problem("idle", OK, text)]

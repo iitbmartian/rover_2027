@@ -32,7 +32,7 @@ CLASSIC = {
     "buttons_wrist_roll": [-1, -1],
     "buttons_wrist_pitch": [-1, -1],
     "button_deadman": 4,
-    "button_estop": 1,
+    "button_brake": 1,
     "button_mode": 0,
     "button_context": 7,
     "button_scale_down": -1,

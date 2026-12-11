@@ -39,7 +39,7 @@ def test_each_node_loads_the_files_of_configs_arm():
     names = {n: [Path(p).name for p in PackageFiles().parameters(n)] for n in NODE_FILES}
     assert names == {
         "arm_mode": ["modes.yaml"],
-        "arm_joint_control": ["limits.yaml", "estop_timeout.yaml", "joint.yaml"],
+        "arm_joint_control": ["limits.yaml", "joint.yaml"],
         "arm_ik": [],
     }
 
@@ -51,7 +51,7 @@ def test_names_yaml_names_every_node():
 
 def test_a_missing_value_stops_the_node_by_name_and_file(ros):
     limits = PackageFiles().parameters("arm_joint_control")[0]
-    args = ["--ros-args", "--params-file", limits, "-p", "estop_timeout:=0.0"]
+    args = ["--ros-args", "--params-file", limits]
     with pytest.raises(ValueError, match="update_rate is not set: pass configs/arm/nodes/joint"):
         NODES["arm_joint_control"](cli_args=args)
 

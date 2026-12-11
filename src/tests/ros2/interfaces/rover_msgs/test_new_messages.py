@@ -19,14 +19,29 @@ def test_wheel_limit_event():
     assert WheelLimitEvent(wheel="bl", left=True).right is False
 
 
-def test_drive_state():
-    from rover_msgs.msg import DriveState
+def test_drive_status():
+    from rover_msgs.msg import DriveStatus
 
-    msg = DriveState(state=DriveState.BRAKING, reason="e-stop")
-    assert msg.state == 3 and DriveState.SETPOINTS_STALE == 6
+    msg = DriveStatus(state=DriveStatus.BRAKING, brake=True, reason="brake")
+    assert msg.state == 3 and DriveStatus.SETPOINTS_STALE == 6
+    assert (DriveStatus.INIT, DriveStatus.RUNNING, DriveStatus.BRAKE_CUT) == (0, 1, 2)
 
 
-def test_drive_state_has_no_arming():
+def test_drive_status_fields_use_the_brake_naming():
+    from rover_msgs.msg import DriveStatus
+
+    assert DriveStatus.get_fields_and_field_types() == {
+        "header": "std_msgs/Header",
+        "state": "uint8",
+        "brake": "boolean",
+        "steer_mode": "string",
+        "reason": "string",
+    }
+    assert not hasattr(DriveStatus, "ESTOP") and not hasattr(DriveStatus, "DISARMED")
+
+
+def test_the_deprecated_drive_state_is_kept_unchanged():
+    """Messages are append only: DriveState stays for a deprecation period, as it was."""
     from rover_msgs.msg import DriveState
 
     assert list(DriveState.get_fields_and_field_types()) == [
@@ -36,6 +51,7 @@ def test_drive_state_has_no_arming():
         "steer_mode",
         "reason",
     ]
+    assert (DriveState.ESTOP, DriveState.BRAKING, DriveState.SETPOINTS_STALE) == (2, 3, 6)
     assert not hasattr(DriveState, "DISARMED")
 
 

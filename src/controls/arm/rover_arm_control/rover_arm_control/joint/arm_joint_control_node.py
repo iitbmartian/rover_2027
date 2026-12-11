@@ -1,7 +1,7 @@
 """Joint mode of the arm: arm/jog to the four command topics of rover_actuators.
 
-Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/limits.yaml,
-configs/mobility/estop_timeout.yaml and configs/arm/nodes/joint.yaml. This node is the one
+Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/limits.yaml
+and configs/arm/nodes/joint.yaml. This node is the one
 publisher of the arm command topics. Safe state: every velocity zero, the gripper servo held.
 """
 
@@ -13,14 +13,14 @@ from rover_msgs.msg import ArmJog
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from std_msgs.msg import String
 
 from rover_arm_control.joint.command_outputs import TOPICS, CommandOutputs
 from rover_arm_control.joint.jog_intent import JogIntent
 from rover_arm_control.joint.joint_command import JointCommand
 from rover_arm_control.joint.neutral_gate import Admit, NeutralGate
-from rover_arm_control.settings import ESTOP_FILE, JOINT_FILE, LIMITS_FILE
+from rover_arm_control.settings import JOINT_FILE, LIMITS_FILE
 
 JOINT_MODE = "joint"
 RATES = ("arm_speed_scale", "arm_ramp", "arm_stop_ramp", *(a.top for a in AXES))
@@ -32,7 +32,7 @@ class ArmJointControlNode(Node):
     """Moves the arm from arm/jog in joint mode, and holds it still otherwise.
 
     Holds still, with one zero on entering, in any mode but joint and before the mode is known,
-    and while the e-stop is engaged; the jog is ignored then. A jog older than jog_timeout counts
+    and while the brake is engaged; the jog is ignored then. A jog older than jog_timeout counts
     as let go and ramps down with the stop ramp. At the start, back in joint and after a release the
     arm waits for a jog with no deflection: that one sends a zero, which unlocks the actuator
     boards, and the jogs after it move the arm. A stick held through a stop moves nothing. A
@@ -58,13 +58,13 @@ class ArmJointControlNode(Node):
         self._split = self._make_split(limits)
         self._outputs = CommandOutputs(self, TOPICS, int(values["idle_zeros"]))
         self.mode = None  # the arm mode in use, None before arm/mode arrives
-        self.estop = False
+        self.brake = False
         self._jog = None  # the last JogIntent, None once it may not move the arm
         self._jog_time = None
         self._gate = NeutralGate()  # shut: the stick has to be at rest before the arm moves
         self.create_subscription(ArmJog, "jog", self.on_jog, 10)
         self.create_subscription(String, "mode_in_use", self.on_mode, LATCHED)
-        EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
+        BrakeFollower(self, self.on_brake)
         self.create_timer(self.dt, self.step)
         self.get_logger().info("arm joint control up, waiting for arm/mode")
 
@@ -75,8 +75,8 @@ class ArmJointControlNode(Node):
 
     @property
     def holding(self):
-        """True while the arm is held still: another mode, no mode yet, or the e-stop."""
-        return self.mode != JOINT_MODE or self.estop
+        """True while the arm is held still: another mode, no mode yet, or the brake."""
+        return self.mode != JOINT_MODE or self.brake
 
     def on_jog(self, msg):
         """Take the operator's deflections, unless the arm is held or waits for rest."""
@@ -99,10 +99,10 @@ class ArmJointControlNode(Node):
             self.stop()
         self.get_logger().info(f"arm mode {self.mode}")
 
-    def on_estop(self, engaged):
-        """Follow the e-stop: engaging stops the arm at once."""
+    def on_brake(self, engaged):
+        """Follow the brake: engaging stops the arm at once."""
         was_holding = self.holding
-        self.estop = engaged
+        self.brake = engaged
         if self.holding and not was_holding:
             self.stop()
 

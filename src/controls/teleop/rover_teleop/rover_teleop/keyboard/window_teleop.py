@@ -4,7 +4,7 @@ Same keys and modes as terminal_teleop.py -- see its docstring for the full mode
 explanation. W/S forward-reverse, A/D left-right (meaning depends on mode), C sweep
 to straight (explicit only), Space stop, Shift boost, 1/2/3/4 pick the
 mode, +/- change the drive speed scale, M switches between driving and the arm, X or the button
-stops (e-stop) and releases, Q or Escape quit. In the arm context each arm axis has a pair of
+stops (brake) and releases, Q or Escape quit. In the arm context each arm axis has a pair of
 keys, shown in the window and set in config/devices/keyboard.yaml.
 
 The only real difference from terminal_teleop.py is how keys are read: this window gets
@@ -54,7 +54,7 @@ class WindowTeleop(KeyboardNode):
         NodeParameters.guard(
             self, ["key_release_debounce_ms"], positive=("key_release_debounce_ms",)
         )
-        self._actions = {"c": self.recentre_on, "x": self.toggle_estop, "m": self.toggle_context}
+        self._actions = {"c": self.recentre_on, "x": self.toggle_brake, "m": self.toggle_context}
         self._quitting = False
         self._tick_id = None
 
@@ -69,8 +69,8 @@ class WindowTeleop(KeyboardNode):
             lambda: self.get_parameter("key_release_debounce_ms").value,
             (*DRIVE_KEYS, *self.arm_keys.keys),
         )
-        self.view = WindowView(self.root, self.toggle_estop, self.arm_keys.legend())
-        self.view.show_estop(self.estop, self.stop_unsent)
+        self.view = WindowView(self.root, self.toggle_brake, self.arm_keys.legend())
+        self.view.show_brake(self.brake, self.stop_unsent)
 
         self.root.bind("<KeyPress>", self._on_press)
         self.root.bind("<KeyRelease>", self._on_release)
@@ -86,15 +86,15 @@ class WindowTeleop(KeyboardNode):
         if self.keys is not None:
             self.keys.clear_motion_keys()
 
-    def estop_changed(self):
+    def brake_changed(self):
         if self.view is None:
             return
-        if self.estop or self.stop_unsent:
+        if self.brake or self.stop_unsent:
             self.drop_keys()
-        self.view.show_estop(self.estop, self.stop_unsent)
+        self.view.show_brake(self.brake, self.stop_unsent)
 
     def _refresh_ui(self):
-        stopped = "   STOP NOT SENT" if self.stop_unsent else "   E-STOP" if self.estop else ""
+        stopped = "   STOP NOT SENT" if self.stop_unsent else "   BRAKE" if self.brake else ""
         if self.active_context == self.arm_profile.name:
             status = f"Arm{stopped}"
             moving = self.arm_keys.moving({k for k, down in self.keys.down.items() if down})

@@ -1,4 +1,4 @@
-"""The sending half of the real rover's drive adapter: commands, e-stop, applied effort, exit."""
+"""The sending half of the real rover's drive adapter: commands, brake, applied effort, exit."""
 
 import math
 import signal
@@ -41,12 +41,11 @@ def parameters(**values):
     return [Parameter(name, value=value) for name, value in values.items()]
 
 
-# the files the launch gives the node: the CAN topic names, the e-stop timeout and the board health
-# pair of their one owners, then the real target's one file
+# the files the launch gives the node: the CAN topic names, the board health pair of its one owner,
+# then the real target's one file
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 FILES = (
     Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
-    ConfigFiles().path("mobility/estop_timeout.yaml"),
     ConfigFiles().path("mobility/board_health.yaml"),
     REAL_DRIVE,
 )
@@ -114,28 +113,28 @@ def test_a_board_that_is_not_healthy_stops_every_motor(ros):
         node.destroy_node()
 
 
-def test_an_e_stop_sent_before_the_start_is_heard(ros):
+def test_a_brake_sent_before_the_start_is_heard(ros):
     probe = Probe("stop_button")
-    probe.create_publisher(Bool, "safety/estop", LATCHED).publish(Bool(data=True))
+    probe.create_publisher(Bool, "safety/brake", LATCHED).publish(Bool(data=True))
     with ros.running(probe):
         node = adapter()
         with ros.running(node):
-            wait_for(lambda: node.estop, 10, "the earlier e-stop")
+            wait_for(lambda: node.brake, 10, "the earlier brake")
 
 
 @pytest.mark.parametrize("brake,expected", [(True, 0.5), (False, 0.0)])
 def test_every_send_says_the_applied_effort(ros, brake, expected):
-    node = adapter(estop_brake=brake)
+    node = adapter(brake_hold=brake)
     node.applied_pub = Sink()
     try:
         u = dict.fromkeys(JOINTS, 0.5)
-        node.on_estop(True)
+        node.on_brake(True)
         node.send(u)
         msg = node.applied_pub.msgs[-1]
         assert list(msg.name) == list(JOINTS) and list(msg.effort) == [expected] * 8
         assert msg.header.stamp.sec > 0
         node.stop_motors()
-        assert len(node.applied_pub.msgs) == 5  # the e-stop's own send, this one, 3 zeros
+        assert len(node.applied_pub.msgs) == 5  # the brake's own send, this one, 3 zeros
         assert list(node.applied_pub.msgs[-1].effort) == [0.0] * 8
     finally:
         node.destroy_node()
@@ -188,15 +187,15 @@ def test_a_new_effort_is_sent_at_once_and_inside_the_spacing_at_its_end(ros):
 
 
 @pytest.mark.parametrize("brake,expected", [(True, 0.5), (False, 0.0)])
-def test_an_e_stop_that_engages_is_sent_at_once(ros, brake, expected):
-    node = paced(estop_brake=brake)
+def test_a_brake_that_engages_is_sent_at_once(ros, brake, expected):
+    node = paced(brake_hold=brake)
     try:
         node.on_effort(effort(0.5))
         node.now += 0.001  # well inside the spacing
-        node.on_estop(True)
+        node.on_brake(True)
         assert sent(node) == [0.5, expected]
-        node.on_estop(True)  # heard again, on the second subscription
-        node.on_estop(False)  # a release waits for the spacing
+        node.on_brake(True)  # heard again, on the second subscription
+        node.on_brake(False)  # a release waits for the spacing
         assert sent(node) == [0.5, expected]
         node.now += 0.0081
         node.step()
@@ -209,7 +208,7 @@ def test_without_send_on_arrival_only_the_timer_sends(ros):
     node = paced(send_on_arrival=False)
     try:
         node.on_effort(effort(0.5))
-        node.on_estop(True)
+        node.on_brake(True)
         assert sent(node) == []
         node.step()
         node.step()
@@ -228,7 +227,7 @@ def test_after_the_zeros_of_the_exit_nothing_else_is_sent(ros, on_arrival):
         # what the spin after the zeros may still run
         node.now += 1.0
         node.on_effort(effort(0.7))
-        node.on_estop(True)
+        node.on_brake(True)
         node.step()
         assert sent(node) and set(sent(node)) == {0.0}
     finally:

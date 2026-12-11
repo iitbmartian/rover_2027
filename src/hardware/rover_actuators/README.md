@@ -17,7 +17,7 @@ and a heartbeat for each. The ODrives have their own folder; the stop guard, hea
 | Board | Controller | Node | Input topic | Output | Bus |
 |---|---|---|---|---|---|
 | fr, fl, br, bl | STM32 Black Pill | `wheel_actuator` | `hw/drive/duty`, `can/health` | `can/{fr,fl,br,bl}/tx`, `diagnostics` | `can0` |
-| none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/estop`, `can/health` | `hw/drive/duty`, `mobility/applied_effort` | none |
+| none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/health` | `hw/drive/duty`, `mobility/applied_effort` | none |
 | wrist | STM32 Black Pill | `wrist_actuator` | `wrist_commands` | `can/wrist/tx`, `diagnostics` | `can1` |
 | link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
 | gripper | STM32 Black Pill | `gripper_actuator` | `gripper_commands`, `gripper_readings` | `can/gripper/tx`, `diagnostics` | `can1` |
@@ -35,7 +35,7 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 | what every board node does (guard, tx topic of each board, refusals) | `stm32_blackpill/board_actuator_node.hpp` |
 | how an effort becomes duty, pacing, the wheel health stop | `rover_actuators/stm32_blackpill/` (Python) |
 | the ODrive start sequence, readiness, position and velocity frames | `odrive/` |
-| e-stop, zero first, stale commands; the heartbeat of each board; frame settings | `shared/` |
+| brake, zero first, stale commands; the heartbeat of each board; frame settings | `shared/` |
 | frame layouts and node ids | `configs/can/classes/`, `configs/can/nodes.yaml` |
 | behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`; the drive settings are in `configs/mobility/targets/real_drive.yaml` |
 
@@ -58,14 +58,13 @@ ros2 launch rover_can can.launch.py                      # the drivers, managers
 
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can` `config/can_topics.yaml`),
 `wheel_params`, `arm_params` and `actuator_directions` (files of this package's `config/`). The arm nodes and
-`drive_actuator` follow `safety/estop` (`obey_estop`, `estop_timeout`): the arm nodes send stop frames while it is on
-or silent, so the arm moves only with the `estop` node of `rover_safety` running. The e-stop starts released. After
+`drive_actuator` follow `safety/brake` (`obey_brake`): the arm nodes send stop frames while it is engaged. They keep
+the last state heard, so the arm moves while the `brake` node is down. After
 the start, a release or (ODrives) a lost board, an arm node refuses every command that is not zero until a zero
 command comes: `pause_as_zero` is `0` in `config/arm.yaml`, so a pause in the commands does not count.
 
-`wheel_actuator` hears no e-stop (`obey_estop: false` in `config/wheels.yaml`): the wheels hold still by braking with
-the motors, and the wheel node sends the braking effort that `drive_actuator` passes. `drive_actuator` alone judges a
-silent e-stop, by its own `estop_timeout`. See [actuator settings](../../../docs/hardware/actuator_settings.md).
+`wheel_actuator` hears no brake (`obey_brake: false` in `config/wheels.yaml`): the wheels hold still by braking with
+the motors, and the wheel node sends the braking effort that `drive_actuator` passes. See [actuator settings](../../../docs/hardware/actuator_settings.md).
 
 The CAN interface has to be up first, see `rover_can`. Do not start `rover_can`'s own launch file as well, and do
 not run it next to the electronics `can_controller` and `mobility_can` nodes. A restarted driver sends zero to the

@@ -44,9 +44,9 @@ collision monitor `cmd_vel_nav`, which `twist_mux` of `rover_bringup` passes on 
 
 `odom_topic` is set separately for `bt_navigator`, `controller_server` and `velocity_smoother`. Change all three.
 
-## E-stop
+## Brake
 
-`goal_cancel` cancels every navigation goal when `safety/estop` is on, and again at the release. Send a new
+`goal_cancel` cancels every navigation goal when `safety/brake` is on, and again at the release. Send a new
 goal to carry on.
 
 After a release the [drive waits for one zero command](../../controls/mobility/rover_drive_control/README.md#safety),

@@ -28,7 +28,7 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 
 ## Mobility and safety
 
-`mobility/` and `safety/` hold the tuned settings of the drive stack and the e-stop as ROS parameter files (layout in
+`mobility/` and `safety/` hold the tuned settings of the drive stack and the brake as ROS parameter files (layout in
 [mobility/README.md](mobility/README.md)). They are not CAN data: `ConfigLoader` and `configs_check` ignore them, and
 `ConfigFiles` finds a file by its path, from the installed share or from this checkout. `mobility/names.yaml`, `mobility/mux.yaml` and `mobility/nodes/*.yaml` are here; the other files arrive from
 their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.md)).

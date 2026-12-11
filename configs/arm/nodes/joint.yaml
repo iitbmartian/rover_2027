@@ -1,5 +1,5 @@
 # arm_joint_control: turns arm/jog into the command topics of rover_actuators in joint mode.
-# Loaded after limits.yaml and configs/mobility/estop_timeout.yaml, which owns estop_timeout.
+# Loaded after limits.yaml.
 arm_joint_control:
   ros__parameters:
     update_rate: 50.0           # Hz, commands are sent this often while the arm moves

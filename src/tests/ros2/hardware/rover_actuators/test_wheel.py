@@ -1,8 +1,8 @@
 """The wheel_actuator node (the generic board node with the wheel shape) as a process: commands in,
 frames on can/tx. No bus needed.
 
-wheels.yaml sets obey_estop false: drive_actuator passes the braking effort of an e-stop (the motors
-hold the wheels still) and the wheel node sends that duty on. The guard is tested with obey_estop
+wheels.yaml sets obey_brake false: drive_actuator passes the braking effort of a brake (the motors
+hold the wheels still) and the wheel node sends that duty on. The guard is tested with obey_brake
 true, which the tests ask for by `follows`."""
 
 import time
@@ -13,7 +13,7 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import BoardHealth, CanFrame, CanHealth
-from rover_node_kit.node.topic_names import ESTOP
+from rover_node_kit.node.topic_names import BRAKE
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -38,10 +38,10 @@ class Board(Probe):
 
     def __init__(self, follows=False):
         super().__init__("wheel_probe")
-        self.follows = follows  # the node under test subscribes to safety/estop
+        self.follows = follows  # the node under test subscribes to safety/brake
         self.command = self.create_publisher(JointState, "hw/drive/duty", 1)
         self.health = self.create_publisher(CanHealth, "can/health", LATCHED)
-        self.estop = self.create_publisher(Bool, ESTOP, 10)
+        self.brake = self.create_publisher(Bool, BRAKE, 10)
         for w in NODES:
             self.listen(f"can/{w}/tx", CanFrame, 1000)
         self.listen("diagnostics", DiagnosticArray)
@@ -50,7 +50,7 @@ class Board(Probe):
         return (
             self.command.get_subscription_count()
             and self.health.get_subscription_count()
-            and (self.estop.get_subscription_count() or not self.follows)
+            and (self.brake.get_subscription_count() or not self.follows)
             and all(self.count_publishers(f"can/{w}/tx") for w in NODES)
         )
 
@@ -84,13 +84,13 @@ class Board(Probe):
 
 @contextmanager
 def running(ros, released=False, follows=False, **params):
-    """The node and a probe. follows: the node obeys safety/estop (obey_estop true, the file says
-    false). released: the probe plays the estop node, released at 5 Hz."""
+    """The node and a probe. follows: the node obeys safety/brake (obey_brake true, the file says
+    false). released: the probe plays the brake node, released at 5 Hz."""
     probe = Board(follows)
     with ros.running(probe):
         if released:
-            probe.released = probe.create_timer(0.2, lambda: probe.estop.publish(Bool(data=False)))
-        with NodeProcess(argv(**({"obey_estop": "true"} if follows else {}), **params)) as node:
+            probe.released = probe.create_timer(0.2, lambda: probe.brake.publish(Bool(data=False)))
+        with NodeProcess(argv(**({"obey_brake": "true"} if follows else {}), **params)) as node:
             wait_for(probe.ready, 15.0, "the wheel actuator node")
             settle(0.3)  # discovery of the other direction
             yield probe, node
@@ -295,16 +295,16 @@ def test_a_silent_drive_command_is_warned_about_by_name_until_it_returns(ros):
 
 
 @pytest.mark.limit(40)
-def test_an_estop_gives_every_board_zero_duty_and_its_release_lets_duty_through(ros):
+def test_a_brake_gives_every_board_zero_duty_and_its_release_lets_duty_through(ros):
     with running(ros, follows=True) as (probe, _):
         probe.command.publish(command())
         wait_for(lambda: probe.newest("bl") == motors(400, 800, 1), 10.0, "the duty")
-        probe.estop.publish(Bool(data=True))  # no command is needed for the stop
+        probe.brake.publish(Bool(data=True))  # no command is needed for the stop
         wait_for(probe.stopped, 10.0, "zero duty on every board")
         probe.command.publish(command())  # a command held down by the operator
         settle(0.5)
         assert probe.stopped()
-        probe.estop.publish(Bool(data=False))
+        probe.brake.publish(Bool(data=False))
 
         def duty_again():
             # at once after the release. Sent on every try: the command can
@@ -316,48 +316,38 @@ def test_an_estop_gives_every_board_zero_duty_and_its_release_lets_duty_through(
 
 
 @pytest.mark.limit(40)
-def test_a_silent_estop_gives_zero_duty_without_a_command(ros):
-    with running(ros, released=True, follows=True, estop_timeout=1.0) as (probe, _):
+def test_a_silent_brake_engages_nothing(ros):
+    """Only a person engages the brake: duty still passes when the brake node is gone."""
+    with running(ros, released=True, follows=True) as (probe, _):
         probe.command.publish(command())
         wait_for(lambda: probe.newest("fr")[:4] == motors(100, -500)[:4], 10.0, "duty")
-        probe.destroy_timer(probe.released)  # the estop node is gone
-        wait_for(probe.stopped, 10.0, "the stop of a silent e-stop")
+        probe.destroy_timer(probe.released)  # the brake node is gone
+        settle(2.0)
         probe.command.publish(command())
         settle(0.5)
-        assert probe.stopped()
-
-
-@pytest.mark.limit(40)
-def test_as_shipped_the_node_does_not_hear_the_estop_and_the_drives_duty_passes(ros):
-    """The drive holds the wheels with the braking effort of an e-stop: the node sends it on."""
-    assert yaml_parameters(CONFIG, "wheel_actuator")["obey_estop"] is False
-    with running(ros, estop_timeout=1.0) as (probe, _):
-        assert probe.estop.get_subscription_count() == 0  # no subscription is made
-        probe.estop.publish(Bool(data=True))
-        settle(1.5)  # more than estop_timeout
-        probe.command.publish(command())
-        wait_for(lambda: probe.newest("br") == motors(300, -700, 1), 10.0, "duty with an e-stop on")
         assert not probe.stopped()
 
 
 @pytest.mark.limit(40)
-def test_as_shipped_a_silent_estop_is_not_judged_by_the_node(ros):
-    """The silence is judged by drive_actuator (its estop_timeout), not here."""
-    with running(ros, estop_timeout=1.0) as (probe, _):  # no estop node, 1 s of silence allowed
+def test_as_shipped_the_node_does_not_hear_the_brake_and_the_drives_duty_passes(ros):
+    """The drive holds the wheels with the braking effort of a brake: the node sends it on."""
+    assert yaml_parameters(CONFIG, "wheel_actuator")["obey_brake"] is False
+    with running(ros) as (probe, _):
+        assert probe.brake.get_subscription_count() == 0  # no subscription is made
+        probe.brake.publish(Bool(data=True))
         settle(1.5)
         probe.command.publish(command())
-        wait_for(lambda: probe.newest("fr") == motors(100, -500, 1), 10.0, "duty after the silence")
-        settle(0.5)
+        wait_for(lambda: probe.newest("br") == motors(300, -700, 1), 10.0, "duty with a brake on")
         assert not probe.stopped()
 
 
 @pytest.mark.limit(40)
-def test_a_held_board_is_still_sent_the_stop_of_an_estop(ros):
+def test_a_held_board_is_still_sent_the_stop_of_a_brake(ros):
     with running(ros, follows=True, health_timeout=60.0) as (probe, _):
         probe.health.publish(CanHealth(boards=[BoardHealth(name="fl", state=BoardHealth.LOST)]))
         settle(0.5)
         probe.command.publish(command())
         wait_for(lambda: probe.newest("fr") == motors(100, -500, 1), 10.0, "duty to the others")
         assert probe.newest("fl") == b""  # nothing sent to the board that does not answer
-        probe.estop.publish(Bool(data=True))
+        probe.brake.publish(Bool(data=True))
         wait_for(probe.stopped, 10.0, "a stop frame for every board, fl too")

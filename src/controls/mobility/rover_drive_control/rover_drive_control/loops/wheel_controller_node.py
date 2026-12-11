@@ -4,7 +4,7 @@ Run with `ros2 launch rover_drive_control mobility_nodes.launch.py`; values are 
 configs/mobility/nodes/loops.yaml. Gains are the groups steer.* and drive.*; one joint can
 override them, as fl_drive.kp.
 
-There is no arming: the loops run whenever the e-stop is released and the setpoints are fresh.
+There is no arming: the loops run whenever the brake is released and the setpoints are fresh.
 Feedback is judged per wheel. A wheel with old feedback gets zero effort and a reset loop, and
 runs again on its own, with fresh integrators, when its feedback is fresh again. The other wheels
 keep running meanwhile, the state stays "running", and the stale wheels are named in the reason
@@ -13,13 +13,13 @@ the state "feedback_stale".
 
 With remote: true something else runs the loops. This node then only owns the gains and the safety
 states, and publishes the loop settings and an enable. The enable is true while running and while
-braking on an e-stop: the loops elsewhere then keep holding the wheels on the stopped setpoints
+braking on a brake: the loops elsewhere then keep holding the wheels on the stopped setpoints
 that swerve_kinematics sends, and cut the effort only when it goes false. When braking ends the
 enable is dropped for remote_reset_time, so those loops reset too. The enable is one flag for
 all the loops there, so it also goes false while any wheel has old feedback.
 
 With feedback fresh and the setpoints stale after having been fresh (a dead kinematics node), the
-wheels are held still like on an e-stop (stale_brake).
+wheels are held still like on a brake (stale_brake).
 """
 
 from rclpy.node import Node
@@ -29,7 +29,7 @@ from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_kinematics.swerve.swerve_limits import MODES
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
@@ -49,7 +49,7 @@ from rover_drive_control.outputs.loop_diagnostics import LoopDiagnostics
 from rover_drive_control.outputs.remote_output import RemoteOutput
 from rover_drive_control.outputs.state_output import StateOutput
 from rover_drive_control.pid.gain_parameters import GainParameters
-from rover_drive_control.settings import ESTOP_FILE, PackageFiles
+from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
 NUMBERS = (
@@ -94,14 +94,14 @@ class WheelControllerNode(Node):
         self.dt = 1.0 / read("update_rate")
         self.reset_rule = RemoteResetRule(float(read("remote_reset_time")))
         self.machine = DriveStateMachine(
-            bool(read("estop_brake")), bool(read("stale_brake")), self.remote
+            bool(read("brake_hold")), bool(read("stale_brake")), self.remote
         )
         limits = InputLimits(
             read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
         )
         self.inputs = LoopInputs(limits)
         self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
-        self.estop = False
+        self.brake = False
         self.stale = StaleFeedback()  # the wheels with old feedback at the last step
         self.stale_log = StaleLog(float(read("stale_log_period")))
         self.steer_mode = ""  # not known until someone says
@@ -109,7 +109,7 @@ class WheelControllerNode(Node):
 
         self.create_subscription(JointState, "wheel_targets", self.on_setpoints, 10)
         FeedbackSubscription.create(self, self.on_feedback)
-        EstopFollower(self, self.on_estop, source=f"configs/{ESTOP_FILE}")
+        BrakeFollower(self, self.on_brake)
         StateSubscription.create(self, "steering_mode", self.on_mode)
         self.effort = EffortOutput(self)
         self.diagnostics = LoopDiagnostics(self)
@@ -157,11 +157,11 @@ class WheelControllerNode(Node):
         if self.sync and not self.remote:
             self.step(from_feedback=True)
 
-    def on_estop(self, engaged):
-        """Follow the e-stop."""
-        if engaged != self.estop:
-            self.estop = engaged
-            self.get_logger().warn(f"e-stop {'ENGAGED' if engaged else 'released'}")
+    def on_brake(self, engaged):
+        """Follow the brake."""
+        if engaged != self.brake:
+            self.brake = engaged
+            self.get_logger().warn(f"brake {'ENGAGED' if engaged else 'released'}")
 
     def on_mode(self, msg):
         """Remember the steering mode, for the drive state message."""
@@ -195,7 +195,7 @@ class WheelControllerNode(Node):
         inputs = self.inputs
         return self.machine.judge(
             StateInputs(
-                estop=self.estop,
+                brake=self.brake,
                 any_fresh=not self.stale.everything,
                 fresh=inputs.setpoints_fresh(now),
                 had_setpoints=inputs.setpoint_time is not None,
@@ -251,7 +251,7 @@ class WheelControllerNode(Node):
 
     def publish_state(self):
         """Publish what the drive is doing and why."""
-        self.state_output.send(self.machine, self.estop, self.steer_mode, self.stale)
+        self.state_output.send(self.machine, self.brake, self.steer_mode, self.stale)
 
     def publish_diagnostics(self):
         """Publish the state and the error of every loop."""

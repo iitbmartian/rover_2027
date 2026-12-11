@@ -55,7 +55,7 @@ class CommandOutputs:
     def zero(self):
         """One zero on every topic, the servo held, even before anything was sent. Then quiet.
 
-        A zero is what unlocks the actuator boards after their start or an e-stop.
+        A zero is what unlocks the actuator boards after their start or a brake.
         """
         self._publish({"gripper_servo": self._servo})
         self._idle_sent = self._idle_zeros

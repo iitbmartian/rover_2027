@@ -1,1 +1,1 @@
-"""The software e-stop of the rover."""
+"""The software brake of the rover."""

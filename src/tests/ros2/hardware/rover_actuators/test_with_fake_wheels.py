@@ -32,10 +32,10 @@ SCRIPT = str(
 
 
 CAN_TOPICS = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
-# the e-stop timeout and board health pair of their one owners, and the real target's one file
+# the board health pair of its one owner, and the real target's one file
 DRIVE_FILES = [
     ConfigFiles().path(f"mobility/{name}")
-    for name in ("estop_timeout.yaml", "board_health.yaml", "targets/real_drive.yaml")
+    for name in ("board_health.yaml", "targets/real_drive.yaml")
 ]
 
 

@@ -2,7 +2,7 @@
 
 wheel_actuator sends the duty on (docs/INTERFACE.md). With send_on_arrival a new effort is sent at
 once, two sends at least min_send_interval apart, and the last effort is repeated at update_rate
-once none arrived for repeat_after. An e-stop that engages is sent at once. Without send_on_arrival
+once none arrived for repeat_after. A brake that engages is sent at once. Without send_on_arrival
 only the timer sends, at update_rate. Unless every wheel board is healthy in can/health, the duty is
 zero (BoardStop). With every send the effort that went to the motors is published on
 mobility/applied_effort, for the feedback of rover_sensors' drive_sensor.
@@ -23,7 +23,7 @@ from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_msgs.msg import CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
 from rover_actuators.stm32_blackpill.board_stop import BoardStop
@@ -65,8 +65,8 @@ class DriveActuatorNode(EffortIntake, Node):
         if self.backend not in ("elec", "dryrun"):
             raise ValueError(f"parameter backend must be elec or dryrun, got {self.backend!r}")
         NodeParameters.guard(self, [], fixed=("backend",))
-        self.estop = False
-        self.estop_brake = bool(p("estop_brake"))
+        self.brake = False
+        self.brake_hold = bool(p("brake_hold"))
         self.applied = {}  # the effort last sent to the motors
 
         self.stopped = False  # exiting: nothing but zeros from now on
@@ -75,7 +75,7 @@ class DriveActuatorNode(EffortIntake, Node):
 
         name_of = RequiredSettings(self, TOPICS_FILE).read
         topics = {name: name_of(name) for name in TOPICS}
-        EstopFollower(self, self.on_estop, source="configs/mobility/estop_timeout.yaml")
+        BrakeFollower(self, self.on_brake)
         self.applied_pub = self.create_publisher(JointState, topics["applied_effort_topic"], 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         for topic in topics["health_topics"]:
@@ -182,11 +182,11 @@ class DriveActuatorNode(EffortIntake, Node):
         )
 
     def _cut(self):
-        """With estop_brake the controller's braking effort passes, else an e-stop gives zero."""
-        return self.estop and not self.estop_brake
+        """With brake_hold the controller's braking effort passes, else a brake gives zero."""
+        return self.brake and not self.brake_hold
 
-    def on_estop(self, engaged):
-        changed, self.estop = engaged != self.estop, engaged
+    def on_brake(self, engaged):
+        changed, self.brake = engaged != self.brake, engaged
         if changed and self.on_arrival:
             if engaged:
                 self._send_paced()  # at once, whatever the spacing

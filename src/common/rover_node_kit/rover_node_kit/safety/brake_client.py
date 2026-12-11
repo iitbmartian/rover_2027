@@ -1,17 +1,17 @@
-"""Ask the estop node of rover_safety to stop or release, and report the answer."""
+"""Ask the brake node of rover_safety to stop or release, and report the answer."""
 
 from rclpy.clock import Clock, ClockType
 from std_srvs.srv import SetBool
 
 from rover_node_kit.node.service_call import ServiceCall
-from rover_node_kit.node.topic_names import ESTOP_SRV
+from rover_node_kit.node.topic_names import BRAKE_SRV
 
 
-class EstopClient:
-    """Calls the e-stop service without blocking. The answer goes to the log and to `on_answer`.
+class BrakeClient:
+    """Calls the brake service without blocking. The answer goes to the log and to `on_answer`.
 
-    The estop node decides, and a release closer than its hold-off to the last request is refused.
-    The state itself comes from safety/estop (see EstopFollower), not from the answer.
+    The brake node decides, and a release closer than its hold-off to the last request is refused.
+    The state itself comes from safety/brake (see BrakeFollower), not from the answer.
 
     A stop is never lost: when the service is not up, or dies before it answers, the stop is sent
     again on every tick of `retry_period` until it is answered or `stopped()` says the state topic
@@ -20,17 +20,17 @@ class EstopClient:
     person has stopped again meanwhile; a release asked for while a stop waits ends that wait.
 
     Example:
-        client = EstopClient(node, retry_period=0.02)
+        client = BrakeClient(node, retry_period=0.02)
         client.stop()
         client.release()
-        EstopClient(node, 0.02, on_answer=lambda ok, message: print(ok, message),
+        BrakeClient(node, 0.02, on_answer=lambda ok, message: print(ok, message),
                     on_unsent=lambda unsent: print("STOP NOT SENT" if unsent else "sent"))
     """
 
-    def __init__(self, node, retry_period, on_answer=None, service=ESTOP_SRV, on_unsent=None):
+    def __init__(self, node, retry_period, on_answer=None, service=BRAKE_SRV, on_unsent=None):
         self._on_answer = on_answer
         self._on_unsent = on_unsent
-        self._call = ServiceCall(node, SetBool, service, "e-stop", self._answered)
+        self._call = ServiceCall(node, SetBool, service, "brake", self._answered)
         self._client = self._call.client
         self._wanted = False  # a stop is asked for and not yet answered
         self._in_flight = False
