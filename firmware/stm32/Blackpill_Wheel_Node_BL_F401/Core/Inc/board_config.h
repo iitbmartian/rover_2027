@@ -4,8 +4,9 @@
  * can/nodes.yaml, boards/<wheel>.yaml):
  *     ros2 run rover_configs write_board_header bl <this project>/Core/Inc
  * (it refuses while values in configs/ are still to_be_confirmed). Until then this placeholder keeps
- * the project building with the same macro names. Its CONFIG_HASH does not match the YAML, so ROS
- * reports the board "flashed with another configuration" (not ready) until the generated file is here.
+ * the project building with the same macro names. Its CONFIG_HASH must equal the CRC-16 that
+ * rover_configs computes from configs/; ROS holds a board whose hash differs ("flashed with another
+ * configuration", not ready).
  * Values below reproduce the firmware's previous behaviour (no inversion, zero 0, currents invalid).
  *
  * BL HAS NO STEERING CALIBRATION YET (no wheel_calib_BL.txt). STEER_ZERO stays 0 (steer_angle is
