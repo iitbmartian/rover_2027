@@ -12,7 +12,9 @@ BOARDS=fr,fl,br,bl
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-10}
 
 cd "$REPO" || exit 1
+# shellcheck source=/dev/null
 source /opt/ros/jazzy/setup.bash
+# shellcheck source=/dev/null
 source install/setup.bash || exit 1
 
 running() { pgrep -f "[r]os2 launch $1 " >/dev/null; }
