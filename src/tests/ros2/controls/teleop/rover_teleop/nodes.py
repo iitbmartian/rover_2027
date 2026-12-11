@@ -9,9 +9,11 @@ KEYBOARD_ARGS = TeleopFiles("keyboard").cli_args()
 JOYSTICK_ARGS = TeleopFiles("xbox").cli_args()
 
 
-def keyboard():
-    """A KeyboardNode with its files."""
-    return KeyboardNode(cli_args=KEYBOARD_ARGS)
+def keyboard(ramped=False):
+    """A KeyboardNode with its files. Unless ramped, the command follows a key at once, so that
+    a test of what a key does reads full values."""
+    off = [] if ramped else [Parameter(name, value=0.0) for name in ("accel", "decel", "yaw_accel")]
+    return KeyboardNode(cli_args=KEYBOARD_ARGS, parameter_overrides=off)
 
 
 # The layout the behaviour tests are written for: one context at a time with a switch button, the

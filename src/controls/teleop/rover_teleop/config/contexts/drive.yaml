@@ -5,12 +5,13 @@
   ros__parameters:
     max_steer_rate: 0.2618     # rad/s, ~15 deg/s, explicit mode. Slow on purpose: aiming is deliberate
     speed_scale: 1.0           # part of full speed at start, at most 1
+    # how fast the drive command changes, joystick and keyboard alike
+    accel: 1.0                 # m/s^2, 0 = no limit
+    decel: 2.0                 # m/s^2
+    yaw_accel: 2.0             # rad/s^2
+    yaw_brake_factor: 2.0      # braking in yaw is this times yaw_accel
 
 teleop_joy:
   ros__parameters:
     speed_scale: 1.0           # a full stick is full speed, max_speed of limits.yaml; the scale buttons are off in devices/xbox.yaml
-    accel: 1.0                 # m/s^2, 0 = no limit
-    decel: 2.0                 # m/s^2
     stop_decel: 4.0            # m/s^2, slowing when the dead man is let go or joy is lost (not the brake), 0 = at once
-    yaw_accel: 2.0             # rad/s^2
-    yaw_brake_factor: 2.0      # braking in yaw is this times yaw_accel

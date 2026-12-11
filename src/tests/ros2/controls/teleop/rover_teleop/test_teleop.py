@@ -223,3 +223,23 @@ def test_a_teleop_does_not_drive_before_it_knows_the_mode(ros):
         assert all(not gain.limit for gain in core.gains())
     finally:
         core.destroy_node()
+
+
+def test_a_held_key_ramps_up_and_down_and_space_stops_at_once(ros):
+    core = keyboard(ramped=True)
+    OfferedModes.teach(core, "ackermann")
+    sent = []
+    core.motion.send = lambda twist: sent.append(twist.linear.x)
+
+    def ticks(count, fwd):
+        for _ in range(count):
+            core.drive(fwd, 0.0, False)
+        return sent[-1]
+
+    assert ticks(1, 1.0) == pytest.approx(1.0 * core.dt)  # accel 1.0 m/s^2
+    assert ticks(60, 1.0) == pytest.approx(0.6)
+    assert ticks(1, 0.0) == pytest.approx(0.6 - 2.0 * core.dt)  # decel 2.0 m/s^2
+    assert ticks(60, 1.0) == pytest.approx(0.6)
+    core.stop()
+    assert ticks(1, 0.0) == 0.0
+    core.destroy_node()
