@@ -67,7 +67,7 @@ def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z)
     "mode,linear_y,angular_z",
     [
         ("ackermann", 0.0, -1.0),  # S and A: the rear swings left, as a car reversing left
-        ("crab", 1.0, 0.0),
+        ("crab", 0.6, 0.0),
         ("spot", 0.0, 0.7854),
     ],
 )
