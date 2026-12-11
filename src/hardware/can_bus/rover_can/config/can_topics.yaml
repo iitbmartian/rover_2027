@@ -4,6 +4,7 @@
 # compares them). The code holds the same names as defaults (a test compares those too).
 # Names are relative. {device} is a board of configs/can/nodes.yaml; {w} is fr, fl, br or bl and {W} the same
 # in capitals. contract.yaml of rover_can, rover_actuators and rover_sensors list the names as set here.
+# A board node (fr_sensor) takes the block of its class (wheel_sensor) below, renamed by the launch.
 /**:
   ros__parameters:
     rx_topic: can/{device}/rx     # frames of a board, from can_bus to the board's nodes
@@ -14,15 +15,15 @@ can_bus:
     set_boards_service: can_bus/set_boards    # stops and starts single boards
     diagnostics_topic: diagnostics
 
-# ---- wheel boards
+# ---- wheel boards: fr, fl, br, bl
 wheel_sensor:
   ros__parameters:
-    state_topic: hw/drive/wheel_state
-    limit_topic: hw/drive/limit
+    state_topic: hw/drive/{device}/wheel_state
+    limit_topic: hw/drive/{device}/limit
     diagnostics_topic: diagnostics
 wheel_actuator:
   ros__parameters:
-    duty_topic: hw/drive/duty                 # from drive_actuator
+    duty_topic: hw/drive/{device}/duty        # from drive_actuator
     health_topics: [can/health, can/can1/health]   # from every can_manager: a board may be on any bus
     diagnostics_topic: diagnostics
 
@@ -49,16 +50,16 @@ base_actuator:
     command_topic: base_commands
     diagnostics_topic: diagnostics
 
-# ---- ODrives
+# ---- ODrives: shoulder (axis 1), elbow (axis 2)
 odrive_sensor:
   ros__parameters:
-    status_topic: odrive_status
+    status_topic: hw/arm/{device}/odrive_status
     diagnostics_topic: diagnostics
 
 odrive_actuator:
   ros__parameters:
-    command_topic: arm_position_commands
-    status_topic: odrive_status               # from odrive_sensor
+    command_topic: arm_position_commands      # both axes; each node takes its own
+    status_topic: hw/arm/{device}/odrive_status   # from the board's odrive_sensor
     diagnostics_topic: diagnostics
 
 # ---- gripper
@@ -76,20 +77,20 @@ gripper_actuator:
 # ---- drive adapter
 drive_sensor:                     # the drive adapter of the real rover, reading side
   ros__parameters:
-    state_topic: hw/drive/wheel_state         # from wheel_sensor
+    state_topic: hw/drive/{w}/wheel_state     # from each wheel's sensor node
     health_topics: [can/health, can/can1/health]
     applied_effort_topic: mobility/applied_effort   # from drive_actuator
 
 drive_actuator:                   # the drive adapter of the real rover, sending side
   ros__parameters:
-    duty_topic: hw/drive/duty                 # to wheel_actuator
+    duty_topic: hw/drive/{w}/duty             # to each wheel's actuator node
     health_topics: [can/health, can/can1/health]
     applied_effort_topic: mobility/applied_effort   # to drive_sensor
 
 fake_wheels:                      # bench stand in for the wheel boards, CAN driver and board nodes
   ros__parameters:
-    duty_topic: hw/drive/duty
-    state_topic: hw/drive/wheel_state
+    duty_topic: hw/drive/{w}/duty
+    state_topic: hw/drive/{w}/wheel_state
     health_topic: can/health
 
 can_manager:

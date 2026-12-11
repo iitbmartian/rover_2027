@@ -38,9 +38,9 @@ their own rate, so the next one follows within one period.
 
 | Where | What keeps the newest command only |
 |---|---|
-| `hw/drive/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings) |
+| `hw/drive/<w>/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings) |
 | `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (4 for the ODrives and the gripper, which are sent one-off events) |
-| `wheel_actuator` | sends a wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. Its heartbeats go on |
+| `fr_actuator` ... `bl_actuator` | each sends its wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. Its heartbeats go on |
 | kernel queue | `txqueuelen` 4 in `buses.yaml`, about 1 ms of frames at 500 kbit/s |
 | board | the firmware items below |
 

@@ -206,7 +206,7 @@ What to look for:
 | a board is `lost` | no frame at all for `silent_after` (1 s) | `candump -td -ta can0`: power, wiring, bit rate |
 | a board is `unhealthy` | frames arrive but the heartbeat reply is missing or wrong | `candump can0,022:7FF,026:7FF`; compare the reply sum, see [manager](../../../../docs/can/manager.md#heartbeats) |
 | a board is `stopped` | stopped by command, or `can_bus` is deactivated | `rover can start` |
-| `diagnostics` shows `refused` rising on `wheel_actuator` | duty is held back from a board that is not healthy | fix the board's health first |
+| `diagnostics` shows `refused` rising on a wheel's actuator node (`fr_actuator: fr`) | duty is held back from a board that is not healthy | fix the board's health first |
 | `driver_replaced` rising in the bus status | newer commands replaced waiting ones: the bus is slower than the command rate | [latest command wins](../../../../docs/can/driver.md), `canbusload can0@500000` |
 
 Logs of the managers, with every health change and command: `~/.ros/can_log/can_manager.csv` for `can0`, and

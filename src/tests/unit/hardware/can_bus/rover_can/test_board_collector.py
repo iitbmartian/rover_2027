@@ -14,7 +14,7 @@ pytestmark = pytest.mark.unit
 CONFIG = ConfigLoader(Path(__file__).resolve().parents[6] / "configs").load()
 OPTIONS = BoardOptions(rate_window=2.0, rate_fraction=0.8, latency_warn=0.05, restart_window=30.0)
 ROOT = Path(__file__).resolve().parents[6] / "configs"
-HASH = ParameterComposer(WheelLoader(ROOT).load()).for_node("wheel_sensor")["config_hash"]["fr"]
+HASH = ParameterComposer(WheelLoader(ROOT).load()).for_node("fr_sensor")["config_hash"]
 
 
 def sensors(drive_current=100, steer_current=0, velocity=2000, angle=5000):
@@ -158,3 +158,11 @@ def test_a_board_that_is_not_planned_is_ignored():
     c = collector()
     c.take("nobody", "rx", 4, sensors(), 0.0)
     assert c.detail("nobody", "healthy", 0.0, 1.0) == ("ok", "", {})
+
+
+def test_the_supervisor_takes_the_hash_of_each_wheel_board():
+    from rover_can_supervisor.can_supervisor_node import CanSupervisorNode
+
+    hashes = CanSupervisorNode._launch_hashes()
+    assert hashes == ParameterComposer.installed().config_hashes()
+    assert sorted(hashes) == ["bl", "br", "fl", "fr"] and len(set(hashes.values())) == 4

@@ -18,6 +18,6 @@ def test_boards_starts_only_the_nodes_that_serve_them(ros):
     try:
         with ros.running(probe):
             wait_for(lambda: {"wrist_actuator", "gripper_actuator"} <= running(probe), 30, "nodes")
-            assert not running(probe) & {"wheel_actuator", "base_actuator", "odrive_actuator"}
+            assert not running(probe) & {"fr_actuator", "base_actuator", "shoulder_actuator"}
     finally:
         launch.stop()

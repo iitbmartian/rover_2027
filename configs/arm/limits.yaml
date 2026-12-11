@@ -1,7 +1,8 @@
 # Limits of the arm in joint mode: what a full deflection of each axis means, how fast it ramps, and
 # how the wrist and link base axes become motors. Read by arm_joint_control of rover_arm_control.
 # The values are slow on purpose: a first test runs with the arm free to move and the hardware e-stop in reach.
-# The receivers keep their own limits. odrive_actuator refuses a velocity above its max_velocity.
+# The receivers keep their own limits. Each ODrive actuator node (shoulder_actuator, elbow_actuator)
+# refuses a velocity above its max_velocity.
 # Every arm board stops on silence.
 /**:
   ros__parameters:

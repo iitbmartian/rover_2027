@@ -1,18 +1,25 @@
 package: rover_actuators
 status: active
-# One entry per node: STM32 Black Pill boards wheel_actuator, wrist_actuator, base_actuator, gripper_actuator,
-# the ODrives odrive_actuator, and the drive adapter drive_actuator. The can/<board>/tx topics are the other side of rover_can.
+# One node per board of configs/can/nodes.yaml, <board>_actuator: one node class, BoardActuatorNode, program
+# board_actuator_node, which picks what the board is sent by its class. The wheel boards are fr_actuator,
+# fl_actuator, br_actuator and bl_actuator; wrist_actuator, base_actuator and gripper_actuator are the other STM32
+# Black Pill boards; shoulder_actuator and elbow_actuator are the ODrives, one axis each. drive_actuator is the drive
+# adapter. The can/<board>/tx topics are the other side of rover_can.
 subscribes:
-  - {topic: hw/drive/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "effort is duty, -1 to 1, 8 joints"}
-  - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from the can_manager of each bus, also can/can1/health: wheel_actuator counts commands to a silent board; drive_actuator sends zero duty unless all four are healthy"}
-  - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", source: "the can_manager of can1", note: "wheel_actuator, as can/health"}
+  - {topic: hw/drive/fr/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "fr_actuator: effort is duty, -1 to 1, of fr_drive and fr_steer"}
+  - {topic: hw/drive/fl/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "fl_actuator, as fr"}
+  - {topic: hw/drive/br/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "br_actuator, as fr"}
+  - {topic: hw/drive/bl/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "bl_actuator, as fr"}
+  - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from the can_manager of each bus, also can/can1/health: a wheel node counts the commands to its board while the board is silent; drive_actuator sends zero duty unless all four are healthy"}
+  - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", source: "the can_manager of can1", note: "the wheel nodes, as can/health"}
   - {topic: wrist_commands, type: rover_msgs/msg/WristCommand, note: "-1 to 1"}
   - {topic: base_commands, type: rover_msgs/msg/BaseCommand, note: "-1 to 1"}
   - {topic: gripper_commands, type: rover_msgs/msg/GripperCommand, note: "-1 to 1"}
-  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad"}
+  - {topic: arm_position_commands, type: rover_msgs/msg/ArmCommand, note: "joint rad; shoulder_actuator takes pos1 and vel1, elbow_actuator pos2 and vel2 (parameter axis)"}
   - {topic: gripper_readings, type: rover_msgs/msg/GripperReadings, qos: "reliable", note: "from rover_sensors: whether the gripper streams"}
-  - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "also a latched subscription; wrist, base, gripper and odrive actuators (obey_brake): the arm stops and its motors stay powered where they hold; after a release, as after the start, a command that is not zero is refused until a zero command comes (pause_as_zero 0 in arm.yaml: a pause does not count). wheel_actuator is set to obey_brake false and makes none: drive_actuator passes the braking effort, which the wheels hold still with"}
-  - {topic: odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "from rover_sensors: whether an ODrive is ready"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "also a latched subscription; wrist, base, gripper and the ODrive nodes (obey_brake): the arm stops and its motors stay powered where they hold; after a release, as after the start, a command that is not zero is refused until a zero command comes (pause_as_zero 0 in arm.yaml: a pause does not count). The wheel nodes are set to obey_brake false and make none: drive_actuator passes the braking effort, which the wheels hold still with"}
+  - {topic: hw/arm/shoulder/odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "shoulder_actuator, from shoulder_sensor: whether its axis is ready"}
+  - {topic: hw/arm/elbow/odrive_status, type: rover_msgs/msg/OdriveStatus, qos: "reliable", note: "elbow_actuator, from elbow_sensor"}
   # the sending half of the real drive adapter, drive_actuator (its reading half is in rover_sensors)
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: adapter}
   - {topic: safety/brake, type: std_msgs/msg/Bool, by: adapter}
@@ -28,7 +35,10 @@ publishes:
   - {topic: can/shoulder/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/elbow/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
   - {topic: can/gripper/tx, type: rover_msgs/msg/CanFrame, qos: "reliable"}
-  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status per board of every actuator node (wheel_actuator, wrist_actuator, base_actuator, gripper_actuator, odrive_actuator): board and what the node counts"}
-  # the drive adapter
-  - {topic: hw/drive/duty, type: sensor_msgs/msg/JointState, by: adapter}
+  - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status <board>_actuator: <board> per board node: board and what the node counts"}
+  # the drive adapter: all eight duties are checked before any of the four topics is sent
+  - {topic: hw/drive/fr/duty, type: sensor_msgs/msg/JointState, by: adapter}
+  - {topic: hw/drive/fl/duty, type: sensor_msgs/msg/JointState, by: adapter}
+  - {topic: hw/drive/br/duty, type: sensor_msgs/msg/JointState, by: adapter}
+  - {topic: hw/drive/bl/duty, type: sensor_msgs/msg/JointState, by: adapter}
   - {topic: mobility/applied_effort, type: sensor_msgs/msg/JointState, qos: "reliable", by: adapter, note: "8 joints, the effort of every send, 0 when cut by the brake"}

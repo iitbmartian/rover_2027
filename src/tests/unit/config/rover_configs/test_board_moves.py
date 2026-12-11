@@ -77,8 +77,9 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
     # the wheel nodes hear every manager that runs, and every board node has its file
     for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
         assert set(health) <= set(names(consumer)["health_topics"])
-    for node in ("wheel_actuator", "wheel_sensor", "wrist_actuator", "odrive_sensor"):
-        assert moved.files.node(node)
+    for board in BOARDS:
+        for side in ("sensor", "actuator"):
+            assert moved.files.node(f"{board}_{side}")
 
     rover_can = rover_cli_buses()(moved.root, TOPICS)
     assert [r.bus for r in rover_can.requests([])] == [bus.name for bus in started]

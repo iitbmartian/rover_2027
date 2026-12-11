@@ -75,7 +75,7 @@ class LaunchFiles:
         """A parameter file with `values` under the node `name`: a block of the node's own name is
         the one that beats the settings files of a separate process. The file is removed when the
         launching process ends."""
-        return LaunchFiles._temporary(prefix, {name: {"ros__parameters": values}})
+        return LaunchFiles.temporary(prefix, {name: {"ros__parameters": values}})
 
     @staticmethod
     def _installed():
@@ -90,10 +90,10 @@ class LaunchFiles:
         values = dict(yaml.safe_load(Path(settings).read_text())[block]["ros__parameters"])
         if log_subfolder and values.get("log_dir"):
             values["log_dir"] = f"{values['log_dir']}/{log_subfolder}"
-        return LaunchFiles._temporary(name, {name: {"ros__parameters": values}})
+        return LaunchFiles.temporary(name, {name: {"ros__parameters": values}})
 
     @staticmethod
-    def _temporary(prefix, content):
+    def temporary(prefix, content):
         """A YAML file of `content` that stays until the launching process exits: the nodes read it
         after the launch description is built, so it cannot be removed earlier."""
         with tempfile.NamedTemporaryFile(

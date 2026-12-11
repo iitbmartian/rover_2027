@@ -23,18 +23,26 @@ def stack(boards, expected):
         print(launched.output()[-6000:])
 
 
+WHEELS = ("fr", "fl", "br", "bl")
+
+
 class Drive:
-    """hw/drive/duty at full rate, watched as frames on the bus."""
+    """hw/drive/<w>/duty of every wheel at full rate, watched as frames on the bus."""
 
     def __init__(self, observer, expected, boards):
         self.settings = expected.stop
         self._boards = boards
         duty = self.settings["duty"]
-        names = [f"{w}_{m}" for w in ("fr", "fl", "br", "bl") for m in ("drive", "steer")]
-        command = JointState(name=names, effort=[duty, 0.0] * 4)
-        self.commander = Commander(
-            observer, JointState, "/hw/drive/duty", command, self.settings["rate"]
-        )
+        self._commanders = [
+            Commander(
+                observer,
+                JointState,
+                f"/hw/drive/{w}/duty",
+                JointState(name=[f"{w}_drive", f"{w}_steer"], effort=[duty, 0.0]),
+                self.settings["rate"],
+            )
+            for w in WHEELS
+        ]
         wait_for(
             lambda: self.sent(motors(round(duty * 1000))[:4], time.monotonic() - 0.5),
             expected.timeouts.startup,
@@ -49,6 +57,11 @@ class Drive:
                 return False
         return True
 
+    def silence(self):
+        """Every wheel's commander stops."""
+        for commander in self._commanders:
+            commander.silence()
+
 
 @pytest.fixture
 def drive(observer, expected, boards, stack):
@@ -56,7 +69,7 @@ def drive(observer, expected, boards, stack):
 
 
 def test_a_silent_commander_gets_safe_frames(drive):
-    drive.commander.silence()
+    drive.silence()
     silenced = time.monotonic()
     wait_for(
         lambda: drive.sent(bytes(4), silenced),
@@ -85,14 +98,15 @@ def test_a_hung_driver_is_reported(observer, expected, stack):
 
 def test_a_silent_commander_is_reported(drive, observer):
     observer.listen("/diagnostics", DiagnosticArray)
-    drive.commander.silence()
+    drive.silence()
+    actuators = tuple(f"{w}_actuator: " for w in WHEELS)
 
     def reported():
         return any(
             status.level != DiagnosticStatus.OK
             for msg in observer.messages("/diagnostics")
             for status in msg.status
-            if status.name.startswith("wheel_actuator: ")
+            if status.name.startswith(actuators)
         )
 
-    wait_for(reported, drive.settings["deadline"], "a wheel_actuator warning")
+    wait_for(reported, drive.settings["deadline"], "a wheel actuator node warning")

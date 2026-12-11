@@ -1,31 +1,32 @@
 # Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
 title: From a CAN frame to a reading topic in rover_sensors
 description: >-
-  rover_can puts each frame of a board on can/<board>/rx. The generic STM32 Black Pill node (wheel_sensor,
-  wrist_sensor, base_sensor, gripper_sensor) hands it to the decoder of its board class, chosen by the class
-  that rover_configs gives it. A frame of a type the decoder does not read is not counted. A short or unreadable
-  frame is counted as ignored and shows as a warning in diagnostics. A good frame becomes WheelBoardState,
-  WheelLimitEvent, wrist_readings, base_readings with ls_base, or gripper_readings. The ODrive boards have their
-  own node, odrive_sensor, which turns each heartbeat into odrive_status.
+  rover_can puts each frame of a board on can/<board>/rx. Every board has its own sensor node, <board>_sensor, all
+  of them the one program board_sensor_node. The node hands the frame to the decoder of its board class (wheel,
+  wrist, base, gripper or odrive), chosen by the class that rover_configs gives it. A frame of a type the decoder
+  does not read is not counted. A short or unreadable frame is counted as ignored and shows as a warning in
+  diagnostics. A good frame becomes hw/drive/<board>/wheel_state or limit, wrist_readings, base_readings with
+  ls_base, gripper_readings, or hw/arm/<board>/odrive_status. An ODrive node also checks on a timer and publishes
+  its status once more when a ready axis has gone silent.
 width: 860
 columns: [140, 410, 710]
 nodes:
   rx:      {kind: trigger, col: 1, row: 0, width: 260, text: "can/<board>/rx", note: "frames from rover_can"}
-  rx2:     {kind: trigger, col: 0, row: 0, width: 240, text: "can/shoulder/rx", note: "and can/elbow/rx"}
-  decoder: {kind: step, col: 1, row: 1, width: 260, text: Board sensor node, note: "decoder of the board class"}
+  decoder: {kind: step, col: 1, row: 1, width: 260, text: "<board>_sensor", note: "decoder of the board class"}
   known:   {kind: decision, col: 1, row: 2, text: "Type the\ndecoder reads?"}
   skipped: {kind: skipped, col: 2, row: 2, width: 200, text: Not counted}
   usable:  {kind: decision, col: 1, row: 3, text: "Long enough,\nin range?"}
   ignored: {kind: fail, col: 2, row: 3, width: 200, text: Ignored, note: "counted, warning in diagnostics"}
-  reading: {kind: pass, col: 1, row: 4, width: 260, text: Reading topic, note: "wheel_state, wrist_readings ..."}
-  odrive:  {kind: step, col: 0, row: 1, width: 240, text: odrive_sensor, note: "ODrive boards, one heartbeat each"}
-  status:  {kind: pass, col: 0, row: 2, width: 240, text: odrive_status, note: "ready, or heartbeat lost"}
+  reading: {kind: pass, col: 1, row: 4, width: 260, text: Reading topic, note: "hw/drive/<board>/wheel_state ..."}
+  timer:   {kind: trigger, col: 0, row: 1, width: 240, text: check_period, note: "ODrive nodes only"}
+  silent:  {kind: decision, col: 0, row: 2, text: "Ready axis\ngone silent?"}
+  status:  {kind: pass, col: 0, row: 4, width: 240, text: odrive_status, note: "heartbeat lost, once"}
 edges:
   - {from: rx, to: decoder}
-  - {from: rx2, to: odrive}
   - {from: decoder, to: known}
   - {from: known, to: skipped, label: "no"}
   - {from: known, to: usable, label: "yes"}
   - {from: usable, to: ignored, label: "no"}
   - {from: usable, to: reading, label: "yes"}
-  - {from: odrive, to: status}
+  - {from: timer, to: silent}
+  - {from: silent, to: status, label: "yes"}
