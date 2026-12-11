@@ -236,11 +236,11 @@ wheel keeps no effort whatever the feedback. In the model a feedback that reads 
 leaves a creep of 0.23 rad/s (the adapter's deadband turns the smallest effort into duty 0.06) instead of 1.9 rad/s. It does
 not replace the fix above. The cost: no integral hold on a slope; the driver brakes at zero duty.
 
-## 9. Known issue: crab, full stick from one side to the other
+## 9. Crab, full stick from one side to the other
 
 **Seen on the rover:** after a full left crab, a full right stick did not go right; a diagonal left first made it work.
 
-**Replayed through the real solver** (`rover_drive_kinematics`, `max_wheel_turn_rate` 1 rad/s, `steer_limit` 90 deg):
+**Replayed through the solver before the fix** (`rover_drive_kinematics`, `max_wheel_turn_rate` 1 rad/s, `steer_limit` 90 deg):
 
 | Stick, after a full left | What the front-left wheel does | The rover |
 |---|---|---|

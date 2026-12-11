@@ -1,0 +1,38 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: The terms of one loop and how the integral is limited
+description: >-
+  The effort is the feedforward of the setpoint, plus kp times the error, plus the integral, plus the derivative of the
+  measurement. The integral grows by ki times the error times dt unless that pushes a saturated output further, and is
+  clamped to i_limit, or to hold_i_limit while the setpoint is near zero when that is set. The sum is clamped to out_limit
+  and then to the dynamic mode's duty window when there is one.
+width: 860
+columns: [150, 430, 710]
+gap: 34
+nodes:
+  sp:   {kind: trigger, col: 1, row: 0, width: 300, text: Setpoint and measurement}
+  ff:   {kind: step, col: 0, row: 1, width: 230, text: Feedforward, note: "kv sp + ks sign(sp) + kr rate"}
+  err:  {kind: step, col: 1, row: 1, width: 230, text: Error, note: "wrapped for steering; 0 inside deadzone"}
+  der:  {kind: step, col: 2, row: 1, width: 230, text: Derivative, note: "minus kd times the measured rate"}
+  p:    {kind: step, col: 1, row: 2, width: 230, text: Proportional, note: "kp times the error"}
+  i:    {kind: step, col: 1, row: 3, width: 300, text: Integral, note: "adds ki times error times dt, not into saturation"}
+  hold: {kind: decision, col: 1, row: 4, width: 250, text: "Setpoint near 0 and\nhold_i_limit set?"}
+  c1:   {kind: step, col: 0.5, row: 5, width: 200, text: Clamp to i_limit}
+  c2:   {kind: step, col: 1.5, row: 5, width: 200, text: Clamp to hold_i_limit, note: "real rover drive: 0.0"}
+  sum:  {kind: step, col: 1, row: 6, width: 300, text: Add the four terms}
+  lim:  {kind: step, col: 1, row: 7, width: 300, text: Clamp the sum, note: "out_limit, or the dynamic duty window; slew_rate"}
+  u:    {kind: pass, col: 1, row: 8, width: 300, text: Effort u, note: "-1 to 1"}
+edges:
+  - {from: sp, to: ff, route: fan}
+  - {from: sp, to: err}
+  - {from: sp, to: der, route: fan}
+  - {from: err, to: p}
+  - {from: p, to: i}
+  - {from: i, to: hold}
+  - {from: hold, to: c1, label: "no", route: fan}
+  - {from: hold, to: c2, label: "yes", route: fan}
+  - {from: ff, to: sum, route: join}
+  - {from: der, to: sum, route: join}
+  - {from: c1, to: sum, route: join}
+  - {from: c2, to: sum, route: join}
+  - {from: sum, to: lim}
+  - {from: lim, to: u}

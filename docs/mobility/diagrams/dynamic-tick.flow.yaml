@@ -1,0 +1,33 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: What the dynamic mode adds around the loops
+description: >-
+  In control_mode dynamic, each running step lets the park supervisor replace the setpoints, adds the slope term from the
+  IMU to the drive loops, adds the disturbance observers' duty, gives each joint a duty window from the safety filter, runs
+  the eight PIDs inside the windows, and applies the filter's roll-away rule after each drive loop. Braking uses the plain
+  loops.
+width: 860
+columns: [250, 640]
+gap: 30
+nodes:
+  t:    {kind: trigger, col: 0, row: 0, width: 340, text: A running step of wheel_controller}
+  park: {kind: step, col: 0, row: 1, width: 340, text: Park supervisor may replace the setpoints, note: "retrace or hold when a parked hold overheats"}
+  slope: {kind: step, col: 0, row: 2, width: 340, text: Add the slope term to the drive loops, note: "from the IMU gravity estimate"}
+  obs:  {kind: step, col: 0, row: 3, width: 340, text: Disturbance observers add their duty, note: "fed the last duty without the slope term"}
+  cbf:  {kind: step, col: 0, row: 4, width: 340, text: Safety filter sets a duty window per joint, note: "motor heat budget, traction"}
+  pid:  {kind: step, col: 0, row: 5, width: 340, text: Eight PIDs run inside the windows}
+  post: {kind: step, col: 0, row: 6, width: 340, text: Roll-away rule after each drive loop, note: "a drive asked to move must not roll back"}
+  out:  {kind: pass, col: 0, row: 7, width: 340, text: Efforts to mobility/effort_cmd}
+  imu:  {kind: trigger, col: 1, row: 1, width: 300, text: imu/data, note: "gyro and acceleration"}
+  est:  {kind: step, col: 1, row: 2, width: 300, text: Slope estimator and slip detector, note: "mobility/slope, mobility/slip"}
+  rep:  {kind: step, col: 1, row: 4, width: 300, text: Guard report, note: "mobility/guard, mobility/diagnostics"}
+edges:
+  - {from: t, to: park}
+  - {from: park, to: slope}
+  - {from: slope, to: obs}
+  - {from: obs, to: cbf}
+  - {from: cbf, to: pid}
+  - {from: pid, to: post}
+  - {from: post, to: out}
+  - {from: imu, to: est}
+  - {from: est, to: slope}
+  - {from: cbf, to: rep}

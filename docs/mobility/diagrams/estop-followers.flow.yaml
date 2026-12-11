@@ -1,0 +1,25 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: What follows the e-stop
+description: >-
+  A press asks the estop node on safety/estop_request. The node publishes safety/estop at 2 Hz. twist_mux blocks every
+  cmd_vel, swerve_kinematics closes its gate and clears its ramp, wheel_controller brakes or cuts the effort, drive_actuator
+  passes the braking effort or zero, and teleop sends zero. A safety/estop silent for 1.5 s counts as a stop for the drive
+  nodes. Software only: motor power stays on.
+width: 860
+columns: [150, 430, 710]
+gap: 50
+nodes:
+  req:  {kind: trigger, col: 1, row: 0, width: 300, text: Start button or X key, note: "teleop asks safety/estop_request"}
+  node: {kind: check, col: 1, row: 1, width: 200, text: estop, note: "rover_safety latch"}
+  mux:  {kind: check, col: 0, row: 2, width: 210, text: twist_mux, note: "blocks every cmd_vel"}
+  sw:   {kind: check, col: 1, row: 2, width: 250, text: swerve_kinematics, note: "gate closed, ramp cleared"}
+  wc:   {kind: check, col: 2, row: 2, width: 250, text: wheel_controller, note: "brakes, or cuts the effort"}
+  tel:  {kind: check, col: 0, row: 1, width: 190, text: teleop, note: "sends zero"}
+  act:  {kind: trigger, col: 2, row: 1, width: 190, text: drive_actuator, note: "brake effort or zero"}
+edges:
+  - {from: req, to: node, label: "safety/estop_request"}
+  - {from: node, to: mux, route: fan}
+  - {from: node, to: sw, route: fan}
+  - {from: node, to: wc, route: fan}
+  - {from: node, to: tel}
+  - {from: node, to: act}

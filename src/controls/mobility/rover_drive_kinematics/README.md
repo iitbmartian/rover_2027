@@ -32,6 +32,8 @@ rover build rover_drive_kinematics
 rover test rover_drive_kinematics
 ```
 
+How the solver is used and which way a wheel turns: [docs/mobility/steering](../../../../docs/mobility/steering.md).
+
 ## Test
 
 Suites: `src/tests/unit/controls/mobility/rover_drive_kinematics` (`test_swerve.py` for the modes and limits,

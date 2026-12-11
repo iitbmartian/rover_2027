@@ -51,6 +51,8 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 
 `contract.yaml` holds the QoS and notes.
 
+The stick shaping, drawn: [docs/mobility/operator-input](../../../../docs/mobility/operator-input.md).
+
 ## Controls
 
 Keyboard drive: `W` `S` drive, `A` `D` steer, `1` to `4` pick a mode from the list, `C` sweeps the wheels home,

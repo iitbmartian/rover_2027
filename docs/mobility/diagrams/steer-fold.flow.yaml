@@ -1,0 +1,28 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Which angle one wheel takes
+description: >-
+  In crab, a command with less forward than 0.1 of its sideways speed counts as exactly sideways. The wheel can point
+  along the wanted direction or against it and drive backwards. Angles past the steering limit count only when nothing else
+  is reachable. The nearest candidate to the present angle wins and the wheel turns toward it at 1.0 rad/s at most.
+width: 860
+columns: [250, 640]
+gap: 30
+gaps: {2: 56}
+nodes:
+  cmd:   {kind: trigger, col: 0, row: 0, width: 330, text: "Crab command vx, vy"}
+  snap:  {kind: decision, col: 0, row: 1, width: 230, text: "vx under 0.1\ntimes vy?"}
+  zero:  {kind: step, col: 1, row: 1, width: 300, text: Use vx = 0, note: "crab_lateral_snap, about 6 deg"}
+  cand:  {kind: step, col: 0, row: 2, width: 360, text: List the wanted angle and its reverse, note: "the reverse drives the wheel backwards"}
+  reach: {kind: step, col: 0, row: 3, width: 360, text: Rule out angles past the steering limit, note: "90 deg; used only if nothing else is reachable"}
+  pick:  {kind: step, col: 0, row: 4, width: 360, text: Take the one nearest the present angle}
+  turn:  {kind: step, col: 0, row: 5, width: 360, text: Turn toward it, note: "max_wheel_turn_rate 1.0 rad/s, clamped to the limit"}
+  out:   {kind: pass, col: 0, row: 6, width: 360, text: Speed sign follows the direction, note: "a reversed angle gives a negative speed"}
+edges:
+  - {from: cmd, to: snap}
+  - {from: snap, to: zero, label: "yes"}
+  - {from: snap, to: cand, label: "no"}
+  - {from: zero, to: cand, route: join}
+  - {from: cand, to: reach}
+  - {from: reach, to: pick}
+  - {from: pick, to: turn}
+  - {from: turn, to: out}

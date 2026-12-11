@@ -1,0 +1,27 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Phases of an autotune run
+description: >-
+  The tuner waits for fresh feedback on all eight joints, measures the noise held still, excites the drive loops and then
+  the steering loops, fits each joint in the background, and applies and verifies the new gains. An e-stop, a drive state
+  other than running, stale feedback, too large a tracking error or saturation, or the time cap sends zero setpoints, rolls
+  back what was applied and ends the run with code 1.
+width: 860
+columns: [250, 640]
+gap: 30
+nodes:
+  w:  {kind: trigger, col: 0, row: 0, width: 340, text: wait, note: "fresh feedback on all 8 joints, drive running"}
+  pc: {kind: step, col: 0, row: 1, width: 340, text: precheck, note: "held still: the noise of every joint"}
+  ex: {kind: step, col: 0, row: 2, width: 340, text: excite, note: "identification moves, drive first, steering held at 0"}
+  ft: {kind: step, col: 0, row: 3, width: 340, text: fit, note: "per joint in a background thread, zero setpoints flow"}
+  st: {kind: step, col: 0, row: 4, width: 340, text: settle, note: "half a second parked before a baseline or verification move"}
+  ap: {kind: step, col: 0, row: 5, width: 340, text: applying, note: "gains set on wheel_controller, verified, or rolled back"}
+  ok: {kind: pass, col: 0, row: 6, width: 340, text: Report written, note: "apply is false until the bench signs the values off"}
+  ab: {kind: fail, col: 1, row: 2, width: 330, text: Abort in any phase, note: "zero setpoints, roll back, exit code 1"}
+edges:
+  - {from: w, to: pc}
+  - {from: pc, to: ex}
+  - {from: ex, to: ft}
+  - {from: ft, to: st}
+  - {from: st, to: ap}
+  - {from: ap, to: ok}
+  - {from: ex, to: ab}

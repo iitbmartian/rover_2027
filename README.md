@@ -157,6 +157,7 @@ state changes. Planned packages are folders with a short README and a `COLCON_IG
 - [docs/structure](docs/structure/README.md): where code goes, and a table of every package with its launch file and README
 - [docs/porting](docs/porting/README.md): bringing in existing code
 - [docs/can](docs/can/README.md): the CAN architecture
+- [docs/mobility](docs/mobility/README.md): the drive from the stick to the wheel boards, with a chart for each step
 - [docs/hardware](docs/hardware/README.md): computers, boards and buses
 - [docs/field](docs/field/README.md): hardware test records
 - [docs/verification](docs/verification/README.md): how a change is checked

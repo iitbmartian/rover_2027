@@ -1,0 +1,30 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: One step of wheel_controller
+description: >-
+  The controller lists the joints with old feedback, judges the drive state, and runs the loops when the state allows
+  effort: on the setpoints while running, on the stopped setpoints while braking. In every other state the effort is
+  zero. The effort goes out on mobility/effort_cmd in all cases.
+width: 860
+columns: [250, 640]
+gap: 30
+nodes:
+  t:    {kind: trigger, col: 0, row: 0, width: 330, text: Timer 100 Hz, note: "or each feedback message with sync_to_feedback"}
+  s:    {kind: step, col: 0, row: 1, width: 330, text: List joints with old feedback, note: "older than feedback_timeout 0.2 s"}
+  j:    {kind: check, col: 0, row: 2, width: 330, text: Judge the drive state, note: "e-stop, feedback and setpoint age"}
+  a:    {kind: decision, col: 0, row: 3, width: 230, text: "Running or\nbraking?"}
+  zero: {kind: fail, col: 1, row: 3, width: 330, text: Zero effort on every joint, note: "estop, feedback_stale, setpoints_stale"}
+  r:    {kind: decision, col: 0, row: 4, width: 230, text: "Running?"}
+  hold: {kind: step, col: 1, row: 4, width: 330, text: Loops hold the stopped setpoints, note: "steering where it was, drives at 0"}
+  run:  {kind: step, col: 0, row: 5, width: 330, text: Loops follow the setpoints, note: "classic: eight PIDs; dynamic: with the add-ons"}
+  out:  {kind: pass, col: 0, row: 6, width: 330, text: Publish mobility/effort_cmd, note: "effort -1 to 1 per joint"}
+edges:
+  - {from: t, to: s}
+  - {from: s, to: j}
+  - {from: j, to: a}
+  - {from: a, to: zero, label: "no"}
+  - {from: a, to: r, label: "yes"}
+  - {from: r, to: hold, label: "braking"}
+  - {from: r, to: run, label: "yes"}
+  - {from: zero, to: out, route: lane}
+  - {from: hold, to: out, route: join}
+  - {from: run, to: out}

@@ -1,0 +1,26 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Mobility nodes and the topics between them
+description: >-
+  twist_mux passes cmd_vel to swerve_kinematics, which publishes mobility/wheel_setpoints to wheel_controller. The
+  controller publishes mobility/effort_cmd to the command half of the adapter of the running target. The feedback half
+  publishes mobility/wheel_feedback to wheel_controller and wheel_odometry. mobility_health listens to the controller's
+  state. The e-stop reaches swerve_kinematics, wheel_controller and the adapter on safety/estop, drawn on its own page.
+width: 860
+columns: [110, 440, 730]
+gap: 44
+nodes:
+  mux:     {kind: check, col: 1, row: 0, width: 250, text: twist_mux, note: "teleop 100, navigation 10"}
+  swerve:  {kind: check, col: 1, row: 1, width: 250, text: swerve_kinematics, note: "body motion to wheel angles and speeds"}
+  wc:      {kind: check, col: 1, row: 2, width: 250, text: wheel_controller, note: "eight loops, drive state"}
+  health:  {kind: check, col: 0, row: 2, width: 190, text: mobility_health, note: "listens only"}
+  adapter: {kind: trigger, col: 1, row: 3, width: 250, text: "Adapter, command half", note: "drive_actuator, or a simulator adapter"}
+  fb:      {kind: trigger, col: 1, row: 4, width: 250, text: "Adapter, feedback half", note: "drive_sensor, or a simulator adapter"}
+  odom:    {kind: check, col: 0, row: 4, width: 190, text: wheel_odometry, note: "pose"}
+edges:
+  - {from: mux, to: swerve, label: "cmd_vel"}
+  - {from: swerve, to: wc, label: "mobility/wheel_setpoints"}
+  - {from: wc, to: health, label: "mobility/state"}
+  - {from: wc, to: adapter, label: "mobility/effort_cmd"}
+  - {from: adapter, to: fb, label: "motors and sensors"}
+  - {from: fb, to: odom}
+  - {from: fb, to: wc, label: "mobility/wheel_feedback", route: lane}

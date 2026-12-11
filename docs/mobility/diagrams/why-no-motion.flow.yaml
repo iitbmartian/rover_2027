@@ -1,0 +1,39 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: "A wheel does not move: what to check"
+description: >-
+  Read the state and reason on mobility/state first. Each state or reason leads to the node or file that holds the cause.
+  When the state is running, follow the signals in order: cmd_vel, effort_cmd, hw/drive/duty, and the board.
+width: 850
+columns: [108, 340, 668]
+gap: 14
+nodes:
+  q:   {kind: decision, col: 0, row: 3.5, text: "mobility/state\nreason?"}
+  s1:  {kind: fail, col: 1, row: 0, width: 175, text: "estop,\nbraking"}
+  s2:  {kind: fail, col: 1, row: 1, width: 175, text: feedback_stale}
+  s3:  {kind: fail, col: 1, row: 2, width: 175, text: "setpoints_stale,\nbraking_stale"}
+  s4:  {kind: step, col: 1, row: 3, width: 175, text: "running, a wheel\nnamed in the reason"}
+  s5:  {kind: step, col: 1, row: 4, width: 175, text: "running,\nno cmd_vel"}
+  s6:  {kind: step, col: 1, row: 5, width: 175, text: "running, effort\nbut no duty"}
+  s7:  {kind: step, col: 1, row: 6, width: 175, text: "running, duty\nbut no motion"}
+  a1:  {kind: step, col: 2, row: 0, width: 330, text: Release the e-stop, note: "then send one zero command: the drive waits for it"}
+  a2:  {kind: step, col: 2, row: 1, width: 330, text: No board reports, note: "can/health, hw/drive/wheel_state, READY flag"}
+  a3:  {kind: step, col: 2, row: 2, width: 330, text: Setpoints stopped, note: "is swerve_kinematics running and publishing?"}
+  a4:  {kind: step, col: 2, row: 3, width: 330, text: That wheel's feedback is old, note: "its board, cable, flags; the others still drive"}
+  a5:  {kind: step, col: 2, row: 4, width: 330, text: Command does not arrive, note: "mobility/cmd_vel warning, twist_mux, teleop"}
+  a6:  {kind: step, col: 2, row: 5, width: 330, text: drive_actuator is blocking, note: "log: drive stopped, wheel board not healthy: fl"}
+  a7:  {kind: step, col: 2, row: 6, width: 330, text: Past the software, note: "motor power, board invert and wiring: docs/hardware"}
+edges:
+  - {from: q, to: s1, route: tree}
+  - {from: q, to: s2, route: tree}
+  - {from: q, to: s3, route: tree}
+  - {from: q, to: s4, route: tree}
+  - {from: q, to: s5, route: tree}
+  - {from: q, to: s6, route: tree}
+  - {from: q, to: s7, route: tree}
+  - {from: s1, to: a1, route: tree}
+  - {from: s2, to: a2, route: tree}
+  - {from: s3, to: a3, route: tree}
+  - {from: s4, to: a4, route: tree}
+  - {from: s5, to: a5, route: tree}
+  - {from: s6, to: a6, route: tree}
+  - {from: s7, to: a7, route: tree}

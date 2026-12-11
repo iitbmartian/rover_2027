@@ -1,0 +1,30 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: From a wheel board's frame to mobility/wheel_feedback
+description: >-
+  A wheel board sends its speed and steering angle every 20 ms. drive_sensor drops a sample whose stamp is too far from
+  the node clock, integrates the speed into a wheel angle, and leaves out a wheel whose board is not ready or not healthy.
+  It publishes when all four wheels have new data, otherwise after feedback_max_wait with the fresh ones.
+width: 860
+columns: [250, 640]
+gap: 30
+gaps: {4: 64, 5: 56}
+nodes:
+  b:    {kind: trigger, col: 0, row: 0, width: 340, text: Wheel board sensor frame, note: "drive velocity, steering angle, flags, every 20 ms"}
+  ws:   {kind: step, col: 0, row: 1, width: 340, text: "wheel_sensor publishes hw/drive/wheel_state"}
+  st:   {kind: decision, col: 0, row: 2, width: 300, text: "Stamp within 0.5 s\nof the node clock?"}
+  dr:   {kind: fail, col: 1, row: 2, width: 330, text: Sample dropped, note: "counted and warned about"}
+  tr:   {kind: step, col: 0, row: 3, width: 340, text: Track the wheel, note: "speed integrated to an angle; rate from 40 ms of angle"}
+  ok:   {kind: decision, col: 0, row: 4, width: 300, text: "Board ready and healthy,\nspeed plausible?"}
+  out:  {kind: fail, col: 1, row: 4, width: 330, text: Value left out, note: "the controller sees it as stale after 0.2 s"}
+  set:  {kind: step, col: 0, row: 5, width: 340, text: Publish when all four wheels are new, note: "else after 0.06 s with the fresh ones"}
+  pub:  {kind: pass, col: 0, row: 6, width: 340, text: mobility/wheel_feedback and mobility/joint_states}
+edges:
+  - {from: b, to: ws}
+  - {from: ws, to: st}
+  - {from: st, to: dr, label: "no"}
+  - {from: st, to: tr, label: "yes"}
+  - {from: tr, to: ok}
+  - {from: ok, to: out, label: "no"}
+  - {from: ok, to: set, label: "yes"}
+  - {from: out, to: set, route: join}
+  - {from: set, to: pub}

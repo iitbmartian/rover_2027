@@ -1,0 +1,35 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: The loops of one wheel
+description: >-
+  Each wheel has a steering loop and a drive loop. Without a usable steering angle, both give zero effort. The drive target
+  shrinks with the cosine of the steering error, so a wheel that is still turning does not push. Old or missing drive feedback
+  gives zero effort on the drive joint alone.
+width: 860
+columns: [250, 640]
+gap: 28
+nodes:
+  in:   {kind: trigger, col: 0, row: 0, width: 330, text: Setpoints and feedback of one wheel}
+  us:   {kind: decision, col: 0, row: 1, width: 250, text: "Steering feedback\nold or missing?"}
+  zs:   {kind: fail, col: 1, row: 1, width: 330, text: Zero effort on both joints, note: "both loops reset"}
+  sp:   {kind: step, col: 0, row: 2, width: 330, text: Steering loop on the angle error, note: "error wrapped to plus or minus pi; deadzone"}
+  cs:   {kind: step, col: 0, row: 3, width: 330, text: Drive target times cos of the error, note: "cos_scaling; never negative"}
+  rl:   {kind: decision, col: 0, row: 4, width: 270, text: "Parked and steering\nmore than steer_release?"}
+  fr:   {kind: step, col: 1, row: 4, width: 330, text: Wheel rolls free, note: "zero effort, loop reset; off at 0.0"}
+  ds:   {kind: decision, col: 0, row: 5, width: 250, text: "Drive feedback\nold or missing?"}
+  zd:   {kind: fail, col: 1, row: 5, width: 330, text: Zero effort on the drive joint, note: "drive loop reset"}
+  dp:   {kind: step, col: 0, row: 6, width: 330, text: Drive loop on the wheel speed, note: "dynamic: safety filter rule after it"}
+  out:  {kind: pass, col: 0, row: 7, width: 330, text: Two efforts for this wheel}
+edges:
+  - {from: in, to: us}
+  - {from: us, to: zs, label: "yes"}
+  - {from: us, to: sp, label: "no"}
+  - {from: zs, to: out, route: lane}
+  - {from: sp, to: cs}
+  - {from: cs, to: rl}
+  - {from: rl, to: fr, label: "yes"}
+  - {from: rl, to: ds, label: "no"}
+  - {from: fr, to: out, route: lane}
+  - {from: ds, to: zd, label: "yes"}
+  - {from: ds, to: dp, label: "no"}
+  - {from: zd, to: out, route: join}
+  - {from: dp, to: out}

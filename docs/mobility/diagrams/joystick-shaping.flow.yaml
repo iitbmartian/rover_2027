@@ -1,0 +1,27 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: From the stick to cmd_vel_teleop
+description: >-
+  The stick is squared, passed through a deadband and expo, and checked against the dead man, a fresh joy message and the
+  e-stop. The shaped value times the role's full value (max_speed, max_yaw_rate) gives the command, which a slew limiter
+  keeps within the acceleration and deceleration limits. Letting the stick go brakes harder than easing it back.
+width: 860
+columns: [250, 640]
+gap: 30
+nodes:
+  j:   {kind: trigger, col: 0, row: 0, width: 340, text: A joy message, note: "left stick: forward, sideways, turn"}
+  sq:  {kind: step, col: 0, row: 1, width: 340, text: Square the stick, note: "a full diagonal is full on both axes"}
+  sh:  {kind: step, col: 0, row: 2, width: 340, text: Deadband and expo, note: "deadband 0.08 rescaled, expo 0.3"}
+  ok:  {kind: decision, col: 0, row: 3, width: 300, text: "Joy fresh, dead man ok,\ne-stop off?"}
+  br:  {kind: fail, col: 1, row: 3, width: 330, text: "Zero, braking at stop_decel", note: "4 m/s2; an e-stop sends zero at once"}
+  fu:  {kind: step, col: 0, row: 4, width: 340, text: Times the full value of the role, note: "max_speed of limits.yaml, speed_scale 1.0"}
+  sl:  {kind: step, col: 0, row: 5, width: 340, text: Slew limit, note: "accel 1.0, decel 2.0 m/s2, yaw 2.0 rad/s2"}
+  pub: {kind: pass, col: 0, row: 6, width: 340, text: cmd_vel_teleop, note: "to twist_mux"}
+edges:
+  - {from: j, to: sq}
+  - {from: sq, to: sh}
+  - {from: sh, to: ok}
+  - {from: ok, to: br, label: "no"}
+  - {from: ok, to: fu, label: "yes"}
+  - {from: br, to: sl, route: join}
+  - {from: fu, to: sl}
+  - {from: sl, to: pub}

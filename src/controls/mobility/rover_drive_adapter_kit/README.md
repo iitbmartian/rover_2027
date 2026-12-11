@@ -36,6 +36,8 @@ rover build rover_drive_adapter_kit
 rover test rover_drive_adapter_kit
 ```
 
+The command and feedback halves, drawn: [docs/mobility/adapter](../../../../docs/mobility/adapter.md).
+
 ## Test
 
 Suites: `src/tests/unit/controls/mobility/rover_drive_adapter_kit` (duty shaping, joint mapping, feedback ingest) and

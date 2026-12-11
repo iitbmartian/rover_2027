@@ -1,0 +1,30 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: One send of drive_actuator on the real rover
+description: >-
+  An effort older than effort_timeout gives zero for its joint. Every joint is zero while the node is stopping, while an
+  e-stop is on and estop_brake is off, or unless every wheel board is healthy in a fresh can/health. Each effort passes
+  a hysteresis and is rescaled into a duty with a deadband and a top value. The duty goes to hw/drive/duty and the effort
+  that was sent to mobility/applied_effort.
+width: 860
+columns: [250, 670]
+gap: 30
+gaps: {2: 64, 3: 64}
+nodes:
+  e:    {kind: trigger, col: 0, row: 0, width: 340, text: Effort arrives or the repeat timer fires, note: "8 ms spacing, repeat after 20 ms"}
+  old:  {kind: decision, col: 0, row: 1, width: 280, text: "Effort of the joint\nolder than 0.25 s?"}
+  zj:   {kind: step, col: 1, row: 1, width: 330, text: Use zero for that joint}
+  stop: {kind: decision, col: 0, row: 2, width: 280, text: "Stopping, e-stop without\nbrake, or a board missing?"}
+  za:   {kind: fail, col: 1, row: 2, width: 260, text: Zero for every joint, note: "no fresh can/health, or a wheel board not healthy"}
+  hy:   {kind: step, col: 0, row: 3, width: 340, text: Hysteresis per joint, note: "on from 0.01, off below 0.005"}
+  sh:   {kind: step, col: 0, row: 4, width: 340, text: Rescale into a duty, note: "sign times (0.05 + 0.85 times |u|), at most 0.9"}
+  pub:  {kind: pass, col: 0, row: 5, width: 340, text: Publish hw/drive/duty and mobility/applied_effort}
+edges:
+  - {from: e, to: old}
+  - {from: old, to: zj, label: "yes"}
+  - {from: old, to: stop, label: "no"}
+  - {from: zj, to: stop, route: join}
+  - {from: stop, to: za, label: "yes"}
+  - {from: stop, to: hy, label: "no"}
+  - {from: za, to: hy, route: join}
+  - {from: hy, to: sh}
+  - {from: sh, to: pub}

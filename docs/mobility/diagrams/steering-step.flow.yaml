@@ -1,0 +1,36 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: One period of swerve_kinematics
+description: >-
+  Every 10 ms the node takes the latest cmd_vel, ramps it, turns it into a velocity for each wheel by the steering mode,
+  picks the wheel angle and speed, and publishes the setpoints. While the e-stop is on, or after its release until a new
+  zero command arrives, the wanted motion is zero.
+width: 860
+columns: [250, 640]
+gap: 28
+nodes:
+  t:    {kind: trigger, col: 0, row: 0, width: 300, text: Timer 100 Hz}
+  g:    {kind: decision, col: 0, row: 1, width: 190, text: "Gate open?"}
+  z:    {kind: fail, col: 1, row: 1, width: 330, text: Want zero motion, note: "e-stop on, or waiting for a new zero after a release"}
+  c:    {kind: step, col: 0, row: 2, width: 330, text: Take the command, note: "cmd_vel; zero when older than 0.5 s"}
+  r:    {kind: step, col: 0, row: 3, width: 330, text: Ramp speed and yaw, note: "speed_ramp_time 1.2 s, steer_ramp_time 0.8 s"}
+  m:    {kind: step, col: 0, row: 4, width: 330, text: Pick the body motion by mode, note: "ackermann, crab, spot; explicit aims all wheels"}
+  w:    {kind: step, col: 0, row: 5, width: 330, text: Work out each wheel's velocity, note: "body velocity plus yaw rate times position"}
+  h:    {kind: decision, col: 0, row: 6, width: 230, text: "Slower than\nhold_epsilon?"}
+  hold: {kind: step, col: 1, row: 6, width: 330, text: Hold the wheel angle, note: "nothing asked of this wheel"}
+  a:    {kind: step, col: 0, row: 7, width: 330, text: Choose the angle and turn toward it, note: "steer fold, 1.0 rad/s, within 90 deg"}
+  s:    {kind: step, col: 0, row: 8, width: 330, text: Speed along where the wheel points, note: "divided by the wheel radius"}
+  p:    {kind: pass, col: 0, row: 9, width: 330, text: Publish mobility/wheel_setpoints, note: "angle and rate, wheel speed in rad/s"}
+edges:
+  - {from: t, to: g}
+  - {from: g, to: z, label: "no"}
+  - {from: g, to: c, label: "yes"}
+  - {from: z, to: r, route: join}
+  - {from: c, to: r}
+  - {from: r, to: m}
+  - {from: m, to: w}
+  - {from: w, to: h}
+  - {from: h, to: hold, label: "yes"}
+  - {from: h, to: a, label: "no"}
+  - {from: hold, to: s, route: join}
+  - {from: a, to: s}
+  - {from: s, to: p}
