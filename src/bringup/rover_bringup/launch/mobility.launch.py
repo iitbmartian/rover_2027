@@ -65,7 +65,7 @@ from rover_teleop.launching.teleop_files import TeleopFiles
 ADAPTERS = "rover_actuators"
 SENSORS = "rover_sensors"
 MUX_RESPAWN_DELAY = 1.0  # s
-# the require_health and health_timeout of drive_actuator and drive_sensor, below configs/
+# the require_health and health_timeout of drive_sensor, below configs/
 BOARD_HEALTH_FILE = "mobility/board_health.yaml"
 
 

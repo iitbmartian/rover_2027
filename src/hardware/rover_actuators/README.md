@@ -45,7 +45,7 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 ```text
 include/rover_actuators/  stm32_blackpill/ (shape_actuator.hpp, wheel/, motor_pair/, gripper/)  odrive/  shared/
 src/                      board_actuator_node.cpp  stm32_blackpill/ (class folders)  odrive/  shared/
-rover_actuators/          stm32_blackpill/  Python: drive_actuator_node.py, wheel_duties.py, send_pacer.py, board_stop.py
+rover_actuators/          stm32_blackpill/  Python: drive_actuator_node.py, wheel_duties.py, send_pacer.py
 ```
 
 `src/board_actuator_node.cpp` is the one component and executable; logic files end in `_logic.cpp` and go into the
@@ -81,9 +81,8 @@ topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishe
 and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
 board is never queued more than its newest `motors` frame. `drive_actuator` checks all eight duties before it sends
 any of the four topics, so no wheel is driven while another one's duty is refused. `drive_actuator` holds back at most one effort (`SendPacer`)
-and sends the newest. The heartbeat logic is unchanged: `drive_actuator` gives zero duty until `can/health` shows
-every wheel board healthy, and a wheel node sends its board no duty while `can/health` calls it silent, and counts
-the command. What the firmware does with commands: [INTERFACE](docs/INTERFACE.md#what-the-board-firmware-does-with-commands).
+and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/health`
+calls it silent, and counts the command, and the other wheels still drive. What the firmware does with commands: [INTERFACE](docs/INTERFACE.md#what-the-board-firmware-does-with-commands).
 
 ## Settings
 

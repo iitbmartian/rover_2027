@@ -75,7 +75,7 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
             assert given[node]["ros__parameters"]["devices"] == on_bus
         assert names(bus.manager)["control_service"]
     # the wheel nodes hear every manager that runs, and every board node has its file
-    for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
+    for consumer in ("drive_sensor", "wheel_actuator"):
         assert set(health) <= set(names(consumer)["health_topics"])
     for board in BOARDS:
         for side in ("sensor", "actuator"):

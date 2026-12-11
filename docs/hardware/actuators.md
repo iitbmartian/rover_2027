@@ -51,7 +51,7 @@ bus. What the real and simulated adapters share (`EffortIntake`, `AdapterNode`, 
 both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` starts one alone, given
 `can_topics.yaml` of `rover_can` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
 
-`drive_actuator` sends zero when efforts stop coming, on exit and while a wheel board is not healthy, passes the braking effort
+`drive_actuator` sends zero when efforts stop coming, and on exit, passes the braking effort
 on brake, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.
 When it sends (`configs/mobility/targets/real_drive.yaml`):
 

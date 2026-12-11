@@ -11,7 +11,6 @@ from rclpy.parameter import Parameter
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_configs import ConfigFiles
 from rover_drive_joints.joint_names import JOINTS
-from rover_msgs.msg import BoardHealth, CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.wheels import WHEELS
@@ -57,7 +56,6 @@ def settings(**values):
 
 
 def adapter(**values):
-    values = {"require_health": False, **values}
     return DriveActuatorNode(parameter_overrides=settings(backend="dryrun", **values))
 
 
@@ -135,17 +133,12 @@ def test_an_effort_that_is_not_finite_gives_no_duty(ros, bad):
         node.destroy_node()
 
 
-def test_a_board_that_is_not_healthy_stops_every_motor(ros):
-    node = adapter(require_health=True)
+def test_no_board_report_is_waited_for(ros):
+    """A silent wheel board is handled by its wheel node, not by holding every wheel at zero."""
+    node = adapter()
     try:
-        u = dict.fromkeys(JOINTS, 0.5)
-        assert set(duties(node, u).values()) == {0.0}  # no report yet
-        healthy = [BoardHealth(name=w, state=BoardHealth.HEALTHY) for w in WHEELS]
-        node.on_health(CanHealth(boards=healthy))
-        assert 0.0 not in duties(node, u).values()
-        node.on_health(CanHealth(boards=healthy[:3]))
-        assert set(duties(node, u).values()) == {0.0}
-        assert list(node.applied_pub.msgs[-1].effort) == [0.0] * 8
+        assert not hasattr(node, "on_health")
+        assert 0.0 not in duties(node, dict.fromkeys(JOINTS, 0.5)).values()
     finally:
         node.destroy_node()
 
@@ -277,7 +270,7 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
     pub = source.create_publisher(JointState, "mobility/effort_cmd", 10)
     for w in WHEELS:
         sink.listen(f"hw/drive/{w}/duty", JointState, 1000)
-    node = DriveActuatorNode(parameter_overrides=settings(require_health=False))
+    node = DriveActuatorNode(parameter_overrides=settings())
     with ros.running(source, sink, node):
         up = lambda: all(sink.count(f"hw/drive/{w}/duty") for w in WHEELS)  # noqa: E731
         wait_for(lambda: pub.get_subscription_count() and up(), 10, "up")
@@ -304,8 +297,6 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
         ("repeat_after", 0.005),
         ("repeat_after", 0.5),  # above effort_timeout
         ("effort_timeout", 0.0),
-        ("health_timeout", 0.0),
-        ("require_health", 1.0),
         ("max_duty", 1.5),
         ("deadband", 1.0),
         ("deadband", math.nan),
@@ -321,7 +312,7 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
 
 
 def test_the_four_duty_topics_keep_only_the_newest_duty(ros):
-    node = DriveActuatorNode(parameter_overrides=settings(require_health=False, backend="elec"))
+    node = DriveActuatorNode(parameter_overrides=settings(backend="elec"))
     try:
         # duty_depth of real_drive.yaml: latest wins. The publisher's own profile, because
         # discovery leaves the queue depth out: the graph shows 0.
