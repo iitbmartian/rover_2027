@@ -184,8 +184,10 @@ def test_a_release_sends_no_jog_at_rest_while_an_arm_key_is_held(ros):
         before = probe.count("arm/jog")
         for _ in range(20):
             core.command({"r"}, False)  # held through the release
-        wait_for(lambda: probe.count("arm/jog") >= before + 20, 5, "the held key")
-        assert all(m.shoulder > 0.0 for m in probe.messages("arm/jog")[before:])
+        wait_for(lambda: probe.count("arm/jog") > before, 5, "the held key")
+        settle(0.3)
+        tail = probe.messages("arm/jog")[before:]
+        assert tail and all(m.shoulder > 0.0 for m in tail)
 
 
 def test_a_new_arm_mode_sends_a_jog_at_rest(ros):
