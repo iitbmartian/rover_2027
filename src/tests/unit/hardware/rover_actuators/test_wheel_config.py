@@ -31,13 +31,14 @@ def settings(name, node):
     return yaml.safe_load((folder / name).read_text())[node]["ros__parameters"]
 
 
-def test_the_wheels_follow_the_braking_effort_of_the_drive_and_not_the_brake_themselves():
-    """drive_actuator passes the braking effort of a brake (the motors hold the wheels still); a
-    wheel node that obeyed the brake would replace it by zero duty."""
+def test_a_brake_cuts_the_effort_of_every_motor_on_the_real_rover():
+    """On the real rover a brake gives zero duty: the controller cuts its effort and drive_actuator
+    sends zero. The brake is followed there once, not again in the wheel nodes."""
     wheel = settings("wheels.yaml", "wheel_actuator")
     drive = yaml.safe_load(ConfigFiles().path("mobility/targets/real_drive.yaml").read_text())
     assert wheel["obey_brake"] is False
-    assert drive["drive_actuator"]["ros__parameters"]["brake_hold"] is True
+    assert drive["drive_actuator"]["ros__parameters"]["brake_hold"] is False
+    assert drive["wheel_controller"]["ros__parameters"]["brake_hold"] is False
     # the guard's settings stay complete, so that true is a one word change
     for key in ("brake_topic", "require_zero_after_stop", "pause_as_zero"):
         assert key in wheel, key

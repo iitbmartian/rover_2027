@@ -27,7 +27,9 @@ down.
 The wheel actuator nodes (`fr_actuator`, ...) have the same guard, with their settings in the `wheel_actuator` section
 of `config/wheels.yaml`, and there `obey_brake` is `false`: it hears no brake and makes no subscription. The wheels hold still against a
 brake by braking with the motors: `drive_actuator` follows `safety/brake` and `can/health`, passes the braking
-effort of the controller while `brake_hold` is `true`, and the wheel node sends that duty on. With `obey_brake`
+effort of the controller while `brake_hold` is `true`, and the wheel node sends that duty on. On the real rover
+`brake_hold` is `false` in `wheel_controller` and `drive_actuator` (`configs/mobility/targets/real_drive.yaml`):
+a brake gives every motor zero duty, and only the motor driver's own braking at zero duty resists rolling. With `obey_brake`
 `true` the node would replace it by a zero duty for every board, and the rover could roll. In `wheels.yaml` `require_zero_after_stop` is `false` and
 `max_command_age` is `0`, so the wheels take the newest command at once.
 
