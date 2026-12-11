@@ -114,7 +114,7 @@ void i2c_poll(void);
 // steering angle filter: init once at the end of boot, poll every main-loop pass
 void steer_init(void);
 void steer_poll(void);
-bool i2c_sensors_ok(void);  // BNO055 up, AS5600 answering and seeing its magnet (I2C_debug LED)
+bool i2c_sensors_ok(void);  // BNO055 up and AS5600 answering (I2C_debug LED); magnet bit not checked
 
 // UART debug
 void uart_dbg_boot(bool can_ok);
@@ -125,6 +125,7 @@ void CAN_Send_Sensors(void);
 void CAN_Send_SensorCheck(void);
 void CAN_PWMInterrupt(void);
 void CAN_Heartbeat(void);
+void heartbeat_led_poll(void); // every main-loop pass: ends a heartbeat LED pulse (PC13)
 void CAN_ProcessRx(void);
 void CAN_ConfigFilters(void);
 void CAN_FlushRx(void);     // discard frames already waiting in the MCP2515 (end of boot, after a re-init)

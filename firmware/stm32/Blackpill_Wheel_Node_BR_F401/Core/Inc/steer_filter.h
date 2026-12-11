@@ -20,7 +20,7 @@
   * Example (mobility_peripherals.c):
   *     static SteerFilter steer;
   *     steer_filter_init(&steer, &noise);
-  *     steer_filter_mag(&steer, raw_angle, now);        // each AS5600 read, magnet detected
+  *     steer_filter_mag(&steer, raw_angle, now);        // each successful AS5600 read
   *     steer_filter_gyro(&steer, rate_counts_per_s);    // each BNO055 read, fusion running
   *     steer_filter_step(&steer, now, tim3_count);      // every main-loop pass
   *     if (steer_filter_valid(&steer, now)) angle = steer_filter_angle_rad(&steer);
@@ -82,7 +82,7 @@ typedef struct {
 void steer_filter_init(SteerFilter *f, const SteerFilterNoise *noise);
 // one predict and one quad update, at most once per ms; call every main-loop pass
 void steer_filter_step(SteerFilter *f, uint32_t now_ms, uint16_t quad_raw);
-// an AS5600 angle (0..4095), only when the AS5600 reports its magnet; starts the filter
+// an AS5600 angle (0..4095) from a successful read; starts the filter
 void steer_filter_mag(SteerFilter *f, uint16_t raw_angle, uint32_t now_ms);
 // a steering rate in counts/s (BNO055 gyro), only while its fusion runs
 void steer_filter_gyro(SteerFilter *f, float rate_counts_per_s);

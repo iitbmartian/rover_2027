@@ -4,7 +4,8 @@
  * can/nodes.yaml, boards/<wheel>.yaml):
  *     ros2 run rover_configs write_board_header bl <this project>/Core/Inc
  * (it refuses while values in configs/ are still to_be_confirmed). Until then this placeholder keeps
- * the project building with the same macro names. CONFIG_HASH below is set by hand (see there).
+ * the project building with the same macro names. Its CONFIG_HASH does not match the YAML, so ROS
+ * reports the board "flashed with another configuration" (not ready) until the generated file is here.
  * Values below reproduce the firmware's previous behaviour (no inversion, zero 0, currents invalid).
  *
  * BL HAS NO STEERING CALIBRATION YET (no wheel_calib_BL.txt). STEER_ZERO stays 0 (steer_angle is
@@ -12,7 +13,7 @@
  * the middle of FL / FR / BR. When wheel_calib_BL.txt exists, set from it exactly as for FL:
  *   STEER_ZERO          = wrap_pi(ENCODER_ZERO_RAW_COUNTS * 2 pi / 4096)
  *   STEER_FILTER_R_MAG  = EKF_R_MAG,  STEER_FILTER_R_GYRO = EKF_R_GYRO
- *   STEER_FILTER_Q_THETA, _Q_OMEGA, _R_QUAD unchanged (chosen, one value for all wheels)
+ *   STEER_FILTER_R_QUAD = 1.0 (floor; not the measured 0.00), Q unchanged (one value for all wheels)
  * and the same numbers in configs/boards/bl.yaml (steer_zero, steer_filter.*).
  */
 #ifndef WHEEL_BOARD_CONFIG_H
@@ -21,8 +22,6 @@
 #define BOARD_PLACEHOLDER 1     /* not in the generated header */
 
 #define BOARD_NAME "bl"
-/* the hash rover_2027's configs/ gives (drive-testing, 2026-12-11), set by hand for bench tests so ROS accepts
- * the board. The values here are NOT checked against configs/; the generated header replaces this. */
 #define CONFIG_HASH (0x99f7)
 #define PROTOCOL_VERSION (1)
 #define NODE_ID (4)
@@ -64,13 +63,12 @@
 #define INVERT_STEER_SENSOR 0
 #define STEER_ZERO (0.0f)               /* rad: the angle read with the wheel straight - NOT MEASURED */
 /* steering filter noise, AS5600 count units (steer_filter.h) - PLACEHOLDERS until BL is measured:
- * Q_THETA, Q_OMEGA, R_QUAD the shared values of every wheel (see FR's header); R_MAG, R_GYRO the
- * median of FL / FR / BR (r_mag 1.92, 14.07, 0.63; r_gyro 1.05, 1.02, 0.97). */
-#define STEER_FILTER_Q_THETA (1.0f)
-#define STEER_FILTER_Q_OMEGA (50.0f)
+ * Q as every wheel; R the median of FL / FR / BR (r_mag 1.92, 14.07, 0.63; r_gyro 1.05, 1.02, 0.97). */
+#define STEER_FILTER_Q_THETA (424.97f)
+#define STEER_FILTER_Q_OMEGA (4249.72f)
 #define STEER_FILTER_R_MAG (1.92f)
 #define STEER_FILTER_R_GYRO (1.02f)
-#define STEER_FILTER_R_QUAD (0.5f)
+#define STEER_FILTER_R_QUAD (1.0f)
 #define DRIVE_CURRENT_OFFSET (0.0f)     /* raw ADC counts */
 #define DRIVE_CURRENT_SCALE (0.0f)      /* A per count; 0 here = not calibrated, sent as invalid */
 #define STEER_CURRENT_OFFSET (0.0f)

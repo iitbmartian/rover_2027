@@ -4,7 +4,8 @@
  * can/nodes.yaml, boards/<wheel>.yaml):
  *     ros2 run rover_configs write_board_header fl <this project>/Core/Inc
  * (it refuses while values in configs/ are still to_be_confirmed). Until then this placeholder keeps
- * the project building with the same macro names. CONFIG_HASH below is set by hand (see there).
+ * the project building with the same macro names. Its CONFIG_HASH does not match the YAML, so ROS
+ * reports the board "flashed with another configuration" (not ready) until the generated file is here.
  * Values below reproduce the firmware's previous behaviour (no inversion, currents invalid), except
  * the steering zero and the steering filter, which come from wheel_calib_FL.txt (2026-12-10) and
  * are also in configs/boards/fl.yaml, so the generated header carries the same numbers.
@@ -15,8 +16,6 @@
 #define BOARD_PLACEHOLDER 1     /* not in the generated header */
 
 #define BOARD_NAME "fl"
-/* the hash rover_2027's configs/ gives (drive-testing, 2026-12-11), set by hand for bench tests so ROS accepts
- * the board. The values here are NOT checked against configs/; the generated header replaces this. */
 #define CONFIG_HASH (0x9bb3)
 #define PROTOCOL_VERSION (1)
 #define NODE_ID (2)
@@ -59,18 +58,15 @@
 /* rad: the angle read with the wheel straight. wheel_calib_FL.txt ENCODER_ZERO_RAW_COUNTS = 319
  * (mean 28.020 deg, std 0.122 deg): 319 * 2 pi / 4096 */
 #define STEER_ZERO (0.48934f)
-/* steering filter noise, AS5600 count units (steer_filter.h); Q per 1 ms predict step.
- * R_MAG and R_GYRO measured (wheel_calib_FL.txt). Q_THETA, Q_OMEGA and R_QUAD are chosen,
- * the same for all four wheels (the measured Q differed about 2000 times between wheels and the
- * measured R_QUAD was 0): R_QUAD 0.5 is below every R_MAG, so the quad leads; Q_OMEGA 50 covers
- * about 90 deg/s steering, which the rate model (no motor input) can't predict; Q_THETA 1.0 keeps
- * the AS5600 settling fast when the quad is not fused and the gyro also sees rover yaw (host
- * simulation, 2026-12-10). Also in configs/boards/<wheel>.yaml. */
-#define STEER_FILTER_Q_THETA (1.0f)
-#define STEER_FILTER_Q_OMEGA (50.0f)
+/* steering filter noise, AS5600 count units (steer_filter.h). R values measured
+ * (wheel_calib_FL.txt); R_QUAD is a floor, the measured 0.00 would trust quad blindly; Q is one
+ * value for all four wheels until Phase 2 is re-run with matched motion (measured here: 967.00 and
+ * 9433910.53, about 2000 times FR's) - see wheel_value_notes.md. */
+#define STEER_FILTER_Q_THETA (424.97f)
+#define STEER_FILTER_Q_OMEGA (4249.72f)
 #define STEER_FILTER_R_MAG (1.92f)
 #define STEER_FILTER_R_GYRO (1.05f)
-#define STEER_FILTER_R_QUAD (0.5f)
+#define STEER_FILTER_R_QUAD (1.0f)
 #define DRIVE_CURRENT_OFFSET (0.0f)     /* raw ADC counts */
 #define DRIVE_CURRENT_SCALE (0.0f)      /* A per count; 0 here = not calibrated, sent as invalid */
 #define STEER_CURRENT_OFFSET (0.0f)
