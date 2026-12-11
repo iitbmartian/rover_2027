@@ -40,7 +40,9 @@ inline double seconds_param(
 }
 
 // A setting that was replaced: refused, so that a file still setting it is not ignored without a word.
-inline void removed_param(rclcpp::Node & node, const std::string & name, const std::string & instead)
+inline void removed_param(
+  rclcpp::Node & node, const std::string & name,
+  const std::string & instead)
 {
   if (node.get_node_parameters_interface()->get_parameter_overrides().count(name) != 0) {
     throw std::invalid_argument("parameter " + name + " is gone, set " + instead);

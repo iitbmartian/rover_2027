@@ -12,7 +12,8 @@ namespace
 {
 
 // 0x12 [N20 power, servo position, direction (0 forward)] to node 10
-const GripperLayout kCommand{{10, 18, 3}, {{2, codec::Type::kUint8}, {0, codec::Type::kUint8}, 0}, 255,
+const GripperLayout kCommand{{10, 18, 3}, {{2, codec::Type::kUint8}, {0, codec::Type::kUint8}, 0},
+  255,
   {1, codec::Type::kUint8}, 0, 255};
 
 }  // namespace

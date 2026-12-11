@@ -221,7 +221,8 @@ private:
     s.rx_depth = declare("rx_depth", s.rx_depth, "history of each rx topic");
     s.tx_depth = declare("tx_depth", s.tx_depth, "default history of each tx topic");
     s.rx_topic = declare("rx_topic", s.rx_topic, "topic of a board's frames, {device} is its name");
-    s.tx_topic = declare("tx_topic", s.tx_topic, "topic of frames for a board, {device} is its name");
+    s.tx_topic = declare("tx_topic", s.tx_topic,
+        "topic of frames for a board, {device} is its name");
     set_boards_service_ =
       declare("set_boards_service", set_boards_service_, "service that stops and starts boards");
     diagnostics_topic_ = declare("diagnostics_topic", diagnostics_topic_, "topic of diagnostics");

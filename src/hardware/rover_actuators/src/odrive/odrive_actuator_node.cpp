@@ -199,7 +199,8 @@ private:
       if (now - warned_[axis] >= 1.0) {
         warned_[axis] = now;
         RCLCPP_WARN(
-          get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
+          get_logger(),
+            "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
           axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error,
           status.result);
       }

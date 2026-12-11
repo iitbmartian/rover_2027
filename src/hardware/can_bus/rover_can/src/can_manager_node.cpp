@@ -625,7 +625,7 @@ private:
     DiagnosticArray array;
     array.header.stamp = health.header.stamp;
     const auto add = [](DiagnosticStatus & status, const std::string & key,
-        const std::string & value) {
+      const std::string & value) {
         diagnostic_msgs::msg::KeyValue item;
         item.key = key;
         item.value = value;

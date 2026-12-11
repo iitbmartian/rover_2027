@@ -60,7 +60,8 @@ private:
     const RequiredParams required(*this, "odrive");
     OdriveReadingConfig c;
     c.active = codec::active_axes_param(*this);
-    heartbeat_type_ = static_cast<uint8_t>(required.integer("heartbeat.type", 0, required.type_max()));
+    heartbeat_type_ = static_cast<uint8_t>(required.integer("heartbeat.type", 0,
+        required.type_max()));
     c.heartbeat_error = required.field("heartbeat.axis_error");
     c.heartbeat_state = required.field("heartbeat.axis_state");
     c.heartbeat_result = required.field("heartbeat.procedure_result");

@@ -76,7 +76,8 @@ public:
   {
     std::optional<double> age;  // a stamp of 0 is none
     if (header.stamp.sec != 0 || header.stamp.nanosec != 0) {
-      age = (node_.now() - rclcpp::Time(header.stamp, node_.get_clock()->get_clock_type())).seconds();
+      age = (node_.now() - rclcpp::Time(header.stamp,
+          node_.get_clock()->get_clock_type())).seconds();
     }
     switch (guard_.check(zero, age, rover_can::codec::steady_seconds())) {
       case Verdict::kSend:

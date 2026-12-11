@@ -232,7 +232,8 @@ TEST(WheelShape, ASettingThatIsLeftOutStopsTheNodeWithItsName)
       Wheels wheels(0.1, name);
       FAIL() << "no exception without " << name;
     } catch (const std::invalid_argument & error) {
-      EXPECT_NE(std::string(error.what()).find("parameter " + name + " is unset"), std::string::npos)
+      EXPECT_NE(std::string(error.what()).find("parameter " + name + " is unset"),
+        std::string::npos)
         << name;
     }
   }

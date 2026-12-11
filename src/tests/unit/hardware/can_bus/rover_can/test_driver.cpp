@@ -746,7 +746,9 @@ TEST_F(GateTest, WhatWaitsForAStoppedBoardIsDroppedAndItsStopsGoFirst)
   std::this_thread::sleep_for(milliseconds(150));
   auto sent = wire.sent_copy();
   ASSERT_EQ(sent.size(), 5u) << text(sent);
-  std::sort(sent.begin() + 1, sent.end(), [](const Frame & a, const Frame & b) {return a.id < b.id;});
+  std::sort(sent.begin() + 1, sent.end(), [](const Frame & a, const Frame & b) {
+      return a.id < b.id;
+    });
   EXPECT_EQ(text(sent), "99:0 33:0 34:0 36:1 66:1 ");
   EXPECT_EQ(wire.sent_copy().back().id, 66);
 }
@@ -817,7 +819,9 @@ TEST_F(GateTest, StartingReplaysNothingAndSendsTheAtStartSafeFramesFirst)
   ASSERT_TRUE(eventually([this] {return count(33) >= 2;}));
   EXPECT_EQ(count(34), 0) << text(wire.sent_copy());  // not used since the start
   EXPECT_TRUE(driver->send(frame(34, 7), Kind::kCommand));
-  EXPECT_TRUE(eventually([this] {return text(wire.sent_copy()).find("34:7 ") != std::string::npos;}));
+  EXPECT_TRUE(eventually([this] {
+      return text(wire.sent_copy()).find("34:7 ") != std::string::npos;
+    }));
   EXPECT_TRUE(eventually([this] {return count(34) >= 2;}));  // watched again
 }
 
@@ -840,8 +844,8 @@ TEST_F(GateTest, FramesOfAStoppedBoardAreNotHandedOn)
   std::mutex m;
   std::vector<Frame> got;
   auto driver = make({}, [&](const Frame & f) {
-      std::lock_guard<std::mutex> lock(m);
-      got.push_back(f);
+        std::lock_guard<std::mutex> lock(m);
+        got.push_back(f);
     });
   const auto seen = [&] {std::lock_guard<std::mutex> lock(m); return text(got);};
   driver->start();
@@ -914,7 +918,14 @@ TEST_F(DriverTest, SendingFromSeveralThreadsThroughOutages)
 }
 
 // A machine without vcan0 skips a socket test. With BUS_TESTS_REQUIRED=1 that is a failure.
-#define SKIP_WITHOUT_BUS(why)   do {     const char * required = std::getenv("BUS_TESTS_REQUIRED");     if (required != nullptr && std::string(required) == "1") {       FAIL() << "BUS_TESTS_REQUIRED=1: " << (why);     }     GTEST_SKIP() << (why);   } while (false)
+#define SKIP_WITHOUT_BUS(why) \
+  do { \
+    const char * required = std::getenv("BUS_TESTS_REQUIRED"); \
+    if (required != nullptr && std::string(required) == "1") { \
+      FAIL() << "BUS_TESTS_REQUIRED=1: " << (why); \
+    } \
+    GTEST_SKIP() << (why); \
+  } while (false)
 
 // Ids high in the range, so that other users of vcan0 do not get in the way.
 TEST(SocketCan, FiltersStampsAndCarriesFrames)
@@ -1041,8 +1052,8 @@ TEST_F(DriverTest, ReceiveTimingCountsBatchesAndTimesOnFrame)
   options.rx_batch = 2;
   std::atomic<int> got{0};
   auto driver = make({}, [&got](const Frame &) {
-      std::this_thread::sleep_for(milliseconds(2));
-      ++got;
+        std::this_thread::sleep_for(milliseconds(2));
+        ++got;
     });
   driver->start();
   wire.with([this] {wire.incoming = {frame(1), frame(2), frame(3), frame(4), frame(5)};});
@@ -1081,8 +1092,8 @@ TEST_F(DriverTest, ReceiveThreadPinsItselfToTheCpusAsked)
   std::mutex m;
   std::vector<int> seen;
   auto driver = make({}, [&](const Frame &) {
-      std::lock_guard<std::mutex> lock(m);
-      seen = thread_affinity();
+        std::lock_guard<std::mutex> lock(m);
+        seen = thread_affinity();
     });
   driver->start();
   wire.with([this] {wire.incoming = {frame(1)};});
