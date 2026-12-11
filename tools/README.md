@@ -2,6 +2,8 @@
 
 `tools/` is the command line of this repository: setup, build, test, run and look at the rover.
 
+Running the real rover from the Raspberry Pi: [pi/README.md](pi/README.md).
+
 ## First time
 
 ```bash

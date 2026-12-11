@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""A window to run the br wheel's drive and steering motor by duty, with its sensors shown.
+"""Run one wheel's drive and steering motor by duty, with its sensors shown.
 
-Needs the CAN, actuator and sensor launches. Mobility must NOT run: it publishes the same duty topic.
-A motor runs only while its button is held, for at most MAX_PRESS seconds. Releasing, leaving the
-window, closing it or an engaged e-stop sends zero; the board also stops 200 ms after the last frame.
+python3 wheel_gui.py fr|fl|br|bl (see README.md here).
 """
+# Needs CAN, actuators and sensors running, and mobility stopped: it publishes the same topic.
+# A motor runs only while its button is held, for at most MAX_PRESS seconds. Releasing, leaving or
+# closing the window, or an engaged e-stop sends zero. The board stops 200 ms after the last frame.
+
 import math
+import sys
 import time
 import tkinter as tk
 
@@ -16,7 +19,6 @@ from rover_msgs.msg import WheelBoardState
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 
-WHEEL = "br"
 WHEELS = ("fl", "fr", "bl", "br")
 NAMES = [f"{w}_{motor}" for motor in ("steer", "drive") for w in WHEELS]
 MAX_DUTY = 0.9  # max_duty of real_drive.yaml
@@ -29,9 +31,10 @@ BUTTONS = (  # text, motor, sign (contract: drive + forward, steering + left)
 )
 
 
-class BrGui(Node):
-    def __init__(self, root):
-        super().__init__("br_gui")
+class WheelGui(Node):
+    def __init__(self, root, wheel):
+        super().__init__("wheel_gui")
+        self.wheel = wheel
         self.root, self.held, self.since, self.zeros = root, None, 0.0, 0
         self.estop, self.state, self.state_time = False, None, 0.0
         best = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
@@ -39,25 +42,34 @@ class BrGui(Node):
         self.create_subscription(WheelBoardState, "/hw/drive/wheel_state", self.on_state, best)
         self.create_subscription(Bool, "/safety/estop", self.on_estop, best)
 
-        root.title(f"{WHEEL} wheel test")
+        root.title(f"{self.wheel} wheel test")
         self.power = tk.DoubleVar(value=0.10)
         tk.Label(root, text="power (duty, 1.0 = full)").pack(padx=12, pady=(10, 0))
-        tk.Scale(root, variable=self.power, from_=0.0, to=MAX_DUTY, resolution=0.01,
-                 orient="horizontal", length=320).pack(padx=12)
+        tk.Scale(
+            root,
+            variable=self.power,
+            from_=0.0,
+            to=MAX_DUTY,
+            resolution=0.01,
+            orient="horizontal",
+            length=320,
+        ).pack(padx=12)
         for text, motor, sign in BUTTONS:
             b = tk.Button(root, text=f"hold: {text}", width=28, height=2, takefocus=0)
             b.bind("<ButtonPress-1>", lambda _e, m=motor, s=sign: self.press(m, s))
             b.bind("<ButtonRelease-1>", lambda _e: self.release())
             b.pack(padx=12, pady=3)
-        tk.Button(root, text="STOP", width=28, height=2, bg="#c62828", fg="white",
-                  command=self.release).pack(padx=12, pady=8)
+        tk.Button(
+            root, text="STOP", width=28, height=2, bg="#c62828", fg="white", command=self.release
+        ).pack(padx=12, pady=8)
         self.info = tk.StringVar(value="waiting for sensors")
         tk.Label(root, textvariable=self.info, font=("TkFixedFont", 11), justify="left").pack(
-            anchor="w", padx=12, pady=(0, 10))
+            anchor="w", padx=12, pady=(0, 10)
+        )
         root.bind("<FocusOut>", lambda e: self.release() if e.widget is root else None)
 
     def on_state(self, msg):
-        if msg.wheel == WHEEL:
+        if msg.wheel == self.wheel:
             self.state, self.state_time = msg, time.monotonic()
 
     def on_estop(self, msg):
@@ -90,7 +102,7 @@ class BrGui(Node):
             self.release()
         if self.held:
             motor, sign = self.held
-            self.send({f"{WHEEL}_{motor}": sign * self.power.get()})
+            self.send({f"{self.wheel}_{motor}": sign * self.power.get()})
         elif self.zeros:
             self.zeros -= 1
             self.send({})
@@ -100,23 +112,36 @@ class BrGui(Node):
     def show(self, now):
         s = self.state
         if s is None or now - self.state_time > 0.5:
-            self.info.set(f"no sensor data from {WHEEL}")
+            self.info.set(f"no sensor data from {self.wheel}")
             return
-        flags = [t for bit, t in ((1, "ready"), (2, "LEFT LIMIT"), (4, "RIGHT LIMIT"),
-                                  (8, "steer cut"), (16, "filter fault")) if s.flags & bit]
+        flags = [
+            t
+            for bit, t in (
+                (1, "ready"),
+                (2, "LEFT LIMIT"),
+                (4, "RIGHT LIMIT"),
+                (8, "steer cut"),
+                (16, "filter fault"),
+            )
+            if s.flags & bit
+        ]
         running = f"{self.held[0]} {self.held[1] * self.power.get():+.2f}" if self.held else "off"
         self.info.set(
             f"motor        {running}\n"
             f"steer angle  {math.degrees(s.steer_angle):7.1f} deg  (+ left)\n"
             f"drive speed  {s.drive_velocity:7.3f} rad/s (+ forward)\n"
             f"board        {', '.join(flags) or 'not ready'}"
-            + ("\nE-STOP ENGAGED" if self.estop else ""))
+            + ("\nE-STOP ENGAGED" if self.estop else "")
+        )
 
 
 def main():
+    wheel = sys.argv[1] if len(sys.argv) > 1 else ""
+    if wheel not in WHEELS:
+        sys.exit("use: wheel_gui.py fr|fl|br|bl")
     rclpy.init()
     root = tk.Tk()
-    gui = BrGui(root)
+    gui = WheelGui(root, wheel)
     gui.tick()
     try:
         root.mainloop()
