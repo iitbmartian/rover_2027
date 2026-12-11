@@ -58,7 +58,7 @@ and come from the motor. P, I and D correct what the feedforward misses.
 | `kr` | duty per rad/s of setpoint rate (steering) | steering leads a moving target | steering lags a ramp | 0.61 / 0 |
 | `ks` | duty to break static friction, times sign(setpoint) | starts moving without a kick | wheel sticks at low speed | 0 / 0.016 |
 | `i_limit` | largest integral, duty | holds heavier loads, then slow recovery | cannot hold a slope | 0.3 / 0.5 |
-| `hold_i_limit` | largest integral at zero setpoint | a parked wheel brakes harder on a slope | the rover creeps downhill | none / 0.3 |
+| `hold_i_limit` | largest integral at zero setpoint | a parked wheel brakes harder on a slope | the rover creeps downhill | none / 0.3 (real rover: 0, section 8) |
 | `d_filter_tau` | s, low pass of the D term | smoother D, more lag | noisier D | 0.01 / 0.02 |
 | `deadzone` | error counted as zero | quiet on target | hunts between encoder counts | 0.002 / 0 |
 | `slew_rate` | largest duty change per second, 0 off | gentler effort | abrupt effort | 0 / 0 |
@@ -87,6 +87,7 @@ e-stop; `cos_scaling` drive target times cos(steering error), so a wheel does no
 | `min_turn_radius` | m, tightest ackermann turn | 0.8 |
 | `steer_limit` | rad, steering range | 1.571 |
 | `max_wheel_turn_rate` (`steering.yaml`) | how fast a steering setpoint may move, rad/s; the axis turns 1.63 at most | 1.0 |
+| `crab_lateral_snap` (`steering.yaml`) | crab: less forward than this part of the sideways speed counts as exactly sideways (section 9) | 0.1 |
 | `speed_ramp_time`, `steer_ramp_time` | s from standstill to top speed, lock to lock | 1.2, 0.8 |
 
 A target's file may only lower a limit. Lower `max_speed` first on a new surface.
@@ -201,3 +202,82 @@ and the wheel speed failure went. **What is left:** the traction rule is switche
 more push than that still raises `overload` (a real call, but the rating is an estimate). To switch traction on again, filter the
 ground speed first (a Kalman filter on the IMU and wheel speeds was proposed in the research code, not built) and check
 it on the bars and the crab.
+
+## 8. A wheel that keeps moving after the command stops (effort stuck near 0.3)
+
+**Found in a rover test (2026-12-11).** With no teleop command the wheel kept turning and the effort in
+`mobility/diagnostics` stayed near 0.3 for a long time. It is not the ramp: the kinematics ramp brings the setpoint to 0
+within 1.2 s.
+
+**The mechanism (from the code).** At a zero setpoint the drive loop has no feedforward left, so its effort is the integral
+plus a little proportional. The integral is not reset: it is clamped to `hold_i_limit` (0.3) and unwinds only by
+`ki` x the MEASURED speed, `0.3 x speed` per second. With correct feedback the wheel stops in about 2 s and the effort
+settles near 0. The loop can only stop the wheel if what it measures opposes the motion at the right size.
+
+**What the model shows** (rover on the ground, 20 Hz and 0.1 s delay, W held 6 s then released):
+
+| Speed feedback | While driving 0.6 m/s | After release |
+|---|---|---|
+| correct | effort 0.86 | stopped after about 2 s, effort 0 |
+| reads 10 times too small | effort 1.0 (pinned), the wheel overspeeds | effort 0.27, falls to 0.04 over 18 s, the wheel still turns at 24 s |
+| wrong sign | effort 1.0 | effort stuck at 0.40, the wheel turns at 1.9 rad/s for good |
+
+An effort that goes to almost 1.0 whatever the teleop speed, and a wheel that does not stop, are the two signs of such a
+feedback. Cutting the teleop speed does not help: the speed is not what drives the effort.
+
+**To tell which, on the bench** (wheel off the ground): command about 0.3 m/s, which is 2 rad/s, one turn in 3.1 s. Read
+`drive_velocity` on `mobility/wheel_feedback`. About 2.0: the feedback is right. About 0.2: the scale is wrong
+(`drive_counts_per_motor_rev` in `configs/can/classes/wheel.yaml`, still `to_be_confirmed`). About -2.0: the sign is
+wrong (`invert` for the drive encoder and motor in `configs/boards/<wheel>.yaml`, `to_be_confirmed`). The cause is the
+feedback and is fixed there.
+
+**The safety net now in `real_drive.yaml`:** `hold_i_limit: 0.0`. The integral is cleared at a zero setpoint, so a parked
+wheel keeps no effort whatever the feedback. In the model a feedback that reads too small now stops at once; a wrong sign
+leaves a creep of 0.23 rad/s (the adapter's deadband turns the smallest effort into duty 0.06) instead of 1.9 rad/s. It does
+not replace the fix above. The cost: no integral hold on a slope; the driver brakes at zero duty.
+
+## 9. Known issue: crab, full stick from one side to the other
+
+**Seen on the rover:** after a full left crab, a full right stick did not go right; a diagonal left first made it work.
+
+**Replayed through the real solver** (`rover_drive_kinematics`, `max_wheel_turn_rate` 1 rad/s, `steer_limit` 90 deg):
+
+| Stick, after a full left | What the front-left wheel does | The rover |
+|---|---|---|
+| full right, exactly lateral | stays at +90 deg and the drive reverses | goes right after about 2 s |
+| full right with 2% forward on the stick | turns 180 deg the long way, to -88 deg, in about 6 s | moves forward and diagonally first, right only after about 6 s |
+| full right with 2% backward | stays at +88 deg, the drive reverses | goes right after about 3 s |
+
+**Cause:** `SteerFold.fold` may use a wheel angle or its reverse. For a command just past lateral the reverse falls a little
+past the 90 deg limit and is counted as unreachable (a flat penalty of 10), so the wheel takes the 180 deg turn. A real stick
+is never exactly lateral, so which way it goes depends on a few percent of the other axis.
+
+**Fixed with `crab_lateral_snap`** (`configs/mobility/nodes/steering.yaml`, 0.1): in crab mode a command with less forward
+than 0.1 of its sideways speed (about 6 deg from sideways) counts as exactly sideways, so the wheel never has to choose between
+its two ways round. Replayed through the solver after a full left, a full right with 0 to 10% forward on the stick now reaches
+the right-hand speed in 2.3 s with no forward bump, the wheel staying at +90 deg with the drive reversed. A command 15% forward
+is outside the snap and still behaves as in the table above; raise the value to cover more. The snap drops the small forward
+part of such a command on purpose.
+
+To confirm on the rover, record `joy`, `cmd_vel_teleop`, `mobility/wheel_setpoints` and `mobility/wheel_feedback` while
+crabbing full left, then full right: a steering setpoint that stays at +1.57 rad (and does not swing to about -1.5) shows it works.
+
+## 10. From the stick to the wheel
+
+The joystick drives the full range: a full stick is `max_speed` (0.6 m/s, `limits.yaml`), and the scale buttons are off
+(`speed_scale` 1.0, `button_scale_up` and `button_scale_down` -1). The stick is shaped by a deadband of 0.08 and an
+expo of 0.3, then times `max_speed`; the wheel speed is that over the wheel radius 0.14985 m; the effort is about
+`kv` x that (`kv` 0.19), plus the loop's correction.
+
+| Stick | Speed | Wheel | Effort from `kv` |
+|---|---|---|---|
+| 0.2 | 0.055 m/s | 0.37 rad/s | 0.07 |
+| 0.5 | 0.21 m/s | 1.4 rad/s | 0.26 |
+| 0.8 | 0.42 m/s | 2.8 rad/s | 0.53 |
+| 1.0 | 0.60 m/s | 4.0 rad/s | 0.76 |
+
+The first 18% of the stick asks for less than a free wheel starts at (about 0.3 rad/s through the adapter's 0.05 deadband).
+Mid-stick changes the speed by about 0.06 m/s per 10% of the stick, near the top by 0.1 m/s. The drive's no-load speed is
+0.79 m/s, so 0.6 m/s already uses 76% of the effort: under load the effort goes to almost 1.0, which is why the speed limit
+leaves so little margin. The kinematics ramp (0.6 m/s in 1.2 s, 0.5 m/s^2) is slower than the teleop's own accel 1.0, decel 2.0
+and stop 4.0 m/s^2, so it sets how fast the speed changes, up and down.
