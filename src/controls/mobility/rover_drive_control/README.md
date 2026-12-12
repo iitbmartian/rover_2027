@@ -15,6 +15,7 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
 | `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
 | `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
 | `mobility_health` | for debugging: whether data comes from every wheel and commands go to every wheel, on `mobility/health`; started with `health:=true` |
+| `autotune` | the PID auto tuner: moves the wheels through `wheel_controller`, fits a model per loop, computes gains, applies and checks them, then ends; started with `autotune:=true` in place of `swerve_kinematics` |
 
 The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_unity` and `rover_fakes`. This package's nodes alone:
 `ros2 launch rover_drive_control mobility_nodes.launch.py` (`nodes:=` picks some, `model:=true` adds `model_joints`, `health:=true` adds `mobility_health`). A whole target is started by
@@ -29,6 +30,7 @@ The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_un
 | `pid/` | one loop and its gains, with its options (2-DOF reference, friction push, Smith predictor), all off by default |
 | `dynamic/` | the dynamic mode: `load/` slope and observer, `safety/` guard, `slip/`, `node/` its topics |
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
+| `tuning/` | the auto tuner: `autotune_node.py`, `model/` (excitation, fit), `gate/` (gain rules and checks), `checks/` (margins, closed loop), `run/` (one run, apply, verify, report) |
 | `odometry/` | odometry node and pose integration |
 | `model/` | model joint node and its name map |
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
@@ -66,6 +68,16 @@ on `classic` until the bench signs off the values marked "estimate".
 
 `gain_changes: true` lets a gain change while running, checked like a start value and applied without a jump.
 
+### Park retreat
+
+With the guard on, a parked hold on a slope that overheats raises an alarm (`mobility/guard`). With `park.retrace: true`
+(the default in `dynamic.yaml`) and when the hold pushes the way the rover came up, the rover then backs down the path it
+just drove: `park.speed` 0.1 m/s, at most `park.max_distance` 2 m and `park.max_time` 20 s, and it stops earlier on gentler
+ground or a wheel overload. **Nothing checks what is behind the rover.** Set `park.retrace: false` to leave the alarm only.
+Any drive command from the operator or planner ends the retreat. An e-stop or any braking state ends it too: the
+supervisor is reset (`DynamicLoops.reset()`), so after a release nothing moves until a new parked alarm. Not yet tried on
+the rover.
+
 ## Drive state
 
 `wheel_controller` publishes `rover_msgs/DriveState` on `mobility/state` (latched, at every change and at
@@ -89,6 +101,37 @@ The `estop` node is in [rover_safety](../../safety/rover_safety/README.md): it s
 released. The keyboard and joystick front ends are in [rover_teleop](../../teleop/rover_teleop/README.md).
 
 A silent `safety/estop` (`estop_timeout`, 1.5 s) and a silent `cmd_vel` (`command_timeout`) count as a stop and as zero: [docs/SAFETY.md](docs/SAFETY.md#timeouts).
+
+## Auto tuner
+
+`autotune` excites the wheels, fits a model per loop, computes gains with SIMC, checks them on the model, applies them
+through `wheel_controller` (which needs `gain_changes: true`; the launch sets it), verifies them on the rover and rolls back
+what is worse. `wheel_controller` keeps all its safety logic: an e-stop, stale feedback, saturation, a large tracking error
+or `max_duration` aborts the run and restores the old gains. It publishes the wheel setpoints in place of
+`swerve_kinematics`, so the two never run together. It needs numpy and scipy, and ends after one run.
+
+```bash
+ros2 launch rover_bringup mobility.launch.py autotune:=true                       # a target's file may set apply: false
+```
+
+Wheels off the ground for steering, on the ground for the drive. The real rover's file sets `apply: false` (report only):
+read [drive_parameters.md](../../../../docs/hardware/drive_parameters.md) section 0 before a run there.
+
+| Name | Type | Use |
+|---|---|---|
+| `mobility/autotune/status` | `rover_msgs/msg/AutotuneStatus` | publishes the phase, every line of the run, the joint it is about and a warning flag |
+| `mobility/wheel_setpoints` | `sensor_msgs/msg/JointState` | publishes the excitation setpoints in place of `swerve_kinematics` |
+| `mobility/wheel_feedback`, `mobility/effort_cmd`, `mobility/state`, `safety/estop` | as `wheel_controller` | subscribes, to fit, to judge and to abort |
+
+Parameters are in `configs/mobility/nodes/autotune.yaml` (the keys are explained in
+[drive_parameters.md](../../../../docs/hardware/drive_parameters.md) section 4): `apply`, `verify`, `loops`, `max_duration`,
+the excitation sizes and the gate limits per loop, and `output_dir` (default `~/.ros/mobility_autotune`).
+
+Outputs, in `output_dir`: a report `<time>.json` (gains before and after, fit and verdict per joint, events), the raw
+samples `<time>.npz`, and `<time>.yaml`, a candidate gains file of the accepted joints to copy into `loops.yaml` or a
+target's file by hand. A refused joint keeps its gains.
+
+Offline: `src/tests/tools/drive_harness/tuner_batch.py` runs the tuner on random plants.
 
 ## Health
 
