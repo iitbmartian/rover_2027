@@ -9,7 +9,7 @@ without a jump. Without it, edit the file and restart.
 
 ## 0. Read before the first test on the rover
 
-**What went wrong.** The steering gains of `loops.yaml` (`kp` 14.7, `ki` 4.9, `kd` 0.49) were scaled from the old simulated
+**What went wrong.** The earlier steering gains of `loops.yaml` (`kp` 14.7, `ki` 4.9, `kd` 0.49) were scaled from the old simulated
 motor to keep its loop bandwidth. That is right in simulation, where the feedback has no delay. The real chain (20 Hz
 wheel data, CAN) has about 100 ms. On the model of the real steering motor (1.63 rad/s per unit duty) these gains are
 **unstable from about 50 ms of delay** (peak sensitivity 9 at 30 ms, unbounded from 50 ms). The steering oscillates around its
@@ -31,8 +31,8 @@ be read. The steering motor's stall current and the driver's current limit are n
 
 **Before any test with the wheels powered:**
 
-1. The real rover's steering gains are now `kp` 2.5, `ki` 0.8, `kd` 0.05 in `configs/mobility/targets/real_drive.yaml` (stable on
-   the model up to 150 ms of delay; **not yet tried on the rover**). Do not use the `loops.yaml` steering gains on the
+1. The steering gains are now `kp` 2.5, `ki` 0.8, `kd` 0.05 in `configs/mobility/nodes/loops.yaml`, and `real_drive.yaml` states them again (stable on
+   the model up to 150 ms of delay; **not yet tried on the rover**). Do not use the earlier gains (14.7, 4.9, 0.49) on the
    rover. Measure the real loop delay and recalculate as `configs/mobility/targets/README.md` says.
 2. Do not start the auto tuner on the real rover before the gains above are checked: it excites the wheel through the running loops.
 3. Wheels off the ground, and a bench supply with a current limit of 3 A on the steering motor if you can. **The e-stop is not
@@ -51,9 +51,9 @@ and come from the motor. P, I and D correct what the feedforward misses.
 
 | Key | Controls | Raise it and | Lower it and | Now (steer / drive) |
 |---|---|---|---|---|
-| `kp` | duty per error | faster, stiffer, then oscillation or chatter | sluggish, a larger steady error | 14.7 / 0.3 |
-| `ki` | duty per error and second | removes the steady error faster, then overshoot and hunting | a slow creep to target | 4.9 / 1.0 |
-| `kd` | duty per rate of the measurement | damps overshoot, then amplifies noise | more overshoot | 0.49 / 0 |
+| `kp` | duty per error | faster, stiffer, then oscillation or chatter | sluggish, a larger steady error | 2.5 / 0.3 |
+| `ki` | duty per error and second | removes the steady error faster, then overshoot and hunting | a slow creep to target | 0.8 / 1.0 |
+| `kd` | duty per rate of the measurement | damps overshoot, then amplifies noise | more overshoot | 0.05 / 0 |
 | `kv` | duty per unit of setpoint, 1 / no load speed | the loop leads, less work for P and I | the loop lags the setpoint | 0 / 0.19 |
 | `kr` | duty per rad/s of setpoint rate (steering) | steering leads a moving target | steering lags a ramp | 0.61 / 0 |
 | `ks` | duty to break static friction, times sign(setpoint) | starts moving without a kick | wheel sticks at low speed | 0 / 0.016 |

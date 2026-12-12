@@ -16,16 +16,16 @@ checked on the rover. Please recalculate them with measured values, and check th
 
 The working, with the estimates marked, is in [docs/hardware/motors.md](../../../docs/hardware/motors.md).
 
-**The steering gains in `real_drive.yaml`**: `kp` 2.5, `ki` 0.8, `kd` 0.05, deadzone 5 deg (0.0873 rad). The base values of
-`loops.yaml` (`kp` 14.7, `ki` 4.9, `kd` 0.49) keep the loop bandwidth of the old simulated motor, which is right without
+**The steering gains** (`loops.yaml`, repeated in `real_drive.yaml` so the real target keeps them whatever the base file says): `kp` 2.5, `ki` 0.8, `kd` 0.05, deadzone 5 deg (0.0873 rad, `real_drive.yaml` only). The
+earlier base values of `loops.yaml` (`kp` 14.7, `ki` 4.9, `kd` 0.49) kept the loop bandwidth of the old simulated motor, which is right without
 delay and **unstable on this chain from about 50 ms**. On the model (steering speed 1.63 rad/s per unit duty, a lag of
 0.03 s), the peak sensitivity Ms is 1.5 or below when the gains are good and 2 or below when they are acceptable:
 
 | Steering gains | 80 ms | 100 ms | 150 ms |
 |---|---|---|---|
-| `kp` 14.7, `ki` 4.9, `kd` 0.49 (`loops.yaml`) | unstable | unstable | unstable |
+| `kp` 14.7, `ki` 4.9, `kd` 0.49 (earlier `loops.yaml`) | unstable | unstable | unstable |
 | `kp` 3.0, `ki` 1.0, `kd` 0.1 | 1.56 | 1.73 | 2.35 |
-| `kp` 2.5, `ki` 0.8, `kd` 0.05 (this file) | 1.47 | 1.60 | 2.05 |
+| `kp` 2.5, `ki` 0.8, `kd` 0.05 (`loops.yaml` and this file) | 1.47 | 1.60 | 2.05 |
 
 A rule from those numbers: keep `kp` times the steering speed per duty times the delay at or below about 0.4
 (2.5 x 1.63 x 0.1 = 0.41, Ms 1.6). The drive gains here (`kp` 0.05, `ki` 0.3) are stable on the model (Ms 1.3 on a stand,
