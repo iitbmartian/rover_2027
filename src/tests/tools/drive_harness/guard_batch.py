@@ -23,9 +23,9 @@ from multiprocessing import Pool
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from guard_cases import R_W, RAMP, GuardCases  # noqa: E402
-from harness_settings import HarnessSettings  # noqa: E402
-from wheel_plant import Chain, Motor, WheelPlant  # noqa: E402
+from guard_cases import R_W, RAMP, GuardCases
+from harness_settings import HarnessSettings
+from wheel_plant import Chain, Motor, WheelPlant
 
 DT = 0.01
 

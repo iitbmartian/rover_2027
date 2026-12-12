@@ -16,11 +16,11 @@ import numpy as np
 @dataclass
 class PlantModel:
     kind: str  # "fopdt" or "integrating"
-    K: float  # noqa: N815, rad/s per unit duty
+    K: float  # rad/s per unit duty
     tau: float  # s, lag
     theta: float  # s, pure delay = delay_steps * Ts
     friction: float  # duty
-    Ts: float  # noqa: N815, s, sample time of the fit
+    Ts: float  # s, sample time of the fit
     friction_eps: float = 0.05  # rad/s, smooth sign width of the fit
     hold: int = 1  # sample and hold length of the feedback, samples
     r2: float = float("nan")  # held out (blocked cross validation)
@@ -47,7 +47,7 @@ class PlantModel:
 
     def to_dict(self):
         return {
-            k: (float(v) if isinstance(v, (float, np.floating)) else v)
+            k: (float(v) if isinstance(v, float | np.floating) else v)
             for k, v in asdict(self).items()
         }
 

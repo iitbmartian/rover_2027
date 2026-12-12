@@ -89,7 +89,7 @@ def test_the_fit_recovers_a_known_plant_from_closed_loop_data(kind):
     # steering fits the smoothed derivative of the angle: about two samples more delay, which the
     # loop sees too
     extra = 0.02 if kind == "integrating" else 0.0
-    assert m.K == pytest.approx(6.0, rel=0.15) and m.theta == pytest.approx(0.03 + extra, abs=0.011)
+    assert pytest.approx(6.0, rel=0.15) == m.K and m.theta == pytest.approx(0.03 + extra, abs=0.011)
     assert m.r2 > 0.9
 
 

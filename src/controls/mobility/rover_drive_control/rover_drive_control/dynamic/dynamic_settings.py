@@ -75,7 +75,7 @@ class DynamicSettings:
         for prefix, value in self._flat():
             if isinstance(value, bool):
                 continue
-            if not isinstance(value, (int, float)) or math.isnan(value) or value < 0.0:
+            if not isinstance(value, int | float) or math.isnan(value) or value < 0.0:
                 out.append(f"{prefix} must be a number, not negative: {value}")
         for kind, g in self.guard.items():
             if g.i_cont <= 0.0 or g.i_peak < g.i_cont:

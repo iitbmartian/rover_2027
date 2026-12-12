@@ -17,11 +17,14 @@ GEOMETRY = RoverGeometry(
 )
 
 
+SLOPE_TERM = replaced(TERM, k_slope=0.5, rate_limit=0.0, deadband=0.0, max_duty=1.0)
+
+
 @dataclasses.dataclass(frozen=True)
 class Settings:
     parts: dict
     slope_estimator: object = ESTIMATOR
-    slope_term: object = replaced(TERM, k_slope=0.5, rate_limit=0.0, deadband=0.0, max_duty=1.0)
+    slope_term: object = SLOPE_TERM
     slope_calibrator: object = CALIBRATOR
     slip: object = SLIP
 

@@ -66,7 +66,7 @@ class TuningRun:
                 if self.estop:
                     return self.abort("e-stop engaged")
             getattr(self, f"_{self.phase}")()
-        except Exception as e:  # noqa: BLE001: never leave unverified gains behind
+        except Exception as e:
             if self.aborting:
                 return self.finish(f"{self.aborting}; then crashed: {e}", 1)
             self.abort(f"internal error in phase {self.phase}: {type(e).__name__}: {e}")
@@ -176,7 +176,7 @@ class TuningRun:
             )
             self.results = job.run(self.windows)
             self.k_slope, self.fit_notes = job.k_slope, job.notes
-        except Exception as e:  # noqa: BLE001: reported, then aborted from the timer
+        except Exception as e:
             self.fit_error = f"{type(e).__name__}: {e}"
 
     def _fit(self):

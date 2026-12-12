@@ -175,10 +175,7 @@ class Pid:
     @staticmethod
     def feedforward(gains, setpoint, setpoint_rate):
         """kv, ks and kr terms of a setpoint and its rate."""
-        if abs(setpoint) < gains.zero_setpoint_eps:
-            sign = 0.0
-        else:
-            sign = math.copysign(1.0, setpoint)
+        sign = 0.0 if abs(setpoint) < gains.zero_setpoint_eps else math.copysign(1.0, setpoint)
         return gains.kv * setpoint + gains.ks * sign + gains.kr * setpoint_rate
 
     @staticmethod
