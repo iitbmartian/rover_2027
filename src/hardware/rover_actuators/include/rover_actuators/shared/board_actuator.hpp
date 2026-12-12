@@ -6,7 +6,8 @@ namespace rover_actuators
 {
 
 // Example: the node keeps one, made for its class, for as long as it lives:
-//   std::unique_ptr<BoardActuator> actuator = std::make_unique<ShapeActuator<WheelShape>>(required);
+//   std::unique_ptr<BoardActuator> actuator =
+//     std::make_unique<ShapeActuator<WheelShape>>(required);
 class BoardActuator
 {
 public:

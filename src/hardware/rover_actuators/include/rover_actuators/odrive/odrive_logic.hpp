@@ -1,6 +1,6 @@
 // One ODrive axis (the shoulder or the elbow), the sending side: start sequence, readiness as
-// rover_sensors reports it, joint commands to motor frames. No ROS. Times are seconds of a clock that
-// never jumps. Each axis has its own node and is judged alone: the other axis has no say.
+// rover_sensors reports it, joint commands to motor frames. No ROS. Times are seconds of a clock
+// that never jumps. Each axis has its own node and is judged alone: the other axis has no say.
 #pragma once
 
 #include <cstdint>
@@ -69,7 +69,9 @@ enum class Refusal {kNone, kNotReady, kBadValue, kOutOfLimit};
 //   OdriveAxis shoulder(config);
 //   shoulder.status(status, ready, now);
 //   std::vector<OutFrame> frames;
-//   if (shoulder.command(AxisTarget{true, 0.3, 0.0}, now, frames) == Refusal::kNone) {send(frames);}
+//   if (shoulder.command(AxisTarget{true, 0.3, 0.0}, now, frames) == Refusal::kNone) {
+//     send(frames);
+//   }
 class OdriveAxis
 {
 public:
@@ -77,8 +79,8 @@ public:
   : config_(config) {}
 
   // The start sequence while the status has not confirmed it yet: closed loop, then position
-  // control. Call at the retry period. Empty once confirmed. An axis that loses readiness is started
-  // again.
+  // control. Call at the retry period. Empty once confirmed. An axis that loses readiness is
+  // started again.
   std::vector<OutFrame> start_frames();
 
   // A status received now. ready: what the reading side said. age: s since its stamp, an old status
