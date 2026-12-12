@@ -121,17 +121,19 @@ def test_what_is_sent_is_what_the_driver_sends(board_class):
 @pytest.mark.parametrize("board_class", NAMES)
 def test_the_messages_are_those_of_the_decoder(board_class):
     decoder, names = DECODERS[board_class], NAMES[board_class]
-    # the heartbeat reply is judged by the manager alone once a board's nodes no longer read it
-    if "heartbeat_reply" not in decoder:
-        names = {
-            s: {k: v for k, v in n.items() if k != "heartbeat_reply"} for s, n in names.items()
-        }
+    # can_bus sends the heartbeat and the manager alone judges the reply: a board's nodes read
+    # neither, so they leave the decoder's file
+    beat = {"heartbeat", "heartbeat_reply"}
+    assert "heartbeat" not in decoder, board_class
+    names = {
+        s: {k: v for k, v in n.items() if k not in beat or k in decoder} for s, n in names.items()
+    }
     for side in ("rx", "tx"):
         known = messages(board_class, side)
         assert {n: wire(known[n]) for n in known if n in names[side]} == {
             mine: wire(decoder[theirs]) for mine, theirs in names[side].items()
         }, side
-        assert set(known) - set(names[side]) <= {"heartbeat_reply"}, side
+        assert set(known) - set(names[side]) <= beat, side
     # every message of the decoder's file is known to the manager
     assert decoder_messages(decoder) == {*names["rx"].values(), *names["tx"].values()}
 
@@ -147,12 +149,13 @@ def test_the_odrive_heartbeat_is_the_one_its_decoder_reads():
             assert wire(spec) == wire(ODRIVE[name]), name
 
 
-def test_the_heartbeats_are_those_of_the_decoders():
+def test_the_driver_sends_the_heartbeat_the_manager_judges():
     classes = MANAGER["class"]
     for name in NAMES:
         spec = classes[name]
         assert (spec["heartbeat"], spec["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
-        beat = DECODERS[name]["heartbeat"]
+        beat = BUS["class"][name]["heartbeat"]
+        assert wire(beat) == wire(spec["message"]["heartbeat"]), name
         assert (
             beat.get("timeout", MANAGER["heartbeat_timeout"]) == MANAGER["heartbeat_timeout"]
         ), name

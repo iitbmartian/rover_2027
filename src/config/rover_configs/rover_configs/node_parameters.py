@@ -111,19 +111,13 @@ class NodeParameters:
             f"{node.name}_actuator": {**shared, **actuator},
         }
 
-    @staticmethod
-    def _heartbeat(can_class):
-        frame = can_class.frame("heartbeat")
-        value_max = can_class.settings["heartbeat_value_max"]
-        return {**layout(frame), "period": frame.period, "value_max": value_max}
-
     def _wheel(self, wheel, node):
         sensor = {
             "protocol_version": wheel.settings["protocol_version"],
             "state_bits": dict(wheel.settings["state_bits"]),
             **{n: layout(wheel.frame(n)) for n in ("sensors", "limit", "heartbeat_reply")},
         }
-        actuator = {"motors": layout(wheel.frame("motors")), "heartbeat": self._heartbeat(wheel)}
+        actuator = {"motors": layout(wheel.frame("motors"))}
         return sensor, actuator
 
     def _motor_board(self, can_class, node, readings):
@@ -133,7 +127,7 @@ class NodeParameters:
             whole=True,
         )
         command = {**layout(can_class.frame("motors")), "pwm_max": pwm_max}
-        actuator = {"command": command, "heartbeat": self._heartbeat(can_class)}
+        actuator = {"command": command}
         sensor = {name: layout(can_class.frame(name)) for name in readings}
         return sensor, actuator
 

@@ -65,15 +65,14 @@ settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the boa
 | `ls_base` | `std_msgs/Int8MultiArray` | `[left, right]`, 1: pressed |
 
 The wrist and the link base are each split: `wrist_actuator` and `base_actuator` (`rover_actuators`) take the
-commands and send the heartbeat, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the readings and
+commands, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the readings and
 `ls_base`. The layouts are in `configs/can/classes/`.
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
 gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo
 where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
-moves the servo to its middle. Each board is sent its heartbeat by the node that commands it. The wrist and link
-base and gripper actuators show `heartbeat: sending`, `paused` or `off` in `diagnostics`, and `can_manager` reports a
-board that does not answer.
+moves the servo to its middle. The actuator nodes send no heartbeat: `can_bus` of `rover_can` sends each board's,
+and `can_manager` reports a board that does not answer.
 
 The gripper and the ODrives are split: `gripper_sensor`, `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read
 the boards, `gripper_actuator`, `shoulder_actuator` and `elbow_actuator` send to them. `gripper_sensor` shows whether

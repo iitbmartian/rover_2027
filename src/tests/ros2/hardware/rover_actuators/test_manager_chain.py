@@ -193,9 +193,9 @@ def rates(watch, boards, window=2.0):
 
 
 def heartbeat_path(watch, boards, window=1.0):
-    """Over the last window: the frames each board node published on can/<board>/tx, and the
-    heartbeats the driver put on the bus. Published heartbeats missing on the bus were lost between
-    node and driver; a gripper node publishes heartbeats only while gripper_readings arrive."""
+    """Over the last window: the heartbeats the can_bus driver put on the bus for each board and
+    the frames its node published on can/<board>/tx. The driver sends the heartbeats itself, so
+    none is published; the gripper's go out only while gripper_readings arrive."""
     since = time.monotonic() - window
     rows = []
     for name in BOARDS:
@@ -205,8 +205,8 @@ def heartbeat_path(watch, boards, window=1.0):
         published = [m.type for t, m in watch.probe.rx[f"can/{name}/tx"] if t >= since]
         on_bus = sum(kind == beat for kind, _ in boards.sent_to(name, since))
         rows.append(
-            f"{name}: {published.count(beat)} heartbeats published of {len(published)} frames "
-            f"(types {sorted(set(published))}), {on_bus} on the bus"
+            f"{name}: {on_bus} heartbeats on the bus, {len(published)} frames published by the "
+            f"node (types {sorted(set(published))})"
         )
     readings = sum(t >= since for t, _ in watch.probe.rx[OUTPUTS["gripper"]])
     rows.append(f"gripper_readings: {readings}")

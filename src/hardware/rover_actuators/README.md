@@ -3,16 +3,16 @@
 Everything the rover moves: wheels, steering, the arm joints (wrist, shoulder, elbow, link base) and the gripper.
 Each node takes a command topic and writes the CAN frames of its board to `can/<board>/tx`. The package reads
 nothing from a bus: what the boards say is read by [`rover_sensors`](../rover_sensors/README.md), and `can_manager`
-of `rover_can`, which owns the bus, judges the heartbeat replies.
+of `rover_can`, which owns the bus, sends the heartbeats and judges their replies.
 
 Every board of `configs/can/nodes.yaml` has its own process, `<board>_actuator`, and all of them are one program,
 `board_actuator_node` (plugin `rover_actuators::BoardActuatorNode`), which picks what the board is sent by parameter
 `class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wheel, wrist, base,
-gripper), with a tx topic and a heartbeat for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
-folder; the stop guard, heartbeat and frame settings are shared. Ids, frame layouts, heartbeat and gear ratios are not in the C++: `rover_configs` writes them from
-`configs/` and the launch file gives each node its file.
+gripper), with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
+folder; the stop guard and frame settings are shared. Ids, frame layouts and gear ratios are not in the C++:
+`rover_configs` writes them from `configs/` and the launch file gives each node its file.
 
-![A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted, and the heartbeat goes out beside it. rover_can writes the bus, can0 for the wheels and can1 for the arm boards.](diagrams/actuator_path.svg)
+![A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can writes the bus, can0 for the wheels and can1 for the arm boards.](diagrams/actuator_path.svg)
 
 ## Boards and nodes
 
@@ -38,7 +38,7 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 | what every STM32 board node does (guard, tx topic, refusals) | `stm32_blackpill/shape_actuator.hpp` |
 | how an effort becomes duty, the four duty topics, pacing, the wheel health stop | `rover_actuators/stm32_blackpill/` (Python) |
 | the ODrive start sequence, readiness, position and velocity frames of one axis | `odrive/` |
-| brake, zero first, stale commands; the heartbeat of each board; frame settings | `shared/` |
+| brake, zero first, stale commands; frame settings | `shared/` |
 | frame layouts and node ids | `configs/can/classes/`, `configs/can/nodes.yaml` |
 | behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`; the drive settings are in `configs/mobility/targets/real_drive.yaml` |
 

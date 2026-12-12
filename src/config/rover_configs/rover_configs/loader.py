@@ -253,6 +253,7 @@ class ConfigLoader:
                 frames=tuple(self._frame(frames.section(f), f) for f in frames),
                 heartbeat=file.value("heartbeat", str, None),
                 heartbeat_request=file.value("heartbeat_request", str, None),
+                heartbeat_while=file.value("heartbeat_while", str, None),
                 settings=_frozen(file.value("settings", dict, {})),
             )
         return classes

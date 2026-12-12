@@ -24,13 +24,13 @@ the launch gives it under its own name.
 ## Wheels
 
 Each wheel's actuator node (`fr_actuator`, ...) sends to its board; its sensor node (`fr_sensor`, ...) of
-`rover_sensors` reads what the board says. One node serves one board: a tx topic, a status and heartbeat numbers.
+`rover_sensors` reads what the board says. One node serves one board: a tx topic and a status.
 
 - `hw/drive/<w>/duty` (`JointState` of the wheel's two joints, `effort` is duty -1 to 1) becomes one 5 byte `motors` frame: drive
   duty, steering duty and a sequence number 1 to 255 (0 is the safe frame). A command with a missing joint or a
   value that is not finite or out of range sends nothing; the driver then sends its safe frame.
-- Each board is sent two random numbers every `heartbeat.period`, one drawn pair plus 0 (fr) to 3 (bl). The
-  heartbeat goes on while duty is held back or stopped. `can_manager` judges the reply (the sum).
+- The node sends no heartbeat: `can_bus` of `rover_can` sends each board's, also while duty is held back or
+  stopped, and `can_manager` judges the reply (the sum).
 - A board that `can/health` calls unhealthy, lost or stopped is sent no duty, and each command is counted in its
   `refused`. A report older than `health_timeout` holds nothing back. `diagnostics` has one status
   `<w>_actuator: <w>` per board, WARN while commands are refused or after `command_timeout` without one.
@@ -81,7 +81,7 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   #
   `|command| * command.pwm_max`, and the direction byte says the sign. A command outside -1..1 or not finite sends
   nothing and counts as `refused`.
 - Gripper (`stm32_blackpill/gripper/`): one motor and one servo. It is sent its start message every `start.period`
-  until it streams (judged from `gripper_readings`; until then its heartbeat is paused). When `gripper_commands`
+  until it streams (judged from `gripper_readings`). When `gripper_commands`
   stop, its motor is stopped and the servo held (`hold`).
 - Shoulder and elbow ODrives (`odrive/`): the start sequence (closed loop, then position control) is sent until a
   status confirms it; positions go through gear ratio, offset and direction, with the velocity feed forward. A
@@ -89,12 +89,11 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   #
   read `arm_position_commands` and take their own axis (`axis`, 1 or 2, from the order of `nodes.yaml`), and each
   reads the status of its own board on `hw/arm/<board>/odrive_status`. Each axis is judged alone: one not ready or
   out of limit leaves the other moving.
-- Each board gets two random numbers every `heartbeat.period` and replies with their sum; only `can_manager`
-  judges the replies. Each node of the wrist, base and gripper shows `heartbeat` (`sending`, `paused` or `off`).
+- The heartbeat is sent by `can_bus`, not by these nodes, and only `can_manager` judges the replies.
 
 ## Values from configs, none in the code
 
-Node ids, frame types, lengths, offsets, scales, heartbeat, `pwm_max`, servo bytes, ODrive node ids, gear ratios,
+Node ids, frame types, lengths, offsets, scales, `pwm_max`, servo bytes, ODrive node ids, gear ratios,
 zero offsets, states and `heartbeat_timeout` have no default in the C++. `rover_configs` writes them from
 `configs/can/classes/<class>.yaml`, `configs/can/nodes.yaml` and `configs/boards/` into
 `share/rover_configs/ros/<node>.yaml`, which the launch file gives each node. A node started without one stops at

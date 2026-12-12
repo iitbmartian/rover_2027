@@ -119,6 +119,8 @@ def test_an_unknown_class_is_refused(copy):
 
 # ---- rover_can parameters
 
+HEARTBEAT_ARM = ("wrist", "base", "gripper")
+
 
 def test_the_drive_bus_carries_the_wheel_frames(config):
     driver = CanParameters(config).can_bus("can0")
@@ -149,6 +151,33 @@ def test_the_payload_bus_carries_the_arm_classes(config):
     manager = CanParameters(config).can_manager("can1")["class"]["odrive"]
     assert "heartbeat_request" not in manager and manager["heartbeat"] == "heartbeat"
     assert manager["message"]["heartbeat"] == {"type": 1, "length": 6}
+
+
+def test_can_bus_sends_the_heartbeat_of_every_class_that_has_one(config):
+    arm = CanParameters(config).can_bus("can1")["class"]
+    drive = CanParameters(config).can_bus("can0")["class"]
+    for name, beat in (
+        ("wheel", drive["wheel"]["heartbeat"]),
+        *((c, arm[c]["heartbeat"]) for c in HEARTBEAT_ARM),
+    ):
+        frame = config.can_class(name).frame("heartbeat")
+        assert beat["message"] == "heartbeat"
+        assert beat["period"] == frame.period == 0.1
+        assert beat["value_max"] == config.can_class(name).settings["heartbeat_value_max"]
+        assert beat["first"] == {"offset": 0, "type": "uint8"}
+        assert beat["second"]["offset"] == 1
+        assert beat["type"] == frame.type  # the frame's own entry is still there
+    assert "message" not in arm["odrive"].get("heartbeat", {})
+
+
+def test_only_the_gripper_is_sent_heartbeats_while_it_streams(config):
+    classes = CanParameters(config).can_bus("can1")["class"]
+    gripper = classes["gripper"]["heartbeat"]
+    feedback = config.can_class("gripper").frame("feedback")
+    assert gripper["while_type"] == feedback.type == 2
+    assert gripper["while_timeout"] == feedback.timeout == 0.5
+    for name in ("wrist", "base"):
+        assert classes[name]["heartbeat"]["while_type"] == -1
 
 
 def test_a_board_that_sends_events_has_its_own_tx_depth_and_the_wheels_use_the_default(config):
@@ -183,7 +212,7 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["node_id"] == 9 and wrist["command"]["pwm_max"] == 255
     assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
-    assert wrist["heartbeat"]["period"] == 0.1 and wrist["heartbeat"]["value_max"] == 255
+    assert "heartbeat" not in wrist  # can_bus sends it
     assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
     assert nodes["gripper_actuator"]["command"]["servo"]["max_value"] == 255
     assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
@@ -250,6 +279,20 @@ def test_a_bus_without_boards_is_refused(config):
 
 def test_the_repository_configs_are_consistent(config):
     assert ConsistencyCheck(config).problems() == []
+
+
+@pytest.mark.parametrize(
+    "old,new,named",
+    [
+        ("heartbeat_request: heartbeat\n", "", "heartbeat_while needs a heartbeat_request"),
+        ("heartbeat_while: feedback", "heartbeat_while: motors", "motors is not an rx frame"),
+        ("    timeout: 0.5 ", "    # no timeout ", "feedback has no timeout"),
+    ],
+)
+def test_a_heartbeat_while_that_cannot_be_judged_is_found(copy, old, new, named):
+    edit(copy / "can" / "classes" / "gripper.yaml", old, new)
+    found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
+    assert any(p.startswith("gripper:") and named in p for p in found), found
 
 
 def test_a_node_id_used_twice_on_a_bus_is_found(copy):

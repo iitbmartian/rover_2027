@@ -1,4 +1,4 @@
-// The motors frame, the heartbeat numbers and the held back board of a wheel node.
+// The motors frame, and the held back board of a wheel node.
 #include <gtest/gtest.h>
 
 #include <limits>
@@ -6,11 +6,9 @@
 #include <string>
 #include <vector>
 
-#include "rover_actuators/shared/heartbeat_source.hpp"
 #include "rover_actuators/stm32_blackpill/wheel/motor_frame_codec.hpp"
 #include "rover_actuators/stm32_blackpill/wheel/silent_boards.hpp"
 
-using rover_actuators::HeartbeatSource;
 using rover_actuators::MotorFrameCodec;
 using rover_actuators::SilentBoards;
 using rover_actuators::WheelDuty;
@@ -77,33 +75,6 @@ TEST(MotorFrame, AMissingOrBadJointOfTheWheelIsRefused)
   missing[0] = "other";
   EXPECT_NE(codec().read(missing, std::vector<double>(8, 0.0), "fr", duty), "");
   EXPECT_DOUBLE_EQ(duty.steer, 0.5);  // left alone
-}
-
-TEST(Heartbeat, EachBoardHasItsOwnNumbers)
-{
-  HeartbeatSource source(252, 1);
-  source.next();
-  const auto first = source.of(0);
-  const auto last = source.of(3);
-  EXPECT_DOUBLE_EQ(last.first, first.first + 3);
-  EXPECT_DOUBLE_EQ(last.second, first.second + 3);
-  EXPECT_LE(last.first, 255.0);
-}
-
-TEST(Heartbeat, TheNumbersStayInTheRangeAndChangeWithEveryDraw)
-{
-  HeartbeatSource source(252, 7);
-  source.next();
-  const auto before = source.of(0);
-  bool changed = false;
-  for (int i = 0; i < 20; ++i) {
-    source.next();
-    const auto now = source.of(0);
-    EXPECT_GE(now.first, 0.0);
-    EXPECT_LE(now.second, 252.0);
-    changed = changed || now != before;
-  }
-  EXPECT_TRUE(changed);
 }
 
 TEST(SilentBoards, ABoardIsHeldOnlyWhileTheReportThatNamedItIsFresh)

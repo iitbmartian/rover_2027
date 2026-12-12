@@ -74,10 +74,18 @@ def first_command(ros, board, files, params):
     with ros.running(probe), NodeProcess(argv(f"{board}_actuator", files, PAUSE | params)):
         wait_for(publisher.get_subscription_count, 10.0, "the actuator")
         wait_for(lambda: probe.count_publishers(f"can/{board}/tx"), 10.0, "tx")
-        publisher.publish(command)  # refused, starts the pause
-        settle(1.0)  # the next command comes after a pause, so it goes through
-        publisher.publish(command)
-        wait_for(sent, 10.0, "a command")
+
+        def commanded():
+            # A command is lost when it leaves before the actuator is matched with this
+            # publisher, and so is its frame when this listener is not yet matched with the
+            # actuator. So it goes again until a frame is seen, a pause longer than pause_as_zero
+            # apart: the first is refused and starts the pause, the next goes through.
+            if sent():
+                return True
+            publisher.publish(command)
+            return False
+
+        wait_for(commanded, 20.0, "a command", interval=0.7)
         return list(sent()[0].data[: sent()[0].length])
 
 

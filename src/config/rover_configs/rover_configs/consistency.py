@@ -62,6 +62,16 @@ class ConsistencyCheck:
             found.append(
                 f"{where}: heartbeat_request {can_class.heartbeat_request} is not a tx frame"
             )
+        if can_class.heartbeat_while is not None:
+            streams = {f.name: f for f in can_class.frames_to("rx")}
+            if can_class.heartbeat_request is None:
+                found.append(f"{where}: heartbeat_while needs a heartbeat_request")
+            elif can_class.heartbeat_while not in streams:
+                found.append(
+                    f"{where}: heartbeat_while {can_class.heartbeat_while} is not an rx frame"
+                )
+            elif not streams[can_class.heartbeat_while].timeout:
+                found.append(f"{where}: heartbeat_while {can_class.heartbeat_while} has no timeout")
         for frame in can_class.frames:
             name = f"{where}.{frame.name}"
             if not 0 <= frame.type < types:

@@ -45,14 +45,6 @@ FR = {
         "steer": field(2, "int16", 0.001),
         "sequence": field(4, "uint8", 1.0),
     },
-    "heartbeat": {
-        "type": HEARTBEAT,
-        "length": 2,
-        "period": 0.1,
-        "value_max": 252,
-        "first": field(0, "uint8", 1.0),
-        "second": field(1, "uint8", 1.0),
-    },
 }
 NODE = BoardNode(NAME, "wheels.yaml", "wheel_actuator", FR)
 
@@ -165,12 +157,10 @@ def test_a_missing_or_not_finite_joint_is_refused(ros):
 
 
 @pytest.mark.limit(30)
-def test_the_heartbeat_goes_to_the_board(ros):
+def test_the_node_puts_no_heartbeat_on_the_tx_topic(ros):
     with running(ros) as (probe, _):
-        wait_for(lambda: len(probe.sent(HEARTBEAT)) > 10, 15.0, "heartbeats")
-        beats = probe.sent(HEARTBEAT)
-        assert {m.node_id for m in beats} == {NODES["fr"]} and {m.length for m in beats} == {2}
-        assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
+        settle(2.0)  # can_bus sends the heartbeat, not this node
+        assert probe.sent(HEARTBEAT) == []
 
 
 @pytest.mark.limit(60)
@@ -285,8 +275,6 @@ def yaml_flat(tree, prefix=""):
     [
         ("motors.drive.type", "int12", "type"),
         ("motors.sequence.offset", 7, "offset"),
-        ("heartbeat.period", 0.0, "period"),
-        ("heartbeat.value_max", 300, "value_max"),
         ("health_timeout", 0.0, "health_timeout"),
         ("node_id", 300, "node_id"),
         ("class", "wing", "class is wing, which this node does not serve"),

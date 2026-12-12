@@ -166,13 +166,13 @@ def test_the_board_ids_are_those_of_the_boards():
 def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
     for board in CAN_ORDER:  # one node per wheel board
         wheel = params("wheels.yaml", board)
-        for message in ("motors", "heartbeat"):
+        for message in ("motors",):
             assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
     arm = config("arm.yaml")
     for board, messages in (
-        ("wrist", ("command", "heartbeat")),
-        ("base", ("command", "heartbeat")),
-        ("gripper", ("command", "heartbeat", "start", "sensor_check")),
+        ("wrist", ("command",)),
+        ("base", ("command",)),
+        ("gripper", ("command", "start", "sensor_check")),
     ):
         node = arm[board]["ros__parameters"]
         for message in messages:

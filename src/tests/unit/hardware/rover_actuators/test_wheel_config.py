@@ -18,7 +18,7 @@ def test_ids_types_and_lengths_match_the_driver():
         assert (wheel["class"], wheel["device"]) == ("wheel", name)
         assert wheel["node_id"] == bus["device"][name]["node_id"] == node_id
         assert bus["device"][name]["class"] == "wheel"
-        for message in ("motors", "heartbeat"):
+        for message in ("motors",):
             sent = bus["class"]["wheel"][message]
             assert (wheel[message]["type"], wheel[message]["length"]) == (
                 sent["type"],

@@ -49,7 +49,8 @@ def test_a_wheel_node_holds_one_node_id_and_no_map(nodes):
     for side in ("sensor", "actuator"):
         assert isinstance(nodes[f"br_{side}"]["node_id"], int)
     assert set(nodes["fr_sensor"]) >= {"protocol_version", "state_bits", "sensors", "limit"}
-    assert set(nodes["fr_actuator"]) >= {"motors", "heartbeat"}
+    assert set(nodes["fr_actuator"]) >= {"motors"}
+    assert "heartbeat" not in nodes["fr_actuator"]  # can_bus sends it
     assert "config_hash" not in nodes["fr_sensor"]  # the launch adds it, see test_board_nodes
 
 

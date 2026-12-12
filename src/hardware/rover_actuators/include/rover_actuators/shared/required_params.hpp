@@ -1,5 +1,5 @@
 // The settings of a board node that configs/ or its settings file gives it: ids, frame layouts,
-// heartbeat, gear ratios, directions, depths and timeouts. Each is declared with no default in the
+// gear ratios, directions, depths and timeouts. Each is declared with no default in the
 // code, so a node started without its files stops at once, and the error names the parameter and
 // where its value comes from. The one reader of every board node, in rover_actuators and
 // rover_sensors alike.
@@ -24,9 +24,9 @@ namespace codec = rover_can::codec;
 // Example: in a node constructor, for the boards of class wrist:
 //   const RequiredParams required(*this, "wrist");
 //   const auto id = required.integer("node_id", 0, required.node_id_max());
-//   const auto beat = required.message("heartbeat", {"first", "second"});
-// With no heartbeat.type set, the constructor throws std::invalid_argument:
-//   parameter heartbeat.type is unset: it comes from configs/can/classes/wrist.yaml, ...
+//   const auto motors = required.message("motors", {"vel_l", "vel_r"});
+// With no motors.type set, the constructor throws std::invalid_argument:
+//   parameter motors.type is unset: it comes from configs/can/classes/wrist.yaml, ...
 class RequiredParams
 {
 public:
