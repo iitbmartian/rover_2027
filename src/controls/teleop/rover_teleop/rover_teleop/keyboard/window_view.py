@@ -4,7 +4,7 @@ LEGEND = (
     "W/S forward-reverse    A/D left-right (mode-dependent)\n"
     "C sweep to straight (explicit)    Space stop    Shift boost\n"
     "1 to 4 pick a steering mode    M drive or arm\n"
-    "X brake / release    +/- speed    Q / Esc quit"
+    "X brake / release    Q / Esc quit"
 )
 
 

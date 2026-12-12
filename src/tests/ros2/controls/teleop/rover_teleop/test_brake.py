@@ -292,10 +292,10 @@ def driven(ros, msg, mode="ackermann", seconds=3.0, **params):
 @pytest.mark.parametrize(
     "mode,expected",
     [
-        ("ackermann", (0.3, 0.0, 0.5)),  # half of max_speed 0.6 and of max_yaw_rate 1.0
-        ("crab", (0.3, 0.3, 0.0)),
-        ("spot", (0.0, 0.0, 0.3927)),
-        ("explicit", (0.3, 0.0, 0.0)),  # the rate goes on its own topic
+        ("ackermann", (0.6, 0.0, 1.0)),  # the full range: max_speed 0.6 and max_yaw_rate 1.0
+        ("crab", (0.6, 0.6, 0.0)),
+        ("spot", (0.0, 0.0, 0.7854)),  # max_spin_rate
+        ("explicit", (0.6, 0.0, 0.0)),  # the rate goes on its own topic
     ],
 )
 def test_full_stick_in_each_mode(ros, mode, expected):
