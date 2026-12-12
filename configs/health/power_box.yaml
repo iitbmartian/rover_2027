@@ -1,0 +1,25 @@
+# The power box packet and how its fields become readings. Read by power_box_bridge.
+# The packet is described field by field in docs/hardware/power_box_packet.md; the sketch in
+# firmware/esp32/power_box/ writes it. Changing the order or a scale here means changing both.
+power_box_bridge:
+  ros__parameters:
+    udp_port: 4210              # UDP port the bridge listens on. PLACEHOLDER: confirm the port with the sketch (config.h)
+    bind_address: "0.0.0.0"     # all network interfaces of the Pi
+    packet_prefix: "PB"         # text a line starts with
+    packet_version: 1           # a line of another version is refused
+    separator: ","              # between fields
+    marker: "*"                 # before the two hex digits of the XOR checksum
+    maximum_length: 300         # bytes, a longer datagram is refused (a line is about 160)
+    cell_count: 6               # cells of the 6S Daly BMS (README of the BMS brief)
+    alarm_codes: [0, 1, 2]      # buzzer_alarm values: off, under voltage, BMS silent (PowerBoxReadings.msg)
+    # one entry per field after the version, in the order on the wire; the three lists are as long as each other
+    field_names: [sequence, uptime, wifi_rssi, buzzer_alarm, bms_age, current_sensor_volts, battery_volts, box_temperature, box_humidity, pack_voltage, pack_current, soc, remaining_capacity, cycles, charge_mos, discharge_mos, bms_temperature_max, bms_temperature_min, cell_voltage_1, cell_voltage_2, cell_voltage_3, cell_voltage_4, cell_voltage_5, cell_voltage_6]
+    field_kinds: [int, int, int, int, float, float, float, float, float, float, float, float, float, int, int, int, float, float, float, float, float, float, float, float]
+    # the number on the wire times this; soc is sent in percent, the message holds 0 to 1
+    field_scales: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.01, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    rail_names: [battery, current_sensor]                       # order of the rail arrays of PowerBoxReadings
+    rail_voltage_fields: [battery_volts, current_sensor_volts]  # packet field of the voltage of each rail
+    current_rail: current_sensor     # the rail that the current sensor measures
+    current_field: current_sensor_volts   # packet field that holds the sensor voltage
+    zero_volts: 2.5             # V, sensor output at zero current (prompt of the owner)
+    sensitivity: 0.033          # V/A, sensor sensitivity (prompt of the owner). PLACEHOLDER until the sensor datasheet is checked
