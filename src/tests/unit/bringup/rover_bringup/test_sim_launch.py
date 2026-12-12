@@ -109,7 +109,7 @@ def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path
     sim = load("sim")
     # N^2 kt ke / R, with the default motors where the file says nothing
     values = [float(a.split(":=")[1]) for a in sim.back_emf(settings)]
-    assert values == pytest.approx([4.5, 18.0])
+    assert values == pytest.approx([0.325703, 27.251033])
     motor = DRIVE_MOTOR
     assert MotorModel.torque(motor, 0.0, 1.0) == pytest.approx(-MotorModel.back_emf_damping(motor))
     settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")

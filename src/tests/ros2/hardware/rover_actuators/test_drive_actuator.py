@@ -235,7 +235,7 @@ def test_a_brake_that_engages_is_sent_at_once(ros, brake, expected):
 
 
 def test_without_send_on_arrival_only_the_timer_sends(ros):
-    node = paced(send_on_arrival=False)
+    node = paced(send_on_arrival=False, brake_hold=True)  # a brake passes the effort, not zero
     try:
         node.on_effort(effort(0.5))
         node.on_brake(True)
