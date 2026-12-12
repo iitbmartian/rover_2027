@@ -329,7 +329,7 @@ def test_a_bad_value_cannot_be_set_while_running(ros):
     node = adapter()
     try:
         assert not node.set_parameters(parameters(max_duty=0.5))[0].successful
-        assert not node.set_parameters(parameters(health_timeout=1.0))[0].successful
+        assert not node.set_parameters(parameters(repeat_after=0.5))[0].successful
     finally:
         node.destroy_node()
 
