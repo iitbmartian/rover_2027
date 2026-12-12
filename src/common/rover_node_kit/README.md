@@ -17,6 +17,7 @@ a time in the future is not fresh.
 | how a node follows `safety/estop`, and its `estop_timeout` | `safety/estop_follower.py` |
 | how a node asks the e-stop service, without blocking, and sends a stop again until it is answered | `safety/estop_client.py` (`EstopClient`) |
 | one non-blocking service call that logs its answer (the e-stop client and the steer mode channel) | `node/service_call.py` (`ServiceCall`) |
+| how camera frames are packed into JPEG and back | `image/jpeg.py` (`JpegCodec`) |
 | when an input counts as old | `safety/freshness.py` |
 | which wheel boards a fresh `can/health` reports healthy | `safety/board_health.py` (`BoardHealthReports`) |
 | wheel names and order, shared motor and limit values, clamp, rate limits (`Ramp`, `SlewLimiter` with its own braking rate, used by the drive, the teleop and the arm controls) | `values/` |
