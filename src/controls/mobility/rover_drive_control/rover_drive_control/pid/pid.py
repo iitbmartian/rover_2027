@@ -49,6 +49,7 @@ class Pid:
         self.output = 0.0
         self.saturated = False
         self.error = 0.0
+        self.terms = (0.0,) * 5 + (0.0, -1.0, 1.0)  # TEMP debug
         self.last_setpoint = 0.0  # for a gain change without a bump
         self.last_setpoint_rate = 0.0
         self.reference.reset()
@@ -78,6 +79,7 @@ class Pid:
             setpoint_rate = 0.0
         self.last_setpoint, self.last_setpoint_rate = setpoint, setpoint_rate
         ff = self.feedforward(g, setpoint, setpoint_rate)
+        ff_only = ff
         if u_add != 0.0 and math.isfinite(u_add):
             ff += u_add
         if g.kf > 0.0:
@@ -86,6 +88,7 @@ class Pid:
         self._integrate(setpoint, error, ff + p, low, high, dt)
 
         raw = ff + p + self.integral + self.d_state
+        self.terms = (ff_only, p, self.integral, self.d_state, u_add, raw, low, high)  # TEMP debug
         u = Numbers.clamp(raw, low, high)
         self.saturated = raw >= high or raw <= low
         if g.slew_rate > 0.0:
@@ -175,10 +178,7 @@ class Pid:
     @staticmethod
     def feedforward(gains, setpoint, setpoint_rate):
         """kv, ks and kr terms of a setpoint and its rate."""
-        if abs(setpoint) < gains.zero_setpoint_eps:
-            sign = 0.0
-        else:
-            sign = math.copysign(1.0, setpoint)
+        sign = 0.0 if abs(setpoint) < gains.zero_setpoint_eps else math.copysign(1.0, setpoint)
         return gains.kv * setpoint + gains.ks * sign + gains.kr * setpoint_rate
 
     @staticmethod

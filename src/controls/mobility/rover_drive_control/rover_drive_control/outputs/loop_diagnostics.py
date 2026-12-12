@@ -1,6 +1,10 @@
 """The controller state and every joint's loop as a DiagnosticArray."""
 
+import os
+
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+
+DEBUG_TERMS = os.environ.get("ROVER_DEBUG_TERMS") == "1"
 
 
 class LoopDiagnostics:
@@ -34,6 +38,18 @@ class LoopDiagnostics:
                 KeyValue(key="error", value=f"{error:.4f}"),
                 KeyValue(key="effort", value=f"{controller.last_u.get(joint, 0.0):.3f}"),
             ]
+            if (
+                DEBUG_TERMS
+            ):  # TEMP debug taps, ROVER_DEBUG_TERMS=1: the PID's terms before the safety filter
+                ff, tp, ti, td, ua, raw, lo, hi = controller.ctl.pids[joint].terms
+                pre = controller.ctl.pre_post.get(joint, 0.0)
+                terms = (("t_ff", ff), ("t_p", tp), ("t_i", ti), ("t_d", td), ("t_uadd", ua))
+                terms += (("t_raw", raw), ("t_lo", lo), ("t_hi", hi), ("t_prepost", pre))
+                status.values += [KeyValue(key=k, value=f"{v:.4f}") for k, v in terms]
+                if controller.dynamic is not None:
+                    obs = controller.dynamic.loops.observers.get(joint)
+                    if obs is not None and obs.z is not None:
+                        status.values.append(KeyValue(key="eso_f", value=f"{obs.z[-1]:.4f}"))
             if controller.dynamic is not None:  # the safety filter's state of this joint
                 values = controller.dynamic.joint_values(joint)
                 status.values += [KeyValue(key=k, value=v) for k, v in values.items()]

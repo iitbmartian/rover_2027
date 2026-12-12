@@ -42,6 +42,7 @@ class WheelController:
         self.cos_scaling = cos_scaling
         self.steer_release = steer_release
         self.drive_target = {}  # after cos scaling
+        self.pre_post = {}  # TEMP debug
 
     def reset(self):
         for pid in self.pids.values():
@@ -103,6 +104,7 @@ class WheelController:
                 out[d] = self.pids[d].update(
                     target, velocities[d], dt, **self._extra(d, added, windows)
                 )
+                self.pre_post[d] = out[d]  # TEMP debug
                 if post is not None:
                     out[d] = post(d, out[d])
             else:
