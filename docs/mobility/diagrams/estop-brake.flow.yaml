@@ -1,0 +1,35 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: E-stop and brake sequence of the drive
+description: >-
+  A stop request makes the estop node publish safety/estop true at once. twist_mux locks cmd_vel, swerve_kinematics closes its
+  command gate and sends zero motion, and wheel_controller brakes when estop_brake is on and some wheel has fresh feedback,
+  else it cuts the effort. A release request is refused when it comes less than holdoff (0.7 s) after the previous request.
+  A brake also resets the park supervisor of the dynamic mode, so no park retreat survives. After a release the drive waits for a zero command. The e-stop is software only.
+width: 880
+columns: [120, 440, 760]
+gap: 50
+nodes:
+  press:   {kind: trigger, col: 1, row: 0, width: 280, text: Stop request, note: "safety/estop_request, data true"}
+  latch:   {kind: check, col: 1, row: 1, width: 280, text: estop node, note: "publishes safety/estop true"}
+  mux:     {kind: check, col: 0, row: 2, width: 190, text: twist_mux, note: "locks cmd_vel"}
+  swerve:  {kind: check, col: 1, row: 2, width: 190, text: swerve_kinematics, note: "gate closed, zero motion"}
+  brake:   {kind: decision, col: 2, row: 3, text: "Brake on and\nwheel fresh?"}
+  cut:     {kind: fail, col: 1, row: 4, width: 190, text: state estop, note: "zero effort"}
+  hold:    {kind: pass, col: 2, row: 4, width: 190, text: state braking, note: "wheels held still"}
+  reset:   {kind: step, col: 2, row: 5, width: 190, text: Park supervisor reset, note: "no retreat survives"}
+  silent:  {kind: skipped, col: 0, row: 3, width: 190, text: No estop message, note: "1.5 s counts as a stop"}
+  release: {kind: trigger, col: 1, row: 5, width: 280, text: Release request, note: "data false"}
+  holdoff: {kind: decision, col: 1, row: 6, text: "Last request\nolder than 0.7 s?"}
+  refused: {kind: fail, col: 2, row: 6, width: 190, text: Refused, note: "stop stays on"}
+  wait:    {kind: pass, col: 1, row: 7, width: 280, text: Released, note: "drive waits for a zero cmd_vel, then runs"}
+edges:
+  - {from: press, to: latch}
+  - {from: latch, to: mux, route: fan}
+  - {from: latch, to: swerve}
+  - {from: latch, to: brake, route: side-down}
+  - {from: brake, to: hold, label: "yes"}
+  - {from: hold, to: reset}
+  - {from: brake, to: cut, label: "no", route: side-down}
+  - {from: release, to: holdoff}
+  - {from: holdoff, to: refused, label: "no"}
+  - {from: holdoff, to: wait, label: "yes"}

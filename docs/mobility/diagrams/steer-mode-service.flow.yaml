@@ -1,0 +1,24 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: The steering mode service of swerve_kinematics
+description: >-
+  A client calls mobility/set_steer_mode with a mode name. The name is trimmed and lower-cased and must be in the modes
+  list. An unknown name is refused with a reason and the mode stays. The mode already in use answers success without a
+  change. Any other mode is set, the solver forgets its ramped command, and the new mode is published on mobility/steer_mode.
+width: 880
+columns: [150, 440, 730]
+gap: 50
+nodes:
+  call:    {kind: trigger, col: 1, row: 0, width: 280, text: Client call, note: "mobility/set_steer_mode, mode"}
+  known:   {kind: decision, col: 1, row: 1, text: "Name in\nmodes?"}
+  refuse:  {kind: fail, col: 2, row: 1, width: 190, text: Refused, note: "success false, reason"}
+  same:    {kind: decision, col: 1, row: 2, text: "Same as\nnow?"}
+  already: {kind: pass, col: 2, row: 2, width: 190, text: Success, note: "no change"}
+  set:     {kind: check, col: 1, row: 3, width: 280, text: Solver sets the mode, note: "ramped command reset"}
+  pub:     {kind: pass, col: 1, row: 4, width: 280, text: Success, note: "mobility/steer_mode published, latched"}
+edges:
+  - {from: call, to: known}
+  - {from: known, to: refuse, label: "no"}
+  - {from: known, to: same, label: "yes"}
+  - {from: same, to: already, label: "yes"}
+  - {from: same, to: set, label: "no"}
+  - {from: set, to: pub}

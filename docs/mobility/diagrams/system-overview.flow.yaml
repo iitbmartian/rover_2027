@@ -1,0 +1,36 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Mobility in the rover software
+description: >-
+  Operator input (rover_teleop) and navigation (rover_nav2) publish into twist_mux, which publishes cmd_vel. The mobility
+  nodes swerve_kinematics and wheel_controller turn it into mobility/effort_cmd for the drive adapter of the running
+  target. The adapter returns mobility/wheel_feedback. In control_mode dynamic wheel_controller also reads imu/data. With autotune:=true the autotune node
+  replaces swerve_kinematics and publishes the wheel setpoints. rover_safety publishes safety/estop to twist_mux and the mobility
+  nodes. wheel_odometry, mobility_health and model_joints only read what flows through.
+width: 880
+columns: [100, 440, 780]
+gap: 50
+nodes:
+  teleop:  {kind: trigger, col: 0, row: 1, width: 170, text: rover_teleop, note: "operator input"}
+  nav:     {kind: pass, col: 2, row: 1, width: 170, text: rover_nav2, note: "navigation"}
+  estop:   {kind: check, col: 1, row: 0, width: 170, text: rover_safety, note: "estop node, latch"}
+  mux:     {kind: decision, col: 1, row: 1, text: twist_mux, note: "teleop 100, nav 10"}
+  swerve:  {kind: check, col: 1, row: 2, width: 240, text: swerve_kinematics, note: "modes, setpoints"}
+  tune:    {kind: step, col: 2, row: 3, width: 150, text: autotune, note: "one tuning run"}
+  imu:     {kind: trigger, col: 0, row: 3, width: 150, text: IMU, note: "imu/data"}
+  wc:      {kind: check, col: 1, row: 3, width: 240, text: wheel_controller, note: "8 loops, drive state"}
+  adapter: {kind: test, col: 1, row: 4, width: 240, text: Drive adapter, note: "real, Gazebo, Unity or mock"}
+  odom:    {kind: check, col: 0, row: 5, width: 170, text: wheel_odometry, note: "pose from the wheels"}
+  health:  {kind: check, col: 1, row: 5, width: 170, text: mobility_health, note: "debug report"}
+  model:   {kind: check, col: 2, row: 5, width: 170, text: model_joints, note: "joint_states of the model"}
+edges:
+  - {from: teleop, to: mux, label: "cmd_vel_teleop"}
+  - {from: nav, to: mux, label: "cmd_vel_nav"}
+  - {from: estop, to: mux, label: "safety/estop"}
+  - {from: mux, to: swerve, label: "cmd_vel"}
+  - {from: swerve, to: wc, label: "mobility/wheel_setpoints"}
+  - {from: tune, to: wc}
+  - {from: imu, to: wc}
+  - {from: wc, to: adapter, label: "mobility/effort_cmd"}
+  - {from: adapter, to: odom, label: "mobility/wheel_feedback", route: fan}
+  - {from: adapter, to: health, route: fan}
+  - {from: adapter, to: model, label: "joint_states", route: fan}
