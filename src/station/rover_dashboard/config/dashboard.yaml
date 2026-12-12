@@ -1,0 +1,78 @@
+# Settings of the operator dashboard. Speed limits are not repeated here: they come from
+# configs/mobility/limits.yaml (only the made up rover uses them).
+topics:                      # relative ROS names
+  brake: safety/brake        # latched Bool, true: the brake holds the wheels
+  steer_mode: mobility/steer_mode
+  wheel_feedback: mobility/wheel_feedback
+  wheel_odom: mobility/wheel_odom
+  cmd_vel: cmd_vel
+  can_health: can/health
+  odrive_status: odrive_status
+  arm_command: arm_position_commands
+  wrist: wrist_readings
+  base: base_readings
+  gripper: gripper_readings
+  keys: teleop/keys          # WASD as held, for a teleop_keys node: none on this branch
+  mode_request: teleop/mode  # a steering mode asked for, the answer is steer_mode
+  camera_aim: camera/aim     # where each movable camera points: no driver exists yet
+  camera_aim_request: camera/aim_request
+  map: map                   # navigation (./rover sim --autonomy)
+  plan: plan
+  tf: tf
+  goal_pose: goal_pose       # sent by the dashboard
+  nav_status: navigate_to_pose/_action/status
+  nav_feedback: navigate_to_pose/_action/feedback
+  route_status: follow_waypoints/_action/status
+  route_feedback: follow_waypoints/_action/feedback
+  local_costmap: local_costmap/costmap
+  global_costmap: global_costmap/costmap
+  link: link/stats           # latency, loss, use: nothing on the rover publishes this yet
+services:
+  brake_request: safety/brake_request  # std_srvs/SetBool, true: brake, false: release
+  can_control: can/control
+  can_boards: can_bus/set_boards
+  nav_cancel: navigate_to_pose/_action/cancel_goal
+  route_start: follow_waypoints/_action/send_goal
+  route_cancel: follow_waypoints/_action/cancel_goal
+frames: {map: map, odom: odom, base: base_footprint}
+bridge_port: 8765            # foxglove_bridge, on the machine that served the page unless ?bridge= says otherwise
+stale_after: 1.0             # s without a message before a value is greyed
+link_lost_after: 0.5         # s without any message before "Link lost"
+timer_minutes: 15            # what the countdown offers at start
+# The cameras of the rover. pan and tilt mark the ones on servos. An aim is any value from -1 to 1
+# (pan: -1 full left, 0 centre, 1 full right. tilt: -1 full down, 0 front, 1 full up).
+cameras:
+  - {id: zed, name: Front ZED 2i, pan: true, tilt: true, image: camera/image_raw/compressed}
+  - {id: rear_left, name: Rear left, pan: true}   # at the back, facing forward
+  - {id: rear_right, name: Rear right, pan: true} # at the back, facing forward
+  - {id: back, name: Rear view}                   # looks behind
+  - {id: arm_1, name: Arm 1}
+  - {id: arm_2, name: Arm 2}
+modes: [ackermann, crab, spot, explicit]
+# Default keys. Each operator can change them with the Controls button; the browser keeps the change.
+bindings:
+  forward: w
+  back: s
+  left: a
+  right: d
+  boost: Shift
+  stop: " "
+  brake: x
+  mode_1: "1"                # the modes above, in order
+  mode_2: "2"
+  mode_3: "3"
+  mode_4: "4"
+  faster: "+"
+  slower: "-"
+  next_camera: Tab           # with Shift: the one before
+  input: j
+  screen_1: F1
+  screen_2: F2
+  screen_3: F3
+  screen_4: F4
+  screen_5: F5
+  layout: l
+  help: h
+speed_scale: 0.5             # part of full speed at start
+speed_scale_step: 0.1
+boost: 2.5                   # Shift, drive speed only
