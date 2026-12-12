@@ -254,7 +254,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 for board in ("wrist", "base", "gripper"):
                     probe.wait_for_messages(f"moved/{board}_readings", timeout=20.0)
 
-                # healthy needs the heartbeats to pass both ways on the moved rx and tx topics
+                # healthy needs the heartbeat replies to reach the manager on the moved rx topics
                 def healthy():
                     states = {}
                     for topic in ("moved/can/health", "moved/can/can1/health"):
