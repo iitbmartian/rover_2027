@@ -110,6 +110,7 @@ operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
+rover stack start boards         # or loops: a part of the stack for the bench window (section 7)
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
 rover stack status               # also: watch, brake, log, record [name], unrecord, stop
 ```
@@ -154,6 +155,34 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard      # X brake, W S dr
 ## 7. Test one wheel
 
 Works for any of `fr`, `fl`, `br`, `bl`. Lift the wheel and unplug the other motors.
+
+**Window for all four wheels**, on your computer in the Pi's domain (`export ROS_DOMAIN_ID=10`), from this
+checkout with `install/setup.bash` sourced:
+
+```bash
+python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --wheels br,fl  --max-duty 0.4 (at most 0.9)
+```
+
+| Mode | Start on the Pi | Per wheel |
+|---|---|---|
+| Duty | `~/rover.sh start boards`: CAN, actuators, sensors | drive, steer and seconds, then **Drive**, **Steer** or **Both** |
+| Angle and speed | `~/rover.sh start loops`: boards, adapter, `wheel_controller` | theta (deg, + left) and omega (wheel rad/s, + forward), then **Send** |
+
+- Every panel shows the steering angle, wheel speed, both currents and the board flags. Below them are the heartbeat
+  reply (config hash, state bits, last sequence, overflows), the limit switches and the motors frame to the board.
+- **Check sensors** asks the board for its AS5600 magnet, IMU and I2C state. It runs `cansend` and `candump` on the
+  Pi over SSH, because rover_can carries only the frames of the wheel class. It needs `--pi` and an SSH key.
+- A duty run stops after its seconds, at most 5 s with steering, 600 s drive only. A setpoint holds until **Stop**.
+  A stopped wheel gets zero effort while another wheel still has a setpoint. Once the last one stops, the loops
+  hold the wheels still (`stale_brake`). **STOP ALL**, Space or Escape stops every wheel, and with setpoints it
+  also engages the brake, which cuts the loops' effort on the real rover.
+- In angle and speed mode the loops of `wheel_controller` drive the wheel, so release the brake first. Omega alone
+  holds the angle measured at Send. The loops give a wheel with an unknown steering angle zero effort on both motors,
+  so the window refuses it. The real-rover steering gains are still to be checked (Safety first): start with one
+  wheel, lifted.
+- The window refuses to send while another node sends the same topic (mobility in duty mode, `swerve_kinematics` in
+  angle and speed mode). On a lost link the board stops its motors 200 ms after the last motors frame, and the
+  loops hold the wheels still 0.3 s after the last setpoint.
 
 **Window with sensors** (CAN, actuators and sensors running, mobility stopped, because both publish
 `/hw/drive/<wheel>/duty`):

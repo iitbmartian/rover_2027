@@ -37,6 +37,11 @@ def test_start_takes_the_input_and_record_a_name(dry):
     assert dry("record", "bench") == (0, [f"env REPO={REPO} {SCRIPT} record bench"])
 
 
+@pytest.mark.parametrize("part", ["boards", "loops"])
+def test_start_takes_the_part_of_the_stack(dry, part):
+    assert dry("start", part) == (0, [f"env REPO={REPO} {SCRIPT} start {part}"])
+
+
 def test_joy_starts_the_joystick_with_the_files_of_the_real_rover(dry):
     code, lines = dry("joy")
     assert code == 0 and len(lines) == 1
