@@ -10,7 +10,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import NO_CHANNEL, require_bus
 from can_system import CanSystem
-from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full, node_values
+from configs_values import CONFIG, DRIVER_FILE, MANAGER_FILE, every_bus, full, node_values
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
@@ -191,14 +191,19 @@ def expanded():
     """Every topic and service name the file gives by default, patterns filled in."""
     boards = every_bus("can_bus")["devices"]
     out = set()
-    for block in TOPICS.values():
+    for block_name, block in TOPICS.items():
+        # a class block names the boards of its class only, the shared block every board
+        board_class, _, side = block_name.rpartition("_")
+        own = (
+            [n.name for n in CONFIG.nodes_of(board_class)] if side in ("actuator", "sensor") else []
+        )
         for key, name in block["ros__parameters"].items():
             if key in FIXED:
                 continue
             if isinstance(name, list):
                 out |= set(name)
             elif "{device}" in name:
-                out |= {name.format(device=d) for d in boards}
+                out |= {name.format(device=d) for d in own or boards}
             elif "{" in name:
                 out |= {name.format(w=w, W=w.upper()) for w in WHEELS}
             else:
