@@ -2,7 +2,6 @@
 turn with it. The file as it is sends the bytes the nodes sent before it existed."""
 
 import struct
-import time
 from pathlib import Path
 
 import pytest
@@ -10,7 +9,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from board_node import BoardNode
 from configs_values import full
-from rover_msgs.msg import ArmCommand, BaseCommand, CanFrame, GripperCommand, WristCommand
+from rover_msgs.msg import BaseCommand, CanFrame, GripperCommand, WristCommand
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
 from test_odrive_node import Arm, values
 from test_odrive_node import node as odrive_node
@@ -121,11 +120,9 @@ def positions(ros, params):
     with ros.running(probe), odrive_node("shoulder", **params), odrive_node("elbow", **params):
         wait_for(lambda: probe.commands.get_subscription_count() == 2, 15.0, "the actuators")
         settle(1.0)  # ready
-        probe.commands.publish(ArmCommand())  # a zero unlocks
 
         def commanded():
-            probe.commands.publish(ArmCommand(pos_vel=True, pos1=1.0, pos2=1.0))
-            time.sleep(0.05)
+            probe.command(pos_vel=True, pos1=1.0, pos2=1.0)  # a zero first unlocks each axis
             return probe.sent("shoulder", INPUT_POS) and probe.sent("elbow", INPUT_POS)
 
         wait_for(commanded, 15.0, "a position of both axes")
