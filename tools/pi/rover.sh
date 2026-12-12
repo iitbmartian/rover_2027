@@ -79,7 +79,7 @@ record() {
         fi
     done
     sleep 3
-    echo "recording into $dir ($(ls "$dir" | tr '\n' ' '))"
+    echo "recording into $dir ($(find "$dir" -maxdepth 1 -type f -printf '%f '))"
     df -h "$HOME" | awk 'NR == 2 {print "free on disk: " $4}'
 }
 
