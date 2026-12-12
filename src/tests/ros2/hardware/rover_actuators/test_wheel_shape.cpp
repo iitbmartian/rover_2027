@@ -73,7 +73,10 @@ rclcpp::NodeOptions options(double period = 0.1, const std::string & without = "
 struct Wheels
 {
   explicit Wheels(double period = 0.1, const std::string & without = "")
-  : node(std::make_shared<rclcpp::Node>("wheels", options(period, without))),
+  : Wheels(options(period, without)) {}
+
+  explicit Wheels(const rclcpp::NodeOptions & given)
+  : node(std::make_shared<rclcpp::Node>("wheels", given)),
     required(*node, "wheel"),
     link(*node, required, WheelShape::boards(required)),
     shape(required, link) {}
@@ -161,6 +164,22 @@ TEST(WheelShape, ItsTwoJointsBecomeOneMotorsFrameWithTheNextSequence)
   const auto second = wheels.shape.frames(command());
   ASSERT_EQ(second->size(), 1u);
   EXPECT_EQ(bytes((*second)[0]), (std::vector<uint8_t>{100, 0, 0x0c, 0xfe, 2}));
+}
+
+TEST(WheelShape, AnInvertedMotorIsSentTheOppositeDuty)
+{
+  Wheels drive(options().append_parameter_override("drive.invert", true));
+  // drive 0.1 becomes -0.1 (-100), steer -0.5 stays (-500)
+  EXPECT_EQ(
+    bytes((*drive.shape.frames(fr_command()))[0]),
+    (std::vector<uint8_t>{0x9c, 0xff, 0x0c, 0xfe, 1}));
+  Wheels both(
+    options().append_parameter_override("drive.invert", true)
+    .append_parameter_override("steer.invert", true));
+  // and steer -0.5 becomes 0.5 (500)
+  EXPECT_EQ(
+    bytes((*both.shape.frames(fr_command()))[0]),
+    (std::vector<uint8_t>{0x9c, 0xff, 0xf4, 0x01, 1}));
 }
 
 TEST(WheelShape, AMissingOrNotFiniteJointIsRefused)

@@ -32,7 +32,8 @@ namespace rover_actuators
 // in `refused`, and its sequence number stands still until it answers again. A brake that the node
 // hears (obey_brake of its guard, false in wheels.yaml: drive_actuator passes the braking effort)
 // sends the board a zero duty. After command_timeout without a command (the first one starts the
-// clock) the diagnostics warn.
+// clock) the diagnostics warn. drive.invert and steer.invert (directions.yaml, false when not set)
+// send that motor the opposite duty, on top of the sign the board firmware applies.
 class WheelShape
 {
 public:
@@ -49,8 +50,15 @@ public:
   : node_(required.node()), link_(link), wheel_(link.name()),
     codec_(required.message("motors", {"drive", "steer", "sequence"})),
     silent_(1, required.seconds("health_timeout")),
-    command_timeout_(required.seconds("command_timeout"))
+    command_timeout_(required.seconds("command_timeout")),
+    drive_sign_(node_.declare_parameter<bool>("drive.invert", false) ? -1.0 : 1.0),
+    steer_sign_(node_.declare_parameter<bool>("steer.invert", false) ? -1.0 : 1.0)
   {
+    if (drive_sign_ < 0.0 || steer_sign_ < 0.0) {
+      RCLCPP_WARN(
+        node_.get_logger(), "%s: inverted by directions.yaml: drive %s, steer %s", wheel_.c_str(),
+        drive_sign_ < 0.0 ? "yes" : "no", steer_sign_ < 0.0 ? "yes" : "no");
+    }
     if (!link_.beating()) {
       throw std::invalid_argument("parameter heartbeat.period must be above zero");
     }
@@ -95,6 +103,8 @@ public:
       ++link_.counts().refused;  // a board that is restarting or does not answer is sent no duty
       return Frames{};           // until can_manager sees its heartbeat reply again (HEALTHY)
     }
+    duty.drive *= drive_sign_;
+    duty.steer *= steer_sign_;
     return alone(motors(duty)).value_or(Frames{});
   }
 
@@ -153,6 +163,8 @@ private:
   MotorFrameCodec codec_;
   SilentBoards silent_;
   double command_timeout_;
+  double drive_sign_;  // -1: drive.invert
+  double steer_sign_;  // -1: steer.invert
   uint8_t sequence_ = 0;                // of the last motors frame
   std::optional<double> command_time_;  // of the newest duty command
   std::vector<rclcpp::Subscription<CanHealth>::SharedPtr> health_;
