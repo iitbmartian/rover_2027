@@ -7,8 +7,9 @@ from contextlib import contextmanager
 import pytest
 from board_node import BoardNode
 from diagnostic_msgs.msg import DiagnosticArray
+from rcl_interfaces.srv import GetParameters
 from rover_msgs.msg import CanFrame, WheelBoardState, WheelLimitEvent
-from rover_test_utils import NodeProcess, Probe, settle, wait_for
+from rover_test_utils import NodeProcess, Probe, wait_for
 from wheel_frames import LIMIT, NODES, REPLY, SENSORS, UNKNOWN, frame, reply, sensors
 
 pytestmark = pytest.mark.ros
@@ -43,6 +44,18 @@ class Bus(Probe):
             for w in self.wheels
         )
 
+    def wait_ready(self, timeout, what):
+        """Block until the sensor nodes are up and matched with this probe in both directions.
+
+        The graph shows a node's publisher before the node has taken in this probe's listener, and
+        a state published unmatched is lost. A node answers a request of this probe only after it
+        has taken in the endpoints the probe made before it, the listeners among them.
+        """
+        wait_for(self.ready, timeout, what)
+        for wheel in self.wheels:
+            service = f"/{wheel}_sensor/get_parameters"
+            self.call(GetParameters, service, GetParameters.Request(), timeout)
+
     def state(self, wheel, data, **kwargs):
         before = self.count(state_topic(wheel))
         self.feed(wheel, SENSORS, data, **kwargs)
@@ -54,8 +67,7 @@ class Bus(Probe):
 def running(ros, wheel, **params):
     probe = Bus((wheel,))
     with ros.running(probe), BoardNode(wheel, **params).process():
-        wait_for(probe.ready, 15.0, f"the sensor node of {wheel}")
-        settle(0.3)
+        probe.wait_ready(15.0, f"the sensor node of {wheel}")
         yield probe
 
 

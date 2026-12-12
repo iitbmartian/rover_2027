@@ -24,8 +24,7 @@ def two_wheels(ros):
     with ros.running(probe), ExitStack() as nodes:
         for wheel in ("fr", "fl"):
             nodes.enter_context(BoardNode(wheel).process())
-        wait_for(probe.ready, 20.0, "the sensor nodes of fr and fl")
-        settle(0.3)
+        probe.wait_ready(20.0, "the sensor nodes of fr and fl")
         yield probe
 
 
