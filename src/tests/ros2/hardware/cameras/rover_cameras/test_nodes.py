@@ -71,7 +71,7 @@ def servo(boards, **values):
     def make_board(address, port, timeout):
         return ServoBoard("127.0.0.1", by_address[address].port, timeout)
 
-    values = {"camera_names": list(boards), "step_delay": 0.01, "estop_timeout": 0.0, **values}
+    values = {"camera_names": list(boards), "step_delay": 0.01, **values}
     return CameraServoNode(
         make_board=make_board, parameter_overrides=overrides("camera_servo", **values)
     )
@@ -218,20 +218,20 @@ def test_a_jog_moves_in_small_steps_and_reports_radians(ros, board):
         assert not unknown.success and math.isnan(unknown.angle)
 
 
-def test_no_jog_while_the_estop_is_engaged_or_silent(ros, board):
+def test_no_jog_while_the_brake_is_on(ros, board):
     probe = Probe("jog_probe")
-    estop = probe.create_publisher(Bool, "safety/estop", LATCHED)
+    brake = probe.create_publisher(Bool, "safety/brake", LATCHED)
     client = ActionClient(probe, JogCameraServo, "cameras/jog_servo")
-    node = servo({"cam1": board}, estop_timeout=1.0)
+    node = servo({"cam1": board})
     with ros.running(probe, node):
-        assert not jog(probe, client).success  # no estop node yet: counted as engaged
-        estop.publish(Bool(data=False))
-        wait_for(lambda: not node.engaged, 5, "the release")
+        assert jog(probe, client, degrees=2.0).success  # no brake heard: released
+        brake.publish(Bool(data=True))
+        wait_for(lambda: node.braked, 5, "the brake")
+        assert "brake" in jog(probe, client).message
+        brake.publish(Bool(data=False))
+        wait_for(lambda: not node.braked, 5, "the release")
         assert jog(probe, client, degrees=2.0).success
-        estop.publish(Bool(data=True))
-        wait_for(lambda: node.engaged, 5, "the stop")
-        assert "e-stop" in jog(probe, client).message
-    assert len(board.moves) == 1
+    assert len(board.moves) == 2
 
 
 @pytest.mark.parametrize("group", ["driver", "tiler", "servo"])

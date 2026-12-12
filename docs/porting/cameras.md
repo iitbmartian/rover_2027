@@ -9,7 +9,7 @@ item the reviewer rejects is changed on the branch.
 
 Two existing packages come into the repository: the multi camera package (RTSP cameras on LuckFox boards with pan
 and tilt servos, and an operator window) and the radio link package. Main problems of the old code: one dead camera
-froze the whole picture, servo moves could brown out a board, the link asked for the e-stop on a name that no longer
+froze the whole picture, servo moves could brown out a board, the link asked for the brake on a name that no longer
 exists, and the camera picture did not cross the link.
 
 ## Before and after
@@ -48,7 +48,7 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 | C5 | a lock per board, never waiting | one slow board stopped all servos | a second jog is refused, not queued | `test_servo.py` |
 | C6 | a failed camera is on `diagnostics` | it was only logged | none | `test_nodes.py` |
 | C7 | one frame in the GStreamer sink | delay could grow without bound | none | `test_pipeline.py` |
-| C8 | the watchdog calls `safety/estop_request` | it published to a removed topic | none | `test_link_nodes.py`, `test_bridge_pair.py` |
+| C8 | the watchdog calls `safety/brake_request` | it published to a removed topic | none | `test_link_nodes.py`, `test_bridge_pair.py` |
 | C9 | `link.yaml` names follow the contracts | teleop over the link could not work | none | `test_link_names.py` |
 | C10 | the installer allows the bridge restart with sudo | the supervisor had no permission | a sudoers file for one command | `test_render_bridge.py`; hardware |
 
@@ -58,7 +58,7 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 |---|---|---|---|---|
 | B1 | a camera without new frames shows NO SIGNAL | a frozen picture looked live | none | `test_tile.py` |
 | B2 | every servo move is at most 5 degrees and starts from the queried angle | brownouts | boards on the old server cannot be jogged | `test_servo.py`; hardware |
-| B3 | jogs are refused while the e-stop is engaged or unknown | nothing moves during a stop | none | `test_nodes.py` |
+| B3 | jogs are refused while the brake is on or unknown | nothing moves during a stop | none | `test_nodes.py` |
 | B4 | jog angles are in radians, on `cameras/joint_states` too | ROS convention | none | `test_nodes.py` |
 | B5 | the camera picture, names, mode, click and jog cross the link, on a third lane | the base station had no camera | bandwidth on the radio | `test_bridge_pair.py`; hardware |
 

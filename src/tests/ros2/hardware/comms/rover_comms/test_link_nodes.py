@@ -57,13 +57,13 @@ def prober(**kw):
     return make(LinkProbeNode, "link_probe", **{"rate": 20.0, **kw})
 
 
-class Estop:
-    """A fake estop node: serves safety/estop_request and publishes safety/estop."""
+class Brake:
+    """A fake brake node: serves safety/brake_request and publishes safety/brake."""
 
     def __init__(self, serve=True):
-        self.probe = Probe("fake_estop")
+        self.probe = Probe("fake_brake")
         self.requests = []
-        self.state = self.probe.create_publisher(Bool, "safety/estop", LATCHED)
+        self.state = self.probe.create_publisher(Bool, "safety/brake", LATCHED)
         self.beat = self.probe.create_publisher(Empty, "comms/heartbeat", HEARTBEAT_QOS)
         if serve:
             self.serve()
@@ -75,7 +75,7 @@ class Estop:
             response.success = True
             return response
 
-        self.probe.create_service(SetBool, "safety/estop_request", answer)
+        self.probe.create_service(SetBool, "safety/brake_request", answer)
 
     def beats(self, seconds):
         for _ in range(int(seconds / 0.1)):
@@ -91,37 +91,37 @@ def test_the_heartbeat_is_published_steadily(ros):
 
 
 def test_beats_keep_the_watchdog_quiet_and_silence_asks_for_one_stop(ros):
-    estop = Estop()
-    with ros.running(estop.probe, watchdog()):
-        estop.beats(1.0)  # longer than the timeout
-        assert estop.requests == []
-        wait_for(lambda: estop.requests, 5, "a stop request")
+    brake = Brake()
+    with ros.running(brake.probe, watchdog()):
+        brake.beats(1.0)  # longer than the timeout
+        assert brake.requests == []
+        wait_for(lambda: brake.requests, 5, "a stop request")
         settle(0.6)
-        assert estop.requests == [True]  # once: safety/estop shows the stop
+        assert brake.requests == [True]  # once: safety/brake shows the stop
 
 
 def test_a_returning_heartbeat_never_releases(ros):
-    estop = Estop()
-    with ros.running(estop.probe, watchdog()):
-        wait_for(lambda: estop.requests, 5, "a stop request")
-        estop.beats(1.0)
-        assert False not in estop.requests
+    brake = Brake()
+    with ros.running(brake.probe, watchdog()):
+        wait_for(lambda: brake.requests, 5, "a stop request")
+        brake.beats(1.0)
+        assert False not in brake.requests
 
 
 def test_a_release_while_still_silent_is_stopped_again(ros):
-    estop = Estop()
-    with ros.running(estop.probe, watchdog()):
-        wait_for(lambda: estop.requests == [True], 5, "a stop request")
-        estop.state.publish(Bool(data=False))  # a person, or a restarted estop node
-        wait_for(lambda: estop.requests == [True, True], 5, "another stop request")
+    brake = Brake()
+    with ros.running(brake.probe, watchdog()):
+        wait_for(lambda: brake.requests == [True], 5, "a stop request")
+        brake.state.publish(Bool(data=False))  # a person, or a restarted brake node
+        wait_for(lambda: brake.requests == [True, True], 5, "another stop request")
 
 
-def test_a_stop_is_not_lost_when_the_estop_node_comes_late(ros):
-    estop = Estop(serve=False)
-    with ros.running(estop.probe, watchdog()):
+def test_a_stop_is_not_lost_when_the_brake_node_comes_late(ros):
+    brake = Brake(serve=False)
+    with ros.running(brake.probe, watchdog()):
         settle(1.0)
-        estop.serve()
-        wait_for(lambda: True in estop.requests, 8, "the retried stop")
+        brake.serve()
+        wait_for(lambda: True in brake.requests, 8, "the retried stop")
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,5 @@
 # Quality of the radio link from the probes link_echo returned, published by rover_comms' link_probe.
-# For the operator to see; the e-stop path uses the heartbeat alone, never this.
+# For the operator to see; the stop on a lost link uses the heartbeat alone, never this.
 
 uint8 OK=0
 uint8 DEGRADED=1                # round trip or loss rising

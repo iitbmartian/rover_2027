@@ -53,7 +53,7 @@ class ServoRig:
         if not math.isfinite(delta):
             return Jog(False, None, "delta is not a number")
         if stopped():
-            return Jog(False, None, "refused: the e-stop is engaged")
+            return Jog(False, None, "refused: the brake is on")
         if not self._locks[camera].acquire(blocking=False):
             return Jog(False, None, f"{camera} is still moving")
         try:
@@ -68,7 +68,7 @@ class ServoRig:
             target = max(0, min(180, round(angle + delta)))
             while angle != target:
                 if stopped():
-                    return Jog(False, angle, "stopped: the e-stop is engaged")
+                    return Jog(False, angle, "stopped: the brake is on")
                 step = max(-self.max_step, min(self.max_step, target - angle))
                 board.move(servo, angle + step)
                 angle += step

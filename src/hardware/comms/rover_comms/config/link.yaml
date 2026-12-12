@@ -24,7 +24,7 @@ topics:
   - {name: /arm/jog, from: base, priority: 2, express: true}
   - {name: /comms/probe_echo, from: base, priority: 4}
   # rover to base
-  - {name: /safety/estop, from: rover, priority: 1}
+  - {name: /safety/brake, from: rover, priority: 1}
   - {name: /mobility/steer_mode, from: rover, priority: 3}
   - {name: /mobility/steer_modes, from: rover, priority: 3}
   - {name: /mobility/steer_aim, from: rover, priority: 3, max_hz: 10}
@@ -41,7 +41,7 @@ topics:
   - {name: /cameras/tiled/compressed, from: rover, priority: 6, max_hz: 10} # the only image that crosses
 
 services:
-  - {name: /safety/estop_request, server: rover}
+  - {name: /safety/brake_request, server: rover}
   - {name: /mobility/set_steer_mode, server: rover}
   - {name: /arm/set_mode, server: rover}
   - {name: /cameras/select_mode, server: rover}

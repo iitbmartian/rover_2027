@@ -70,7 +70,7 @@ def test_a_wrong_request_moves_nothing(boards, camera, servo, delta):
     assert fake.moves == []
 
 
-def test_the_estop_refuses_a_jog_and_ends_one_that_runs(boards):
+def test_the_brake_refuses_a_jog_and_ends_one_that_runs(boards):
     fake = boards()
     assert not rig(fake).jog("cam1", 1, 30.0, stopped=lambda: True).success
     assert fake.moves == []

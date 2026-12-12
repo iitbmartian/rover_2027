@@ -6,9 +6,9 @@ link_heartbeat: # the operator PC
 
 link_watchdog: # rover
   ros__parameters:
-    timeout: 0.5 # s without a heartbeat before an e-stop is requested; tune to the link and the stopping distance
+    timeout: 0.5 # s without a heartbeat before the brake is requested; tune to the link and the stopping distance
     check_rate: 20.0 # Hz
-    retry_period: 0.05 # s between tries while the e-stop service is down
+    retry_period: 0.05 # s between tries while the brake service is down
 
 bridge_supervisor: # rover gateway. peer_address comes from site.yaml (the base router), set by the launch file
   ros__parameters:

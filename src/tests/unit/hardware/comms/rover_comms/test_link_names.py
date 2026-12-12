@@ -47,5 +47,5 @@ def test_listed_services_and_actions_are_served_on_the_rover(kind):
 
 def test_what_the_base_needs_to_drive_and_stop_crosses():
     topics = {(t["name"], t["from"]) for t in LINK["topics"]}
-    assert {("/cmd_vel_teleop", "base"), ("/safety/estop", "rover")} <= topics
-    assert "/safety/estop_request" in {s["name"] for s in LINK["services"]}
+    assert {("/cmd_vel_teleop", "base"), ("/safety/brake", "rover")} <= topics
+    assert "/safety/brake_request" in {s["name"] for s in LINK["services"]}

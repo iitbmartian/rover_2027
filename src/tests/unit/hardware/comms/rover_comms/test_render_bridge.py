@@ -37,7 +37,7 @@ def test_what_one_side_sends_the_other_receives():
     r, b = ros2dds("rover")["allow"], ros2dds("base")["allow"]
     assert r["publishers"] == b["subscribers"] and b["publishers"] == r["subscribers"]
     assert r["service_servers"] == b["service_clients"]
-    assert "/safety/estop_request" in r["service_servers"]
+    assert "/safety/brake_request" in r["service_servers"]
     assert r["action_servers"] == b["action_clients"] == ["/cameras/jog_servo"]
 
 
@@ -61,8 +61,8 @@ def test_patterns_are_anchored_and_do_not_match_a_longer_name():
     assert pattern.startswith("^") and pattern.endswith("$")
     assert re.search(pattern, "/cmd_vel_teleop")
     assert not re.search(pattern, "/cmd_vel_teleop_raw")
-    estop = next(p for p in ros2dds("rover")["pub_priorities"] if p.endswith("=1"))
-    assert not re.search(estop.split("=")[0], "/safety/estop_request")
+    brake = next(p for p in ros2dds("rover")["pub_priorities"] if p.endswith("=1"))
+    assert not re.search(brake.split("=")[0], "/safety/brake_request")
 
 
 def test_priorities_express_and_caps():

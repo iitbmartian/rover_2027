@@ -12,7 +12,7 @@ operator's clicks and keys is the job of the base station dashboard, which is no
                                                                               +--- cameras/select_mode <-- dashboard
  camera board n <--TCP 9000-- camera_servo <-- cameras/jog_servo <-- dashboard
                               camera_servo --cameras/joint_states-->
-                              camera_servo <-- safety/estop
+                              camera_servo <-- safety/brake
 ```
 
 Only the composited picture crosses the radio (`rover_comms` `config/link.yaml`), so the bandwidth does not grow
@@ -61,7 +61,7 @@ A frozen picture looks live, so say when no frame came for about a second. The r
 |---|---|
 | `camera_driver` (one per camera) | opens the RTSP stream with GStreamer and publishes JPEG frames. A camera that is down at start, stops, or hangs is opened again; its state is on `diagnostics` |
 | `camera_tiler` | one picture of all cameras. A camera with no frame for `stale_after` shows NO SIGNAL. Serves the clicks: a tile opens it large with the others as thumbnails, the large view goes back |
-| `camera_servo` | jogs pan and tilt. Refuses while the e-stop is engaged or unknown, and while the same board is still moving |
+| `camera_servo` | jogs pan and tilt. Refuses while the brake is on (none heard counts as released), and while the same board is still moving |
 
 Topics, services and actions are in [contract.yaml](contract.yaml).
 

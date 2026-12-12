@@ -1,7 +1,7 @@
 """Rover: send probes across the link, time the replies of link_echo, publish comms/link_stats.
 
 The round trip uses only the rover's monotonic clock, so the two sites need no clock sync. The
-level says how good the link is; the e-stop path stays on the heartbeat alone.
+level says how good the link is; the stop on a lost link stays on the heartbeat alone.
 """
 
 import time

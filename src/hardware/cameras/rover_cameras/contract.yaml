@@ -3,7 +3,7 @@ package: rover_cameras
 status: active
 subscribes:
   - {topic: cameras/cam1/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", by: tiler, note: "one per camera, cameras/<name>/compressed"}
-  - {topic: safety/estop, type: std_msgs/msg/Bool, by: servo, note: "no servo moves while it is true or silent"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, by: servo, note: "no servo moves while the last one heard is true"}
 publishes:
   - {topic: cameras/cam1/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", frame: cam1, by: driver, note: "one per camera, cameras/<name>/compressed; stays on the rover"}
   - {topic: cameras/tiled/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", frame: tiled, by: tiler, note: "all cameras in one picture, the only image that crosses the radio"}
@@ -14,4 +14,4 @@ publishes:
 services:
   - {name: cameras/select_mode, type: rover_msgs/srv/SelectCameraMode, by: tiler, note: "a click on the picture"}
 actions:
-  - {name: cameras/jog_servo, type: rover_msgs/action/JogCameraServo, by: servo, note: "refused while the e-stop is engaged"}
+  - {name: cameras/jog_servo, type: rover_msgs/action/JogCameraServo, by: servo, note: "refused while the brake is on"}

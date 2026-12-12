@@ -8,13 +8,13 @@ on three TCP lanes, so a lost segment of one never holds back another:
 
 | Lane | Priorities | Port | DSCP | Carries |
 |---|---|---|---|---|
-| control | 1 to 3 | 7447 | EF | e-stop state, heartbeat, drive and arm commands, modes |
+| control | 1 to 3 | 7447 | EF | brake state, heartbeat, drive and arm commands, modes |
 | telemetry | 4 and 5 | 7448 | AF21 | diagnostics, odometry, wheel feedback, link quality |
 | video | 6 and 7 | 7449 | AF11 | the one composited camera picture of `rover_cameras`, at most 10 per second |
 
 ```
  operator PC (domain 43)                                          rover (domain 42)
-  teleop, dashboard            base gateway   radio   rover gateway      cameras, drive, arm, estop
+  teleop, dashboard            base gateway   radio   rover gateway      cameras, drive, arm, brake
   link_heartbeat, link_echo ── zenoh bridge ═════════ zenoh bridge ───── link_watchdog, link_probe
 ```
 
@@ -32,7 +32,7 @@ A topic crosses only if `config/link.yaml` lists it: a new topic the base statio
 | `bridge/render_bridge.py` | the rover and base bridge files from `link.yaml` and `site.yaml`, so the two allow lists cannot differ |
 | `computers/render_cyclone.py` | `cyclonedds.xml` and `ros.env` for one computer: its interface, its site's domain and peers |
 | `heartbeat/` `link_heartbeat` (operator PC) | `comms/heartbeat` at 20 Hz |
-| `heartbeat/` `link_watchdog` (rover) | when no heartbeat came for `timeout` (0.5 s, also before the first one), asks `safety/estop_request` of `rover_safety` to stop. It never releases: a person does, and while the heartbeat is still missing a release is stopped again |
+| `heartbeat/` `link_watchdog` (rover) | when no heartbeat came for `timeout` (0.5 s, also before the first one), asks `safety/brake_request` of `rover_safety` to stop. It never releases: a person does, and while the heartbeat is still missing a release is stopped again |
 | `bridge/` `bridge_supervisor` (rover gateway) | heartbeat silent for 10 s but the base router still answers a ping: runs `restart_command` (zenoh-plugin-ros2dds issue 764). At most once per 60 s |
 | `probe/` `link_probe` (rover), `link_echo` (base gateway) | probes at 5 Hz, returned by the base; `comms/link_stats` gives round trip, loss and a level (OK, DEGRADED, POOR, LOST). Never used for the e-stop |
 | `systemd/rover-bridge.service`, `scripts/bridge_guard.sh` | runs the bridge on a gateway; refuses to start a second bridge on a domain that has one |
@@ -90,8 +90,8 @@ again when the computer stops being a gateway. If the comms launch runs as anoth
 - The bridge forwards a topic only while the other side has a subscriber. Anything that must not be lost needs its own
   acknowledgement.
 - For the same reason a new one-off `ros2 topic echo --once` on a latched topic at the other site can show the
-  **last value the bridge saw**, which may be old, before the current one arrives. To check the e-stop from the base,
-  keep `ros2 topic echo /safety/estop` running and read the newest line.
+  **last value the bridge saw**, which may be old, before the current one arrives. To check the brake from the base,
+  keep `ros2 topic echo /safety/brake` running and read the newest line.
 - `reliable_routes_blocking` is false: a congested reliable topic drops instead of stalling the direction.
 - `max_hz` keeps the newest sample once per period. Never set it on commands.
 - Priorities are set on the side that publishes. Services have none. Patterns are anchored (`^name$`), otherwise
