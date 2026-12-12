@@ -40,7 +40,7 @@ create:  # rover create <group> <name>
   # folders under src a new package can go into
   groups:
     [interfaces, description, common, config, controls, controls/mobility, hardware, hardware/can_bus,
-     hardware/input, autonomy, simulation, station, bringup]
+     hardware/input, hardware/cameras, hardware/comms, autonomy, simulation, station, bringup]
   # a new package gets these. Set license once the project has chosen one.
   license: TODO
   maintainer: TBD
