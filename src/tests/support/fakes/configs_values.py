@@ -14,6 +14,7 @@ if str(REPO / "src" / "config" / "rover_configs") not in sys.path:
     sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 
 from rover_configs import ConfigLoader, NodeParameters  # noqa: E402
+from rover_configs.plain_yaml import PlainYaml  # noqa: E402
 
 DRIVER, MANAGER = "can_bus", "can_manager"
 DRIVER_FILE = CONFIGS / "can" / "driver.yaml"
@@ -112,5 +113,5 @@ def full(path, directions=False):
             values = merged(own, tree.get(name, {}).get("ros__parameters", {}))
             tree[name] = {"ros__parameters": merged(values, node_values(name))}
     out = Path(tempfile.mkdtemp(prefix="configs_")) / path.name
-    out.write_text(yaml.safe_dump(tree, sort_keys=False))
+    out.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
     return out
