@@ -269,6 +269,8 @@ class WheelControllerNode(Node):
             self.remote_output.drop_until(until)
         if state in BRAKING_STATES:
             self.ctl.reset()
+            if self.dynamic is not None:
+                self.dynamic.reset()  # an e-stop or a stop cancels a park retreat
             self.inputs.restart_clock()
             self.inputs.start_hold()
         self.machine.enter(state)
