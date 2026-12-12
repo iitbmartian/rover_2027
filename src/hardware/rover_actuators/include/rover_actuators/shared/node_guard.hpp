@@ -1,5 +1,5 @@
-// The settings and the e-stop subscriptions of CommandGuard, for an actuator node. The settings have
-// no default in the code: the settings files of the package give them.
+// The settings and the e-stop subscriptions of CommandGuard, for an actuator node. The settings
+// have no default in the code: the settings files of the package give them.
 #pragma once
 
 #include <chrono>
@@ -38,7 +38,7 @@ public:
     config.obey_estop = required.value<bool>("obey_estop");
     config.estop_timeout = required.seconds("estop_timeout", true);
     config.require_zero_after_stop = required.value<bool>("require_zero_after_stop");
-    config.pause_as_zero = required.seconds("pause_as_zero");
+    config.pause_as_zero = required.seconds("pause_as_zero", true);
     config.max_command_age = required.seconds("max_command_age", true);
     const double now = rover_can::codec::steady_seconds();
     guard_ = CommandGuard(config, now);
@@ -76,7 +76,8 @@ public:
   {
     std::optional<double> age;  // a stamp of 0 is none
     if (header.stamp.sec != 0 || header.stamp.nanosec != 0) {
-      age = (node_.now() - rclcpp::Time(header.stamp, node_.get_clock()->get_clock_type())).seconds();
+      age = (node_.now() - rclcpp::Time(header.stamp,
+          node_.get_clock()->get_clock_type())).seconds();
     }
     switch (guard_.check(zero, age, rover_can::codec::steady_seconds())) {
       case Verdict::kSend:

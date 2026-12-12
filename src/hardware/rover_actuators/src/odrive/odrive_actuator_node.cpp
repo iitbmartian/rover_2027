@@ -134,7 +134,8 @@ private:
     for (std::size_t i = 0; i < kAxes; ++i) {
       if (c.max_velocity[i] < 0.0 || c.max_position[i] < c.min_position[i]) {
         throw std::invalid_argument(
-                "parameter max_velocity must not be negative and max_position not below min_position");
+                "parameter max_velocity must not be negative "
+                "and max_position not below min_position");
       }
     }
     codec::removed_param(
@@ -199,7 +200,8 @@ private:
       if (now - warned_[axis] >= 1.0) {
         warned_[axis] = now;
         RCLCPP_WARN(
-          get_logger(), "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
+          get_logger(),
+            "bldc %zu no longer ready%s: axis_state=%u axis_error=%u procedure_result=%u",
           axis + 1, silent ? ", heartbeat stopped" : "", status.state, status.error,
           status.result);
       }
@@ -262,7 +264,8 @@ private:
     }
   }
 
-  // Velocity zero on both axes, the motors stay powered so that the arm holds: all an e-stop does here.
+  // Velocity zero on both axes, the motors stay powered so that the arm holds: all an e-stop does
+  // here.
   void stop() {apply(ArmTarget{false, {}, {}});}
 
   void on_command(const ArmCommand & msg)
@@ -295,7 +298,8 @@ private:
     } else if (refusal == Refusal::kOutOfLimit) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000,
-        "command refused, a speed or position is outside max_velocity or min_position..max_position");
+        "command refused, a speed or position is outside max_velocity "
+        "or min_position..max_position");
     } else if (refusal == Refusal::kBadValue) {
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000, "command refused, a value is not finite or out of range");

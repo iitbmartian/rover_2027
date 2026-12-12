@@ -3,7 +3,7 @@
 import math
 
 from rover_arm_kinematics.joints.arm_axes import AXES
-from rover_drive_kinematics.angles.slew_limiter import SlewLimiter
+from rover_node_kit.values.slew_limiter import SlewLimiter
 
 
 class JointCommand:

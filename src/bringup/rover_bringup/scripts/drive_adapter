@@ -5,6 +5,6 @@ import os
 # Set before numpy is imported.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-from rover_bringup.drive_adapter_node import main  # noqa: E402
+from rover_bringup.drive_adapter_node import main
 
 main()

@@ -1,6 +1,6 @@
-// The sending side of the boards of one node: a tx topic and a diagnostics entry for each board, the
-// heartbeat numbers each is sent, and the count of refused commands. The replies are not read here:
-// can_manager of rover_can judges them and reports each board's health.
+// The sending side of the boards of one node: a tx topic and a diagnostics entry for each board,
+// the heartbeat numbers each is sent, and the count of refused commands. The replies are not read
+// here: can_manager of rover_can judges them and reports each board's health.
 #pragma once
 
 #include <chrono>
@@ -61,18 +61,18 @@ inline std::vector<Board> single_board(const RequiredParams & required)
 //   BoardSender link(*this, required, single_board(required));   // can/wrist/tx, diagnostics
 //   link.start();                                                 // the heartbeat begins
 //   link.send(*motor_pair_command(layout, 0.5, 0.0));
-// A node of several boards gives them all: the heartbeat numbers of board i are the drawn pair plus i,
-// and send(i, frame) goes to the tx topic of board i. The heartbeat frame (type, length, fields), its
-// period and value_max and the tx_depth have no default: configs/ and the settings files give them,
-// and a missing one stops the node with its name.
+// A node of several boards gives them all: the heartbeat numbers of board i are the drawn pair plus
+// i, and send(i, frame) goes to the tx topic of board i. The heartbeat frame (type, length,
+// fields), its period and value_max and the tx_depth have no default: configs/ and the settings
+// files give them, and a missing one stops the node with its name.
 class BoardSender
 {
 public:
   // The board's index, then its status: more values, or a worse level.
   using Status = std::function<void (std::size_t, diagnostic_msgs::msg::DiagnosticStatus &)>;
 
-  // Declares heartbeat.*, diagnostics_topic, diagnostics_rate, tx_topic and tx_depth. value_max plus
-  // the number of boards less one has to fit the heartbeat fields.
+  // Declares heartbeat.*, diagnostics_topic, diagnostics_rate, tx_topic and tx_depth. value_max
+  // plus the number of boards less one has to fit the heartbeat fields.
   BoardSender(rclcpp::Node & node, const RequiredParams & required, std::vector<Board> boards)
   : node_(node), boards_(std::move(boards))
   {

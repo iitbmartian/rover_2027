@@ -173,7 +173,7 @@ def check_sent_heartbeat(probe, node_id):
 @pytest.mark.limit(60)
 def test_wrist(ros):
     probe = Orders("wrist", WristCommand, "wrist_commands")
-    with ros.running(probe), node("wrist_actuator") as process:
+    with ros.running(probe), node("wrist_actuator", pause_as_zero=0.5) as process:
         probe.connect()
         check_parameters(probe, "wrist_actuator")
 
@@ -198,7 +198,7 @@ def test_wrist(ros):
 @pytest.mark.limit(60)
 def test_base(ros):
     probe = Orders("base", BaseCommand, "base_commands")
-    with ros.running(probe), node("base_actuator") as process:
+    with ros.running(probe), node("base_actuator", pause_as_zero=0.5) as process:
         probe.connect()
         check_parameters(probe, "base_actuator")
 
@@ -219,7 +219,7 @@ def test_base(ros):
 @pytest.mark.limit(40)
 def test_topic_names_are_settings(ros):
     probe = Orders("wrist", WristCommand, "a_command")
-    with ros.running(probe), node("wrist_actuator", command_topic="a_command"):
+    with ros.running(probe), node("wrist_actuator", command_topic="a_command", pause_as_zero=0.5):
         probe.connect()
         probe.commands.publish(WristCommand(vel_l=0.1, vel_r=0.0))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through

@@ -106,3 +106,24 @@ def test_stop_sends_one_zero_only_after_something_was_sent():
     last = node.published["arm/jog"][-1]
     assert len(node.published["arm/jog"]) == 2
     assert values(last) == dict.fromkeys(AXES, 0.0) and last.brake  # the stop ramp, as a let go
+
+
+def test_rest_again_sends_the_idle_zeros_again_once_the_axes_are_at_rest():
+    node, jog = channel(idle_zeros=2)
+    jog.send({"base": 1.0}, engaged=True, brake=False)
+    for _ in range(5):
+        jog.send({}, engaged=False, brake=True)
+    assert len(node.published["arm/jog"]) == 3  # the idle stream has ended
+    jog.rest_again()  # an e-stop release or an arm mode change
+    for _ in range(5):
+        jog.send({}, engaged=False, brake=True)
+    assert len(node.published["arm/jog"]) == 5
+    assert values(node.published["arm/jog"][-1]) == dict.fromkeys(AXES, 0.0)
+
+
+def test_rest_again_sends_no_zero_while_an_axis_is_held():
+    node, jog = channel(idle_zeros=2)
+    jog.rest_again()
+    for _ in range(3):
+        jog.send({"shoulder": 0.5}, engaged=True, brake=False)
+    assert [m.shoulder for m in node.published["arm/jog"]] == [0.5, 0.5, 0.5]

@@ -9,7 +9,9 @@ The operator controls one **context** at a time, drive or arm, and switches with
 sends `cmd_vel_teleop` (to `twist_mux`), `mobility/steer_rate_cmd` and the steering mode request
 `mobility/set_steer_mode` (to `swerve_kinematics`). The arm sends only the operator's intent, one value
 from -1 to 1 per arm axis on `arm/jog`, and asks for an arm mode through `arm/set_mode`. Both go to
-`rover_arm_control`, which owns the top values, ramps, wrist mix and motor topics. Both call
+`rover_arm_control`, which owns the top values, ramps, wrist mix and motor topics. After an e-stop release or a new
+arm mode, `arm_joint_control` waits for an `arm/jog` at rest, so the teleop sends its few zeros again while the arm
+input is at rest; a stick held then sends its deflection and no zero. Both call
 `safety/estop_request` (`EstopClient`) and follow `safety/estop`. The teleop holds no mode name and no limit: steering
 modes come from `mobility/steer_modes`, arm modes from `arm/modes`, the speed limits from
 `configs/mobility/limits.yaml`, every name and number from `config/`.
@@ -17,7 +19,7 @@ modes come from `mobility/steer_modes`, arm modes from `arm/modes`, the speed li
 | Folder | Holds |
 |---|---|
 | `input/` | `JoyFrame`, `DeviceMap` (control to index), `StaleInput` |
-| `shaping/` | `AxisShaper` (and `SlewLimiter` from `rover_drive_kinematics`), `EdgeDetector`, `DeadMan`, `SpeedScale`, `CentreGate` |
+| `shaping/` | `AxisShaper` (and `SlewLimiter` from `rover_node_kit`), `EdgeDetector`, `DeadMan`, `SpeedScale`, `CentreGate` |
 | `arm/` | `ArmContext` (the axes, read from `ArmJog`), `ArmKeys` |
 | `channels/` | `TwistChannel`, `RateChannel`, `IdleGate`, `ChoiceChannel` (steering or arm mode), `ArmJogChannel` |
 | `mapping/` | `OperatorNode` base, `OperatorSettings`, `JoyMapperNode`, `LearnedModes`, `ContextSwitch`, `TeleopContext`, `DriveContext` |

@@ -108,8 +108,9 @@ struct Driver::Impl
   // One per board: odd while it is stopped, and different after every change, so that a frame being
   // retried can tell. Written with feed_mutex held, read without a lock.
   alignas(64) std::array<std::atomic<uint32_t>, kMaxId + 1> gates{};  // away from the counters
-  // One per board: when its newest frame arrived (steady clock, ns), 0: none yet. The receive thread
-  // writes it; a lost bus and a stopped board set it back to 0, so that their silence is no restart.
+  // One per board: when its newest frame arrived (steady clock, ns), 0: none yet. The receive
+  // thread writes it; a lost bus and a stopped board set it back to 0, so that their silence is no
+  // restart.
   alignas(64) std::array<std::atomic<int64_t>, kMaxId + 1> heard_ns{};
   std::atomic<bool> rx_priority_refused{false};
   std::atomic<bool> rx_pin_refused{false};
@@ -167,8 +168,8 @@ struct Driver::Impl
     }
   }
 
-  // With feed_mutex held, the board's gate just closed: what waits for it goes, its safe frames (and
-  // stops given up on a busy bus) are queued as stops that pass the gate.
+  // With feed_mutex held, the board's gate just closed: what waits for it goes, its safe frames
+  // (and stops given up on a busy bus) are queued as stops that pass the gate.
   void say_goodbye(uint8_t node)
   {
     const auto of_board = [this, node](const Frame & f) {return board_of(f.id) == node;};
@@ -243,8 +244,8 @@ struct Driver::Impl
     }
     {
       std::lock_guard<std::mutex> lock(feed_mutex);
-      // The boards may have heard nothing for a while: start safe, and forget the commands older than
-      // command_timeout. The newest younger one of each id goes out after the safe frames.
+      // The boards may have heard nothing for a while: start safe, and forget the commands older
+      // than command_timeout. The newest younger one of each id goes out after the safe frames.
       merge(pending_safe, open_safe());
       watchdog.reset();
       watchdog.due(now_ns());  // starts the timers, the frames are already pending
@@ -253,7 +254,8 @@ struct Driver::Impl
         watchdog.fed(id, now_ns());
       }
       for (auto & heard : heard_ns) {
-        heard.store(0, std::memory_order_relaxed);  // the bus was silent, the boards did not restart
+        // the bus was silent, the boards did not restart
+        heard.store(0, std::memory_order_relaxed);
       }
     }
     next_safe = Clock::time_point();
@@ -301,8 +303,8 @@ struct Driver::Impl
     return false;
   }
 
-  // A stop is never thrown away: a lost bus keeps it for the next one, a bus that stays busy leaves it
-  // with the safe frames, which are tried again until sent.
+  // A stop is never thrown away: a lost bus keeps it for the next one, a bus that stays busy leaves
+  // it with the safe frames, which are tried again until sent.
   bool transmit_stop(Link & to, const Frame & stop, bool let_stops_pass = true)
   {
     const bool done = transmit(to, stop, false, let_stops_pass);

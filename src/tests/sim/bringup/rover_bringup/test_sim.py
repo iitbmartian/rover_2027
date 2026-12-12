@@ -52,7 +52,7 @@ def wait_until_ready(probe, sim):
             return False
         future = client.call_async(ListControllers.Request())
         wait_for(future.done, 10, "the controller list")
-        return ACTIVE <= {c.name for c in future.result().controller if c.state == "active"}
+        return {c.name for c in future.result().controller if c.state == "active"} >= ACTIVE
 
     try:
         wait_for(ready, 120, f"active controllers {sorted(ACTIVE)}", interval=1.0)

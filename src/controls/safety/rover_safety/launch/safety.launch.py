@@ -3,9 +3,9 @@
 ros2 launch rover_safety safety.launch.py
 ros2 launch rover_safety safety.launch.py params:=/path/one.yaml,/path/two.yaml
 
-It starts released (start_stopped false), and is started again one second after it dies. The nodes
-that follow count the silence as a stop. The new node starts released, so a stop that was on
-before the death is gone. It runs on wall time
+It starts released (start_stopped false), and is started again 2.5 s after it dies. The nodes
+that follow count the silence as a stop before it is back. The new node starts released, so a
+stop that was on before the death is gone. It runs on wall time
 unless use_sim_time:=true, though the hold-off is a person's timing. configs/mobility/limits.yaml
 comes first, as for every other node of the drive stack. The arguments params,
 late_params, names and use_sim_time are those of NodeSettings in rover_node_kit.
@@ -20,7 +20,9 @@ from launch_ros.actions import Node
 from rover_configs import ConfigFiles
 from rover_node_kit.launch.node_settings import NodeSettings
 
-RESPAWN_DELAY = 1.0  # s
+# s, longer than estop_timeout (1.5 s, configs/mobility/estop_timeout.yaml) and its check (a
+# quarter of it), so every follower has stopped before the new node, which starts released, speaks
+RESPAWN_DELAY = 2.5
 
 
 class SafetyLaunch:

@@ -60,6 +60,8 @@ FLIPPED = {
     ("gripper", "servo.invert"): [128, 64, 0],
 }
 AXES = ("shoulder.invert", "elbow.invert")
+# arm.yaml has pause_as_zero off; these tests unlock each board with a pause instead of a zero
+PAUSE = {"pause_as_zero": 0.5}
 
 
 def first_command(ros, board, files, params):
@@ -71,7 +73,7 @@ def first_command(ros, board, files, params):
     def sent():
         return [m for m in probe.messages(f"can/{board}/tx") if m.type == COMMAND]
 
-    with ros.running(probe), NodeProcess(argv(f"{board}_actuator", files, params)):
+    with ros.running(probe), NodeProcess(argv(f"{board}_actuator", files, PAUSE | params)):
         wait_for(publisher.get_subscription_count, 10.0, "the actuator")
         wait_for(lambda: probe.count_publishers(f"can/{board}/tx"), 10.0, "tx")
         publisher.publish(command)  # refused, starts the pause
@@ -130,7 +132,8 @@ def positions(ros, params):
         return [m for m in probe.messages(f"can/{name}/tx") if m.type == INPUT_POS]
 
     probe.create_timer(0.1, ready)
-    with ros.running(probe), NodeProcess(argv("odrive_actuator", [ARM, DIRECTIONS], params)):
+    program = argv("odrive_actuator", [ARM, DIRECTIONS], PAUSE | params)
+    with ros.running(probe), NodeProcess(program):
         wait_for(status.get_subscription_count, 10.0, "the actuator")
         wait_for(commands.get_subscription_count, 10.0, "the actuator")
         commands.publish(ArmCommand(pos_vel=True, pos1=1.0, pos2=1.0))  # refused, starts the pause

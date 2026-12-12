@@ -42,7 +42,7 @@ def test_the_names_the_node_reads_are_in_the_topics_file():
 def test_a_setting_that_is_a_number_is_one_in_the_file():
     values = block(CONFIG / "can_supervisor.yaml", "can_supervisor")
     for name in (*setting_names.NUMBERS, *setting_names.COUNTS):
-        assert isinstance(values[name], (int, float)) and not isinstance(values[name], bool), name
+        assert isinstance(values[name], int | float) and not isinstance(values[name], bool), name
     for name in setting_names.SWITCHES:
         assert isinstance(values[name], bool), name
 

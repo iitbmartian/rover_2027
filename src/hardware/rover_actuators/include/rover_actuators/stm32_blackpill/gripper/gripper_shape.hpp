@@ -1,6 +1,7 @@
 // The command shape of the gripper board (class gripper): one motor and one servo in one frame, the
-// start message the board needs before it streams (judged from gripper_readings, which rover_sensors
-// publishes), and holding the servo while the commands stop. A shape plugs into BoardActuatorNode.
+// start message the board needs before it streams (judged from gripper_readings, which
+// rover_sensors publishes), and holding the servo while the commands stop. A shape plugs into
+// BoardActuatorNode.
 #pragma once
 
 #include <chrono>

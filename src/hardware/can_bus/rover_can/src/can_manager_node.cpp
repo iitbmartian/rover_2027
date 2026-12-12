@@ -2,6 +2,7 @@
 // and traffic of the boards. It never sends a frame. Start, stop and restart go to the driver.
 #include <algorithm>
 #include <chrono>
+#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <functional>
@@ -605,15 +606,16 @@ private:
     char text[512];
     std::snprintf(
       text, sizeof(text),
-      "bus %s: %s, load %.1f %%, frames %llu, unknown ids %llu, error frames %llu; driver: %s, "
-      "kernel drops %llu, send failures %llu, refused %llu",
+      "bus %s: %s, load %.1f %%, frames %" PRIu64 ", unknown ids %" PRIu64 ", "
+      "error frames %" PRIu64 "; driver: %s, "
+      "kernel drops %" PRIu64 ", send failures %" PRIu64 ", refused %" PRIu64,
       socket_.channel.c_str(), health.bus_state.c_str(), 100.0 * health.bus_load,
-      static_cast<unsigned long long>(health.frames),
-      static_cast<unsigned long long>(health.unknown_ids),
-      static_cast<unsigned long long>(health.error_frames), health.driver_status.c_str(),
-      static_cast<unsigned long long>(health.driver_kernel_dropped),
-      static_cast<unsigned long long>(health.driver_send_failed),
-      static_cast<unsigned long long>(health.driver_refused));
+      static_cast<uint64_t>(health.frames),
+      static_cast<uint64_t>(health.unknown_ids),
+      static_cast<uint64_t>(health.error_frames), health.driver_status.c_str(),
+      static_cast<uint64_t>(health.driver_kernel_dropped),
+      static_cast<uint64_t>(health.driver_send_failed),
+      static_cast<uint64_t>(health.driver_refused));
     return text;
   }
 
@@ -625,7 +627,7 @@ private:
     DiagnosticArray array;
     array.header.stamp = health.header.stamp;
     const auto add = [](DiagnosticStatus & status, const std::string & key,
-        const std::string & value) {
+      const std::string & value) {
         diagnostic_msgs::msg::KeyValue item;
         item.key = key;
         item.value = value;
@@ -644,7 +646,8 @@ private:
     add(bus, "unknown_ids", std::to_string(health.unknown_ids));
     add(bus, "error_frames", std::to_string(health.error_frames));
     add(bus, "kernel_dropped", std::to_string(health.kernel_dropped));
-    add(bus, "driver_replaced", std::to_string(driver_replaced_));  // latest wins, the driver's count
+    // latest wins, the driver's count
+    add(bus, "driver_replaced", std::to_string(driver_replaced_));
     array.status.push_back(bus);
     for (const auto & board : health.boards) {
       DiagnosticStatus status;

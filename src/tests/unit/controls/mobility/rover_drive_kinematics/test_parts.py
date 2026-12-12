@@ -3,7 +3,6 @@
 import math
 
 import pytest
-from rover_drive_kinematics.angles.ramp import Ramp
 from rover_drive_kinematics.angles.wrap import Angles
 from rover_drive_kinematics.forward.body_fit import BodyFit
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
@@ -11,6 +10,7 @@ from rover_drive_kinematics.geometry.rover_geometry import STATIONS
 from rover_drive_kinematics.swerve.steer_fold import SteerFold
 from rover_drive_kinematics.swerve.swerve_inverse import SwerveInverse
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
+from rover_node_kit.values.ramp import Ramp
 
 pytestmark = pytest.mark.unit
 GEO = GeometryLoader.load(GeometryLoader.default_path())

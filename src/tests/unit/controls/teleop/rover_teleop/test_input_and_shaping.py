@@ -3,7 +3,7 @@
 import math
 
 import pytest
-from rover_drive_kinematics.angles.slew_limiter import SlewLimiter
+from rover_node_kit.values.slew_limiter import SlewLimiter
 from rover_teleop.input.device_map import DeviceMap
 from rover_teleop.input.joy_frame import JoyFrame
 from rover_teleop.input.stale_input import StaleInput

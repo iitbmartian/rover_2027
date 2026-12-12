@@ -1,5 +1,6 @@
 """The list of rover commands. The help and the table of tools/README.md are built from it."""
 
+from commands.completion import CompletionCommand
 from commands.create.package import CreateCommand
 from commands.help import HelpCommand
 from commands.quality.check import CheckCommand
@@ -44,6 +45,7 @@ class CommandIndex:
                 for name in context.settings.shortcuts.commands:
                     self._add(ShortcutCommand(context, name))
         self._add(HelpCommand(context, self))
+        self._add(CompletionCommand(context, self))
 
     def _add(self, command):
         self._commands[command.name] = command
