@@ -26,3 +26,4 @@ swerve_kinematics:
     explicit_max_steer_rate: 1.0       # rad/s
     hold_epsilon: 0.001         # m/s, a slower wheel holds its angle
     crab_lateral_snap: 0.1      # crab: less forward than this part of the sideways speed (about 6 deg) counts as exactly sideways
+    crab_speed_cutoff: 0.05     # m/s, crab: a slower command is no motion, the wheels hold
