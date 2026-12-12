@@ -14,7 +14,7 @@ on three TCP lanes, so a lost segment of one never holds back another:
 
 ```
  operator PC (domain 43)                                          rover (domain 42)
-  teleop, camera viewer        base gateway   radio   rover gateway      cameras, drive, arm, estop
+  teleop, dashboard            base gateway   radio   rover gateway      cameras, drive, arm, estop
   link_heartbeat, link_echo ── zenoh bridge ═════════ zenoh bridge ───── link_watchdog, link_probe
 ```
 

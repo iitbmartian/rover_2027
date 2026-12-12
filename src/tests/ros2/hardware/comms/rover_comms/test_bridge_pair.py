@@ -3,7 +3,7 @@ domain, with the camera, e-stop and link nodes behind them.
 
 The rover side runs the tiler, the servo node (with a fake board), the estop node, link_watchdog
 and link_probe; the base side link_heartbeat and link_echo, and ros2 command line tools that stand
-in for the viewer and the operator.
+in for the dashboard and the operator.
 """
 
 import json
@@ -55,6 +55,13 @@ def env(domain, cyclone=None):
     return e
 
 
+def stop_daemons(environments):
+    """The `ros2` commands start a daemon per domain. One left by an earlier run keeps a Cyclone
+    file that is gone, and every command of this run would answer nothing."""
+    for environment in environments:
+        subprocess.run(["ros2", "daemon", "stop"], env=environment, capture_output=True, timeout=30)
+
+
 @pytest.fixture
 def pair(tmp_path):
     # its own pair, clear of 42 and 43, where an installed bridge of this machine may run
@@ -83,6 +90,7 @@ def pair(tmp_path):
     # multicast off, the site's own computers as unicast peers: what the real computers use
     (tmp_path / "cyclonedds.xml").write_text(cyclone_xml(site, "r"))
     envs = {d: env(d, tmp_path / "cyclonedds.xml") for d in (rover_domain, base_domain)}
+    stop_daemons(envs.values())
     board = FakeServoBoard(angle=90)
     local = tmp_path / "cameras_local.yaml"
     local.write_text(
@@ -134,14 +142,14 @@ def pair(tmp_path):
         except subprocess.TimeoutExpired:
             os.killpg(process.pid, signal.SIGKILL)
 
-    def listen():
-        """An operator at the base who keeps watching the e-stop."""
-        command = ["stdbuf", "-oL", "ros2", "topic", "echo", "/safety/estop", "std_msgs/msg/Bool"]
-        start(command, base_domain, "operator")
+    def listen(name, topic, kind):
+        """A program at the base that stays subscribed, writing what it gets to <name>.log."""
+        start(["stdbuf", "-oL", "ros2", "topic", "echo", topic, kind], base_domain, name)
 
     yield envs[rover_domain], envs[base_domain], board, stop, listen, tmp_path
     for name in list(procs):
         stop(name)
+    stop_daemons(envs.values())
     board.close()
 
 
@@ -175,6 +183,14 @@ def round_trip(environment):
     """rtt_ms of comms/link_stats, -1 before the first reply or without an answer."""
     words = echo(environment, "/comms/link_stats", STATS, "--field", "rtt_ms").split()
     return float(words[0]) if words else -1.0
+
+
+CAMERA_TOPICS = {
+    "/cameras/tiled/compressed": "sensor_msgs/msg/CompressedImage",
+    "/cameras/tiled/names": "std_msgs/msg/String",
+    "/cameras/tiled/mode": "std_msgs/msg/Int32",
+    "/cameras/joint_states": "sensor_msgs/msg/JointState",
+}
 
 
 def engaged(environment, *options):
@@ -234,6 +250,21 @@ def test_heartbeat_probes_cameras_and_estop_cross_the_bridge(pair):
         )  # fmt: skip
         assert "cam1,cam2" in names
 
+        # what a dashboard at the base finds: the rover's names and types, unchanged
+        topics = ros2(base, "topic", "list", "-t")
+        for topic, kind in CAMERA_TOPICS.items():
+            assert f"{topic} [{kind}]" in topics, topics
+        services = ros2(base, "service", "list", "-t")
+        assert "/cameras/select_mode [rover_msgs/srv/SelectCameraMode]" in services, services
+        actions = ros2(base, "action", "list", "-t")
+        assert "/cameras/jog_servo [rover_msgs/action/JogCameraServo]" in actions, actions
+        # reliable at the base whatever the rover offers, so a subscriber of either kind gets it
+        offered = ros2(base, "topic", "info", "-v", "/cameras/tiled/compressed")
+        assert "Reliability: RELIABLE" in offered and "Durability: VOLATILE" in offered, offered
+        for latched in ("/cameras/tiled/names", "/cameras/tiled/mode"):
+            offered = ros2(base, "topic", "info", "-v", latched)
+            assert "Durability: TRANSIENT_LOCAL" in offered, offered
+
         # a click from the base changes the mode on the rover
         answer = ros2(
             base,
@@ -244,13 +275,18 @@ def test_heartbeat_probes_cameras_and_estop_cross_the_bridge(pair):
             "{x_norm: 0.25, y_norm: 0.5}",
         )
         assert "success=True" in answer and "camera='cam1'" in answer
+        listen("mode", "/cameras/tiled/mode", "std_msgs/msg/Int32")
+        wait_for(lambda: seen(logs / "mode.log")[-1:] == ["1"], 30, "the new mode at the base")
+        listen("joints", "/cameras/joint_states", "sensor_msgs/msg/JointState")
 
         # the watchdog stopped the rover before the first beat crossed: release it from the base
         wait_for(lambda: "success=True" in release(base) and released(base), 30, "the release")
         assert "SUCCEEDED" in jog(base)
         assert board.angles[1] == 101  # 0.2 rad is 11 degrees, walked in steps
         assert all(abs(to - start) <= 5 for _, start, to in board.moves)
-        listen()
+        joints = logs / "joints.log"
+        wait_for(lambda: "cam1_pan" in joints.read_text(), 30, "the servo angle at the base")
+        listen("operator", "/safety/estop", "std_msgs/msg/Bool")
         wait_for(lambda: "false" in seen(logs / "operator.log"), 20, "the release at the base")
 
         # the base goes quiet: the rover stops itself, and no servo moves

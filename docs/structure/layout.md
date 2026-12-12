@@ -12,7 +12,7 @@
 | `controls` | turns a wanted motion into actuator commands: mobility, arm, bio | does it close a loop on an actuator? |
 | `autonomy` | estimation, mapping, planning, perception | would it still make sense on another robot's drivers? |
 | `simulation` | robot model, worlds, simulator bridges and plugins | is it useless without the simulator? |
-| `station` | base station applications: `rover_camera_viewer`, `rover_dashboard` | does it run beside the operator? |
+| `station` | base station applications: `rover_dashboard` | does it run beside the operator? |
 | `bringup` | launch files and per-machine settings that connect groups | does it start things from two groups? |
 | `tests` | all tests and test tools | |
 

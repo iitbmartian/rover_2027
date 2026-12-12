@@ -16,9 +16,6 @@
 /src/**/rover_cameras/          @ramsinghal08
 /src/**/rover_comms/            @ramsinghal08
 
-# station
-/src/**/rover_camera_viewer/    @ramsinghal08
-
 # controls
 /src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn
 /src/**/rover_drive_adapter_kit/    @ApratimAnand336 @emphiasarmlorn

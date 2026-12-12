@@ -51,7 +51,6 @@
   <test_depend>rover_arm_kinematics</test_depend>
   <test_depend>rover_arm_control</test_depend>
   <test_depend>rover_unity</test_depend>
-  <test_depend>rover_camera_viewer</test_depend>
   <test_depend>rover_cameras</test_depend>
   <test_depend>rover_comms</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>

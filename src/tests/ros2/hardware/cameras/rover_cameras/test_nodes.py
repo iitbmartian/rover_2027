@@ -12,12 +12,12 @@ from fake_servo_board import FakeServoBoard
 from rclpy.action import ActionClient
 from rclpy.qos import qos_profile_sensor_data
 from rover_cameras.capture.camera_driver_node import CameraDriverNode
+from rover_cameras.jpeg import JpegCodec
 from rover_cameras.servo.board import ServoBoard
 from rover_cameras.servo.camera_servo_node import CameraServoNode
 from rover_cameras.tile.camera_tiler_node import CameraTilerNode
 from rover_msgs.action import JogCameraServo
 from rover_msgs.srv import SelectCameraMode
-from rover_node_kit.image.jpeg import JpegCodec
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
     Probe,
@@ -156,7 +156,7 @@ def click(probe, x_norm):
     return probe.call(SelectCameraMode, "cameras/select_mode", request)
 
 
-def test_a_click_selects_the_camera_and_a_late_viewer_is_told(ros):
+def test_a_click_selects_the_camera_and_a_late_listener_is_told(ros):
     probe = tiled_probe()
     with ros.running(probe, tiler()):
         probe.wait_for_messages("cameras/tiled/names")
@@ -174,7 +174,7 @@ def test_a_click_selects_the_camera_and_a_late_viewer_is_told(ros):
             SelectCameraMode.Request(x_norm=5.0, y_norm=0.5),
         )
         assert (miss.success, miss.mode, miss.camera) == (False, 2, "cam2")
-        late = Probe("late_viewer")
+        late = Probe("late_listener")
         late.listen("cameras/tiled/mode", Int32, LATCHED)
         with ros.running(late):
             assert late.wait_for_messages("cameras/tiled/mode")[-1].data == 2

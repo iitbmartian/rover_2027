@@ -25,7 +25,7 @@ def contracts(side):
     return found
 
 
-BASE = {"rover_teleop", "rover_camera_viewer"}  # the packages that run at the base station
+BASE = {"rover_teleop"}  # the packages that run at the base station
 
 
 @pytest.mark.parametrize("topic", LINK["topics"], ids=lambda t: t["name"])

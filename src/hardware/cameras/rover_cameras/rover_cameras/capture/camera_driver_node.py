@@ -9,7 +9,6 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from rover_node_kit.image.jpeg import JpegCodec
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import CompressedImage
@@ -17,6 +16,7 @@ from sensor_msgs.msg import CompressedImage
 from rover_cameras.capture.pipeline import Stream, open_pipeline
 from rover_cameras.capture.stream_keeper import StreamKeeper
 from rover_cameras.capture.worker import CaptureWorker
+from rover_cameras.jpeg import JpegCodec
 
 SOURCE = "config/cameras.yaml"
 MAX_ABANDONED = 3  # stuck GStreamer threads left behind, see StreamKeeper

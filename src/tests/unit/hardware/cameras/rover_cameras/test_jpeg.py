@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from rover_node_kit.image.jpeg import JpegCodec
+from rover_cameras.jpeg import JpegCodec
 
 pytestmark = pytest.mark.unit
 

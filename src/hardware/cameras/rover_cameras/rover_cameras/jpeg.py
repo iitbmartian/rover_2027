@@ -1,4 +1,4 @@
-"""JPEG frames as sensor_msgs/CompressedImage carries them. Used by the cameras and the viewer."""
+"""JPEG frames as sensor_msgs/CompressedImage carries them. Used by the driver and the tiler."""
 
 import cv2
 import numpy as np

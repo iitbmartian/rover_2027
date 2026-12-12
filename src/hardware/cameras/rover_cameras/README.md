@@ -1,15 +1,16 @@
 # rover_cameras
 
 The cameras of the rover. Each camera is a LuckFox Pico Plus board on the rover network that streams H.265 or H.264
-over RTSP and turns a pan and a tilt servo. This package runs on the Jetson. The window at the base station is
-[rover_camera_viewer](../../../station/rover_camera_viewer/README.md).
+over RTSP and turns a pan and a tilt servo. This package runs on the Jetson. Showing the picture and taking the
+operator's clicks and keys is the job of the base station dashboard, which is not part of this package: see
+[For the dashboard](#for-the-dashboard).
 
 ```
  camera board 1 --RTSP--> camera_driver_cam1 --cameras/cam1/compressed--\
- camera board 2 --RTSP--> camera_driver_cam2 --cameras/cam2/compressed---> camera_tiler --cameras/tiled/compressed--> viewer
+ camera board 2 --RTSP--> camera_driver_cam2 --cameras/cam2/compressed---> camera_tiler --cameras/tiled/compressed--> dashboard
    ...                                                                        ^  cameras/tiled/names, mode
-                                                                              +--- cameras/select_mode <-- click
- camera board n <--TCP 9000-- camera_servo <-- cameras/jog_servo <-- arrow key
+                                                                              +--- cameras/select_mode <-- dashboard
+ camera board n <--TCP 9000-- camera_servo <-- cameras/jog_servo <-- dashboard
                               camera_servo --cameras/joint_states-->
                               camera_servo <-- safety/estop
 ```
@@ -36,6 +37,23 @@ repeats only what differs:
       cam3: {address: <board 3>}
     hw_decode: true   # Jetson only
 ```
+
+## For the dashboard
+
+The dashboard runs at the base station (domain 43). The bridges bring it these, under the same names and types as on
+the rover; `test_bridge_pair.py` checks each one.
+
+| Name | Kind and type | What to know |
+|---|---|---|
+| `cameras/tiled/compressed` | topic, `sensor_msgs/CompressedImage` (JPEG) | the one picture of all cameras, up to 10 a second. Reliable or best effort subscribers both get it |
+| `cameras/tiled/names` | topic, `std_msgs/String`, latched | camera names, comma separated. Subscribe reliable, transient local |
+| `cameras/tiled/mode` | topic, `std_msgs/Int32`, latched | 0 grid, N the Nth name shown large. Subscribe reliable, transient local |
+| `cameras/joint_states` | topic, `sensor_msgs/JointState` | `<name>_pan` and `<name>_tilt` in rad. Sent when a servo moves, so it is empty until then |
+| `cameras/select_mode` | service, `rover_msgs/SelectCameraMode` | a click: `x_norm`, `y_norm` as fractions 0 to 1 of the picture. A tile opens large, the large view goes back |
+| `cameras/jog_servo` | action, `rover_msgs/JogCameraServo` | `camera`, `servo` (1 pan, 2 tilt), `delta` in rad. 0.035 rad (2 degrees) per key press works well |
+
+A frozen picture looks live, so say when no frame came for about a second. The raw streams
+(`cameras/<name>/compressed`) and `diagnostics` stay on the rover; a failed camera shows as NO SIGNAL in the picture.
 
 ## Nodes
 

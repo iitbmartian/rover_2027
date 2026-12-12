@@ -43,7 +43,6 @@ these launch files and composes them per target. A planned package is a folder w
 | `gz_ros2_control` | simulation | none, a plugin | [README](../../src/simulation/gz_ros2_control/README.md) |
 | `rover_unity` | simulation | `adapter.launch.py`, `endpoint.launch.py` | [README](../../src/simulation/rover_unity/README.md) |
 | `rover_motor_model` | simulation | none, a library | [README](../../src/simulation/rover_motor_model/README.md) |
-| `rover_camera_viewer` | station | `viewer.launch.py` | [README](../../src/station/rover_camera_viewer/README.md) |
 | `rover_dashboard` | station | planned | [README](../../src/station/rover_dashboard/README.md) |
 | `rover_bringup` | bringup | `mobility.launch.py` (`can:=true` adds the CAN system), `sim.launch.py`, `pipeline.launch.py` | [README](../../src/bringup/rover_bringup/README.md) |
 | `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |

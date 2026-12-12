@@ -115,15 +115,16 @@ Runbook sections 2 and 3 first (radios in bridge mode with their own addresses, 
 
 ## Cameras over the link
 
-In phase 1 and again over the radio, with `rover_cameras` on the rover and `rover_camera_viewer` on the operator PC.
+In phase 1 and again over the radio, with `rover_cameras` and `rover_safety` on the rover and the commands run on the
+operator PC (or from the dashboard once it shows the cameras).
 
 | # | Test | Pass |
 |---|---|---|
-| C.1 | Feed: `ros2 topic hz /cameras/tiled/compressed` and `ros2 topic bw` on the base | about 10 Hz; note the bandwidth with all cameras in the grid and with one large |
-| C.2 | Click a tile, click it again | large view and back within a second |
-| C.3 | Arrow keys on the large view | the servo turns in small steps; `ros2 topic echo /cameras/joint_states` follows |
-| C.4 | E-stop on, press an arrow | refused with "the e-stop is engaged"; nothing moves |
-| C.5 | Cut the link as 1.12 while the viewer runs | "NO LINK: this picture is old" within about a second; the picture returns by itself |
+| C.1 | Feed: `ros2 topic hz /cameras/tiled/compressed` and `ros2 topic bw` on it | about 10 Hz; note the bandwidth with all cameras in the grid and with one large |
+| C.2 | `ros2 service call /cameras/select_mode rover_msgs/srv/SelectCameraMode "{x_norm: 0.1, y_norm: 0.1}"`, twice | the mode goes 1, then 0 |
+| C.3 | `ros2 action send_goal /cameras/jog_servo rover_msgs/action/JogCameraServo "{camera: cam1, servo: 1, delta: 0.2}"` with `ros2 topic echo /cameras/joint_states` running | the servo turns in small steps and the angle follows |
+| C.4 | The same with the e-stop on | aborted with "the e-stop is engaged"; nothing moves |
+| C.5 | Cut the link as 1.12 | the picture stops and returns by itself |
 | C.6 | 1.9 (commands at 50 Hz) while the feed runs at the radio's floor rate | commands stay at about 50 Hz; if not, lower `output_quality` or `output_rate` in `cameras.yaml` |
 
 ## Phase 4: on the rover

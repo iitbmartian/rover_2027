@@ -19,10 +19,9 @@ had. After:
 
 ```
 hardware/cameras/rover_cameras    camera_driver (per camera), camera_tiler, camera_servo
-station/rover_camera_viewer       camera_viewer
+base station dashboard             shows the picture, not part of this port
 hardware/comms/rover_comms        link_heartbeat, link_watchdog, bridge_supervisor, link_probe, link_echo
 interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCameraServo
-common/rover_node_kit             image/JpegCodec
 ```
 
 ## Changes
@@ -31,11 +30,11 @@ common/rover_node_kit             image/JpegCodec
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| S1 | cameras and viewer are two packages by group | the window runs at the base, the drivers on the rover | none | `dep_lint.py` |
+| S1 | the operator window is not ported; the dashboard uses the topics, service and action | one dashboard shows the cameras beside its other work | cameras are unseen at the base until the dashboard has them | `test_bridge_pair.py` |
 | S2 | messages move to `rover_msgs`; the interface package goes | one message package | a shared area changes | `message_check`, message tests |
 | S3 | logic in plain classes, thin nodes, feature folders | repo rules | none | unit tests |
 | S4 | every value in YAML, no defaults in code | repo rules | a missing value stops a node | parameter file tests |
-| S5 | JPEG codec to `rover_node_kit` | two packages use it | a shared area changes | `test_jpeg.py` |
+| S5 | JPEG code in one module of `rover_cameras` | driver and tiler share it | none | `test_jpeg.py` |
 | S6 | `contract.yaml` per package, relative names | repo rules | none | contract tests |
 
 ### Code
@@ -61,13 +60,13 @@ common/rover_node_kit             image/JpegCodec
 | B2 | every servo move is at most 5 degrees and starts from the queried angle | brownouts | boards on the old server cannot be jogged | `test_servo.py`; hardware |
 | B3 | jogs are refused while the e-stop is engaged or unknown | nothing moves during a stop | none | `test_nodes.py` |
 | B4 | jog angles are in radians, on `cameras/joint_states` too | ROS convention | none | `test_nodes.py` |
-| B5 | the viewer says when its picture is old | a lost link was invisible | none | `test_viewer_node.py` |
-| B6 | the camera picture, names, mode, click and jog cross the link, on a third lane | the base station had no camera | bandwidth on the radio | `test_bridge_pair.py`; hardware |
+| B5 | the camera picture, names, mode, click and jog cross the link, on a third lane | the base station had no camera | bandwidth on the radio | `test_bridge_pair.py`; hardware |
 
 ## Removed
 
 | What | It did |
 |---|---|
+| `viewer_node` | the operator window: the picture, mouse clicks and arrow keys; the dashboard takes this over |
 | `ground_station_node` | a second window showing the raw streams without the tiler |
 | camera probing in the launch file | started drivers only for cameras that answered; drivers now retry instead |
 | `crop_tile`, `tile_bbox` | unused functions |
@@ -76,7 +75,7 @@ common/rover_node_kit             image/JpegCodec
 
 ## Stays the same
 
-The picture layout, click behaviour, keys, the board protocol, the link's sites, domains, lanes for control and
+The picture layout, click behaviour, the board protocol, the link's sites, domains, lanes for control and
 telemetry, certificates and installer steps.
 
 ## Not doing
@@ -92,6 +91,6 @@ The drivers stay in Python (`rclpy`): GStreamer is used through OpenCV, and no n
 
 ## Result
 
-S1 to S6, C1 to C10 and B1 to B6 are done; the test named in each row passes. Untested on hardware: the Jetson
-decoder, real camera streams, servo motion, the viewer's arrow key codes, the sudoers rule on the gateway, and the
+S1 to S6, C1 to C10 and B1 to B5 are done; the test named in each row passes. Untested on hardware: the Jetson
+decoder, real camera streams, servo motion, the sudoers rule on the gateway, and the
 radio with the camera picture on it. See the [test report](../test-reports/2026-12-12-cameras-and-comms.md).

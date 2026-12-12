@@ -1,6 +1,6 @@
 """Compose all cameras into one picture, the only image that crosses the radio.
 
-It owns the camera mode. The viewer sends a click to cameras/select_mode and this node maps it onto
+It owns the camera mode. The base sends a click to cameras/select_mode and this node maps it onto
 the picture it is drawing. The picture is published at a steady rate whatever the cameras do.
 """
 
@@ -11,13 +11,13 @@ from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from rover_msgs.srv import SelectCameraMode
-from rover_node_kit.image.jpeg import JpegCodec
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from sensor_msgs.msg import CompressedImage
 from std_msgs.msg import Int32, String
 
+from rover_cameras.jpeg import JpegCodec
 from rover_cameras.tile.compose import Composer
 from rover_cameras.tile.latest_frames import LatestFrames
 from rover_cameras.tile.layout import Layout, TileSizes
