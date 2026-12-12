@@ -8,6 +8,17 @@
 # (require_health, health_timeout) is in board_health.yaml, in the folder above this one.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
+autotune:
+  ros__parameters:
+    domain: real
+    apply: false                # identify and report only until a bench session signs it off
+    drive:
+      excitation:
+        amps: [0.7, 1.4, 2.1]   # rad/s, about 0.1 to 0.3 m/s
+        rate: 10.0              # rad/s^2 ramps instead of steps
+      gate:
+        verify_amp: 1.0
+
 wheel_controller:
   ros__parameters:
     # a brake cuts the effort of all eight motors (state brake_cut) instead of holding the wheels on
@@ -35,6 +46,10 @@ wheel_controller:
     # it does not cure unstable gains (that is what kp, ki and kd are for). The cost: a steering error up
     # to 5 deg is accepted.
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
+    # fr only: its steering and drive hunted on the bench, so lower gains (halve kp and ki; kd 0 if it buzzes at standstill).
+    # With gain_changes: true a value can also be tried live: ros2 param set /wheel_controller fr_steer.kp 1.0
+    fr_steer: {kp: 1.5, ki: 0.3, kd: 0.05}
+    fr_drive: {kp: 0.03, ki: 0.15}
 
 drive_actuator:
   ros__parameters:
@@ -54,6 +69,13 @@ drive_actuator:
     # topic names: rover_can config/can_topics.yaml
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
+    # The four DRIVE joints start at 0.1 duty (breakaway not measured yet: lower it to the measured value + a margin).
+    # Steering keeps the 0.05 above: a larger minimum duty makes a small steering error overshoot and hunt.
+    joints:
+      fr_drive: {deadband: 0.1}
+      fl_drive: {deadband: 0.1}
+      br_drive: {deadband: 0.1}
+      bl_drive: {deadband: 0.1}
     start_effort: 0.01          # an effort from this size turns the duty on
     stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
     # which way each motor turns: configs/boards/<wheel>.yaml (invert), applied on the board

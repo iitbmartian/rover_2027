@@ -356,7 +356,10 @@ def test_every_key_of_the_settings_files_is_declared(ros, monkeypatch, file):
     node = adapter()
     try:
         params = yaml_parameters(file, "drive_actuator")
-        assert params and unknown_parameters(node, params) == []
+        # joints.<joint>.<key> of JOINT_KEYS is read from the node's group, not declared singly
+        per_joint = {f"joints.{j}.{k}" for j in JOINTS for k in DriveActuatorNode.JOINT_KEYS}
+        unknown = [n for n in unknown_parameters(node, params) if n not in per_joint]
+        assert params and unknown == []
     finally:
         node.destroy_node()
 
