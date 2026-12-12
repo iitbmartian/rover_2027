@@ -166,18 +166,31 @@ def ros2(environment, *arguments, timeout=30):
 def echo(environment, topic, kind, *options, timeout=30):
     command = ["ros2", "topic", "echo", "--once", *options, topic, kind]
     out = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=timeout)
+    if not out.stdout:
+        print(f"echo {topic} gave nothing: {out.stderr[-500:]}")  # shown when the test fails
     return out.stdout
+
+
+def round_trip(environment):
+    """rtt_ms of comms/link_stats, -1 before the first reply or without an answer."""
+    words = echo(environment, "/comms/link_stats", STATS, "--field", "rtt_ms").split()
+    return float(words[0]) if words else -1.0
 
 
 def engaged(environment, *options):
     """safety/estop as one side sees it."""
     text = echo(environment, "/safety/estop", "std_msgs/msg/Bool", "--field", "data", *options)
-    return text.split()[0] == "True"
+    return text.split()[:1] == ["True"]
 
 
 def seen(log):
     """The states a running `ros2 topic echo` printed, oldest first."""
     return [ln.split()[1] for ln in log.read_text().splitlines() if ln.startswith("data: ")]
+
+
+def released(environment):
+    text = echo(environment, "/safety/estop", "std_msgs/msg/Bool", "--field", "data")
+    return text.split()[:1] == ["False"]
 
 
 def jog(base):
@@ -202,11 +215,7 @@ def test_heartbeat_probes_cameras_and_estop_cross_the_bridge(pair):
         assert "---" in beat
         # a known round trip means probes went out on one lane and came back; the level may still be
         # recovering from a slow start, by design, so it is not asserted here
-        for _ in range(10):
-            if float(echo(rover, "/comms/link_stats", STATS, "--field", "rtt_ms").split()[0]) > 0:
-                break
-        else:
-            pytest.fail("no probe came back")
+        wait_for(lambda: round_trip(rover) > 0, 60, "a probe to come back")
 
         # the composited feed arrives, with its camera names, on the video lane
         picture = echo(
@@ -237,7 +246,7 @@ def test_heartbeat_probes_cameras_and_estop_cross_the_bridge(pair):
         assert "success=True" in answer and "camera='cam1'" in answer
 
         # the watchdog stopped the rover before the first beat crossed: release it from the base
-        wait_for(lambda: "success=True" in release(base) and not engaged(base), 30, "the release")
+        wait_for(lambda: "success=True" in release(base) and released(base), 30, "the release")
         assert "SUCCEEDED" in jog(base)
         assert board.angles[1] == 101  # 0.2 rad is 11 degrees, walked in steps
         assert all(abs(to - start) <= 5 for _, start, to in board.moves)
