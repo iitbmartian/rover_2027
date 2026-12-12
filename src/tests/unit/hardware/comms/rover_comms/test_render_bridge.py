@@ -1,0 +1,251 @@
+"""The bridge configurations made from link.yaml and site.yaml, and the files that go with them."""
+
+import copy
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+import yaml
+from ament_index_python.packages import get_package_share_directory
+from rover_comms.bridge.render_bridge import SIDES, check, check_lanes, load, render
+
+PACKAGE = Path(__file__).resolve().parents[5] / "hardware" / "comms" / "rover_comms"
+LINK = PACKAGE / "config" / "link.yaml"
+SITE = PACKAGE / "config" / "site.yaml"
+# the installer runs the renderers from here, all in one folder
+INSTALLED = Path(get_package_share_directory("rover_comms")) / "scripts"
+
+pytestmark = pytest.mark.unit
+
+
+def data(**link):
+    d = load(LINK)
+    d["link"].update(link)
+    return d
+
+
+def site():
+    return yaml.safe_load(SITE.read_text())
+
+
+def ros2dds(side, **link):
+    return render(data(**link), site(), side)["plugins"]["ros2dds"]
+
+
+def test_what_one_side_sends_the_other_receives():
+    r, b = ros2dds("rover")["allow"], ros2dds("base")["allow"]
+    assert r["publishers"] == b["subscribers"] and b["publishers"] == r["subscribers"]
+    assert r["service_servers"] == b["service_clients"]
+    assert "/safety/estop_request" in r["service_servers"]
+    assert r["action_servers"] == b["action_clients"] == ["/cameras/jog_servo"]
+
+
+def test_every_listed_topic_is_allowed_on_both_sides():
+    names = {t["name"] for t in data()["topics"]}
+    for side in SIDES:
+        a = ros2dds(side)["allow"]
+        assert set(a["publishers"]) | set(a["subscribers"]) == names
+
+
+def test_the_probe_goes_out_and_comes_back():
+    r, b = ros2dds("rover")["allow"], ros2dds("base")["allow"]
+    assert "/comms/probe" in r["publishers"] and "/comms/probe" in b["subscribers"]
+    assert "/comms/probe_echo" in b["publishers"] and "/comms/probe_echo" in r["subscribers"]
+    assert "/comms/link_stats" in r["publishers"]
+
+
+def test_patterns_are_anchored_and_do_not_match_a_longer_name():
+    stop = next(p for p in ros2dds("base")["pub_priorities"] if "cmd_vel_teleop" in p)
+    pattern = stop.split("=")[0]
+    assert pattern.startswith("^") and pattern.endswith("$")
+    assert re.search(pattern, "/cmd_vel_teleop")
+    assert not re.search(pattern, "/cmd_vel_teleop_raw")
+    estop = next(p for p in ros2dds("rover")["pub_priorities"] if p.endswith("=1"))
+    assert not re.search(estop.split("=")[0], "/safety/estop_request")
+
+
+def test_priorities_express_and_caps():
+    base = ros2dds("base")
+    assert any("cmd_vel_teleop" in p and p.endswith("=2:express") for p in base["pub_priorities"])
+    assert base["pub_max_frequencies"] == []  # never cap commands
+    rover = ros2dds("rover")
+    assert any("wheel_odom" in p and p.endswith("=10") for p in rover["pub_max_frequencies"])
+
+
+def test_each_side_runs_in_its_own_sites_domain():
+    assert ros2dds("rover")["domain"] == 42 and ros2dds("base")["domain"] == 43
+
+
+def test_blocking_is_off_unless_asked():
+    assert ros2dds("rover")["reliable_routes_blocking"] is False
+    assert ros2dds("rover", reliable_routes_blocking=True)["reliable_routes_blocking"]
+
+
+def test_video_has_its_own_lane_and_is_capped():
+    lanes = {ln["name"]: ln for ln in load(LINK)["link"]["lanes"]}
+    video = next(t for t in load(LINK)["topics"] if t["name"] == "/cameras/tiled/compressed")
+    assert video["priority"] in range(6, 8) and lanes["video"]["prio"] == "6-7"
+    assert video["max_hz"] == 10
+    images = [t["name"] for t in load(LINK)["topics"] if t["name"].endswith("compressed")]
+    assert images == ["/cameras/tiled/compressed"]  # no raw camera crosses the radio
+
+
+def test_three_lanes_the_rover_listens_the_base_connects_to_the_rover_gateway():
+    rover, base = render(data(), site(), "rover"), render(data(), site(), "base")
+    assert rover["listen"]["endpoints"] == [
+        "tcp/0.0.0.0:7447?prio=1-3#dscp=0xb8",
+        "tcp/0.0.0.0:7448?prio=4-5#dscp=0x48",
+        "tcp/0.0.0.0:7449?prio=6-7#dscp=0x28",
+    ]
+    assert base["connect"]["endpoints"] == [
+        "tcp/192.168.69.103:7447?prio=1-3#dscp=0xb8",
+        "tcp/192.168.69.103:7448?prio=4-5#dscp=0x48",
+        "tcp/192.168.69.103:7449?prio=6-7#dscp=0x28",
+    ]
+    assert "connect" not in rover
+    assert base["listen"]["endpoints"] == []  # else a router opens 7447 on the base too
+    for config in (rover, base):
+        assert config["transport"]["unicast"]["max_links"] == 3
+        assert config["transport"]["link"]["tx"]["lease"] == 3000
+        assert config["scouting"]["multicast"]["enabled"] is False
+        assert "tls" not in config["transport"]["link"]
+
+
+def test_moving_the_rover_gateway_moves_where_the_base_connects():
+    s = site()
+    del s["sites"]["rover"]["hosts"]["rpi"]["gateway"]
+    s["sites"]["rover"]["hosts"]["nuc"]["gateway"] = True
+    assert render(data(), s, "base")["connect"]["endpoints"][0].startswith("tcp/192.168.69.101:")
+
+
+def test_without_lanes_there_is_one_plain_link():
+    d = data(port=7447)
+    del d["link"]["lanes"], d["link"]["lease_ms"]
+    rover = render(d, site(), "rover")
+    assert rover["listen"]["endpoints"] == ["tcp/0.0.0.0:7447"]
+    assert rover["transport"] == {"unicast": {"max_links": 1}}
+
+
+def test_tls_uses_each_sides_own_key_and_requires_the_peer_certificate():
+    rover, base = render(data(tls=True), site(), "rover"), render(data(tls=True), site(), "base")
+    assert all(
+        e.startswith("tls/") for e in rover["listen"]["endpoints"] + base["connect"]["endpoints"]
+    )
+    r, b = rover["transport"]["link"]["tls"], base["transport"]["link"]["tls"]
+    assert r["enable_mtls"] and b["enable_mtls"]
+    assert r["listen_private_key"].endswith("rover.key") and "connect_private_key" not in r
+    assert b["connect_private_key"].endswith("base.key") and "listen_private_key" not in b
+    assert "ca.key" not in str(rover) + str(base)
+    assert rover["transport"]["link"]["tx"]["lease"] == 3000  # TLS does not drop the lease
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"name": "/a", "from": "moon"},
+        {"name": "a", "from": "rover"},
+        {"name": "/a", "from": "rover", "priority": 9},
+        {"name": "/a", "from": "rover", "max_hz": 0},
+        {"name": "/a", "from": "rover", "speed": 1},
+    ],
+)
+def test_a_wrong_topic_is_refused(bad):
+    with pytest.raises(ValueError):
+        check({"topics": [bad]})
+
+
+def test_a_topic_listed_twice_is_refused():
+    t = {"name": "/a", "from": "rover"}
+    with pytest.raises(ValueError):
+        check({"topics": [t, dict(t)]})
+
+
+LANES = load(LINK)["link"]["lanes"]
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        lambda ln: ln[1].update(prio="5-5"),  # 4 on no lane
+        lambda ln: ln[1].update(prio="3-5"),  # 3 on two lanes
+        lambda ln: ln[1].update(prio="7-4"),
+        lambda ln: ln[1].update(prio="0-7"),
+        lambda ln: ln[1].update(port=7447),  # one port for two lanes
+        lambda ln: ln[0].update(dscp=0xB9),  # touches the ECN bits
+        lambda ln: ln[0].update(dscp=0x100),
+        lambda ln: ln[0].update(tos=0xB8),
+    ],
+)
+def test_wrong_lanes_are_refused(edit):
+    lanes = copy.deepcopy(LANES)
+    edit(lanes)
+    with pytest.raises(ValueError):
+        check_lanes(lanes)
+
+
+def test_the_shipped_lanes_cover_every_priority():
+    check_lanes(LANES)
+
+
+def test_the_environment_and_service_files_hold_together():
+    assert "rmem_max" in (PACKAGE / "config" / "60-ros.conf").read_text()
+    unit = (PACKAGE / "systemd" / "rover-bridge.service").read_text()
+    assert "Restart=always" in unit and "source /etc/rover/ros.env" in unit
+    assert "bridge_guard.sh" in unit
+    assert (
+        "StartLimitIntervalSec=0" in unit
+    )  # the guard may refuse for a while; systemd must keep trying
+    assert yaml.safe_load((PACKAGE / "config" / "comms.yaml").read_text())["link_watchdog"]
+
+
+@pytest.mark.parametrize("script", ["make_certs.sh", "install_comms.sh", "bridge_guard.sh"])
+def test_scripts_have_valid_shell_syntax(script):
+    assert subprocess.run(["sh", "-n", str(PACKAGE / "scripts" / script)]).returncode == 0
+
+
+def test_the_install_script_does_not_need_ros2_on_the_sudo_path():
+    script = (PACKAGE / "scripts" / "install_comms.sh").read_text()
+    code = [line for line in script.splitlines() if not line.startswith(("#", "echo"))]
+    assert "ros2 " not in "\n".join(code)
+
+
+def test_every_script_the_installer_runs_by_path_is_installed_next_to_it():
+    setup = (PACKAGE / "setup.py").read_text()
+    script = (PACKAGE / "scripts" / "install_comms.sh").read_text()
+    for name in re.findall(r"\$SHARE/scripts/(\w+)\.py", script):
+        assert f"/{name}.py" in setup
+
+
+def test_the_renderer_runs_by_path_with_nothing_but_python_and_yaml(tmp_path):
+    out = tmp_path / "bridge.json5"
+    command = [
+        "python3",
+        str(INSTALLED / "render_bridge.py"),
+        "base",
+        "--link",
+        str(LINK),
+        "--site",
+        str(SITE),
+        "--out",
+        str(out),
+    ]
+    env = {"PATH": "/usr/bin:/bin"}  # what sudo leaves: no ROS, no PYTHONPATH
+    assert subprocess.run(command, env=env, cwd=tmp_path).returncode == 0
+    assert '"mode": "router"' in out.read_text()
+
+
+@pytest.mark.parametrize("kind", ["services", "actions"])
+@pytest.mark.parametrize("bad", [{"name": "/a"}, {"name": "a", "server": "rover"}])
+def test_a_wrong_service_or_action_is_refused(kind, bad):
+    with pytest.raises(ValueError):
+        check({kind: [bad]})
+
+
+def test_the_installer_allows_the_restart_and_nothing_else():
+    script = (PACKAGE / "scripts" / "install_comms.sh").read_text()
+    command = yaml.safe_load((PACKAGE / "config" / "comms.yaml").read_text())
+    restart = command["bridge_supervisor"]["ros__parameters"]["restart_command"]
+    assert restart[:2] == ["sudo", "-n"]
+    assert f"NOPASSWD: {' '.join(restart[2:])}\"" in script
+    assert "visudo -cqf" in script

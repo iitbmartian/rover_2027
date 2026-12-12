@@ -53,7 +53,7 @@ CAN transceivers and bus termination: unknown.
 | CAN bit rate | 250 kbit/s today, 500 kbit/s target | [CAN](../can/README.md) |
 | CAN `can1` | second MCP2515 on the Pi, by default the arm boards; `bus:` of a board moves it | [nodes.yaml](../../configs/can/nodes.yaml) |
 | I2C | read errors counted by the wheel boards, with AS5600 and BNO055 status | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| Radio link to the base station | planned, with Zenoh transport; radio hardware unknown | [comms](../../src/hardware/comms/README.md) |
+| Radio link to the base station | `rover_comms`, over Zenoh; untested on the radios | [rover_comms](../../src/hardware/comms/rover_comms/README.md) |
 
 Node ids are in [configs/can](../../configs/README.md).
 
@@ -69,7 +69,7 @@ Node ids are in [configs/can](../../configs/README.md).
 | Limit switches | wheels and link base | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Chassis IMU | model unknown, driver planned | [rover_sensors](../../src/hardware/rover_sensors/README.md) |
 | GPS | model unknown, driver planned | [rover_sensors](../../src/hardware/rover_sensors/README.md) |
-| Cameras | models unknown, drivers planned | [cameras](../../src/hardware/cameras/README.md) |
+| Cameras | LuckFox Pico Plus boards with pan and tilt servos, `rover_cameras`; untested on the Jetson | [rover_cameras](../../src/hardware/cameras/rover_cameras/README.md) |
 | Lidar | model unknown | |
 
 The simulator carries an IMU, a 16 ring 3D lidar and an RGB-D camera named `zed2i_front`

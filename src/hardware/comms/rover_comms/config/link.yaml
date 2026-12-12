@@ -1,0 +1,50 @@
+# The radio link, one list for both bridges (render_bridge.py makes rover_bridge and base_bridge from it).
+# Where the gateways are and the DDS domains come from site.yaml.
+# from: the machine that publishes the topic. priority 1 (highest) to 7, default 5. express skips batching.
+# max_hz keeps only the newest sample per period: never use it on commands or anything that must arrive.
+# Names are absolute. Only what is listed crosses the link, services and actions included.
+# test_link_names.py compares every name here with the contracts of the packages that own it.
+link:
+  tls: false # true: mutual TLS, keys from scripts/make_certs.sh in cert_dir. false only on an isolated radio network
+  cert_dir: /etc/rover
+  reliable_routes_blocking: false # true can stall a direction on congestion
+  lease_ms: 3000 # a dead link is noticed in about this long (zenoh default 10000); watch for false drops in the field
+  # One TCP connection per lane, so a lost segment of one never holds back another (TCP is in order).
+  # Every priority 1 to 7 on exactly one lane. dscp is the IP TOS byte the routers' shaper sorts on.
+  lanes:
+    - {name: control, port: 7447, prio: "1-3", dscp: 0xB8} # EF
+    - {name: telemetry, port: 7448, prio: "4-5", dscp: 0x48} # AF21
+    - {name: video, port: 7449, prio: "6-7", dscp: 0x28} # AF11: video gives way first
+
+topics:
+  # base to rover
+  - {name: /comms/heartbeat, from: base, priority: 1, express: true}
+  - {name: /cmd_vel_teleop, from: base, priority: 2, express: true}
+  - {name: /mobility/steer_rate_cmd, from: base, priority: 2, express: true}
+  - {name: /arm/jog, from: base, priority: 2, express: true}
+  - {name: /comms/probe_echo, from: base, priority: 4}
+  # rover to base
+  - {name: /safety/estop, from: rover, priority: 1}
+  - {name: /mobility/steer_mode, from: rover, priority: 3}
+  - {name: /mobility/steer_modes, from: rover, priority: 3}
+  - {name: /mobility/steer_aim, from: rover, priority: 3, max_hz: 10}
+  - {name: /arm/mode, from: rover, priority: 3}
+  - {name: /arm/modes, from: rover, priority: 3}
+  - {name: /mobility/diagnostics, from: rover, priority: 3, max_hz: 2}
+  - {name: /mobility/wheel_odom, from: rover, priority: 4, max_hz: 10}
+  - {name: /mobility/wheel_feedback, from: rover, priority: 4, max_hz: 10}
+  - {name: /comms/probe, from: rover, priority: 4} # on the telemetry lane: it times what telemetry sees
+  - {name: /comms/link_stats, from: rover, priority: 4, max_hz: 2}
+  - {name: /cameras/tiled/names, from: rover, priority: 5}
+  - {name: /cameras/tiled/mode, from: rover, priority: 5}
+  - {name: /cameras/joint_states, from: rover, priority: 5, max_hz: 5}
+  - {name: /cameras/tiled/compressed, from: rover, priority: 6, max_hz: 10} # the only image that crosses
+
+services:
+  - {name: /safety/estop_request, server: rover}
+  - {name: /mobility/set_steer_mode, server: rover}
+  - {name: /arm/set_mode, server: rover}
+  - {name: /cameras/select_mode, server: rover}
+
+actions:
+  - {name: /cameras/jog_servo, server: rover}

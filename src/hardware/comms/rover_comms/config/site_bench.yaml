@@ -1,0 +1,18 @@
+# Two computers on one ordinary router (bench test before the radios): one plays the rover, one the base.
+# Put in the addresses the router gives them (ip -br addr) and their interface names, then on each:
+#   sudo -E sh $(ros2 pkg prefix rover_comms)/share/rover_comms/scripts/install_comms.sh <host> <this file>
+# docs/TESTING.md phase 1 is the walk-through.
+network: 192.168.0.0/24
+interface: eth0
+max_participants: 60
+sites:
+  rover:
+    domain: 42
+    router: 192.168.0.1
+    hosts:
+      rover_pc: {ip: 192.168.0.10, interface: wlp3s0, gateway: true, nodes: [link_watchdog, bridge_supervisor, link_probe]}
+  base:
+    domain: 43
+    router: 192.168.0.1
+    hosts:
+      base_pc: {ip: 192.168.0.20, interface: wlp3s0, gateway: true, nodes: [link_echo, link_heartbeat]}
