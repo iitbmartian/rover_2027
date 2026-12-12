@@ -17,7 +17,7 @@ delay. The number of replaced commands is `replaced` in `diagnostics` (and `driv
 | command (`kind: command`), such as `motors` | one slot per board and type, the newest waiting one is sent |
 | stop (`kind: stop`) | goes first, drops what waits for its board, is retried until sent, never replaced |
 | safe frame | see [safe frames](#stops-and-safe-frames) |
-| heartbeat | a command of its own type, so it keeps its own slot |
+| heartbeat | a command of its own type, so it keeps its own slot. `can_bus` itself sends it to every board of a class that has one, see [heartbeats](manager.md#heartbeats) |
 | one-off event (`kind: event`) | all sent in order, refused while the bus is lost; a burst above the `tx_depth` of the board's topic loses its oldest frames before the driver reads them |
 
 The send thread takes stops first, then events, then the commands in turn.
@@ -40,7 +40,7 @@ their own rate, so the next one follows within one period.
 |---|---|
 | `hw/drive/<w>/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings) |
 | `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (4 for the ODrives and the gripper, which are sent one-off events) |
-| `fr_actuator` ... `bl_actuator` | each sends its wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. Its heartbeats go on |
+| `fr_actuator` ... `bl_actuator` | each sends its wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. The heartbeats are `can_bus`'s and go on |
 | kernel queue | `txqueuelen` 4 in `buses.yaml`, about 1 ms of frames at 500 kbit/s |
 | board | the firmware items below |
 

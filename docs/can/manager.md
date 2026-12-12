@@ -28,10 +28,13 @@ is `unhealthy`, `lost` or `stopped` until its heartbeat reply is right again.
 
 ## Heartbeats
 
-A wheel board, the wrist, the base and the gripper answer a heartbeat that the node commanding them sends. The reply
-must hold the sum of the bytes of the newest request or the one before it, cut to the reply's width. An ODrive sends
-its own heartbeat. The gripper is sent one only while it streams. Message, length and presence are set per class in
-`configs/can/classes/` and may be changed per board.
+A wheel board, the wrist, the base and the gripper answer a heartbeat that `can_bus` sends them, no matter which node
+commands them. Each board is sent its own random pair, every `period` of the class (a 10 ms timer looks for what is
+due). The reply must hold the sum of the bytes of the newest request or the one before it, cut to the reply's width.
+An ODrive sends its own heartbeat. The gripper is sent one only while it streams: while a `feedback` frame was heard
+within that frame's `timeout` (`heartbeat_while` in `configs/can/classes/gripper.yaml`), as the board answers only
+then. A board that is stopped is sent none. Message, length, period and presence are set per class in
+`configs/can/classes/` and reach `can_bus` as the parameters `class.<class>.heartbeat.*`.
 
 ## Control
 

@@ -20,28 +20,30 @@ find_package(rover_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(Threads REQUIRED)
 
+# What the nodes that read or send the boards' frames share: the byte codec, the heartbeat sum and
+# the heartbeat numbers, and header only parameter and diagnostics helpers (include/rover_can/codec,
+# those need rclcpp). The driver decodes nothing, it uses the codec only to write heartbeats.
+add_library(rover_can_codec STATIC
+  src/codec/codec.cpp
+  src/codec/heartbeat_logic.cpp
+  src/codec/heartbeat_source_logic.cpp)
+target_include_directories(rover_can_codec PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+set_target_properties(rover_can_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Everything that needs no ROS.
 add_library(rover_can_core STATIC
   src/config.cpp
   src/cpu_affinity.cpp
   src/driver.cpp
+  src/heartbeats.cpp
   src/socket_can.cpp
   src/tx_queue.cpp
   src/watchdog.cpp)
 target_include_directories(rover_can_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(rover_can_core PUBLIC Threads::Threads)
+target_link_libraries(rover_can_core PUBLIC Threads::Threads rover_can_codec)
 set_target_properties(rover_can_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-# What the nodes that read or send the boards' frames share: the byte codec and the heartbeat sum, and
-# header only parameter and diagnostics helpers (include/rover_can/codec, those need rclcpp). The
-# driver decodes nothing and does not use it.
-add_library(rover_can_codec STATIC
-  src/codec/codec.cpp
-  src/codec/heartbeat_logic.cpp)
-target_include_directories(rover_can_codec PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-set_target_properties(rover_can_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 add_library(can_bus_component SHARED src/can_bus_node.cpp)
 target_link_libraries(can_bus_component PRIVATE

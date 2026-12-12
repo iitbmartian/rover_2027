@@ -84,7 +84,7 @@ A bio board on the payload bus, as an example:
 
 1. Add one line to `can/nodes.yaml` with a node id that is free on `can1`:
    `drill: {node_id: 11, bus: can1, class: drill, chip: to_be_confirmed, crystal_hz: to_be_confirmed}`.
-2. Add `can/classes/drill.yaml` with `class: drill`, the `heartbeat` and `heartbeat_request` frame names
+2. Add `can/classes/drill.yaml` with `class: drill`, the `heartbeat` and `heartbeat_request` frame names (and `heartbeat_while`, an rx frame, when `can_bus` should send the heartbeat only while it is heard)
    and every frame under `frames:`, in the format described at the top of `can/classes/wheel.yaml`. A
    board of an existing class skips this step.
 3. Add `boards/drill.yaml` with `board: drill` and its calibration values.

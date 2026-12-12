@@ -5,9 +5,11 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <random>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -22,7 +24,9 @@
 #include "rover_can/bus.hpp"
 #include "rover_can/config.hpp"
 #include "rover_can/cpu_affinity.hpp"
+#include "rover_can/codec/codec.hpp"
 #include "rover_can/driver.hpp"
+#include "rover_can/heartbeats.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/srv/can_boards.hpp"
 
@@ -40,6 +44,24 @@ namespace
 {
 
 constexpr int kWarnPeriodMs = 1000;
+// How often the heartbeats are looked at. A heartbeat is sent at most this late, which is little
+// against the periods of 0.1 s and more of the boards.
+constexpr int kHeartbeatTickMs = 10;
+
+// class.<class>.heartbeat.*: how the heartbeat of the boards of a class is built. An empty message
+// means the class has none.
+struct HeartbeatClass
+{
+  std::string message;
+  double period = 0.0;
+  int64_t value_max = 0;
+  int64_t first_offset = 0;
+  std::string first_type = "uint8";
+  int64_t second_offset = 1;
+  std::string second_type = "uint8";
+  int64_t while_type = -1;  // -1: always
+  double while_timeout = 0.0;
+};
 
 int64_t steady_ns()
 {
@@ -256,6 +278,7 @@ private:
       ClassSpec board_class;
       board_class.name = name;
       const std::string key = "class." + name;
+      declare_heartbeat(key + ".heartbeat", name);
       for (const auto & message : declare(key + ".tx", none, "what may be sent")) {
         MessageSpec spec;
         spec.name = message;
@@ -272,6 +295,89 @@ private:
     }
   }
 
+  void declare_heartbeat(const std::string & key, const std::string & class_name)
+  {
+    HeartbeatClass beat;
+    beat.message = declare(key + ".message", beat.message, "tx frame that is the heartbeat");
+    if (beat.message.empty()) {
+      return;
+    }
+    beat.period = declare(key + ".period", beat.period, "s between heartbeats");
+    beat.value_max = declare(key + ".value_max", beat.value_max, "the numbers are 0 to this");
+    beat.first_offset = declare(key + ".first.offset", beat.first_offset, "byte of the first");
+    beat.first_type = declare(key + ".first.type", beat.first_type, "its type");
+    beat.second_offset = declare(key + ".second.offset", beat.second_offset, "byte of the second");
+    beat.second_type = declare(key + ".second.type", beat.second_type, "its type");
+    beat.while_type = declare(
+      key + ".while_type", beat.while_type, "rx type that has to be heard, -1: always");
+    beat.while_timeout = declare(
+      key + ".while_timeout", beat.while_timeout, "s that type may be silent");
+    heartbeat_classes_[class_name] = beat;
+  }
+
+  // The heartbeats of the boards whose class has one.
+  Heartbeats build_heartbeats() const
+  {
+    std::vector<HeartbeatSpec> specs;
+    std::random_device random;
+    for (std::size_t i = 0; i < devices_.size(); ++i) {
+      const auto found = heartbeat_classes_.find(devices_[i].board_class);
+      if (found == heartbeat_classes_.end()) {
+        continue;
+      }
+      const std::string key = "class." + devices_[i].board_class + ".heartbeat";
+      const HeartbeatClass & beat = found->second;
+      const MessageSpec * message = nullptr;
+      for (const ClassSpec & board_class : classes_) {
+        for (const MessageSpec & spec : board_class.tx) {
+          if (board_class.name == devices_[i].board_class && spec.name == beat.message) {
+            message = &spec;
+          }
+        }
+      }
+      if (message == nullptr) {
+        throw std::invalid_argument(key + ".message: " + beat.message + " is not a tx message");
+      }
+      const auto field = [&key](int64_t offset, const std::string & type, const char * which) {
+          const auto kind = codec::type_from_name(type);
+          if (!kind) {
+            throw std::invalid_argument(key + "." + which + ".type: unknown type " + type);
+          }
+          codec::Field out;
+          out.offset = static_cast<int>(offset);
+          out.type = *kind;
+          return out;
+        };
+      HeartbeatSpec spec;
+      spec.node_id = static_cast<uint8_t>(map_->node_ids()[i]);
+      spec.type = static_cast<uint8_t>(message->type);
+      spec.length = static_cast<uint8_t>(message->length);
+      spec.first = field(beat.first_offset, beat.first_type, "first");
+      spec.second = field(beat.second_offset, beat.second_type, "second");
+      spec.period = beat.period;
+      spec.value_max = beat.value_max;
+      spec.while_type = beat.while_type;
+      spec.while_timeout = beat.while_timeout;
+      spec.seed = random();  // each board its own numbers
+      specs.push_back(spec);
+    }
+    return Heartbeats(specs, static_cast<int>(settings_.id_shift));
+  }
+
+  // Wall timer: sends what is due. Only while the driver runs.
+  void send_heartbeats()
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!driver_ || !heartbeats_) {
+      return;
+    }
+    for (const Frame & frame : heartbeats_->due(steady_ns())) {
+      if (driver_->send(frame, Kind::kCommand)) {
+        ++heartbeats_sent_;
+      }  // else: the board is stopped or the bus is lost, refused and counted by the driver
+    }
+  }
+
   void configure_bus()
   {
     if (!parameter_error_.empty()) {
@@ -282,6 +388,13 @@ private:
       throw std::invalid_argument("start_boards: unknown board " + unknown_at_start_);
     }
     map_.emplace(settings_.id_shift, classes_, devices_);
+
+    auto heartbeats = std::make_unique<Heartbeats>(build_heartbeats());
+    if (!heartbeats->empty()) {
+      heartbeat_timer_ = create_wall_timer(
+        std::chrono::milliseconds(kHeartbeatTickMs), [this]() {send_heartbeats();});
+    }
+    heartbeats_ = std::move(heartbeats);
 
     const auto rx_qos = rclcpp::QoS(rclcpp::KeepLast(settings_.rx_depth)).reliable();
     by_node_.fill(nullptr);
@@ -331,6 +444,7 @@ private:
       board->reported = 0;
     }
     refused_ = 0;
+    heartbeats_sent_ = 0;
     previous_ = DriverStats{};
     previous_refused_ = 0;
     previous_adapter_lost_ = adapter_lost(settings_.channel);
@@ -360,6 +474,8 @@ private:
   {
     stop_driver();
     by_node_.fill(nullptr);
+    heartbeat_timer_.reset();
+    heartbeats_.reset();
     boards_.clear();
     map_.reset();
   }
@@ -372,8 +488,12 @@ private:
     if (board == nullptr) {
       return;  // not one of our boards
     }
+    const int64_t now_ns = steady_ns();
     board->count.fetch_add(1, std::memory_order_relaxed);
-    board->last_ns.store(steady_ns(), std::memory_order_relaxed);
+    board->last_ns.store(now_ns, std::memory_order_relaxed);
+    if (heartbeats_) {
+      heartbeats_->heard(board->node_id, id_type(frame.id, shift), now_ns);
+    }
 
     auto msg = std::make_unique<CanFrame>();  // handed over, not copied, within one process
     msg->header.stamp = rclcpp::Time(frame.stamp_ns);
@@ -533,6 +653,7 @@ private:
       add("sent", std::to_string(stats.sent));
       add("send_failed", std::to_string(stats.send_failed));
       add("refused", std::to_string(refused_));
+      add("heartbeats_sent", std::to_string(heartbeats_sent_));
       add("events_refused", std::to_string(stats.events_refused));
       add("replaced", std::to_string(stats.replaced));  // latest wins: not a loss
       add("refused_stopped", std::to_string(stats.refused_stopped));
@@ -607,20 +728,24 @@ private:
   std::string unknown_at_start_;  // names of start_boards that are no board
   std::set<std::string> stopped_;  // with mutex_ held, once the node is built
   std::optional<BusMap> map_;
+  std::map<std::string, HeartbeatClass> heartbeat_classes_;  // by class name
 
   // Fixed while a driver exists, so the receive thread reads them without a lock.
   std::vector<std::unique_ptr<Board>> boards_;
   std::array<Board *, 256> by_node_{};
+  std::unique_ptr<Heartbeats> heartbeats_;  // heard() is the receive thread's, due() the timer's
 
   rclcpp::Service<CanBoards>::SharedPtr set_boards_;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
+  rclcpp::TimerBase::SharedPtr heartbeat_timer_;
   rclcpp::TimerBase::SharedPtr autostart_timer_;
   rclcpp::PreShutdownCallbackHandle shutdown_handle_;
 
   std::mutex mutex_;  // driver_ and exiting_: the shutdown callback runs in another thread
   bool exiting_ = false;
   uint64_t refused_ = 0;  // unknown (node, type) or wrong length
+  uint64_t heartbeats_sent_ = 0;  // taken by the driver
   uint64_t previous_refused_ = 0;
   uint64_t previous_adapter_lost_ = 0;
   DriverStats previous_;
