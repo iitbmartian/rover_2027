@@ -6,6 +6,7 @@ import "@fontsource/b612/400.css";
 import "./ui/style.css";
 import type { App } from "./app";
 import { config } from "./config";
+import { CameraBoards, PAN, TILT } from "./data/cameras";
 import { FoxgloveSource } from "./data/foxglove";
 import { MockSource, type Scenario } from "./data/mock";
 import { Navigation } from "./data/navigation";
@@ -63,6 +64,8 @@ const bindings = new Bindings([
     ...Object.keys(SCREENS).map((name, i): [string, string] => [`screen_${i + 1}`, `${name} screen`]),
     ["next_camera", "Next camera, Shift for previous"], ["layout", "Lock or unlock the layout"],
     ["help", "Show these controls"]]),
+  ...group("Camera boards", [["aim_left", "Turn left"], ["aim_right", "Turn right"],
+    ["aim_up", "Tilt up"], ["aim_down", "Tilt down"]]),
 ], config.bindings, localStorage);
 
 const app: App = {
@@ -72,6 +75,7 @@ const app: App = {
   store,
   drive: { input: "keyboard", scale: config.speed_scale },
   cameras: new Set(),
+  boards: new CameraBoards(source, store, (text) => store.log(text, "warn")),
   linkLost: () => store.silence() > config.link_lost_after,
   async request(service, request) {
     const reply = await source.call(service, request);
@@ -184,6 +188,11 @@ function show(index: number) {
 // the keys that act while held, by the physical key, so that Shift cannot make a release go unnoticed
 const held = new Map<string, string>();
 const DRIVE = ["forward", "back", "left", "right", "boost"];
+const AIM: Record<string, [number, 1 | -1]> = {
+  aim_left: [PAN, -1], aim_right: [PAN, 1], aim_up: [TILT, 1], aim_down: [TILT, -1],
+};
+const boardsShown = () =>
+  [...app.cameras].some((slot) => slot.visible() && config.cameras.find((c) => c.id === slot.camera)?.tiled);
 const holding = (action: string) => [...held.values()].includes(action);
 
 function release() {
@@ -209,6 +218,10 @@ addEventListener("keydown", (event) => {
   if (!action) return;
   const mode = /^mode_(\d)$/.exec(action);
   if (screen) show(Number(screen[1]) - 1);
+  else if (action in AIM) {
+    if (!boardsShown()) return; // the arrows then keep their usual use
+    if (!app.linkLost()) void app.boards.turn(...AIM[action]); // held: turns step after step
+  }
   else if (DRIVE.includes(action)) {
     if (app.navigation.autonomous && !event.repeat && action !== "boost") store.log("Switch to Manual to drive", "warn");
     held.set(event.code, action);

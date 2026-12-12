@@ -1,6 +1,8 @@
-// One camera: pick which one, aim it if it is on servos. The driving camera also carries the HUD.
+// One camera: pick which one, aim it if it is on servos. The driving camera also carries the HUD. The camera
+// boards share one picture: a click on it chooses which is shown large, arrows turn that one.
 import type { App, CameraSlot, Panel } from "../app";
 import { config } from "../config";
+import { onPicture, PAN, TILT } from "../data/cameras";
 import type { CameraAims, CompressedImage, Odometry, Text } from "../data/types";
 import { keyName } from "../ui/bindings";
 import { button, cameraView, el, text } from "../ui/dom";
@@ -36,7 +38,8 @@ export function cameraPanel(app: App, slot: CameraSlot): Panel {
   function renderPicture(topic: string | undefined) {
     const image = topic ? store.get<CompressedImage>(topic) : undefined;
     picture.hidden = !image;
-    text(status, !image ? " no video yet" : store.age(topic!) > config.stale_after ? " video stopped" : "");
+    const hint = shownCamera().tiled && !app.boards.large ? " click a camera to enlarge and turn it" : "";
+    text(status, !image ? " no video yet" : store.age(topic!) > config.stale_after ? " video stopped" : hint);
     if (!image || image === drawn || decoding) return;
     drawn = image;
     decoding = true;
@@ -107,12 +110,43 @@ export function cameraPanel(app: App, slot: CameraSlot): Panel {
     });
   }
 
+  // the camera boards
+  const shownCamera = () => config.cameras.find((c) => c.id === slot.camera)!;
+  picture.addEventListener("click", (event) => {
+    if (!shownCamera().tiled || app.linkLost()) return;
+    const box = picture.getBoundingClientRect();
+    const point = onPicture(box, picture, event.clientX - box.left, event.clientY - box.top);
+    if (point) void app.boards.click(point);
+  });
+  const arrows = ([["◀", "Turn left", PAN, -1], ["▲", "Tilt up", TILT, 1], ["▼", "Tilt down", TILT, -1],
+    ["▶", "Turn right", PAN, 1]] as const).map(([label, name, servo, sign]) => {
+    const arrow = button(label, () => void app.boards.turn(servo, sign));
+    arrow.setAttribute("aria-label", name);
+    arrow.title = name;
+    return arrow;
+  });
+  const turned = el("span", { class: "num" });
+  const jog = el("div", { class: "chip buttons jog" }, turned, ...arrows);
+  corner.prepend(jog);
+
+  function renderBoards(tiled: boolean, lost: boolean) {
+    const large = tiled ? app.boards.large : undefined;
+    picture.classList.toggle("pick", tiled);
+    jog.hidden = !large;
+    if (!large) return;
+    const { pan, tilt } = app.boards.angles(large);
+    const degrees = (value: number | undefined) => (value === undefined ? "—" : `${value}°`);
+    text(turned, `${large}  pan ${degrees(pan)}  tilt ${degrees(tilt)}`);
+    for (const arrow of arrows) arrow.disabled = lost;
+  }
+
   function render() {
     const lost = app.linkLost();
     if (slot.hud) renderHud(lost);
     const camera = config.cameras.find((c) => c.id === slot.camera)!;
     choose.value = camera.id;
     renderPicture(camera.image);
+    renderBoards(!!camera.tiled, lost);
     aimBox.hidden = !camera.pan && !camera.tilt;
     const now = aimed();
     centre.disabled = lost || !now;

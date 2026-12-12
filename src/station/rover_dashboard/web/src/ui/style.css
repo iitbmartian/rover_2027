@@ -62,6 +62,7 @@ th:first-child, td:first-child { text-align: left; }
 
 .camera { flex: 1; min-height: 0; min-width: 0; position: relative; background: var(--camera); border-radius: 4px; overflow: hidden; }
 .picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.picture.pick { cursor: pointer; }
 .camera.off { border: 1px dashed #5a6168; }
 .chip { position: absolute; background: rgb(0 0 0 / 0.78); border: 1px solid #5a6168; border-radius: 4px; padding: 6px 10px; }
 .top-left { left: 10px; top: 10px; } .top-right { right: 10px; top: 10px; }
@@ -99,6 +100,8 @@ input[type="range"] { accent-color: var(--sel); margin: 0; cursor: pointer; }
 .corner { position: absolute; right: 0; bottom: 0; left: 0; top: 56px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: 6px; pointer-events: none; }
 .camera.with-hud .corner { left: 240px; } /* the speed box */
 .modes { position: static; justify-content: flex-end; margin: 0 10px 10px 0; pointer-events: auto; }
+/* the arrows of the camera boards, in the same corner */
+.jog { position: static; display: flex; align-items: center; gap: 6px; margin: 0 10px 10px 0; pointer-events: auto; }
 .aim { --arm: 24px; position: relative; flex: 1; min-height: 0; align-self: stretch; }
 .aim-arm, .aim-centre { position: absolute; background: rgb(0 0 0 / 0.55); pointer-events: auto; }
 .aim-arm { display: flex; align-items: center; }
@@ -120,7 +123,7 @@ button.aim-centre { right: 0; bottom: 0; width: var(--arm); height: var(--arm); 
   .aim .num, .corner .modes, .chip.top-center, .chip.top-right, .chip.bottom-left.speed { display: none; }
 }
 @container (max-height: 150px) or (max-width: 150px) {
-  .aim { display: none; }
+  .aim, .jog { display: none; }
 }
 .controls-button { position: absolute; right: 10px; bottom: 10px; z-index: 1000; height: 28px; padding: 0 10px; font-size: 12px; background: var(--panel); }
 .controls { position: absolute; right: 10px; bottom: 44px; z-index: 1001; width: min(680px, calc(100% - 20px)); max-height: calc(100% - 54px); overflow: auto; padding: 12px; background: var(--panel); border: 1px solid var(--sel); border-radius: 4px; }

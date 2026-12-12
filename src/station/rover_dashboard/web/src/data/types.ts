@@ -2,6 +2,8 @@
 
 export interface Bool { data: boolean }
 export interface Text { data: string }
+export interface Int { data: number }
+export interface JointState { name: string[]; position: ArrayLike<number> } // rad
 export interface Twist { linear: { x: number; y: number }; angular: { z: number } }
 export interface TwistStamped { twist: Twist }
 export interface Odometry {

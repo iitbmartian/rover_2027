@@ -2,8 +2,8 @@
 
 The cameras of the rover. Each camera is a LuckFox Pico Plus board on the rover network that streams H.265 or H.264
 over RTSP and turns a pan and a tilt servo. This package runs on the Jetson. Showing the picture and taking the
-operator's clicks and keys is the job of the base station dashboard, which is not part of this package: see
-[For the dashboard](#for-the-dashboard).
+operator's clicks and keys is the job of the base station dashboard,
+[rover_dashboard](../../../station/rover_dashboard/README.md#pan-and-tilt-cameras): see [For the dashboard](#for-the-dashboard).
 
 ```
  camera board 1 --RTSP--> camera_driver_cam1 --cameras/cam1/compressed--\

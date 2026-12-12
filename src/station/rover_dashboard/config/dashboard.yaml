@@ -16,6 +16,9 @@ topics:                      # relative ROS names
   mode_request: teleop/mode  # a steering mode asked for, the answer is steer_mode
   camera_aim: camera/aim     # where each movable camera points: no driver exists yet
   camera_aim_request: camera/aim_request
+  camera_mode: cameras/tiled/mode       # rover_cameras: 0 grid, N the Nth camera shown large
+  camera_names: cameras/tiled/names     # their names, comma separated, in that order
+  camera_joints: cameras/joint_states   # <name>_pan and <name>_tilt, rad
   map: map                   # navigation (./rover sim --autonomy)
   plan: plan
   tf: tf
@@ -34,11 +37,15 @@ services:
   nav_cancel: navigate_to_pose/_action/cancel_goal
   route_start: follow_waypoints/_action/send_goal
   route_cancel: follow_waypoints/_action/cancel_goal
+  camera_select: cameras/select_mode    # rover_msgs/SelectCameraMode, a click on the camera boards' picture
+  camera_jog: cameras/jog_servo/_action/send_goal         # rover_msgs/action/JogCameraServo
+  camera_jog_result: cameras/jog_servo/_action/get_result
 frames: {map: map, odom: odom, base: base_footprint}
 bridge_port: 8765            # foxglove_bridge, on the machine that served the page unless ?bridge= says otherwise
 stale_after: 1.0             # s without a message before a value is greyed
 link_lost_after: 0.5         # s without any message before "Link lost"
 timer_minutes: 15            # what the countdown offers at start
+jog_step: 0.035              # rad one press of an arrow turns a camera board
 # The cameras of the rover. pan and tilt mark the ones on servos. An aim is any value from -1 to 1
 # (pan: -1 full left, 0 centre, 1 full right. tilt: -1 full down, 0 front, 1 full up).
 cameras:
@@ -48,6 +55,8 @@ cameras:
   - {id: back, name: Rear view}                   # looks behind
   - {id: arm_1, name: Arm 1}
   - {id: arm_2, name: Arm 2}
+  # the camera boards of rover_cameras, all in one picture
+  - {id: boards, name: Pan and tilt cameras, image: cameras/tiled/compressed, tiled: true}
 modes: [ackermann, crab, spot, explicit]
 # Default keys. Each operator can change them with the Controls button; the browser keeps the change.
 bindings:
@@ -73,6 +82,10 @@ bindings:
   screen_5: F5
   layout: l
   help: h
+  aim_left: ArrowLeft        # turn the camera board shown large
+  aim_right: ArrowRight
+  aim_up: ArrowUp
+  aim_down: ArrowDown
 speed_scale: 0.5             # part of full speed at start
 speed_scale_step: 0.1
 boost: 2.5                   # Shift, drive speed only

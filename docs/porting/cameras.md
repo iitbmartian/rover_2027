@@ -19,7 +19,7 @@ had. After:
 
 ```
 hardware/cameras/rover_cameras    camera_driver (per camera), camera_tiler, camera_servo
-base station dashboard             shows the picture, not part of this port
+station/rover_dashboard            shows the picture, takes clicks and arrow keys
 hardware/comms/rover_comms        link_heartbeat, link_watchdog, bridge_supervisor, link_probe, link_echo
 interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCameraServo
 ```
@@ -30,7 +30,7 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| S1 | the operator window is not ported; the dashboard uses the topics, service and action | one dashboard shows the cameras beside its other work | cameras are unseen at the base until the dashboard has them | `test_bridge_pair.py` |
+| S1 | the operator window is not ported; the dashboard uses the topics, service and action | one dashboard shows the cameras beside its other work | digit keys no longer choose which camera the arrows turn: they turn the large one | `test_bridge_pair.py` |
 | S2 | messages move to `rover_msgs`; the interface package goes | one message package | a shared area changes | `message_check`, message tests |
 | S3 | logic in plain classes, thin nodes, feature folders | repo rules | none | unit tests |
 | S4 | every value in YAML, no defaults in code | repo rules | a missing value stops a node | parameter file tests |
@@ -66,7 +66,7 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 
 | What | It did |
 |---|---|
-| `viewer_node` | the operator window: the picture, mouse clicks and arrow keys; the dashboard takes this over |
+| `viewer_node` | the operator window; its picture, mouse clicks and arrow keys are now a camera of the dashboard |
 | `ground_station_node` | a second window showing the raw streams without the tiler |
 | camera probing in the launch file | started drivers only for cameras that answered; drivers now retry instead |
 | `crop_tile`, `tile_bbox` | unused functions |

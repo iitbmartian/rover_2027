@@ -17,11 +17,17 @@ describe("key bindings", () => {
     expect(new Set(Object.values(config.bindings)).size).toBe(actions.length);
   });
 
+  it("turns the camera boards with the arrows", () => {
+    const bindings = new Bindings(actions, config.bindings);
+    expect(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].map((key) => bindings.actionFor(key)))
+      .toEqual(["aim_left", "aim_right", "aim_up", "aim_down"]);
+  });
+
   it("keeps a changed key over a reload, until reset", () => {
     const keep = memory();
-    expect(new Bindings(actions, config.bindings, keep).set("forward", "ArrowUp")).toBeUndefined();
+    expect(new Bindings(actions, config.bindings, keep).set("forward", "i")).toBeUndefined();
     const again = new Bindings(actions, config.bindings, keep);
-    expect(again.actionFor("ArrowUp")).toBe("forward");
+    expect(again.actionFor("i")).toBe("forward");
     expect(again.actionFor("w")).toBeUndefined();
     again.reset();
     expect(new Bindings(actions, config.bindings, keep).actionFor("w")).toBe("forward");

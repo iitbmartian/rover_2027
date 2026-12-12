@@ -1,4 +1,5 @@
 // What every panel gets, and what a panel is.
+import type { CameraBoards } from "./data/cameras";
 import type { Navigation } from "./data/navigation";
 import type { DataSource } from "./data/source";
 import type { Store } from "./data/store";
@@ -16,6 +17,7 @@ export interface App {
   bindings: Bindings;
   navigation: Navigation;
   cameras: Set<CameraSlot>;
+  boards: CameraBoards;
   /** Seconds without any message: the link is considered lost. */
   linkLost(): boolean;
   /** Call a service and put its reply in the event log. */

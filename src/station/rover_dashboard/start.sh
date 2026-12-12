@@ -12,6 +12,8 @@ ROOT=$(cd "$HERE/../../.." && pwd)
 WORKSPACE=${WORKSPACE:-$ROOT}
 ADDRESS=${ADDRESS:-0.0.0.0}
 BRIDGE_PORT=8765
+# all the browser may ask the rover for: pick a camera view and turn a camera (an action is its hidden services)
+CAMERA_SERVICES="'^/cameras/select_mode$','^/cameras/jog_servo/_action/(send_goal|get_result)$'"
 export ROS_DOMAIN_ID=${DOMAIN:-10}
 
 set +u
@@ -39,8 +41,9 @@ cd "$HERE/web"
 
 ros2 run foxglove_bridge foxglove_bridge --ros-args \
   -p address:="$ADDRESS" -p port:=$BRIDGE_PORT \
-  -p "client_topic_whitelist:=['^$']" -p "service_whitelist:=['^$']" \
-  -p "capabilities:=['connectionGraph']" &
+  -p "client_topic_whitelist:=['^$']" \
+  -p include_hidden:=true -p "service_whitelist:=[$CAMERA_SERVICES]" \
+  -p "capabilities:=['connectionGraph','services']" &
 BRIDGE=$!
 trap 'kill $BRIDGE 2> /dev/null' EXIT
 trap 'exit 130' INT TERM
