@@ -55,6 +55,9 @@ FLIPPED = {
     ("gripper", "servo.invert"): [128, 64, 0],
 }
 AXES = ("shoulder.invert", "elbow.invert")
+# the four wheel boards run one class: test_wheel.py flips each of these on fr
+WHEELS = ("fr", "fl", "br", "bl")
+WHEEL_SETTINGS = ("drive.invert", "steer.invert")
 # arm.yaml has pause_as_zero off; these tests unlock each board with a pause instead of a zero
 PAUSE = {"pause_as_zero": 0.5}
 
@@ -146,6 +149,7 @@ def test_every_setting_of_the_file_is_flipped_here():
     found = {(block, name) for block in blocks for name in leaves(block)}
     tested = {(f"{board}_actuator", setting) for board, setting in FLIPPED}
     tested |= {("odrive_actuator", axis) for axis in AXES}
+    tested |= {(f"{wheel}_actuator", name) for wheel in WHEELS for name in WHEEL_SETTINGS}
     assert found == tested
 
 
