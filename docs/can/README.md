@@ -28,7 +28,7 @@ The design document and diagram are a dated record: drawn before the gripper boa
 board nodes were split into `rover_sensors` and `rover_actuators` (they show the old package names).
 
 Packages: `src/hardware/can_bus/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
-`src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system, the
+`src/hardware/rover_actuators` (commands to frames, and the real rover's drive adapter; the Gazebo and Unity adapters are in `rover_gazebo` and `rover_unity`). The CAN system, the
 drivers, managers and the supervisor, is started by `rover_can` `can.launch.py`, the board nodes by `actuators.launch.py` and
 `sensors.launch.py`, or all of them by `rover_bringup` `mobility.launch.py domain:=real can:=true`.
 The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx` (history 1, latest command wins), not

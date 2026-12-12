@@ -57,7 +57,10 @@ at `zero_rate` (10 Hz) for `zero_duration` (1.0 s), so a teleop command that mas
 timeout, does not hold the gate shut. A new stop ends them, and repeated stop messages do not extend them. A goal sent
 after that moves at once. The values are in `config/goal_cancel.yaml`.
 
-## ChoicesThe launch file lists the nodes itself, because `nav2_bringup` depends on Gazebo, RViz and `slam_toolbox`. Localisation comesfrom SLAM, and docking and the filters are not launched. The reasons, and why the sim file differs from the real one(frames, Ackermann model, obstacle sources, inflation radii, timeouts): [docs/CHOICES.md](docs/CHOICES.md).
+## Choices
+
+The launch file lists the nodes itself, because `nav2_bringup` depends on Gazebo, RViz and `slam_toolbox`. Localisation comes from SLAM, and docking and the filters are not launched. The reasons, and why the sim file differs from the real one (frames, Ackermann model, obstacle sources, inflation radii, timeouts): [docs/CHOICES.md](docs/CHOICES.md).
+
 ## Real rover
 
 `nav2_params.yaml` differs from the sim file in assuming a differential

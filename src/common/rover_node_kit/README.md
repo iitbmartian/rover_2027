@@ -1,7 +1,7 @@
 # rover_node_kit
 
 Code shared by the rover's nodes, so every target behaves the same. It is a Python library in the `common` group: every
-group may import it, it has no node and no launch file of its own, and it depends on `rover_msgs` and `rover_description` (for the limits file). An input that
+group may import it, it has no node and no launch file of its own, and it depends on `rover_msgs`, `rover_configs` (to find `configs/`) and `rover_description` (for the motor and footprint files). An input that
 is not finite never becomes a command, setpoints beyond `RoverValues.plausible_limits()` are left out the same way, and
 a time in the future is not fresh.
 
