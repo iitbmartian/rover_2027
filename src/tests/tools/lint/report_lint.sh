@@ -32,7 +32,14 @@ report() { # report <title> <command ...>
   fi
 }
 
-cpp_dirs() { git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control'; }
+# the projects firmware/stm32/imported.txt names are kept as they came, so they are not linted
+cpp_dirs() {
+  local skip=()
+  while read -r name; do
+    [[ -z $name || $name == \#* ]] || skip+=(":!firmware/stm32/$name")
+  done < firmware/stm32/imported.txt
+  git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control' "${skip[@]}"
+}
 
 case ${1:-} in
   # UP, SIM and RUF block through ruff.toml; these rules wait for their clean-up in #49
