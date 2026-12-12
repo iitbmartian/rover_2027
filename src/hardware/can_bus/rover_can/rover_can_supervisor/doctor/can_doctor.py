@@ -9,6 +9,10 @@ HINTS = {
     "crystal or bit rate",
     "unhealthy": "frames arrive but the heartbeat is wrong: check the board's firmware and its "
     "heartbeat settings (docs/can/manager.md)",
+    # the board answers; the node that commands it, and so beats it, is absent
+    "no heartbeat sender": "nothing beats this board: the node that commands it sends its "
+    "heartbeat, so start the board nodes with "
+    "ros2 launch rover_actuators actuators.launch.py",
     "unknown": "wait a few seconds; a board stays unknown until it sends frames",
     "bus off": "check the wiring and the 120 ohm terminations, then rover can restart --bus {bus}",
     "not connected": f"bring the interface up: {SETUP}",
@@ -110,7 +114,11 @@ class CanDoctor:
         said = "; ".join(p.removeprefix(f"{row.hardware_id} ") for p in parts)
         text, _, fix = said.partition(": run ")
         return [
-            Verdict(level, f"{bus}: interface {text}", f"run {fix}" if fix else HINTS["bus off"])
+            Verdict(
+                level,
+                f"{bus}: interface {text}",
+                f"run {fix}" if fix else HINTS["bus off"].format(bus=bus),
+            )
         ]
 
     @staticmethod
@@ -178,7 +186,9 @@ class CanDoctor:
         if state == "stopped":
             return [Verdict("PASS", f"board {name}: stopped on purpose")]
         if state in ("lost", "unhealthy"):
-            fix = HINTS[state].format(bus=row.values.get("bus", ""))
+            # the manager says so while the board's heartbeat request stays absent
+            key = "no heartbeat sender" if "none is being sent to it" in row.message else state
+            fix = HINTS[key].format(bus=row.values.get("bus", ""))
             return [Verdict("FAIL", f"board {name}: {row.message}", fix)]
         return [Verdict("WARN", f"board {name}: {row.message}", HINTS.get(state, ""))]
 
