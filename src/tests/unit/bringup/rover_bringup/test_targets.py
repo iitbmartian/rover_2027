@@ -305,3 +305,19 @@ def test_arm_starts_the_arm_controls_with_the_targets_overrides_on_wall_time(mon
 
 def test_without_arm_no_arm_controls_start(monkeypatch):
     assert ARM not in started(monkeypatch, "mock", input="joy").includes
+
+
+def test_drive_nodes_starts_the_loops_without_swerve_kinematics(monkeypatch):
+    # tools/pi/bench_gui.py sends the wheel setpoints itself
+    seen = started(monkeypatch, "real", drive_nodes="wheel_controller,mobility_health")
+    assert seen.drive_nodes() == ["wheel_controller", "mobility_health"]
+    assert "drive_adapter" in seen.nodes and SAFETY in seen.includes
+
+
+def test_empty_drive_nodes_starts_every_drive_node_of_the_target(monkeypatch):
+    assert started(monkeypatch, "real", drive_nodes="").drive_nodes() == CORE
+
+
+def test_a_drive_node_the_target_does_not_run_is_refused(monkeypatch):
+    with pytest.raises(RuntimeError, match="drive_nodes: wheel_controler"):
+        started(monkeypatch, "real", drive_nodes="wheel_controler")
