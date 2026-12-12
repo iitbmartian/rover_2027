@@ -39,8 +39,7 @@ A rule from those numbers: keep `kp` times the steering speed per duty times the
    wheel on the ground. Replace 1.63 rad/s and the 1.9 ohm estimate.
 3. **Recompute the gains** with the rule above (the model tools are on the `mob-dynamic-control` branch).
    Keep Ms at or below 1.6 at your measured delay and at 1.5 times it.
-4. **Check on the rover**, wheels off the ground, a power switch for the motors in reach (the e-stop holds the wheels with the
-   loops and is not a power cut), and a 3 A current limit on the steering motor if you have one:
+4. **Check on the rover**, wheels off the ground, a power switch for the motors in reach (the brake cuts the effort of the motors with `brake_hold: false`, but it is not a power cut), and a 3 A current limit on the steering motor if you have one:
    - a 0.1 rad step: it settles in two swings or fewer, with no buzzing at standstill;
    - the full range slowly, then at the speed limit: no overshoot past the 5 deg deadzone, no hunting while parked;
    - a drive step to 1 rad/s and back: the speed follows with no ringing.

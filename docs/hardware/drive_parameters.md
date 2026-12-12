@@ -35,10 +35,11 @@ be read. The steering motor's stall current and the driver's current limit are n
    the model up to 150 ms of delay; **not yet tried on the rover**). Do not use the `loops.yaml` steering gains on the
    rover. Measure the real loop delay and recalculate as `configs/mobility/targets/README.md` says.
 2. Do not start the auto tuner on the real rover before the gains above are checked: it excites the wheel through the running loops.
-3. Wheels off the ground, and a bench supply with a current limit of 3 A on the steering motor if you can. **The e-stop is not
-   a power cut**: with `estop_brake: true` (the controller and the adapter) an e-stop keeps the loops running to hold the
-   wheels where they are, so unstable gains keep oscillating through it, and a silent e-stop signal for 1.5 s counts as an
-   e-stop too. Keep a real power switch for the motors within reach, and check that the e-stop node is running.
+3. Wheels off the ground, and a bench supply with a current limit of 3 A on the steering motor if you can. **The brake is not
+   a power cut**, but with `brake_hold: false` (the controller and the adapter, set in `real_drive.yaml`) it cuts the effort
+   of every motor. Do not turn `brake_hold` on for the rover: held wheels push on against an obstruction, which burned a
+   motor. Use the brake at the first doubt, keep a real power switch for the motors within reach, and check that the
+   `brake` node is running.
 4. Stop at the first sign of hunting. A steering motor at standstill that buzzes or twitches is drawing current.
 5. The real-rover steering deadzone is 5 deg (`real_drive.yaml`): it stops a parked wheel from correcting inside it. It
    hides hunting, it does not fix the gains, and it accepts a steering error of up to 5 deg.
@@ -73,8 +74,8 @@ Order to tune by hand: check kv and kr first (move at a steady speed, the error 
 smallest duty that moves the wheel. The auto tuner does this on the model.
 
 Loop level keys: `update_rate` Hz of the loops; `feedback_timeout` s before a wheel's feedback is old (its loop is cut);
-`setpoint_timeout` s before setpoints are old (the wheels are held, `stale_brake`); `estop_brake` hold the wheels on an
-e-stop; `cos_scaling` drive target times cos(steering error), so a wheel does not push before it points right;
+`setpoint_timeout` s before setpoints are old (the wheels are held, `stale_brake`); `brake_hold` hold the wheels on a
+brake (off on the real rover); `cos_scaling` drive target times cos(steering error), so a wheel does not push before it points right;
 `steer_release` rad of steering error above which a parked wheel rolls free; `control_mode` `classic` or `dynamic`;
 `gain_changes` allow gain changes while running.
 

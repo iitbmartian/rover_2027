@@ -1,14 +1,15 @@
 """One tuning run, phase by phase. No ROS: the node gives an io object (now, publish, set_gains,
 status, finish) and fills the sample log.
 
-  wait      fresh feedback on all 8 joints and the drive running
+  wait      fresh feedback on the chosen wheels' joints (all 8 by default) and the drive running
   precheck  held still: the noise of every joint
   excite    the identification moves of each loop kind (drive first, steering held at 0)
   fit       per joint in a background thread while zero setpoints keep flowing
   settle    half a second parked before a baseline or verification move
   applying  the new gains set on wheel_controller, verified, or rolled back (run_apply.py)
 Any abort (brake, the drive leaves running, stale feedback, tracking error or saturation beyond
-the limits, the time cap) sends zero setpoints, rolls back what was applied and ends with code 1.
+the limits, the time cap) asks the brake node for the brake (every motor's effort cut), sends zero
+setpoints, rolls back what was applied and ends with code 1.
 """
 
 import math
@@ -208,6 +209,8 @@ class TuningRun:
         self.status(f"ABORT: {reason}", warn=True)
         self.aborting = f"aborted: {reason}"
         self.io.publish()
+        if not self.brake:  # a person's brake is already on; any other abort asks for it
+            self.io.request_brake()
         if self.phase == "applying":
             return  # applying rolls back once the change has landed
         if self.applied:

@@ -9,6 +9,7 @@ autotune:
   ros__parameters:
     update_rate: 100.0          # Hz, setpoints and the fit's sample time
     feedback_msg: wheel_feedback   # or joint_states, as the other drive nodes
+    wheels: [fr, fl, br, bl]    # the wheels to tune; a bench run on one wheel: [br]. The other wheels get zero setpoints
     apply: true                 # false: identify and report only, gains untouched
     verify: true                # the verification move after applying
     verify_baseline: true       # the same move with the present gains first: new gains that miss the absolute limits pass when no worse

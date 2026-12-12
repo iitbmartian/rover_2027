@@ -20,6 +20,7 @@ from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_msgs.msg import AutotuneStatus, DriveStatus
 from rover_node_kit.node.parameters import RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
+from rover_node_kit.safety.brake_client import BrakeClient
 from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
@@ -58,6 +59,7 @@ class AutotuneNode(Node):
             raise ValueError("configs/mobility/nodes/autotune.yaml: " + "; ".join(problems))
         options = RunOptions(
             ts=1.0 / top["update_rate"],
+            wheels=tuple(top["wheels"]),
             apply=bool(top["apply"]),
             verify=bool(top["verify"]),
             verify_baseline=bool(top["verify_baseline"]),
@@ -77,7 +79,12 @@ class AutotuneNode(Node):
         self.code = None
         self.last_fb = {}
         self.log = SampleLog(JOINTS)
-        kind_joints = {"drive": list(DRIVE_JOINTS), "steer": list(STEER_JOINTS)}
+        chosen = tuple(options.wheels)
+        kind_joints = {
+            "drive": [j for j in DRIVE_JOINTS if j.split("_")[0] in chosen],
+            "steer": [j for j in STEER_JOINTS if j.split("_")[0] in chosen],
+        }
+        self.joints = kind_joints["drive"] + kind_joints["steer"]
         self.sp_pub = self.create_publisher(JointState, "wheel_targets", 10)
         self.status_pub = self.create_publisher(AutotuneStatus, "autotune_status", 10)
         self.gains = ControllerGains(AsyncParameterClient(self, "wheel_controller"))
@@ -86,9 +93,11 @@ class AutotuneNode(Node):
         self.create_subscription(JointState, "wheel_effort", self.on_effort, 50)
         StateSubscription.create(self, "drive_state", self.on_state, DriveStatus)
         BrakeFollower(self, self.on_brake)
+        self.brake_client = BrakeClient(self, 0.02)
         self.create_timer(options.ts, self.tick)
         self.get_logger().info(
-            f"autotune up: loops {list(options.loops)}, apply {options.apply}, "
+            f"autotune up: wheels {list(options.wheels)}, loops {list(options.loops)}, "
+            f"apply {options.apply}, "
             f"verify {options.verify} -> {self.out_dir}"
         )
 
@@ -98,7 +107,7 @@ class AutotuneNode(Node):
 
     def fresh(self):
         now = self.now()
-        return all(now - self.last_fb.get(j, -1e9) < 0.3 for j in JOINTS)
+        return all(now - self.last_fb.get(j, -1e9) < 0.3 for j in self.joints)
 
     def publish(self, steer=None, drive=None, rate=None):
         steer, drive, rate = steer or {}, drive or {}, rate or {}
@@ -110,6 +119,11 @@ class AutotuneNode(Node):
             + [drive.get(j, 0.0) for j in DRIVE_JOINTS],
         )
         self.sp_pub.publish(msg)
+
+    def request_brake(self):
+        """An abort asks for the brake: it cuts the effort of every motor, where the old e-stop
+        kept pushing to the last setpoint."""
+        self.brake_client.stop()
 
     def set_gains(self, gains):
         return self.gains.set(gains)

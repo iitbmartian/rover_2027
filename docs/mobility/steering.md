@@ -5,7 +5,7 @@ of the four wheels, 100 times a second. It owns the steering modes. The maths is
 
 ![Each period: the gate, the command, the ramps, the body motion of the mode, the velocity of each wheel, the angle and the speed, then the publish.](diagrams/steering-step.svg)
 
-1. While the e-stop is on, and after its release until a new zero command arrives, the wanted motion is zero.
+1. While the brake is on, and after its release until a new zero command arrives, the wanted motion is zero.
    A zero in the first `release_settle` (0.2 s) after the release does not count: a teleop that has not heard the release
    still sends the zero of the stop.
 2. A command older than `command_timeout` (0.5 s) counts as zero.

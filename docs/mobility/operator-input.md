@@ -9,7 +9,7 @@ A stick or a key becomes `cmd_vel_teleop`, the lowest hop of the drive. `twist_m
 2. `AxisShaper` removes the deadband (0.08 of full stick) and rescales the rest, then blends in expo (0.3, a cubic part).
    Small movements near the centre give small commands.
 3. The command is zero while `joy` is older than `joy_timeout` (0.5 s), the dead man is not held (when one is required)
-   or the e-stop is on. Letting go brakes at `stop_decel` (4 m/s2), harder than easing the stick back.
+   or the brake is on. Letting go brakes at `stop_decel` (4 m/s2), harder than easing the stick back.
 4. The shaped value times the role's full value gives the command: `max_speed` for speed, `max_yaw_rate` for yaw,
    `max_spin_rate` for spin. All come from `configs/mobility/limits.yaml`. `speed_scale` multiplies speed, yaw and spin.
 5. A slew limiter keeps the change within `accel` 1.0 and `decel` 2.0 m/s2, and yaw within 2.0 rad/s2.
@@ -38,9 +38,9 @@ Stick to speed, effort and the first part of the stick that a free wheel does no
 
 The Back button steps to the next mode, the keys `1` to `4` pick one on the keyboard.
 
-## The e-stop
+## The brake
 
-A press only asks `rover_safety` through `safety/estop_request`. While the stop is on, the teleop sends zero all the time.
+A press only asks `rover_safety` through `safety/brake_request`. While the stop is on, the teleop sends zero all the time.
 After a release the drive waits for a zero command, so a stick held through the stop does not drive. What follows the stop
 is on the [stops](stops.md) page.
 

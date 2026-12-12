@@ -3,7 +3,7 @@
 Read the state and its reason first, then follow the signals in order.
 
 ```bash
-ros2 topic echo /mobility/state          # state, e-stop, steering mode, reason
+ros2 topic echo /mobility/state          # state, brake, steering mode, reason
 ros2 topic echo /mobility/health         # one row per wheel: feedback and command, age, rate
 ros2 topic echo /mobility/diagnostics    # the loops, and mobility/cmd_vel when cmd_vel went silent
 ```
@@ -12,7 +12,7 @@ ros2 topic echo /mobility/diagnostics    # the loops, and mobility/cmd_vel when 
 
 | State or reason | Meaning | Check |
 |---|---|---|
-| `estop`, `braking` | the e-stop is on | release it. The drive then waits for one zero command before it moves |
+| `brake_cut`, `braking` | the brake is on | release it. The drive then waits for one zero command before it moves |
 | `feedback_stale` | no wheel has fresh feedback | `ros2 topic hz /mobility/wheel_feedback`; `can/health`; the `READY` flag of `hw/drive/wheel_state` |
 | `setpoints_stale`, `braking_stale` | no fresh `mobility/wheel_setpoints` | is `swerve_kinematics` running and publishing |
 | `running`, a wheel named, as `fl: no feedback for 0.4 s` | that wheel's feedback is old, the others drive | that board, its cable, its flags |

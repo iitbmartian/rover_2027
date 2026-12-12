@@ -6,8 +6,8 @@ from -1 to 1 for each joint. On the real rover that is a duty, in a simulator a 
 ![Each step: list the joints with old feedback, judge the drive state, then zero effort, hold the stopped setpoints, or follow the setpoints, and publish the effort.](diagrams/loop-step.svg)
 
 The step runs every 10 ms, or on each feedback message with `sync_to_feedback`. The state is chosen as in the
-[drive state](../../src/controls/mobility/rover_drive_control/README.md#drive-state) chart. An e-stop gives `braking` when
-some wheel has fresh feedback, and `estop` otherwise. No wheel with fresh feedback gives `feedback_stale`. Old setpoints give
+[drive state](../../src/controls/mobility/rover_drive_control/README.md#drive-state) chart. A brake gives `braking` (with `brake_hold`)
+or `brake_cut`. No wheel with fresh feedback gives `feedback_stale`. Old setpoints give
 `braking_stale` or `setpoints_stale`. Everything else is `running`. A braking state holds the wheels still with
 the motors. The rules and their reasons are in [SAFETY](../../src/controls/mobility/rover_drive_control/docs/SAFETY.md).
 

@@ -7,21 +7,21 @@ publishes `mobility/wheel_feedback` and `mobility/joint_states` from the target'
 
 ## Command half: effort to duty
 
-![An effort older than effort_timeout gives zero for its joint. Every joint is zero while stopping, on an e-stop without brake, or unless every wheel board is healthy. The effort passes a hysteresis and is rescaled into a duty, published with the applied effort.](diagrams/adapter-send.svg)
+![An effort older than effort_timeout gives zero for its joint. Every joint is zero while stopping, on a brake without hold, or unless every wheel board is healthy. The effort passes a hysteresis and is rescaled into a duty, published with the applied effort.](diagrams/adapter-send.svg)
 
 - A joint's effort older than `effort_timeout` (0.25 s) counts as zero, so a dead controller stops the wheels.
-- The send is zero for every joint in three cases: the node is stopping, an e-stop is on while `estop_brake` is false,
+- The send is zero for every joint in three cases: the node is stopping, a brake is on while `brake_hold` is false,
   or `BoardStop` blocks. `BoardStop` blocks unless every wheel board (fr, fl, br, bl) is healthy in a `can/health` report
   younger than `health_timeout` (2.0 s). The log says `drive stopped: wheel board not healthy: fl`.
-- With `estop_brake` true the controller's braking effort passes during an e-stop, so the motors hold the wheels.
-  The e-stop is software only and does not cut power.
+- With `brake_hold` true the controller's braking effort passes during a brake, so the motors hold the wheels (against an
+  obstruction they keep pushing: off on the real rover). The brake is software only and does not cut power.
 - The hysteresis turns a joint on from an effort of 0.01 and off below 0.005, so a noisy small effort does not flip
   between zero and the deadband duty.
 - The rescale puts a non-zero effort in the range from `deadband` to `max_duty`: `sign * (deadband + (max_duty - deadband) * |u|)`.
   The smallest effort starts at the duty that overcomes static friction, and an effort of 1 gives `max_duty`.
   The deadband applies to all eight joints, steering included, and a joint can set its own as `joints.<joint>.deadband`.
 - The send follows each effort, at least `min_send_interval` (8 ms) apart, and repeats the last effort every
-  `update_rate` (100 Hz) once none arrived for `repeat_after` (20 ms). An engaging e-stop is sent at once.
+  `update_rate` (100 Hz) once none arrived for `repeat_after` (20 ms). An engaging brake is sent at once.
 - Every send also publishes the effort that went to the motors on `mobility/applied_effort`, for the feedback half.
 
 | Key (`real_drive.yaml`) | Value | Meaning |
@@ -30,7 +30,7 @@ publishes `mobility/wheel_feedback` and `mobility/joint_states` from the target'
 | `max_duty` | 0.9 | duty at an effort of 1 |
 | `deadband` | 0.05 | duty at the smallest effort |
 | `start_effort`, `stop_effort` | 0.01, 0.005 | hysteresis of the duty |
-| `estop_brake` | true | pass the braking effort during an e-stop |
+| `brake_hold` | false on the real rover | pass the braking effort during a brake |
 | `require_health`, `health_timeout` | true, 2.0 s (`board_health.yaml`) | block unless all four boards are healthy |
 | `backend` | `elec` | `dryrun` only logs the commands |
 

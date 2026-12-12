@@ -13,7 +13,7 @@ from rover_drive_joints.joint_names import JOINTS
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
 from rover_msgs.msg import AutotuneStatus
 from rover_test_utils import Probe, file_overrides, wait_for
-from std_msgs.msg import Bool
+from std_srvs.srv import SetBool
 
 pytestmark = pytest.mark.ros
 
@@ -28,6 +28,8 @@ def build(cls, name, **params):
     [
         (dict(loops=["drive", "arm"]), "loops"),
         (dict(update_rate=0.0), "update_rate"),
+        (dict(wheels=["fr", "xx"]), "wheels"),
+        (dict(wheels=["fr", "fr"]), "wheels"),
         (dict(steer__gate__ladder="sideways"), "ladder"),
         (dict(drive__gate__ti_rules=["fast"]), "ti_rules"),
     ],
@@ -46,6 +48,35 @@ def test_without_a_running_drive_it_aborts_after_the_wait_and_writes_its_report(
     assert report["summary"].startswith("aborted: no feedback or drive not running")
 
 
+def test_an_abort_asks_the_brake_node_for_the_brake(ros, tmp_path):
+    asked = []
+
+    def serve(request, response):
+        asked.append(request.data)
+        response.success = True
+        return response
+
+    tuner = build(AutotuneNode, "autotune", wait_timeout=0.5, output_dir=str(tmp_path))
+    watcher = Probe("watcher")
+    watcher.create_service(SetBool, "safety/brake_request", serve)
+    with ros.running(watcher, tuner):
+        wait_for(lambda: tuner.code is not None, 10, "the tuner to give up")
+        wait_for(lambda: asked, 5, "the brake request")
+    assert asked[0] is True
+
+
+def test_a_run_on_one_wheel_needs_and_moves_only_that_wheel(ros, tmp_path):
+    settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
+    mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
+    controller = build(WheelControllerNode, "wheel_controller", gain_changes=True)
+    tuner = build(AutotuneNode, "autotune", output_dir=str(tmp_path), domain="one", wheels=["br"])
+    with ros.running(mock, controller, tuner):
+        wait_for(lambda: tuner.code is not None, 150, "the tuning run to end")
+    assert tuner.code == 0, tuner.run.events[-3:]
+    report = json.loads(next(tmp_path.glob("autotune_one_*.json")).read_text())
+    assert set(report["joints"]) == {"br_drive", "br_steer"}
+
+
 def test_a_whole_run_on_the_mock_tunes_verifies_and_leaves_gains_it_can_stand_behind(ros, tmp_path):
     settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
     mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
@@ -53,8 +84,6 @@ def test_a_whole_run_on_the_mock_tunes_verifies_and_leaves_gains_it_can_stand_be
     tuner = build(AutotuneNode, "autotune", output_dir=str(tmp_path), domain="mock")
     watcher = Probe("watcher")
     watcher.listen("mobility/autotune/status", AutotuneStatus)
-    estop = watcher.create_publisher(Bool, "safety/estop", 10)
-    watcher.create_timer(0.1, lambda: estop.publish(Bool(data=False)))  # released
     before = {j: controller.ctl.gains(j) for j in JOINTS}
     with ros.running(watcher, mock, controller, tuner):
         wait_for(lambda: tuner.code is not None, 150, "the tuning run to end")
