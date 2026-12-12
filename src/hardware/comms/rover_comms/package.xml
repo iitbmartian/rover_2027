@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>rover_comms</name>
+  <version>0.1.0</version>
+  <description>Radio link: zenoh-bridge-ros2dds and Cyclone configs per computer, heartbeat, bridge supervisor, link probe</description>
+  <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
+  <license>TODO</license>
+  <depend>rclpy</depend>
+  <depend>rover_msgs</depend>
+  <depend>rover_node_kit</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>rmw_cyclonedds_cpp</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
