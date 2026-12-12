@@ -71,6 +71,7 @@ and topic names (mock, Gazebo, Unity, real).
 | actuators, sensors | `ros2 launch rover_actuators actuators.launch.py`, `ros2 launch rover_sensors sensors.launch.py` |
 | drive controls | `ros2 launch rover_drive_control mobility_nodes.launch.py` |
 | e-stop node | `ros2 launch rover_safety safety.launch.py` |
+| health (power box bridge, computer monitor, verdicts, summary) | `ros2 launch rover_bringup health.launch.py`, or `ros2 launch rover_health health.launch.py` |
 | operator input | `ros2 launch rover_teleop teleop.launch.py input:=joy` (or `keyboard`, `keyboard_terminal`) |
 | a whole target | `ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard` (also `real`, `unity`) |
 
@@ -89,7 +90,7 @@ src/
   config/       rover_configs, the reader of configs/
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity, rover_motor_model (plant models)
-  hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy); planned: cameras/, comms/
+  hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), rover_health (battery, power box and computer health), input/ (rover_joy); planned: cameras/, comms/
   controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (e-stop), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
   station/      planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
@@ -123,6 +124,7 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 | Hardware | `rover_can` | Ram Singhal, Ritvik Nainawatee | 🧪 | |
 | Hardware | `rover_actuators` | Ram Singhal | 🧪 | |
 | Hardware | `rover_sensors` | Ram Singhal | 🚧 | more sensors to come |
+| Hardware | `rover_health` | PranavMintri | 🚧 | readings, verdicts and the power box sketch; limits are placeholders until the bench test |
 | Hardware | `rover_joy` | Ram Singhal | 🧪 | |
 | Hardware | `cameras`, `comms` | Ram Singhal | 📋 | |
 | Controls | `rover_drive_control` | Apratim Anand, Aarav Barnwal | 🧪 | |
