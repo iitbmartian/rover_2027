@@ -36,61 +36,61 @@ CPP = {
     "can_bus": ("rover_can", "can_bus", DRIVER_FILE, True),
     "wheel_sensor": (
         "rover_sensors",
-        "wheel_sensor_node",
+        "board_sensor_node",
         SENSORS / "config" / "wheels.yaml",
         True,
     ),
     "wheel_actuator": (
         "rover_actuators",
-        "wheel_actuator_node",
+        "board_actuator_node",
         ACTUATION / "config" / "wheels.yaml",
         True,
     ),
     "wrist_sensor": (
         "rover_sensors",
-        "wrist_sensor_node",
+        "board_sensor_node",
         SENSORS / "config" / "arm.yaml",
         True,
     ),
     "wrist_actuator": (
         "rover_actuators",
-        "wrist_actuator_node",
+        "board_actuator_node",
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
     "base_sensor": (
         "rover_sensors",
-        "base_sensor_node",
+        "board_sensor_node",
         SENSORS / "config" / "arm.yaml",
         True,
     ),
     "base_actuator": (
         "rover_actuators",
-        "base_actuator_node",
+        "board_actuator_node",
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
     "gripper_sensor": (
         "rover_sensors",
-        "gripper_sensor_node",
+        "board_sensor_node",
         SENSORS / "config" / "arm.yaml",
         True,
     ),
     "gripper_actuator": (
         "rover_actuators",
-        "gripper_actuator_node",
+        "board_actuator_node",
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
     "odrive_sensor": (
         "rover_sensors",
-        "odrive_sensor_node",
+        "board_sensor_node",
         SENSORS / "config" / "arm.yaml",
         True,
     ),
     "odrive_actuator": (
         "rover_actuators",
-        "odrive_actuator_node",
+        "board_actuator_node",
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
@@ -173,14 +173,19 @@ def test_the_two_ends_of_a_name_agree():
     def pick(node, key):
         return names_of(node)[key]
 
+    # {w} of the drive's four topics is the {device} of each wheel board node: the boards are named
+    # after their wheels
     for sender in ("drive_actuator", "fake_wheels"):
-        assert pick(sender, "duty_topic") == pick("wheel_actuator", "duty_topic")
+        duty = pick(sender, "duty_topic")
+        assert "{w}" in duty
+        assert duty.replace("{w}", "{device}") == pick("wheel_actuator", "duty_topic")
     assert pick("fake_wheels", "health_topic") == pick("can_manager", "health_topic")
     managers = [pick(m, "health_topic") for m in ("can_manager", "can_manager_can1")]
     for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
         assert pick(consumer, "health_topics") == managers
     for reader in ("drive_sensor", "fake_wheels"):
-        assert pick(reader, "state_topic") == pick("wheel_sensor", "state_topic")
+        state = pick(reader, "state_topic").replace("{w}", "{device}")
+        assert state == pick("wheel_sensor", "state_topic")
     applied = "applied_effort_topic"
     assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
     assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")

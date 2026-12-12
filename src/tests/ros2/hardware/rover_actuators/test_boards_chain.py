@@ -43,7 +43,8 @@ def boards():
 
 
 def listen(probe):
-    probe.listen("hw/drive/wheel_state", WheelBoardState, 2000)
+    for w in NODES:
+        probe.listen(f"hw/drive/{w}/wheel_state", WheelBoardState, 2000)
     probe.listen("wrist_readings", WristReadings, 100)
     probe.listen("base_readings", BaseReadings, 200)
     probe.listen("gripper_readings", GripperReadings, 200)
@@ -57,7 +58,7 @@ def latest(probe):
     return {s.name: s for m in probe.messages("diagnostics") for s in m.status}
 
 
-STATUSES = [f"{n}: {w}" for w in NODES for n in ("wheel_sensor", "wheel_actuator", "can_manager")]
+STATUSES = [f"{n}: {w}" for w in NODES for n in (f"{w}_sensor", f"{w}_actuator", "can_manager")]
 STATUSES += [
     "wrist_sensor: wrist",
     "wrist_actuator: wrist",
@@ -90,7 +91,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         # every wheel board becomes ready, and its values arrive
         def ready():
-            rows = probe.messages("hw/drive/wheel_state")
+            rows = [m for w in NODES for m in probe.messages(f"hw/drive/{w}/wheel_state")]
             return {m.wheel for m in rows if m.flags & WheelBoardState.READY} == set(NODES)
 
         wait_for(ready, 10.0, "every wheel board ready")

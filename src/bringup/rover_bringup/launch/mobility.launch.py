@@ -56,7 +56,7 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
-from rover_configs import ConfigFiles
+from rover_configs import ConfigFiles, PlainYaml
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
@@ -228,7 +228,7 @@ def remappings(extra=""):
 def node_file(node, values):
     """A parameter file for one node. A node's own block of a file beats a "/**" block and -p."""
     with tempfile.NamedTemporaryFile("w", prefix="mobility_", suffix=".yaml", delete=False) as f:
-        yaml.safe_dump({node: {"ros__parameters": values}}, f)
+        yaml.dump({node: {"ros__parameters": values}}, f, Dumper=PlainYaml)
     return f.name
 
 
@@ -268,7 +268,7 @@ def names_file(remaps):
     with tempfile.NamedTemporaryFile(
         "w", prefix="mobility_names_", suffix=".yaml", delete=False
     ) as f:
-        yaml.safe_dump({"names": dict(remaps)}, f)
+        yaml.dump({"names": dict(remaps)}, f, Dumper=PlainYaml)
     return f.name
 
 

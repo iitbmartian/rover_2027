@@ -1,9 +1,11 @@
 """Bench stand in for the wheel boards, the CAN driver and the board nodes.
 
-hw/drive/duty -> four simulated boards -> hw/drive/wheel_state at the board period, and a can/health
-that reports every wheel board healthy. No CAN bus is used. As wheel_sensor does, a board is not
-READY from a boot until restarted_hold after its first heartbeat reply, so its wheel reads invalid.
+hw/drive/<w>/duty -> four simulated boards -> hw/drive/<w>/wheel_state at the board period, and a
+can/health that reports every wheel board healthy, all without a CAN bus. As the wheel sensor nodes
+do, a board turns READY restarted_hold after its first heartbeat reply following a boot.
 """
+
+from functools import partial
 
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
@@ -14,16 +16,16 @@ from sensor_msgs.msg import JointState
 
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
-TOPICS = {  # as in rover_can config/can_topics.yaml
-    "duty_topic": "hw/drive/duty",
-    "state_topic": "hw/drive/wheel_state",
+TOPICS = {  # as in rover_can config/can_topics.yaml; {w} is the wheel
+    "duty_topic": "hw/drive/{w}/duty",
+    "state_topic": "hw/drive/{w}/wheel_state",
     "health_topic": "can/health",
 }
 SIM_PERIOD = 0.005  # s
 
 
 class FakeWheelsNode(Node):
-    """Four FakeWheelBoard behind the topics of wheel_actuator, wheel_sensor and can_manager.
+    """Four FakeWheelBoard behind the topics of the wheel nodes (fr_sensor, ...) and can_manager.
 
     Example:
         rclpy.spin(FakeWheelsNode())
@@ -34,27 +36,41 @@ class FakeWheelsNode(Node):
         steer = float(self.declare_parameter("initial_steer", 0.0).value)
         topics = {n: self.declare_parameter(n, v).value for n, v in TOPICS.items()}
         self.boards = {w: FakeWheelBoard(w, steer) for w in WHEELS}
-        self.state_pub = self.create_publisher(WheelBoardState, topics["state_topic"], 100)
+        self.state_pubs = {
+            w: self.create_publisher(
+                WheelBoardState, self._wheel_topic(topics, "state_topic", w), 100
+            )
+            for w in WHEELS
+        }
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.health_pub = self.create_publisher(CanHealth, topics["health_topic"], latched)
-        self.create_subscription(JointState, topics["duty_topic"], self.on_duty, 1)
+        for w in WHEELS:
+            topic = self._wheel_topic(topics, "duty_topic", w)
+            self.create_subscription(JointState, topic, partial(self.on_duty, w), 1)
         self.create_timer(SIM_PERIOD, self.simulate)
         self.create_timer(self.boards["fl"].settings["board_period"], self.publish_states)
         self.create_timer(0.5, self.publish_health)
         self.publish_health()
 
-    def on_duty(self, msg):
-        """Send each board its motors frame."""
+    @staticmethod
+    def _wheel_topic(topics, name, wheel):
+        """The topic of one wheel; ValueError for a name without {w}, which all four would share."""
+        template = topics[name]
+        if "{w}" not in template:
+            raise ValueError(f"parameter {name} must hold {{w}}, got '{template}'")
+        return template.replace("{w}", wheel)
+
+    def on_duty(self, wheel, msg):
+        """Send the board of `wheel` its motors frame."""
         effort = dict(zip(msg.name, msg.effort, strict=False))
-        now = self._seconds()
-        for wheel, board in self.boards.items():
-            frame = board.can.frame("motors")
-            data = frame.encode(
-                drive=effort.get(f"{wheel}_drive", 0.0),
-                steer=effort.get(f"{wheel}_steer", 0.0),
-                sequence=board.sequence % 255 + 1,
-            )
-            board.receive(frame.type, data, now)
+        board = self.boards[wheel]
+        frame = board.can.frame("motors")
+        data = frame.encode(
+            drive=effort.get(f"{wheel}_drive", 0.0),
+            steer=effort.get(f"{wheel}_steer", 0.0),
+            sequence=board.sequence % 255 + 1,
+        )
+        board.receive(frame.type, data, self._seconds())
 
     def simulate(self):
         now = self._seconds()
@@ -70,7 +86,7 @@ class FakeWheelsNode(Node):
             msg.header.stamp = stamp
             msg.drive_velocity = float(board.drive.vel)
             msg.steer_angle = float(board.steer.pos)
-            self.state_pub.publish(msg)
+            self.state_pubs[wheel].publish(msg)
 
     @staticmethod
     def _flags(board, now):

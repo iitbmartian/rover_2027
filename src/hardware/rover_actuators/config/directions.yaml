@@ -20,7 +20,7 @@ gripper_actuator:
     motor: {invert: true}         # the gripper firmware calls direction byte 0 forward
     servo: {invert: false}        # true: -1 gives command.servo.max_value of arm.yaml, 1 min_value
 
-odrive_actuator:                  # no position of an ODrive is read, so there is no reading side
+odrive_actuator:                  # shoulder_actuator and elbow_actuator each read the one of their board
   ros__parameters:
     shoulder: {invert: false}
     elbow: {invert: false}

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace rover_actuators
 {
@@ -40,16 +41,16 @@ bool encode_saturated(codec::Data & data, codec::Field field, double value)
 
 }  // namespace
 
-OutFrame OdriveArm::frame(const FrameSpec & spec, std::size_t axis) const
+OutFrame OdriveAxis::frame(const FrameSpec & spec) const
 {
   OutFrame out{spec, {}};
-  out.spec.node_id = config_.node_ids[axis];
+  out.spec.node_id = config_.node_id;
   return out;
 }
 
-std::optional<OutFrame> OdriveArm::mode_frame(std::size_t axis, uint32_t mode) const
+std::optional<OutFrame> OdriveAxis::mode_frame(uint32_t mode) const
 {
-  OutFrame out = frame(config_.controller_mode, axis);
+  OutFrame out = frame(config_.controller_mode);
   if (!codec::encode(out.data, config_.control_mode, mode) ||
     !codec::encode(out.data, config_.input_mode, config_.passthrough_input))
   {
@@ -59,171 +60,135 @@ std::optional<OutFrame> OdriveArm::mode_frame(std::size_t axis, uint32_t mode) c
 }
 
 // Readiness is gone: the start sequence has to run again and the mode be told again.
-void OdriveArm::lose(Axis & a)
+void OdriveAxis::lose()
 {
-  a.started = false;
-  a.start_sent = false;
-  a.mode.reset();
+  started_ = false;
+  start_sent_ = false;
+  mode_.reset();
 }
 
-bool OdriveArm::mode_due(std::size_t axis, uint32_t mode, double now) const
+bool OdriveAxis::mode_due(uint32_t mode, double now) const
 {
-  const Axis & a = axes_[axis];
-  return a.mode != mode ||
-         (config_.mode_resend_period > 0.0 && now - a.mode_sent >= config_.mode_resend_period);
+  return mode_ != mode ||
+         (config_.mode_resend_period > 0.0 && now - mode_sent_ >= config_.mode_resend_period);
 }
 
-std::vector<OutFrame> OdriveArm::start_frames()
+std::vector<OutFrame> OdriveAxis::start_frames()
 {
-  std::vector<OutFrame> states;
-  std::vector<OutFrame> modes;
-  for (std::size_t i = 0; i < kAxes; ++i) {
-    if (!config_.active[i] || axes_[i].started) {
-      continue;
-    }
-    OutFrame state = frame(config_.axis_state, i);
-    const auto mode = mode_frame(i, config_.position_mode);
-    if (!codec::encode(state.data, config_.requested_state, config_.closed_loop_state) || !mode) {
-      continue;
-    }
-    states.push_back(state);
-    modes.push_back(*mode);
-    axes_[i].start_sent = true;
-    axes_[i].mode.reset();  // the next command says its mode again
+  if (started_) {
+    return {};
   }
-  states.insert(states.end(), modes.begin(), modes.end());
-  return states;
-}
-
-bool OdriveArm::ready(std::size_t axis, double now) const
-{
-  const Axis & a = axes_[axis];
-  return a.heard && now - *a.heard <= config_.heartbeat_timeout && a.said_ready;
-}
-
-bool OdriveArm::all_active_ready(double now) const
-{
-  for (std::size_t i = 0; i < kAxes; ++i) {
-    if (config_.active[i] && !ready(i, now)) {
-      return false;
-    }
+  OutFrame state = frame(config_.axis_state);
+  const auto mode = mode_frame(config_.position_mode);
+  if (!codec::encode(state.data, config_.requested_state, config_.closed_loop_state) || !mode) {
+    return {};
   }
-  return true;
+  start_sent_ = true;
+  mode_.reset();  // the next command says its mode again
+  return {state, *mode};
 }
 
-Change OdriveArm::status(
-  std::size_t axis, const AxisStatus & status, bool said_ready, double now, double age)
+bool OdriveAxis::ready(double now) const
 {
-  if (axis >= kAxes || !config_.active[axis]) {
-    return Change::kNone;
-  }
-  Axis & a = axes_[axis];
-  const bool before = ready(axis, now);  // false also after a gap, e.g. a reboot
-  a.status = status;
-  a.said_ready = said_ready;
-  a.heard = now - std::max(age, 0.0);  // a stamp ahead of the clock gains nothing
-  const bool after = ready(axis, now);
+  return heard_ && now - *heard_ <= config_.heartbeat_timeout && said_ready_;
+}
+
+Change OdriveAxis::status(const AxisStatus & status, bool said_ready, double now, double age)
+{
+  const bool before = ready(now);  // false also after a gap, e.g. a reboot
+  status_ = status;
+  said_ready_ = said_ready;
+  heard_ = now - std::max(age, 0.0);  // a stamp ahead of the clock gains nothing
+  const bool after = ready(now);
   if (after) {
     if (!before) {
-      a.mode.reset();  // the ODrive may have restarted: tell it the mode again
+      mode_.reset();  // the ODrive may have restarted: tell it the mode again
     }
-    a.started = a.started || a.start_sent;
+    started_ = started_ || start_sent_;
   }
-  const bool was = a.was_ready;
-  a.was_ready = after;
+  const bool was = was_ready_;
+  was_ready_ = after;
   if (was == after) {
     return Change::kNone;
   }
   if (!after) {
-    lose(a);
+    lose();
   }
   return after ? Change::kBecameReady : Change::kLostReady;
 }
 
-Change OdriveArm::check(std::size_t axis, double now)
+Change OdriveAxis::check(double now)
 {
-  Axis & a = axes_[axis];
-  if (!a.was_ready || ready(axis, now)) {
+  if (!was_ready_ || ready(now)) {
     return Change::kNone;
   }
-  a.was_ready = false;
-  lose(a);
+  was_ready_ = false;
+  lose();
   return Change::kLostReady;
 }
 
-double OdriveArm::motor_turns(std::size_t axis, double rad) const
+double OdriveAxis::motor_turns(double rad) const
 {
-  return config_.directions[axis] * rad * config_.gear_ratios[axis] / kTwoPi +
-         config_.zero_offsets_turns[axis];
+  return config_.direction * rad * config_.gear_ratio / kTwoPi + config_.zero_offset_turns;
 }
 
-double OdriveArm::motor_turns_per_s(std::size_t axis, double rad_per_s) const
+double OdriveAxis::motor_turns_per_s(double rad_per_s) const
 {
-  return config_.directions[axis] * rad_per_s * config_.gear_ratios[axis] / kTwoPi;
+  return config_.direction * rad_per_s * config_.gear_ratio / kTwoPi;
 }
 
-bool OdriveArm::outside_limits(std::size_t axis, const ArmTarget & target) const
+bool OdriveAxis::outside_limits(const AxisTarget & target) const
 {
   // a value that is not a number is not outside: encoding refuses it
-  const double speed = config_.max_velocity[axis];
-  if (speed > 0.0 && std::abs(target.velocity[axis]) > speed) {
+  const double speed = config_.max_velocity;
+  if (speed > 0.0 && std::abs(target.velocity) > speed) {
     return true;
   }
-  const double low = config_.min_position[axis];
-  const double high = config_.max_position[axis];
+  const double low = config_.min_position;
+  const double high = config_.max_position;
   return target.position_control && high > low &&
-         (target.position[axis] < low || target.position[axis] > high);
+         (target.position < low || target.position > high);
 }
 
-Refusal OdriveArm::command(const ArmTarget & target, double now, std::vector<OutFrame> & out)
+Refusal OdriveAxis::command(const AxisTarget & target, double now, std::vector<OutFrame> & out)
 {
   out.clear();
-  if (!all_active_ready(now)) {
+  if (!ready(now)) {
     return Refusal::kNotReady;
   }
-  for (std::size_t i = 0; i < kAxes; ++i) {
-    if (config_.active[i] && outside_limits(i, target)) {
-      return Refusal::kOutOfLimit;
-    }
+  if (outside_limits(target)) {
+    return Refusal::kOutOfLimit;
   }
   const uint32_t mode = target.position_control ? config_.position_mode : config_.velocity_mode;
   std::vector<OutFrame> frames;
-  for (std::size_t i = 0; i < kAxes; ++i) {
-    if (!config_.active[i]) {
-      continue;
+  const bool due = mode_due(mode, now);
+  if (due) {
+    const auto change = mode_frame(mode);
+    if (!change) {
+      return Refusal::kBadValue;
     }
-    if (mode_due(i, mode, now)) {
-      const auto change = mode_frame(i, mode);
-      if (!change) {
-        return Refusal::kBadValue;
-      }
-      frames.push_back(*change);
-    }
-    const double speed = motor_turns_per_s(i, target.velocity[i]);
-    if (target.position_control) {
-      OutFrame setpoint = frame(config_.input_pos, i);
-      if (!codec::encode(setpoint.data, config_.position, motor_turns(i, target.position[i])) ||
-        !encode_saturated(setpoint.data, config_.velocity_ff, speed))
-      {
-        return Refusal::kBadValue;
-      }
-      frames.push_back(setpoint);
-    } else {
-      OutFrame setpoint = frame(config_.input_vel, i);
-      if (!codec::encode(setpoint.data, config_.velocity, speed)) {
-        return Refusal::kBadValue;
-      }
-      frames.push_back(setpoint);
-    }
+    frames.push_back(*change);
   }
-  for (std::size_t i = 0; i < kAxes; ++i) {
-    if (config_.active[i]) {
-      if (mode_due(i, mode, now)) {
-        axes_[i].mode_sent = now;
-      }
-      axes_[i].mode = mode;
+  const double speed = motor_turns_per_s(target.velocity);
+  if (target.position_control) {
+    OutFrame setpoint = frame(config_.input_pos);
+    if (!codec::encode(setpoint.data, config_.position, motor_turns(target.position)) ||
+      !encode_saturated(setpoint.data, config_.velocity_ff, speed))
+    {
+      return Refusal::kBadValue;
     }
+    frames.push_back(setpoint);
+  } else {
+    OutFrame setpoint = frame(config_.input_vel);
+    if (!codec::encode(setpoint.data, config_.velocity, speed)) {
+      return Refusal::kBadValue;
+    }
+    frames.push_back(setpoint);
   }
+  if (due) {
+    mode_sent_ = now;
+  }
+  mode_ = mode;
   out = std::move(frames);
   return Refusal::kNone;
 }

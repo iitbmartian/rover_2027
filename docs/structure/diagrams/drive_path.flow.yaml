@@ -4,8 +4,9 @@ description: >-
   rover_joy publishes joy, teleop_joy turns it into cmd_vel_teleop, and twist_mux passes the highest live source
   (teleop 100, navigation 10) to cmd_vel unless safety/brake locks it. swerve_kinematics publishes
   mobility/wheel_setpoints, wheel_controller publishes mobility/effort_cmd to the adapter of the running target. The
-  real adapter turns effort into hw/drive/duty, wheel_actuator and rover_can send can/fr, fl, br and bl tx frames over
-  can0 to the wheel boards, and wheel_sensor and drive_sensor read can rx frames back into mobility/wheel_feedback and
+  real adapter turns effort into hw/drive/<w>/duty, one actuator node per wheel (fr_actuator ...) and rover_can send
+  can/fr, fl, br and bl tx frames over can0 to the wheel boards, and one sensor node per wheel (fr_sensor ...) and
+  drive_sensor read can rx frames back into mobility/wheel_feedback and
   mobility/joint_states. Gazebo, Unity and the mock publish the same two topics. They reach wheel_controller and
   rover_ekf, whose odometry/filtered feeds rover_nav2, which publishes cmd_vel_nav back into twist_mux.
 width: 860
@@ -24,12 +25,12 @@ nodes:
   simad:    {kind: test, col: 0, row: 5, width: 220, text: "gazebo_adapter\nunity_adapter\nmock_adapter", note: "one runs per target"}
   da:       {kind: trigger, col: 1, row: 5, width: 240, text: drive_actuator, note: "rover_actuators, real target"}
   sims:     {kind: test, col: 0, row: 6, width: 220, text: Gazebo or Unity, note: "simulator physics"}
-  wa:       {kind: trigger, col: 1, row: 6, width: 240, text: wheel_actuator, note: "zero duty if a board is unhealthy"}
+  wa:       {kind: trigger, col: 1, row: 6, width: 240, text: "fr_actuator ... bl_actuator", note: "zero duty if its board is unhealthy"}
   can:      {kind: trigger, col: 1, row: 7, width: 240, text: rover_can, note: "can/health  CanHealth"}
   pi:       {kind: trigger, col: 1, row: 8, width: 240, text: Raspberry Pi, note: "can0 drive, can1 payload"}
   wheels:   {kind: trigger, col: 1, row: 9, width: 240, text: Wheel boards, note: "fr fl br bl"}
   armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
-  ws:       {kind: trigger, col: 1, row: 10, width: 240, text: wheel_sensor, note: "rover_sensors"}
+  ws:       {kind: trigger, col: 1, row: 10, width: 240, text: "fr_sensor ... bl_sensor", note: "rover_sensors, one per board"}
   ds:       {kind: trigger, col: 1, row: 11, width: 240, text: drive_sensor, note: "wheel_state to feedback"}
   fb:       {kind: step, col: 1, row: 12, width: 300, text: Adapter feedback, note: "from the real adapter or a simulator"}
   wcend:    {kind: check, col: 0, row: 13, width: 220, text: wheel_controller, note: "also wheel_odometry"}
@@ -49,13 +50,13 @@ edges:
   - {from: wc, to: simad, label: "mobility/effort_cmd", route: fan}
   - {from: safety, to: da, route: fan}
   - {from: simad, to: sims}
-  - {from: da, to: wa, label: "hw/drive/duty  JointState"}
+  - {from: da, to: wa, label: "hw/drive/<w>/duty  JointState"}
   - {from: wa, to: can, label: "can/<board>/tx  CanFrame"}
   - {from: can, to: pi, label: "can0, can1"}
   - {from: pi, to: wheels}
   - {from: pi, to: armb, label: "can1", route: fan}
   - {from: wheels, to: ws, label: "can/<board>/rx  CanFrame"}
-  - {from: ws, to: ds, label: "hw/drive/wheel_state  WheelBoardState"}
+  - {from: ws, to: ds, label: "hw/drive/<w>/wheel_state  WheelBoardState"}
   - {from: ds, to: fb, label: "mobility/wheel_feedback  WheelFeedback"}
   - {from: sims, to: fb, route: join}
   - {from: fb, to: wcend, label: "mobility/wheel_feedback", route: fan}

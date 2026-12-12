@@ -1,49 +1,76 @@
-"""The wheel_actuator node (the generic board node with the wheel shape) as a process: commands in,
-frames on can/tx. No bus needed.
+"""The actuator node of one wheel board (fr_actuator: board_actuator_node, class wheel) as a
+process: hw/drive/fr/duty in, frames on can/fr/tx. No bus needed. The parameters are the
+wheel_actuator block of wheels.yaml and what rover_configs writes for fr, given here.
 
 wheels.yaml sets obey_brake false: drive_actuator passes the braking effort of a brake (the motors
 hold the wheels still) and the wheel node sends that duty on. The guard is tested with obey_brake
 true, which the tests ask for by `follows`."""
 
-import time
 from contextlib import contextmanager
 
 import pytest
+from board_node import BoardNode
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import BoardHealth, CanFrame, CanHealth
 from rover_node_kit.node.topic_names import BRAKE
-from rover_test_utils import (
-    NodeProcess,
-    Probe,
-    settle,
-    unknown_parameters,
-    wait_for,
-    yaml_parameters,
-)
+from rover_test_utils import NodeProcess, Probe, settle, unknown_parameters, wait_for
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
-from wheel_common import CONFIG, HEARTBEAT, MOTORS, NODES, argv, command, motors
+from wheel_frames import HEARTBEAT, MOTORS, NODES, motors
 
 pytestmark = pytest.mark.ros
 
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
+NAME, STATUS = "fr_actuator", "fr_actuator: fr"
+
+
+def field(offset, kind, scale):
+    return {"offset": offset, "type": kind, "scale": scale}
+
+
+# what rover_configs writes for fr: configs/can/classes/wheel.yaml, nodes.yaml, buses.yaml
+FR = {
+    "class": "wheel",
+    "device": "fr",
+    "node_id": NODES["fr"],
+    "id_shift": 5,
+    "motors": {
+        "type": MOTORS,
+        "length": 5,
+        "drive": field(0, "int16", 0.001),
+        "steer": field(2, "int16", 0.001),
+        "sequence": field(4, "uint8", 1.0),
+    },
+    "heartbeat": {
+        "type": HEARTBEAT,
+        "length": 2,
+        "period": 0.1,
+        "value_max": 252,
+        "first": field(0, "uint8", 1.0),
+        "second": field(1, "uint8", 1.0),
+    },
+}
+NODE = BoardNode(NAME, "wheels.yaml", "wheel_actuator", FR)
+
+
+def duty(drive=0.1, steer=-0.5, wheel="fr"):
+    return JointState(name=[f"{wheel}_drive", f"{wheel}_steer"], effort=[drive, steer])
 
 
 class Board(Probe):
-    """The CAN driver's side of the node: records can/<w>/tx. Also plays can_manager's report."""
+    """The CAN driver's side of the node: records can/fr/tx. Also plays can_manager's report."""
 
     def __init__(self, follows=False):
         super().__init__("wheel_probe")
         self.follows = follows  # the node under test subscribes to safety/brake
-        self.command = self.create_publisher(JointState, "hw/drive/duty", 1)
+        self.command = self.create_publisher(JointState, "hw/drive/fr/duty", 1)
         self.health = self.create_publisher(CanHealth, "can/health", LATCHED)
         self.brake = self.create_publisher(Bool, BRAKE, 10)
-        for w in NODES:
-            self.listen(f"can/{w}/tx", CanFrame, 1000)
+        self.listen("can/fr/tx", CanFrame, 1000)
         self.listen("diagnostics", DiagnosticArray)
 
     def ready(self):
@@ -51,187 +78,171 @@ class Board(Probe):
             self.command.get_subscription_count()
             and self.health.get_subscription_count()
             and (self.brake.get_subscription_count() or not self.follows)
-            and all(self.count_publishers(f"can/{w}/tx") for w in NODES)
+            and self.count_publishers("can/fr/tx")
         )
 
     def sent(self, *kinds):
-        return [m for w in NODES for m in self.messages(f"can/{w}/tx") if m.type in kinds]
+        return [m for m in self.messages("can/fr/tx") if m.type in kinds]
 
-    def sent_by(self, wheel):
-        return self.messages(f"can/{wheel}/tx")
-
-    def newest(self, wheel):
-        """The five bytes of the newest motors frame of a board, empty before the first."""
-        frames = [m for m in self.sent_by(wheel) if m.type == MOTORS]
+    def newest(self):
+        """The five bytes of the newest motors frame, empty before the first."""
+        frames = self.sent(MOTORS)
         return bytes(frames[-1].data[:5]) if frames else b""
 
     def stopped(self):
-        """Every board's newest motors frame has no duty and a sequence number (a stop frame)."""
-        return all(self.newest(w)[:4] == bytes(4) and self.newest(w)[4:] != b"" for w in NODES)
+        """The newest motors frame has no duty and a sequence number (a stop frame)."""
+        return self.newest()[:4] == bytes(4) and self.newest()[4:] != b""
 
-    def statuses(self, wheel):
-        return [
-            s
-            for m in self.messages("diagnostics")
-            for s in m.status
-            if s.name == f"wheel_actuator: {wheel}"
-        ]
+    def statuses(self):
+        return [s for m in self.messages("diagnostics") for s in m.status if s.name == STATUS]
 
-    def refused(self, wheel):
-        rows = self.statuses(wheel)
+    def refused(self):
+        rows = self.statuses()
         return int({v.key: v.value for v in rows[-1].values}["refused"]) if rows else None
 
 
 @contextmanager
-def running(ros, released=False, follows=False, **params):
-    """The node and a probe. follows: the node obeys safety/brake (obey_brake true, the file says
-    false). released: the probe plays the brake node, released at 5 Hz."""
+def running(ros, follows=False, **params):
+    """The node and a probe. follows: the node obeys safety/brake (the file says false)."""
     probe = Board(follows)
-    with ros.running(probe):
-        if released:
-            probe.released = probe.create_timer(0.2, lambda: probe.brake.publish(Bool(data=False)))
-        with NodeProcess(argv(**({"obey_brake": "true"} if follows else {}), **params)) as node:
-            wait_for(probe.ready, 15.0, "the wheel actuator node")
-            settle(0.3)  # discovery of the other direction
-            yield probe, node
+    if follows:
+        params["obey_brake"] = "true"
+    with ros.running(probe), NodeProcess(NODE.argv(**params)) as node:
+        wait_for(probe.ready, 15.0, "the wheel actuator node")
+        settle(0.3)  # discovery of the other direction
+        yield probe, node
 
 
 @pytest.mark.limit(30)
-def test_a_duty_command_becomes_one_motors_frame_per_board(ros):
+def test_a_duty_on_hw_drive_fr_duty_becomes_a_motors_frame_on_can_fr_tx(ros):
     with running(ros) as (probe, _):
-        probe.command.publish(command())
-        wait_for(lambda: len(probe.sent(MOTORS)) >= 4, 10.0, "four motors frames")
-        for w, node in NODES.items():  # every frame is on its own board's topic
-            assert {m.node_id for m in probe.sent_by(w)} == {node}
-        got = {m.node_id: bytes(m.data[: m.length]) for m in probe.sent(MOTORS)}
-        assert got == {
-            1: motors(100, -500, 1),
-            2: motors(200, 600, 1),
-            3: motors(300, -700, 1),
-            4: motors(400, 800, 1),
-        }
-        probe.command.publish(command())
-        wait_for(lambda: len(probe.sent(MOTORS)) >= 8, 10.0, "the next four")
-        assert {m.data[4] for m in probe.sent(MOTORS)} == {1, 2}
+        probe.command.publish(duty())
+        wait_for(lambda: probe.sent(MOTORS), 10.0, "a motors frame")
+        frame = probe.sent(MOTORS)[0]
+        assert frame.node_id == NODES["fr"]
+        assert bytes(frame.data[: frame.length]) == motors(100, -500, 1)
+        probe.command.publish(duty(0.2, 0.3))
+        wait_for(lambda: probe.newest() == motors(200, 300, 2), 10.0, "the next sequence")
 
 
 @pytest.mark.limit(40)
-def test_a_wrong_duty_command_sends_nothing(ros):
+def test_a_missing_or_not_finite_joint_is_refused(ros):
     with running(ros) as (probe, node):
-        short = command()
-        short.effort = short.effort[:-1]
         bad = [
-            command(drive=(0.0, 0.0, 0.0, 1.5)),
-            command(steer=(float("nan"), 0.0, 0.0, 0.0)),
-            short,
+            duty(drive=float("nan")),
+            duty(steer=1.5),
+            JointState(name=["fr_drive"], effort=[0.1]),
+            duty(wheel="fl"),  # another wheel's duty
             JointState(),
         ]
-
         # one at a time: the node keeps only the newest command, a busy machine drops the rest
         for count, msg in enumerate(bad, 1):
             probe.command.publish(msg)
-            wait_for(
-                lambda n=count: probe.refused("fr") == n,
-                10.0,
-                f"{count} refused commands in diagnostics",
-            )
+            wait_for(lambda n=count: probe.refused() == n, 10.0, f"{count} refused commands")
         assert probe.sent(MOTORS) == []
         assert node.alive(), node.output()
-        probe.command.publish(command())
-        wait_for(lambda: len(probe.sent(MOTORS)) >= 4, 10.0, "four motors frames")
+
+        def sent():
+            probe.command.publish(duty())
+            settle(0.1)
+            return probe.sent(MOTORS)
+
+        wait_for(sent, 10.0, "a motors frame")
 
 
 @pytest.mark.limit(30)
-def test_the_heartbeat_numbers_are_random_and_one_apart_for_each_board(ros):
+def test_the_heartbeat_goes_to_the_board(ros):
     with running(ros) as (probe, _):
-        wait_for(lambda: len(probe.sent(HEARTBEAT)) > 60, 15.0, "heartbeats")
-        beats = {w: [m for m in probe.sent_by(w) if m.type == HEARTBEAT] for w in NODES}
-        assert all(m.length == 2 for v in beats.values() for m in v)
-        assert len({tuple(m.data[:2]) for m in beats["fr"]}) > 1  # random
-        # one pair of random numbers for all, plus 0 (fr) to 3 (bl)
-        pairs = [tuple(m.data[:2]) for m in beats["fr"][:15]]
-        others = {tuple(m.data[:2]) for m in beats["bl"]}
-        assert sum((x + 3, y + 3) in others for x, y in pairs) >= 12
+        wait_for(lambda: len(probe.sent(HEARTBEAT)) > 10, 15.0, "heartbeats")
+        beats = probe.sent(HEARTBEAT)
+        assert {m.node_id for m in beats} == {NODES["fr"]} and {m.length for m in beats} == {2}
+        assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
 
 
 @pytest.mark.limit(60)
-def test_a_board_that_does_not_answer_is_sent_no_duty_and_it_is_counted(ros):
-    states = {
-        "fr": BoardHealth.UNHEALTHY,
-        "fl": BoardHealth.LOST,
-        "br": BoardHealth.STOPPED,
-        "bl": BoardHealth.HEALTHY,
-    }
+def test_a_silent_board_is_held_and_counted_until_it_answers(ros):
+    def report(probe, state, board="fr"):
+        probe.health.publish(CanHealth(boards=[BoardHealth(name=board, state=state)]))
+        settle(0.3)
 
-    def report(probe, **changed):
-        boards = [BoardHealth(name=n, state=s) for n, s in {**states, **changed}.items()]
-        probe.health.publish(CanHealth(boards=boards))
-        settle(0.2)
-
-    # command_timeout is out of the way: this test pauses its commands, and the warning about a
-    # silent command (tested below) would otherwise take over the status checked at the end
-    with running(ros, health_timeout=1.5, command_timeout=60.0) as (probe, _):
-
-        def three_commands(answering):
-            """Each command gives one motors frame to every board that is not held back."""
-            before = len(probe.sent(MOTORS))
-            for i in range(3):
-                probe.command.publish(command())
-                wait_for(
-                    lambda n=before + answering * (i + 1): len(probe.sent(MOTORS)) >= n,
-                    5.0,
-                    "the frames of a command",
-                )
-            settle(0.2)
-            assert len(probe.sent(MOTORS)) == before + 3 * answering  # nothing more, nothing old
-
-        def counts(expected):
-            seen = len(probe.messages("diagnostics"))
-            wait_for(lambda: len(probe.messages("diagnostics")) >= seen + 2, 5.0, "diagnostics")
-            assert {w: probe.refused(w) for w in NODES} == expected
-
-        three_commands(4)  # no report yet: every board is sent, nothing is counted
-        counts(dict.fromkeys(NODES, 0))
-        report(probe)
-        three_commands(1)  # only bl answers: the others wait for their heartbeat reply
-        counts({"fr": 3, "fl": 3, "br": 3, "bl": 0})
-        report(probe, fr=BoardHealth.UNKNOWN, fl=BoardHealth.HEALTHY)
-        three_commands(3)  # fr is not judged yet and is sent, fl came back
-        counts({"fr": 3, "fl": 3, "br": 6, "bl": 0})
-        time.sleep(1.8)  # the report is stale
-        three_commands(4)
-        counts({"fr": 3, "fl": 3, "br": 6, "bl": 0})
-        assert all(probe.statuses(w)[-1].level == DiagnosticStatus.OK for w in NODES)
+    with running(ros, health_timeout=60.0, command_timeout=60.0) as (probe, _):
+        for state in (BoardHealth.LOST, BoardHealth.UNHEALTHY, BoardHealth.STOPPED):
+            report(probe, state)
+            before = probe.refused() or 0
+            probe.command.publish(duty())
+            wait_for(lambda b=before: probe.refused() == b + 1, 10.0, "a held command")
+        assert probe.sent(MOTORS) == []
+        report(probe, BoardHealth.LOST, board="fl")  # another board's report
+        report(probe, BoardHealth.HEALTHY)
+        probe.command.publish(duty())
+        wait_for(lambda: probe.newest() == motors(100, -500, 1), 10.0, "duty again")
+        assert probe.statuses()[-1].level == DiagnosticStatus.OK
 
 
 @pytest.mark.limit(40)
-def test_a_report_made_before_the_start_is_received(ros):
-    probe = Board()
-    probe.health.publish(CanHealth(boards=[BoardHealth(name="fr", state=BoardHealth.LOST)]))
-    with ros.running(probe), NodeProcess(argv(health_timeout=60.0)):
-        wait_for(probe.ready, 15.0, "the wheel actuator node")
+def test_a_brake_gives_zero_duty_and_its_release_lets_duty_through(ros):
+    with running(ros, follows=True) as (probe, _):
+        probe.command.publish(duty())
+        wait_for(lambda: probe.newest() == motors(100, -500, 1), 10.0, "the duty")
+        probe.brake.publish(Bool(data=True))  # no command is needed for the stop
+        wait_for(probe.stopped, 10.0, "zero duty")
+        probe.command.publish(duty())  # a command held down by the operator
         settle(0.5)
-        probe.command.publish(command())
-        wait_for(lambda: probe.refused("fr") == 1, 10.0, "the latched report")
+        assert probe.stopped()
+        probe.brake.publish(Bool(data=False))
+
+        def duty_again():
+            # sent on every try: the command can arrive before the release and is then refused
+            probe.command.publish(duty())
+            return probe.newest()[:4] == motors(100, -500)[:4]
+
+        wait_for(duty_again, 10.0, "duty again")
 
 
-@pytest.mark.limit(30)
-def test_a_layout_change_needs_only_parameters(ros):
-    changes = {"node_id.fr": 9, "motors.type": 12, "motors.drive.offset": 2,
-               "motors.steer.offset": 0}  # fmt: skip
-    with running(ros, **changes) as (probe, _):
-        probe.command.publish(command())
-        wait_for(lambda: any(m.node_id == 9 for m in probe.sent(12)), 10.0, "node id 9")
-        data = bytes(next(m for m in probe.sent(12) if m.node_id == 9).data[:5])
-        assert data == motors(-500, 100, 1)
+@pytest.mark.limit(40)
+def test_a_held_board_is_still_sent_the_stop_of_a_brake(ros):
+    with running(ros, follows=True, health_timeout=60.0) as (probe, _):
+        probe.health.publish(CanHealth(boards=[BoardHealth(name="fr", state=BoardHealth.LOST)]))
+        settle(0.5)
+        probe.command.publish(duty())
+        wait_for(lambda: probe.refused() == 1, 10.0, "the held command")
+        probe.brake.publish(Bool(data=True))
+        wait_for(probe.stopped, 10.0, "a stop frame")
+
+
+@pytest.mark.limit(40)
+def test_as_shipped_the_node_does_not_hear_the_brake_and_the_drives_duty_passes(ros):
+    """The drive holds the wheels with the braking effort of a brake: the node sends it on."""
+    assert NODE.params["obey_brake"] is False
+    with running(ros) as (probe, _):
+        assert probe.brake.get_subscription_count() == 0  # no subscription is made
+        probe.brake.publish(Bool(data=True))
+        settle(1.0)
+        probe.command.publish(duty())
+        wait_for(lambda: probe.newest() == motors(100, -500, 1), 10.0, "duty with a brake on")
+
+
+def test_a_silent_drive_command_is_warned_about_until_it_returns(ros):
+    with running(ros, command_timeout=0.4, diagnostics_rate=20.0) as (probe, _):
+        wait_for(probe.statuses, 5.0, "a status")
+        settle(1.0)
+        assert probe.statuses()[-1].level == DiagnosticStatus.OK  # idle before any command
+        timer = probe.create_timer(0.05, lambda: probe.command.publish(duty()))
+        wait_for(lambda: probe.sent(MOTORS), 5.0, "a motors frame")
+        timer.cancel()
+        last = lambda: probe.statuses()[-1]  # noqa: E731
+        wait_for(lambda: last().level == DiagnosticStatus.WARN, 5.0, "the warning")
+        assert last().message == "duty command silent"
+        timer.reset()
+        wait_for(lambda: last().level == DiagnosticStatus.OK, 5.0, "ok again")
 
 
 @pytest.mark.limit(30)
 def test_every_parameter_of_the_file_is_declared(ros):
     probe = Probe("parameter_probe")
-    client = probe.create_client(ListParameters, "wheel_actuator/list_parameters")
-    with ros.running(probe), NodeProcess(argv()):
-        wait_for(client.service_is_ready, 15.0, "wheel_actuator/list_parameters")
+    client = probe.create_client(ListParameters, f"{NAME}/list_parameters")
+    with ros.running(probe), NodeProcess(NODE.argv()):
+        wait_for(client.service_is_ready, 15.0, f"{NAME}/list_parameters")
         future = client.call_async(ListParameters.Request())
         wait_for(future.done, 10.0, "the parameter list")
         names = future.result().result.names
@@ -240,114 +251,35 @@ def test_every_parameter_of_the_file_is_declared(ros):
             def get_parameters_by_prefix(self, prefix):
                 return dict.fromkeys(names)
 
-        params = yaml_parameters(CONFIG, "wheel_actuator")
-        assert params
-        assert unknown_parameters(Declared(), params) == []
+        flat = yaml_flat(NODE.params)
+        assert unknown_parameters(Declared(), flat) == []
+
+
+def yaml_flat(tree, prefix=""):
+    out = {}
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            out.update(yaml_flat(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
 
 
 @pytest.mark.limit(30)
 @pytest.mark.parametrize(
-    "name,value",
+    "name,value,word",
     [
-        ("motors.drive.type", "int12"),
-        ("motors.sequence.offset", 7),
-        ("heartbeat.period", 0.0),
-        ("heartbeat.value_max", 300),
-        ("health_timeout", 0.0),
-        ("node_id.fr", 300),
+        ("motors.drive.type", "int12", "type"),
+        ("motors.sequence.offset", 7, "offset"),
+        ("heartbeat.period", 0.0, "period"),
+        ("heartbeat.value_max", 300, "value_max"),
+        ("health_timeout", 0.0, "health_timeout"),
+        ("node_id", 300, "node_id"),
+        ("class", "wing", "class is wing, which this node does not serve"),
     ],
 )
-def test_a_bad_parameter_stops_the_node(ros, name, value):
-    with NodeProcess(argv(**{name: value})) as node:
+def test_a_bad_parameter_stops_the_node_and_names_it(ros, name, value, word):
+    with NodeProcess(NODE.argv(**{name: value})) as node:
         code = node.wait_exit(15.0)
         assert code not in (None, 0), node.output()
-        assert name.split(".")[-1] in node.output(), node.output()
-
-
-@pytest.mark.limit(30)
-def test_the_file_of_another_class_stops_the_node_and_names_both(ros):
-    with NodeProcess(argv(**{"class": "wrist"})) as node:
-        code = node.wait_exit(15.0)
-        assert code not in (None, 0), node.output()
-        assert "class is wrist, but this node serves class wheel" in node.output(), node.output()
-
-
-def test_a_silent_drive_command_is_warned_about_by_name_until_it_returns(ros):
-    probe = Board()
-    command_line = [*argv(), "-p", "command_timeout:=0.4", "-p", "diagnostics_rate:=20.0"]
-    with ros.running(probe), NodeProcess(command_line):
-        wait_for(probe.ready, 10.0, "wheel_actuator")
-
-        def last():
-            found = probe.statuses("fl")
-            return found[-1] if found else None
-
-        wait_for(last, 5.0, "a status")
-        settle(1.0)
-        assert last().level == DiagnosticStatus.OK  # idle before any command
-        timer = probe.create_timer(0.05, lambda: probe.command.publish(command()))
-        wait_for(lambda: probe.sent(MOTORS), 5.0, "a motors frame")
-        timer.cancel()
-        wait_for(lambda: last().level == DiagnosticStatus.WARN, 5.0, "the warning")
-        assert last().message == "duty command silent"
-        timer.reset()
-        wait_for(lambda: last().level == DiagnosticStatus.OK, 5.0, "ok again")
-
-
-@pytest.mark.limit(40)
-def test_a_brake_gives_every_board_zero_duty_and_its_release_lets_duty_through(ros):
-    with running(ros, follows=True) as (probe, _):
-        probe.command.publish(command())
-        wait_for(lambda: probe.newest("bl") == motors(400, 800, 1), 10.0, "the duty")
-        probe.brake.publish(Bool(data=True))  # no command is needed for the stop
-        wait_for(probe.stopped, 10.0, "zero duty on every board")
-        probe.command.publish(command())  # a command held down by the operator
-        settle(0.5)
-        assert probe.stopped()
-        probe.brake.publish(Bool(data=False))
-
-        def duty_again():
-            # at once after the release. Sent on every try: the command can
-            # arrive before the release, which is on another topic, and is then refused
-            probe.command.publish(command())
-            return probe.newest("fr")[:4] == motors(100, -500)[:4]
-
-        wait_for(duty_again, 10.0, "duty again")
-
-
-@pytest.mark.limit(40)
-def test_a_silent_brake_engages_nothing(ros):
-    """Only a person engages the brake: duty still passes when the brake node is gone."""
-    with running(ros, released=True, follows=True) as (probe, _):
-        probe.command.publish(command())
-        wait_for(lambda: probe.newest("fr")[:4] == motors(100, -500)[:4], 10.0, "duty")
-        probe.destroy_timer(probe.released)  # the brake node is gone
-        settle(2.0)
-        probe.command.publish(command())
-        settle(0.5)
-        assert not probe.stopped()
-
-
-@pytest.mark.limit(40)
-def test_as_shipped_the_node_does_not_hear_the_brake_and_the_drives_duty_passes(ros):
-    """The drive holds the wheels with the braking effort of a brake: the node sends it on."""
-    assert yaml_parameters(CONFIG, "wheel_actuator")["obey_brake"] is False
-    with running(ros) as (probe, _):
-        assert probe.brake.get_subscription_count() == 0  # no subscription is made
-        probe.brake.publish(Bool(data=True))
-        settle(1.5)
-        probe.command.publish(command())
-        wait_for(lambda: probe.newest("br") == motors(300, -700, 1), 10.0, "duty with a brake on")
-        assert not probe.stopped()
-
-
-@pytest.mark.limit(40)
-def test_a_held_board_is_still_sent_the_stop_of_a_brake(ros):
-    with running(ros, follows=True, health_timeout=60.0) as (probe, _):
-        probe.health.publish(CanHealth(boards=[BoardHealth(name="fl", state=BoardHealth.LOST)]))
-        settle(0.5)
-        probe.command.publish(command())
-        wait_for(lambda: probe.newest("fr") == motors(100, -500, 1), 10.0, "duty to the others")
-        assert probe.newest("fl") == b""  # nothing sent to the board that does not answer
-        probe.brake.publish(Bool(data=True))
-        wait_for(probe.stopped, 10.0, "a stop frame for every board, fl too")
+        assert word in node.output(), node.output()

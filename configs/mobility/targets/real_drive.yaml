@@ -23,7 +23,7 @@ wheel_controller:
 drive_actuator:
   ros__parameters:
     update_rate: 100.0         # [ELEC] commands at 100 Hz
-    duty_depth: 1              # history of hw/drive/duty: latest wins, a reader never gets an old duty
+    duty_depth: 1              # history of each hw/drive/<w>/duty: latest wins, a reader never gets an old duty
     # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
     # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
     send_on_arrival: true

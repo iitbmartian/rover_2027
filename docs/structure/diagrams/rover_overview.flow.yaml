@@ -28,11 +28,11 @@ nodes:
   mock:    {kind: test, col: 0, row: 6, width: 138, text: rover_fakes, note: "mock_adapter,\nno hardware"}
   gazebo:  {kind: test, col: 1, row: 6, width: 138, text: rover_gazebo, note: "gazebo_adapter"}
   unity:   {kind: test, col: 2, row: 6, width: 138, text: rover_unity, note: "unity_adapter"}
-  act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "drive_actuator,\nwheel and arm nodes"}
+  act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "drive_actuator,\n<board>_actuator"}
   gzsim:   {kind: test, col: 1, row: 7, width: 138, text: Gazebo, note: "gz sim, physics"}
   unisim:  {kind: test, col: 2, row: 7, width: 138, text: Unity, note: "Unity simulator"}
   can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can, note: "SocketCAN drivers,\ncan_manager"}
-  sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "wheel_sensor,\ndrive_sensor, arm"}
+  sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "<board>_sensor,\ndrive_sensor"}
   pi:      {kind: trigger, col: 3, row: 8, width: 138, text: Raspberry Pi, note: "can0 drive,\ncan1 payload"}
   wheels:  {kind: trigger, col: 3, row: 9, width: 138, text: Wheel boards, note: "fr fl br bl"}
   armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}

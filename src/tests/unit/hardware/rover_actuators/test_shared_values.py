@@ -48,7 +48,8 @@ def test_wheel_orders_of_the_targets():
 
 
 def test_the_can_files_list_the_wheels_in_the_can_order():
-    assert list(params("wheels.yaml", "wheel")["node_id"]) == list(CAN_ORDER)
+    ids = [params("wheels.yaml", w)["node_id"] for w in CAN_ORDER]  # one node per wheel board
+    assert ids == sorted(ids)
     assert can_bus()["devices"][:4] == list(CAN_ORDER)
     assert list(can_bus()["device"])[:4] == list(CAN_ORDER)
 
@@ -138,7 +139,7 @@ def wire(bus_class, message):
 
 def test_the_wheel_node_ids_are_those_of_the_board_table():
     table = board_table()
-    ids = params("wheels.yaml", "wheel")["node_id"]
+    ids = {w: params("wheels.yaml", w)["node_id"] for w in CAN_ORDER}
     assert {w: table[w][0] for w in CAN_ORDER} == ids
     assert {table[w][1] for w in CAN_ORDER} == {"wheel"}
     assert sorted(ids.values()) == [1, 2, 3, 4]
@@ -149,9 +150,9 @@ def test_the_arm_node_ids_are_those_of_the_board_table():
     arm = config("arm.yaml")
     for board in ("wrist", "base", "gripper"):
         assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
-    odrive = arm["odrive"]["ros__parameters"]
-    assert odrive["node_ids"] == [table[d][0] for d in odrive["devices"]]
-    assert [table[d][1] for d in odrive["devices"]] == ["odrive", "odrive"]
+    for board in ("shoulder", "elbow"):  # one node per ODrive
+        assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
+        assert table[board][1] == "odrive"
     assert len({node for node, _ in table.values()}) == len(table)  # no id twice
 
 
@@ -163,9 +164,10 @@ def test_the_board_ids_are_those_of_the_boards():
 
 
 def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
-    wheel = params("wheels.yaml", "wheel")
-    for message in ("motors", "heartbeat"):
-        assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
+    for board in CAN_ORDER:  # one node per wheel board
+        wheel = params("wheels.yaml", board)
+        for message in ("motors", "heartbeat"):
+            assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
     arm = config("arm.yaml")
     for board, messages in (
         ("wrist", ("command", "heartbeat")),
@@ -176,9 +178,10 @@ def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
         for message in messages:
             bus_name = "motors" if message == "command" else message
             assert (node[message]["type"], node[message]["length"]) == wire(board, bus_name)
-    odrive = arm["odrive"]["ros__parameters"]
-    for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
-        assert (odrive[message]["type"], odrive[message]["length"]) == wire("odrive", message)
+    for board in ("shoulder", "elbow"):  # one node per ODrive
+        odrive = arm[board]["ros__parameters"]
+        for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
+            assert (odrive[message]["type"], odrive[message]["length"]) == wire("odrive", message)
 
 
 def test_the_gripper_holds_its_servo_before_the_driver_gives_up():
@@ -199,4 +202,4 @@ def test_the_safe_frames_of_the_arm_boards_give_no_pwm():
 def test_the_test_helpers_use_the_same_ids():
     from wheel_common import NODES
 
-    assert params("wheels.yaml", "wheel")["node_id"] == NODES
+    assert {w: params("wheels.yaml", w)["node_id"] for w in CAN_ORDER} == NODES
