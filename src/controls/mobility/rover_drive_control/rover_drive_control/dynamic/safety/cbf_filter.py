@@ -9,6 +9,7 @@ rules/progress_report.py.
 """
 
 import math
+from dataclasses import replace
 
 from rover_drive_control.dynamic.safety.motor_heat import HeatBarrier
 from rover_drive_control.dynamic.safety.rules.cbf_joint import (
@@ -146,10 +147,8 @@ class CbfFilter:
 
     def reset(self):
         """Fresh state; the heat stays, a motor does not cool on a restart."""
-        for g in self.j.values():
-            heat = g.heat
-            g.__init__()
-            g.heat = heat
+        for name, g in self.j.items():
+            self.j[name] = replace(CbfJoint(), heat=g.heat)
 
     def pop_events(self):
         ev = sorted(e for g in self.j.values() for e in g.events)

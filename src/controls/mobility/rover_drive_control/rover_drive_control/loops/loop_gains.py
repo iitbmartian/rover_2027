@@ -2,7 +2,6 @@
 
 from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
 
-from rover_drive_control.dynamic.node.dynamic_mode import DynamicMode
 from rover_drive_control.pid.gain_parameters import GainParameters
 
 
@@ -35,9 +34,9 @@ class LoopGains:
         for kind in shared:
             on = self.dynamic.parts[f"{kind}_observer"]
             scale = self.dynamic.observer[kind].ki_scale
-            shared[kind] = DynamicMode.scaled(shared[kind], on, scale)
+            shared[kind] = self.dynamic.scaled(shared[kind], on, scale)
             for joint in [j for j in overrides if j.endswith(kind)]:
-                overrides[joint] = DynamicMode.scaled(overrides[joint], on, scale)
+                overrides[joint] = self.dynamic.scaled(overrides[joint], on, scale)
         return shared["steer"], shared["drive"], overrides
 
     def per_joint(self):
