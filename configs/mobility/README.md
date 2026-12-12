@@ -33,3 +33,19 @@ ConfigFiles().path("mobility/limits.yaml")   # the installed share, else configs
 
 A path that leaves configs/ raises `ValueError`; a missing file raises `FileNotFoundError` naming the file and the
 folders searched. The `configs_check` rule covers CAN and boards only and ignores this folder.
+
+## Shared limits
+
+`limits.yaml` is the one home of the speed limits. Calibrating the motors changed two of them
+(`max_speed` 1.0 to 0.6 m/s, `max_wheel_turn_rate` of `nodes/steering.yaml` 2.0 to 1.0 rad/s), so every reader slows down:
+
+| Reader | Takes | Effect of 0.6 m/s |
+|---|---|---|
+| `rover_teleop` (every front end) | `max_speed` as full stick, times `speed_scale` | full stick is 0.6 m/s, half stick 0.3 |
+| `swerve_kinematics`, `SwerveLimits` | `max_speed` clamps the solved wheel speeds; `speed_ramp_time` 1.2 s gives about 0.5 m/s2 | no mode drives faster than 0.6 m/s |
+| `rover_nav2` (`rover_values.py`, `capped`) | no tuned speed goes above `max_speed`, `max_yaw_rate` or `max_spin_rate` | its tuned 0.5 m/s (0.25 in `nav2_params_sim.yaml`) stay, nothing is raised |
+| a target's file | may only lower a limit; `mobility.launch.py` refuses a higher one | `mock_drive.yaml`, `gazebo_drive.yaml`, `unity_drive.yaml`, `real_drive.yaml` are checked by `test_limits_parity.py` |
+
+The drive motors reach 0.79 m/s with no load and 0.64 at rated load, so 0.6 is the rated speed. `test_speed_limit_readers.py`
+pins the value, its relation to the motor data and the readers above. `SwerveLimits.max_wheel_turn_rate` keeps a code default of
+2.0 rad/s that `steering.yaml` overrides to 1.0; the file wins in every launch.
