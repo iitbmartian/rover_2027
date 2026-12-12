@@ -1,4 +1,4 @@
-"""sensors.launch.py starts one node per sensor kind, or those of the boards named."""
+"""sensors.launch.py starts one node per board, or those of the boards named."""
 
 import importlib.util
 from pathlib import Path
@@ -6,13 +6,14 @@ from pathlib import Path
 import pytest
 import rover_configs.board_launch as board_launch
 from ament_index_python.packages import get_package_share_directory
+from configs_values import CONFIG
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 
 pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_sensors")) / "launch" / "sensors.launch.py"
-KINDS = ["wheel", "wrist", "base", "gripper", "odrive"]
+BOARDS = [node.name for node in CONFIG.nodes]
 
 
 def load():
@@ -47,15 +48,16 @@ def test_it_declares_boards_respawn_and_its_files():
     assert {"boards", "respawn", "topics", "sensor_directions"} <= declared
 
 
-def test_it_starts_every_sensor_node_by_default(monkeypatch):
+def test_it_starts_a_node_for_every_board_by_default(monkeypatch):
     nodes = started(monkeypatch)
-    assert sorted(nodes) == sorted(f"{kind}_sensor" for kind in KINDS)
+    assert sorted(nodes) == sorted(f"{board}_sensor" for board in BOARDS)
     assert {n["package"] for n in nodes.values()} == {"rover_sensors"}
+    assert {n["executable"] for n in nodes.values()} == {"board_sensor_node"}
 
 
-def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):
-    nodes = started(monkeypatch, boards="wrist, gripper")
-    assert sorted(nodes) == ["gripper_sensor", "wrist_sensor"]
+def test_boards_picks_only_the_nodes_of_those_boards(monkeypatch):
+    nodes = started(monkeypatch, boards="fr, gripper")
+    assert sorted(nodes) == ["fr_sensor", "gripper_sensor"]
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):
@@ -80,7 +82,7 @@ def test_a_file_with_an_old_node_block_stops_the_launch(
     monkeypatch, tmp_path, argument, block, new
 ):
     old = tmp_path / "old.yaml"
-    old.write_text(f"{block}:\n  ros__parameters: {{estop_brake: false}}\n")
+    old.write_text(f"{block}:\n  ros__parameters: {{brake_hold: false}}\n")
     with pytest.raises(RuntimeError, match=new):
         started(monkeypatch, **{argument: str(old)})
 

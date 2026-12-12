@@ -1,7 +1,29 @@
-# Every two way choice about what is SENT to the arm boards: which way each motor and the servo turns,
+# Every two way choice about what is SENT to the boards: which way each motor and the servo turns,
 # and which motor is plugged where. false everywhere, but the gripper motor, is the default. Read at
-# start only. NOTHING HERE HAS BEEN VERIFIED on the rover. The wheel boards apply their own signs:
-# configs/boards/<wheel>.yaml.
+# start only: change, then restart the actuators. NOTHING HERE HAS BEEN VERIFIED on the rover.
+# The wheel boards also apply their own signs (configs/boards/<wheel>.yaml, a reflash); the invert
+# below flips the duty again on top of that, with no reflash. Only the duty sent changes, not the
+# sensor readings.
+
+fr_actuator:
+  ros__parameters:
+    drive: {invert: false}        # true: the drive motor is sent the opposite duty
+    steer: {invert: true}         # true: the steering motor is sent the opposite duty (rover, 2026-12-12)
+
+fl_actuator:
+  ros__parameters:
+    drive: {invert: false}
+    steer: {invert: true}         # set on the rover, 2026-12-12
+
+br_actuator:
+  ros__parameters:
+    drive: {invert: false}
+    steer: {invert: false}
+
+bl_actuator:
+  ros__parameters:
+    drive: {invert: false}
+    steer: {invert: true}         # set on the rover, 2026-12-12
 
 wrist_actuator:
   ros__parameters:
@@ -20,7 +42,7 @@ gripper_actuator:
     motor: {invert: true}         # the gripper firmware calls direction byte 0 forward
     servo: {invert: false}        # true: -1 gives command.servo.max_value of arm.yaml, 1 min_value
 
-odrive_actuator:                  # no position of an ODrive is read, so there is no reading side
+odrive_actuator:                  # shoulder_actuator and elbow_actuator each read the one of their board
   ros__parameters:
     shoulder: {invert: false}
     elbow: {invert: false}

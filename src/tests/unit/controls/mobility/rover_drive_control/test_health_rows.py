@@ -37,7 +37,7 @@ def test_the_drive_row_carries_the_state_the_reason_and_the_stream_ages():
     drive = HealthRows.of(report_after(2.0))[0]
     assert (drive.level, drive.message) == ("ok", "all wheels send data and receive commands")
     assert drive.values["state"] == "ok"
-    assert drive.values["estop"] == "unknown"
+    assert drive.values["brake"] == "unknown"
     assert drive.values["setpoint_rate"] == "50.0"
     assert drive.values["cmd_vel_age"] == "0.00"
     assert drive.values["drive_state"] == "unknown"

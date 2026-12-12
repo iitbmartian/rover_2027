@@ -1,5 +1,5 @@
 """The F310 file as it is: the left stick drives as W A S D, the rest moves the arm at the same
-time, Back steps the mode once per press and Start is the e-stop."""
+time, Back steps the mode once per press and Start is the brake."""
 
 import pytest
 from nodes import joystick
@@ -72,9 +72,9 @@ def test_back_asks_for_the_next_mode_once_per_press(node):
     assert len(asked) == 2
 
 
-def test_start_is_the_estop_and_b_no_longer_is(node):
+def test_start_is_the_brake_and_b_no_longer_is(node):
     toggled = []
-    node.toggle_estop = lambda: toggled.append(1)
+    node.toggle_brake = lambda: toggled.append(1)
     node.on_joy(pad())
     node.on_joy(pad(pressed=(B,)))
     node.on_joy(pad(pressed=(A,)))

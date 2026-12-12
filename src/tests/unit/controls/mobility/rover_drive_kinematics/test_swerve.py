@@ -41,6 +41,80 @@ def test_crab_stays_within_the_steer_limit(side):
     )
 
 
+def crab_then(want, first=(0.0, 0.6, 0.0), seconds=6.0):
+    """A solver after a full left crab, then `want` for the seconds: the speed it gives the body."""
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, first, 6.0)
+    forward, side = [], []
+    for _ in range(int(seconds / DT)):
+        angles, speeds = solver.step(want, DT)
+        forward.append(
+            sum(v * GEO.wheel_radius * math.cos(a) for a, v in zip(angles, speeds, strict=True)) / 4
+        )
+        side.append(
+            sum(v * GEO.wheel_radius * math.sin(a) for a, v in zip(angles, speeds, strict=True)) / 4
+        )
+    return angles, forward, side
+
+
+@pytest.mark.parametrize("forward", [0.0, 0.02, -0.02, 0.04, 0.05, -0.05])
+def test_crab_from_full_left_to_full_right_stays_at_the_limit_and_reverses(forward):
+    # a stick is never exactly sideways: a little forward must not turn the wheels the long way
+    angles, along, side = crab_then((forward, -0.6, 0.0))
+    assert max(abs(v) for v in along) < 0.01  # no forward bump on the way
+    assert side[-1] == pytest.approx(-0.6, abs=0.01)
+    assert all(a == pytest.approx(math.pi / 2, abs=0.01) for a in angles)  # the wheels never left
+
+
+def test_crab_a_diagonal_is_not_snapped_to_sideways():
+    # 60 deg from forward is far from sideways: the wheels turn to it, the rover goes forward too
+    want = (0.6 * math.cos(math.radians(-60)), 0.6 * math.sin(math.radians(-60)), 0.0)
+    angles, along, side = crab_then(want)
+    assert all(a == pytest.approx(math.radians(-60), abs=0.02) for a in angles)
+    assert along[-1] > 0.25 and side[-1] < -0.45
+
+
+def test_crab_just_outside_the_snap_still_follows_the_stick():
+    # 0.1 of the sideways speed is the snap; 0.2 is 11 deg off sideways and is followed
+    solver = SwerveSolver(GEO, mode="crab")
+    out = settle(solver, (0.12, 0.6, 0.0), 6.0)[0]
+    assert out == pytest.approx([math.atan2(0.6, 0.12)] * 4, abs=0.02)
+
+
+@pytest.mark.parametrize("want", [(0.03, 0.0), (-0.02, 0.03), (0.0, -0.04), (0.035, -0.035)])
+def test_crab_a_command_below_the_speed_cutoff_moves_nothing(want):
+    # a stick resting near centre has no direction worth turning the wheels for
+    angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (*want, 0.0), 2.0)
+    assert angles == pytest.approx([0.0] * 4, abs=1e-9)
+    assert speeds == pytest.approx([0.0] * 4, abs=1e-9)
+
+
+def test_crab_a_command_just_above_the_speed_cutoff_is_followed():
+    angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (0.0, 0.06, 0.0), 3.0)
+    assert angles == pytest.approx([math.pi / 2] * 4, abs=1e-3)
+    assert all(v > 0.0 for v in speeds)
+
+
+def test_crab_a_start_from_rest_keeps_the_stick_direction():
+    # x and y ramped apart would set off at 45 deg and then bend to the stick's 59 deg
+    solver = SwerveSolver(GEO, mode="crab")
+    for _ in range(int(2.0 / DT)):
+        solver.step((0.3, 0.5, 0.0), DT)
+        vx, vy, _ = solver.have
+        assert math.atan2(vy, vx) == pytest.approx(math.atan2(0.5, 0.3), abs=1e-9)
+
+
+def test_crab_letting_go_keeps_the_wheels_on_their_diagonal():
+    # x and y ramped apart would reach zero one after the other and swing the wheels sideways
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, (0.3, 0.5, 0.0), 4.0)
+    diagonal = math.atan2(0.5, 0.3)
+    for _ in range(int(2.0 / DT)):
+        angles, _ = solver.step((0.0, 0.0, 0.0), DT)
+        assert angles == pytest.approx([diagonal] * 4, abs=math.radians(1))
+    assert solver.have == [0.0, 0.0, 0.0]
+
+
 def test_a_left_turn_counter_steers_the_rear():
     (fl, fr, bl, br), _ = settle(SwerveSolver(GEO), (0.5, 0.0, 0.5))
     assert fl > 0 and fr > 0 and bl < 0 and br < 0
@@ -189,7 +263,8 @@ def test_no_mode_drives_faster_than_max_speed(mode, want):
 def test_crab_keeps_the_direction_when_the_speed_is_clamped():
     angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (2.5, 2.5, 0.0))
     vx, vy, _ = BodyFit.solve(GEO, angles, speeds)
-    assert (vx, vy) == pytest.approx((math.sqrt(0.5), math.sqrt(0.5)), abs=2e-3)
+    half = 0.6 / math.sqrt(2.0)  # max_speed 0.6 along the diagonal
+    assert (vx, vy) == pytest.approx((half, half), abs=2e-3)
 
 
 def test_a_mode_change_does_not_carry_the_ramp_of_an_ignored_axis():

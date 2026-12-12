@@ -1,4 +1,4 @@
-"""The adapter base node, the feedback message round trip and the e-stop subscription."""
+"""The adapter base node, the feedback message round trip and the brake subscription."""
 
 import math
 import time

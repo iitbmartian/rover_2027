@@ -3,16 +3,16 @@
 Operator input to commands, for the drive base and the arm. One input controls everything: the joystick, the
 keyboard window or the keyboard in a terminal, never two at once.
 
-![One input, joystick or keyboard, gives the drive commands, the arm intent and the calls for the e-stop](diagrams/teleop_flow.svg)
+![One input, joystick or keyboard, gives the drive commands, the arm intent and the calls for the brake](diagrams/teleop_flow.svg)
 
 The operator controls one **context** at a time, drive or arm, and switches with a button or the key `M`. The drive
 sends `cmd_vel_teleop` (to `twist_mux`), `mobility/steer_rate_cmd` and the steering mode request
 `mobility/set_steer_mode` (to `swerve_kinematics`). The arm sends only the operator's intent, one value
 from -1 to 1 per arm axis on `arm/jog`, and asks for an arm mode through `arm/set_mode`. Both go to
-`rover_arm_control`, which owns the top values, ramps, wrist mix and motor topics. After an e-stop release or a new
+`rover_arm_control`, which owns the top values, ramps, wrist mix and motor topics. After a brake release or a new
 arm mode, `arm_joint_control` waits for an `arm/jog` at rest, so the teleop sends its few zeros again while the arm
 input is at rest; a stick held then sends its deflection and no zero. Both call
-`safety/estop_request` (`EstopClient`) and follow `safety/estop`. The teleop holds no mode name and no limit: steering
+`safety/brake_request` (`BrakeClient`) and follow `safety/brake`. The teleop holds no mode name and no limit: steering
 modes come from `mobility/steer_modes`, arm modes from `arm/modes`, the speed limits from
 `configs/mobility/limits.yaml`, every name and number from `config/`.
 
@@ -43,21 +43,21 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 |---|---|---|
 | in | `mobility/steer_mode`, `mobility/steer_modes`, `mobility/steer_aim` | `String`, `SteerModes`, `Float64` |
 | in | `arm/mode`, `arm/modes` (latched) | `String`, `ArmModes` |
-| in | `safety/estop`, `joy` (`teleop_joy` only) | `Bool`, `Joy` |
+| in | `safety/brake`, `joy` (`teleop_joy` only) | `Bool`, `Joy` |
 | out | `cmd_vel_teleop`, `mobility/steer_rate_cmd` | `TwistStamped`, `Float64` |
 | out | `arm/jog` | `ArmJog` |
 | out | `teleop/context` (`drive` or `arm`, latched) | `String` |
-| service call | `safety/estop_request`, `mobility/set_steer_mode`, `arm/set_mode` | `SetBool`, `SetSteerMode`, `SetArmMode` |
+| service call | `safety/brake_request`, `mobility/set_steer_mode`, `arm/set_mode` | `SetBool`, `SetSteerMode`, `SetArmMode` |
 
 `contract.yaml` holds the QoS and notes.
 
 ## Controls
 
 Keyboard drive: `W` `S` drive, `A` `D` steer, `1` to `4` pick a mode from the list, `C` sweeps the wheels home,
-`Space` stops, `Shift` boosts, `+` `-` change the drive scale, `X` is the e-stop, `M` switches context.
+`Space` stops, `Shift` boosts, the drive command ramps as the joystick's does, `X` is the brake, `M` switches context.
 Keyboard arm: the key pairs of `devices/keyboard.yaml` (plus, minus), listed on the screen: `Y` `H` wrist roll,
 `U` `J` wrist pitch, `I` `K` link base, `R` `F` shoulder, `T` `G` elbow, `Z` `V` gripper, `B` `N` gripper servo.
-`+` `-` do nothing in the arm context.
+
 Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by the numbers in
 `devices/xbox.yaml`. The drive and the arm move at once (`drive_and_arm`), and no dead man is held:
 
@@ -70,9 +70,9 @@ Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by t
 | X, B | wrist roll, anticlockwise and clockwise |
 | Y, A | wrist pitch, forward and back |
 | Back | next steering mode, once per press |
-| Start | e-stop, and release |
+| Start | brake, and release |
 | Logitech logo | asks `arm/set_mode` for the mode after the one in use on `arm/mode`; nothing until `arm/modes` is known |
-| RB, LB | drive speed scale up, down |
+| RB, LB | unused: the joystick drives the full range, a full stick is `max_speed`. `button_scale_up` and `button_scale_down` in `devices/xbox.yaml` give the drive speed scale buttons back |
 
 Each arm axis in the file is a stick axis, a button pair or a trigger pair (`axis_`, `buttons_`, `triggers_`,
 `invert_`). `rover_arm_control` mixes wrist pitch and roll into the two wrist motors. `drive_and_arm: false` brings back the context button, and `require_deadman`
@@ -80,13 +80,13 @@ the dead man.
 
 ## Behaviour
 
-- A dead man let go, or `joy` lost for `joy_timeout`, brakes at `stop_decel` (drive); the arm intent goes to zero with
-  `brake` set, and `rover_arm_control` stops at its stop ramp.
+- A dead man let go, or `joy` lost for `joy_timeout`, slows the drive to zero at `stop_decel` without engaging the
+  brake. The arm intent goes to zero with the `brake` field of `ArmJog` set, and `rover_arm_control` ramps down.
   A few zeros go out and the node falls quiet, so a mux or a board timeout takes over. Input ages run on wall time.
 - A switch stops the old context once. The new one waits until sticks are centred or keys are let go.
-- While the e-stop is on, zero is sent all the time. A press only asks `rover_safety`, which answers, and a refusal is
-  logged. A stop button already down in the first `joy` message may stop, never releases.
-- A stop press zeroes the outputs at once. If `safety/estop_request` is not up, the stop is sent again on every tick
+- While the brake is on, zero is sent all the time. A press only asks `rover_safety`, which answers, and a refusal is
+  logged. A brake button already down in the first `joy` message may engage the brake, never releases it.
+- A brake press zeroes the outputs at once. If `safety/brake_request` is not up, the request is sent again every tick
   until it is answered, the outputs stay zero, and the window and the terminal show `STOP NOT SENT` (the log says it
   too). A release is sent once and never retried.
 - The number keys pick a steering mode in the drive context only, as the mode button of the joystick does.
@@ -113,5 +113,5 @@ rover test rover_teleop
 ```
 
 Suites: `src/tests/unit/controls/teleop/rover_teleop` (keys, shaping, contexts, launch file) and
-`src/tests/ros2/controls/teleop/rover_teleop` (nodes with fake neighbours: arm, e-stop, idle, joystick stop,
+`src/tests/ros2/controls/teleop/rover_teleop` (nodes with fake neighbours: arm, brake, idle, joystick stop,
 shutdown). The flow is drawn from `diagrams/teleop_flow.flow.yaml` to `diagrams/teleop_flow.svg`.

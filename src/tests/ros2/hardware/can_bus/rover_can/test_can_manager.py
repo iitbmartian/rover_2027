@@ -152,9 +152,9 @@ class FakeDriver:
             message="ok" if active else "inactive",
             values=[KeyValue(key=k, value=v) for k, v in values.items()],
         )
-        sensor = DiagnosticStatus(name="wheel_sensor: fr", hardware_id="fr", message="ok")
+        sensor = DiagnosticStatus(name="fr_sensor: fr", hardware_id="fr", message="ok")
         actuator = DiagnosticStatus(
-            name="wheel_actuator: fr",
+            name="fr_actuator: fr",
             hardware_id="fr",
             level=DiagnosticStatus.WARN,
             message="refusing drive commands",
@@ -389,7 +389,7 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
     driver = FakeDriver(probe)
     with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL), probe) as manager:
         wait_for(lambda: manager.health().driver_alive, 10.0, "the driver to be seen")
-        said = "wheel_actuator: fr: refusing drive commands; wheel_sensor: fr: ok"  # worst first
+        said = "fr_actuator: fr: refusing drive commands; fr_sensor: fr: ok"  # worst first
         wait_for(lambda: manager.board("fr").decoder == said, 5.0, "both nodes of fr")
         assert manager.health().driver_send_failed == 7
 
