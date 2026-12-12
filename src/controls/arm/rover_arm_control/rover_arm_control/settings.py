@@ -7,9 +7,9 @@ the nodes, the launch file and the tests.
 
 import os
 
-import yaml
 from ament_index_python.packages import get_package_share_directory
 from rover_configs import ConfigFiles
+from rover_node_kit.launch.names_file import NamesFile
 
 PACKAGE = "rover_arm_control"
 # the arm limits, below configs/
@@ -47,18 +47,8 @@ class PackageFiles:
     def remappings(self, node, renames=()):
         """(placeholder, exact name) pairs of a node. renames: (exact, new) pairs of a machine."""
         path = os.path.join(self._share, "config", "names.yaml")
-        with open(path, encoding="utf-8") as file:
-            names = (yaml.safe_load(file) or {}).get(node)
-        if not names or not all(names.values()):
-            raise RuntimeError(f"names of {node} are unset: set them in {path}")
-        renames = dict(renames)
-        return [(placeholder, renames.get(name, name)) for placeholder, name in names.items()]
+        return NamesFile.remappings(path, node, renames)
 
     def cli_args(self, node):
         """ROS arguments that start a node in this process with its files and names."""
-        args = ["--ros-args"]
-        for path in self.parameters(node):
-            args += ["--params-file", path]
-        for placeholder, name in self.remappings(node):
-            args += ["-r", f"{placeholder}:={name}"]
-        return args
+        return NamesFile.cli_args(self.parameters(node), self.remappings(node))

@@ -14,6 +14,7 @@ a time in the future is not fresh.
 | which parameter files a launch file refuses | `launch/settings_files.py` |
 | the arguments `params`, `late_params`, `names` and `use_sim_time` of a package launch file | `launch/node_settings.py` (`NodeSettings`) |
 | the launch file of one drive adapter node | `launch/adapter_launch.py` (`AdapterLaunch`) |
+| the placeholder names of a package's nodes (`config/names.yaml`) and the ROS arguments that start a node in a process | `launch/names_file.py` (`NamesFile`) |
 | how a node follows `safety/estop`, and its `estop_timeout` | `safety/estop_follower.py` |
 | how a node asks the e-stop service, without blocking, and sends a stop again until it is answered | `safety/estop_client.py` (`EstopClient`) |
 | one non-blocking service call that logs its answer (the e-stop client and the steer mode channel) | `node/service_call.py` (`ServiceCall`) |
