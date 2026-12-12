@@ -30,7 +30,7 @@ namespace
 
 // The wheel settings that configs/can/classes/wheel.yaml, configs/can/nodes.yaml and wheels.yaml
 // give. `without` leaves one of the settings out, as a file that lacks it does.
-rclcpp::NodeOptions options(double period = 0.1, const std::string & without = "")
+rclcpp::NodeOptions options(const std::string & without = "")
 {
   auto given = rclcpp::NodeOptions();
   if (without != "health_timeout") {
@@ -56,24 +56,14 @@ rclcpp::NodeOptions options(double period = 0.1, const std::string & without = "
          .append_parameter_override("motors.steer.scale", 0.001)
          .append_parameter_override("motors.sequence.offset", 4)
          .append_parameter_override("motors.sequence.type", "uint8")
-         .append_parameter_override("motors.sequence.scale", 1.0)
-         .append_parameter_override("heartbeat.period", period)
-         .append_parameter_override("heartbeat.type", 2)
-         .append_parameter_override("heartbeat.length", 2)
-         .append_parameter_override("heartbeat.value_max", 252)
-         .append_parameter_override("heartbeat.first.offset", 0)
-         .append_parameter_override("heartbeat.first.type", "uint8")
-         .append_parameter_override("heartbeat.first.scale", 1.0)
-         .append_parameter_override("heartbeat.second.offset", 1)
-         .append_parameter_override("heartbeat.second.type", "uint8")
-         .append_parameter_override("heartbeat.second.scale", 1.0);
+         .append_parameter_override("motors.sequence.scale", 1.0);
 }
 
 // The node, its board and the shape, in the order ShapeActuator builds them.
 struct Wheels
 {
-  explicit Wheels(double period = 0.1, const std::string & without = "")
-  : Wheels(options(period, without)) {}
+  explicit Wheels(const std::string & without = "")
+  : Wheels(options(without)) {}
 
   explicit Wheels(const rclcpp::NodeOptions & given)
   : node(std::make_shared<rclcpp::Node>("wheels", given)),
@@ -245,21 +235,11 @@ TEST(WheelShape, AStopIsSentToABoardThatIsHeldBack)
   EXPECT_EQ(wheels.shape.stop().size(), 1u);
 }
 
-TEST(WheelShape, ANodeWithoutAHeartbeatPeriodStopsWithItsName)
-{
-  try {
-    Wheels wheels(0.0);
-    FAIL() << "no exception";
-  } catch (const std::invalid_argument & error) {
-    EXPECT_NE(std::string(error.what()).find("heartbeat.period"), std::string::npos);
-  }
-}
-
 TEST(WheelShape, ASettingThatIsLeftOutStopsTheNodeWithItsName)
 {
   for (const std::string name : {"health_timeout", "command_timeout", "id_shift"}) {
     try {
-      Wheels wheels(0.1, name);
+      Wheels wheels(name);
       FAIL() << "no exception without " << name;
     } catch (const std::invalid_argument & error) {
       EXPECT_NE(std::string(error.what()).find("parameter " + name + " is unset"),

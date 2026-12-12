@@ -60,9 +60,6 @@ public:
         node_.get_logger(), "%s: inverted by directions.yaml: drive %s, steer %s", wheel_.c_str(),
         drive_sign_ < 0.0 ? "yes" : "no", steer_sign_ < 0.0 ? "yes" : "no");
     }
-    if (!link_.beating()) {
-      throw std::invalid_argument("parameter heartbeat.period must be above zero");
-    }
     link_.status(
       [this](std::size_t, DiagnosticStatus & status) {report(status);});
     // can_manager's report is latched; a latched topic cannot go through intra process comms

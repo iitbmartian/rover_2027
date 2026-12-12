@@ -25,7 +25,7 @@ namespace rover_actuators
 // Example: ShapeActuator<GripperShape> is the gripper node. The shape reads command.*, the
 // servo bytes and direction, start.*, sensor_check.*, state_depth and hold.*, all of which have to
 // be set (RequiredParams); it sends the start message every start.period
-// until the readings say the board streams (the heartbeat is paused meanwhile), and stops the motor
+// until the readings say the board streams, and stops the motor
 // but keeps the servo where it was last commanded once the commands stop.
 class GripperShape
 {
@@ -114,9 +114,7 @@ private:
     const auto length = static_cast<uint8_t>(required.integer("start.length", 0, 8));
     const double period = required.seconds("start.period", true);
     const double timeout = required.seconds("start.readings_timeout");
-    pause_ = required.value<bool>("start.pause_heartbeat") && period > 0.0;
     stream_ = Stream(timeout);
-    link_.pause(pause_);
     readings_ = node_.create_subscription<GripperReadings>(
       node_.declare_parameter<std::string>("readings_topic", "gripper_readings"),
       required.depth("state_depth"),
@@ -125,7 +123,6 @@ private:
       start_timer_ = node_.create_wall_timer(
         std::chrono::duration<double>(period), [this, type, length]() {
           const bool running = stream_.running(codec::steady_seconds());
-          link_.pause(pause_ && !running);
           if (!running) {
             link_.send(type, length);
           }
@@ -172,7 +169,6 @@ private:
   std::optional<double> servo_;  // the last accepted servo command
   Stream stream_;
   ServoHold hold_;
-  bool pause_ = true;
   rclcpp::Subscription<GripperReadings>::SharedPtr readings_;
   rclcpp::TimerBase::SharedPtr start_timer_, check_timer_, hold_timer_;
 };

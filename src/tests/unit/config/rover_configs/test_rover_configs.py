@@ -212,7 +212,7 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["node_id"] == 9 and wrist["command"]["pwm_max"] == 255
     assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
-    assert wrist["heartbeat"]["period"] == 0.1 and wrist["heartbeat"]["value_max"] == 255
+    assert "heartbeat" not in wrist  # can_bus sends it
     assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
     assert nodes["gripper_actuator"]["command"]["servo"]["max_value"] == 255
     assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
