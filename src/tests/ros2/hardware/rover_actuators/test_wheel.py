@@ -126,6 +126,20 @@ def test_a_duty_on_hw_drive_fr_duty_becomes_a_motors_frame_on_can_fr_tx(ros):
 
 
 @pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    "setting,expected",
+    [("drive.invert", motors(-100, -500, 1)), ("steer.invert", motors(100, 500, 1))],
+)
+def test_an_invert_turns_only_its_motor(ros, setting, expected):
+    """directions.yaml gives each wheel board drive.invert and steer.invert: the duty of that
+    motor is sent with the other sign, the other motor and the sensors are not touched."""
+    with running(ros, **{setting: True}) as (probe, _):
+        probe.command.publish(duty())
+        wait_for(lambda: probe.sent(MOTORS), 10.0, "a motors frame")
+        assert probe.newest() == expected
+
+
+@pytest.mark.limit(40)
 def test_a_missing_or_not_finite_joint_is_refused(ros):
     with running(ros) as (probe, node):
         bad = [

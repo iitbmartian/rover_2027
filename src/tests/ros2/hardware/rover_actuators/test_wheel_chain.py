@@ -45,7 +45,8 @@ def test_duty_reaches_the_boards_and_their_state_comes_back(ros, boards):
 
         wait_for(ready, 40.0, "every wheel board ready")
         since = time.monotonic()
-        steer = duty(command(steer=(1.0, 0.0, 0.0, 0.0)), "fr")
+        # directions.yaml inverts the steering of fr: -1.0 asked is +1000 on the bus
+        steer = duty(command(steer=(-1.0, 0.0, 0.0, 0.0)), "fr")
         probe.create_timer(0.02, lambda: fr_duty.publish(steer))
 
         def sent():
