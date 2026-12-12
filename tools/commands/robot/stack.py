@@ -6,7 +6,7 @@ from ..base import Command
 class StackCommand(Command):
     """Runs tools/pi/rover.sh of this checkout, or the joystick of an operator computer.
 
-    Example: rover stack start input=none; rover stack joy
+    Example: rover stack start input=none; rover stack start boards; rover stack joy
     """
 
     name = "stack"
@@ -17,7 +17,9 @@ class StackCommand(Command):
 
     def arguments(self, parser):
         parser.add_argument("action", choices=[*self._context.settings.stack.actions, "joy"])
-        parser.add_argument("words", nargs="*", help="record: the name; start: input=none|joy")
+        parser.add_argument(
+            "words", nargs="*", help="record: the name; start: full|boards|loops, input=none|joy"
+        )
 
     def run(self, args) -> int:
         if args.action == "joy":

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
-#   ~/rover.sh start | stop | status | watch | brake | log | record [name] | unrecord
+#   ~/rover.sh start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord
+# start full (the default): the whole stack. boards: CAN, actuators and sensors only, for duty tests
+# (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
+# swerve_kinematics, for wheel setpoints from bench_gui.py.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
 # (candump), into ~/bags/<date>_<name>/.
 # stop closes a running recording first.
@@ -31,7 +34,15 @@ launch() { # package, launch file and arguments
     sleep 6
 }
 
-start() {
+start() { # full | boards | loops
+    local part=${1:-full}
+    case "$part" in
+    full | boards | loops) ;;
+    *)
+        echo "use: $0 start [full|boards|loops]"
+        exit 1
+        ;;
+    esac
     if ! ip link show can0 | grep -q "state UP"; then
         echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh"
         exit 1
@@ -39,9 +50,16 @@ start() {
     launch rover_can can.launch.py
     launch rover_actuators actuators.launch.py boards:=$BOARDS
     launch rover_sensors sensors.launch.py boards:=$BOARDS
-    launch rover_bringup mobility.launch.py domain:=real can:=false input:="$INPUT"
-    engage_brake
-    [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] || echo "WARNING: no gamepad at /dev/input/js0"
+    case "$part" in
+    full) launch rover_bringup mobility.launch.py domain:=real can:=false input:="$INPUT" ;;
+    loops)
+        launch rover_bringup mobility.launch.py domain:=real can:=false input:=none \
+            drive_nodes:=wheel_controller,mobility_health
+        ;;
+    esac
+    [ "$part" = boards ] || engage_brake
+    [ "$part" != full ] || [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] ||
+        echo "WARNING: no gamepad at /dev/input/js0"
     sleep 6
     status
 }
@@ -108,7 +126,7 @@ status() {
 }
 
 case "$1" in
-start) start ;;
+start) start "$2" ;;
 stop) stop ;;
 status) status ;;
 watch)
@@ -120,7 +138,7 @@ record) record "$2" ;;
 unrecord) unrecord ;;
 log) grep -hE "ERROR|Traceback|process has died" "$HOME"/rover_*.log | tail -20 ;;
 *)
-    echo "use: $0 start | stop | status | watch | brake | log | record [name] | unrecord"
+    echo "use: $0 start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord"
     exit 1
     ;;
 esac

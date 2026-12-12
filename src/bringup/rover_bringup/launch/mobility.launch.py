@@ -156,6 +156,14 @@ ARGUMENTS = [  # name, default, choices, description
         "real with can: the channel argument of can.launch.py, empty: configs/can",
     ),
     ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
+    (
+        "drive_nodes",
+        "",
+        None,
+        "the drive nodes to start, commas, empty: all the target runs. "
+        "wheel_controller,mobility_health runs the loops on setpoints sent by another program "
+        "(tools/pi/bench_gui.py), with no swerve_kinematics",
+    ),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     (
         "unity_control",
@@ -445,6 +453,7 @@ def drive(plan):
             )
             late.append(silent)
             nodes.append("wheel_odometry")
+    nodes = chosen_drive_nodes(nodes, plan.value("drive_nodes"))
     return [
         include(
             "rover_drive_control",
@@ -456,6 +465,18 @@ def drive(plan):
             **plan.settings(),
         )
     ]
+
+
+def chosen_drive_nodes(nodes, wanted):
+    """The nodes named in `wanted` (commas), in their order; all for an empty one. RuntimeError for
+    a name the target does not run."""
+    names = [n.strip() for n in wanted.split(",") if n.strip()]
+    if not names:
+        return nodes
+    unknown = [n for n in names if n not in nodes]
+    if unknown:
+        raise RuntimeError(f"drive_nodes: {', '.join(unknown)} is not one of {', '.join(nodes)}")
+    return [n for n in nodes if n in names]
 
 
 def safety(plan):
