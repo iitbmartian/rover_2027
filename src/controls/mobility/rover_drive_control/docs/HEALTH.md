@@ -12,7 +12,10 @@ ros2 topic echo /mobility/health                                                
 `mobility/health` is a `DiagnosticArray`. Its first status, `mobility/health`, is the whole drive: level, `state`
 and a reason in words. One status per wheel follows (`mobility/health/fl`, `fr`, `bl`, `br`) with the age (s) and
 rate (Hz) of the wheel's feedback and of its effort command. Each of the two is `ok`, `missing` (steer or drive is
-absent), `stale` (it came, then stopped) or `never_seen`.
+absent), `stale` (it came, then stopped), `never_seen` or `remote` (the command link when the loops run on another machine,
+not judged). With `control_mode: dynamic` each wheel row also holds the guard values of its two joints (`steer_guard_state`,
+`drive_current`, `drive_heat`, ...), and the row warns while a guard is not `ok`: see
+[docs/mobility/health.md](../../../../../docs/mobility/health.md#dynamic-mode).
 
 | State | Level | Reads as |
 |---|---|---|

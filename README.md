@@ -96,7 +96,7 @@ src/
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
 configs/        the CAN, board, mobility and safety YAML read by rover_configs, where the settings are tuned
 tools/          the rover command
-docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
+docs/           how the code is organised, how to port, hardware, CAN, mobility, field tests, verification
 deps/           third-party sources for vcstool
 firmware/       microcontroller code (STM32, ESP32), not built by colcon
 .claude/skills/ the team's agent skills, indexed in CLAUDE.md
@@ -157,6 +157,7 @@ state changes. Planned packages are folders with a short README and a `COLCON_IG
 - [docs/structure](docs/structure/README.md): where code goes, and a table of every package with its launch file and README
 - [docs/porting](docs/porting/README.md): bringing in existing code
 - [docs/can](docs/can/README.md): the CAN architecture
+- [docs/mobility](docs/mobility/README.md): the drive nodes, the dynamic mode and auto tuner, their topics, parameters, e-stop behaviour and tests
 - [docs/hardware](docs/hardware/README.md): computers, boards and buses
 - [docs/field](docs/field/README.md): hardware test records
 - [docs/verification](docs/verification/README.md): how a change is checked
