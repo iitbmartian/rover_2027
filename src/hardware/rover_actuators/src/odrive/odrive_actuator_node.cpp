@@ -264,7 +264,7 @@ private:
     }
   }
 
-  // Velocity zero on both axes, the motors stay powered so that the arm holds: all an e-stop does
+  // Velocity zero on both axes, the motors stay powered so that the arm holds: all a brake does
   // here.
   void stop() {apply(ArmTarget{false, {}, {}});}
 

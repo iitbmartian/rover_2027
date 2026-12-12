@@ -9,8 +9,8 @@
     mode_service: mobility/set_steer_mode
     aim_topic: mobility/steer_aim
     jog_topic: mobility/steer_rate_cmd
-    estop_topic: safety/estop
-    request_service: safety/estop_request
+    brake_topic: safety/brake
+    request_service: safety/brake_request
     context_topic: teleop/context      # which context the operator controls, drive or arm
     arm_jog_topic: arm/jog             # rover_msgs/ArmJog, the operator's intent per arm axis
     arm_mode_topic: arm/mode           # the arm mode in use, from arm_mode of rover_arm_control

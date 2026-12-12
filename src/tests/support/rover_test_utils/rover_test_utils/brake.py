@@ -1,4 +1,4 @@
-"""Release the e-stop as a person does. It starts released, so a check sends the neutral."""
+"""Release the brake as a person does. It starts released, so a check sends the neutral."""
 
 import math
 import time
@@ -9,28 +9,28 @@ from std_srvs.srv import SetBool
 
 from rover_test_utils.waiting import settle, wait_for
 
-RETRY = 1.0  # s between two requests, longer than the estop node's hold-off
+RETRY = 1.0  # s between two requests, longer than the brake node's hold-off
 HEARD = 0.5  # s for every node of the stack to hear the release before the stick goes to neutral
 SENT = 0.1  # s for the neutral to arrive before a command follows
 
 
-class EstopRelease:
-    """Calls safety/estop_request until safety/estop says released, and never again after.
+class BrakeRelease:
+    """Calls safety/brake_request until safety/brake says released, and never again after.
 
     The drive then waits for a zero command, as from an operator with the stick in neutral, so one
     is sent on cmd_vel.
 
-    A node that something else spins: release = EstopRelease(node); release.wait(30.0)
+    A node that something else spins: release = BrakeRelease(node); release.wait(30.0)
     A script with its own loop: call release.step() until it returns True.
     """
 
     def __init__(self, node):
         self._released = False
-        self._engaged = None  # what the estop node last said
+        self._engaged = None  # what the brake node last said
         self._asked = -math.inf
         self._since = None  # when the release was first seen
-        self._request = node.create_client(SetBool, "safety/estop_request")
-        node.create_subscription(Bool, "safety/estop", self._heard, 10)
+        self._request = node.create_client(SetBool, "safety/brake_request")
+        node.create_subscription(Bool, "safety/brake", self._heard, 10)
         self._neutral = node.create_publisher(TwistStamped, "cmd_vel", 10)
 
     @property
@@ -41,7 +41,7 @@ class EstopRelease:
         self._engaged = bool(msg.data)
 
     def step(self):
-        """One try. True once the e-stop is released and the neutral is sent."""
+        """One try. True once the brake is released and the neutral is sent."""
         if self._released:
             return True
         if self._engaged is False:
@@ -58,5 +58,5 @@ class EstopRelease:
         return self._released
 
     def wait(self, timeout):
-        wait_for(self.step, timeout, "the e-stop to be released")
+        wait_for(self.step, timeout, "the brake to be released")
         settle(SENT)

@@ -34,7 +34,7 @@ ros2 launch rover_fakes bench.launch.py                     # the real adapter o
 ros2 launch rover_fakes fakes.launch.py node:=fake_wheels   # one fake alone
 ```
 
-The mock stack starts the e-stop released, so the rover moves on the first command. `fakes.launch.py` takes `params`,
+The mock stack starts the brake released, so the rover moves on the first command. `fakes.launch.py` takes `params`,
 `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`.
 
 | Task | File |

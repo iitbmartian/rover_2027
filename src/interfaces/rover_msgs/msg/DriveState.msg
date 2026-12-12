@@ -1,3 +1,5 @@
+# Deprecated: replaced by DriveStatus (brake naming). Kept for a deprecation period, and nothing in
+# this repo publishes it any more.
 # What the drive is doing and why. For wheel_controller to publish on mobility/state, read by the
 # teleop and the operator window.
 

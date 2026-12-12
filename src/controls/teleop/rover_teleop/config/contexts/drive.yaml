@@ -11,6 +11,6 @@ teleop_joy:
     speed_scale: 0.5           # a stick is less exact than a key, so it starts slower
     accel: 1.0                 # m/s^2, 0 = no limit
     decel: 2.0                 # m/s^2
-    stop_decel: 4.0            # m/s^2, braking when the dead man is let go or joy is lost, 0 = at once
+    stop_decel: 4.0            # m/s^2, slowing when the dead man is let go or joy is lost (not the brake), 0 = at once
     yaw_accel: 2.0             # rad/s^2
     yaw_brake_factor: 2.0      # braking in yaw is this times yaw_accel

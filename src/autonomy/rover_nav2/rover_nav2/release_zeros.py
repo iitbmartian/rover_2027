@@ -1,4 +1,4 @@
-"""When goal_cancel sends zero commands after an e-stop release."""
+"""When goal_cancel sends zero commands after a brake release."""
 
 
 class ReleaseZeros:

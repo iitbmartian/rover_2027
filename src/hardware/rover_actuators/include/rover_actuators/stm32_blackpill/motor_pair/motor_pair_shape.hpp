@@ -93,7 +93,7 @@ public:
     return alone(motor_pair_command(layout_, Motors::first(msg), Motors::second(msg)));
   }
 
-  // Motor power zero: all an e-stop does here.
+  // Motor power zero: all a brake does here.
   Frames stop() {return alone(motor_pair_command(layout_, 0.0, 0.0)).value_or(Frames{});}
 
   std::string describe(const Command & msg) const

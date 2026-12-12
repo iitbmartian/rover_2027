@@ -1,5 +1,4 @@
 # wheel_controller: the eight loops, their gains and timeouts.
-# estop_timeout is in configs/mobility/estop_timeout.yaml, the one owner of it, loaded before this file.
 # A target's file (mock, gazebo, real, unity) is loaded after this one and may override any key.
 
 wheel_controller:
@@ -10,7 +9,7 @@ wheel_controller:
     stale_brake: true           # setpoints stale while feedback is fresh: hold the wheels still, false only cuts the effort
     remote_reset_time: 0.1      # s, remote: the enable is dropped this long when braking ends, so the loops reset
     remote_config_period: 1.0   # s, remote: the loop settings are sent again this often
-    estop_brake: true           # e-stop holds the wheels still, false only cuts the effort
+    brake_hold: true           # brake holds the wheels still, false only cuts the effort
     cos_scaling: true           # drive target times cos(steering error)
     steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
     stale_log_period: 5.0       # s, a wheel's lost feedback is logged at most this often (a wheel that never reported is not logged)

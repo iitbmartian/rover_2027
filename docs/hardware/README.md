@@ -95,7 +95,7 @@ Drive and steering gear ratios, motor constants and the 24 V bus voltage are gue
 | Item | Fact | Stated in |
 |---|---|---|
 | Joystick | Logitech F310, switch on X (XInput, read as an Xbox 360 pad) | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
-| Hardware e-stop | unknown; the software has its own e-stop | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| Hardware e-stop | unknown; the software has its own brake | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Battery and power distribution | unknown | |
 
 ## Where the sources disagree

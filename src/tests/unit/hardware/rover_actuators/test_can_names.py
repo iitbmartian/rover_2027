@@ -135,11 +135,11 @@ def test_the_second_bus_names_every_name_of_the_first():
         ), alias
 
 
-# Settings that end in _topic and belong to other homes: `joints` lists joint names. `estop_topic`
-# is the placeholder of the e-stop that every guarded node of the rover reads (rover_node_kit
-# ESTOP, safety/estop). configs/mobility/names.yaml renames it with the drive stack. A second home
+# Settings that end in _topic and belong to other homes: `joints` lists joint names. `brake_topic`
+# is the placeholder of the brake that every guarded node of the rover reads (rover_node_kit
+# BRAKE, safety/brake). configs/mobility/names.yaml renames it with the drive stack. A second home
 # in the CAN names file would leave drive_actuator on the old name in the renaming test.
-NOT_CAN_NAMES = ("joints", "estop_topic")
+NOT_CAN_NAMES = ("joints", "brake_topic")
 
 
 @pytest.mark.unit
@@ -158,14 +158,14 @@ def test_no_other_settings_file_holds_a_name():
 
 
 @pytest.mark.unit
-def test_the_estop_placeholder_is_the_one_name_of_the_e_stop():
-    """The settings of every guarded node give the e-stop name that configs/mobility/names.yaml
+def test_the_brake_placeholder_is_the_one_name_of_the_brake():
+    """The settings of every guarded node give the brake name that configs/mobility/names.yaml
     renames, so the guard and drive_actuator stay on one topic."""
     renamed = yaml.safe_load(ConfigFiles().path("mobility/names.yaml").read_text())["names"]
     for path in (ACTUATION / "config" / "arm.yaml", ACTUATION / "config" / "wheels.yaml"):
         for node, block in yaml.safe_load(path.read_text()).items():
-            if "estop_topic" in block["ros__parameters"]:
-                assert block["ros__parameters"]["estop_topic"] in renamed, f"{path.name}: {node}"
+            if "brake_topic" in block["ros__parameters"]:
+                assert block["ros__parameters"]["brake_topic"] in renamed, f"{path.name}: {node}"
 
 
 @pytest.mark.unit

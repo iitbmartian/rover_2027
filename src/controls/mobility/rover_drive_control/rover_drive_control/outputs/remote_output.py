@@ -30,7 +30,7 @@ class RemoteOutput:
             self.reset_until = until
 
     def enable(self, state, now, complete=True):
-        """True while running or braking on an e-stop, outside a reset window. `complete` is
+        """True while running or braking on a brake, outside a reset window. `complete` is
         false while a wheel has old feedback: one enable serves all the loops there."""
         resetting = self.reset_until is not None and now < self.reset_until
         on = state in ("running", "braking") and complete and not resetting

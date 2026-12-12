@@ -6,7 +6,7 @@
     Space               stop driving; the wheels stay pointed where they are
     Shift               boost, hold shift with a letter key
     1 / 2 / 3 / 4       Ackermann / crab / spot / explicit
-    X                   e-stop; press again to release
+    X                   brake; press again to release
     + / -               drive speed scale
     M                   switch between driving and the arm
     Q or Ctrl-C         quit
@@ -77,7 +77,7 @@ class TerminalTeleop(KeyboardNode):
         NodeParameters.guard(self, ["hold_time"], positive=("hold_time",))
         self.held = {}  # key -> (time of the last repeat, shift held)
         self.shown = None  # last aim printed, in whole degrees
-        self._keys = {" ": self._stop, "c": self.recentre_on, "x": self.toggle_estop}
+        self._keys = {" ": self._stop, "c": self.recentre_on, "x": self.toggle_brake}
         self._keys["m"] = self.toggle_context
         self.wall_timer(self.dt, self.step)
 
@@ -115,12 +115,12 @@ class TerminalTeleop(KeyboardNode):
         super().context_changed()
         print(f"\r  control: {self.active_context}          ")
 
-    def estop_changed(self):
+    def brake_changed(self):
         self.drop_keys()
         if self.stop_unsent:
             state = "STOP NOT SENT, sending again"
         else:
-            state = "E-STOP ON, X releases" if self.estop else "e-stop released"
+            state = "BRAKE ON, X releases" if self.brake else "brake released"
         print(f"\r  {state}          ")
 
     def step(self):

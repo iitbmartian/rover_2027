@@ -68,7 +68,7 @@ class KeyboardNode(OperatorNode):
 
     def drive(self, fwd, turn, boost_active):
         """Build and publish one drive command from a (fwd, turn, boost) snapshot."""
-        if self.estop:
+        if self.brake:
             self.send(Twist())
             return
         if not self.centre.passes(not (fwd or turn)):
@@ -86,7 +86,7 @@ class KeyboardNode(OperatorNode):
 
     def jog(self, deflections):
         """Publish the arm intent from the deflection of each arm axis."""
-        if self.estop:
+        if self.brake:
             self.send_arm({})
             return
         held = any(deflections.values())

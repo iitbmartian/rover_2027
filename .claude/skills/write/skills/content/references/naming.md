@@ -8,9 +8,9 @@ For files, folders, scripts, documents, packages, nodes, classes, functions, var
 2. Search the repository for the word the team already uses for it, and take that word.
 3. Look at the neighbours and follow their pattern.
 4. Keep it short, with one subject. A thing that needs "and" in its name may be two things.
-5. Read the whole path or call aloud: `rover_drive_control/estop_latch.py`. Each part adds information.
+5. Read the whole path or call aloud: `rover_drive_control/brake_latch.py`. Each part adds information.
 
-Names follow the team's domain words (`estop`, `wheel`, `gripper`, `codec`). Standard short forms (`fl`, `can`,
+Names follow the team's domain words (`brake`, `wheel`, `gripper`, `codec`). Standard short forms (`fl`, `can`,
 `pwm`, `imu`, `odom`) stay. Give a value's unit in its name or a comment. Other words are spelled out.
 
 ## Case and pattern
@@ -38,7 +38,7 @@ Each of these asks for a second look.
 
 | Red flag | Replace with |
 |---|---|
-| `utils`, `helper`, `common`, `misc`, `core` | the subject the code serves: `qos`, `estop`, `teleop` |
+| `utils`, `helper`, `common`, `misc`, `core` | the subject the code serves: `qos`, `brake`, `teleop` |
 | `manager`, `handler`, `processor` | the job done: `latch`, `decoder`, `sender` |
 | `new`, `final`, `v2`, `old` | the real difference (`fast`, `noisy`), or the plain name, with history in git |
 | `enhanced`, `improved`, `advanced`, `smart`, `unified`, `comprehensive`, `simple` | what it does that its neighbour leaves out |
@@ -46,12 +46,12 @@ Each of these asks for a second look.
 | grand or metaphorical: `orchestrator`, `brain`, `sentinel` | the literal job: `sequencer`, `planner`, `watchdog` |
 | summary and report files: `IMPLEMENTATION_SUMMARY.md`, `NOTES_FINAL.md` | a page named for its subject; the account of a change goes in the PR |
 | invented abbreviations: `mtr_tmp_mon` | the words: `motor_temperature` |
-| words the folder already says: `estop/estop_utils_file.py` | the part: `estop/estop_latch.py` |
+| words the folder already says: `brake/brake_utils_file.py` | the part: `brake/brake_latch.py` |
 
 ## Where an established name stands
 
 - A framework or field term: `controller_manager`, `params`, `bringup`, `conftest.py`, `PID`, `golden` file.
-- A team pattern its neighbours share: `<what>_node.py`, `<subject>_logic.hpp`, `estop/estop_node.py`.
+- A team pattern its neighbours share: `<what>_node.py`, `<subject>_logic.hpp`, `brake/brake_node.py`.
 - An existing team folder, package or installed name that others open by name.
 - Vendored and generated files keep the names they arrive with.
 
@@ -62,7 +62,7 @@ Each of these asks for a second look.
 | `motor_utils.py` | `duty_limits.py` | says which motor code it holds |
 | `DataProcessor` | `EncoderCounts` | names the data a reader looks for |
 | `SmartDriveManager` | `StaleFeedback` | states the job |
-| `enhanced_estop_v2.py` | `estop_latch.py` | one e-stop file, history in git |
+| `enhanced_brake_v2.py` | `brake_latch.py` | one brake file, history in git |
 | `handle_data()` | `publish_wheel_feedback()` | verb and object |
 | `self.u` | `effort_by_joint` | says what the values are and how they are keyed |
 | `timeout` | `command_timeout_s` | which timeout, and its unit |

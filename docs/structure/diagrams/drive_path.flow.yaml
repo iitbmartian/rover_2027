@@ -2,7 +2,7 @@
 title: Drive path from the joystick to odometry, with every topic
 description: >-
   rover_joy publishes joy, teleop_joy turns it into cmd_vel_teleop, and twist_mux passes the highest live source
-  (teleop 100, navigation 10) to cmd_vel unless safety/estop locks it. swerve_kinematics publishes
+  (teleop 100, navigation 10) to cmd_vel unless safety/brake locks it. swerve_kinematics publishes
   mobility/wheel_setpoints, wheel_controller publishes mobility/effort_cmd to the adapter of the running target. The
   real adapter turns effort into hw/drive/duty, wheel_actuator and rover_can send can/fr, fl, br and bl tx frames over
   can0 to the wheel boards, and wheel_sensor and drive_sensor read can rx frames back into mobility/wheel_feedback and
@@ -17,9 +17,9 @@ nodes:
   joy:      {kind: trigger, col: 1, row: 0, width: 240, text: joy_node, note: "rover_joy"}
   teleop:   {kind: check, col: 1, row: 1, width: 240, text: teleop_joy, note: "rover_teleop"}
   nav:      {kind: pass, col: 0, row: 1.5, width: 190, text: rover_nav2, note: "collision_monitor"}
-  safety:   {kind: check, col: 2, row: 1.5, width: 190, text: estop, note: "rover_safety latch"}
+  safety:   {kind: check, col: 2, row: 1.5, width: 190, text: brake, note: "rover_safety latch"}
   mux:      {kind: decision, col: 1, row: 2, text: twist_mux, note: "teleop 100, nav 10"}
-  swerve:   {kind: check, col: 1, row: 3, width: 240, text: swerve_kinematics, note: "also reads safety/estop"}
+  swerve:   {kind: check, col: 1, row: 3, width: 240, text: swerve_kinematics, note: "also reads safety/brake"}
   wc:       {kind: check, col: 1, row: 4, width: 240, text: wheel_controller, note: "state"}
   simad:    {kind: test, col: 0, row: 5, width: 220, text: "gazebo_adapter\nunity_adapter\nmock_adapter", note: "one runs per target"}
   da:       {kind: trigger, col: 1, row: 5, width: 240, text: drive_actuator, note: "rover_actuators, real target"}
@@ -39,12 +39,12 @@ edges:
   - {from: pad, to: joy}
   - {from: joy, to: teleop, label: "joy  Joy"}
   - {from: teleop, to: mux, label: "cmd_vel_teleop  TwistStamped"}
-  - {from: teleop, to: safety, label: "safety/estop_request  SetBool service", route: side-down}
+  - {from: teleop, to: safety, label: "safety/brake_request  SetBool service", route: side-down}
   - {from: nav, to: mux, label: "cmd_vel_nav  TwistStamped", route: side-down}
-  - {from: safety, to: mux, label: "safety/estop  Bool", route: side-down}
+  - {from: safety, to: mux, label: "safety/brake  Bool", route: side-down}
   - {from: mux, to: swerve, label: "cmd_vel  TwistStamped"}
   - {from: swerve, to: wc, label: "mobility/wheel_setpoints  JointState"}
-  - {from: safety, to: wc, label: "safety/estop  Bool", route: fan}
+  - {from: safety, to: wc, label: "safety/brake  Bool", route: fan}
   - {from: wc, to: da, label: "mobility/effort_cmd  JointState"}
   - {from: wc, to: simad, label: "mobility/effort_cmd", route: fan}
   - {from: safety, to: da, route: fan}

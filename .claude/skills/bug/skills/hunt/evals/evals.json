@@ -10,7 +10,7 @@
       "should_trigger": true
     },
     {
-      "query": "try to break the e-stop node",
+      "query": "try to break the brake node",
       "should_trigger": true
     },
     {

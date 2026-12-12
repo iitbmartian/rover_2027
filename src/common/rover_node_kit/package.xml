@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_node_kit</name>
   <version>0.1.0</version>
-  <description>Helpers shared by the rover's nodes: running a node, shared QoS profiles, topic names, wheel feedback, e-stop, input age and parameters.</description>
+  <description>Helpers shared by the rover's nodes: running a node, shared QoS profiles, topic names, wheel feedback, brake, input age and parameters.</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
 

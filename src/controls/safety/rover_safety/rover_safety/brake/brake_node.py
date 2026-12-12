@@ -1,8 +1,8 @@
 """Owner of the stop topic. Anyone asks through the request service, only this node publishes it.
 
-Both names are parameters (config/estop.yaml): topic safety/estop, service safety/estop_request.
-Holdoff, publish rate and the start state have no value in code either: a node started without
-config/estop.yaml stops and names the missing parameter.
+Both names are parameters (config/brake.yaml): topic safety/brake, service safety/brake_request.
+Holdoff and publish rate have no value in code either: a node started without
+config/brake.yaml stops and names the missing parameter.
 """
 
 import time
@@ -12,38 +12,37 @@ from rclpy.node import Node
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.node.topic_names import ESTOP, ESTOP_SRV
+from rover_node_kit.node.topic_names import BRAKE, BRAKE_SRV
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
 
-from rover_safety.estop.estop_latch import EstopLatch
+from rover_safety.brake.brake_latch import BrakeLatch
 
 
-class EstopNode(Node):
+class BrakeNode(Node):
     """Publishes the latch at start, at every change and at publish_rate, on wall time.
 
-    Starts released; start_stopped:=true starts it stopped.
+    Always starts released: only a person engages it, through the request service.
     Example:
-        ros2 run rover_safety estop --ros-args --params-file <share>/config/estop.yaml
+        ros2 run rover_safety brake --ros-args --params-file <share>/config/brake.yaml
     """
 
     def __init__(self, **node_kwargs):
-        super().__init__("estop", **node_kwargs)
+        super().__init__("brake", **node_kwargs)
         declare = self.declare_parameter
-        read = RequiredSettings(self, "config/estop.yaml of rover_safety").read
+        read = RequiredSettings(self, "config/brake.yaml of rover_safety").read
         holdoff = float(read("holdoff"))  # s
         rate = float(read("publish_rate"))  # Hz
-        stopped = bool(read("start_stopped"))
-        state_topic = declare("estop_topic", ESTOP).value
-        request_service = declare("request_service", ESTOP_SRV).value
-        names = ["holdoff", "publish_rate", "start_stopped"]
+        state_topic = declare("brake_topic", BRAKE).value
+        request_service = declare("request_service", BRAKE_SRV).value
+        names = ["holdoff", "publish_rate"]
         NodeParameters.guard(
             self,
             names,
             positive=("publish_rate",),
-            fixed=(*names, "estop_topic", "request_service"),
+            fixed=(*names, "brake_topic", "request_service"),
         )
-        self.latch = EstopLatch(holdoff, stopped)
+        self.latch = BrakeLatch(holdoff)
         self.pub = self.create_publisher(Bool, state_topic, LATCHED)
         self.create_service(SetBool, request_service, self.on_request)
         # wall time: the nodes that follow judge the age of these messages on wall time
@@ -61,7 +60,7 @@ class EstopNode(Node):
         answer = self.latch.ask(bool(request.data), time.monotonic())
         response.success, response.message = answer.success, answer.message
         if self.latch.engaged != before:
-            self.get_logger().warn("E-STOP ON" if self.latch.engaged else "e-stop released")
+            self.get_logger().warn("BRAKE ON" if self.latch.engaged else "brake released")
             self.publish()
         elif not answer.success:
             self.get_logger().info(answer.message)
@@ -69,7 +68,7 @@ class EstopNode(Node):
 
 
 def main():
-    NodeProcess.run(EstopNode)
+    NodeProcess.run(BrakeNode)
 
 
 if __name__ == "__main__":

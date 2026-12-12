@@ -3,7 +3,7 @@ title: From a command topic to a CAN frame in rover_actuators
 description: >-
   Every actuator node takes a command topic: the generic STM32 Black Pill node (wheel_actuator, wrist_actuator,
   base_actuator, gripper_actuator, each with the shape of its class) and odrive_actuator for the ODrives. The
-  guard answers an engaged or silent e-stop, a command that waits for a zero first and a stale command with a
+  guard answers an engaged brake, a command that waits for a zero first and a stale command with a
   stop or a refusal. A value that is not finite or out of range is refused and counted in diagnostics. A good
   command becomes a frame for each board it serves from the layout of rover_configs (four for the wheels, minus
   a board that is not answering) and goes out on can/<board>/tx, with a heartbeat for each board, to rover_can,

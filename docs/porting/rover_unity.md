@@ -11,8 +11,8 @@ argument `domain:=unity`. The Unity project (scene, rover, C# bridge) comes in a
 Three ways to drive it exist and all stay: `setpoint` (the wheel loops run inside Unity's physics step, needed
 because Unity handles ROS messages once per rendered frame, about 10 per second in the editor), `effort` (loops in
 ROS, as on every other target) and `twist` (Unity's own servos follow `cmd_vel`). Two things were missing for
-safety: the e-stop only cut the effort in `setpoint` mode instead of holding the wheels, and `twist` mode ignored
-the e-stop. Small port, about 400 lines of code and tests.
+safety: the brake only cut the effort in `setpoint` mode instead of holding the wheels, and `twist` mode ignored
+the brake. Small port, about 400 lines of code and tests.
 
 ## Before and after
 
@@ -25,7 +25,7 @@ After:
 |---|---|
 | `simulation/rover_unity` | `unity_adapter` on the shared adapter, endpoint, `config/unity.yaml`, `launch/endpoint.launch.py`, `contract.yaml` |
 | `bringup/rover_bringup` | `domain:=unity`, `unity_control:=setpoint\|effort\|twist`, `start_endpoint`, `ros_ip` |
-| `controls/mobility/rover_drive_control` | `wheel_controller` remote mode with the e-stop braking |
+| `controls/mobility/rover_drive_control` | `wheel_controller` remote mode that holds the wheels on a brake |
 | `deps/third_party.repos` | ROS-TCP-Endpoint at a tag |
 
 ## Changes
@@ -47,15 +47,15 @@ After:
 |---|---|---|---|---|
 | C1 | Drop torque output mode, the motor model, `drive_motor`, `steer_motor`, `output_mode` and the joint name maps | Unity only reads normalized efforts and applies its own motor model; names and signs are already the stack's | none | settings file test |
 | C2 | Check `command_order` lists each wheel once, check ranges with the shared guards | bad values are refused by name | none | parameter tests |
-| C3 | `wheel_controller` remote mode: the enable stays true while braking | e-stop must hold the wheels, remote mode only cut the effort | low | remote tests, fake Unity e-stop test |
+| C3 | `wheel_controller` remote mode: the enable stays true while braking | the brake must hold the wheels, remote mode only cut the effort | low | remote tests, fake Unity brake test |
 | C4 | Drop the dummy `rover_ekf` package that came with the Unity workspace | placeholder publishers, name clashes with ours | none | none |
 
 ### Behavior
 
 | ID | Change | Why | Risk | Check |
 |---|---|---|---|---|
-| B1 | E-stop in Unity setpoint mode holds the wheels still. With feedback lost or disarmed the effort is cut, as on the other targets | e-stop must brake | changes behavior, needs the matching Unity change | fake Unity: wheels reach zero speed with the enable true |
-| B2 | E-stop in twist mode stops the rover (Unity side, needs the e-stop subscription in the C# bridge) | twist mode ignored it | changes behavior | by hand in Unity, not testable here |
+| B1 | Brake in Unity setpoint mode holds the wheels still. With feedback lost or disarmed the effort is cut, as on the other targets | the brake must hold the wheels | changes behavior, needs the matching Unity change | fake Unity: wheels reach zero speed with the enable true |
+| B2 | Brake in twist mode stops the rover (Unity side, needs the brake subscription in the C# bridge) | twist mode ignored it | changes behavior | by hand in Unity, not testable here |
 | B3 | A not finite effort from ROS gives zero effort, not the previous one | same rule as every adapter | none | adapter test |
 
 ## Removed
@@ -83,7 +83,7 @@ No mode, node or tool that works is removed.
   they were not trivial to carry over with checks.
 - Lidar in Unity. Navigation and SLAM need it, so they will not run on Unity yet.
 - Unity sensor topics on the Gazebo names (odometry, IMU, clock, camera names and frames).
-- The Unity side changes (e-stop in `twist` mode, e-stop in `setpoint` mode not cutting effort). The PID parity
+- The Unity side changes (brake in `twist` mode, brake in `setpoint` mode not cutting effort). The PID parity
   tool is in the Unity project (`Tools/Parity`).
 - Auto tuner. Licences of third party art in the Unity project are noted for later.
 
@@ -98,7 +98,7 @@ None.
 | S1 to S6 | done | `src/tests/{unit,ros2}/simulation/rover_unity`: adapter, contract and parameters, endpoint, launch |
 | C1 to C4 | done | settings file test; `wheel_controller` remote tests |
 | B1 (ROS side), B3 | done | fake Unity (`fake_unity.py`): the wheels reach zero speed with the enable true; a not finite effort gives zero |
-| B1, B2 (Unity side) | not checked here | need the Unity editor: e-stop in `setpoint` and `twist` mode |
+| B1, B2 (Unity side) | not checked here | need the Unity editor: brake in `setpoint` and `twist` mode |
 
 All of this ran against a fake Unity process, not the Unity editor. The C# PID copy has a parity tool,
 `project/Tools/Parity/parity.py`, which compiles `MobilityPid.cs` and compares it with the Python PID. Untested

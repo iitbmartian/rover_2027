@@ -3,7 +3,7 @@ status: active
 subscribes:
   - {topic: arm/jog, type: rover_msgs/msg/ArmJog, note: "arm_joint_control, arm_ik: deflection per axis, -1 to 1; gripper_servo is a rate; brake ramps down with arm_stop_ramp. Older than jog_timeout counts as let go"}
   - {topic: arm/mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "arm_joint_control moves the arm only in joint, from the first jog at rest after a switch into it; arm_ik warns in ik"}
-  - {topic: safety/estop, type: std_msgs/msg/Bool, note: "arm_joint_control: true stops at once, zeros with the servo held; after a release it waits for a jog at rest, which sends the zero that unlocks the boards; live and latched publishers are both heard"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, note: "arm_joint_control: true stops at once, zeros with the servo held; after a release it waits for a jog at rest, which sends the zero that unlocks the boards; live and latched publishers are both heard"}
 publishes:
   - {topic: arm/mode, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "arm_mode: the mode in use, at start and at every change"}
   - {topic: arm/modes, type: rover_msgs/msg/ArmModes, qos: "reliable, transient local, depth 1", note: "arm_mode: the modes on offer in operator order, once at start"}

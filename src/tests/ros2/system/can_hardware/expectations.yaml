@@ -249,7 +249,7 @@ topics:
     publishers:
       base_sensor: ["reliable, volatile"]
     subscribers: {}
-  - name: /safety/estop
+  - name: /safety/brake
     type: std_msgs/msg/Bool
     publishers: {}
     subscribers:
@@ -292,7 +292,7 @@ services:
 actions: []
 outside_inputs:
   /hw/drive/duty: drive_actuator of mobility.launch.py domain:=real
-  /safety/estop: the estop node of mobility.launch.py
+  /safety/brake: the brake node of mobility.launch.py
   /wrist_commands: no arm control node yet (contract gap)
   /base_commands: no arm control node yet (contract gap)
   /gripper_commands: no arm control node yet (contract gap)

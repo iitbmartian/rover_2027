@@ -127,7 +127,7 @@ stack as it was. It holds no logic of its own for the files: the mobility launch
 | `live --out DIR --target NAME` | runs `ros2 param dump` on every running node of a started target, in the same shape; needs ROS |
 | `compare BEFORE AFTER [--ignore PATTERN ...]` | lists added, removed and changed values with the file each came from; exit 0 same, 1 a difference, 2 an unreadable folder |
 
-Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `estop`,
+Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `brake`,
 `twist_mux` and the teleop nodes of each input. `--ignore` takes fnmatch patterns for expected renames: a node
 (`/old_name*`) or `node:parameter` (`*:use_sim_time`).
 
