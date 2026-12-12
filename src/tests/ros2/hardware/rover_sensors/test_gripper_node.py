@@ -1,15 +1,11 @@
-"""The gripper_sensor node as a process, with arm.yaml and a fake CAN driver."""
-
-from pathlib import Path
+"""The gripper's sensor node as a process, with arm.yaml and a fake CAN driver."""
 
 import pytest
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import full
+from board_node import BoardNode
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import CanFrame, GripperReadings
 from rover_test_utils import (
-    NodeProcess,
     Probe,
     assert_clean_exit,
     settle,
@@ -20,9 +16,7 @@ from rover_test_utils import (
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_sensors"))
-CONFIG = full(SHARE / "config" / "arm.yaml")
-PROGRAM = Path(get_package_prefix("rover_sensors")) / "lib/rover_sensors/gripper_sensor_node"
+GRIPPER = BoardNode("gripper")
 NAME, STATUS = "gripper_sensor", "gripper_sensor: gripper"
 HEARTBEAT_REPLY, READINGS = 1, 2
 
@@ -36,10 +30,7 @@ class Declared:
 
 
 def node(**params):
-    argv = [str(PROGRAM), "--ros-args", "--params-file", str(CONFIG)]
-    for key, value in params.items():
-        argv += ["-p", f"{key}:={value}"]
-    return NodeProcess(argv)
+    return GRIPPER.process(**params)
 
 
 def check_parameters(probe, name):
@@ -47,7 +38,7 @@ def check_parameters(probe, name):
     assert client.wait_for_service(timeout_sec=10.0)
     future = client.call_async(ListParameters.Request())
     wait_for(future.done, 10.0, "the parameter list")
-    params = yaml_parameters(CONFIG, name)
+    params = yaml_parameters(GRIPPER.file, name)
     assert params
     assert unknown_parameters(Declared(future.result().result.names), params) == []
 

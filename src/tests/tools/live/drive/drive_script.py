@@ -1,12 +1,13 @@
 """Drive a running stack through the joystick and judge what the wheels do. No ROS here.
 
-The rig gives: send(frame), estop(), steer_mode(), efforts() and speeds() as {wheel: value}
-of fresh messages only, request_estop(on), kill(name), wait(condition, timeout), pause(s).
+The rig gives: send(frame), brake(), steer_mode(), efforts() and speeds() as {wheel: value}
+of fresh messages only, request_brake(on), kill(name), wait(condition, timeout), pause(s).
 """
 
 from dataclasses import dataclass
 
 NEUTRAL = 0.5  # s, longer than release_settle of swerve_kinematics
+CHECK = 0.1  # s between two looks at the wheels while they must keep turning
 
 
 @dataclass(frozen=True)
@@ -27,8 +28,8 @@ class DriveScript:
         DriveScript(rig, pad, expected).run(kill=True)
     """
 
-    STEPS = ("release_estop", "drive", "deadman", "mode", "estop")
-    KILL_STEPS = ("kill_estop", "kill_teleop")
+    STEPS = ("release_brake", "drive", "deadman", "mode", "brake")
+    KILL_STEPS = ("kill_brake", "kill_teleop")
 
     def __init__(self, rig, pad, expected):
         self._rig = rig
@@ -48,7 +49,7 @@ class DriveScript:
                 results.append(StepResult(name, True))
         finally:
             self._rig.send(self._pad.frame())
-            self._rig.request_estop(True)
+            self._rig.request_brake(True)
         return results
 
     def steps(self, kill=False):
@@ -89,14 +90,14 @@ class DriveScript:
         self._rig.send(self._pad.frame(self._set["stick"], ("deadman",)))
         self._expect(self._all_driven, "effort and speed on every wheel")
 
-    def _release_estop(self):
+    def _release_brake(self):
         self._rig.send(self._pad.frame())
         self._rig.pause(self._set["holdoff"])
         # the button toggles, so it is pressed only while the stop is on
-        if self._rig.estop() is not False:
-            self._expect(lambda: self._rig.estop() is True, "e-stop state")
-            self._press("estop")
-        self._expect(lambda: self._rig.estop() is False, "e-stop release")
+        if self._rig.brake() is not False:
+            self._expect(lambda: self._rig.brake() is True, "brake state")
+            self._press("brake")
+        self._expect(lambda: self._rig.brake() is False, "brake release")
         # the drive waits for a zero command after a release: dead man held, stick in neutral
         self._rig.pause(NEUTRAL)
         self._rig.send(self._pad.frame(held=("deadman",)))
@@ -121,20 +122,31 @@ class DriveScript:
             self._press("mode")
         self._expect(lambda: self._rig.steer_mode() == first, f"mode {first} again")
 
-    def _estop(self):
+    def _brake(self):
         self._push()
-        self._press("estop", self._set["stick"], ("deadman",))
-        self._expect(lambda: self._rig.estop() is True, "e-stop")
+        self._press("brake", self._set["stick"], ("deadman",))
+        self._expect(lambda: self._rig.brake() is True, "brake")
         self._stays_stopped()
 
-    def _kill_estop(self):
-        self._release_estop()
+    def _keeps_driving(self):
+        steps = max(1, round(self._set["hold"] / CHECK))
+        for _ in range(steps):
+            self._rig.pause(CHECK)
+            if not self._all_driven():
+                raise StepFailed(f"the wheels stopped: {self._rig.speeds()}")
+
+    def _kill_brake(self):
+        """Only a person engages the brake: the wheels keep turning while its node is dead, and
+        the new node starts released."""
+        self._release_brake()
         self._push()
-        self._rig.kill("estop")
-        self._stays_stopped()
+        self._rig.kill("brake")
+        self._keeps_driving()
+        self._expect(lambda: self._rig.brake() is False, "release from the new brake node")
+        self._keeps_driving()
 
     def _kill_teleop(self):
-        self._release_estop()
+        self._release_brake()
         self._push()
         self._rig.kill("teleop")
         self._stays_stopped()

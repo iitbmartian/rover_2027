@@ -50,10 +50,10 @@ def drive_once(ros, mode, fwd, turn, boost=False):
 @pytest.mark.parametrize(
     "mode,linear_x,linear_y,angular_z",
     [
-        ("ackermann", 1.0, 0.0, 1.0),
-        ("crab", 1.0, 1.0, 0.0),
+        ("ackermann", 0.6, 0.0, 1.0),  # max_speed 0.6, max_yaw_rate 1.0
+        ("crab", 0.6, 0.6, 0.0),
         ("spot", 0.0, 0.0, 0.7854),
-        ("explicit", 1.0, 0.0, 0.0),  # the rate goes on its own topic
+        ("explicit", 0.6, 0.0, 0.0),  # the rate goes on its own topic
     ],
 )
 def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z):
@@ -67,7 +67,7 @@ def test_forward_and_left_in_each_mode(ros, mode, linear_x, linear_y, angular_z)
     "mode,linear_y,angular_z",
     [
         ("ackermann", 0.0, -1.0),  # S and A: the rear swings left, as a car reversing left
-        ("crab", 1.0, 0.0),
+        ("crab", 0.6, 0.0),
         ("spot", 0.0, 0.7854),
     ],
 )
@@ -223,3 +223,23 @@ def test_a_teleop_does_not_drive_before_it_knows_the_mode(ros):
         assert all(not gain.limit for gain in core.gains())
     finally:
         core.destroy_node()
+
+
+def test_a_held_key_ramps_up_and_down_and_space_stops_at_once(ros):
+    core = keyboard(ramped=True)
+    OfferedModes.teach(core, "ackermann")
+    sent = []
+    core.motion.send = lambda twist: sent.append(twist.linear.x)
+
+    def ticks(count, fwd):
+        for _ in range(count):
+            core.drive(fwd, 0.0, False)
+        return sent[-1]
+
+    assert ticks(1, 1.0) == pytest.approx(1.0 * core.dt)  # accel 1.0 m/s^2
+    assert ticks(60, 1.0) == pytest.approx(0.6)
+    assert ticks(1, 0.0) == pytest.approx(0.6 - 2.0 * core.dt)  # decel 2.0 m/s^2
+    assert ticks(60, 1.0) == pytest.approx(0.6)
+    core.stop()
+    assert ticks(1, 0.0) == 0.0
+    core.destroy_node()

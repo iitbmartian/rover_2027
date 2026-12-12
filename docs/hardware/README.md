@@ -80,22 +80,24 @@ earlier rover model.
 
 | Actuator | Detail | Stated in |
 |---|---|---|
-| Four drive and four steering motors | PWM and direction from the wheel boards; motor and driver models unknown | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| Four drive motors | goBILDA 5303-2402-0188, Saturn planetary 188:1, 24 V, then a 2:1 gear stage to the wheel | [goBILDA page](https://www.gobilda.com/5303-series-saturn-planetary-gear-motor-188-1-ratio-24mm-length-8mm-rex-shaft-100-rpm-3-3-5v-encoder/), [spec sheet](https://www.gobilda.com/content/spec_sheets/5303-2402-0188_spec-sheet.pdf), 2:1 from the team |
+| Four steering motors | Pro-Range PG36M555-19.2K, planetary 19.2:1, 24 V, ME-37 encoder 7 pulses per turn, then a 1:30 worm that does not back-drive | [robu.in page](https://robu.in/product/pro-range-planetary-gear-dc-motor), electronics and mechanics (2026-12-08) |
+| Motor drivers | SmartElex 30D: PWM only, 20 to 30 A continuous, about 60 A peak, brakes at zero duty | electronics (2026-12-08) |
 | Wrist, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Link base, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Gripper N20 motor and one servo | servo pulse 1000 to 2000 us, model unknown | [configs](../../configs/README.md) |
 | Shoulder and elbow, ODrive each | gear ratios 100 and 50; ODrive and motor models unknown | [configs](../../configs/README.md) |
 | Biobox actuators | unknown | |
 
-Drive and steering gear ratios, motor constants and the 24 V bus voltage are guesses until measured
-([rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml)).
+The motor constants in [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) are
+fitted to the makers' data: [motors](motors.md) shows the working and what is still estimated.
 
 ## Operator and power
 
 | Item | Fact | Stated in |
 |---|---|---|
 | Joystick | Logitech F310, switch on X (XInput, read as an Xbox 360 pad) | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
-| Hardware e-stop | unknown; the software has its own e-stop | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| Hardware e-stop | unknown; the software has its own brake | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Battery and power distribution | unknown | |
 
 ## Where the sources disagree

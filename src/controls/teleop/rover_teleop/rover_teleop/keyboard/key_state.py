@@ -43,7 +43,7 @@ class KeyState:
         self._suppressed.discard(key)
 
     def clear_motion_keys(self):
-        """Space, mode and context switches and e-stop: stop moving now.
+        """Space, mode and context switches and brake: stop moving now.
 
         A key that is still held (and so still autorepeating) must not resume moving, so it is
         ignored until it is really released. A key that is not held works at its next press.

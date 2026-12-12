@@ -1,11 +1,13 @@
-# The four wheel boards: how the node that reads them behaves. What is sent is in rover_actuators
-# config/wheels.yaml. Read at start only. Node ids, the layouts of sensors, limit and heartbeat_reply,
-# the state bits and the protocol version come from configs/ at the repository root (class wheel),
-# given to the node after this file. The reply to the heartbeat is also judged by can_manager.
+# The four wheel boards: how the nodes that read them behave, one node per board (fr_sensor,
+# fl_sensor, br_sensor, bl_sensor). The launch gives this block to each of them. What is sent is in
+# rover_actuators config/wheels.yaml. Read at start only. The node id, the layouts of sensors, limit
+# and heartbeat_reply, the state bits, the protocol version and the configuration hash come from
+# configs/ at the repository root (class wheel), given to each node after this file. The reply to
+# the heartbeat is also judged by can_manager.
 wheel_sensor:
   ros__parameters:
     # topic names: rover_can's config/can_topics.yaml
 
-    rx_depth: 1000          # history of each can/<wheel>/rx, nothing is thinned
-    sensor_depth: 1000      # history of wheel_state and limit
+    rx_depth: 1000          # history of can/<wheel>/rx, nothing is thinned
+    sensor_depth: 1000      # history of hw/drive/<wheel>/wheel_state and limit
     diagnostics_rate: 2.0   # Hz

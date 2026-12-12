@@ -1,6 +1,7 @@
 """The CAN nodes take their names from rover_can's can_topics.yaml: renaming there is enough."""
 
 import signal
+import tempfile
 import time
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import NO_CHANNEL, require_bus
 from can_system import CanSystem
-from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full
+from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, full, node_values
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
@@ -26,7 +27,7 @@ from rover_msgs.msg import (
 )
 from rover_msgs.srv import CanControl
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
-from rover_test_utils import NodeProcess, Probe, wait_for
+from rover_test_utils import NodeProcess, Probe, wait_for, yaml_parameters
 
 CAN = Path(get_package_share_directory("rover_can"))
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
@@ -45,74 +46,62 @@ FIXED = ("get_state_service", "change_state_service")
 WHEELS = ("fl", "fr", "bl", "br")
 
 
-# node -> (package, executable, settings file, whether it reads the shared board patterns)
+def board_file(package, settings, block, node, directions=False):
+    """The parameter file of the board node `node`: the class block of the settings file and of
+    directions.yaml given to it, with what configs/ writes for it, as the launch gives them."""
+    share = Path(get_package_share_directory(package)) / "config"
+    files = [share / settings] + ([share / "directions.yaml"] if directions else [])
+    params = {}
+    for path in files:
+        params.update(yaml_parameters(path, block))
+    params.update(flat(node_values(node)))
+    path = Path(tempfile.mkdtemp(prefix="board_")) / f"{node}.yaml"
+    path.write_text(yaml.safe_dump({node: {"ros__parameters": params}}))
+    return path
+
+
+def flat(tree, prefix=""):
+    out = {}
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            out.update(flat(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
+
+
+def sensor(block, node):
+    """A board node of rover_sensors: its executable is board_sensor_node."""
+    settings = "wheels.yaml" if node == "fr_sensor" else "arm.yaml"
+    file = board_file("rover_sensors", settings, block, node)
+    return ("rover_sensors", "board_sensor_node", file, True, node)
+
+
+def actuator(block, node):
+    """A board node of rover_actuators: its executable is board_actuator_node."""
+    settings = "wheels.yaml" if node == "fr_actuator" else "arm.yaml"
+    file = board_file("rover_actuators", settings, block, node, directions=node != "fr_actuator")
+    return ("rover_actuators", "board_actuator_node", file, True, node)
+
+
+# block of can_topics.yaml -> (package, executable, settings file, whether it reads the shared board
+# patterns, the node that stands for the block: one board of the class)
 CPP = {
-    "can_bus": ("rover_can", "can_bus", full(DRIVER_FILE), True),
-    "wheel_sensor": (
-        "rover_sensors",
-        "wheel_sensor_node",
-        full(SENSORS / "config" / "wheels.yaml"),
-        True,
-    ),
-    "wheel_actuator": (
-        "rover_actuators",
-        "wheel_actuator_node",
-        full(ACTUATION / "config" / "wheels.yaml"),
-        True,
-    ),
-    "wrist_sensor": (
-        "rover_sensors",
-        "wrist_sensor_node",
-        full(SENSORS / "config" / "arm.yaml"),
-        True,
-    ),
-    "wrist_actuator": (
-        "rover_actuators",
-        "wrist_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml", directions=True),
-        True,
-    ),
-    "base_sensor": (
-        "rover_sensors",
-        "base_sensor_node",
-        full(SENSORS / "config" / "arm.yaml"),
-        True,
-    ),
-    "base_actuator": (
-        "rover_actuators",
-        "base_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml", directions=True),
-        True,
-    ),
-    "gripper_sensor": (
-        "rover_sensors",
-        "gripper_sensor_node",
-        full(SENSORS / "config" / "arm.yaml"),
-        True,
-    ),
-    "gripper_actuator": (
-        "rover_actuators",
-        "gripper_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml", directions=True),
-        True,
-    ),
-    "odrive_sensor": (
-        "rover_sensors",
-        "odrive_sensor_node",
-        full(SENSORS / "config" / "arm.yaml"),
-        True,
-    ),
-    "odrive_actuator": (
-        "rover_actuators",
-        "odrive_actuator_node",
-        full(ACTUATION / "config" / "arm.yaml", directions=True),
-        True,
-    ),
-    "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False),
+    "can_bus": ("rover_can", "can_bus", full(DRIVER_FILE), True, "can_bus"),
+    "wheel_sensor": sensor("wheel_sensor", "fr_sensor"),
+    "wheel_actuator": actuator("wheel_actuator", "fr_actuator"),
+    "wrist_sensor": sensor("wrist_sensor", "wrist_sensor"),
+    "wrist_actuator": actuator("wrist_actuator", "wrist_actuator"),
+    "base_sensor": sensor("base_sensor", "base_sensor"),
+    "base_actuator": actuator("base_actuator", "base_actuator"),
+    "gripper_sensor": sensor("gripper_sensor", "gripper_sensor"),
+    "gripper_actuator": actuator("gripper_actuator", "gripper_actuator"),
+    "odrive_sensor": sensor("odrive_sensor", "shoulder_sensor"),
+    "odrive_actuator": actuator("odrive_actuator", "shoulder_actuator"),
+    "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False, "can_manager"),
 }
-SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the drive adapter files below configs/mobility: its two timeouts and the real target's one file
-DRIVE_FILES = ("estop_timeout.yaml", "board_health.yaml", "targets/real_drive.yaml")
+# the drive adapter files below configs/mobility: its board health pair and the real target's file
+DRIVE_FILES = ("board_health.yaml", "targets/real_drive.yaml")
 
 
 PYTHON = {
@@ -151,16 +140,16 @@ def ask(client, names, what):
 def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
     probe = Probe("names")
     with ros.running(probe):
-        for node, (package, executable, settings, shared) in CPP.items():
+        for block, (package, executable, settings, shared, node) in CPP.items():
             patterns = dict(SHARED if shared else {})
             # a node that only reads a board has no tx pattern, one that only sends no rx pattern
             if node.endswith("_sensor"):
                 del patterns["tx_topic"]
             if node.endswith("_actuator"):
                 del patterns["rx_topic"]
-            wanted = {**patterns, **names_of(node)}
+            wanted = {**patterns, **names_of(block)}
             command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
-            command += ["--ros-args", "--params-file", str(settings)]
+            command += ["--ros-args", "-r", f"__node:={node}", "--params-file", str(settings)]
             if node in ("can_bus", "can_manager"):
                 command += ["-p", f"channel:={NO_CHANNEL}"]
             with NodeProcess(command, env={"HOME": str(tmp_path)}) as process:
@@ -170,7 +159,7 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
                 got = dict(zip(wanted, map(value, future.result().values), strict=True))
                 probe.destroy_client(client)
                 process.stop()
-            assert got == wanted, node
+            assert got == wanted, block
 
 
 @pytest.mark.ros
@@ -240,11 +229,13 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     actuator, sensor = drive_programs
 
     probe = Probe("moved")
-    probe.listen("moved/hw/drive/wheel_state", WheelBoardState, 100)
+    for wheel in WHEELS:
+        probe.listen(f"moved/hw/drive/{wheel}/wheel_state", WheelBoardState, 100)
     probe.listen("moved/wrist_readings", WristReadings, 100)
     probe.listen("moved/base_readings", BaseReadings, 100)
     probe.listen("moved/gripper_readings", GripperReadings, 100)
-    probe.listen("moved/odrive_status", OdriveStatus, 100)
+    for odrive in ("shoulder", "elbow"):
+        probe.listen(f"moved/hw/arm/{odrive}/odrive_status", OdriveStatus, 100)
     probe.listen("moved/can/health", CanHealth, 10)
     probe.listen("moved/can/can1/health", CanHealth, 10)  # the payload bus has its own manager
     control = probe.create_client(CanControl, "moved/can/control")
@@ -253,7 +244,8 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     try:
         with ros.running(probe), CanSystem(topics=topics, env=home) as stack:
             with NodeProcess(actuator) as drive, NodeProcess(sensor) as feedback:
-                probe.wait_for_messages("moved/hw/drive/wheel_state", timeout=30.0)
+                for wheel in WHEELS:
+                    probe.wait_for_messages(f"moved/hw/drive/{wheel}/wheel_state", timeout=30.0)
                 for board in ("wrist", "base", "gripper"):
                     probe.wait_for_messages(f"moved/{board}_readings", timeout=20.0)
 
@@ -278,11 +270,11 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 command("start")
 
                 def both_ends():  # discovered one after the other
-                    topic = "moved/hw/drive/duty"
+                    topic = "moved/hw/drive/fr/duty"
                     return probe.count_publishers(topic) == probe.count_subscribers(topic) == 1
 
-                wait_for(both_ends, 10.0, "drive_actuator and wheel_actuator")
-                assert probe.count_subscribers("moved/hw/drive/wheel_state") >= 1
+                wait_for(both_ends, 10.0, "drive_actuator and fr_actuator")
+                assert probe.count_subscribers("moved/hw/drive/fr/wheel_state") >= 1
                 assert sorted(graph(probe) & expanded()) == [], "names that did not move"
                 moved = {n.replace("/", "/moved/", 1) for n in expanded()}
                 wait_for(lambda: moved <= graph(probe), 10.0, "every moved name")
@@ -299,8 +291,8 @@ def test_the_bench_wheels_follow_a_renamed_file(ros, tmp_path):
     tree = yaml.safe_load(renamed(tmp_path).read_text())["fake_wheels"]["ros__parameters"]
     node = FakeWheelsNode(parameter_overrides=[Parameter(k, value=v) for k, v in tree.items()])
     try:
-        assert node.count_publishers("moved/hw/drive/wheel_state") == 1
-        assert node.count_subscribers("moved/hw/drive/duty") == 1
-        assert node.count_publishers("hw/drive/wheel_state") == 0
+        assert node.count_publishers("moved/hw/drive/fr/wheel_state") == 1
+        assert node.count_subscribers("moved/hw/drive/fr/duty") == 1
+        assert node.count_publishers("hw/drive/fr/wheel_state") == 0
     finally:
         node.destroy_node()

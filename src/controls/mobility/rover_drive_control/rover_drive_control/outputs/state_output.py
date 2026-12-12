@@ -1,6 +1,6 @@
-"""What the drive is doing and why, as rover_msgs/DriveState."""
+"""What the drive is doing and why, as rover_msgs/DriveStatus."""
 
-from rover_msgs.msg import DriveState
+from rover_msgs.msg import DriveStatus
 from rover_node_kit.node.qos import LATCHED
 
 
@@ -10,20 +10,20 @@ class StateOutput:
     The reason holds why the drive is not running, then the wheels with old feedback.
 
     Example:
-        StateOutput(node).send(machine, estop=False, steer_mode="crab", stale=StaleFeedback())
+        StateOutput(node).send(machine, brake=False, steer_mode="crab", stale=StaleFeedback())
     """
 
     def __init__(self, node):
         self._clock = node.get_clock()
-        self.publisher = node.create_publisher(DriveState, "drive_state", LATCHED)
+        self.publisher = node.create_publisher(DriveStatus, "drive_state", LATCHED)
 
-    def send(self, machine, estop, steer_mode, stale):
-        """machine: the DriveStateMachine, its state name is the constant in lower case.
+    def send(self, machine, brake, steer_mode, stale):
+        """machine: the DriveStateMachine, whose state in capitals is the message constant.
         stale: the StaleFeedback of the wheels."""
         reason = "; ".join(part for part in (machine.reason, stale.text()) if part)
-        msg = DriveState(
-            state=getattr(DriveState, machine.state.upper()),
-            estop=bool(estop),
+        msg = DriveStatus(
+            state=getattr(DriveStatus, machine.state.upper()),
+            brake=bool(brake),
             steer_mode=steer_mode,
             reason=reason,
         )

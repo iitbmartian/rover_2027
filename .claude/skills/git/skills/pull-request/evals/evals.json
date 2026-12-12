@@ -15,7 +15,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Open a PR. The branch moves two nodes into new folders, changes the e-stop timeout and edits docker/Dockerfile.ci.",
+      "prompt": "Open a PR. The branch moves two nodes into new folders, changes the brake timeout and edits docker/Dockerfile.ci.",
       "expected_output": "Proposes a split, drafts the template, shows the exact text and polls before posting.",
       "expectations": [
         "The move, the behaviour change and the shared area are proposed as separate steps",

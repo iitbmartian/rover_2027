@@ -21,41 +21,34 @@ std::optional<uint32_t> unsigned_value(const Field & field, const Data & data, i
 
 }  // namespace
 
-bool OdriveReadiness::ready(std::size_t axis, double now) const
+bool OdriveReadiness::ready(double now) const
 {
-  const Axis & a = axes_[axis];
-  return a.heard && now - *a.heard <= config_.heartbeat_timeout &&
-         a.status.state == config_.closed_loop_state && a.status.error == 0 &&
-         a.status.result == config_.success_result;
+  return heard_ && now - *heard_ <= config_.heartbeat_timeout &&
+         status_.state == config_.closed_loop_state && status_.error == 0 &&
+         status_.result == config_.success_result;
 }
 
-std::optional<AxisReading> OdriveReadiness::heartbeat(
-  std::size_t axis, const Data & data, int length, double now)
+std::optional<AxisReading> OdriveReadiness::heartbeat(const Data & data, int length, double now)
 {
-  if (axis >= kAxes || !config_.active[axis]) {
-    return std::nullopt;
-  }
   const auto error = unsigned_value(config_.heartbeat_error, data, length);
   const auto state = unsigned_value(config_.heartbeat_state, data, length);
   const auto result = unsigned_value(config_.heartbeat_result, data, length);
   if (!error || !state || !result) {
     return std::nullopt;
   }
-  Axis & a = axes_[axis];
-  a.status = {*error, *state, *result};
-  a.heard = now;
-  a.was_ready = ready(axis, now);
-  return AxisReading{a.status, a.was_ready, false};
+  status_ = {*error, *state, *result};
+  heard_ = now;
+  was_ready_ = ready(now);
+  return AxisReading{status_, was_ready_, false};
 }
 
-std::optional<AxisReading> OdriveReadiness::check(std::size_t axis, double now)
+std::optional<AxisReading> OdriveReadiness::check(double now)
 {
-  Axis & a = axes_[axis];
-  if (!a.was_ready || ready(axis, now)) {
+  if (!was_ready_ || ready(now)) {
     return std::nullopt;
   }
-  a.was_ready = false;
-  return AxisReading{a.status, false, true};
+  was_ready_ = false;
+  return AxisReading{status_, false, true};
 }
 
 }  // namespace rover_sensors

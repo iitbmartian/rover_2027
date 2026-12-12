@@ -3,9 +3,15 @@ status: active
 # entries marked by: mock belong to the mock drive adapter, mock_adapter
 subscribes:
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock}
-  - {topic: hw/drive/duty, type: sensor_msgs/msg/JointState, by: wheels}
+  - {topic: hw/drive/fr/duty, type: sensor_msgs/msg/JointState, by: wheels, note: "one topic per wheel, the two joints of that wheel"}
+  - {topic: hw/drive/fl/duty, type: sensor_msgs/msg/JointState, by: wheels}
+  - {topic: hw/drive/br/duty, type: sensor_msgs/msg/JointState, by: wheels}
+  - {topic: hw/drive/bl/duty, type: sensor_msgs/msg/JointState, by: wheels}
 publishes:
-  - {topic: hw/drive/wheel_state, type: rover_msgs/msg/WheelBoardState, by: wheels}
+  - {topic: hw/drive/fr/wheel_state, type: rover_msgs/msg/WheelBoardState, by: wheels, note: "one topic per wheel"}
+  - {topic: hw/drive/fl/wheel_state, type: rover_msgs/msg/WheelBoardState, by: wheels}
+  - {topic: hw/drive/br/wheel_state, type: rover_msgs/msg/WheelBoardState, by: wheels}
+  - {topic: hw/drive/bl/wheel_state, type: rover_msgs/msg/WheelBoardState, by: wheels}
   - {topic: can/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", by: wheels}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: mock}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "mirror of wheel_feedback"}

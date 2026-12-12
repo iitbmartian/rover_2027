@@ -65,14 +65,14 @@ ROS-TCP delivers Unity's messages once per rendered frame, so at editor frame ra
 bunches.
 
 ## Lockstep and the rover's link`lockstep:=true link:=rover` with `unity_control:=effort` makes Unity step its physics only when `unity_adapter` answers, with therover's CAN link (rate, delay, jitter, losses) put back in between. Presets are `config/links/<name>.yaml`: `rover`, `rover_fast`,`rover_today`. Commands, the table of presets and the reasons: [docs/LOCKSTEP.md](docs/LOCKSTEP.md).
-## E-stop
+## Brake
 
-`safety/estop` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
-[rover_drive_control](../../controls/mobility/rover_drive_control/README.md#e-stop). In `setpoint` mode `wheel_controller` keeps its
+`safety/brake` holds the wheels still on every target when it is engaged, and starts released: engage and release it as in
+[rover_drive_control](../../controls/mobility/rover_drive_control/README.md#brake). In `setpoint` mode `wheel_controller` keeps its
 safety states: while it brakes it keeps `controller_enable` true, and `swerve_kinematics` sends zero speed
 and the steering where it is, so the loops in Unity hold the wheels. With feedback lost from any wheel the enable goes false and Unity
-cuts the effort. In `twist` mode Unity listens to `safety/estop`
-itself and stops following `cmd_vel`. The endpoint also hears `safety/estop` and `mobility/steer_mode` latched, so a Unity
+cuts the effort. In `twist` mode Unity listens to `safety/brake`
+itself and stops following `cmd_vel`. The endpoint also hears `safety/brake` and `mobility/steer_mode` latched, so a Unity
 that connects late gets the stop and the steering mode in use at once.
 
 ## Interfaces

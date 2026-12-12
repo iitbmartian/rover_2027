@@ -95,10 +95,10 @@ def rig(ros):
     """The kinematics, the controller and the health node, with a fake adapter and a cmd_vel
     that asks for motion, all spinning."""
     adapter = FakeAdapter()
-    # no e-stop node runs here: with the watchdog on, the nodes count the e-stop as engaged
+    # no brake node runs here: with the watchdog on, the nodes count the brake as engaged
     nodes = [
-        build(SwerveKinematicsNode, estop_timeout=0.0),
-        build(WheelControllerNode, estop_timeout=0.0),
+        build(SwerveKinematicsNode),
+        build(WheelControllerNode),
         make_health(),
     ]
     command = adapter.create_publisher(TwistStamped, "cmd_vel", 10)
@@ -192,8 +192,8 @@ def test_a_cmd_vel_that_stops_while_asking_for_motion_is_a_warning_not_a_wheel_f
 def test_loops_that_run_remotely_send_no_effort_and_that_is_not_an_error(ros):
     adapter = FakeAdapter()
     nodes = [
-        build(SwerveKinematicsNode, estop_timeout=0.0),
-        build(WheelControllerNode, remote=True, estop_timeout=0.0),
+        build(SwerveKinematicsNode),
+        build(WheelControllerNode, remote=True),
         make_health(remote=True),
     ]
     command = adapter.create_publisher(TwistStamped, "cmd_vel", 10)

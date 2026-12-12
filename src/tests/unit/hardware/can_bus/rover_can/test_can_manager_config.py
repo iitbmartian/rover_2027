@@ -30,10 +30,6 @@ def params(package, name, node):
     return yaml.safe_load(path.read_text())[node]["ros__parameters"]
 
 
-def board(name, node):
-    return board_files(folder, name)[node]["ros__parameters"]
-
-
 MANAGER = merged(
     yaml.safe_load(MANAGER_FILE.read_text())["can_manager"]["ros__parameters"],
     every_bus("can_manager"),
@@ -41,10 +37,17 @@ MANAGER = merged(
 BUS = merged(
     yaml.safe_load(DRIVER_FILE.read_text())["can_bus"]["ros__parameters"], every_bus("can_bus")
 )
-WHEEL = board("wheels.yaml", "wheel")
-ARM = {n: board("arm.yaml", n) for n in ("wrist", "base", "gripper")}
-ODRIVE = board("arm.yaml", "odrive")
-DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
+# every board's settings, both halves, with what configs/ gives its two nodes
+BOARDS = {
+    name: values["ros__parameters"]
+    for file in ("wheels.yaml", "arm.yaml")
+    for name, values in board_files(folder, file).items()
+}
+# a class's frames are the same for each of its boards: the first board of the class stands for it
+DECODERS = {}
+for _name in MANAGER["devices"]:
+    DECODERS.setdefault(MANAGER["device"][_name]["class"], BOARDS[_name])
+ODRIVE = DECODERS["odrive"]
 
 # class -> side -> the manager's name of a message: its name in the decoder's file
 WHEEL_NAMES = {
@@ -101,13 +104,10 @@ def test_the_boards_are_those_of_the_driver():
 
 
 def test_the_node_ids_are_those_of_the_decoders():
-    ids = {name: board["node_id"] for name, board in MANAGER["device"].items()}
-    assert {w: ids[w] for w in WHEEL["node_id"]} == WHEEL["node_id"]
-    for name, decoder in ARM.items():
-        assert ids[decoder["device"]] == decoder["node_id"], name
-    assert [ids[d] for d in ODRIVE["devices"]] == ODRIVE["node_ids"]
-    covered = [*WHEEL["node_id"], *(d["device"] for d in ARM.values()), *ODRIVE["devices"]]
-    assert sorted(covered) == sorted(MANAGER["devices"])
+    for name, spec in MANAGER["device"].items():
+        given = BOARDS[name]
+        assert (given["device"], given["node_id"]) == (name, spec["node_id"]), name
+        assert given["class"] == spec["class"], name
 
 
 @pytest.mark.parametrize("board_class", BUS["classes"])

@@ -42,8 +42,19 @@ def safe_frames(at_start=True):
 
 
 def node_values(node):
-    """{parameter: value} configs/ gives `node`; {} for a node it gives nothing."""
+    """{parameter: value} configs/ gives `node` (fr_sensor, elbow_actuator, can_bus); {} for a node
+    it gives nothing, a class block such as wheel_sensor included."""
     return NodeParameters(ConfigLoader(CONFIGS).load()).nodes().get(node, {})
+
+
+def board_nodes(block):
+    """The board nodes that take the settings block `block` of a class: wheel_actuator gives
+    [fr_actuator, fl_actuator, br_actuator, bl_actuator], wrist_actuator [wrist_actuator]; [] for a
+    block that is no class block (drive_actuator)."""
+    board_class, _, side = block.rpartition("_")
+    if side not in ("actuator", "sensor"):
+        return []
+    return [f"{n.name}_{side}" for n in CONFIG.nodes_of(board_class)]
 
 
 def merged(into, more):
@@ -83,19 +94,23 @@ def every_bus(side):
 def full(path, directions=False):
     """A copy of a node settings file with what configs/ gives its nodes laid over each block: what
     a test hands to --params-file. can_bus and can_manager get the boards of every bus, so one
-    process on a test bus serves them all.
+    process on a test bus serves them all. A class block (wheel_sensor) is also copied to each board
+    node of the class (fr_sensor, ...) with that node's configs/ values, as the launch does.
 
     directions: the blocks of the directions.yaml beside the file are laid over too, for a node that
     has to be told which way its motors turn (rover_actuators): the launch gives it that file."""
     path = Path(path)
     tree = yaml.safe_load(path.read_text())
     sides = yaml.safe_load((path.parent / "directions.yaml").read_text()) if directions else {}
-    for node, block in tree.items():
-        values = every_bus(node) if node in (DRIVER, MANAGER) else node_values(node)
-        block["ros__parameters"] = merged(block["ros__parameters"], values)
-        block["ros__parameters"] = merged(
-            block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {})
-        )
+    for node, block in list(tree.items()):
+        own = merged(block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {}))
+        if node in (DRIVER, MANAGER):
+            block["ros__parameters"] = merged(own, every_bus(node))
+            continue
+        block["ros__parameters"] = merged(own, node_values(node))
+        for name in board_nodes(node):
+            values = merged(own, tree.get(name, {}).get("ros__parameters", {}))
+            tree[name] = {"ros__parameters": merged(values, node_values(name))}
     out = Path(tempfile.mkdtemp(prefix="configs_")) / path.name
     out.write_text(yaml.safe_dump(tree, sort_keys=False))
     return out

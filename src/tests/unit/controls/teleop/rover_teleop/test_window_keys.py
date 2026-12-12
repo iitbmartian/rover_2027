@@ -1,4 +1,4 @@
-"""Which keys the window ignores after Space, a mode switch or an e-stop. No display needed."""
+"""Which keys the window ignores after Space, a mode switch or a brake. No display needed."""
 
 import pytest
 from rover_teleop.keyboard.key_state import KeyState

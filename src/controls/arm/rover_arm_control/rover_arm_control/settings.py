@@ -14,14 +14,12 @@ from rover_configs import ConfigFiles
 PACKAGE = "rover_arm_control"
 # the arm limits, below configs/
 LIMITS_FILE = "arm/limits.yaml"
-# the one owner of estop_timeout, below configs/
-ESTOP_FILE = "mobility/estop_timeout.yaml"
 # the joint mode settings, below configs/
 JOINT_FILE = "arm/nodes/joint.yaml"
 # node name -> its parameter files below configs/, in the order they load
 NODE_FILES = {
     "arm_mode": ("arm/modes.yaml",),
-    "arm_joint_control": (LIMITS_FILE, ESTOP_FILE, JOINT_FILE),
+    "arm_joint_control": (LIMITS_FILE, JOINT_FILE),
     "arm_ik": (),
 }
 

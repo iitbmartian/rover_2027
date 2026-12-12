@@ -12,7 +12,7 @@ from launch.actions import LogInfo
 from rover_configs import ConfigFiles
 from rover_drive_control.settings import PackageFiles
 from rover_node_kit.node import topic_names as topics
-from rover_safety.estop import estop_node
+from rover_safety.brake import brake_node
 
 pytestmark = pytest.mark.unit
 
@@ -197,7 +197,7 @@ def test_the_names_file_lists_every_name_of_the_code():
     code = {v for k, v in vars(topics).items() if k.isupper() and isinstance(v, str)}
     for node in CORE:  # the names behind the drive nodes' placeholders
         code |= {exact for _, exact in PackageFiles().remappings(node)}
-    code |= {estop_node.ESTOP_SRV, "joy"}
+    code |= {brake_node.BRAKE_SRV, "joy"}
     teleop = Path(get_package_share_directory("rover_teleop")) / "config" / "names.yaml"
     code.add(yaml.safe_load(teleop.read_text())["/**"]["ros__parameters"]["context_topic"])
     assert set(given) == code
@@ -258,7 +258,7 @@ def test_unity_control_is_ignored_by_the_other_targets(monkeypatch):
 
 
 @pytest.mark.parametrize("domain", list(TARGETS))
-def test_every_target_starts_the_estop_owner_without_a_teleop(monkeypatch, domain):
+def test_every_target_starts_the_brake_owner_without_a_teleop(monkeypatch, domain):
     seen = started(monkeypatch, domain, input="none")
     assert seen.args(SAFETY)["use_sim_time"] == "false"
     assert seen.files(SAFETY) == shared(domain, Path(TARGETS[domain].settings).name)
@@ -272,7 +272,7 @@ def test_the_real_adapter_is_one_process_with_one_target_file_and_the_directions
     extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
     node = started(monkeypatch, "real", extra_params=str(extra)).nodes["drive_adapter"]
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    owners = ["estop_timeout.yaml", "board_health.yaml"]
+    owners = ["board_health.yaml"]
     directions = ["directions.yaml", "directions.yaml"]
     wanted = ["can_topics.yaml", "limits.yaml", *owners, "real_drive.yaml", *directions]
     wanted.append("extra.yaml")
@@ -305,3 +305,19 @@ def test_arm_starts_the_arm_controls_with_the_targets_overrides_on_wall_time(mon
 
 def test_without_arm_no_arm_controls_start(monkeypatch):
     assert ARM not in started(monkeypatch, "mock", input="joy").includes
+
+
+def test_drive_nodes_starts_the_loops_without_swerve_kinematics(monkeypatch):
+    # tools/pi/bench_gui.py sends the wheel setpoints itself
+    seen = started(monkeypatch, "real", drive_nodes="wheel_controller,mobility_health")
+    assert seen.drive_nodes() == ["wheel_controller", "mobility_health"]
+    assert "drive_adapter" in seen.nodes and SAFETY in seen.includes
+
+
+def test_empty_drive_nodes_starts_every_drive_node_of_the_target(monkeypatch):
+    assert started(monkeypatch, "real", drive_nodes="").drive_nodes() == CORE
+
+
+def test_a_drive_node_the_target_does_not_run_is_refused(monkeypatch):
+    with pytest.raises(RuntimeError, match="drive_nodes: wheel_controler"):
+        started(monkeypatch, "real", drive_nodes="wheel_controler")

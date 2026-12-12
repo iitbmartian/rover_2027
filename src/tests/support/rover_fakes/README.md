@@ -34,7 +34,7 @@ ros2 launch rover_fakes bench.launch.py                     # the real adapter o
 ros2 launch rover_fakes fakes.launch.py node:=fake_wheels   # one fake alone
 ```
 
-The mock stack starts the e-stop released, so the rover moves on the first command. `fakes.launch.py` takes `params`,
+The mock stack starts the brake released, so the rover moves on the first command. `fakes.launch.py` takes `params`,
 `late_params`, `names` and `use_sim_time` of `NodeSettings` in `rover_node_kit`.
 
 | Task | File |
@@ -43,8 +43,8 @@ The mock stack starts the e-stop released, so the rover moves on the first comma
 | its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
 | the launch files | `launch/` |
 
-Topics: `mobility/effort_cmd` and `hw/drive/duty` in, `mobility/wheel_feedback`, `mobility/joint_states`,
-`hw/drive/wheel_state` and `can/health` out, with types and QoS in [`contract.yaml`](contract.yaml).
+Topics: `mobility/effort_cmd` and `hw/drive/<w>/duty` (one per wheel: fr, fl, br, bl) in,
+`mobility/wheel_feedback`, `mobility/joint_states`, `hw/drive/<w>/wheel_state` and `can/health` out, with types and QoS in [`contract.yaml`](contract.yaml).
 
 ## Test
 

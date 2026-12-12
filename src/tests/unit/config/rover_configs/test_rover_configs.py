@@ -84,9 +84,9 @@ def test_a_field_reads_and_writes_its_bytes(config):
 
 
 def test_unconfirmed_values_are_none_and_listed(config):
-    assert config.node("fl").chip is None
-    assert config.node("fr").chip == "stm32f411ceu"  # from the team's fr firmware
-    assert config.bus("can0").crystal_hz is None
+    assert config.node("wrist").chip is None and config.node("wrist").crystal_hz is None
+    assert config.node("fr").chip == "stm32f401ccu"  # from the team's wheel firmware
+    assert config.bus("can0").crystal_hz == 16000000  # read from the Pi
     assert ("boards/fr.yaml", "steer_zero") in config.unconfirmed
     assert ("can/classes/wheel.yaml", "settings.drive_counts_per_motor_rev") in config.unconfirmed
 
@@ -184,28 +184,28 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
     assert wrist["heartbeat"]["period"] == 0.1 and wrist["heartbeat"]["value_max"] == 255
-    assert nodes["wheel_sensor"]["sensors"]["steer_angle"]["offset"] == 6
+    assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
     assert nodes["gripper_actuator"]["command"]["servo"]["max_value"] == 255
-    assert nodes["odrive_actuator"]["gear_ratios"] == [100.0, 50.0]
-    assert "length" not in nodes["odrive_sensor"]["heartbeat"]
+    assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
+    assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
+    assert "length" not in nodes["elbow_sensor"]["heartbeat"]
 
 
-def test_every_actuator_names_its_class(config):
+def test_every_board_node_names_its_class(config):
     nodes = NodeParameters(config).nodes()
-    classes = {"wheel": "wheel", "wrist": "wrist", "base": "base", "gripper": "gripper"}
-    classes["odrive"] = "odrive"
-    for kind, name in classes.items():
-        assert nodes[f"{kind}_actuator"]["class"] == name
+    for board in config.nodes:
+        for side in ("sensor", "actuator"):
+            assert nodes[f"{board.name}_{side}"]["class"] == board.class_name
 
 
-def test_the_nodes_are_named_for_the_class_and_not_for_the_board(copy):
+def test_the_nodes_are_named_for_the_board(copy):
     edit(copy / "can" / "nodes.yaml", "  wrist: {", "  wrist2: {")
     (copy / "boards" / "wrist.yaml").rename(copy / "boards" / "wrist2.yaml")
     edit(copy / "boards" / "wrist2.yaml", "board: wrist", "board: wrist2")
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    assert "wrist2_actuator" not in nodes and "wrist2_sensor" not in nodes
-    assert nodes["wrist_actuator"]["device"] == "wrist2"
-    assert nodes["wrist_sensor"]["device"] == "wrist2"
+    assert "wrist_actuator" not in nodes and "wrist_sensor" not in nodes
+    assert nodes["wrist2_actuator"]["device"] == "wrist2"
+    assert nodes["wrist2_sensor"]["device"] == "wrist2"
 
 
 def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
@@ -214,10 +214,9 @@ def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
     edit(boards / "shoulder.yaml", "zero_offset_turns: 0.0", "zero_offset_turns: 2")
     edit(boards / "gripper.yaml", "pwm_max: 255", "pwm_max: 255.0")
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    ratios, offsets = (
-        nodes["odrive_actuator"]["gear_ratios"],
-        nodes["odrive_actuator"]["zero_offsets_turns"],
-    )
+    shoulder, elbow = nodes["shoulder_actuator"], nodes["elbow_actuator"]
+    ratios = [shoulder["gear_ratio"], elbow["gear_ratio"]]
+    offsets = [shoulder["zero_offset_turns"], elbow["zero_offset_turns"]]
     assert ratios == [100.0, 50.0] and all(isinstance(r, float) for r in ratios)
     assert offsets[0] == 2.0 and all(isinstance(o, float) for o in offsets)
     command = nodes["gripper_actuator"]["command"]

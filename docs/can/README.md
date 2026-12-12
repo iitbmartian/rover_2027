@@ -18,8 +18,9 @@
 Commands to run, the steps for "no data is coming" and the tests are in the
 [package README](../../src/hardware/can_bus/rover_can/README.md).
 
-Bit rate: the Pi runs the bus at 250 kbit today and the target is 500 kbit. `bitrate` in
-`configs/can/buses.yaml` holds the target, 500000, for `can0` and `can1`. Set it to 250000 for the Pi until the move.
+Bit rate: both buses run at 500 kbit. `bitrate` in `configs/can/buses.yaml` holds it, 500000, for `can0` and
+`can1`. The rate was read off the rover: `can0` carries `fr` and `br` at 500 kbit while the bus stays error
+active. The Pi's MCP2515 is timed from its 16 MHz crystal, the wheel boards' from their 8 MHz one.
 
 Boards: the frames of every board are listed in
 `src/hardware/rover_actuators/docs/INTERFACE.md`, with what their firmware still has to change. The wheel boards
@@ -45,6 +46,23 @@ Bus id: [`node << id_shift | type`](frames.md#id-layout). A change to a frame, i
 | driver and manager settings, board calibration | `configs/can/driver.yaml`, `manager.yaml`, `configs/boards/` |
 | scales shared by targets | `src/description/rover_description/config/rover_motors.yaml` |
 
+The wheel boards take these values as a generated header: `ros2 run rover_configs write_board_header <wheel>
+<project>/Core/Inc`, which refuses while a value in `configs/` is still `to_be_confirmed`.
+
+Values the wheel firmware keeps on its own side, which the header leaves out. A change to one of them is
+made in the firmware, and `configs/` only records it:
+
+| What | Where in the firmware |
+|---|---|
+| steering soft limit, 130 deg from `STEER_ZERO` | `STEER_SOFT_LIMIT_DEG`, `Core/Inc/mobility_peripherals.h` |
+| steering filter noise, per board | `STEER_FILTER_*`, `Core/Inc/board_config.h` |
+| MCP2515 bit timing registers | `MCP2515_OSC_HZ` and `CAN_CNF1..3`, `Core/Src/CANSPI.c` |
+
+The firmware takes its crystal from `MCP2515_OSC_HZ` and writes its own `CAN_CNF1..3`, so the header's
+`CRYSTAL_HZ` stays a record. `mcp2515_timing` in `buses.yaml` holds the same registers, so the two agree.
+The header also carries `LIMIT_NORMALLY_CLOSED` and `SENSORS_STEER_ANGLE_INVALID` as a record: the firmware
+reads a limit input as pressed when it is high, and uses its own `SENSOR_INVALID`.
+
 ## can.launch.py arguments
 
 | Argument | Default | Meaning |
@@ -65,3 +83,9 @@ The board nodes have their own launch files with their own arguments: `actuators
 `topics`, `wheel_params`, `arm_params` and `actuator_directions`, `sensors.launch.py` takes `boards`, `respawn`, `topics`,
 `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions`. These are the names `can_hardware.launch.py` had, with
 the same defaults. `can_hardware.launch.py` itself is gone.
+
+Each board of `configs/can/nodes.yaml` has its own two processes, `<board>_sensor` and `<board>_actuator` (18 for
+the 9 boards), both of one executable per side (`board_sensor_node`, `board_actuator_node`) that does what the board's
+class asks. `boards:=fr` starts fr's node of that side only; a name that is no board stops the launch. The settings
+files keep one block per class (`wheel_sensor`, `odrive_actuator`, ...): the launch gives each node the block of its
+class under its own name, and a block under the node's own name in a file of yours wins.

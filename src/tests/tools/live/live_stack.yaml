@@ -20,7 +20,7 @@ drive:
   press: 0.2          # s a button is held
   joy_rate: 20.0      # Hz
   kill:               # SIGKILL by node name, run where the node runs
-    estop: [pkill, "-9", -f, "__node:=estop( |$)"]
+    brake: [pkill, "-9", -f, "__node:=brake( |$)"]
     teleop: [pkill, "-9", -f, "__node:=teleop_joy( |$)"]
 
 # Keys of publishers and subscribers: node names; an empty list means someone outside the stack.
@@ -33,14 +33,14 @@ topics:
   modes: {name: /mobility/steer_modes, type: rover_msgs/msg/SteerModes, publishers: [swerve_kinematics], subscribers: [teleop_joy], qos: "reliable, transient local"}
   steer_rate: {name: /mobility/steer_rate_cmd, type: std_msgs/msg/Float64, publishers: [teleop_joy], subscribers: [swerve_kinematics]}
   steer_aim: {name: /mobility/steer_aim, type: std_msgs/msg/Float64, publishers: [swerve_kinematics], subscribers: [teleop_joy]}
-  estop: {name: /safety/estop, type: std_msgs/msg/Bool, publishers: [estop], subscribers: [swerve_kinematics, wheel_controller, teleop_joy, twist_mux], qos: "reliable, transient local"}
+  brake: {name: /safety/brake, type: std_msgs/msg/Bool, publishers: [brake], subscribers: [swerve_kinematics, wheel_controller, teleop_joy, twist_mux], qos: "reliable, transient local"}
   setpoints: {name: /mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, publishers: [swerve_kinematics], subscribers: [wheel_controller]}
   effort: {name: /mobility/effort_cmd, type: sensor_msgs/msg/JointState, publishers: [wheel_controller], subscribers: ["{sink}"]}
   feedback: {name: /mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, publishers: ["{source}"], subscribers: [swerve_kinematics, wheel_controller]}
-  state: {name: /mobility/state, type: rover_msgs/msg/DriveState, publishers: [wheel_controller], subscribers: [], one_sided: subscribers, qos: "reliable, transient local"}
+  state: {name: /mobility/state, type: rover_msgs/msg/DriveStatus, publishers: [wheel_controller], subscribers: [], one_sided: subscribers, qos: "reliable, transient local"}
 
 services:
-  estop_request: {name: /safety/estop_request, type: std_srvs/srv/SetBool}  # called by teleop_joy, served by estop
+  brake_request: {name: /safety/brake_request, type: std_srvs/srv/SetBool}  # called by teleop_joy, served by brake
 
 # rates: [min, max] Hz, null: not known yet, any data passes. tf_root null: the target has no tree.
 targets:
@@ -48,35 +48,35 @@ targets:
     launch: "ros2 launch rover_fakes mock.launch.py input:=joy"
     sink: mock_adapter
     source: mock_adapter
-    nodes: [mock_adapter, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [mock_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
-    rates: {feedback: [100.0, 240.0], setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}
+    rates: {feedback: [100.0, 240.0], setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}
   gazebo:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy"
     sink: gazebo_adapter
     source: gazebo_adapter
-    nodes: [gazebo_adapter, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
+    nodes: [gazebo_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
     tf_root: base_footprint    # nothing owns odom here (src/tests/ros2/frames.yaml)
-    rates: {feedback: null, setpoints: null, effort: null, estop: [1.4, 2.8], state: null}
+    rates: {feedback: null, setpoints: null, effort: null, brake: [1.4, 2.8], state: null}
   unity:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort input:=joy"
     sink: unity_adapter
     source: unity_adapter
-    nodes: [unity_adapter, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [unity_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
-    rates: {feedback: null, setpoints: null, effort: null, estop: [1.4, 2.8], state: null}
+    rates: {feedback: null, setpoints: null, effort: null, brake: [1.4, 2.8], state: null}
   bench:              # the real adapter on rover_fakes' wheel boards, no CAN bus
     launch: "ros2 launch rover_fakes bench.launch.py input:=joy"
     sink: drive_actuator
     source: drive_sensor
-    nodes: [fake_wheels, drive_actuator, drive_sensor, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [fake_wheels, drive_actuator, drive_sensor, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
-    rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}
+    rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}
   real:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy can:=true"
     sink: drive_actuator
     source: drive_sensor
-    nodes: [can_bus, can_manager, can_bus_can1, can_manager_can1, can_supervisor, wheel_actuator, wheel_sensor, drive_actuator, drive_sensor, estop, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    nodes: [can_bus, can_manager, can_bus_can1, can_manager_can1, can_supervisor, fr_actuator, fl_actuator, br_actuator, bl_actuator, fr_sensor, fl_sensor, br_sensor, bl_sensor, drive_actuator, drive_sensor, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     hardware: true
-    rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], estop: [1.4, 2.8], state: [5.0, 40.0]}
+    rates: {feedback: null, setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}

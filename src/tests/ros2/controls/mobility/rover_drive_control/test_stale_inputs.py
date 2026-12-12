@@ -5,7 +5,7 @@ from diagnostic_msgs.msg import DiagnosticStatus
 from rclpy.duration import Duration
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_joints.joint_names import DRIVE_JOINTS, JOINTS
-from rover_msgs.msg import DriveState
+from rover_msgs.msg import DriveStatus
 from rover_test_utils import wait_for
 from test_nodes import Sink, build, enabled, feed, last_effort
 
@@ -96,9 +96,9 @@ def test_a_remote_controller_drops_the_enable_so_the_loops_reset_after_braking(r
     try:
         feed(node)
         assert enabled(node)
-        node.on_estop(True)
+        node.on_brake(True)
         assert enabled(node) and node.state == "braking"  # the brake is never cut
-        node.on_estop(False)
+        node.on_brake(False)
         feed(node)
         assert not enabled(node) and node.state == "running"
         wait_for(lambda: (feed(node), enabled(node))[1], 2.0, "the enable after the reset window")
@@ -228,7 +228,7 @@ def test_the_state_after_a_loss_is_published_once_with_the_new_state_and_wheels(
     last_effort(controller)
     sent = controller.state_output.publisher.msgs
     assert len(sent) == 1
-    assert sent[0].state == DriveState.FEEDBACK_STALE and sent[0].reason.count("no feedback") == 4
+    assert sent[0].state == DriveStatus.FEEDBACK_STALE and sent[0].reason.count("no feedback") == 4
 
 
 def test_the_diagnostics_warn_with_the_lost_wheel(controller):
@@ -253,11 +253,11 @@ def test_with_no_wheel_fresh_the_state_is_feedback_stale(controller):
     assert reason(controller).count("no feedback") == 4
 
 
-def test_an_estop_brakes_the_other_wheels_and_leaves_the_lost_one_free(controller):
+def test_a_brake_holds_the_other_wheels_and_leaves_the_lost_one_free(controller):
     feed(controller)
     controller.inputs.velocity.update({j: 2.0 for j in DRIVE_JOINTS})
     lose(controller, "fl")
-    controller.on_estop(True)
+    controller.on_brake(True)
     effort = last_effort(controller)
     assert controller.state == "braking" and effort[4] == 0.0
     assert all(u < 0.0 for u in effort[5:]), effort

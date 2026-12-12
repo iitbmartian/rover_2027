@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[5]
 sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
@@ -64,3 +65,16 @@ def test_a_path_that_leaves_configs_is_refused(tmp_path, relative):
 
 def test_the_checkout_default_is_the_repository_configs_folder():
     assert ConfigFiles(share=None).path("mobility/README.md") == REPO / "configs/mobility/README.md"
+
+
+def test_a_value_used_twice_is_written_twice_not_as_an_alias(tmp_path):
+    """The ROS parameter parser refuses an alias: "Will not support aliasing"."""
+    from rover_configs import LaunchFiles
+
+    both = [0.1, 0.2]
+    path = Path(
+        LaunchFiles.temporary("alias_test", {"node": {"ros__parameters": {"a": both, "b": both}}})
+    )
+    text = path.read_text()
+    assert "&" not in text and "*" not in text
+    assert yaml.safe_load(text)["node"]["ros__parameters"] == {"a": both, "b": both}

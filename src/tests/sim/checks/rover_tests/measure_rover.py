@@ -37,7 +37,7 @@ from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
 from rcl_interfaces.srv import SetParameters
 from rclpy.node import Node
 from rover_node_kit.node.topic_names import STEER_AIM
-from rover_test_utils.estop import EstopRelease
+from rover_test_utils.brake import BrakeRelease
 from rover_test_utils.steer_mode import SteerModeCall
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
@@ -152,7 +152,7 @@ class Measure(Node):
         self.create_subscription(JointState, "gz/joint_states", self.on_joints, 20)
         self.cmd = self.create_publisher(TwistStamped, "cmd_vel", 10)
         self.mode = SteerModeCall(self)
-        self.release = EstopRelease(self)
+        self.release = BrakeRelease(self)
 
     def on_aim(self, msg):
         self.aim = msg.data
@@ -209,8 +209,8 @@ class Measure(Node):
                 return True
         return False
 
-    def release_estop(self, timeout=30.0):
-        """The e-stop starts released; this sends the neutral and releases a stop if one is on."""
+    def release_brake(self, timeout=30.0):
+        """The brake starts released; this sends the neutral and releases a stop if one is on."""
         end = time.time() + timeout
         while time.time() < end and rclpy.ok():
             if self.release.step():
@@ -253,8 +253,8 @@ class Measure(Node):
             print(json.dumps({"error": error}))
             return 1
 
-        if not self.release_estop():
-            print(json.dumps({"error": "the e-stop was not released"}))
+        if not self.release_brake():
+            print(json.dumps({"error": "the brake was not released"}))
             return 1
 
         # Let it bed in before anything is commanded, so settling is not counted

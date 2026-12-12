@@ -1,4 +1,4 @@
-"""The command streams, the wait after an e-stop and the steering rate of explicit mode."""
+"""The command streams, the wait after a brake and the steering rate of explicit mode."""
 
 import pytest
 from rclpy.time import Time
@@ -71,8 +71,8 @@ def test_other_modes_ignore_the_steering_rate():
 def test_a_release_in_explicit_mode_waits_for_both_commands_to_be_let_go(body, rate):
     s = explicit_session()
     run(s, body=body, rate=rate)
-    s.set_estop(True, at(0.5))
-    assert s.set_estop(False, at(0.5))
+    s.set_brake(True, at(0.5))
+    assert s.set_brake(False, at(0.5))
     run(s, body=body, rate=rate, start=0.5)
     assert not s.gate.open
     run(s, steps=1, rate=0.0, start=1.0)
@@ -82,8 +82,8 @@ def test_a_release_in_explicit_mode_waits_for_both_commands_to_be_let_go(body, r
 def test_a_zero_within_the_settle_time_does_not_end_the_wait():
     s = session()
     run(s, body=(0.5, 0.0, 0.0))
-    s.set_estop(True, at(0.5))
-    s.set_estop(False, at(0.5))
+    s.set_brake(True, at(0.5))
+    s.set_brake(False, at(0.5))
     s.take_velocity((0.0, 0.0, 0.0), at(0.6))
     assert not s.gate.open
     s.take_velocity((0.0, 0.0, 0.0), at(0.8))
@@ -94,8 +94,8 @@ def released(mode="ackermann"):
     """A session whose sender was held back by the mux during a stop, released at 2.0 s."""
     s = explicit_session() if mode == "explicit" else session()
     run(s, body=(0.5, 0.0, 0.0))
-    s.set_estop(True, at(0.5))
-    s.set_estop(False, at(2.0))
+    s.set_brake(True, at(0.5))
+    s.set_brake(False, at(2.0))
     return s
 
 
@@ -120,10 +120,10 @@ def test_a_zero_after_a_silent_stop_ends_the_wait():
 
 
 def stopped_and_released(mode="ackermann"):
-    """An e-stop with no sender running, released at 1.0 s."""
+    """A brake with no sender running, released at 1.0 s."""
     s = explicit_session() if mode == "explicit" else session()
-    s.set_estop(True, at(0.0))
-    s.set_estop(False, at(1.0))
+    s.set_brake(True, at(0.0))
+    s.set_brake(False, at(1.0))
     return s
 
 

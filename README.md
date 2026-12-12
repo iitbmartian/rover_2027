@@ -6,7 +6,7 @@ Rover Agni is the ROS 2 Jazzy software stack of the IIT Bombay Mars Rover Team. 
 Intel NUC, and on development laptops.
 
 The packages under `src/` drive and steer the rover, move the arm joint by joint, read joystick and keyboard input,
-and hold the e-stop. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
+and hold the brake. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
 topic names as the real one. On the rover, `rover_can` talks over CAN to the STM32 Blackpill and ODrive boards. On
 GitHub, CI lints each change and runs the unit and ROS 2 tests of the packages it touches.
 
@@ -70,11 +70,11 @@ and topic names (mock, Gazebo, Unity, real).
 | CAN drivers, managers and the supervisor (health, lifecycle) | `ros2 launch rover_can can.launch.py` |
 | actuators, sensors | `ros2 launch rover_actuators actuators.launch.py`, `ros2 launch rover_sensors sensors.launch.py` |
 | drive controls | `ros2 launch rover_drive_control mobility_nodes.launch.py` |
-| e-stop node | `ros2 launch rover_safety safety.launch.py` |
+| brake node | `ros2 launch rover_safety safety.launch.py` |
 | operator input | `ros2 launch rover_teleop teleop.launch.py input:=joy` (or `keyboard`, `keyboard_terminal`) |
 | a whole target | `ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard` (also `real`, `unity`) |
 
-The e-stop starts released and is operated by one service, `ros2 service call /safety/estop_request
+The brake starts released and is operated by one service, `ros2 service call /safety/brake_request
 std_srvs/srv/SetBool "{data: true}"` (`true` stops, `false` releases). The steering mode is set by
 `mobility/set_steer_mode`. Watch the drive with `ros2 topic echo /mobility/health` and the CAN stack with
 `ros2 topic echo /can/status` or `rover can doctor`.
@@ -90,7 +90,7 @@ src/
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity, rover_motor_model (plant models)
   hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy); planned: cameras/, comms/
-  controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (e-stop), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
+  controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (brake), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
   station/      planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools

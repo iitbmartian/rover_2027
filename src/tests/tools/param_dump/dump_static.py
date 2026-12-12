@@ -29,7 +29,7 @@ class StaticDump:
 
     Example:
         >>> result = StaticDump(Path("E:/rover_2027")).dump("real")
-        >>> result["nodes"]["/estop"]["parameters"]["use_sim_time"]
+        >>> result["nodes"]["/brake"]["parameters"]["use_sim_time"]
         False
     """
 
@@ -130,9 +130,9 @@ class StaticDump:
             share = self._packages.share
             own = [
                 str(ConfigFiles().path("mobility/limits.yaml")),
-                os.path.join(share("rover_safety"), "config", "estop.yaml"),
+                os.path.join(share("rover_safety"), "config", "brake.yaml"),
             ]
-            return [("estop", settings.parameters(own))]
+            return [("brake", settings.parameters(own))]
         from rover_teleop.launching.teleop_files import TeleopFiles
 
         executable, device = inputs[given["input"]]

@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Start, check and stop the rover stack on the Pi. Needs no internet.
+#   ~/rover.sh start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord
+# start full (the default): the whole stack. boards: CAN, actuators and sensors only, for duty tests
+# (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
+# swerve_kinematics, for wheel setpoints from bench_gui.py.
+# record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
+# (candump), into ~/bags/<date>_<name>/.
+# stop closes a running recording first.
+# REPO=<folder> picks another checkout. The brake is engaged right after the start: Start on the gamepad releases it.
+# INPUT=none runs no input on the Pi, for a joystick on another computer (teleop.launch.py input:=joy there).
+
+REPO=${REPO:-$HOME/rover_2027_main}
+INPUT=${INPUT:-joy}
+BOARDS=fr,fl,br,bl
+export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-10}
+
+cd "$REPO" || exit 1
+# shellcheck source=/dev/null
+source /opt/ros/jazzy/setup.bash
+# shellcheck source=/dev/null
+source install/setup.bash || exit 1
+
+running() { pgrep -f "[r]os2 launch $1 " >/dev/null; }
+
+launch() { # package, launch file and arguments
+    if running "$1"; then
+        echo "$1: already running"
+        return
+    fi
+    # setsid: the launch outlives the SSH session, and stop can end its whole process group
+    setsid nohup ros2 launch "$@" >"$HOME/$1.log" 2>&1 </dev/null &
+    echo "$1: started"
+    sleep 6
+}
+
+start() { # full | boards | loops
+    local part=${1:-full}
+    case "$part" in
+    full | boards | loops) ;;
+    *)
+        echo "use: $0 start [full|boards|loops]"
+        exit 1
+        ;;
+    esac
+    if ! ip link show can0 | grep -q "state UP"; then
+        echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh"
+        exit 1
+    fi
+    launch rover_can can.launch.py
+    launch rover_actuators actuators.launch.py boards:=$BOARDS
+    launch rover_sensors sensors.launch.py boards:=$BOARDS
+    case "$part" in
+    full) launch rover_bringup mobility.launch.py domain:=real can:=false input:="$INPUT" ;;
+    loops)
+        launch rover_bringup mobility.launch.py domain:=real can:=false input:=none \
+            drive_nodes:=wheel_controller,mobility_health
+        ;;
+    esac
+    [ "$part" = boards ] || engage_brake
+    [ "$part" != full ] || [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] ||
+        echo "WARNING: no gamepad at /dev/input/js0"
+    sleep 6
+    status
+}
+
+record() {
+    if pgrep -f "[r]ecord_bag.py" >/dev/null; then
+        echo "already recording: $(pgrep -af '[r]ecord_bag.py' | awk '{print $NF}')"
+        return
+    fi
+    local dir bus
+    dir="$HOME/bags/$(date +%m%d_%H%M%S)${1:+_$1}"
+    mkdir -p "$dir"
+    setsid nohup python3 "$REPO/tools/pi/record_bag.py" "$dir/bag" >"$dir/record.log" 2>&1 </dev/null &
+    for bus in can0 can1; do
+        if ip link show "$bus" 2>/dev/null | grep -q "state UP"; then
+            setsid nohup candump -L "$bus" >"$dir/$bus.log" 2>"$dir/candump_$bus.err" </dev/null &
+        fi
+    done
+    sleep 3
+    echo "recording into $dir ($(ls "$dir" | tr '\n' ' '))"
+    df -h "$HOME" | awk 'NR == 2 {print "free on disk: " $4}'
+}
+
+unrecord() {
+    pgrep -f "[r]ecord_bag.py|[c]andump -L" >/dev/null || { echo "not recording"; return; }
+    pkill -INT -f "[r]ecord_bag.py"
+    pkill -INT -f "[c]andump -L"
+    for _ in $(seq 20); do pgrep -f "[r]ecord_bag.py" >/dev/null || break; sleep 0.5; done
+    pgrep -f "[r]ecord_bag.py" >/dev/null && echo "the bag is still closing, check again" || echo "recording closed"
+}
+
+# the brake node always starts released: stop the rover as soon as it answers
+engage_brake() {
+    local _
+    for _ in $(seq 30); do
+        if timeout 5 ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}" 2>/dev/null |
+            grep -q "success=True"; then
+            echo "brake: engaged"
+            return
+        fi
+        sleep 1
+    done
+    echo "WARNING: could not engage the brake, run: $0 brake"
+}
+
+stop() {
+    unrecord
+    local groups
+    groups=$(for p in $(pgrep -f "[r]os2 launch rover_"); do ps -o pgid= -p "$p"; done | tr -d ' ' | sort -u)
+    [ -z "$groups" ] && { echo "nothing is running"; return; }
+    for g in $groups; do kill -TERM -- "-$g" 2>/dev/null; done
+    sleep 8
+    for g in $groups; do kill -KILL -- "-$g" 2>/dev/null; done
+    echo "stopped"
+}
+
+status() {
+    local p
+    for p in rover_can rover_actuators rover_sensors rover_bringup; do
+        if running $p; then echo "$p: running"; else echo "$p: NOT running (see ~/$p.log)"; fi
+    done
+    echo "brake engaged: $(timeout 6 ros2 topic echo --once /safety/brake 2>/dev/null | awk '/data/ {print $2}')"
+    tools/rover can doctor 2>&1 | grep -E "^(PASS|WARN|FAIL)" | grep -E "can0|board (fr|fl|br|bl)|power"
+}
+
+case "$1" in
+start) start "$2" ;;
+stop) stop ;;
+status) status ;;
+watch)
+    echo "motor frames: 029 fr, 049 fl, 069 br, 089 bl. All zeros = stop. Ctrl+C to leave."
+    candump can0,029:7FF,049:7FF,069:7FF,089:7FF
+    ;;
+brake) ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}" ;;
+record) record "$2" ;;
+unrecord) unrecord ;;
+log) grep -hE "ERROR|Traceback|process has died" "$HOME"/rover_*.log | tail -20 ;;
+*)
+    echo "use: $0 start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord"
+    exit 1
+    ;;
+esac

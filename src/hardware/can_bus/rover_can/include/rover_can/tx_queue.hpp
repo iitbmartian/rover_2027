@@ -4,7 +4,7 @@
 // and a frame type) has one waiting slot: the newest command takes it, so old commands never pile up
 // and the latest always wins. Each command that a newer one took the place of is counted in
 // replaced(). A stop drops the waiting events and commands of its board (node = id >> id_shift), so
-// that e.g. a queued enable never follows an e-stop.
+// that e.g. a queued enable never follows a stop frame.
 #pragma once
 
 #include <chrono>

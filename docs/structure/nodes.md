@@ -55,6 +55,10 @@ Never call a service synchronously inside a callback.
 - Node and topic names are lowercase with underscores. Topics are relative (`cmd_vel`, `arm/joint_command`),
   prefixed with the subsystem when the name is not standard. A node writes a placeholder, and launch remaps
   it to the name in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)).
+- Board data has the board in its name: `can/<board>/rx` and `tx` for raw frames, `hw/<subsystem>/<board>/<what>`
+  for what a board node decodes or is sent below the adapter (`hw/drive/fr/wheel_state`, `hw/drive/fr/duty`,
+  `hw/arm/elbow/odrive_status`). A board node is named `<board>_sensor` or `<board>_actuator`. `mobility/` and the
+  nodes above it never see `hw/`.
 - Standard names stay standard: `cmd_vel`, `joint_states`, `odom`, `imu/data`, `/tf`, `/diagnostics`.
 - Units are SI, axes x forward, y left, z up (REP 103). Frames follow REP 105: `map`, `odom`, `base_link`.
   Ours adds `base_footprint` on the ground, 0.7225 m below `base_link`. The URDF hangs

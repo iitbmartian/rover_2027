@@ -124,6 +124,9 @@ public:
 
   uint8_t node_id(std::size_t board = 0) const {return boards_.at(board).node_id;}
 
+  // The board's name, as in its topics and diagnostics.
+  const std::string & name(std::size_t board = 0) const {return boards_.at(board).name;}
+
   void send(const OutFrame & frame) {send(std::size_t{0}, frame);}
 
   void send(std::size_t board, const OutFrame & frame)

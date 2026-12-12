@@ -1,4 +1,4 @@
-"""Safety states of the nodes: e-stop, stale and bad input, bad parameters."""
+"""Safety states of the nodes: brake, stale and bad input, bad parameters."""
 
 import json
 import math
@@ -84,11 +84,11 @@ def drive(node, vx, steps=20):
     return out
 
 
-def test_after_an_estop_release_the_rover_waits_for_a_new_command(swerve):
+def test_after_a_brake_release_the_rover_waits_for_a_new_command(swerve):
     assert drive(swerve, 0.5) > 0.1
-    swerve.on_estop(True)
+    swerve.on_brake(True)
     assert drive(swerve, 0.5) == 0.0
-    swerve.on_estop(False)
+    swerve.on_brake(False)
     assert drive(swerve, 0.5) == 0.0  # the old command is still being sent
     settled(swerve)
     drive(swerve, 0.0, 1)  # the sender lets go
@@ -97,8 +97,8 @@ def test_after_an_estop_release_the_rover_waits_for_a_new_command(swerve):
 
 def test_a_zero_of_the_stop_still_on_its_way_does_not_end_the_wait(swerve):
     drive(swerve, 0.5)
-    swerve.on_estop(True)
-    swerve.on_estop(False)
+    swerve.on_brake(True)
+    swerve.on_brake(False)
     drive(swerve, 0.0, 1)  # sent by a teleop that had not heard the release yet
     assert drive(swerve, 0.5) == 0.0  # its stick is still held
 
@@ -115,15 +115,15 @@ def silent(node):
 
 def test_silence_right_after_a_release_is_not_a_new_command(swerve):
     drive(swerve, 0.5)
-    swerve.on_estop(True)
-    swerve.on_estop(False)
+    swerve.on_brake(True)
+    swerve.on_brake(False)
     silent(swerve)  # the mux passed nothing during the stop
     assert drive(swerve, 0.5) == 0.0
 
 
 def test_a_sender_first_heard_long_after_the_release_waits_for_its_zero(swerve):
-    swerve.on_estop(True)
-    swerve.on_estop(False)
+    swerve.on_brake(True)
+    swerve.on_brake(False)
     swerve.session.gate.released -= Duration(seconds=3600)
     assert drive(swerve, 0.5) == 0.0
     drive(swerve, 0.0, 1)
@@ -131,7 +131,7 @@ def test_a_sender_first_heard_long_after_the_release_waits_for_its_zero(swerve):
 
 
 def test_a_release_that_was_never_engaged_holds_nothing(swerve):
-    swerve.on_estop(False)
+    swerve.on_brake(False)
     assert drive(swerve, 0.5) > 0.0
 
 
@@ -195,26 +195,26 @@ def test_a_clock_that_jumps_back_makes_the_feedback_stale(controller):
     assert last_effort(controller) == [0.0] * 8 and controller.state == "feedback_stale"
 
 
-def test_an_estop_brakes_a_turning_wheel(controller):
+def test_a_brake_holds_a_turning_wheel(controller):
     feed(controller)
     controller.inputs.velocity.update({j: 2.0 for j in JOINTS if j.endswith("_drive")})
-    controller.on_estop(True)
+    controller.on_brake(True)
     effort = last_effort(controller)
     assert controller.state == "braking"
     assert all(u < 0.0 for u in effort[4:]), effort  # against the motion
 
 
-def test_without_braking_an_estop_cuts_the_effort(controller):
-    controller.machine.estop_brake = False
+def test_without_braking_a_brake_cuts_the_effort(controller):
+    controller.machine.brake_hold = False
     feed(controller)
-    controller.on_estop(True)
-    assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
+    controller.on_brake(True)
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "brake_cut"
 
 
 def test_there_is_no_braking_without_feedback(controller):
-    controller.on_estop(True)
-    assert last_effort(controller) == [0.0] * 8 and controller.state == "estop"
-    controller.on_estop(False)
+    controller.on_brake(True)
+    assert last_effort(controller) == [0.0] * 8 and controller.state == "brake_cut"
+    controller.on_brake(False)
     assert last_effort(controller) == [0.0] * 8 and controller.state == "feedback_stale"
 
 
@@ -247,23 +247,23 @@ def test_a_remote_controller_enables_the_loops_only_while_they_may_run(remote):
 
 def test_a_remote_controller_keeps_the_loops_on_while_braking(remote):
     feed(remote)
-    remote.on_estop(True)
+    remote.on_brake(True)
     assert enabled(remote) and remote.state == "braking"
-    remote.on_estop(False)
+    remote.on_brake(False)
     assert not enabled(remote) and remote.state == "running"  # dropped, the loops reset
     remote.remote_output.reset_until = None
     assert enabled(remote)
 
 
-def test_a_remote_estop_cuts_the_loops_without_feedback_or_braking(remote):
-    remote.on_estop(True)
-    assert not enabled(remote) and remote.state == "estop"  # no feedback
+def test_a_remote_brake_cuts_the_loops_without_feedback_or_braking(remote):
+    remote.on_brake(True)
+    assert not enabled(remote) and remote.state == "brake_cut"  # no feedback
     feed(remote)
-    remote.machine.estop_brake = False
-    assert not enabled(remote) and remote.state == "estop"
-    remote.machine.estop_brake = True
+    remote.machine.brake_hold = False
+    assert not enabled(remote) and remote.state == "brake_cut"
+    remote.machine.brake_hold = True
     remote.inputs.feedback_time = {}
-    assert not enabled(remote) and remote.state == "estop"  # feedback lost again
+    assert not enabled(remote) and remote.state == "brake_cut"  # feedback lost again
 
 
 def test_a_remote_controller_cuts_the_loops_when_the_setpoints_go_stale(remote):
@@ -280,13 +280,13 @@ def test_a_remote_controller_publishes_the_gains_and_disables_on_exit(remote):
 
 
 @pytest.mark.parametrize("make", [SwerveKinematicsNode, WheelControllerNode])
-def test_a_restarted_node_learns_that_the_estop_is_on(ros, make):
-    sender = Probe("estop_sender")
-    sender.create_publisher(Bool, "safety/estop", LATCHED).publish(Bool(data=True))
+def test_a_restarted_node_learns_that_the_brake_is_on(ros, make):
+    sender = Probe("brake_sender")
+    sender.create_publisher(Bool, "safety/brake", LATCHED).publish(Bool(data=True))
     with ros.running(sender):
         node = build(make)
         with ros.running(node):
-            wait_for(lambda: node.estop, 10, "the e-stop")
+            wait_for(lambda: node.brake, 10, "the brake")
 
 
 @pytest.mark.parametrize(

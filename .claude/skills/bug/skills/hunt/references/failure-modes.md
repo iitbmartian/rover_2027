@@ -26,7 +26,7 @@ package.
 - **First call after construction.** Previous value is `None` or zero and the first derivative or
   delta is nonsense. Look for a fabricated zero that commands motion.
 - **Long gaps.** A node that was idle for a minute and resumes.
-- **Reset and re-enable.** After a stop or an e-stop release, is old state (integral, previous error)
+- **Reset and re-enable.** After a stop or a brake release, is old state (integral, previous error)
   cleared.
 - **Clock.** Wall time against simulation time, time going backwards after a sim reset, timestamps from
   the wrong clock.

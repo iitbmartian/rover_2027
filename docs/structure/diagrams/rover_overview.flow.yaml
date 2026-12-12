@@ -2,7 +2,7 @@
 title: Rover software, packages and their main topics
 description: >-
   A joystick feeds rover_joy and rover_teleop, which publish cmd_vel_teleop into twist_mux. rover_nav2 publishes
-  cmd_vel_nav into the same mux, and rover_safety locks it with safety/estop. twist_mux publishes cmd_vel to
+  cmd_vel_nav into the same mux, and rover_safety locks it with safety/brake. twist_mux publishes cmd_vel to
   rover_drive_control, which sends mobility/effort_cmd through the drive adapter to one target: the real rover
   (rover_actuators, rover_can, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards, read back by
   rover_sensors), Gazebo, Unity or the mock. The adapter returns mobility/wheel_feedback and mobility/joint_states
@@ -18,7 +18,7 @@ nodes:
   joy:     {kind: trigger, col: 2, row: 1, width: 180, text: rover_joy, note: "joy_node, pad to joy"}
   teleop:  {kind: check, col: 2, row: 2, width: 180, text: rover_teleop, note: "pad to commands,\nsteering mode"}
   slam:    {kind: pass, col: 4, row: 2, width: 138, text: rover_slam, note: "RTAB-Map map"}
-  safety:  {kind: check, col: 0, row: 3, width: 138, text: rover_safety, note: "e-stop latch\nreaches every part"}
+  safety:  {kind: check, col: 0, row: 3, width: 138, text: rover_safety, note: "brake latch\nreaches every part"}
   mux:     {kind: decision, col: 2, row: 3, text: twist_mux, note: "highest live source"}
   nav2:    {kind: pass, col: 4, row: 3, width: 138, text: rover_nav2, note: "Nav2 goals,\ncollision monitor"}
   drive:   {kind: check, col: 2, row: 4, width: 230, text: rover_drive_control, note: "swerve kinematics,\nwheel controller"}
@@ -28,11 +28,11 @@ nodes:
   mock:    {kind: test, col: 0, row: 6, width: 138, text: rover_fakes, note: "mock_adapter,\nno hardware"}
   gazebo:  {kind: test, col: 1, row: 6, width: 138, text: rover_gazebo, note: "gazebo_adapter"}
   unity:   {kind: test, col: 2, row: 6, width: 138, text: rover_unity, note: "unity_adapter"}
-  act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "drive_actuator,\nwheel and arm nodes"}
+  act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "drive_actuator,\n<board>_actuator"}
   gzsim:   {kind: test, col: 1, row: 7, width: 138, text: Gazebo, note: "gz sim, physics"}
   unisim:  {kind: test, col: 2, row: 7, width: 138, text: Unity, note: "Unity simulator"}
   can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can, note: "SocketCAN drivers,\ncan_manager"}
-  sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "wheel_sensor,\ndrive_sensor, arm"}
+  sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "<board>_sensor,\ndrive_sensor"}
   pi:      {kind: trigger, col: 3, row: 8, width: 138, text: Raspberry Pi, note: "can0 drive,\ncan1 payload"}
   wheels:  {kind: trigger, col: 3, row: 9, width: 138, text: Wheel boards, note: "fr fl br bl"}
   armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
@@ -52,8 +52,8 @@ edges:
   - {from: joy, to: teleop, label: "joy  Joy"}
   - {from: teleop, to: mux, label: "cmd_vel_teleop  TwistStamped"}
   - {from: nav2, to: mux, label: "cmd_vel_nav"}
-  - {from: teleop, to: safety, label: "safety/estop_request service", route: side-down}
-  - {from: safety, to: mux, label: "safety/estop  Bool"}
+  - {from: teleop, to: safety, label: "safety/brake_request service", route: side-down}
+  - {from: safety, to: mux, label: "safety/brake  Bool"}
   - {from: safety, to: drive, route: fan}
   - {from: slam, to: nav2, label: "map"}
   - {from: mux, to: drive, label: "cmd_vel  TwistStamped"}

@@ -41,7 +41,7 @@ A following sentence that gives the reason stays with it.
 ## R7. Short table cells
 
 - Before: one table cell of about 130 words for `require_zero_after_stop`.
-- After, the cell: "After a start or e-stop, refuses motion until a zero command or a pause. `false`: sends at once."
+- After, the cell: "After a start or brake, refuses motion until a zero command or a pause. `false`: sends at once."
 - After, below the table: "A pause is two commands more than `pause_as_zero` apart, so a nonzero first command
   stays refused however late it arrives. A zero command is always obeyed."
 
@@ -49,7 +49,7 @@ A following sentence that gives the reason stays with it.
 
 | Case | Before | After |
 |---|---|---|
-| Safety limit | "A hung board gets no e-stop either" | "The e-stop reaches running boards only." |
+| Safety limit | "A hung board gets no brake either" | "The brake reaches running boards only." |
 | Test status | "Nothing here has been run on the hardware." | "Tested in software only." |
 | Tempting mistake | "do not copy the value from elsewhere" | "Read the cell count off your own battery" |
 | Prohibition | "Nothing goes straight to `main`." | "Every change reaches `main` through a pull request." |

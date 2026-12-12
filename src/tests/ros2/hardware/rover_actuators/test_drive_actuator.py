@@ -1,4 +1,4 @@
-"""The sending half of the real rover's drive adapter: commands, e-stop, applied effort, exit."""
+"""The sending half of the real rover's drive adapter: commands, brake, applied effort, exit."""
 
 import math
 import signal
@@ -11,7 +11,6 @@ from rclpy.parameter import Parameter
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_configs import ConfigFiles
 from rover_drive_joints.joint_names import JOINTS
-from rover_msgs.msg import BoardHealth, CanHealth
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.values.wheels import WHEELS
@@ -41,12 +40,11 @@ def parameters(**values):
     return [Parameter(name, value=value) for name, value in values.items()]
 
 
-# the files the launch gives the node: the CAN topic names, the e-stop timeout and the board health
-# pair of their one owners, then the real target's one file
+# the files the launch gives the node: the CAN topic names, the board health pair of its one owner,
+# then the real target's one file
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 FILES = (
     Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
-    ConfigFiles().path("mobility/estop_timeout.yaml"),
     ConfigFiles().path("mobility/board_health.yaml"),
     REAL_DRIVE,
 )
@@ -58,7 +56,6 @@ def settings(**values):
 
 
 def adapter(**values):
-    values = {"require_health": False, **values}
     return DriveActuatorNode(parameter_overrides=settings(backend="dryrun", **values))
 
 
@@ -71,10 +68,16 @@ class Sink:
 
 
 def duties(node, u):
-    node.applied_pub, node.duty_pub = Sink(), Sink()
+    """The duty of the eight joints of one send, from the four wheel topics."""
+    node.applied_pub = Sink()
+    node.duty_pubs = {w: Sink() for w in WHEELS}
     node.send(u)
-    msg = node.duty_pub.msgs[-1]
-    return dict(zip(msg.name, msg.effort, strict=True))
+    out = {}
+    for wheel, sink in node.duty_pubs.items():
+        (msg,) = sink.msgs
+        assert list(msg.name) == [f"{wheel}_drive", f"{wheel}_steer"]
+        out.update(zip(msg.name, msg.effort, strict=True))
+    return out
 
 
 def test_the_duty_follows_the_deadband(ros):
@@ -90,6 +93,37 @@ def test_the_duty_follows_the_deadband(ros):
         node.destroy_node()
 
 
+def test_each_wheel_is_sent_its_own_two_joints(ros):
+    node = adapter()
+    try:
+        u = dict.fromkeys(JOINTS, 0.0)
+        u["br_drive"] = 1.0
+        got = duties(node, u)
+        assert sorted(got) == sorted(JOINTS) and got["br_drive"] == pytest.approx(0.9)
+    finally:
+        node.destroy_node()
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, 1.5])
+def test_one_bad_joint_sends_no_duty_to_any_wheel(ros, bad):
+    node = adapter()
+    try:
+        real = node.duty
+        node.duty = lambda joint, u: bad if joint == "bl_steer" else real(joint, u)
+        node.applied_pub = Sink()
+        node.duty_pubs = {w: Sink() for w in WHEELS}
+        node.send(dict.fromkeys(JOINTS, 0.5))
+        assert all(sink.msgs == [] for sink in node.duty_pubs.values())
+        assert node.applied_pub.msgs == []  # nothing went to the motors
+    finally:
+        node.destroy_node()
+
+
+def test_a_duty_topic_without_the_wheel_is_refused_by_name(ros):
+    with pytest.raises(ValueError, match="duty_topic"):
+        adapter(duty_topic="hw/drive/duty")
+
+
 @pytest.mark.parametrize("bad", [math.nan, math.inf])
 def test_an_effort_that_is_not_finite_gives_no_duty(ros, bad):
     node = adapter()
@@ -99,43 +133,38 @@ def test_an_effort_that_is_not_finite_gives_no_duty(ros, bad):
         node.destroy_node()
 
 
-def test_a_board_that_is_not_healthy_stops_every_motor(ros):
-    node = adapter(require_health=True)
+def test_no_board_report_is_waited_for(ros):
+    """A silent wheel board is handled by its wheel node, not by holding every wheel at zero."""
+    node = adapter()
     try:
-        u = dict.fromkeys(JOINTS, 0.5)
-        assert set(duties(node, u).values()) == {0.0}  # no report yet
-        healthy = [BoardHealth(name=w, state=BoardHealth.HEALTHY) for w in WHEELS]
-        node.on_health(CanHealth(boards=healthy))
-        assert 0.0 not in duties(node, u).values()
-        node.on_health(CanHealth(boards=healthy[:3]))
-        assert set(duties(node, u).values()) == {0.0}
-        assert list(node.applied_pub.msgs[-1].effort) == [0.0] * 8
+        assert not hasattr(node, "on_health")
+        assert 0.0 not in duties(node, dict.fromkeys(JOINTS, 0.5)).values()
     finally:
         node.destroy_node()
 
 
-def test_an_e_stop_sent_before_the_start_is_heard(ros):
+def test_a_brake_sent_before_the_start_is_heard(ros):
     probe = Probe("stop_button")
-    probe.create_publisher(Bool, "safety/estop", LATCHED).publish(Bool(data=True))
+    probe.create_publisher(Bool, "safety/brake", LATCHED).publish(Bool(data=True))
     with ros.running(probe):
         node = adapter()
         with ros.running(node):
-            wait_for(lambda: node.estop, 10, "the earlier e-stop")
+            wait_for(lambda: node.brake, 10, "the earlier brake")
 
 
 @pytest.mark.parametrize("brake,expected", [(True, 0.5), (False, 0.0)])
 def test_every_send_says_the_applied_effort(ros, brake, expected):
-    node = adapter(estop_brake=brake)
+    node = adapter(brake_hold=brake)
     node.applied_pub = Sink()
     try:
         u = dict.fromkeys(JOINTS, 0.5)
-        node.on_estop(True)
+        node.on_brake(True)
         node.send(u)
         msg = node.applied_pub.msgs[-1]
         assert list(msg.name) == list(JOINTS) and list(msg.effort) == [expected] * 8
         assert msg.header.stamp.sec > 0
         node.stop_motors()
-        assert len(node.applied_pub.msgs) == 5  # the e-stop's own send, this one, 3 zeros
+        assert len(node.applied_pub.msgs) == 5  # the brake's own send, this one, 3 zeros
         assert list(node.applied_pub.msgs[-1].effort) == [0.0] * 8
     finally:
         node.destroy_node()
@@ -188,15 +217,15 @@ def test_a_new_effort_is_sent_at_once_and_inside_the_spacing_at_its_end(ros):
 
 
 @pytest.mark.parametrize("brake,expected", [(True, 0.5), (False, 0.0)])
-def test_an_e_stop_that_engages_is_sent_at_once(ros, brake, expected):
-    node = paced(estop_brake=brake)
+def test_a_brake_that_engages_is_sent_at_once(ros, brake, expected):
+    node = paced(brake_hold=brake)
     try:
         node.on_effort(effort(0.5))
         node.now += 0.001  # well inside the spacing
-        node.on_estop(True)
+        node.on_brake(True)
         assert sent(node) == [0.5, expected]
-        node.on_estop(True)  # heard again, on the second subscription
-        node.on_estop(False)  # a release waits for the spacing
+        node.on_brake(True)  # heard again, on the second subscription
+        node.on_brake(False)  # a release waits for the spacing
         assert sent(node) == [0.5, expected]
         node.now += 0.0081
         node.step()
@@ -209,7 +238,7 @@ def test_without_send_on_arrival_only_the_timer_sends(ros):
     node = paced(send_on_arrival=False)
     try:
         node.on_effort(effort(0.5))
-        node.on_estop(True)
+        node.on_brake(True)
         assert sent(node) == []
         node.step()
         node.step()
@@ -228,7 +257,7 @@ def test_after_the_zeros_of_the_exit_nothing_else_is_sent(ros, on_arrival):
         # what the spin after the zeros may still run
         node.now += 1.0
         node.on_effort(effort(0.7))
-        node.on_estop(True)
+        node.on_brake(True)
         node.step()
         assert sent(node) and set(sent(node)) == {0.0}
     finally:
@@ -239,18 +268,20 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
     """Real timer and executor."""
     source, sink = Probe("effort_source"), Probe("command_sink")
     pub = source.create_publisher(JointState, "mobility/effort_cmd", 10)
-    sink.listen("hw/drive/duty", JointState, 1000)
-    node = DriveActuatorNode(parameter_overrides=settings(require_health=False))
+    for w in WHEELS:
+        sink.listen(f"hw/drive/{w}/duty", JointState, 1000)
+    node = DriveActuatorNode(parameter_overrides=settings())
     with ros.running(source, sink, node):
-        wait_for(lambda: pub.get_subscription_count() and sink.count("hw/drive/duty"), 10, "up")
-        start, before = time.monotonic(), sink.count("hw/drive/duty")
+        up = lambda: all(sink.count(f"hw/drive/{w}/duty") for w in WHEELS)  # noqa: E731
+        wait_for(lambda: pub.get_subscription_count() and up(), 10, "up")
+        start, before = time.monotonic(), sink.count("hw/drive/fr/duty")
         while time.monotonic() - start < 1.0:
             pub.publish(effort(0.5))
             time.sleep(0.001)
         pub.publish(effort(1.0))
-        wait_for(lambda: sink.messages("hw/drive/duty")[-1].effort[1] > 0.89, 5, "the last")
+        wait_for(lambda: sink.messages("hw/drive/fr/duty")[-1].effort[0] > 0.89, 5, "the last")
         elapsed = time.monotonic() - start
-        count = sink.count("hw/drive/duty") - before
+        count = sink.count("hw/drive/fr/duty") - before
     # 0.008 s apart at most, and no fewer than the repeat alone would give
     assert 50 * elapsed < count <= elapsed / 0.008 + 3
 
@@ -266,8 +297,6 @@ def test_a_burst_of_efforts_does_not_flood_and_its_last_one_arrives(ros):
         ("repeat_after", 0.005),
         ("repeat_after", 0.5),  # above effort_timeout
         ("effort_timeout", 0.0),
-        ("health_timeout", 0.0),
-        ("require_health", 1.0),
         ("max_duty", 1.5),
         ("deadband", 1.0),
         ("deadband", math.nan),
@@ -282,12 +311,16 @@ def test_bad_parameters_are_refused_by_name(ros, name, value):
         DriveActuatorNode(parameter_overrides=settings(**values))
 
 
-def test_the_duty_topic_keeps_only_the_newest_duty(ros):
-    node = DriveActuatorNode(parameter_overrides=settings(require_health=False, backend="elec"))
+def test_the_four_duty_topics_keep_only_the_newest_duty(ros):
+    node = DriveActuatorNode(parameter_overrides=settings(backend="elec"))
     try:
         # duty_depth of real_drive.yaml: latest wins. The publisher's own profile, because
         # discovery leaves the queue depth out: the graph shows 0.
-        assert node.duty_pub.qos_profile.depth == 1
+        assert sorted(node.duty_pubs) == sorted(WHEELS)
+        assert {p.topic_name for p in node.duty_pubs.values()} == {
+            f"/hw/drive/{w}/duty" for w in WHEELS
+        }
+        assert {p.qos_profile.depth for p in node.duty_pubs.values()} == {1}
     finally:
         node.destroy_node()
 

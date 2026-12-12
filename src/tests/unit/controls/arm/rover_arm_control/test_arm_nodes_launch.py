@@ -45,13 +45,8 @@ def test_nodes_picks_what_starts_and_refuses_another_package_node(monkeypatch):
 def test_the_own_files_come_first_then_given_files_and_the_clock(monkeypatch):
     seen = started(monkeypatch, params="/a/target.yaml", use_sim_time="true")
     parameters = seen["arm_joint_control"]["parameters"]
-    assert [Path(p).name for p in parameters[:4]] == [
-        "limits.yaml",
-        "estop_timeout.yaml",
-        "joint.yaml",
-        "target.yaml",
-    ]
-    assert parameters[4] == {"use_sim_time": True}
+    assert [Path(p).name for p in parameters[:3]] == ["limits.yaml", "joint.yaml", "target.yaml"]
+    assert parameters[3] == {"use_sim_time": True}
 
 
 def test_the_placeholders_become_the_exact_names(monkeypatch):
@@ -66,9 +61,9 @@ def test_the_placeholders_become_the_exact_names(monkeypatch):
     }
 
 
-def test_a_names_file_renames_an_exact_name_and_the_e_stop(monkeypatch, tmp_path):
+def test_a_names_file_renames_an_exact_name_and_the_brake(monkeypatch, tmp_path):
     names = tmp_path / "names.yaml"
-    names.write_text(yaml.safe_dump({"names": {"arm/jog": "left/jog", "safety/estop": "e"}}))
+    names.write_text(yaml.safe_dump({"names": {"arm/jog": "left/jog", "safety/brake": "e"}}))
     remaps = dict(started(monkeypatch, names=str(names))["arm_joint_control"]["remappings"])
     assert remaps["jog"] == "left/jog"
-    assert remaps["safety/estop"] == "e"
+    assert remaps["safety/brake"] == "e"

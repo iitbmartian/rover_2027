@@ -17,7 +17,7 @@ Selected from Malavolta et al., who mined them from open-source ROS systems. The
 | N9 | keep the node count low | add a node for a named reason |
 | B5 | configuration errors fail at bringup | check parameters in the constructor or configure |
 | H1 | hardware and simulator offer the same interfaces | swap the adapter, keep the rest |
-| S4 | one reachable run-stop path | e-stop topic every actuator owner follows |
+| S4 | one reachable run-stop path | brake topic every actuator owner follows |
 
 ## Command mux
 

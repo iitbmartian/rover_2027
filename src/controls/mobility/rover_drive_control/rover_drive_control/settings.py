@@ -22,10 +22,6 @@ TUNED_FILES = {
 }
 # the limits of the whole drive stack, below configs/; every node loads it first
 LIMITS_FILE = "mobility/limits.yaml"
-# the e-stop timeout of the nodes that stop the wheels when the e-stop goes silent, below configs/
-ESTOP_FILE = "mobility/estop_timeout.yaml"
-# the nodes that read estop_timeout, so they load ESTOP_FILE after the limits
-ESTOP_FOLLOWERS = ("swerve_kinematics", "wheel_controller")
 # node name -> its wiring file, in config/ of this package
 WIRING_FILES = {"model_joints": "model.yaml"}
 # every drive node of this package, in the order its file is named above
@@ -75,10 +71,8 @@ class PackageFiles:
             return yaml.safe_load(file)[node]["ros__parameters"][name]
 
     def parameters(self, node):
-        """The parameter files of a node: the shared rover limits first, the e-stop timeout for a
-        node that follows the e-stop with one, then the node's own file."""
-        shared = [LIMITS_FILE, *([ESTOP_FILE] if node in ESTOP_FOLLOWERS else [])]
-        return [*(str(self._configs.path(name)) for name in shared), self.node_file(node)]
+        """The parameter files of a node: the shared rover limits, then the node's own file."""
+        return [str(self._configs.path(LIMITS_FILE)), self.node_file(node)]
 
     def remappings(self, node, renames=()):
         """(placeholder, exact name) pairs of a node. renames: (exact, new) pairs of a machine."""

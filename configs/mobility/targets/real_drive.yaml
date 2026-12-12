@@ -4,36 +4,51 @@
 #       max_speed: 0.5        # m/s, never above configs/mobility/limits.yaml
 # The real rover, through rover_can, rover_actuators and rover_sensors: the wheel controller overrides,
 # the sending half (drive_actuator), the reading half (drive_sensor) and the wheel odometry in one file.
-# See docs/INTERFACE.md of rover_actuators and of rover_sensors. The e-stop timeout is in
-# estop_timeout.yaml and the board health pair (require_health, health_timeout) in board_health.yaml,
-# both in the folder above this one.
+# See docs/INTERFACE.md of rover_actuators and of rover_sensors. The board health pair
+# (require_health, health_timeout) is in board_health.yaml, in the folder above this one.
 # [ELEC] is taken from the electronics code, [OPEN Qn] is a guess (open questions in that file).
 
 wheel_controller:
   ros__parameters:
+    # a brake cuts the effort of all eight motors (state brake_cut) instead of holding the wheels on
+    # the angles and zero speed of the moment it engaged; drive_actuator below sends zero as well
+    brake_hold: false
+    # WARNING, READ BEFORE ANY TEST ON THE ROVER (README.md of this folder). The steering gains of loops.yaml (kp 14.7, ki 4.9,
+    # kd 0.49) are unstable once the feedback loop delay reaches about 50 ms, and this chain has about
+    # 100 ms (20 Hz data): the steering oscillates, the motor sees peaks of 17 to 19 A and about 6 A rms
+    # against a rating of 2.5 A, and a steering motor overheats in tens of seconds. Nothing in classic
+    # mode limits the current. The steering gains below are stable on the MODEL up to 150 ms of delay.
+    # They are calculated from the datasheets and an assumed delay, NOT yet checked on the rover:
+    # recalculate and check them as the README says before relying on them.
     # four periods of 20 Hz wheel data, the slowest expected [OPEN Q16]
     feedback_timeout: 0.2
     # Lower drive gains than in the simulators: 20 Hz data and a 0.1 s speed window make about
     # 0.1 s of delay, and the simulator gains oscillate with it. Retune on the rover.
-    # static friction is compensated once, by the deadband below, so ks is 0 here (the base value is 0.03)
-    drive: {kp: 0.05, ki: 0.3, ks: 0.0}
-    # [OPEN Q23] above the noise of the absolute angle, or parked steering hunts between counts (set when
-    # the angle was thought to be 8 bit, not retuned for the 12 bit one)
-    steer: {deadzone: 0.007}
+    # static friction is compensated once, by the deadband below, so ks is 0 here (the base value is 0.016)
+    # hold_i_limit 0: at a zero setpoint the integral is cleared, so a parked wheel keeps no effort. With the
+    # base 0.3 it keeps up to 0.3 and unwinds only by ki times the MEASURED speed, so a speed that reads too
+    # small or with the wrong sign leaves a wheel turning with effort about 0.3 for tens of seconds or for
+    # good. The cost: no integral hold on a slope; the driver brakes at zero duty.
+    drive: {kp: 0.05, ki: 0.3, ks: 0.0, hold_i_limit: 0.0}
+    # 5 deg: a parked steering wheel stops correcting inside it. It hid a steering oscillation on the bench
+    # (the adapter's deadband turns the smallest effort into 0.1 rad/s, which overshoots anything smaller),
+    # it does not cure unstable gains (that is what kp, ki and kd are for). The cost: a steering error up
+    # to 5 deg is accepted.
+    steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
 
 drive_actuator:
   ros__parameters:
     update_rate: 100.0         # [ELEC] commands at 100 Hz
-    duty_depth: 1              # history of hw/drive/duty: latest wins, a reader never gets an old duty
-    # true: a new mobility/effort_cmd (and an e-stop that engages) is sent at once, the timer only
+    duty_depth: 1              # history of each hw/drive/<w>/duty: latest wins, a reader never gets an old duty
+    # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
     # repeats. false: only the timer sends, at update_rate, and the two settings below are unused
     send_on_arrival: true
     # The next two go with update_rate: a file that changes it changes them too, or the node does not
     # start. min_send_interval at most 1/update_rate, repeat_after from 1/update_rate to effort_timeout.
-    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging e-stop)
+    min_send_interval: 0.008   # s, smallest spacing of two sends (not for an engaging brake)
     repeat_after: 0.02         # s without a new effort before the last one is repeated at update_rate
     backend: elec              # elec, or dryrun (commands only logged)
-    estop_brake: true          # pass the controller's braking effort during an e-stop, false sends zero
+    brake_hold: false         # a brake sends zero duty; true passes the controller's braking effort
     effort_timeout: 0.25
 
     # topic names: rover_can config/can_topics.yaml
@@ -58,7 +73,10 @@ drive_sensor:
     feedback_on_complete: true # publish as soon as every wheel has new data
     feedback_max_wait: 0.06    # s without a complete set, then the timer publishes what is fresh
     max_stamp_offset: 0.5      # s, a sample stamped further from the node clock is dropped
-    sensor_depth: 1000         # history of the wheel_state subscription
+    # history of each wheel_state subscription: kept short, so a busy computer skips old samples
+    # and reads the newest instead of working through a backlog that is all too late (a 1000 deep
+    # queue held 17 s at 57 Hz and every sample was dropped by max_stamp_offset)
+    sensor_depth: 5
     source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
     applied_effort_timeout: 0.25  # s without mobility/applied_effort, then the efforts are NaN
     steer_rate_window: 0.04    # s over which the steering rate is taken from the angle
