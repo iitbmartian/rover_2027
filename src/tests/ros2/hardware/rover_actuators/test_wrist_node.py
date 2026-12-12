@@ -112,6 +112,7 @@ class Board(Probe):
             return None, "", {}
         return rows[-1].level, rows[-1].message, {v.key: v.value for v in rows[-1].values}
 
+
 class Orders(Probe):
     """The CAN driver's side of one actuator node."""
 

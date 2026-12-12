@@ -26,7 +26,7 @@ struct HeartbeatSpec
   double period = 0.0;        // s between heartbeats
   int64_t value_max = 0;      // the numbers are drawn from 0 to this
   int64_t while_type = -1;    // -1: always. Otherwise only while a frame of this type is heard
-  double while_timeout = 0.0; // s: heard no longer ago than this
+  double while_timeout = 0.0;  // s: heard no longer ago than this
   uint32_t seed = 0;          // of the numbers
 };
 

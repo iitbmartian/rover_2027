@@ -21,8 +21,14 @@ PERIOD = 0.1
 
 def node_argv():
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
-    return [str(executable), "--ros-args", "--params-file", str(full(DRIVER_FILE)),
-            "-p", f"channel:={CHANNEL}"]
+    return [
+        str(executable),
+        "--ros-args",
+        "--params-file",
+        str(full(DRIVER_FILE)),
+        "-p",
+        f"channel:={CHANNEL}",
+    ]
 
 
 @pytest.fixture
