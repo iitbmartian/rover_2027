@@ -39,7 +39,7 @@ std::optional<OutFrame> gripper_command(const GripperLayout & layout, double mot
 class ServoHold
 {
 public:
-  ServoHold(double after = 0.15, double period = 0.1)
+  explicit ServoHold(double after = 0.15, double period = 0.1)
   : after_(after), period_(period) {}
   void command(double servo, double now);
   // The servo command to send with the motor stopped, or nullopt when nothing is due.

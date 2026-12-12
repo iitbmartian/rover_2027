@@ -1,6 +1,6 @@
-// The command shape of the four wheel boards (class wheel): one JointState of eight duties becomes one
-// motors frame for each board, the sequence number of each board counts on its own, and a board that
-// can_manager reports not answering is sent no duty. A shape plugs into BoardActuatorNode.
+// The command shape of the four wheel boards (class wheel): one JointState of eight duties becomes
+// one motors frame for each board, the sequence number of each board counts on its own, and a board
+// that can_manager reports not answering is sent no duty. A shape plugs into BoardActuatorNode.
 #pragma once
 
 #include <array>
@@ -24,11 +24,11 @@
 namespace rover_actuators
 {
 
-// Example: BoardActuatorNode<WheelShape> is the wheel node. The shape reads motors.*, node_id.<wheel>,
-// health_timeout and command_timeout, which have to be set (RequiredParams), and declares
-// health_topics. The boards are fr, fl, br, bl, in the order of the duty. A command with a joint
-// missing or a duty that is not finite or outside -1..1 is refused whole: three wheels sent and one
-// dropped would drive the rover sideways. A board that is silent in a report younger than
+// Example: BoardActuatorNode<WheelShape> is the wheel node. The shape reads motors.*,
+// node_id.<wheel>, health_timeout and command_timeout, which have to be set (RequiredParams), and
+// declares health_topics. The boards are fr, fl, br, bl, in the order of the duty. A command with a
+// joint missing or a duty that is not finite or outside -1..1 is refused whole: three wheels sent
+// and one dropped would drive the rover sideways. A board that is silent in a report younger than
 // health_timeout is sent no duty, the command is counted for it in `refused`, and its sequence
 // number stands still until it answers again. An e-stop that the node hears (obey_estop of its
 // guard, false in wheels.yaml: drive_actuator passes the braking effort) sends every board a zero

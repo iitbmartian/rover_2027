@@ -236,4 +236,5 @@ private:
 
 }  // namespace rover_gazebo
 
-PLUGINLIB_EXPORT_CLASS(rover_gazebo::RockerHoldController, controller_interface::ControllerInterface)
+PLUGINLIB_EXPORT_CLASS(rover_gazebo::RockerHoldController,
+  controller_interface::ControllerInterface)

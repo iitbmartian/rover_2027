@@ -28,8 +28,12 @@ TEST(Histogram, SingleValueIsCappedByMax)
 TEST(Histogram, PercentilesWithinOneBucket)
 {
   Log2Histogram h;
-  for (int i = 0; i < 990; ++i) {h.record(100);}      // bucket top 127
-  for (int i = 0; i < 9; ++i) {h.record(10000);}      // bucket top 16383
+  for (int i = 0; i < 990; ++i) {  // bucket top 127
+    h.record(100);
+  }
+  for (int i = 0; i < 9; ++i) {  // bucket top 16383
+    h.record(10000);
+  }
   h.record(5000000);                                  // the worst
   EXPECT_EQ(h.count(), 1000u);
   EXPECT_EQ(h.percentile(0.5), 127u);
@@ -53,7 +57,11 @@ TEST(Histogram, ZeroAndHugeValues)
 TEST(Histogram, ReaderSeesWhileWriterRecords)
 {
   Log2Histogram h;
-  std::thread writer([&h] {for (uint64_t i = 1; i <= 100000; ++i) {h.record(i);}});
+  std::thread writer([&h] {
+      for (uint64_t i = 1; i <= 100000; ++i) {
+        h.record(i);
+      }
+    });
   uint64_t last = 0;
   for (int i = 0; i < 1000; ++i) {
     const uint64_t c = h.count();

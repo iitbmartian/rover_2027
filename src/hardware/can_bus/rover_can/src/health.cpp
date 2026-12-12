@@ -1,6 +1,7 @@
 #include "rover_can/health.hpp"
 
 #include <algorithm>
+#include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <map>
@@ -345,7 +346,7 @@ std::vector<HealthChange> BusMonitor::evaluate(double now)
             why = "wrong heartbeat reply for more than " + seconds(spec.heartbeat_timeout);
           }
           become(Health::kUnhealthy, why);
-        } else if (board.streak >= options_.good_before_healthy &&
+        } else if (board.streak >= options_.good_before_healthy &&  // NOLINT(readability/braces)
           board.health != Health::kHealthy)
         {
           become(Health::kHealthy, beats ? "heartbeat ok" : "frames arriving");
@@ -409,12 +410,13 @@ std::string board_lines(
     char line[256];
     std::snprintf(
       line, sizeof(line),
-      "%-9s %-9s rx %llu (%.0f/s), tx %llu (%.0f/s), heard %s, gap %.2f s, bad %llu: ",
+      "%-9s %-9s rx %" PRIu64 " (%.0f/s), tx %" PRIu64 " (%.0f/s), heard %s, gap %.2f s, "
+      "bad %" PRIu64 ": ",
       board.spec.name.c_str(), health_name(board.health),
-      static_cast<unsigned long long>(board.rx.frames), board.rx.rate,
-      static_cast<unsigned long long>(board.tx.frames), board.tx.rate, age,
+      static_cast<uint64_t>(board.rx.frames), board.rx.rate,
+      static_cast<uint64_t>(board.tx.frames), board.tx.rate, age,
       board.rx.longest_gap,
-      static_cast<unsigned long long>(
+      static_cast<uint64_t>(
         board.unknown_types + board.wrong_lengths + board.wrong_heartbeats));
     text += line + board.reason;
     if (board.heartbeat_delay >= 0.0) {

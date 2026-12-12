@@ -161,7 +161,8 @@ TEST_F(Monitored, WrongRepliesDoNotCount)
 {
   run(0.5, [this]() {exchange();});
   run(0.3, [this]() {exchange(3, 4, 99);});
-  EXPECT_EQ(health(kWheel), Health::kHealthy);  // only a missing heartbeat counts, after the timeout
+  // only a missing heartbeat counts, after the timeout
+  EXPECT_EQ(health(kWheel), Health::kHealthy);
   run(0.5, [this]() {exchange(3, 4, 99);});
   EXPECT_EQ(health(kWheel), Health::kUnhealthy);
   EXPECT_NE(reason(kWheel).find("wrong heartbeat"), std::string::npos) << reason(kWheel);
@@ -183,7 +184,8 @@ TEST_F(Monitored, LostWhenNothingArrivesAndBackAfterAFew)
 {
   run(0.5, [this]() {exchange(); beat_axis(); feed_wrist();});
   run(0.7);
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);  // the heartbeat is missed before the board is lost
+  // the heartbeat is missed before the board is lost
+  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
   EXPECT_EQ(health(kWrist), Health::kHealthy);
   run(0.5);
   for (const auto board : {kWheel, kAxis, kWrist}) {

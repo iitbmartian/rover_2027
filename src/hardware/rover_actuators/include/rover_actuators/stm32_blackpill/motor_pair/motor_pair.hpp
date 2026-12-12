@@ -15,8 +15,8 @@ struct MotorPairLayout
   int pwm_max = 0;  // the PWM of a command of 1, from configs/boards/
 };
 
-// The frame for two commands of -1 to 1. nullopt when put_motor refuses one of them: nothing must be
-// sent then.
+// The frame for two commands of -1 to 1. nullopt when put_motor refuses one of them: nothing must
+// be sent then.
 //
 // Example: both motors at full power, the second one backwards:
 //   const auto frame = motor_pair_command(layout, 1.0, -1.0);

@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../../../.." || exit 1
 
-BLOCKING=" ament_lint_cmake ament_xmllint shellcheck actionlint "
+BLOCKING=" ament_uncrustify ament_cpplint ament_lint_cmake ament_xmllint shellcheck actionlint "
 failed=0
 
 report() { # report <title> <command ...>

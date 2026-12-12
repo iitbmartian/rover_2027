@@ -17,8 +17,8 @@ class Bus
 public:
   virtual ~Bus() = default;
 
-  // Waits up to timeout_ms, then appends what is already waiting, at most max frames, without waiting
-  // for more. False when the bus is lost and has to be reopened.
+  // Waits up to timeout_ms, then appends what is already waiting, at most max frames, without
+  // waiting for more. False when the bus is lost and has to be reopened.
   virtual bool receive(std::vector<Frame> & out, std::size_t max, int timeout_ms) = 0;
 
   // True when a frame is still waiting to be read. Only for timing, so a bus may always say false.

@@ -27,6 +27,9 @@ inline uint16_t make_id(uint8_t node, uint8_t type, int shift)
   return static_cast<uint16_t>(((node << shift) | (type & ((1 << shift) - 1))) & kMaxId);
 }
 inline uint8_t id_node(uint16_t id, int shift) {return static_cast<uint8_t>(id >> shift);}
-inline uint8_t id_type(uint16_t id, int shift) {return static_cast<uint8_t>(id & ((1 << shift) - 1));}
+inline uint8_t id_type(uint16_t id, int shift)
+{
+  return static_cast<uint8_t>(id & ((1 << shift) - 1));
+}
 
 }  // namespace rover_can
