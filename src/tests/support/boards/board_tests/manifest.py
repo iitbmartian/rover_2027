@@ -69,7 +69,20 @@ class Catalogue:
 
     def folders(self):
         found = self.firmware.glob("*/*")
-        return sorted(p for p in found if p.is_dir() and not p.name.startswith("."))
+        return sorted(
+            p
+            for p in found
+            if p.is_dir() and not p.name.startswith(".") and p.name not in self.imported(p.parent)
+        )
+
+    @staticmethod
+    def imported(chip):
+        """The folders <chip>/imported.txt names: projects kept as they came, not boards."""
+        listed = chip / "imported.txt"
+        if not listed.is_file():
+            return set()
+        lines = (line.strip() for line in listed.read_text().splitlines())
+        return {line for line in lines if line and not line.startswith("#")}
 
     def names(self):
         return sorted({p.name for p in self.folders()})
