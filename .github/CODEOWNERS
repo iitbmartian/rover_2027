@@ -13,6 +13,11 @@
 /src/**/rover_actuators/        @ramsinghal08
 /src/**/rover_sensors/          @ramsinghal08
 /src/**/rover_joy/              @ramsinghal08
+/src/**/rover_cameras/          @ramsinghal08
+/src/**/rover_comms/            @ramsinghal08
+
+# station
+/src/**/rover_camera_viewer/    @ramsinghal08
 
 # controls
 /src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn

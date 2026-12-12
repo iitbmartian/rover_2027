@@ -6,7 +6,8 @@ Rover Agni is the ROS 2 Jazzy software stack of the IIT Bombay Mars Rover Team. 
 Intel NUC, and on development laptops.
 
 The packages under `src/` drive and steer the rover, move the arm joint by joint, read joystick and keyboard input,
-and hold the e-stop. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
+and hold the e-stop. The cameras stream to a viewer at the base station, over a radio
+link that carries only listed topics. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
 topic names as the real one. On the rover, `rover_can` talks over CAN to the STM32 Blackpill and ODrive boards. On
 GitHub, CI lints each change and runs the unit and ROS 2 tests of the packages it touches.
 
@@ -72,6 +73,9 @@ and topic names (mock, Gazebo, Unity, real).
 | drive controls | `ros2 launch rover_drive_control mobility_nodes.launch.py` |
 | e-stop node | `ros2 launch rover_safety safety.launch.py` |
 | operator input | `ros2 launch rover_teleop teleop.launch.py input:=joy` (or `keyboard`, `keyboard_terminal`) |
+| cameras, on the Jetson | `ros2 launch rover_cameras cameras.launch.py params:=<local yaml>` |
+| camera window, at the base | `ros2 launch rover_camera_viewer viewer.launch.py` |
+| radio link nodes | `ros2 launch rover_comms comms.launch.py` |
 | a whole target | `ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard` (also `real`, `unity`) |
 
 The e-stop starts released and is operated by one service, `ros2 service call /safety/estop_request
@@ -89,9 +93,9 @@ src/
   config/       rover_configs, the reader of configs/
   autonomy/     navigation, SLAM, estimation; planned: perception
   simulation/   Gazebo, gz_ros2_control, Unity, rover_motor_model (plant models)
-  hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy); planned: cameras/, comms/
+  hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy), cameras/ (rover_cameras), comms/ (rover_comms)
   controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (e-stop), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
-  station/      planned: rover_dashboard
+  station/      rover_camera_viewer; planned: rover_dashboard
   bringup/      rover_bringup, the launch files per machine
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
 configs/        the CAN, board, mobility and safety YAML read by rover_configs, where the settings are tuned
@@ -124,7 +128,8 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 | Hardware | `rover_actuators` | Ram Singhal | 🧪 | |
 | Hardware | `rover_sensors` | Ram Singhal | 🚧 | more sensors to come |
 | Hardware | `rover_joy` | Ram Singhal | 🧪 | |
-| Hardware | `cameras`, `comms` | Ram Singhal | 📋 | |
+| Hardware | `rover_cameras` | Ram Singhal | 🧪 | |
+| Hardware | `rover_comms` | Ram Singhal | 🧪 | |
 | Controls | `rover_drive_control` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `rover_drive_adapter_kit`, `rover_drive_joints`, `rover_safety` | Apratim Anand, Aarav Barnwal | 🧪 | |
 | Controls | `rover_teleop` | Ram Singhal | 🧪 | |
@@ -139,6 +144,7 @@ Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/confi
 | Config | `rover_configs` | Ram Singhal, Madhav Agrawal | 🧪 | |
 | Tests | `rover_fakes`, `rover_tests` | no owners, anyone may change them | 🧪 | |
 | Controls | `rover_drive_kinematics` | Apratim Anand, Aarav Barnwal | 🏆 | |
+| Station | `rover_camera_viewer` | Ram Singhal | 🧪 | |
 | Station | `rover_dashboard` | Ram Singhal | 📋 | |
 | Bringup | `rover_bringup` | Ram Singhal, Madhav Agrawal | 🧪 | |
 | Firmware | `firmware/stm32`, `firmware/esp32` | Saikiran Guruprasad | 📋 | code to be added |

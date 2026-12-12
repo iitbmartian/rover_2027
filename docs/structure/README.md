@@ -26,7 +26,8 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_actuators` | hardware | `actuators.launch.py` | [README](../../src/hardware/rover_actuators/README.md) |
 | `rover_sensors` | hardware | `sensors.launch.py` | [README](../../src/hardware/rover_sensors/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
-| `cameras`, `comms` | hardware | planned | [cameras](../../src/hardware/cameras/README.md), [comms](../../src/hardware/comms/README.md) |
+| `rover_cameras` | hardware/cameras | `cameras.launch.py` | [README](../../src/hardware/cameras/rover_cameras/README.md) |
+| `rover_comms` | hardware/comms | `comms.launch.py` (`host:=` names the computer) | [README](../../src/hardware/comms/rover_comms/README.md) |
 | `rover_drive_control` | controls/mobility | `mobility_nodes.launch.py` | [README](../../src/controls/mobility/rover_drive_control/README.md) |
 | `rover_drive_kinematics` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_kinematics/README.md) |
 | `rover_drive_joints` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_joints/README.md) |
@@ -42,6 +43,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `gz_ros2_control` | simulation | none, a plugin | [README](../../src/simulation/gz_ros2_control/README.md) |
 | `rover_unity` | simulation | `adapter.launch.py`, `endpoint.launch.py` | [README](../../src/simulation/rover_unity/README.md) |
 | `rover_motor_model` | simulation | none, a library | [README](../../src/simulation/rover_motor_model/README.md) |
+| `rover_camera_viewer` | station | `viewer.launch.py` | [README](../../src/station/rover_camera_viewer/README.md) |
 | `rover_dashboard` | station | planned | [README](../../src/station/rover_dashboard/README.md) |
 | `rover_bringup` | bringup | `mobility.launch.py` (`can:=true` adds the CAN system), `sim.launch.py`, `pipeline.launch.py` | [README](../../src/bringup/rover_bringup/README.md) |
 | `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |
