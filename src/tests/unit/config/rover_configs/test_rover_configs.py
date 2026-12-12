@@ -281,6 +281,20 @@ def test_the_repository_configs_are_consistent(config):
     assert ConsistencyCheck(config).problems() == []
 
 
+@pytest.mark.parametrize(
+    "old,new,named",
+    [
+        ("heartbeat_request: heartbeat\n", "", "heartbeat_while needs a heartbeat_request"),
+        ("heartbeat_while: feedback", "heartbeat_while: motors", "motors is not an rx frame"),
+        ("    timeout: 0.5 ", "    # no timeout ", "feedback has no timeout"),
+    ],
+)
+def test_a_heartbeat_while_that_cannot_be_judged_is_found(copy, old, new, named):
+    edit(copy / "can" / "classes" / "gripper.yaml", old, new)
+    found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
+    assert any(p.startswith("gripper:") and named in p for p in found), found
+
+
 def test_a_node_id_used_twice_on_a_bus_is_found(copy):
     edit(copy / "can" / "nodes.yaml", "node_id: 8", "node_id: 9")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
