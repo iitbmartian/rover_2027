@@ -81,6 +81,40 @@ def test_crab_just_outside_the_snap_still_follows_the_stick():
     assert out == pytest.approx([math.atan2(0.6, 0.12)] * 4, abs=0.02)
 
 
+@pytest.mark.parametrize("want", [(0.03, 0.0), (-0.02, 0.03), (0.0, -0.04), (0.035, -0.035)])
+def test_crab_a_command_below_the_speed_cutoff_moves_nothing(want):
+    # a stick resting near centre has no direction worth turning the wheels for
+    angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (*want, 0.0), 2.0)
+    assert angles == pytest.approx([0.0] * 4, abs=1e-9)
+    assert speeds == pytest.approx([0.0] * 4, abs=1e-9)
+
+
+def test_crab_a_command_just_above_the_speed_cutoff_is_followed():
+    angles, speeds = settle(SwerveSolver(GEO, mode="crab"), (0.0, 0.06, 0.0), 3.0)
+    assert angles == pytest.approx([math.pi / 2] * 4, abs=1e-3)
+    assert all(v > 0.0 for v in speeds)
+
+
+def test_crab_a_start_from_rest_keeps_the_stick_direction():
+    # x and y ramped apart would set off at 45 deg and then bend to the stick's 59 deg
+    solver = SwerveSolver(GEO, mode="crab")
+    for _ in range(int(2.0 / DT)):
+        solver.step((0.3, 0.5, 0.0), DT)
+        vx, vy, _ = solver.have
+        assert math.atan2(vy, vx) == pytest.approx(math.atan2(0.5, 0.3), abs=1e-9)
+
+
+def test_crab_letting_go_keeps_the_wheels_on_their_diagonal():
+    # x and y ramped apart would reach zero one after the other and swing the wheels sideways
+    solver = SwerveSolver(GEO, mode="crab")
+    settle(solver, (0.3, 0.5, 0.0), 4.0)
+    diagonal = math.atan2(0.5, 0.3)
+    for _ in range(int(2.0 / DT)):
+        angles, _ = solver.step((0.0, 0.0, 0.0), DT)
+        assert angles == pytest.approx([diagonal] * 4, abs=math.radians(1))
+    assert solver.have == [0.0, 0.0, 0.0]
+
+
 def test_a_left_turn_counter_steers_the_rear():
     (fl, fr, bl, br), _ = settle(SwerveSolver(GEO), (0.5, 0.0, 0.5))
     assert fl > 0 and fr > 0 and bl < 0 and br < 0
