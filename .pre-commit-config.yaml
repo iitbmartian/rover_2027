@@ -1,4 +1,16 @@
-exclude: ^src/simulation/gz_ros2_control/
+# STM32CubeIDE writes the Drivers, startup, system and project files; they stay as ST ships them.
+exclude: |
+  (?x)^(
+    src/simulation/gz_ros2_control/
+    | firmware/stm32/[^/]+/(
+        Drivers/
+        | Core/Startup/
+        | Core/Src/system_stm32f4xx\.c$
+        | \.cproject$
+        | \.mxproject$
+        | \.settings/
+      )
+  )
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
