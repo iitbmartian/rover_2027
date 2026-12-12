@@ -1,0 +1,8 @@
+package: rover_camera_viewer
+status: active
+subscribes:
+  - {topic: cameras/tiled/compressed, type: sensor_msgs/msg/CompressedImage, qos: "best effort, depth 5", note: "over the radio bridge"}
+  - {topic: cameras/tiled/names, type: std_msgs/msg/String, qos: "reliable, transient local, depth 1", note: "camera names, comma separated"}
+  - {topic: cameras/tiled/mode, type: std_msgs/msg/Int32, qos: "reliable, transient local, depth 1"}
+# calls cameras/select_mode (rover_msgs/srv/SelectCameraMode) and the action cameras/jog_servo
+# (rover_msgs/action/JogCameraServo), both served by rover_cameras on the rover.

@@ -1,0 +1,12 @@
+camera_viewer:
+  ros__parameters:
+    jog_step: 0.0349 # rad per arrow key press (2 degrees); holding the key repeats it
+    display_rate: 20.0 # Hz the window is redrawn and keys are read
+    stale_after: 1.0 # s without a picture before the window says the link is gone
+    window_name: Rover cameras
+    # codes of cv2.waitKeyEx for the arrow keys. They depend on the window backend: an unknown key
+    # is logged with its code, to be put here
+    arrow_left_code: 65361
+    arrow_up_code: 65362
+    arrow_right_code: 65363
+    arrow_down_code: 65364

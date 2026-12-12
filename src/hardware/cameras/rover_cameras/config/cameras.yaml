@@ -1,0 +1,41 @@
+# The cameras. One block per node, /** for what the nodes share.
+# The addresses below are placeholders (the documentation range 192.0.2.0/24): this repository is
+# public. Put the real ones in a file of your own and pass params:=/path/cameras_local.yaml.
+/**:
+  ros__parameters:
+    camera_names: [cam1, cam2, cam3, cam4, cam5, cam6] # no commas in a name; mode N is the Nth
+    cameras: # codec and fps must match the board's configuration
+      cam1: {address: 192.0.2.201, codec: h265, fps: 20.0}
+      cam2: {address: 192.0.2.202, codec: h265, fps: 20.0}
+      cam3: {address: 192.0.2.203, codec: h265, fps: 20.0}
+      cam4: {address: 192.0.2.204, codec: h265, fps: 20.0}
+      cam5: {address: 192.0.2.205, codec: h265, fps: 20.0}
+      cam6: {address: 192.0.2.206, codec: h265, fps: 20.0}
+    port: 554 # RTSP
+    path: live/0
+    hw_decode: false # true on the Jetson (nvv4l2decoder, and an OpenCV built with GStreamer)
+    latency_ms: 0 # rtspsrc jitter buffer
+    jpeg_quality: 80 # per camera, stays inside the rover
+    open_timeout: 10.0 # s an RTSP open may take before it counts as hung
+    read_timeout: 3.0 # s one frame may take before the stream is restarted
+    retry_period: 2.0 # s between attempts
+    reconnect_after_failures: 36 # failed reads in a row before the stream is reopened
+    servo_port: 9000 # the board's servo server
+
+camera_tiler:
+  ros__parameters:
+    tile_width: 640 # px, grid
+    tile_height: 360
+    main_width: 960 # px, the large view
+    main_height: 540
+    thumb_min_height: 90
+    output_rate: 10.0 # Hz of the composited picture, the bandwidth over the radio grows with it
+    output_quality: 60 # JPEG, lower than per camera: this one crosses the radio
+    stale_after: 1.0 # s without a frame before a camera shows NO SIGNAL
+
+camera_servo:
+  ros__parameters:
+    servo_timeout: 3.0 # s
+    max_step_deg: 5 # largest single move. A larger one browns the board out; 5 is also the limit
+    step_delay: 0.2 # s between steps
+    estop_timeout: 1.5 # s without safety/estop that counts as engaged. 0: run without an estop node
