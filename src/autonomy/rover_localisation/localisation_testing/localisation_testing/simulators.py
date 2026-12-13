@@ -14,6 +14,7 @@ from localisation_testing.filters import base_argument
 from localisation_testing.scenarios import UNITY_WORLDS, WORLDS
 
 SIM_COMMAND = ["ros2", "launch", "rover_bringup", "sim.launch.py"]
+ODOMETRY_COMMAND = ["ros2", "launch", "rover_drive_control", "mobility_nodes.launch.py"]
 UNITY_COMMAND = ["ros2", "launch", "rover_bringup", "mobility.launch.py"]
 UNITY_IP = "127.0.0.1"
 UNITY_WAIT = 900.0  # s a run waits for Unity to connect and publish
@@ -37,6 +38,15 @@ def gazebo_command(world, gui=False, base=""):
     window = str(bool(gui)).lower()
     command = [*SIM_COMMAND, f"world:={world}.sdf", f"gui:={window}", "teleop_gui:=false"]
     return command + base_argument(base)
+
+
+def odometry_command():
+    """The drive stack's wheel odometry, which the Gazebo target of rover_bringup does not start.
+
+    It gives mobility/wheel_odom, the body velocity that both wheel inputs of the filters use.
+    Unity's target starts it already.
+    """
+    return [*ODOMETRY_COMMAND, "nodes:=wheel_odometry", "use_sim_time:=true"]
 
 
 def unity_command(ip=""):
