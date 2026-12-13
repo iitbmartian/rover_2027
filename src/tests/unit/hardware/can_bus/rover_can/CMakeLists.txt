@@ -3,7 +3,7 @@ foreach(name test_config test_cpu_affinity test_driver test_heartbeats test_hist
     test_watchdog)
   ament_add_ros_isolated_gtest(rover_can_${name} ${name}.cpp)
   if(TARGET rover_can_${name})
-    target_link_libraries(rover_can_${name} rover_can::rover_can_core)
+    target_link_libraries(rover_can_${name} rover_can::rover_can_bus_core)
   endif()
 endforeach()
 foreach(name test_control test_csv_log test_health)

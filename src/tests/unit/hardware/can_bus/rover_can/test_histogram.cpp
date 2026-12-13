@@ -2,7 +2,7 @@
 
 #include <thread>
 
-#include "rover_can/histogram.hpp"
+#include "rover_can/can_bus/threads/histogram.hpp"
 
 using rover_can::Log2Histogram;
 

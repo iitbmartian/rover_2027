@@ -7,7 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "rover_can/control.hpp"
+#include "rover_can/can_manager/control/board_names.hpp"
+#include "rover_can/can_manager/control/controller.hpp"
 
 namespace
 {
