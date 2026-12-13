@@ -148,6 +148,7 @@ DriverSettings complete_settings()
   s.send_tick_max = 0.01;
   s.heartbeat_tick = 0.01;
   s.warn_period = 1.0;
+  s.restart_delay = 0.5;
   return s;
 }
 
