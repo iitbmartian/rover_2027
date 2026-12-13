@@ -2,6 +2,7 @@
 #pragma once
 
 #include <atomic>
+#include <utility>
 
 #include "rover_can/can_bus/driver/board_gate.hpp"
 #include "rover_can/can_bus/driver/board_restarts.hpp"
