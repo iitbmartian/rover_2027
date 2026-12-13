@@ -13,6 +13,7 @@ find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
+find_package(nlohmann_json REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
@@ -117,6 +118,51 @@ target_include_directories(rover_can_manager_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(rover_can_manager_core PUBLIC rover_can_frame)
 
+# The supervisor's rules and the doctor's checks as plain classes; status/status_message.cpp
+# converts them to rover_msgs and diagnostic_msgs messages.
+add_library(rover_can_supervisor_core STATIC
+  src/can_doctor/can_doctor.cpp
+  src/can_doctor/checks/board_checks.cpp
+  src/can_doctor/checks/bus_checks.cpp
+  src/can_doctor/checks/doctor_hints.cpp
+  src/can_doctor/direct_rows.cpp
+  src/can_doctor/verdict.cpp
+  src/can_supervisor/collectors/boards/board_collector.cpp
+  src/can_supervisor/collectors/boards/board_detail.cpp
+  src/can_supervisor/collectors/boards/board_layout.cpp
+  src/can_supervisor/collectors/boards/board_plans.cpp
+  src/can_supervisor/collectors/collector_set.cpp
+  src/can_supervisor/collectors/machine/controller_collector.cpp
+  src/can_supervisor/collectors/machine/interface_collector.cpp
+  src/can_supervisor/collectors/machine/link_json.cpp
+  src/can_supervisor/collectors/machine/power_collector.cpp
+  src/can_supervisor/collectors/machine_ports.cpp
+  src/can_supervisor/collectors/process_runner.cpp
+  src/can_supervisor/collectors/recorder/flight_recorder.cpp
+  src/can_supervisor/collectors/recorder/snapshot_trigger.cpp
+  src/can_supervisor/control/command_plan.cpp
+  src/can_supervisor/control/driver_keeper.cpp
+  src/can_supervisor/control/supervisor_rules.cpp
+  src/can_supervisor/links/bus_watch.cpp
+  src/can_supervisor/links/open_call.cpp
+  src/can_supervisor/plain_text.cpp
+  src/can_supervisor/status/bus_rows.cpp
+  src/can_supervisor/status/bus_tracker.cpp
+  src/can_supervisor/status/can_summary.cpp
+  src/can_supervisor/status/readings.cpp
+  src/can_supervisor/status/status_message.cpp
+  src/can_supervisor/status/status_text.cpp
+  src/can_supervisor/status/values.cpp)
+target_include_directories(rover_can_supervisor_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(rover_can_supervisor_core PUBLIC
+  rover_can_codec
+  nlohmann_json::nlohmann_json
+  ${diagnostic_msgs_TARGETS}
+  ${rover_msgs_TARGETS})
+set_target_properties(rover_can_supervisor_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+
 add_executable(can_manager
   src/can_manager/can_manager_node.cpp
   src/can_manager/manager_parameters.cpp
@@ -145,12 +191,12 @@ install(PROGRAMS scripts/can_control scripts/can_supervisor scripts/can_doctor D
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_can_bus_core rover_can_manager_core rover_can_frame rover_can_codec
-  rover_can_parameters
+  rover_can_parameters rover_can_supervisor_core
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(Threads diagnostic_msgs rclcpp rover_msgs)
+ament_export_dependencies(Threads diagnostic_msgs nlohmann_json rclcpp rover_msgs)
 
 install(TARGETS can_bus_component
   ARCHIVE DESTINATION lib

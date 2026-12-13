@@ -11,6 +11,8 @@
   <depend>diagnostic_msgs</depend>
   <depend>lifecycle_msgs</depend>
   <depend>rcl_interfaces</depend>
+  <!-- the supervisor reads the JSON of ip and tc -->
+  <depend>nlohmann-json-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>rclcpp_lifecycle</depend>
