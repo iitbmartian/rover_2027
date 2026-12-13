@@ -38,7 +38,8 @@ namespace rover_can
 //
 // Example:
 //   Driver driver(
-//     options, map.safe_rules(), [socket](std::string & why) {return open_socket_can(socket, why);},
+//     options, map.safe_rules(),
+//     [socket](std::string & why) {return open_socket_can(socket, why);},
 //     [](const Frame & frame) {publish(frame);}, [](const std::string & text) {warn(text);});
 //   driver.start();
 //   driver.send(frame, Kind::kCommand);
