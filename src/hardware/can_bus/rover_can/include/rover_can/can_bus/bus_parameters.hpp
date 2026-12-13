@@ -75,16 +75,19 @@ private:
   template<typename T>
   T declare(const std::string & name, const std::string & description, const std::string & file)
   {
-    // a wrong type throws: kept for configure, so that the node still loads and can say why
+    // a missing value or a wrong type is kept for configure, so that the node still loads and
+    // can say why
     try {
       if (node_.has_parameter(name)) {  // a name listed twice, reported by configure
         return node_.get_parameter(name).get_value<T>();
       }
       return node_.declare_parameter<T>(name, describe(description));
     } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
-      throw not_set(name, file);
+      keep_error(name, not_set(name, file));
+      return T{};
     } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
-      throw not_set(name, file);
+      keep_error(name, not_set(name, file));
+      return T{};
     } catch (const std::exception & error) {
       keep_error(name, error);
       return T{};
