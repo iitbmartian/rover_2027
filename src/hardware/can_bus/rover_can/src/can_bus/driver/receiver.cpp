@@ -84,6 +84,7 @@ void Receiver::run()
     }
     for (const Frame & frame : batch) {
       ++counters_.received;
+      ++counters_.boards.of(gate_.board_of(frame.id)).rx_frames;
       if (BoardGate::closed(gate_.gate(frame.id))) {
         ++counters_.ignored_stopped;
         continue;

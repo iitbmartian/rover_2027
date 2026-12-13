@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "rover_can/parameters/parameter_entry.hpp"
 
@@ -31,6 +32,10 @@ public:
   static ParameterCheck device_pattern(const std::string & name);
   // A list of cpu numbers, none below zero.
   static ParameterCheck cpu_list(const std::string & name);
+  // One of the given words.
+  static ParameterCheck one_of(const std::string & name, std::vector<std::string> words);
+  // A list of text whose entries are among the given names; an empty entry is allowed.
+  static ParameterCheck names_in(const std::string & name, std::vector<std::string> known);
   // Any value of the declared type.
   static ParameterCheck any();
 };

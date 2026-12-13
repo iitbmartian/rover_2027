@@ -16,6 +16,7 @@
 #include "rover_can/can_manager/health/board_state.hpp"
 #include "rover_can/can_manager/listen/bus_listener.hpp"
 #include "rover_can/frame/bus.hpp"
+#include "rover_can/parameters/parameter_reader.hpp"
 
 namespace rover_can
 {
@@ -65,7 +66,7 @@ public:
   const ManagerSettings & settings() const {return settings_;}
 
   // Every name declared so far, for the table of LiveParameters.
-  const std::vector<std::string> & names() const {return names_;}
+  const std::vector<std::string> & names() const {return reader_.names();}
 
   // Takes a live value into the settings. False when the name is not a live one.
   bool update(const std::string & name, const rclcpp::ParameterValue & value);
@@ -80,52 +81,23 @@ private:
   T declare(
     const std::string & parameter, const std::string & description, const std::string & file)
   {
-    rcl_interfaces::msg::ParameterDescriptor descriptor;
-    descriptor.description = description;
-    note(parameter);
-    try {
-      if (node_.has_parameter(parameter)) {
-        return node_.get_parameter(parameter).get_value<T>();
-      }
-      return node_.declare_parameter<T>(parameter, descriptor);
-    } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
-      throw not_set(parameter, file);
-    } catch (const std::exception & error) {
-      throw std::invalid_argument(parameter + ": " + error.what());
-    }
+    return reader_.required<T>(parameter, description, file);
   }
 
   // A parameter that may stay unset: the result is then empty.
   template<typename T>
   std::optional<T> declare_optional(const std::string & parameter, const std::string & description)
   {
-    rcl_interfaces::msg::ParameterDescriptor descriptor;
-    descriptor.description = description;
-    note(parameter);
-    try {
-      if (!node_.has_parameter(parameter)) {
-        node_.declare_parameter(parameter, rclcpp::ParameterValue(T{}).get_type(), descriptor);
-      }
-      T value{};
-      if (node_.get_parameter(parameter, value)) {
-        return value;
-      }
-      return std::nullopt;
-    } catch (const std::exception & error) {
-      throw std::invalid_argument(parameter + ": " + error.what());
-    }
+    return reader_.optional<T>(parameter, description);
   }
 
-  void note(const std::string & parameter) {names_.push_back(parameter);}
   void read();
-  static std::invalid_argument not_set(const std::string & parameter, const std::string & file);
 
   double positive_value(
     const std::string & parameter, const std::string & description, const std::string & file);
   std::vector<BoardSpec> declare_boards();
 
-  rclcpp::Node & node_;
-  std::vector<std::string> names_;
+  ParameterReader reader_;
   ManagerSettings settings_;
   std::set<std::string> own_heartbeat_timeout_;  // boards that set their own
   std::set<std::string> own_silent_after_;

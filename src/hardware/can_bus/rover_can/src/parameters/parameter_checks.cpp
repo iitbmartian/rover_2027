@@ -1,5 +1,6 @@
 #include "rover_can/parameters/parameter_checks.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -118,6 +119,39 @@ ParameterCheck ParameterChecks::cpu_list(const std::string & name)
            for (const int64_t cpu : value.get<std::vector<int64_t>>()) {
              if (cpu < 0) {
                return name + ": " + std::to_string(cpu) + " is below 0";
+             }
+           }
+           return "";
+         };
+}
+
+ParameterCheck ParameterChecks::one_of(const std::string & name, std::vector<std::string> words)
+{
+  return [name, words](const rclcpp::ParameterValue & value) -> std::string {
+           if (value.get_type() != rclcpp::ParameterType::PARAMETER_STRING) {
+             return name + ": is not text";
+           }
+           const std::string & text = value.get<std::string>();
+           if (std::find(words.begin(), words.end(), text) != words.end()) {
+             return "";
+           }
+           std::string list;
+           for (const std::string & word : words) {
+             list += (list.empty() ? "" : ", ") + word;
+           }
+           return name + ": '" + text + "' is not one of " + list;
+         };
+}
+
+ParameterCheck ParameterChecks::names_in(const std::string & name, std::vector<std::string> known)
+{
+  return [name, known](const rclcpp::ParameterValue & value) -> std::string {
+           if (value.get_type() != rclcpp::ParameterType::PARAMETER_STRING_ARRAY) {
+             return name + ": is not a list of text";
+           }
+           for (const std::string & item : value.get<std::vector<std::string>>()) {
+             if (!item.empty() && std::find(known.begin(), known.end(), item) == known.end()) {
+               return name + ": unknown board " + item;
              }
            }
            return "";

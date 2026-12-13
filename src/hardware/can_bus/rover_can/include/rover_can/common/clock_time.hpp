@@ -1,4 +1,4 @@
-// The clocks of the manager, in seconds or nanoseconds. No ROS.
+// The clocks of the CAN nodes, in seconds or nanoseconds.
 #pragma once
 
 #include <chrono>

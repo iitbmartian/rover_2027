@@ -19,6 +19,10 @@ struct Frame
   // frames to send: goes out even to a stopped board. Set by the driver on stops and on the safe
   // frames that stop a board.
   bool passes_gate = false;
+  // frames to send, steady clock ns: when the message arrived at the node, and when the queue took
+  // the frame in. 0: not known (heartbeats, safe frames).
+  int64_t arrived_ns = 0;
+  int64_t queued_ns = 0;
 };
 
 // id = node << shift | type

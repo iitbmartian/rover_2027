@@ -16,6 +16,12 @@ namespace
 
 using std::chrono::nanoseconds;
 
+// Nanoseconds from a steady clock stamp to now, 0 for a frame that has none.
+uint64_t since_ns(int64_t stamp_ns)
+{
+  return stamp_ns > 0 ? static_cast<uint64_t>(std::max<int64_t>(0, steady_ns() - stamp_ns)) : 0;
+}
+
 }  // namespace
 
 void Sender::begin()
@@ -50,6 +56,7 @@ void Sender::reconnect()
   ++counters_.reconnects;
   link_.set(std::move(opened));
   warn_("bus reopened");
+  events_.post(EventSource::kLink, -1, "bus reopened");
 }
 
 // Sends one frame, waiting out a full transmit queue. False when it was given up. A droppable
@@ -79,6 +86,10 @@ bool Sender::transmit(Link & to, const Frame & frame, bool droppable, bool let_s
     const SendResult result = to.bus->send(frame);
     if (result == SendResult::kSent) {
       ++counters_.sent;
+      ++counters_.boards.of(gate_.board_of(frame.id)).sent;
+      if (frame.arrived_ns > 0) {
+        latency_ns_.record(since_ns(frame.arrived_ns));
+      }
       return true;
     }
     if (result == SendResult::kLost) {
@@ -196,6 +207,7 @@ void Sender::run()
     auto to = link_.current();
     if (to && to->lost) {
       warn_("bus lost");
+      events_.post(EventSource::kLink, -1, "bus lost");
       std::size_t dropped = 0;
       {
         std::lock_guard<std::mutex> lock(feed_.mutex);  // no event slips in behind the clearing
@@ -228,12 +240,18 @@ void Sender::run()
       for (const Frame & safe : feed_.watchdog.due(steady_ns())) {
         if (!BoardGate::closed(gate_.gate(safe.id))) {
           feed_.queue->push_safe(safe);
+          const uint16_t board = gate_.board_of(safe.id);
+          ++counters_.boards.of(board).safe_frames;
+          events_.post(EventSource::kWatchdog, board, "command silent, safe frame queued");
         }
       }
     }
     Frame frame;
     Kind kind;
     if (feed_.queue->pop(frame, tick, &kind)) {
+      if (frame.queued_ns > 0) {
+        queue_wait_ns_.record(since_ns(frame.queued_ns));
+      }
       transmit_queued(*to, frame, kind);
     }
   }
@@ -270,6 +288,15 @@ void Sender::leave()
     warn_("bus lost while stopping, safe frames may not have been sent");
   }
   report(true);
+}
+
+void Sender::fill(TxTiming & timing) const
+{
+  const auto us = [](uint64_t ns) {return static_cast<double>(ns) / 1000.0;};
+  timing.latency_us_p50 = us(latency_ns_.percentile(0.5));
+  timing.latency_us_p99 = us(latency_ns_.percentile(0.99));
+  timing.latency_us_max = us(latency_ns_.max());
+  timing.queue_wait_us_p99 = us(queue_wait_ns_.percentile(0.99));
 }
 
 }  // namespace rover_can

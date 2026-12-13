@@ -1,10 +1,13 @@
-// What a Driver counts and measures, and the counters its threads share. No ROS.
+// What a Driver counts and measures, and the counters its threads share.
 #pragma once
 
 #include <atomic>
 #include <cstdint>
+#include <map>
 #include <mutex>
 #include <vector>
+
+#include "rover_can/can_bus/driver/board_counters.hpp"
 
 namespace rover_can
 {
@@ -26,6 +29,16 @@ struct RxTiming
   uint64_t batch_p99 = 0;
 };
 
+// What the send thread measured, always on. Times in microseconds, with the same bucket rounding as
+// RxTiming.
+struct TxTiming
+{
+  double latency_us_p50 = 0;    // from a tx message arriving at the node to the frame on the socket
+  double latency_us_p99 = 0;
+  double latency_us_max = 0;
+  double queue_wait_us_p99 = 0;  // from the queue taking a frame in to the send thread taking it
+};
+
 // A copy of the counts of a Driver, from Driver::stats().
 //
 // Example:
@@ -45,6 +58,8 @@ struct DriverStats
   uint64_t refused_stopped = 0;  // send() for a stopped board
   uint64_t ignored_stopped = 0;  // received from a stopped board, not handed to on_frame
   RxTiming rx;
+  TxTiming tx;
+  std::map<uint8_t, BoardStats> boards;  // by node id, the boards with a count above zero
   std::vector<int> rx_cpus;  // where the threads are pinned, empty: not pinned or refused
   std::vector<int> tx_cpus;
   bool connected = false;
@@ -62,6 +77,7 @@ struct DriverCounters
   std::atomic<uint64_t> callback_errors{0};
   std::atomic<uint64_t> refused_stopped{0};
   std::atomic<uint64_t> ignored_stopped{0};
+  BoardCounterTable boards;
 };
 
 // What the threads managed to pin and set at their start. The receive thread cannot log, so it

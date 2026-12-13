@@ -589,10 +589,10 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
         assert SAFE not in [d for _, d in boards.frames(can_id(2, MOTORS), since)]
 
         values = wait_for_values(probe, lambda v: v["stopped"] == "fr", "stopped: fr")
-        assert int(values["refused_stopped"]) > 0 and int(values["ignored_stopped"]) > 0
+        assert int(values["tx.refused_stopped"]) > 0 and int(values["rx.ignored_stopped"]) > 0
         assert "fr" not in values["silent"].split(", ")
-        assert values["events_refused"] == "0" and values["send_failed"] == "0"
-        assert values["refused"] == "0"
+        assert values["tx.events_refused"] == "0" and values["tx.send_failed"] == "0"
+        assert values["tx.refused"] == "0"
 
         since = time.monotonic()
         assert set_boards(probe, client, ["fr"], True).message == "all boards running"
@@ -739,8 +739,10 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
         settle(0.5)
         sent = [d[0] for _, d in boards.frames(DRIVE_FR, since)]
         assert sent[-1] == 100 and sent == sorted(sent), sent  # the newest last, none out of order
-        values = wait_for_values(probe, lambda v: "replaced" in v, "the count of replaced commands")
-        assert values["replaced"].isdigit()
+        values = wait_for_values(
+            probe, lambda v: "tx.replaced" in v, "the count of replaced commands"
+        )
+        assert values["tx.replaced"].isdigit()
 
 
 @pytest.mark.limit(40)
@@ -749,6 +751,8 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
     [
         ("command_timeout", "driver.yaml"),
         ("rx_topic", "names.yaml"),
+        ("stats_rate", "driver.yaml"),
+        ("dump_service", "names.yaml"),
         ("devices", "nodes.yaml"),
         ("channel", "buses.yaml"),
     ],

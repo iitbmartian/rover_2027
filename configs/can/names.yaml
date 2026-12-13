@@ -17,6 +17,8 @@ can_bus_can0:
   ros__parameters:
     set_boards_service: can_bus_can0/set_boards   # stops and starts single boards
     diagnostics_topic: diagnostics
+    bus_stats_topic: can/can0/bus_stats           # counts and timings of the bus, CanBusStats
+    dump_service: can_bus_can0/dump               # the driver's state as text, std_srvs/Trigger
 
 # ---- wheel boards: fr, fl, br, bl
 wheel_sensor:
@@ -113,6 +115,8 @@ can_bus_can1:
   ros__parameters:
     set_boards_service: can_bus_can1/set_boards
     diagnostics_topic: diagnostics
+    bus_stats_topic: can/can1/bus_stats
+    dump_service: can_bus_can1/dump
 
 can_manager_can1:
   ros__parameters:

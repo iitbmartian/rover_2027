@@ -28,13 +28,13 @@ DriverView DriverReport::parse(const diagnostic_msgs::msg::DiagnosticStatus & st
   for (const auto & item : status.values) {
     values[item.key] = item.value;
   }
-  view.bus_off = values["bus_off"] == "true";
-  view.kernel_dropped = to_count(values["kernel_dropped"]);
-  view.replaced = to_count(values["replaced"]);
-  view.send_failed = to_count(values["send_failed"]);
-  view.refused = to_count(values["refused"]);
-  view.adapter_lost = to_count(values["adapter_lost"]);
-  view.stack_stopped = values.count("connected") == 0 &&
+  view.bus_off = values["link.bus_off"] == "true";
+  view.kernel_dropped = to_count(values["link.kernel_dropped"]);
+  view.replaced = to_count(values["tx.replaced"]);
+  view.send_failed = to_count(values["tx.send_failed"]);
+  view.refused = to_count(values["tx.refused"]);
+  view.adapter_lost = to_count(values["link.adapter_lost"]);
+  view.stack_stopped = values.count("link.connected") == 0 &&
     status.level != diagnostic_msgs::msg::DiagnosticStatus::ERROR;
   view.has_gate = values.count("stopped") != 0;
   if (view.has_gate) {

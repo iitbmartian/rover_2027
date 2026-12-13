@@ -13,6 +13,7 @@ void BoardRestarts::heard(uint16_t board)
   if (silent_ns > 0 && before != 0 && now - before > silent_ns) {
     std::lock_guard<std::mutex> lock(feed_.mutex);
     feed_.queue->drop_board(board);
+    events_.post(EventSource::kRx, board, "board restarted: heard again after a silence");
   }
 }
 

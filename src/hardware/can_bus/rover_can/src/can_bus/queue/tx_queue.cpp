@@ -15,8 +15,8 @@ int64_t steady_ns()
 
 }  // namespace
 
-TxQueue::TxQueue(std::size_t event_capacity, int id_shift)
-: capacity_(event_capacity), id_shift_(id_shift) {}
+TxQueue::TxQueue(std::size_t event_capacity, int id_shift, BoardCounterTable * counts)
+: capacity_(event_capacity), id_shift_(id_shift), counts_(counts) {}
 
 bool TxQueue::push(const Frame & frame, Kind kind)
 {
@@ -26,6 +26,9 @@ bool TxQueue::push(const Frame & frame, Kind kind)
       Command & slot = commands_[frame.id];
       if (slot.waiting && !slot.safe) {
         ++replaced_;  // the newest command takes the slot
+        if (counts_) {
+          ++counts_->of(frame.id >> id_shift_).replaced;
+        }
       }
       slot = {frame, true, false, steady_ns()};
     } else if (kind == Kind::kEvent) {

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "rover_can/board_rules/send_rules.hpp"
+#include "rover_can/can_bus/driver/board_counters.hpp"
 #include "rover_can/frame/frame.hpp"
 
 namespace rover_can
@@ -24,7 +25,8 @@ namespace rover_can
 class TxQueue
 {
 public:
-  explicit TxQueue(std::size_t event_capacity, int id_shift);
+  // counts: where the commands that are replaced are counted for their board, may be null.
+  explicit TxQueue(std::size_t event_capacity, int id_shift, BoardCounterTable * counts = nullptr);
 
   // False when the event queue is full: the frame is not taken, the caller must report it.
   bool push(const Frame & frame, Kind kind);
@@ -71,6 +73,7 @@ private:
 
   std::size_t capacity_;
   int id_shift_;
+  BoardCounterTable * counts_;
   std::mutex mutex_;
   std::condition_variable ready_;
   std::deque<Frame> stops_;

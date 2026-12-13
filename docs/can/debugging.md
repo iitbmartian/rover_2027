@@ -75,6 +75,84 @@ for line in open("frames.jsonl"):
     print(frame["t"], frame["board"], layout.name, layout.decode(bytes.fromhex(frame["data"])[: layout.length]))
 ```
 
+## The driver's own tools
+
+Each driver shows what it counts and what it did recently, on a topic and through a service of its own. The names
+are those of `configs/can/names.yaml`; the examples are for the bus `can0`, the driver `can_bus_can0`.
+
+### 1. Counts and timings: bus_stats
+
+```bash
+ros2 topic echo --once /can/can0/bus_stats
+ros2 topic echo /can/can0/bus_stats --field tx_latency_us_p99
+```
+
+The message `CanBusStats` arrives at `stats_rate` while the driver runs. The first fields are the bus (`connected`,
+`bus_off`, `error_level` of its diagnostics: 0 ok, 1 warn, 2 error, and the counts), then the timings in
+microseconds, then `boards` with one entry per board.
+
+| Field | Reads as | Next |
+|---|---|---|
+| `connected` false, `reconnects` rising | the bus is lost and reopened | `ip -details link show can0`, the wiring |
+| `tx_latency_us_p99` much above `queue_wait_us_p99` | frames wait in the node before the queue, or the socket write is slow | `canbusload`, the load of the Pi |
+| `queue_wait_us_p99` large | the send thread is busy: many boards, retries on a full kernel queue | `txqueuelen` in `buses.yaml`, `tx_priority`, `tx_cpus` |
+| `rx_publish_us_p99` or `rx_gap_us_p99` large (with `rx_timing`) | the receive thread is slow to publish or to come back | `rx_priority`, `rx_cpus` |
+| a board's `refused_wrong_node`, `refused_not_in_class` or `refused_wrong_length` rising | its tx topic gets frames that the class file does not allow | the sender of `can/<board>/tx`, `configs/can/classes/` |
+| a board's `refused_stopped` rising | something sends to a stopped board | `rover can status`, `rover can start <board>` |
+| a board's `refused_queue_full` rising | one-off events are refused: the event queue is full or the bus was lost | `event_queue`, the bus state |
+| a board's `replaced` rising | newer commands took the place of waiting ones: the bus is slower than the command rate | [latest command wins](driver.md#latest-command-wins) |
+| a board's `safe_frames` rising | its command went silent for `command_timeout` and the watchdog sent the safe frame | the node that commands it, `command_timeout` |
+| a board's `heartbeats` not rising | no heartbeat reaches the board | [heartbeats](manager.md#heartbeats) |
+| a board's `rx_frames` not rising | the board is silent | `candump -td -ta can0` |
+
+### 2. The state as text: dump
+
+```bash
+ros2 service call /can_bus_can0/dump std_srvs/srv/Trigger | sed 's/\\n/\n/g'
+```
+
+The answer's `message` holds, in this order: the node and its lifecycle state, the settings, the state of the bus and
+the counts (only while the driver runs), every board with its counts, and the recent events with their age, newest
+last. An event that repeats the one before it shows `(x3)` instead of three lines. The dump answers when the driver is
+inactive or not configured too; then it says `driver not running`, and a node that is not configured lists no boards.
+`event_log_size` sets how many events it keeps.
+
+### 3. Frames of chosen boards: trace
+
+Name the boards, and their frames are logged at the moment they pass. All three settings are live:
+
+```bash
+ros2 param set /can_bus_can0 trace.boards "[fr]"          # one or more boards; frames of the others stay unlogged
+ros2 param set /can_bus_can0 trace.direction rx           # rx, tx or both
+ros2 param set /can_bus_can0 trace.throttle 0.1           # s between two lines of one board and direction, 0: every frame
+ros2 param set /can_bus_can0 trace.boards "['']"          # switch it off (an empty name is no board)
+```
+
+A line reads `fr rx type 1 length 0 data` or `fr tx type 9 length 5 data 01 64 00 00 01` (`type` as in
+[the id layout](frames.md#id-layout)). A board name that is not on the bus is refused with its name.
+
+### 4. One logger per part
+
+The driver logs under a child of its own logger: `can_bus_can0.rx` (received frames, the trace, a restarted board),
+`can_bus_can0.tx` (refusals, stopped and started boards), `can_bus_can0.watchdog` (a safe frame fired, at debug),
+`can_bus_can0.link` (the bus lost and reopened, the warnings of the threads) and `can_bus_can0.heartbeat` (each
+heartbeat sent, at debug). Set the level of one of them when the driver starts, for example with the driver run alone:
+
+```bash
+ros2 run rover_can can_bus --ros-args -r __node:=can_bus_can0 --log-level can_bus_can0:=warn \
+  --log-level can_bus_can0.watchdog:=debug --log-level can_bus_can0.heartbeat:=debug
+```
+
+The frame trace needs the `rx` and `tx` loggers at info or lower, which is their default.
+
+### A walk through, for a board that does not move
+
+1. `rover can status fr` says whether the manager sees the board.
+2. `ros2 topic echo /can/can0/bus_stats` shows the `fr` entry: `refused_*` rising means the commands are refused, `replaced` and
+   `safe_frames` rising mean they arrive too rarely or in a burst.
+3. `ros2 param set /can_bus_can0 trace.boards "[fr]"` and `trace.direction tx` show what reaches the bus.
+4. `ros2 service call /can_bus_can0/dump std_srvs/srv/Trigger` gives the same, with the events that led there.
+
 ## Symptoms
 
 | Symptom | Likely cause | Check | Fix |

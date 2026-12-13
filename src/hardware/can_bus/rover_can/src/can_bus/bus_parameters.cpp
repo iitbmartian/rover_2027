@@ -29,23 +29,8 @@ std::string class_file(const std::string & class_name)
 
 }  // namespace
 
-rcl_interfaces::msg::ParameterDescriptor BusParameters::describe(const std::string & description)
+void BusParameters::keep_error(const std::string & what)
 {
-  rcl_interfaces::msg::ParameterDescriptor descriptor;
-  descriptor.description = description;
-  descriptor.read_only = false;
-  return descriptor;
-}
-
-std::invalid_argument BusParameters::not_set(const std::string & name, const std::string & file)
-{
-  return std::invalid_argument(
-    "parameter " + name + " is not set; it belongs in configs/can/" + file);
-}
-
-void BusParameters::keep_error(const std::string & name, const std::exception & error)
-{
-  const std::string what = name + ": " + error.what();
   RCLCPP_ERROR(node_.get_logger(), "bad parameter %s", what.c_str());
   if (parameter_error_.empty()) {
     parameter_error_ = what;
@@ -53,7 +38,7 @@ void BusParameters::keep_error(const std::string & name, const std::exception & 
 }
 
 BusParameters::BusParameters(rclcpp_lifecycle::LifecycleNode & node)
-: node_(node)
+: node_(node), reader_(node.get_node_parameters_interface())
 {
   declare_all();
 }
@@ -67,7 +52,7 @@ void BusParameters::declare_all()
 
 void BusParameters::reload()
 {
-  names_.clear();
+  reader_.forget();
   settings_ = DriverSettings();
   parameter_error_.clear();
   devices_.clear();
@@ -93,7 +78,8 @@ bool BusParameters::update(const std::string & name, const rclcpp::ParameterValu
     {"receive_wait", &s.receive_wait}, {"link_wait", &s.link_wait},
     {"send_tick_min", &s.send_tick_min}, {"send_tick_max", &s.send_tick_max},
     {"heartbeat_tick", &s.heartbeat_tick}, {"warn_period", &s.warn_period},
-    {"restart_delay", &s.restart_delay}};
+    {"restart_delay", &s.restart_delay}, {"stats_rate", &s.stats_rate},
+    {"trace.throttle", &s.trace_throttle}};
   for (const auto & number : numbers) {
     if (name == number.first) {
       *number.second = value.get<double>();
@@ -102,6 +88,14 @@ bool BusParameters::update(const std::string & name, const rclcpp::ParameterValu
   }
   if (name == "rx_timing") {
     s.rx_timing = value.get<bool>();
+    return true;
+  }
+  if (name == "trace.boards") {
+    s.trace_boards = value.get<std::vector<std::string>>();
+    return true;
+  }
+  if (name == "trace.direction") {
+    s.trace_direction = value.get<std::string>();
     return true;
   }
   for (auto & entry : heartbeat_classes_) {
@@ -206,6 +200,10 @@ void BusParameters::declare_settings()
   set_boards_service_ = declare<std::string>(
     "set_boards_service", "service that stops and starts boards", kNames);
   diagnostics_topic_ = declare<std::string>("diagnostics_topic", "topic of diagnostics", kNames);
+  bus_stats_topic_ = declare<std::string>(
+    "bus_stats_topic", "topic of the counts and timings of the bus", kNames);
+  dump_service_ = declare<std::string>(
+    "dump_service", "service that returns the driver's state as text", kNames);
   s.event_queue = declare<int64_t>("event_queue", "one-off frames that may wait", kDriver);
   s.silent_after = declare<double>("silent_after", "s without a frame: silent", kDriver);
   s.diagnostics_rate = declare<double>("diagnostics_rate", "Hz", kDriver);
@@ -226,6 +224,16 @@ void BusParameters::declare_settings()
   s.warn_period = declare<double>("warn_period", "s between repeats of a warning", kDriver);
   s.restart_delay = declare<double>(
     "restart_delay", "s a changed restart value waits for more changes", kDriver);
+  s.stats_rate = declare<double>("stats_rate", "Hz of the bus_stats topic", kDriver);
+  s.stats_depth = declare<int64_t>("stats_depth", "history of the bus_stats topic", kDriver);
+  s.event_log_size = declare<int64_t>(
+    "event_log_size", "events the dump service keeps", kDriver);
+  s.trace_boards = declare_optional<std::vector<std::string>>(
+    "trace.boards", "boards whose frames are logged, empty: none").value_or(s.trace_boards);
+  s.trace_direction = declare<std::string>(
+    "trace.direction", "frames logged: rx, tx or both", kDriver);
+  s.trace_throttle = declare<double>(
+    "trace.throttle", "s between two logged frames of a board, 0: every frame", kDriver);
 }
 
 void BusParameters::declare_devices()

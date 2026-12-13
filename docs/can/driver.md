@@ -7,7 +7,7 @@ Back to the [CAN overview](README.md).
 
 Each board and frame type has one waiting command slot. A newer command of the same board and type takes the slot,
 so a board is never sent a command that a newer one has outdated, and the bus carries the newest value after any
-delay. The number of replaced commands is `replaced` in `diagnostics` (and `driver_replaced` in the bus status of
+delay. The number of replaced commands is `tx.replaced` in `diagnostics` (and `driver_replaced` in the bus status of
 `can_manager`). Replacing is the rule at work and loses nothing that matters.
 
 ![A frame handed to the driver: a command takes its slot, an event is queued, a stop drops what waits for its board.](diagrams/latest-wins.svg)
@@ -98,16 +98,43 @@ Frames of boards that are not listed are ignored. A frame on `can/<device>/tx` i
 
 ## Diagnostics
 
-The keys of `diagnostics`: state, rate per board, silent boards, `stopped` boards (comma separated) with
-`refused_stopped` and `ignored_stopped`, counters of lost and refused frames and of replaced commands (`replaced`),
-`kernel_dropped`, `adapter_lost` (what the interface lost before the socket since it came up), `rx.cpus`, `tx.cpus`,
-and with `rx_timing` the receive thread timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`).
+The keys of `diagnostics` come in groups. `link.*` is the bus: `link.connected`, `link.bus_off`, `link.reconnects`,
+`link.kernel_dropped`, `link.adapter_lost` (what the interface lost before the socket since it came up) and
+`link.error_frames`. `rx.*` is the receive thread: `rx.received`, `rx.ignored_stopped`, `rx.callback_errors`,
+`rx.cpus`, and with `rx_timing` its timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`).
+`tx.*` is the send side: `tx.sent`, `tx.send_failed`, `tx.refused` (frames the tx topic check refused),
+`tx.replaced` (latest wins, not a loss), `tx.events_refused`, `tx.refused_stopped`, `tx.heartbeats_sent`, `tx.cpus`
+and the send timing (`tx.latency_us_*`, `tx.queue_wait_us_p99`). `board.<name>.rate` is the frame rate of each board.
+`stopped` (boards, comma separated) and `silent` stay as they were.
 
 The level is ERROR when disconnected, bus off or when configure or activate failed (the message says why), WARN when
 not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent.
 
 Topic and service names are parameters in `configs/can/names.yaml` (`{device}` is the board name): rename them there,
 in both blocks where two nodes share a name. `contract.yaml` lists the names as that file sets them.
+
+## Statistics and debugging
+
+The driver publishes its counts and timings and answers with its state as text. [Debugging](debugging.md#the-drivers-own-tools)
+shows how to read them.
+
+| What | Name (`configs/can/names.yaml`) | Content |
+|---|---|---|
+| topic | `bus_stats_topic`, `can/can0/bus_stats` | `rover_msgs/msg/CanBusStats` at `stats_rate`, while the driver runs: the bus counts, the timings of the receive and send threads and one `CanBoardStats` per board (received, sent, replaced, each refusal reason, safe frames, heartbeats) |
+| service | `dump_service`, `can_bus_can0/dump` | `std_srvs/srv/Trigger`: `message` holds the settings, the state, the counts, the boards and the recent events, also while the driver is not active |
+
+Timings are in microseconds and are the top of a power-of-two bucket, so a value is at most twice too high. The
+send timing runs from the arrival of a `can/<board>/tx` message at the node to the frame written to the socket
+(`tx_latency_us_*`), and from the queue taking a frame in to the send thread taking it out (`queue_wait_us_p99`).
+
+The driver logs under one logger per part: `can_bus_can0.rx`, `.tx`, `.watchdog`, `.link` and `.heartbeat`. Each
+level can be set on its own, so a trace of the frames does not raise the level of everything else.
+
+The frame trace logs the frames of the boards in `trace.boards`, on the rx logger for frames from the board and the
+tx logger for frames to it: `trace.direction` is `rx`, `tx` or `both`, and a board gets at most one line per direction
+every `trace.throttle` s (0 logs every frame). An empty `trace.boards` traces nothing. The recent events (bus lost
+and back, a board stopped, started or restarted, a safe frame fired, refusals) are kept in a ring of `event_log_size`
+entries, and an event that repeats the newest one counts up in it.
 
 ## Live parameters
 
@@ -117,8 +144,8 @@ changes.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick`, `warn_period`, `diagnostics_rate`, `restart_delay`, and `class.<class>.heartbeat.period` and `.value_max` | takes effect at once, the threads keep running |
-| Restart | `channel`, `id_shift`, `bitrate` and the other interface settings, `rx_priority`, `tx_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, `rx_depth`, `tx_depth`, `event_queue`, `diagnostics_depth`, the topic and service names, the boards and their classes, `start_boards` | the node restarts itself |
+| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick`, `warn_period`, `diagnostics_rate`, `restart_delay`, `stats_rate`, `trace.boards`, `trace.direction`, `trace.throttle`, and `class.<class>.heartbeat.period` and `.value_max` | takes effect at once, the threads keep running |
+| Restart | `channel`, `id_shift`, `bitrate` and the other interface settings, `rx_priority`, `tx_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, `rx_depth`, `tx_depth`, `event_queue`, `diagnostics_depth`, `stats_depth`, `event_log_size`, the topic and service names (`bus_stats_topic`, `dump_service` too), the boards and their classes, `start_boards` | the node restarts itself |
 
 A restart waits `restart_delay` (0.5 s in `configs/can/driver.yaml`) after the first change, so several changes made
 together give one restart. A value that equals the current one starts nothing. The node then goes through its own
