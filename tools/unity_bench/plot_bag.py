@@ -26,7 +26,8 @@ PANELS = [
     ("loop terms (duty)", ["t_ff", "t_p", "t_i", "t_d"]),
     ("pushes (duty)", ["t_slope", "t_eso"]),
     ("output and filter window (duty)", ["effort", "duty_low", "duty_high"]),
-    ("current (A) and heat", ["current", "heat"]),
+    ("motor current (A)", ["current"]),
+    ("heat, 1 = the rating's limit", ["heat"]),
 ]
 
 
@@ -75,7 +76,7 @@ def series(rows, key):
 
 
 def plot_joint(name, rows, out):
-    fig, axes = plt.subplots(len(PANELS), 1, figsize=(11, 12), sharex=True)
+    fig, axes = plt.subplots(len(PANELS), 1, figsize=(11, 14), sharex=True)
     for ax, (title, keys) in zip(axes, PANELS, strict=True):
         for i, k in enumerate(keys):
             s = series(rows, k)

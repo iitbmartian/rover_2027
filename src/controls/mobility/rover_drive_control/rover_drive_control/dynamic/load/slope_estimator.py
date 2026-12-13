@@ -86,7 +86,10 @@ class SlopeEstimator:
         """At rest f = -g exactly: start there, never on the move."""
         if v_body is not None and math.hypot(v_body[0], v_body[1]) > self.s.start_speed:
             return
-        n = Vector3.norm(accel) or G
+        n = Vector3.norm(accel)
+        if n < 1e-6 or abs(n - G) / G > self.s.max_mismatch:
+            return  # a drop or an impact, not gravity: start on a calm sample, or the slip detector
+            # (which reads this g) calls it slipping and no correction ever heals the start
         self.g = tuple(-x / n * G for x in accel)
         self.f_lp = tuple(accel)
         v = (v_body[0], v_body[1], 0.0) if v_body is not None else (0.0, 0.0, 0.0)

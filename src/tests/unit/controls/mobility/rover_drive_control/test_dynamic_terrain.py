@@ -21,7 +21,7 @@ GEOMETRY = RoverGeometry(
 class Settings:
     parts: dict
     slope_estimator: object = ESTIMATOR
-    slope_term: object = replaced(TERM, k_slope=0.5, rate_limit=0.0, deadband=0.0, max_duty=1.0)
+    slope_term: object = replaced(TERM, k_slope=0.5, rate_limit=0.0, deadband=0.0, max_duty=1.0)  # noqa: RUF009
     slope_calibrator: object = CALIBRATOR
     slip: object = SLIP
 
@@ -79,3 +79,13 @@ def test_a_learnt_slope_gain_is_applied_only_once_the_rover_moves():
     assert terrain.pending and terrain.term.k_slope == 0.5
     terrain.learn(0.01, {f"{w}_drive": 1.0 for w in WHEELS}, STILL_POS, duty)
     assert terrain.term.k_slope > 0.5 and terrain.learned
+
+
+def test_the_estimate_does_not_start_on_a_drop_or_an_impact():
+    from rover_drive_control.dynamic.load.slope_estimator import SlopeEstimator
+
+    est = SlopeEstimator(ESTIMATOR)
+    est.update(0.01, (0, 0, 0), (0.0, 0.0, 3.0), v_body=(0.0, 0.0))  # landing: |f| far from G
+    assert not est.ready
+    est.update(0.01, (0, 0, 0), (0.0, 0.0, G), v_body=(0.0, 0.0))  # at rest
+    assert est.ready
