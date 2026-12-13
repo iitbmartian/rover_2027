@@ -17,7 +17,11 @@ from sensor_msgs.msg import JointState
 
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
-TOPICS = ("duty_topic", "state_topic", "health_topic")  # set in configs/can/names.yaml, {w} is the wheel
+TOPICS = (
+    "duty_topic",
+    "state_topic",
+    "health_topic",
+)  # set in configs/can/names.yaml, {w} is the wheel
 SIM_PERIOD = 0.005  # s
 
 

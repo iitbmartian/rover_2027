@@ -8,7 +8,6 @@ import rclpy
 from configs_values import DRIVER, DRIVER_FILE, NAMES_FILE, full, node_args, renamed
 from rover_msgs.msg import CanFrame
 
-
 BUS_FILE = DRIVER_FILE
 
 

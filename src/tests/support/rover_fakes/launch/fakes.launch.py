@@ -9,7 +9,6 @@ rover_bringup mobility.launch.py (domain:=real, with fake_wheels) and mock.launc
 arguments params, late_params, names and use_sim_time are those of NodeSettings in rover_node_kit.
 """
 
-
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
