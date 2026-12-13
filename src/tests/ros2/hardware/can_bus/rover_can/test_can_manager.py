@@ -13,7 +13,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, Boards, can_id, require_bus
-from configs_values import DRIVER, DRIVER_FILE, MANAGER, MANAGER_FILE, full, node_args
+from configs_values import DRIVER, DRIVER_FILE, MANAGER, MANAGER_FILE, NAMES_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
@@ -485,7 +485,11 @@ def test_the_graph_and_the_file_match(ros, tmp_path):
             pattern = NamePattern(entry["name"])
             found = [t for name, t in services.items() if pattern.matches(name.lstrip("/"))]
             assert found and all(t == [entry["type"]] for t in found), entry["name"]
-        params = yaml_parameters(CONFIG, "can_manager_can0")
+        # the "/**" block of names.yaml holds the rx and tx topic names of the board nodes
+        shared = yaml_parameters(NAMES_FILE, "/**")
+        params = {
+            k: v for k, v in yaml_parameters(CONFIG, "can_manager_can0").items() if k not in shared
+        }
         assert unknown_parameters(Declared(declared_names(manager)), params) == []
 
 
