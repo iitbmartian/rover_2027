@@ -118,6 +118,10 @@ public class MobilityBridge : MonoBehaviour
     public float steerEfficiency = 0.24f;
     public float steerGearRatio = 576f;
     public float steerMaxTorque = 45f;      // N m, joint side
+    [Tooltip("Unity's wheel hulls resist turning on the spot more than the rover's tyres. The steering motor gets this " +
+             "many times the torque and the back-EMF damping of the datasheet motor, so that its no load speed " +
+             "(1.63 rad/s) stays the rover's and the wheels can still turn. 1 = the datasheet motor.")]
+    public float steerTorqueScale = 2.5f;
 
     [Header("Setpoint mode: the same shaping and timeout as rover_actuators; unity.yaml names")]
     [Tooltip("unity_adapter deadband: effort needed to overcome static friction.")]
@@ -501,7 +505,7 @@ public class MobilityBridge : MonoBehaviour
             rc.enabled = false;
             for (int i = 0; i < 4; i++)
             {
-                SetMotorDrive(rc.SteerJoint(i), SteerBemfDamping(), steerMaxTorque);
+                SetMotorDrive(rc.SteerJoint(i), SteerBemfDamping(), steerMaxTorque * steerTorqueScale);
                 SetMotorDrive(rc.DriveJoint(i), DriveBemfDamping(), driveMaxTorque);
             }
         }
@@ -629,9 +633,9 @@ public class MobilityBridge : MonoBehaviour
 
     static float Bemf(float g, float kt, float ke, float r, float eff) => g * g * kt * ke * eff / Mathf.Max(1e-6f, r);
     float Stall(float g, float kt, float r, float eff) => g * kt * eff * busVoltage / Mathf.Max(1e-6f, r);
-    float SteerBemfDamping() => Bemf(steerGearRatio, steerKt, steerKe, steerResistance, steerEfficiency);
+    float SteerBemfDamping() => Bemf(steerGearRatio, steerKt, steerKe, steerResistance, steerEfficiency * steerTorqueScale);
     float DriveBemfDamping() => Bemf(driveGearRatio, driveKt, driveKe, driveResistance, driveEfficiency);
-    float StallSteer() => Stall(steerGearRatio, steerKt, steerResistance, steerEfficiency);
+    float StallSteer() => Stall(steerGearRatio, steerKt, steerResistance, steerEfficiency * steerTorqueScale);
     float StallDrive() => Stall(driveGearRatio, driveKt, driveResistance, driveEfficiency);
 
     static void SetMotorDrive(ArticulationBody j, float damping, float forceLimit)
@@ -653,7 +657,7 @@ public class MobilityBridge : MonoBehaviour
         {
             // u is in the ROS convention; the joint's own sense comes from the calibration.
             var s = rc.SteerJoint(i);
-            float tauS = Mathf.Clamp(u[i] * stallS, -steerMaxTorque, steerMaxTorque) * rc.SteerSign(i);
+            float tauS = Mathf.Clamp(u[i] * stallS, -steerMaxTorque * steerTorqueScale, steerMaxTorque * steerTorqueScale) * rc.SteerSign(i);
             if (modelSteerFriction) tauS += SteerFriction(s.jointVelocity[0]);
             s.jointForce = new ArticulationReducedSpace(tauS);
 

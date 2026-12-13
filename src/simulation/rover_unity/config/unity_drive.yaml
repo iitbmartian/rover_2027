@@ -11,6 +11,8 @@ wheel_controller:
     # the real rover's (real_drive.yaml), stable on the model up to 150 ms of loop delay; the link of
     # config/links/rover_bench.yaml has about that delay. Unity's wheel hulls scrub about 20 N m when steering, which
     # the integral takes up. In setpoint mode these are sent to Unity, which runs the loops.
+    # The bridge gives the steering motor steerTorqueScale 2.5 times the datasheet torque (same no load speed): at 1 the
+    # wheels did not turn (autotune aborted, steering saturated, 2026-12-14).
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, kr: 0.61, i_limit: 0.4, deadzone: 0.002}
     drive: {kp: 0.05, ki: 0.3, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
