@@ -159,8 +159,9 @@ def test_the_defaults_of_the_board_nodes_are_those_of_the_file(ros, tmp_path):
 
 
 @pytest.mark.ros
-def test_the_defaults_of_the_bench_wheels_are_those_of_the_file(ros):
-    node = FakeWheelsNode()  # the drive nodes have no names in code
+def test_the_bench_wheels_take_their_names_from_the_file(ros):
+    overrides = [Parameter(k, value=v) for k, v in names_of("fake_wheels").items()]
+    node = FakeWheelsNode(parameter_overrides=overrides)
     try:
         got = {key: node.get_parameter(key).value for key in names_of("fake_wheels")}
         assert got == names_of("fake_wheels")

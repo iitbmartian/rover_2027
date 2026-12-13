@@ -22,6 +22,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import BoardHealth, CanHealth
 from rover_msgs.srv import CanBoards, CanControl
 from rover_test_utils import (
+    NamePattern,
     NodeProcess,
     Probe,
     assert_clean_exit,
@@ -481,7 +482,9 @@ def test_the_graph_and_the_file_match(ros, tmp_path):
         assert contract_problems(manager.probe, contract, ["can_manager_can0"]) == []
         services = dict(manager.probe.get_service_names_and_types())
         for entry in contract["services"]:
-            assert services.get("/" + entry["name"]) == [entry["type"]], entry["name"]
+            pattern = NamePattern(entry["name"])
+            found = [t for name, t in services.items() if pattern.matches(name.lstrip("/"))]
+            assert found and all(t == [entry["type"]] for t in found), entry["name"]
         params = yaml_parameters(CONFIG, "can_manager_can0")
         assert unknown_parameters(Declared(declared_names(manager)), params) == []
 

@@ -1,9 +1,7 @@
 """The can_bus node as a real process, with fake boards on vcan0. Tests that need the bus are
 skipped where vcan0 does not exist."""
 
-import os
 import signal
-import subprocess
 import threading
 import time
 from contextlib import contextmanager
@@ -705,12 +703,17 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
     probe = Probe()
     with running_node(ros, probe):
 
+        def parameter(name):
+            request = GetParameters.Request(names=[name])
+            answer = probe.call(GetParameters, "can_bus_can0/get_parameters", request)
+            return answer.values[0].integer_value if answer.values else None
+
         def depth(board):
             # Discovery leaves the queue depth out (the graph shows 0 for every subscription),
-            # so read the parameter the subscription's KeepLast is made from.
-            request = GetParameters.Request(names=[f"device.{board}.tx_depth"])
-            answer = probe.call(GetParameters, "can_bus_can0/get_parameters", request)
-            return answer.values[0].integer_value
+            # so read the parameter the subscription's KeepLast is made from: the board's own
+            # tx_depth, or the driver's for a board that sets none.
+            own = parameter(f"device.{board}.tx_depth")
+            return own if own else parameter("tx_depth")
 
         # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
         assert {name: depth(name) for name in ("fr", "wrist", "shoulder", "gripper")} == {
@@ -749,7 +752,9 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
         ("channel", "buses.yaml"),
     ],
 )
-def test_a_node_without_a_parameter_stops_and_names_it_and_its_file(name, file, tmp_path):
+def test_a_node_without_a_parameter_stays_unconfigured_and_names_it_and_its_file(
+    name, file, tmp_path
+):
     tree = yaml.safe_load(full(DRIVER_FILE).read_text())
     for block in tree.values():
         block["ros__parameters"].pop(name, None)
@@ -757,8 +762,7 @@ def test_a_node_without_a_parameter_stops_and_names_it_and_its_file(name, file, 
     only.write_text(yaml.safe_dump(tree))
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
     argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(only)]
-    done = subprocess.run(argv, capture_output=True, text=True, timeout=30, env=os.environ)
-    assert done.returncode != 0
-    assert f"parameter {name} is not set; it belongs in configs/can/{file}" in (
-        done.stdout + done.stderr
-    )
+    said = f"parameter {name} is not set; it belongs in configs/can/{file}"
+    with NodeProcess(argv) as node:
+        wait_for(lambda: said in node.output(), 15.0, f"the node to name {name} and {file}")
+        assert node.alive(), node.output()
