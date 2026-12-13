@@ -20,7 +20,7 @@ using rover_can::doctor::DirectRows;
 using rover_can::supervisor::BusWatch;
 using rover_can::supervisor::CollectorOptions;
 
-const std::string kPrefix = "can_supervisor: ";
+const char kPrefix[] = "can_supervisor: ";
 
 std::vector<BusWatch> watches()
 {
@@ -62,7 +62,7 @@ TEST(DirectRows, every_bus_and_the_machine_get_a_row_and_the_boards_are_unknown)
   FakeRunner runner;
   std::vector<std::string> names;
   for (const auto & row : rows(runner)) {
-    names.push_back(row.name.substr(kPrefix.size()));
+    names.push_back(row.name.substr(std::string(kPrefix).size()));
   }
   ASSERT_GE(names.size(), 2u);
   EXPECT_EQ(names.front(), "bus can0");

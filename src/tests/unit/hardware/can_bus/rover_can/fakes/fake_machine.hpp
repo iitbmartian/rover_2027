@@ -94,7 +94,7 @@ inline std::string ip_output(const IpOptions & given = IpOptions())
     {"ifname", "can0"}, {"flags", given.flags}, {"operstate", "UP"}, {"txqlen", given.txqlen},
     {"linkinfo", {{"info_kind", "can"}, {"info_data", info_data}, {"info_xstats", xstats}}},
     {"stats64", {{"rx", {{"packets", 125}, {"errors", 0}, {"dropped", 2}}},
-      {"tx", {{"packets", 100}, {"errors", 0}, {"dropped", 0}}}}}};
+        {"tx", {{"packets", 100}, {"errors", 0}, {"dropped", 0}}}}}};
   return Json::array({link}).dump();
 }
 

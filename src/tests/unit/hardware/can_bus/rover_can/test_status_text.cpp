@@ -17,7 +17,7 @@ using rover_can::supervisor::CanSummary;
 using rover_can::supervisor::Row;
 using rover_can::supervisor::StatusText;
 
-const std::string kPrefix = "can_supervisor";
+const char kPrefix[] = "can_supervisor";
 
 std::vector<Row> rows()
 {

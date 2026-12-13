@@ -91,7 +91,8 @@ TEST(CommandPlan, the_answer_is_one_line_per_bus_and_a_success_only_when_all_suc
   const auto ok = combine({{"can0", true, "stop all done\n"}, {"can1", true, "stop all done"}});
   EXPECT_TRUE(ok.success);
   EXPECT_EQ(ok.text, "can0: stop all done\ncan1: stop all done");
-  const auto failed = combine({{"can0", true, "done"}, {"can1", false, "the driver did not activate"}});
+  const auto failed = combine({{"can0", true, "done"},
+        {"can1", false, "the driver did not activate"}});
   EXPECT_FALSE(failed.success);
   EXPECT_NE(failed.text.find("\ncan1: the driver did not activate"), std::string::npos);
 }

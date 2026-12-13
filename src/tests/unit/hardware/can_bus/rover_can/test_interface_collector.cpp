@@ -21,9 +21,9 @@ using rover_can::supervisor::Report;
 using rover_can::supervisor::Values;
 
 const InterfaceExpectation kExpected{"can0", 500000, 4, 100};
-const std::string kIp = "ip -json -details -statistics link show can0";
-const std::string kTc = "tc -json -statistics qdisc show dev can0";
-const std::string kSetup = "sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh";
+const char kIp[] = "ip -json -details -statistics link show can0";
+const char kTc[] = "tc -json -statistics qdisc show dev can0";
+const char kSetup[] = "sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh";
 
 Report collect(const IpOptions & given = IpOptions(), const std::string & tc = "")
 {
@@ -66,7 +66,7 @@ TEST(InterfaceCollector, a_bitrate_that_differs_from_configs_names_the_fix)
   given.bitrate = 250000;
   const Report report = collect(given);
   EXPECT_EQ(report.level, Level::kWarn);
-  EXPECT_EQ(report.text, "can0 bitrate is 250000, configs say 500000: run " + kSetup);
+  EXPECT_EQ(report.text, "can0 bitrate is 250000, configs say 500000: run " + std::string(kSetup));
 }
 
 TEST(InterfaceCollector, a_short_txqueuelen_and_restart_ms_are_found_too)
@@ -93,7 +93,7 @@ TEST(InterfaceCollector, an_interface_that_is_down_is_a_warning_with_the_fix)
   given.flags = {"NOARP"};
   const Report report = collect(given);
   EXPECT_EQ(report.level, Level::kWarn);
-  EXPECT_EQ(report.text, "can0 is down: run " + kSetup);
+  EXPECT_EQ(report.text, "can0 is down: run " + std::string(kSetup));
 }
 
 TEST(InterfaceCollector, can_states)

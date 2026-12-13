@@ -52,7 +52,9 @@ private:
   static std::vector<Finding> driver(const BusReading & bus);
   static std::vector<Finding> manager(const BusReading & bus);
   static std::vector<Finding> health(const BusReading & bus);
-  Judged board(const BusReading & bus, const std::string & name, const BoardReading * reading) const;
+  Judged board(
+    const BusReading & bus, const std::string & name,
+    const BoardReading * reading) const;
   static std::optional<std::string> board_phrase(const BoardReading & reading, Level level);
 
   std::string prefix_;

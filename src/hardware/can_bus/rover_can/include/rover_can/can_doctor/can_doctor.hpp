@@ -30,7 +30,9 @@ public:
   explicit CanDoctor(const std::string & prefix);
 
   /// The verdicts for `rows`: buses first, then boards, then the machine.
-  std::vector<Verdict> verdicts(const std::vector<supervisor::Row> & rows, bool direct = false) const;
+  std::vector<Verdict> verdicts(
+    const std::vector<supervisor::Row> & rows,
+    bool direct = false) const;
 
   /// 1 when any check failed, else 0.
   static int exit_code(const std::vector<Verdict> & verdicts);

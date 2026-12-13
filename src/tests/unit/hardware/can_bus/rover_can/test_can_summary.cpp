@@ -27,7 +27,7 @@ using rover_can::supervisor::SystemReading;
 using rover_can::supervisor::Values;
 
 const CanSummary kSummary("can_supervisor");
-const std::string kPrefix = "can_supervisor: ";
+const char kPrefix[] = "can_supervisor: ";
 
 using Found = std::map<std::string, Row>;
 
@@ -37,7 +37,7 @@ Found rows(
 {
   Found found;
   for (const Row & row : kSummary.rows(buses, system, snapshot)) {
-    found[row.name.substr(kPrefix.size())] = row;
+    found[row.name.substr(std::string(kPrefix).size())] = row;
   }
   return found;
 }
@@ -120,7 +120,8 @@ TEST(CanSummary, a_manager_not_launched_is_not_a_problem)
   reading.manager = "off";
   reading.health.reset();
   const Found found = rows({reading});
-  EXPECT_EQ(found.at("overall").level, Level::kWarn);  // the boards are unknown, nothing judges them
+  // the boards are unknown, nothing judges them
+  EXPECT_EQ(found.at("overall").level, Level::kWarn);
   EXPECT_EQ(found.at("overall").message, "can0: boards unknown, no manager");
 }
 
@@ -210,7 +211,8 @@ TEST(CanSummary, collector_reports_raise_the_level_and_add_their_values)
   const Found found = rows({reading});
   EXPECT_EQ(found.at("bus can0").level, Level::kWarn);
   EXPECT_EQ(found.at("bus can0").values.text("iface_bitrate"), "250000");
-  EXPECT_EQ(found.at("overall").message, "can0: bitrate 250000, configs say 500000: run setup_can.sh");
+  EXPECT_EQ(found.at("overall").message,
+      "can0: bitrate 250000, configs say 500000: run setup_can.sh");
 }
 
 TEST(CanSummary, board_details_add_values_and_warnings)

@@ -16,16 +16,16 @@ using rover_can::supervisor::ControllerCollector;
 using rover_can::supervisor::ControllerOptions;
 using rover_can::supervisor::Level;
 
-const std::string kHeader = "           CPU0       CPU1       CPU2       CPU3\n";
-const std::string kPs = "ps -eo pid,cls,rtprio,comm";
-const std::string kDmesg = "dmesg --since -60 seconds";
-const std::string kProc = "/proc/interrupts";
+const char kHeader[] = "           CPU0       CPU1       CPU2       CPU3\n";
+const char kPs[] = "ps -eo pid,cls,rtprio,comm";
+const char kDmesg[] = "dmesg --since -60 seconds";
+const char kProc[] = "/proc/interrupts";
 
 std::string interrupts(int count)
 {
   char number[16];
   std::snprintf(number, sizeof(number), "%11d", count);
-  return kHeader + " 37:" + number +
+  return std::string(kHeader) + " 37:" + number +
          "          0          0          0  pinctrl-rp1  25 Edge      mcp251x\n" +
          "  1:       5000          0          0          0  GICv3  27 Level     arch_timer\n";
 }
@@ -104,7 +104,8 @@ TEST(ControllerCollector, the_irq_thread_priority_is_compared_with_configs)
   runner.answer(kPs, 0, ps_output("50"));
   const auto report = ControllerCollector("can0", files, runner, options()).collect(0.0, false);
   EXPECT_EQ(report.level, Level::kWarn);
-  EXPECT_EQ(report.text, "irq thread priority is 50, configs say 85: activate the driver, it sets it");
+  EXPECT_EQ(report.text,
+      "irq thread priority is 50, configs say 85: activate the driver, it sets it");
   EXPECT_EQ(report.values.text("ctrl_irq_priority"), "50");
 }
 
@@ -127,7 +128,7 @@ TEST(ControllerCollector, a_matching_priority_is_ok_and_zero_means_leave_it)
 TEST(ControllerCollector, no_mcp251x_is_not_available)
 {
   FakeFiles files;
-  files.files[kProc] = kHeader + "  1: 5 0 0 0 GICv3 arch_timer\n";
+  files.files[kProc] = std::string(kHeader) + "  1: 5 0 0 0 GICv3 arch_timer\n";
   FakeRunner runner;
   runner.answer(kPs, 0, ps_output());
   const auto report = ControllerCollector("can0", files, runner, options()).collect(0.0, false);

@@ -33,7 +33,8 @@ std::string fresh_folder()
   return folder.string();
 }
 
-FlightRecorder recorder(const std::string & folder, std::size_t frames = 3, double window = 10.0,
+FlightRecorder recorder(
+  const std::string & folder, std::size_t frames = 3, double window = 10.0,
   std::size_t keep = 2)
 {
   return FlightRecorder({"fr", "fl"}, frames, window, folder + "/snapshots", keep);
@@ -51,7 +52,7 @@ std::vector<nlohmann::json> lines(const std::string & folder)
 {
   std::vector<nlohmann::json> found;
   std::istringstream text(read_text(fs::path(folder) / "frames.jsonl"));
-  for (std::string line; std::getline(text, line);) {
+  for (std::string line; std::getline(text, line); ) {
     found.push_back(nlohmann::json::parse(line));
   }
   return found;
@@ -123,7 +124,8 @@ TEST(FlightRecorder, an_unknown_board_is_ignored)
   EXPECT_TRUE(lines(r.snapshot("x", "s", 1.0, "")).empty());
 }
 
-Row row(const std::string & name, Level level, const std::string & message = "",
+Row row(
+  const std::string & name, Level level, const std::string & message = "",
   const Values & values = Values())
 {
   return Row{"can_supervisor: " + name, level, message, values, ""};
