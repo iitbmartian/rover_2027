@@ -33,10 +33,23 @@ if base:
     sug = (report.get("observer_steer") or {}).get("suggested")
     if sug:
         obs = {"observer": {"steer": {k: float(v) for k, v in sug.items()}}}
+    # the plant of the fits: b0 = K / tau (rad/s^2 per duty), a = 1 / tau. The tuner's own observer
+    # offer needs a clean nominal step, so the fits of the accepted loops give the models instead
+    fits = {"steer": [], "drive": []}
+    for j, r in report["joints"].items():
+        if r["accepted"] and r.get("model"):
+            fits[j.split("_")[1]].append((r["model"]["K"], r["model"]["tau"]))
+    med = lambda xs: sorted(xs)[len(xs) // 2]  # noqa: E731
+    if fits["steer"] and not sug:
+        k, tau = med([a for a, _ in fits["steer"]]), med([b for _, b in fits["steer"]])
+        obs = {"observer": {"steer": {"b0": round(k / tau, 1), "tau": round(tau, 4)}}}
+    if fits["drive"]:
+        k, tau = med([a for a, _ in fits["drive"]]), med([b for _, b in fits["drive"]])
+        obs.setdefault("guard", {})["drive"] = {"b0": round(k / tau, 1), "a": round(1 / tau, 2)}
     print(
         "gains from the run:", ", ".join(k for k in wc if k != "diagnostics_rate") or "none passed"
     )
-    print("steering observer:", obs or "not offered, dynamic.yaml's estimate stays")
+    print("observer and filter model from the fits:", obs or "none, dynamic.yaml's estimates stay")
 os.makedirs(os.path.dirname(out), exist_ok=True)
 with open(out, "w") as f:
     yaml.safe_dump({"wheel_controller": {"ros__parameters": {**wc, **obs}}}, f, sort_keys=False)
