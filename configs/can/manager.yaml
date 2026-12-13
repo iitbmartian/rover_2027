@@ -35,6 +35,10 @@ can_manager:
     log_files: 5                # files kept, the one being written included
     log_warn_period: 5.0        # s between two repeats of the warning that a log row could not be written
 
+    # A change of a value that is not live rebuilds the node's parts after this long, so several changes
+    # made within it share one rebuild (docs/can/manager.md lists which values are live)
+    restart_delay: 0.5          # s
+
     # history of the topics
     health_depth: 1             # health, latched
     diagnostics_depth: 10       # diagnostics published

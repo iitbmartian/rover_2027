@@ -67,11 +67,11 @@ void Receiver::run()
       continue;
     }
     batch.clear();
-    const bool timing = options_.rx_timing;
+    const bool timing = live_.rx_timing;
     if (timing && have_left) {
       gap_ns_.record(since(left));
     }
-    const int wait_ms = static_cast<int>(options_.receive_wait_ns / 1000000);
+    const int wait_ms = static_cast<int>(live_.receive_wait_ns / 1000000);
     if (!from->bus->receive(batch, batch_size, wait_ms)) {
       from->lost = true;
     }

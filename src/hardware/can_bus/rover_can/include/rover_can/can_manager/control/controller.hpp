@@ -58,6 +58,9 @@ public:
   // Nothing is heard from the driver. The boards held back stay shown as such.
   void driver_gone();
 
+  // New timeouts for the commands that follow. Throws std::invalid_argument as the constructor.
+  void set_options(const ControlOptions & options);
+
   void tick(double now);  // timeouts, the pause of a restart, applying the choice again
 
   bool busy() const {return static_cast<bool>(done_);}

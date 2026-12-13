@@ -23,8 +23,10 @@ public:
 
   void judge(BoardState & board, double now) const;
 
+  void set_good_before_healthy(int64_t count) {good_before_healthy_ = count;}
+
 private:
-  const int64_t good_before_healthy_;
+  int64_t good_before_healthy_;
 };
 
 }  // namespace rover_can

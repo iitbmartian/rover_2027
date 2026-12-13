@@ -40,6 +40,13 @@ void HealthLog::row(
   }
 }
 
+void HealthLog::set_limits(int64_t max_bytes, int64_t files)
+{
+  if (log_) {
+    log_->set_limits(max_bytes, files);
+  }
+}
+
 void HealthLog::flush()
 {
   if (log_) {

@@ -63,6 +63,10 @@ public:
   // full or bus lost, the board is stopped, or the driver is not running).
   bool send(const Frame & frame, Kind kind);
 
+  // Takes up the live values of the options (the timeouts, waits, retry times and rx_timing) while
+  // the threads run. Thread safe. The other members are read at start and stay as they were.
+  void set_live(const DriverOptions & options);
+
   // Stops (false) or starts (true) one board, see above. Doing it twice changes nothing. Before
   // start() it only records the choice: nothing at all is then sent to a stopped board.
   void set_board(uint8_t node, bool enable);

@@ -9,6 +9,7 @@
 #include "rover_can/can_bus/driver/bus_link.hpp"
 #include "rover_can/can_bus/driver/driver_options.hpp"
 #include "rover_can/can_bus/driver/driver_stats.hpp"
+#include "rover_can/can_bus/driver/live_timings.hpp"
 #include "rover_can/can_bus/threads/histogram.hpp"
 
 namespace rover_can
@@ -18,16 +19,17 @@ namespace rover_can
 // so on_frame must be quick. With rx_timing it measures its batches and the time in on_frame.
 //
 // Example (inside Driver):
-//   Receiver receiver(options, link, gate, restarts, counters, placement, on_frame, running);
+//   Receiver receiver(options, live, link, gate, restarts, counters, placement, on_frame, running);
 //   std::thread rx([&receiver] {receiver.run();});  // returns when running turns false
 class Receiver
 {
 public:
   Receiver(
-    const DriverOptions & options, BusLink & link, BoardGate & gate, BoardRestarts & restarts,
-    DriverCounters & counters, ThreadPlacement & placement, FrameHandler on_frame,
-    const std::atomic<bool> & running)
-  : options_(options), link_(link), gate_(gate), restarts_(restarts), counters_(counters),
+    const DriverOptions & options, const LiveTimings & live, BusLink & link, BoardGate & gate,
+    BoardRestarts & restarts, DriverCounters & counters, ThreadPlacement & placement,
+    FrameHandler on_frame, const std::atomic<bool> & running)
+  : options_(options), live_(live), link_(link), gate_(gate), restarts_(restarts),
+    counters_(counters),
     placement_(placement), on_frame_(std::move(on_frame)), running_(running) {}
 
   void run();
@@ -39,6 +41,7 @@ private:
   void record_batch(const Bus & bus, std::size_t size, std::size_t most);
 
   const DriverOptions & options_;
+  const LiveTimings & live_;  // read at every use, so a change applies at once
   BusLink & link_;
   BoardGate & gate_;
   BoardRestarts & restarts_;

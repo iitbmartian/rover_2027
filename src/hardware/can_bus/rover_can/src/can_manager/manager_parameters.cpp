@@ -3,6 +3,9 @@
 #include <cmath>
 #include <map>
 #include <stdexcept>
+#include <utility>
+
+#include "rover_can/can_manager/health/bus_monitor.hpp"
 
 namespace rover_can
 {
@@ -31,6 +34,67 @@ std::invalid_argument ManagerParameters::not_set(
 
 ManagerParameters::ManagerParameters(rclcpp::Node & node)
 : node_(node)
+{
+  read();
+}
+
+void ManagerParameters::reload()
+{
+  const ManagerSettings before = settings_;
+  const auto own_timeout = own_heartbeat_timeout_;
+  const auto own_silent = own_silent_after_;
+  try {
+    names_.clear();
+    own_heartbeat_timeout_.clear();
+    own_silent_after_.clear();
+    settings_ = ManagerSettings();
+    read();
+    // what the monitor would refuse is refused here, while the old settings are still running
+    static_cast<void>(BusMonitor(settings_.monitor, settings_.boards, 0.0));
+  } catch (...) {
+    settings_ = before;
+    own_heartbeat_timeout_ = own_timeout;
+    own_silent_after_ = own_silent;
+    throw;
+  }
+}
+
+bool ManagerParameters::update(const std::string & name, const rclcpp::ParameterValue & value)
+{
+  ManagerSettings & s = settings_;
+  const std::pair<const char *, double *> numbers[] = {
+    {"publish_rate", &s.publish_rate}, {"rate_period", &s.rate_period},
+    {"poll_period", &s.poll_period}, {"driver_timeout", &s.driver_timeout},
+    {"control_timeout", &s.control.timeout}, {"restart_pause", &s.control.restart_pause},
+    {"reapply_period", &s.control.reapply_period}, {"log_warn_period", &s.log_warn_period},
+    {"warn_period", &s.listen.warn_period}, {"restart_delay", &s.restart_delay}};
+  for (const auto & number : numbers) {
+    if (name == number.first) {
+      *number.second = value.get<double>();
+      return true;
+    }
+  }
+  if (name == "good_before_healthy") {
+    s.monitor.good_before_healthy = value.get<int64_t>();
+  } else if (name == "log_max_bytes") {
+    s.log_max_bytes = value.get<int64_t>();
+  } else if (name == "log_files") {
+    s.log_files = value.get<int64_t>();
+  } else if (name == "heartbeat_timeout" || name == "silent_after") {
+    const bool beat = name == "heartbeat_timeout";
+    for (BoardSpec & board : s.boards) {
+      const auto & own = beat ? own_heartbeat_timeout_ : own_silent_after_;
+      if (own.count(board.name) == 0) {
+        (beat ? board.heartbeat_timeout : board.silent_after) = value.get<double>();
+      }
+    }
+  } else {
+    return false;
+  }
+  return true;
+}
+
+void ManagerParameters::read()
 {
   ManagerSettings & s = settings_;
   s.socket.channel = declare<std::string>("channel", "CAN interface", kBuses);
@@ -100,6 +164,8 @@ ManagerParameters::ManagerParameters(rclcpp::Node & node)
   s.control_service = declare<std::string>(
     "control_service", "name of a topic or service", kNames);
   s.reset_service = declare<std::string>("reset_service", "name of a topic or service", kNames);
+  s.restart_delay = positive_value(
+    "restart_delay", "s a changed restart value waits for more changes", kManager);
 }
 
 double ManagerParameters::positive_value(
@@ -171,10 +237,17 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
       key + ".heartbeat_request", "empty: none, this board").value_or(spec.heartbeat_request);
     spec.name = device;
     spec.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kNodes);
-    spec.heartbeat_timeout = declare_optional<double>(
-      key + ".heartbeat_timeout", "s, this board").value_or(timeout);
-    spec.silent_after = declare_optional<double>(
-      key + ".silent_after", "s, this board").value_or(silent);
+    const auto own_timeout = declare_optional<double>(
+      key + ".heartbeat_timeout", "s, this board");
+    const auto own_silent = declare_optional<double>(key + ".silent_after", "s, this board");
+    spec.heartbeat_timeout = own_timeout.value_or(timeout);
+    spec.silent_after = own_silent.value_or(silent);
+    if (own_timeout) {
+      own_heartbeat_timeout_.insert(device);
+    }
+    if (own_silent) {
+      own_silent_after_.insert(device);
+    }
     boards.push_back(spec);
   }
   return boards;

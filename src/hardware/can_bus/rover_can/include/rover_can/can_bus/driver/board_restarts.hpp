@@ -24,6 +24,9 @@ public:
   BoardRestarts(TxFeed & feed, int64_t silent_ns)
   : feed_(feed), silent_ns_(silent_ns) {}
 
+  // Takes effect at the next frame. From any thread.
+  void set_silent(int64_t silent_ns) {silent_ns_ = silent_ns;}
+
   // A frame of this board just arrived. The receive thread writes it, others only forget.
   void heard(uint16_t board);
 
@@ -33,7 +36,7 @@ public:
 
 private:
   TxFeed & feed_;
-  const int64_t silent_ns_;
+  std::atomic<int64_t> silent_ns_;
   // Steady clock, ns, 0: none yet. Away from the other atomics.
   alignas(64) std::array<std::atomic<int64_t>, kMaxId + 1> heard_ns_{};
 };

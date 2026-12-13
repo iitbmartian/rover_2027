@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "rcl_interfaces/msg/parameter_descriptor.hpp"
+#include "rclcpp/parameter_value.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "rover_can/board_rules/board_specs.hpp"
@@ -37,7 +38,7 @@ struct HeartbeatClass
   double while_timeout{};
 };
 
-// All parameters of one driver node, declared read-only. A parameter that is not set stops the node
+// All parameters of one driver node. A parameter that is not set stops the node
 // with std::invalid_argument naming it and the file of configs/can that holds it. An unset optional
 // one is empty: rx_cpus, tx_cpus, start_boards, a board's tx_depth (the tx_depth of the driver then
 // holds), a message's safe, at_start and cancels, and the tx messages and heartbeat of a class.
@@ -47,6 +48,8 @@ struct HeartbeatClass
 //   check_settings(parameters.settings());
 //   const BusMap map(parameters.settings().id_shift, parameters.classes(), parameters.devices());
 //   Heartbeats heartbeats = parameters.build_heartbeats(map);
+//   // after a change of a restart value, with the node unconfigured:
+//   parameters.reload();
 class BusParameters
 {
 public:
@@ -70,6 +73,28 @@ public:
   // starts with the parameter name.
   Heartbeats build_heartbeats(const BusMap & map) const;
 
+  // Every name declared so far, for the table of LiveParameters.
+  const std::vector<std::string> & names() const {return names_;}
+  const std::map<std::string, HeartbeatClass> & heartbeat_classes() const
+  {
+    return heartbeat_classes_;
+  }
+
+  // Takes a live value into the settings and the heartbeat blocks. False when the name is not a
+  // live one. The caller guards against the threads that read the settings.
+  bool update(const std::string & name, const rclcpp::ParameterValue & value);
+
+  // Gives the heartbeats of a running node the periods and largest numbers held here. Throws
+  // std::invalid_argument as Heartbeats does.
+  void apply_heartbeats(Heartbeats & heartbeats, const BusMap & map) const;
+
+  // Why this largest number does not fit the fields of the heartbeat of the class, empty when it
+  // does.
+  std::string heartbeat_fit(const std::string & class_name, int64_t value_max) const;
+
+  // Reads every value again, after a change. Whatever cannot be read is kept in error().
+  void reload();
+
 private:
   // `file` is the file of configs/can that holds the parameter, named when it is not set.
   template<typename T>
@@ -77,6 +102,7 @@ private:
   {
     // a missing value or a wrong type is kept for configure, so that the node still loads and
     // can say why
+    names_.push_back(name);
     try {
       if (node_.has_parameter(name)) {  // a name listed twice, reported by configure
         return node_.get_parameter(name).get_value<T>();
@@ -116,6 +142,7 @@ private:
   template<typename T>
   std::optional<T> declare_optional(const std::string & name, const std::string & description)
   {
+    names_.push_back(name);
     try {
       if (!node_.has_parameter(name)) {
         node_.declare_parameter(
@@ -135,12 +162,15 @@ private:
   static std::invalid_argument not_set(const std::string & name, const std::string & file);
   void keep_error(const std::string & name, const std::exception & error);
 
+  const MessageSpec * heartbeat_message(const std::string & class_name) const;
+  void declare_all();
   void declare_settings();
   void declare_devices();
   void declare_classes();
   void declare_heartbeat(const std::string & key, const std::string & class_name);
 
   rclcpp_lifecycle::LifecycleNode & node_;
+  std::vector<std::string> names_;
   DriverSettings settings_;
   std::string set_boards_service_;
   std::string diagnostics_topic_;

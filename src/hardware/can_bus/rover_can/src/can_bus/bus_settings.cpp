@@ -60,6 +60,7 @@ void check_settings(const DriverSettings & s)
   positive("send_tick_max", s.send_tick_max);
   positive("heartbeat_tick", s.heartbeat_tick);
   positive("warn_period", s.warn_period);
+  positive("restart_delay", s.restart_delay);
 }
 
 std::string topic_of(const std::string & pattern, const std::string & device)

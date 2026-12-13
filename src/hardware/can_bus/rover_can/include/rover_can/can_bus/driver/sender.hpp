@@ -11,6 +11,7 @@
 #include "rover_can/can_bus/driver/bus_link.hpp"
 #include "rover_can/can_bus/driver/driver_options.hpp"
 #include "rover_can/can_bus/driver/driver_stats.hpp"
+#include "rover_can/can_bus/driver/live_timings.hpp"
 #include "rover_can/can_bus/driver/tx_feed.hpp"
 
 namespace rover_can
@@ -22,17 +23,17 @@ namespace rover_can
 // only count. When running ends it sends the waiting stops and every safe frame.
 //
 // Example (inside Driver):
-//   Sender sender(options, link, feed, gate, restarts, counters, placement, warn, running);
+//   Sender sender(options, live, link, feed, gate, restarts, counters, placement, warn, running);
 //   sender.begin();
 //   std::thread tx([&sender] {sender.run();});
 class Sender
 {
 public:
   Sender(
-    const DriverOptions & options, BusLink & link, TxFeed & feed, BoardGate & gate,
-    BoardRestarts & restarts, DriverCounters & counters, ThreadPlacement & placement,
-    WarnHandler warn, const std::atomic<bool> & running)
-  : options_(options), link_(link), feed_(feed), gate_(gate), restarts_(restarts),
+    const DriverOptions & options, const LiveTimings & live, BusLink & link, TxFeed & feed,
+    BoardGate & gate, BoardRestarts & restarts, DriverCounters & counters,
+    ThreadPlacement & placement, WarnHandler warn, const std::atomic<bool> & running)
+  : options_(options), live_(live), link_(link), feed_(feed), gate_(gate), restarts_(restarts),
     counters_(counters), placement_(placement), warn_(std::move(warn)), running_(running) {}
 
   // Before the threads start: the timers of a fresh run.
@@ -54,6 +55,7 @@ private:
   void leave();
 
   const DriverOptions & options_;
+  const LiveTimings & live_;  // read at every use, so a change applies at once
   BusLink & link_;
   TxFeed & feed_;
   BoardGate & gate_;

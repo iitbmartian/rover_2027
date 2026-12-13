@@ -55,6 +55,8 @@ public:
   // The send thread without a bus: waits for a change or until running ends.
   void wait(std::chrono::nanoseconds tick, const std::atomic<bool> & running);
   void wake() {changed_.notify_all();}
+  // The wait of usable_or_wait(), from the next wait on. From any thread.
+  void set_reopen_wait(std::chrono::nanoseconds wait) {reopen_wait_ = wait.count();}
 
   // Adds the bus counts (kernel drops, error frames) and the state of the link to the stats.
   void fill(DriverStats & stats) const;
@@ -62,7 +64,7 @@ public:
 private:
   const OpenBus factory_;
   const WarnHandler warn_;
-  const std::chrono::nanoseconds reopen_wait_;
+  std::atomic<int64_t> reopen_wait_;  // ns
   std::string open_error_;
   mutable std::mutex mutex_;
   std::condition_variable changed_;

@@ -50,17 +50,29 @@ CsvLog::CsvLog(
   int64_t max_bytes, int64_t files)
 : folder_(folder), name_(name), header_(csv_line(header)), max_bytes_(max_bytes), files_(files)
 {
+  check_limits(max_bytes, files);
+  const char * home = std::getenv("HOME");
+  if (!folder_.empty() && folder_[0] == '~' && home != nullptr) {
+    folder_ = home + folder_.substr(1);
+  }
+  path_ = numbered(0);
+}
+
+void CsvLog::check_limits(int64_t max_bytes, int64_t files)
+{
   if (max_bytes < 1024) {
     throw std::invalid_argument("log_max_bytes: " + std::to_string(max_bytes) + " is below 1024");
   }
   if (files < 1 || files > 1000) {
     throw std::invalid_argument("log_files: " + std::to_string(files) + " is not in 1 to 1000");
   }
-  const char * home = std::getenv("HOME");
-  if (!folder_.empty() && folder_[0] == '~' && home != nullptr) {
-    folder_ = home + folder_.substr(1);
-  }
-  path_ = numbered(0);
+}
+
+void CsvLog::set_limits(int64_t max_bytes, int64_t files)
+{
+  check_limits(max_bytes, files);
+  max_bytes_ = max_bytes;
+  files_ = files;
 }
 
 std::string CsvLog::numbered(int64_t n) const

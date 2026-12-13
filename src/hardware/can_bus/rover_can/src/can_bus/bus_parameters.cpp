@@ -1,7 +1,12 @@
 #include "rover_can/can_bus/bus_parameters.hpp"
 
+#include <climits>
 #include <random>
+#include <set>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "rover_can/codec/codec.hpp"
 
@@ -28,7 +33,7 @@ rcl_interfaces::msg::ParameterDescriptor BusParameters::describe(const std::stri
 {
   rcl_interfaces::msg::ParameterDescriptor descriptor;
   descriptor.description = description;
-  descriptor.read_only = true;
+  descriptor.read_only = false;
   return descriptor;
 }
 
@@ -50,9 +55,125 @@ void BusParameters::keep_error(const std::string & name, const std::exception & 
 BusParameters::BusParameters(rclcpp_lifecycle::LifecycleNode & node)
 : node_(node)
 {
+  declare_all();
+}
+
+void BusParameters::declare_all()
+{
   declare_settings();
   declare_devices();
   declare_classes();
+}
+
+void BusParameters::reload()
+{
+  names_.clear();
+  settings_ = DriverSettings();
+  parameter_error_.clear();
+  devices_.clear();
+  classes_.clear();
+  unknown_at_start_.clear();
+  stopped_at_start_.clear();
+  heartbeat_classes_.clear();
+  try {
+    declare_all();
+  } catch (const std::exception & error) {
+    parameter_error_ = error.what();
+  }
+}
+
+bool BusParameters::update(const std::string & name, const rclcpp::ParameterValue & value)
+{
+  DriverSettings & s = settings_;
+  const std::pair<const char *, double *> numbers[] = {
+    {"command_timeout", &s.command_timeout}, {"reconnect_period", &s.reconnect_period},
+    {"silent_after", &s.silent_after}, {"diagnostics_rate", &s.diagnostics_rate},
+    {"retry_pause", &s.retry_pause}, {"retry_for", &s.retry_for},
+    {"report_every", &s.report_every}, {"safe_retry_every", &s.safe_retry_every},
+    {"receive_wait", &s.receive_wait}, {"link_wait", &s.link_wait},
+    {"send_tick_min", &s.send_tick_min}, {"send_tick_max", &s.send_tick_max},
+    {"heartbeat_tick", &s.heartbeat_tick}, {"warn_period", &s.warn_period},
+    {"restart_delay", &s.restart_delay}};
+  for (const auto & number : numbers) {
+    if (name == number.first) {
+      *number.second = value.get<double>();
+      return true;
+    }
+  }
+  if (name == "rx_timing") {
+    s.rx_timing = value.get<bool>();
+    return true;
+  }
+  for (auto & entry : heartbeat_classes_) {
+    const std::string key = "class." + entry.first + ".heartbeat.";
+    if (name == key + "period") {
+      entry.second.period = value.get<double>();
+      return true;
+    }
+    if (name == key + "value_max") {
+      entry.second.value_max = value.get<int64_t>();
+      return true;
+    }
+  }
+  return false;
+}
+
+void BusParameters::apply_heartbeats(Heartbeats & heartbeats, const BusMap & map) const
+{
+  for (std::size_t i = 0; i < devices_.size(); ++i) {
+    const auto found = heartbeat_classes_.find(devices_[i].board_class);
+    if (found == heartbeat_classes_.end()) {
+      continue;
+    }
+    const auto node = static_cast<uint8_t>(map.node_ids()[i]);
+    heartbeats.set_period(node, found->second.period);
+    heartbeats.set_value_max(node, found->second.value_max);
+  }
+}
+
+const MessageSpec * BusParameters::heartbeat_message(const std::string & class_name) const
+{
+  const auto beat = heartbeat_classes_.find(class_name);
+  if (beat == heartbeat_classes_.end()) {
+    return nullptr;
+  }
+  for (const ClassSpec & board_class : classes_) {
+    for (const MessageSpec & spec : board_class.tx) {
+      if (board_class.name == class_name && spec.name == beat->second.message) {
+        return &spec;
+      }
+    }
+  }
+  return nullptr;
+}
+
+std::string BusParameters::heartbeat_fit(const std::string & class_name, int64_t value_max) const
+{
+  const std::string key = "class." + class_name + ".heartbeat.value_max";
+  if (value_max < 0 || value_max > INT32_MAX) {
+    return key + ": must be 0 to 2147483647";
+  }
+  const MessageSpec * spec = heartbeat_message(class_name);
+  if (spec == nullptr) {
+    return "";
+  }
+  const HeartbeatClass & beat = heartbeat_classes_.at(class_name);
+  const auto first = codec::type_from_name(beat.first_type);
+  const auto second = codec::type_from_name(beat.second_type);
+  if (!first || !second) {
+    return "";
+  }
+  codec::Message message;
+  message.type = static_cast<uint8_t>(spec->type);
+  message.length = static_cast<uint8_t>(spec->length);
+  message.fields = {
+    codec::Field{static_cast<int>(beat.first_offset), *first},
+    codec::Field{static_cast<int>(beat.second_offset), *second}};
+  const double top = static_cast<double>(value_max);
+  if (!codec::write(message, {top, top})) {
+    return key + ": " + std::to_string(value_max) + " does not fit the two fields";
+  }
+  return "";
 }
 
 void BusParameters::declare_settings()
@@ -103,6 +224,8 @@ void BusParameters::declare_settings()
   s.heartbeat_tick = declare<double>(
     "heartbeat_tick", "s between looks at the heartbeats that are due", kDriver);
   s.warn_period = declare<double>("warn_period", "s between repeats of a warning", kDriver);
+  s.restart_delay = declare<double>(
+    "restart_delay", "s a changed restart value waits for more changes", kDriver);
 }
 
 void BusParameters::declare_devices()
