@@ -58,6 +58,7 @@ Sets what each code element says, in the language's own comment format, and how 
 | [csharp.md](skills/code-docs/references/csharp.md) | for C# |
 | [embedded.md](skills/code-docs/references/embedded.md) | for anything under `firmware/` |
 | [config.md](skills/code-docs/references/config.md) | for YAML, msg, srv and action files |
+| [readme.md](skills/code-docs/references/readme.md) | for a package README: usage, what all, debugging, where things are, tests |
 
 ## write:report
 

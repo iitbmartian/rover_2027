@@ -72,17 +72,9 @@ reorganisation. New and changed code follows the rule now.
 
 ### Live and restart
 
-A node that takes changes while it runs sorts each parameter into one of two kinds. A **live** parameter is applied
-at once and the node keeps running: timeouts, periods, rates, warning periods. A **restart** parameter is structural
-(a channel, a topic name, a depth, a thread priority, the list of boards) and is applied by rebuilding the parts that
-use it. The change is checked before it is set, and a refused value changes nothing and starts nothing.
-
-A restart waits `restart_delay` seconds after the first changed value, so several changes give one restart.
-`restart_delay` is a parameter in the node's YAML file and is itself live. `rover_can` does this with
-`LiveParameters` ([README](../../src/hardware/can_bus/rover_can/README.md)); its lists are in
-[driver](../can/driver.md#live-parameters) and [manager](../can/manager.md#live-parameters). Use it for a new node
-that takes changes: declare the parameters without read-only, give each a kind and a check, and keep the logic taking
-every value as an argument.
+A node that takes changes while it runs gives each parameter a kind, live or restart, and checks every change before
+it is set. The rule, the `LiveParameters` example and the generic package rule are in
+[live-parameters.md](live-parameters.md).
 
 ## Files
 

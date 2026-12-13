@@ -1,154 +1,157 @@
 # The CAN driver
 
-What `can_bus` of [rover_can](../../src/hardware/can_bus/rover_can/README.md) does with the frames it is given.
+What `can_bus` of [rover_can](../../src/hardware/can_bus/rover_can/README.md) does with the frames it is given, and why.
 Back to the [CAN overview](README.md).
+
+## The transmit queue
+
+The one rule behind the driver: a board must never receive a command that a newer command has outdated. The queue
+(`queue/tx_queue.cpp`) enforces it, and the send thread takes frames in this order:
+
+1. **stops** (`kind: stop`): first, in order. A stop drops everything that waits for its board and is retried until it
+   is sent, never replaced.
+2. **events** (`kind: event`): all of them, in order. They are one-off, such as "enable closed loop", so none may be
+   lost or reordered. A bus that is lost refuses them and a burst above `event_queue` is refused and counted.
+3. **commands** (`kind: command`): one waiting slot per id (board and type). The slots are served in turn, so a busy low
+   id cannot starve the others.
+
+The safe frames of silent commands enter the queue as commands that a real command of the same id takes back.
 
 ## Latest command wins
 
-Each board and frame type has one waiting command slot. A newer command of the same board and type takes the slot,
-so a board is never sent a command that a newer one has outdated, and the bus carries the newest value after any
-delay. The number of replaced commands is `tx.replaced` in `diagnostics` (and `driver_replaced` in the bus status of
-`can_manager`). Replacing is the rule at work and loses nothing that matters.
+A newer command of the same board and type takes the slot, so the bus carries the newest value after any delay.
+Replaced commands are counted in `tx.replaced` and per board as `replaced`: this is the rule at work and loses
+nothing that matters.
 
 ![A frame handed to the driver: a command takes its slot, an event is queued, a stop drops what waits for its board.](diagrams/latest-wins.svg)
 
-| Frame | Handling |
+The newest command is kept at every step of the path, so a stall anywhere ends with the current value:
+
+| Where | How |
 |---|---|
-| command (`kind: command`), such as `motors` | one slot per board and type, the newest waiting one is sent |
-| stop (`kind: stop`) | goes first, drops what waits for its board, is retried until sent, never replaced |
-| safe frame | see [safe frames](#stops-and-safe-frames) |
-| heartbeat | a command of its own type, so it keeps its own slot. `can_bus` itself sends it to every board of a class that has one, see [heartbeats](manager.md#heartbeats) |
-| one-off event (`kind: event`) | all sent in order, refused while the bus is lost; a burst above the `tx_depth` of the board's topic loses its oldest frames before the driver reads them |
-
-The send thread takes stops first, then events, then the commands in turn.
-
-### Lost bus and returning board
-
-![Left: after a lost bus the safe frames go first, then the newest young commands. Right: a board heard again after silent_after has restarted.](diagrams/recovery.svg)
-
-| Moment | What happens |
-|---|---|
-| the bus is lost and reopened | commands given meanwhile wait in their slots. After the reconnect the safe frames go first, then the newest command of each type younger than `command_timeout`; older ones are forgotten. A command of a type replaces the safe frame of that type |
-| a board is heard again after `silent_after` without a frame | it has restarted: what waits for it is dropped, so only commands given after its return reach it |
-
-A silence caused by the bus or by a stopped board is no restart. The nodes that command a board repeat the command at
-their own rate, so the next one follows within one period.
-
-### Where else the newest command is kept
-
-| Where | What keeps the newest command only |
-|---|---|
-| `hw/drive/<w>/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings) |
+| actuator nodes and `hw/drive/<w>/duty` | history 1 |
 | `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (4 for the ODrives and the gripper, which are sent one-off events) |
-| `fr_actuator` ... `bl_actuator` | each sends its wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. The heartbeats are `can_bus`'s and go on |
-| kernel queue | `txqueuelen` 4 in `buses.yaml`, about 1 ms of frames at 500 kbit/s |
-| board | the firmware items below |
+| wheel actuator node | sends no duty to its board while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty once the reply is right again. Heartbeats go on |
+| driver queue | one slot per board and type |
+| kernel queue | `txqueuelen` 4: about 1 ms of frames at 500 kbit/s |
+| board firmware | the rules below |
 
-### What a board does with commands
-
-The software sends the newest command only. The board completes this, so that a command that waited in a buffer never
-moves a motor. Each item reads the fields of `configs/can/classes/wheel.yaml` and has a bench check in
-[INTERFACE.md](../../src/hardware/rover_actuators/docs/INTERFACE.md#what-the-board-firmware-does-with-commands).
+The software sends the newest command only. The board completes this so that a command that waited in a buffer never
+moves a motor. The items are in
+[INTERFACE.md](../../src/hardware/rover_actuators/docs/INTERFACE.md#what-the-board-firmware-does-with-commands):
 
 | # | The board |
 |---|---|
-| F1 | drains the CAN receive FIFO and its software buffer on each receive and applies the last `motors` frame of that pass |
+| F1 | drains its receive FIFO and applies the last `motors` frame of that pass |
 | F2 | drops a `motors` frame whose `sequence` is not ahead of the last applied one (1 to 255, wrapping to 1; 0 is the safe frame) |
-| F3 | treats the command as stale after N cycles without a new sequence (N = `motors.timeout` / `settings.board_period`), applies the safe frame and sets `motors_timed_out` |
-| F4 | holds PWM 0 from reset until the first fresh `motors` frame, and flushes both buffers once the controller is up |
+| F3 | treats the command as stale after N cycles without a new sequence, applies the safe frame and sets `motors_timed_out` |
+| F4 | holds PWM 0 from reset until the first fresh `motors` frame |
 | F5 | reports `restarted`, `last_sequence` and `overflows` in every `heartbeat_reply` |
 
 ## Stops and safe frames
 
 ![Safe frames are sent at start, on a silent command, after a reopened bus, before the bus closes and when a board is stopped. A killed process or lost power sends nothing.](diagrams/stop-safe-frames.svg)
 
-A stop goes first and drops what still waits for the same board, so an earlier "enable" never follows it. It is
-retried until sent. One-off events are refused while the bus is lost and are not replayed afterwards. After a
-reconnect the safe frames are sent before the newest fresh commands.
+A safe frame brings a board to a harmless state (zero PWM and the like). The command watchdog
+(`queue/command_watchdog.cpp`) keeps, per id with a `safe` rule, when a command last arrived. Step by step:
 
-A frame that meets a full kernel queue is sent again every `retry_pause` s for at most `retry_for` s, and a safe frame
-that was not sent is tried again after `safe_retry_every` s. Warnings about frames that could not be sent come at most
-every `report_every` s. `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick` and `warn_period`
-set how often the threads and timers look again. All of them are in `configs/can/driver.yaml` with their unit.
+1. A command of an id arrives and feeds the watchdog.
+2. The send thread asks the watchdog what is due every tick (`command_timeout / 10`, between `send_tick_min` and
+   `send_tick_max`).
+3. An id silent for `command_timeout` gives its safe frame once, and again every `command_timeout` while it stays
+   silent. A rule with `at_start: false` waits until its message was used once.
+4. A frame that meets a full kernel queue is sent again every `retry_pause` for at most `retry_for`. A safe frame
+   that was not sent is tried again after `safe_retry_every`.
+5. A real command of that id replaces a waiting safe frame.
 
-Safe frames are sent at start, when a command is silent for `command_timeout`, after the bus was reopened, and before
-the bus closes on deactivate, shutdown, SIGINT and SIGTERM. A killed or crashed process, or a Pi that loses power,
-sends nothing: **the boards need their own timeout** (F3 above).
+Safe frames also go out at start, after a reopened bus, when a board is stopped, and before the bus closes on
+deactivate, shutdown, SIGINT and SIGTERM. A killed or crashed process, or a Pi that loses power, sends nothing: **the
+boards need their own timeout** (F3). A `cancels` list of a message ends the safe frames of the listed messages on that board.
 
-### Stopping single boards
+## Heartbeats
 
-Commands: `rover can stop fr fl` and `rover can start fr fl` ([README](../../src/hardware/can_bus/rover_can/README.md#one-launch-file)),
-or the service they call: `ros2 service call /can_bus_can0/set_boards rover_msgs/srv/CanBoards "{boards: [fr, fl], enable: false}"`.
+Boards of a class with `heartbeat_request` answer a pair of random numbers with their sum. The driver sends the
+request, and the manager judges the reply ([manager](manager.md#heartbeats)).
+
+1. A timer of `heartbeat_tick` asks `Heartbeats` what is due; each board has its own `period` and `value_max` (live
+   parameters `class.<class>.heartbeat.*`).
+2. Each due board gets two fresh numbers from 0 to `value_max`, packed at the offsets of the class.
+3. The frame enters the queue as a command, so it keeps its own slot and counts in `tx.heartbeats_sent`.
+4. A board whose class has `heartbeat_while` (the gripper) is skipped until a frame of that message was heard within its
+   `timeout`. A stopped board is sent none.
+
+## Board gate
+
+`set_boards` (service, from `rover_msgs/CanBoards`) stops or starts single boards while the others run. Each board has
+a gate, odd while closed, and a new value after each change, so a frame being retried can tell that the board changed.
 
 | Stopping a board | Starting it again |
 |---|---|
-| its safe frames go out once (not one of an `at_start: false` message that was never used), stops already accepted still go out | its safe frames of `at_start` messages are sent, unless a live command for that message arrives first |
-| then nothing is sent to it: commands, heartbeats, events, stops, safe frames | nothing sent to it while stopped is replayed |
+| its safe frames go out once (not those of an `at_start: false` message that was never used), stops already accepted still go out | its safe frames of `at_start` messages are sent, unless a live command for that message arrives first |
+| then nothing is sent to it: commands, heartbeats, events, stops, safe frames | nothing sent while it was stopped is replayed |
 | its frames are not published | frames are published again, `silent_after` counts from the start |
 
-The other boards run on. An unknown name refuses the whole request. The choice holds across deactivate and activate,
-not across a restart of the process. Boards left out of the parameter `start_boards` (empty: all) are stopped from
-the start. **A stopped board gets no brake stop frame either**, and one that was holding a position goes on holding it. A
-stopped wheel board looks silent to the drive stack, which then does not drive.
+An unknown name refuses the whole request. The choice holds across deactivate and activate, not across a restart of the
+process. Boards left out of `start_boards` (empty: all) are stopped from the start. **A stopped board gets no brake
+stop frame**, and one that was holding a position goes on holding it. A stopped wheel board looks silent to the drive
+stack, which then does not drive.
+
+## Lost bus and returning board
+
+![Left: after a lost bus the safe frames go first, then the newest young commands. Right: a board heard again after silent_after has restarted.](diagrams/recovery.svg)
+
+1. The send thread finds the link lost, closes it and drops the waiting events (one-off, never replayed). Commands
+   stay in their slots, and stops are kept.
+2. Every `reconnect_period` it tries to open the bus. Failure reasons are warned once.
+3. On success the safe frames of the boards that run go out first, the watchdog restarts, and the newest command of each
+   id younger than `command_timeout` follows. Older commands are forgotten.
+4. A board heard again after `silent_after` without a frame has restarted: what waits for it is dropped, so only
+   commands given after its return reach it (`BoardRestarts`). A silence caused by the bus or by a stopped board is no
+   restart.
+
+The nodes that command a board repeat the command at their own rate, so the next one follows within one period.
 
 ## Refusals
 
-Frames of boards that are not listed are ignored. A frame on `can/<device>/tx` is refused, with a warning, when its
-`node_id` is not that board's, its type is not in the board's class or its length differs.
+Frames of boards that are not listed never pass the socket filter. A frame on `can/<board>/tx` is refused with a
+warning when its `node_id` is not that board's, its type is not in the board's class, or its length differs. Each
+reason has its own counter per board (`refused_wrong_node`, `refused_not_in_class`, `refused_wrong_length`), and the
+board is counted separately when it is stopped (`refused_stopped`) or the event queue is full (`refused_queue_full`).
 
-## Diagnostics
+## Lifecycle
 
-The keys of `diagnostics` come in groups. `link.*` is the bus: `link.connected`, `link.bus_off`, `link.reconnects`,
-`link.kernel_dropped`, `link.adapter_lost` (what the interface lost before the socket since it came up) and
-`link.error_frames`. `rx.*` is the receive thread: `rx.received`, `rx.ignored_stopped`, `rx.callback_errors`,
-`rx.cpus`, and with `rx_timing` its timing (`rx.publish_us_*`, `rx.gap_us_*`, `rx.backlog_max`, `rx.batch_*`).
-`tx.*` is the send side: `tx.sent`, `tx.send_failed`, `tx.refused` (frames the tx topic check refused),
-`tx.replaced` (latest wins, not a loss), `tx.events_refused`, `tx.refused_stopped`, `tx.heartbeats_sent`, `tx.cpus`
-and the send timing (`tx.latency_us_*`, `tx.queue_wait_us_p99`). `board.<name>.rate` is the frame rate of each board.
-`stopped` (boards, comma separated) and `silent` stay as they were.
+![Left: unconfigured, configure, activate, active. Right: a live parameter applies at once, any other waits restart_delay and the node deactivates, cleans up, configures and activates.](diagrams/driver-lifecycle.svg)
 
-The level is ERROR when disconnected, bus off or when configure or activate failed (the message says why), WARN when
-not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent.
+| Transition | What happens |
+|---|---|
+| configure | reads and checks every parameter (a wrong type such as `1` for `1.0` counts), builds the class map, the tx check, the heartbeats, the topics. A bad value is logged by name and the node stays unconfigured, with the reason in its diagnostics |
+| activate | opens the bus, starts the two threads and the timers. A missing interface is no failure: the node is active and `link.connected` is false |
+| deactivate | sends the safe frames, then ends the threads |
+| cleanup, shutdown | releases the parts |
 
-Topic and service names are parameters in `configs/can/names.yaml` (`{device}` is the board name): rename them there,
-in both blocks where two nodes share a name. `contract.yaml` lists the names as that file sets them.
-
-## Statistics and debugging
-
-The driver publishes its counts and timings and answers with its state as text. [Debugging](debugging.md#the-drivers-own-tools)
-shows how to read them.
-
-| What | Name (`configs/can/names.yaml`) | Content |
-|---|---|---|
-| topic | `bus_stats_topic`, `can/can0/bus_stats` | `rover_msgs/msg/CanBusStats` at `stats_rate`, while the driver runs: the bus counts, the timings of the receive and send threads and one `CanBoardStats` per board (received, sent, replaced, each refusal reason, safe frames, heartbeats) |
-| service | `dump_service`, `can_bus_can0/dump` | `std_srvs/srv/Trigger`: `message` holds the settings, the state, the counts, the boards and the recent events, also while the driver is not active |
-
-Timings are in microseconds and are the top of a power-of-two bucket, so a value is at most twice too high. The
-send timing runs from the arrival of a `can/<board>/tx` message at the node to the frame written to the socket
-(`tx_latency_us_*`), and from the queue taking a frame in to the send thread taking it out (`queue_wait_us_p99`).
-
-The driver logs under one logger per part: `can_bus_can0.rx`, `.tx`, `.watchdog`, `.link` and `.heartbeat`. Each
-level can be set on its own, so a trace of the frames does not raise the level of everything else.
-
-The frame trace logs the frames of the boards in `trace.boards`, on the rx logger for frames from the board and the
-tx logger for frames to it: `trace.direction` is `rx`, `tx` or `both`, and a board gets at most one line per direction
-every `trace.throttle` s (0 logs every frame). An empty `trace.boards` traces nothing. The recent events (bus lost
-and back, a board stopped, started or restarted, a safe frame fired, refusals) are kept in a ring of `event_log_size`
-entries, and an event that repeats the newest one counts up in it.
+The services (`set_boards`, `dump`) and the diagnostics and statistics publishers exist in any state, so a node that
+is not configured still reports and a choice made while inactive applies at the next activation. SIGINT and SIGTERM
+send the safe frames before anything else ends.
 
 ## Live parameters
 
-Every parameter can be set while the driver runs (`ros2 param set`). A new value is checked first: a number that is
-not above zero, NaN, a wrong type, an out-of-range count or an unknown name is refused with the reason, and nothing
-changes.
+Every parameter can be set while the driver runs (`ros2 param set`). A new value is checked first: a number that is not
+above zero, NaN, a wrong type, an out-of-range count or an unknown name is refused with the reason, and nothing changes.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick`, `warn_period`, `diagnostics_rate`, `restart_delay`, `stats_rate`, `trace.boards`, `trace.direction`, `trace.throttle`, and `class.<class>.heartbeat.period` and `.value_max` | takes effect at once, the threads keep running |
-| Restart | `channel`, `id_shift`, `bitrate` and the other interface settings, `rx_priority`, `tx_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, `rx_depth`, `tx_depth`, `event_queue`, `diagnostics_depth`, `stats_depth`, `event_log_size`, the topic and service names (`bus_stats_topic`, `dump_service` too), the boards and their classes, `start_boards` | the node restarts itself |
+| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick`, `warn_period`, `diagnostics_rate`, `restart_delay`, `stats_rate`, `trace.boards`, `trace.direction`, `trace.throttle`, `class.<class>.heartbeat.period` and `.value_max` | applies at once, the threads keep running |
+| Restart | `channel`, `id_shift`, `bitrate` and the other interface values, `rx_priority`, `tx_priority`, `irq_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, `rx_depth`, `tx_depth`, `event_queue`, `diagnostics_depth`, `stats_depth`, `event_log_size`, topic and service names, boards and classes, `start_boards` | the node restarts itself |
 
-A restart waits `restart_delay` (0.5 s in `configs/can/driver.yaml`) after the first change, so several changes made
-together give one restart. A value that equals the current one starts nothing. The node then goes through its own
-lifecycle transitions: when active, deactivate, cleanup, configure and activate; when inactive, cleanup and
-configure. The safe frames go out on the deactivate, as for any stop. A node that is not configured only reads the
-values again. The choice made with `set_boards` stays across a restart.
+A restart waits `restart_delay` after the first change, so several changes made together give one restart, and a value
+equal to the current one starts nothing. The node then goes through its own transitions: when active, deactivate,
+cleanup, configure, activate; when inactive, cleanup and configure; when unconfigured it only reads the values again.
+The safe frames go out on the deactivate, as for any stop, and the `set_boards` choice stays.
+
+## Reports
+
+The driver reports on its own, so a person can see what it did without reading code. The keys, fields and tools are in
+[debugging](debugging.md#the-drivers-own-reports). The level of its diagnostics comes from `BusVerdict`: ERROR when
+disconnected, bus off, or configure or activate failed; WARN when not configured, inactive, losing frames (send
+failures, refused events, kernel drops, callback errors, adapter losses grew since the last report), seeing bus errors,
+refusing frames on the tx topics, or when a board is silent.

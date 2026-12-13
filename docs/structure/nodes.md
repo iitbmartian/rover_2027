@@ -81,7 +81,8 @@ These are the values to write in YAML ([names](../../.claude/skills/ros2/skills/
 
 One entry stands for every board, bus or wheel: `can/*/tx`, `can_bus_*/set_boards`, `hw/drive/*/duty`. `*` is one name
 segment and never crosses a `/`. It is a whole segment or the start or end of one. Names that are one fixed topic stay
-exact. The CI checks read `*` the same way, and the rules are in
+exact. `contract_check`, `wiring_check`, `interface_check` and `frame_check` read `*` the same way, through `NamePattern`. List the boards
+as `can/*/tx`, not one entry per board. `by:` takes one group, a list or `"*"`. The full rules are in
 [names](../../.claude/skills/ros2/skills/nodes/references/names.md).
 
 ## Callbacks and time

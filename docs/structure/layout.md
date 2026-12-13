@@ -79,3 +79,5 @@ Create a package with `rover create`. The licence and maintainer it writes come 
 - Large binaries go through Git LFS. Generated files are built, not committed, unless their input is not in
   the repository. Then the file says which tool wrote it.
 - Tests are never inside the package, see `src/tests/README.md`.
+- The README guides use (usage, what all, debugging, where things are, tests) and `docs/` explains theory and
+  design. They link to each other and do not repeat: [README template](../../.claude/skills/write/skills/code-docs/references/readme.md).
