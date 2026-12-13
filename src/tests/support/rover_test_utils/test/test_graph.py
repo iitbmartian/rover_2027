@@ -151,3 +151,45 @@ def test_an_option_that_is_on_makes_its_entries_count(tmp_path):
     path.write_text('publishes:\n  - {topic: a, type: t, only: "x: true"}\n')
     assert load_contract(path)["publishes"][0]["only"] == "x: true"
     assert "only" not in load_contract(path, on=("x: true",))["publishes"][0]
+
+
+@pytest.mark.ros
+def test_a_pattern_entry_is_met_by_a_live_topic_that_matches(ros, watcher):
+    wanted = {**CONTRACT, "publishes": [{"topic": "chat*", "type": "std_msgs/msg/String"}]}
+    with ros.running(Demo()):
+        assert contract_problems(watcher, wanted, ["demo"], timeout=5) == []
+
+
+@pytest.mark.ros
+def test_a_pattern_with_the_wrong_type_names_the_live_topics_it_matched(ros, watcher):
+    wanted = {**CONTRACT, "publishes": [{"topic": "chat*", "type": "std_msgs/msg/Float64"}]}
+    with ros.running(Demo()):
+        problems = contract_problems(watcher, wanted, ["demo"], timeout=1)
+    assert any("chat*" in p and "/chatter" in p and "type" in p for p in problems)
+
+
+@pytest.mark.ros
+def test_a_pattern_that_matches_no_live_topic_is_reported(ros, watcher):
+    wanted = {**CONTRACT, "publishes": [{"topic": "ghost*", "type": "std_msgs/msg/String"}]}
+    with ros.running(Demo()):
+        problems = contract_problems(watcher, wanted, ["demo"], timeout=1)
+    assert any("ghost*" in p and "nothing does" in p for p in problems)
+
+
+@pytest.mark.ros
+def test_a_live_topic_counts_as_listed_when_a_pattern_matches_it(ros, watcher):
+    with ros.running(Demo(extra_topic="chat_extra")):
+        wanted = {**CONTRACT, "publishes": [{"topic": "chat*", "type": "std_msgs/msg/String"}]}
+        assert contract_problems(watcher, wanted, ["demo"], timeout=5) == []
+
+
+@pytest.mark.unit
+def test_an_entry_can_name_several_groups_or_all_of_them(tmp_path):
+    path = tmp_path / "contract.yaml"
+    path.write_text(
+        "publishes:\n  - {topic: a, type: t, by: [x, y]}\n  - {topic: b, type: t, by: '*'}\n"
+        "  - {topic: c, type: t, by: z}\n  - {topic: d, type: t}\n"
+    )
+    names = {e["topic"] for e in load_contract(path, by="y")["publishes"]}
+    assert names == {"a", "b"}
+    assert {e["topic"] for e in load_contract(path)["publishes"]} == {"d"}

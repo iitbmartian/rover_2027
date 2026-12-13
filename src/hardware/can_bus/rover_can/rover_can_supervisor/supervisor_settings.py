@@ -1,4 +1,4 @@
-"""The settings of can_supervisor as one object: the values of config/can_supervisor.yaml."""
+"""The settings of can_supervisor as one object: the values of configs/can/supervisor.yaml."""
 
 from dataclasses import dataclass
 from pathlib import Path

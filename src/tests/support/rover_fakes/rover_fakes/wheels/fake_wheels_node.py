@@ -1,13 +1,14 @@
 """Bench stand in for the wheel boards, the CAN driver and the board nodes.
 
 hw/drive/<w>/duty -> four simulated boards -> hw/drive/<w>/wheel_state at the board period, and a
-can/can0/health that reports every wheel board healthy, all without a CAN bus. As the wheel sensor
+a health topic that reports every wheel board healthy, all without a CAN bus. As the wheel sensor
 nodes do, a board turns READY restarted_hold after its first heartbeat reply following a boot.
 """
 
 from functools import partial
 
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from rover_msgs.msg import BoardHealth, CanHealth, WheelBoardState
 from rover_node_kit.node.runner import NodeProcess
@@ -16,11 +17,7 @@ from sensor_msgs.msg import JointState
 
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
-TOPICS = {  # as in rover_can config/can_topics.yaml; {w} is the wheel
-    "duty_topic": "hw/drive/{w}/duty",
-    "state_topic": "hw/drive/{w}/wheel_state",
-    "health_topic": "can/can0/health",
-}
+TOPICS = ("duty_topic", "state_topic", "health_topic")  # set in configs/can/names.yaml, {w} is the wheel
 SIM_PERIOD = 0.005  # s
 
 
@@ -34,7 +31,7 @@ class FakeWheelsNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("fake_wheels", **node_kwargs)
         steer = float(self.declare_parameter("initial_steer", 0.0).value)
-        topics = {n: self.declare_parameter(n, v).value for n, v in TOPICS.items()}
+        topics = {n: self._name(n) for n in TOPICS}
         self.boards = {w: FakeWheelBoard(w, steer) for w in WHEELS}
         self.state_pubs = {
             w: self.create_publisher(
@@ -51,6 +48,14 @@ class FakeWheelsNode(Node):
         self.create_timer(self.boards["fl"].settings["board_period"], self.publish_states)
         self.create_timer(0.5, self.publish_health)
         self.publish_health()
+
+    def _name(self, parameter):
+        value = self.declare_parameter(parameter, Parameter.Type.STRING).value
+        if value is None:
+            raise ValueError(
+                f"parameter {parameter} is not set; it belongs in configs/can/names.yaml"
+            )
+        return value
 
     @staticmethod
     def _wheel_topic(topics, name, wheel):

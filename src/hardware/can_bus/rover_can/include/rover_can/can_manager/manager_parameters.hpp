@@ -1,8 +1,10 @@
 // Declares the parameters of the manager node and reads them into ManagerSettings. Needs rclcpp.
-// A value that cannot be read throws std::invalid_argument whose message starts with its name.
+// A value that cannot be read throws std::invalid_argument whose message starts with its name. A
+// parameter that is not set throws one that names it and the file of configs/can that holds it.
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -10,30 +12,36 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rover_can/can_manager/control/controller.hpp"
 #include "rover_can/can_manager/health/board_state.hpp"
+#include "rover_can/can_manager/listen/bus_listener.hpp"
 #include "rover_can/frame/bus.hpp"
 
 namespace rover_can
 {
 
-// The values of one manager node.
+// The values of one manager node, every one read from the parameters.
 struct ManagerSettings
 {
   SocketOptions socket;
   MonitorOptions monitor;
   std::vector<BoardSpec> boards;
   ControlOptions control;
-  double reconnect_period = 0.5;  // s between attempts to open the bus
-  double poll_period = 0.005;     // s between reads of the socket
-  double publish_rate = 2.0;      // Hz of the health topic
-  double rate_period = 1.0;       // s of a rate window
+  ListenOptions listen;
+  double reconnect_period{};      // s between attempts to open the bus
+  double poll_period{};           // s between reads of the socket
+  double publish_rate{};          // Hz of the health topic
+  double rate_period{};           // s of a rate window
   std::string driver_node;        // name of the driver, whose diagnostics are listened to
-  double driver_timeout = 2.0;    // s without diagnostics: driver gone
+  double driver_timeout{};        // s without diagnostics: driver gone
   std::string get_state_service;
   std::string change_state_service;
   std::string set_boards_service;
   std::string log_dir;            // empty: no log file
-  int64_t log_max_bytes = 5000000;
-  int64_t log_files = 5;
+  int64_t log_max_bytes{};
+  int64_t log_files{};
+  double log_warn_period{};       // s between two repeats of the warning about a failed log write
+  int64_t health_depth{};         // history of the health topic
+  int64_t diagnostics_depth{};    // history of the diagnostics published
+  int64_t listen_depth{};         // history of the diagnostics read
   std::string health_topic;
   std::string diagnostics_topic;
   std::string control_service;
@@ -54,26 +62,46 @@ public:
   const ManagerSettings & settings() const {return settings_;}
 
 private:
+  // `file` is the file of configs/can that holds the parameter, named when it is not set.
   template<typename T>
-  T declare(const std::string & parameter, const T & fallback, const std::string & description)
+  T declare(
+    const std::string & parameter, const std::string & description, const std::string & file)
   {
     rcl_interfaces::msg::ParameterDescriptor descriptor;
     descriptor.description = description;
     descriptor.read_only = true;
     try {
-      return node_.declare_parameter<T>(parameter, fallback, descriptor);
+      return node_.declare_parameter<T>(parameter, descriptor);
+    } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
+      throw not_set(parameter, file);
     } catch (const std::exception & error) {
       throw std::invalid_argument(parameter + ": " + error.what());
     }
   }
 
-  std::string name(const std::string & parameter, const std::string & fallback)
+  // A parameter that may stay unset: the result is then empty.
+  template<typename T>
+  std::optional<T> declare_optional(const std::string & parameter, const std::string & description)
   {
-    return declare(parameter, fallback, "name of a topic or service");
+    rcl_interfaces::msg::ParameterDescriptor descriptor;
+    descriptor.description = description;
+    descriptor.read_only = true;
+    try {
+      node_.declare_parameter(parameter, rclcpp::ParameterValue(T{}).get_type(), descriptor);
+      T value{};
+      if (node_.get_parameter(parameter, value)) {
+        return value;
+      }
+      return std::nullopt;
+    } catch (const std::exception & error) {
+      throw std::invalid_argument(parameter + ": " + error.what());
+    }
   }
 
+  static std::invalid_argument not_set(const std::string & parameter, const std::string & file);
+
   double positive_value(
-    const std::string & parameter, double fallback, const std::string & description);
+    const std::string & parameter, const std::string & description, const std::string & file);
   std::vector<BoardSpec> declare_boards();
 
   rclcpp::Node & node_;

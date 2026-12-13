@@ -33,12 +33,12 @@ class CanManagerNode : public rclcpp::Node
 {
 public:
   CanManagerNode()
-  : rclcpp::Node("can_manager_can0"), parameters_(*this)
+  : rclcpp::Node("can_manager"), parameters_(*this)
   {
     const ManagerSettings & settings = parameters_.settings();
     monitor_ = std::make_unique<BusMonitor>(settings.monitor, settings.boards, steady_now());
     since_.assign(monitor_->boards().size(), now());
-    listener_ = std::make_unique<BusListener>(*this, settings.socket, settings.reconnect_period);
+    listener_ = std::make_unique<BusListener>(*this, settings.socket, settings.listen);
 
     links_ = std::make_unique<RosDriverLinks>(
       *this, settings.get_state_service, settings.change_state_service,
@@ -54,13 +54,17 @@ public:
       });
 
     log_ = std::make_unique<HealthLog>(
-      *this, settings.log_dir, settings.log_max_bytes, settings.log_files);
+      *this, settings.log_dir, settings.log_max_bytes, settings.log_files,
+      settings.log_warn_period);
 
     health_ = create_publisher<CanHealth>(
-      settings.health_topic, rclcpp::QoS(1).reliable().transient_local());
-    diagnostics_ = create_publisher<DiagnosticArray>(settings.diagnostics_topic, rclcpp::QoS(10));
+      settings.health_topic,
+      rclcpp::QoS(static_cast<std::size_t>(settings.health_depth)).reliable().transient_local());
+    diagnostics_ = create_publisher<DiagnosticArray>(settings.diagnostics_topic,
+      rclcpp::QoS(static_cast<std::size_t>(settings.diagnostics_depth)));
     listen_ = create_subscription<DiagnosticArray>(
-      settings.diagnostics_topic, rclcpp::QoS(50),
+      settings.diagnostics_topic,
+      rclcpp::QoS(static_cast<std::size_t>(settings.listen_depth)),
       [this](DiagnosticArray::ConstSharedPtr msg) {on_diagnostics(*msg);});
     control_service_ = std::make_unique<ControlService>(
       *this, settings.control_service, settings.reset_service, *controller_, *monitor_, *log_,

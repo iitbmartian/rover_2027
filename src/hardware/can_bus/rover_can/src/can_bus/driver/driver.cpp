@@ -22,7 +22,8 @@ struct Driver::Impl
   Impl(
     DriverOptions o, std::vector<SafeRule> rules, BusFactory factory, FrameCallback frame,
     LogCallback log)
-  : options(o), feed(o.command_timeout_ns, std::move(rules)), link(std::move(factory), log),
+  : options(o), feed(o.command_timeout_ns, std::move(rules)),
+    link(std::move(factory), log, std::chrono::nanoseconds(o.link_wait_ns)),
     restarts(feed, o.board_silent_ns), gate(feed, restarts, o.id_shift),
     receiver(options, link, gate, restarts, counters, placement, std::move(frame), feed.running),
     sender(options, link, feed, gate, restarts, counters, placement, log, feed.running) {}

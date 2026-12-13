@@ -34,7 +34,7 @@ struct HealthSources
 //   const CanHealth health = HealthMessage::build(
 //     {monitor, listener, driver, alive, notes, timeout, since, steady_now(), now()});
 //   publisher->publish(health);
-//   RCLCPP_INFO(logger, "%s", HealthMessage::bus_line(health, "can0").c_str());
+//   RCLCPP_INFO(logger, "%s", HealthMessage::bus_line(health, channel).c_str());
 class HealthMessage
 {
 public:

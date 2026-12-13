@@ -21,10 +21,20 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 |---|---|---|
 | `can/buses.yaml` | `can0` and `can1`: interface, bit rate, `restart_ms`, `txqueuelen` (4: the kernel queue holds about 1 ms of frames), controller, crystal; `id_shift`; MCP2515 timing | `CanParameters`, `setup_can.sh` values, firmware build |
 | `can/nodes.yaml` | every board: `node_id`, bus, class, chip, crystal, and optionally `tx_depth` (history of its tx topic, default `driver.yaml` `tx_depth` 1) | `CanParameters`, board nodes, firmware build |
-| `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, priorities, buffers, health | launch files, `setup_can.sh` |
+| `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, retry and wait times, priorities, buffers, depths, health | launch files, `setup_can.sh` |
+| `can/names.yaml` | every topic and service name of the CAN nodes, a block for each node or class | the CAN nodes, board node launches, `rover_fakes`, `rover can` |
+| `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
+| `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
 | `can/classes/<class>.yaml` | every frame in and out: type, length, fields with scale and unit, period, timeout, kind, safe bytes, `at_start`, `cancels`; class settings | `CanParameters`, actuator and sensor nodes, firmware build |
 | `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
+
+## No value in rover_can
+
+The `rover_can` package holds no bus, board, node, topic or service name and no number in its code, launch file or a
+`config/` folder: every one is in `can/`. A node declares each parameter without a value and stops at start when one is
+missing, with `parameter <name> is not set; it belongs in configs/can/<file>`. Leave a key out only where the file says
+it may stay unset (`rx_cpus`, `tx_cpus`, `start_boards`, a board's `tx_depth`).
 
 ## Mobility and safety
 

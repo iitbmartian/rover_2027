@@ -11,7 +11,7 @@ namespace rover_can
 // rx_fifo_errors of /sys/class/net/<channel>/statistics). Zero if not readable.
 //
 // Example:
-//   const uint64_t lost = adapter_lost("can0");
+//   const uint64_t lost = adapter_lost(channel);
 uint64_t adapter_lost(const std::string & channel);
 
 }  // namespace rover_can

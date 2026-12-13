@@ -20,9 +20,9 @@ namespace rover_can
 
 struct ControlOptions
 {
-  double timeout = 3.0;         // s for one answer of the driver
-  double restart_pause = 0.5;   // s between the stop and the start of a restart
-  double reapply_period = 1.0;  // s between attempts to apply the choice of boards again
+  double timeout{};         // s for one answer of the driver
+  double restart_pause{};   // s between the stop and the start of a restart
+  double reapply_period{};  // s between attempts to apply the choice of boards again
 };
 
 // Runs the start, stop and restart commands against a DriverLinks, one at a time.

@@ -3,7 +3,7 @@
 # "can_supervisor: board fr", "can_supervisor: system" and "can_supervisor: overall".
 # Start it on can/status (docs/can/supervisor.md):
 #   ros2 run diagnostic_aggregator aggregator_node --ros-args \
-#     --params-file $(ros2 pkg prefix rover_can)/share/rover_can/config/can_aggregator.yaml \
+#     --params-file $(ros2 pkg prefix rover_configs)/share/rover_configs/can/aggregator.yaml \
 #     -r __node:=analyzers -r /diagnostics:=/can/status
 #   ros2 run rqt_robot_monitor rqt_robot_monitor
 analyzers:

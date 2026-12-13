@@ -5,6 +5,8 @@
 - A subscribed topic is published by some contract, or a subscriber entry says where it comes
   from: `source:` for something outside the contracts (an operator, a driver, a simulator) or
   `gap:` for a publisher that is still to be written. Either one on a published topic is stale.
+- A `*` in a name stands for one segment. A subscribed name counts as published when any
+  publisher's name could name the same topic, and all names that could match have one type.
 """
 
 import sys
@@ -15,6 +17,9 @@ import yaml
 from contract_check import source_files
 
 REPO = Path(__file__).resolve().parents[4]
+sys.path.append(str(REPO / "src" / "tests" / "support" / "rover_test_utils" / "rover_test_utils"))
+from name_pattern import NamePattern  # noqa: E402
+
 PUBLISHING = ("publishes", "bridged_from_gazebo")
 SIDES = (*PUBLISHING, "subscribes", "services", "actions")
 
@@ -29,6 +34,30 @@ def entries(root):
                 yield path.parent.name, side, name, entry
 
 
+def type_clashes(types):
+    """Problems of names with several types, also across names that could name one thing."""
+    errors = []
+    for (_, name), found in sorted(types.items()):
+        if len(found) > 1:
+            shown = ", ".join(f"{t} in {sorted(p)}" for t, p in sorted(found.items()))
+            errors.append(f"{name} has several types: {shown}")
+    keys = sorted(types)
+    for i, (kind, name) in enumerate(keys):
+        for other_kind, other in keys[i + 1 :]:
+            patterns = NamePattern.is_pattern(name) or NamePattern.is_pattern(other)
+            if kind != other_kind or not patterns or not NamePattern.could_match(name, other):
+                continue
+            both = {**types[(kind, name)], **types[(kind, other)]}
+            if len(types[(kind, name)]) == 1 and len(types[(kind, other)]) == 1 and len(both) > 1:
+                one, two = (next(iter(types[(kind, n)])) for n in (name, other))
+                errors.append(f"{name} and {other} can be one name, types {one} and {two}")
+    return errors
+
+
+def published_by_any(name, published):
+    return any(NamePattern.could_match(name, other) for other in published)
+
+
 def problems(root):
     types = defaultdict(lambda: defaultdict(set))  # (kind, name) -> type -> packages
     published, subscribed = set(), defaultdict(list)
@@ -39,17 +68,14 @@ def problems(root):
             published.add(name)
         elif side == "subscribes":
             subscribed[name].append((package, entry))
-    errors = []
-    for (_, name), found in sorted(types.items()):
-        if len(found) > 1:
-            shown = ", ".join(f"{t} in {sorted(p)}" for t, p in sorted(found.items()))
-            errors.append(f"{name} has several types: {shown}")
+    errors = type_clashes(types)
     for name, found in sorted(subscribed.items()):
         declared = any("source" in e or "gap" in e for _, e in found)
         who = sorted({p for p, _ in found})
-        if name not in published and not declared:
+        has_publisher = published_by_any(name, published)
+        if not has_publisher and not declared:
             errors.append(f"{name} is subscribed and no contract publishes it ({who})")
-        if name in published and declared:
+        if has_publisher and declared:
             errors.append(f"{name} has a publisher, remove source: or gap: ({who})")
     return errors
 

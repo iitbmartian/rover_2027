@@ -8,6 +8,45 @@
 namespace rover_can
 {
 
+namespace
+{
+
+// The files of configs/can that hold the parameters, named when one is not set.
+constexpr char kDriver[] = "driver.yaml";
+constexpr char kBuses[] = "buses.yaml";
+constexpr char kNames[] = "names.yaml";
+constexpr char kNodes[] = "nodes.yaml";
+
+std::string class_file(const std::string & class_name)
+{
+  return "classes/" + class_name + ".yaml";
+}
+
+}  // namespace
+
+rcl_interfaces::msg::ParameterDescriptor BusParameters::describe(const std::string & description)
+{
+  rcl_interfaces::msg::ParameterDescriptor descriptor;
+  descriptor.description = description;
+  descriptor.read_only = true;
+  return descriptor;
+}
+
+std::invalid_argument BusParameters::not_set(const std::string & name, const std::string & file)
+{
+  return std::invalid_argument(
+    "parameter " + name + " is not set; it belongs in configs/can/" + file);
+}
+
+void BusParameters::keep_error(const std::string & name, const std::exception & error)
+{
+  const std::string what = name + ": " + error.what();
+  RCLCPP_ERROR(node_.get_logger(), "bad parameter %s", what.c_str());
+  if (parameter_error_.empty()) {
+    parameter_error_ = what;
+  }
+}
+
 BusParameters::BusParameters(rclcpp_lifecycle::LifecycleNode & node)
 : node_(node)
 {
@@ -19,49 +58,69 @@ BusParameters::BusParameters(rclcpp_lifecycle::LifecycleNode & node)
 void BusParameters::declare_settings()
 {
   DriverSettings & s = settings_;
-  autostart_ = declare("autostart", autostart_, "configure and activate at start");
-  s.channel = declare("channel", s.channel, "CAN interface");
-  s.bitrate = declare("bitrate", s.bitrate, "bit/s, set by setup_can.sh");
-  s.restart_ms = declare("restart_ms", s.restart_ms, "ms after bus-off, set by setup_can.sh");
-  s.txqueuelen = declare("txqueuelen", s.txqueuelen, "frames, set by setup_can.sh");
-  s.irq_priority = declare("irq_priority", s.irq_priority, "SCHED_FIFO, set by setup_can.sh");
-  s.id_shift = declare("id_shift", s.id_shift, "bus id = node << id_shift | type");
-  s.command_timeout = declare("command_timeout", s.command_timeout, "s, then the safe frame");
-  s.reconnect_period = declare("reconnect_period", s.reconnect_period, "s between reopens");
-  s.rx_priority = declare("rx_priority", s.rx_priority, "SCHED_FIFO, 0 is normal");
-  s.tx_priority = declare("tx_priority", s.tx_priority, "SCHED_FIFO, 0 is normal");
-  s.rx_cpus = declare("rx_cpus", s.rx_cpus, "cpus of the receive thread, empty: not pinned");
-  s.tx_cpus = declare("tx_cpus", s.tx_cpus, "cpus of the send thread, empty: not pinned");
-  s.rx_buffer = declare("rx_buffer", s.rx_buffer, "bytes of socket receive buffer");
-  s.rx_batch = declare("rx_batch", s.rx_batch, "most frames taken in one read");
-  s.rx_timing = declare("rx_timing", s.rx_timing, "time the receive thread, diagnostics rx.*");
-  s.rx_depth = declare("rx_depth", s.rx_depth, "history of each rx topic");
-  s.tx_depth = declare("tx_depth", s.tx_depth, "default history of each tx topic");
-  s.rx_topic = declare("rx_topic", s.rx_topic, "topic of a board's frames, {device} is its name");
-  s.tx_topic = declare("tx_topic", s.tx_topic,
-      "topic of frames for a board, {device} is its name");
-  set_boards_service_ =
-    declare("set_boards_service", set_boards_service_, "service that stops and starts boards");
-  diagnostics_topic_ = declare("diagnostics_topic", diagnostics_topic_, "topic of diagnostics");
-  s.event_queue = declare("event_queue", s.event_queue, "one-off frames that may wait");
-  s.silent_after = declare("silent_after", s.silent_after, "s without a frame: silent");
-  s.diagnostics_rate = declare("diagnostics_rate", s.diagnostics_rate, "Hz");
+  autostart_ = declare<bool>("autostart", "configure and activate at start", kDriver);
+  s.channel = declare<std::string>("channel", "CAN interface", kBuses);
+  s.bitrate = declare<int64_t>("bitrate", "bit/s, set by setup_can.sh", kBuses);
+  s.restart_ms = declare<int64_t>("restart_ms", "ms after bus-off, set by setup_can.sh", kBuses);
+  s.txqueuelen = declare<int64_t>("txqueuelen", "frames, set by setup_can.sh", kBuses);
+  s.irq_priority = declare<int64_t>("irq_priority", "SCHED_FIFO, set by setup_can.sh", kDriver);
+  s.id_shift = declare<int64_t>("id_shift", "bus id = node << id_shift | type", kBuses);
+  s.command_timeout = declare<double>("command_timeout", "s, then the safe frame", kDriver);
+  s.reconnect_period = declare<double>("reconnect_period", "s between reopens", kDriver);
+  s.rx_priority = declare<int64_t>("rx_priority", "SCHED_FIFO, 0 is normal", kDriver);
+  s.tx_priority = declare<int64_t>("tx_priority", "SCHED_FIFO, 0 is normal", kDriver);
+  s.rx_cpus = declare_optional<std::vector<int64_t>>(
+    "rx_cpus", "cpus of the receive thread, empty: not pinned").value_or(s.rx_cpus);
+  s.tx_cpus = declare_optional<std::vector<int64_t>>(
+    "tx_cpus", "cpus of the send thread, empty: not pinned").value_or(s.tx_cpus);
+  s.rx_buffer = declare<int64_t>("rx_buffer", "bytes of socket receive buffer", kDriver);
+  s.rx_batch = declare<int64_t>("rx_batch", "most frames taken in one read", kDriver);
+  s.rx_timing = declare<bool>("rx_timing", "time the receive thread, diagnostics rx.*", kDriver);
+  s.rx_depth = declare<int64_t>("rx_depth", "history of each rx topic", kDriver);
+  s.tx_depth = declare<int64_t>("tx_depth", "default history of each tx topic", kDriver);
+  s.rx_topic = declare<std::string>(
+    "rx_topic", "topic of a board's frames, {device} is its name", kNames);
+  s.tx_topic = declare<std::string>(
+    "tx_topic", "topic of frames for a board, {device} is its name", kNames);
+  set_boards_service_ = declare<std::string>(
+    "set_boards_service", "service that stops and starts boards", kNames);
+  diagnostics_topic_ = declare<std::string>("diagnostics_topic", "topic of diagnostics", kNames);
+  s.event_queue = declare<int64_t>("event_queue", "one-off frames that may wait", kDriver);
+  s.silent_after = declare<double>("silent_after", "s without a frame: silent", kDriver);
+  s.diagnostics_rate = declare<double>("diagnostics_rate", "Hz", kDriver);
+  s.diagnostics_depth = declare<int64_t>(
+    "diagnostics_depth", "history of the diagnostics topic", kDriver);
+  s.retry_pause = declare<double>(
+    "retry_pause", "s before a frame is sent again into a full queue", kDriver);
+  s.retry_for = declare<double>("retry_for", "s a frame is retried before it is given up", kDriver);
+  s.report_every = declare<double>("report_every", "s between warnings about failures", kDriver);
+  s.safe_retry_every = declare<double>(
+    "safe_retry_every", "s before a safe frame that was not sent is tried again", kDriver);
+  s.receive_wait = declare<double>("receive_wait", "s one read of the bus waits", kDriver);
+  s.link_wait = declare<double>("link_wait", "s the receive thread waits for a bus", kDriver);
+  s.send_tick_min = declare<double>("send_tick_min", "s, shortest send wait", kDriver);
+  s.send_tick_max = declare<double>("send_tick_max", "s, longest send wait", kDriver);
+  s.heartbeat_tick = declare<double>(
+    "heartbeat_tick", "s between looks at the heartbeats that are due", kDriver);
+  s.warn_period = declare<double>("warn_period", "s between repeats of a warning", kDriver);
 }
 
 void BusParameters::declare_devices()
 {
-  const std::vector<std::string> none;
-  for (const auto & name : declare("devices", none, "boards on the bus")) {
+  const auto devices = declare<std::vector<std::string>>("devices", "boards on the bus", kNodes);
+  for (const auto & name : devices) {
     DeviceSpec device;
     device.name = name;
     const std::string key = "device." + name;
-    device.node_id = declare(key + ".node_id", device.node_id, "board on the bus");
-    device.board_class = declare(key + ".class", device.board_class, "one of classes");
-    device.tx_depth = declare(key + ".tx_depth", settings_.tx_depth, "history of its tx topic");
+    device.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kNodes);
+    device.board_class = declare<std::string>(key + ".class", "one of classes", kNodes);
+    device.tx_depth = declare_optional<int64_t>(key + ".tx_depth", "history of its tx topic")
+      .value_or(settings_.tx_depth);
     devices_.push_back(device);
   }
-  const auto at_start = declare(
-    "start_boards", none, "boards running from the start, the others are stopped, empty: all");
+  const auto at_start = declare_optional<std::vector<std::string>>(
+    "start_boards", "boards running from the start, the others are stopped, empty: all")
+    .value_or(std::vector<std::string>());
   if (!at_start.empty()) {
     const std::set<std::string> wanted(at_start.begin(), at_start.end());
     unknown_at_start_ = unknown_boards(devices_, at_start);
@@ -75,22 +134,29 @@ void BusParameters::declare_devices()
 
 void BusParameters::declare_classes()
 {
-  const std::vector<std::string> none;
-  for (const auto & name : declare("classes", none, "classes of boards")) {
+  const auto classes = declare<std::vector<std::string>>("classes", "classes of boards", kNodes);
+  for (const auto & name : classes) {
     ClassSpec board_class;
     board_class.name = name;
     const std::string key = "class." + name;
+    const std::string file = class_file(name);
     declare_heartbeat(key + ".heartbeat", name);
-    for (const auto & message : declare(key + ".tx", none, "what may be sent")) {
+    const auto messages =
+      declare_optional<std::vector<std::string>>(key + ".tx", "what may be sent")
+      .value_or(std::vector<std::string>());
+    for (const auto & message : messages) {
       MessageSpec spec;
       spec.name = message;
       const std::string prefix = key + "." + message;
-      spec.type = declare(prefix + ".type", spec.type, "message type");
-      spec.kind = declare(prefix + ".kind", spec.kind, "command, event or stop");
-      spec.length = declare(prefix + ".length", spec.length, "bytes");
-      spec.safe = declare(prefix + ".safe", spec.safe, "bytes sent on silence and exit");
-      spec.at_start = declare(prefix + ".at_start", spec.at_start, "also before any command");
-      spec.cancels = declare(prefix + ".cancels", spec.cancels, "safe frames this one stops");
+      spec.type = declare<int64_t>(prefix + ".type", "message type", file);
+      spec.kind = declare<std::string>(prefix + ".kind", "command, event or stop", file);
+      spec.length = declare<int64_t>(prefix + ".length", "bytes", file);
+      spec.safe = declare_optional<std::vector<int64_t>>(
+        prefix + ".safe", "bytes sent on silence and exit").value_or(spec.safe);
+      spec.at_start = declare_optional<bool>(
+        prefix + ".at_start", "also before any command").value_or(spec.at_start);
+      spec.cancels = declare_optional<std::vector<std::string>>(
+        prefix + ".cancels", "safe frames this one stops").value_or(spec.cancels);
       board_class.tx.push_back(spec);
     }
     classes_.push_back(board_class);
@@ -100,20 +166,22 @@ void BusParameters::declare_classes()
 void BusParameters::declare_heartbeat(const std::string & key, const std::string & class_name)
 {
   HeartbeatClass beat;
-  beat.message = declare(key + ".message", beat.message, "tx frame that is the heartbeat");
-  if (beat.message.empty()) {
+  const std::string file = class_file(class_name);
+  const auto message = declare_optional<std::string>(
+    key + ".message", "tx frame that is the heartbeat");
+  if (!message || message->empty()) {
     return;
   }
-  beat.period = declare(key + ".period", beat.period, "s between heartbeats");
-  beat.value_max = declare(key + ".value_max", beat.value_max, "the numbers are 0 to this");
-  beat.first_offset = declare(key + ".first.offset", beat.first_offset, "byte of the first");
-  beat.first_type = declare(key + ".first.type", beat.first_type, "its type");
-  beat.second_offset = declare(key + ".second.offset", beat.second_offset, "byte of the second");
-  beat.second_type = declare(key + ".second.type", beat.second_type, "its type");
-  beat.while_type = declare(
-    key + ".while_type", beat.while_type, "rx type that has to be heard, -1: always");
-  beat.while_timeout = declare(
-    key + ".while_timeout", beat.while_timeout, "s that type may be silent");
+  beat.message = *message;
+  beat.period = declare<double>(key + ".period", "s between heartbeats", file);
+  beat.value_max = declare<int64_t>(key + ".value_max", "the numbers are 0 to this", file);
+  beat.first_offset = declare<int64_t>(key + ".first.offset", "byte of the first", file);
+  beat.first_type = declare<std::string>(key + ".first.type", "its type", file);
+  beat.second_offset = declare<int64_t>(key + ".second.offset", "byte of the second", file);
+  beat.second_type = declare<std::string>(key + ".second.type", "its type", file);
+  beat.while_type = declare<int64_t>(
+    key + ".while_type", "rx type that has to be heard, -1: always", file);
+  beat.while_timeout = declare<double>(key + ".while_timeout", "s that type may be silent", file);
   heartbeat_classes_[class_name] = beat;
 }
 

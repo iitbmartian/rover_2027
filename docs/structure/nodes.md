@@ -77,6 +77,13 @@ Never call a service synchronously inside a callback.
 These are the values to write in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)), and
 `contract.yaml` records them. A mismatch connects nothing and says nothing.
 
+### Names with `*` in `contract.yaml`
+
+One entry stands for every board, bus or wheel: `can/*/tx`, `can_bus_*/set_boards`, `hw/drive/*/duty`. `*` is one name
+segment and never crosses a `/`. It is a whole segment or the start or end of one. Names that are one fixed topic stay
+exact. The CI checks read `*` the same way, and the rules are in
+[names](../../.claude/skills/ros2/skills/nodes/references/names.md).
+
 ## Callbacks and time
 
 Callbacks return quickly. Periodic work runs on a timer whose rate is a parameter. Use more than the default

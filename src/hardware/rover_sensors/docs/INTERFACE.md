@@ -1,7 +1,7 @@
 # rover_sensors interface
 
 What each node reads, what it publishes and how its settings are laid out. The topic list with QoS is
-`contract.yaml`; names are set in `rover_can/config/can_topics.yaml`, where `{device}` stands for the board and `{w}`
+`contract.yaml`; names are set in `configs/can/names.yaml`, where `{device}` stands for the board and `{w}`
 for a wheel.
 
 ## Nodes
@@ -37,7 +37,7 @@ diagnostics rates, the ODrive check period and the wiring in `config/directions.
 | frame layouts of the class | `rover_configs` | yes |
 | `config_hash` | `rover_configs` | wheel only, -1: not checked |
 | `axis` (1 or 2) | `rover_configs` | ODrive only, read by its actuator node, checked here when given |
-| topic names | `rover_can` `config/can_topics.yaml`, block of the class | yes |
+| topic names | `configs/can/names.yaml`, block of the class | yes |
 | behaviour | `config/wheels.yaml`, `config/arm.yaml`, block `<class>_sensor` | yes |
 
 The launch gives each node the block of its class (`wheel_sensor`, `wrist_sensor`, `base_sensor`, `gripper_sensor`,

@@ -35,6 +35,7 @@ def collector(files, runner=None, **given):
         "kernel_log": False,
         "log_lines": 3,
         "log_window": 60.0,
+        "command_limit": 3.0,
     }
     options.update(given)
     return ControllerCollector(

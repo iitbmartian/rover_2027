@@ -18,8 +18,8 @@ namespace rover_can
 // DriverLinks over ROS service clients. A service that is not there answers at once with a failure.
 //
 // Example (inside the node's constructor):
-//   RosDriverLinks links(*this, "can_bus_can0/get_state", "can_bus_can0/change_state",
-//     "can_bus_can0/set_boards");
+//   RosDriverLinks links(*this, settings.get_state_service, settings.change_state_service,
+//     settings.set_boards_service);
 //   Controller controller(options, names, links, note);
 class RosDriverLinks : public DriverLinks
 {

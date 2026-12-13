@@ -1,13 +1,16 @@
 """The can_bus node as a real process, with fake boards on vcan0. Tests that need the bus are
 skipped where vcan0 does not exist."""
 
+import os
 import signal
+import subprocess
 import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+import yaml
 from ament_index_python.packages import get_package_prefix
 from can_boards import (
     CHANNEL,
@@ -20,7 +23,7 @@ from can_boards import (
     require_bus,
     says_disconnected,
 )
-from configs_values import DRIVER_FILE, full
+from configs_values import DRIVER, DRIVER_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
@@ -53,7 +56,7 @@ HEARTBEAT_FR = can_id(1, 2)
 def node_argv(channel, **params):
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
     config = full(DRIVER_FILE)
-    argv = [str(executable), "--ros-args", "--params-file", str(config)]
+    argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(config)]
     for name, value in {"channel": channel, **params}.items():
         argv += ["-p", f"{name}:={value}"]
     return argv
@@ -734,3 +737,28 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
         assert sent[-1] == 100 and sent == sorted(sent), sent  # the newest last, none out of order
         values = wait_for_values(probe, lambda v: "replaced" in v, "the count of replaced commands")
         assert values["replaced"].isdigit()
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [
+        ("command_timeout", "driver.yaml"),
+        ("rx_topic", "names.yaml"),
+        ("devices", "nodes.yaml"),
+        ("channel", "buses.yaml"),
+    ],
+)
+def test_a_node_without_a_parameter_stops_and_names_it_and_its_file(name, file, tmp_path):
+    tree = yaml.safe_load(full(DRIVER_FILE).read_text())
+    for block in tree.values():
+        block["ros__parameters"].pop(name, None)
+    only = tmp_path / "without.yaml"
+    only.write_text(yaml.safe_dump(tree))
+    executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
+    argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(only)]
+    done = subprocess.run(argv, capture_output=True, text=True, timeout=30, env=os.environ)
+    assert done.returncode != 0
+    assert f"parameter {name} is not set; it belongs in configs/can/{file}" in (
+        done.stdout + done.stderr
+    )

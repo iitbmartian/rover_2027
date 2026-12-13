@@ -1,4 +1,4 @@
-"""The CAN nodes take their names from rover_can's can_topics.yaml: renaming there is enough."""
+"""The CAN nodes take their names from configs/can/names.yaml: renaming there is enough."""
 
 import signal
 import tempfile
@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from can_boards import NO_CHANNEL, require_bus
+from can_boards import require_bus
 from can_system import CanSystem
-from configs_values import CONFIG, DRIVER_FILE, MANAGER_FILE, every_bus, full, node_values
+from configs_values import CONFIG, every_bus, node_values
 from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
@@ -29,12 +29,11 @@ from rover_msgs.srv import CanControl
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import NodeProcess, Probe, wait_for, yaml_parameters
 
-CAN = Path(get_package_share_directory("rover_can"))
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
 
 
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-TOPICS_FILE = CAN / "config" / "can_topics.yaml"
+TOPICS_FILE = ConfigFiles().path("can/names.yaml")
 
 
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
@@ -84,10 +83,10 @@ def actuator(block, node):
     return ("rover_actuators", "board_actuator_node", file, True, node)
 
 
-# block of can_topics.yaml -> (package, executable, settings file, whether it reads the shared board
+# The driver and the manager of rover_can hold no names in code; their tests start them without one.
+# block of names.yaml -> (package, executable, settings file, whether it reads the shared board
 # patterns, the node that stands for the block: one board of the class)
 CPP = {
-    "can_bus_can0": ("rover_can", "can_bus", full(DRIVER_FILE), True, "can_bus_can0"),
     "wheel_sensor": sensor("wheel_sensor", "fr_sensor"),
     "wheel_actuator": actuator("wheel_actuator", "fr_actuator"),
     "wrist_sensor": sensor("wrist_sensor", "wrist_sensor"),
@@ -98,7 +97,6 @@ CPP = {
     "gripper_actuator": actuator("gripper_actuator", "gripper_actuator"),
     "odrive_sensor": sensor("odrive_sensor", "shoulder_sensor"),
     "odrive_actuator": actuator("odrive_actuator", "shoulder_actuator"),
-    "can_manager_can0": ("rover_can", "can_manager", full(MANAGER_FILE), False, "can_manager_can0"),
 }
 # the drive adapter files below configs/mobility: its board health pair and the real target's file
 DRIVE_FILES = ("board_health.yaml", "targets/real_drive.yaml")
@@ -137,7 +135,7 @@ def ask(client, names, what):
 
 @pytest.mark.ros
 @pytest.mark.limit(120)
-def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
+def test_the_defaults_of_the_board_nodes_are_those_of_the_file(ros, tmp_path):
     probe = Probe("names")
     with ros.running(probe):
         for block, (package, executable, settings, shared, node) in CPP.items():
@@ -150,8 +148,6 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
             wanted = {**patterns, **names_of(block)}
             command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
             command += ["--ros-args", "-r", f"__node:={node}", "--params-file", str(settings)]
-            if node in ("can_bus_can0", "can_manager_can0"):
-                command += ["-p", f"channel:={NO_CHANNEL}"]
             with NodeProcess(command, env={"HOME": str(tmp_path)}) as process:
                 client = probe.create_client(GetParameters, f"{node}/get_parameters")
                 assert client.wait_for_service(timeout_sec=15.0), process.output()
@@ -182,7 +178,7 @@ def renamed(folder, prefix="moved/"):
                 given = values[key]
                 moved = isinstance(given, list)
                 values[key] = [prefix + n for n in given] if moved else prefix + given
-    path = folder / "can_topics.yaml"
+    path = folder / "names.yaml"
     path.write_text(yaml.safe_dump(tree))
     return path
 

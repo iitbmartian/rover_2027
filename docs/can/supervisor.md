@@ -69,7 +69,7 @@ warning. `rover can doctor` lists it as `not checked`.
 | board | `can/<board>/rx` and `tx`, decoded with the layouts of `configs/can/classes` | a periodic frame arrives below `rate_fraction` (0.5) of its class's period, the heartbeat reply takes longer than `latency_warn`, or the reply's `config_hash` is not the one the launch gives the node |
 | flight recorder | `can/<board>/rx` and `tx` | writes a snapshot on a trigger |
 
-A switch in `config/can_supervisor.yaml` turns each collector off. The collectors run every `collect_period` s in their
+A switch in `configs/can/supervisor.yaml` turns each collector off. The collectors run every `collect_period` s in their
 own callback group, a program may run `command_limit` s at most, and nothing they run writes to the machine.
 
 ## Control
@@ -114,11 +114,12 @@ ros2 topic echo /can/status --once
 rover can status
 rover can doctor
 ros2 run diagnostic_aggregator aggregator_node --ros-args \
-  --params-file $(ros2 pkg prefix rover_can)/share/rover_can/config/can_aggregator.yaml \n  -r __node:=analyzers -r /diagnostics:=/can/status
+  --params-file $(ros2 pkg prefix rover_configs)/share/rover_configs/can/aggregator.yaml \
+  -r __node:=analyzers -r /diagnostics:=/can/status
 ros2 run rqt_robot_monitor rqt_robot_monitor
 ```
 
-`can_aggregator.yaml` puts the statuses in three groups, `CAN/Buses`, `CAN/Boards` and `CAN/System`. The aggregator
+`aggregator.yaml` puts the statuses in three groups, `CAN/Buses`, `CAN/Boards` and `CAN/System`. The aggregator
 and monitor commands are not run in the repository's tests.
 
 ![Collectors for the interface, controller, supply and boards feed can_supervisor, which publishes can/status for rover can doctor, ros2 topic echo, the aggregator and snapshots.](diagrams/diagnostics.svg)

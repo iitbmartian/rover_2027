@@ -11,11 +11,10 @@ class BusWatch:
     """One bus of configs/can/buses.yaml with the names of its driver, manager and boards.
 
     Example:
-        >>> watch = BusWatch("drive", "can_if0", "can_bus_can0", "can_manager_can0", ("fr",),
-        ...                  "can/can0/health", "can_bus_can0/get_state",
-        ...                  "can_bus_can0/change_state", "can/can0/control")
+        >>> watch = BusWatch("drive", "if0", "driver0", "manager0", ("fr",), "health0", "state0",
+        ...                  "change0", "control0")
         >>> watch.driver
-        'can_bus_can0'
+        'driver0'
     """
 
     bus: str
@@ -32,12 +31,12 @@ class BusWatch:
 class BusWatches:
     """The BusWatch of every bus (or the buses named), read from a RoverConfig and the names file.
 
-    The manager's block of the names file (rover_can config/can_topics.yaml, named like the manager)
+    The manager's block of the names file (configs/can/names.yaml, named like the manager)
     holds its health topic, its control service and the driver's lifecycle services, so the
     supervisor repeats no name.
 
     Example:
-        >>> watches = BusWatches(config, Path("can_topics.yaml")).of("")  # doctest: +SKIP
+        >>> watches = BusWatches(config, Path("names.yaml")).of("")  # doctest: +SKIP
         >>> [w.bus for w in watches]  # doctest: +SKIP
         ['drive', 'payload']
     """

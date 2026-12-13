@@ -49,7 +49,7 @@ bus. What the real and simulated adapters share (`EffortIntake`, `AdapterNode`, 
 [rover_motor_model](../../src/simulation/rover_motor_model/README.md).
 `mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (a crash ends
 both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` starts one alone, given
-`can_topics.yaml` of `rover_can` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
+`configs/can/names.yaml` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
 
 `drive_actuator` sends zero when efforts stop coming, and on exit, passes the braking effort
 on brake, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.
