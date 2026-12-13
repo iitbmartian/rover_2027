@@ -19,6 +19,8 @@ public:
 
   void next();  // new random numbers, 0 to value_max
 
+  void set_value_max(int value_max);  // from the next numbers on
+
   std::pair<double, double> numbers() const;
 
 private:

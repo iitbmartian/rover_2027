@@ -1,5 +1,6 @@
 #include "rover_can/can_bus/driver/driver.hpp"
 
+#include <chrono>
 #include <mutex>
 #include <thread>
 #include <utility>
@@ -7,6 +8,7 @@
 #include "rover_can/can_bus/driver/board_gate.hpp"
 #include "rover_can/can_bus/driver/board_restarts.hpp"
 #include "rover_can/can_bus/driver/bus_link.hpp"
+#include "rover_can/can_bus/driver/live_timings.hpp"
 #include "rover_can/can_bus/driver/receiver.hpp"
 #include "rover_can/can_bus/driver/sender.hpp"
 #include "rover_can/can_bus/driver/tx_feed.hpp"
@@ -22,13 +24,16 @@ struct Driver::Impl
   Impl(
     DriverOptions o, std::vector<SafeRule> rules, BusFactory factory, FrameCallback frame,
     LogCallback log)
-  : options(o), feed(o.command_timeout_ns, std::move(rules)),
+  : options(o), live(o), feed(o.command_timeout_ns, std::move(rules)),
     link(std::move(factory), log, std::chrono::nanoseconds(o.link_wait_ns)),
     restarts(feed, o.board_silent_ns), gate(feed, restarts, o.id_shift),
-    receiver(options, link, gate, restarts, counters, placement, std::move(frame), feed.running),
-    sender(options, link, feed, gate, restarts, counters, placement, log, feed.running) {}
+    receiver(
+      options, live, link, gate, restarts, counters, placement, std::move(frame),
+      feed.running),
+    sender(options, live, link, feed, gate, restarts, counters, placement, log, feed.running) {}
 
   const DriverOptions options;
+  LiveTimings live;
   DriverCounters counters;
   ThreadPlacement placement;
   TxFeed feed;
@@ -98,6 +103,15 @@ void Driver::stop()
   d.tx_thread.join();
   d.rx_thread.join();
   d.link.set(nullptr);
+}
+
+void Driver::set_live(const DriverOptions & options)
+{
+  Impl & d = *impl_;
+  d.live.set(options);
+  d.feed.watchdog.set_timeout(options.command_timeout_ns);
+  d.restarts.set_silent(options.board_silent_ns);
+  d.link.set_reopen_wait(std::chrono::nanoseconds(options.link_wait_ns));
 }
 
 bool Driver::send(const Frame & frame, Kind kind)

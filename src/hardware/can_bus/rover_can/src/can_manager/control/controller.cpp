@@ -32,6 +32,14 @@ Controller::Controller(
   in_range("reapply_period", options.reapply_period, false);
 }
 
+void Controller::set_options(const ControlOptions & options)
+{
+  in_range("control_timeout", options.timeout, false);
+  in_range("restart_pause", options.restart_pause, true);
+  in_range("reapply_period", options.reapply_period, false);
+  options_ = options;
+}
+
 std::string Controller::unknown(const std::vector<std::string> & boards) const
 {
   std::vector<std::string> wrong;

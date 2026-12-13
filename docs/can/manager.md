@@ -74,3 +74,19 @@ ros2 run rover_can can_manager --ros-args -r __node:=can_manager_can0 --params-f
 
 Run this way it takes the settings of its code. `manager.yaml` holds the settings in the block `can_manager`, which
 every manager shares; `can.launch.py` gives that block to each manager under the manager's own name.
+
+## Live parameters
+
+Every parameter can be set while the manager runs (`ros2 param set`). A new value is checked first: a number that is
+not above zero, NaN, a wrong type, an out-of-range count or an unknown name is refused with the reason, and nothing
+changes.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `heartbeat_timeout`, `silent_after` (for the boards that set no value of their own), `good_before_healthy`, `publish_rate`, `rate_period`, `poll_period`, `driver_timeout`, `control_timeout`, `restart_pause`, `reapply_period`, `log_max_bytes`, `log_files`, `log_warn_period`, `warn_period`, `restart_delay` | takes effect at once |
+| Restart | `channel`, `id_shift`, `bitrate`, `stuff_factor`, `rx_buffer`, the listen options (`reconnect_period`, `read_batch`, `batches_per_poll`, `oldest_frame`), `log_dir`, the depths, the topic and service names, the boards and their classes | the node rebuilds its listener, monitor, controller, log, publishers and timers |
+
+A rebuild waits `restart_delay` (0.5 s in `configs/can/manager.yaml`) after the first change, so several changes made
+together give one rebuild. The manager is not a lifecycle node and stays in the process. The health of every board
+starts again as unknown. When the new values do not build (for example two boards with the same node id), the log says
+why and the manager keeps running with the values it had.

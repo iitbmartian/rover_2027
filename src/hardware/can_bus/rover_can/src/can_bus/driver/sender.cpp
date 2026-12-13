@@ -22,7 +22,7 @@ void Sender::begin()
 {
   link_.forget_error();
   next_report_ = Clock::time_point();
-  next_open_ = Clock::now() + nanoseconds(options_.reconnect_ns);
+  next_open_ = Clock::now() + nanoseconds(live_.reconnect_ns.load());
 }
 
 void Sender::reconnect()
@@ -39,7 +39,7 @@ void Sender::reconnect()
     feed_.watchdog.reset();
     feed_.watchdog.due(steady_ns());  // starts the timers, the frames are already pending
     for (const uint16_t id :
-      feed_.queue->keep_commands_since(steady_ns() - options_.command_timeout_ns))
+      feed_.queue->keep_commands_since(steady_ns() - live_.command_timeout_ns))
     {
       feed_.drop_pending(id);  // as in send(): the newer command replaces the safe frame
       feed_.watchdog.fed(id, steady_ns());
@@ -57,7 +57,7 @@ void Sender::reconnect()
 // that is stopped, or was meanwhile, is discarded too unless it passes the gate.
 bool Sender::transmit(Link & to, const Frame & frame, bool droppable, bool let_stops_pass)
 {
-  const auto give_up = Clock::now() + nanoseconds(options_.retry_for_ns);
+  const auto give_up = Clock::now() + nanoseconds(live_.retry_for_ns.load());
   const uint32_t at_entry = gate_.gate(frame.id);
   while (!to.lost) {
     Frame stop;
@@ -86,7 +86,7 @@ bool Sender::transmit(Link & to, const Frame & frame, bool droppable, bool let_s
     } else if (Clock::now() >= give_up) {
       break;
     } else {
-      std::this_thread::sleep_for(nanoseconds(options_.retry_pause_ns));
+      std::this_thread::sleep_for(nanoseconds(live_.retry_pause_ns.load()));
     }
   }
   ++counters_.send_failed;
@@ -139,7 +139,7 @@ void Sender::send_pending(Link & to)
   }
   // after a lost bus reconnect() resets this, so the next bus gets them at once
   next_safe_ =
-    i > 0 ? Clock::now() + nanoseconds(options_.safe_retry_every_ns) : Clock::time_point();
+    i > 0 ? Clock::now() + nanoseconds(live_.safe_retry_every_ns.load()) : Clock::time_point();
 }
 
 // Warnings for what the other threads only count.
@@ -168,7 +168,7 @@ void Sender::report(bool now)
       ", runs unpinned");
   }
   if (said) {
-    next_report_ = Clock::now() + nanoseconds(options_.report_every_ns);
+    next_report_ = Clock::now() + nanoseconds(live_.report_every_ns.load());
   }
 }
 
@@ -187,10 +187,11 @@ void Sender::run()
         ", runs unpinned");
     }
   }
-  // Often enough that a silent command is noticed well within its timeout.
-  const nanoseconds tick(std::clamp<int64_t>(
-    options_.command_timeout_ns / 10, options_.send_tick_min_ns, options_.send_tick_max_ns));
   while (running_) {
+    // Often enough that a silent command is noticed well within its timeout.
+    const int64_t tick_min = live_.send_tick_min_ns;
+    const int64_t tick_max = std::max<int64_t>(tick_min, live_.send_tick_max_ns);
+    const nanoseconds tick(std::clamp<int64_t>(live_.command_timeout_ns / 10, tick_min, tick_max));
     report(false);
     auto to = link_.current();
     if (to && to->lost) {
@@ -205,11 +206,11 @@ void Sender::run()
         warn_(std::to_string(dropped) + " waiting events dropped, bus lost");
       }
       to.reset();
-      next_open_ = Clock::now() + nanoseconds(options_.reconnect_ns);
+      next_open_ = Clock::now() + nanoseconds(live_.reconnect_ns.load());
     }
     if (!to) {
       if (Clock::now() >= next_open_) {
-        next_open_ = Clock::now() + nanoseconds(options_.reconnect_ns);
+        next_open_ = Clock::now() + nanoseconds(live_.reconnect_ns.load());
         reconnect();
       } else {
         link_.wait(tick, running_);

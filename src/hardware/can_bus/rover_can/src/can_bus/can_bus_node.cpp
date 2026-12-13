@@ -4,9 +4,14 @@
 // runs.
 // Every value and name comes from configs/can; a parameter that is not set stops the node.
 //
-// This file only wires the parts together: BusParameters (parameters), BoardTopics (topics),
-// TxCheck (what may be sent), BoardGateService (set_boards), Driver (the bus) and BusDiagnostics
-// (diagnostics).
+// Parameters change while the node runs. The live ones (BusParameterTable) take effect at once.
+// A change of any other one restarts the node itself after restart_delay: deactivate, cleanup,
+// configure and activate when it was active, cleanup and configure when it was inactive. The
+// safe frames go out on the deactivate.
+//
+// This file only wires the parts together: BusParameters (parameters), LiveParameters (changes),
+// BoardTopics (topics), TxCheck (what may be sent), BoardGateService (set_boards), Driver (the
+// bus) and BusDiagnostics (diagnostics).
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -26,6 +31,7 @@
 #include "rover_can/can_bus/bus_settings.hpp"
 #include "rover_can/can_bus/driver/driver.hpp"
 #include "rover_can/can_bus/heartbeat/heartbeats.hpp"
+#include "rover_can/can_bus/live/bus_parameter_table.hpp"
 #include "rover_can/can_bus/report/bus_diagnostics.hpp"
 #include "rover_can/can_bus/threads/cpu_affinity.hpp"
 #include "rover_can/can_bus/threads/steady_time.hpp"
@@ -35,6 +41,7 @@
 #include "rover_can/frame/bus.hpp"
 #include "rover_can/frame/interface_counters.hpp"
 #include "rover_can/frame/socket_can.hpp"
+#include "rover_can/parameters/live_parameters.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/srv/can_boards.hpp"
 
@@ -56,32 +63,15 @@ public:
     gate_service_(get_logger(), parameters_.devices(), parameters_.stopped_at_start()),
     diagnostics_(get_name(), parameters_.settings())
   {
-    // in any state: a choice made while not active applies at the next activation
-    set_boards_ = create_service<CanBoards>(
-      parameters_.set_boards_service(),
-      [this](CanBoards::Request::ConstSharedPtr request, CanBoards::Response::SharedPtr response) {
-        gate_service_.handle(*request, *response, mutex_, driver_, topics_);
-      });
+    make_endpoints();
 
-    // here and not in configure: a node that is not configured or not active reports too, so this
-    // is not a lifecycle publisher either. A node with a bad parameter reports it: a bad
-    // diagnostics_rate is reported every warn_period, a bad diagnostics_depth keeps the latest
-    // report, and configure refuses the node saying why.
-    const DriverSettings & settings = parameters_.settings();
-    double period = 0.0;
-    if (settings.diagnostics_rate > 0.0 && settings.diagnostics_rate <= 1e6) {
-      period = 1.0 / settings.diagnostics_rate;
-    } else if (settings.warn_period > 0.0 && settings.warn_period <= 1e6) {
-      period = settings.warn_period;
-    }
-    const bool depth_ok = settings.diagnostics_depth >= 1 && settings.diagnostics_depth <= kMany;
-    const std::size_t depth = depth_ok ? static_cast<std::size_t>(settings.diagnostics_depth) : 1u;
-    if (period > 0.0 && !parameters_.diagnostics_topic().empty()) {
-      diagnostics_publisher_ = rclcpp::create_publisher<DiagnosticArray>(
-        *this, parameters_.diagnostics_topic(), rclcpp::QoS(depth));
-      diagnostics_timer_ = create_wall_timer(
-        std::chrono::nanoseconds(to_ns(period)), [this]() {report();});
-    }
+    live_ = std::make_unique<LiveParameters>(
+      get_node_parameters_interface(), get_node_base_interface(), get_node_timers_interface(),
+      BusParameterTable::build(parameters_), parameters_.settings().restart_delay,
+      [this](const std::string & name, const rclcpp::ParameterValue & value) {
+        apply_live(name, value);
+      },
+      [this]() {restart_self();});
 
     // SIGINT and SIGTERM shut the context down: the safe frames go out before anything else ends.
     shutdown_handle_ = get_node_base_interface()->get_context()->add_pre_shutdown_callback(
@@ -171,6 +161,137 @@ public:
   }
 
 private:
+  // The service and the diagnostics, in any state: a choice made while not active applies at the
+  // next activation. They are made here and not in configure: a node that is not configured or
+  // not active reports too, so the publisher is not a lifecycle one either. With a rate or depth
+  // that cannot be used there is no report, and configure refuses the node saying why.
+  void make_endpoints()
+  {
+    set_boards_.reset();
+    set_boards_ = create_service<CanBoards>(
+      parameters_.set_boards_service(),
+      [this](CanBoards::Request::ConstSharedPtr request, CanBoards::Response::SharedPtr response) {
+        gate_service_.handle(*request, *response, mutex_, driver_, topics_);
+      });
+    std::lock_guard<std::mutex> lock(mutex_);
+    diagnostics_timer_.reset();
+    diagnostics_publisher_.reset();
+    // A node with a bad parameter reports it: a bad diagnostics_depth keeps the latest report,
+    // and configure refuses the node saying why.
+    const DriverSettings & settings = parameters_.settings();
+    const bool depth_ok = settings.diagnostics_depth >= 1 && settings.diagnostics_depth <= kMany;
+    const std::size_t depth = depth_ok ? static_cast<std::size_t>(settings.diagnostics_depth) : 1u;
+    if (report_period() > 0.0 && !parameters_.diagnostics_topic().empty()) {
+      diagnostics_publisher_ = rclcpp::create_publisher<DiagnosticArray>(
+        *this, parameters_.diagnostics_topic(), rclcpp::QoS(depth));
+      make_report_timer();
+    }
+  }
+
+  // Seconds between reports: 1 / diagnostics_rate, or warn_period while the rate is bad, 0 when
+  // both are bad.
+  double report_period() const
+  {
+    const DriverSettings & settings = parameters_.settings();
+    if (settings.diagnostics_rate > 0.0 && settings.diagnostics_rate <= 1e6) {
+      return 1.0 / settings.diagnostics_rate;
+    }
+    if (settings.warn_period > 0.0 && settings.warn_period <= 1e6) {
+      return settings.warn_period;
+    }
+    return 0.0;
+  }
+
+  // Call with mutex_ held.
+  void make_report_timer()
+  {
+    diagnostics_timer_ = create_wall_timer(
+      std::chrono::nanoseconds(to_ns(report_period())), [this]() {report();});
+  }
+
+  // Call with mutex_ held, with heartbeats_ set.
+  void make_heartbeat_timer()
+  {
+    heartbeat_timer_ = create_wall_timer(
+      std::chrono::nanoseconds(to_ns(parameters_.settings().heartbeat_tick)),
+      [this]() {send_heartbeats();});
+  }
+
+  // A live parameter was set: the settings, the running driver, the heartbeats and the timers
+  // take the new value.
+  void apply_live(const std::string & name, const rclcpp::ParameterValue & value)
+  {
+    if (name == "restart_delay") {
+      live_->set_restart_delay(value.get<double>());
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    parameters_.update(name, value);
+    try {
+      if (driver_) {
+        driver_->set_live(make_options());
+      }
+      if (heartbeats_ && map_) {
+        parameters_.apply_heartbeats(*heartbeats_, *map_);
+      }
+    } catch (const std::exception & error) {
+      RCLCPP_ERROR(get_logger(), "live parameter %s not applied: %s", name.c_str(), error.what());
+    }
+    if (name == "diagnostics_rate" && diagnostics_timer_) {
+      make_report_timer();
+    }
+    if (name == "heartbeat_tick" && heartbeat_timer_) {
+      make_heartbeat_timer();
+    }
+  }
+
+  // A restart parameter was set and restart_delay has passed: the node goes through its own
+  // transitions and reads every parameter again.
+  void restart_self()
+  {
+    using Id = lifecycle_msgs::msg::State;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (exiting_) {
+        return;
+      }
+    }
+    const uint8_t before = get_current_state().id();
+    RCLCPP_INFO(get_logger(), "a parameter changed, restarting");
+    if (before == Id::PRIMARY_STATE_ACTIVE) {
+      if (!went(deactivate(), Id::PRIMARY_STATE_INACTIVE)) {
+        return;
+      }
+    }
+    if (before != Id::PRIMARY_STATE_UNCONFIGURED) {
+      if (!went(cleanup(), Id::PRIMARY_STATE_UNCONFIGURED)) {
+        return;
+      }
+    }
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      parameters_.reload();
+    }
+    make_endpoints();
+    if (before == Id::PRIMARY_STATE_UNCONFIGURED) {
+      return;
+    }
+    if (!went(configure(), Id::PRIMARY_STATE_INACTIVE)) {
+      return;
+    }
+    if (before == Id::PRIMARY_STATE_ACTIVE) {
+      went(activate(), Id::PRIMARY_STATE_ACTIVE);
+    }
+  }
+
+  bool went(const State & reached, uint8_t wanted)
+  {
+    if (reached.id() == wanted) {
+      return true;
+    }
+    RCLCPP_ERROR(get_logger(), "restart stopped in state %s", reached.label().c_str());
+    return false;
+  }
+
   // Wall timer: sends what is due. Only while the driver runs.
   void send_heartbeats()
   {
@@ -199,19 +320,22 @@ private:
     tx_check_.emplace(*map_, static_cast<int>(settings.id_shift));
 
     auto heartbeats = std::make_unique<Heartbeats>(parameters_.build_heartbeats(*map_));
-    if (!heartbeats->empty()) {
-      heartbeat_timer_ = create_wall_timer(
-        std::chrono::nanoseconds(to_ns(settings.heartbeat_tick)), [this]() {send_heartbeats();});
+    const bool beats = !heartbeats->empty();
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      heartbeats_ = std::move(heartbeats);
+      if (beats) {
+        make_heartbeat_timer();
+      }
     }
-    heartbeats_ = std::move(heartbeats);
 
     topics_ = std::make_unique<BoardTopics>(
       *this, settings, parameters_.devices(), map_->node_ids(), heartbeats_.get(),
       [this](const Board & board, const CanFrame & msg) {on_tx(board, msg);});
   }
 
-  // Call with mutex_ held.
-  void start_driver()
+  // The options of a driver, read from the settings.
+  DriverOptions make_options() const
   {
     const DriverSettings & settings = parameters_.settings();
     DriverOptions options;
@@ -235,6 +359,14 @@ private:
     options.link_wait_ns = to_ns(settings.link_wait);
     options.send_tick_min_ns = to_ns(settings.send_tick_min);
     options.send_tick_max_ns = to_ns(settings.send_tick_max);
+    return options;
+  }
+
+  // Call with mutex_ held.
+  void start_driver()
+  {
+    const DriverSettings & settings = parameters_.settings();
+    const DriverOptions options = make_options();
 
     SocketOptions socket;
     socket.channel = settings.channel;
@@ -341,6 +473,7 @@ private:
   std::unique_ptr<BoardTopics> topics_;
   std::unique_ptr<Heartbeats> heartbeats_;  // heard() is the receive thread's, due() the timer's
 
+  std::unique_ptr<LiveParameters> live_;
   rclcpp::Service<CanBoards>::SharedPtr set_boards_;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr diagnostics_publisher_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;

@@ -108,3 +108,20 @@ not configured, inactive, losing or refusing frames, seeing bus errors or when a
 
 Topic and service names are parameters in `configs/can/names.yaml` (`{device}` is the board name): rename them there,
 in both blocks where two nodes share a name. `contract.yaml` lists the names as that file sets them.
+
+## Live parameters
+
+Every parameter can be set while the driver runs (`ros2 param set`). A new value is checked first: a number that is
+not above zero, NaN, a wrong type, an out-of-range count or an unknown name is refused with the reason, and nothing
+changes.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `command_timeout`, `reconnect_period`, `silent_after`, `rx_timing`, `retry_pause`, `retry_for`, `safe_retry_every`, `report_every`, `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick`, `warn_period`, `diagnostics_rate`, `restart_delay`, and `class.<class>.heartbeat.period` and `.value_max` | takes effect at once, the threads keep running |
+| Restart | `channel`, `id_shift`, `bitrate` and the other interface settings, `rx_priority`, `tx_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, `rx_depth`, `tx_depth`, `event_queue`, `diagnostics_depth`, the topic and service names, the boards and their classes, `start_boards` | the node restarts itself |
+
+A restart waits `restart_delay` (0.5 s in `configs/can/driver.yaml`) after the first change, so several changes made
+together give one restart. A value that equals the current one starts nothing. The node then goes through its own
+lifecycle transitions: when active, deactivate, cleanup, configure and activate; when inactive, cleanup and
+configure. The safe frames go out on the deactivate, as for any stop. A node that is not configured only reads the
+values again. The choice made with `set_boards` stays across a restart.

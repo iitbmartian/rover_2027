@@ -9,7 +9,8 @@ void BoardRestarts::heard(uint16_t board)
 {
   const int64_t now = steady_ns();
   const int64_t before = heard_ns_[board].exchange(now, std::memory_order_relaxed);
-  if (silent_ns_ > 0 && before != 0 && now - before > silent_ns_) {
+  const int64_t silent_ns = silent_ns_;
+  if (silent_ns > 0 && before != 0 && now - before > silent_ns) {
     std::lock_guard<std::mutex> lock(feed_.mutex);
     feed_.queue->drop_board(board);
   }

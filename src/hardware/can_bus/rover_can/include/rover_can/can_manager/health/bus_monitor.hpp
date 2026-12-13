@@ -42,6 +42,12 @@ public:
   // A stopped board is not judged. Let through again it starts as unknown. Seen at evaluate().
   void set_stopped(std::size_t board, bool stopped);
 
+  // The good ones in a row that make a board healthy, from the next judgement on.
+  void set_good_before_healthy(int64_t count) {rules_.set_good_before_healthy(count);}
+  // The heartbeat_timeout and silent_after of each board, taken from the specs in the order of
+  // the boards the monitor was made with.
+  void set_timeouts(const std::vector<BoardSpec> & boards);
+
   void roll(double now);  // ends a rate window
   void reset_counts();    // counters and gaps, not the health
 

@@ -35,13 +35,17 @@ public:
 
   void flush();
 
+  // From the next row on. Throw std::invalid_argument for a bad size limit.
+  void set_limits(int64_t max_bytes, int64_t files);
+  void set_warn_period(double seconds) {warn_period_ms_ = static_cast<int64_t>(seconds * 1000.0);}
+
   // The file, empty when there is none.
   std::string path() const {return log_ ? log_->path() : std::string();}
   bool enabled() const {return static_cast<bool>(log_);}
 
 private:
   rclcpp::Node & node_;
-  const int64_t warn_period_ms_;
+  int64_t warn_period_ms_;
   std::unique_ptr<CsvLog> log_;
 };
 

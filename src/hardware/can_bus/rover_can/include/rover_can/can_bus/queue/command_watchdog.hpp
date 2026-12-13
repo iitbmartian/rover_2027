@@ -1,6 +1,7 @@
 // Which commands have gone silent. No ROS. Thread safe.
 #pragma once
 
+#include <atomic>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -15,6 +16,8 @@ class CommandWatchdog
 {
 public:
   CommandWatchdog(int64_t timeout_ns, std::vector<SafeRule> rules);
+
+  void set_timeout(int64_t timeout_ns) {timeout_ns_ = timeout_ns;}  // from any thread
 
   void fed(uint16_t id, int64_t now_ns);  // a command of this id arrived
 
@@ -41,7 +44,7 @@ private:
     int64_t next_ns = 0;  // when the safe frame is due
   };
   static void reset(State & state);
-  int64_t timeout_ns_;
+  std::atomic<int64_t> timeout_ns_;
   mutable std::mutex mutex_;
   std::map<uint16_t, State> states_;
 };

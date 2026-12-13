@@ -52,6 +52,7 @@ struct DriverSettings
   double send_tick_max{};         // s, longest wait
   double heartbeat_tick{};        // s between looks at the heartbeats that are due
   double warn_period{};           // s between two repeats of the same warning
+  double restart_delay{};         // s a changed restart value waits for more changes
 };
 
 void check_settings(const DriverSettings & settings);

@@ -44,10 +44,13 @@ public:
   const Bus * bus() const {return bus_.get();}
   const std::string & channel() const {return socket_.channel;}
 
+  // s between two repeats of the warning about the bus, from the next warning on.
+  void set_warn_period(double seconds) {options_.warn_period = seconds;}
+
 private:
   rclcpp::Node & node_;
   const SocketOptions socket_;
-  const ListenOptions options_;
+  ListenOptions options_;
   std::unique_ptr<Bus> bus_;
   std::vector<Frame> frames_;
   double next_open_ = 0.0;

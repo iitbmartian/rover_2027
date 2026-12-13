@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <utility>
 #include <vector>
 
@@ -43,6 +44,14 @@ public:
   // is asked only while it streams is skipped while it does not. Call from one thread.
   std::vector<Frame> due(int64_t now_ns);
 
+  // The period of this board's heartbeat, from the next one on. Throws std::invalid_argument for
+  // a period that is not above 0, and when no heartbeat is set for the node. Thread safe.
+  void set_period(uint8_t node_id, double seconds);
+
+  // The largest of the numbers drawn for this board. Throws std::invalid_argument when it is not
+  // 0 to 2147483647 or does not fit the two fields. Thread safe.
+  void set_value_max(uint8_t node_id, int64_t value_max);
+
   // A frame of this type came from the node. Cheap and safe to call from the receive thread.
   void heard(uint8_t node_id, uint8_t type, int64_t now_ns);
 
@@ -54,7 +63,7 @@ private:
     HeartbeatSpec spec;
     codec::Message message;
     codec::HeartbeatSource source;
-    int64_t period_ns;
+    std::atomic<int64_t> period_ns;
     int64_t timeout_ns;
     int64_t next_ns = 0;               // the first one is due at once
     std::atomic<int64_t> heard_ns{0};  // newest frame of while_type, written by the receive thread
@@ -64,7 +73,12 @@ private:
       source(static_cast<int>(spec.value_max), spec.seed), period_ns(period), timeout_ns(timeout) {}
   };
 
+  Board & board_of(uint8_t node_id, const char * parameter);
+
   int id_shift_;
+  // due() and set_value_max(): the source and the message. Behind a pointer so that Heartbeats
+  // can still be moved.
+  std::unique_ptr<std::mutex> mutex_ = std::make_unique<std::mutex>();
   std::vector<std::unique_ptr<Board>> boards_;  // fixed after construction
   std::vector<Board *> by_node_;                // 256 entries, nullptr: no heartbeat
 };
