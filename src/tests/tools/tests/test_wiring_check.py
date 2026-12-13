@@ -69,8 +69,7 @@ def test_a_type_clash_through_a_pattern_names_both_names(tmp_path):
 
 def test_a_pattern_and_an_exact_name_of_one_type_pass(tmp_path):
     pub = (
-        "publishes:\n  - {topic: can/*/tx, type: a/msg/A}\n"
-        "  - {topic: can/fr/tx, type: a/msg/A}\n"
+        "publishes:\n  - {topic: can/*/tx, type: a/msg/A}\n  - {topic: can/fr/tx, type: a/msg/A}\n"
     )
     assert problems(tmp_path, pub) == ""
 

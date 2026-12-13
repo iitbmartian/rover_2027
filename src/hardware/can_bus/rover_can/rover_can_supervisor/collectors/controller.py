@@ -106,9 +106,7 @@ class ControllerCollector:
 
     def _priority(self, problems):
         try:
-            code, text = self._runner.run(
-                ["ps", "-eo", "pid,cls,rtprio,comm"], self._command_limit
-            )
+            code, text = self._runner.run(["ps", "-eo", "pid,cls,rtprio,comm"], self._command_limit)
         except (FileNotFoundError, TimeoutError):
             return {"ctrl_irq_priority": "n/a (ps is not installed)"}
         found = [line.split() for line in text.splitlines() if "irq/" in line and "mcp251x" in line]

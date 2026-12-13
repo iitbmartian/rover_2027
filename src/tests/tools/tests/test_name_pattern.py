@@ -8,7 +8,7 @@ import pytest
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[2] / "support/rover_test_utils/rover_test_utils")
 )
-from name_pattern import NamePattern  # noqa: E402
+from name_pattern import NamePattern
 
 pytestmark = pytest.mark.unit
 

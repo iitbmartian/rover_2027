@@ -16,9 +16,7 @@ from rover_configs import ConfigLoader  # noqa: E402
 pytestmark = pytest.mark.unit
 
 CAN = REPO / "configs" / "can"
-VALUES = yaml.safe_load((CAN / "supervisor.yaml").read_text())["can_supervisor"][
-    "ros__parameters"
-]
+VALUES = yaml.safe_load((CAN / "supervisor.yaml").read_text())["can_supervisor"]["ros__parameters"]
 VALUES = {**VALUES, "driver_file": str(REPO / "configs" / "can" / "driver.yaml")}
 
 

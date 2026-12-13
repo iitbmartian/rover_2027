@@ -6,6 +6,7 @@ import yaml
 from rclpy.action.graph import get_action_server_names_and_types_by_node
 from rclpy.node import NodeNameNonExistentError
 from rclpy.qos import DurabilityPolicy, ReliabilityPolicy
+
 from rover_test_utils.name_pattern import NamePattern
 
 # Topics every node has for free, not worth listing in a contract.
@@ -82,8 +83,7 @@ def _matching(pattern, names):
 
 def _listed(topic, entries):
     return any(
-        topic == t or (NamePattern.is_pattern(t) and NamePattern(t).matches(topic))
-        for t in entries
+        topic == t or (NamePattern.is_pattern(t) and NamePattern(t).matches(topic)) for t in entries
     )
 
 
@@ -129,9 +129,7 @@ def _check_once(node, contract, node_names):
             topic = _absolute(entry["topic"])
             names = _matching(topic, live)
             infos = [
-                i
-                for n in names
-                for i in _endpoints(node, n, side, node_names, count_unknown=True)
+                i for n in names for i in _endpoints(node, n, side, node_names, count_unknown=True)
             ]
             if not infos:
                 seen = [
@@ -156,7 +154,8 @@ def _check_once(node, contract, node_names):
             # a topic listed on the opposite side is an internal link between the package's nodes
             allowed = listed["publishes"] | listed["subscribes"]
             for topic in live:
-                if _listed(topic, allowed) or topic in IMPLICIT or "/_action/" in topic:  # actions below
+                # actions are checked below
+                if _listed(topic, allowed) or topic in IMPLICIT or "/_action/" in topic:
                     continue
                 if _endpoints(node, topic, side, node_names):
                     problems.append(f"{topic}: {PAST[side]} by the nodes but not in the contract")
