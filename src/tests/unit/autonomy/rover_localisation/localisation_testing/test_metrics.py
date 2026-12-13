@@ -99,7 +99,7 @@ def test_a_series_is_relative_to_the_start_thinned_and_plain():
     assert rows[0] == [0.0, 0.0, 0.0, 0.0]
     assert 70 < len(rows) < 100 and rows[-1][1] == pytest.approx(rows[-1][0], abs=1e-3)
     assert series(path, 100.0) == [] and series([], 0.0) == []
-    assert series(path + [(20.0, math.nan, 0.0, 0.0)], 1.0)[-1][0] < 10.0
+    assert series([*path, (20.0, math.nan, 0.0, 0.0)], 1.0)[-1][0] < 10.0
 
 
 def test_the_speed_error_is_against_the_true_speed_at_each_time():

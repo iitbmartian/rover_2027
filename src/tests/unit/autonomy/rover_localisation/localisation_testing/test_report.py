@@ -46,14 +46,14 @@ def test_repeats_of_a_case_have_a_mean_and_a_spread():
 def test_the_status_of_every_run_is_told():
     failed = {"kind": "sim", "world": "bars", "setup": "wheels", "repeat": 1,
               "algorithms": ["ekf"], "error": "Gazebo died"}  # fmt: skip
-    status = [r["status"] for r in run_rows(results() + [failed])]
+    status = [r["status"] for r in run_rows([*results(), failed])]
     assert status == ["ok", "ok", "ok", "not a number", "ok", "no estimate", "run failed"]
 
 
 def test_the_report_has_a_pdf_and_the_tables(tmp_path):
     failed = {"kind": "sim", "world": "bars", "setup": "wheels", "repeat": 1,
               "algorithms": ["ekf", "ukf"], "error": "Gazebo died"}  # fmt: skip
-    paths = write_report(results() + [failed], INFO, tmp_path)
+    paths = write_report([*results(), failed], INFO, tmp_path)
     assert paths["report.pdf"].read_bytes().startswith(b"%PDF")
     with open(paths["runs.csv"]) as f:
         rows = list(csv.DictReader(f))

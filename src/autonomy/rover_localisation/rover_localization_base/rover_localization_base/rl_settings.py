@@ -11,11 +11,11 @@ import math
 from rover_localization_base.base_settings import WHEEL_INPUTS, check_wheel_input
 
 # the order of the 15 states of robot_localization, which every *_config list follows
-STATE = (
-    ["x", "y", "z", "roll", "pitch", "yaw"]
-    + ["vx", "vy", "vz", "vroll", "vpitch", "vyaw"]
-    + ["ax", "ay", "az"]
-)
+STATE = [
+    "x", "y", "z", "roll", "pitch", "yaw",
+    "vx", "vy", "vz", "vroll", "vpitch", "vyaw",
+    "ax", "ay", "az",
+]  # fmt: skip
 WHEELS = ("wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr")
 # the switches of base_settings a filter reads
 FILTER_SWITCHES = (
@@ -85,7 +85,7 @@ def diagonal(values, where):
         raise ValueError(
             f"{where} needs {len(STATE)} values in the order {STATE}, got {len(values)}"
         )
-    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v >= 0.0 for v in values):
+    if not all(isinstance(v, int | float) and math.isfinite(v) and v >= 0.0 for v in values):
         raise ValueError(f"{where} must be finite numbers, not negative")
     n = len(STATE)
     return [float(values[i]) if i == j else 0.0 for i in range(n) for j in range(n)]

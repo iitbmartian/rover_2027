@@ -193,7 +193,7 @@ def test_every_key_of_the_file_is_declared_by_the_node(ros, tmp_path):
         params = node_parameters(settings, switches(settings, FILTER_SWITCHES, flags))
         probe = Probe("declared_probe")
         file = parameters_file(tmp_path / f"{number}.yaml", "histogram_filter_node", params)
-        argv = program("rover_histogram_filter", "histogram_filter") + ["--params-file", file]
+        argv = [*program("rover_histogram_filter", "histogram_filter"), "--params-file", file]
         with ros.running(probe), NodeProcess(argv) as process:
             try:
                 declared = declared_parameters(probe, "histogram_filter_node", timeout=30)
