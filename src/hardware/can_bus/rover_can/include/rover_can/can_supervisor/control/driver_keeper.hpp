@@ -1,5 +1,5 @@
-// DriverKeeper: the next lifecycle step of one driver: bring it up, bring a fallen one back, respect
-// a stop.
+// DriverKeeper: the next lifecycle step of one driver: bring it up, bring a fallen one back,
+// respect a stop.
 #pragma once
 
 #include <cstdint>
@@ -60,6 +60,9 @@ public:
 
   /// What the keeper does with the driver, in words; empty when nothing special.
   std::string note() const;
+
+  /// New settings, used from the next decision on; the tries counted so far stay.
+  void set_options(const KeeperOptions & options) {options_ = options;}
 
   /// A command is running on this driver: decide nothing meanwhile.
   void hold(bool on) {held_ = on;}

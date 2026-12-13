@@ -10,7 +10,7 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
-find_package(ament_cmake_python REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(nlohmann_json REQUIRED)
@@ -50,7 +50,8 @@ set_target_properties(rover_can_frame PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # the live values applied at once and the one restart that several changes of a restart value share.
 add_library(rover_can_parameters STATIC
   src/parameters/live_parameters.cpp
-  src/parameters/parameter_checks.cpp)
+  src/parameters/parameter_checks.cpp
+  src/parameters/parameter_reader.cpp)
 target_include_directories(rover_can_parameters PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(rover_can_parameters PUBLIC rclcpp::rclcpp)
@@ -139,11 +140,13 @@ add_library(rover_can_supervisor_core STATIC
   src/can_supervisor/collectors/machine_ports.cpp
   src/can_supervisor/collectors/process_runner.cpp
   src/can_supervisor/collectors/recorder/flight_recorder.cpp
+  src/can_supervisor/collectors/recorder/snapshot_names.cpp
   src/can_supervisor/collectors/recorder/snapshot_trigger.cpp
   src/can_supervisor/control/command_plan.cpp
   src/can_supervisor/control/driver_keeper.cpp
   src/can_supervisor/control/supervisor_rules.cpp
   src/can_supervisor/links/bus_watch.cpp
+  src/can_supervisor/links/frame_topics.cpp
   src/can_supervisor/links/open_call.cpp
   src/can_supervisor/plain_text.cpp
   src/can_supervisor/status/bus_rows.cpp
@@ -161,6 +164,32 @@ target_link_libraries(rover_can_supervisor_core PUBLIC
   ${diagnostic_msgs_TARGETS}
   ${rover_msgs_TARGETS})
 set_target_properties(rover_can_supervisor_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The supervisor's parameters as the node, the doctor and can_control read them: the settings, the
+# buses and the board layouts.
+add_library(rover_can_supervisor_ros STATIC
+  src/can_supervisor/collectors/boards/board_parameters.cpp
+  src/can_supervisor/links/watch_parameters.cpp
+  src/can_supervisor/supervisor_parameters.cpp)
+target_include_directories(rover_can_supervisor_ros PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(rover_can_supervisor_ros PUBLIC
+  rover_can_supervisor_core
+  rover_can_parameters
+  rclcpp::rclcpp)
+set_target_properties(rover_can_supervisor_ros PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# What can_doctor and can_control share: the installed parameter files and the command line.
+add_library(rover_can_tools STATIC
+  src/can_control/control_arguments.cpp
+  src/can_tools/config_files.cpp
+  src/can_tools/tool_parameters.cpp)
+target_include_directories(rover_can_tools PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(rover_can_tools PUBLIC
+  ament_index_cpp::ament_index_cpp
+  rclcpp::rclcpp)
+set_target_properties(rover_can_tools PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 
 add_executable(can_manager
@@ -184,19 +213,46 @@ target_link_libraries(can_manager PRIVATE
   rclcpp::rclcpp)
 install(TARGETS can_manager DESTINATION lib/${PROJECT_NAME})
 
-# The supervisor is Python: its node and rules are the package rover_can_supervisor.
-ament_python_install_package(rover_can_supervisor)
-install(PROGRAMS scripts/can_control scripts/can_supervisor scripts/can_doctor DESTINATION lib/${PROJECT_NAME})
+add_executable(can_supervisor
+  src/can_supervisor/can_supervisor_main.cpp
+  src/can_supervisor/can_supervisor_node.cpp
+  src/can_supervisor/links/bus_links.cpp
+  src/can_supervisor/live/supervisor_parameter_table.cpp)
+target_link_libraries(can_supervisor PRIVATE
+  rover_can_supervisor_ros
+  rover_can_parameters
+  ${diagnostic_msgs_TARGETS}
+  ${lifecycle_msgs_TARGETS}
+  ${rover_msgs_TARGETS}
+  ${std_srvs_TARGETS}
+  rclcpp::rclcpp)
+
+add_executable(can_doctor src/can_doctor/can_doctor_main.cpp)
+target_link_libraries(can_doctor PRIVATE
+  rover_can_supervisor_ros
+  rover_can_tools
+  ${diagnostic_msgs_TARGETS}
+  rclcpp::rclcpp)
+
+add_executable(can_control src/can_control/can_control_main.cpp)
+target_link_libraries(can_control PRIVATE
+  rover_can_supervisor_ros
+  rover_can_tools
+  ${rover_msgs_TARGETS}
+  rclcpp::rclcpp)
+
+install(TARGETS can_supervisor can_doctor can_control DESTINATION lib/${PROJECT_NAME})
 
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_can_bus_core rover_can_manager_core rover_can_frame rover_can_codec
-  rover_can_parameters rover_can_supervisor_core
+  rover_can_parameters rover_can_supervisor_core rover_can_supervisor_ros rover_can_tools
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(Threads diagnostic_msgs nlohmann_json rclcpp rover_msgs)
+ament_export_dependencies(
+  Threads ament_index_cpp diagnostic_msgs nlohmann_json rclcpp rover_msgs)
 
 install(TARGETS can_bus_component
   ARCHIVE DESTINATION lib

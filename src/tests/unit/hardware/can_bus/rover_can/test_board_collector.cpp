@@ -55,7 +55,8 @@ double feed(
   return seconds;
 }
 
-Report detail(BoardCollector & c, double now, const std::string & state = "healthy", double delay = 0.002)
+Report detail(
+  BoardCollector & c, double now, const std::string & state = "healthy", double delay = 0.002)
 {
   return c.detail("fr", state, delay, now);
 }
@@ -194,6 +195,15 @@ TEST(BoardCollector, a_board_that_is_not_planned_is_ignored)
   EXPECT_EQ(report.level, Level::kOk);
   EXPECT_EQ(report.text, "");
   EXPECT_TRUE(report.values.empty());
+}
+
+TEST(BoardCollector, new_options_judge_the_next_detail)
+{
+  BoardCollector c = collector();
+  c.take("fr", "rx", 4, sensors_bytes(), 0.9);
+  EXPECT_EQ(detail(c, 1.0, "healthy", 0.002).level, Level::kOk);
+  c.set_options(BoardOptions{2.0, 0.8, 0.001, 30.0});
+  EXPECT_EQ(detail(c, 1.0, "healthy", 0.002).text, "heartbeat reply took 2 ms");
 }
 
 }  // namespace

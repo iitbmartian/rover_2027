@@ -19,6 +19,12 @@ BoardCollector::BoardCollector(const std::vector<BoardPlan> & plans, BoardOption
   }
 }
 
+void BoardCollector::set_options(const BoardOptions & options)
+{
+  options_ = options;
+  detail_ = BoardDetail(options);
+}
+
 void BoardCollector::take(
   const std::string & board, const std::string & direction, int64_t frame_type,
   const std::vector<uint8_t> & data, double now)

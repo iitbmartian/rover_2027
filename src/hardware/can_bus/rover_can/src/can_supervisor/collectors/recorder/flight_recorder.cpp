@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -98,6 +99,13 @@ FlightRecorder::FlightRecorder(
   for (const std::string & board : boards) {
     rings_.emplace_back(board, std::deque<RecordedFrame>());
   }
+}
+
+void FlightRecorder::set_limits(std::size_t frames, double window, std::size_t keep)
+{
+  frames_ = frames;
+  window_ = window;
+  keep_ = keep;
 }
 
 void FlightRecorder::take(

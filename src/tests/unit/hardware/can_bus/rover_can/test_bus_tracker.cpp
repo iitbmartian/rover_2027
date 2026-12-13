@@ -2,6 +2,7 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <string>
 
 #include "fakes/supervisor_readings.hpp"
 #include "rover_can/can_supervisor/status/bus_tracker.hpp"
@@ -114,6 +115,15 @@ TEST(BusTracker, the_reading_carries_the_expected_boards_and_the_note)
   EXPECT_EQ(reading.bus, "can0");
   EXPECT_EQ(reading.interface, "can0");
   EXPECT_EQ(reading.note, "bringing up");
+}
+
+TEST(BusTracker, new_timeouts_judge_the_state_already_held)
+{
+  BusTracker t = tracker();
+  t.take_driver_state("active", 101.0);
+  EXPECT_EQ(t.reading(102.5).driver_state, "active");  // 1.5 s old, the timeout is 2 s
+  t.set_timeouts(3.0, 1.0);
+  EXPECT_EQ(t.reading(102.5).driver_state, "no answer");
 }
 
 }  // namespace

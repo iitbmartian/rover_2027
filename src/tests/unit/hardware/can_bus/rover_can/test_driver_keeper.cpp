@@ -223,4 +223,12 @@ TEST(DriverKeeper, a_stopped_driver_that_was_left_alone_starts_on_command)
   EXPECT_EQ(decide(k, 1.0, "inactive"), Decision(Step::kActivate));
 }
 
+TEST(DriverKeeper, new_options_are_used_from_the_next_decision)
+{
+  DriverKeeper k = keeper();
+  const double t = bring_up(k);
+  k.set_options(KeeperOptions{false, 2.0, 3, 10.0});
+  EXPECT_EQ(decide(k, t + 60.0, "unconfigured"), std::nullopt);
+}
+
 }  // namespace

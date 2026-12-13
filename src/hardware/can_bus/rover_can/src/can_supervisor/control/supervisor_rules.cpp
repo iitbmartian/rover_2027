@@ -38,6 +38,20 @@ CanSupervisor::CanSupervisor(
   }
 }
 
+void CanSupervisor::set_times(const SupervisorTimes & times)
+{
+  for (auto & [bus, tracker] : trackers_) {
+    tracker.set_timeouts(times.manager_timeout, times.state_timeout);
+  }
+}
+
+void CanSupervisor::set_keeper_options(const KeeperOptions & options)
+{
+  for (auto & [bus, keeper] : keepers_) {
+    keeper.set_options(options);
+  }
+}
+
 void CanSupervisor::take_health(const std::string & bus, const HealthReading & reading, double now)
 {
   trackers_.at(bus).take_health(reading, now);
@@ -57,7 +71,8 @@ std::vector<BusStep> CanSupervisor::steps(double now)
     const BusTracker & track = trackers_.at(bus);
     DriverKeeper & keeper = keepers_.at(bus);
     const std::string state = track.reading(now).driver_state;
-    const auto step = keeper.decide(now, state, track.state_time(), track.confirmed(now), may_start);
+    const auto step = keeper.decide(
+      now, state, track.state_time(), track.confirmed(now), may_start);
     if (step) {
       found.emplace_back(bus, *step);
     }

@@ -52,6 +52,12 @@ public:
     const std::vector<BusWatch> & watches, SupervisorTimes times, KeeperOptions options,
     const std::string & prefix, double start);
 
+  /// New timeouts of the trackers; the state of every bus stays.
+  void set_times(const SupervisorTimes & times);
+
+  /// New settings of the keepers; the tries counted so far stay.
+  void set_keeper_options(const KeeperOptions & options);
+
   /// A HealthReading of the manager of `bus` arrived.
   void take_health(const std::string & bus, const HealthReading & reading, double now);
 
@@ -81,7 +87,8 @@ public:
   /// collector's report by board, `system` none without the power collector.
   std::vector<Row> rows(
     double now, const std::map<std::string, std::vector<Report>> & bus_reports,
-    const std::map<std::string, Report> & board_details, const std::optional<SystemReading> & system,
+    const std::map<std::string, Report> & board_details,
+    const std::optional<SystemReading> & system,
     const std::string & snapshot) const;
 
 private:

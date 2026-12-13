@@ -34,7 +34,7 @@ using rover_can::supervisor::SystemReading;
 using rover_can::supervisor::Values;
 
 const CanDoctor kDoctor("can_supervisor");
-const std::string kSetup = "sudo setup_can.sh";
+const char kSetup[] = "sudo setup_can.sh";
 
 std::vector<Verdict> verdicts(
   const std::vector<BusReading> & buses, const std::optional<SystemReading> & system = std::nullopt,
@@ -163,12 +163,13 @@ TEST(CanDoctor, a_silent_manager_fails)
 {
   BusReading reading = bus("can0", {"fr"});
   reading.manager = "silent";
+  reading.manager_node = "can_manager_can0";
   reading.health.reset();
   const auto matching = find(verdicts({reading}), "can0: manager");
   ASSERT_EQ(matching.size(), 1u);
   EXPECT_EQ(matching[0].level, VerdictLevel::kFail);
   EXPECT_EQ(matching[0].text, "can0: manager silent");
-  EXPECT_TRUE(has(matching[0].fix, "can_manager"));
+  EXPECT_TRUE(has(matching[0].fix, "can_manager_can0"));
 }
 
 TEST(CanDoctor, bus_off_and_a_disconnected_bus_fail)

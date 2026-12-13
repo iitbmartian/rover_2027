@@ -39,6 +39,9 @@ class BoardCollector
 public:
   BoardCollector(const std::vector<BoardPlan> & plans, BoardOptions options);
 
+  /// New settings, used from the next detail() on.
+  void set_options(const BoardOptions & options);
+
   /// A frame of `direction` (rx or tx) and `frame_type` arrived at `now`.
   void take(
     const std::string & board, const std::string & direction, int64_t frame_type,

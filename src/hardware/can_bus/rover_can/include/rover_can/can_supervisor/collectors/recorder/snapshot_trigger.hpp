@@ -37,6 +37,9 @@ public:
   /// `prefix` begins every row name; `holdoff` in s between two snapshots.
   SnapshotTrigger(const std::string & prefix, double holdoff);
 
+  /// New holdoff in s between two snapshots.
+  void set_holdoff(double holdoff) {holdoff_ = holdoff;}
+
   /// The reason for a snapshot now, or none.
   std::optional<std::string> check(const std::vector<Row> & rows, double now);
 

@@ -33,6 +33,9 @@ public:
     BusWatch watch, double manager_timeout, double state_timeout, double start,
     bool manager_expected);
 
+  /// New timeouts in s; the report and the state already held are judged by them from now on.
+  void set_timeouts(double manager_timeout, double state_timeout);
+
   /// When the driver last answered, minus infinity before the first answer.
   double state_time() const;
 

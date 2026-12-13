@@ -78,7 +78,7 @@ std::vector<Verdict> BusChecks::driver(const std::string & bus, const Row & row)
   const std::string state = row.values.text("driver");
   if (state == "active") {
     if (contains(row.message, "driver sends no diagnostics")) {
-      const std::string node = row.values.text("manager_node", "can_manager");
+      const std::string node = row.values.text("manager_node", "<manager>");
       const std::string fix = DoctorHints::of("no diagnostics", node);
       return {{VerdictLevel::kFail, bus + ": driver active but sends no diagnostics", fix}};
     }
@@ -109,7 +109,7 @@ std::vector<Verdict> BusChecks::manager(const std::string & bus, const Row & row
   if (state == "waiting") {
     return {{VerdictLevel::kWarn, bus + ": manager not heard yet", ""}};
   }
-  const std::string node = row.values.text("manager_node", "can_manager");
+  const std::string node = row.values.text("manager_node", "<manager>");
   const std::string fix = DoctorHints::of("manager silent", node);
   return {{VerdictLevel::kFail, bus + ": manager silent", fix}};
 }

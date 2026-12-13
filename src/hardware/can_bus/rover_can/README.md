@@ -139,7 +139,7 @@ node.create_publisher(CanFrame, "can/fl/tx", 1).publish(frame)
 |---|---|---|
 | `can_bus_can0`, `can_bus_can1` | lifecycle, in `can_container` or a process | the driver of one bus |
 | `can_manager_can0`, `can_manager_can1` | plain, own process | health of the boards of one bus, `rover can stop\|start\|restart` of that bus |
-| `can_supervisor` | plain Python, own process | activates the drivers, keeps them up, summarises, forwards commands |
+| `can_supervisor` | plain C++, own process, four executor threads | activates the drivers, keeps them up, summarises, forwards commands |
 
 - With the supervisor `can_bus` starts unconfigured and the supervisor configures and activates it, a bus after the
   bus before it. A driver that falls back to `unconfigured` is brought up again after `recover_after` s (`recover: true`,
@@ -251,17 +251,20 @@ More commands and symptoms: [debugging](../../../../docs/can/debugging.md).
 | byte codec and heartbeat numbers (library `rover_can_codec`) | `src/codec/`, `include/rover_can/codec/` |
 | headers | `include/rover_can/<folder>/`, the same folders as `src/` |
 | the one launch file | `launch/can.launch.py` |
-| supervisor node and its settings | `rover_can_supervisor/can_supervisor_node.py`, `node_settings.py`, `scripts/can_supervisor` |
-| what the status shows (levels, reasons) | `rover_can_supervisor/status/` |
-| lifecycle steps, recovery, commands | `rover_can_supervisor/control/` |
-| readings of the machine, boards, snapshots | `rover_can_supervisor/collectors/` |
-| `rover can doctor` | `rover_can_supervisor/doctor/`, `scripts/can_doctor` |
+| supervisor node and its settings (C++) | `src/can_supervisor/can_supervisor_node.cpp` (wiring), `can_supervisor_main.cpp`, `supervisor_parameters.cpp`; `links/` (bus links, watches, frame topics, open call), `live/` (which parameters are live) |
+| what the status shows (levels, reasons) | `src/can_supervisor/status/` |
+| lifecycle steps, recovery, commands | `src/can_supervisor/control/` |
+| readings of the machine, boards, snapshots | `src/can_supervisor/collectors/` (`machine/`, `boards/`, `recorder/`) |
+| `rover can doctor` | `src/can_doctor/` (`can_doctor_main.cpp` is the program, `checks/` the checks) |
+| `rover can start\|stop\|restart\|status` (the program `can_control`) | `src/can_control/` |
+| the parameter files the tools read | `src/can_tools/` (`config_files.cpp`, `tool_parameters.cpp`) |
+| reading a node's parameters | `src/parameters/parameter_reader.cpp` |
 
 ## Tests
 
 | Suite | Holds |
 |---|---|
-| `src/tests/unit/hardware/can_bus/rover_can/` | C++ gtests of queue, driver, health, codec; Python tests of the manager settings and of `rover_can_supervisor` (rules, collectors on fake machines, the doctor, the launch file) |
+| `src/tests/unit/hardware/can_bus/rover_can/` | C++ gtests of queue, driver, health, codec, and of the supervisor and doctor (rules, collectors on fake machines, parameters, command line); Python tests of the manager settings, the supervisor's files and the launch file |
 | `src/tests/ros2/hardware/can_bus/rover_can/` | `test_can_bus.py`, `test_can_manager.py`, `test_launch.py`: real processes with fake boards on `vcan0`; `test_can_supervisor.py`: the supervisor beside fake drivers and managers |
 
 ```bash

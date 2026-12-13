@@ -17,6 +17,12 @@ BusTracker::BusTracker(
 {
 }
 
+void BusTracker::set_timeouts(double manager_timeout, double state_timeout)
+{
+  manager_timeout_ = manager_timeout;
+  state_timeout_ = state_timeout;
+}
+
 double BusTracker::state_time() const
 {
   return state_time_.value_or(-std::numeric_limits<double>::infinity());

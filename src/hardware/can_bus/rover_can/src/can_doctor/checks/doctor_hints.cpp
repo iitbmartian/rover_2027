@@ -28,7 +28,7 @@ std::map<std::string, std::string> written_hints()
   table["bus off"] += "rover can restart --bus {bus}";
   table["not connected"] = std::string("bring the interface up: ") + kSetup;
   table["no diagnostics"] = "the manager hears no diagnostics: ros2 node list | grep {manager}";
-  table["manager silent"] = "is {manager} running? ros2 node list | grep can_manager, or: ";
+  table["manager silent"] = "is {manager} running? ros2 node list, or: ";
   table["manager silent"] += kStartCommand;
   table["driver stopped"] = "rover can start --bus {bus}";
   table["driver gone"] = "ros2 lifecycle get /{driver}: is the process running? Or: ";

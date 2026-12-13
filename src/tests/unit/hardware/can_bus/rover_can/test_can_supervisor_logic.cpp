@@ -148,4 +148,16 @@ TEST(CanSupervisorLogic, an_invalid_plan_changes_nothing)
   EXPECT_EQ(s.steps(60.0), (Steps{{"can1", Step::kConfigure}}));  // still wanted up
 }
 
+TEST(CanSupervisorLogic, new_timeouts_and_keeper_options_apply_to_every_bus)
+{
+  CanSupervisor s = supervisor();
+  seen(s, 1.0, "active", "active");
+  s.set_keeper_options(KeeperOptions{false, 2.0, 3, 10.0});
+  s.set_times(SupervisorTimes{3.0, 0.5, true});
+  EXPECT_TRUE(s.steps(1.4).empty());
+  const auto rows = s.rows(1.8, {}, {}, std::nullopt, "");  // 0.8 s since the answers
+  EXPECT_EQ(rows.front().level, rover_can::supervisor::Level::kError);
+  EXPECT_NE(rows.front().message.find("driver not answering"), std::string::npos);
+}
+
 }  // namespace

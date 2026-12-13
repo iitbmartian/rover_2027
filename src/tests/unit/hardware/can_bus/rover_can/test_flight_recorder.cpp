@@ -225,4 +225,28 @@ TEST(SnapshotTrigger, a_cleared_problem_can_trigger_again)
   EXPECT_EQ(trigger.check(bad, 2.0), Reason("board fr lost"));
 }
 
+TEST(FlightRecorder, new_limits_cut_the_ring_at_the_next_frame)
+{
+  FlightRecorder r = recorder(fresh_folder(), 3);
+  for (int i = 0; i < 3; ++i) {
+    r.take("fr", "rx", i, 4, std::vector<uint8_t>(1, 0));
+  }
+  r.set_limits(1, 10.0, 2);
+  r.take("fr", "rx", 3.0, 4, std::vector<uint8_t>(1, 1));
+  EXPECT_EQ(lines(r.snapshot("x", "s", 4.0, "")).size(), 1u);
+}
+
+TEST(SnapshotTrigger, a_new_holdoff_applies_to_the_next_problem)
+{
+  SnapshotTrigger trigger("can_supervisor", 5.0);
+  trigger.check({row("board fr", Level::kOk, "healthy")}, 0.0);
+  EXPECT_EQ(
+    trigger.check({row("board fr", Level::kError, "lost: no frame")}, 1.0),
+    Reason("board fr lost"));
+  trigger.set_holdoff(0.0);
+  EXPECT_EQ(
+    trigger.check({row("board fl", Level::kError, "lost: no frame")}, 1.5),
+    Reason("board fl lost"));
+}
+
 }  // namespace

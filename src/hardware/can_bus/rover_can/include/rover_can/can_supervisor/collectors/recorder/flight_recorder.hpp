@@ -44,6 +44,10 @@ public:
     const std::vector<std::string> & boards, std::size_t frames, double window,
     std::string folder, std::size_t keep);
 
+  /// New limits, the same as the constructor's; a ring that is longer than `frames` is cut at the
+  /// next frame it takes.
+  void set_limits(std::size_t frames, double window, std::size_t keep);
+
   /// Remembers one frame; a board that is not listed is ignored.
   void take(
     const std::string & board, const std::string & direction, double now, int64_t frame_type,
