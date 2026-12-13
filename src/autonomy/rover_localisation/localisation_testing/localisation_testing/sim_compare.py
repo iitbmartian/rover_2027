@@ -42,7 +42,6 @@ from localisation_testing.simulators import (
     SIMULATORS,
     UNITY_WAIT,
     gazebo_command,
-    odometry_command,
     simulator_command,
 )
 from localisation_testing.usage import Usage
@@ -321,8 +320,6 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
                 node.wait_for_controllers(sim)
             else:
                 node.wait_for_unity(sim, use.gps)
-            if simulator == "gazebo":
-                launch(odometry_command())
             say("starting the filters")
             launch(chain_command(use.noisy, sim_time, base, chain_input(wheel_inputs)))
             if use.gps:

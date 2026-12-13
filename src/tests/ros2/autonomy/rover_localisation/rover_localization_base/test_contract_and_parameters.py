@@ -30,10 +30,6 @@ def test_the_nodes_match_the_contract(ros):
             for entry in contract[side]
             if "from" not in entry and (entry["topic"] not in others)
         ]
-    # the body velocity node still subscribes the other wheels, which no relay here publishes
-    contract["subscribes"] += [
-        {"topic": f"{w}/odom_relayed", "type": "nav_msgs/msg/Odometry"} for w in WHEELS[1:]
-    ]
     processes = [NodeProcess(program("rover_localization_base", n)) for n in NODES]
     try:
         with ros.running(watcher):

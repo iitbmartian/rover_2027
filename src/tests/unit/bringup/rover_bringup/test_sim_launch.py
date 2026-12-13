@@ -47,6 +47,8 @@ def test_the_simulator_starts_the_gazebo_stack_and_no_second_simulator(monkeypat
         "none",
         "true",
     )
+    # the localisation filters take their body velocity from the drive stack's mobility/wheel_odom
+    assert stack[0]["publish_odom"] == "true"
 
 
 def test_the_terminal_and_the_window_teleop_are_not_started_together(monkeypatch):
@@ -59,7 +61,7 @@ def test_the_terminal_and_the_window_teleop_are_not_started_together(monkeypatch
             context.launch_configurations[action.name] = "".join(
                 part.text for part in action.default_value or []
             )
-    start = next(a for a in entities if isinstance(a, OpaqueFunction))
+    *_, start = (a for a in entities if isinstance(a, OpaqueFunction))  # the first sets noise
     context.launch_configurations.update(teleop="true", teleop_gui="true")
     with pytest.raises(RuntimeError, match="teleop:=true and teleop_gui:=true"):
         start.execute(context)

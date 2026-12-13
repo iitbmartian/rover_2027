@@ -113,7 +113,8 @@ def problems(world, setup, result, limits=None):
             found.append(f"{name} gave no or too few estimates")
         elif not errors["finite"]:
             found.append(f"{name} gave a value that is not a number")
-    ekf = result["filters"].get("ekf")
+    # with two wheel inputs the limit, set on individual wheels, goes to that copy
+    ekf = result["filters"].get("ekf") or result["filters"].get("ekf_individual_wheels")
     limit = limits.get((world, setup))
     if limit is not None and ekf and ekf["finite"] and ekf["rms"] > limit:
         found.append(f"the position rms of ekf is {ekf['rms']:.2f} m, the limit is {limit} m")

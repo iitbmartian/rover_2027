@@ -1,10 +1,12 @@
-"""RoverImu.cs carries the same IMU as the robot model: mount, rate and noise."""
+"""RoverImu.cs carries the same IMU as the robot model: mount, rate and noise. The noise
+values are those of rover_localization_base, which the simulator launch puts into the model."""
 
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+import yaml
 from ament_index_python.packages import get_package_share_directory
 
 pytestmark = pytest.mark.ros
@@ -24,15 +26,20 @@ def model():
     return ET.parse(share / "urdf" / "rover_sensors.xacro").getroot()
 
 
-def test_the_rate_and_noise_equal_the_model():
+def settings_imu():
+    """The IMU noise the simulator launch gives the model, from the localisation settings."""
+    share = Path(get_package_share_directory("rover_localization_base"))
+    return yaml.safe_load((share / "config" / "localization_base.yaml").read_text())["imu"]
+
+
+def test_the_rate_equals_the_model_and_the_noise_the_settings():
     sensor = next(s for s in model().iter("sensor") if s.get("type") == "imu")
     assert cs("rateHz") == float(sensor.findtext("update_rate"))
-    for block, prefix in (("angular_velocity", "gyro"), ("linear_acceleration", "accel")):
-        for axis in "xyz":
-            noise = sensor.find(f"imu/{block}/{axis}/noise")
-            assert cs(f"{prefix}Std") == float(noise.findtext("stddev"))
-            assert cs(f"{prefix}BiasMean") == float(noise.findtext("bias_mean"))
-            assert cs(f"{prefix}BiasStd") == float(noise.findtext("bias_stddev"))
+    noise = settings_imu()
+    for prefix in ("gyro", "accel"):
+        assert cs(f"{prefix}Std") == float(noise[f"{prefix}_noise_stddev"])
+        assert cs(f"{prefix}BiasMean") == float(noise[f"{prefix}_bias_mean"])
+        assert cs(f"{prefix}BiasStd") == float(noise[f"{prefix}_bias_stddev"])
 
 
 def test_the_mount_equals_the_model():

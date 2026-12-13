@@ -280,6 +280,8 @@ def generate_launch_description():
             "include_sim": "false",
             "input": "none",
             "use_sim_time": "true",
+            # the body velocity the localisation filters read, mobility/wheel_odom; no transform
+            "publish_odom": "true",
             "names": LaunchConfiguration("names"),
         }.items(),
     )

@@ -52,7 +52,8 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"    #
 After a release the drive moves once it has heard a zero command, also from a program that starts later.
 
 Wheel odometry starts by itself (`publish_odom:=auto`) on every target but Gazebo and publishes `odom` to
-`base_footprint`; with `estimation:=true` the state estimator publishes it. The expected frames of every target are in
+`base_footprint`; `sim.launch.py` starts it in Gazebo too, without the transform, for `mobility/wheel_odom`, which the
+localisation filters read; with `estimation:=true` the state estimator publishes it. The expected frames of every target are in
 [frames.yaml](../../tests/ros2/frames.yaml).
 
 Arguments of `mobility.launch.py`: `domain`, `input` (`keyboard`, `keyboard_terminal`, `joy`, `none`), `include_sim`, `world`, `gui`,

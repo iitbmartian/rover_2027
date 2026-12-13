@@ -22,8 +22,6 @@
   <exec_depend>python3-matplotlib</exec_depend>
   <exec_depend>python3-psutil</exec_depend>
   <exec_depend>python3-tk</exec_depend>
-  <exec_depend>python3-matplotlib</exec_depend>
-  <exec_depend>python3-psutil</exec_depend>
   <exec_depend>python3-pytest</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
