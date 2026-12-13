@@ -9,4 +9,9 @@ source /opt/ros/jazzy/setup.bash
 # shellcheck source=/dev/null
 source "$REPO/install/setup.bash"
 export ROVER_REPO="$REPO"
+# ROS-TCP-Endpoint, the ROS 2 copy of ROS_unity (the repo pins ROS2v0.7.0), which this checkout has not built
+tcp="${ROS_TCP_ENDPOINT_SRC:-$HOME/ROS_unity/ros_ws/src/ROS-TCP-Endpoint}"
+if ! python3 -c "import ros_tcp_endpoint" 2>/dev/null && [ -d "$tcp/ros_tcp_endpoint" ]; then
+    export PYTHONPATH="$tcp:$PYTHONPATH"
+fi
 echo "domain $ROS_DOMAIN_ID, repo $REPO"
