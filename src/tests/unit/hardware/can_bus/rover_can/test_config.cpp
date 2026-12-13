@@ -31,7 +31,7 @@ std::vector<ClassSpec> classes()
 
 std::vector<DeviceSpec> devices()
 {
-  return {{"fr", 1, "wheel"}, {"elbow", 7, "odrive"}};
+  return {{"fr", 1, "wheel", 1}, {"elbow", 7, "odrive", 1}};
 }
 
 // The message names the parameter at fault.
@@ -79,7 +79,7 @@ TEST(BusMap, TakesAMadeUpClassAndMessage)
 {
   const MessageSpec spin{"flux_spin", 21, "command", 3, {9, 8, 7}, true};
   const MessageSpec zap{"zap", 30, "event", 5, {}, true};
-  const BusMap map(kShift, {{"gizmo", {spin, zap}}}, {{"widget", 33, "gizmo"}});
+  const BusMap map(kShift, {{"gizmo", {spin, zap}}}, {{"widget", 33, "gizmo", 1}});
   ASSERT_NE(map.find(33, 21), nullptr);
   EXPECT_EQ(map.find(33, 21)->kind, Kind::kCommand);
   EXPECT_EQ(map.find(33, 21)->length, 3);
@@ -182,7 +182,7 @@ TEST(BusMap, ExpandsCancelsToTheIdsOfEachBoard)
   const MessageSpec spin{"spin", 13, "command", 1, {0}, false};
   const MessageSpec creep{"creep", 12, "command", 1, {}, true};
   const BusMap map(kShift, {{"gizmo", {halt, spin, creep}}},
-    {{"a", 1, "gizmo"}, {"b", 2, "gizmo"}});
+    {{"a", 1, "gizmo", 1}, {"b", 2, "gizmo", 1}});
   const auto id = [](int node, int type) {return static_cast<uint16_t>((node << kShift) | type);};
   const std::map<uint16_t, std::vector<uint16_t>> expected{
     {id(1, 3), {id(1, 13), id(1, 12)}}, {id(2, 3), {id(2, 13), id(2, 12)}}};
