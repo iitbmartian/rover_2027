@@ -8,7 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "rover_can/health.hpp"
+#include "rover_can/can_manager/health/board_lines.hpp"
+#include "rover_can/can_manager/health/bus_monitor.hpp"
 
 namespace
 {

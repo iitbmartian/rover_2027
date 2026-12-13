@@ -4,7 +4,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "rover_can/cpu_affinity.hpp"
+#include "rover_can/can_bus/threads/cpu_affinity.hpp"
 
 using rover_can::parse_cpu_list;
 

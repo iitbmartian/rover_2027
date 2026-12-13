@@ -1,0 +1,64 @@
+#include "rover_can/can_bus/bus_settings.hpp"
+
+#include <cstring>
+
+#include "rover_can/board_rules/value_checks.hpp"
+#include "rover_can/can_bus/threads/cpu_affinity.hpp"
+
+namespace rover_can
+{
+namespace
+{
+
+constexpr char kDevice[] = "{device}";
+
+}  // namespace
+
+void check_settings(const DriverSettings & s)
+{
+  // an interface name has at most 15 characters
+  if (s.channel.empty() || s.channel.size() > 15) {
+    fail("channel", "'" + s.channel + "' is not an interface name");
+  }
+  in_range("bitrate", s.bitrate, 1, 1000000);
+  in_range("restart_ms", s.restart_ms, 0, kMany);
+  in_range("txqueuelen", s.txqueuelen, 1, kMany);
+  in_range("irq_priority", s.irq_priority, 0, 99);
+  // node_id and type are one byte each in CanFrame, and share the 11 bit id
+  in_range("id_shift", s.id_shift, kIdBits - 8, 8);
+  positive("command_timeout", s.command_timeout);
+  positive("reconnect_period", s.reconnect_period);
+  in_range("rx_priority", s.rx_priority, 0, 99);
+  in_range("tx_priority", s.tx_priority, 0, 99);
+  parse_cpu_list("rx_cpus", s.rx_cpus);
+  parse_cpu_list("tx_cpus", s.tx_cpus);
+  in_range("rx_buffer", s.rx_buffer, 1, 1 << 30);
+  in_range("rx_batch", s.rx_batch, 1, kMany);
+  in_range("rx_depth", s.rx_depth, 1, kMany);
+  in_range("tx_depth", s.tx_depth, 1, kMany);
+  for (const auto * pattern : {&s.rx_topic, &s.tx_topic}) {
+    const std::string name = pattern == &s.rx_topic ? "rx_topic" : "tx_topic";
+    const auto at = pattern->find(kDevice);
+    if (at == std::string::npos || pattern->find(kDevice, at + 1) != std::string::npos) {
+      fail(name, "'" + *pattern + "' must contain " + kDevice + " once");
+    }
+  }
+  if (s.rx_topic == s.tx_topic) {
+    fail("tx_topic", "is the same as rx_topic");
+  }
+  in_range("event_queue", s.event_queue, 1, kMany);
+  positive("silent_after", s.silent_after);
+  positive("diagnostics_rate", s.diagnostics_rate);
+}
+
+std::string topic_of(const std::string & pattern, const std::string & device)
+{
+  std::string topic = pattern;
+  const auto at = topic.find(kDevice);
+  if (at != std::string::npos) {
+    topic.replace(at, std::strlen(kDevice), device);
+  }
+  return topic;
+}
+
+}  // namespace rover_can

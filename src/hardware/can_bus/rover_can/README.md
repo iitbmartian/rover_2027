@@ -231,7 +231,11 @@ More commands and symptoms: [debugging](../../../../docs/can/debugging.md).
 
 | What | Where |
 |---|---|
-| driver and manager (C++) | `src/`, `include/rover_can/` |
+| driver node and what it is made of (C++) | `src/can_bus/can_bus_node.cpp` (wiring), `bus_parameters.cpp`, `bus_settings.cpp`; `topics/` (board topics, tx check, `set_boards`), `driver/` (bus link, receiver, sender, board gate, board restarts, stats), `queue/` (tx queue, command watchdog), `heartbeat/`, `threads/` (cpu affinity, real-time priority, histogram), `report/` (verdict, diagnostics) |
+| manager node and what it is made of (C++) | `src/can_manager/can_manager_node.cpp` (wiring), `manager_parameters.cpp`; `listen/` (own socket, the driver's diagnostics), `health/` (bus monitor, tallies, heartbeat check, rules, load, status lines), `control/` (controller, driver links, control service), `report/` (health message, log) |
+| frame, bus and SocketCAN, what each board may be sent | `src/frame/`, `src/board_rules/` |
+| byte codec and heartbeat numbers (library `rover_can_codec`) | `src/codec/`, `include/rover_can/codec/` |
+| headers | `include/rover_can/<folder>/`, the same folders as `src/` |
 | the one launch file | `launch/can.launch.py` |
 | supervisor node and its settings | `rover_can_supervisor/can_supervisor_node.py`, `node_settings.py`, `scripts/can_supervisor` |
 | what the status shows (levels, reasons) | `rover_can_supervisor/status/` |

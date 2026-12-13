@@ -20,6 +20,9 @@ find_package(rover_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(Threads REQUIRED)
 
+# One block per library. Sources are listed, not globbed: a source in a sub-folder would be left
+# out by a one-level glob and the build would still succeed.
+
 # What the nodes that read or send the boards' frames share: the byte codec, the heartbeat sum and
 # the heartbeat numbers, and header only parameter and diagnostics helpers (include/rover_can/codec,
 # those need rclcpp). The driver decodes nothing, it uses the codec only to write heartbeats.
@@ -31,23 +34,49 @@ target_include_directories(rover_can_codec PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 set_target_properties(rover_can_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Everything that needs no ROS.
-add_library(rover_can_core STATIC
-  src/config.cpp
-  src/cpu_affinity.cpp
-  src/driver.cpp
-  src/heartbeats.cpp
-  src/socket_can.cpp
-  src/tx_queue.cpp
-  src/watchdog.cpp)
-target_include_directories(rover_can_core PUBLIC
+# The frame, the bus behind an interface, the SocketCAN socket, and what each board may be sent
+# (board_rules). Used by the driver and the manager. No ROS.
+add_library(rover_can_frame STATIC
+  src/board_rules/board_specs.cpp
+  src/board_rules/bus_map.cpp
+  src/frame/interface_counters.cpp
+  src/frame/socket_can.cpp)
+target_include_directories(rover_can_frame PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(rover_can_core PUBLIC Threads::Threads rover_can_codec)
-set_target_properties(rover_can_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+set_target_properties(rover_can_frame PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-add_library(can_bus_component SHARED src/can_bus_node.cpp)
+# What the driver needs that is not ROS: the two threads and what they share, the queue and the
+# watchdog, the heartbeats, the settings, the check of the tx topics and the verdict of the report.
+add_library(rover_can_bus_core STATIC
+  src/can_bus/bus_settings.cpp
+  src/can_bus/driver/board_gate.cpp
+  src/can_bus/driver/board_restarts.cpp
+  src/can_bus/driver/bus_link.cpp
+  src/can_bus/driver/driver.cpp
+  src/can_bus/driver/receiver.cpp
+  src/can_bus/driver/sender.cpp
+  src/can_bus/driver/tx_feed.cpp
+  src/can_bus/heartbeat/heartbeats.cpp
+  src/can_bus/queue/command_watchdog.cpp
+  src/can_bus/queue/tx_queue.cpp
+  src/can_bus/report/bus_verdict.cpp
+  src/can_bus/threads/cpu_affinity.cpp
+  src/can_bus/threads/realtime_priority.cpp
+  src/can_bus/topics/tx_check.cpp)
+target_include_directories(rover_can_bus_core PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(rover_can_bus_core PUBLIC Threads::Threads rover_can_codec rover_can_frame)
+set_target_properties(rover_can_bus_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# The driver node: the wiring and the parts that need ROS.
+add_library(can_bus_component SHARED
+  src/can_bus/can_bus_node.cpp
+  src/can_bus/bus_parameters.cpp
+  src/can_bus/report/bus_diagnostics.cpp
+  src/can_bus/topics/board_gate_service.cpp
+  src/can_bus/topics/board_topics.cpp)
 target_link_libraries(can_bus_component PRIVATE
-  rover_can_core
+  rover_can_bus_core
   ${diagnostic_msgs_TARGETS}
   ${lifecycle_msgs_TARGETS}
   ${rover_msgs_TARGETS}
@@ -61,14 +90,30 @@ rclcpp_components_register_node(can_bus_component
 
 # The manager beside the driver: its logic needs no ROS, its node runs in a process of its own.
 add_library(rover_can_manager_core STATIC
-  src/control.cpp
-  src/csv_log.cpp
-  src/health.cpp)
+  src/can_manager/control/board_names.cpp
+  src/can_manager/control/controller.cpp
+  src/can_manager/health/board_checks.cpp
+  src/can_manager/health/board_lines.cpp
+  src/can_manager/health/bus_load.cpp
+  src/can_manager/health/bus_monitor.cpp
+  src/can_manager/health/frame_tally.cpp
+  src/can_manager/health/health_rules.cpp
+  src/can_manager/health/heartbeat_check.cpp
+  src/can_manager/report/csv_log.cpp)
 target_include_directories(rover_can_manager_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(rover_can_manager_core PUBLIC rover_can_core)
+target_link_libraries(rover_can_manager_core PUBLIC rover_can_frame)
 
-add_executable(can_manager src/can_manager_node.cpp)
+add_executable(can_manager
+  src/can_manager/can_manager_node.cpp
+  src/can_manager/manager_parameters.cpp
+  src/can_manager/control/control_service.cpp
+  src/can_manager/control/ros_driver_links.cpp
+  src/can_manager/listen/bus_listener.cpp
+  src/can_manager/listen/driver_report.cpp
+  src/can_manager/report/health_diagnostics.cpp
+  src/can_manager/report/health_log.cpp
+  src/can_manager/report/health_message.cpp)
 target_link_libraries(can_manager PRIVATE
   rover_can_manager_core
   ${diagnostic_msgs_TARGETS}
@@ -77,13 +122,15 @@ target_link_libraries(can_manager PRIVATE
   ${std_srvs_TARGETS}
   rclcpp::rclcpp)
 install(TARGETS can_manager DESTINATION lib/${PROJECT_NAME})
+
 # The supervisor is Python: its node and rules are the package rover_can_supervisor.
 ament_python_install_package(rover_can_supervisor)
 install(PROGRAMS scripts/can_control scripts/can_supervisor scripts/can_doctor DESTINATION lib/${PROJECT_NAME})
 
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
-install(TARGETS rover_can_core rover_can_manager_core rover_can_codec EXPORT export_${PROJECT_NAME}
+install(TARGETS rover_can_bus_core rover_can_manager_core rover_can_frame rover_can_codec
+  EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
