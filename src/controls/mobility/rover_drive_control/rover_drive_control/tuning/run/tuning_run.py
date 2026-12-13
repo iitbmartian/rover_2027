@@ -29,6 +29,8 @@ class TuningRun:
     run.gains0 = gains_now; then run.tick() every Ts
     """
 
+    GRACE = 1.0  # s of a stopped drive or stale feedback that the guard tolerates
+
     def __init__(self, io, log, o, settings, excitation, kind_joints):
         self.io, self.log, self.o = io, log, o
         self.settings, self.excitation, self.kind_joints = settings, excitation, kind_joints
@@ -47,6 +49,7 @@ class TuningRun:
     def enter(self, phase, **kw):
         self.phase, self.t_phase, self.kw = phase, self.io.now(), kw
         self.sat_since, self.err_since = {}, {}
+        self.down_since = None
         if phase != "wait":
             self.status(f"phase: {phase}")
 
@@ -127,13 +130,18 @@ class TuningRun:
 
     def guard(self, loop=None, sp=None, limit=None):
         """The abort conditions while the wheels move. False when it aborted."""
-        if not self.running and self.elapsed() > 0.5:
-            self.abort("the drive is not running")
-            return False
-        if not self.io.fresh():
-            self.abort("feedback went stale")
-            return False
         now = self.io.now()
+        # a short stall (the fit takes the processor for a second, Unity hitches) is not a fault:
+        # abort when the drive has not been running, or the feedback has been stale, for over GRACE
+        if (not self.running and self.elapsed() > 0.5) or not self.io.fresh():
+            self.down_since = self.down_since if self.down_since is not None else now
+            if now - self.down_since > self.GRACE:
+                self.abort(
+                    "the drive is not running" if not self.running else "feedback went stale"
+                )
+                return False
+        else:
+            self.down_since = None
         for j in self.kind_joints[loop] if loop else self.joints:
             if abs(self.log.last(j, "u")) >= 0.98:
                 self.sat_since.setdefault(j, now)
