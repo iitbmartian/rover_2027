@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Build the stage B override file from a stage A autotune run.
+
+    make_stage_b.py ~/.ros/mobility_autotune/autotune_unity_<time> [out.yaml]
+(the path without .json/.yaml). It takes the gains that passed from <time>.yaml, the steering
+observer's b0 and tau from <time>.json when the tuner offers them, and sets the diagnostics to
+20 Hz for the plots. Without a run, `make_stage_b.py --none out.yaml` gives only the 20 Hz.
+"""
+
+import json
+import os
+import sys
+
+import yaml
+
+args = sys.argv[1:]
+if not args:
+    sys.exit(__doc__)
+none = args[0] == "--none"
+base = None if none else os.path.expanduser(args[0])
+out = args[1] if len(args) > 1 else os.path.expanduser("~/unity_bench_bags/stage_b_params.yaml")
+
+wc = {"diagnostics_rate": 20.0}
+obs = {}
+if base:
+    with open(base + ".yaml") as f:
+        cand = yaml.safe_load(f)
+    for key, val in cand["wheel_controller"]["ros__parameters"].items():
+        if isinstance(val, dict):
+            wc[key] = val
+    with open(base + ".json") as f:
+        report = json.load(f)
+    sug = (report.get("observer_steer") or {}).get("suggested")
+    if sug:
+        obs = {"observer": {"steer": {k: float(v) for k, v in sug.items()}}}
+    print(
+        "gains from the run:", ", ".join(k for k in wc if k != "diagnostics_rate") or "none passed"
+    )
+    print("steering observer:", obs or "not offered, dynamic.yaml's estimate stays")
+os.makedirs(os.path.dirname(out), exist_ok=True)
+with open(out, "w") as f:
+    yaml.safe_dump({"wheel_controller": {"ros__parameters": {**wc, **obs}}}, f, sort_keys=False)
+print("wrote", out)

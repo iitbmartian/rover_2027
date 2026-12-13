@@ -47,9 +47,15 @@ class LoopDiagnostics:
                 terms += (("t_raw", raw), ("t_lo", lo), ("t_hi", hi), ("t_prepost", pre))
                 status.values += [KeyValue(key=k, value=f"{v:.4f}") for k, v in terms]
                 if controller.dynamic is not None:
-                    obs = controller.dynamic.loops.observers.get(joint)
+                    loops = controller.dynamic.loops
+                    obs = loops.observers.get(joint)
                     if obs is not None and obs.z is not None:
                         status.values.append(KeyValue(key="eso_f", value=f"{obs.z[-1]:.4f}"))
+                    # the two pushes that t_uadd adds: the slope term and the observer's duty
+                    status.values += [
+                        KeyValue(key="t_slope", value=f"{loops.last_ext.get(joint, 0.0):.4f}"),
+                        KeyValue(key="t_eso", value=f"{loops.observed.get(joint, 0.0):.4f}"),
+                    ]
             if controller.dynamic is not None:  # the safety filter's state of this joint
                 values = controller.dynamic.joint_values(joint)
                 status.values += [KeyValue(key=k, value=v) for k, v in values.items()]
