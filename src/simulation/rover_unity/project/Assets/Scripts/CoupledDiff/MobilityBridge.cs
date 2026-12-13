@@ -212,7 +212,9 @@ public class MobilityBridge : MonoBehaviour
     static void AttachToRovers()
     {
         if (!autoAttach) return;
-        foreach (var r in FindObjectsByType<RoverDriveController>(FindObjectsSortMode.None))
+        var rovers = FindObjectsByType<RoverDriveController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Debug.Log($"[MobilityBridge] auto attach: {rovers.Length} rover(s) with a RoverDriveController found");
+        foreach (var r in rovers)
             if (r.GetComponent<MobilityBridge>() == null) r.gameObject.AddComponent<MobilityBridge>();
     }
 
