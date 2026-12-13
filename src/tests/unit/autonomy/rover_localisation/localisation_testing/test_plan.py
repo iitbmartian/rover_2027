@@ -1,5 +1,7 @@
 """A choice made in the window becomes a list of runs, or says what is missing."""
 
+from dataclasses import replace
+
 import pytest
 from localisation_testing.plan import QUICK, Selection, estimate_seconds, make_plan
 
@@ -49,16 +51,12 @@ def test_the_wheel_input_is_one_of_the_two_and_individual_wheels_by_default():
         make_plan(Selection(("ekf",), quick=("clean",), wheel_inputs=()))
 
 
-def test_every_wheel_input_is_a_run_of_its_own_with_its_own_files():
+def test_the_wheel_inputs_share_a_run_and_do_not_multiply_the_cases():
     both = ("individual_wheels", "wheel_odometry")
-    cases = make_plan(
-        Selection(("ekf",), ("flat",), ("wheels", "wheels_imu"), ("clean",), 2, wheel_inputs=both)
-    )
-    assert len(cases) == 2 * 2 * (2 + 1)
+    one = Selection(("ekf",), ("flat",), ("wheels", "wheels_imu"), ("clean",), 2)
+    cases = make_plan(replace(one, wheel_inputs=both))
+    assert len(cases) == len(make_plan(one)) == 2 * (2 + 1)
     assert len({c.name for c in cases}) == len(cases)
-    assert {c.wheel_input for c in cases} == set(both)
-    assert "flat_wheels_r1" in {c.name for c in cases}  # the usual one keeps its name
-    assert "flat_wheels_wheel_odometry_r1" in {c.name for c in cases}
 
 
 def test_unity_has_its_own_scene_and_the_same_setups():

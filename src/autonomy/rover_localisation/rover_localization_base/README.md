@@ -26,7 +26,7 @@ four wheels. `switches.wheel_input` (or the launch argument of the same name) pi
 | `wheel_input` | The filter fuses | Started here |
 |---|---|---|
 | `individual_wheels` (default) | each wheel's velocity (`wheel_<w>/odom_relayed`, from `mobility/joint_states`) and the yaw rate of `mobility/wheel_odom`, plus the IMU and GPS that `use_imu` and `use_gps` turn on | the wheel relays and the IMU relay |
-| `wheel_odometry` | `mobility/wheel_odom` instead of the wheels: vx, vy and the yaw rate (`sensors.wheel_odometry`), plus the IMU and GPS that `use_imu` and `use_gps` turn on | the IMU relay only |
+| `wheel_odometry` | `mobility/wheel_odom` instead of the wheels: vx, vy and the yaw rate (`sensors.wheel_odometry`), plus the IMU and GPS that `use_imu` and `use_gps` turn on | the IMU relay only; with `noisy_wheels` also `noisy_wheel_odometry`, which adds the noise of `wheels.noise` to the wheel feedback, fits the body velocity the way the drive stack does and publishes it on `wheel_odom/noisy`, which the filters then read |
 
 ```bash
 ros2 launch rover_ekf ekf.launch.py wheel_input:=wheel_odometry
@@ -99,7 +99,7 @@ of metres, it only bounds the drift of long ones.
   with the base file. `rl_settings.filter_parameters(settings, on, section)` then builds the parameters of
   `ekf_node` or `ukf_node`. The 15 states are named (`vx`, `vyaw`, ...) and Q and P0 are given as their 15
   diagonal values. `source_options` in a filter's file adds what only that filter does with a source.
-- Include `wheel_odometry.launch.py` for the wheel relays (it starts nothing with `wheel_input:=wheel_odometry`).
+- Include `wheel_odometry.launch.py` for the wheel relays. With `wheel_input:=wheel_odometry` it starts the IMU relay, and with `noisy_wheels` `noisy_wheel_odometry`. A comparison of filters of both inputs on the same data starts it with `wheel_input:=both` (everything of both, once) and gives each copy of a filter a `name_suffix`, so that their node names differ.
 
 ## Limits
 

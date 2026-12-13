@@ -95,3 +95,10 @@ def test_individual_wheels_keep_the_yaw_rate_of_the_drive_stack_only(settings):
     assert params["wheel_input"] == "individual_wheels"
     assert params["sources.body_yaw.topic"] == "mobility/wheel_odom"
     assert params["sources.body_yaw.fuse"] == "vyaw"
+
+
+def test_wheel_odometry_with_noisy_wheels_reads_the_noisy_copy(settings):
+    params = node_parameters(
+        settings, on(settings, wheel_input="wheel_odometry", noisy_wheels=True)
+    )
+    assert params["sources.body_yaw.topic"] == "wheel_odom/noisy"

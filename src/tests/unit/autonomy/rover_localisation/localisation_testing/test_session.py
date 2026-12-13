@@ -57,11 +57,8 @@ def test_the_wheel_input_goes_to_the_case():
     assert case_command(case, SELECTION, "/tmp/x")[-2:] == ["--wheel-input", "individual_wheels"]
     both = ("individual_wheels", "wheel_odometry")
     chosen = Selection(("ekf",), ("empty_world",), ("wheels",), wheel_inputs=both)
-    modes = [
-        (lambda b: b[b.index("--wheel-input") + 1])(case_command(c, chosen, "/tmp/x"))
-        for c in make_plan(chosen)
-    ]
-    assert modes == list(both)
+    (case,) = make_plan(chosen)
+    assert case_command(case, chosen, "/tmp/x")[-3:] == ["--wheel-input", *both]
 
 
 def test_the_runs_stay_on_this_machine():

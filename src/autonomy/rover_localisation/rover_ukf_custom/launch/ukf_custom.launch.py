@@ -11,11 +11,11 @@ from rover_localization_base.rl_launch import filter_launch_description
 from rover_ukf_custom.settings import load, node_parameters
 
 
-def make_node(settings, on, odom_topic):
+def make_node(settings, on, odom_topic, suffix=""):
     return Node(
         package="rover_ukf_custom",
         executable="ukf_custom",
-        name="ukf_custom_node",
+        name="ukf_custom_node" + suffix,
         output="screen",
         parameters=[node_parameters(settings, on)],
         remappings=[("odometry/filtered", odom_topic)] if odom_topic else [],

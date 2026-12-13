@@ -40,6 +40,7 @@ def test_the_file_as_shipped_fuses_the_wheels_only(settings):
         "high_rate": False,
         "use_sim_time": False,
         "wheel_input": "individual_wheels",
+        "noisy_wheels": False,
     }
     params = filter_parameters(settings, on, "ukf")
     assert params["two_d_mode"] is True

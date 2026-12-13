@@ -36,6 +36,7 @@ ARGUMENTS = (
     ("publish_tf", "publish odom -> base_footprint from the filter"),
     ("wheel_chain", "start the wheel chain, false when another filter already runs it"),
     ("noisy_wheels", "inject the filter test noise into the wheel readings"),
+    ("name_suffix", "added to the node name, so that two copies of a filter can run together"),
     ("high_rate", "use every wheel sample, for feedback faster than 100 Hz"),
     ("use_sim_time", "take time from /clock, true in a simulator"),
     ("odom_topic", "topic of the estimate, odometry/filtered when empty"),
@@ -62,11 +63,11 @@ def include(package, launch_file, **arguments):
 def robot_localization_node(executable, name, section):
     """The factory of the launch action of a robot_localization filter."""
 
-    def make(settings, on, odom_topic):
+    def make(settings, on, odom_topic, suffix=""):
         return Node(
             package="robot_localization",
             executable=executable,
-            name=name,
+            name=name + suffix,
             parameters=[filter_parameters(settings, on, section)],
             remappings=[("odometry/filtered", odom_topic)] if odom_topic else [],
         )
@@ -86,7 +87,8 @@ def robot_localization_launch(package, executable, name, section):
 def filter_launch_description(package, make_node, load):
     """A filter, the wheel chain and, with use_gps, the GPS conversion.
 
-    make_node(settings, on, odom_topic) returns the launch action of the filter. load(path,
+    make_node(settings, on, odom_topic, suffix) returns the launch action of the filter, named
+    with the suffix added. load(path,
     base_path) returns the settings: the package's config/localization.yaml merged with
     config/localization_base.yaml.
     """
@@ -104,7 +106,7 @@ def filter_launch_description(package, make_node, load):
         text = {key: str(value).lower() for key, value in on.items()}
         odom_topic = argument("odom_topic")
 
-        actions = [make_node(settings, on, odom_topic)]
+        actions = [make_node(settings, on, odom_topic, argument("name_suffix"))]
         if on["wheel_chain"]:
             actions.append(
                 include(
@@ -113,7 +115,7 @@ def filter_launch_description(package, make_node, load):
                     high_rate=text["high_rate"],
                     use_sim_time=text["use_sim_time"],
                     wheel_input=on["wheel_input"],
-                    noisy_wheels=argument("noisy_wheels"),
+                    noisy_wheels=text["noisy_wheels"],
                     base_config_file=base,
                 )
             )

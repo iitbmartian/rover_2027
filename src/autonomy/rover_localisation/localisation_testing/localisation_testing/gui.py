@@ -15,7 +15,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from localisation_testing import noise
-from localisation_testing.filters import ALGORITHMS
+from localisation_testing.filters import ALGORITHMS, WHEEL_INPUT_TEXT, label_of
 from localisation_testing.plan import QUICK, Selection, estimate_seconds, make_plan
 from localisation_testing.report import duration, run_rows, text
 from localisation_testing.scenarios import SETUPS
@@ -28,12 +28,9 @@ QUICK_TEXT = {
     "noisy": "noisy wheels",
     "bias": "wheel radius 5 % off",
 }
-WHEEL_INPUT_TEXT = {
-    "individual_wheels": "individual wheels",
-    "wheel_odometry": "wheel odometry",
-}
+
 RESULT_COLUMNS = (
-    ("case", 230), ("algorithm", 180), ("status", 100), ("rms m", 70), ("final m", 70),
+    ("case", 230), ("algorithm", 260), ("status", 100), ("rms m", 70), ("final m", 70),
     ("yaw deg", 70), ("cpu %", 60),
 )  # fmt: skip
 
@@ -287,8 +284,7 @@ class App:
             number, total, case = value
             self.progress.config(value=number - 1)
             self.case = (
-                f"run {number} of {total}: {case.world} / {case.setup}, "
-                f"{case.wheel_input}, repeat {case.repeat}"
+                f"run {number} of {total}: {case.world} / {case.setup}, repeat {case.repeat}"
             )
             self.status.config(text=self.case)
         elif kind == "line":
@@ -301,7 +297,7 @@ class App:
             for row in run_rows([value]):
                 case = f"{row['world']} / {row['setup']} #{row['repeat']}"
                 self.results.insert("", "end", values=(
-                    case, ALGORITHMS[row["algorithm"]].label, row["status"], text(row.get("rms")),
+                    case, label_of(row["algorithm"]), row["status"], text(row.get("rms")),
                     text(row.get("final")), text(row.get("yaw_rms_deg"), 1),
                     text(row.get("cpu_percent"), 1),
                 ))  # fmt: skip

@@ -4,7 +4,7 @@ import csv
 
 import pytest
 from localisation_results import errors, result
-from localisation_testing.report import run_rows, summarise, write_report
+from localisation_testing.report import label, run_rows, summarise, write_report
 
 pytestmark = pytest.mark.unit
 
@@ -68,9 +68,10 @@ def test_a_session_cancelled_before_any_result_still_reports(tmp_path):
     assert write_report([], info, tmp_path)["report.pdf"].exists()
 
 
-def test_a_run_with_wheel_odometry_is_a_case_of_its_own_in_the_report():
-    usual = result()
-    other = {**result(), "wheel_input": "wheel_odometry"}
-    rows = run_rows([usual, other])
-    assert len({row["setup"] for row in rows}) == 2
-    assert any(row["setup"].endswith("[wheel_odometry]") for row in rows)
+def test_the_filters_of_two_wheel_inputs_are_rows_of_their_own_with_their_own_labels():
+    keys = ["ekf_individual_wheels", "ekf_wheel_odometry"]
+    one = result()
+    both = {**one, "algorithms": keys, "filters": {k: one["filters"]["ekf"] for k in keys}}
+    rows = run_rows([both])
+    assert [r["algorithm"] for r in rows] == keys
+    assert label(keys[1]) == "EKF (robot_localization), wheel odometry"

@@ -44,10 +44,12 @@ def read(node, wanted):
     return found
 
 
-def check(node, base_file, algorithms, use, record, sim_time=True, wheel_input="individual_wheels"):
+def check(
+    node, base_file, algorithms, use, record, sim_time=True, wheel_inputs=("individual_wheels",)
+):
     """Write what the nodes run with to `record`, raise if it is not what was chosen. Returns the
     number of parameters compared."""
-    wanted = forwarding.expected(base_file, algorithms, use, sim_time, wheel_input)
+    wanted = forwarding.expected(base_file, algorithms, use, sim_time, wheel_inputs)
     found = read(node, wanted)
     Path(record).write_text(yaml.safe_dump(found, sort_keys=True))
     wrong = forwarding.mismatches(wanted, found)

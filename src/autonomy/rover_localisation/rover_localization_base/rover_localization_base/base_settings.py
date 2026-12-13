@@ -37,7 +37,9 @@ SOURCES = ("wheels", "body_yaw", "wheel_odometry", "imu", "gps")
 # what the base file gives a filter, and so may not be written in the filter's file
 SHARED_SECTIONS = ("switches", "frames", "sensors", "imu", "gps", "navsat", "sources")
 SHARED_KEYS = ("odom_frame", "child_frame", "base_link_frame", "world_frame", "two_d_mode")
-SHARED_SOURCE_KEYS = ("topic", "fuse", "default_variance", "two_d_mode", "yaw_variance")
+SHARED_SOURCE_KEYS = (
+    "topic", "noisy_topic", "fuse", "default_variance", "two_d_mode", "yaw_variance",
+)  # fmt: skip
 
 
 def default_base_path():
@@ -79,12 +81,15 @@ def load_base(path=""):
 
 
 WHEEL_INPUTS = ("individual_wheels", "wheel_odometry")
+# what the wheel chain can serve: "both" starts what each of the two inputs needs, once, for a run
+# that compares filters of both on the same data. A filter takes one of WHEEL_INPUTS.
+CHAIN_INPUTS = (*WHEEL_INPUTS, "both")
 
 
-def check_wheel_input(value, where):
+def check_wheel_input(value, where, allowed=WHEEL_INPUTS):
     """The wheel input mode: individual_wheels or wheel_odometry, ValueError for anything else."""
-    if value not in WHEEL_INPUTS:
-        raise ValueError(f"{where} must be one of {list(WHEEL_INPUTS)}, got {value!r}")
+    if value not in allowed:
+        raise ValueError(f"{where} must be one of {list(allowed)}, got {value!r}")
     return value
 
 

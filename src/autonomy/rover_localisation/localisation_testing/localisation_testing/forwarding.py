@@ -11,7 +11,7 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 from rover_localization_base import base_settings, rl_settings, wheel_settings
 
-from localisation_testing.filters import ALGORITHMS
+from localisation_testing.filters import ALGORITHMS, chain_input, instances
 
 # the filters of robot_localization: their node and section. The others are written here
 LIBRARY = {"ekf": ("ekf_filter_node", "ekf"), "ukf": ("ukf_filter_node", "ukf")}
@@ -23,27 +23,38 @@ OWN_NODES = {
 }
 
 
-def expected(base_file, algorithms, use, sim_time=True, wheel_input="individual_wheels"):
-    """{node: {parameter: value}} of a run with the sensor setup `use` (imu, gps, noisy)."""
+def expected(base_file, algorithms, use, sim_time=True, wheel_inputs=("individual_wheels",)):
+    """{node: {parameter: value}} of a run with the sensor setup `use` (imu, gps, noisy).
+
+    A filter runs once for each of the wheel inputs, its node named as in Instance.suffix.
+    """
     base = base_settings.load_base(base_file)
     clock = str(sim_time)
     given = {
         "use_imu": str(use.imu),
         "use_gps": str(use.gps),
         "use_sim_time": clock,
-        "wheel_input": wheel_input,
+        "noisy_wheels": str(use.noisy),
     }
     on = wheel_settings.wheel_switches(
-        base, {"noisy_wheels": str(use.noisy), "use_sim_time": clock, "wheel_input": wheel_input}
+        base,
+        {
+            "noisy_wheels": str(use.noisy),
+            "use_sim_time": clock,
+            "wheel_input": chain_input(wheel_inputs),
+        },
     )
     out = wheel_settings.node_parameters(base, on)
     if use.gps:
         out["gps_relay"] = wheel_settings.gps_relay_parameters(base)
-        switches = rl_settings.switches(base, rl_settings.FILTER_SWITCHES, given)
+        switches = rl_settings.switches(
+            base, rl_settings.FILTER_SWITCHES, given | {"wheel_input": wheel_inputs[0]}
+        )
         navsat = {"navsat": base["navsat"] | {"imu_topic": base["sensors"]["imu"]["topic"]}}
         out["navsat_transform_node"] = rl_settings.navsat_parameters(navsat, switches)[0]
     given |= {"publish_tf": "false", "wheel_chain": "false"}
-    for name in algorithms:
+    for instance in instances(algorithms, wheel_inputs):
+        name = instance.algorithm
         package = ALGORITHMS[name].package
         path = Path(get_package_share_directory(package)) / "config" / "localization.yaml"
         if name in LIBRARY:
@@ -53,11 +64,12 @@ def expected(base_file, algorithms, use, sim_time=True, wheel_input="individual_
             node = OWN_NODES[name]
             module = importlib.import_module(f"{package}.settings")
             settings = module.load(path, base_file)
-        switches = rl_settings.switches(settings, rl_settings.FILTER_SWITCHES, given)
+        given_here = given | {"wheel_input": instance.wheel_input}
+        switches = rl_settings.switches(settings, rl_settings.FILTER_SWITCHES, given_here)
         if name in LIBRARY:
-            out[node] = rl_settings.filter_parameters(settings, switches, section)
+            out[node + instance.suffix] = rl_settings.filter_parameters(settings, switches, section)
         else:
-            out[node] = module.node_parameters(settings, switches)
+            out[node + instance.suffix] = module.node_parameters(settings, switches)
     return out
 
 

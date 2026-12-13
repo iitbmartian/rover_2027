@@ -24,12 +24,14 @@ from sensor_msgs.msg import Imu, JointState, NavSatFix
 from std_msgs.msg import String
 from tf2_ros import TransformBroadcaster
 
-from localisation_testing import metrics, noise, running
+from localisation_testing import installed, metrics, noise, running
 from localisation_testing.filters import (
     ALGORITHMS,
     START_TOPIC,
     chain_command,
+    chain_input,
     gps_command,
+    instances,
     launch_command,
     start,
     stop,
@@ -278,7 +280,7 @@ def measure(node, begin, wall, sim_seconds):
 
 def run(  # noqa: PLR0915 - the stages of one run, in order
     world, setup, out_dir, algorithms=tuple(ALGORITHMS), gui=False, name=None, base="",
-    simulator="gazebo", wheel_input="individual_wheels",
+    simulator="gazebo", wheel_inputs=("individual_wheels",),
 ):  # fmt: skip
     """Run one world with one setup, write <out_dir>/<name>.json and .log, return the result.
 
@@ -287,6 +289,9 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
     run starts and stops, or "unity", which a person starts: see simulators.py.
     """
     use = SETUPS[setup]
+    installed.require(use, wheel_inputs)
+    filters = instances(algorithms, wheel_inputs)
+    keys = [f.key for f in filters]
     sim_time = SIMULATORS[simulator].sim_time
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -298,7 +303,7 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
     with open(out / f"{name}.log", "w") as log:
         # SIGINT is left to Python, so that a cancelled run still stops what it started
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-        node = Comparison(world, algorithms, use.gps, sim_time)
+        node = Comparison(world, keys, use.gps, sim_time)
 
         def launch(command, environment=None):
             process = start(command, log, environment)
@@ -319,14 +324,23 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
             if simulator == "gazebo":
                 launch(odometry_command())
             say("starting the filters")
-            launch(chain_command(use.noisy, sim_time, base, wheel_input))
+            launch(chain_command(use.noisy, sim_time, base, chain_input(wheel_inputs)))
             if use.gps:
                 launch(gps_command(use_sim_time=sim_time, base=base))
-            for algorithm in algorithms:
+            for f in filters:
                 filter_process = launch(
-                    launch_command(algorithm, use.imu, use.gps, sim_time, base, wheel_input)
+                    launch_command(
+                        f.algorithm,
+                        use.imu,
+                        use.gps,
+                        sim_time,
+                        base,
+                        f.wheel_input,
+                        use.noisy,
+                        f.key,
+                    )
                 )
-                node.usage[algorithm] = Usage(filter_process.pid)
+                node.usage[f.key] = Usage(filter_process.pid)
             # a filter that never publishes is reported as such, it does not stop the others
             deadline = time.monotonic() + 60
             node.spin_until(
@@ -339,7 +353,7 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
                 node.spin_until(lambda: node.gps, "odometry/gps", 60, [sim])
             say("checking the parameters of the running nodes")
             checked = running.check(
-                node, base, algorithms, use, out / f"{name}_parameters.yaml", sim_time, wheel_input
+                node, base, algorithms, use, out / f"{name}_parameters.yaml", sim_time, wheel_inputs
             )
             say("standing still")
             node.fixes.clear()
@@ -356,7 +370,7 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
                 usage.sample()
             truth = node.truth
             length, away = metrics.travelled([row for row in truth if row[0] >= begin])
-            paths = {a: metrics.series(node.rows[a], begin) for a in algorithms}
+            paths = {a: metrics.series(node.rows[a], begin) for a in keys}
             paths["truth"] = metrics.series(truth, begin)
             result = {
                 "kind": "sim",
@@ -364,7 +378,8 @@ def run(  # noqa: PLR0915 - the stages of one run, in order
                 "world": world,
                 "setup": setup,
                 "gui": bool(gui),
-                "algorithms": list(algorithms),
+                "algorithms": keys,
+                "wheel_inputs": list(wheel_inputs),
                 "drive": [list(segment) for segment in DRIVES[world].segments],
                 "drive_s": sim_seconds,
                 "drive_wall_s": wall,

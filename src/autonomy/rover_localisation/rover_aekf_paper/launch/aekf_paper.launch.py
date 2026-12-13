@@ -11,11 +11,11 @@ from rover_aekf_paper.settings import load, node_parameters
 from rover_localization_base.rl_launch import filter_launch_description
 
 
-def make_node(settings, on, odom_topic):
+def make_node(settings, on, odom_topic, suffix=""):
     return Node(
         package="rover_aekf_paper",
         executable="aekf_paper",
-        name="aekf_paper_node",
+        name="aekf_paper_node" + suffix,
         output="screen",
         parameters=[node_parameters(settings, on)],
         remappings=[("odometry/filtered", odom_topic)] if odom_topic else [],

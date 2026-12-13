@@ -54,7 +54,7 @@ def test_the_wheel_input_is_individual_wheels_until_the_other_is_chosen(app):
     app.wheel_inputs["wheel_odometry"].set(True)
     assert app.selection().wheel_inputs == ("individual_wheels", "wheel_odometry")
     app.describe()
-    assert "2 runs" in app.summary.cget("text")
+    assert "1 runs" in app.summary.cget("text")  # both inputs are in one run, not two
 
 
 def test_what_is_missing_is_said_next_to_the_start_button(app):

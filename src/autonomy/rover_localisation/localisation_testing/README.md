@@ -21,7 +21,7 @@ ros2 launch localisation_testing localisation_testing.launch.py
 | Gazebo worlds | `empty_world`, `flat`, `marsyard`, `ledge`, `bars` |
 | quick tests, no Gazebo | clean, noisy wheels, wheel radius 5 % off |
 | Gazebo | headless, or with its window to watch |
-| wheel input | individual wheels (each wheel plus the yaw rate of `mobility/wheel_odom`), wheel odometry (`mobility/wheel_odom` instead of the wheels), or both: each is a run of its own, like a sensor setup, and the report marks the wheel odometry ones `[wheel_odometry]` |
+| wheel input | individual wheels (each wheel plus the yaw rate of `mobility/wheel_odom`), wheel odometry (`mobility/wheel_odom` instead of the wheels), or both. With both, one run drives once and every algorithm runs twice on the same data (the report lists them as `<algorithm>, individual wheels` and `<algorithm>, wheel odometry`), so the two are compared on the same truth, IMU and GPS. That means twice the filters at once, and in noisy setups each input draws its own wheel noise from the same distribution |
 | repeats | 1 to 50 |
 | sensor noise | wheel speed and steering, GPS, IMU gyro and accelerometer, IMU orientation variances |
 

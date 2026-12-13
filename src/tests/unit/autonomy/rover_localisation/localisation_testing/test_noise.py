@@ -69,7 +69,7 @@ def test_the_sensor_setup_decides_what_the_nodes_are_expected_to_have(changed):
 
 def test_wheel_odometry_is_expected_to_leave_the_imu_relay_and_the_sensors_as_chosen(changed):
     wanted = forwarding.expected(
-        changed, ["ekf", "aekf"], SETUPS["wheels_imu"], wheel_input="wheel_odometry"
+        changed, ["ekf", "aekf"], SETUPS["wheels_imu"], wheel_inputs=("wheel_odometry",)
     )
     assert "wheel_fl" not in wanted and "steer_wheel_splitter" not in wanted
     assert "covariance_relay" in wanted
@@ -108,3 +108,16 @@ def test_a_command_line_gives_name_and_value():
     assert noise.parse(["imu_gyro=0.1", "steering=0"]) == {"imu_gyro": 0.1, "steering": 0.0}
     with pytest.raises(ValueError, match="name=value"):
         noise.parse(["imu_gyro"])
+
+
+def test_two_wheel_inputs_expect_a_filter_of_each_and_the_chain_for_both(changed):
+    both = ("individual_wheels", "wheel_odometry")
+    wanted = forwarding.expected(
+        changed, ["ekf", "aekf"], SETUPS["noisy_wheels_imu"], wheel_inputs=both
+    )
+    assert "wheel_fl" in wanted and "noisy_wheel_odometry" in wanted
+    assert wanted["ekf_filter_node_individual_wheels"]["odom0"] == "wheel_fl/odom_relayed"
+    assert wanted["ekf_filter_node_wheel_odometry"]["odom0"] == "wheel_odom/noisy"
+    assert wanted["aekf_node_wheel_odometry"]["wheel_input"] == "wheel_odometry"
+    assert wanted["aekf_node_individual_wheels"]["wheel_input"] == "individual_wheels"
+    assert "ekf_filter_node" not in wanted

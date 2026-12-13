@@ -19,11 +19,13 @@ from rclpy.signals import SignalHandlerOptions
 from rover_localization_base.base_settings import WHEEL_INPUTS
 from sensor_msgs.msg import JointState
 
-from localisation_testing import metrics, noise, running
+from localisation_testing import installed, metrics, noise, running
 from localisation_testing.drive import RADIUS_SCALE, SPEED, advance, steer_at
 from localisation_testing.filters import (
     ALGORITHMS,
     chain_command,
+    chain_input,
+    instances,
     launch_command,
     start,
     stop,
@@ -125,7 +127,7 @@ def run(
     algorithms=tuple(ALGORITHMS),
     name=None,
     base="",
-    wheel_input="individual_wheels",
+    wheel_inputs=("individual_wheels",),
 ):
     """Run one scenario, write <out_dir>/<name>.json and .log, return the result."""
     out = Path(out_dir)
@@ -133,33 +135,43 @@ def run(
     name = name or f"quick_{scenario}"
     base = base or noise.write(out / f"{name}_base.yaml")
     use = Setup(imu=False, gps=False, noisy=scenario == "noisy")
+    installed.require(use, wheel_inputs)
+    filters = instances(algorithms, wheel_inputs)
+    keys = [f.key for f in filters]
     processes = []
     started = time.monotonic()
     with open(out / f"{name}.log", "w") as log:
         try:
             say("starting the filters")
-            processes.append(start(chain_command(use.noisy, False, base, wheel_input), log))
+            processes.append(
+                start(chain_command(use.noisy, False, base, chain_input(wheel_inputs)), log)
+            )
             usage = {}
-            for algorithm in algorithms:
-                processes.append(
-                    start(launch_command(algorithm, base=base, wheel_input=wheel_input), log)
+            for f in filters:
+                command = launch_command(
+                    f.algorithm, base=base, wheel_input=f.wheel_input, noisy=use.noisy, key=f.key
                 )
-                usage[algorithm] = Usage(processes[-1].pid)
+                processes.append(start(command, log))
+                usage[f.key] = Usage(processes[-1].pid)
             time.sleep(START_UP)
             rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-            driver = Driver(scenario, algorithms)
+            driver = Driver(scenario, keys)
             driver.usage = usage
             try:
                 say("checking the parameters of the running nodes")
                 record = out / f"{name}_parameters.yaml"
                 driver.started = float("inf")  # stands still for as long as the check takes
-                checked = running.check(driver, base, algorithms, use, record, False, wheel_input)
+                checked = running.check(driver, base, algorithms, use, record, False, wheel_inputs)
                 driver.started = time.monotonic()
                 say("driving")
                 while rclpy.ok() and not driver.done:
                     rclpy.spin_once(driver, timeout_sec=0.05)
-                result = measure(driver, scenario, algorithms)
-                result |= {"noise": noise.defaults(base), "parameters_checked": checked}
+                result = measure(driver, scenario, keys)
+                result |= {
+                    "noise": noise.defaults(base),
+                    "parameters_checked": checked,
+                    "wheel_inputs": list(wheel_inputs),
+                }
             finally:
                 driver.destroy_node()
                 rclpy.try_shutdown()
@@ -210,7 +222,9 @@ def main():
         "--algorithm", nargs="*", choices=list(ALGORITHMS), default=list(ALGORITHMS)
     )
     parser.add_argument("--out", default="test-results/localisation", help="folder of the results")
-    parser.add_argument("--wheel-input", default="individual_wheels", choices=WHEEL_INPUTS)
+    parser.add_argument(
+        "--wheel-input", nargs="+", default=["individual_wheels"], choices=WHEEL_INPUTS
+    )
     args = parser.parse_args()
-    result = run(args.scenario, args.out, args.algorithm, wheel_input=args.wheel_input)
+    result = run(args.scenario, args.out, args.algorithm, wheel_inputs=tuple(args.wheel_input))
     print(table("quick", args.scenario, result))

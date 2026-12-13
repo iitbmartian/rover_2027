@@ -69,6 +69,7 @@ endforeach()
 # The python part is what the launch files read: the settings and their merge.
 ament_python_install_package(${PROJECT_NAME})
 
+install(PROGRAMS scripts/noisy_wheel_odometry.py DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_localization_base_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})

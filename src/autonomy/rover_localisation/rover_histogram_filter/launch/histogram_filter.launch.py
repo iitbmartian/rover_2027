@@ -11,11 +11,11 @@ from rover_histogram_filter.settings import load, node_parameters
 from rover_localization_base.rl_launch import filter_launch_description
 
 
-def make_node(settings, on, odom_topic):
+def make_node(settings, on, odom_topic, suffix=""):
     return Node(
         package="rover_histogram_filter",
         executable="histogram_filter",
-        name="histogram_filter_node",
+        name="histogram_filter_node" + suffix,
         output="screen",
         parameters=[node_parameters(settings, on)],
         remappings=[("odometry/filtered", odom_topic)] if odom_topic else [],

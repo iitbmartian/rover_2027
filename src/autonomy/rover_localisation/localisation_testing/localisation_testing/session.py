@@ -30,7 +30,7 @@ def case_command(case, selection, out):
     command += ["--kind", case.kind, "--world", case.world, "--setup", case.setup]
     command += ["--name", case.name, "--out", str(out), "--algorithm", *selection.algorithms]
     command += ["--base-config", str(base_path(case, out))]
-    command += ["--simulator", selection.simulator, "--wheel-input", case.wheel_input]
+    command += ["--simulator", selection.simulator, "--wheel-input", *selection.wheel_inputs]
     return command + (["--gui"] if selection.gui else [])
 
 
@@ -135,11 +135,10 @@ class Session:
                 "kind": case.kind,
                 "world": case.world,
                 "setup": case.setup,
-                "wheel_input": case.wheel_input,
+                "wheel_inputs": list(self.selection.wheel_inputs),
                 "algorithms": list(self.selection.algorithms),
                 "error": "\n".join(tail) or f"exit code {code}",
             }
         result["repeat"] = case.repeat
-        result["wheel_input"] = case.wheel_input
         path.write_text(json.dumps(result, indent=1))
         return result

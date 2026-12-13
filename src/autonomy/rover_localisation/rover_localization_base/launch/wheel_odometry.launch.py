@@ -1,7 +1,7 @@
 """The wheel relays of the filters: mobility/joint_states to one body velocity per wheel, and the
 IMU covariance relay. The body velocity of the whole rover comes from the drive stack
 (mobility/wheel_odom), not from here. With wheel_input:=wheel_odometry only the IMU relay starts:
-the filters read that topic instead of the wheels.
+the filters read that topic instead of the wheels, with noisy_wheels a noisy copy of it.
 
 Needs a running robot or simulator. The settings are config/localization_base.yaml, an argument
 given here wins.
@@ -30,7 +30,7 @@ ARGUMENTS = (
     (
         "wheel_input",
         "",
-        "individual_wheels, or wheel_odometry: mobility/wheel_odom instead of the wheels",
+        "individual_wheels, wheel_odometry (mobility/wheel_odom instead of the wheels) or both",
     ),
 )  # an empty value means the value in the settings file
 
@@ -50,6 +50,16 @@ def nodes(context):
         )
 
     actions = [own("covariance_relay", "covariance_relay")]
+    if "noisy_wheel_odometry" in parameters:  # wheel_odometry with noisy_wheels
+        actions.append(
+            Node(
+                package=PKG,
+                executable="noisy_wheel_odometry.py",
+                name="noisy_wheel_odometry",
+                output="screen",
+                parameters=[parameters["noisy_wheel_odometry"]],
+            )
+        )
     if "steer_wheel_splitter" in parameters:  # not with wheel_odometry, the drive stack has done it
         actions.append(own("steer_wheel_splitter", "steer_wheel_splitter"))
         actions += [own("steer_wheel_relay", wheel) for wheel in WHEELS]

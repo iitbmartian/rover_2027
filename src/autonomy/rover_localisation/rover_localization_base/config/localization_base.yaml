@@ -42,6 +42,7 @@ sensors:
     default_variance: 0.01
   wheel_odometry:       # with wheel_input: wheel_odometry, instead of the wheels: the body velocity of the drive
     topic: mobility/wheel_odom   # stack (rover_drive_control wheel_odometry), fitted to the four wheels there
+    noisy_topic: wheel_odom/noisy  # with noisy_wheels: the same with the noise of `wheels.noise` (noisy_wheel_odometry)
     fuse: [vx, vy, vyaw]
     default_variance: 0.01
   imu:                  # only with use_imu

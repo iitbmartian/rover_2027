@@ -40,6 +40,7 @@ def test_the_file_as_shipped_fuses_the_wheels_only(settings):
         "high_rate": False,
         "use_sim_time": False,
         "wheel_input": "individual_wheels",
+        "noisy_wheels": False,
     }
     params = filter_parameters(settings, on, "ekf")
     assert params["two_d_mode"] is True
@@ -199,3 +200,12 @@ def test_individual_wheels_and_the_other_sensors_follow_the_switches(settings):
 def test_a_wheel_input_that_is_not_one_of_the_two_is_refused(settings):
     with pytest.raises(ValueError, match="wheel_input"):
         switches(settings, FILTER_SWITCHES, given(wheel_input="both"))
+
+
+def test_wheel_odometry_with_noisy_wheels_reads_the_noisy_copy(settings):
+    on = switches(
+        settings, FILTER_SWITCHES, given(wheel_input="wheel_odometry", noisy_wheels="true")
+    )
+    assert filter_parameters(settings, on, "ekf")["odom0"] == "wheel_odom/noisy"
+    clean = switches(settings, FILTER_SWITCHES, given(wheel_input="wheel_odometry"))
+    assert filter_parameters(settings, clean, "ekf")["odom0"] == "mobility/wheel_odom"

@@ -140,3 +140,29 @@ def test_with_wheel_odometry_only_the_imu_relay_is_left(settings):
 def test_a_wheel_input_that_is_not_one_of_the_two_is_refused(settings):
     with pytest.raises(ValueError, match="wheel_input"):
         wheel_switches(settings, given(wheel_input="body"))
+
+
+def test_wheel_odometry_with_noisy_wheels_adds_the_node_that_noises_the_feedback(settings):
+    on = wheel_switches(settings, given(wheel_input="wheel_odometry", noisy_wheels="true"))
+    params = node_parameters(settings, on)
+    assert list(params) == ["covariance_relay", "noisy_wheel_odometry"]
+    noisy = params["noisy_wheel_odometry"]
+    assert noisy["noise_stddev"] == settings["wheels"]["noise"]["noise_stddev"]
+    assert noisy["topic"] == settings["sensors"]["wheel_odometry"]["noisy_topic"]
+
+
+def test_the_chain_for_both_wheel_inputs_has_the_relays_and_the_noise_node(settings):
+    on = wheel_switches(settings, given(wheel_input="both", noisy_wheels="true"))
+    params = node_parameters(settings, on)
+    assert {"covariance_relay", "steer_wheel_splitter", "wheel_fl", "noisy_wheel_odometry"} <= set(
+        params
+    )
+    quiet = node_parameters(settings, wheel_switches(settings, given(wheel_input="both")))
+    assert "noisy_wheel_odometry" not in quiet and "wheel_rr" in quiet
+
+
+def test_a_filter_does_not_take_both(settings):
+    from rover_localization_base.rl_settings import FILTER_SWITCHES, switches
+
+    with pytest.raises(ValueError, match="wheel_input"):
+        switches(settings, FILTER_SWITCHES, given(wheel_input="both"))

@@ -10,7 +10,6 @@ from localisation_testing.filters import ALGORITHMS
 from localisation_testing.scenarios import SETTLE, SETUPS, drive_time
 from localisation_testing.simulators import SIMULATORS
 
-DEFAULT_WHEEL_INPUT = "individual_wheels"
 QUICK = tuple(sorted(RADIUS_SCALE))  # the scenarios of the comparison without a simulator
 MAX_REPEATS = 50
 QUICK_TIME = 80.0  # s of one quick run
@@ -26,7 +25,7 @@ class Selection:
     gui: bool = False  # Gazebo with its window
     noise: tuple = ()  # (field of noise.FIELDS, value) that differ from the base file
     simulator: str = "gazebo"  # "gazebo" or "unity"
-    # and/or "wheel_odometry": each is a run of its own
+    # and/or "wheel_odometry": a run has a filter of every algorithm for each of them
     wheel_inputs: tuple = ("individual_wheels",)
 
 
@@ -39,12 +38,10 @@ class Case:
     setup: str
     repeat: int
     simulator: str = "gazebo"
-    wheel_input: str = DEFAULT_WHEEL_INPUT
 
     @property
     def name(self):
-        mode = "" if self.wheel_input == DEFAULT_WHEEL_INPUT else f"_{self.wheel_input}"
-        return f"{self.world}_{self.setup}{mode}_r{self.repeat}"
+        return f"{self.world}_{self.setup}_r{self.repeat}"
 
 
 def make_plan(selection):
@@ -75,16 +72,12 @@ def make_plan(selection):
     noise.check(selection.noise)
     cases = []
     for repeat in range(1, selection.repeats + 1):
-        for mode in selection.wheel_inputs:
-            cases += [
-                Case("quick", "quick", scenario, repeat, wheel_input=mode)
-                for scenario in selection.quick
-            ]
-            cases += [
-                Case("sim", w, s, repeat, selection.simulator, mode)
-                for w in selection.worlds
-                for s in selection.setups
-            ]
+        cases += [Case("quick", "quick", scenario, repeat) for scenario in selection.quick]
+        cases += [
+            Case("sim", w, s, repeat, selection.simulator)
+            for w in selection.worlds
+            for s in selection.setups
+        ]
     return cases
 
 

@@ -9,7 +9,10 @@ from localisation_testing.filters import (
     ALGORITHMS,
     START_TOPIC,
     chain_command,
+    chain_input,
     gps_command,
+    instances,
+    label_of,
     launch_command,
     session_members,
     start,
@@ -120,3 +123,41 @@ def test_unity_runs_the_drive_stack_and_the_endpoint_on_the_real_clock(monkeypat
     monkeypatch.setenv("UNITY_ROS_IP", "10.1.2.3")
     assert "ros_ip:=10.1.2.3" in unity_command()
     assert not SIMULATORS["unity"].sim_time and SIMULATORS["gazebo"].sim_time
+
+
+def test_the_filter_is_told_when_the_wheels_carry_the_test_noise():
+    assert "noisy_wheels:=true" in launch_command("ekf", noisy=True)
+    assert "noisy_wheels:=false" in launch_command("ekf")
+
+
+def test_one_wheel_input_keeps_the_names_and_two_give_every_algorithm_a_copy_for_each():
+    (one,) = instances(["ekf"], ["wheel_odometry"])
+    assert (one.key, one.suffix) == ("ekf", "")
+    keys = [
+        (f.key, f.suffix)
+        for f in instances(["ekf", "aekf"], ["individual_wheels", "wheel_odometry"])
+    ]
+    assert keys == [
+        ("ekf_individual_wheels", "_individual_wheels"),
+        ("ekf_wheel_odometry", "_wheel_odometry"),
+        ("aekf_individual_wheels", "_individual_wheels"),
+        ("aekf_wheel_odometry", "_wheel_odometry"),
+    ]
+
+
+def test_a_copy_has_its_own_estimate_topic_and_node_name():
+    command = launch_command("ekf", wheel_input="wheel_odometry", key="ekf_wheel_odometry")
+    assert "odom_topic:=/compare/ekf_wheel_odometry" in command
+    assert "name_suffix:=_wheel_odometry" in command
+    assert not any(part.startswith("name_suffix") for part in launch_command("ekf"))
+
+
+def test_the_chain_serves_the_one_input_or_both():
+    assert chain_input(["wheel_odometry"]) == "wheel_odometry"
+    assert chain_input(["individual_wheels", "wheel_odometry"]) == "both"
+    assert "wheel_input:=both" in chain_command(wheel_input="both")
+
+
+def test_a_copy_is_named_with_its_wheel_input_for_people():
+    assert label_of("ekf") == "EKF (robot_localization)"
+    assert label_of("aekf_wheel_odometry") == "Adaptive EKF, Sage-Husa, wheel odometry"
