@@ -6,14 +6,13 @@ wheel_controller:
   ros__parameters:
     update_rate: 100.0
     steer_release: 0.035        # rad: do not brake a parked wheel while it steers
-    # gains in effort per rad and per rad/s. Unity's wheel hulls scrub about 20 N m when steering,
-    # so the steering gain is higher than on the other targets. In setpoint mode these are sent to
-    # Unity, which runs the loops. In effort mode the loops run here over TCP and this steering
-    # gain oscillates at low frame rates, use kp 1.8 there.
-    # Unity's motor model is still the earlier model motor (MobilityBridge inspector: 50:1 and 100:1,
-    # 0.5 ohm), not rover_motors.yaml, so these gains stay those tuned for it.
-    steer: {kp: 5.5, ki: 1.0, kd: 0.04, kr: 0.15, i_limit: 0.4, deadzone: 0.002}
-    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+    # gains in effort per rad and per rad/s. Unity's motors are now those of rover_motors.yaml (MobilityBridge
+    # inspector fields, 2026-12-14): drive 5.3 rad/s and steering 1.63 rad/s no load, as the rover. The gains are
+    # the real rover's (real_drive.yaml), stable on the model up to 150 ms of loop delay; the link of
+    # config/links/rover_bench.yaml has about that delay. Unity's wheel hulls scrub about 20 N m when steering, which
+    # the integral takes up. In setpoint mode these are sent to Unity, which runs the loops.
+    steer: {kp: 2.5, ki: 0.8, kd: 0.05, kr: 0.61, i_limit: 0.4, deadzone: 0.002}
+    drive: {kp: 0.05, ki: 0.3, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
 unity_adapter:
   ros__parameters:

@@ -147,7 +147,7 @@ None of these is answered in the repository. Each can stop or distort a run.
 | Steering current rating, which keeps `parts.steer_guard` off (section 6; `guard.steer.i_cont` 2.5 A is the motor's rated load current; its continuous limit is not published) | alone, `spot_cw` and `crab_diagonal` pass in Gazebo in dynamic mode, but over the 20 scenarios of the flat suite the steering heat budget runs out (holding a wheel on target draws about 4 A against 2.5 A) and the guard limits it, so a long mission could lose steering; set the rating from a measurement of the steering motor before dynamic mode runs on the rover |
 | Traction rule in Gazebo: `crab_diagonal` once called a normal crab "sliding back" | seen in a single run, not understood; the ground speed of the traction rule needs filtering (proposed in the research code, not done) |
 | Tuner on the rover: drive identification needs the wheels on the ground, steering identification needs them free to scrub | run `apply: false` first on the stand, then on the ground |
-| Unity still has the old motor model | Unity gains are not those of the rover |
+| Unity motor model (changed 2026-12-14 to rover_motors.yaml values, not yet run in the editor) | check Unity's speeds and the gains once in Play: no load 5.3 rad/s drive and 1.63 rad/s steering |
 
 ## 6. The steering guard is off: the issue and how to settle it
 

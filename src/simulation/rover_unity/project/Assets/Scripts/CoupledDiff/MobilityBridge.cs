@@ -21,8 +21,8 @@ using UnityEngine;
 ///        Effort mode (default): /unity/effort_cmd carries u in [-1, 1] per joint, the
 ///          output of the 8 PIDs in ROS. This bridge turns u into torque with a
 ///          DC motor model every physics step, like a PWM driver does to a real motor:
-///             torque = G*kt*(u*V - ke*G*w)/R
-///          The u part is joint torque; the back-EMF part (G^2*kt*ke/R per rad/s) runs as
+///             torque = G*kt*eff*(u*V - ke*G*w)/R
+///          The u part is joint torque; the back-EMF part (G^2*kt*ke*eff/R per rad/s) runs as
 ///          the joint drive's damping, which PhysX solves implicitly, so it stays stable
 ///          at Unity's 200 Hz even though ROS commands arrive less often.
 ///        Twist mode: /cmd_vel (TwistStamped) and /mobility/steer_mode go straight into
@@ -101,15 +101,23 @@ public class MobilityBridge : MonoBehaviour
              "before the connection starts. 0 = leave the connector's setting.")]
     public int readerPollMs = 0;
 
-    [Header("Motor model (setpoint and effort modes); numbers set here, no settings file mirrors them")]
+    [Header("Motor model (setpoint and effort modes): the numbers of rover_motors.yaml, fitted to the datasheets in docs/hardware/motors.md; no settings file mirrors them")]
     public float busVoltage = 24f;          // V
-    public float kt = 0.03f;                // N m / A, motor side
-    public float ke = 0.03f;                // V s / rad, motor side
-    public float resistance = 0.5f;         // ohm
-    public float steerGearRatio = 100f;
-    public float driveGearRatio = 50f;
-    public float steerMaxTorque = 150f;     // N m, joint side
-    public float driveMaxTorque = 300f;     // N m, joint side
+    // torque = G*kt*eff*(u*V - ke*G*w)/R, at the joint. One set per motor, as the two motors differ.
+    // drive: goBILDA 5303 188:1 then 2:1. No load 5.3 rad/s, stall 124 N m at the wheel
+    public float driveKt = 0.0119f;         // N m / A, motor side
+    public float driveKe = 0.0119f;         // V s / rad, motor side
+    public float driveResistance = 0.4f;    // ohm
+    public float driveEfficiency = 0.46f;
+    public float driveGearRatio = 377.2f;
+    public float driveMaxTorque = 129f;     // N m, joint side
+    // steering: PG36M555-19.2K then a 1:30 worm. No load 1.63 rad/s, stall about 44 N m at the axis
+    public float steerKt = 0.0255f;
+    public float steerKe = 0.0255f;
+    public float steerResistance = 1.9f;
+    public float steerEfficiency = 0.24f;
+    public float steerGearRatio = 576f;
+    public float steerMaxTorque = 45f;      // N m, joint side
 
     [Header("Setpoint mode: the same shaping and timeout as rover_actuators; unity.yaml names")]
     [Tooltip("unity_adapter deadband: effort needed to overcome static friction.")]
@@ -491,8 +499,8 @@ public class MobilityBridge : MonoBehaviour
             rc.enabled = false;
             for (int i = 0; i < 4; i++)
             {
-                SetMotorDrive(rc.SteerJoint(i), BemfDamping(steerGearRatio), steerMaxTorque);
-                SetMotorDrive(rc.DriveJoint(i), BemfDamping(driveGearRatio), driveMaxTorque);
+                SetMotorDrive(rc.SteerJoint(i), SteerBemfDamping(), steerMaxTorque);
+                SetMotorDrive(rc.DriveJoint(i), DriveBemfDamping(), driveMaxTorque);
             }
         }
         else
@@ -617,8 +625,12 @@ public class MobilityBridge : MonoBehaviour
 
     // -------------------------------------------------------------------- effort mode
 
-    float BemfDamping(float gear) => gear * gear * kt * ke / Mathf.Max(1e-6f, resistance);
-    float StallTorque(float gear) => gear * kt * busVoltage / Mathf.Max(1e-6f, resistance);
+    static float Bemf(float g, float kt, float ke, float r, float eff) => g * g * kt * ke * eff / Mathf.Max(1e-6f, r);
+    float Stall(float g, float kt, float r, float eff) => g * kt * eff * busVoltage / Mathf.Max(1e-6f, r);
+    float SteerBemfDamping() => Bemf(steerGearRatio, steerKt, steerKe, steerResistance, steerEfficiency);
+    float DriveBemfDamping() => Bemf(driveGearRatio, driveKt, driveKe, driveResistance, driveEfficiency);
+    float StallSteer() => Stall(steerGearRatio, steerKt, steerResistance, steerEfficiency);
+    float StallDrive() => Stall(driveGearRatio, driveKt, driveResistance, driveEfficiency);
 
     static void SetMotorDrive(ArticulationBody j, float damping, float forceLimit)
     {
@@ -634,7 +646,7 @@ public class MobilityBridge : MonoBehaviour
 
     void ApplyMotors()
     {
-        float stallS = StallTorque(steerGearRatio), stallD = StallTorque(driveGearRatio);
+        float stallS = StallSteer(), stallD = StallDrive();
         for (int i = 0; i < 4; i++)
         {
             // u is in the ROS convention; the joint's own sense comes from the calibration.

@@ -1,0 +1,20 @@
+# The rover's link as the bench test of 2026-12 sees it: about 20 readings a second reach the controller, and the
+# loop delay is about 0.1 s (docs/hardware/drive_parameters.md section 0, configs/mobility/targets/real_drive.yaml).
+# The boards send at 55 Hz on CAN, but the drive adapter builds one reading from all four wheels and the speed
+# comes from a window of angle differences, so the loop sees 20 Hz and about 0.1 s. Use it with lockstep:=true
+# link:=rover_bench. An estimate: measure the real delay on the rover (bench plan F2), then change fb_delay and
+# cmd_delay here.
+unity_adapter:
+  ros__parameters:
+    link:
+      fb_rate: 20.0
+      fb_delay: 0.04
+      fb_jitter: 0.01
+      fb_drop: 0.0
+      cmd_delay: 0.02
+      cmd_jitter: 0.01
+      cmd_drop: 0.0
+      steer_quant: 0.00153398   # rad, the 12 bit steering sensor (rover_motors.yaml)
+      drive_vel_mode: diff
+      vel_noise: 0.0
+      seed: 1
