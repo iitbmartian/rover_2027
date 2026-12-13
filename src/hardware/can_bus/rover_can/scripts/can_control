@@ -5,10 +5,9 @@ import argparse
 import sys
 
 import rclpy
+from rover_can_supervisor.required_value import RequiredValue
 from rover_configs import ConfigLoader, LaunchFiles
 from rover_msgs.srv import CanControl
-
-from rover_can_supervisor.required_value import RequiredValue
 
 
 def first_manager_service():
