@@ -6,52 +6,106 @@
 
 namespace rover_can
 {
+namespace
+{
+
+// The files of configs/can that hold the parameters, named when one is not set.
+constexpr char kManager[] = "manager.yaml";
+constexpr char kBuses[] = "buses.yaml";
+constexpr char kNames[] = "names.yaml";
+constexpr char kNodes[] = "nodes.yaml";
+
+std::string class_file(const std::string & class_name)
+{
+  return "classes/" + class_name + ".yaml";
+}
+
+}  // namespace
+
+std::invalid_argument ManagerParameters::not_set(
+  const std::string & parameter, const std::string & file)
+{
+  return std::invalid_argument(
+    "parameter " + parameter + " is not set; it belongs in configs/can/" + file);
+}
 
 ManagerParameters::ManagerParameters(rclcpp::Node & node)
 : node_(node)
 {
   ManagerSettings & s = settings_;
-  s.socket.channel = declare("channel", std::string("can0"), "CAN interface");
+  s.socket.channel = declare<std::string>("channel", "CAN interface", kBuses);
   s.socket.rx_buffer = static_cast<int>(
-    declare("rx_buffer", int64_t{4194304}, "bytes of socket receive buffer"));
+    declare<int64_t>("rx_buffer", "bytes of socket receive buffer", kManager));
   MonitorOptions & options = s.monitor;
-  options.id_shift = declare("id_shift", options.id_shift, "bus id = node << id_shift | type");
-  options.bitrate = declare("bitrate", options.bitrate, "bit/s, for the load estimate");
-  options.stuff_factor = declare("stuff_factor", options.stuff_factor, "added by bit stuffing");
-  options.good_before_healthy = declare(
-    "good_before_healthy", options.good_before_healthy, "good ones in a row before healthy");
+  options.id_shift = declare<int64_t>("id_shift", "bus id = node << id_shift | type", kBuses);
+  options.bitrate = declare<int64_t>("bitrate", "bit/s, for the load estimate", kBuses);
+  options.stuff_factor = declare<double>("stuff_factor", "added by bit stuffing", kManager);
+  options.good_before_healthy = declare<int64_t>(
+    "good_before_healthy", "good ones in a row before healthy", kManager);
   s.reconnect_period = positive_value(
-    "reconnect_period", 0.5, "s between attempts to open the bus");
-  s.poll_period = positive_value("poll_period", 0.005, "s between reads of the socket");
-  s.publish_rate = positive_value("publish_rate", 2.0, "Hz of the health topic");
-  s.rate_period = positive_value("rate_period", 1.0, "s of a rate window");
-  s.driver_node = declare("driver_node", std::string("can_bus_can0"), "name of the driver");
-  s.driver_timeout = positive_value("driver_timeout", 2.0, "s without diagnostics: driver gone");
+    "reconnect_period", "s between attempts to open the bus", kManager);
+  s.poll_period = positive_value("poll_period", "s between reads of the socket", kManager);
+  s.publish_rate = positive_value("publish_rate", "Hz of the health topic", kManager);
+  s.rate_period = positive_value("rate_period", "s of a rate window", kManager);
+  s.driver_node = declare<std::string>("driver_node", "name of the driver", kBuses);
+  s.driver_timeout = positive_value(
+    "driver_timeout", "s without diagnostics: driver gone", kManager);
+
+  ListenOptions & listen = s.listen;
+  listen.reconnect_period = s.reconnect_period;
+  listen.read_batch = declare<int64_t>("read_batch", "most frames taken in one read", kManager);
+  listen.batches_per_poll = declare<int64_t>(
+    "batches_per_poll", "most reads in one poll", kManager);
+  listen.oldest_frame = positive_value(
+    "oldest_frame", "s a frame may have waited in the socket", kManager);
+  listen.warn_period = positive_value(
+    "warn_period", "s between two repeats of the warning about the bus", kManager);
+  if (listen.read_batch < 1 || listen.batches_per_poll < 1) {
+    throw std::invalid_argument("read_batch and batches_per_poll: must be at least 1");
+  }
+
   s.boards = declare_boards();
 
   ControlOptions & control = s.control;
-  control.timeout = declare("control_timeout", control.timeout, "s for an answer");
-  control.restart_pause = declare("restart_pause", control.restart_pause, "s inside a restart");
-  control.reapply_period = declare(
-    "reapply_period", control.reapply_period, "s between attempts to apply the boards again");
-  s.get_state_service = name("get_state_service", "can_bus_can0/get_state");
-  s.change_state_service = name("change_state_service", "can_bus_can0/change_state");
-  s.set_boards_service = name("set_boards_service", "can_bus_can0/set_boards");
+  control.timeout = declare<double>("control_timeout", "s for an answer", kManager);
+  control.restart_pause = declare<double>("restart_pause", "s inside a restart", kManager);
+  control.reapply_period = declare<double>(
+    "reapply_period", "s between attempts to apply the boards again", kManager);
+  s.get_state_service = declare<std::string>(
+    "get_state_service", "name of a topic or service", kNames);
+  s.change_state_service = declare<std::string>(
+    "change_state_service", "name of a topic or service", kNames);
+  s.set_boards_service = declare<std::string>(
+    "set_boards_service", "name of a topic or service", kNames);
 
-  s.log_dir = declare("log_dir", std::string("~/.ros/can_log"), "empty: no log file");
-  s.log_max_bytes = declare("log_max_bytes", int64_t{5000000}, "size of one log file");
-  s.log_files = declare("log_files", int64_t{5}, "log files kept");
+  s.log_dir = declare<std::string>("log_dir", "empty: no log file", kManager);
+  s.log_max_bytes = declare<int64_t>("log_max_bytes", "size of one log file", kManager);
+  s.log_files = declare<int64_t>("log_files", "log files kept", kManager);
+  s.log_warn_period = positive_value(
+    "log_warn_period", "s between two repeats of the warning about the log", kManager);
 
-  s.health_topic = name("health_topic", "can/can0/health");
-  s.diagnostics_topic = name("diagnostics_topic", "diagnostics");
-  s.control_service = name("control_service", "can/can0/control");
-  s.reset_service = name("reset_service", "can/can0/health/reset");
+  s.health_depth = declare<int64_t>("health_depth", "history of the health topic", kManager);
+  s.diagnostics_depth = declare<int64_t>(
+    "diagnostics_depth", "history of the diagnostics published", kManager);
+  s.listen_depth = declare<int64_t>(
+    "listen_depth", "history of the diagnostics read", kManager);
+  if (s.health_depth < 1 || s.diagnostics_depth < 1 || s.listen_depth < 1) {
+    throw std::invalid_argument(
+      "health_depth, diagnostics_depth and listen_depth: must be at least 1");
+  }
+
+  s.health_topic = declare<std::string>("health_topic", "name of a topic or service", kNames);
+  s.diagnostics_topic = declare<std::string>(
+    "diagnostics_topic", "name of a topic or service", kNames);
+  s.control_service = declare<std::string>(
+    "control_service", "name of a topic or service", kNames);
+  s.reset_service = declare<std::string>("reset_service", "name of a topic or service", kNames);
 }
 
 double ManagerParameters::positive_value(
-  const std::string & parameter, double fallback, const std::string & description)
+  const std::string & parameter, const std::string & description, const std::string & file)
 {
-  const double value = declare(parameter, fallback, description);
+  const double value = declare<double>(parameter, description, file);
   if (!(std::isfinite(value) && value > 0.0 && value <= 1e6)) {
     throw std::invalid_argument(parameter + ": must be above zero (and at most 1e6)");
   }
@@ -61,37 +115,43 @@ double ManagerParameters::positive_value(
 std::vector<BoardSpec> ManagerParameters::declare_boards()
 {
   const std::vector<std::string> none;
-  const BoardSpec defaults;
-  const double timeout = declare(
-    "heartbeat_timeout", defaults.heartbeat_timeout, "s without a heartbeat: unhealthy");
-  const double silent = declare(
-    "silent_after", defaults.silent_after, "s without a frame: lost");
+  const double timeout = declare<double>(
+    "heartbeat_timeout", "s without a heartbeat: unhealthy", kManager);
+  const double silent = declare<double>("silent_after", "s without a frame: lost", kManager);
 
   std::map<std::string, BoardSpec> classes;
-  for (const auto & board_class : declare("classes", none, "classes of boards")) {
+  const auto class_names =
+    declare<std::vector<std::string>>("classes", "classes of boards", kNodes);
+  for (const auto & board_class : class_names) {
     const std::string key = "class." + board_class;
+    const std::string file = class_file(board_class);
     BoardSpec & spec = classes[board_class];
     for (const bool sent : {false, true}) {
       const std::string side = sent ? ".tx" : ".rx";
-      for (const auto & message : declare(key + side, none, "messages of the class")) {
+      const auto messages = declare_optional<std::vector<std::string>>(
+        key + side, "messages of the class").value_or(none);
+      for (const auto & message : messages) {
         FrameType type;
         type.name = message;
         type.sent = sent;
         const std::string prefix = key + ".message." + message;
-        type.type = declare(prefix + ".type", type.type, "message type");
-        type.length = declare(prefix + ".length", type.length, "bytes");
+        type.type = declare<int64_t>(prefix + ".type", "message type", file);
+        type.length = declare<int64_t>(prefix + ".length", "bytes", file);
         spec.types.push_back(type);
       }
     }
-    spec.heartbeat = declare(key + ".heartbeat", std::string(), "received heartbeat");
-    spec.heartbeat_request = declare(
-      key + ".heartbeat_request", std::string(), "sent message the heartbeat answers");
+    spec.heartbeat = declare_optional<std::string>(
+      key + ".heartbeat", "received heartbeat").value_or(spec.heartbeat);
+    spec.heartbeat_request = declare_optional<std::string>(
+      key + ".heartbeat_request", "sent message the heartbeat answers")
+      .value_or(spec.heartbeat_request);
   }
 
   std::vector<BoardSpec> boards;
-  for (const auto & device : declare("devices", none, "boards on the bus")) {
+  const auto devices = declare<std::vector<std::string>>("devices", "boards on the bus", kNodes);
+  for (const auto & device : devices) {
     const std::string key = "device." + device;
-    const auto board_class = declare(key + ".class", std::string(), "one of classes");
+    const auto board_class = declare<std::string>(key + ".class", "one of classes", kNodes);
     const auto found = classes.find(board_class);
     if (found == classes.end()) {
       throw std::invalid_argument(key + ".class: '" + board_class + "' is not in classes");
@@ -100,16 +160,21 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
     BoardSpec spec = found->second;
     for (auto & type : spec.types) {
       const std::string prefix = key + ".message." + type.name;
-      type.type = declare(prefix + ".type", type.type, "message type, this board");
-      type.length = declare(prefix + ".length", type.length, "bytes, this board");
+      type.type = declare_optional<int64_t>(prefix + ".type", "message type, this board")
+        .value_or(type.type);
+      type.length = declare_optional<int64_t>(prefix + ".length", "bytes, this board")
+        .value_or(type.length);
     }
-    spec.heartbeat = declare(key + ".heartbeat", spec.heartbeat, "empty: none, this board");
-    spec.heartbeat_request = declare(
-      key + ".heartbeat_request", spec.heartbeat_request, "empty: none, this board");
+    spec.heartbeat = declare_optional<std::string>(
+      key + ".heartbeat", "empty: none, this board").value_or(spec.heartbeat);
+    spec.heartbeat_request = declare_optional<std::string>(
+      key + ".heartbeat_request", "empty: none, this board").value_or(spec.heartbeat_request);
     spec.name = device;
-    spec.node_id = declare(key + ".node_id", spec.node_id, "board on the bus");
-    spec.heartbeat_timeout = declare(key + ".heartbeat_timeout", timeout, "s, this board");
-    spec.silent_after = declare(key + ".silent_after", silent, "s, this board");
+    spec.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kNodes);
+    spec.heartbeat_timeout = declare_optional<double>(
+      key + ".heartbeat_timeout", "s, this board").value_or(timeout);
+    spec.silent_after = declare_optional<double>(
+      key + ".silent_after", "s, this board").value_or(silent);
     boards.push_back(spec);
   }
   return boards;

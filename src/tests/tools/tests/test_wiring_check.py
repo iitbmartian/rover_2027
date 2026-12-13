@@ -40,3 +40,48 @@ def test_a_note_on_a_published_topic_is_stale(tmp_path):
 def test_the_gazebo_bridge_counts_as_a_publisher(tmp_path):
     bridged = "bridged_from_gazebo:\n  - {topic: x, type: a/msg/A}\n"
     assert problems(tmp_path, bridged, "subscribes:\n  - {topic: x, type: a/msg/A}\n") == ""
+
+
+def test_a_wildcard_subscriber_is_fed_by_exact_publishers(tmp_path):
+    pub = "publishes:\n  - {topic: can/fr/rx, type: a/msg/A}\n"
+    assert problems(tmp_path, pub, "subscribes:\n  - {topic: can/*/rx, type: a/msg/A}\n") == ""
+
+
+def test_an_exact_subscriber_is_fed_by_a_wildcard_publisher(tmp_path):
+    pub = "publishes:\n  - {topic: can/*/health, type: a/msg/A}\n"
+    sub = "subscribes:\n  - {topic: can/can1/health, type: a/msg/A}\n"
+    assert problems(tmp_path, pub, sub) == ""
+
+
+def test_a_wildcard_does_not_cover_another_segment_count(tmp_path):
+    pub = "publishes:\n  - {topic: can/*/health, type: a/msg/A}\n"
+    found = problems(tmp_path, pub, "subscribes:\n  - {topic: can/health, type: a/msg/A}\n")
+    assert "can/health is subscribed and no contract publishes it" in found
+
+
+def test_a_type_clash_through_a_pattern_names_both_names(tmp_path):
+    pub = "publishes:\n  - {topic: can/*/tx, type: a/msg/A}\n"
+    found = problems(tmp_path, pub, "subscribes:\n  - {topic: can/fr/tx, type: a/msg/B}\n")
+    assert "can/*/tx and can/fr/tx can be one name" in found
+    assert "a/msg/A" in found
+    assert "a/msg/B" in found
+
+
+def test_a_pattern_and_an_exact_name_of_one_type_pass(tmp_path):
+    pub = (
+        "publishes:\n  - {topic: can/*/tx, type: a/msg/A}\n"
+        "  - {topic: can/fr/tx, type: a/msg/A}\n"
+    )
+    assert problems(tmp_path, pub) == ""
+
+
+def test_a_note_on_a_topic_a_wildcard_publisher_covers_is_stale(tmp_path):
+    pub = "publishes:\n  - {topic: can/*/health, type: a/msg/A}\n"
+    sub = "subscribes:\n  - {topic: can/can1/health, type: a/msg/A, source: old}\n"
+    assert "can/can1/health has a publisher" in problems(tmp_path, pub, sub)
+
+
+def test_a_wildcard_subscriber_with_no_matching_publisher_fails(tmp_path):
+    pub = "publishes:\n  - {topic: can/fr/rx, type: a/msg/A}\n"
+    found = problems(tmp_path, pub, "subscribes:\n  - {topic: bus/*/rx, type: a/msg/A}\n")
+    assert "bus/*/rx is subscribed and no contract publishes it" in found

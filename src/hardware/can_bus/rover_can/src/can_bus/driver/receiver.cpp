@@ -17,8 +17,6 @@ using Clock = std::chrono::steady_clock;
 using std::chrono::duration_cast;
 using std::chrono::nanoseconds;
 
-constexpr int kReceiveWaitMs = 50;  // how long stop() may wait for the receive thread
-
 uint64_t since(Clock::time_point from)
 {
   return static_cast<uint64_t>(
@@ -73,7 +71,8 @@ void Receiver::run()
     if (timing && have_left) {
       gap_ns_.record(since(left));
     }
-    if (!from->bus->receive(batch, batch_size, kReceiveWaitMs)) {
+    const int wait_ms = static_cast<int>(options_.receive_wait_ns / 1000000);
+    if (!from->bus->receive(batch, batch_size, wait_ms)) {
       from->lost = true;
     }
     if (timing) {

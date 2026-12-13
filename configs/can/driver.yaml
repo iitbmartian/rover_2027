@@ -28,10 +28,25 @@ can_bus:
     # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
     # that is sent one-off events takes a few more: nodes.yaml, tx_depth.
     tx_depth: 1                 # history of each tx topic, unless the board sets its own
-    # the names of its topics and service are in rover_can config/can_topics.yaml
+    # the names of its topics and service are in names.yaml
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz
+    diagnostics_depth: 10       # history of the diagnostics topic
+
+    # Send thread. A frame that meets a full kernel queue is sent again after retry_pause, for retry_for at most.
+    retry_pause: 0.0002         # s, about one frame at 500 kbit/s
+    retry_for: 0.02             # s a frame is retried before it is given up
+    report_every: 1.0           # s between two warnings about frames that could not be sent
+    safe_retry_every: 0.1       # s before a safe frame that was not sent is tried again (leaves room for other frames)
+    send_tick_min: 0.001        # s, the send thread waits command_timeout / 10, at least this long
+    send_tick_max: 0.01         # s, and at most this long
+
+    # Waits that bound how late a thread notices a stop or a change
+    receive_wait: 0.05          # s one read of the bus waits, which is how long stop() may wait for the receive thread
+    link_wait: 0.01             # s the receive thread waits for a bus to be opened again
+    heartbeat_tick: 0.01        # s between looks at the heartbeats that are due; a heartbeat is sent at most this late
+    warn_period: 1.0            # s between two repeats of the same warning
 
     # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
     # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)

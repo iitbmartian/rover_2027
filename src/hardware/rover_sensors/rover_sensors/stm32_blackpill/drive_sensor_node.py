@@ -38,7 +38,7 @@ NUMBERS = (
 )
 SWITCHES = ("feedback_on_complete", "require_health")
 TOPICS = ("state_topic", "health_topics", "applied_effort_topic")
-TOPICS_FILE = "config/can_topics.yaml of rover_can"
+TOPICS_FILE = "configs/can/names.yaml"
 # WheelBoardState flag -> WheelModuleState flag
 MODULE_FLAGS = (
     (WheelBoardState.LIMIT_LEFT, WheelModuleState.LIMIT_LEFT),

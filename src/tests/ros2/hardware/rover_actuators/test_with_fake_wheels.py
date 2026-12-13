@@ -31,7 +31,7 @@ SCRIPT = str(
 )
 
 
-CAN_TOPICS = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
+CAN_TOPICS = ConfigFiles().path("can/names.yaml")
 # the board health pair of its one owner, and the real target's one file
 DRIVE_FILES = [
     ConfigFiles().path(f"mobility/{name}")

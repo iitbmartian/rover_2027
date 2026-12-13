@@ -15,8 +15,8 @@ from rover_configs import ConfigLoader  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-CAN = REPO / "src" / "hardware" / "can_bus" / "rover_can" / "config"
-VALUES = yaml.safe_load((CAN / "can_supervisor.yaml").read_text())["can_supervisor"][
+CAN = REPO / "configs" / "can"
+VALUES = yaml.safe_load((CAN / "supervisor.yaml").read_text())["can_supervisor"][
     "ros__parameters"
 ]
 VALUES = {**VALUES, "driver_file": str(REPO / "configs" / "can" / "driver.yaml")}
@@ -24,7 +24,7 @@ VALUES = {**VALUES, "driver_file": str(REPO / "configs" / "can" / "driver.yaml")
 
 def rows(runner):
     config = ConfigLoader(REPO / "configs").load()
-    return DirectRows(config, CAN / "can_topics.yaml", VALUES, runner, FakeFiles()).rows()
+    return DirectRows(config, CAN / "names.yaml", VALUES, runner, FakeFiles()).rows()
 
 
 def test_every_bus_and_the_machine_get_a_row_and_the_boards_are_unknown():

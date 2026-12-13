@@ -21,16 +21,27 @@ class ControllerCollector:
         kernel_log: read the kernel log (off by default, it can need permission).
         log_lines: newest CAN lines of the log to show.
         log_window: s of the log to read.
+        command_limit: s a program (ps, dmesg) may run.
 
     Example:
         collector = ControllerCollector(
             "drive", DiskFiles(), CommandRunner(), irq_priority=85, flat_after=5.0,
-            kernel_log=False, log_lines=5, log_window=60.0)
+            kernel_log=False, log_lines=5, log_window=60.0,
+            command_limit=3.0)
         report = collector.collect(now=12.0, expecting_traffic=True)
     """
 
     def __init__(
-        self, interface, files, runner, irq_priority, flat_after, kernel_log, log_lines, log_window
+        self,
+        interface,
+        files,
+        runner,
+        irq_priority,
+        flat_after,
+        kernel_log,
+        log_lines,
+        log_window,
+        command_limit,
     ):
         self._interface = interface
         self._files = files
@@ -40,6 +51,7 @@ class ControllerCollector:
         self._kernel_log = kernel_log
         self._log_lines = log_lines
         self._log_window = log_window
+        self._command_limit = command_limit
         self._count = None
         self._count_time = None
         self._moved_at = None
@@ -94,7 +106,9 @@ class ControllerCollector:
 
     def _priority(self, problems):
         try:
-            code, text = self._runner.run(["ps", "-eo", "pid,cls,rtprio,comm"], 3.0)
+            code, text = self._runner.run(
+                ["ps", "-eo", "pid,cls,rtprio,comm"], self._command_limit
+            )
         except (FileNotFoundError, TimeoutError):
             return {"ctrl_irq_priority": "n/a (ps is not installed)"}
         found = [line.split() for line in text.splitlines() if "irq/" in line and "mcp251x" in line]
@@ -114,7 +128,7 @@ class ControllerCollector:
     def _log(self):
         try:
             code, text = self._runner.run(
-                ["dmesg", "--since", f"-{self._log_window:.0f} seconds"], 3.0
+                ["dmesg", "--since", f"-{self._log_window:.0f} seconds"], self._command_limit
             )
         except (FileNotFoundError, TimeoutError):
             return "n/a (dmesg is not available)"

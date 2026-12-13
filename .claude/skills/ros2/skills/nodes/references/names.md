@@ -149,3 +149,18 @@ rclpy).
 review. The package's contract test starts the nodes through the launch file with those config files and calls
 `contract_problems`, so a difference fails the test. Change the YAML and the contract in one commit. Discovery
 leaves out queue depth, so a test compares each contract depth with the parameter file.
+
+### `*` in a contract name
+
+When one thing exists per board, bus or wheel, write one entry with `*` instead of one entry each
+(`can/*/tx`, `can_bus_*/set_boards`, `hw/drive/*/duty`).
+
+- `*` stands for one name segment and never crosses a `/`. Write it as a whole segment (`can/*/tx`) or at the start
+  or end of a segment (`can_bus_*/set_boards`, `*_actuator`). A name that is only `*`, a `**`, or a `*` in the
+  middle of a segment (`a*b`) fails `contract_check`.
+- Keep an entry exact when the name is one fixed topic (`can/status`).
+- A pattern entry is met when at least one live name matches it with the contract's type and QoS. The test reports
+  the pattern and the names it matched.
+- `wiring_check` counts a subscribed name as published when any publisher's name could be the same name, so
+  `can/*/tx` and `can/fr/tx` need one type. A `source:` or `gap:` on a name that a pattern publisher covers is stale.
+- `by:` takes one group, a list (`by: [fr, fl]`) or `"*"` for every group.

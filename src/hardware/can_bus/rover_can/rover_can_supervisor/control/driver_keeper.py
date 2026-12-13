@@ -8,7 +8,7 @@ BRINGING_UP = "bringing up"  # the note of a driver in its starting phase
 
 @dataclass(frozen=True)
 class KeeperOptions:
-    """Settings of every DriverKeeper, from config/can_supervisor.yaml.
+    """Settings of every DriverKeeper, from configs/can/supervisor.yaml.
 
     Example:
         >>> KeeperOptions(True, 2.0, 5, 10.0).recover

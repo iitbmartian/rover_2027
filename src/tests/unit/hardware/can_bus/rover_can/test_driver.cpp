@@ -141,6 +141,17 @@ protected:
     options.command_timeout_ns = 10000000000;  // silent only where a test wants it
     options.reconnect_ns = 20000000;
     options.id_shift = 0;  // each id its own board, unless a test is about boards
+    options.event_queue = 256;
+    options.rx_batch = 64;
+    options.rx_timing = true;
+    options.retry_pause_ns = 200000;
+    options.retry_for_ns = 20000000;
+    options.report_every_ns = 1000000000;
+    options.safe_retry_every_ns = 100000000;
+    options.receive_wait_ns = 50000000;
+    options.link_wait_ns = 10000000;
+    options.send_tick_min_ns = 1000000;
+    options.send_tick_max_ns = 10000000;
   }
 
   std::unique_ptr<Driver> make(

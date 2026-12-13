@@ -5,8 +5,8 @@
 namespace rover_can
 {
 
-BusLink::BusLink(OpenBus factory, WarnHandler warn)
-: factory_(std::move(factory)), warn_(std::move(warn)) {}
+BusLink::BusLink(OpenBus factory, WarnHandler warn, std::chrono::nanoseconds reopen_wait)
+: factory_(std::move(factory)), warn_(std::move(warn)), reopen_wait_(reopen_wait) {}
 
 std::shared_ptr<Link> BusLink::open()
 {
@@ -52,7 +52,7 @@ std::shared_ptr<Link> BusLink::usable_or_wait()
 {
   std::unique_lock<std::mutex> lock(mutex_);
   if (!link_ || link_->lost) {
-    changed_.wait_for(lock, std::chrono::milliseconds(10));
+    changed_.wait_for(lock, reopen_wait_);
     return nullptr;
   }
   return link_;

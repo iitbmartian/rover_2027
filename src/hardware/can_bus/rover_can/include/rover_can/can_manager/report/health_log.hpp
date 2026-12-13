@@ -16,14 +16,17 @@ namespace rover_can
 // folder nothing is written. Throws std::invalid_argument for a bad size limit.
 //
 // Example (inside the node):
-//   HealthLog log(*this, "~/.ros/can_log", 5000000, 5);
+//   HealthLog log(*this, settings.log_dir, settings.log_max_bytes, settings.log_files, 5.0);
 //   log.row("health", "fr", "healthy", nullptr, nullptr, "heartbeat ok");
 //   log.flush();
 class HealthLog
 {
 public:
   // folder empty: no log file.
-  HealthLog(rclcpp::Node & node, const std::string & folder, int64_t max_bytes, int64_t files);
+  // warn_period: s between two repeats of the warning about a row that could not be written.
+  HealthLog(
+    rclcpp::Node & node, const std::string & folder, int64_t max_bytes, int64_t files,
+    double warn_period);
 
   // rx and tx may be null: their columns stay empty.
   void row(
@@ -38,6 +41,7 @@ public:
 
 private:
   rclcpp::Node & node_;
+  const int64_t warn_period_ms_;
   std::unique_ptr<CsvLog> log_;
 };
 

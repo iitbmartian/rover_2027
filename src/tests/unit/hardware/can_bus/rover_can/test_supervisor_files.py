@@ -16,8 +16,8 @@ from supervisor_readings import bus  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-CONFIG = REPO / "src" / "hardware" / "can_bus" / "rover_can" / "config"
-TOPICS = CONFIG / "can_topics.yaml"
+CONFIG = REPO / "configs" / "can"
+TOPICS = CONFIG / "names.yaml"
 # given by the launch for the one launch it belongs to, so the shipped file leaves them out
 FROM_LAUNCH = {"topics_file", "driver_file"}
 
@@ -29,7 +29,7 @@ def block(path, name):
 def test_the_settings_file_holds_every_setting_the_node_reads_and_no_other():
     kinds = ("NUMBERS", "COUNTS", "SWITCHES", "TEXTS")
     read = {name for kind in kinds for name in getattr(setting_names, kind)}
-    assert set(block(CONFIG / "can_supervisor.yaml", "can_supervisor")) == read - FROM_LAUNCH
+    assert set(block(CONFIG / "supervisor.yaml", "can_supervisor")) == read - FROM_LAUNCH
 
 
 def test_the_names_the_node_reads_are_in_the_topics_file():
@@ -40,7 +40,7 @@ def test_the_names_the_node_reads_are_in_the_topics_file():
 
 
 def test_a_setting_that_is_a_number_is_one_in_the_file():
-    values = block(CONFIG / "can_supervisor.yaml", "can_supervisor")
+    values = block(CONFIG / "supervisor.yaml", "can_supervisor")
     for name in (*setting_names.NUMBERS, *setting_names.COUNTS):
         assert isinstance(values[name], int | float) and not isinstance(values[name], bool), name
     for name in setting_names.SWITCHES:
@@ -49,7 +49,7 @@ def test_a_setting_that_is_a_number_is_one_in_the_file():
 
 def test_can_status_is_sent_again_at_least_once_a_second():
     """A volatile subscriber, as a dashboard or the system flow check, hears it within a second."""
-    values = block(CONFIG / "can_supervisor.yaml", "can_supervisor")
+    values = block(CONFIG / "supervisor.yaml", "can_supervisor")
     assert values["status_rate"] >= 1.0
 
 
@@ -79,7 +79,7 @@ def test_one_bus_is_picked_by_name_and_a_wrong_one_is_refused():
 
 
 def test_every_status_row_is_in_exactly_one_group_of_the_aggregator_file():
-    analyzers = yaml.safe_load((CONFIG / "can_aggregator.yaml").read_text(encoding="utf-8"))
+    analyzers = yaml.safe_load((CONFIG / "aggregator.yaml").read_text(encoding="utf-8"))
     groups = analyzers["analyzers"]["ros__parameters"]["can"]["analyzers"]
     rows = CanSummary("can_supervisor").rows([bus("can0", ["fr"])], None, "")
     for row in rows:

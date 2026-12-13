@@ -1,5 +1,5 @@
-# Wrist, link base, gripper and arm: how the nodes behave. Topic names are in rover_can
-# config/can_topics.yaml. Node ids, boards, frame layouts, PWM range,
+# Wrist, link base, gripper and arm: how the nodes behave. Topic names are in
+# configs/can/names.yaml. Node ids, boards, frame layouts, PWM range,
 # servo bytes, gear ratios, zero offsets and the ODrive states come from configs/ at the repository
 # root (rover_configs), given to each node after this file.
 #

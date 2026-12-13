@@ -6,16 +6,10 @@
 
 namespace rover_can
 {
-namespace
-{
-
-constexpr int kWarnPeriodMs = 5000;
-
-}  // namespace
-
 HealthLog::HealthLog(
-  rclcpp::Node & node, const std::string & folder, int64_t max_bytes, int64_t files)
-: node_(node)
+  rclcpp::Node & node, const std::string & folder, int64_t max_bytes, int64_t files,
+  double warn_period)
+: node_(node), warn_period_ms_(static_cast<int64_t>(warn_period * 1000.0))
 {
   if (!folder.empty()) {
     log_ = std::make_unique<CsvLog>(
@@ -42,7 +36,7 @@ void HealthLog::row(
         count(tx, false), count(tx, true), detail}))
   {
     RCLCPP_WARN_THROTTLE(
-      node_.get_logger(), *node_.get_clock(), kWarnPeriodMs, "log: %s", log_->error().c_str());
+      node_.get_logger(), *node_.get_clock(), warn_period_ms_, "log: %s", log_->error().c_str());
   }
 }
 
