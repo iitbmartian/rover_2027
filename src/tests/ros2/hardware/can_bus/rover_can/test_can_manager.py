@@ -113,9 +113,9 @@ class FakeDriver:
         self.state = State.PRIMARY_STATE_ACTIVE
         self.stopped = set()
         self.calls = []
-        probe.create_service(GetState, "can_bus/get_state", self.get_state)
-        probe.create_service(ChangeState, "can_bus/change_state", self.change_state)
-        probe.create_service(CanBoards, "can_bus/set_boards", self.set_boards)
+        probe.create_service(GetState, "can_bus_can0/get_state", self.get_state)
+        probe.create_service(ChangeState, "can_bus_can0/change_state", self.change_state)
+        probe.create_service(CanBoards, "can_bus_can0/set_boards", self.set_boards)
         self.pub = probe.create_publisher(DiagnosticArray, "diagnostics", 10)
         self.clock = probe.get_clock()
         probe.create_timer(0.1, self.report)
@@ -147,7 +147,7 @@ class FakeDriver:
         if active:
             values.update(connected="true", bus_off="false", send_failed="7")
         driver = DiagnosticStatus(
-            name=f"can_bus: {CHANNEL}",
+            name=f"can_bus_can0: {CHANNEL}",
             level=DiagnosticStatus.OK if active else DiagnosticStatus.WARN,
             message="ok" if active else "inactive",
             values=[KeyValue(key=k, value=v) for k, v in values.items()],
@@ -168,12 +168,12 @@ class Manager:
     def __init__(self, probe, process):
         self.probe = probe
         self.process = process
-        probe.listen("can/health", CanHealth, LATCHED)
-        self.control = probe.create_client(CanControl, "can/control")
+        probe.listen("can/can0/health", CanHealth, LATCHED)
+        self.control = probe.create_client(CanControl, "can/can0/control")
 
     def health(self):
         assert self.process.alive(), f"the manager exited\n{self.process.output()}"
-        messages = self.probe.messages("can/health", 1)
+        messages = self.probe.messages("can/can0/health", 1)
         return messages[0] if messages else None
 
     def board(self, name):
@@ -209,7 +209,7 @@ def running(ros, command, probe=None, env=None):
     probe = probe or Probe()
     with ros.running(probe), NodeProcess(command, env) as process:
         manager = Manager(probe, process)
-        wait_for(manager.health, 15.0, "can/health")
+        wait_for(manager.health, 15.0, "can/can0/health")
         yield manager
         assert_clean_exit(process.stop(), process.output())
 
@@ -284,7 +284,7 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         assert types["sensors"].frames > 10 and types["heartbeat"].sent
         assert types["sensors"].longest_gap > 0.5  # the silence above
 
-        reset = manager.probe.create_client(Trigger, "can/health/reset")
+        reset = manager.probe.create_client(Trigger, "can/can0/health/reset")
         assert manager.call(reset, Trigger.Request()).success
         wait_for(lambda: manager.board("fr").wrong_heartbeats == 0, 3.0, "counters reset")
         assert manager.board("fr").state == BoardHealth.HEALTHY
@@ -316,7 +316,7 @@ def test_a_silent_or_wrong_board_is_an_error_in_diagnostics(ros, bus, fakes, tmp
     def status(name):
         for message in reversed(probe.messages("diagnostics")):
             for item in message.status:
-                if item.name == f"can_manager: {name}":
+                if item.name == f"can_manager_can0: {name}":
                     return item.level, item.message
         return None, ""
 
@@ -467,7 +467,7 @@ class Declared:
 
 
 def declared_names(manager):
-    client = manager.probe.create_client(ListParameters, "can_manager/list_parameters")
+    client = manager.probe.create_client(ListParameters, "can_manager_can0/list_parameters")
     return manager.call(client, ListParameters.Request()).result.names
 
 
@@ -475,12 +475,12 @@ def declared_names(manager):
 def test_the_graph_and_the_file_match(ros, tmp_path):
     with running(ros, argv(channel=NO_CHANNEL, log_dir=tmp_path)) as manager:
         contract = load_contract(SHARE / "contract.yaml", by="manager")
-        # the probe listens to can/health and so does not disturb the check of the manager's side
-        assert contract_problems(manager.probe, contract, ["can_manager"]) == []
+        # the probe listens to the health topic, so it does not disturb the check of the manager
+        assert contract_problems(manager.probe, contract, ["can_manager_can0"]) == []
         services = dict(manager.probe.get_service_names_and_types())
         for entry in contract["services"]:
             assert services.get("/" + entry["name"]) == [entry["type"]], entry["name"]
-        params = yaml_parameters(CONFIG, "can_manager")
+        params = yaml_parameters(CONFIG, "can_manager_can0")
         assert unknown_parameters(Declared(declared_names(manager)), params) == []
 
 
@@ -491,13 +491,13 @@ def value_of(v):
 
 @pytest.mark.limit(40)
 def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
-    tree = yaml.safe_load(CONFIG.read_text())["can_manager"]["ros__parameters"]
+    tree = yaml.safe_load(CONFIG.read_text())["can_manager_can0"]["ros__parameters"]
     boards = {k: tree[k] for k in ("devices", "device", "classes", "class")}
     only = tmp_path / "boards.yaml"
-    only.write_text(yaml.safe_dump({"can_manager": {"ros__parameters": boards}}))
+    only.write_text(yaml.safe_dump({"can_manager_can0": {"ros__parameters": boards}}))
     scalars = {k: v for k, v in tree.items() if k not in boards}
     # the default log folder is under HOME, which is moved out of the way
     with running(ros, argv(only), env={"HOME": str(tmp_path)}) as manager:
-        client = manager.probe.create_client(GetParameters, "can_manager/get_parameters")
+        client = manager.probe.create_client(GetParameters, "can_manager_can0/get_parameters")
         got = manager.call(client, GetParameters.Request(names=list(scalars))).values
     assert dict(zip(scalars, map(value_of, got), strict=True)) == scalars

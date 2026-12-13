@@ -12,7 +12,7 @@ class BoardHealthReports:
 
     Example:
         reports = BoardHealthReports(required=True, timeout=2.0)
-        reports.take(msg.boards, now, "can/health")
+        reports.take(msg.boards, now, "can/can0/health")
         any("fl" in healthy for healthy in reports.fresh(now))
     """
 

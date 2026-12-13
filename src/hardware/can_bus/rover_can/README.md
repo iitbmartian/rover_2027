@@ -28,8 +28,9 @@ ip -details link show can0                                               # up, b
 
 ## One launch file
 
-`can.launch.py` is the one launch file of the CAN system. It starts a driver `can_bus` and a manager `can_manager` for
-every bus of `configs/can/buses.yaml`, and one `can_supervisor` that activates the drivers and shows their health.
+`can.launch.py` is the one launch file of the CAN system. It starts a driver and a manager for every
+bus of `configs/can/buses.yaml`, and one `can_supervisor` that activates the drivers and shows their health. The
+driver and the manager are named after their bus: `can_bus_can0` and `can_manager_can0` for `can0`.
 It is only for the frames and the health of the buses. The sensor and actuator nodes of the boards are started by
 `rover_actuators` `actuators.launch.py` and `rover_sensors` `sensors.launch.py`, or by `rover_bringup`
 `mobility.launch.py domain:=real can:=true`; they talk to the drivers over the topics `can/<board>/rx` and `tx`
@@ -54,9 +55,9 @@ their commands.
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `buses` | every bus with boards | one name or a comma list, e.g. `can1`; the driver of `can1` is `can_bus_can1`, its manager `can_manager_can1` |
+| `buses` | every bus with boards | one name or a comma list, e.g. `can1`; the driver of a bus is `can_bus_<bus>`, its manager `can_manager_<bus>` |
 | `channel` | from `configs/can/buses.yaml` | the CAN interface (tests: `vcan0`): one name with one bus, or `bus=interface` pairs, e.g. `can0=vcan0,can1=vcan0` |
-| `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards`; a bus with none of them is left out |
+| `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus_<bus>/set_boards`; a bus with none of them is left out |
 | `composed` | `true` | the drivers in one component container `can_container`, `false`: a process for each |
 | `respawn` | `true` | restart a process that died; a dead container comes back after 2 s under a new name (`can_container_1`) |
 | `manager` | `true` | start `can_manager` for each bus; without it nothing judges a board |
@@ -106,10 +107,10 @@ Names are relative (`config/can_topics.yaml`); types are in `contract.yaml`.
 |---|---|---|
 | `can/<board>/rx` | `rover_msgs/CanFrame` | frames of one board, stamped with kernel time; depth `rx_depth` |
 | `can/<board>/tx` | `rover_msgs/CanFrame` | frames to send; depth `tx_depth` (1: latest wins) |
-| `can_bus/set_boards` | `rover_msgs/CanBoards` | stops or starts boards |
+| `can_bus_<bus>/set_boards` | `rover_msgs/CanBoards` | stops or starts boards |
 | `diagnostics` | `diagnostic_msgs/DiagnosticArray` | rates, silent and stopped boards, lost, refused and replaced counts ([keys](../../../../docs/can/driver.md#diagnostics)) |
-| `can/health` | `rover_msgs/CanHealth` | health per board, from `can_manager` |
-| `can/control` | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` of one bus, from its `can_manager` |
+| `can/<bus>/health` | `rover_msgs/CanHealth` | health per board, from the bus's `can_manager` |
+| `can/<bus>/control` | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` of one bus, from its `can_manager` |
 | `can/status` | `diagnostic_msgs/DiagnosticArray` | latched summary of every bus and board, from `can_supervisor` |
 | `can/supervisor/control` | `rover_msgs/CanControl` | the same commands for every bus, one `bus` or boards: forwarded to the managers |
 | `can/supervisor/snapshot` | `std_srvs/Trigger` | writes a snapshot of the last frames |
@@ -123,8 +124,8 @@ node.create_publisher(CanFrame, "can/fl/tx", 1).publish(frame)
 
 | Node | Kind | Does |
 |---|---|---|
-| `can_bus`, `can_bus_can1` | lifecycle, in `can_container` or a process | the driver of one bus |
-| `can_manager`, `can_manager_can1` | plain, own process | health of the boards of one bus, `rover can stop\|start\|restart` of that bus |
+| `can_bus_can0`, `can_bus_can1` | lifecycle, in `can_container` or a process | the driver of one bus |
+| `can_manager_can0`, `can_manager_can1` | plain, own process | health of the boards of one bus, `rover can stop\|start\|restart` of that bus |
 | `can_supervisor` | plain Python, own process | activates the drivers, keeps them up, summarises, forwards commands |
 
 - With the supervisor `can_bus` starts unconfigured and the supervisor configures and activates it, a bus after the
@@ -183,18 +184,18 @@ A snapshot is written when a board gets lost or unhealthy, a bus goes off, a dri
 ## Check the nodes and their status
 
 ```bash
-ros2 node list | grep -E "can_"                        # can_bus, can_manager, can_supervisor, can_container per bus
-ros2 lifecycle get /can_bus                            # active; /can_bus_can1 for the second bus
+ros2 node list | grep -E "can_"                        # can_bus_<bus>, can_manager_<bus>, can_supervisor, can_container
+ros2 lifecycle get /can_bus_can0                       # active; /can_bus_can1 for can1
 ros2 component list                                    # the drivers in can_container
 rover can status                                       # health of every board: healthy, unhealthy, lost, stopped, unknown
 rover can status fr wrist                             # only some boards (each goes to the manager of its bus)
 rover can status --bus can1                            # every board of one bus
-ros2 topic echo /can/health --once                     # CanHealth of one manager (/can/can1/health for can1)
+ros2 topic echo /can/can0/health --once                # CanHealth of one manager (/can/can1/health for can1)
 ros2 topic echo /diagnostics --once | grep -B2 -A6 can # the manager's statuses, one for the bus and one per board
 ros2 topic hz /can/fr/rx                               # frames per second of one board (sensors come at 50 Hz)
 ros2 topic echo /can/fr/tx --once                      # the last frame sent to it
-ros2 param get /can_bus channel                        # the interface the driver uses
-ros2 service call /can/health/reset std_srvs/srv/Trigger   # counters and gaps back to zero
+ros2 param get /can_bus_can0 channel                   # the interface the driver uses
+ros2 service call /can/can0/health/reset std_srvs/srv/Trigger   # counters and gaps back to zero
 ```
 
 What to look for:
@@ -210,8 +211,8 @@ What to look for:
 | `diagnostics` shows `refused` rising on a wheel's actuator node (`fr_actuator: fr`) | duty is held back from a board that is not healthy | fix the board's health first |
 | `driver_replaced` rising in the bus status | newer commands replaced waiting ones: the bus is slower than the command rate | [latest command wins](../../../../docs/can/driver.md), `canbusload can0@500000` |
 
-Logs of the managers, with every health change and command: `~/.ros/can_log/can_manager.csv` for `can0`, and
-`~/.ros/can_log/<bus>/can_manager.csv` for each other bus, such as `can1`.
+Logs of the managers, with every health change and command: `~/.ros/can_log/<bus>/can_manager.csv` for each bus,
+such as `~/.ros/can_log/can0/can_manager.csv`.
 
 ## No data is coming
 
@@ -219,11 +220,11 @@ Stop at the first step that fails.
 
 1. `ip -details link show can0`: up, `bitrate 500000`, `ERROR-ACTIVE`. Otherwise run `setup_can.sh`.
 2. `candump -td -ta can0` (and `can1`): frames on the wire. None: wiring, board power, crystal, bit rate.
-3. `ros2 lifecycle get /can_bus` (`/can_bus_can1`): active. Otherwise `rover can start`. Or run `rover can doctor`.
+3. `ros2 lifecycle get /can_bus_can0` (`/can_bus_can1`): active. Otherwise `rover can start`. Or run `rover can doctor`.
 4. `rover can status`: a board `lost` or `unhealthy` ([states](../../../../docs/can/manager.md#health-states)).
 5. `candump can0,022:7FF,026:7FF`: heartbeat request and reply of `fr`. No reply: board off, other id or bus.
 6. `ros2 topic echo /can/fr/rx`: raw frames of one board. Silent: check `configs/can/nodes.yaml`.
-7. `ros2 service call /can_bus/set_boards rover_msgs/srv/CanBoards "{boards: [], enable: true}"`: starts a stopped board.
+7. `ros2 service call /can_bus_can0/set_boards rover_msgs/srv/CanBoards "{boards: [], enable: true}"`: starts a stopped board.
 
 More commands and symptoms: [debugging](../../../../docs/can/debugging.md).
 ## Where things are

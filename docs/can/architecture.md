@@ -9,7 +9,7 @@ Commands to run it are in the package README. The dated design document is in [R
 
 `can_manager` opens its own raw socket on the same interface and never sends. Linux gives every socket a copy of each
 frame, also of those the driver sends, so the manager sees both directions without subscribing to the topics,
-which would load the driver. One `can_bus` and one `can_manager` run per bus (`can0` drive, `can1` payload), and one `can_supervisor` for the rover.
+which would load the driver. One driver `can_bus_<bus>` and one manager `can_manager_<bus>` run per bus (`can0` drive, `can1` payload). One `can_supervisor` runs for the rover.
 The board nodes of `rover_sensors` and `rover_actuators` are other processes and reach the driver over the topics
 `can/<board>/rx` and `tx`, with history 1 on the way to the bus, so the latest command still wins.
 

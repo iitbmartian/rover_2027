@@ -26,14 +26,14 @@ TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
 SHARED = TOPICS["/**"]["ros__parameters"]
 
 
-# the driver and manager of the second bus (configs/can/buses.yaml): same nodes, other names
-ALIASES = {"can_bus_can1": "can_bus", "can_manager_can1": "can_manager"}
+# the driver and manager of can1 (configs/can/buses.yaml): the nodes of can0, named after their bus
+ALIASES = {"can_bus_can1": "can_bus_can0", "can_manager_can1": "can_manager_can0"}
 NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # ROS names the lifecycle services after the driver's node, so these follow it and not the file
 FIXED = ("get_state_service", "change_state_service")
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
-    "can_bus": ("rover_can", "can_bus", DRIVER_FILE, True),
+    "can_bus_can0": ("rover_can", "can_bus", DRIVER_FILE, True),
     "wheel_sensor": (
         "rover_sensors",
         "board_sensor_node",
@@ -94,7 +94,7 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "can_manager": ("rover_can", "can_manager", MANAGER_FILE, False),
+    "can_manager_can0": ("rover_can", "can_manager", MANAGER_FILE, False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 
@@ -125,14 +125,11 @@ def test_every_can_node_has_a_block_and_only_names():
 
 
 @pytest.mark.unit
-def test_the_second_bus_names_every_name_of_the_first():
+def test_each_bus_has_the_names_of_can0_with_its_own_bus_name():
     for alias, node in ALIASES.items():
         assert sorted(names_of(alias)) == sorted(names_of(node)), alias
-        assert all(
-            alias.removeprefix(node + "_") in v or k == "diagnostics_topic"
-            for k, v in names_of(alias).items()
-            if k in names_of(node)
-        ), alias
+        for key, name in names_of(node).items():
+            assert names_of(alias)[key] == name.replace("can0", "can1"), f"{alias}: {key}"
 
 
 # Settings that end in _topic and belong to other homes: `joints` lists joint names. `brake_topic`
@@ -179,8 +176,8 @@ def test_the_two_ends_of_a_name_agree():
         duty = pick(sender, "duty_topic")
         assert "{w}" in duty
         assert duty.replace("{w}", "{device}") == pick("wheel_actuator", "duty_topic")
-    assert pick("fake_wheels", "health_topic") == pick("can_manager", "health_topic")
-    managers = [pick(m, "health_topic") for m in ("can_manager", "can_manager_can1")]
+    assert pick("fake_wheels", "health_topic") == pick("can_manager_can0", "health_topic")
+    managers = [pick(m, "health_topic") for m in ("can_manager_can0", "can_manager_can1")]
     for consumer in ("drive_sensor", "wheel_actuator"):
         assert pick(consumer, "health_topics") == managers
     for reader in ("drive_sensor", "fake_wheels"):
@@ -190,7 +187,9 @@ def test_the_two_ends_of_a_name_agree():
     assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
     assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")
     assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
-    assert pick("can_manager", "set_boards_service") == pick("can_bus", "set_boards_service")
+    for bus in ("can0", "can1"):
+        manager, driver = f"can_manager_{bus}", f"can_bus_{bus}"
+        assert pick(manager, "set_boards_service") == pick(driver, "set_boards_service")
     diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
     assert len(set(diagnostics.values())) == 1, diagnostics
 
@@ -218,4 +217,4 @@ def test_the_shell_command_reads_the_service_name_from_the_file(tmp_path, monkey
         "ament_index_python.packages.get_package_share_directory", lambda package: str(tmp_path)
     )
     script = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_control"
-    assert runpy.run_path(str(script))["service_name"]() == "moved/can/control"
+    assert runpy.run_path(str(script))["service_name"]() == "moved/can/can0/control"

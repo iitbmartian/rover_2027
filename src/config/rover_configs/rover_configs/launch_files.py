@@ -1,8 +1,8 @@
 """The parameter files a launch file gives the CAN nodes: their own settings, then configs/.
 
 A driver and a manager run per bus. Each takes the settings block of can_bus or can_manager under
-its own node name, then its file of share/rover_configs/ros. The managers of the buses after the
-first write their log into a subfolder named after the bus, so the logs stay apart.
+its own node name, then its file of share/rover_configs/ros. Each manager writes its log into a
+subfolder named after its bus, so the logs stay apart.
 """
 
 import atexit
@@ -25,7 +25,7 @@ class LaunchFiles:
     Example:
         >>> files = LaunchFiles()  # doctest: +SKIP
         >>> [b.driver for b in files.buses()]  # doctest: +SKIP
-        ['can_bus', 'can_bus_can1']
+        ['can_bus_can0', 'can_bus_can1']
         >>> files.node("wrist_actuator")  # doctest: +SKIP
         '/opt/.../share/rover_configs/ros/wrist_actuator.yaml'
     """
@@ -65,9 +65,8 @@ class LaunchFiles:
 
     def manager(self, bus, settings):
         """[settings, configs] manager files of `bus`; `settings`: configs/can/manager.yaml."""
-        first = self.buses()[0].name == bus.name
         return [
-            self._renamed(settings, "can_manager", bus.manager, None if first else bus.name),
+            self._renamed(settings, "can_manager", bus.manager, bus.name),
             self.node(bus.manager),
         ]
 

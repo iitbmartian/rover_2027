@@ -10,9 +10,11 @@
     rx_topic: can/{device}/rx     # frames of a board, from can_bus to the board's nodes
     tx_topic: can/{device}/tx     # frames for a board, from the board's actuator node to can_bus
 
-can_bus:
+# ---- the drive bus (can0): its driver here, its manager further down. Each bus has its own driver
+# and manager, named in configs/can/buses.yaml; every name of a bus holds the bus name.
+can_bus_can0:
   ros__parameters:
-    set_boards_service: can_bus/set_boards    # stops and starts single boards
+    set_boards_service: can_bus_can0/set_boards   # stops and starts single boards
     diagnostics_topic: diagnostics
 
 # ---- wheel boards: fr, fl, br, bl
@@ -24,7 +26,7 @@ wheel_sensor:
 wheel_actuator:
   ros__parameters:
     duty_topic: hw/drive/{device}/duty        # from drive_actuator
-    health_topics: [can/health, can/can1/health]   # from every can_manager: a board may be on any bus
+    health_topics: [can/can0/health, can/can1/health]   # from every can_manager: a board may be on any bus
     diagnostics_topic: diagnostics
 
 # ---- wrist
@@ -78,7 +80,7 @@ gripper_actuator:
 drive_sensor:                     # the drive adapter of the real rover, reading side
   ros__parameters:
     state_topic: hw/drive/{w}/wheel_state     # from each wheel's sensor node
-    health_topics: [can/health, can/can1/health]
+    health_topics: [can/can0/health, can/can1/health]
     applied_effort_topic: mobility/applied_effort   # from drive_actuator
 
 drive_actuator:                   # the drive adapter of the real rover, sending side
@@ -90,18 +92,19 @@ fake_wheels:                      # bench stand in for the wheel boards, CAN dri
   ros__parameters:
     duty_topic: hw/drive/{w}/duty
     state_topic: hw/drive/{w}/wheel_state
-    health_topic: can/health
+    health_topic: can/can0/health
 
-can_manager:
+# ---- the manager of the drive bus (can0)
+can_manager_can0:
   ros__parameters:
-    health_topic: can/health
+    health_topic: can/can0/health
     diagnostics_topic: diagnostics            # published, and read from the driver and board nodes
-    control_service: can/control              # rover can reads it here
-    reset_service: can/health/reset
-    set_boards_service: can_bus/set_boards    # the driver's board gate
+    control_service: can/can0/control         # rover can reads it here
+    reset_service: can/can0/health/reset
+    set_boards_service: can_bus_can0/set_boards   # the driver's board gate
     # the driver's lifecycle services: ROS names them after the node, so they change only with it
-    get_state_service: can_bus/get_state
-    change_state_service: can_bus/change_state
+    get_state_service: can_bus_can0/get_state
+    change_state_service: can_bus_can0/change_state
 
 # ---- the payload bus (can1): its own driver and manager, named in configs/can/buses.yaml. The board
 # topics can/<board>/rx and tx are the same pattern as on can0.

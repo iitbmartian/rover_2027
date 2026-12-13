@@ -10,8 +10,8 @@ The first steps for "no data is coming" are in the [package README](../../src/ha
 `rover can doctor` runs the usual checks for you and prints a fix for each ([supervisor](supervisor.md#rover-can-doctor)).
 Heartbeat request and reply of a board are types 2 and 6 ([ids](frames.md#id-layout)).
 
-Control and reset of the manager: `ros2 service call /can/control rover_msgs/srv/CanControl ...` (`/can/can1/control`
-on `can1`) and `ros2 service call /can/health/reset std_srvs/srv/Trigger`. Use `rover can` rather than the
+Control and reset of the manager: `ros2 service call /can/can0/control rover_msgs/srv/CanControl ...` (`/can/can1/control`
+on `can1`) and `ros2 service call /can/can0/health/reset std_srvs/srv/Trigger`. Use `rover can` rather than the
 driver's own service ([manager](manager.md#control)).
 
 To test a board by hand, stop the stack first, so nothing else sends: `cansend can0 029#0000000001` sends a motors
@@ -86,5 +86,5 @@ for line in open("frames.jsonl"):
 | one bus works, the other does not | the second MCP2515 is not set up in `config.txt`, or `setup_can.sh` did not bring up `can1`, or the board sits on the other bus | `ip -details link show can1`, `bus:` of the board in `nodes.yaml` | add its overlay (see [setup](setup.md#configtxt)); set `bus:` |
 | two boards collide | the same `node_id` on one bus: the link base firmware uses 9, the wrist's id, while `nodes.yaml` has 8 | `candump` shows frames of one id from two sources | reflash one board; ids are unique per bus |
 | bit rate mismatch | `bitrate` differs from the board's | error counters of `ip -s link show` rise, state goes to `BUS-OFF` | set both to the value of `buses.yaml` |
-| silent bus | the driver is deactivated, or a board is stopped | `rover can status`, `ros2 lifecycle get /can_bus` | `rover can start`; boards: `rover can restart <boards>` |
+| silent bus | the driver is deactivated, or a board is stopped | `rover can status`, `ros2 lifecycle get /can_bus_can0` | `rover can start`; boards: `rover can restart <boards>` |
 | a board gets no duty after it restarted | its actuator node (`fr_actuator`) holds duty until the heartbeat reply is right again | `rover can status fr`: `unhealthy` or `lost`; `refused` of `fr_actuator: fr` in `diagnostics` | check the heartbeat steps above; the duty follows by itself |

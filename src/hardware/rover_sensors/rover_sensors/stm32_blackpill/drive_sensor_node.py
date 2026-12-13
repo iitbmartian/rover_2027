@@ -4,8 +4,8 @@ Each wheel's sensor node (fr_sensor ... bl_sensor) publishes one WheelBoardState
 a topic of its own, hw/drive/<wheel>/wheel_state: state_topic with {w} in place of the wheel.
 The board measures the wheel speed and fuses the steering angle; this node integrates the speed into
 the wheel angle and takes the steering rate from the angle. A wheel counts while its board is ready
-and healthy in can/health. A set is complete when every wheel sent new data, and is then published
-at once; the timer publishes when no set completes. The effort in the feedback is what
+and healthy in can/<bus>/health. A set is complete when every wheel sent new data, and is then
+published at once; the timer publishes when no set completes. The effort in the feedback is what
 rover_actuators' drive_actuator last said it sent (mobility/applied_effort), NaN without it.
 
 backend: dryrun subscribes nothing, so there is no feedback and the controller stays in

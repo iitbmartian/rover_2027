@@ -128,7 +128,7 @@ class CanDoctor:
         if state == "active":
             if "driver sends no diagnostics" in row.message:
                 fix = HINTS["no diagnostics"].format(
-                    manager=values.get("manager_node", "can_manager")
+                    manager=values.get("manager_node", "<manager>")
                 )
                 return [Verdict("FAIL", f"{bus}: driver active but sends no diagnostics", fix)]
             return [Verdict("PASS", f"{bus}: driver active")]
@@ -142,7 +142,7 @@ class CanDoctor:
 
     @staticmethod
     def _manager(bus, row):
-        state, node = row.values["manager"], row.values.get("manager_node", "can_manager")
+        state, node = row.values["manager"], row.values.get("manager_node", "<manager>")
         if state == "alive":
             return [Verdict("PASS", f"{bus}: manager alive")]
         if state == "off":

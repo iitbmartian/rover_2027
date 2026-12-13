@@ -11,10 +11,11 @@ class BusWatch:
     """One bus of configs/can/buses.yaml with the names of its driver, manager and boards.
 
     Example:
-        >>> watch = BusWatch("drive", "can_if0", "can_bus", "can_manager", ("fr",), "can/health",
-        ...                  "can_bus/get_state", "can_bus/change_state", "can/control")
+        >>> watch = BusWatch("drive", "can_if0", "can_bus_can0", "can_manager_can0", ("fr",),
+        ...                  "can/can0/health", "can_bus_can0/get_state",
+        ...                  "can_bus_can0/change_state", "can/can0/control")
         >>> watch.driver
-        'can_bus'
+        'can_bus_can0'
     """
 
     bus: str

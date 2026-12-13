@@ -46,6 +46,9 @@ class ParameterComposer:
     def for_node(self, node):
         """Parameters of <wheel>_actuator, <wheel>_sensor (fr_sensor, ...), can_bus or can_manager.
 
+        can_bus and can_manager stand for the driver and the manager of any bus: their wheel class
+        entries are the same on every bus.
+
         Raises:
             KeyError: another node name.
         """

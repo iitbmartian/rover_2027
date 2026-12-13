@@ -102,7 +102,7 @@ class TestCanBus(unittest.TestCase):
     def test_1_it_activates_by_itself(self):
         deadline = time.monotonic() + 20.0
         while True:
-            state = self.call(GetState, "can_bus/get_state", GetState.Request()).current_state
+            state = self.call(GetState, "can_bus_can0/get_state", GetState.Request()).current_state
             if state.id == State.PRIMARY_STATE_ACTIVE:
                 return
             self.assertLess(time.monotonic(), deadline, f"can_bus stayed {state.label}")
@@ -111,7 +111,7 @@ class TestCanBus(unittest.TestCase):
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
         # the launch starts the driver of one bus: the other buses' board topics are not its own
-        boards = node_values("can_bus")["devices"]
+        boards = node_values("can_bus_can0")["devices"]
         other = {
             f"can/{b}/{way}"
             for b in every_bus("can_bus")["devices"]
@@ -120,16 +120,16 @@ class TestCanBus(unittest.TestCase):
         }
         for side in ("subscribes", "publishes"):
             contract[side] = [e for e in contract[side] if e["topic"] not in other]
-        problems = contract_problems(self.node, contract, ["can_bus"])
+        problems = contract_problems(self.node, contract, ["can_bus_can0"])
         # every lifecycle node publishes this one, it is not part of the contract
         self.assertEqual([p for p in problems if "transition_event" not in p], [])
 
     def test_3_every_parameter_of_the_file_is_declared(self):
         names = self.call(
-            ListParameters, "can_bus/list_parameters", ListParameters.Request()
+            ListParameters, "can_bus_can0/list_parameters", ListParameters.Request()
         ).result.names
         settings = yaml_parameters(os.fspath(DRIVER_FILE), "can_bus")
-        params = {**settings, **flat(node_values("can_bus"))}
+        params = {**settings, **flat(node_values("can_bus_can0"))}
         self.assertTrue(params)
         self.assertEqual(unknown_parameters(Declared(names), params), [])
 

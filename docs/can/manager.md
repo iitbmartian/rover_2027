@@ -40,36 +40,37 @@ then. A board that is stopped is sent none. Message, length, period and presence
 
 | Command | Whole stack (no board named) | Boards |
 |---|---|---|
-| `stop` | lifecycle of `can_bus`: deactivate | `can_bus/set_boards` with `enable` false |
-| `start` | configure and activate as needed | `can_bus/set_boards` with `enable` true |
+| `stop` | lifecycle of `can_bus`: deactivate | `can_bus_<bus>/set_boards` with `enable` false |
+| `start` | configure and activate as needed | `can_bus_<bus>/set_boards` with `enable` true |
 | `restart` | stop, `restart_pause`, start | the same |
 
 Commands run one at a time and fail after `control_timeout` without an answer. The choice made for a board is kept
 while the manager runs and applied again when the driver's diagnostics key `stopped` says otherwise, as after a
-restart of `can_bus`. So change boards through the manager: a direct call of `can_bus/set_boards` that contradicts an
+restart of `can_bus`. So change boards through the manager: a direct call of `can_bus_<bus>/set_boards` that contradicts an
 earlier command is undone. A stop of the whole stack is not applied again to a restarted driver.
 
 ## Topics and log
 
 | Name (parameter) | Type | Meaning |
 |---|---|---|
-| `can/health` (`health_topic`) | `rover_msgs/CanHealth` | latched, at `publish_rate` and at every change; `can/can1/health` for `can1` |
-| `diagnostics` (`diagnostics_topic`) | `diagnostic_msgs/DiagnosticArray` | one status for the bus and one per board: ERROR when lost or unhealthy, WARN when unknown. `decoder` in `can/health` joins what the nodes of a board say, worst first |
-| `can/control` (`control_service`) | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` |
-| `can/health/reset` (`reset_service`) | `std_srvs/Trigger` | counters and gaps back to zero |
+| `can/<bus>/health` (`health_topic`) | `rover_msgs/CanHealth` | latched, at `publish_rate` and at every change, such as `can/can0/health` |
+| `diagnostics` (`diagnostics_topic`) | `diagnostic_msgs/DiagnosticArray` | one status for the bus and one per board: ERROR when lost or unhealthy, WARN when unknown. `decoder` in `can/<bus>/health` joins what the nodes of a board say, worst first |
+| `can/<bus>/control` (`control_service`) | `rover_msgs/CanControl` | `start`, `stop`, `restart`, `status` |
+| `can/<bus>/health/reset` (`reset_service`) | `std_srvs/Trigger` | counters and gaps back to zero |
 
-Each change of health is a log line. `log_dir/can_manager.csv` holds health changes, commands and, every
-`rate_period`, the frames and bytes of each board in that period. At `log_max_bytes` it is renamed to
-`can_manager.1.csv` and so on; `log_files` are kept. One manager runs per bus, each with its own file. The
-manager of the first bus writes into `log_dir`. The manager of every other bus writes into a subfolder named
-after its bus, such as `~/.ros/can_log/can1/can_manager.csv` (rover_configs `LaunchFiles.manager`). The bus
-load is an estimate from the frames seen.
+Each change of health is a log line. `log_dir/<bus>/can_manager.csv` holds health changes, commands
+and, every `rate_period`, the frames and bytes of each board in that period. At `log_max_bytes` it is renamed to
+`can_manager.1.csv` and so on; `log_files` are kept. One manager runs per bus, each with its own file. Each
+manager writes into a subfolder of `log_dir` named after its bus, such as `~/.ros/can_log/can0/can_manager.csv`
+(rover_configs `LaunchFiles.manager`). The bus load is an estimate from the frames seen.
 
-Run it alone:
+Run it alone, as the manager of `can0`:
 
 ```bash
 T=$(ros2 pkg prefix rover_can)/share/rover_can/config/can_topics.yaml
 C=$(ros2 pkg prefix rover_configs)/share/rover_configs
-ros2 run rover_can can_manager --ros-args --params-file $T --params-file $C/can/manager.yaml \
-  --params-file $C/ros/can_manager.yaml
+ros2 run rover_can can_manager --ros-args --params-file $T --params-file $C/ros/can_manager_can0.yaml
 ```
+
+Run this way it takes the settings of its code. `manager.yaml` holds the settings in the block `can_manager`, which
+every manager shares; `can.launch.py` gives that block to each manager under the manager's own name.

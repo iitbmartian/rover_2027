@@ -74,7 +74,7 @@ def test_a_slow_board_warns_with_its_rate():
     [
         ("inactive", "WARN", "rover can start --bus can1"),
         ("unconfigured", "WARN", "rover can start --bus can1"),
-        ("no answer", "FAIL", "ros2 lifecycle get /can_bus"),
+        ("no answer", "FAIL", "ros2 lifecycle get /can_bus_can1"),
         ("finalized", "FAIL", "ros2 launch rover_can can.launch.py"),
     ],
 )
@@ -82,7 +82,7 @@ def test_a_driver_that_is_not_active(state, level, fix):
     found = verdicts(bus("can1", ["wrist"], driver_state=state))
     [verdict] = find(found, "can1: driver")
     assert verdict.level == level
-    assert fix in verdict.fix.replace("<driver>", "can_bus")
+    assert fix in verdict.fix.replace("<driver>", "can_bus_can1")
 
 
 def test_a_silent_manager_fails():

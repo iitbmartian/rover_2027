@@ -18,8 +18,8 @@ folder; the stop guard and frame settings are shared. Ids, frame layouts and gea
 
 | Board | Controller | Node | Input topic | Output | Bus |
 |---|---|---|---|---|---|
-| fr, fl, br, bl | STM32 Black Pill | `fr_actuator` ... `bl_actuator` | `hw/drive/<w>/duty`, `can/health` | `can/<w>/tx`, `diagnostics` | `can0` |
-| none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/health` | `hw/drive/{fr,fl,br,bl}/duty`, `mobility/applied_effort` | none |
+| fr, fl, br, bl | STM32 Black Pill | `fr_actuator` ... `bl_actuator` | `hw/drive/<w>/duty`, `can/<bus>/health` | `can/<w>/tx`, `diagnostics` | `can0` |
+| none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/<bus>/health` | `hw/drive/{fr,fl,br,bl}/duty`, `mobility/applied_effort` | none |
 | wrist | STM32 Black Pill | `wrist_actuator` | `wrist_commands` | `can/wrist/tx`, `diagnostics` | `can1` |
 | link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
 | gripper | STM32 Black Pill | `gripper_actuator` | `gripper_commands`, `gripper_readings` | `can/gripper/tx`, `diagnostics` | `can1` |
@@ -81,7 +81,7 @@ topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishe
 and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
 board is never queued more than its newest `motors` frame. `drive_actuator` checks all eight duties before it sends
 any of the four topics, so no wheel is driven while another one's duty is refused. `drive_actuator` holds back at most one effort (`SendPacer`)
-and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/health`
+and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/<bus>/health`
 calls it silent, and counts the command, and the other wheels still drive. What the firmware does with commands: [INTERFACE](docs/INTERFACE.md#what-the-board-firmware-does-with-commands).
 
 ## Settings

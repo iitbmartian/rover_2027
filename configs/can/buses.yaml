@@ -8,8 +8,8 @@ id_shift: 5                     # bus id = node_id << id_shift | type [OPEN Q21:
 buses:
   can0:
     role: drive
-    driver: can_bus             # ROS node names of the bus's driver and manager (rover_can)
-    manager: can_manager
+    driver: can_bus_can0        # ROS node names of the bus's driver and manager (rover_can)
+    manager: can_manager_can0
     interface: can0             # vcan0 for tests
     bitrate: 500000             # bit/s
     restart_ms: 100             # the kernel restarts the controller this long after bus-off

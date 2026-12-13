@@ -87,7 +87,7 @@ def actuator(block, node):
 # block of can_topics.yaml -> (package, executable, settings file, whether it reads the shared board
 # patterns, the node that stands for the block: one board of the class)
 CPP = {
-    "can_bus": ("rover_can", "can_bus", full(DRIVER_FILE), True, "can_bus"),
+    "can_bus_can0": ("rover_can", "can_bus", full(DRIVER_FILE), True, "can_bus_can0"),
     "wheel_sensor": sensor("wheel_sensor", "fr_sensor"),
     "wheel_actuator": actuator("wheel_actuator", "fr_actuator"),
     "wrist_sensor": sensor("wrist_sensor", "wrist_sensor"),
@@ -98,7 +98,7 @@ CPP = {
     "gripper_actuator": actuator("gripper_actuator", "gripper_actuator"),
     "odrive_sensor": sensor("odrive_sensor", "shoulder_sensor"),
     "odrive_actuator": actuator("odrive_actuator", "shoulder_actuator"),
-    "can_manager": ("rover_can", "can_manager", full(MANAGER_FILE), False, "can_manager"),
+    "can_manager_can0": ("rover_can", "can_manager", full(MANAGER_FILE), False, "can_manager_can0"),
 }
 # the drive adapter files below configs/mobility: its board health pair and the real target's file
 DRIVE_FILES = ("board_health.yaml", "targets/real_drive.yaml")
@@ -150,7 +150,7 @@ def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
             wanted = {**patterns, **names_of(block)}
             command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
             command += ["--ros-args", "-r", f"__node:={node}", "--params-file", str(settings)]
-            if node in ("can_bus", "can_manager"):
+            if node in ("can_bus_can0", "can_manager_can0"):
                 command += ["-p", f"channel:={NO_CHANNEL}"]
             with NodeProcess(command, env={"HOME": str(tmp_path)}) as process:
                 client = probe.create_client(GetParameters, f"{node}/get_parameters")
@@ -241,9 +241,9 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     probe.listen("moved/gripper_readings", GripperReadings, 100)
     for odrive in ("shoulder", "elbow"):
         probe.listen(f"moved/hw/arm/{odrive}/odrive_status", OdriveStatus, 100)
-    probe.listen("moved/can/health", CanHealth, 10)
+    probe.listen("moved/can/can0/health", CanHealth, 10)
     probe.listen("moved/can/can1/health", CanHealth, 10)  # the payload bus has its own manager
-    control = probe.create_client(CanControl, "moved/can/control")
+    control = probe.create_client(CanControl, "moved/can/can0/control")
     boards = FirmwareBoards()
     home = {"HOME": str(tmp_path)}
     try:
@@ -257,7 +257,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                 # healthy needs the heartbeat replies to reach the manager on the moved rx topics
                 def healthy():
                     states = {}
-                    for topic in ("moved/can/health", "moved/can/can1/health"):
+                    for topic in ("moved/can/can0/health", "moved/can/can1/health"):
                         messages = probe.messages(topic, 1)
                         states |= {b.name: b.state for b in messages[0].boards} if messages else {}
                     wanted = (*WHEELS, "wrist", "base", "gripper")

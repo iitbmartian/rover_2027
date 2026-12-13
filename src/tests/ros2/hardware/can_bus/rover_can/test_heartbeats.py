@@ -45,7 +45,7 @@ def beats(boards, node, frame_type, since):
 
 def test_every_board_is_sent_heartbeats_but_the_gripper_only_while_it_streams(ros, boards):
     probe = Probe()
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     with ros.running(probe), NodeProcess(node_argv()) as node:
 
         def active():
