@@ -16,6 +16,8 @@ repos:
     rev: v4.6.0
     hooks:
       - id: trailing-whitespace
+        # Unity writes "- " for an empty list entry and its parser needs the space
+        exclude: ^src/simulation/rover_unity/project/ProjectSettings/
       - id: end-of-file-fixer
       - id: check-yaml
         args: [--allow-multiple-documents]

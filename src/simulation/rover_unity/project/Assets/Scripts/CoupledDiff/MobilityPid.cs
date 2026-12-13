@@ -155,7 +155,7 @@ namespace Mobility
         }
 
         static double Friction(PidGains g, double e) =>
-            g.kf <= 0.0 || Math.Abs(e) <= g.kf_band ? 0.0 : Math.CopySign(g.kf, e);
+            g.kf <= 0.0 || Math.Abs(e) <= g.kf_band ? 0.0 : Math.Abs(g.kf) * Math.Sign(e);
 
         /// <param name="measuredRate">Not finite = not available: finite-difference the measurement.</param>
         public double Update(double setpoint, double measurement, double dt,
