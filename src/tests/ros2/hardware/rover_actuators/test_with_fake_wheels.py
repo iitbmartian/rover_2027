@@ -48,9 +48,13 @@ def adapters():
     return nodes
 
 
+def fake_wheels():
+    return FakeWheelsNode(parameter_overrides=file_overrides("fake_wheels", CAN_TOPICS))
+
+
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [*adapters(), FakeWheelsNode()]
+    nodes = [*adapters(), fake_wheels()]
     with ros.running(watcher, *nodes):
         contracts = [load_contract(share / "contract.yaml", by="all") for share in (SHARE, SENSORS)]
         own = {
@@ -63,7 +67,7 @@ def test_the_nodes_match_the_contract(ros):
 
 def test_an_effort_turns_the_fake_wheels(ros):
     probe = Probe("controller")
-    nodes = [*adapters(), FakeWheelsNode()]
+    nodes = [*adapters(), fake_wheels()]
     probe.listen("mobility/wheel_feedback", WheelFeedback, 100)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
     u = [0.5 if j.endswith("_drive") else 0.0 for j in JOINTS]

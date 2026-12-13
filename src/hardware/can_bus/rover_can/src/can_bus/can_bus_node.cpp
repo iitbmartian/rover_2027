@@ -64,18 +64,23 @@ public:
       });
 
     // here and not in configure: a node that is not configured or not active reports too, so this
-    // is not a lifecycle publisher either. With a rate or depth that cannot be used there is no
+    // is not a lifecycle publisher either. A node with a bad parameter reports it: a bad
+    // diagnostics_rate is reported every warn_period, a bad diagnostics_depth keeps the latest
     // report, and configure refuses the node saying why.
     const DriverSettings & settings = parameters_.settings();
-    if (parameters_.error().empty() && settings.diagnostics_depth >= 1 &&
-      settings.diagnostics_depth <= kMany && settings.diagnostics_rate > 0.0 &&
-      settings.diagnostics_rate <= 1e6)
-    {
+    double period = 0.0;
+    if (settings.diagnostics_rate > 0.0 && settings.diagnostics_rate <= 1e6) {
+      period = 1.0 / settings.diagnostics_rate;
+    } else if (settings.warn_period > 0.0 && settings.warn_period <= 1e6) {
+      period = settings.warn_period;
+    }
+    const bool depth_ok = settings.diagnostics_depth >= 1 && settings.diagnostics_depth <= kMany;
+    const std::size_t depth = depth_ok ? static_cast<std::size_t>(settings.diagnostics_depth) : 1u;
+    if (period > 0.0 && !parameters_.diagnostics_topic().empty()) {
       diagnostics_publisher_ = rclcpp::create_publisher<DiagnosticArray>(
-        *this, parameters_.diagnostics_topic(),
-        rclcpp::QoS(static_cast<std::size_t>(settings.diagnostics_depth)));
+        *this, parameters_.diagnostics_topic(), rclcpp::QoS(depth));
       diagnostics_timer_ = create_wall_timer(
-        std::chrono::nanoseconds(to_ns(1.0 / settings.diagnostics_rate)), [this]() {report();});
+        std::chrono::nanoseconds(to_ns(period)), [this]() {report();});
     }
 
     // SIGINT and SIGTERM shut the context down: the safe frames go out before anything else ends.
