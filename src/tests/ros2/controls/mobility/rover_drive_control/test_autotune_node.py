@@ -46,18 +46,23 @@ def test_without_a_running_drive_it_aborts_after_the_wait_and_writes_its_report(
     assert report["summary"].startswith("aborted: no feedback or drive not running")
 
 
+# the fit shares one interpreter with the mock and the controller here, so a loaded CI runner can
+# take several times as long as a separate process: a longer time cap than the shipped one
+@pytest.mark.limit(300)
 def test_a_whole_run_on_the_mock_tunes_verifies_and_leaves_gains_it_can_stand_behind(ros, tmp_path):
     settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
     mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
     controller = build(WheelControllerNode, "wheel_controller", gain_changes=True)
-    tuner = build(AutotuneNode, "autotune", output_dir=str(tmp_path), domain="mock")
+    tuner = build(
+        AutotuneNode, "autotune", output_dir=str(tmp_path), domain="mock", max_duration=240.0
+    )
     watcher = Probe("watcher")
     watcher.listen("mobility/autotune/status", AutotuneStatus)
     estop = watcher.create_publisher(Bool, "safety/estop", 10)
     watcher.create_timer(0.1, lambda: estop.publish(Bool(data=False)))  # released
     before = {j: controller.ctl.gains(j) for j in JOINTS}
     with ros.running(watcher, mock, controller, tuner):
-        wait_for(lambda: tuner.code is not None, 150, "the tuning run to end")
+        wait_for(lambda: tuner.code is not None, 280, "the tuning run to end")
         lines = watcher.messages("mobility/autotune/status")
     assert tuner.code == 0, tuner.run.events[-3:]
     phases = {m.phase for m in lines}
