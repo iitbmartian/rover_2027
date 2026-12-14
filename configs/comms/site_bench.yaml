@@ -1,0 +1,20 @@
+# Two computers on one ordinary router (bench test before the radios): one plays the rover, one the base.
+# Put in the addresses the router gives them (ip -br addr) and their interface names, then on each:
+#   sudo -E sh $(ros2 pkg prefix rover_comms)/share/rover_comms/scripts/install_comms.sh <host> <this file>
+# docs/TESTING.md phase 1 is the walk-through.
+# tls: false because a bench has no keys yet. Test 1.21 of docs/TESTING.md turns it on.
+tls: false
+network: 198.51.100.0/24
+interface: eth0
+max_participants: 60
+sites:
+  rover:
+    domain: 42
+    router: 198.51.100.1
+    hosts:
+      rover_pc: {ip: 198.51.100.10, interface: wlp3s0, gateway: true, nodes: [bridge_supervisor, link_probe]}
+  base:
+    domain: 43
+    router: 198.51.100.1
+    hosts:
+      base_pc: {ip: 198.51.100.20, interface: wlp3s0, gateway: true, nodes: [link_echo, link_heartbeat]}

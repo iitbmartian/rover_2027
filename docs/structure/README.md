@@ -28,7 +28,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
 | `rover_cameras` | hardware/cameras | `cameras.launch.py` | [README](../../src/hardware/cameras/rover_cameras/README.md) |
-| `comms` | hardware | planned | [comms](../../src/hardware/comms/README.md) |
+| `rover_comms` | hardware/comms | `comms.launch.py` (`host:=` names the computer) | [README](../../src/hardware/comms/rover_comms/README.md) |
 | `rover_drive_control` | controls/mobility | `mobility_nodes.launch.py` | [README](../../src/controls/mobility/rover_drive_control/README.md) |
 | `rover_drive_kinematics` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_kinematics/README.md) |
 | `rover_drive_joints` | controls/mobility | none, a library | [README](../../src/controls/mobility/rover_drive_joints/README.md) |

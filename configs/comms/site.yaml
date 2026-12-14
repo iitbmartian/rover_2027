@@ -1,0 +1,25 @@
+# Which computers exist and what each runs. link.yaml says what crosses the radio; this says where.
+# One flat subnet, routers only bridge. DDS stays inside each site by its domain id plus unicast peers
+# (multicast off). Every check is in rover_comms/site_config.py.
+# Add a base computer: one line under base.hosts, then install_comms.sh on it and on every other base host.
+# The addresses are placeholders (the documentation range 192.0.2.0/24): this repository is public.
+# Copy this file out of the repository, put the rover's addresses in, and give it to install_comms.sh.
+network: 192.0.2.0/24
+interface: eth0 # onboard Ethernet; a host may name its own with interface:
+max_participants: 60 # DDS participants per computer; 120 would overlap the ports of domains 42 and 43
+sites:
+  rover:
+    domain: 42
+    router: 192.0.2.1
+    hosts:
+      # the bridge. It shares the NUC with navigation: docs/LINK_TUNING.md gives it a core of its own
+      nuc: {ip: 192.0.2.101, gateway: true, nodes: [bridge_supervisor, link_probe]}
+      jetson: {ip: 192.0.2.102}
+      rpi: {ip: 192.0.2.103}
+  base:
+    domain: 43
+    router: 192.0.2.2
+    hosts:
+      # the bridge and the operator; any base host can take either role. bridge_supervisor pings the gateway
+      base1: {ip: 192.0.2.111, gateway: true, nodes: [link_echo, link_heartbeat]}
+      base2: {ip: 192.0.2.112}

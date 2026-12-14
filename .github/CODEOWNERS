@@ -13,6 +13,7 @@
 /src/**/rover_health/           @PranavMintri
 /src/**/rover_joy/              @ramsinghal08
 /src/**/rover_cameras/          @ramsinghal08
+/src/**/rover_comms/            @ramsinghal08
 
 # controls
 /src/**/rover_drive_control/    @ApratimAnand336 @emphiasarmlorn
