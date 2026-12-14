@@ -62,6 +62,7 @@ CanSupervisorNode::CanSupervisorNode()
       apply_live(name, value);
     },
     [this]() {rebuild();});
+  RCLCPP_INFO(get_logger(), "ready");
 }
 
 void CanSupervisorNode::build()
@@ -281,6 +282,7 @@ void CanSupervisorNode::on_frame(
 
 void CanSupervisorNode::on_state(const std::string & bus, const std::string & label)
 {
+  RCLCPP_INFO_ONCE(get_logger(), "first driver state: %s %s", bus.c_str(), label.c_str());
   std::lock_guard<std::mutex> lock(mutex_);
   try {
     rules_->take_driver_state(bus, label, steady_now());
@@ -309,6 +311,7 @@ void CanSupervisorNode::on_step(const std::string & bus, Step step, bool success
 
 void CanSupervisorNode::cycle()
 {
+  RCLCPP_INFO_ONCE(get_logger(), "first lifecycle poll");
   Links links;
   {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -356,6 +359,7 @@ void CanSupervisorNode::collect()
 
 void CanSupervisorNode::publish()
 {
+  RCLCPP_INFO_ONCE(get_logger(), "first status");
   const double now = steady_now();
   std::vector<Row> rows;
   rclcpp::Publisher<DiagnosticArray>::SharedPtr status;
