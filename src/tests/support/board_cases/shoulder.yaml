@@ -1,0 +1,53 @@
+# The shoulder ODrive (node 6, axis 1, gear_ratio 100 in configs/boards/shoulder.yaml), see odrive.yaml.
+# A joint speed of 2 pi rad/s is 100 turns/s of the motor, a position of pi rad is 50 turns.
+board: shoulder
+class: odrive
+node_id: 6
+axis: 1
+
+tx:
+  - id: velocity_one_turn_per_second_of_the_joint
+    status: ready
+    command: {pos_vel: false, vel_turns: 1.0}
+    only: [13]
+    expect:
+      - {type: 13, data: "0000 c842 0000 0000"}
+  - id: velocity_negative
+    status: ready
+    command: {pos_vel: false, vel_turns: -0.5}
+    only: [13]
+    expect:
+      - {type: 13, data: "0000 48c2 0000 0000"}
+  - id: mode_is_sent_again_after_a_second
+    note: velocity mode again, 1.2 s after it was last sent (mode_resend_period 1.0)
+    status: ready
+    wait: 1.2
+    command: {pos_vel: false, vel_turns: 1.0}
+    expect:
+      - {type: 11, data: "0200 0000 0100 0000"}
+      - {type: 13, data: "0000 c842 0000 0000"}
+  - id: position_half_turn_of_the_joint
+    note: position control mode first, then the setpoint with no feed forward
+    status: ready
+    command: {pos_vel: true, pos_turns: 0.5, vel_turns: 0.0}
+    expect:
+      - {type: 11, data: "0300 0000 0100 0000"}
+      - {type: 12, data: "0000 4842 0000 0000"}
+  - id: position_negative_quarter_turn
+    status: ready
+    command: {pos_vel: true, pos_turns: -0.25, vel_turns: 0.0}
+    only: [12]
+    expect:
+      - {type: 12, data: "0000 c8c1 0000 0000"}
+  - id: position_feed_forward_is_limited_to_the_field
+    note: 100 turns/s is 100000 raw, the int16 holds 32767
+    status: ready
+    command: {pos_vel: true, pos_turns: 0.5, vel_turns: 1.0}
+    only: [12]
+    expect:
+      - {type: 12, data: "0000 4842 ff7f 0000"}
+  - id: position_not_a_number_is_refused
+    status: ready
+    command: {pos_vel: true, pos_turns: .nan, vel_turns: 0.0}
+    only: [12]
+    expect: []

@@ -1,0 +1,142 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+can_manager_can1:
+  ros__parameters:
+    channel: can1
+    bitrate: 500000
+    id_shift: 5
+    devices:
+    - wrist
+    - shoulder
+    - elbow
+    - base
+    - gripper
+    device:
+      wrist:
+        node_id: 9
+        class: wrist
+      shoulder:
+        node_id: 6
+        class: odrive
+      elbow:
+        node_id: 7
+        class: odrive
+      base:
+        node_id: 8
+        class: base
+      gripper:
+        node_id: 10
+        class: gripper
+    classes:
+    - wrist
+    - odrive
+    - base
+    - gripper
+    class:
+      wrist:
+        rx:
+        - feedback
+        - heartbeat_reply
+        tx:
+        - motors
+        - heartbeat
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback:
+            type: 2
+            length: 8
+          heartbeat_reply:
+            type: 1
+            length: 2
+          motors:
+            type: 18
+            length: 4
+          heartbeat:
+            type: 0
+            length: 2
+      odrive:
+        rx:
+        - heartbeat
+        tx:
+        - estop
+        - axis_state
+        - controller_mode
+        - input_pos
+        - input_vel
+        heartbeat: heartbeat
+        message:
+          heartbeat:
+            type: 1
+            length: 6
+          estop:
+            type: 2
+            length: 0
+          axis_state:
+            type: 7
+            length: 4
+          controller_mode:
+            type: 11
+            length: 8
+          input_pos:
+            type: 12
+            length: 8
+          input_vel:
+            type: 13
+            length: 8
+      base:
+        rx:
+        - feedback
+        - limit
+        - heartbeat_reply
+        tx:
+        - motors
+        - heartbeat
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback:
+            type: 2
+            length: 6
+          limit:
+            type: 10
+            length: 2
+          heartbeat_reply:
+            type: 1
+            length: 1
+          motors:
+            type: 18
+            length: 4
+          heartbeat:
+            type: 0
+            length: 2
+      gripper:
+        rx:
+        - feedback
+        - heartbeat_reply
+        tx:
+        - motors
+        - heartbeat
+        - start
+        - sensor_check
+        heartbeat: heartbeat_reply
+        heartbeat_request: heartbeat
+        message:
+          feedback:
+            type: 2
+            length: 5
+          heartbeat_reply:
+            type: 1
+            length: 1
+          motors:
+            type: 18
+            length: 3
+          heartbeat:
+            type: 0
+            length: 2
+          start:
+            type: 20
+            length: 0
+          sensor_check:
+            type: 31
+            length: 0
+    driver_node: can_bus_can1
