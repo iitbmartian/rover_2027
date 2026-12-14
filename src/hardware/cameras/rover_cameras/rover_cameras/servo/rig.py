@@ -44,8 +44,8 @@ class ServoRig:
             except BoardError:
                 return None
 
-    def jog(self, camera, servo, delta, on_step=lambda angle: None):
-        """Turn servo of camera by delta degrees."""
+    def jog(self, camera, servo, delta, on_step=lambda angle: None, cancelled=lambda: False):
+        """Turn servo of camera by delta degrees, ending early when cancelled() turns true."""
         if camera not in self.boards:
             return Jog(False, None, f"unknown camera '{camera}'")
         if servo not in SERVOS:
@@ -55,16 +55,18 @@ class ServoRig:
         if not self._locks[camera].acquire(blocking=False):
             return Jog(False, None, f"{camera} is still moving")
         try:
-            return self._walk(self.boards[camera], servo, delta, on_step)
+            return self._walk(self.boards[camera], servo, delta, on_step, cancelled)
         finally:
             self._locks[camera].release()
 
-    def _walk(self, board, servo, delta, on_step):
+    def _walk(self, board, servo, delta, on_step, cancelled):
         angle = None
         try:
             angle = board.angle(servo)
             target = max(0, min(180, round(angle + delta)))
             while angle != target:
+                if cancelled():
+                    return Jog(False, angle, "cancelled")
                 step = max(-self.max_step, min(self.max_step, target - angle))
                 board.move(servo, angle + step)
                 angle += step

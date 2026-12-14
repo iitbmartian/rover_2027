@@ -1,15 +1,19 @@
 """The driver, tiler and servo nodes on real topics, with fake cameras and a fake board."""
 
 import math
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
 import pytest
 import yaml
+from action_msgs.msg import GoalStatus
 from ament_index_python.packages import get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from fake_servo_board import FakeServoBoard
 from rclpy.action import ActionClient
+from rclpy.executors import MultiThreadedExecutor
 from rclpy.qos import qos_profile_sensor_data
 from rover_cameras.capture.camera_driver_node import CameraDriverNode
 from rover_cameras.jpeg import JpegCodec
@@ -180,6 +184,21 @@ def test_a_click_selects_the_camera_and_a_late_listener_is_told(ros):
             assert late.wait_for_messages("cameras/tiled/mode")[-1].data == 2
 
 
+@contextmanager
+def on_threads(node):
+    """Spin as camera_servo runs: on several threads, so a cancel arrives while a jog executes."""
+    executor = MultiThreadedExecutor()
+    executor.add_node(node)
+    thread = threading.Thread(target=executor.spin, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        executor.shutdown()
+        thread.join(timeout=5)
+        node.destroy_node()
+
+
 @pytest.fixture
 def board():
     fake = FakeServoBoard(angle=100)
@@ -216,6 +235,29 @@ def test_a_jog_moves_in_small_steps_and_reports_radians(ros, board):
         wait_for(lambda: pan() == pytest.approx(math.radians(112)), 5, "the joint state")
         unknown = jog(probe, client, camera="cam7")
         assert not unknown.success and math.isnan(unknown.angle)
+
+
+def test_a_cancelled_jog_stops_where_it_is(ros, board):
+    probe = Probe("cancel_probe")
+    client = ActionClient(probe, JogCameraServo, "cameras/jog_servo")
+    steps = []
+    node = servo({"cam1": board}, step_delay=0.3)
+    with ros.running(probe), on_threads(node):
+        node.first_read.join(timeout=5)  # a jog is refused while the angles are first read
+        wait_for(client.server_is_ready, 5, "the action server")
+        goal = JogCameraServo.Goal(camera="cam1", servo=1, delta=math.radians(60.0))
+        sent = client.send_goal_async(goal, feedback_callback=steps.append)
+        wait_for(sent.done, 5, "the goal answer")
+        result = sent.result().get_result_async()
+        wait_for(lambda: steps, 5, "the first step")
+        cancel = sent.result().cancel_goal_async()
+        wait_for(cancel.done, 5, "the cancel answer")
+        assert cancel.result().goals_canceling
+        wait_for(result.done, 10, "the result")
+    answer = result.result()
+    assert answer.status == GoalStatus.STATUS_CANCELED and not answer.result.success
+    assert board.angles[1] < 160  # it never reached the target
+    assert answer.result.angle == pytest.approx(math.radians(board.angles[1]))
 
 
 @pytest.mark.parametrize("group", ["driver", "tiler", "servo"])

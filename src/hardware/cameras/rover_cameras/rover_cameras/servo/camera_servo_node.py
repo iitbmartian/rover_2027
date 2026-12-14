@@ -3,7 +3,7 @@
 import math
 import threading
 
-from rclpy.action import ActionServer
+from rclpy.action import ActionServer, CancelResponse
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
@@ -39,7 +39,12 @@ class CameraServoNode(Node):
         self.joints = self.create_publisher(JointState, "cameras/joint_states", 10)
         group = ReentrantCallbackGroup()
         self.server = ActionServer(
-            self, JogCameraServo, "cameras/jog_servo", self.execute, callback_group=group
+            self,
+            JogCameraServo,
+            "cameras/jog_servo",
+            self.execute,
+            callback_group=group,
+            cancel_callback=lambda _goal: CancelResponse.ACCEPT,  # the operator let go of the key
         )
         # asked in the background: a silent board must not delay the node
         self.closing = threading.Event()
@@ -80,11 +85,14 @@ class CameraServoNode(Node):
             goal.servo,
             math.degrees(goal.delta),
             on_step=on_step,
+            cancelled=lambda: goal_handle.is_cancel_requested,
         )
         angle = math.nan if jog.angle is None else math.radians(jog.angle)
         result = JogCameraServo.Result(success=jog.success, angle=angle, message=jog.message)
         if jog.success:
             goal_handle.succeed()
+        elif goal_handle.is_cancel_requested:
+            goal_handle.canceled()
         else:
             goal_handle.abort()
         return result

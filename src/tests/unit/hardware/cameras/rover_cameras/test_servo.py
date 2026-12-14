@@ -106,3 +106,11 @@ def test_a_reply_without_a_usable_angle_is_refused(monkeypatch, answer):
 def test_the_step_cannot_be_raised_past_the_limit(step):
     with pytest.raises(ValueError):
         ServoRig({}, step, 0.0)
+
+
+def test_a_cancelled_jog_ends_after_the_step_in_hand(boards):
+    fake = boards(angle=90)
+    done = []
+    jog = rig(fake).jog("cam1", 1, 60, on_step=done.append, cancelled=lambda: len(done) >= 2)
+    assert not jog.success and jog.angle == 100 and "cancel" in jog.message
+    assert fake.angles[1] == 100 and steps(fake) == [5, 5]

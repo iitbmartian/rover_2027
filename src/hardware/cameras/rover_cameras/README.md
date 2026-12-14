@@ -49,7 +49,7 @@ the rover; `test_bridge_pair.py` checks each one.
 | `cameras/tiled/mode` | topic, `std_msgs/Int32`, latched | 0 grid, N the Nth name shown large. Subscribe reliable, transient local |
 | `cameras/joint_states` | topic, `sensor_msgs/JointState` | `<name>_pan` and `<name>_tilt` in rad. Sent when a servo moves, so it is empty until then |
 | `cameras/select_mode` | service, `rover_msgs/SelectCameraMode` | a click: `x_norm`, `y_norm` as fractions 0 to 1 of the picture. A tile opens large, the large view goes back |
-| `cameras/jog_servo` | action, `rover_msgs/JogCameraServo` | `camera`, `servo` (1 pan, 2 tilt), `delta` in rad. 0.035 rad (2 degrees) per key press works well |
+| `cameras/jog_servo` | action, `rover_msgs/JogCameraServo` | `camera`, `servo` (1 pan, 2 tilt), `delta` in rad. 0.035 rad (2 degrees) per key press works well. Cancelling stops after the step in hand, and the result gives the angle reached |
 
 A frozen picture looks live, so say when no frame came for about a second. The raw streams
 (`cameras/<name>/compressed`) and `diagnostics` stay on the rover; a failed camera shows as NO SIGNAL in the picture.
