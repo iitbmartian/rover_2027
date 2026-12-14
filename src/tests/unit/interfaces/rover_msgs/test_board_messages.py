@@ -6,8 +6,6 @@ from rover_msgs.msg import (
     BaseCommand,
     BaseReadings,
     BoardHeartbeat,
-    GripperCommand,
-    GripperReadings,
     OdriveAxisCommand,
     OdriveAxisState,
     OdriveStatus,
@@ -36,7 +34,6 @@ def test_commands():
         ("position", "float"),
         ("velocity_2", "float"),
     ]
-    assert fields(GripperCommand) == [("motor", "float"), ("servo", "float")]
 
 
 def test_readings():
@@ -44,9 +41,6 @@ def test_readings():
         (n, "uint16") for n in ("quad_1", "quad_2", "current_1", "current_2")
     ]
     assert fields(BaseReadings) == [(n, "uint16") for n in ("quad_1", "quad_2", "current")]
-    assert fields(GripperReadings) == [
-        (n, "uint8") for n in ("quad_1", "quad_2", "current_1", "current_2", "status")
-    ]
 
 
 def test_odrive_status():

@@ -18,10 +18,9 @@ SETTINGS = {
     "wheel": "wheels.yaml",
     "wrist": "arm.yaml",
     "base": "arm.yaml",
-    "gripper": "arm.yaml",
     "odrive": "arm.yaml",
 }
-READINGS = {"wrist": ("feedback",), "base": ("feedback", "limit"), "gripper": ("feedback",)}
+READINGS = {"wrist": ("feedback",), "base": ("feedback", "limit")}
 
 
 class BoardNode:
@@ -65,8 +64,6 @@ class BoardNode:
         else:
             for frame in READINGS[self.board_class]:
                 found[frame] = layout(can_class.frame(frame))
-            if self.board_class == "gripper":
-                found["start"] = {"readings_timeout": can_class.frame("feedback").timeout}
         return found
 
     def argv(self, *files, **params):

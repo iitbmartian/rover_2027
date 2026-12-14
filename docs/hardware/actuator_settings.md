@@ -5,13 +5,13 @@ Behaviour settings of the nodes of [rover_actuators](../../src/hardware/rover_ac
 
 ## Stop guard of the arm
 
-`wrist_actuator`, `base_actuator`, `gripper_actuator`, `shoulder_actuator` and `elbow_actuator` check every command
+`wrist_actuator`, `base_actuator`, `shoulder_actuator` and `elbow_actuator` check every command
 before a frame is made (`CommandGuard`, `NodeGuard`). All settings are in `config/arm.yaml`, in the section of each
 class (`odrive_actuator` for both ODrives: the launch gives it to each under its own name), and a check is off at 0.
 
 | Setting | Default | Does |
 |---|---|---|
-| `obey_brake` | `true` | while `safety/brake` is engaged every command is answered with a stop: motor power zero for the wrist, base and gripper motor (the gripper servo stays where it was), velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the brake is not heard |
+| `obey_brake` | `true` | while `safety/brake` is engaged every command is answered with a stop: motor power zero for the wrist and base motors, velocity zero on both ODrive axes (the motors stay powered, so the arm holds). `false`: the brake is not heard |
 | `require_zero_after_stop` | `true` | after the start of the node, a brake or (ODrives) a lost board, a command that is not zero is refused (`refused`) until a zero command comes. A held stick does not start the arm by itself after a restart or a release: `arm_joint_control` of [rover_arm_control](../../src/controls/arm/rover_arm_control/README.md#safety) sends that zero once the operator's arm input is at rest. A zero command is always obeyed. A position command is never zero: a zero velocity command has to come first. `false`: sent at once |
 | `pause_as_zero` | `0` s | above 0, two commands more than that many seconds apart also end the wait for a zero. `0`: off, so a pause never counts as a zero. The arm keeps it off, because a stick held through a quiet spell is still held |
 | `max_command_age` | `0.5` s | a non zero command whose stamp is older is refused and counted in `refused`. No stamp (0) is accepted, a zero command is always obeyed. `0`: off |
@@ -44,8 +44,6 @@ restart.
 | `wrist_actuator` | `vel_l.invert`, `vel_r.invert` | that command's motor turns the other way |
 | `base_actuator` | `velocity.invert`, `velocity_2.invert` | the same |
 | `wrist_actuator`, `base_actuator` | `swap_motors` | each command goes to the other motor's bytes; its `invert` goes with it |
-| `gripper_actuator` | `motor.invert` (is `true`: the firmware calls byte 0 forward) | a positive command sends direction byte 0 |
-| `gripper_actuator` | `servo.invert` | -1 sends `command.servo.max_value`, 1 `min_value` |
 | `odrive_actuator` (both ODrive nodes; each reads its own board's) | `shoulder.invert`, `elbow.invert` | that axis turns the other way |
 
 The old settings (`joints.<joint>.cmd_sign`, `command.<motor>.positive_direction`, `directions` of the ODrives,

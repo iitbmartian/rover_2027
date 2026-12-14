@@ -48,5 +48,4 @@ can_manager:
     # (classes/) and may change them in a file given after this one: heartbeat_timeout,
     # silent_after, heartbeat and heartbeat_request ("" : none), and message.<name>.type and .length.
     # rx frames are taken as at least their length, tx frames as exactly; a frame of the tx length counts
-    # as sent. The driver sends the heartbeat requests, the gripper's
-    # only while it streams.
+    # as sent. The driver sends the heartbeat requests.

@@ -64,7 +64,7 @@ Both buses are on the Raspberry Pi 5, each through its own MCP2515 on SPI, at 50
 | Bus | Role | Boards |
 |---|---|---|
 | `can0` | drive | `fr`, `fl`, `br`, `bl` |
-| `can1` | payload | `wrist`, `shoulder`, `elbow`, `base`, `gripper`; bio and drill boards join here |
+| `can1` | payload | `wrist`, `shoulder`, `elbow`, `base`; bio and drill boards join here |
 
 A node id is unique on its bus; the same id may appear on both buses. The bus id of a frame is
 `node_id << id_shift | type`.

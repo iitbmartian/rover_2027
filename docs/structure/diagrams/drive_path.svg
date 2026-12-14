@@ -79,7 +79,7 @@
 <rect x="635" y="1179.7" width="190" height="80" rx="40" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
 <text x="730" y="1207.8" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Arm boards</text>
 <text x="730" y="1227.9" font-size="12" fill="#475569" text-anchor="middle">wrist shoulder elbow</text>
-<text x="730" y="1243.9" font-size="12" fill="#475569" text-anchor="middle">base gripper</text>
+<text x="730" y="1243.9" font-size="12" fill="#475569" text-anchor="middle">base</text>
 <rect x="335" y="1307.7" width="240" height="64" rx="32" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
 <text x="455" y="1335.8" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">fr_sensor ... bl_sensor</text>
 <text x="455" y="1355.9" font-size="12" fill="#475569" text-anchor="middle">rover_sensors, one per board</text>

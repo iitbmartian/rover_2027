@@ -19,7 +19,7 @@ How the Jetson, the NUC and the Pi share the work and connect to each other: unk
 | Board | Fact | Stated in |
 |---|---|---|
 | STM32 Black Pill, F401 and F411 | the STM32 boards | team knowledge |
-| STM32 | wheels, wrist, link base and gripper, on the CAN bus | [firmware](../../firmware/README.md) |
+| STM32 | wheels, wrist and link base, on the CAN bus | [firmware](../../firmware/README.md) |
 | ESP32, classic, Arduino core | the ESP32 boards | team knowledge |
 | ESP32 | biobox and others | [firmware](../../firmware/README.md) |
 
@@ -27,7 +27,7 @@ Which board is an F401 and which an F411: unknown, except fr (F411, [nodes.yaml]
 The firmware source is outside this repository today.
 
 Which node drives which board, and which controller each one has: [actuators](actuators.md#controller-of-each-board).
-The wheels, wrist, link base and gripper are STM32 Black Pill boards; the shoulder and elbow are ODrives; no board
+The wheels, wrist and link base are STM32 Black Pill boards; the shoulder and elbow are ODrives; no board
 in `configs/can/nodes.yaml` is an ESP32.
 
 ## CAN controllers
@@ -40,7 +40,7 @@ board with either chip needs an external CAN controller to join the bus.
 |---|---|---|---|
 | Raspberry Pi 5 | MCP2515 on SPI | unknown, read it off the chip's board | [configs/can](../../configs/README.md) |
 | wheel boards | MCP2515 | the firmware assumes 8 MHz | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| wrist, link base, gripper | MCP2515 | the firmware's bit timing assumes 16 MHz | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| wrist, link base | MCP2515 | the firmware's bit timing assumes 16 MHz | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | shoulder and elbow ODrives | unknown | unknown | |
 
 CAN transceivers and bus termination: unknown.
@@ -64,7 +64,7 @@ Node ids are in [configs/can](../../configs/README.md).
 | AS5600, 12 bit absolute angle | steering, wheel boards | [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) |
 | BNO055 gyro | steering rate, wheel boards | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Quadrature counters (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| Counters and current readings (parts unknown) | wrist, link base, gripper | [configs](../../configs/README.md) |
+| Counters and current readings (parts unknown) | wrist, link base | [configs](../../configs/README.md) |
 | Motor current (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Limit switches | wheels and link base | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Chassis IMU | model unknown, driver planned | [rover_sensors](../../src/hardware/rover_sensors/README.md) |
@@ -85,7 +85,6 @@ earlier rover model.
 | Motor drivers | SmartElex 30D: PWM only, 20 to 30 A continuous, about 60 A peak, brakes at zero duty | electronics (2026-12-08) |
 | Wrist, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Link base, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
-| Gripper N20 motor and one servo | servo pulse 1000 to 2000 us, model unknown | [configs](../../configs/README.md) |
 | Shoulder and elbow, ODrive each | gear ratios 100 and 50; ODrive and motor models unknown | [configs](../../configs/README.md) |
 | Biobox actuators | unknown | |
 

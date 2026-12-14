@@ -1,8 +1,8 @@
-"""Joint mode of the arm: arm/jog to the four command topics of rover_actuators.
+"""Joint mode of the arm: arm/jog to the three command topics of rover_actuators.
 
 Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/limits.yaml
 and configs/arm/nodes/joint.yaml. This node is the one
-publisher of the arm command topics. Safe state: every velocity zero, the gripper servo held.
+publisher of the arm command topics. Safe state: every velocity zero.
 """
 
 from rclpy.node import Node
@@ -107,7 +107,7 @@ class ArmJointControlNode(Node):
             self.stop()
 
     def stop(self):
-        """Ramps to zero at once, one zero with the servo held, forget the jog, wait for rest."""
+        """Ramps to zero at once, one zero, forget the jog, wait for rest."""
         self._command.reset()
         self._gate.shut()
         self._outputs.stop()

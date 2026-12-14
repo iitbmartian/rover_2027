@@ -84,7 +84,7 @@ component container with them. Every other argument of the three launch files is
 [CAN](../../../docs/can/README.md#canlaunchpy-arguments); start them by hand when you need one of them.
 
 `mobility.launch.py` and the board launch files refuse a parameter file with a block of an old node
-(`can_adapter`, `wheel`, `wrist`, `base`, `gripper`, `odrive`) and name the nodes that replace it, and a
+(`can_adapter`, `wheel`, `wrist`, `base`, `odrive`) and name the nodes that replace it, and a
 directions file that sets anything the shipped `directions.yaml` of its side does not list. Nodes started by
 hand with `ros2 run` are not checked this way.
 

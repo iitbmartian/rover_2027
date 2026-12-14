@@ -3,7 +3,7 @@
 <package format="3">
   <name>rover_actuators</name>
   <version>0.1.0</version>
-  <description>Every actuator of the rover: wheels, steering, arm joints and gripper, as commands to the CAN boards</description>
+  <description>Every actuator of the rover: wheels, steering, and arm joints, as commands to the CAN boards</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>

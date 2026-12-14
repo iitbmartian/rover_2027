@@ -67,18 +67,6 @@ odrive_actuator:
     status_topic: hw/arm/{device}/odrive_status   # from the board's odrive_sensor
     diagnostics_topic: diagnostics
 
-# ---- gripper
-gripper_sensor:
-  ros__parameters:
-    readings_topic: gripper_readings
-    diagnostics_topic: diagnostics
-
-gripper_actuator:
-  ros__parameters:
-    command_topic: gripper_commands
-    readings_topic: gripper_readings          # from gripper_sensor
-    diagnostics_topic: diagnostics
-
 # ---- drive adapter
 drive_sensor:                     # the drive adapter of the real rover, reading side
   ros__parameters:

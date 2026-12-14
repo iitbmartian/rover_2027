@@ -4,7 +4,7 @@
     {"query": "write the node for the approved motor temperature monitor", "should_trigger": true},
     {"query": "move the filtering out of imu_node.py", "should_trigger": true},
     {"query": "add a launch argument for the camera frame rate", "should_trigger": true},
-    {"query": "make the gripper driver a lifecycle node", "should_trigger": true},
+    {"query": "make the wrist driver a lifecycle node", "should_trigger": true},
     {"query": "my timer callback hangs when it calls a service, fix the node", "should_trigger": true},
     {"query": "add a field to the status message", "should_trigger": false},
     {"query": "record a bag of the IMU topics", "should_trigger": false},

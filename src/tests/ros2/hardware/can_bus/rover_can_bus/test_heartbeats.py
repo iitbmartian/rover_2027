@@ -8,7 +8,7 @@ import pytest
 from ament_index_python.packages import get_package_prefix
 from can_boards import CHANNEL, require_bus
 from configs_values import DRIVER, DRIVER_FILE, full, kind, node_args
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id
+from firmware_boards import BASE, WHEELS, WRIST, FirmwareBoards, can_id
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
@@ -44,7 +44,7 @@ def beats(boards, node, frame_type, since):
     return [t for t, i, _ in list(boards.rows) if i == can_id(node, frame_type) and t >= since]
 
 
-def test_every_board_is_sent_heartbeats_but_the_gripper_only_while_it_streams(ros, boards):
+def test_every_board_is_sent_heartbeats(ros, boards):
     probe = Probe()
     client = probe.create_client(GetState, "can_bus_can0/get_state")
     with ros.running(probe), NodeProcess(node_argv()) as node:
@@ -65,17 +65,3 @@ def test_every_board_is_sent_heartbeats_but_the_gripper_only_while_it_streams(ro
             assert 6 <= len(times) <= 12, (wheel, len(times))
         for node_id, name in ((WRIST, "wrist"), (BASE, "base")):
             assert len(beats(boards, node_id, kind(name, "heartbeat"), since)) >= 6, name
-        assert beats(boards, GRIPPER, kind("gripper", "heartbeat"), since) == []  # not streaming
-
-        boards.started = True  # the gripper starts to stream
-        since = time.monotonic()
-        wait_for(
-            lambda: len(beats(boards, GRIPPER, kind("gripper", "heartbeat"), since)) >= 3,
-            5.0,
-            "heartbeats to the gripper once it streams",
-        )
-        boards.started = False  # it stops: the heartbeats stop after the feedback timeout
-        settle(1.0)
-        since = time.monotonic()
-        settle(0.5)
-        assert beats(boards, GRIPPER, kind("gripper", "heartbeat"), since) == []
