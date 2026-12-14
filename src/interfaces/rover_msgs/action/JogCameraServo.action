@@ -1,0 +1,12 @@
+# Turn one camera's pan or tilt servo by a signed angle. Angles are radians.
+uint8 PAN=1
+uint8 TILT=2
+string camera
+uint8 servo
+float64 delta     # rad, added to the angle the board reports
+---
+bool success
+float64 angle     # rad, last angle the board confirmed; NaN when unknown
+string message
+---
+float64 angle     # rad, after each step

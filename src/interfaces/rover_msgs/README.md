@@ -29,8 +29,13 @@ from the repo, so a change here reaches everyone.
 | `CanControl` | Start, stop, restart or ask about the CAN bus or single boards: `can_manager` for its bus, `can_supervisor` for every bus (`bus` names one) |
 | `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 | `SetArmMode` | Changes the arm mode, served by `arm_mode` of `rover_arm_control` as `arm/set_mode` |
+| `SelectCameraMode` | A click on the camera picture, served by `camera_tiler` of `rover_cameras` as `cameras/select_mode` |
 
-There are no actions yet. The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
+| Action | Purpose |
+|---|---|
+| `JogCameraServo` | Turns a camera's pan or tilt by an angle in rad, served by `camera_servo` of `rover_cameras` as `cameras/jog_servo` |
+
+The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
 
 ## Rules
 
