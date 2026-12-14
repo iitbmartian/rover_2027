@@ -150,6 +150,11 @@ topics:
     subscribers:
       can_supervisor: ["best effort, volatile"]
       can_bus_can1: ["reliable, volatile"]
+  - name: /can/can0/bus_stats
+    type: rover_msgs/msg/CanBusStats
+    publishers:
+      can_bus_can0: ["reliable, volatile"]
+    subscribers: {}
   - name: /can/can0/health
     type: rover_msgs/msg/CanHealth
     publishers:
@@ -160,6 +165,11 @@ topics:
       fl_actuator: ["reliable, transient local"]
       br_actuator: ["reliable, transient local"]
       bl_actuator: ["reliable, transient local"]
+  - name: /can/can1/bus_stats
+    type: rover_msgs/msg/CanBusStats
+    publishers:
+      can_bus_can1: ["reliable, volatile"]
+    subscribers: {}
   - name: /can/can1/health
     type: rover_msgs/msg/CanHealth
     publishers:
@@ -352,11 +362,13 @@ services:
   - {name: /can/can0/control, type: rover_msgs/srv/CanControl, server: can_manager_can0, clients: [can_supervisor]}
   - {name: /can/can0/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can0, clients: []}
   - {name: /can_bus_can0/change_state, type: lifecycle_msgs/srv/ChangeState, server: can_bus_can0, clients: [can_manager_can0, can_supervisor]}
+  - {name: /can_bus_can0/dump, type: std_srvs/srv/Trigger, server: can_bus_can0, clients: []}
   - {name: /can_bus_can0/get_state, type: lifecycle_msgs/srv/GetState, server: can_bus_can0, clients: [can_manager_can0, can_supervisor]}
   - {name: /can_bus_can0/set_boards, type: rover_msgs/srv/CanBoards, server: can_bus_can0, clients: [can_manager_can0]}
   - {name: /can/can1/control, type: rover_msgs/srv/CanControl, server: can_manager_can1, clients: [can_supervisor]}
   - {name: /can/can1/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can1, clients: []}
   - {name: /can_bus_can1/change_state, type: lifecycle_msgs/srv/ChangeState, server: can_bus_can1, clients: [can_manager_can1, can_supervisor]}
+  - {name: /can_bus_can1/dump, type: std_srvs/srv/Trigger, server: can_bus_can1, clients: []}
   - {name: /can_bus_can1/get_state, type: lifecycle_msgs/srv/GetState, server: can_bus_can1, clients: [can_manager_can1, can_supervisor]}
   - {name: /can_bus_can1/set_boards, type: rover_msgs/srv/CanBoards, server: can_bus_can1, clients: [can_manager_can1]}
   - {name: /can/supervisor/control, type: rover_msgs/srv/CanControl, server: can_supervisor, clients: []}
