@@ -5,8 +5,8 @@ usage: ci_image.py hash
        ci_image.py context DIR
        ci_image.py choose REPOSITORY_IMAGE      prints image=... and kind=image|base
 
-The inputs are docker/, deps/, every package.xml and tools/config.yaml (the setup list). The
-context holds them alone, so a source change never rebuilds the image.
+The inputs are docker/, deps/, every package.xml, tools/config.yaml (the setup lists) and
+tools/debs.py. The context holds them alone, so a source change never rebuilds the image.
 """
 
 import hashlib
@@ -19,10 +19,12 @@ import yaml
 
 BASE = "ros:jazzy-ros-base@sha256:c7f97b40c5f31c00622bad14535a1fda6cc4d650f3c4c1b21e898cb68e68f75c"
 CONFIG = "tools/config.yaml"
+DEBS = "tools/debs.py"
 
 
 def is_input(path):
-    return path.startswith(("docker/", "deps/")) or path == CONFIG or path.endswith("package.xml")
+    named = path in (CONFIG, DEBS) or path.endswith("package.xml")
+    return path.startswith(("docker/", "deps/")) or named
 
 
 def inputs(files):
@@ -39,7 +41,7 @@ def input_hash(repo, files):
 
 
 def write_context(repo, files, out):
-    """Build context: apt.txt, deps/ and manifests/<path>/package.xml."""
+    """Build context: apt.txt, debs.py, debs.yaml, deps/ and manifests/<path>/package.xml."""
     out = Path(out)
     if out.exists():
         shutil.rmtree(out)
@@ -47,9 +49,12 @@ def write_context(repo, files, out):
     config = yaml.safe_load((Path(repo) / CONFIG).read_text(encoding="utf-8"))
     apt = "".join(f"{name}\n" for name in config["setup"]["apt"])
     (out / "apt.txt").write_bytes(apt.encode())  # LF on Windows too: apt reads a CR as a name
+    debs = yaml.safe_dump({"setup": {"debs": config["setup"]["debs"]}})
+    (out / "debs.yaml").write_bytes(debs.encode())
+    (out / "debs.py").write_bytes((Path(repo) / DEBS).read_bytes().replace(b"\r\n", b"\n"))
     (out / "deps").mkdir()
     for path in inputs(files):
-        if path.startswith("docker/") or path == CONFIG:
+        if path.startswith("docker/") or path in (CONFIG, DEBS):
             continue
         target = out / ("manifests/" + path if path.endswith("package.xml") else path)
         target.parent.mkdir(parents=True, exist_ok=True)

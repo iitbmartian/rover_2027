@@ -248,6 +248,13 @@ jobs:
             [ -f "$file" ] || continue
             python3 -c 'import json, sys; [print("::warning::" + p) for p in json.load(open(sys.argv[1]))["problems"]]' "$file"
           done
+      - name: Check radio bridge skips
+        if: always()
+        run: |
+          if grep -l 'message="no zenoh-bridge-ros2dds"' test-results/*.xml; then
+            echo "::error::radio bridge tests were skipped on a runner that must run them"
+            exit 1
+          fi
       - name: Check CAN bus skips
         if: always()
         run: |
