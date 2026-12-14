@@ -115,9 +115,16 @@ decisions, two loops on the left lane with different offsets, and an exception b
 The page loads the SVG as an image. Scripts stay off and outside files stay unloaded
 ([SVG as an image](https://developer.mozilla.org/en-US/docs/Web/SVG/Guides/SVG_as_an_Image)), so the generator uses
 system fonts and plain `<text>`. HTML inside SVG (`foreignObject`) is missing in several viewers and design tools.
-Every image has a white background, so it looks the same on a light or a dark page. The light fills and mid-tone
-arrows are made for white and look poor on a dark page, so the background stays white. Check every chart in the
-PNGs of `draw.py --png`.
+The background is transparent, so the image takes the colour of the page. Boxes carry their own opaque fill with dark text.
+The light colours are made for a light page; on a dark page the boxes still read. Check every chart in the PNGs
+of `draw.py --png`.
+
+Centre the image on the page. GitHub keeps markdown images on the left, so embed it as HTML, with the alt text
+in `alt`:
+
+```html
+<p align="center"><img src="diagrams/jobs.svg" alt="Job graph: scope, then lint, then the tests, then gate."></p>
+```
 
 ## Slides and papers
 

@@ -5,7 +5,7 @@ usage: draw.py [FILE.flow.yaml ...] [--check] [--png DIR]
 Without files it takes every source in the repository. Each `name.flow.yaml` writes `name.svg`
 beside it, with the colours of `../palette.yaml`.
 --check only reports: layout faults, and an SVG that differs from its source.
---png also saves a picture of each SVG at GitHub's width, with Chrome, Chromium
+--png also saves a picture of each SVG at GitHub's width on a white page, with Chrome, Chromium
 or Edge ($CHROME overrides).
 Needs PyYAML. Exit status: 0 clean, 1 a layout fault, a stale SVG or a failed picture.
 """
@@ -35,7 +35,7 @@ BROWSERS = (
 
 
 class Screenshot:
-    """Pictures of SVG files at the width GitHub shows them, to look at.
+    """Pictures of SVG files as GitHub's light theme shows them, to look at.
 
     Example: ``Screenshot(Path("out")).take(Path("jobs.svg"), 860, 700)`` returns the PNG path.
     """

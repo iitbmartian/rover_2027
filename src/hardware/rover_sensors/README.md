@@ -7,7 +7,7 @@ GPS and others) get a folder of their own when they come. The package depends on
 `RequiredParams`, the reader of board parameters that both packages use: a value with no default in the code, and a
 message that names the parameter and its files when one is missing.
 
-![From a CAN frame to a reading topic: the sensor node of a board and its decoder, and the ODrive check](diagrams/sensor_path.svg)
+<p align="center"><img src="diagrams/sensor_path.svg" alt="From a CAN frame to a reading topic: the sensor node of a board and its decoder, and the ODrive check"></p>
 
 ## Boards and controllers
 
