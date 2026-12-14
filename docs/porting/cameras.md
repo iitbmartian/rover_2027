@@ -88,3 +88,5 @@ The drivers stay in Python (`rclpy`): GStreamer is used through OpenCV, and no n
 
 S1 to S7, C1 to C7 and B1 to B5 are done; the test named in each row passes. Untested on hardware: the Jetson
 decoder, real camera streams and servo motion.
+
+See the [test report](../test-reports/2026-12-14-cameras.md).
