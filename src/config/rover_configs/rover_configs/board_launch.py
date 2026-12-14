@@ -14,6 +14,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from rover_configs.board_nodes import BoardNodes
+from rover_configs.launch_files import CAN_SETTINGS, LaunchFiles
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -70,7 +71,9 @@ class BoardLaunch:
 
     def _start(self, context):
         def value(name):
-            return LaunchConfiguration(name).perform(context)
+            # an empty CAN file argument, as can.launch.py declares it, takes the configs/can file
+            text = LaunchConfiguration(name).perform(context)
+            return text or (LaunchFiles.can_file(name) if name in CAN_SETTINGS else text)
 
         self._check(value)
         respawn = value("respawn").lower()
