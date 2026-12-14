@@ -61,3 +61,5 @@ The link's sites, domains, lanes for control and telemetry, and the installer's 
 
 S1 to S6, C1, C2 and B1 to B7 are done; the test named in each row passes. Untested on hardware: the installer on
 a gateway, the sudoers rule, and the radio with the camera picture on it.
+
+See the [test report](../test-reports/2026-12-14-radio-link.md).
