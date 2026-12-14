@@ -115,15 +115,26 @@ private:
       keep_error(name, not_set(name, file));
       return T{};
     } catch (const std::exception & error) {
-      // a lifecycle node reports a value that is not set as a type error
-      const bool unset = node_.has_parameter(name) &&
-        node_.get_parameter(name).get_type() == rclcpp::ParameterType::PARAMETER_NOT_SET;
-      if (unset) {
+      if (unset(name)) {
         keep_error(name, not_set(name, file));
       } else {
         keep_error(name, error);
       }
       return T{};
+    }
+  }
+
+  // A lifecycle node reports a value that is not set as a type error, and reading such a value
+  // throws: either way the parameter is declared and holds no value.
+  bool unset(const std::string & name) const
+  {
+    if (!node_.has_parameter(name)) {
+      return false;
+    }
+    try {
+      return node_.get_parameter(name).get_type() == rclcpp::ParameterType::PARAMETER_NOT_SET;
+    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
+      return true;
     }
   }
 
