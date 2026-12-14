@@ -1,0 +1,175 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+can_bus_can1:
+  ros__parameters:
+    channel: can1
+    bitrate: 500000
+    id_shift: 5
+    devices:
+    - wrist
+    - shoulder
+    - elbow
+    - base
+    - gripper
+    device:
+      wrist:
+        node_id: 9
+        class: wrist
+      shoulder:
+        node_id: 6
+        class: odrive
+        tx_depth: 4
+      elbow:
+        node_id: 7
+        class: odrive
+        tx_depth: 4
+      base:
+        node_id: 8
+        class: base
+      gripper:
+        node_id: 10
+        class: gripper
+        tx_depth: 4
+    classes:
+    - wrist
+    - odrive
+    - base
+    - gripper
+    restart_ms: 100
+    txqueuelen: 4
+    class:
+      wrist:
+        tx:
+        - motors
+        - heartbeat
+        motors:
+          type: 18
+          kind: command
+          length: 4
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+        heartbeat:
+          type: 0
+          kind: command
+          length: 2
+          message: heartbeat
+          period: 0.1
+          value_max: 255
+          first:
+            offset: 0
+            type: uint8
+          second:
+            offset: 1
+            type: uint8
+          while_type: -1
+          while_timeout: 0.0
+      odrive:
+        tx:
+        - estop
+        - axis_state
+        - controller_mode
+        - input_pos
+        - input_vel
+        estop:
+          type: 2
+          kind: stop
+          length: 0
+          cancels:
+          - input_vel
+        axis_state:
+          type: 7
+          kind: event
+          length: 4
+        controller_mode:
+          type: 11
+          kind: event
+          length: 8
+          cancels:
+          - input_vel
+        input_pos:
+          type: 12
+          kind: command
+          length: 8
+          cancels:
+          - input_vel
+        input_vel:
+          type: 13
+          kind: command
+          length: 8
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          at_start: false
+      base:
+        tx:
+        - motors
+        - heartbeat
+        motors:
+          type: 18
+          kind: command
+          length: 4
+          safe:
+          - 0
+          - 0
+          - 0
+          - 0
+        heartbeat:
+          type: 0
+          kind: command
+          length: 2
+          message: heartbeat
+          period: 0.1
+          value_max: 255
+          first:
+            offset: 0
+            type: uint8
+          second:
+            offset: 1
+            type: uint8
+          while_type: -1
+          while_timeout: 0.0
+      gripper:
+        tx:
+        - motors
+        - heartbeat
+        - start
+        - sensor_check
+        motors:
+          type: 18
+          kind: command
+          length: 3
+          safe:
+          - 0
+          - 128
+          - 0
+        heartbeat:
+          type: 0
+          kind: command
+          length: 2
+          message: heartbeat
+          period: 0.1
+          value_max: 255
+          first:
+            offset: 0
+            type: uint8
+          second:
+            offset: 1
+            type: uint8
+          while_type: 2
+          while_timeout: 0.5
+        start:
+          type: 20
+          kind: command
+          length: 0
+        sensor_check:
+          type: 31
+          kind: command
+          length: 0

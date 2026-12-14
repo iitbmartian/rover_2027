@@ -1,0 +1,94 @@
+# The ODrive class (shoulder, elbow) as today's nodes treat it: heartbeat frames to OdriveStatus
+# (board_sensor_node) and ArmCommand to the CANSimple frames (board_actuator_node).
+#   heartbeat (type 1, 6 bytes): axis_error uint32, axis_state uint8, procedure_result uint8;
+#     ready is closed loop (state 8), no error, result 0, heard within 0.5 s
+#   axis_state (type 7): requested state uint32 (closed loop is 8)
+#   controller_mode (type 11): control_mode uint32 (position 3, velocity 2), input_mode uint32 (1)
+#   input_pos (type 12): position float32 turns, velocity_ff int16 x0.001 turn/s, 2 zero bytes
+#   input_vel (type 13): velocity float32 turn/s, 4 zero bytes
+# The node of an axis reads pos1/vel1 (shoulder) or pos2/vel2 (elbow) of ArmCommand. Before a
+# first zero command (position_control false, velocity 0) it refuses commands. The encoder
+# estimates (type 9) are not read today.
+class: odrive
+
+views:
+  OdriveStatus.axis_error: axis_error
+  OdriveStatus.axis_state: axis_state
+  OdriveStatus.procedure_result: procedure_result
+  OdriveStatus.ready: health.ready
+  OdriveStatus.heartbeat_lost: health.last_age
+  ArmCommand.pos_vel: input_position (set) or input_velocity (set)
+  ArmCommand.pos: input_position
+  ArmCommand.vel: input_velocity, or velocity_feedforward with a position
+
+rx:
+  - id: heartbeat_closed_loop_is_ready
+    type: 1
+    data: "0000 0000 0800"
+    stamp: [7, 0]
+    expect:
+      OdriveStatus:
+        - {axis: $board, axis_error: 0, axis_state: 8, procedure_result: 0, ready: true, heartbeat_lost: false, stamp: [7, 0]}
+  - id: heartbeat_idle_is_not_ready
+    type: 1
+    data: "0000 0000 0100"
+    expect:
+      OdriveStatus:
+        - {axis: $board, axis_error: 0, axis_state: 1, procedure_result: 0, ready: false, heartbeat_lost: false}
+  - id: heartbeat_with_an_error_is_not_ready
+    type: 1
+    data: "4000 0000 0800"
+    expect:
+      OdriveStatus:
+        - {axis: $board, axis_error: 64, axis_state: 8, procedure_result: 0, ready: false, heartbeat_lost: false}
+  - id: heartbeat_with_a_failed_procedure_is_not_ready
+    type: 1
+    data: "0000 0000 0801"
+    expect:
+      OdriveStatus:
+        - {axis: $board, axis_error: 0, axis_state: 8, procedure_result: 1, ready: false, heartbeat_lost: false}
+  - id: heartbeat_all_fields
+    type: 1
+    data: "0010 0000 0402"
+    expect:
+      OdriveStatus:
+        - {axis: $board, axis_error: 4096, axis_state: 4, procedure_result: 2, ready: false, heartbeat_lost: false}
+  - id: heartbeat_long_frame
+    note: 8 bytes are read as the 6 of the layout
+    type: 1
+    data: "0000 0000 0800 0000"
+    expect:
+      OdriveStatus:
+        - {axis: $board, axis_error: 0, axis_state: 8, procedure_result: 0, ready: true, heartbeat_lost: false}
+  - id: heartbeat_short_frame
+    note: 5 bytes miss the procedure result
+    type: 1
+    data: "0000 0000 08"
+    expect: {}
+  - id: encoder_estimates_type_not_listed
+    note: the new class reads them into position_estimate and velocity_estimate
+    type: 9
+    data: "0000 c842 0000 4842"
+    expect: {}
+
+tx:
+  - id: start_sequence_repeats_until_a_status_confirms
+    note: with no status, closed loop and then position control mode go out every 0.5 s
+    status: none
+    first_frames: 4
+    expect:
+      - {type: 7, data: "0800 0000"}
+      - {type: 11, data: "0300 0000 0100 0000"}
+      - {type: 7, data: "0800 0000"}
+      - {type: 11, data: "0300 0000 0100 0000"}
+  - id: command_before_zero_is_refused
+    status: ready
+    wait: 1.5
+    command: {pos_vel: false, vel: 1.0}
+    expect: []
+  - id: zero_unlocks_and_tells_velocity_mode
+    status: ready
+    command: {pos_vel: false, vel: 0.0}
+    expect:
+      - {type: 11, data: "0200 0000 0100 0000"}
+      - {type: 13, data: "0000 0000 0000 0000"}

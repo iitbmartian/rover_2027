@@ -1,0 +1,134 @@
+# The link base board (node 8, class base) as today's nodes treat it: feedback frames to
+# BaseReadings and limit frames to ls_base (board_sensor_node), BaseCommand to the motors frame
+# (board_actuator_node).
+#   feedback (type 2, 6 bytes): quad_1 uint16, quad_2 uint16 (the board wraps it at 5000),
+#     current uint16
+#   limit (type 10, 2 bytes): left, right; ls_base is [left, right], 1 pressed (no swap, a value
+#     but 0 is pressed)
+#   motors (type 18, 4 bytes): direction, pwm of motor 1, direction, pwm of motor 2
+# pwm = round(|command| x 255) (configs/boards/base.yaml), direction 1 for a positive command. The
+# position field of BaseCommand is not sent. After the start the node refuses commands until a zero.
+board: base
+class: base
+node_id: 8
+
+views:
+  BaseReadings.quad_1: motor1.angle
+  BaseReadings.quad_2: motor2.angle
+  BaseReadings.current: motor1.current
+  ls_base.0: motor1.limit1
+  ls_base.1: motor2.limit2
+  BaseCommand.velocity: motor1.duty
+  BaseCommand.velocity_2: motor2.duty
+
+rx:
+  - id: feedback_values
+    type: 2
+    data: "efbe 8713 bc0a"
+    stamp: [7, 0]
+    expect:
+      BaseReadings:
+        - {quad_1: 48879, quad_2: 4999, current: 2748, stamp: [7, 0]}
+  - id: feedback_wrapped_count
+    note: the node passes the count as it is, 5000 included
+    type: 2
+    data: "0000 8813 ff0f"
+    expect:
+      BaseReadings:
+        - {quad_1: 0, quad_2: 5000, current: 4095}
+  - id: feedback_long_frame
+    note: 8 bytes are read as the 6 of the layout
+    type: 2
+    data: "efbe 8713 bc0a 0000"
+    expect:
+      BaseReadings:
+        - {quad_1: 48879, quad_2: 4999, current: 2748}
+  - id: feedback_short_frame
+    type: 2
+    data: "efbe 8713 bc"
+    expect: {}
+  - id: limit_left
+    type: 10
+    data: "0100"
+    expect:
+      ls_base:
+        - [1, 0]
+  - id: limit_right
+    type: 10
+    data: "0001"
+    expect:
+      ls_base:
+        - [0, 1]
+  - id: limit_value_above_one
+    type: 10
+    data: "0200"
+    expect:
+      ls_base:
+        - [1, 0]
+  - id: limit_released
+    type: 10
+    data: "0000"
+    expect:
+      ls_base:
+        - [0, 0]
+  - id: limit_long_frame
+    type: 10
+    data: "0101 0000 0000 0000"
+    expect:
+      ls_base:
+        - [1, 1]
+  - id: limit_short_frame
+    type: 10
+    data: "01"
+    expect: {}
+  - id: type_not_listed
+    type: 20
+    data: "0102 0304 0506 0708"
+    expect: {}
+
+tx:
+  - id: command_before_zero_is_refused
+    command: {velocity: 1.0, velocity_2: -0.5}
+    expect: []
+  - id: zero_unlocks
+    command: {velocity: 0.0, velocity_2: 0.0}
+    expect:
+      - {type: 18, data: "0000 0000"}
+  - id: full_forward
+    command: {velocity: 1.0, velocity_2: 1.0}
+    expect:
+      - {type: 18, data: "01ff 01ff"}
+  - id: forward_and_half_back
+    note: 0.5 x 255 = 127.5 rounds to 128
+    command: {velocity: 1.0, velocity_2: -0.5}
+    expect:
+      - {type: 18, data: "01ff 0080"}
+  - id: small_command
+    command: {velocity: 0.3, velocity_2: -0.3}
+    expect:
+      - {type: 18, data: "014d 004d"}
+  - id: position_is_not_sent
+    command: {velocity: 0.5, velocity_2: 0.0, position: 0.9}
+    expect:
+      - {type: 18, data: "0180 0000"}
+  - id: command_below_one_pwm_step_gives_direction_zero
+    command: {velocity: 0.001, velocity_2: -0.001}
+    expect:
+      - {type: 18, data: "0000 0000"}
+  - id: full_backward
+    command: {velocity: -1.0, velocity_2: -1.0}
+    expect:
+      - {type: 18, data: "00ff 00ff"}
+  - id: command_above_one_is_refused
+    command: {velocity: 0.0, velocity_2: -1.5}
+    expect: []
+  - id: command_not_a_number_is_refused
+    command: {velocity: .nan, velocity_2: 0.0}
+    expect: []
+  - id: stale_command_is_refused
+    command: {velocity: 1.0, velocity_2: 1.0, age: 2.0}
+    expect: []
+  - id: stale_zero_is_obeyed
+    command: {velocity: 0.0, velocity_2: 0.0, age: 2.0}
+    expect:
+      - {type: 18, data: "0000 0000"}
