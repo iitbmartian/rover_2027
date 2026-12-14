@@ -2,7 +2,14 @@
 # moving, and how old a moving one may be (s). Read by tools/lint/frame_check.py and by the system
 # frame tests. The model frames follow rover_description/urdf, the rest the launch files.
 future_tolerance: 0.1  # s a stamp may be ahead of the clock
-other_names: {}  # frame_id values that name no transform -> why
+other_names:  # frame_id values that name no transform -> why
+  tiled: the composited camera picture
+  cam1: a camera image, no calibrated frame yet
+  cam2: a camera image, no calibrated frame yet
+  cam3: a camera image, no calibrated frame yet
+  cam4: a camera image, no calibrated frame yet
+  cam5: a camera image, no calibrated frame yet
+  cam6: a camera image, no calibrated frame yet
 frames:
   odom: {parent: map, owner: rtabmap, kind: moving, max_age: 1.0}
   base_footprint:
