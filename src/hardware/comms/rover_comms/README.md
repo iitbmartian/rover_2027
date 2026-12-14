@@ -8,7 +8,7 @@ on three TCP lanes, so a lost segment of one never holds back another:
 
 | Lane | Priorities | Port | DSCP | Carries |
 |---|---|---|---|---|
-| control | 1 to 3 | 7447 | EF | heartbeat, drive and arm commands, modes |
+| control | 1 to 3 | 7447 | EF | heartbeat, drive and arm commands, modes, the brake |
 | telemetry | 4 and 5 | 7448 | AF21 | diagnostics, odometry, wheel feedback, link quality |
 | video | 6 and 7 | 7449 | AF11 | the one composited camera picture of `rover_cameras`, at most 10 per second |
 

@@ -63,6 +63,7 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 | B7 | probe echoes keep the supervisor from restarting the bridge, as heartbeats do | a healthy bridge was restarted every minute without `link_heartbeat` | none | `test_link_nodes.py` |
 | B8 | probes are timed by the steady clock | a paused simulator looked like a lost link | none | `test_link_nodes.py` |
 | B9 | the rover gateway is the NUC | the team's choice | the bridge shares a computer with navigation | `test_site_config.py`; hardware |
+| B10 | the brake and `safety/brake_request` cross the link | the base station's stop did not reach the rover | none | `test_link_names.py`; hardware |
 
 ## Removed
 
@@ -93,6 +94,6 @@ The drivers stay in Python (`rclpy`): GStreamer is used through OpenCV, and no n
 
 ## Result
 
-S1 to S6, C1 to C9 and B1 to B9 are done; the test named in each row passes. Untested on hardware: the Jetson
+S1 to S6, C1 to C9 and B1 to B10 are done; the test named in each row passes. Untested on hardware: the Jetson
 decoder, real camera streams, servo motion, the sudoers rule on the gateway, and the
 radio with the camera picture on it. See the [test report](../test-reports/2026-12-12-cameras-and-comms.md).
