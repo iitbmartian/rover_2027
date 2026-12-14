@@ -137,8 +137,16 @@ def test_a_new_effort_goes_out_at_once_and_two_are_spaced(commanded):
     settle(0.5)
     sent = commanded.probe.get_clock().now().nanoseconds * 1e-9
     commanded.effort.publish(commanded.effort_message({"fr_drive": first["effort"]}))
+    # The zero repeats go out every 10 ms, and an effort that comes less than min_send_interval
+    # after one waits for the spacing. Two efforts published together would then give only the
+    # newer one, so the second follows once the first is on the bus.
+    wait_for(
+        lambda: any(t >= sent and d == duty(first["expect"]) for t, d in commanded.tx(wheel)),
+        5.0,
+        "the first effort",
+    )
     commanded.effort.publish(commanded.effort_message({"fr_drive": second["effort"]}))
-    wait_for(lambda: commanded.last_duty(wheel) == duty(second["expect"]), 5.0, "both efforts")
+    wait_for(lambda: commanded.last_duty(wheel) == duty(second["expect"]), 5.0, "the second one")
     frames = [(t, d) for t, d in commanded.tx(wheel) if t >= sent]
     at = {d: t for t, d in reversed(frames)}  # the first frame of each duty
     assert at[duty(first["expect"])] - sent < case["at_once_within"]
