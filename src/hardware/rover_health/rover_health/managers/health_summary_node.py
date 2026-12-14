@@ -1,6 +1,6 @@
 """One verdict for the rover from the verdicts of power, computers, the drive and CAN.
 
-Subscribes to health_power, health_computers, mobility_health, can_health and can1_health and
+Subscribes to health_power, health_computers, mobility_health, can_health and can_second_health and
 publishes health_report. Every setting comes from configs/health/limits.yaml and
 configs/health/nodes/health_summary.yaml: a node started without them stops and names the missing
 parameter. The summary is only reported.
@@ -37,7 +37,7 @@ ARRAYS = (
     ("computers", "health_computers"),
     ("mobility", "mobility_health"),
 )
-BUSES = (("can", "can_health"), ("can1", "can1_health"))
+BUSES = (("can", "can_health"), ("can_second", "can_second_health"))
 ARRAY_QOS = QoSProfile(depth=10, reliability=QoSReliabilityPolicy.RELIABLE)
 
 

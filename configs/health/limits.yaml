@@ -34,5 +34,5 @@ computer_health:
 
 health_summary:
   ros__parameters:
-    required: [power, computers]   # domains whose silence is an error; mobility, can and can1 may be off
+    required: [power, computers]   # domains whose silence is an error; mobility, can and can_second may be off
     summary_timeout: 5.0        # s, an older verdict counts as none; the managers publish at 1 Hz
