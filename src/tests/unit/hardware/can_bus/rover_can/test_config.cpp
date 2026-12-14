@@ -149,6 +149,11 @@ DriverSettings complete_settings()
   s.heartbeat_tick = 0.01;
   s.warn_period = 1.0;
   s.restart_delay = 0.5;
+  s.stats_rate = 2.0;
+  s.stats_depth = 10;
+  s.event_log_size = 100;
+  s.trace_direction = "both";
+  s.trace_throttle = 1.0;
   return s;
 }
 
