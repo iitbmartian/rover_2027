@@ -11,7 +11,7 @@ python3 src/tests/tools/run/affected.py origin/main
 
 ## Whole run
 
-![A push to main, weekly or manual run tests everything. A pull request tests everything when any changed file selects everything, otherwise the sum of what each file selects.](diagrams/run-scope.svg)
+<p align="center"><img src="diagrams/run-scope.svg" alt="A push to main, weekly or manual run tests everything. A pull request tests everything when any changed file selects everything, otherwise the sum of what each file selects."></p>
 
 A push to `main`, a weekly run and a manual run test everything. A pull request tests the sum of what its files
 select, or everything when one file selects everything.
@@ -20,7 +20,7 @@ select, or everything when one file selects everything.
 
 Follow the questions from the top. The first "yes" decides.
 
-![Questions in order for one changed file: text file, under firmware, system or board suite, suite of one package, inside a ROS package. A path that matches none selects everything.](diagrams/file-selection.svg)
+<p align="center"><img src="diagrams/file-selection.svg" alt="Questions in order for one changed file: text file, under firmware, system or board suite, suite of one package, inside a ROS package. A path that matches none selects everything."></p>
 
 In words: a text file selects nothing. A firmware file selects its board, or every board when it sits outside a
 board folder. A system suite selects the `rover_bringup` suite, and a board suite its board. A package suite selects
