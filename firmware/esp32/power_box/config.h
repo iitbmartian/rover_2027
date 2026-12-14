@@ -7,7 +7,7 @@
 #define PACKET_VERSION 1             // the number after "PB" in every line
 #define CELL_COUNT 6                 // cells of the 6S Daly BMS
 #define SEND_PERIOD_MS 1000          // one packet a second (owner)
-#define WIFI_RETRY_MS 5000           // ms between two tries to join Wi-Fi
+#define WIFI_RETRY_MS 30000          // ms the link stays down before a fresh join; over the join and DHCP time
 
 // ---- pins of the DOIT ESP32 DEVKIT V1 (owner's wiring: connector pin in brackets)
 #define PIN_CURRENT_SENSOR 34        // [J2_5] current sensor voltage, ADC1, input only

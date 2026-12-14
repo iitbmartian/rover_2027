@@ -2,11 +2,24 @@
 
 from dataclasses import dataclass
 
-from rover_health.rules.verdict import ERROR, OK, RANK, STALE, Problem, Row, Verdict, Verdicts
+from rover_health.rules.verdict import (
+    ERROR,
+    OK,
+    RANK,
+    STALE,
+    WARN,
+    Problem,
+    Row,
+    Verdict,
+    Verdicts,
+)
 
 # board states of rover_msgs/BoardHealth
 BOARD_UNHEALTHY, BOARD_LOST = 2, 3
 NOT_RUNNING = "not running"
+# bus states of CanHealth that stop the traffic; error warning and error passive only warn, as in
+# can_summary.py of rover_can_supervisor
+BUS_DOWN = ("bus off", "not connected")
 
 
 @dataclass(frozen=True)
@@ -55,12 +68,17 @@ class CanVerdict:
 
     @staticmethod
     def of(facts):
-        """The Verdict of a bus: not connected, a bus state, a driver, a lost board, or ok."""
+        """The Verdict of a bus: not connected, a bus state, a driver, a lost board, or ok.
+
+        A manager that is not connected is one problem: its bus state is not judged as well.
+        """
         problems = []
         if not facts.connected:
             problems.append(Problem("not_connected", ERROR, "the manager is not connected"))
-        if facts.bus_state != "ok":
+        if facts.connected and facts.bus_state in BUS_DOWN:
             problems.append(Problem("bus_error", ERROR, f"bus state {facts.bus_state}"))
+        elif facts.connected and facts.bus_state != "ok":
+            problems.append(Problem("bus_warning", WARN, f"bus state {facts.bus_state}"))
         if not facts.driver_alive:
             problems.append(
                 Problem("driver_lost", ERROR, "the driver's diagnostics are not arriving")
@@ -70,7 +88,7 @@ class CanVerdict:
                 problems.append(
                     Problem("board_unhealthy", ERROR, f"board {name}: {reason or 'lost'}")
                 )
-        order = ("not_connected", "bus_error", "driver_lost", "board_unhealthy")
+        order = ("not_connected", "bus_error", "driver_lost", "board_unhealthy", "bus_warning")
         return Verdicts.pick(problems, order, ok_reason="bus and boards are healthy")
 
 

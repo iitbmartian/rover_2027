@@ -93,6 +93,7 @@ static bool connectToBms()
     return false;
   }
   notify->registerForNotify(onNotify);
+  xQueueReset(requests);  // requests queued while disconnected are old: the poller sends new ones
   return true;
 }
 
@@ -119,9 +120,16 @@ static void bleTask(void *)
 
 static uint32_t lastWifiTry = 0;
 
+// The core reconnects by itself (setAutoReconnect). This is the fallback: a fresh begin when the
+// link has stayed down for WIFI_RETRY_MS, longer than joining and DHCP take, so a try under way
+// is never cut off.
 static void keepWifi(uint32_t now)
 {
-  if (WiFi.status() == WL_CONNECTED || now - lastWifiTry < WIFI_RETRY_MS) {
+  if (WiFi.status() == WL_CONNECTED) {
+    lastWifiTry = now;
+    return;
+  }
+  if (now - lastWifiTry < WIFI_RETRY_MS) {
     return;
   }
   lastWifiTry = now;
@@ -174,7 +182,9 @@ void setup()
   dht.begin();
   piAddress.fromString(PI_ADDRESS);
   WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  lastWifiTry = millis();
   notifications = xQueueCreate(16, sizeof(Chunk));
   requests = xQueueCreate(8, sizeof(Chunk));
   box.start(millis());

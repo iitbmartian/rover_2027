@@ -104,7 +104,7 @@ def test_a_bus_that_is_connected_and_ok_with_healthy_boards_is_ok():
 @pytest.mark.parametrize(
     "changes, word",
     [
-        ({"connected": False}, "not connected"),
+        ({"connected": False, "bus_state": "not connected"}, "not connected"),
         ({"bus_state": "bus off"}, "bus off"),
         ({"driver_alive": False}, "driver"),
         ({"boards": (("fl", 1, ""), ("fr", 3, "no frames"))}, "fr"),
@@ -119,3 +119,16 @@ def test_a_bus_problem_is_an_error_that_names_the_cause(changes, word):
 def test_a_board_stopped_by_command_or_not_judged_yet_is_not_an_error():
     verdict = CanVerdict.of(can(boards=(("fl", 4, "stopped"), ("fr", 0, ""))))
     assert verdict.level == OK
+
+
+@pytest.mark.parametrize("state", ["error warning", "error passive"])
+def test_a_bus_that_still_runs_with_errors_warns_as_the_can_supervisor_does(state):
+    verdict = CanVerdict.of(can(bus_state=state))
+    assert (verdict.level, verdict.state) == (WARN, "bus_warning")
+    assert state in verdict.reason
+
+
+def test_a_manager_that_is_not_connected_is_reported_once_not_also_as_a_bus_error():
+    verdict = CanVerdict.of(can(connected=False, bus_state="not connected"))
+    assert verdict.state == "not_connected"
+    assert verdict.reason.count("not connected") == 1

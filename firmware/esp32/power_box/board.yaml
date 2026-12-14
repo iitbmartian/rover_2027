@@ -22,7 +22,7 @@ settings:                       # every #define of the header; ros: where ROS ho
     value: 6
     ros: {file: configs/health/power_box.yaml, key: power_box_bridge.ros__parameters.cell_count}
   SEND_PERIOD_MS: {value: 1000}
-  WIFI_RETRY_MS: {value: 5000}
+  WIFI_RETRY_MS: {value: 30000}
   PIN_CURRENT_SENSOR: {value: 34}
   PIN_BATTERY_VOLTS: {value: 35}
   PIN_DHT: {value: 4}

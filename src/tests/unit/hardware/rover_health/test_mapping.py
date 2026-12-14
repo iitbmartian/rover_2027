@@ -41,9 +41,10 @@ def test_the_box_values_are_copied_and_the_link_loss_is_added():
     assert box.link_loss == 0.25
 
 
-def test_a_negative_count_is_clamped_to_zero_and_an_rssi_to_the_message_range():
-    box = mapper().power_box(packet(sequence=-5, uptime=-1, wifi_rssi=-99999), link_loss=0.0)
-    assert (box.sequence, box.uptime, box.wifi_rssi) == (0, 0, -32768)
+def test_an_rssi_is_clamped_to_the_message_range():
+    # sequence and uptime outside uint32 never get here: the decoder refuses them
+    assert mapper().power_box(packet(wifi_rssi=-99999), link_loss=0.0).wifi_rssi == -32768
+    assert mapper().power_box(packet(wifi_rssi=99999), link_loss=0.0).wifi_rssi == 32767
 
 
 def test_the_battery_values_come_from_the_bms_fields():

@@ -5,6 +5,7 @@ power_box_bridge:
   ros__parameters:
     udp_port: 4210              # UDP port the bridge listens on. PLACEHOLDER: confirm the port with the sketch (config.h)
     bind_address: "0.0.0.0"     # all network interfaces of the Pi
+    sender_address: ""          # IPv4 address of the ESP32; a datagram from another is refused. Empty accepts any: set it once the ESP32 has a fixed address on the rover network
     packet_prefix: "PB"         # text a line starts with
     packet_version: 1           # a line of another version is refused
     separator: ","              # between fields

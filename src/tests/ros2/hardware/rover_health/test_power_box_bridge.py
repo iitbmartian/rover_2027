@@ -4,6 +4,7 @@ import math
 import socket
 
 import pytest
+from rclpy.qos import qos_profile_sensor_data
 from rover_fakes.power_box.packet_encoder import PacketEncoder
 from rover_health.power_box.power_box_bridge_node import PowerBoxBridgeNode
 from rover_health.settings import PackageFiles
@@ -31,16 +32,17 @@ def encoder():
     )  # fmt: skip
 
 
-def bridge():
+def bridge(*extra):
     args = FILES.arguments("power_box_bridge")
-    args += ["-p", "udp_port:=0", "-p", "bind_address:=127.0.0.1"]
+    args += ["-p", "udp_port:=0", "-p", "bind_address:=127.0.0.1", *extra]
     return PowerBoxBridgeNode(cli_args=args)
 
 
 def listener():
     probe = Probe("health_probe")
-    probe.listen("health/battery", BatteryReadings, 10)
-    probe.listen("health/power_box", PowerBoxReadings, 10)
+    # the bridge publishes best effort, which a reliable subscription never matches
+    probe.listen("health/battery", BatteryReadings, qos_profile_sensor_data)
+    probe.listen("health/power_box", PowerBoxReadings, qos_profile_sensor_data)
     return probe
 
 
@@ -50,12 +52,25 @@ def send(node, data):
         udp.sendto(data, ("127.0.0.1", port))
 
 
+def send_until(node, data, condition, what):
+    """Send data until condition holds: a reading published before the probe matched the publisher
+    is lost, and a repeated sequence counts for nothing in the link loss."""
+
+    def sent_and_seen():
+        send(node, data)
+        return condition()
+
+    wait_for(sent_and_seen, 5, what, interval=0.2)
+
+
 def test_a_packet_over_udp_is_published_as_both_readings(ros):
     probe, node = listener(), bridge()
     with ros.running(probe, node):
-        send(node, encoder().line(VALUES))
-        wait_for(
-            lambda: probe.count("health/battery") and probe.count("health/power_box"), 5, "both"
+        send_until(
+            node,
+            encoder().line(VALUES),
+            lambda: probe.count("health/battery") and probe.count("health/power_box"),
+            "both",
         )
         battery, box = probe.messages("health/battery")[-1], probe.messages("health/power_box")[-1]
     assert battery.voltage == pytest.approx(24.7)
@@ -79,17 +94,36 @@ def test_a_bad_checksum_publishes_nothing_and_is_counted(ros):
         assert probe.count("health/battery") == 0 and probe.count("health/power_box") == 0
 
 
+def test_a_packet_from_another_address_than_the_power_box_is_refused(ros):
+    probe, node = listener(), bridge("-p", "sender_address:=127.0.0.2")
+    with ros.running(probe, node):
+        send(node, encoder().line(VALUES))  # from 127.0.0.1
+        wait_for(lambda: node.refused == 1, 5, "the refusal")
+        settle(0.3)
+        assert probe.count("health/battery") == 0 and probe.count("health/power_box") == 0
+
+
+def test_a_mosfet_state_out_of_range_is_refused_and_the_bridge_keeps_running(ros):
+    probe, node = listener(), bridge()
+    with ros.running(probe, node):
+        send(node, encoder().line({**VALUES, "charge_mos": 300}))
+        wait_for(lambda: node.refused == 1, 5, "the refusal")
+        send_until(
+            node, encoder().line(VALUES), lambda: probe.count("health/battery"), "the good packet"
+        )
+
+
 def test_a_gap_in_the_sequence_shows_as_link_loss(ros):
     probe, node = listener(), bridge()
     with ros.running(probe, node):
         for sequence in (1, 2, 5):
-            send(node, encoder().line({**VALUES, "sequence": sequence}))
-            wait_for(
+            send_until(
+                node,
+                encoder().line({**VALUES, "sequence": sequence}),
                 lambda s=sequence: (
                     probe.messages("health/power_box")[-1:]
                     and probe.messages("health/power_box")[-1].sequence == s
                 ),
-                5,
                 f"packet {sequence}",
             )
         assert probe.messages("health/power_box")[-1].link_loss == pytest.approx(2 / 5)

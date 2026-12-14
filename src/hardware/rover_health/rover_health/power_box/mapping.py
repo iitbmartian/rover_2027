@@ -99,8 +99,8 @@ class PacketMapper:
             temperature=packet["box_temperature"],
             humidity=packet["box_humidity"],
             buzzer_alarm=packet["buzzer_alarm"],
-            sequence=max(0, packet["sequence"]),
-            uptime=max(0, packet["uptime"]),
+            sequence=packet["sequence"],  # the decoder keeps both inside uint32
+            uptime=packet["uptime"],
             wifi_rssi=min(max(packet["wifi_rssi"], INT16[0]), INT16[1]),
             link_loss=link_loss,
         )

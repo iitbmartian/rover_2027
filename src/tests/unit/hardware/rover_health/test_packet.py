@@ -70,6 +70,31 @@ def test_nan_is_refused_in_an_integer_field(decoder):
     assert "cycles" in refused(decoder, line(f"PB1,{numbers(cycles='nan')}"))
 
 
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("charge_mos", 300),  # int8 in BatteryReadings, and 1, 0 or -1 on the wire
+        ("discharge_mos", -2),
+        ("cycles", 2**31),  # int32
+        ("cycles", -2),
+        ("sequence", -1),  # uint32
+        ("sequence", 2**32),
+        ("uptime", -1),
+    ],
+)
+def test_a_whole_number_outside_its_range_is_refused_and_named(decoder, field, value):
+    why = refused(decoder, line(f"PB1,{numbers(**{field: value})}"))
+    assert field in why and str(value) in why
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [("charge_mos", -1), ("discharge_mos", 0), ("cycles", -1), ("sequence", 2**32 - 1)],
+)
+def test_a_whole_number_at_the_edge_of_its_range_is_kept(decoder, field, value):
+    assert decoder.decode(line(f"PB1,{numbers(**{field: value})}"))[field] == value
+
+
 @pytest.mark.parametrize("word", ["inf", "-inf"])
 def test_an_infinite_number_is_refused(decoder, word):
     assert "pack_voltage" in refused(decoder, line(f"PB1,{numbers(pack_voltage=word)}"))

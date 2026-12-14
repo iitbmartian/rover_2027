@@ -151,6 +151,19 @@ def test_a_low_battery_pin_with_a_good_bms_does_not_beep():
     assert not any(beeps(box, 50, 8000))
 
 
+def test_a_low_battery_pin_beeps_when_the_bms_answers_but_never_gave_its_voltage():
+    # the 0x92 temperature frame keeps the BMS alive, while no 0x90 reply has come
+    box = alarm_box(LOW_MV, frame(0x92, [70, 1, 68, 2, 0, 0, 0, 0]))
+    states = []
+    for ms in range(50, 8001, 50):
+        if ms % 2000 == 0:
+            box.bms(frame(0x92, [70, 1, 68, 2, 0, 0, 0, 0]), ms)
+        box.at(ms)
+        states.append(box.buzzer())
+    assert any(states)
+    assert box.packets()[-1]["buzzer_alarm"] == 1
+
+
 def test_a_low_bms_with_a_good_battery_pin_does_not_beep():
     box = alarm_box(OK_MV, LOW)
     assert not any(beeps(box, 50, 8000))

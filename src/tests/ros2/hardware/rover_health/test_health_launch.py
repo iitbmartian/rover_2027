@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
+from rclpy.qos import qos_profile_sensor_data
 from rover_msgs.msg import BatteryReadings, ComputerReadings
 from rover_test_utils import NodeProcess, Probe, contract_problems, load_contract, wait_for
 
@@ -31,8 +32,8 @@ def test_the_launch_starts_all_five_nodes_as_the_contract_says(ros):
         ]
     )
     probe = Probe("health_launch_probe")
-    probe.listen("health/battery", BatteryReadings, 10)
-    probe.listen("health/computers/pi", ComputerReadings, 10)
+    probe.listen("health/battery", BatteryReadings, qos_profile_sensor_data)  # best effort
+    probe.listen("health/computers/pi", ComputerReadings, qos_profile_sensor_data)
     probe.listen("health/summary", DiagnosticArray, 10)
     try:
         with ros.running(probe):

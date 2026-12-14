@@ -88,6 +88,8 @@ against the sensor's datasheet.
 | a field that is not a number, or infinite | refused, the log names the field |
 | `nan` in a whole-number field | refused, the log names the field |
 | `buzzer_alarm` outside 0, 1, 2 | refused |
+| `charge_mos` or `discharge_mos` outside -1 to 1, `cycles` outside -1 to 2^31-1, `sequence` or `uptime` outside 0 to 2^32-1 | refused, the log names the field |
+| from another address than `sender_address`, when that is set | refused, the log names the address |
 
 Nothing is published for a refused line. The earlier readings stay the latest ones, and `link_loss` shows the gap.
 

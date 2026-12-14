@@ -3,7 +3,7 @@
 Publishes BatteryReadings on battery_readings and PowerBoxReadings on power_box_readings. Every
 value comes from configs/health/power_box.yaml and configs/health/nodes/power_box_bridge.yaml: a
 node started without them stops and names the missing parameter. A datagram that is not a good
-packet is counted and logged, never published.
+packet, or one from another address than sender_address, is counted and logged, never published.
 """
 
 import socket
@@ -43,6 +43,7 @@ class PowerBoxBridgeNode(Node):
         poll_rate = float(read("poll_rate"))  # Hz
         qos = SensorQos(int(read("qos_depth")), str(read("qos_reliability"))).profile()
         port, address = int(read("udp_port")), str(read("bind_address"))
+        self.sender = str(read("sender_address"))  # empty: any address
         names = ["poll_rate", "rate_window", "zero_volts", "sensitivity", "maximum_length"]
         NodeParameters.guard(self, names, positive=("poll_rate", "rate_window", "sensitivity"))
         self.battery_pub = self.create_publisher(BatteryReadings, "battery_readings", qos)
@@ -91,9 +92,12 @@ class PowerBoxBridgeNode(Node):
         """Take every datagram that waits on the socket."""
         while True:
             try:
-                data, _ = self.socket.recvfrom(DATAGRAM_LIMIT)
+                data, (host, _) = self.socket.recvfrom(DATAGRAM_LIMIT)
             except BlockingIOError:
                 return
+            if self.sender and host != self.sender:
+                self._refuse(f"it came from {host}, not from the power box at {self.sender}")
+                continue
             self.on_datagram(data, time.monotonic())
 
     def on_datagram(self, data, now):
@@ -101,17 +105,20 @@ class PowerBoxBridgeNode(Node):
         try:
             packet = self.decoder.decode(data)
         except PacketError as why:
-            self.refused += 1
-            self.get_logger().warn(
-                f"refused a power box packet ({self.refused} so far): {why}",
-                throttle_duration_sec=10.0,
-            )
+            self._refuse(why)
             return
         self.link.take(packet["sequence"], now)
         header = self._header()
         self.battery_pub.publish(self._battery(header, self.mapper.battery(packet)))
         box = self.mapper.power_box(packet, self.link.loss)
         self.power_box_pub.publish(self._power_box(header, box))
+
+    def _refuse(self, why):
+        self.refused += 1
+        self.get_logger().warn(
+            f"refused a power box packet ({self.refused} so far): {why}",
+            throttle_duration_sec=10.0,
+        )
 
     def _header(self):
         return Header(stamp=self.get_clock().now().to_msg(), frame_id=self.frame_id)

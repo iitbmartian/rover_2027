@@ -12,7 +12,9 @@ void BuzzerLogic::update(uint32_t now_ms, float battery_volts, float pack_volts,
   // an alarm that is on ends only above the limit plus the hysteresis
   const float limit = ALARM_VOLTS + (alarm_ != ALARM_OFF ? ALARM_HYSTERESIS_V : 0.0f);
   const bool battery_low = low(battery_volts, limit);
-  const bool wanted_low = bms_alive ? (battery_low && low(pack_volts, limit)) : battery_low;
+  // both must agree while the BMS answers; without its pack voltage the battery pin decides alone
+  const bool pack_known = bms_alive && !isnan(pack_volts);
+  const bool wanted_low = pack_known ? (battery_low && low(pack_volts, limit)) : battery_low;
   const uint8_t wanted = !wanted_low ? ALARM_OFF :
     (bms_alive ? ALARM_UNDER_VOLTAGE : ALARM_BMS_SILENT);
 

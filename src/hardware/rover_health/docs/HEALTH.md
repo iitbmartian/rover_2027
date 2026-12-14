@@ -69,8 +69,8 @@ judged.
 
 ## Summary: `health/summary`
 
-The domains are `power`, `computers`, `mobility` (`mobility/health`), `can` (`can/health`) and `can_second`
-(`can/can1/health`). The top status has the worst level, and its `state` is `<domain>:<state>`.
+The domains are `power`, `computers`, `mobility` (`mobility/health`), `can` (`can/can0/health`, the drive bus) and
+`can_second` (`can/can1/health`, the payload bus). The top status has the worst level, and its `state` is `<domain>:<state>`.
 
 | A domain that | Shows |
 |---|---|
@@ -79,9 +79,11 @@ The domains are `power`, `computers`, `mobility` (`mobility/health`), `can` (`ca
 | is not required and silent | `stale`, "not running", and does not count |
 
 `required` is `power` and `computers`, so a bench with no drive or CAN bus is not an error. `CanHealth` carries no
-level, so the summary makes one: an error for a manager that is not connected, a bus state other than `ok`, a driver
-whose diagnostics do not arrive, or a board in `BoardHealth` that is unhealthy or lost. A board that is stopped by
-command, or not judged yet, is not an error.
+level, so the summary makes one: an error for a manager that is not connected, a bus that is `bus off` or `not
+connected`, a driver whose diagnostics do not arrive, or a board in `BoardHealth` that is unhealthy or lost. A bus in
+`error warning` or `error passive` still carries traffic: it is a warning, `bus_warning`, as `can_supervisor` shows it.
+A manager that is not connected is one problem, not also a bus error. A board that is stopped by command, or not
+judged yet, is not an error.
 
 ## Not here
 

@@ -25,7 +25,7 @@ def probe():
     for name in ("power", "computers"):
         setattr(p, name, p.create_publisher(DiagnosticArray, f"health/{name}", 10))
     p.mobility = p.create_publisher(DiagnosticArray, "mobility/health", 10)
-    p.can = p.create_publisher(CanHealth, "can/health", LATCHED)
+    p.can = p.create_publisher(CanHealth, "can/can0/health", LATCHED)
     return p
 
 

@@ -43,7 +43,7 @@ field in [power_box_packet.md](../../../docs/hardware/power_box_packet.md).
 
 - UDP has no connection and no repeat. A packet sent while Wi-Fi is down is dropped; the next one carries a higher
   `sequence`, and the Pi counts the gap as loss.
-- The sketch retries joining every `WIFI_RETRY_MS`. The loop never waits for Wi-Fi.
+- The Wi-Fi core reconnects by itself. When the link has stayed down for `WIFI_RETRY_MS` (30 s), the sketch starts a fresh join. It never cuts off a join that is under way. The loop never waits for Wi-Fi.
 - **Wi-Fi name, password and the Pi address are placeholders (`CHANGE_ME`) at the top of `power_box.ino`.** Put the
   real ones in on your own computer and never commit them. This differs from the rule in
   [firmware:structure](../../../.claude/skills/firmware/skills/structure/SKILL.md) and the
@@ -85,6 +85,7 @@ BLE connects and scans in a task of its own, because both block. The main loop n
 | Situation | Buzzers |
 |---|---|
 | the BMS pack voltage and the battery pin are both under 21 V | 0.5 s on, 0.5 s off (1 Hz), `buzzer_alarm` 1 |
+| the BMS answers but has not given its pack voltage yet, and the battery pin is under 21 V | 0.5 s on, 0.5 s off (1 Hz), `buzzer_alarm` 1 |
 | the BMS is silent for `BMS_TIMEOUT_MS` or never heard, and the battery pin is under 21 V | slower pattern, 0.2 s on, 1.8 s off, `buzzer_alarm` 2 |
 | anything else | off, `buzzer_alarm` 0 |
 

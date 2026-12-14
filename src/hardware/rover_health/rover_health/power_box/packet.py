@@ -34,6 +34,17 @@ REQUIRED = (
     "bms_temperature_min",
 )
 CELL_FIELD = "cell_voltage_{number}"
+UINT32 = (0, 2**32 - 1)
+# whole-number fields and the values the readings messages can hold; another field is not limited
+RANGES = MappingProxyType(
+    {
+        "sequence": UINT32,
+        "uptime": UINT32,
+        "cycles": (-1, 2**31 - 1),  # int32, -1 not known
+        "charge_mos": (-1, 1),  # 1 on, 0 off, -1 not known
+        "discharge_mos": (-1, 1),
+    }
+)
 CHECKSUM_DIGITS = re.compile(r"[0-9A-Fa-f]{2}")
 
 
@@ -143,7 +154,8 @@ class PacketDecoder:
 
     A datagram is refused for a length over the limit, bytes that are not text, a missing or wrong
     checksum, another prefix or version, a wrong field count, a field that is not a number, an
-    infinite number, a whole-number field written as NaN, and a buzzer state that is not listed.
+    infinite number, a whole-number field written as NaN or outside its range in RANGES, and a
+    buzzer state that is not listed.
     A float field may be NaN: the ESP32 sends it for a value it does not have.
 
     Example:
@@ -214,9 +226,13 @@ class PacketDecoder:
         token = token.strip()
         if spec.kind == "int":
             try:
-                return int(token)
+                value = int(token)
             except ValueError:
                 raise PacketError(f"field {spec.name}: '{token}' is not a whole number") from None
+            low, high = RANGES.get(spec.name, (value, value))
+            if not low <= value <= high:
+                raise PacketError(f"field {spec.name}: {value} is outside {low} to {high}")
+            return value
         try:
             value = float(token)
         except ValueError:
