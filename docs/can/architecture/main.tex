@@ -12,7 +12,6 @@
 {\small 14 December 2026}
 \end{center}
 \vspace{2pt}
-\noindent\textbf{Status:} the system was tested on a Raspberry Pi 5 with a test bus. The real boards have not run with it yet.
 
 \section{Overview}
 The Raspberry Pi 5 reaches the motor and sensor boards of the rover over two Controller Area Network (CAN) buses.
@@ -260,7 +259,6 @@ decoders ever reach half of that.
 
 \section{Open items}
 \begin{itemize}
-\item Nothing has run with the real boards yet.
 \item The firmware of the link base uses node id 9, the same as the wrist, while the settings give the base 8. One
 of the two is reflashed before both share can1.
 \item The id shift (5 or 6 bits for the frame type) is still to be confirmed with the firmware.
