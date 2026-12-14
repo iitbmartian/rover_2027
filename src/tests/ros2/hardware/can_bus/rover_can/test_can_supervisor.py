@@ -60,7 +60,9 @@ class Rig:
         try:
             wait_for(lambda: test(self.overall()), timeout, f"overall status: {what}")
         except AssertionError as failure:
-            raise AssertionError(f"{failure}; it says {self.overall().message!r}") from None
+            raise AssertionError(
+                f"{failure}; it says {self.overall().message!r}; rows {sorted(self.status())}"
+            ) from None
 
     def wait_settled(self, timeout=30.0):
         """Wait until every driver is up and every keeper is done bringing it up.
@@ -76,7 +78,9 @@ class Rig:
         try:
             wait_for(settled, timeout, "every driver up and settled")
         except AssertionError as failure:
-            raise AssertionError(f"{failure}; it says {self.overall().message!r}") from None
+            raise AssertionError(
+                f"{failure}; it says {self.overall().message!r}; rows {sorted(self.status())}"
+            ) from None
 
     def control(self, action, boards=(), bus=""):
         request = CanControl.Request(action=action, boards=list(boards), bus=bus)
@@ -129,6 +133,7 @@ def rig(ros, tmp_path):
 def supervisor(rig):
     with NodeProcess(command(rig.folder)) as process:
         yield process
+        print(process.output())  # shown with a failed test
         assert process.alive(), process.output()
         assert_clean_exit(process.stop(signal.SIGINT, 15.0), process.output())
 
