@@ -16,18 +16,27 @@ call and debug it; these pages say how each part works and why it is built that 
 Architecture overview: [rover_can_architecture.pdf](rover_can_architecture.pdf) (7 pages, 14 December 2026), its
 system overview figure as [rover_can_architecture.png](rover_can_architecture.png), and the sources in
 [architecture](architecture/README.md) (build steps there). It draws every thread and worker of the driver, manager
-and supervisor and the data flow between them; its Pi 5 measurements come from an earlier build at 250 kbit/s.
+and supervisor and the data flow between them.
 
 ## The system in one picture
 
 <p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>
 
-Packages: `src/hardware/can_bus/rover_can` (drivers, managers, supervisor), `src/hardware/rover_sensors` (frames to
-readings), `src/hardware/rover_actuators` (commands to frames, and the drive adapter of the real rover). The Gazebo
-and Unity adapters are in `rover_gazebo` and `rover_unity`.
+The library lives in `src/hardware/can_bus/rover_can` (drivers, managers, supervisor). Board nodes of other packages
+write commands to `can/<board>/tx` and read frames from `can/<board>/rx`.
 
-Both buses run at 500 kbit/s (`bitrate` in `configs/can/buses.yaml`). The Pi's MCP2515 is timed from a 16 MHz
-crystal, the wheel boards' from an 8 MHz one.
+Which buses, boards, classes and names exist is configuration, not library code. `configs/can/buses.yaml` lists the
+buses (interface, `bitrate`, `id_shift`), `configs/can/nodes.yaml` the boards with node id, bus and class,
+`configs/can/names.yaml` the topic and service names, and `configs/can/classes/` the frames of each class. The pages
+write `<bus>`, `<board>` and `<class>` for these values.
+
+## Commands and frames in general
+
+The nodes of an application send a command to a board by publishing a `CanFrame` on `can/<board>/tx`. The driver
+checks the frame, queues it in safety order and passes it to the bus ([driver](driver.md#the-transmit-queue)). Frames
+from a board come back on `can/<board>/rx`. The health that the manager publishes on `can/<bus>/health` tells those
+nodes which boards they may send to. What a frame may carry, and which frame is safe, is what each message class
+defines ([frames](frames.md#frame-classes)).
 
 ## Files that must match the firmware
 
@@ -39,27 +48,13 @@ firmware and into these files.
 | buses, boards, node ids | `configs/can/buses.yaml`, `configs/can/nodes.yaml` |
 | every frame both ways: type, length, fields, safe bytes, periods | `configs/can/classes/<class>.yaml` |
 | driver and manager settings, board calibration | `configs/can/driver.yaml`, `manager.yaml`, `configs/boards/` |
-| scales shared by targets | `src/description/rover_description/config/rover_motors.yaml` |
 
-The wheel boards take these values as a generated header: `ros2 run rover_configs write_board_header <wheel>
-<project>/Core/Inc`. It refuses while a value in `configs/` is still `to_be_confirmed`. The frames of every board and
-what their firmware still has to change are in `src/hardware/rover_actuators/docs/INTERFACE.md`.
+A board that takes these values as a generated header gets it from `ros2 run rover_configs write_board_header <board>
+<project>/Core/Inc`. The command refuses while a value in `configs/` is still `to_be_confirmed`. Values that firmware
+keeps on its own side are recorded in `configs/`. `mcp2515_timing` in `buses.yaml` holds the MCP2515 bit timing
+registers, so the Pi and a board agree.
 
-The wheel firmware keeps some values on its own side, and `configs/` records them:
-
-| What | Where in the firmware |
-|---|---|
-| steering soft limit, 130 deg from `STEER_ZERO` | `STEER_SOFT_LIMIT_DEG`, `Core/Inc/mobility_peripherals.h` |
-| steering filter noise, per board | `STEER_FILTER_*`, `Core/Inc/board_config.h` |
-| MCP2515 bit timing registers | `MCP2515_OSC_HZ` and `CAN_CNF1..3`, `Core/Src/CANSPI.c` |
-
-The firmware takes its crystal from `MCP2515_OSC_HZ` and writes its own `CAN_CNF1..3`, so the header's `CRYSTAL_HZ` is
-a record. `mcp2515_timing` in `buses.yaml` holds the same registers, so both agree. The header also carries
-`LIMIT_NORMALLY_CLOSED` and `SENSORS_STEER_ANGLE_INVALID` as a record: the firmware reads a limit input as pressed when
-it is high, and uses its own `SENSOR_INVALID`.
-
-Each board of `configs/can/nodes.yaml` has two processes, `<board>_sensor` and `<board>_actuator`, one executable per
-side (`board_sensor_node`, `board_actuator_node`) that does what the board's class asks. `boards:=fr` on the board
-launch files starts the node of that board only. The settings files keep one block per class (`wheel_sensor`,
-`odrive_actuator`, ...): the launch gives each node the block of its class under its own name, and a block under the
-node's own name in a file of yours wins.
+Each board of `configs/can/nodes.yaml` can have board nodes, one executable per side, that do what the board's class
+asks. `boards:=<board>` on a board launch file starts the node of that board only. The settings files keep one block
+per class: the launch gives each node the block of its class under its own name, and a block under the node's own name
+in a file of yours wins.

@@ -1,6 +1,6 @@
-# Rover CAN architecture report
+# CAN library architecture report
 
-Sources of `../rover_can_architecture.pdf`: how the Raspberry Pi 5 talks to the motor and sensor boards, with every
+Sources of `../rover_can_architecture.pdf`: how a Linux computer with SocketCAN talks to CAN boards, with every
 thread, worker and data path. The page layout, fonts, colours and diagram style follow the IRC 2027 report.
 
 ## Build
@@ -9,7 +9,7 @@ thread, worker and data path. The page layout, fonts, colours and diagram style 
    (`hwstyle.tex`, `mrtcolors.tex`, `canstyle.tex`). Each diagram is compiled to its own PDF, which the report includes.
 2. Report: from this folder, run `latexmk main.tex` (XeLaTeX is set in `latexmkrc`). Copy `main.pdf` to
    `../rover_can_architecture.pdf`.
-3. Overview picture: `pdftoppm -r 200 -singlefile -png diagrams/system_overview.pdf ../rover_can_architecture`.
+3. Overview picture: `pdftocairo -r 200 -singlefile -png diagrams/system_overview.pdf ../rover_can_architecture` (pdftocairo keeps the thin arrow lines).
 
 Build files (`.aux`, `.log`, `.xdv`, `.fls`, `.fdb_latexmk`, `main.pdf`) are not kept in the repository; build in a temporary folder with `-output-directory`.
 
@@ -32,6 +32,5 @@ Build files (`.aux`, `.log`, `.xdv`, `.fls`, `.fdb_latexmk`, `main.pdf`) are not
 | 3.1 Heartbeat exchange | `heartbeat` |
 | 4.1 Health states | `health_states` |
 | 5.1 Supervisor | `supervisor_flow` |
-| 6.1 Drive command path | `command_path` |
+| 6.1 Command path | `command_path` |
 | 7.1 Changing values | `live_values` |
-| 11.1 Worst read gap | `worst_gap` |

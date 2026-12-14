@@ -1,6 +1,6 @@
 # The CAN supervisor
 
-`can_supervisor` of [rover_can](../../src/hardware/can_bus/rover_can/README.md): one node per rover that brings the
+`can_supervisor` of [rover_can](../../src/hardware/can_bus/rover_can/README.md): one node per system that brings the
 drivers up, keeps them up and shows in one place which bus and which board is healthy. Back to the
 [CAN overview](README.md).
 
@@ -56,14 +56,14 @@ too. Nothing goes on `/diagnostics`.
 
 | Status | Level | Message |
 |---|---|---|
-| `bus can0` | ERROR: driver does not answer or is finalized, manager silent, bus off, not connected, driver sends no diagnostics. WARN: driver inactive or unconfigured, bus error warning or passive, a setting differs from `configs/`. OK: otherwise | the problems, or `ok` |
-| `board fr` | ERROR: lost, unhealthy. WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
+| `bus <bus>` | ERROR: driver does not answer or is finalized, manager silent, bus off, not connected, driver sends no diagnostics. WARN: driver inactive or unconfigured, bus error warning or passive, a setting differs from `configs/`. OK: otherwise | the problems, or `ok` |
+| `board <board>` | ERROR: lost, unhealthy. WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
 | `system` | ERROR: under-voltage now. WARN: under-voltage since boot, throttled, hot SoC | the findings, or `ok` |
-| `overall` | the worst level above | the reason in words, for example `can1: driver inactive (left inactive); board wrist lost for 3 s` |
+| `overall` | the worst level above | the reason in words, for example `<bus>: driver inactive (left inactive); board <board> lost for 3 s` |
 
 A manager not heard for `manager_timeout` makes its bus ERROR and its boards `unknown`. A driver without an answer for
 `state_timeout` is `no answer`. For the first seconds both are `waiting`, which is no error. A board that restarted
-while the supply flagged an under-voltage gives the finding `board fr restarted 2 times with under-voltage flagged:
+while the supply flagged an under-voltage gives the finding `board <board> restarted 2 times with under-voltage flagged:
 check the supply`.
 
 Keys, by source:
@@ -94,9 +94,8 @@ All read the machine and write nothing. Each runs every `collect_period` s in it
 | board | `can/<board>/rx` and `tx` (best effort, depth `frame_depth`), decoded with the layouts of `configs/can/classes` | a periodic frame arrives below `rate_fraction` of its period, the reply takes longer than `latency_warn`, or its `config_hash` is not the launch's |
 | flight recorder | the same frames | writes a snapshot on a trigger |
 
-The board collector subscribes best effort, which loses frames on a busy machine (76 of 100 Hz were seen on a loaded CI
-runner), so only a board at half its rate or less is reported (`rate_fraction` 0.5). Judging lost boards is the
-manager's job.
+The board collector subscribes best effort, which loses frames on a busy machine, so only a board at half its rate
+or less is reported (`rate_fraction` 0.5). Judging lost boards is the manager's job.
 
 ## Control
 
@@ -105,8 +104,8 @@ manager's job.
 | Request | Goes to | Also |
 |---|---|---|
 | no boards, no bus | the manager of every bus | `stop` marks each driver stopped on purpose; `start` and `restart` clear that and bring it up |
-| `bus: can1` | the manager of that bus | the same, for that bus |
-| `boards: [fr, wrist]` | the manager of each board's bus, with its boards | the drivers' lifecycle stays |
+| `bus: <bus>` | the manager of that bus | the same, for that bus |
+| `boards: [<board>, <board>]` | the manager of each board's bus, with its boards | the drivers' lifecycle stays |
 | `status` | nobody | the rows of `can/status` as text, one line each |
 
 A planner (`control/command_plan.cpp`) turns the request into one call per bus. The answer is one line per bus and a
@@ -135,7 +134,7 @@ kept:
 
 The supervisor takes no value from code. Buses, boards and frame layouts come from `configs/can` through
 `share/rover_configs/ros/can_supervisor.yaml`, names from `names.yaml`, settings from `supervisor.yaml`, and the launch
-adds `buses`, `manager_expected`, `irq_priority` and `board_hash` (the `config_hash` of each wheel board). A missing
+adds `buses`, `manager_expected`, `irq_priority` and `board_hash` (the `config_hash` of each board). A missing
 parameter stops the node, naming it and its file.
 
 | Kind | Parameters | What happens |
@@ -165,5 +164,5 @@ not run in the repository's tests.
   use output written from the documentation.
 - `dmesg --since`, `vcgencmd` output and the firmware file on the Pi image in use.
 - Recovery of a real driver after a crash.
-- The tools' reading of the parameter files on the rover: they take them from `share/rover_configs` and need the build
+- The tools' reading of the parameter files on the target: they take them from `share/rover_configs` and need the build
   of `rover_configs` to have written `ros/can_supervisor.yaml`.

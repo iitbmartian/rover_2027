@@ -10,7 +10,7 @@ The one rule behind the driver: a board must never receive a command that a newe
 
 1. **stops** (`kind: stop`): first, in order. A stop drops everything that waits for its board and is retried until it
    is sent, never replaced.
-2. **events** (`kind: event`): all of them, in order. They are one-off, such as "enable closed loop", so none may be
+2. **events** (`kind: event`): all of them, in order. They are one-off, such as an "enable" request, so none may be
    lost or reordered. A bus that is lost refuses them and a burst above `event_queue` is refused and counted.
 3. **commands** (`kind: command`): one waiting slot per id (board and type). The slots are served in turn, so a busy low
    id cannot starve the others.
@@ -29,30 +29,29 @@ The newest command is kept at every step of the path, so a stall anywhere ends w
 
 | Where | How |
 |---|---|
-| actuator nodes and `hw/drive/<w>/duty` | history 1 |
-| `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (4 for the ODrives and the gripper, which are sent one-off events) |
-| wheel actuator node | sends no duty to its board while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty once the reply is right again. Heartbeats go on |
+| nodes of the application | history 1 on their command topics |
+| `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (higher for a board that is sent one-off events) |
+| node that commands a board | sends no command to its board while `can/<bus>/health` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current command once the reply is right again. Heartbeats go on |
 | driver queue | one slot per board and type |
 | kernel queue | `txqueuelen` 4: about 1 ms of frames at 500 kbit/s |
 | board firmware | the rules below |
 
 The software sends the newest command only. The board completes this so that a command that waited in a buffer never
-moves a motor. The items are in
-[INTERFACE.md](../../src/hardware/rover_actuators/docs/INTERFACE.md#what-the-board-firmware-does-with-commands):
+acts late. A board whose class carries a `sequence` in its command frame follows these rules:
 
 | # | The board |
 |---|---|
-| F1 | drains its receive FIFO and applies the last `motors` frame of that pass |
-| F2 | drops a `motors` frame whose `sequence` is not ahead of the last applied one (1 to 255, wrapping to 1; 0 is the safe frame) |
-| F3 | treats the command as stale after N cycles without a new sequence, applies the safe frame and sets `motors_timed_out` |
-| F4 | holds PWM 0 from reset until the first fresh `motors` frame |
+| F1 | drains its receive FIFO and applies the last command frame of that pass |
+| F2 | drops a command frame whose `sequence` is not ahead of the last applied one (1 to 255, wrapping to 1; 0 is the safe frame) |
+| F3 | treats the command as stale after N cycles without a new sequence and applies the safe frame |
+| F4 | holds its safe state from reset until the first fresh command frame |
 | F5 | reports `restarted`, `last_sequence` and `overflows` in every `heartbeat_reply` |
 
 ## Stops and safe frames
 
 <p align="center"><img src="diagrams/stop-safe-frames.svg" alt="Safe frames are sent at start, on a silent command, after a reopened bus, before the bus closes and when a board is stopped. A killed process or lost power sends nothing."></p>
 
-A safe frame brings a board to a harmless state (zero PWM and the like). The command watchdog
+A safe frame brings a board to the harmless state that its message class defines. The command watchdog
 (`queue/command_watchdog.cpp`) keeps, per id with a `safe` rule, when a command last arrived. Step by step:
 
 1. A command of an id arrives and feeds the watchdog.
@@ -77,7 +76,7 @@ request, and the manager judges the reply ([manager](manager.md#heartbeats)).
    parameters `class.<class>.heartbeat.*`).
 2. Each due board gets two fresh numbers from 0 to `value_max`, packed at the offsets of the class.
 3. The frame enters the queue as a command, so it keeps its own slot and counts in `tx.heartbeats_sent`.
-4. A board whose class has `heartbeat_while` (the gripper) is skipped until a frame of that message was heard within its
+4. A board whose class has `heartbeat_while` is skipped until a frame of that message was heard within its
    `timeout`. A stopped board is sent none.
 
 ## Board gate
@@ -92,9 +91,9 @@ a gate, odd while closed, and a new value after each change, so a frame being re
 | its frames are not published | frames are published again, `silent_after` counts from the start |
 
 An unknown name refuses the whole request. The choice holds across deactivate and activate, not across a restart of the
-process. Boards left out of `start_boards` (empty: all) are stopped from the start. **A stopped board gets no brake
-stop frame**, and one that was holding a position goes on holding it. A stopped wheel board looks silent to the drive
-stack, which then does not drive.
+process. Boards left out of `start_boards` (empty: all) are stopped from the start. **A stopped board gets no stop
+frame**, and one that was holding a state goes on holding it. A stopped board looks silent to the nodes of the
+application, which then send it nothing.
 
 ## Lost bus and returning board
 

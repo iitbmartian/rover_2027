@@ -40,8 +40,8 @@ The rules (`health/health_rules.cpp`), in order for each board:
 4. Otherwise `good_before_healthy` good ones in a row make it `healthy`, also from `unhealthy` or `lost`.
 
 `heartbeat_timeout` and `silent_after` are defaults for boards that set none of their own. A change of health starts the
-streak again, so a board earns `healthy` after every fall. **The manager reports health; the actuator node of each
-wheel acts on it**, by sending no duty to its board while it is `unhealthy`, `lost` or `stopped`.
+streak again, so a board earns `healthy` after every fall. **The manager reports health; the nodes that command a
+board act on it**, by sending nothing to the board while it is `unhealthy`, `lost` or `stopped`.
 
 ## Heartbeats
 
@@ -53,9 +53,9 @@ The manager sees both frames on its socket:
 2. A reply is right when its sum equals one of the two. Its delay is the time since that request
    (`heartbeat_delay`).
 3. A wrong reply counts as `wrong_heartbeats` and does not feed the streak.
-4. A board with a heartbeat but no request in its class (the ODrives) counts any heartbeat of the right length.
+4. A board with a heartbeat but no request in its class counts any heartbeat of the right length.
 
-The gripper is sent a request only while it streams, so its heartbeat and its frames agree.
+A board whose class sets `heartbeat_while` is sent a request only while it streams, so its heartbeat and its frames agree.
 
 ## Control
 

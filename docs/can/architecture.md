@@ -9,18 +9,17 @@ each part is separate. Commands are in the package README.
 |---|---|---|
 | driver `can_bus_<bus>` | one per bus | owns the socket and the two real-time threads; the only node that writes to the bus |
 | manager `can_manager_<bus>` | one per bus | judges health from its own copy of the traffic, so a slow judgement cannot delay a frame |
-| supervisor `can_supervisor` | one per rover | owns the lifecycle of all drivers and the one summary |
-| board nodes (`<board>_sensor`, `<board>_actuator`) | one per board and side | decode and encode the data bytes; live in `rover_sensors` and `rover_actuators` |
+| supervisor `can_supervisor` | one per system | owns the lifecycle of all drivers and the one summary |
+| board nodes of the application | as the application needs | decode and encode the data bytes of a board; live in other packages |
 | tools `can_doctor`, `can_control` | on demand | read `can/status` once, or send one control request |
 
-Buses: `can0` carries the drive boards (`fr`, `fl`, `br`, `bl`), `can1` the payload boards. Each bus has its own
-MCP2515, interface, driver and manager. Which board sits on which bus is the `bus:` of that board in
-`configs/can/nodes.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
-each, `composed:=false`). Board nodes reach the drivers over the topics `can/<board>/rx` and `can/<board>/tx`.
+Each bus has its own MCP2515, interface, driver and manager. Which buses exist is `configs/can/buses.yaml`, and which
+board sits on which bus is the `bus:` of that board in `configs/can/nodes.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
+each, `composed:=false`). The nodes of an application reach the drivers over the topics `can/<board>/rx` and `can/<board>/tx`.
 
 ## Data path
 
-<p align="center"><img src="diagrams/data-path.svg" alt="Receive path: board, kernel, receive thread, topic can/board/rx, sensor node. Send path: actuator node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire."></p>
+<p align="center"><img src="diagrams/data-path.svg" alt="Receive path: board, kernel, receive thread, topic can/board/rx, application node. Send path: application node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire."></p>
 
 Receive, step by step:
 
@@ -32,11 +31,11 @@ Receive, step by step:
    publisher.
 4. The driver publishes the frame on `can/<board>/rx` with a reliable history of `rx_depth`, nothing is thinned. A
    stopped board's frames are counted in `rx.ignored_stopped` and not published.
-5. The sensor node of the board decodes the data bytes with `rover_can_codec`.
+5. A node of the application decodes the data bytes with `rover_can_codec`.
 
 Send, step by step:
 
-1. The actuator node publishes a `CanFrame` on `can/<board>/tx` with history `tx_depth` (1 for most boards, so the
+1. A node of the application publishes a `CanFrame` on `can/<board>/tx` with history `tx_depth` (1 by default, so the
    newest command wins before the driver even reads it).
 2. The driver checks the frame: `node_id` is the board's, the type is in the board's class, the length matches. A
    refused frame is warned and counted per reason.
@@ -76,7 +75,7 @@ large enough `net.core.rmem_max`, otherwise it is smaller.
 1. for each bus, a manager (a process each, `manager:=true`);
 2. the drivers, in one component container or one process each; with the supervisor each gets `autostart` false;
 3. the supervisor, given the list of buses, whether managers are expected, `irq_priority` and the config hashes of
-   the wheel boards.
+   the boards.
 
 Every node loads `names.yaml`, then its settings file, then its generated file of `share/rover_configs/ros`, so
 values and names have one home each. A container that dies is started again after `respawn_delay` under a new name

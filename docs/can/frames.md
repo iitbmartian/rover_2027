@@ -7,19 +7,20 @@ Back to the [CAN overview](README.md).
 
 A standard CAN frame has an 11 bit id. The id is `(node_id << id_shift) | type`, with `id_shift: 5` in
 `configs/can/buses.yaml`: the low five bits are the type, the rest is the board. So an id names the board and the
-message at once, and the arbitration of CAN gives a lower node and type priority on the wire. `fl` (node 2) motors is
-`2 << 5 | 9 = 0x049`.
+message at once, and the arbitration of CAN gives a lower node and type priority on the wire. For an illustrative board
+`b2` with node id 2, a frame of type 9 has the id `2 << 5 | 9 = 0x049`.
 
-Node ids: `fr` 1, `fl` 2, `br` 3, `bl` 4 on `can0`; `shoulder` 6, `elbow` 7, `base` 8, `wrist` 9, `gripper` 10 on
-`can1`. A node id is unique on its bus. Wheel boards, class `wheel` (`configs/can/classes/wheel.yaml`), shown for `fr`:
+Node ids come from `configs/can/nodes.yaml` and a node id is unique on its bus. The frames of a class are in
+`configs/can/classes/<class>.yaml`. The table shows an illustrative class `motor` for a board `b1` with node id 1; the
+types and meanings are examples, and the real ones are in the class file:
 
-| Frame | Type | `fr` id | Direction | Meaning |
+| Frame | Type | `b1` id | Direction | Meaning |
 |---|---|---|---|---|
 | `heartbeat` | 2 | `0x022` | to board | two numbers, to be summed |
-| `sensors` | 4 | `0x024` | from board | currents, velocity, steering angle |
+| `readings` | 4 | `0x024` | from board | measured values |
 | `heartbeat_reply` | 6 | `0x026` | from board | the sum, state bits, protocol version, config hash |
-| `motors` | 9 | `0x029` | to board | drive and steer duty, sequence |
-| `limit` | 10 | `0x02A` | from board | left and right limit switches |
+| `setpoint` | 9 | `0x029` | to board | a command with a sequence number |
+| `report` | 10 | `0x02A` | from board | a one-off report |
 
 Data is little endian: `value = raw * scale`, each field at its `offset` with its `type`, and `invalid` marks an
 unknown raw value. Decoding by hand: [debugging](debugging.md#decode-a-frame).
@@ -45,14 +46,15 @@ firmware. `nodes.yaml` gives each board its class.
 | `cancels` | optional list of messages of the same class: sending this one stops their safe frames on that board |
 | `period`, `timeout` | rx frames: the period the board sends at, and how old the newest may be |
 | `heartbeat`, `heartbeat_request` | the rx frame that shows the board lives, and the tx frame it answers with the sum |
-| `heartbeat_while` | the heartbeat is sent only while a frame of this message was heard within its `timeout` (the gripper, which answers only while it streams) |
+| `heartbeat_while` | the heartbeat is sent only while a frame of this message was heard within its `timeout` (for a board that answers only while it streams) |
 
 Why these keys: the driver is generic. It must know, per message, whether an old copy may be replaced (`command`),
 whether order matters (`event`), whether it must get through first (`stop`) and what a safe board looks like (`safe`).
-Everything else, such as what a byte means, belongs to the node that reads or writes the topic.
+Everything else, such as what a byte means, belongs to the node that reads or writes the topic. The safe frame of a
+message is whatever its class defines, and the driver sends those bytes without knowing what they mean.
 
-A type listed in both directions (the wheel's sensor check) is told apart by its length, so the two lengths differ. A
-frame of length 0 cannot be a safe frame. The classes today are `wheel`, `wrist`, `base`, `odrive` and `gripper`.
+A type listed in both directions is told apart by its length, so the two lengths differ. A frame of length 0 cannot be
+a safe frame. The classes that exist are the files in `configs/can/classes/`.
 
 ## From the YAML to the nodes
 
