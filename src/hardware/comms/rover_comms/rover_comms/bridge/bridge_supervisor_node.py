@@ -1,4 +1,4 @@
-"""Rover: restart the bridge when nothing comes from the base but its router still answers a ping.
+"""Rover: restart the bridge when nothing comes from the base but its gateway still answers a ping.
 
 Heartbeats and probe echoes both count: either one arriving shows that the bridge forwards, so an
 operator PC without link_heartbeat does not get a healthy bridge restarted.
@@ -23,7 +23,7 @@ class BridgeSupervisorNode(Node):
         super().__init__("bridge_supervisor", **node_kwargs)
         self.commands = commands or Commands()
         settings = RequiredSettings(self, "config/comms.yaml")
-        # the base station's address on the radio, from site.yaml through the launch file
+        # the base gateway's address, from site.yaml through the launch file
         self.peer = str(RequiredSettings(self, "config/site.yaml").read("peer_address"))
         self.command = list(settings.read("restart_command"))
         silent_after = float(settings.read("silent_after"))  # s

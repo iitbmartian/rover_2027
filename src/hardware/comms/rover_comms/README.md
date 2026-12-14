@@ -32,7 +32,7 @@ A topic crosses only if `config/link.yaml` lists it: a new topic the base statio
 | `bridge/render_bridge.py` | the rover and base bridge files from `link.yaml` and `site.yaml`, so the two allow lists cannot differ |
 | `computers/render_cyclone.py` | `cyclonedds.xml` and `ros.env` for one computer: its interface, its site's domain and peers |
 | `heartbeat/` `link_heartbeat` (operator PC) | `comms/heartbeat` at 20 Hz |
-| `bridge/` `bridge_supervisor` (rover gateway) | no heartbeat and no probe echo for 10 s but the base router still answers a ping: runs `restart_command` (zenoh-plugin-ros2dds issue 764). At most once per 60 s |
+| `bridge/` `bridge_supervisor` (rover gateway) | no heartbeat and no probe echo for 10 s but the base gateway still answers a ping: runs `restart_command` (zenoh-plugin-ros2dds issue 764). At most once per 60 s |
 | `probe/` `link_probe` (rover), `link_echo` (base gateway) | probes at 5 Hz, returned by the base; `comms/link_stats` gives round trip, loss and a level (OK, DEGRADED, POOR, LOST) |
 | `systemd/rover-bridge.service`, `scripts/bridge_guard.sh` | runs the bridge on a gateway; refuses to start a second bridge on a domain that has one |
 | `scripts/install_comms.sh`, `make_certs.sh` | install on one computer, certificates for mutual TLS |

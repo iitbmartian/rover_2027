@@ -52,9 +52,8 @@ same router, by cable or Wi-Fi. Any two laptops with ROS 2 jazzy, the workspace 
    `sudo -n -l /usr/bin/systemctl restart rover-bridge` prints the command and asks no password.
 7. On each: `ros2 launch rover_comms comms.launch.py`. It prints which nodes it starts for that computer.
 
-On the bench both sites share one router, so the supervisor pings that router: pulling `base_pc` off the network makes
-`rover_pc` restart its bridge once a minute (test 1.12 uses this). With the real routers it pings the base router,
-which stands in front of the radio.
+The supervisor pings the base gateway (`base_pc` here). It restarts the bridge only while that computer answers
+and nothing comes from it: with `base_pc` off or cut off the network, the bridge is left alone.
 
 ### Tests
 
@@ -96,7 +95,7 @@ where the radios will go. Routers in bridge mode, DHCP off (runbook sections 3.1
 | 2.3 | G5: on the Jetson with `ROS_DOMAIN_ID=43` set by hand | no base topics either |
 | 2.4 | G7: `/cmd_vel_teleop` across | as 1.9, now between computers that are not gateways (teleop on base1, the consumer on the Jetson) |
 | 2.5 | T1, T2, T3, T5, 1.12 to 1.19 again | as in phase 1 |
-| 2.6 | G9: pull base2, then a rover computer that is not the gateway | the supervisor restarts nothing; pull the base router and it does, after 13 to 16 s |
+| 2.6 | G9: pull base2, then a rover computer that is not the gateway, then base1 (the base gateway) | the supervisor restarts nothing |
 | 2.7 | T11: a second viewer (`ros2 topic echo /mobility/wheel_odom` on base2) | byte counters on the cable between the routers (`ip -s link` on a router) move by under 1 % |
 | 2.8 | T12, G10: add base3 (main plan 9.2) | under 10 minutes; no file on a rover computer changed |
 | 2.9 | Move the base gateway to base2: `gateway: true` there, installer on base2 and base1 | base1's service is removed, base2's runs, topics cross again |

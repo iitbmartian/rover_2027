@@ -135,8 +135,8 @@ def nodes(data, host):
 
 
 def supervisor_peer(data):
-    """What the supervisor pings: the base router, so no base PC can make the radio look down."""
-    return data["sites"]["base"]["router"]
+    """What the supervisor pings: the base gateway. With it off, nothing can come from the base."""
+    return gateway(data, "base")[1]["ip"]
 
 
 def main(argv=None):

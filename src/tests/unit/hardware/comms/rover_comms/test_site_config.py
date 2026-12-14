@@ -30,7 +30,15 @@ def test_roles_and_placement():
     nuc = {"bridge_supervisor", "link_probe"}
     assert set(site_config.nodes(data, "nuc")) == nuc
     assert site_config.nodes(data, "rpi") == []
-    assert site_config.supervisor_peer(data) == "192.0.2.2"  # the base router, never a PC
+
+
+def test_the_supervisor_pings_the_base_gateway():
+    # its router answers while the gateway PC is off, and the bridge was then restarted every minute
+    data = site()
+    assert site_config.supervisor_peer(data) == "192.0.2.111"
+    hosts = data["sites"]["base"]["hosts"]
+    hosts["base2"]["gateway"] = hosts["base1"].pop("gateway")
+    assert site_config.supervisor_peer(data) == "192.0.2.112"
 
 
 def test_a_host_may_name_its_own_interface():

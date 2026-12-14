@@ -18,8 +18,8 @@ sites:
       rpi: {ip: 192.0.2.103}
   base:
     domain: 43
-    router: 192.0.2.2 # pinged by bridge_supervisor: answers while the radio works, whatever the PCs do
+    router: 192.0.2.2
     hosts:
-      # the bridge and the operator; any base host can take either role
+      # the bridge and the operator; any base host can take either role. bridge_supervisor pings the gateway
       base1: {ip: 192.0.2.111, gateway: true, nodes: [link_echo, link_heartbeat]}
       base2: {ip: 192.0.2.112}
