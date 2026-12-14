@@ -20,7 +20,7 @@ Design record: [rover_can_architecture.pdf](rover_can_architecture.pdf) (4 pages
 
 ## The system in one picture
 
-![can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status.](diagrams/supervisor.svg)
+<p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>
 
 Packages: `src/hardware/can_bus/rover_can` (drivers, managers, supervisor), `src/hardware/rover_sensors` (frames to
 readings), `src/hardware/rover_actuators` (commands to frames, and the drive adapter of the real rover). The Gazebo

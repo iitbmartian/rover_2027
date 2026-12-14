@@ -4,7 +4,7 @@ The arm controls. `rover_teleop` sends only the operator's intent on `arm/jog` (
 asks for a mode on `arm/set_mode`; this package owns the modes, the top values, the ramps, the mixing and the four
 command topics of `rover_actuators`.
 
-![rover_teleop feeds arm_mode and arm_joint_control; in joint mode with no brake arm_joint_control publishes to rover_actuators, otherwise it holds still](diagrams/arm_flow.svg)
+<p align="center"><img src="diagrams/arm_flow.svg" alt="rover_teleop feeds arm_mode and arm_joint_control; in joint mode with no brake arm_joint_control publishes to rover_actuators, otherwise it holds still"></p>
 
 | Node | Does |
 |---|---|

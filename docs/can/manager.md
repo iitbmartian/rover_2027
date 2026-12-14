@@ -21,7 +21,7 @@ It judges and reports, and **never sends a frame**. Start, stop and restart go t
 
 ## Health states
 
-![States of a board: unknown, healthy, unhealthy, lost, stopped, with the events that change them.](diagrams/health-states.svg)
+<p align="center"><img src="diagrams/health-states.svg" alt="States of a board: unknown, healthy, unhealthy, lost, stopped, with the events that change them."></p>
 
 | Health | Meaning |
 |---|---|

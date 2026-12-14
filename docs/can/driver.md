@@ -23,7 +23,7 @@ A newer command of the same board and type takes the slot, so the bus carries th
 Replaced commands are counted in `tx.replaced` and per board as `replaced`: this is the rule at work and loses
 nothing that matters.
 
-![A frame handed to the driver: a command takes its slot, an event is queued, a stop drops what waits for its board.](diagrams/latest-wins.svg)
+<p align="center"><img src="diagrams/latest-wins.svg" alt="A frame handed to the driver: a command takes its slot, an event is queued, a stop drops what waits for its board."></p>
 
 The newest command is kept at every step of the path, so a stall anywhere ends with the current value:
 
@@ -50,7 +50,7 @@ moves a motor. The items are in
 
 ## Stops and safe frames
 
-![Safe frames are sent at start, on a silent command, after a reopened bus, before the bus closes and when a board is stopped. A killed process or lost power sends nothing.](diagrams/stop-safe-frames.svg)
+<p align="center"><img src="diagrams/stop-safe-frames.svg" alt="Safe frames are sent at start, on a silent command, after a reopened bus, before the bus closes and when a board is stopped. A killed process or lost power sends nothing."></p>
 
 A safe frame brings a board to a harmless state (zero PWM and the like). The command watchdog
 (`queue/command_watchdog.cpp`) keeps, per id with a `safe` rule, when a command last arrived. Step by step:
@@ -98,7 +98,7 @@ stack, which then does not drive.
 
 ## Lost bus and returning board
 
-![Left: after a lost bus the safe frames go first, then the newest young commands. Right: a board heard again after silent_after has restarted.](diagrams/recovery.svg)
+<p align="center"><img src="diagrams/recovery.svg" alt="Left: after a lost bus the safe frames go first, then the newest young commands. Right: a board heard again after silent_after has restarted."></p>
 
 1. The send thread finds the link lost, closes it and drops the waiting events (one-off, never replayed). Commands
    stay in their slots, and stops are kept.
@@ -120,7 +120,7 @@ board is counted separately when it is stopped (`refused_stopped`) or the event 
 
 ## Lifecycle
 
-![Left: unconfigured, configure, activate, active. Right: a live parameter applies at once, any other waits restart_delay and the node deactivates, cleans up, configures and activates.](diagrams/driver-lifecycle.svg)
+<p align="center"><img src="diagrams/driver-lifecycle.svg" alt="Left: unconfigured, configure, activate, active. Right: a live parameter applies at once, any other waits restart_delay and the node deactivates, cleans up, configures and activates."></p>
 
 | Transition | What happens |
 |---|---|

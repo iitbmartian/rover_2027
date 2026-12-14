@@ -21,7 +21,7 @@ so a slow collector never delays the status.
 
 ## Bring-up
 
-![Every period: ask the driver its state; configure, activate, leave alone or wait; failures retry and then give up.](diagrams/bring-up.svg)
+<p align="center"><img src="diagrams/bring-up.svg" alt="Every period: ask the driver its state; configure, activate, leave alone or wait; failures retry and then give up."></p>
 
 Each bus has a keeper (`control/driver_keeper.cpp`) that decides the next step from the driver's lifecycle state. Step
 by step, every `period`:
@@ -153,7 +153,7 @@ with `-> <fix>` where one exists. Per bus: interface, driver, manager, bus state
 board (healthy and stopped pass, lost and unhealthy fail), then the supply. The exit status is 1 when a check failed.
 Without a supervisor it runs the machine checks itself and warns that drivers, managers and boards were not checked.
 
-![Collectors for the interface, controller, supply and boards feed can_supervisor, which publishes can/status for rover can doctor, ros2 topic echo, the aggregator and snapshots.](diagrams/diagnostics.svg)
+<p align="center"><img src="diagrams/diagnostics.svg" alt="Collectors for the interface, controller, supply and boards feed can_supervisor, which publishes can/status for rover can doctor, ros2 topic echo, the aggregator and snapshots."></p>
 
 The aggregator (`configs/can/aggregator.yaml`) puts the statuses in three groups for `rqt_robot_monitor`: `CAN/Buses`,
 `CAN/Boards` and `CAN/System` (the system group holds `overall` too). Its commands are in the aggregator file and are

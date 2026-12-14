@@ -1,16 +1,35 @@
 # Colours and shapes of every diagram drawn by scripts/draw.py. One meaning per kind.
-# Hues follow the colour-blind safe Okabe-Ito set. Fills are light tints for dark text (4.5:1 or
-# more), and strokes are darker shades of the same hue. Images have no background: whatever sits
-# outside a box (arrows, edge labels, legend) uses `free`, a grey that reads on light and dark pages.
-# The shape, and for outcomes an icon, carry the meaning too, so greyscale reads the same.
-ink: {text: "#1f2328", muted: "#424a53", free: "#7b838c"}
-font: "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+# Roles: blue = start and end, cyan = input and data, green = step, violet = check and test,
+# amber = decision, rose = failure and exception, grey = skipped. Every fill is the 12% tint of its
+# stroke blended over #f8fafc, so boxes are opaque on the transparent
+# background. The light colours are made for a light page.
+# Arrows carry the flow: blue is the main flow, slate goes back up (a loop), dashed rose leads to a
+# failure or exception. Edge labels are green for yes and rose for no. Groups are dashed blocks around
+# related steps. Shape and icon carry the meaning too, so greyscale reads the same.
+ink: {text: "#0f172a", muted: "#475569"}
+font: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"
+arrows:
+  main:      {stroke: "#3b82f6", dash: ""}
+  loop:      {stroke: "#64748b", dash: ""}
+  exception: {stroke: "#e11d48", dash: "6,4"}
+# Edge labels: yes and true, no and false, any other word.
+labels: {positive: "#059669", negative: "#e11d48", other: "#64748b"}
+groups:
+  orange: {stroke: "#ea580c", opacity: 0.04}
+  violet: {stroke: "#7c3aed", opacity: 0.05}
+  cyan:   {stroke: "#0891b2", opacity: 0.05}
+  blue:   {stroke: "#3b82f6", opacity: 0.05}
+  slate:  {stroke: "#64748b", opacity: 0.05}
 kinds:
-  trigger:  {meaning: "trigger",  shape: pill,    fill: "#f7e3ef", stroke: "#9c4a77"}
-  step:     {meaning: "step",     shape: box,     fill: "#f3f5f7", stroke: "#57606a"}
-  check:    {meaning: "check",    shape: cut,     fill: "#dbf0fc", stroke: "#1d7aa8"}
-  test:     {meaning: "test",     shape: bar,     fill: "#d3e3f6", stroke: "#0b4f86"}
-  decision: {meaning: "decision", shape: diamond, fill: "#ffeec2", stroke: "#946200"}
-  pass:     {meaning: "pass",     shape: pill,    fill: "#d3f0e5", stroke: "#006b4f", icon: tick}
-  fail:     {meaning: "fail",     shape: box,     fill: "#fbdfcf", stroke: "#a84300", icon: cross}
-  skipped:  {meaning: "skipped",  shape: dashed,  fill: "#eaecef", stroke: "#6e7781", icon: skip}
+  trigger:   {meaning: "trigger",   shape: pill,    fill: "#e1ecfb", stroke: "#3b82f6"}
+  start:     {meaning: "start",     shape: pill,    fill: "#e1ecfb", stroke: "#3b82f6"}
+  end:       {meaning: "end",       shape: pill,    fill: "#e1ecfb", stroke: "#3b82f6"}
+  input:     {meaning: "input",     shape: slant,   fill: "#dbf2f7", stroke: "#0891b2"}
+  step:      {meaning: "step",      shape: box,     fill: "#dbeeea", stroke: "#059669"}
+  check:     {meaning: "check",     shape: cut,     fill: "#e9e3fa", stroke: "#7c3aed"}
+  test:      {meaning: "test",      shape: bar,     fill: "#e9e3fa", stroke: "#7c3aed"}
+  decision:  {meaning: "decision",  shape: diamond, fill: "#f4eade", stroke: "#d97706"}
+  pass:      {meaning: "pass",      shape: pill,    fill: "#e1ecfb", stroke: "#3b82f6", icon: tick}
+  fail:      {meaning: "fail",      shape: box,     fill: "#f5dfe6", stroke: "#e11d48", icon: cross}
+  exception: {meaning: "exception", shape: box,     fill: "#f5dfe6", stroke: "#e11d48"}
+  skipped:   {meaning: "skipped",   shape: dashed,  fill: "#e6eaee", stroke: "#64748b", icon: skip}

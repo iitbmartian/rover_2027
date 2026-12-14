@@ -20,7 +20,7 @@ each, `composed:=false`). Board nodes reach the drivers over the topics `can/<bo
 
 ## Data path
 
-![Receive path: board, kernel, receive thread, topic can/board/rx, sensor node. Send path: actuator node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire.](diagrams/data-path.svg)
+<p align="center"><img src="diagrams/data-path.svg" alt="Receive path: board, kernel, receive thread, topic can/board/rx, sensor node. Send path: actuator node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire."></p>
 
 Receive, step by step:
 

@@ -5,7 +5,7 @@ Start with the **first** red job in the [graph](README.md#the-pipeline): a faile
 
 ## Find the cause
 
-![Decision tree from the first red job, through its failed step, to what to do. The same facts are in the log and command tables below.](diagrams/failures.svg)
+<p align="center"><img src="diagrams/failures.svg" alt="Decision tree from the first red job, through its failed step, to what to do. The same facts are in the log and command tables below."></p>
 
 Read it left to right: the job that is red first, then the failed step, with the action under the step name.
 
