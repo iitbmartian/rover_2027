@@ -1,11 +1,13 @@
-"""The model and layout of one diagram: boxes on a grid and right-angled arrows between them."""
+"""The model and layout of one diagram: boxes on a grid, arrows between them and groups around them."""
 
 from dataclasses import dataclass
 
-TITLE_SIZE, NOTE_SIZE, LABEL_SIZE = 15, 13, 13
-TITLE_LINE, NOTE_LINE = 20, 17
-PAD_X, PAD_Y, ICON = 14, 11, 24
+TITLE_SIZE, QUESTION_SIZE, NOTE_SIZE, LABEL_SIZE = 16, 14, 12, 13
+TITLE_LINE, QUESTION_LINE, NOTE_LINE, NOTE_GAP = 21, 18, 16, 3
+PAD_X, PAD_Y, ICON = 14, 12, 24
 MARGIN, ROW_GAP, STUB = 20, 34, 18
+GROUP_PAD, GROUP_LABEL, GROUP_NOTE = 18, 20, 16
+GROUP_COLOURS = ("orange", "violet", "cyan")  # by nesting depth, when a group names no colour
 # advance widths of Arial in thousandths of the font size
 NARROW = {**dict.fromkeys("ijl", 222), **dict.fromkeys(" .,:;!/\\[]ft", 278),
           **dict.fromkeys("r()-`{}", 333), **dict.fromkeys("'|", 240), '"': 355}
@@ -36,20 +38,34 @@ class Box:
     row: float
     width: float = 0
     icon: bool = False
+    shape: str = "box"
+    skew: float = 0  # horizontal slant of a parallelogram
     x: float = 0
     y: float = 0
     w: float = 0
     h: float = 0
     row_top: float = 0  # upper edge of the tallest box of its row
 
+    @property
+    def title_size(self):
+        """Font size of the title: smaller inside a diamond."""
+        return QUESTION_SIZE if self.shape == "diamond" else TITLE_SIZE
+
+    @property
+    def title_line(self):
+        """Line height of the title."""
+        return QUESTION_LINE if self.shape == "diamond" else TITLE_LINE
+
     def text_size(self):
         """Width and height of the words."""
-        widths = [text_width(t, TITLE_SIZE, True) for t in self.title]
+        widths = [text_width(t, self.title_size, True) for t in self.title]
         widths += [text_width(t, NOTE_SIZE) for t in self.note]
-        return max(widths), len(self.title) * TITLE_LINE + len(self.note) * NOTE_LINE
+        high = len(self.title) * self.title_line + len(self.note) * NOTE_LINE
+        return max(widths), high + (NOTE_GAP if self.note else 0)
 
-    def size(self, shape):
+    def size(self):
         """Fit the box to its words, or keep the given width."""
+        shape = self.shape
         wide, high = self.text_size()
         wide += ICON if self.icon else 0
         if shape == "diamond":
@@ -57,18 +73,25 @@ class Box:
             self.h = max(high * 2.1, 64)
             self.w = max(self.width, wide / (1 - high / self.h) + 12)
         else:
-            self.w = max(self.width, wide + 2 * PAD_X + (10 if shape in ("pill", "bar") else 0))
             self.h = high + 2 * PAD_Y
+            self.skew = self.h / 3 if shape == "slant" else 0
+            self.w = max(self.width, wide + 2 * PAD_X + self.skew
+                         + (10 if shape in ("pill", "bar") else 0))
 
     def side(self, name):
         """The point where an arrow leaves or enters: top, bottom, left or right."""
+        inset = self.skew / 2  # the slanted sides of a parallelogram lean inwards at mid height
         return {"top": (self.x, self.y - self.h / 2), "bottom": (self.x, self.y + self.h / 2),
-                "left": (self.x - self.w / 2, self.y), "right": (self.x + self.w / 2, self.y)}[name]
+                "left": (self.x - self.w / 2 + inset, self.y),
+                "right": (self.x + self.w / 2 - inset, self.y)}[name]
 
 
 @dataclass
 class Arrow:
-    """One edge. ``route`` names its path, ``points`` holds the path after layout.
+    """One edge. ``route`` names its path, ``style`` its look: main, loop or exception.
+
+    ``points`` holds the path after layout. ``offset`` moves a lane further out, so that two
+    nested loops use different lanes.
 
     Example: ``Arrow("lint", "unit", label="packages", route="fan").label`` is ``"packages"``.
     """
@@ -77,6 +100,8 @@ class Arrow:
     end: str
     label: str = ""
     route: str = "auto"
+    style: str = ""
+    offset: float = 0
     points: tuple = ()
     label_box: tuple = ()  # left, top, width, height
 
@@ -97,8 +122,16 @@ class Arrow:
             self.points = ((sx, sy), (sx, turn), (ex, turn), (ex, ey))
         elif route == "lane":
             (sx, sy), (ex, ey) = a.side("right"), b.side("right")
-            lane = max(sx, ex) + STUB
+            lane = max(sx, ex) + STUB + self.offset
             self.points = ((sx, sy), (lane, sy), (lane, ey), (ex, ey))
+        elif route == "lane-left":
+            (sx, sy), (ex, ey) = a.side("left"), b.side("left")
+            lane = min(sx, ex) - STUB - self.offset
+            self.points = ((sx, sy), (lane, sy), (lane, ey), (ex, ey))
+        elif route == "up-side":
+            sx, sy = a.side("top")
+            ex, ey = b.side("right" if a.x > b.x else "left")
+            self.points = ((sx, sy), (sx, ey), (ex, ey))
         elif route == "side-down":
             sx, sy = a.side("right" if b.x > a.x else "left")
             self.points = ((sx, sy), (b.x, sy), b.side("top"))
@@ -112,16 +145,27 @@ class Arrow:
         else:
             raise ValueError(f"unknown route {route!r} of {self.start} to {self.end}")
 
+    def pick_style(self, a, b):
+        """Keep the given style, else choose: exception to a failure, loop upwards (a tree branch is no loop), otherwise main."""
+        if self.style:
+            return
+        if {a.kind, b.kind} & {"fail", "exception"}:
+            self.style = "exception"
+        elif self.route != "tree" and self.points[-1][1] < self.points[0][1] - 1:
+            self.style = "loop"
+        else:
+            self.style = "main"
+
     def place_label(self):
         """Put the label beside the segment that belongs to this arrow alone."""
         if not self.label:
             return
-        wide, high = text_width(self.label, LABEL_SIZE) + 8, 18
+        wide, high = text_width(self.label, LABEL_SIZE, True) + 8, 18
         points = self.points
         if len(points) == 4 and self.route == "tree":
             (x1, y), (x2, _) = points[2], points[3]
             self.label_box = ((x1 + x2 - wide) / 2, y - high - 2, wide, high)
-        elif len(points) == 4 and self.route != "lane":  # fan: beside the last vertical piece
+        elif len(points) == 4 and not self.route.startswith("lane"):  # fan: beside the last vertical piece
             (x, y1), (_, y2) = points[2], points[3]
             self.label_box = (x + 4, (y1 + y2 - high) / 2 - 1, wide, high)
         elif points[0][0] == points[1][0]:  # leaves downwards
@@ -131,6 +175,33 @@ class Arrow:
             x, y = points[0]
             left = x + 5 if points[1][0] > x else x - wide - 5
             self.label_box = (left, y - high - 1, wide, high)
+
+
+@dataclass
+class Group:
+    """A dashed block around related boxes: its words, members and place after layout.
+
+    Example: ``Group("Drive Loop", "10 Hz", ["drive", "check"]).label`` is ``"Drive Loop"``.
+    """
+
+    label: str
+    note: str
+    nodes: list
+    colour: str = ""
+    depth: int = 0  # how many groups enclose this one
+    rect: tuple = ()  # left, top, right, bottom
+    label_box: tuple = ()  # left, top, right, bottom of the words in the top left corner
+
+    def enclose(self, items):
+        """Wrap the rectangles of the items, with padding and room for the words above."""
+        left = min(i[0] for i in items) - GROUP_PAD
+        right = max(i[2] for i in items) + GROUP_PAD
+        top = min(i[1] for i in items) - GROUP_PAD - GROUP_LABEL - (GROUP_NOTE if self.note else 0)
+        bottom = max(i[3] for i in items) + GROUP_PAD
+        self.rect = (left, top, right, bottom)
+        wide = max(text_width(self.label, LABEL_SIZE, True), text_width(self.note, NOTE_SIZE))
+        words = GROUP_LABEL + (GROUP_NOTE if self.note else 0)
+        self.label_box = (left + 16, top + 4, left + 16 + wide, top + words)
 
 
 class Chart:
@@ -148,10 +219,15 @@ class Chart:
         self.boxes = {key: self._box(key, spec) for key, spec in data["nodes"].items()}
         self.arrows = [Arrow(**{"start": e.pop("from"), "end": e.pop("to"), **e})
                        for e in (dict(e) for e in data.get("edges", []))]
+        self.groups = [Group(g["label"], g.get("note", ""), list(g["nodes"]), g.get("colour", ""))
+                       for g in data.get("groups", [])]
         self.bottom = self._place_rows(data.get("gaps", {}), data.get("gap", ROW_GAP))
         for arrow in self.arrows:
-            arrow.lay(self.boxes[arrow.start], self.boxes[arrow.end])
+            a, b = self.boxes[arrow.start], self.boxes[arrow.end]
+            arrow.lay(a, b)
+            arrow.pick_style(a, b)
             arrow.place_label()
+        self._place_groups()
         self.height = round(self.bottom + MARGIN)
 
     def _box(self, key, spec):
@@ -159,8 +235,8 @@ class Chart:
         note = spec.get("note", "")
         box = Box(key, spec["kind"], str(spec["text"]).split("\n"),
                   str(note).split("\n") if note else [], spec.get("col", 0), spec["row"],
-                  spec.get("width", 0), "icon" in kind)
-        box.size(kind["shape"])
+                  spec.get("width", 0), "icon" in kind, kind["shape"])
+        box.size()
         return box
 
     def _x(self, col):
@@ -187,6 +263,29 @@ class Chart:
             if box.row != low:
                 box.y += (centres[low + 1] - centres[low]) * (box.row - low)
         return max(b.y + b.h / 2 for b in self.boxes.values())
+
+    def _place_groups(self):
+        """Fit every group around its boxes, inner arrows and nested groups, innermost first."""
+        for group in self.groups:
+            group.depth = sum(set(group.nodes) < set(g.nodes) for g in self.groups)
+            group.colour = group.colour or GROUP_COLOURS[min(group.depth, len(GROUP_COLOURS) - 1)]
+        for group in sorted(self.groups, key=lambda g: len(g.nodes)):
+            members = set(group.nodes)
+            items = [self._outline(self.boxes[k]) for k in group.nodes]
+            for arrow in self.arrows:
+                if {arrow.start, arrow.end} <= members:
+                    items += [(x, y, x, y) for x, y in arrow.points]
+                if arrow.start in members and arrow.label_box:
+                    left, top, wide, high = arrow.label_box
+                    items.append((left, top, left + wide, top + high))
+            items += [g.rect for g in self.groups if g.rect and set(g.nodes) < members]
+            group.enclose(items)
+        self.groups.sort(key=lambda g: g.depth)
+        self.bottom = max([self.bottom, *(g.rect[3] for g in self.groups)])
+
+    @staticmethod
+    def _outline(box):
+        return box.x - box.w / 2, box.y - box.h / 2, box.x + box.w / 2, box.y + box.h / 2
 
     @staticmethod
     def _level(boxes):

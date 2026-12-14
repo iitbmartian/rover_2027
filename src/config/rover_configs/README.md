@@ -29,7 +29,7 @@ per node into `share/rover_configs/ros/`.
 The bytes of every frame, for codec writers, are in
 [frame_examples.yaml](../../tests/unit/config/rover_configs/frame_examples.yaml).
 
-![ConfigLoader reads the YAML; ParameterComposer feeds the ROS nodes; HeaderWriter writes the header and board.yaml unless a value is to be confirmed; SettingsCheck compares them](diagrams/one_source.svg)
+<p align="center"><img src="diagrams/one_source.svg" alt="ConfigLoader reads the YAML; ParameterComposer feeds the ROS nodes; HeaderWriter writes the header and board.yaml unless a value is to be confirmed; SettingsCheck compares them"></p>
 
 | Step | Class | Result |
 |---|---|---|

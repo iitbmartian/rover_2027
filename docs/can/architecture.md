@@ -5,7 +5,7 @@ Commands to run it are in the package README. The dated design document is in [R
 
 ## Data path
 
-![Receive path: board, kernel, receive thread, topic can/board/rx, sensor node. Send path: actuator node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire.](diagrams/data-path.svg)
+<p align="center"><img src="diagrams/data-path.svg" alt="Receive path: board, kernel, receive thread, topic can/board/rx, sensor node. Send path: actuator node, topic can/board/tx, check, transmit queue, send thread, kernel queue, wire."></p>
 
 `can_manager` opens its own raw socket on the same interface and never sends. Linux gives every socket a copy of each
 frame, also of those the driver sends, so the manager sees both directions without subscribing to the topics,
