@@ -10,14 +10,13 @@ from configs_values import CONFIG, kind, node_id
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
 WHEELS = tuple(node_id(w) for w in ("fr", "fl", "br", "bl"))
-WRIST, BASE, GRIPPER = node_id("wrist"), node_id("base"), node_id("gripper")
+WRIST, BASE = node_id("wrist"), node_id("base")
 PERIODS = {  # s between readings
     board: CONFIG.can_class(name).frame(frame).period
     for board, name, frame in (
         ("wheel", "wheel", "sensors"),
         ("wrist", "wrist", "feedback"),
         ("base", "base", "feedback"),
-        ("gripper", "gripper", "feedback"),
     )
 }
 
@@ -40,7 +39,6 @@ def release_brake(probe, period=0.5):
 
 class FirmwareBoards(Boards):
     def __init__(self):
-        self.started = False  # the gripper streams only after its start message
         self.wheels = {node_id(w): FakeWheelBoard(w) for w in ("fr", "fl", "br", "bl")}
         self.silent = set()  # nodes that are off
         self._done = threading.Event()
@@ -80,13 +78,6 @@ class FirmwareBoards(Boards):
             self._put(node, kind("wrist", "heartbeat_reply"), struct.pack("<H", total))
         elif node == BASE and got == kind("base", "heartbeat"):
             self._put(node, kind("base", "heartbeat_reply"), bytes([total & 0xFF]))  # a uint8 sum
-        elif node == GRIPPER:
-            if got == kind("gripper", "heartbeat"):
-                self._put(node, kind("gripper", "heartbeat_reply"), bytes([total & 0xFF]))
-            elif got == kind("gripper", "start"):
-                self.started = True
-            elif got == kind("gripper", "sensor_check") and not self.started:
-                self._readings("gripper")  # answered with a readings frame
 
     def _readings(self, board):
         if board == "wheel":
@@ -96,10 +87,8 @@ class FirmwareBoards(Boards):
             self._put(
                 WRIST, kind("wrist", "feedback"), struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513)
             )
-        elif board == "base":
-            self._put(BASE, kind("base", "feedback"), struct.pack("<HHH", 0xBEEF, 4999, 2748))
         else:
-            self._put(GRIPPER, kind("gripper", "feedback"), bytes([0x34, 0xFF, 0xBC, 0x01, 0]))
+            self._put(BASE, kind("base", "feedback"), struct.pack("<HHH", 0xBEEF, 4999, 2748))
 
     def limit(self, left, right):
         """The base reports a limit switch change."""
@@ -121,5 +110,4 @@ class FirmwareBoards(Boards):
             for board, period in PERIODS.items():
                 if now >= due[board]:
                     due[board] = now + period
-                    if board != "gripper" or self.started:
-                        self._readings(board)
+                    self._readings(board)

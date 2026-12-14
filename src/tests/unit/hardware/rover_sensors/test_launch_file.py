@@ -56,8 +56,8 @@ def test_it_starts_a_node_for_every_board_by_default(monkeypatch):
 
 
 def test_boards_picks_only_the_nodes_of_those_boards(monkeypatch):
-    nodes = started(monkeypatch, boards="fr, gripper")
-    assert sorted(nodes) == ["fr_sensor", "gripper_sensor"]
+    nodes = started(monkeypatch, boards="fr, base")
+    assert sorted(nodes) == ["base_sensor", "fr_sensor"]
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):

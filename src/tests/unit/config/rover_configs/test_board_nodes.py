@@ -22,7 +22,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base", "gripper")
+BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base")
 TOPICS = REPO / "configs/can/names.yaml"
 HASHES = {"fr": 11, "fl": 22, "br": 33, "bl": 44}
 
@@ -90,9 +90,9 @@ def test_a_board_selects_its_own_nodes_only(nodes):
         "shoulder_sensor",
         "shoulder_actuator",
     ]
-    assert [n.name for n in nodes.select("actuator", ["gripper", "wrist"])] == [
+    assert [n.name for n in nodes.select("actuator", ["base", "wrist"])] == [
         "wrist_actuator",
-        "gripper_actuator",
+        "base_actuator",
     ]
 
 

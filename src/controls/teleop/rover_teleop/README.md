@@ -56,7 +56,7 @@ ros2 launch rover_teleop teleop.launch.py input:=keyboard   # or keyboard_termin
 Keyboard drive: `W` `S` drive, `A` `D` steer, `1` to `4` pick a mode from the list, `C` sweeps the wheels home,
 `Space` stops, `Shift` boosts, the drive command ramps as the joystick's does, `X` is the brake, `M` switches context.
 Keyboard arm: the key pairs of `devices/keyboard.yaml` (plus, minus), listed on the screen: `Y` `H` wrist roll,
-`U` `J` wrist pitch, `I` `K` link base, `R` `F` shoulder, `T` `G` elbow, `Z` `V` gripper, `B` `N` gripper servo.
+`U` `J` wrist pitch, `I` `K` link base, `R` `F` shoulder, `T` `G` elbow.
 
 Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by the numbers in
 `devices/xbox.yaml`. The drive and the arm move at once (`drive_and_arm`), and no dead man is held:
@@ -66,7 +66,6 @@ Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by t
 | Left stick | the drive, as `W` `A` `S` `D`: up and down drive, left and right turn or crab by the mode |
 | Right stick | up and down: shoulder (linear actuator); left and right: link base, both motors |
 | LT, RT | elbow back, forward |
-| D-pad | left and right: gripper; up and down: gripper servo, push and pull, as a rate |
 | X, B | wrist roll, anticlockwise and clockwise |
 | Y, A | wrist pitch, forward and back |
 | Back | next steering mode, once per press |

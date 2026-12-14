@@ -9,6 +9,4 @@ float32 shoulder       # linear actuator, -1 to 1
 float32 elbow          # -1 to 1
 float32 wrist_pitch    # -1 to 1, mixed into the two wrist motors
 float32 wrist_roll     # -1 to 1, mixed into the two wrist motors
-float32 gripper        # gripper motor, -1 to 1
-float32 gripper_servo  # rate of the servo position, -1 to 1 of its top rate; the position is held
 bool brake             # true: the operator let go or the input is lost, ramp down with the stop ramp

@@ -19,7 +19,6 @@ The controller of each board is the one the [hardware page](../../../docs/hardwa
 | `fr`, `fl`, `br`, `bl` | STM32 Black Pill, MCP2515 | `wheel` | `fr_sensor`, `fl_sensor`, `br_sensor`, `bl_sensor` | `can0` |
 | `wrist` | STM32 Black Pill, MCP2515 | `wrist` | `wrist_sensor` | `can1` |
 | `base` | STM32 Black Pill, MCP2515 | `base` | `base_sensor` | `can1` |
-| `gripper` | STM32 Black Pill, MCP2515 | `gripper` | `gripper_sensor` | `can1` |
 | `shoulder`, `elbow` | ODrive (CANSimple) | `odrive` | `shoulder_sensor`, `elbow_sensor` | `can1` |
 
 Every board has its own node, `<board>_sensor`, and every one runs the same program, `board_sensor_node` (plugin
@@ -35,7 +34,6 @@ file `rover_configs` writes for the node; a missing one stops the node and names
 | how a wheel frame becomes `WheelBoardState`, the READY rule | `stm32_blackpill/wheel/` (C++) |
 | how states become wheel feedback | `rover_sensors/stm32_blackpill/` (Python, `drive_sensor`) |
 | wrist and link base readings, the limit switches | `stm32_blackpill/arm/` |
-| the gripper readings and the streaming check | `stm32_blackpill/arm/gripper_decoder.hpp` |
 | which decoder a board class gets | `stm32_blackpill/board_sensor_node.hpp` |
 | ODrive readiness from heartbeats, its decoder | `odrive/` |
 | a board's rx topic, frame counts, diagnostics | `shared/board_reader.hpp` |
@@ -80,7 +78,6 @@ Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topi
 | `drive_sensor` (real drive adapter) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `mobility/applied_effort`, `can/<bus>/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
 | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
 | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
-| `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |
 | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status`, `diagnostics` |
 
 Topic names are templates in `configs/can/names.yaml`, `{device}` the board. Types and QoS are in

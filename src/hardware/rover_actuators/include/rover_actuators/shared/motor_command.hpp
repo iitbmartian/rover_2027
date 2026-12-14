@@ -1,5 +1,5 @@
 // What every motor board command is made of: a frame's address, and one motor's direction and PWM
-// bytes from a command of -1 to 1. No ROS. The wrist, link base and gripper build on it.
+// bytes from a command of -1 to 1. No ROS. The wrist and link base build on it.
 #pragma once
 
 #include <cstdint>

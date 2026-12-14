@@ -1,7 +1,7 @@
-"""Start the sensor nodes of the rover's boards: wheels, wrist, link base, gripper and ODrives.
+"""Start the sensor nodes of the rover's boards: wheels, wrist, link base and ODrives.
 
 ros2 launch rover_sensors sensors.launch.py
-ros2 launch rover_sensors sensors.launch.py boards:=wrist,gripper
+ros2 launch rover_sensors sensors.launch.py boards:=wrist,base
 
 Every board of configs/can/nodes.yaml gets its own node, <board>_sensor, all of them the program
 board_sensor_node. `boards:=` takes board names and starts the nodes of those boards only. Which

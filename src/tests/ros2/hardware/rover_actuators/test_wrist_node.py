@@ -1,5 +1,5 @@
 """The wrist and link base actuator nodes as processes, with arm.yaml and a fake CAN driver. The
-readings are tested in rover_sensors, the gripper in test_gripper_node.py."""
+readings are tested in rover_sensors."""
 
 import math
 from pathlib import Path
@@ -224,7 +224,7 @@ def test_the_frames_are_ones_the_driver_accepts():
     """arm.yaml and the driver file name the same boards, message types and lengths."""
     bus_file = DRIVER_FILE
     bus = yaml_parameters(full(bus_file), "can_bus_can0")
-    names = ("wrist_actuator", "base_actuator", "gripper_actuator")
+    names = ("wrist_actuator", "base_actuator")
     arm = {name: yaml_parameters(CONFIG, name) for name in names}
 
     def accepted(board, node_id, kind, length):
@@ -236,13 +236,9 @@ def test_the_frames_are_ones_the_driver_accepts():
         }
         assert rules.get(kind) == length, (board, kind)
 
-    for name in names[:3]:
+    for name in names:
         p = arm[name]
-        sent = ["command"]
-        if name == "gripper_actuator":
-            sent += ["start", "sensor_check"]
-        for message in sent:
-            accepted(p["device"], p["node_id"], p[f"{message}.type"], p[f"{message}.length"])
+        accepted(p["device"], p["node_id"], p["command.type"], p["command.length"])
     for board in ("shoulder", "elbow"):  # one node per ODrive, with the values of its board
         p = flatten(node_values(f"{board}_actuator"))
         for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
@@ -256,7 +252,6 @@ def test_the_frames_are_ones_the_driver_accepts():
         ("fr_actuator", "wheel.yaml"),
         ("wrist_actuator", "wrist.yaml"),
         ("base_actuator", "base.yaml"),
-        ("gripper_actuator", "gripper.yaml"),
         ("shoulder_actuator", "odrive.yaml"),
     ],
 )

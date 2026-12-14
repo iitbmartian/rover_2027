@@ -42,14 +42,6 @@ teleop_joy:
     buttons_wrist_roll: [2, 1]    # X anticlockwise, B clockwise
     triggers_wrist_roll: [-1, -1]
     invert_wrist_roll: false
-    axis_gripper: 6            # d-pad left and right
-    buttons_gripper: [-1, -1]
-    triggers_gripper: [-1, -1]
-    invert_gripper: false
-    axis_gripper_servo: 7      # d-pad up and down, push and pull: a rate of the servo position
-    buttons_gripper_servo: [-1, -1]
-    triggers_gripper_servo: [-1, -1]
-    invert_gripper_servo: false
     button_deadman: -1         # set one (LB was 4) and require_deadman to hold it to move
     button_brake: 7            # Start, brake and release
     button_mode: 6             # Back, next steering mode, once per press

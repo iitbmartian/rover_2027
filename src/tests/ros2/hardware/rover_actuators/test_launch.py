@@ -42,7 +42,6 @@ BOARDS = {
     "bl": "wheel",
     "wrist": "wrist",
     "base": "base",
-    "gripper": "gripper",
     "shoulder": "odrive",
     "elbow": "odrive",
 }

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_brake
+from firmware_boards import BASE, WHEELS, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -22,7 +22,6 @@ from rover_msgs.msg import (
     BoardHealth,
     CanFrame,
     CanHealth,
-    GripperReadings,
     WheelBoardState,
     WristCommand,
     WristReadings,
@@ -42,8 +41,8 @@ ODRIVES = (6, 7)
 # the managers of the drive bus and of the payload bus
 HEALTH = ("can/can0/health", "can/can1/health")
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
-BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base", "gripper")
-NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))
+BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base")
+NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE), strict=True))
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
@@ -52,7 +51,6 @@ OUTPUTS = {
     "wheels": "hw/drive/fl/wheel_state",  # a wheel no test here stops
     "wrist": "wrist_readings",
     "base": "base_readings",
-    "gripper": "gripper_readings",
 }
 
 
@@ -105,7 +103,6 @@ class Watch:
             kind = {
                 "wrist": WristReadings,
                 "base": BaseReadings,
-                "gripper": GripperReadings,
             }.get(name, WheelBoardState)
             probe.listen(topic, kind, 2000)
         probe.listen("hw/drive/fr/wheel_state", WheelBoardState, 2000)
@@ -196,7 +193,7 @@ def rates(watch, boards, window=2.0):
 def heartbeat_path(watch, boards, window=1.0):
     """Over the last window: the heartbeats the can_bus driver put on the bus for each board and
     the frames its node published on can/<board>/tx. The driver sends the heartbeats itself, so
-    none is published; the gripper's go out only while gripper_readings arrive."""
+    none is published."""
     since = time.monotonic() - window
     rows = []
     for name in BOARDS:
@@ -209,8 +206,6 @@ def heartbeat_path(watch, boards, window=1.0):
             f"{name}: {on_bus} heartbeats on the bus, {len(published)} frames published by the "
             f"node (types {sorted(set(published))})"
         )
-    readings = sum(t >= since for t, _ in watch.probe.rx[OUTPUTS["gripper"]])
-    rows.append(f"gripper_readings: {readings}")
     return f"in the last {window} s:\n" + "\n".join(rows)
 
 
@@ -327,7 +322,7 @@ def check_one_board(watch, boards, before):
 
 
 def check_several_boards(watch, boards, before):
-    several = ["wrist", "base", "gripper", "elbow"]
+    several = ["wrist", "base", "elbow"]
     since = time.monotonic()
     cli("stop", *several)
     watch.wait_states(dict.fromkeys(several, BoardHealth.STOPPED))
@@ -342,7 +337,7 @@ def check_several_boards(watch, boards, before):
 
 def check_missing_heartbeat(watch, boards):
     # a missing heartbeat while frames go on, and its return
-    quiet = {"fl": 2, "wrist": WRIST, "base": BASE, "gripper": GRIPPER}
+    quiet = {"fl": 2, "wrist": WRIST, "base": BASE}
     boards.mute = set(quiet.values())
     watch.wait_states(dict.fromkeys(quiet, BoardHealth.UNHEALTHY))
     assert all("heartbeat" in watch.boards()[n].reason for n in quiet)

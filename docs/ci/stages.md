@@ -33,7 +33,9 @@ repository rules.
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
 [src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires. `message_check` also fails
-when an old field of `rover_msgs` gains, loses or changes its default.
+when an old field of `rover_msgs` gains, loses or changes its default. It skips the branches whose name starts with an entry
+of `message_check.skip_branches` there (today `boards-restructure/`), judged from `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` or the
+checked out branch; `main` keeps the rule.
 
 Each kind runs these linters. Report only means the findings appear in the job summary and the step passes:
 

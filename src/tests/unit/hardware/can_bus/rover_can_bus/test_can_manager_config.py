@@ -66,15 +66,6 @@ ARM_NAMES = {
         "rx": {"feedback": "feedback", "limit": "limit", "heartbeat_reply": "heartbeat_reply"},
         "tx": {"motors": "command", "heartbeat": "heartbeat"},
     },
-    "gripper": {
-        "rx": {"feedback": "feedback", "heartbeat_reply": "heartbeat_reply"},
-        "tx": {
-            "motors": "command",
-            "heartbeat": "heartbeat",
-            "start": "start",
-            "sensor_check": "sensor_check",
-        },
-    },
 }
 NAMES = {"wheel": WHEEL_NAMES, **ARM_NAMES}
 
@@ -156,9 +147,9 @@ def test_the_driver_sends_the_heartbeat_the_manager_judges():
         assert (spec["heartbeat"], spec["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
         beat = BUS["class"][name]["heartbeat"]
         assert wire(beat) == wire(spec["message"]["heartbeat"]), name
-        assert beat.get("timeout", MANAGER["heartbeat_timeout"]) == MANAGER["heartbeat_timeout"], (
-            name
-        )
+        assert (
+            beat.get("timeout", MANAGER["heartbeat_timeout"]) == MANAGER["heartbeat_timeout"]
+        ), name
         assert beat["period"] < MANAGER["heartbeat_timeout"], name
         # the reply is as wide as the sum the decoder reads
         if name != "wheel" and "heartbeat_reply" in DECODERS[name]:
