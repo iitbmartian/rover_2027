@@ -48,6 +48,10 @@ can_bus:
     heartbeat_tick: 0.01        # s between looks at the heartbeats that are due; a heartbeat is sent at most this late
     warn_period: 1.0            # s between two repeats of the same warning
 
+    # A change of a value that is not live restarts the node after this long, so several changes made
+    # within it share one restart (docs/can/driver.md lists which values are live)
+    restart_delay: 0.5          # s
+
     # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
     # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)
 

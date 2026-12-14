@@ -51,6 +51,14 @@ BusMonitor::BusMonitor(
   }
 }
 
+void BusMonitor::set_timeouts(const std::vector<BoardSpec> & boards)
+{
+  for (std::size_t i = 0; i < boards.size() && i < boards_.size(); ++i) {
+    boards_[i].spec.heartbeat_timeout = boards[i].heartbeat_timeout;
+    boards_[i].spec.silent_after = boards[i].silent_after;
+  }
+}
+
 int BusMonitor::index_of(const std::string & name) const
 {
   for (std::size_t i = 0; i < boards_.size(); ++i) {

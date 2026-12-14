@@ -20,12 +20,17 @@ public:
 
   // False when the row could not be written, error() says why. Later rows are tried again.
   bool write(const std::vector<std::string> & fields);
+
+  // The size limit and the files kept, from the next row on. Throws std::invalid_argument as the
+  // constructor.
+  void set_limits(int64_t max_bytes, int64_t files);
   void flush();
 
   const std::string & path() const {return path_;}
   const std::string & error() const {return error_;}
 
 private:
+  static void check_limits(int64_t max_bytes, int64_t files);
   bool open();
   void rotate();
   std::string numbered(int64_t n) const;

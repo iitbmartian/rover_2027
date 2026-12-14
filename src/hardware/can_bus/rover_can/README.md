@@ -100,6 +100,11 @@ The few that may stay unset mean empty: `rx_cpus`, `tx_cpus`, `start_boards`, th
 optional keys of a message or class (`safe`, `cancels`, the heartbeat). Each node only has its role name in its
 constructor (`can_bus`, `can_manager`, `can_supervisor`); the launch gives it the real one from `configs/can/buses.yaml`.
 
+The driver and the manager take a changed parameter while they run. `LiveParameters` (`parameters/`) checks each new
+value and refuses a bad one with the reason. A live value applies at once; any other value restarts the node's own
+parts after `restart_delay`, and several changes share one restart. The lists are in
+[driver](../../../../docs/can/driver.md#live-parameters) and [manager](../../../../docs/can/manager.md#live-parameters).
+
 To move a board to the other bus, change its `bus:` in `configs/can/nodes.yaml` (the firmware needs the same bus):
 
 ```yaml
@@ -239,8 +244,9 @@ More commands and symptoms: [debugging](../../../../docs/can/debugging.md).
 
 | What | Where |
 |---|---|
-| driver node and what it is made of (C++) | `src/can_bus/can_bus_node.cpp` (wiring), `bus_parameters.cpp`, `bus_settings.cpp`; `topics/` (board topics, tx check, `set_boards`), `driver/` (bus link, receiver, sender, board gate, board restarts, stats), `queue/` (tx queue, command watchdog), `heartbeat/`, `threads/` (cpu affinity, real-time priority, histogram), `report/` (verdict, diagnostics) |
-| manager node and what it is made of (C++) | `src/can_manager/can_manager_node.cpp` (wiring), `manager_parameters.cpp`; `listen/` (own socket, the driver's diagnostics), `health/` (bus monitor, tallies, heartbeat check, rules, load, status lines), `control/` (controller, driver links, control service), `report/` (health message, log) |
+| driver node and what it is made of (C++) | `src/can_bus/can_bus_node.cpp` (wiring), `bus_parameters.cpp`, `bus_settings.cpp`; `topics/` (board topics, tx check, `set_boards`), `driver/` (bus link, receiver, sender, board gate, board restarts, stats), `queue/` (tx queue, command watchdog), `heartbeat/`, `threads/` (cpu affinity, real-time priority, histogram), `report/` (verdict, diagnostics), `live/` (which parameters are live) |
+| manager node and what it is made of (C++) | `src/can_manager/can_manager_node.cpp` (wiring), `manager_parameters.cpp`; `listen/` (own socket, the driver's diagnostics), `health/` (bus monitor, tallies, heartbeat check, rules, load, status lines), `control/` (controller, driver links, control service), `report/` (health message, log), `live/` (which parameters are live) |
+| changed parameters (C++) | `src/parameters/live_parameters.cpp` (checks, live apply, one restart), `parameter_checks.cpp`; the table of each node: `can_bus/live/`, `can_manager/live/` |
 | frame, bus and SocketCAN, what each board may be sent | `src/frame/`, `src/board_rules/` |
 | byte codec and heartbeat numbers (library `rover_can_codec`) | `src/codec/`, `include/rover_can/codec/` |
 | headers | `include/rover_can/<folder>/`, the same folders as `src/` |

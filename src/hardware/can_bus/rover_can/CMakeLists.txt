@@ -45,6 +45,16 @@ target_include_directories(rover_can_frame PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 set_target_properties(rover_can_frame PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# The take-up of parameter changes, shared by the driver and the manager: the checks of a new value,
+# the live values applied at once and the one restart that several changes of a restart value share.
+add_library(rover_can_parameters STATIC
+  src/parameters/live_parameters.cpp
+  src/parameters/parameter_checks.cpp)
+target_include_directories(rover_can_parameters PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+target_link_libraries(rover_can_parameters PUBLIC rclcpp::rclcpp)
+set_target_properties(rover_can_parameters PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # What the driver needs that is not ROS: the two threads and what they share, the queue and the
 # watchdog, the heartbeats, the settings, the check of the tx topics and the verdict of the report.
 add_library(rover_can_bus_core STATIC
@@ -53,6 +63,7 @@ add_library(rover_can_bus_core STATIC
   src/can_bus/driver/board_restarts.cpp
   src/can_bus/driver/bus_link.cpp
   src/can_bus/driver/driver.cpp
+  src/can_bus/driver/live_timings.cpp
   src/can_bus/driver/receiver.cpp
   src/can_bus/driver/sender.cpp
   src/can_bus/driver/tx_feed.cpp
@@ -72,11 +83,13 @@ set_target_properties(rover_can_bus_core PROPERTIES POSITION_INDEPENDENT_CODE ON
 add_library(can_bus_component SHARED
   src/can_bus/can_bus_node.cpp
   src/can_bus/bus_parameters.cpp
+  src/can_bus/live/bus_parameter_table.cpp
   src/can_bus/report/bus_diagnostics.cpp
   src/can_bus/topics/board_gate_service.cpp
   src/can_bus/topics/board_topics.cpp)
 target_link_libraries(can_bus_component PRIVATE
   rover_can_bus_core
+  rover_can_parameters
   ${diagnostic_msgs_TARGETS}
   ${lifecycle_msgs_TARGETS}
   ${rover_msgs_TARGETS}
@@ -107,6 +120,7 @@ target_link_libraries(rover_can_manager_core PUBLIC rover_can_frame)
 add_executable(can_manager
   src/can_manager/can_manager_node.cpp
   src/can_manager/manager_parameters.cpp
+  src/can_manager/live/manager_parameter_table.cpp
   src/can_manager/control/control_service.cpp
   src/can_manager/control/ros_driver_links.cpp
   src/can_manager/listen/bus_listener.cpp
@@ -116,6 +130,7 @@ add_executable(can_manager
   src/can_manager/report/health_message.cpp)
 target_link_libraries(can_manager PRIVATE
   rover_can_manager_core
+  rover_can_parameters
   ${diagnostic_msgs_TARGETS}
   ${lifecycle_msgs_TARGETS}
   ${rover_msgs_TARGETS}
@@ -130,6 +145,7 @@ install(PROGRAMS scripts/can_control scripts/can_supervisor scripts/can_doctor D
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_can_bus_core rover_can_manager_core rover_can_frame rover_can_codec
+  rover_can_parameters
   EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   INCLUDES DESTINATION include/${PROJECT_NAME})
