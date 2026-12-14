@@ -69,8 +69,6 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 | `crop_tile`, `tile_bbox` | unused functions |
 | "assume the servo is at 90 degrees" | moved a servo blind on a board that could not tell its angle |
 | `center_servos`, centring on quit | moved every servo to the middle (only in an unpublished copy) |
-| `link_watchdog` | asked for an e-stop when the base station heartbeat stopped; e-stops are being removed |
-| jog refusal during an e-stop | `camera_servo` followed `safety/estop` and refused or ended a jog; e-stops are being removed |
 
 ## Stays the same
 
