@@ -133,9 +133,11 @@ def rig(ros, tmp_path):
 def supervisor(rig):
     with NodeProcess(command(rig.folder)) as process:
         yield process
-        print(process.output())  # shown with a failed test
-        assert process.alive(), process.output()
-        assert_clean_exit(process.stop(signal.SIGINT, 15.0), process.output())
+        alive = process.alive()
+        code = process.stop(signal.SIGINT, 15.0)
+        print(process.output())  # shown with a failed test, complete once the process is gone
+        assert alive, process.output()
+        assert_clean_exit(code, process.output())
 
 
 def buses(rig):
