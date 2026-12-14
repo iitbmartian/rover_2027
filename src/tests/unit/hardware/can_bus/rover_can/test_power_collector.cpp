@@ -82,7 +82,8 @@ TEST(PowerCollector, the_other_bits)
     {0x80000, "power_soft_temperature_limit_since_boot", "soft temperature limit since boot"},
   };
   for (const Case & each : cases) {
-    const auto & report = power(hex(each.bits)).reports.at(0);
+    const auto collected = power(hex(each.bits));
+    const auto & report = collected.reports.at(0);
     EXPECT_EQ(report.values.text(each.key), "true") << each.key;
     EXPECT_NE(report.text.find(each.words), std::string::npos) << each.words;
   }
@@ -90,7 +91,8 @@ TEST(PowerCollector, the_other_bits)
 
 TEST(PowerCollector, a_hot_soc_is_a_warning)
 {
-  const auto & report = power("0x0", "83.4").reports.at(0);
+  const auto collected = power("0x0", "83.4");
+  const auto & report = collected.reports.at(0);
   EXPECT_EQ(report.level, Level::kWarn);
   EXPECT_EQ(report.text, "soc temperature 83.4 C, warn at 80 C");
 }

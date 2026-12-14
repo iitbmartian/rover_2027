@@ -180,8 +180,11 @@ class SupervisorParameters:
             found["period"] = float(frame.period)
         if frame.fields:
             found["fields"] = [f.name for f in frame.fields]
-            # a name with a dot stays one key: the parameter is <frame>.field.<name>.offset
-            found["field"] = {f.name: SupervisorParameters._field(f) for f in frame.fields}
+            # one flat key per value, field.<name>.offset: a field name may hold a dot, and the ROS
+            # YAML parser takes the prefix of the next key wrong after a dotted key that holds a map
+            for f in frame.fields:
+                for key, value in SupervisorParameters._field(f).items():
+                    found[f"field.{f.name}.{key}"] = value
         return found
 
     @staticmethod

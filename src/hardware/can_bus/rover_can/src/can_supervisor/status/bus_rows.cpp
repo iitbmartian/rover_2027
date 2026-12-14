@@ -92,6 +92,8 @@ Judged BusRows::bus(const BusReading & bus) const
   Values values{{"driver", bus.driver_state}, {"manager", bus.manager}};
   if (!bus.driver_node.empty()) {
     values.set("driver_node", bus.driver_node);
+  }
+  if (!bus.manager_node.empty()) {
     values.set("manager_node", bus.manager_node);
   }
   if (!bus.note.empty()) {

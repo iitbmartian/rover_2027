@@ -94,10 +94,10 @@ def test_the_layouts_of_the_classes_are_written_for_the_board_collector():
     assert wheel["restarted_bit"] == 0
     sensors = wheel["frame"]["sensors"]
     assert sensors["direction"] == "rx" and "sensors" in wheel["frames"]
-    assert set(sensors["fields"]) == set(sensors["field"])
-    assert all(isinstance(f["scale"], float) for f in sensors["field"].values())
-    # a dot of a field name stays in its key
-    assert "vel_l.direction" in written["class"]["wrist"]["frame"]["motors"]["field"]
+    # one flat key per value, field.<name>.<key>, so a dot in a field name stays in its key
+    assert all(f"field.{name}.offset" in sensors for name in sensors["fields"])
+    assert all(isinstance(sensors[f"field.{name}.scale"], float) for name in sensors["fields"])
+    assert "field.vel_l.direction.offset" in written["class"]["wrist"]["frame"]["motors"]
 
 
 def test_every_status_row_is_in_exactly_one_group_of_the_aggregator_file():
