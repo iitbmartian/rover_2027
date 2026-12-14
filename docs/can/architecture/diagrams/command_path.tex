@@ -1,0 +1,24 @@
+% Full text width (15.9 cm). A drive command to the wheels and the feedback back.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  nd/.style={minimum width=2.3cm, minimum height=11mm, text width=2.1cm}]
+\path[use as bounding box] (-0.05,-3.4) rectangle (15.95,1.2);
+\node[part=mrtBlue, minimum width=2.0cm, minimum height=44mm] (st) at (1.0,-1.1) {\textbf{Drive stack}};
+\node[part=mrtGray, nd] (da) at (4.85,0) {\textbf{Drive adapter}};
+\node[part=mrtGray, nd] (fb) at (4.85,-2.2) {\textbf{Feedback adapter}};
+\node[part=mrtGray, nd] (an) at (8.65,0) {\textbf{Wheel actuator node}};
+\node[part=mrtGray, nd] (sn) at (8.65,-2.2) {\textbf{Wheel sensor node}};
+\node[part=mrtBlue, minimum width=1.8cm, minimum height=44mm] (dr) at (12.2,-1.1) {\textbf{Driver}};
+\node[part=mrtYellow, minimum width=1.8cm, minimum height=44mm] (wb) at (15.0,-1.1) {\textbf{Wheel board}};
+\draw[flow,->] (st.east |- da.west) -- node[elab,above=1pt]{effort} (da.west);
+\draw[flow,->] (da) -- node[elab,above=1pt]{duty} (an);
+\draw[flow,->] (an.east) -- node[elab,above=1pt]{frame} (an.east -| dr.west);
+\draw[flow,->] (dr.east |- an.east) -- node[elab,above=1pt]{wire} (wb.west |- an.east);
+\draw[flow,->] (wb.west |- sn.east) -- node[elab,below=1pt]{wire} (dr.east |- sn.east);
+\draw[flow,->] (sn.east -| dr.west) -- node[elab,below=1pt]{frame} (sn.east);
+\draw[flow,->] (sn) -- node[elab,below=1pt,align=center]{wheel\\state} (fb);
+\draw[flow,->] (fb.west) -- node[elab,below=1pt]{feedback} (st.east |- fb.west);
+\end{tikzpicture}
+\end{document}

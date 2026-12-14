@@ -1,0 +1,39 @@
+% Full text width (15.9 cm). The system: buses, chips, driver, manager, supervisor, nodes, drive stack.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}
+\path[use as bounding box] (-0.05,-0.2) rectangle (15.95,14.7);
+% buses
+\node[part=mrtGray, minimum width=7.6cm, minimum height=12mm] (b0) at (3.8,0.6) {\textbf{Drive bus} (can0)\\wheel boards fr, fl, br, bl};
+\node[part=mrtGray, minimum width=7.6cm, minimum height=12mm] (b1) at (12.1,0.6) {\textbf{Payload bus} (can1)\\wrist, linear base, gripper,\\shoulder and elbow (ODrive)};
+% chips and Linux
+\node[part=mrtYellow, minimum width=15.9cm, minimum height=22mm, text width=15.3cm] (chip) at (7.95,3.5) {\textbf{MCP2515 chips and Linux:} one chip per bus, on SPI, at 500 kbit/s\\
+interrupt thread at real-time priority 85, 4 MB receive buffer per socket\\
+kernel send queue of 4 frames, restart 100 ms after bus-off};
+% middle row
+\node[part=mrtPurple, minimum width=4.0cm, minimum height=20mm] (mgr) at (2.0,6.6) {\textbf{Manager, one per bus}\\\tp{can\_manager\_can0}, \tp{\_can1}\\listens and judges health};
+\node[part=mrtOrange, minimum width=3.8cm, minimum height=20mm] (sup) at (7.45,6.6) {\textbf{Supervisor}\\brings the drivers up,\\keeps them up, sums up};
+\node[part=mrtBlue, minimum width=5.1cm, minimum height=20mm] (drv) at (13.35,6.6) {\textbf{Driver, one per bus}\\\tp{can\_bus\_can0}, \tp{\_can1}\\the only writer on its bus};
+% topic bar
+\node[topic, minimum width=8.6cm, minimum height=4.5mm] (hb) at (5.1,8.6) {\tp{can/<bus>/health}};
+% upper row
+\node[part=mrtGray, minimum width=4.0cm, minimum height=20mm] (ad) at (2.0,10.6) {\textbf{Drive adapters}\\effort $\to$ duty per wheel,\\wheel states $\to$ feedback};
+\node[part=mrtGray, minimum width=5.1cm, minimum height=20mm] (bn) at (13.35,10.6) {\textbf{Board nodes}\\a sensor node and an actuator\\node per board: bytes $\leftrightarrow$ values};
+\node[part=mrtBlue, minimum width=4.0cm, minimum height=16mm] (ds) at (2.0,13.8) {\textbf{Drive stack,}\\\textbf{arm control, EKF}};
+% edges
+\draw[flow,<->] (b0.north) -- node[elab,right]{wire} (b0.north |- chip.south);
+\draw[flow,<->] (b1.north) -- node[elab,right]{wire} (b1.north |- chip.south);
+\draw[flow,->] (1.6,4.4) -- node[elab,right]{copy of every frame} (1.6,5.6);
+\draw[flow,<->] (14.6,4.4) -- node[elab,left]{frames} (14.6,5.6);
+\draw[flow,->] (sup.west) -- node[elab,above=1.5pt]{commands} (mgr.east);
+\draw[flow,->] (sup.east) -- node[elab,above=1.5pt]{lifecycle} (drv.west);
+\draw[flow,->] (1.2,7.6) -- (1.2,8.375);
+\draw[flow,->] (2.8,8.825) -- (2.8,9.6);
+\draw[flow,->] (9.1,8.825) -- (9.1,10.1) -- (10.8,10.1);
+\draw[flow,->] ([xshift=-14mm]drv.north) -- node[elab,left]{\tp{can/<board>/rx}} ([xshift=-14mm]bn.south);
+\draw[flow,->] ([xshift=7mm]bn.south) -- node[elab,right]{\tp{can/<board>/tx}} ([xshift=7mm]drv.north);
+\draw[flow,<->] ([yshift=4mm]ad.east) -- node[elab,above=1.5pt]{readings, commands} ([yshift=4mm]bn.west);
+\draw[flow,<->] (ad.north) -- node[elab,right]{effort, feedback} (ds.south);
+\end{tikzpicture}
+\end{document}
