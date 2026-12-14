@@ -26,6 +26,7 @@ views:
   WheelBoardState.flags.FILTER_FAULT: health.flags.filter_fault
   WheelLimitEvent.left: motor1.limit1
   WheelLimitEvent.right: motor1.limit2
+  WheelLimitEvent.wheel: board
   WheelDuty.drive: motor2.duty
   WheelDuty.steer: motor1.duty
 
