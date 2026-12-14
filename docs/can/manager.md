@@ -13,7 +13,7 @@ activates a driver that a manager stopped on command.
 
 ## Health states
 
-![States of a board: unknown, healthy, unhealthy, lost, stopped, with the timeouts that change them.](diagrams/health-states.svg)
+<p align="center"><img src="diagrams/health-states.svg" alt="States of a board: unknown, healthy, unhealthy, lost, stopped, with the timeouts that change them."></p>
 
 | Health | Meaning |
 |---|---|
