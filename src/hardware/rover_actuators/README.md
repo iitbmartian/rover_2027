@@ -59,7 +59,7 @@ ros2 launch rover_actuators actuators.launch.py          # one node per board, b
 ros2 launch rover_can can.launch.py                      # the drivers, managers and the supervisor, the other half
 ```
 
-Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can` `config/can_topics.yaml`),
+Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`configs/can/names.yaml`),
 `wheel_params`, `arm_params` and `actuator_directions` (files of this package's `config/`). The arm nodes and
 `drive_actuator` follow `safety/brake` (`obey_brake`): the arm nodes send stop frames while it is engaged. They keep
 the last state heard, so the arm moves while the `brake` node is down. After
@@ -88,7 +88,7 @@ calls it silent, and counts the command, and the other wheels still drive. What 
 
 A board node reads its settings through `RequiredParams` (`shared/required_params.hpp`, which `rover_sensors` uses
 too) with no default in the code, and a missing one stops it, naming the parameter and its files. Topic names
-repeat `can_topics.yaml` of `rover_can`, and a test proves them equal; `{device}` in a topic is the board's name.
+repeat `configs/can/names.yaml`, and a test proves them equal; `{device}` in a topic is the board's name.
 `rover_configs` writes `class`, `device`, `node_id` and `id_shift` into each node's file: `class` picks what the board
 is sent (a class the node does not serve stops it), `id_shift` sets the largest frame type and node id. The settings
 files keep one block per class (`wheel_actuator`, `odrive_actuator`, ...), which the launch gives every board node of

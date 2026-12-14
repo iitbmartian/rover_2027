@@ -4,7 +4,7 @@ Commands and checks for [rover_can](../../src/hardware/can_bus/rover_can/README.
 [CAN overview](README.md).
 
 `can-utils` provides `candump`, `cansend` and `canbusload`. Interfaces are `can0` (drive) and `can1` (payload), set in
-`configs/can/buses.yaml`; the names below are those of `config/can_topics.yaml`.
+`configs/can/buses.yaml`; the names below are those of `configs/can/names.yaml`.
 
 The first steps for "no data is coming" are in the [package README](../../src/hardware/can_bus/rover_can/README.md#no-data-is-coming).
 `rover can doctor` runs the usual checks for you and prints a fix for each ([supervisor](supervisor.md#rover-can-doctor)).

@@ -43,6 +43,7 @@ class CollectorSet:
                     settings.kernel_log,
                     settings.log_lines,
                     settings.log_window,
+                    settings.command_limit,
                 )
         if settings.power_check:
             self._power = PowerCollector(

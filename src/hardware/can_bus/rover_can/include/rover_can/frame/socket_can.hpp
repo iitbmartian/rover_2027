@@ -17,7 +17,7 @@ int64_t stamp_or_now(int64_t kernel_ns);
 //
 // Example:
 //   SocketOptions options;
-//   options.channel = "can0";
+//   options.channel = channel;  // from buses.yaml
 //   std::string why;
 //   std::unique_ptr<Bus> bus = open_socket_can(options, why);
 //   if (!bus) {warn(why);}

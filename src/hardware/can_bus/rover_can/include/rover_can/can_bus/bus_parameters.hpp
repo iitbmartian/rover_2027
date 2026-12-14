@@ -5,7 +5,9 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -25,17 +27,20 @@ namespace rover_can
 struct HeartbeatClass
 {
   std::string message;
-  double period = 0.0;
-  int64_t value_max = 0;
-  int64_t first_offset = 0;
-  std::string first_type = "uint8";
-  int64_t second_offset = 1;
-  std::string second_type = "uint8";
-  int64_t while_type = -1;  // -1: always
-  double while_timeout = 0.0;
+  double period{};
+  int64_t value_max{};
+  int64_t first_offset{};
+  std::string first_type;
+  int64_t second_offset{};
+  std::string second_type;
+  int64_t while_type{};  // -1: always
+  double while_timeout{};
 };
 
-// All parameters of one driver node, declared read-only.
+// All parameters of one driver node, declared read-only. A parameter that is not set stops the node
+// with std::invalid_argument naming it and the file of configs/can that holds it. An unset optional
+// one is empty: rx_cpus, tx_cpus, start_boards, a board's tx_depth (the tx_depth of the driver then
+// holds), a message's safe, at_start and cancels, and the tx messages and heartbeat of a class.
 //
 // Example (inside the node's constructor):
 //   BusParameters parameters(*this);  // declares everything
@@ -66,27 +71,69 @@ public:
   Heartbeats build_heartbeats(const BusMap & map) const;
 
 private:
+  // `file` is the file of configs/can that holds the parameter, named when it is not set.
   template<typename T>
-  T declare(const std::string & name, const T & fallback, const std::string & description)
+  T declare(const std::string & name, const std::string & description, const std::string & file)
   {
-    // a wrong type throws: kept for configure, so that the node still loads and can say why
+    // a missing value or a wrong type is kept for configure, so that the node still loads and
+    // can say why
     try {
       if (node_.has_parameter(name)) {  // a name listed twice, reported by configure
         return node_.get_parameter(name).get_value<T>();
       }
-      rcl_interfaces::msg::ParameterDescriptor descriptor;
-      descriptor.description = description;
-      descriptor.read_only = true;
-      return node_.declare_parameter<T>(name, fallback, descriptor);
+      return node_.declare_parameter<T>(name, describe(description));
+    } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
+      keep_error(name, not_set(name, file));
+      return T{};
+    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
+      keep_error(name, not_set(name, file));
+      return T{};
     } catch (const std::exception & error) {
-      const std::string what = name + ": " + error.what();
-      RCLCPP_ERROR(node_.get_logger(), "bad parameter %s", what.c_str());
-      if (parameter_error_.empty()) {
-        parameter_error_ = what;
+      if (unset(name)) {
+        keep_error(name, not_set(name, file));
+      } else {
+        keep_error(name, error);
       }
-      return fallback;
+      return T{};
     }
   }
+
+  // A lifecycle node reports a value that is not set as a type error, and reading such a value
+  // throws: either way the parameter is declared and holds no value.
+  bool unset(const std::string & name) const
+  {
+    if (!node_.has_parameter(name)) {
+      return false;
+    }
+    try {
+      return node_.get_parameter(name).get_type() == rclcpp::ParameterType::PARAMETER_NOT_SET;
+    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
+      return true;
+    }
+  }
+
+  // A parameter that may stay unset: the result is then empty.
+  template<typename T>
+  std::optional<T> declare_optional(const std::string & name, const std::string & description)
+  {
+    try {
+      if (!node_.has_parameter(name)) {
+        node_.declare_parameter(
+          name, rclcpp::ParameterValue(T{}).get_type(), describe(description));
+      }
+      T value{};
+      if (node_.get_parameter(name, value)) {
+        return value;
+      }
+    } catch (const std::exception & error) {
+      keep_error(name, error);
+    }
+    return std::nullopt;
+  }
+
+  static rcl_interfaces::msg::ParameterDescriptor describe(const std::string & description);
+  static std::invalid_argument not_set(const std::string & name, const std::string & file);
+  void keep_error(const std::string & name, const std::exception & error);
 
   void declare_settings();
   void declare_devices();
@@ -95,9 +142,9 @@ private:
 
   rclcpp_lifecycle::LifecycleNode & node_;
   DriverSettings settings_;
-  std::string set_boards_service_ = "can_bus_can0/set_boards";
-  std::string diagnostics_topic_ = "diagnostics";
-  bool autostart_ = false;
+  std::string set_boards_service_;
+  std::string diagnostics_topic_;
+  bool autostart_{};
   std::string parameter_error_;
   std::vector<DeviceSpec> devices_;
   std::vector<ClassSpec> classes_;

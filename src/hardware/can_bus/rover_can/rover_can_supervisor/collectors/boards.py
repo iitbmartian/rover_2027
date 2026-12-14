@@ -25,7 +25,7 @@ class BoardPlan:
 
 @dataclass(frozen=True)
 class BoardOptions:
-    """Settings of the BoardCollector, from config/can_supervisor.yaml.
+    """Settings of the BoardCollector, from configs/can/supervisor.yaml.
 
     Example:
         >>> options = BoardOptions(

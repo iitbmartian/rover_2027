@@ -66,6 +66,11 @@ A stop goes first and drops what still waits for the same board, so an earlier "
 retried until sent. One-off events are refused while the bus is lost and are not replayed afterwards. After a
 reconnect the safe frames are sent before the newest fresh commands.
 
+A frame that meets a full kernel queue is sent again every `retry_pause` s for at most `retry_for` s, and a safe frame
+that was not sent is tried again after `safe_retry_every` s. Warnings about frames that could not be sent come at most
+every `report_every` s. `receive_wait`, `link_wait`, `send_tick_min`, `send_tick_max`, `heartbeat_tick` and `warn_period`
+set how often the threads and timers look again. All of them are in `configs/can/driver.yaml` with their unit.
+
 Safe frames are sent at start, when a command is silent for `command_timeout`, after the bus was reopened, and before
 the bus closes on deactivate, shutdown, SIGINT and SIGTERM. A killed or crashed process, or a Pi that loses power,
 sends nothing: **the boards need their own timeout** (F3 above).
@@ -101,5 +106,5 @@ and with `rx_timing` the receive thread timing (`rx.publish_us_*`, `rx.gap_us_*`
 The level is ERROR when disconnected, bus off or when configure or activate failed (the message says why), WARN when
 not configured, inactive, losing or refusing frames, seeing bus errors or when a board is silent.
 
-Topic and service names are parameters in `config/can_topics.yaml` (`{device}` is the board name): rename them there,
+Topic and service names are parameters in `configs/can/names.yaml` (`{device}` is the board name): rename them there,
 in both blocks where two nodes share a name. `contract.yaml` lists the names as that file sets them.

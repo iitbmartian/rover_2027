@@ -22,12 +22,6 @@ PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can"
 LAUNCH = PACKAGE / "launch" / "can.launch.py"
 
 
-def _paths(self):
-    """CanLaunch.__init__ of this checkout, which has no installed share folder."""
-    self._config = PACKAGE / "config"
-    self._configs = REPO / "configs" / "can"
-
-
 @pytest.fixture
 def launch(tmp_path, monkeypatch):
     """The launch module reading the files of this checkout. Its Node, ComposableNode and container
@@ -46,7 +40,6 @@ def launch(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "LaunchFiles", Files)
     for action in ("Node", "ComposableNode", "ComposableNodeContainer"):
         monkeypatch.setattr(module, action, lambda **kw: module.seen.setdefault(kw["name"], kw))
-    monkeypatch.setattr(module.CanLaunch, "__init__", _paths)
     return module
 
 
@@ -142,7 +135,7 @@ def test_the_supervisor_gets_the_files_and_whether_a_manager_runs(started):
     supervisor = nodes["can_supervisor"]
     assert setting(supervisor, "manager_expected") is False
     assert setting(supervisor, "buses") == "can0,can1"
-    assert Path(setting(supervisor, "topics_file")).name == "can_topics.yaml"
+    assert Path(setting(supervisor, "topics_file")).name == "names.yaml"
     assert Path(setting(supervisor, "driver_file")).name == "driver.yaml"
 
 

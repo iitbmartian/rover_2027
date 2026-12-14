@@ -1,8 +1,8 @@
 """can_supervisor: brings the CAN drivers up, keeps watching them and publishes one summary.
 
 Run with `ros2 launch rover_can can.launch.py` (supervisor:=true), or alone:
-`ros2 run rover_can can_supervisor --ros-args --params-file <can_topics.yaml> --params-file
-<can_supervisor.yaml>` with topics_file and driver_file set.
+`ros2 run rover_can can_supervisor --ros-args --params-file <names.yaml> --params-file
+<supervisor.yaml>` with topics_file and driver_file set.
 
 One node per rover. It configures and activates every driver in the order of
 configs/can/buses.yaml and brings a fallen one back when recover is on. It forwards `start`, `stop`
@@ -49,7 +49,7 @@ from rover_can_supervisor.status.status_text import StatusText
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
-FRAMES = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
+FRAMES = ReliabilityPolicy.BEST_EFFORT
 
 
 class CanSupervisorNode(Node):
@@ -151,7 +151,7 @@ class CanSupervisorNode(Node):
                 CanFrame,
                 topic,
                 partial(self._on_frame, board, way),
-                FRAMES,
+                QoSProfile(depth=s.frame_depth, reliability=FRAMES),
                 callback_group=self._group,
             )
 

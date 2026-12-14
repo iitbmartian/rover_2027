@@ -1,6 +1,6 @@
 # can_supervisor (rover_can): the lifecycle of every CAN driver and the one summary can/status.
-# Every key is read at start and none has a value in code. Topic and service names are in
-# can_topics.yaml, the buses and boards in configs/can. can.launch.py sets topics_file, driver_file,
+# Every key is read at start. Topic and service names are in names.yaml, the buses and boards in
+# the other files of configs/can. can.launch.py sets topics_file, driver_file,
 # buses and manager_expected for the launch it belongs to.
 can_supervisor:
   ros__parameters:
@@ -33,6 +33,7 @@ can_supervisor:
 
     # what the boards' frames say
     board_details: true         # decode can/<board>/rx and tx: rates, replies, last values
+    frame_depth: 10             # history of the subscriptions to the boards frames
     rate_window: 2.0            # s over which a frame rate is measured
     # a rate below this share of its class's period is a warning. The supervisor counts on its own best
     # effort subscription, which loses frames when the computer is busy (76 of 100 Hz seen on a loaded
@@ -48,4 +49,9 @@ can_supervisor:
     snapshot_files: 5           # newest snapshots kept
     snapshot_holdoff: 30.0      # s between two snapshots
     snapshot_notice: 120.0      # s the overall status names the newest snapshot
+
+    # the command line tools
+    doctor_wait: 4.0            # s the doctor waits for the latched can/status of the supervisor
+    control_wait: 5.0           # s can_control waits for the service of a manager
+    control_answer: 30.0        # s can_control waits for its answer, the manager gives up on the driver long before
     log_dir: ~/.ros/can_log/snapshots   # where snapshots go

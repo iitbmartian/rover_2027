@@ -4,13 +4,17 @@
 # every manager takes these settings, the launch gives them to each under its own node name.
 can_manager:
   ros__parameters:
-    # names of topics and services: rover_can config/can_topics.yaml
+    # names of topics and services: names.yaml
 
     # the bus
     stuff_factor: 1.1           # added bits of bit stuffing, 1 is none
     reconnect_period: 0.5       # s between attempts to open a lost interface
     poll_period: 0.005          # s between reads of the socket
     rx_buffer: 4194304          # bytes of socket receive buffer
+    read_batch: 64              # most frames taken in one read
+    batches_per_poll: 100       # most reads in one poll, so a flooded bus does not keep the node from its other work
+    oldest_frame: 1.0           # s a frame may have waited in the socket, for the time it is given
+    warn_period: 5.0            # s between two repeats of the warning that the bus cannot be opened
 
     # health
     heartbeat_timeout: 0.5      # s without a right heartbeat: unhealthy (a board may set its own)
@@ -29,6 +33,12 @@ can_manager:
     log_dir: ~/.ros/can_log     # empty: no log file; each manager writes into log_dir/<bus>/
     log_max_bytes: 5000000      # a full file is renamed to can_manager.1.csv and so on
     log_files: 5                # files kept, the one being written included
+    log_warn_period: 5.0        # s between two repeats of the warning that a log row could not be written
+
+    # history of the topics
+    health_depth: 1             # health, latched
+    diagnostics_depth: 10       # diagnostics published
+    listen_depth: 50            # diagnostics read from the driver and the board nodes
 
     # boards: nodes.yaml. A board takes its messages and heartbeat from its class
     # (classes/) and may change them in a file given after this one: heartbeat_timeout,

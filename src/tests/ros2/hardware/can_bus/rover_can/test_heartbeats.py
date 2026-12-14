@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix
 from can_boards import CHANNEL, require_bus
-from configs_values import DRIVER_FILE, full, kind
+from configs_values import DRIVER, DRIVER_FILE, full, kind, node_args
 from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id
 from lifecycle_msgs.msg import State
 from lifecycle_msgs.srv import GetState
@@ -24,6 +24,7 @@ def node_argv():
     return [
         str(executable),
         "--ros-args",
+        *node_args(DRIVER),
         "--params-file",
         str(full(DRIVER_FILE)),
         "-p",

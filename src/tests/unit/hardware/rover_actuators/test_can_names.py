@@ -1,4 +1,4 @@
-"""rover_can's can_topics.yaml holds every topic and service name of the CAN nodes, once."""
+"""configs/can/names.yaml holds every topic and service name of the CAN nodes, once."""
 
 import runpy
 from pathlib import Path
@@ -14,12 +14,11 @@ from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import yaml_parameters
 
-CAN = Path(get_package_share_directory("rover_can"))
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
 
 
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-TOPICS_FILE = CAN / "config" / "can_topics.yaml"
+TOPICS_FILE = ConfigFiles().path("can/names.yaml")
 
 
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
@@ -141,7 +140,7 @@ NOT_CAN_NAMES = ("joints", "brake_topic")
 
 @pytest.mark.unit
 def test_no_other_settings_file_holds_a_name():
-    files = [f for share in (CAN, ACTUATION, SENSORS) for f in (share / "config").glob("*.yaml")]
+    files = [f for share in (ACTUATION, SENSORS) for f in (share / "config").glob("*.yaml")]
     for path in files:
         if path.name == TOPICS_FILE.name:
             continue
@@ -204,17 +203,15 @@ def renamed(folder, prefix="moved/"):
                 given = values[key]
                 moved = isinstance(given, list)
                 values[key] = [prefix + n for n in given] if moved else prefix + given
-    path = folder / "can_topics.yaml"
+    path = folder / "names.yaml"
     path.write_text(yaml.safe_dump(tree))
     return path
 
 
 @pytest.mark.unit
 def test_the_shell_command_reads_the_service_name_from_the_file(tmp_path, monkeypatch):
-    (tmp_path / "config").mkdir()
-    renamed(tmp_path / "config")
-    monkeypatch.setattr(
-        "ament_index_python.packages.get_package_share_directory", lambda package: str(tmp_path)
-    )
+    (tmp_path / "can").mkdir()
+    renamed(tmp_path / "can")
+    monkeypatch.setattr(ConfigFiles, "_installed_share", staticmethod(lambda: tmp_path))
     script = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_control"
-    assert runpy.run_path(str(script))["service_name"]() == "moved/can/can0/control"
+    assert runpy.run_path(str(script))["first_manager_service"]() == "moved/can/can0/control"

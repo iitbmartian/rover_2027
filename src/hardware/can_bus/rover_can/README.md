@@ -59,15 +59,15 @@ their commands.
 | `channel` | from `configs/can/buses.yaml` | the CAN interface (tests: `vcan0`): one name with one bus, or `bus=interface` pairs, e.g. `can0=vcan0,can1=vcan0` |
 | `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus_<bus>/set_boards`; a bus with none of them is left out |
 | `composed` | `true` | the drivers in one component container `can_container`, `false`: a process for each |
-| `respawn` | `true` | restart a process that died; a dead container comes back after 2 s under a new name (`can_container_1`) |
+| `respawn` | `true` | restart a process that died; a dead container comes back after `respawn_delay` of `configs/can/launch.yaml` under a new name (`can_container_1`) |
 | `manager` | `true` | start `can_manager` for each bus; without it nothing judges a board |
 | `supervisor` | `true` | start `can_supervisor`; without it the drivers keep `autostart` and nothing summarises |
-| `topics` | `config/can_topics.yaml` | topic and service names of every CAN node |
+| `topics` | `configs/can/names.yaml` | topic and service names of every CAN node |
 | `can_params` | `configs/can/driver.yaml` | settings of every driver; boards and frames follow from `configs/` |
 | `manager_params` | `configs/can/manager.yaml` | settings of every manager |
-| `supervisor_params` | `config/can_supervisor.yaml` | settings of the supervisor |
+| `supervisor_params` | `configs/can/supervisor.yaml` | settings of the supervisor |
 
-Each node loads `topics`, then its settings file, then its file of `share/rover_configs/ros`. A settings file with
+The files of the arguments left empty are those of `configs/can`, found through `rover_configs`; the bus names, the\nnode names and the values of the launch itself (`configs/can/launch.yaml`) come from there too. Each node loads\n`topics`, then its settings file, then its file of `share/rover_configs/ros`. A settings file with
 the block of a node that no longer exists is refused with the name of the node that replaces it.
 With the supervisor the launch gives each driver `autostart: false`; the supervisor configures and activates them one
 bus after the other. `can_bus` is a lifecycle node: stand-alone (`ros2 run rover_can can_bus`, or
@@ -88,9 +88,17 @@ Read at start; each key carries its meaning and unit.
 | timeouts, priorities, `rx_cpus`, `tx_cpus`, depths | `configs/can/driver.yaml` |
 | frames of each board class | `configs/can/classes/<class>.yaml` |
 | health timeouts, log | `configs/can/manager.yaml` |
-| supervisor: timeouts, recovery, collectors, snapshots | `config/can_supervisor.yaml` |
-| topic and service names of every CAN node | `config/can_topics.yaml` |
-| groups for `rqt_robot_monitor` | `config/can_aggregator.yaml` |
+| supervisor: timeouts, recovery, collectors, snapshots | `configs/can/supervisor.yaml` |
+| topic and service names of every CAN node | `configs/can/names.yaml` |
+| groups for `rqt_robot_monitor` | `configs/can/aggregator.yaml` |
+| launch: respawn delay, container name | `configs/can/launch.yaml` |
+
+The package holds none of these values: no bus, board, node, topic or service name and no timeout, rate, depth or
+priority is in its code, launch file or a `config/` folder (there is none). Every node declares its parameters without
+a value and stops at start when one is not set, with `parameter <name> is not set; it belongs in configs/can/<file>`.
+The few that may stay unset mean empty: `rx_cpus`, `tx_cpus`, `start_boards`, the `tx_depth` of a board, and the
+optional keys of a message or class (`safe`, `cancels`, the heartbeat). Each node only has its role name in its
+constructor (`can_bus`, `can_manager`, `can_supervisor`); the launch gives it the real one from `configs/can/buses.yaml`.
 
 To move a board to the other bus, change its `bus:` in `configs/can/nodes.yaml` (the firmware needs the same bus):
 
@@ -101,7 +109,7 @@ nodes:
 
 ## Interfaces
 
-Names are relative (`config/can_topics.yaml`); types are in `contract.yaml`.
+Names are relative (`configs/can/names.yaml`); types are in `contract.yaml`.
 
 | Topic or service | Type | Meaning |
 |---|---|---|
@@ -133,7 +141,7 @@ node.create_publisher(CanFrame, "can/fl/tx", 1).publish(frame)
   at most `max_retries` tries). A driver that somebody deactivated, by `rover can stop` or by hand, is left alone.
 - Stop and start still work through `can_manager` (`rover can stop|start|restart`), or through the supervisor's
   `can/supervisor/control` that forwards to the manager of each bus.
-- With `respawn:=true` a dead process is restarted by launch, a dead container is started again after 2 s.
+- With `respawn:=true` a dead process is restarted by launch, a dead container is started again after `respawn_delay`.
 
 ## Health tracking
 
@@ -157,7 +165,7 @@ snapshots are in [supervisor](../../../../docs/can/supervisor.md).
 ## Debug on the hardware
 
 The supervisor reads the machine without touching it, and every reading is `n/a (reason)` where the machine lacks it
-(a laptop, `vcan0`). Each collector has a switch in `config/can_supervisor.yaml`.
+(a laptop, `vcan0`). Each collector has a switch in `configs/can/supervisor.yaml`.
 
 | Keys in a status | Means | If it looks wrong |
 |---|---|---|

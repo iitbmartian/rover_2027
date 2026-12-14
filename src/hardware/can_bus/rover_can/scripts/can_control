@@ -3,38 +3,51 @@
 
 import argparse
 import sys
-from pathlib import Path
 
 import rclpy
-import yaml
-from ament_index_python.packages import get_package_share_directory
+from rover_can_supervisor.required_value import RequiredValue
+from rover_configs import ConfigLoader, LaunchFiles
 from rover_msgs.srv import CanControl
 
-WAIT = 5.0  # s for the manager to be found
-ANSWER = 30.0  # s for its answer, the manager gives up on the driver long before
-MANAGER = "can_manager_can0"  # the manager asked without --service: the one of can0
+
+def first_manager_service():
+    """The control service of the manager of the first bus of configs/can/buses.yaml."""
+    config = ConfigLoader().load()
+    manager = next(b.manager for b in config.buses if config.nodes_on(b.name))
+    names = RequiredValue.load(LaunchFiles.can_file("topics"))
+    return RequiredValue.of(names, manager, "control_service", "names.yaml")
 
 
-def service_name():
-    path = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
-    return yaml.safe_load(path.read_text())[MANAGER]["ros__parameters"]["control_service"]
+def waits():
+    """(s to find the service, s for its answer) from configs/can/supervisor.yaml."""
+    path = LaunchFiles.can_file("supervisor_params")
+    blocks = RequiredValue.load(path)
+    node = LaunchFiles.node_of(path)
+    return (
+        RequiredValue.of(blocks, node, "control_wait", "supervisor.yaml"),
+        RequiredValue.of(blocks, node, "control_answer", "supervisor.yaml"),
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(prog="can_control", description=__doc__)
     parser.add_argument("action", choices=["start", "stop", "restart", "status"])
     parser.add_argument("boards", nargs="*", help="none: the whole stack")
-    parser.add_argument("--service", help=f"default: that of {MANAGER} in can_topics.yaml")
+    parser.add_argument(
+        "--service", help="default: the control service of the first bus in configs/can/names.yaml"
+    )
     args = parser.parse_args()
     boards = [name for word in args.boards for name in word.split(",") if name]
+    wait, answer = waits()
+    service = args.service or first_manager_service()
     rclpy.init()
     node = rclpy.create_node("can_control")
     try:
-        client = node.create_client(CanControl, args.service or service_name())
-        if not client.wait_for_service(timeout_sec=WAIT):
+        client = node.create_client(CanControl, service)
+        if not client.wait_for_service(timeout_sec=wait):
             sys.exit(f"no service {client.srv_name}: is can_manager running?")
         future = client.call_async(CanControl.Request(action=args.action, boards=boards))
-        rclpy.spin_until_future_complete(node, future, timeout_sec=ANSWER)
+        rclpy.spin_until_future_complete(node, future, timeout_sec=answer)
         if not future.done():
             sys.exit("can_manager did not answer")
         print(future.result().message.rstrip())

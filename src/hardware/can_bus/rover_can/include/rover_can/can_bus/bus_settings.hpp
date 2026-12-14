@@ -9,37 +9,49 @@
 namespace rover_can
 {
 
-// The single values, named as their parameters. The defaults ask for no real-time priority.
+// The single values, named as their parameters. BusParameters fills every one from the parameters
+// (configs/can/driver.yaml, buses.yaml and names.yaml); members start at zero or empty.
 //
 // Example:
-//   DriverSettings settings;
-//   settings.channel = "can1";
+//   DriverSettings settings;  // filled from the parameters by BusParameters
+//   settings.channel = channel_from_buses_yaml;
 //   check_settings(settings);
 //   const std::string topic = topic_of(settings.rx_topic, "fr");  // can/fr/rx
 struct DriverSettings
 {
-  std::string channel = "can0";
-  int64_t bitrate = 500000;       // bit/s
-  int64_t restart_ms = 100;       // 0: no restart after bus-off
-  int64_t txqueuelen = 4;         // frames
-  int64_t irq_priority = 0;       // SCHED_FIFO, 0 leaves it alone
-  int64_t id_shift = 5;           // bits of the message type
-  double command_timeout = 0.2;   // s
-  double reconnect_period = 0.5;  // s
-  int64_t rx_priority = 0;        // SCHED_FIFO, 0 is normal priority
-  int64_t tx_priority = 0;
+  std::string channel;
+  int64_t bitrate{};              // bit/s
+  int64_t restart_ms{};           // 0: no restart after bus-off
+  int64_t txqueuelen{};           // frames
+  int64_t irq_priority{};         // SCHED_FIFO, 0 leaves it alone
+  int64_t id_shift{};             // bits of the message type
+  double command_timeout{};       // s
+  double reconnect_period{};      // s
+  int64_t rx_priority{};          // SCHED_FIFO, 0 is normal priority
+  int64_t tx_priority{};
   std::vector<int64_t> rx_cpus;   // receive thread runs on these cpus, empty: not pinned
   std::vector<int64_t> tx_cpus;   // the same for the send thread
-  int64_t rx_buffer = 4194304;    // bytes
-  int64_t rx_batch = 64;          // frames
-  bool rx_timing = true;          // time the receive thread, shown in diagnostics (rx.*)
-  int64_t rx_depth = 1000;
-  int64_t tx_depth = 1;           // default depth of each board's tx topic, 1: latest wins
-  std::string rx_topic = "can/{device}/rx";  // {device} is the name of the board
-  std::string tx_topic = "can/{device}/tx";
-  int64_t event_queue = 256;      // frames
-  double silent_after = 0.5;      // s
-  double diagnostics_rate = 2.0;  // Hz
+  int64_t rx_buffer{};            // bytes
+  int64_t rx_batch{};             // frames
+  bool rx_timing{};               // time the receive thread, shown in diagnostics (rx.*)
+  int64_t rx_depth{};
+  int64_t tx_depth{};             // default depth of each board's tx topic, 1: latest wins
+  std::string rx_topic;           // {device} is the name of the board
+  std::string tx_topic;
+  int64_t event_queue{};          // frames
+  double silent_after{};          // s
+  double diagnostics_rate{};      // Hz
+  int64_t diagnostics_depth{};    // history of the diagnostics topic
+  double retry_pause{};           // s before a frame is sent again into a full kernel queue
+  double retry_for{};             // s a frame is retried before it is given up
+  double report_every{};          // s between two warnings about counted failures
+  double safe_retry_every{};      // s before a safe frame that was not sent is tried again
+  double receive_wait{};          // s one read of the bus waits, so stop() is noticed
+  double link_wait{};             // s the receive thread waits for a bus to come back
+  double send_tick_min{};         // s, shortest wait of the send thread between two looks
+  double send_tick_max{};         // s, longest wait
+  double heartbeat_tick{};        // s between looks at the heartbeats that are due
+  double warn_period{};           // s between two repeats of the same warning
 };
 
 void check_settings(const DriverSettings & settings);

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+import yaml
 from ament_index_python.packages import get_package_prefix
 from can_boards import (
     CHANNEL,
@@ -20,11 +21,12 @@ from can_boards import (
     require_bus,
     says_disconnected,
 )
-from configs_values import DRIVER_FILE, full
+from configs_values import DRIVER, DRIVER_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from rcl_interfaces.srv import GetParameters
+from rover_configs.plain_yaml import PlainYaml
 from rover_msgs.msg import CanFrame
 from rover_msgs.srv import CanBoards
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
@@ -53,7 +55,7 @@ HEARTBEAT_FR = can_id(1, 2)
 def node_argv(channel, **params):
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
     config = full(DRIVER_FILE)
-    argv = [str(executable), "--ros-args", "--params-file", str(config)]
+    argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(config)]
     for name, value in {"channel": channel, **params}.items():
         argv += ["-p", f"{name}:={value}"]
     return argv
@@ -702,12 +704,17 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
     probe = Probe()
     with running_node(ros, probe):
 
+        def parameter(name):
+            request = GetParameters.Request(names=[name])
+            answer = probe.call(GetParameters, "can_bus_can0/get_parameters", request)
+            return answer.values[0].integer_value if answer.values else None
+
         def depth(board):
             # Discovery leaves the queue depth out (the graph shows 0 for every subscription),
-            # so read the parameter the subscription's KeepLast is made from.
-            request = GetParameters.Request(names=[f"device.{board}.tx_depth"])
-            answer = probe.call(GetParameters, "can_bus_can0/get_parameters", request)
-            return answer.values[0].integer_value
+            # so read the parameter the subscription's KeepLast is made from: the board's own
+            # tx_depth, or the driver's for a board that sets none.
+            own = parameter(f"device.{board}.tx_depth")
+            return own if own else parameter("tx_depth")
 
         # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
         assert {name: depth(name) for name in ("fr", "wrist", "shoulder", "gripper")} == {
@@ -734,3 +741,34 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
         assert sent[-1] == 100 and sent == sorted(sent), sent  # the newest last, none out of order
         values = wait_for_values(probe, lambda v: "replaced" in v, "the count of replaced commands")
         assert values["replaced"].isdigit()
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [
+        ("command_timeout", "driver.yaml"),
+        ("rx_topic", "names.yaml"),
+        ("devices", "nodes.yaml"),
+        ("channel", "buses.yaml"),
+    ],
+)
+def test_a_node_without_a_parameter_stays_unconfigured_and_names_it_and_its_file(
+    name, file, tmp_path
+):
+    tree = yaml.safe_load(full(DRIVER_FILE).read_text())
+    for block in tree.values():
+        block["ros__parameters"].pop(name, None)
+    only = tmp_path / "without.yaml"
+    only.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
+    executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
+    argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(only)]
+    said = f"parameter {name} is not set; it belongs in configs/can/{file}"
+    with NodeProcess(argv) as node:
+        wait_for(
+            lambda: said in node.output() or not node.alive(),
+            15.0,
+            f"the node to name {name} and {file}",
+        )
+        assert said in node.output(), node.output()
+        assert node.alive(), node.output()

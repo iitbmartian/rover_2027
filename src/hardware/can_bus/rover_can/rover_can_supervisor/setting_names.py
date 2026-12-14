@@ -1,6 +1,6 @@
-"""The names of the settings of can_supervisor, by kind: what config/can_supervisor.yaml holds."""
+"""The names of the settings of can_supervisor, by kind: what configs/can/supervisor.yaml holds."""
 
-SOURCE = "config/can_supervisor.yaml of rover_can"
+SOURCE = "configs/can/supervisor.yaml"
 NUMBERS = (
     "period",
     "status_rate",
@@ -21,8 +21,11 @@ NUMBERS = (
     "snapshot_window",
     "snapshot_holdoff",
     "snapshot_notice",
+    "doctor_wait",
+    "control_wait",
+    "control_answer",
 )
-COUNTS = ("max_retries", "log_lines", "snapshot_frames", "snapshot_files")
+COUNTS = ("max_retries", "log_lines", "snapshot_frames", "snapshot_files", "frame_depth")
 SWITCHES = (
     "manager_expected",
     "recover",

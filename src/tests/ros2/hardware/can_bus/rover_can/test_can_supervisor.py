@@ -9,12 +9,13 @@ from pathlib import Path
 
 import pytest
 import yaml
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from ament_index_python.packages import get_package_prefix
 from configs_values import CONFIG, DRIVER_FILE
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from fake_can_stack import LATCHED, FakeCanDriver, FakeCanManager
 from lifecycle_msgs.msg import Transition
 from rover_can_supervisor.bus_watch import BusWatches
+from rover_configs import ConfigFiles
 from rover_msgs.msg import BoardHealth
 from rover_msgs.srv import CanControl
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
@@ -22,9 +23,9 @@ from std_srvs.srv import Trigger
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_can"))
+SUPERVISOR = ConfigFiles().path("can/supervisor.yaml")
 PREFIX = Path(get_package_prefix("rover_can")) / "lib" / "rover_can"
-TOPICS = SHARE / "config" / "can_topics.yaml"
+TOPICS = ConfigFiles().path("can/names.yaml")
 NAMES = yaml.safe_load(TOPICS.read_text())["can_supervisor"]["ros__parameters"]
 CONFIGURE, ACTIVATE = Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE
 # faster than the shipped values, so a test waits seconds and not minutes
@@ -88,7 +89,7 @@ def command(folder, **given):
         **given,
     }
     out = [str(PREFIX / "can_supervisor"), "--ros-args", "--params-file", str(TOPICS)]
-    out += ["--params-file", str(SHARE / "config" / "can_supervisor.yaml")]
+    out += ["--params-file", str(SUPERVISOR)]
     for name, value in values.items():
         out += ["-p", f"{name}:={value}"]
     return out

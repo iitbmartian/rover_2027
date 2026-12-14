@@ -11,8 +11,18 @@ from pathlib import Path
 
 import yaml
 
+from rover_configs.config_files import ConfigFiles
 from rover_configs.loader import PACKAGE, ConfigLoader
 from rover_configs.plain_yaml import PlainYaml
+
+# The launch argument that names a settings file of configs/can, and the file it takes when empty.
+CAN_SETTINGS = {
+    "topics": "names",
+    "can_params": "driver",
+    "manager_params": "manager",
+    "supervisor_params": "supervisor",
+    "aggregator_params": "aggregator",
+}
 
 
 class LaunchFiles:
@@ -33,6 +43,27 @@ class LaunchFiles:
     def __init__(self, config=None, folder=None):
         self._config = config or ConfigLoader().load()
         self._folder = Path(folder) if folder else self._installed()
+
+    @staticmethod
+    def can_file(argument):
+        """The file of configs/can that the launch argument `argument` names when it is left empty;
+        KeyError for an argument that names none."""
+        return str(ConfigFiles().path(f"can/{CAN_SETTINGS[argument]}.yaml"))
+
+    @staticmethod
+    def can_launch():
+        """{respawn_delay, container}: the values of can.launch.py, from configs/can/launch.yaml."""
+        path = ConfigFiles().path("can/launch.yaml")
+        return dict(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+    @staticmethod
+    def node_of(settings_file):
+        """The node a settings file is for: its one top-level block, as in `can_supervisor.yaml`."""
+        blocks = yaml.safe_load(Path(settings_file).read_text(encoding="utf-8"))
+        if len(blocks) != 1:
+            found = list(blocks)
+            raise ValueError(f"{settings_file}: expected the block of one node, found {found}")
+        return next(iter(blocks))
 
     def buses(self, names=()):
         """The buses with boards, or those named; ValueError for a name without boards."""

@@ -49,6 +49,17 @@ void check_settings(const DriverSettings & s)
   in_range("event_queue", s.event_queue, 1, kMany);
   positive("silent_after", s.silent_after);
   positive("diagnostics_rate", s.diagnostics_rate);
+  in_range("diagnostics_depth", s.diagnostics_depth, 1, kMany);
+  positive("retry_pause", s.retry_pause);
+  positive("retry_for", s.retry_for);
+  positive("report_every", s.report_every);
+  positive("safe_retry_every", s.safe_retry_every);
+  positive("receive_wait", s.receive_wait);
+  positive("link_wait", s.link_wait);
+  positive("send_tick_min", s.send_tick_min);
+  positive("send_tick_max", s.send_tick_max);
+  positive("heartbeat_tick", s.heartbeat_tick);
+  positive("warn_period", s.warn_period);
 }
 
 std::string topic_of(const std::string & pattern, const std::string & device)

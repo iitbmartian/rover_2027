@@ -29,7 +29,7 @@ is `unhealthy`, `lost` or `stopped` until its heartbeat reply is right again.
 ## Heartbeats
 
 A wheel board, the wrist, the base and the gripper answer a heartbeat that `can_bus` sends them, no matter which node
-commands them. Each board is sent its own random pair, every `period` of the class (a 10 ms timer looks for what is
+commands them. Each board is sent its own random pair, every `period` of the class (a timer of `heartbeat_tick` looks for what is
 due). The reply must hold the sum of the bytes of the newest request or the one before it, cut to the reply's width.
 An ODrive sends its own heartbeat. The gripper is sent one only while it streams: while a `feedback` frame was heard
 within that frame's `timeout` (`heartbeat_while` in `configs/can/classes/gripper.yaml`), as the board answers only
@@ -67,9 +67,9 @@ manager writes into a subfolder of `log_dir` named after its bus, such as `~/.ro
 Run it alone, as the manager of `can0`:
 
 ```bash
-T=$(ros2 pkg prefix rover_can)/share/rover_can/config/can_topics.yaml
 C=$(ros2 pkg prefix rover_configs)/share/rover_configs
-ros2 run rover_can can_manager --ros-args --params-file $T --params-file $C/ros/can_manager_can0.yaml
+ros2 run rover_can can_manager --ros-args -r __node:=can_manager_can0 --params-file $C/can/names.yaml \
+  --params-file $C/can/manager.yaml --params-file $C/ros/can_manager_can0.yaml
 ```
 
 Run this way it takes the settings of its code. `manager.yaml` holds the settings in the block `can_manager`, which

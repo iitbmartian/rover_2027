@@ -30,13 +30,14 @@ struct Link
 // logging.
 //
 // Example (inside Driver):
-//   BusLink link(factory, warn);
+//   BusLink link(factory, warn, reopen_wait);
 //   link.set(link.open());
 //   std::shared_ptr<Link> now = link.current();
 class BusLink
 {
 public:
-  BusLink(OpenBus factory, WarnHandler warn);
+  // reopen_wait: how long the receive thread waits for a change while there is no usable bus.
+  BusLink(OpenBus factory, WarnHandler warn, std::chrono::nanoseconds reopen_wait);
 
   // Opens a bus, nullptr when it cannot be opened. A reason is warned once, not at every attempt.
   // Send thread, and start() before it runs.
@@ -61,6 +62,7 @@ public:
 private:
   const OpenBus factory_;
   const WarnHandler warn_;
+  const std::chrono::nanoseconds reopen_wait_;
   std::string open_error_;
   mutable std::mutex mutex_;
   std::condition_variable changed_;

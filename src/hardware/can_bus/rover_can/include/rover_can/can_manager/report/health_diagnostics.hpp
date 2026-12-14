@@ -12,7 +12,7 @@ namespace rover_can
 {
 
 // Example:
-//   const auto array = HealthDiagnostics::build(health, "can_manager_can0", "can0", replaced);
+//   const auto array = HealthDiagnostics::build(health, get_name(), channel, replaced);
 //   diagnostics->publish(array);
 class HealthDiagnostics
 {

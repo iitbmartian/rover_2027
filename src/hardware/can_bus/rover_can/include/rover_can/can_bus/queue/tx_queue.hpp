@@ -24,7 +24,7 @@ namespace rover_can
 class TxQueue
 {
 public:
-  explicit TxQueue(std::size_t event_capacity, int id_shift = 5);
+  explicit TxQueue(std::size_t event_capacity, int id_shift);
 
   // False when the event queue is full: the frame is not taken, the caller must report it.
   bool push(const Frame & frame, Kind kind);

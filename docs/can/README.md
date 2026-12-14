@@ -74,10 +74,10 @@ reads a limit input as pressed when it is high, and uses its own `SENSOR_INVALID
 | `respawn` | `true` | restart a process that died, a new container gets every driver again |
 | `manager` | `true` | start `can_manager` for each bus |
 | `supervisor` | `true` | start `can_supervisor`; the drivers then start with `autostart` false |
-| `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
+| `topics` | `rover_configs` `can/names.yaml` | topic and service names of all these nodes |
 | `can_params` | `rover_configs` `can/driver.yaml` | drivers; boards and frames follow from `configs/` |
 | `manager_params` | `rover_configs` `can/manager.yaml` | `can_manager` |
-| `supervisor_params` | `rover_can/config/can_supervisor.yaml` | `can_supervisor` |
+| `supervisor_params` | `rover_configs` `can/supervisor.yaml` | `can_supervisor` |
 
 The board nodes have their own launch files with their own arguments: `actuators.launch.py` takes `boards`, `respawn`,
 `topics`, `wheel_params`, `arm_params` and `actuator_directions`, `sensors.launch.py` takes `boards`, `respawn`, `topics`,

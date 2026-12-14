@@ -16,11 +16,11 @@ namespace rover_can
 struct MessageSpec
 {
   std::string name;
-  int64_t type = -1;
+  int64_t type{};
   std::string kind;           // command, event, stop
-  int64_t length = -1;
+  int64_t length{};
   std::vector<int64_t> safe;  // empty: no safe frame
-  bool at_start = true;
+  bool at_start = true;  // unset in the class file: the safe frame is also sent at start
   std::vector<std::string> cancels = {};  // messages of the same class
 };
 
@@ -41,9 +41,9 @@ struct ClassSpec
 struct DeviceSpec
 {
   std::string name;
-  int64_t node_id = -1;
+  int64_t node_id{};
   std::string board_class;
-  int64_t tx_depth = 1;  // history of its tx topic
+  int64_t tx_depth{};  // history of its tx topic
 };
 
 // Those of names that are no board of devices, comma separated. Empty when all are known.

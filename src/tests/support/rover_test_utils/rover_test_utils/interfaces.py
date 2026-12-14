@@ -7,6 +7,11 @@ from pathlib import Path
 
 import yaml
 
+try:  # installed with the package, or found by path in the lint rules
+    from rover_test_utils.name_pattern import NamePattern
+except ImportError:
+    from name_pattern import NamePattern
+
 
 class InterfaceList:
     """Judges names against the list.
@@ -37,6 +42,8 @@ class InterfaceList:
     def name_problems(self, name, kind=None):
         """What is wrong with one topic or service name and its type, empty for a fine one."""
         name = name.lstrip("/")
+        if NamePattern.is_pattern(name):
+            return self._pattern_problems(name, kind)
         listed = self._data["topics"].get(name) or self._data["services"].get(name)
         if listed:
             if kind and kind != listed["type"]:
@@ -44,6 +51,19 @@ class InterfaceList:
             return []
         if name.startswith(tuple(self._data["prefixes"])) and name not in self._data["internal"]:
             return [f"{name}: not in the list of interface names"]
+        return []
+
+    def _pattern_problems(self, name, kind):
+        """A pattern under a listed prefix must match a listed name of the same type."""
+        if not name.startswith(tuple(self._data["prefixes"])):
+            return []  # outside the prefixes, as an exact name is
+        pattern = NamePattern(name)
+        listed = {**self._data["topics"], **self._data["services"]}
+        found = {n: e["type"] for n, e in listed.items() if pattern.matches(n)}
+        if not found:
+            return [f"{name}: matches no name of the list"]
+        if kind and kind not in found.values():
+            return [f"{name}: type {kind}, the names it matches have {sorted(set(found.values()))}"]
         return []
 
     def graph_problems(self, endpoints):

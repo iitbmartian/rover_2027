@@ -73,7 +73,7 @@ def test_an_unknown_board_stops_the_launch(monkeypatch):
 def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
     nodes = started(monkeypatch, boards="wrist")
     names = [Path(p).name for p in nodes["wrist_actuator"]["parameters"]]
-    assert names == ["can_topics.yaml", "arm.yaml", "directions.yaml", "wrist_actuator.yaml"]
+    assert names == ["names.yaml", "arm.yaml", "directions.yaml", "wrist_actuator.yaml"]
 
 
 @pytest.mark.parametrize(

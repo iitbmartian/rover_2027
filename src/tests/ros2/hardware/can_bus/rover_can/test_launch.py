@@ -13,7 +13,7 @@ import pytest
 import rclpy
 from ament_index_python.packages import get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, have_bus
-from configs_values import CONFIG, DRIVER_FILE, every_bus, node_values
+from configs_values import CONFIG, DRIVER_FILE, node_values
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -110,21 +110,27 @@ class TestCanBus(unittest.TestCase):
 
     def test_2_the_graph_matches_the_contract(self):
         contract = load_contract(SHARE / "contract.yaml")
-        # the launch starts the driver of one bus: the other buses' board topics are not its own
-        boards = node_values("can_bus_can0")["devices"]
-        other = {
-            f"can/{b}/{way}"
-            for b in every_bus("can_bus")["devices"]
-            if b not in boards
-            for way in ("rx", "tx")
-        }
-        for side in ("subscribes", "publishes"):
-            contract[side] = [e for e in contract[side] if e["topic"] not in other]
         problems = contract_problems(self.node, contract, ["can_bus_can0"])
         # every lifecycle node publishes this one, it is not part of the contract
         self.assertEqual([p for p in problems if "transition_event" not in p], [])
 
-    def test_3_every_parameter_of_the_file_is_declared(self):
+    def test_3_no_other_bus_is_started(self):
+        started = CONFIG.buses[0].name
+        others = [b for b in CONFIG.buses if b.name != started and CONFIG.nodes_on(b.name)]
+        self.assertTrue(others, "configs/can has one bus only: the check proves nothing")
+        nodes = {name for name, _ in self.node.get_node_names_and_namespaces()}
+        topics = {name for name, _ in self.node.get_topic_names_and_types()}
+        services = {name for name, _ in self.node.get_service_names_and_types()}
+        for bus in others:
+            self.assertNotIn(bus.driver, nodes)
+            self.assertNotIn(bus.manager, nodes)
+            self.assertFalse([s for s in services if s.startswith(f"/{bus.driver}/")], bus.name)
+            self.assertFalse([s for s in services if s.startswith(f"/{bus.manager}/")], bus.name)
+            for board in CONFIG.nodes_on(bus.name):
+                for way in ("rx", "tx"):
+                    self.assertNotIn(f"/can/{board.name}/{way}", topics)
+
+    def test_4_every_parameter_of_the_file_is_declared(self):
         names = self.call(
             ListParameters, "can_bus_can0/list_parameters", ListParameters.Request()
         ).result.names

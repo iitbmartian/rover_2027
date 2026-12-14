@@ -8,22 +8,19 @@ exits 1 when a check failed. It publishes nothing and sends nothing to the buses
 
 import sys
 import time
-from pathlib import Path
 
 import rclpy
-import yaml
-from ament_index_python.packages import get_package_share_directory
 from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rover_configs import ConfigLoader
+from rover_configs import ConfigLoader, LaunchFiles
 
 from rover_can_supervisor.can_messages import StatusRows
 from rover_can_supervisor.collectors.ports import CommandRunner, DiskFiles
 from rover_can_supervisor.doctor.can_doctor import CanDoctor
 from rover_can_supervisor.doctor.direct_rows import DirectRows
+from rover_can_supervisor.required_value import RequiredValue
 
-WAIT = 4.0  # s for the supervisor's latched status to arrive
 LATCHED = QoSProfile(
     depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL
 )
@@ -47,18 +44,17 @@ class StatusListener(Node):
         self.rows = StatusRows.of(message)
 
 
-def settings_values(share):
-    """The shipped can_supervisor.yaml as a dict of settings; the doctor watches every bus."""
-    path = Path(share) / "config" / "can_supervisor.yaml"
-    return yaml.safe_load(path.read_text(encoding="utf-8"))["can_supervisor"]["ros__parameters"]
+def settings_values(supervisor_file, node):
+    """The settings of the supervisor file as a dict; the doctor watches every bus."""
+    return RequiredValue.load(supervisor_file)[node]["ros__parameters"]
 
 
-def read_status(topic):
-    """The rows of can/status, or None when no supervisor published one within WAIT seconds."""
+def read_status(topic, wait):
+    """The rows of can/status, or None when no supervisor published one within `wait` seconds."""
     rclpy.init()
     listener = StatusListener(topic)
     try:
-        end = time.monotonic() + WAIT
+        end = time.monotonic() + wait
         while listener.rows is None and time.monotonic() < end:
             rclpy.spin_once(listener, timeout_sec=0.1)
         return listener.rows
@@ -69,18 +65,19 @@ def read_status(topic):
 
 def main():
     """Entry point of `ros2 run rover_can can_doctor`: prints the checklist, exits 1 on a FAIL."""
-    share = get_package_share_directory("rover_can")
-    names = Path(share) / "config" / "can_topics.yaml"
-    topic = yaml.safe_load(names.read_text(encoding="utf-8"))["can_supervisor"]["ros__parameters"][
-        "status_topic"
-    ]
-    rows = read_status(topic)
+    names = LaunchFiles.can_file("topics")
+    supervisor_file = LaunchFiles.can_file("supervisor_params")
+    node = LaunchFiles.node_of(supervisor_file)
+    topic = RequiredValue.of(RequiredValue.load(names), node, "status_topic", "names.yaml")
+    blocks = RequiredValue.load(supervisor_file)
+    wait = RequiredValue.of(blocks, node, "doctor_wait", "supervisor.yaml")
+    rows = read_status(topic, wait)
     direct = rows is None  # no supervisor: the machine checks only
     if direct:
-        driver = Path(get_package_share_directory("rover_configs")) / "can" / "driver.yaml"
-        values = {**settings_values(share), "driver_file": str(driver)}
+        driver_file = LaunchFiles.can_file("can_params")
+        values = {**settings_values(supervisor_file, node), "driver_file": driver_file}
         rows = DirectRows(ConfigLoader().load(), names, values, CommandRunner(), DiskFiles()).rows()
-    doctor = CanDoctor("can_supervisor")
+    doctor = CanDoctor(node)
     verdicts = doctor.verdicts(rows, direct)
     print("\n".join(doctor.lines(verdicts)))
     sys.exit(doctor.exit_code(verdicts))

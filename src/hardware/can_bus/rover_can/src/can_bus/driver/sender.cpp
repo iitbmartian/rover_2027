@@ -16,11 +16,6 @@ namespace
 
 using std::chrono::nanoseconds;
 
-constexpr auto kRetryPause = std::chrono::microseconds(200);  // about one frame at 500 kbit/s
-constexpr auto kRetryFor = std::chrono::milliseconds(20);
-constexpr auto kReportEvery = std::chrono::seconds(1);
-constexpr auto kSafeRetryEvery = std::chrono::milliseconds(100);  // leaves room for other frames
-
 }  // namespace
 
 void Sender::begin()
@@ -62,7 +57,7 @@ void Sender::reconnect()
 // that is stopped, or was meanwhile, is discarded too unless it passes the gate.
 bool Sender::transmit(Link & to, const Frame & frame, bool droppable, bool let_stops_pass)
 {
-  const auto give_up = Clock::now() + kRetryFor;
+  const auto give_up = Clock::now() + nanoseconds(options_.retry_for_ns);
   const uint32_t at_entry = gate_.gate(frame.id);
   while (!to.lost) {
     Frame stop;
@@ -91,7 +86,7 @@ bool Sender::transmit(Link & to, const Frame & frame, bool droppable, bool let_s
     } else if (Clock::now() >= give_up) {
       break;
     } else {
-      std::this_thread::sleep_for(kRetryPause);
+      std::this_thread::sleep_for(nanoseconds(options_.retry_pause_ns));
     }
   }
   ++counters_.send_failed;
@@ -143,7 +138,8 @@ void Sender::send_pending(Link & to)
     }
   }
   // after a lost bus reconnect() resets this, so the next bus gets them at once
-  next_safe_ = i > 0 ? Clock::now() + kSafeRetryEvery : Clock::time_point();
+  next_safe_ =
+    i > 0 ? Clock::now() + nanoseconds(options_.safe_retry_every_ns) : Clock::time_point();
 }
 
 // Warnings for what the other threads only count.
@@ -172,7 +168,7 @@ void Sender::report(bool now)
       ", runs unpinned");
   }
   if (said) {
-    next_report_ = Clock::now() + kReportEvery;
+    next_report_ = Clock::now() + nanoseconds(options_.report_every_ns);
   }
 }
 
@@ -192,8 +188,8 @@ void Sender::run()
     }
   }
   // Often enough that a silent command is noticed well within its timeout.
-  const nanoseconds tick(
-    std::clamp<int64_t>(options_.command_timeout_ns / 10, 1000000, 10000000));
+  const nanoseconds tick(std::clamp<int64_t>(
+    options_.command_timeout_ns / 10, options_.send_tick_min_ns, options_.send_tick_max_ns));
   while (running_) {
     report(false);
     auto to = link_.current();

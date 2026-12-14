@@ -24,21 +24,21 @@ const char * health_name(Health health);
 struct BoardSpec  // device.<name> and its class
 {
   std::string name;
-  int64_t node_id = -1;
+  int64_t node_id{};
   std::vector<FrameType> types;
   std::string heartbeat;          // received message that is the heartbeat, empty: none
   std::string heartbeat_request;  // sent message it answers with the sum of its bytes, empty: none
                                   // (the sum is cut to the reply's length, 1 or 2 bytes)
-  double heartbeat_timeout = 0.5;  // s
-  double silent_after = 1.0;       // s without any frame: lost
+  double heartbeat_timeout{};  // s
+  double silent_after{};       // s without any frame: lost
 };
 
 struct MonitorOptions
 {
-  int64_t id_shift = 5;
-  int64_t bitrate = 500000;          // bit/s, for the load estimate
-  double stuff_factor = 1.1;         // bit stuffing, on top of the nominal frame length
-  int64_t good_before_healthy = 3;   // good heartbeats (or frames) in a row
+  int64_t id_shift{};
+  int64_t bitrate{};            // bit/s, for the load estimate
+  double stuff_factor{};         // bit stuffing, on top of the nominal frame length
+  int64_t good_before_healthy{};  // good heartbeats (or frames) in a row
 };
 
 struct BoardState

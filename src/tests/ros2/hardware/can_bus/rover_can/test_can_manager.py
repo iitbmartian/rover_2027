@@ -2,6 +2,7 @@
 ids that nothing else in the repository uses, so other traffic on vcan0 does not disturb them."""
 
 import csv
+import os
 import subprocess
 import threading
 import time
@@ -12,15 +13,16 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, Boards, can_id, require_bus
-from configs_values import DRIVER_FILE, MANAGER_FILE, full
+from configs_values import DRIVER, DRIVER_FILE, MANAGER, MANAGER_FILE, NAMES_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
-from rcl_interfaces.srv import GetParameters, ListParameters
+from rcl_interfaces.srv import ListParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import BoardHealth, CanHealth
 from rover_msgs.srv import CanBoards, CanControl
 from rover_test_utils import (
+    NamePattern,
     NodeProcess,
     Probe,
     assert_clean_exit,
@@ -48,7 +50,8 @@ LATCHED = QoSProfile(
 
 
 def argv(config=CONFIG, **params):
-    out = [str(PREFIX / "can_manager"), "--ros-args", "--params-file", str(config)]
+    out = [str(PREFIX / "can_manager"), "--ros-args", *node_args(MANAGER)]
+    out += ["--params-file", str(config)]
     for name, value in params.items():
         out += ["-p", f"{name.replace('__', '.')}:={value}"]
     return out
@@ -428,7 +431,7 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_the_whole_stack_of_the_real_driver(ros, tmp_path):
     """The real can_bus, on an interface that does not exist, so nothing goes on a bus."""
-    driver = [str(PREFIX / "can_bus"), "--ros-args", "--params-file"]
+    driver = [str(PREFIX / "can_bus"), "--ros-args", *node_args(DRIVER), "--params-file"]
     driver += [str(full(DRIVER_FILE)), "-p", f"channel:={NO_CHANNEL}"]
     with NodeProcess(driver) as can_bus:
         with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL)) as manager:
@@ -479,25 +482,31 @@ def test_the_graph_and_the_file_match(ros, tmp_path):
         assert contract_problems(manager.probe, contract, ["can_manager_can0"]) == []
         services = dict(manager.probe.get_service_names_and_types())
         for entry in contract["services"]:
-            assert services.get("/" + entry["name"]) == [entry["type"]], entry["name"]
-        params = yaml_parameters(CONFIG, "can_manager_can0")
+            pattern = NamePattern(entry["name"])
+            found = [t for name, t in services.items() if pattern.matches(name.lstrip("/"))]
+            assert found and all(t == [entry["type"]] for t in found), entry["name"]
+        # the "/**" block of names.yaml holds the rx and tx topic names of the board nodes
+        shared = yaml_parameters(NAMES_FILE, "/**")
+        params = {
+            k: v for k, v in yaml_parameters(CONFIG, "can_manager_can0").items() if k not in shared
+        }
         assert unknown_parameters(Declared(declared_names(manager)), params) == []
 
 
-def value_of(v):
-    fields = {1: "bool_value", 2: "integer_value", 3: "double_value", 4: "string_value"}
-    return getattr(v, fields[v.type]) if v.type in fields else list(v.string_array_value)
-
-
 @pytest.mark.limit(40)
-def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
-    tree = yaml.safe_load(CONFIG.read_text())["can_manager_can0"]["ros__parameters"]
-    boards = {k: tree[k] for k in ("devices", "device", "classes", "class")}
-    only = tmp_path / "boards.yaml"
-    only.write_text(yaml.safe_dump({"can_manager_can0": {"ros__parameters": boards}}))
-    scalars = {k: v for k, v in tree.items() if k not in boards}
-    # the default log folder is under HOME, which is moved out of the way
-    with running(ros, argv(only), env={"HOME": str(tmp_path)}) as manager:
-        client = manager.probe.create_client(GetParameters, "can_manager_can0/get_parameters")
-        got = manager.call(client, GetParameters.Request(names=list(scalars))).values
-    assert dict(zip(scalars, map(value_of, got), strict=True)) == scalars
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [("poll_period", "manager.yaml"), ("health_topic", "names.yaml"), ("channel", "buses.yaml")],
+)
+def test_a_node_without_a_parameter_stops_and_names_it_and_its_file(name, file, tmp_path):
+    tree = yaml.safe_load(CONFIG.read_text())
+    for block in tree.values():
+        block["ros__parameters"].pop(name, None)
+    only = tmp_path / "without.yaml"
+    only.write_text(yaml.safe_dump(tree))
+    env = {**os.environ, "HOME": str(tmp_path)}
+    done = subprocess.run(argv(only), capture_output=True, text=True, timeout=30, env=env)
+    assert done.returncode != 0
+    assert f"parameter {name} is not set; it belongs in configs/can/{file}" in (
+        done.stdout + done.stderr
+    )

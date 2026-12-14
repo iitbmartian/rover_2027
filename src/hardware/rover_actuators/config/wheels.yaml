@@ -4,7 +4,7 @@
 # come from configs/ at the repository root (class wheel), given to each node after this file.
 wheel_actuator:
   ros__parameters:
-    # topic names: rover_can's config/can_topics.yaml
+    # topic names: configs/can/names.yaml
 
     command_depth: 1        # hw/drive/<wheel>/duty: only the newest counts, no replay after a stall
     tx_depth: 1             # history of can/<wheel>/tx: the newest frame is the one sent

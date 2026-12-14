@@ -1,6 +1,8 @@
 // The CAN bus as a lifecycle component. Configure reads the parameters, activate opens the bus,
-// deactivate, shutdown and exit send the safe frames before the bus closes. The service
-// can_bus_can0/set_boards stops and starts single boards, the choice holds while the process runs.
+// deactivate, shutdown and exit send the safe frames before the bus closes. The service set_boards
+// (its name is a parameter) stops and starts single boards, the choice holds while the process
+// runs.
+// Every value and name comes from configs/can; a parameter that is not set stops the node.
 //
 // This file only wires the parts together: BusParameters (parameters), BoardTopics (topics),
 // TxCheck (what may be sent), BoardGateService (set_boards), Driver (the bus) and BusDiagnostics
@@ -20,6 +22,7 @@
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "rover_can/board_rules/bus_map.hpp"
 #include "rover_can/can_bus/bus_parameters.hpp"
+#include "rover_can/board_rules/value_checks.hpp"
 #include "rover_can/can_bus/bus_settings.hpp"
 #include "rover_can/can_bus/driver/driver.hpp"
 #include "rover_can/can_bus/heartbeat/heartbeats.hpp"
@@ -44,21 +47,11 @@ using CanFrame = rover_msgs::msg::CanFrame;
 using diagnostic_msgs::msg::DiagnosticArray;
 using State = rclcpp_lifecycle::State;
 
-namespace
-{
-
-constexpr int kWarnPeriodMs = 1000;
-// How often the heartbeats are looked at. A heartbeat is sent at most this late, which is little
-// against the periods of 0.1 s and more of the boards.
-constexpr int kHeartbeatTickMs = 10;
-
-}  // namespace
-
 class CanBusNode : public rclcpp_lifecycle::LifecycleNode
 {
 public:
   explicit CanBusNode(const rclcpp::NodeOptions & options)
-  : rclcpp_lifecycle::LifecycleNode("can_bus_can0", options),
+  : rclcpp_lifecycle::LifecycleNode("can_bus", options),  // the launch gives the real name
     parameters_(*this),
     gate_service_(get_logger(), parameters_.devices(), parameters_.stopped_at_start()),
     diagnostics_(get_name(), parameters_.settings())
@@ -71,16 +64,24 @@ public:
       });
 
     // here and not in configure: a node that is not configured or not active reports too, so this
-    // is not a lifecycle publisher either
-    diagnostics_publisher_ = rclcpp::create_publisher<DiagnosticArray>(
-      *this, parameters_.diagnostics_topic(), rclcpp::QoS(10));
-    double rate = parameters_.settings().diagnostics_rate;
-    if (!(rate > 0.0 && rate <= 1e6)) {
-      // configure refuses it, report that at the default rate
-      rate = DriverSettings{}.diagnostics_rate;
+    // is not a lifecycle publisher either. A node with a bad parameter reports it: a bad
+    // diagnostics_rate is reported every warn_period, a bad diagnostics_depth keeps the latest
+    // report, and configure refuses the node saying why.
+    const DriverSettings & settings = parameters_.settings();
+    double period = 0.0;
+    if (settings.diagnostics_rate > 0.0 && settings.diagnostics_rate <= 1e6) {
+      period = 1.0 / settings.diagnostics_rate;
+    } else if (settings.warn_period > 0.0 && settings.warn_period <= 1e6) {
+      period = settings.warn_period;
     }
-    diagnostics_timer_ = create_wall_timer(
-      std::chrono::nanoseconds(to_ns(1.0 / rate)), [this]() {report();});
+    const bool depth_ok = settings.diagnostics_depth >= 1 && settings.diagnostics_depth <= kMany;
+    const std::size_t depth = depth_ok ? static_cast<std::size_t>(settings.diagnostics_depth) : 1u;
+    if (period > 0.0 && !parameters_.diagnostics_topic().empty()) {
+      diagnostics_publisher_ = rclcpp::create_publisher<DiagnosticArray>(
+        *this, parameters_.diagnostics_topic(), rclcpp::QoS(depth));
+      diagnostics_timer_ = create_wall_timer(
+        std::chrono::nanoseconds(to_ns(period)), [this]() {report();});
+    }
 
     // SIGINT and SIGTERM shut the context down: the safe frames go out before anything else ends.
     shutdown_handle_ = get_node_base_interface()->get_context()->add_pre_shutdown_callback(
@@ -200,7 +201,7 @@ private:
     auto heartbeats = std::make_unique<Heartbeats>(parameters_.build_heartbeats(*map_));
     if (!heartbeats->empty()) {
       heartbeat_timer_ = create_wall_timer(
-        std::chrono::milliseconds(kHeartbeatTickMs), [this]() {send_heartbeats();});
+        std::chrono::nanoseconds(to_ns(settings.heartbeat_tick)), [this]() {send_heartbeats();});
     }
     heartbeats_ = std::move(heartbeats);
 
@@ -226,6 +227,14 @@ private:
     options.id_shift = static_cast<int>(settings.id_shift);
     options.board_silent_ns = to_ns(settings.silent_after);  // a board heard again has restarted
     options.cancels = map_->cancels();
+    options.retry_pause_ns = to_ns(settings.retry_pause);
+    options.retry_for_ns = to_ns(settings.retry_for);
+    options.report_every_ns = to_ns(settings.report_every);
+    options.safe_retry_every_ns = to_ns(settings.safe_retry_every);
+    options.receive_wait_ns = to_ns(settings.receive_wait);
+    options.link_wait_ns = to_ns(settings.link_wait);
+    options.send_tick_min_ns = to_ns(settings.send_tick_min);
+    options.send_tick_max_ns = to_ns(settings.send_tick_max);
 
     SocketOptions socket;
     socket.channel = settings.channel;
@@ -278,7 +287,7 @@ private:
     std::lock_guard<std::mutex> lock(mutex_);
     if (!driver_) {
       RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), kWarnPeriodMs,
+        get_logger(), *get_clock(), warn_period_ms(),
         "not active, frame for %s dropped", board.name.c_str());
       return;
     }
@@ -287,7 +296,7 @@ private:
     if (const auto * refusal = std::get_if<Refusal>(&result)) {
       ++refused_;
       RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), kWarnPeriodMs,
+        get_logger(), *get_clock(), warn_period_ms(),
         "refused on the tx topic of %s, node %u type %u: %s",
         board.name.c_str(), msg.node_id, msg.type,
         refusal->reason == RefusalReason::kWrongNode ? "node_id is not this board's" :
@@ -299,9 +308,14 @@ private:
     // a stopped board refuses too, which the driver counts: not worth a warning
     if (!driver_->send(accepted.frame, accepted.kind) && driver_->board_enabled(board.node_id)) {
       RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), kWarnPeriodMs,
+        get_logger(), *get_clock(), warn_period_ms(),
         "node %u type %u not taken, event queue full", msg.node_id, msg.type);
     }
+  }
+
+  int64_t warn_period_ms() const
+  {
+    return static_cast<int64_t>(parameters_.settings().warn_period * 1000.0);
   }
 
   void report()

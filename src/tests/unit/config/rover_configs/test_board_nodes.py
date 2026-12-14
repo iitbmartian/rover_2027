@@ -23,7 +23,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 pytestmark = pytest.mark.unit
 
 BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base", "gripper")
-TOPICS = REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml"
+TOPICS = REPO / "configs/can/names.yaml"
 HASHES = {"fr": 11, "fl": 22, "br": 33, "bl": 44}
 
 
@@ -203,7 +203,7 @@ def test_the_temporary_files_of_a_launch_are_removed_when_it_ends(monkeypatch):
     overridden = Path(LaunchFiles.override("node", {"a": 1.0}))
     renamed = Path(
         LaunchFiles._renamed(
-            REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml",
+            REPO / "configs/can/names.yaml",
             "can_bus_can0",
             "can_bus_x",
         )
