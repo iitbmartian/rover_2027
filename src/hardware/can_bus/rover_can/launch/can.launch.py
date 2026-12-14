@@ -36,6 +36,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
 from rover_configs import CanSelection, LaunchFiles
+from rover_configs.can_parameters import SupervisorParameters
 from rover_node_kit.launch.settings_files import SettingsFiles
 
 SETTINGS = ("topics", "can_params", "manager_params", "supervisor_params")
@@ -218,6 +219,7 @@ class CanLaunch:
         hashes = self._launch_hashes()
         if hashes:
             values["board_hash"] = hashes
+        values["bus"] = self._manager_names(value("topics"), selection.buses)
         return Node(
             package="rover_can",
             executable="can_supervisor",
@@ -232,6 +234,17 @@ class CanLaunch:
             respawn=flags["respawn"],
             respawn_delay=self._values["respawn_delay"],
         )
+
+    @staticmethod
+    def _manager_names(names_file, buses):
+        """{bus: {name: value}}: how the supervisor reaches each bus's manager, from the names file
+        of this launch. The generated file holds those of configs/can/names.yaml only."""
+        blocks = yaml.safe_load(Path(names_file).read_text(encoding="utf-8"))
+        found = {}
+        for bus in buses:
+            values = blocks[bus.manager]["ros__parameters"]
+            found[bus.name] = {key: values[key] for key in SupervisorParameters.MANAGER_NAMES}
+        return found
 
     @staticmethod
     def _irq_priority(driver_file):
