@@ -7,11 +7,13 @@ from the repo, so a change here reaches everyone.
 |---|---|
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
-| `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/<w>/duty` JointState of each wheel replaces it, and the `motors` frame of class wheel carries the values |
-| `WheelEncoders` | Deprecated, kept because messages are append only: nothing publishes or reads it. `WheelBoardState` replaces it |
 | `WheelBoardState`, `WheelLimitEvent` | Wheel board readings in physical units and steering limit changes, for `rover_sensors` |
 | `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
-| `DriveState` | Deprecated, kept because messages are append only: nothing publishes or reads it. `DriveStatus` replaces it, with brake naming |
+| `Stm32BoardState`, `Stm32MotorState`, `Stm32BoardSensors` | One STM32 board's report on `hw/<board>/state`: two motors (angle, velocity, current, two limit switches) and the board-level magnetic encoder, IMU and I2C status. Blank: NaN for floats, -1 for integers |
+| `Stm32BoardCommand`, `Stm32MotorCommand` | What one STM32 board is to do on `hw/<board>/command`: a duty (-1 to 1) per motor and a check request |
+| `OdriveAxisState`, `OdriveAxisCommand` | One ODrive axis's heartbeat and encoder estimates on `hw/<board>/state`, and its CANSimple command on `hw/<board>/command` |
+| `BoardHeartbeat` | One board's heartbeat and readiness on `hw/<board>/health`, from its node in `rover_can_boards` |
+| `ArmStatus` | What the arm controls do and why, for `arm/state` |
 | `SteerModes`, `SteerModeRoles` | The steering modes the drive offers and what each asks of the operator, for `mobility/steer_modes` |
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
@@ -38,7 +40,7 @@ There are no actions yet. The brake service `safety/brake_request` uses `std_srv
 - State and telemetry messages carry a header.
 - Append fields at the end. A breaking change is a new message name.
 - From Python, pass floats to float fields.
-- New files are found by a glob, so adding a message needs no CMake change.
+- New files are found by a glob, so adding or removing a message needs no CMake change. A removed message leaves no deprecated copy.
 
 ## Test
 
