@@ -44,31 +44,27 @@ class ServoRig:
             except BoardError:
                 return None
 
-    def jog(self, camera, servo, delta, stopped=lambda: False, on_step=lambda angle: None):
-        """Turn servo of camera by delta degrees, stopping early when stopped() turns true."""
+    def jog(self, camera, servo, delta, on_step=lambda angle: None):
+        """Turn servo of camera by delta degrees."""
         if camera not in self.boards:
             return Jog(False, None, f"unknown camera '{camera}'")
         if servo not in SERVOS:
             return Jog(False, None, f"servo must be 1 (pan) or 2 (tilt), got {servo}")
         if not math.isfinite(delta):
             return Jog(False, None, "delta is not a number")
-        if stopped():
-            return Jog(False, None, "refused: the e-stop is engaged")
         if not self._locks[camera].acquire(blocking=False):
             return Jog(False, None, f"{camera} is still moving")
         try:
-            return self._walk(self.boards[camera], servo, delta, stopped, on_step)
+            return self._walk(self.boards[camera], servo, delta, on_step)
         finally:
             self._locks[camera].release()
 
-    def _walk(self, board, servo, delta, stopped, on_step):
+    def _walk(self, board, servo, delta, on_step):
         angle = None
         try:
             angle = board.angle(servo)
             target = max(0, min(180, round(angle + delta)))
             while angle != target:
-                if stopped():
-                    return Jog(False, angle, "stopped: the e-stop is engaged")
                 step = max(-self.max_step, min(self.max_step, target - angle))
                 board.move(servo, angle + step)
                 angle += step

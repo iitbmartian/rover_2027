@@ -19,14 +19,14 @@ def site(name="site.yaml"):
 
 @pytest.mark.parametrize("name", ["site.yaml", "site_bench.yaml"])
 def test_the_shipped_site_files_are_valid(name):
-    assert site_config.check(site(name)) == []
+    site_config.check(site(name))
 
 
 def test_roles_and_placement():
     data = site()
     assert site_config.gateway(data, "rover")[0] == "rpi"
     assert site_config.gateway(data, "base")[0] == "base1"
-    rpi = {"link_watchdog", "bridge_supervisor", "link_probe"}
+    rpi = {"bridge_supervisor", "link_probe"}
     assert set(site_config.nodes(data, "rpi")) == rpi
     assert site_config.nodes(data, "nuc") == []
     assert site_config.supervisor_peer(data) == "192.168.69.2"  # the base router, never a PC
@@ -45,10 +45,10 @@ def test_one_router_may_serve_both_sites_on_a_bench():
     site_config.check(data)
 
 
-def test_two_heartbeats_are_allowed_with_a_warning():
+def test_two_heartbeats_are_allowed():
     data = site()
     data["sites"]["base"]["hosts"]["base2"]["nodes"] = ["link_heartbeat"]
-    assert "link_heartbeat" in site_config.check(data)[0]
+    site_config.check(data)
 
 
 def rover(d):
@@ -71,7 +71,7 @@ def base(d):
         lambda d: rover(d)["hosts"].update(base1={"ip": "192.168.69.40"}),  # a name twice
         lambda d: d.update(max_participants=120),  # the port ranges of 42 and 43 touch
         lambda d: d["sites"].update(moon=d["sites"].pop("base")),
-        lambda d: base(d)["hosts"]["base2"].update(nodes=["link_watchdog"]),  # a rover node
+        lambda d: base(d)["hosts"]["base2"].update(nodes=["link_probe"]),  # a rover node
         lambda d: base(d)["hosts"]["base2"].update(nodes=["link_echo"]),  # gateway only
         lambda d: rover(d)["hosts"]["nuc"].update(nodes=["bridge_supervisor"]),  # gateway only
         lambda d: rover(d)["hosts"]["nuc"].update(nodes=["teleop"]),
@@ -111,4 +111,4 @@ def test_the_cli_runs_by_path_with_nothing_but_python_and_yaml():
 def test_adding_a_base_computer_is_one_line():
     data = copy.deepcopy(site())
     data["sites"]["base"]["hosts"]["base3"] = {"ip": "192.168.69.23"}
-    assert site_config.check(data) == []
+    site_config.check(data)

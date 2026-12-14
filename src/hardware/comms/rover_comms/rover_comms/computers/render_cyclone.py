@@ -64,8 +64,6 @@ def main(argv=None):
         env = ros_env(Path(args.env_in).read_text(), data, args.host)
     except (ValueError, KeyError, OSError) as error:
         sys.exit(f"render_cyclone: {error}")
-    for warning in site_config.check(data):
-        print(f"render_cyclone: warning: {warning}", file=sys.stderr)
     if not args.out_dir:
         sys.stdout.write(xml + "\n" + env)
         return

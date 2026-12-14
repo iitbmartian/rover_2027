@@ -1,7 +1,4 @@
-"""Turn the cameras: the cameras/jog_servo action for every board, angles in cameras/joint_states.
-
-Jogging moves hardware, so it is refused while the e-stop is engaged.
-"""
+"""Turn the cameras: the cameras/jog_servo action for each board, angles in cameras/joint_states."""
 
 import math
 import threading
@@ -13,7 +10,6 @@ from rclpy.node import Node
 from rover_msgs.action import JogCameraServo
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
 from sensor_msgs.msg import JointState
 
 from rover_cameras.servo.board import ServoBoard
@@ -41,10 +37,6 @@ class CameraServoNode(Node):
         self.lock = threading.Lock()
 
         self.joints = self.create_publisher(JointState, "cameras/joint_states", 10)
-        # engaged until safety/estop says otherwise; estop_timeout 0 runs without an estop node
-        follower_timeout = float(settings.read("estop_timeout"))
-        self.engaged = follower_timeout > 0.0
-        EstopFollower(self, self.on_estop, source=SOURCE)
         group = ReentrantCallbackGroup()
         self.server = ActionServer(
             self, JogCameraServo, "cameras/jog_servo", self.execute, callback_group=group
@@ -53,9 +45,6 @@ class CameraServoNode(Node):
         self.closing = threading.Event()
         self.first_read = threading.Thread(target=self.read_all, daemon=True)
         self.first_read.start()
-
-    def on_estop(self, engaged):
-        self.engaged = engaged
 
     def read_all(self):
         for name in self.rig.boards:
@@ -90,7 +79,6 @@ class CameraServoNode(Node):
             goal.camera,
             goal.servo,
             math.degrees(goal.delta),
-            stopped=lambda: self.engaged,
             on_step=on_step,
         )
         angle = math.nan if jog.angle is None else math.radians(jog.angle)

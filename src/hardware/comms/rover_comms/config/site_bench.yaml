@@ -10,7 +10,7 @@ sites:
     domain: 42
     router: 192.168.0.1
     hosts:
-      rover_pc: {ip: 192.168.0.10, interface: wlp3s0, gateway: true, nodes: [link_watchdog, bridge_supervisor, link_probe]}
+      rover_pc: {ip: 192.168.0.10, interface: wlp3s0, gateway: true, nodes: [bridge_supervisor, link_probe]}
   base:
     domain: 43
     router: 192.168.0.1

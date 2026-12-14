@@ -9,8 +9,7 @@ item the reviewer rejects is changed on the branch.
 
 Two existing packages come into the repository: the multi camera package (RTSP cameras on LuckFox boards with pan
 and tilt servos, and an operator window) and the radio link package. Main problems of the old code: one dead camera
-froze the whole picture, servo moves could brown out a board, the link asked for the e-stop on a name that no longer
-exists, and the camera picture did not cross the link.
+froze the whole picture, servo moves could brown out a board, and the camera picture did not cross the link.
 
 ## Before and after
 
@@ -20,7 +19,7 @@ had. After:
 ```
 hardware/cameras/rover_cameras    camera_driver (per camera), camera_tiler, camera_servo
 base station dashboard             shows the picture, not part of this port
-hardware/comms/rover_comms        link_heartbeat, link_watchdog, bridge_supervisor, link_probe, link_echo
+hardware/comms/rover_comms        link_heartbeat, bridge_supervisor, link_probe, link_echo
 interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCameraServo
 ```
 
@@ -48,9 +47,8 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 | C5 | a lock per board, never waiting | one slow board stopped all servos | a second jog is refused, not queued | `test_servo.py` |
 | C6 | a failed camera is on `diagnostics` | it was only logged | none | `test_nodes.py` |
 | C7 | one frame in the GStreamer sink | delay could grow without bound | none | `test_pipeline.py` |
-| C8 | the watchdog calls `safety/estop_request` | it published to a removed topic | none | `test_link_nodes.py`, `test_bridge_pair.py` |
-| C9 | `link.yaml` names follow the contracts | teleop over the link could not work | none | `test_link_names.py` |
-| C10 | the installer allows the bridge restart with sudo | the supervisor had no permission | a sudoers file for one command | `test_render_bridge.py`; hardware |
+| C8 | `link.yaml` names follow the contracts | teleop over the link could not work | none | `test_link_names.py` |
+| C9 | the installer allows the bridge restart with sudo | the supervisor had no permission | a sudoers file for one command | `test_render_bridge.py`; hardware |
 
 ### Behavior
 
@@ -58,9 +56,8 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 |---|---|---|---|---|
 | B1 | a camera without new frames shows NO SIGNAL | a frozen picture looked live | none | `test_tile.py` |
 | B2 | every servo move is at most 5 degrees and starts from the queried angle | brownouts | boards on the old server cannot be jogged | `test_servo.py`; hardware |
-| B3 | jogs are refused while the e-stop is engaged or unknown | nothing moves during a stop | none | `test_nodes.py` |
-| B4 | jog angles are in radians, on `cameras/joint_states` too | ROS convention | none | `test_nodes.py` |
-| B5 | the camera picture, names, mode, click and jog cross the link, on a third lane | the base station had no camera | bandwidth on the radio | `test_bridge_pair.py`; hardware |
+| B3 | jog angles are in radians, on `cameras/joint_states` too | ROS convention | none | `test_nodes.py` |
+| B4 | the camera picture, names, mode, click and jog cross the link, on a third lane | the base station had no camera | bandwidth on the radio | `test_bridge_pair.py`; hardware |
 
 ## Removed
 
@@ -72,6 +69,8 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 | `crop_tile`, `tile_bbox` | unused functions |
 | "assume the servo is at 90 degrees" | moved a servo blind on a board that could not tell its angle |
 | `center_servos`, centring on quit | moved every servo to the middle (only in an unpublished copy) |
+| `link_watchdog` | asked for an e-stop when the base station heartbeat stopped; e-stops are being removed |
+| jog refusal during an e-stop | `camera_servo` followed `safety/estop` and refused or ended a jog; e-stops are being removed |
 
 ## Stays the same
 
@@ -91,6 +90,6 @@ The drivers stay in Python (`rclpy`): GStreamer is used through OpenCV, and no n
 
 ## Result
 
-S1 to S6, C1 to C10 and B1 to B5 are done; the test named in each row passes. Untested on hardware: the Jetson
+S1 to S6, C1 to C9 and B1 to B4 are done; the test named in each row passes. Untested on hardware: the Jetson
 decoder, real camera streams, servo motion, the sudoers rule on the gateway, and the
 radio with the camera picture on it. See the [test report](../test-reports/2026-12-12-cameras-and-comms.md).

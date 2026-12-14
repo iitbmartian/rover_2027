@@ -30,7 +30,6 @@ setup(
     entry_points={
         "console_scripts": [
             "link_heartbeat = rover_comms.heartbeat.link_heartbeat_node:main",
-            "link_watchdog = rover_comms.heartbeat.link_watchdog_node:main",
             "bridge_supervisor = rover_comms.bridge.bridge_supervisor_node:main",
             "link_probe = rover_comms.probe.link_probe_node:main",
             "link_echo = rover_comms.probe.link_echo_node:main",

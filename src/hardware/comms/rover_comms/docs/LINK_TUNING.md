@@ -55,9 +55,7 @@ anyway. `Nice=-5` is already in the unit.
 ## 4. Faster control, after shaping
 
 With the link shaped, the 50 Hz teleop timer is the largest single delay (0 to 20 ms). Teleop at 100 Hz
-(`rover_mobility` `teleop.yaml` `update_rate`) costs about 60 kbit/s more. The heartbeat is at 20 Hz already. Then set
-`link_watchdog.timeout` from the stopping distance and the measured jitter: at least 3 heartbeat periods plus the
-p99.9 jitter (about 0.2 to 0.25 s at 20 Hz), never below what phase 4 shows the link can hold.
+(`rover_mobility` `teleop.yaml` `update_rate`) costs about 60 kbit/s more.
 
 ## 5. Time
 

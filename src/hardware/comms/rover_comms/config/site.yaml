@@ -12,8 +12,8 @@ sites:
     hosts:
       nuc: {ip: 192.168.69.101}
       jetson: {ip: 192.168.69.102}
-      # the bridge, and the safety path on a computer that runs no navigation or video
-      rpi: {ip: 192.168.69.103, gateway: true, nodes: [link_watchdog, bridge_supervisor, link_probe]}
+      # the bridge, on a computer that runs no navigation or video
+      rpi: {ip: 192.168.69.103, gateway: true, nodes: [bridge_supervisor, link_probe]}
   base:
     domain: 43
     router: 192.168.69.2 # pinged by bridge_supervisor: answers while the radio works, whatever the PCs do

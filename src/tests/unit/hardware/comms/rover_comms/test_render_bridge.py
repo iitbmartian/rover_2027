@@ -37,7 +37,7 @@ def test_what_one_side_sends_the_other_receives():
     r, b = ros2dds("rover")["allow"], ros2dds("base")["allow"]
     assert r["publishers"] == b["subscribers"] and b["publishers"] == r["subscribers"]
     assert r["service_servers"] == b["service_clients"]
-    assert "/safety/estop_request" in r["service_servers"]
+    assert "/cameras/select_mode" in r["service_servers"]
     assert r["action_servers"] == b["action_clients"] == ["/cameras/jog_servo"]
 
 
@@ -61,8 +61,10 @@ def test_patterns_are_anchored_and_do_not_match_a_longer_name():
     assert pattern.startswith("^") and pattern.endswith("$")
     assert re.search(pattern, "/cmd_vel_teleop")
     assert not re.search(pattern, "/cmd_vel_teleop_raw")
-    estop = next(p for p in ros2dds("rover")["pub_priorities"] if p.endswith("=1"))
-    assert not re.search(estop.split("=")[0], "/safety/estop_request")
+    mode = next(
+        p for p in ros2dds("rover")["pub_priorities"] if "steer_mode=" in p or "steer_mode$" in p
+    )
+    assert not re.search(mode.split("=")[0], "/mobility/steer_modes")
 
 
 def test_priorities_express_and_caps():
@@ -196,7 +198,7 @@ def test_the_environment_and_service_files_hold_together():
     assert (
         "StartLimitIntervalSec=0" in unit
     )  # the guard may refuse for a while; systemd must keep trying
-    assert yaml.safe_load((PACKAGE / "config" / "comms.yaml").read_text())["link_watchdog"]
+    assert yaml.safe_load((PACKAGE / "config" / "comms.yaml").read_text())["link_probe"]
 
 
 @pytest.mark.parametrize("script", ["make_certs.sh", "install_comms.sh", "bridge_guard.sh"])

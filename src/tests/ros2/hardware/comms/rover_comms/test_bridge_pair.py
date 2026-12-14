@@ -1,7 +1,7 @@
 """The whole radio path on this machine: two real bridges made by render_bridge, one site per DDS
-domain, with the camera, e-stop and link nodes behind them.
+domain, with the camera and link nodes behind them.
 
-The rover side runs the tiler, the servo node (with a fake board), the estop node, link_watchdog
+The rover side runs the tiler, the servo node (with a fake board)
 and link_probe; the base side link_heartbeat and link_echo, and ros2 command line tools that stand
 in for the dashboard and the operator.
 """
@@ -127,8 +127,6 @@ def pair(tmp_path):
         start(run("rover_comms", node, share("rover_comms", "comms.yaml")), base_domain, node)
     for package, node, files in (
         ("rover_comms", "link_probe", [share("rover_comms", "comms.yaml")]),
-        ("rover_comms", "link_watchdog", [share("rover_comms", "comms.yaml")]),
-        ("rover_safety", "estop", [share("rover_safety", "estop.yaml")]),
         ("rover_cameras", "camera_tiler", [share("rover_cameras", "cameras.yaml"), local]),
         ("rover_cameras", "camera_servo", [share("rover_cameras", "cameras.yaml"), local]),
     ):
@@ -146,7 +144,7 @@ def pair(tmp_path):
         """A program at the base that stays subscribed, writing what it gets to <name>.log."""
         start(["stdbuf", "-oL", "ros2", "topic", "echo", topic, kind], base_domain, name)
 
-    yield envs[rover_domain], envs[base_domain], board, stop, listen, tmp_path
+    yield envs[rover_domain], envs[base_domain], board, listen, tmp_path
     for name in list(procs):
         stop(name)
     stop_daemons(envs.values())
@@ -193,20 +191,9 @@ CAMERA_TOPICS = {
 }
 
 
-def engaged(environment, *options):
-    """safety/estop as one side sees it."""
-    text = echo(environment, "/safety/estop", "std_msgs/msg/Bool", "--field", "data", *options)
-    return text.split()[:1] == ["True"]
-
-
 def seen(log):
     """The states a running `ros2 topic echo` printed, oldest first."""
     return [ln.split()[1] for ln in log.read_text().splitlines() if ln.startswith("data: ")]
-
-
-def released(environment):
-    text = echo(environment, "/safety/estop", "std_msgs/msg/Bool", "--field", "data")
-    return text.split()[:1] == ["False"]
 
 
 def jog(base):
@@ -216,14 +203,8 @@ def jog(base):
     )
 
 
-def release(base):
-    return ros2(
-        base, "service", "call", "/safety/estop_request", "std_srvs/srv/SetBool", "{data: false}"
-    )
-
-
-def test_heartbeat_probes_cameras_and_estop_cross_the_bridge(pair):
-    rover, base, board, stop, listen, logs = pair
+def test_heartbeat_probes_and_cameras_cross_the_bridge(pair):
+    rover, base, board, listen, logs = pair
     try:
         beat = echo(
             rover, "/comms/heartbeat", "std_msgs/msg/Empty", "--qos-reliability", "best_effort"
@@ -279,25 +260,18 @@ def test_heartbeat_probes_cameras_and_estop_cross_the_bridge(pair):
         wait_for(lambda: seen(logs / "mode.log")[-1:] == ["1"], 30, "the new mode at the base")
         listen("joints", "/cameras/joint_states", "sensor_msgs/msg/JointState")
 
-        # the watchdog stopped the rover before the first beat crossed: release it from the base
-        wait_for(lambda: "success=True" in release(base) and released(base), 30, "the release")
+        # each angle is sent once: jog only after the bridge subscribes on the rover for the base
+        wait_for(
+            lambda: "Subscription count: 0"
+            not in ros2(rover, "topic", "info", "/cameras/joint_states"),
+            30,
+            "the listener at the base",
+        )
         assert "SUCCEEDED" in jog(base)
         assert board.angles[1] == 101  # 0.2 rad is 11 degrees, walked in steps
         assert all(abs(to - start) <= 5 for _, start, to in board.moves)
         joints = logs / "joints.log"
         wait_for(lambda: "cam1_pan" in joints.read_text(), 30, "the servo angle at the base")
-        listen("operator", "/safety/estop", "std_msgs/msg/Bool")
-        wait_for(lambda: "false" in seen(logs / "operator.log"), 20, "the release at the base")
-
-        # the base goes quiet: the rover stops itself, and no servo moves
-        stop("link_heartbeat")
-        wait_for(lambda: engaged(rover), 20, "the e-stop after the heartbeat ended")
-        # a station that stays subscribed sees the stop. A new `echo --once` there may not: the
-        # bridge carries a topic only while someone listens, and first hands out what it last saw
-        wait_for(lambda: seen(logs / "operator.log")[-1:] == ["true"], 20, "the stop at the base")
-        moves = len(board.moves)
-        assert "ABORTED" in jog(base)
-        assert len(board.moves) == moves
     except (subprocess.TimeoutExpired, IndexError, AssertionError):
         for log in sorted(logs.glob("*.log")):
             print(f"--- {log.name}\n{log.read_text()[-3000:]}")

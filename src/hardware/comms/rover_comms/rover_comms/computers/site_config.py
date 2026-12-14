@@ -17,9 +17,11 @@ import yaml
 SITES = ("rover", "base")
 # node -> (site it must run on, only on that site's gateway)
 NODES = {
-    "link_heartbeat": ("base", False),  # on the operator PC: its silence means the driver is gone
+    "link_heartbeat": (
+        "base",
+        False,
+    ),  # operator PC, watched by the supervisor
     "link_echo": ("base", True),
-    "link_watchdog": ("rover", False),
     "bridge_supervisor": ("rover", True),  # restarts the bridge service of its own computer
     "link_probe": ("rover", False),
 }
@@ -82,10 +84,7 @@ def _check_nodes(name, site):
 
 
 def check(data):
-    """Raise ValueError for a site file that would leak DDS across the radio or clash.
-
-    Returns warnings: things that work but are probably not meant.
-    """
+    """Raise ValueError for a site file that would leak DDS across the radio or clash."""
     _keys("site file", data, TOP_KEYS)
     if sorted(data.get("sites", {})) != sorted(SITES):
         raise ValueError(f"sites must be exactly {' and '.join(SITES)}")
@@ -109,10 +108,6 @@ def check(data):
             raise ValueError(
                 f"UDP ports of sites {a} and {b} overlap: lower max_participants or move a domain"
             )
-    beating = [h for h in data["sites"]["base"]["hosts"] if "link_heartbeat" in nodes(data, h)]
-    if len(beating) > 1:
-        return [f"link_heartbeat on {', '.join(beating)}: the rover drives on while one is alive"]
-    return []
 
 
 def find(data, host):

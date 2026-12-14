@@ -38,4 +38,3 @@ camera_servo:
     servo_timeout: 3.0 # s
     max_step_deg: 5 # largest single move. A larger one browns the board out; 5 is also the limit
     step_delay: 0.2 # s between steps
-    estop_timeout: 1.5 # s without safety/estop that counts as engaged. 0: run without an estop node

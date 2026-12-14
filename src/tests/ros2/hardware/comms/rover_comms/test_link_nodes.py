@@ -1,4 +1,4 @@
-"""The heartbeat, the watchdog, the supervisor, the probe and the echo on real topics."""
+"""The heartbeat, the supervisor, the probe and the echo on real topics."""
 
 from pathlib import Path
 
@@ -6,12 +6,10 @@ import pytest
 from ament_index_python.packages import get_package_share_directory
 from rover_comms.bridge.bridge_supervisor_node import BridgeSupervisorNode
 from rover_comms.heartbeat.link_heartbeat_node import LinkHeartbeatNode
-from rover_comms.heartbeat.link_watchdog_node import LinkWatchdogNode
 from rover_comms.probe.link_echo_node import LinkEchoNode
 from rover_comms.probe.link_probe_node import LinkProbeNode
 from rover_comms.topics import HEARTBEAT_QOS, PROBE_QOS
 from rover_msgs.msg import LinkProbe, LinkStats
-from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
     Probe,
     contract_problems,
@@ -22,8 +20,7 @@ from rover_test_utils import (
     wait_for,
     yaml_parameters,
 )
-from std_msgs.msg import Bool, Empty
-from std_srvs.srv import SetBool
+from std_msgs.msg import Empty
 
 pytestmark = pytest.mark.ros
 
@@ -45,42 +42,12 @@ def heartbeat(**kw):
     return make(LinkHeartbeatNode, "link_heartbeat", **kw)
 
 
-def watchdog(**kw):
-    return make(LinkWatchdogNode, "link_watchdog", **{"timeout": 0.3, **kw})
-
-
 def supervisor(commands=None, **kw):
     return make(BridgeSupervisorNode, "bridge_supervisor", commands=commands, **kw)
 
 
 def prober(**kw):
     return make(LinkProbeNode, "link_probe", **{"rate": 20.0, **kw})
-
-
-class Estop:
-    """A fake estop node: serves safety/estop_request and publishes safety/estop."""
-
-    def __init__(self, serve=True):
-        self.probe = Probe("fake_estop")
-        self.requests = []
-        self.state = self.probe.create_publisher(Bool, "safety/estop", LATCHED)
-        self.beat = self.probe.create_publisher(Empty, "comms/heartbeat", HEARTBEAT_QOS)
-        if serve:
-            self.serve()
-
-    def serve(self):
-        def answer(request, response):
-            self.requests.append(request.data)
-            self.state.publish(Bool(data=request.data))
-            response.success = True
-            return response
-
-        self.probe.create_service(SetBool, "safety/estop_request", answer)
-
-    def beats(self, seconds):
-        for _ in range(int(seconds / 0.1)):
-            self.beat.publish(Empty())
-            settle(0.1)
 
 
 def test_the_heartbeat_is_published_steadily(ros):
@@ -90,46 +57,11 @@ def test_the_heartbeat_is_published_steadily(ros):
         wait_for(lambda: probe.count("comms/heartbeat") >= 5, 5, "heartbeats")
 
 
-def test_beats_keep_the_watchdog_quiet_and_silence_asks_for_one_stop(ros):
-    estop = Estop()
-    with ros.running(estop.probe, watchdog()):
-        estop.beats(1.0)  # longer than the timeout
-        assert estop.requests == []
-        wait_for(lambda: estop.requests, 5, "a stop request")
-        settle(0.6)
-        assert estop.requests == [True]  # once: safety/estop shows the stop
-
-
-def test_a_returning_heartbeat_never_releases(ros):
-    estop = Estop()
-    with ros.running(estop.probe, watchdog()):
-        wait_for(lambda: estop.requests, 5, "a stop request")
-        estop.beats(1.0)
-        assert False not in estop.requests
-
-
-def test_a_release_while_still_silent_is_stopped_again(ros):
-    estop = Estop()
-    with ros.running(estop.probe, watchdog()):
-        wait_for(lambda: estop.requests == [True], 5, "a stop request")
-        estop.state.publish(Bool(data=False))  # a person, or a restarted estop node
-        wait_for(lambda: estop.requests == [True, True], 5, "another stop request")
-
-
-def test_a_stop_is_not_lost_when_the_estop_node_comes_late(ros):
-    estop = Estop(serve=False)
-    with ros.running(estop.probe, watchdog()):
-        settle(1.0)
-        estop.serve()
-        wait_for(lambda: True in estop.requests, 8, "the retried stop")
-
-
 @pytest.mark.parametrize(
     "build,bad",
     [
         (heartbeat, {"rate": 0.0}),
-        (watchdog, {"timeout": 0.0}),
-        (watchdog, {"retry_period": -1.0}),
+        (supervisor, {"silent_after": 0.0}),
         (prober, {"smoothing": 1.5}),
         (supervisor, {"peer_address": ""}),
     ],
@@ -200,7 +132,6 @@ def test_probes_without_an_echo_keep_the_link_lost(ros):
 
 NODES = [
     ("heartbeat", "link_heartbeat", heartbeat),
-    ("watchdog", "link_watchdog", watchdog),
     ("supervisor", "bridge_supervisor", supervisor),
     ("probe", "link_probe", prober),
     ("echo", "link_echo", lambda: LinkEchoNode()),
@@ -215,7 +146,7 @@ def test_each_node_matches_its_contract(ros, group, name, build):
         assert contract_problems(watcher, contract, [name], timeout=8) == []
 
 
-@pytest.mark.parametrize("group,name,build", NODES[:4])
+@pytest.mark.parametrize("group,name,build", NODES[:3])
 def test_the_parameter_file_has_no_misspelt_names(ros, group, name, build):
     node = build()
     try:

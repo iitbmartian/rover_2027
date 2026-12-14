@@ -40,7 +40,7 @@ def start(context):
             ],
             remappings=list(settings.renames),
             output="screen",
-            # a watchdog that died is started again, and stops the rover if the beat is gone
+            # a node that died is started again
             respawn=True,
             respawn_delay=1.0,
         )

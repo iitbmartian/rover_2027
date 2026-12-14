@@ -70,14 +70,6 @@ def test_a_wrong_request_moves_nothing(boards, camera, servo, delta):
     assert fake.moves == []
 
 
-def test_the_estop_refuses_a_jog_and_ends_one_that_runs(boards):
-    fake = boards()
-    assert not rig(fake).jog("cam1", 1, 30.0, stopped=lambda: True).success
-    assert fake.moves == []
-    jog = rig(fake).jog("cam1", 1, 30.0, stopped=lambda: len(fake.moves) >= 2)
-    assert not jog.success and jog.angle == 100 and len(fake.moves) == 2
-
-
 def test_a_silent_board_refuses_more_jogs_and_delays_no_other(boards):
     dead, alive = boards(silent=True), boards()
     both = rig(dead, alive, timeout=1.0)
