@@ -4,7 +4,7 @@
 drivers up, keeps them up and shows in one place which bus and which board is healthy. Back to the
 [CAN overview](README.md).
 
-![can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status.](diagrams/supervisor.svg)
+<p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>
 
 The supervisor sends no frame and no command to a board. It uses three things: the lifecycle services of each driver
 (`GetState`, `ChangeState`), the health of each manager (`CanHealth`) and the managers' control service. The managers
@@ -155,7 +155,7 @@ ros2 run rqt_robot_monitor rqt_robot_monitor
 `aggregator.yaml` puts the statuses in three groups, `CAN/Buses`, `CAN/Boards` and `CAN/System`. The aggregator
 and monitor commands are not run in the repository's tests.
 
-![Collectors for the interface, controller, supply and boards feed can_supervisor, which publishes can/status for rover can doctor, ros2 topic echo, the aggregator and snapshots.](diagrams/diagnostics.svg)
+<p align="center"><img src="diagrams/diagnostics.svg" alt="Collectors for the interface, controller, supply and boards feed can_supervisor, which publishes can/status for rover can doctor, ros2 topic echo, the aggregator and snapshots."></p>
 
 ## rover can doctor
 

@@ -12,7 +12,7 @@ gripper), with a tx topic for the board. An ODrive node serves one axis, `Odrive
 folder; the stop guard and frame settings are shared. Ids, frame layouts and gear ratios are not in the C++:
 `rover_configs` writes them from `configs/` and the launch file gives each node its file.
 
-![A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can writes the bus, can0 for the wheels and can1 for the arm boards.](diagrams/actuator_path.svg)
+<p align="center"><img src="diagrams/actuator_path.svg" alt="A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can writes the bus, can0 for the wheels and can1 for the arm boards."></p>
 
 ## Boards and nodes
 

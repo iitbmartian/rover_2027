@@ -11,7 +11,7 @@ nodes:
   b1: {kind: step, col: 0, row: 1, width: 240, text: Commands wait in their slots, note: "events refused, stops kept"}
   b2: {kind: step, col: 0, row: 2, width: 240, text: Reopen the bus, note: "every reconnect_period"}
   b3: {kind: step, col: 0, row: 3, width: 240, text: Safe frames go first}
-  b4: {kind: step, col: 0, row: 4, width: 240, text: Newest command of each type, note: "if younger than command_timeout"}
+  b4: {kind: step, col: 0, row: 4, width: 240, text: "Newest command\nof each type", note: "if younger than command_timeout"}
   b5: {kind: pass, col: 0, row: 5, width: 240, text: Bus carries current values}
   r0: {kind: trigger, col: 1, row: 0, width: 240, text: Board heard again}
   r1: {kind: decision, col: 1, row: 1.5, width: 240, text: "Silent longer\nthan silent_after?"}
