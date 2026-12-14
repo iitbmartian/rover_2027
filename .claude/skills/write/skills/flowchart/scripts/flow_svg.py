@@ -1,4 +1,4 @@
-"""Writes a laid out chart as a self-contained SVG: plain shapes and text, system fonts, on a white background."""
+"""Writes a laid out chart as a self-contained SVG: plain shapes and text, system fonts, no background."""
 
 from xml.sax.saxutils import escape
 
@@ -50,7 +50,6 @@ class SvgWriter:
     def __init__(self, palette):
         self.ink = palette["ink"]
         self.font = palette["font"]
-        self.background = palette["background"]
         self.kinds = palette["kinds"]
         self.arrows = palette["arrows"]
         self.labels = palette["labels"]
@@ -69,7 +68,6 @@ class SvgWriter:
             '.flow.yaml file of the same name. Edit that file. -->',
             f'<defs>{"".join(self._head(name) for name in self.arrows)}</defs>',
         ]
-        parts.append(f'<rect width="{w}" height="{h}" fill="{self.background}"/>')
         parts += [self._group(g) for g in chart.groups]
         parts += [self._line(a) for a in chart.arrows]
         parts += [self._box(b) for b in chart.boxes.values()]

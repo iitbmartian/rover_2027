@@ -1,13 +1,12 @@
 # Colours and shapes of every diagram drawn by scripts/draw.py. One meaning per kind.
 # Roles: blue = start and end, cyan = input and data, green = step, violet = check and test,
 # amber = decision, rose = failure and exception, grey = skipped. Every fill is the 12% tint of its
-# stroke blended over #f8fafc, so boxes are opaque. Every image has a white
-# background: these light colours are made for white and look poor on a dark page.
+# stroke blended over #f8fafc, so boxes are opaque on the transparent
+# background. The light colours are made for a light page.
 # Arrows carry the flow: blue is the main flow, slate goes back up (a loop), dashed rose leads to a
 # failure or exception. Edge labels are green for yes and rose for no. Groups are dashed blocks around
 # related steps. Shape and icon carry the meaning too, so greyscale reads the same.
 ink: {text: "#0f172a", muted: "#475569"}
-background: "#ffffff"
 font: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"
 arrows:
   main:      {stroke: "#3b82f6", dash: ""}

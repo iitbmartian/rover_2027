@@ -25,7 +25,8 @@ The [write:content](../content/SKILL.md) skill sets the wording of labels and of
 4. For SVG, write `diagrams/<name>.flow.yaml` beside the page: [references/svg.md](references/svg.md). For Mermaid,
    start from [references/templates.md](references/templates.md) and read [references/mermaid.md](references/mermaid.md).
 5. Draw, then look at the picture and fix what reads badly.
-6. In the page, give the image alt text, and say the same facts in a sentence or table next to it.
+6. In the page, centre the image with `<p align="center"><img src="..." alt="..."></p>`, give it alt text, and say the
+   same facts in a sentence or table next to it.
 
 ## Type
 
@@ -60,8 +61,8 @@ The [write:content](../content/SKILL.md) skill sets the wording of labels and of
 
 ## Colours, shapes and arrows
 
-Every SVG uses the kinds of [palette.yaml](palette.yaml). Fills are opaque and every image has a white
-background, which the light colours are made for: on a dark page they look poor.
+Every SVG uses the kinds of [palette.yaml](palette.yaml). Fills are opaque, so the image works on a
+transparent background. The light colours are made for a light page.
 
 | Kind | Meaning | Shape | Colour |
 |---|---|---|---|
@@ -85,7 +86,7 @@ Arrows are 2 px with rounded bends. The style follows the edge, and `style: main
 
 Edge labels are 13 px bold: `yes` and `true` in green, `no` and `false` in rose, any other word in slate.
 Titles in boxes are 16 px bold, notes 12 px, and the question inside a diamond 14 px bold. The font is
-Segoe UI with system fallbacks. The background is white and there is no legend: the words in the boxes say what
+Segoe UI with system fallbacks. The image has no background and no legend: the words in the boxes say what
 each one is.
 
 ## Groups
