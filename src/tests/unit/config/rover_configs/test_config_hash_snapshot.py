@@ -57,7 +57,7 @@ def test_the_four_config_hashes_are_unchanged():
 
 @pytest.mark.parametrize("wheel", WHEELS)
 def test_the_header_of_a_confirmed_board_is_unchanged(filled, wheel):
-    expected = (SNAPSHOT / "firmware" / f"header_{wheel}.h").read_text(encoding="utf-8")
+    expected = (SNAPSHOT / "firmware" / f"header_{wheel}.txt").read_text(encoding="utf-8")
     assert HeaderWriter(filled).text(wheel).replace("\r\n", "\n") == expected
 
 
