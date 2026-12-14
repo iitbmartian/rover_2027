@@ -13,6 +13,7 @@ import signal
 import socket
 import subprocess
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pytest
 import yaml
@@ -39,6 +40,15 @@ def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
+
+
+def without_buffer_minimum(xml):
+    """Cyclone refuses to start when the kernel cannot give its minimum receive buffer.
+    install_comms.sh raises that limit on the rover's computers; a CI container cannot."""
+    root = ET.fromstring(xml)
+    internal = root.find(".//Internal")
+    internal.remove(internal.find("SocketReceiveBufferSize"))
+    return ET.tostring(root, encoding="unicode")
 
 
 def env(domain, cyclone=None):
@@ -96,7 +106,7 @@ def pair(tmp_path):
     )
     link["link"]["cert_dir"] = str(certs)
     # multicast off, the site's own computers as unicast peers: what the real computers use
-    (tmp_path / "cyclonedds.xml").write_text(cyclone_xml(site, "r"))
+    (tmp_path / "cyclonedds.xml").write_text(without_buffer_minimum(cyclone_xml(site, "r")))
     envs = {d: env(d, tmp_path / "cyclonedds.xml") for d in (rover_domain, base_domain)}
     stop_daemons(envs.values())
     board = FakeServoBoard(angle=90)
