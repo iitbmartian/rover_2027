@@ -89,7 +89,14 @@ private:
       keep_error(name, not_set(name, file));
       return T{};
     } catch (const std::exception & error) {
-      keep_error(name, error);
+      // a lifecycle node reports a value that is not set as a type error
+      const bool unset = node_.has_parameter(name) &&
+        node_.get_parameter(name).get_type() == rclcpp::ParameterType::PARAMETER_NOT_SET;
+      if (unset) {
+        keep_error(name, not_set(name, file));
+      } else {
+        keep_error(name, error);
+      }
       return T{};
     }
   }

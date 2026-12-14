@@ -26,6 +26,7 @@ from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from rcl_interfaces.srv import GetParameters
+from rover_configs.plain_yaml import PlainYaml
 from rover_msgs.msg import CanFrame
 from rover_msgs.srv import CanBoards
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
@@ -759,10 +760,15 @@ def test_a_node_without_a_parameter_stays_unconfigured_and_names_it_and_its_file
     for block in tree.values():
         block["ros__parameters"].pop(name, None)
     only = tmp_path / "without.yaml"
-    only.write_text(yaml.safe_dump(tree))
+    only.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
     argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(only)]
     said = f"parameter {name} is not set; it belongs in configs/can/{file}"
     with NodeProcess(argv) as node:
-        wait_for(lambda: said in node.output(), 15.0, f"the node to name {name} and {file}")
+        wait_for(
+            lambda: said in node.output() or not node.alive(),
+            15.0,
+            f"the node to name {name} and {file}",
+        )
+        assert said in node.output(), node.output()
         assert node.alive(), node.output()
