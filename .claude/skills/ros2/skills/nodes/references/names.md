@@ -12,6 +12,13 @@ Topic, service and action names and QoS settings are data
 
 Start such a node through its launch file: `ros2 run` alone leaves the placeholders as the names.
 
+## One names file
+
+All names of a package sit in one file (`configs/can/names.yaml` for `rover_can`) and code holds only the placeholders. A `/**` block
+holds the names every node shares (`rx_topic`, `tx_topic`), and each node has its own block below it
+(`can_bus_can0`, `can_manager_can1`, `wheel_sensor`). Every launch loads the names file before the node's settings
+file. A name that two nodes share stands in both blocks, and a test compares them.
+
 ## Choose a placeholder
 
 A placeholder says what flows through it, in the node's own terms, and follows

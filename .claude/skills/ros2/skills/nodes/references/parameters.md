@@ -30,6 +30,7 @@ class DriveNode(Node):
 | Run on Jazzy | rclpy | rclcpp |
 |---|---|---|
 | declared by type, value left unset | `declare_parameter` returns a parameter whose `value` is `None`, and `get_parameter` raises `ParameterUninitializedException` | `declare_parameter<T>(name)` throws `UninitializedStaticallyTypedParameterException` |
+| declared by type on a `LifecycleNode`, no override | not tested | `declare_parameter<T>(name, descriptor)` throws `rclcpp::ParameterTypeException`, not the exception of `Node`: check `get_parameter(name).get_type() == PARAMETER_NOT_SET` to report "not set" |
 | `-p a:=2` for a double | `InvalidParameterTypeException`: write `2.0` | the same name |
 
 A key with an empty value in a parameter file stops `rclpy.init` with the file's line. Check finiteness yourself,
@@ -81,7 +82,15 @@ callbacks above do the same: the on-set callback is the check and the post-set c
       kp: 2.0              # declared as "pid.kp"
 ```
 
-A key the node leaves undeclared is ignored without a message. Test files against the declared names.
+A key the node leaves undeclared is ignored without a message. Test files against the declared names, and leave the
+shared `/**` block out of that comparison: it holds names that other nodes declare.
+
+When a script writes a params file:
+
+- Write plain YAML with every value spelled out: use the repo's `PlainYaml` dumper (`rover_configs`), since `yaml.safe_dump` of a shared
+  object writes `&id001` and `*id001`.
+- Write flat keys for dotted names: `field.velocity.pwm.offset: 1`. A map under a key that holds a dot
+  (`field: {velocity.pwm: {offset: 1}}`) makes the rcl parser take the prefix of the next key wrong.
 
 ## Which value wins
 

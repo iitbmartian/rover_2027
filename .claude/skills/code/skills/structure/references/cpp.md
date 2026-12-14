@@ -12,6 +12,15 @@ topics,report,live}`. One class does one job. A helper that two features use goe
 included across features. Each feature builds into one STATIC library that thin node executables link. The rules and
 the tree are in [folders.md](../../../../../../docs/structure/folders.md#c-nesting).
 
+### Roles in a node's folder
+
+| Role | Holds | In `can_bus` |
+|---|---|---|
+| node file | wires topics, services and timers, and nothing else | `can_bus_node.cpp` |
+| parameters class | reads the values and checks them | `bus_parameters.cpp` |
+| live table | says which value is live and which needs a restart | `live/` |
+| report folder | one class per output: diagnostics, stats message, dump, event log, trace | `report/` (`bus_diagnostics`, `bus_stats_message`, `driver_dump`, `event_log`, `frame_trace`) |
+
 ## Core library
 
 Logic without ROS builds into a core library that the nodes and the tests link. A package may collect it from

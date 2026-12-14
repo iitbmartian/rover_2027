@@ -59,6 +59,10 @@ Never call a service synchronously inside a callback.
   for what a board node decodes or is sent below the adapter (`hw/drive/fr/wheel_state`, `hw/drive/fr/duty`,
   `hw/arm/elbow/odrive_status`). A board node is named `<board>_sensor` or `<board>_actuator`. `mobility/` and the
   nodes above it never see `hw/`.
+- Every instance of a role follows one pattern, the first one included. Nodes are `<role>_<instance>`
+  (`can_bus_can0`, `can_manager_can1`), topics `<area>/<instance>/<thing>` (`can/can0/health`), and a node's services
+  live under its own name (`can_bus_can0/set_boards`). The executable keeps the role name (`can_bus`) and the launch
+  renames it with `-r __node:=can_bus_can0`, so a second bus is one more line in YAML.
 - Standard names stay standard: `cmd_vel`, `joint_states`, `odom`, `imu/data`, `/tf`, `/diagnostics`.
 - Units are SI, axes x forward, y left, z up (REP 103). Frames follow REP 105: `map`, `odom`, `base_link`.
   Ours adds `base_footprint` on the ground, 0.7225 m below `base_link`. The URDF hangs
@@ -93,7 +97,10 @@ input is detected by receipt time on the node's clock. A hardware node that fail
 
 ## Launch
 
-- Each package may have a launch file that starts only its own nodes, for development and its launch test.
+- Each package has one launch file that starts every part of the package, each part with its values from `configs/`
+  (`can.launch.py` starts the driver and manager of every bus and the supervisor). Board and device nodes that belong
+  to other packages stay in their own launch files, as the board nodes of `rover_can` do in `actuators.launch.py` and
+  `sensors.launch.py`. The launch is for development and its launch test.
 - `rover_bringup` includes those and adds the cross-group wiring, one top-level file per machine and one for
   simulation. Shared pieces are included, not copied.
 - What differs between runs is a launch argument with a description, such as `use_sim_time`. Its starting value comes

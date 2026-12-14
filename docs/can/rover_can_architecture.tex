@@ -1,7 +1,7 @@
-\documentclass[12pt]{article}
-\usepackage[a4paper,margin=18mm,bottom=16mm,footskip=8mm]{geometry}
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=16mm,bottom=16mm,footskip=8mm]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{helvet,tikz,titlesec,fancyhdr,xcolor}
+\usepackage{helvet,tikz,titlesec,fancyhdr,xcolor,array,booktabs}
 \renewcommand{\familydefault}{\sfdefault}
 \renewcommand{\ttdefault}{lmtt}
 \usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
@@ -12,124 +12,264 @@
 \definecolor{warnbg}{HTML}{FDECEC}
 \definecolor{bus}{HTML}{555555}
 \definecolor{drv}{HTML}{1F5FAD}
+\definecolor{mgr}{HTML}{6A3FA0}
+\definecolor{sup}{HTML}{0F766E}
 \definecolor{act}{HTML}{B35C00}
 \definecolor{drive}{HTML}{1E7A46}
 \definecolor{ker}{HTML}{8A8A8A}
 \titleformat{\section}{\Large\bfseries\color{main}}{\thesection.}{0.5em}{}
-\titlespacing*{\section}{0pt}{10pt}{6pt}
+\titlespacing*{\section}{0pt}{8pt}{5pt}
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small Rover CAN Architecture}
-\fancyhead[R]{\small 2 December 2026}
+\fancyhead[R]{\small 14 December 2026}
 \fancyfoot[R]{\small\thepage}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.25}
 \tikzset{
   every node/.style={font=\small},
-  b/.style={draw=main,line width=0.9pt,rounded corners=3pt,fill=tint,align=center,inner sep=6pt,minimum height=12mm},
-  w/.style={b,fill=white},
-  g/.style={b,draw=grey,fill=white},
-  r/.style={b,draw=warn,fill=warnbg},
-  a/.style={-{Stealth[length=2.8mm]},line width=1pt},
-  l/.style={font=\footnotesize,align=center,inner sep=2pt},
-  n/.style={circle,fill=main,text=white,font=\footnotesize\bfseries,inner sep=1.5pt},
-  ob/.style={draw=#1,line width=1pt,rounded corners=3pt,fill=#1!8,align=center,inner sep=6pt,font=\small},
-  othr/.style={draw=drv,line width=0.8pt,rounded corners=2pt,fill=white,align=center,inner sep=4pt,font=\footnotesize,text width=46mm},
-  oa/.style={-{Stealth[length=2.6mm]},line width=1pt},
+  a/.style={-{Stealth[length=2.6mm]},line width=0.9pt},
+  da/.style={a,dashed},
+  ob/.style={draw=#1,line width=1pt,rounded corners=3pt,fill=#1!8,align=center,inner sep=5pt,font=\small},
+  st/.style={draw=#1,line width=0.8pt,rounded corners=2pt,fill=white,align=left,inner sep=4pt,font=\footnotesize},
+  lane/.style={draw=drv,line width=0.7pt,fill=drv!5,align=center,inner sep=3pt,font=\footnotesize,minimum height=7mm},
   ol/.style={font=\scriptsize,fill=white,inner sep=1.2pt,align=center},
+  frame/.style={draw=#1,line width=0.8pt,rounded corners=4pt,inner sep=4mm},
 }
 \newcommand{\dia}[1]{\begin{center}#1\end{center}}
+\newcommand{\step}[1]{\par\noindent\hangindent=3.6mm\hangafter=1 #1}
 \hyphenpenalty=10000
 \exhyphenpenalty=10000
 \begin{document}
+
 \begin{center}
 {\huge\bfseries Rover CAN Architecture}\\[2mm]
-{\color{grey} How the Raspberry Pi 5 talks to the motor and sensor boards}\\[1mm]
-{\small\color{warn}\bfseries Tested on a Pi 5 with a test bus. Not yet run with the real boards.}\\[1mm]
-{\footnotesize\color{grey} Code: branch \texttt{can-rx-measure}, commit \texttt{f5e40ce}}
+{\color{grey} How the Raspberry Pi 5 talks to the motor and sensor boards: every thread, worker and data path}\\[1mm]
+{\small\color{warn}\bfseries Tested on a Pi 5 with a test bus. The real boards have not run with it yet.}\\[1mm]
+{\footnotesize\color{grey} Code: branch \texttt{can-restructure/7-docs-skills}}
 \end{center}
 
-\section{System overview}
+\section{The system at a glance}
 \dia{\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}
-
-\node[ob=bus,text width=36mm,minimum height=28mm] (boards) at (1.8,-1.6) {\textbf{Boards}\\[1mm]\footnotesize 4 wheel boards\\wrist, linear base\\2 arm motors};
-\node[ob=ker,text width=36mm,minimum height=30mm] (chip) at (1.8,-5.6) {\textbf{MCP2515 and Linux}\\[1mm]\footnotesize can0 drive, can1 arm\\250 kbit now, 500 later\\interrupt thread: core 0,\\priority 50\\4 MB receive buffer};
-
-\node[othr] (wd) at (8.6,-1.0) {\textbf{Silence watchdog}\\no command for 0.2 s:\\safe frame (zero PWM)};
-\node[othr] (tx) at (8.6,-3.4) {\textbf{Send thread}\\core 2, priority 70\\stop first, events in order,\\newest command only};
-\node[othr] (rx) at (8.6,-5.8) {\textbf{Receive thread}\\core 1, priority 80\\read, time stamp,\\route by board, publish};
-\begin{scope}[on background layer]
-  \node[ob=drv,fit=(wd)(tx)(rx),inner sep=7mm,label={[font=\small\bfseries,text=drv]above:rover\_can (C++ driver)}] (drvbox) {};
-\end{scope}
-
-\node[ob=act,text width=46mm] (acn) at (16.4,-4.6) {\textbf{rover\_actuation}\\[0.5mm]\footnotesize decoders in the same process:\\wheel (4 boards), wrist, base, arm\\bytes $\leftrightarrow$ values, counters};
-\begin{scope}[on background layer]
-  \node[draw=bus,dashed,rounded corners=4pt,inner xsep=4mm,inner ysep=11mm,fit=(drvbox)(acn),label={[font=\footnotesize,text=bus]above:one process, no copies between nodes}] (proc) {};
-\end{scope}
-
-\node[ob=drive,text width=46mm] (adapter) at (16.4,-9.6) {\textbf{rover\_mobility\_can}\\[0.5mm]\footnotesize drive adapter (Python)\\effort $\to$ PWM, counts $\to$ angle and speed};
-\node[ob=drive,text width=46mm] (stack) at (16.4,-12.8) {\textbf{Drive stack and EKF}\\[0.5mm]\footnotesize controllers, state estimation};
-
-\draw[oa,drv] (wd.south) -- node[ol,right=0.5mm]{safe frames} (tx.north);
-\draw[oa,bus,<->] ([xshift=-9mm]boards.south) -- node[ol,left=0.5mm]{CAN wires} ([xshift=-9mm]chip.north);
-\draw[oa,drv] (chip.east) -- node[ol,above=0.5mm]{frames} (rx.west);
-\draw[oa,drv] (tx.west) -| node[ol,pos=0.2,above=0.5mm]{frames} ([xshift=9mm]chip.north);
-\draw[oa] (rx.east) -- node[ol,above=0.5mm]{can/\textless board\textgreater/rx} (rx.east -| acn.west);
-\draw[oa] (acn.west |- tx.east) -- node[ol,above=0.5mm]{can/\textless board\textgreater/tx} (tx.east);
-\draw[oa] ([xshift=-12mm]acn.south) -- node[ol,left=0.5mm]{readings} ([xshift=-12mm]adapter.north);
-\draw[oa] ([xshift=12mm]adapter.north) -- node[ol,right=0.5mm]{commands} ([xshift=12mm]acn.south);
-\draw[oa] ([xshift=-12mm]adapter.south) -- node[ol,left=0.5mm]{feedback} ([xshift=-12mm]stack.north);
-\draw[oa] ([xshift=12mm]stack.north) -- node[ol,right=0.5mm]{effort} ([xshift=12mm]adapter.south);
+\node[ob=bus,text width=30mm,minimum height=22mm] (b0) at (0,2.2) {\textbf{Drive bus}\\\textbf{(can0)}\\[1mm]\footnotesize wheel boards\\fr, fl, br, bl};
+\node[ob=bus,text width=30mm,minimum height=22mm] (b1) at (0,-2.2) {\textbf{Payload bus}\\\textbf{(can1)}\\[1mm]\footnotesize wrist, linear base,\\gripper, shoulder and\\elbow (ODrive)};
+\node[ob=ker,text width=32mm,minimum height=70mm] (k) at (4.6,0) {\textbf{MCP2515 chips}\\\textbf{and Linux}\\[2mm]\footnotesize one chip per bus,\\on SPI\\[1mm]500 kbit/s\\[1mm]interrupt thread at\\real-time priority 85\\[1mm]4 MB receive buffer\\per socket\\[1mm]kernel send queue\\of 4 frames\\[1mm]restart 100 ms\\after bus-off};
+\node[ob=mgr,text width=42mm,minimum height=20mm] (mgr) at (10.4,2.6) {\textbf{Manager, one per bus}\\\footnotesize\texttt{can\_manager\_can0}, \texttt{\_can1}\\[1mm]listens and judges health};
+\node[ob=sup,text width=42mm,minimum height=16mm] (sup) at (10.4,0) {\textbf{Supervisor}\\\footnotesize brings the drivers up,\\keeps them up, sums up};
+\node[ob=drv,text width=42mm,minimum height=20mm] (drv) at (10.4,-2.6) {\textbf{Driver, one per bus}\\\footnotesize\texttt{can\_bus\_can0}, \texttt{\_can1}\\[1mm]the only writer on its bus};
+\node[ob=drive,text width=40mm,minimum height=16mm] (ds) at (17.4,2.6) {\textbf{Drive stack, arm}\\\textbf{control, EKF}};
+\node[ob=drive,text width=40mm,minimum height=16mm] (dn) at (17.4,0) {\textbf{Drive adapters}\\\footnotesize effort $\to$ duty per wheel,\\wheel states $\to$ feedback};
+\node[ob=act,text width=40mm,minimum height=20mm] (bn) at (17.4,-2.6) {\textbf{Board nodes}\\\footnotesize a sensor and an actuator\\node per board:\\bytes $\leftrightarrow$ values};
+\draw[a,bus,<->] (b0.east) -- node[ol,above]{wire} (b0.east -| k.west);
+\draw[a,bus,<->] (b1.east) -- node[ol,above]{wire} (b1.east -| k.west);
+\draw[a,mgr] (k.east |- mgr.west) -- node[ol,above]{copy of every frame} (mgr.west);
+\draw[a,drv,<->] (k.east |- drv.west) -- node[ol,above]{frames} (drv.west);
+\draw[a,sup] (sup.north) -- node[ol,right]{commands} (mgr.south);
+\draw[a,sup] (sup.south) -- node[ol,right]{lifecycle} (drv.north);
+\draw[a] ([yshift=4mm]drv.east) -- node[ol,above]{\texttt{can/<board>/rx}} ([yshift=4mm]bn.west);
+\draw[a] ([yshift=-4mm]bn.west) -- node[ol,below]{\texttt{can/<board>/tx}} ([yshift=-4mm]drv.east);
+\draw[a,mgr] (mgr.east) -- node[ol,above,sloped]{\texttt{can/<bus>/health}} (dn.north west);
+\draw[a,<->] (bn.north) -- node[ol,right]{readings, commands} (dn.south);
+\draw[a,<->] (dn.north) -- node[ol,right]{feedback, effort} (ds.south);
 \end{tikzpicture}}}
-One process holds the driver and the decoders. The driver is the only part that opens the bus.
+Each bus has its own driver and manager with the same names and the same parts. One launch starts the drivers,
+managers and supervisor with all their values; the board nodes run beside them, and they and the drive adapters
+read the health that the managers publish. The driver is the only writer on each bus. The manager reads a copy of
+the bus through a socket of its own, so it judges the boards from the wire and keeps working while a driver restarts.
 
-\section{Threads, priority, cores}
+\section{Inside the driver: threads and data flow}
+\dia{\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[ob=ker,text width=22mm,minimum height=120mm] (sock) at (0,-3.6) {\textbf{CAN socket}\\[2mm]\footnotesize receive buffer\\4 MB\\[3mm]send queue\\4 frames};
+\node[st=drv,text width=74mm] (rx) at (6.6,0.2) {\textbf{Receive thread}\hfill priority 80\\[0.8mm]
+\step{1. Wait up to 50 ms for frames.}
+\step{2. Read a batch at once, with kernel time stamps.}
+\step{3. Find the board from the id and count the frame.}
+\step{4. Note the board as heard. A board heard again after 0.5 s of silence has restarted: drop what waits for it.}
+\step{5. Log the frame if the trace covers the board.}
+\step{6. Publish it on the board's rx topic.}};
+\node[st=drv,text width=74mm] (ex) at (6.6,-5.3) {\textbf{ROS callbacks}\hfill executor\\[0.8mm]
+\step{$\bullet$ A board's tx topic: check its node id, type, length and gate, then queue the frame.}
+\step{$\bullet$ Heartbeat timer, every 10 ms: queue the frames due.}
+\step{$\bullet$ \texttt{set\_boards}: stop or start single boards.}
+\step{$\bullet$ Reports: diagnostics, \texttt{bus\_stats}, dump.}
+\step{$\bullet$ Parameter changes: apply now or restart.}};
+\node[st=drv,text width=46mm] (lk) at (15.6,0.6) {\textbf{Link keeper}\\[0.8mm]
+A lost bus is reopened every\\0.5 s. After a reopen the safe\\frames go out first.};
+\node[lane,text width=44mm] (q1) at (15.6,-3.0) {1. stop frames};
+\node[lane,text width=44mm,below=0mm of q1] (q2) {2. events, in order};
+\node[lane,text width=44mm,below=0mm of q2] (q3) {3. commands: one slot per id,\\newest wins};
+\begin{scope}[on background layer]
+\node[frame=drv,fill=drv!3,fit=(q1)(q3),label={[font=\small\bfseries,text=drv]above:Transmit queue}] (q) {};
+\end{scope}
+\node[st=drv,text width=74mm] (tx) at (12.4,-10.0) {\textbf{Send thread}\hfill priority 70\\[0.8mm]
+\step{1. Wake on a new frame, or every tick (command timeout / 10, between 1 and 10 ms).}
+\step{2. Take the stop frames, then the events, then the commands.}
+\step{3. Write each one. A full kernel queue: try again every 0.2 ms, for up to 20 ms.}
+\step{4. Watchdog: a command silent for 0.2 s sends its safe frame, tried again every 0.1 s until it is out.}
+\step{5. Time each frame from its topic to the socket.}};
+\draw[a] (sock.east |- rx.west) -- node[ol,above]{frames} (rx.west);
+\draw[a] (rx.north) -- ++(0,0.7) node[above,font=\footnotesize]{\texttt{can/<board>/rx}};
+\draw[a] ([yshift=-0.9cm]ex.south) node[below,font=\footnotesize]{\texttt{can/<board>/tx}} -- (ex.south);
+\draw[a] (ex.east) -- node[ol,above]{checked frames} (ex.east -| q.west);
+\draw[a] (q.south) -- (q.south |- tx.north);
+\draw[a] (tx.west) -- node[ol,above]{frames} (tx.west -| sock.east);
+\draw[da,drv] ([xshift=15mm]lk.south) -- node[ol,right]{opened bus} ([xshift=15mm]q.north);
+\end{tikzpicture}}}
+The receive thread and the send thread run on their own at real-time priority and never wait for ROS.
+Everything ROS does, from the tx topics to services and timers, runs in the executor and only hands frames to the
+transmit queue. The order in the queue is the safety order: a stop always leaves before anything else, an event
+(a one-off message such as a homing request) is never dropped, and a command keeps only its newest value, so a slow
+bus sends fresh commands rather than old ones.
+
+\section{Safe frames, heartbeats and stopped boards}
 \dia{\begin{tikzpicture}
-\node[g,text width=36mm,minimum height=11mm] (c0) at (0,2.7) {\textbf{Core 0}\\kernel CAN interrupts};
-\node[b,text width=36mm,minimum height=11mm] (c1) at (0,0.9) {\textbf{Core 1}\\receive thread};
-\node[b,text width=36mm,minimum height=11mm] (c2) at (0,-0.9) {\textbf{Core 2}\\send thread};
-\node[g,text width=36mm,minimum height=11mm] (c3) at (0,-2.7) {\textbf{Core 3}\\the rest of the rover};
-\node[l,anchor=west,text width=100mm,align=left] at (4.2,2.7) {kernel interrupt thread, priority 50\\(seen on the Pi)};
-\node[l,anchor=west,text width=100mm,align=left] at (4.2,0.9) {\texttt{rx\_priority} 80, \texttt{rx\_cpus: [1]}};
-\node[l,anchor=west,text width=100mm,align=left] at (4.2,-0.9) {\texttt{tx\_priority} 70, \texttt{tx\_cpus: [2]}};
-\node[l,anchor=west,text width=100mm,align=left] at (4.2,-2.7) {decoders' neighbours: drive stack, EKF, SLAM};
+\node[st=drv,text width=52mm,minimum height=36mm,anchor=north] (sf) at (0,0) {\textbf{Safe frames}\\[0.8mm]
+A zero command per message, sent\\
+\step{$\bullet$ when the driver starts}
+\step{$\bullet$ when a command is silent for 0.2 s}
+\step{$\bullet$ after a lost bus is reopened}
+\step{$\bullet$ when a board is stopped}
+\step{$\bullet$ before the bus closes on exit}};
+\node[st=mgr,text width=52mm,minimum height=36mm,anchor=north] (hb) at (5.9,0) {\textbf{Heartbeat exchange}\\[0.8mm]
+\step{1. The driver sends each board two random numbers at its class period.}
+\step{2. The board answers with their sum.}
+\step{3. The manager checks the answer.}
+\step{4. The gripper is asked only while it streams.}};
+\node[st=act,text width=52mm,minimum height=36mm,anchor=north] (gt) at (11.8,0) {\textbf{Board gate}\\[0.8mm]
+\texttt{set\_boards} stops or starts single\\boards. A stopped board gets its\\safe frame, its commands are\\refused and its frames are not\\published. The choice holds over\\a restart.};
 \end{tikzpicture}}
-Priority is real-time (SCHED\_FIFO). Pinning is optional: an empty list means not pinned.
-Without the real-time limit the driver warns and runs at normal priority.
-In the file, \texttt{rx\_cpus} and \texttt{tx\_cpus} are commented out until set.
-Diagnostics show where each thread really runs.
 
-\section{Topics and counters}
-\dia{\begin{tikzpicture}
-\node[g,text width=28mm,minimum height=24mm] (d) at (0,0) {\textbf{Driver}};
-\node[w,text width=40mm] (t1) at (6.5,0.9) {\texttt{can/<board>/rx}\\one per board};
-\node[w,text width=40mm] (t2) at (6.5,-0.9) {\texttt{can/<board>/tx}\\one per board};
-\node[b,text width=44mm,minimum height=24mm] (dec) at (13.6,0) {\textbf{Decoder nodes}\\wheel, wrist, base,\\odrive};
-\draw[a] ([yshift=9mm]d.east) -- (t1.west);
-\draw[a] (t2.west) -- ([yshift=-9mm]d.east);
-\draw[a] (t1.east) -- ([yshift=7mm]dec.west);
-\draw[a] ([yshift=-7mm]dec.west) -- (t2.east);
+\section{The manager: judging each board}
+\dia{\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[st=mgr,text width=50mm] (ls) at (-6.2,-1.4) {\textbf{Listening}\\[0.8mm]Every 5 ms, read up to 64 frames, up to 100 reads in one poll. Count the frames of each board and type, check the heartbeat answers and read the driver's diagnostics.};
+\node[ob=grey,text width=20mm] (u) at (0,0) {\textbf{unknown}};
+\node[ob=drive,text width=20mm] (h) at (6,0) {\textbf{healthy}};
+\node[ob=act,text width=20mm] (uh) at (6,-3.2) {\textbf{unhealthy}};
+\node[ob=warn,text width=20mm] (l) at (0,-3.2) {\textbf{lost}};
+\node[ob=bus,text width=20mm] (s) at (11,-1.6) {\textbf{stopped}};
+\draw[a] (ls.east |- u.west) -- (u.west);
+\draw[a] (u) -- node[ol,above]{3 right answers in a row} (h);
+\draw[a] ([xshift=-5mm]h.south) -- node[ol,left]{no right answer\\for 0.5 s} ([xshift=-5mm]uh.north);
+\draw[a] ([xshift=5mm]uh.north) -- node[ol,right]{3 right\\answers} ([xshift=5mm]h.south);
+\draw[a] (uh) -- node[ol,below]{silent for 1.0 s} (l);
+\draw[a] (l) -- node[ol,left]{heard again} (u);
+\draw[a,grey] (h.east) -- node[ol,above,sloped]{stop command} (s.north west);
+\draw[a,grey] (s.south west) -- node[ol,below,sloped]{start command} (uh.east);
+\end{tikzpicture}}}
+The manager publishes the state of every board on \texttt{can/<bus>/health} twice a second and at every change.
+The board nodes and the drive adapters send nothing to a board that is not healthy.
+Its control service starts, stops and restarts boards and the bus by calling the driver, and it keeps a
+rotating log of every state change.
+
+\section{The supervisor: bring-up, recovery and the summary}
+\dia{\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[st=sup,text width=44mm] (bu) at (0,0) {\textbf{Bring-up}\\[0.5mm]
+bus after bus: configure,\\then activate each driver;\\the manager of the bus\\must answer first};
+\node[st=sup,text width=44mm] (rc) at (5.6,0) {\textbf{Keeping drivers up}\\[0.5mm]
+poll each driver every 0.5 s;\\a driver that fell is brought\\back after 2 s, up to 5 tries;\\never after a commanded stop};
+\node[st=sup,text width=44mm] (cl) at (11.2,0) {\textbf{Collectors}, every 2 s\\[0.5mm]
+interface: bit rate, state,\\errors; controller: interrupt\\priority, kernel log; supply:\\under-voltage; boards: rates};
+\node[st=sup,text width=44mm] (out) at (16.8,0) {\textbf{Outputs}\\[0.5mm]
+\texttt{can/status}, latched and\\sent twice a second;\\snapshots of the last 10 s of\\frames, on trouble or request};
+\draw[a] (bu) -- (rc); \draw[a] (rc) -- (cl); \draw[a] (cl) -- (out);
+\end{tikzpicture}}}
+\texttt{can\_doctor} reads \texttt{can/status} and the managers' health and prints a verdict with a fix for each
+line. \texttt{can\_control} sends start, stop and restart to a manager.
+
+\section{From a drive command to the wheels and back}
+\dia{\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[ob=drive,text width=24mm,minimum height=30mm] (st) at (0,-1.2) {\textbf{Drive stack}};
+\node[ob=drive,text width=30mm] (da) at (4.4,0) {drive adapter};
+\node[ob=drive,text width=30mm] (fb) at (4.4,-2.4) {feedback adapter};
+\node[ob=act,text width=30mm] (an) at (9.0,0) {wheel actuator node};
+\node[ob=act,text width=30mm] (sn) at (9.0,-2.4) {wheel sensor node};
+\node[ob=drv,text width=22mm,minimum height=30mm] (dr) at (13.4,-1.2) {\textbf{Driver}};
+\node[ob=bus,text width=22mm,minimum height=30mm] (wb) at (17.2,-1.2) {\textbf{Wheel board}};
+\draw[a] (st.east |- da.west) -- node[ol,above]{effort} (da.west);
+\draw[a] (da) -- node[ol,above]{duty} (an);
+\draw[a] (an.east) -- node[ol,above]{frame} (an.east -| dr.west);
+\draw[a] (dr.east |- an.east) -- node[ol,above]{wire} (wb.west |- an.east);
+\draw[a] (wb.west |- sn.east) -- node[ol,below]{wire} (dr.east |- sn.east);
+\draw[a] (sn.east -| dr.west) -- node[ol,below]{frame} (sn.east);
+\draw[a] (sn) -- node[ol,below]{wheel state} (fb);
+\draw[a] (fb.west) -- node[ol,below]{feedback} (st.east |- fb.west);
+\end{tikzpicture}}}
+Each actuator node checks every command before it makes a frame: the brake, a stale time stamp, a value out of range
+and the board's health. It encodes the value with the board's frame layout and leaves the rest to the driver, which
+sends the safe frame if commands stop.
+
+\section{Changing values while it runs}
+\dia{\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}
+\node[st=drv,text width=40mm] (set) at (0,0) {\textbf{1. A value is set}\\\texttt{ros2 param set}, a tool or\\a dashboard};
+\node[st=drv,text width=40mm] (chk) at (5.2,0) {\textbf{2. Checked first}\\a bad value is refused\\with the reason};
+\node[st=drive,text width=40mm] (live) at (10.6,1.1) {\textbf{3a. Live value}\\timeouts, rates, trace:\\the threads use it at their\\next loop};
+\node[st=act,text width=40mm] (rs) at (10.6,-1.6) {\textbf{3b. Restart value}\\bus, boards, names,\\priorities, depths};
+\node[st=act,text width=46mm] (seq) at (16.4,-1.6) {0.5 s later, once for all changes:\\deactivate (safe frames out),\\cleanup, configure, activate};
+\draw[a] (set) -- (chk); \draw[a] (chk) -- (live.west); \draw[a] (chk) -- (rs.west); \draw[a] (rs) -- (seq);
+\end{tikzpicture}}}
+The manager and the supervisor follow the same rules and rebuild their own parts in place.
+A node with a missing or wrong value still starts: it stays unconfigured and names the value on diagnostics.
+
+\section{Seeing what it does}
+\begin{tabular}{>{\bfseries}p{30mm}p{136mm}}
+\toprule
+Diagnostics & per driver, grouped: \texttt{link.*} (connected, bus-off, reconnects, frames lost in the chip or kernel),
+\texttt{rx.*} (received, publish and gap times), \texttt{tx.*} (sent, refused, replaced, latency),
+\texttt{board.<name>.*} (rate, silent, stopped)\\
+Bus statistics & \texttt{can/<bus>/bus\_stats}, twice a second: the same counters as numbers, per bus and per board,
+with send latency and queue wait (median, 99th percentile, worst)\\
+Dump & \texttt{can\_bus\_<bus>/dump}: settings, state, counters and the last 100 events, in any state\\
+Loggers & one per part: \texttt{rx}, \texttt{tx}, \texttt{watchdog}, \texttt{link}, \texttt{heartbeat}, each with its own level\\
+Frame trace & frames of the chosen boards, in one or both directions, at most one line per board per throttle period\\
+Bus summary & \texttt{can/status} from the supervisor, \texttt{can\_doctor} for a verdict, snapshots for later\\
+\bottomrule
+\end{tabular}
+
+\section{Threads, priorities and cores}
+\begin{tabular}{>{\bfseries}p{48mm}p{18mm}p{98mm}}
+\toprule
+Thread & Priority & Work\\
+\midrule
+CAN interrupt (kernel) & 85 & empties the chip into the socket buffer\\
+Receive thread, per bus & 80 & reads, stamps, routes and publishes frames\\
+Send thread, per bus & 70 & sends stop frames, events and commands; the watchdog\\
+ROS executor & normal & tx topics, timers, services, parameters, reports\\
+Manager, supervisor & normal & listening, health, bring-up, collectors\\
+\bottomrule
+\end{tabular}\\[1mm]
+Priorities are real-time (SCHED\_FIFO). The receive and send threads may be pinned to cores; unpinned, Linux places
+them. Without the real-time limit the driver warns and runs at normal priority.
+
+\newpage
+\section{When something fails}
+\dia{\begin{tikzpicture}[e/.style={st=grey,text width=46mm,minimum height=9mm},o/.style={st=main,text width=98mm,minimum height=9mm}]
+\foreach \i/\e/\o/\c in {
+ 0/{Commands stop for 0.2 s}/{The driver sends the \textbf{safe frame}, and repeats it every 0.1 s until it is sent}/main,
+ 1/{Normal exit, Ctrl-C}/{Safe frames go out, then the bus closes}/main,
+ 2/{Bus interface lost}/{Reopened every 0.5 s; safe frames go before new commands}/main,
+ 3/{Bus-off (too many errors)}/{The kernel restarts the chip after 100 ms}/main,
+ 4/{A board restarts}/{Heard again after 0.5 s of silence: what waited for it is dropped}/main,
+ 5/{A board stops answering}/{Unhealthy after 0.5 s, lost after 1 s; its nodes stop sending to it}/main,
+ 6/{A driver falls to unconfigured}/{The supervisor brings it back after 2 s, up to 5 tries}/main,
+ 7/{The driver process dies}/{Nothing is sent. Started again after 2 s, then safe frames}/warn,
+ 8/{The Pi loses power}/{Nothing is sent. Only the boards can stop the motors}/warn}{
+  \node[e] (e\i) at (0,{-1.25*\i}) {\e};
+  \node[o,draw=\c] (o\i) at (8.0,{-1.25*\i}) {\o};
+  \draw[a] (e\i) -- (o\i);}
 \end{tikzpicture}}
-\textbf{Driver counters} (diagnostics): frames lost by the chip (\texttt{adapter\_lost}), dropped by the kernel,
-failed sends, refused frames, silent boards, and with timing on: publish time, gap between reads, backlog.\\
-\textbf{Decoder counters}, per board: \texttt{decoded}, \texttt{ignored} (short or unreadable), \texttt{refused} (command not sent).
+Safe frame: zero for wheels, wrist and base; zero velocity for an arm motor in velocity control;
+none for an arm motor in position control (the last target stays and the motor stays on).
 
-\section{Setting up the Pi}
-\dia{\begin{tikzpicture}[s/.style={w,text width=34mm,minimum height=24mm}]
-\node[s] (s1) at (0,0) {\textbf{1. Chips}\\two MCP2515 as \texttt{can0}, \texttt{can1}};
-\node[s] (s2) at (4.6,0) {\textbf{2. Bit rate}\\250 kbit now,\\500 later};
-\node[s] (s3) at (9.2,0) {\textbf{3. Real time}\\limit of 90 for the user};
-\node[s] (s4) at (13.8,0) {\textbf{4. Speed}\\governor\\\texttt{performance}};
-\foreach \i/\j in {s1/s2,s2/s3,s3/s4}{\draw[a] (\i) -- (\j);}
-\end{tikzpicture}}
-Overlay lines in the boot configuration, one per chip, with the crystal frequency and interrupt pin read off the board.
-Bring each interface up with \texttt{setup\_can.sh}. It reads the bit rate (\texttt{bitrate} in the YAML, set it to 250000 for now).
-The real-time limit is one line in \texttt{limits.d}, needs sudo. The test Pi used a limit of 90.
-The second bus (\texttt{can1}) carries the arm boards by default, with a driver and manager of its own.
-The \texttt{bus:} of a board in \texttt{configs/can/nodes.yaml} moves it.
-
-\section{Results on the Pi 5}
+\section{Measured on the Pi 5}
+{\footnotesize\color{grey} Measured on 2 December 2026 with an earlier build of the driver, at 250 kbit/s, before the
+restructure. The receive and send paths it measured are the ones described above.}
 \dia{\begin{tikzpicture}[x=1mm,y=1mm]
 \node[anchor=west,font=\bfseries] at (0,0) {Worst gap between two reads (less is better)};
 \fill[grey!55] (0,-8) rectangle (90,-3.5);
@@ -137,65 +277,25 @@ The \texttt{bus:} of a board in \texttt{configs/can/nodes.yaml} moves it.
 \fill[main] (0,-14.5) rectangle (6,-10);
 \node[anchor=west,font=\small\bfseries] at (8,-12.25) {0.25 ms, priority, pinning, performance governor};
 \end{tikzpicture}}
-\textbf{Real MCP2515} (can1 sends to can0, 250 kbit, 5000 frames per run): nothing lost in the chip,
-the kernel or the driver up to \textbf{1357 frames/s}.
-The sender limits it, so the chip's two buffers were not pushed hard.\\
+\textbf{Real MCP2515} (can1 sends to can0, 5000 frames per run): nothing lost in the chip, the kernel or the driver
+up to \textbf{1357 frames/s}; the sender set that limit.
 \textbf{Virtual bus on the Pi}: \textbf{12800 frames/s}, nothing lost, worst gap 0.23 ms.
-A full 500 kbit bus is about 3800 frames/s (estimate). The results are one test each.
+A full 500 kbit/s bus carries about 3800 frames/s (estimate).
+Against the old Python chain on the same test bus: commands 5 to 14 times faster, bus to ROS 4 to 44 times faster,
+14 to 28 times less processor (one 10 s run each, with fake boards; the old chain included decoding).
 
-\section{Against the old Python code}
-\textbf{Caveats first.} Real MCP2515 on a test bus at 250 kbit, with fake boards, not the real ones.
-The old chain includes decoding, the new figures are the driver alone (decoders were not in this run), so it is not
-like for like. Delays were measured with a Python probe on the Pi, so they include the probe. One 10 s run each.
-\dia{\begin{tikzpicture}[x=1mm,y=1mm]
-\node[anchor=west,font=\small\bfseries] at (0,0) {Latest build against old code with its one-line fix};
-\foreach \y/\t/\v/\wd in {-9/{Command delay}/{5 to 14 times faster}/55,
-  -19/{Bus to ROS delay}/{4 to 44 times faster}/90,
-  -29/{Processor use}/{14 to 28 times less}/70}{
-  \node[anchor=west] at (0,\y) {\t};
-  \fill[main] (42,\y-2) rectangle (42+\wd*0.8,\y+2);
-  \node[anchor=west,font=\small\bfseries] at (44+\wd*0.8,\y) {\v};}
-\end{tikzpicture}}
-The ranges cover 20, 50 and 80 readings/s per wheel. At 80, only 24 percent of readings came out of the old
-chain decoded with the fix, and 14 percent without it. The new driver counted every frame sent, with no kernel
-drops and no failed sends.
-
-\section{Why there are no receive workers}
-\dia{\begin{tikzpicture}
-\node[g,text width=42mm] (k) at (0,0) {\textbf{Kernel interrupt threads}\\empty the chip};
-\node[b,text width=42mm] (s) at (7,0) {\textbf{4 MB socket buffer}\\holds frames};
-\node[b,text width=42mm] (t) at (14,0) {\textbf{Receive thread}\\12800 frames/s};
-\draw[a] (k) -- (s); \draw[a] (s) -- (t);
-\end{tikzpicture}}
-The chip holds two frames, so we first feared a late read of ours would lose frames. It does not:
-the kernel's interrupt threads empty the chip, not our thread. A late read only adds delay.
-One receive thread took 3.4 times a full bus. So publish workers are \textbf{not built}.
-We reopen it if real boards and decoders ever reach half of that, or if decoder outputs drop frames.
-
-\newpage
-\section{When something fails}
-\dia{\begin{tikzpicture}[e/.style={g,text width=48mm,minimum height=10mm},o/.style={b,text width=90mm,minimum height=10mm}]
-\foreach \i/\e/\o/\s in {
- 0/{Commands stop for 0.2 s}/{Driver sends the \textbf{safe frame}, and repeats it}/b,
- 1/{Normal exit, Ctrl-C}/{Safe frames sent, then the bus closes}/b,
- 2/{Bus interface lost}/{Reconnects; safe frames go before new commands}/b,
- 3/{Bus-off (too many errors)}/{Kernel restarts the CAN chip after 100 ms}/b,
- 4/{Bad data from one wheel}/{That wheel is switched off and reported}/b,
- 5/{Program crashes or is killed}/{Nothing is sent. Restarted after 2 s, then safe frames}/r,
- 6/{Pi loses power}/{Nothing is sent. Only the boards can stop the motors}/r}{
-  \node[e] (e\i) at (0,{-1.4*\i}) {\e};
-  \node[o,\s] (o\i) at (9,{-1.4*\i}) {\o};
-  \draw[a] (e\i) -- (o\i);}
-\end{tikzpicture}}
-Safe frame: zero for wheels, wrist and base; zero velocity for the arm in velocity control;
-\textbf{none} for the arm in position control (the last target stays and the motors stay on).
+\textbf{Why one receive thread is enough.} The chip holds two frames, but the kernel's interrupt thread empties it
+into the 4 MB socket buffer, so a late read only adds delay and loses nothing. One receive thread took 3.4 times a full
+bus, so there are no publish workers. This is reviewed if real boards and decoders ever reach half of that.
 
 \section{Open items}
-\dia{\begin{tikzpicture}[s/.style={text width=160mm,align=left,inner sep=7pt}]
-\node[r,s] (a) {$\bullet$ Nothing has run with the real wheel boards.\\
-$\bullet$ Real captured frames are 2 bytes, ids 0x20 to 0x25, with a 12 bit angle. Our config assumes 8 byte frames.\\
-$\bullet$ Full PWM, 255 or 127, is unconfirmed (config says 255).\\
-$\bullet$ Unknown whether the boards stop their motors on silence.\\
-$\bullet$ Arm: no joint limits, and it is not set to idle on silence.};
+\dia{\begin{tikzpicture}
+\node[st=warn,fill=warnbg,text width=170mm,inner sep=7pt] {$\bullet$ Nothing has run with the real boards yet.\\
+\step{$\bullet$ The link base firmware uses node id 9, the same as the wrist, while the settings give the base 8: one of}
+the two is reflashed before both share can1.\\
+\step{$\bullet$ The id shift (5 or 6 bits for the frame type) is still to be confirmed with the firmware.}
+\step{$\bullet$ Shoulder and elbow limits are all 0 (no limit) and the zero offset is not calibrated.}
+\step{$\bullet$ Wheel directions, encoder counts per revolution and gear ratio are not yet checked on the rover.}
+\step{$\bullet$ Unknown whether the boards stop their motors on silence, and the arm is not set to idle on silence.}};
 \end{tikzpicture}}
 \end{document}

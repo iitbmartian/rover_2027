@@ -48,6 +48,10 @@ value as an argument. The Python callbacks are in
 launch file or config.** Every such value lives in `configs/` YAML and is declared by type alone. A parameter left
 unset is refused with a message that names the parameter and the file it belongs in.
 
+- A lifecycle node with a bad or missing parameter still loads, stays unconfigured and reports the reason on
+  `/diagnostics`, with a fallback report period taken from another value so the report keeps coming
+  (the `can_bus` driver). A plain node may exit instead, with a message that names the parameter and its file
+  (`can_manager`, `can_supervisor`). Silent death is the one outcome to avoid.
 - The only name in code is the node's role name in its constructor (`can_bus`, `can_manager`).
 - Protocol facts stay in code: frame bits, byte counts, id layouts. Validation limits stay in code too, such as
   "bitrate between 1 and 1000000".

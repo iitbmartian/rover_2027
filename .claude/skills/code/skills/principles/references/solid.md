@@ -15,6 +15,16 @@
   in Python, an abstract class in C++ and an `interface` in C#. An ABC suits implementations that share code.
 - Inherit for a true "is a" and for framework base classes: `Node`, `LifecycleNode`, `MonoBehaviour`.
 
+## Decoupling by callbacks and data
+
+- A part reports what happens through a callback and its counters through a snapshot value. The `rover_can` driver
+  posts events to an `EventHandler` (`DriverEvents`) and hands out a `DriverStats` snapshot, so it knows no logger,
+  topic or message.
+- A part that only reads takes a `const` view or a callback in place of the node.
+- The node is the only class that knows ROS endpoints.
+- One shared helper stands in for copies: `ParameterReader` serves the driver, the manager and the supervisor.
+  Helpers that several features use sit in `common/`.
+
 ## When to hold back
 
 - A single implementation that tests can use directly: call the concrete class.

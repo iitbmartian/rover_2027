@@ -13,10 +13,10 @@ call and debug it; these pages say how each part works and why it is built that 
 | [setup](setup.md) | the Pi: overlay, interface values, real-time limits |
 | [debugging](debugging.md) | how the diagnostics, statistics, dump, trace and snapshots fit together |
 
-Design record: [rover_can_architecture.pdf](rover_can_architecture.pdf) (4 pages), its picture
-[rover_can_architecture.png](rover_can_architecture.png) and the source `rover_can_architecture.tex` (build with
-`pdflatex`, twice). It is a dated record, drawn when the buses ran at 250 kbit/s and before the gripper board and the
-`rover_sensors` and `rover_actuators` packages existed, so it shows their old names.
+Architecture overview: [rover_can_architecture.pdf](rover_can_architecture.pdf) (6 pages, 14 December 2026), its
+first figure as [rover_can_architecture.png](rover_can_architecture.png), and the source `rover_can_architecture.tex`
+(build with `pdflatex`). It draws every thread and worker of the driver, manager and supervisor and the data flow
+between them; its Pi 5 measurements come from an earlier build at 250 kbit/s.
 
 ## The system in one picture
 
