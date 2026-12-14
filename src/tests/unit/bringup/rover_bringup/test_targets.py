@@ -274,7 +274,7 @@ def test_the_real_adapter_is_one_process_with_one_target_file_and_the_directions
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
     owners = ["board_health.yaml"]
     directions = ["directions.yaml", "directions.yaml"]
-    wanted = ["can_topics.yaml", "limits.yaml", *owners, "real_drive.yaml", *directions]
+    wanted = ["names.yaml", "limits.yaml", *owners, "real_drive.yaml", *directions]
     wanted.append("extra.yaml")
     assert names == wanted
     assert node["parameters"][-1] == {"use_sim_time": False}

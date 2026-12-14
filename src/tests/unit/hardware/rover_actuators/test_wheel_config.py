@@ -12,7 +12,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_ids_types_and_lengths_match_the_driver():
-    bus = node_values("can_bus")
+    bus = node_values("can_bus_can0")
     for name, node_id in NODES.items():
         wheel = node_values(f"{name}_actuator")
         assert (wheel["class"], wheel["device"]) == ("wheel", name)

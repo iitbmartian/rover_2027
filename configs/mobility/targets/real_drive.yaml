@@ -51,7 +51,7 @@ drive_actuator:
     brake_hold: false         # a brake sends zero duty; true passes the controller's braking effort
     effort_timeout: 0.25
 
-    # topic names: rover_can config/can_topics.yaml
+    # topic names: configs/can/names.yaml
     max_duty: 0.9              # [OPEN Q3]
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
     start_effort: 0.01          # an effort from this size turns the duty on
@@ -80,4 +80,4 @@ drive_sensor:
     source_timeout: 0.15       # s without data of a wheel: dropped, and its wheel angle holds
     applied_effort_timeout: 0.25  # s without mobility/applied_effort, then the efforts are NaN
     steer_rate_window: 0.04    # s over which the steering rate is taken from the angle
-    # topic names: rover_can config/can_topics.yaml
+    # topic names: configs/can/names.yaml

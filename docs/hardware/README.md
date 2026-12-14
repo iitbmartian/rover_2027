@@ -105,6 +105,6 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 | Topic | One source | Another source |
 |---|---|---|
 | Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
-| MCP2515 testing | measured on a test bus on the Pi 5 ([design document](../can/rover_can_architecture.tex)) | the chip is not yet measured ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
+| MCP2515 testing | measured on a test bus on the Pi 5 ([architecture overview](../can/rover_can_architecture.pdf)) | the chip is not yet measured ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
 | Link base node id | the firmware uses 9, the wrist's id | the configuration expects 8 ([configs/can](../../configs/README.md)) |
 | Board crystals | wheel code: 8 MHz | other boards: 16 MHz ([INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md)) |

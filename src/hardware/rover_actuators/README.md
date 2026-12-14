@@ -18,8 +18,8 @@ folder; the stop guard and frame settings are shared. Ids, frame layouts and gea
 
 | Board | Controller | Node | Input topic | Output | Bus |
 |---|---|---|---|---|---|
-| fr, fl, br, bl | STM32 Black Pill | `fr_actuator` ... `bl_actuator` | `hw/drive/<w>/duty`, `can/health` | `can/<w>/tx`, `diagnostics` | `can0` |
-| none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/health` | `hw/drive/{fr,fl,br,bl}/duty`, `mobility/applied_effort` | none |
+| fr, fl, br, bl | STM32 Black Pill | `fr_actuator` ... `bl_actuator` | `hw/drive/<w>/duty`, `can/<bus>/health` | `can/<w>/tx`, `diagnostics` | `can0` |
+| none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/<bus>/health` | `hw/drive/{fr,fl,br,bl}/duty`, `mobility/applied_effort` | none |
 | wrist | STM32 Black Pill | `wrist_actuator` | `wrist_commands` | `can/wrist/tx`, `diagnostics` | `can1` |
 | link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
 | gripper | STM32 Black Pill | `gripper_actuator` | `gripper_commands`, `gripper_readings` | `can/gripper/tx`, `diagnostics` | `can1` |
@@ -59,7 +59,7 @@ ros2 launch rover_actuators actuators.launch.py          # one node per board, b
 ros2 launch rover_can can.launch.py                      # the drivers, managers and the supervisor, the other half
 ```
 
-Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can` `config/can_topics.yaml`),
+Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`configs/can/names.yaml`),
 `wheel_params`, `arm_params` and `actuator_directions` (files of this package's `config/`). The arm nodes and
 `drive_actuator` follow `safety/brake` (`obey_brake`): the arm nodes send stop frames while it is engaged. They keep
 the last state heard, so the arm moves while the `brake` node is down. After
@@ -81,14 +81,14 @@ topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishe
 and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
 board is never queued more than its newest `motors` frame. `drive_actuator` checks all eight duties before it sends
 any of the four topics, so no wheel is driven while another one's duty is refused. `drive_actuator` holds back at most one effort (`SendPacer`)
-and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/health`
+and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/<bus>/health`
 calls it silent, and counts the command, and the other wheels still drive. What the firmware does with commands: [INTERFACE](docs/INTERFACE.md#what-the-board-firmware-does-with-commands).
 
 ## Settings
 
 A board node reads its settings through `RequiredParams` (`shared/required_params.hpp`, which `rover_sensors` uses
 too) with no default in the code, and a missing one stops it, naming the parameter and its files. Topic names
-repeat `can_topics.yaml` of `rover_can`, and a test proves them equal; `{device}` in a topic is the board's name.
+repeat `configs/can/names.yaml`, and a test proves them equal; `{device}` in a topic is the board's name.
 `rover_configs` writes `class`, `device`, `node_id` and `id_shift` into each node's file: `class` picks what the board
 is sent (a class the node does not serve stops it), `id_shift` sets the largest frame type and node id. The settings
 files keep one block per class (`wheel_actuator`, `odrive_actuator`, ...), which the launch gives every board node of

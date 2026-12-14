@@ -22,7 +22,7 @@
 <text x="215" y="335.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">A board is stopped by set_boards</text>
 <rect x="525" y="111" width="270" height="64" rx="8" fill="#dbeeea" stroke="#059669" stroke-width="2"/>
 <text x="660" y="139.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Send the safe frames</text>
-<text x="660" y="159.2" font-size="12" fill="#475569" text-anchor="middle">zero PWM and the like</text>
+<text x="660" y="159.2" font-size="12" fill="#475569" text-anchor="middle">the safe bytes of the class</text>
 <rect x="525" y="221" width="270" height="64" rx="8" fill="#dbeeea" stroke="#059669" stroke-width="2"/>
 <text x="660" y="249.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Retry until sent</text>
 <text x="660" y="269.2" font-size="12" fill="#475569" text-anchor="middle">a live command of its type replaces it</text>

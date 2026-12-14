@@ -41,3 +41,15 @@ def test_the_drive_names_file_of_configs_is_read(tmp_path):
     drive.write_text("names:\n  brake: /mobility/brake\n", encoding="utf-8")
     problems = InterfaceCheck(tmp_path).problems()
     assert problems and problems[0].startswith("configs/mobility/names.yaml: ")
+
+
+def test_a_pattern_under_a_prefix_must_match_a_listed_name_of_its_type(names):
+    assert names.name_problems("mobility/*", "rover_msgs/msg/DriveStatus") == []
+    assert names.name_problems("safety/*", "std_msgs/msg/Bool") == []
+    assert names.name_problems("safety/*", "std_msgs/msg/String") != []
+    assert names.name_problems("safety/*/x", "std_msgs/msg/Bool") != []
+    assert names.name_problems("mobility/*") == []
+
+
+def test_a_pattern_outside_the_prefixes_is_skipped(names):
+    assert names.name_problems("can/*/tx", "rover_msgs/msg/CanFrame") == []

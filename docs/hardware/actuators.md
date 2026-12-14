@@ -31,7 +31,7 @@ Each wheel's actuator node (`fr_actuator`, ...) sends to its board; its sensor n
   value that is not finite or out of range sends nothing; the driver then sends its safe frame.
 - The node sends no heartbeat: `can_bus` of `rover_can` sends each board's, also while duty is held back or
   stopped, and `can_manager` judges the reply (the sum).
-- A board that `can/health` calls unhealthy, lost or stopped is sent no duty, and each command is counted in its
+- A board that `can/<bus>/health` calls unhealthy, lost or stopped is sent no duty, and each command is counted in its
   `refused`. A report older than `health_timeout` holds nothing back. `diagnostics` has one status
   `<w>_actuator: <w>` per board, WARN while commands are refused or after `command_timeout` without one.
 - The stop guard of the arm nodes is part of this node too ([settings](actuator_settings.md)), and is switched off
@@ -49,7 +49,7 @@ bus. What the real and simulated adapters share (`EffortIntake`, `AdapterNode`, 
 [rover_motor_model](../../src/simulation/rover_motor_model/README.md).
 `mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (a crash ends
 both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` starts one alone, given
-`can_topics.yaml` of `rover_can` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
+`configs/can/names.yaml` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
 
 `drive_actuator` sends zero when efforts stop coming, and on exit, passes the braking effort
 on brake, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.

@@ -1,0 +1,30 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: How can_supervisor brings a driver up and keeps it up
+description: >-
+  Every period the supervisor reads the lifecycle state of each driver. An unconfigured driver is configured and an
+  inactive one that the keeper configured is activated, bus after bus. An inactive driver that somebody deactivated is
+  left alone. A failed step is tried again after recover_after, up to max_retries, then the keeper gives up.
+width: 860
+columns: [140, 430, 720]
+gap: 30
+nodes:
+  c0: {kind: trigger, col: 1, row: 0, width: 250, text: Every period, note: "buses in the order of buses.yaml"}
+  c1: {kind: step, col: 1, row: 1, width: 250, text: Ask the driver GetState, note: "a lost request is asked again"}
+  c2: {kind: decision, col: 1, row: 2, width: 220, text: "Lifecycle\nstate?"}
+  a0: {kind: step, col: 0, row: 3, width: 240, text: Configure, note: "unconfigured: at start,\nor after a fall and\nrecover_after"}
+  a1: {kind: step, col: 1, row: 3, width: 240, text: Activate, note: "inactive after the\nkeeper's own configure"}
+  a2: {kind: skipped, col: 2, row: 3, width: 240, text: Leave alone, note: "inactive and found so,\nor stopped by command"}
+  b0: {kind: step, col: 1, row: 4, width: 240, text: Wait for the manager, note: "up when it hears the driver,\nor after confirm_timeout"}
+  b1: {kind: pass, col: 1, row: 5, width: 240, text: Next bus may start, note: "buses before it are up,\nstopped or given up"}
+  f0: {kind: fail, col: 0, row: 4, width: 240, text: Step failed, note: "tried again after\nrecover_after"}
+  f1: {kind: fail, col: 0, row: 5, width: 240, text: Gave up, note: "after max_retries failed\nsteps in a row"}
+edges:
+  - {from: c0, to: c1}
+  - {from: c1, to: c2}
+  - {from: c2, to: a0, route: fan, label: unconfigured}
+  - {from: c2, to: a1, label: "inactive, own"}
+  - {from: c2, to: a2, route: fan, label: "inactive, left"}
+  - {from: a0, to: f0, label: fails}
+  - {from: f0, to: f1}
+  - {from: a1, to: b0}
+  - {from: b0, to: b1}

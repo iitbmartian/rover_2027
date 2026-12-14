@@ -50,7 +50,7 @@ def listen(probe):
     probe.listen("gripper_readings", GripperReadings, 200)
     probe.listen("ls_base", Int8MultiArray, 100)
     probe.listen("diagnostics", DiagnosticArray, 100)
-    probe.listen("can/health", CanHealth, LATCHED)
+    probe.listen("can/can0/health", CanHealth, LATCHED)
     probe.listen("can/can1/health", CanHealth, LATCHED)  # the payload bus has its own manager
 
 
@@ -58,7 +58,9 @@ def latest(probe):
     return {s.name: s for m in probe.messages("diagnostics") for s in m.status}
 
 
-STATUSES = [f"{n}: {w}" for w in NODES for n in (f"{w}_sensor", f"{w}_actuator", "can_manager")]
+STATUSES = [
+    f"{n}: {w}" for w in NODES for n in (f"{w}_sensor", f"{w}_actuator", "can_manager_can0")
+]
 STATUSES += [
     "wrist_sensor: wrist",
     "wrist_actuator: wrist",

@@ -29,14 +29,14 @@ from rover_actuators.stm32_blackpill.send_pacer import SendPacer
 from rover_actuators.stm32_blackpill.wheel_duties import WheelDuties
 
 TOPICS = ("duty_topic", "applied_effort_topic")
-TOPICS_FILE = "config/can_topics.yaml of rover_can"
+TOPICS_FILE = "configs/can/names.yaml"
 
 
 class DriveActuatorNode(EffortIntake, Node):
     """The node drive_actuator: efforts in, duty out.
 
     Example:
-        node = DriveActuatorNode()  # settings: real_drive.yaml, the two owners, can_topics.yaml
+        node = DriveActuatorNode()  # settings: real_drive.yaml, the two owners, names.yaml
         rclpy.spin(node)
     """
 

@@ -40,14 +40,14 @@ class Sink:
 # then the real target's one file
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 FILES = (
-    Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
+    ConfigFiles().path("can/names.yaml"),
     ConfigFiles().path("mobility/board_health.yaml"),
     REAL_DRIVE,
 )
 ARGS = ["--ros-args", *(a for path in FILES for a in ("--params-file", str(path)))]
 
 
-# the template of rover_can config/can_topics.yaml, given here so these tests do not wait for it
+# the template of configs/can/names.yaml, given here so these tests do not wait for it
 STATE_TOPIC = "hw/drive/{w}/wheel_state"
 
 

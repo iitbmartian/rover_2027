@@ -2,7 +2,7 @@
 title: A lost bus and a board that returns
 description: >-
   After a lost bus the safe frames go first, then the newest young commands. A board heard again after silent_after
-  has restarted, so what waited for it is dropped, and the wheel actuator holds duty until the heartbeat reply is right.
+  has restarted, so what waited for it is dropped, and the nodes that command it hold their commands until the heartbeat reply is right.
 width: 860
 columns: [140, 430, 720]
 gap: 24
@@ -16,8 +16,8 @@ nodes:
   r0: {kind: trigger, col: 1, row: 0, width: 240, text: Board heard again}
   r1: {kind: decision, col: 1, row: 1.5, width: 240, text: "Silent longer\nthan silent_after?"}
   r2: {kind: step, col: 1, row: 3, width: 240, text: Board has restarted, note: "what waited for it is dropped"}
-  r3: {kind: step, col: 1, row: 4, width: 240, text: Wheel actuator holds duty, note: "until the heartbeat reply is right"}
-  r4: {kind: pass, col: 1, row: 5, width: 240, text: Current duty goes out}
+  r3: {kind: step, col: 1, row: 4, width: 240, text: Commanding node waits, note: "until the heartbeat reply is right"}
+  r4: {kind: pass, col: 1, row: 5, width: 240, text: Current command goes out}
   n1: {kind: step, col: 2, row: 3, width: 240, text: "No restart, nothing dropped", note: "bus lost or board stopped"}
 edges:
   - {from: b0, to: b1}

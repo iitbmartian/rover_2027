@@ -223,7 +223,7 @@ def test_a_bad_parameter_stops_the_node(ros, name, params, word):
 def test_the_frames_are_ones_the_driver_accepts():
     """arm.yaml and the driver file name the same boards, message types and lengths."""
     bus_file = DRIVER_FILE
-    bus = yaml_parameters(full(bus_file), "can_bus")
+    bus = yaml_parameters(full(bus_file), "can_bus_can0")
     names = ("wrist_actuator", "base_actuator", "gripper_actuator")
     arm = {name: yaml_parameters(CONFIG, name) for name in names}
 

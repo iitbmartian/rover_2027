@@ -52,7 +52,7 @@ rover test rover_can                   # its tests
 rover create hardware rover_lights     # a new package
 rover can stop                         # every bus
 rover can status --bus can1            # one bus
-rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control stop fr fl --service can/control
+rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control stop fr fl --service can/can0/control
 ```
 
 ## All commands and options

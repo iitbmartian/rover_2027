@@ -1,91 +1,119 @@
-"""The files of can_supervisor agree with its code: settings, names, aggregator groups, watches."""
+"""The files of can_supervisor agree with its code: settings, names, aggregator groups, and the
+buses, boards and layouts that rover_configs writes for it."""
 
-import sys
+import re
 from pathlib import Path
 
 import pytest
 import yaml
+from configs_values import node_values
 
 REPO = Path(__file__).resolve().parents[6]
-sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
-from rover_can_supervisor import setting_names  # noqa: E402
-from rover_can_supervisor.bus_watch import BusWatches  # noqa: E402
-from rover_can_supervisor.status.can_summary import CanSummary  # noqa: E402
-from rover_configs import ConfigLoader  # noqa: E402
-from supervisor_readings import bus  # noqa: E402
-
 pytestmark = pytest.mark.unit
 
-CONFIG = REPO / "src" / "hardware" / "can_bus" / "rover_can" / "config"
-TOPICS = CONFIG / "can_topics.yaml"
-# given by the launch for the one launch it belongs to, so the shipped file leaves them out
-FROM_LAUNCH = {"topics_file", "driver_file"}
+CONFIG = REPO / "configs" / "can"
+TOPICS = CONFIG / "names.yaml"
+PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can"
+READER = PACKAGE / "src" / "can_supervisor" / "supervisor_parameters.cpp"
+# read by the node, given by the launch from driver.yaml
+FROM_LAUNCH = {"irq_priority"}
+# read by the node, held in names.yaml
+NAMES = {"status_topic", "control_service", "snapshot_service", "rx_topic", "tx_topic"}
+# the helper of SupervisorParameters that reads a name, and the type it reads
+KINDS = {"seconds": float, "flag": bool, "count": int, "text": str, "required<std::string>": str}
 
 
 def block(path, name):
     return yaml.safe_load(path.read_text(encoding="utf-8"))[name]["ros__parameters"]
 
 
+def read_names():
+    """{name: python type} of every parameter SupervisorParameters::read declares."""
+    code = READER.read_text(encoding="utf-8")
+    found = {}
+    for helper, kind in KINDS.items():
+        for name in re.findall(rf'{re.escape(helper)}\(\s*"(\w+)"', code):
+            found[name] = kind
+    found.update(dict.fromkeys(re.findall(r'required<int64_t>\(\s*"(\w+)"', code), int))
+    return found
+
+
 def test_the_settings_file_holds_every_setting_the_node_reads_and_no_other():
-    kinds = ("NUMBERS", "COUNTS", "SWITCHES", "TEXTS")
-    read = {name for kind in kinds for name in getattr(setting_names, kind)}
-    assert set(block(CONFIG / "can_supervisor.yaml", "can_supervisor")) == read - FROM_LAUNCH
+    read = set(read_names())
+    assert read, "the reader was not found"
+    assert set(block(CONFIG / "supervisor.yaml", "can_supervisor")) == read - NAMES - FROM_LAUNCH
 
 
 def test_the_names_the_node_reads_are_in_the_topics_file():
     names = block(TOPICS, "can_supervisor")
-    assert sorted(names) == sorted(set(setting_names.NAMES) - {"rx_topic", "tx_topic"})
+    assert sorted(names) == ["control_service", "snapshot_service", "status_topic"]
     shared = yaml.safe_load(TOPICS.read_text(encoding="utf-8"))["/**"]["ros__parameters"]
     assert {"rx_topic", "tx_topic"} <= set(shared)
+    assert {*names, "rx_topic", "tx_topic"} == NAMES
 
 
-def test_a_setting_that_is_a_number_is_one_in_the_file():
-    values = block(CONFIG / "can_supervisor.yaml", "can_supervisor")
-    for name in (*setting_names.NUMBERS, *setting_names.COUNTS):
-        assert isinstance(values[name], int | float) and not isinstance(values[name], bool), name
-    for name in setting_names.SWITCHES:
-        assert isinstance(values[name], bool), name
+def test_a_setting_has_the_type_the_node_declares():
+    """A ROS parameter has one type: a number the node reads as a double is a float in the file."""
+    values = block(CONFIG / "supervisor.yaml", "can_supervisor")
+    kinds = read_names()
+    for name, value in values.items():
+        kind = kinds[name]
+        assert isinstance(value, kind) and (kind is bool or not isinstance(value, bool)), name
 
 
 def test_can_status_is_sent_again_at_least_once_a_second():
     """A volatile subscriber, as a dashboard or the system flow check, hears it within a second."""
-    values = block(CONFIG / "can_supervisor.yaml", "can_supervisor")
+    values = block(CONFIG / "supervisor.yaml", "can_supervisor")
     assert values["status_rate"] >= 1.0
 
 
-def test_the_watches_follow_buses_yaml_and_the_manager_blocks_of_the_names_file():
-    config = ConfigLoader(REPO / "configs").load()
-    first, second = BusWatches(config, TOPICS).of("")
-    assert (first.bus, first.driver, first.manager) == ("can0", "can_bus", "can_manager")
-    assert (first.health_topic, first.control_service) == ("can/health", "can/control")
-    assert first.get_state_service == "can_bus/get_state"
-    assert (second.bus, second.driver, second.manager) == (
-        "can1",
-        "can_bus_can1",
-        "can_manager_can1",
+def test_the_buses_follow_buses_yaml_and_the_manager_blocks_of_the_names_file():
+    written = node_values("can_supervisor")
+    assert written["bus_names"] == ["can0", "can1"]
+    first, second = written["bus"]["can0"], written["bus"]["can1"]
+    assert (first["driver"], first["manager"]) == ("can_bus_can0", "can_manager_can0")
+    assert (first["health_topic"], first["control_service"]) == (
+        "can/can0/health",
+        "can/can0/control",
     )
-    assert second.health_topic == "can/can1/health"
-    assert second.change_state_service == "can_bus_can1/change_state"
-    assert first.boards == ("fr", "fl", "br", "bl")
-    assert second.boards == ("wrist", "shoulder", "elbow", "base", "gripper")
+    assert first["get_state_service"] == "can_bus_can0/get_state"
+    assert (second["driver"], second["manager"]) == ("can_bus_can1", "can_manager_can1")
+    assert second["health_topic"] == "can/can1/health"
+    assert second["change_state_service"] == "can_bus_can1/change_state"
+    assert first["boards"] == ["fr", "fl", "br", "bl"]
+    assert second["boards"] == ["wrist", "shoulder", "elbow", "base", "gripper"]
+    assert (first["interface"], first["bitrate"], first["txqueuelen"]) == ("can0", 500000, 4)
 
 
-def test_one_bus_is_picked_by_name_and_a_wrong_one_is_refused():
-    config = ConfigLoader(REPO / "configs").load()
-    watches = BusWatches(config, TOPICS)
-    assert [w.bus for w in watches.of("can1")] == ["can1"]
-    with pytest.raises(ValueError, match="no boards on bus can9"):
-        watches.of("can9")
+def test_the_layouts_of_the_classes_are_written_for_the_board_collector():
+    written = node_values("can_supervisor")
+    assert written["devices"][:2] == ["fr", "fl"]
+    assert written["device"]["wrist"] == {"node_id": 9, "class": "wrist"}
+    wheel = written["class"]["wheel"]
+    assert wheel["heartbeat"] == "heartbeat_reply"
+    assert wheel["restarted_bit"] == 0
+    sensors = wheel["frame"]["sensors"]
+    assert sensors["direction"] == "rx" and "sensors" in wheel["frames"]
+    # one flat key per value, field.<name>.<key>, so a dot in a field name stays in its key
+    assert all(f"field.{name}.offset" in sensors for name in sensors["fields"])
+    assert all(isinstance(sensors[f"field.{name}.scale"], float) for name in sensors["fields"])
+    assert "field.vel_l.direction.offset" in written["class"]["wrist"]["frame"]["motors"]
 
 
 def test_every_status_row_is_in_exactly_one_group_of_the_aggregator_file():
-    analyzers = yaml.safe_load((CONFIG / "can_aggregator.yaml").read_text(encoding="utf-8"))
+    analyzers = yaml.safe_load((CONFIG / "aggregator.yaml").read_text(encoding="utf-8"))
     groups = analyzers["analyzers"]["ros__parameters"]["can"]["analyzers"]
-    rows = CanSummary("can_supervisor").rows([bus("can0", ["fr"])], None, "")
+    # the names CanSummary gives its rows, see src/can_supervisor/status/can_summary.cpp
+    rows = [
+        "can_supervisor: bus can0",
+        "can_supervisor: board fr",
+        "can_supervisor: system",
+        "can_supervisor: overall",
+    ]
     for row in rows:
         found = [
             name
             for name, group in groups.items()
-            if any(row.name.startswith(word) for word in group["contains"])
+            if any(row.startswith(word) for word in group["contains"])
         ]
-        assert len(found) == 1, row.name
+        assert len(found) == 1, row

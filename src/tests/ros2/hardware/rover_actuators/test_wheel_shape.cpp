@@ -112,7 +112,7 @@ std::vector<uint8_t> bytes(const rover_actuators::BoardFrame & sent)
 bool held_after_report(Wheels & wheels, const std::string & board, uint8_t state, bool held)
 {
   auto publisher = wheels.node->create_publisher<CanHealth>(
-    "can/health", rclcpp::QoS(1).reliable().transient_local());
+    "can/can0/health", rclcpp::QoS(1).reliable().transient_local());
   CanHealth report;
   BoardHealth one;
   one.name = board;

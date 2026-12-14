@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+import yaml
 from ament_index_python.packages import get_package_prefix
 from can_boards import (
     CHANNEL,
@@ -20,11 +21,12 @@ from can_boards import (
     require_bus,
     says_disconnected,
 )
-from configs_values import DRIVER_FILE, full
+from configs_values import DRIVER, DRIVER_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
 from rcl_interfaces.srv import GetParameters
+from rover_configs.plain_yaml import PlainYaml
 from rover_msgs.msg import CanFrame
 from rover_msgs.srv import CanBoards
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
@@ -53,7 +55,7 @@ HEARTBEAT_FR = can_id(1, 2)
 def node_argv(channel, **params):
     executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
     config = full(DRIVER_FILE)
-    argv = [str(executable), "--ros-args", "--params-file", str(config)]
+    argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(config)]
     for name, value in {"channel": channel, **params}.items():
         argv += ["-p", f"{name}:={value}"]
     return argv
@@ -93,7 +95,7 @@ def state_of(probe, client):
 def running_node(ros, probe, channel=CHANNEL, **params):
     """The node, active and connected to the probe."""
     tx = TxTopics(probe)
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     with ros.running(probe), NodeProcess(node_argv(channel, **params)) as node:
 
         def active():
@@ -375,7 +377,7 @@ def test_a_missing_channel_is_reported_and_survived(ros):
 )
 def test_a_bad_parameter_is_refused(ros, name, value):
     probe = Probe()
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     argv = node_argv(NO_CHANNEL, **{name: value})
     with ros.running(probe), NodeProcess(argv) as node:
         wait_for(
@@ -405,7 +407,7 @@ def reports(probe, level, text):
 def test_a_parameter_of_the_wrong_type_leaves_an_unconfigured_node(ros, name, value):
     probe = Probe()
     probe.listen("diagnostics", DiagnosticArray)
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, **{name: value})) as node:
 
         def said():
@@ -435,11 +437,11 @@ def test_a_refused_parameter_is_in_diagnostics(ros):
 def test_a_node_that_is_not_active_reports(ros):
     probe = Probe()
     probe.listen("diagnostics", DiagnosticArray)
-    client = probe.create_client(ChangeState, "can_bus/change_state")
+    client = probe.create_client(ChangeState, "can_bus_can0/change_state")
     with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, autostart="false")):
 
         def change(transition):
-            wait_for(client.service_is_ready, 10.0, "can_bus/change_state")
+            wait_for(client.service_is_ready, 10.0, "can_bus_can0/change_state")
             request = ChangeState.Request()
             request.transition.id = transition
             future = client.call_async(request)
@@ -468,7 +470,7 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
     for good by rclcpp_lifecycle, about 9 kB a cycle; what is left is the middleware's."""
     probe = Probe()
     listen_rx(probe)
-    client = probe.create_client(ChangeState, "can_bus/change_state")
+    client = probe.create_client(ChangeState, "can_bus_can0/change_state")
     cycle = (
         Transition.TRANSITION_DEACTIVATE,
         Transition.TRANSITION_CLEANUP,
@@ -487,7 +489,7 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
                     wait_for(future.done, 5.0, "the transition", interval=0.001)
                     assert future.result().success
 
-        wait_for(client.service_is_ready, 10.0, "can_bus/change_state")
+        wait_for(client.service_is_ready, 10.0, "can_bus_can0/change_state")
         cycles(60)  # warm up: pools and tables reach their size
         before = resident_kb(process.proc.pid)
         cycles(300)
@@ -497,9 +499,9 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
 
 
 def set_boards(probe, client, names, enable):
-    wait_for(client.service_is_ready, 10.0, "can_bus/set_boards")
+    wait_for(client.service_is_ready, 10.0, "can_bus_can0/set_boards")
     future = client.call_async(CanBoards.Request(boards=list(names), enable=enable))
-    wait_for(future.done, 5.0, "can_bus/set_boards")
+    wait_for(future.done, 5.0, "can_bus_can0/set_boards")
     return future.result()
 
 
@@ -555,7 +557,7 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
     probe = Probe()
     listen_rx(probe)
     probe.listen("diagnostics", DiagnosticArray)
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
     with running_node(ros, probe) as (node, tx), Traffic(tx, boards):
         wait_until_heard(probe, boards)
         boards.wait_for_frame(DRIVE_FR, COMMAND)
@@ -587,10 +589,10 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
         assert SAFE not in [d for _, d in boards.frames(can_id(2, MOTORS), since)]
 
         values = wait_for_values(probe, lambda v: v["stopped"] == "fr", "stopped: fr")
-        assert int(values["refused_stopped"]) > 0 and int(values["ignored_stopped"]) > 0
+        assert int(values["tx.refused_stopped"]) > 0 and int(values["rx.ignored_stopped"]) > 0
         assert "fr" not in values["silent"].split(", ")
-        assert values["events_refused"] == "0" and values["send_failed"] == "0"
-        assert values["refused"] == "0"
+        assert values["tx.events_refused"] == "0" and values["tx.send_failed"] == "0"
+        assert values["tx.refused"] == "0"
 
         since = time.monotonic()
         assert set_boards(probe, client, ["fr"], True).message == "all boards running"
@@ -603,7 +605,7 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
 @pytest.mark.limit(40)
 def test_nothing_is_replayed_when_a_board_starts(ros, boards):
     probe = Probe()
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
     # a long timeout, so that only stop and start can send zeros
     with running_node(ros, probe, command_timeout=30.0) as (_, tx):
         boards.wait_for_frame(DRIVE_FR, SAFE)
@@ -631,8 +633,8 @@ def test_nothing_is_replayed_when_a_board_starts(ros, boards):
 @pytest.mark.limit(60)
 def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
     probe = Probe()
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
-    change = probe.create_client(ChangeState, "can_bus/change_state")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
+    change = probe.create_client(ChangeState, "can_bus_can0/change_state")
     probe.listen("diagnostics", DiagnosticArray)
 
     def transition(which):
@@ -671,7 +673,7 @@ def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
 @pytest.mark.limit(40)
 def test_boards_left_out_of_start_boards_hear_nothing(ros, boards):
     probe = Probe()
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
     since = time.monotonic()
     with running_node(ros, probe, start_boards="[fr,fl]") as (node, _):
         boards.wait_for_frame(can_id(2, MOTORS), SAFE, since)
@@ -702,12 +704,17 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
     probe = Probe()
     with running_node(ros, probe):
 
+        def parameter(name):
+            request = GetParameters.Request(names=[name])
+            answer = probe.call(GetParameters, "can_bus_can0/get_parameters", request)
+            return answer.values[0].integer_value if answer.values else None
+
         def depth(board):
             # Discovery leaves the queue depth out (the graph shows 0 for every subscription),
-            # so read the parameter the subscription's KeepLast is made from.
-            request = GetParameters.Request(names=[f"device.{board}.tx_depth"])
-            answer = probe.call(GetParameters, "can_bus/get_parameters", request)
-            return answer.values[0].integer_value
+            # so read the parameter the subscription's KeepLast is made from: the board's own
+            # tx_depth, or the driver's for a board that sets none.
+            own = parameter(f"device.{board}.tx_depth")
+            return own if own else parameter("tx_depth")
 
         # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
         assert {name: depth(name) for name in ("fr", "wrist", "shoulder", "gripper")} == {
@@ -732,5 +739,40 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
         settle(0.5)
         sent = [d[0] for _, d in boards.frames(DRIVE_FR, since)]
         assert sent[-1] == 100 and sent == sorted(sent), sent  # the newest last, none out of order
-        values = wait_for_values(probe, lambda v: "replaced" in v, "the count of replaced commands")
-        assert values["replaced"].isdigit()
+        values = wait_for_values(
+            probe, lambda v: "tx.replaced" in v, "the count of replaced commands"
+        )
+        assert values["tx.replaced"].isdigit()
+
+
+@pytest.mark.limit(40)
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [
+        ("command_timeout", "driver.yaml"),
+        ("rx_topic", "names.yaml"),
+        ("stats_rate", "driver.yaml"),
+        ("dump_service", "names.yaml"),
+        ("devices", "nodes.yaml"),
+        ("channel", "buses.yaml"),
+    ],
+)
+def test_a_node_without_a_parameter_stays_unconfigured_and_names_it_and_its_file(
+    name, file, tmp_path
+):
+    tree = yaml.safe_load(full(DRIVER_FILE).read_text())
+    for block in tree.values():
+        block["ros__parameters"].pop(name, None)
+    only = tmp_path / "without.yaml"
+    only.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
+    executable = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_bus"
+    argv = [str(executable), "--ros-args", *node_args(DRIVER), "--params-file", str(only)]
+    said = f"parameter {name} is not set; it belongs in configs/can/{file}"
+    with NodeProcess(argv) as node:
+        wait_for(
+            lambda: said in node.output() or not node.alive(),
+            15.0,
+            f"the node to name {name} and {file}",
+        )
+        assert said in node.output(), node.output()
+        assert node.alive(), node.output()

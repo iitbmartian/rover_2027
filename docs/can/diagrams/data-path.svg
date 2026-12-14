@@ -25,10 +25,10 @@
 <text x="215" y="287.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Publish on can/&lt;board&gt;/rx</text>
 <text x="215" y="307.2" font-size="12" fill="#475569" text-anchor="middle">frames of unlisted boards are ignored</text>
 <rect x="50" y="345" width="330" height="64" rx="8" fill="#dbeeea" stroke="#059669" stroke-width="2"/>
-<text x="215" y="373.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Sensor node decodes the bytes</text>
-<text x="215" y="393.2" font-size="12" fill="#475569" text-anchor="middle">rover_sensors, with rover_can_codec</text>
+<text x="215" y="373.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Application node decodes the bytes</text>
+<text x="215" y="393.2" font-size="12" fill="#475569" text-anchor="middle">with rover_can_codec</text>
 <rect x="480" y="20" width="330" height="45" rx="22.5" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
-<text x="645" y="48.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Actuator node commands a board</text>
+<text x="645" y="48.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Application node commands a board</text>
 <rect x="480" y="87" width="330" height="64" rx="8" fill="#dbeeea" stroke="#059669" stroke-width="2"/>
 <text x="645" y="115.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Topic can/&lt;board&gt;/tx</text>
 <text x="645" y="135.2" font-size="12" fill="#475569" text-anchor="middle">history tx_depth, 1 keeps the newest</text>

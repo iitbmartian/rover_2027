@@ -2,6 +2,7 @@
 
 from rover_test_utils.fakes import FakeControllerManager
 from rover_test_utils.graph import contract_problems, load_contract
+from rover_test_utils.name_pattern import NamePattern
 from rover_test_utils.params import (
     changed_defaults,
     file_overrides,
@@ -16,6 +17,7 @@ from rover_test_utils.waiting import settle, wait_for
 
 __all__ = [
     "FakeControllerManager",
+    "NamePattern",
     "NodeProcess",
     "Probe",
     "RosSession",

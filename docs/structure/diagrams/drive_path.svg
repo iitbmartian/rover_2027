@@ -69,7 +69,7 @@
 <text x="455" y="891.9" font-size="12" fill="#475569" text-anchor="middle">zero duty if its board is unhealthy</text>
 <rect x="335" y="955.7" width="240" height="64" rx="32" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
 <text x="455" y="983.8" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">rover_can</text>
-<text x="455" y="1003.9" font-size="12" fill="#475569" text-anchor="middle">can/health  CanHealth</text>
+<text x="455" y="1003.9" font-size="12" fill="#475569" text-anchor="middle">can/&lt;bus&gt;/health  CanHealth</text>
 <rect x="335" y="1067.7" width="240" height="64" rx="32" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
 <text x="455" y="1095.8" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">Raspberry Pi</text>
 <text x="455" y="1115.9" font-size="12" fill="#475569" text-anchor="middle">can0 drive, can1 payload</text>

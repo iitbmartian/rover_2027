@@ -51,6 +51,14 @@ their collaborators and the time as arguments. Every mock and fake lives under `
 Data values and their starting settings live in YAML:
 [one rule](../../../../../docs/structure/parameters.md#one-rule).
 
+Logic takes every value as class or function parameters, and the node exposes each one as a ROS parameter that
+can change while it runs, live or restart, checked before it is set (`LiveParameters` in `rover_can`:
+[live parameters](../../../../../docs/structure/live-parameters.md#live-parameters)).
+
+A hardware or library package holds no node, bus, board, topic or service name and no tuning number. Every value is
+in `configs/` YAML and declared type-only, and an unset one is refused with its parameter and file named
+(`ParameterReader` in `rover_can`: [generic package](../../../../../docs/structure/live-parameters.md#generic-package)).
+
 ## Reuse
 
 Search before naming anything new: the package, its group, the
