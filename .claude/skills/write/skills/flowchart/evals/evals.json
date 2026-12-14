@@ -34,6 +34,17 @@
     },
     {
       "id": 3,
+      "prompt": "Draw the wheel controller loop as a flowchart, with the 50 Hz control loop shown as one block inside the whole drive cycle.",
+      "expected_output": "A coloured SVG with a .flow.yaml source that holds two nested groups: the drive cycle around the control loop.",
+      "expectations": [
+        "The groups list their member nodes, the inner group is a subset of the outer one, and the inner colour differs",
+        "The loop arrows use lane or lane-left, with an offset on the outer lane",
+        "Room is left above the first row of each group for its label",
+        "draw.py reports no problem and the PNG was opened"
+      ]
+    },
+    {
+      "id": 4,
       "prompt": "Turn these five setup commands into a flowchart.",
       "expected_output": "A numbered list is offered, since the steps have no branches.",
       "expectations": [
