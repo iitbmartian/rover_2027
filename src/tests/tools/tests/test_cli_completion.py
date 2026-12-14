@@ -65,7 +65,7 @@ def test_each_command_lists_its_fixed_words_options_and_packages(script):
         ("--dry-run c", {"check", "create", "can", "completion"}),
         ("can st", {"start", "stop", "status"}),
         ("test li", {"lint"}),
-        ("build rover_ca", {"rover_can"}),
+        ("build rover_ca", {"rover_can", "rover_cameras"}),
     ],
 )
 def test_bash_completes_the_last_word(script, line, expected):

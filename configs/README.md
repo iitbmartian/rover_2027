@@ -39,6 +39,11 @@ their packages step by step ([plan](../docs/plans/2026-12-09-mobility-structure.
 the arm modes, and the names ([arm/README.md](arm/README.md)). Like `mobility/`, they are not CAN data, and `ConfigFiles`
 finds a file by its path.
 
+## Cameras
+
+`cameras/cameras.yaml` holds the ROS parameters of `rover_cameras`, one block per node. The addresses are
+placeholders. Like `mobility/`, it is not CAN data, and `ConfigFiles` finds it by its path.
+
 ## Where a node gets its values
 
 The build writes one parameter file per node into `share/rover_configs/ros/<node>.yaml`; launch files give it
