@@ -107,6 +107,39 @@ A snapshot is a folder `<date>_<time>_<reason>` in `log_dir` (`~/.ros/can_log/sn
 `overall` names the newest snapshot for `snapshot_notice` s. Decode a frame with the layouts of
 `configs/can/classes/<class>.yaml`, or read the board's last values in `report.txt`.
 
+## Parameters
+
+The supervisor is a C++ node. It takes no value from code: the buses, boards and frame layouts come from `configs/can`
+through the file `share/rover_configs/ros/can_supervisor.yaml` that `rover_configs` writes at build time, the topic and
+service names from `configs/can/names.yaml`, the settings from `configs/can/supervisor.yaml`, and the launch adds
+`buses`, `manager_expected`, `irq_priority` (of `driver.yaml`) and `board_hash` (the `config_hash` of each wheel board).
+A parameter that is not set stops the node and the message names it and its file.
+
+Every parameter can be set while the node runs (`ros2 param set /can_supervisor <name> <value>`). A new value is checked
+first: a number out of range, a wrong type or an unknown name is refused with the reason, and nothing changes.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `period`, `status_rate`, `manager_timeout`, `state_timeout`, `confirm_timeout`, `command_timeout`, `recover`, `recover_after`, `max_retries`, `collect_period`, `command_limit`, `interface_check`, `controller_check`, `power_check`, `setup_command`, `flat_after`, `kernel_log`, `log_lines`, `log_window`, `temperature_warn`, `rate_window`, `rate_fraction`, `latency_warn`, `restart_window`, `snapshot_frames`, `snapshot_window`, `snapshot_files`, `snapshot_holdoff`, `snapshot_notice`, `doctor_wait`, `control_wait`, `control_answer`, `restart_delay` | takes effect at once. The timers start again at the new rate, and a change of a collector value makes the collectors anew |
+| Restart | `buses`, `manager_expected`, `board_details`, `recorder`, `frame_depth`, `log_dir`, `irq_priority`, `ask_limit`, `change_limit`, `manager_wait`, the topic and service names, and the buses, boards and layouts | the node rebuilds its rules, links, subscriptions, services and timers |
+
+A rebuild waits `restart_delay` (0.5 s in `configs/can/supervisor.yaml`) after the first change, so several changes made
+together give one rebuild. The status of every bus then starts again as waiting, and the keepers count their tries from
+zero. When the new values do not build, the log says why and the node keeps running with the values it had.
+
+## Where the code is
+
+| What | Where |
+|---|---|
+| the node and its parameters | `src/can_supervisor/can_supervisor_node.cpp`, `supervisor_parameters.cpp`, `can_supervisor_main.cpp` |
+| the clients of each bus (GetState, ChangeState, CanControl) | `src/can_supervisor/links/` |
+| which parameters are live | `src/can_supervisor/live/supervisor_parameter_table.cpp` |
+| rows, levels and reasons | `src/can_supervisor/status/` |
+| lifecycle steps, recovery, commands | `src/can_supervisor/control/` |
+| collectors and the flight recorder | `src/can_supervisor/collectors/` |
+| `rover can doctor` and `can_doctor` | `src/can_doctor/` |
+| `can_control` | `src/can_control/` |
+
 ## Seeing it
 
 ```bash
@@ -126,8 +159,8 @@ and monitor commands are not run in the repository's tests.
 
 ## rover can doctor
 
-`rover can doctor` reads `can/status` once (4 s at most) and prints one line per check, `PASS`, `WARN` or `FAIL`, with
-`-> <fix>` where one exists. It checks, for each bus, the interface (up, bitrate), the driver, the manager, the bus
+`rover can doctor` (the program `can_doctor`) reads `can/status` once (`doctor_wait`, 4 s at most) and prints one
+line per check, `PASS`, `WARN` or `FAIL`, with `-> <fix>` where one exists. It checks, for each bus, the interface (up, bitrate), the driver, the manager, the bus
 state, unknown ids and the controller, then each board, then the supply. The exit status is 1 when a check failed.
 Without a supervisor it runs the machine checks itself and adds a warning that the drivers, managers and boards were
 not checked.
@@ -144,3 +177,5 @@ firmware beyond those the class files define.
   tests use output written from the documentation.
 - `dmesg --since`, `vcgencmd` output and the firmware file on the Pi image in use.
 - Recovery of a real driver after a crash, and the intra-process comms that the old shared container had.
+- The reading of the parameter files by `can_doctor` and `can_control` on the rover: they take them from
+  `share/rover_configs` and need the build of `rover_configs` to have written `ros/can_supervisor.yaml`.

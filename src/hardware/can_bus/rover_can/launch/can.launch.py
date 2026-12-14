@@ -17,9 +17,13 @@ With the supervisor, the drivers start with autostart false and the supervisor c
 activates them one bus after the other; without it each driver activates itself. The buses, boards,
 driver and manager names, the settings files and the values of this launch come from configs/can
 (rover_configs); each node loads the names file, then its settings file, then the file of
-share/rover_configs/ros.
+share/rover_configs/ros. can_supervisor, can_manager and can_bus are C++ and take their values
+live: ros2 param set changes the live ones at once and rebuilds the node for the others.
 """
 
+from pathlib import Path
+
+import yaml
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -32,6 +36,7 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
 from rover_configs import CanSelection, LaunchFiles
+from rover_configs.can_parameters import SupervisorParameters
 from rover_node_kit.launch.settings_files import SettingsFiles
 
 SETTINGS = ("topics", "can_params", "manager_params", "supervisor_params")
@@ -108,7 +113,7 @@ class CanLaunch:
         ]
         actions += self._drivers(drivers, flags)
         if flags["supervisor"]:
-            actions.append(self._supervisor(selection, value, flags))
+            actions.append(self._supervisor(files, selection, value, flags))
         return actions
 
     @staticmethod
@@ -202,15 +207,19 @@ class CanLaunch:
             process,
         ]
 
-    def _supervisor(self, selection, value, flags):
-        """The supervisor of the buses started; it needs the names file and the driver settings."""
+    def _supervisor(self, files, selection, value, flags):
+        """The supervisor of the buses started. Its settings file is followed by the buses, boards
+        and layouts of configs/ that rover_configs wrote for it, then the values of this launch."""
         node = LaunchFiles.node_of(value("supervisor_params"))
         values = {
-            "topics_file": value("topics"),
-            "driver_file": value("can_params"),
             "buses": ",".join(bus.name for bus in selection.buses),
             "manager_expected": flags["manager"],
+            "irq_priority": self._irq_priority(value("can_params")),
         }
+        hashes = self._launch_hashes()
+        if hashes:
+            values["board_hash"] = hashes
+        values["bus"] = self._manager_names(value("topics"), selection.buses)
         return Node(
             package="rover_can",
             executable="can_supervisor",
@@ -218,12 +227,41 @@ class CanLaunch:
             parameters=[
                 value("topics"),
                 value("supervisor_params"),
+                files.node(node),
                 LaunchFiles.override(node, values),
             ],
             output="screen",
             respawn=flags["respawn"],
             respawn_delay=self._values["respawn_delay"],
         )
+
+    @staticmethod
+    def _manager_names(names_file, buses):
+        """{bus: {name: value}}: how the supervisor reaches each bus's manager, from the names file
+        of this launch. The generated file holds those of configs/can/names.yaml only."""
+        blocks = yaml.safe_load(Path(names_file).read_text(encoding="utf-8"))
+        found = {}
+        for bus in buses:
+            values = blocks[bus.manager]["ros__parameters"]
+            found[bus.name] = {key: values[key] for key in SupervisorParameters.MANAGER_NAMES}
+        return found
+
+    @staticmethod
+    def _irq_priority(driver_file):
+        """irq_priority of the driver settings file, which the controller check expects."""
+        blocks = yaml.safe_load(Path(driver_file).read_text(encoding="utf-8"))
+        return int(blocks[LaunchFiles.node_of(driver_file)]["ros__parameters"]["irq_priority"])
+
+    @staticmethod
+    def _launch_hashes():
+        """{board: config_hash} of each wheel board, as the launch gives it to <board>_sensor; {}
+        without."""
+        try:
+            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+
+            return ParameterComposer.installed().config_hashes()
+        except (ImportError, ValueError, OSError, KeyError):
+            return {}
 
 
 def generate_launch_description():

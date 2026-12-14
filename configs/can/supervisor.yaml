@@ -1,17 +1,24 @@
 # can_supervisor (rover_can): the lifecycle of every CAN driver and the one summary can/status.
-# Every key is read at start. Topic and service names are in names.yaml, the buses and boards in
-# the other files of configs/can. can.launch.py sets topics_file, driver_file,
-# buses and manager_expected for the launch it belongs to.
+# Topic and service names are in names.yaml, the buses, boards and frame layouts come from the other files
+# of configs/can through rover_configs (share/rover_configs/ros/can_supervisor.yaml). can.launch.py sets
+# buses, manager_expected, irq_priority (of driver.yaml) and the config_hash of each board for the launch
+# it belongs to. These values are live, a change takes effect at once: the timeouts and rates, recover,
+# recover_after, max_retries, the collector settings and switches, the board rates and the snapshot
+# settings. Every other change rebuilds the node after restart_delay.
 can_supervisor:
   ros__parameters:
     buses: ""                   # comma list of buses to watch, empty: every bus with boards
     manager_expected: true      # false: no can_manager runs, so none is waited for
+    restart_delay: 0.5          # s a changed restart value waits for more changes, they share one restart
 
     # the summary and the lifecycle
     period: 0.5                 # s between two lifecycle polls
     status_rate: 2.0            # Hz of can/status: latched, and sent again at this rate for dashboards and late subscribers
     manager_timeout: 3.0        # s without CanHealth: the manager is silent (it publishes at 2 Hz)
     state_timeout: 2.0          # s without a GetState answer: the driver does not answer
+    ask_limit: 2.0              # s a GetState request stays open before it is dropped and asked again (one sent as a service appears can be lost)
+    change_limit: 10.0          # s a ChangeState request stays open, longer than any transition takes
+    manager_wait: 2.0           # s a forwarded command waits for the manager's service to appear
     confirm_timeout: 10.0       # s an active driver waits for its manager to hear it, before the next bus
     command_timeout: 15.0       # s one forwarded start, stop or restart may take (the manager waits 3 s per step)
     recover: true               # bring back a driver that fell to unconfigured (never after a stop)

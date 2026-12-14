@@ -1,14 +1,12 @@
 """configs/can/names.yaml holds every topic and service name of the CAN nodes, once."""
 
-import runpy
 from pathlib import Path
 
 import pytest
 import yaml
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from ament_index_python.packages import get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
-from rover_can_supervisor.can_supervisor_node import CanSupervisorNode
 from rover_configs import ConfigFiles
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
@@ -28,8 +26,6 @@ SHARED = TOPICS["/**"]["ros__parameters"]
 # the driver and manager of can1 (configs/can/buses.yaml): the nodes of can0, named after their bus
 ALIASES = {"can_bus_can1": "can_bus_can0", "can_manager_can1": "can_manager_can0"}
 NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
-# ROS names the lifecycle services after the driver's node, so these follow it and not the file
-FIXED = ("get_state_service", "change_state_service")
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
     "can_bus_can0": ("rover_can", "can_bus", DRIVER_FILE, True),
@@ -102,8 +98,10 @@ PYTHON = {
     "drive_sensor": DriveSensorNode,
     "drive_actuator": DriveActuatorNode,
     "fake_wheels": FakeWheelsNode,
-    "can_supervisor": CanSupervisorNode,
 }
+# the supervisor is C++ and reads its names from the block of its own name, which has no
+# diagnostics topic
+SUPERVISOR = "can_supervisor"
 
 
 def names_of(node):
@@ -116,7 +114,7 @@ def is_name(key):
 
 @pytest.mark.unit
 def test_every_can_node_has_a_block_and_only_names():
-    assert sorted(NODES) == sorted([*CPP, *PYTHON])
+    assert sorted(NODES) == sorted([*CPP, *PYTHON, SUPERVISOR])
     assert sorted(SHARED) == ["rx_topic", "tx_topic"]
     for node in NODES:
         assert all(is_name(k) for k in names_of(node)), node
@@ -191,27 +189,3 @@ def test_the_two_ends_of_a_name_agree():
         assert pick(manager, "set_boards_service") == pick(driver, "set_boards_service")
     diagnostics = {n: names_of(n)["diagnostics_topic"] for n in CPP}
     assert len(set(diagnostics.values())) == 1, diagnostics
-
-
-def renamed(folder, prefix="moved/"):
-    """A copy of the file with every name that can change moved under a prefix."""
-    tree = yaml.safe_load(TOPICS_FILE.read_text())
-    for block in tree.values():
-        values = block["ros__parameters"]
-        for key in values:
-            if key not in FIXED:
-                given = values[key]
-                moved = isinstance(given, list)
-                values[key] = [prefix + n for n in given] if moved else prefix + given
-    path = folder / "names.yaml"
-    path.write_text(yaml.safe_dump(tree))
-    return path
-
-
-@pytest.mark.unit
-def test_the_shell_command_reads_the_service_name_from_the_file(tmp_path, monkeypatch):
-    (tmp_path / "can").mkdir()
-    renamed(tmp_path / "can")
-    monkeypatch.setattr(ConfigFiles, "_installed_share", staticmethod(lambda: tmp_path))
-    script = Path(get_package_prefix("rover_can")) / "lib" / "rover_can" / "can_control"
-    assert runpy.run_path(str(script))["first_manager_service"]() == "moved/can/can0/control"

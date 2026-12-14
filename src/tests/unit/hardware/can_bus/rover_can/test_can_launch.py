@@ -135,8 +135,25 @@ def test_the_supervisor_gets_the_files_and_whether_a_manager_runs(started):
     supervisor = nodes["can_supervisor"]
     assert setting(supervisor, "manager_expected") is False
     assert setting(supervisor, "buses") == "can0,can1"
-    assert Path(setting(supervisor, "topics_file")).name == "names.yaml"
-    assert Path(setting(supervisor, "driver_file")).name == "driver.yaml"
+    assert setting(supervisor, "irq_priority") == yaml_driver()["irq_priority"]
+    assert [Path(p).name for p in supervisor["parameters"][:3]] == [
+        "names.yaml",
+        "supervisor.yaml",
+        "can_supervisor.yaml",  # the buses, boards and layouts rover_configs wrote
+    ]
+
+
+def yaml_driver():
+    path = REPO / "configs" / "can" / "driver.yaml"
+    return yaml.safe_load(path.read_text())["can_bus"]["ros__parameters"]
+
+
+def test_the_supervisor_gets_the_hash_of_each_wheel_board(started):
+    from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+
+    hashes = setting(started()["can_supervisor"], "board_hash")
+    assert hashes == ParameterComposer.installed().config_hashes()
+    assert sorted(hashes) == ["bl", "br", "fl", "fr"] and len(set(hashes.values())) == 4
 
 
 def test_boards_set_the_boards_that_run_and_leave_out_a_bus_without_them(started):
