@@ -15,7 +15,7 @@ A **job** is one box on the run page, on its own fresh machine. An arrow means t
 before it. `scope` reads the change and prints three values used below: `packages` (ROS packages to test),
 `boards` and `chips` (firmware boards to test, and their chip families).
 
-![Job graph: an event starts 0 scope, then 1 lint. 2 unit and 3 ros2 follow when packages is not empty, 3 firmware when chips is not empty. gate always runs. badges runs after a green gate on a push to main.](diagrams/jobs.svg)
+<p align="center"><img src="diagrams/jobs.svg" alt="Job graph: an event starts 0 scope, then 1 lint. 2 unit and 3 ros2 follow when packages is not empty, 3 firmware when chips is not empty. gate always runs. badges runs after a green gate on a push to main."></p>
 
 In words: `0 scope`, then `1 lint`, then the three test jobs side by side, then `gate`, then `badges`. The table
 below gives each job's `needs` and condition. Redraw after a change of `ci.yml`: edit

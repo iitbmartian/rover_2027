@@ -10,7 +10,7 @@ so a board is never sent a command that a newer one has outdated, and the bus ca
 delay. The number of replaced commands is `replaced` in `diagnostics` (and `driver_replaced` in the bus status of
 `can_manager`). Replacing is the rule at work and loses nothing that matters.
 
-![A frame handed to the driver: a command takes its slot, an event is queued, a stop drops what waits for its board.](diagrams/latest-wins.svg)
+<p align="center"><img src="diagrams/latest-wins.svg" alt="A frame handed to the driver: a command takes its slot, an event is queued, a stop drops what waits for its board."></p>
 
 | Frame | Handling |
 |---|---|
@@ -24,7 +24,7 @@ The send thread takes stops first, then events, then the commands in turn.
 
 ### Lost bus and returning board
 
-![Left: after a lost bus the safe frames go first, then the newest young commands. Right: a board heard again after silent_after has restarted.](diagrams/recovery.svg)
+<p align="center"><img src="diagrams/recovery.svg" alt="Left: after a lost bus the safe frames go first, then the newest young commands. Right: a board heard again after silent_after has restarted."></p>
 
 | Moment | What happens |
 |---|---|
@@ -60,7 +60,7 @@ moves a motor. Each item reads the fields of `configs/can/classes/wheel.yaml` an
 
 ## Stops and safe frames
 
-![Safe frames are sent at start, on a silent command, after a reopened bus, before the bus closes and when a board is stopped. A killed process or lost power sends nothing.](diagrams/stop-safe-frames.svg)
+<p align="center"><img src="diagrams/stop-safe-frames.svg" alt="Safe frames are sent at start, on a silent command, after a reopened bus, before the bus closes and when a board is stopped. A killed process or lost power sends nothing."></p>
 
 A stop goes first and drops what still waits for the same board, so an earlier "enable" never follows it. It is
 retried until sent. One-off events are refused while the bus is lost and are not replayed afterwards. After a
