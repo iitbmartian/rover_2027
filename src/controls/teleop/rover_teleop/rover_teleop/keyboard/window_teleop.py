@@ -3,8 +3,8 @@
 Same keys and modes as terminal_teleop.py -- see its docstring for the full mode
 explanation. W/S forward-reverse, A/D left-right (meaning depends on mode), C sweep
 to straight (explicit only), Space stop, Shift boost, 1/2/3/4 pick the
-mode, +/- change the drive speed scale, M switches between driving and the arm, X or the button
-stops (e-stop) and releases, Q or Escape quit. In the arm context each arm axis has a pair of
+mode, M switches between driving and the arm, X or the button
+stops (brake) and releases, Q or Escape quit. In the arm context each arm axis has a pair of
 keys, shown in the window and set in config/devices/keyboard.yaml.
 
 The only real difference from terminal_teleop.py is how keys are read: this window gets
@@ -30,11 +30,10 @@ from rover_node_kit.node.parameters import NodeParameters
 from rover_node_kit.node.runner import NodeProcess
 
 from rover_teleop.keyboard.key_state import DRIVE_KEYS, KeyState
-from rover_teleop.keyboard.keyboard_node import SCALE_KEYS, KeyboardNode
+from rover_teleop.keyboard.keyboard_node import KeyboardNode
 from rover_teleop.keyboard.window_view import WindowView
 
 SHIFT_KEYS = ("shift_l", "shift_r")
-KEYPAD_SCALE = {"kp_add": "+", "kp_subtract": "-"}
 
 
 class WindowTeleop(KeyboardNode):
@@ -54,7 +53,7 @@ class WindowTeleop(KeyboardNode):
         NodeParameters.guard(
             self, ["key_release_debounce_ms"], positive=("key_release_debounce_ms",)
         )
-        self._actions = {"c": self.recentre_on, "x": self.toggle_estop, "m": self.toggle_context}
+        self._actions = {"c": self.recentre_on, "x": self.toggle_brake, "m": self.toggle_context}
         self._quitting = False
         self._tick_id = None
 
@@ -69,8 +68,8 @@ class WindowTeleop(KeyboardNode):
             lambda: self.get_parameter("key_release_debounce_ms").value,
             (*DRIVE_KEYS, *self.arm_keys.keys),
         )
-        self.view = WindowView(self.root, self.toggle_estop, self.arm_keys.legend())
-        self.view.show_estop(self.estop, self.stop_unsent)
+        self.view = WindowView(self.root, self.toggle_brake, self.arm_keys.legend())
+        self.view.show_brake(self.brake, self.stop_unsent)
 
         self.root.bind("<KeyPress>", self._on_press)
         self.root.bind("<KeyRelease>", self._on_release)
@@ -86,29 +85,29 @@ class WindowTeleop(KeyboardNode):
         if self.keys is not None:
             self.keys.clear_motion_keys()
 
-    def estop_changed(self):
+    def brake_changed(self):
+        super().brake_changed()
         if self.view is None:
             return
-        if self.estop or self.stop_unsent:
+        if self.brake or self.stop_unsent:
             self.drop_keys()
-        self.view.show_estop(self.estop, self.stop_unsent)
+        self.view.show_brake(self.brake, self.stop_unsent)
 
     def _refresh_ui(self):
-        stopped = "   STOP NOT SENT" if self.stop_unsent else "   E-STOP" if self.estop else ""
+        stopped = "   STOP NOT SENT" if self.stop_unsent else "   BRAKE" if self.brake else ""
         if self.active_context == self.arm_profile.name:
             status = f"Arm{stopped}"
             moving = self.arm_keys.moving({k for k, down in self.keys.down.items() if down})
             detail = ", ".join(moving)
         else:
             mode = (self.mode or "no mode yet").title()
-            status = f"Drive   {mode}   x{self.scale:.1f}{stopped}"
+            status = f"Drive   {mode}{stopped}"
             detail = f"aim: {math.degrees(self.aim):+4.0f} deg" if self.jogging else ""
         self.view.show(status, self.keys.down, detail)
 
     def _on_press(self, event):
         sym = event.keysym
         low = sym.lower()
-        char = KEYPAD_SCALE.get(low, event.char)
         if low in SHIFT_KEYS:
             self.keys.press("shift")
         elif low in self.keys.down:
@@ -120,8 +119,6 @@ class WindowTeleop(KeyboardNode):
             self.request_mode(self.mode_of_key(sym))
         elif low in self._actions:
             self._actions[low]()
-        elif char in SCALE_KEYS:
-            self.change_scale(SCALE_KEYS[char])
         elif low == "space":
             self.drop_keys()
             self.stop()
@@ -140,6 +137,7 @@ class WindowTeleop(KeyboardNode):
         # A key let go while another window has focus would otherwise stay held.
         if event.widget is self.root:
             self.keys.clear_all()
+            self.reset_ramps()  # no release can arrive any more: stop at once, not eased
             self.view.show_focus(False)
 
     def _on_focus_in(self, event):

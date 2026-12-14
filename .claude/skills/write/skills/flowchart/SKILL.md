@@ -25,7 +25,8 @@ The [write:content](../content/SKILL.md) skill sets the wording of labels and of
 4. For SVG, write `diagrams/<name>.flow.yaml` beside the page: [references/svg.md](references/svg.md). For Mermaid,
    start from [references/templates.md](references/templates.md) and read [references/mermaid.md](references/mermaid.md).
 5. Draw, then look at the picture and fix what reads badly.
-6. In the page, give the image alt text, and say the same facts in a sentence or table next to it.
+6. In the page, centre the image with `<p align="center"><img src="..." alt="..."></p>`, give it alt text, and say the
+   same facts in a sentence or table next to it.
 
 ## Type
 
@@ -53,19 +54,64 @@ The [write:content](../content/SKILL.md) skill sets the wording of labels and of
 | Names | the exact node, topic, state and parameter names, the same everywhere |
 | Shapes | one meaning per shape; words in the box say what it is, so the chart carries no legend |
 | Colour | SVG: the kinds of [palette.yaml](palette.yaml), one meaning each, with shape, icon or words too |
-| Page width | at most 860 px wide, text 13 px or larger, so GitHub shows it at full size |
+| Groups | one dashed block per control loop, phase or stage; at most two levels |
+| Page width | at most 880 px wide, so GitHub shows it at full size; text is 12 px or larger |
 | Lines | reorder declarations to reduce crossings; repeat a shared end node when that removes long edges |
 | Context | alt text and a text equivalent; `accTitle` inside a Mermaid diagram |
+
+## Colours, shapes and arrows
+
+Every SVG uses the kinds of [palette.yaml](palette.yaml). Fills are opaque, so the image works on a
+transparent background. The light colours are made for a light page.
+
+| Kind | Meaning | Shape | Colour |
+|---|---|---|---|
+| `start`, `end`, `trigger` | where the flow begins or ends | pill | blue |
+| `pass` | a good outcome | pill with a tick | blue |
+| `input` | data coming in | parallelogram | cyan |
+| `step` | a process step | rounded box | green |
+| `check`, `test` | a check, a test, a verification | cut corners, bar | violet |
+| `decision` | a question with labelled exits | diamond | amber |
+| `fail` | a failure | box with a cross | rose |
+| `exception` | an exceptional path | box | rose |
+| `skipped` | inactive or not run | dashed box with a skip mark | grey |
+
+Arrows are 2 px with rounded bends. The style follows the edge, and `style: main | loop | exception` sets it.
+
+| Style | Look | Chosen when |
+|---|---|---|
+| main | blue, solid | the flow goes on |
+| loop | slate, solid | the arrow ends higher than it starts |
+| exception | rose, dashed | either end is a `fail` or `exception` box |
+
+Edge labels are 13 px bold: `yes` and `true` in green, `no` and `false` in rose, any other word in slate.
+Titles in boxes are 16 px bold, notes 12 px, and the question inside a diamond 14 px bold. The font is
+Segoe UI with system fallbacks. The image has no background and no legend: the words in the boxes say what
+each one is.
+
+## Groups
+
+A group is a dashed block around related steps: a control loop, a phase, a stage. It carries a label and an
+optional note, such as `10 Hz`, and it encloses its boxes, the arrows between them (loop lanes included) and any
+nested group. A nested group takes its own colour: orange for the outermost, violet inside it, then cyan.
+Layout keeps every box where its row and column put it, so the author leaves room: a larger gap above the
+first row of a group for the label, and a lane `offset` so that the lane of an outer loop lies outside the inner
+group. Details are in [references/svg.md](references/svg.md), and a full chart with two nested groups is
+[references/example.flow.yaml](references/example.flow.yaml).
 
 Flowchart symbols follow the common core of
 [ISO 5807](https://www.iso.org/standard/11955.html): rounded terminator, rectangle process, diamond decision,
 slanted data, double-sided rectangle for a process detailed elsewhere. State, sequence and node graphs keep
 their own conventions.
 
-A diagram of a safety behaviour (e-stop, stale feedback, timeouts) is traced edge by edge against the code, and names
+A diagram of a safety behaviour (brake, stale feedback, timeouts) is traced edge by edge against the code, and names
 whether it covers software, hardware or both.
 
 ## Check
+
+`draw.py` reports the faults it can measure: boxes that touch, arrows through boxes, crossings, labels over boxes
+or arrows, anything outside the canvas, and for groups: one that leaves the canvas, a label that covers a box or
+an arrow, a box inside a group that is not a member, and two groups that cross.
 
 ```bash
 python3 .claude/skills/write/skills/flowchart/scripts/draw.py --png <scratch folder>   # draw every source

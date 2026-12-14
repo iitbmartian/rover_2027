@@ -28,7 +28,7 @@ def test_a_stop_shuts_the_gate_again():
     gate = NeutralGate()
     gate.admit(AT_REST)
     assert gate.admit(HELD) is Admit.TAKE
-    gate.shut()  # an e-stop or leaving joint mode, with the stick still held
+    gate.shut()  # a brake or leaving joint mode, with the stick still held
     assert gate.admit(HELD) is Admit.IGNORE
     assert gate.admit(AT_REST) is Admit.UNLOCK
     assert gate.admit(HELD) is Admit.TAKE

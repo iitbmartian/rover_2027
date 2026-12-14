@@ -1,7 +1,9 @@
 # Wrist, link base, gripper and ODrives: how the nodes that read them behave. What is sent is in
-# rover_actuators config/arm.yaml. One block per node, <board>_sensor. Boards and frame layouts, the
-# ODrive heartbeat and its ready state come from configs/ at the repository root (rover_configs),
-# given to each node after this file.
+# rover_actuators config/arm.yaml. One block per board class, <class>_sensor: the launch gives it to
+# every board node of the class (wrist_sensor, base_sensor, gripper_sensor; shoulder_sensor and
+# elbow_sensor for odrive_sensor). Boards and frame layouts, the ODrive heartbeat and its ready
+# state come from configs/ at the repository root (rover_configs), given to each node after this
+# file.
 
 # ---- wrist
 wrist_sensor:
@@ -25,12 +27,10 @@ gripper_sensor:
     rx_depth: 1000                # history of can/<device>/rx
     diagnostics_rate: 2.0         # Hz, one status with the frame counts and whether it streams
 
-# ---- ODrives
+# ---- ODrives: one node per ODrive. With one attached, start that board alone (boards:=shoulder).
 odrive_sensor:
   ros__parameters:
-    # Where the lists have two entries they are [shoulder, elbow].
-    active_axes: [1, 2]           # 1 shoulder, 2 elbow, e.g. [1] with one ODrive attached
     check_period: 0.5             # s between checks for a ready axis that went silent
-    rx_depth: 1000                # history of each rx topic
-    status_depth: 100             # history of odrive_status
+    rx_depth: 1000                # history of can/<device>/rx
+    status_depth: 100             # history of hw/arm/<device>/odrive_status
     diagnostics_rate: 2.0         # Hz

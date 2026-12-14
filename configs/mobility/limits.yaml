@@ -3,7 +3,7 @@
 # min_turn_radius: only raise it); mobility.launch.py refuses anything else.
 /**:
   ros__parameters:
-    max_speed: 1.0              # m/s
+    max_speed: 0.6              # m/s. The drive motors reach 0.79 m/s with no load, 0.64 at rated load
     max_yaw_rate: 1.0           # rad/s, ackermann and crab
     max_spin_rate: 0.7854       # rad/s, spot
     min_turn_radius: 0.8        # m, ackermann

@@ -6,14 +6,7 @@ import os
 import tempfile
 
 import yaml
-from ament_index_python.packages import get_package_share_directory
 from rover_node_kit.values.rover_values import RoverValues
-
-
-def _read(name):
-    path = os.path.join(get_package_share_directory("rover_description"), "config", name)
-    with open(path) as f:
-        return yaml.safe_load(f)
 
 
 def footprint_polygon(length, width):
@@ -85,7 +78,7 @@ def capped_file(path, override=""):
 def rewrites(override=""):
     """{parameter name: value} to write into a Nav2 parameter file."""
     turn_radius = str(limits(override)["min_turn_radius"])
-    footprint = _read("rover_footprint.yaml")["footprint"]
+    footprint = RoverValues.footprint()
     return {
         "footprint": footprint_polygon(footprint["length"], footprint["width"]),
         "min_turning_r": turn_radius,  # MPPI

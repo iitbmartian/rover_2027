@@ -1,0 +1,31 @@
+# Board projects imported as they are: not boards to the board rule (no board.yaml or tests),
+# not linted, and their code is not changed here. One folder name per line.
+ACS_Test_F401
+Blackpill_AutServo_Node
+Blackpill_Gripper_Node
+Blackpill_Gripper_Node_F401
+Blackpill_I2C_Test
+Blackpill_LB_Node
+Blackpill_LB_Node_F401
+Blackpill_PWMNotwork_Test
+Blackpill_PWMtest_newdriver
+Blackpill_UART
+Blackpill_Wheel_Node
+Blackpill_Wheel_Node_1
+Blackpill_Wheel_Node_1_F401
+Blackpill_Wheel_Node_1_Old
+Blackpill_Wheel_Node_BL
+Blackpill_Wheel_Node_BL_F401
+Blackpill_Wheel_Node_BR
+Blackpill_Wheel_Node_BR_F401
+Blackpill_Wheel_Node_FL
+Blackpill_Wheel_Node_FL_F401
+Blackpill_Wrist_Node
+Blackpill_Wrist_Node_F401
+Black_PWM_Test
+MagEncArmTest
+MCP_Tester_F401_Rec
+MCP_Tester_F401_Send
+spiderbot_stm32
+spiderbot_stm32_i2c
+stm32_fl_kf_test_kf_F411

@@ -1,4 +1,5 @@
-// Values in and out of CAN frame bytes, by a layout that comes from parameters. Little endian. No ROS.
+// Values in and out of CAN frame bytes, by a layout that comes from parameters. Little endian.
+// No ROS.
 #pragma once
 
 #include <array>

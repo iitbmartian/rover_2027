@@ -131,6 +131,7 @@ class CanClass:
     heartbeat: str | None  # rx frame that shows the board lives
     heartbeat_request: str | None  # tx frame the board answers with the sum of its bytes
     settings: MappingProxyType  # class values for firmware and nodes
+    heartbeat_while: str | None = None  # rx frame the board streams: it is asked only while heard
 
     def frame(self, name):
         """The FrameLayout of that name; KeyError if there is none."""

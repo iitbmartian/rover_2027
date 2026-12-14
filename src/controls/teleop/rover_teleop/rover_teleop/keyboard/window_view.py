@@ -4,7 +4,7 @@ LEGEND = (
     "W/S forward-reverse    A/D left-right (mode-dependent)\n"
     "C sweep to straight (explicit)    Space stop    Shift boost\n"
     "1 to 4 pick a steering mode    M drive or arm\n"
-    "X e-stop / release    +/- speed    Q / Esc quit"
+    "X brake / release    Q / Esc quit"
 )
 
 
@@ -12,22 +12,22 @@ class WindowView:
     """The widgets of the teleop window. Holds no driving state.
 
     Example:
-        view = WindowView(tk.Tk(), on_estop=node.toggle_estop, arm_legend="shoulder R/F")
+        view = WindowView(tk.Tk(), on_brake=node.toggle_brake, arm_legend="shoulder R/F")
     """
 
-    def __init__(self, root, on_estop, arm_legend):
+    def __init__(self, root, on_brake, arm_legend):
         pad = {"padx": 12, "pady": 4}
 
         # takefocus=0 and no focus on click, so the drive keys keep working
-        self.estop_button = tk.Button(
+        self.brake_button = tk.Button(
             root,
-            command=on_estop,
+            command=on_brake,
             takefocus=0,
             font=("TkDefaultFont", 14, "bold"),
             fg="white",
             activeforeground="white",
         )
-        self.estop_button.pack(fill="x", padx=12, pady=(10, 2))
+        self.brake_button.pack(fill="x", padx=12, pady=(10, 2))
         self.mode_var = tk.StringVar()
         tk.Label(root, textvariable=self.mode_var, font=("TkDefaultFont", 16, "bold")).pack(
             anchor="w", **pad
@@ -66,13 +66,18 @@ class WindowView:
         )
         self.focus_label.pack(anchor="w", side="bottom", padx=12, pady=8)
 
-    def show_estop(self, engaged, unsent=False):
-        """STOP while driving is allowed, RELEASE while stopped, STOP NOT SENT while one waits."""
+    @staticmethod
+    def brake_label(engaged, unsent=False):
+        """(text, colour) of the button: BRAKE while driving is allowed, RELEASE while the brake is
+        on, STOP NOT SENT while a request waits."""
         if unsent:
-            text, colour = "STOP NOT SENT", "#e65100"
-        else:
-            text, colour = ("RELEASE", "#2e7d32") if engaged else ("STOP", "#c62828")
-        self.estop_button.configure(text=text, bg=colour, activebackground=colour)
+            return "STOP NOT SENT", "#e65100"
+        return ("RELEASE", "#2e7d32") if engaged else ("BRAKE", "#c62828")
+
+    def show_brake(self, engaged, unsent=False):
+        """The button for this brake state, as brake_label gives it."""
+        text, colour = self.brake_label(engaged, unsent)
+        self.brake_button.configure(text=text, bg=colour, activebackground=colour)
 
     def show(self, status, down, aim):
         """The mode line, the held keys and a detail line (the aim, or the arm axes moving)."""

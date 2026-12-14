@@ -1,4 +1,4 @@
-"""An e-stop cancels the goals of every navigation action."""
+"""A brake cancels the goals of every navigation action."""
 
 import pytest
 from action_msgs.srv import CancelGoal
@@ -39,20 +39,20 @@ def counts(actions):
 
 def test_a_stop_cancels_every_goal_and_so_does_the_release(ros):
     actions, node = FakeActions(), GoalCancelNode()
-    estop = actions.create_publisher(Bool, "safety/estop", LATCHED)
+    brake = actions.create_publisher(Bool, "safety/brake", LATCHED)
     with ros.running(actions, node):
-        wait_for(lambda: ready(node) and estop.get_subscription_count() >= 2, 15, "discovery")
-        estop.publish(Bool(data=False))
+        wait_for(lambda: ready(node) and brake.get_subscription_count() >= 2, 15, "discovery")
+        brake.publish(Bool(data=False))
         settle(0.5)
         assert counts(actions) == [0, 0, 0], "nothing to cancel without a stop"
-        estop.publish(Bool(data=True))
+        brake.publish(Bool(data=True))
         wait_for(lambda: min(counts(actions)) >= 1, 15, "the cancel requests")
         request = actions.asked["navigate_to_pose"][0]
         assert not any(request.goal_info.goal_id.uuid)
         assert (request.goal_info.stamp.sec, request.goal_info.stamp.nanosec) == (0, 0)
         settle(0.5)
         before = counts(actions)
-        estop.publish(Bool(data=False))
+        brake.publish(Bool(data=False))
         wait_for(
             lambda: all(n > b for n, b in zip(counts(actions), before, strict=True)),
             15,
@@ -63,8 +63,8 @@ def test_a_stop_cancels_every_goal_and_so_does_the_release(ros):
 def test_a_stop_before_navigation_is_up_is_harmless(ros):
     node = GoalCancelNode()
     try:
-        node.on_estop(True)
-        node.on_estop(False)
+        node.on_brake(True)
+        node.on_brake(False)
         assert node.engaged is False
     finally:
         node.destroy_node()
@@ -74,18 +74,18 @@ def test_a_release_sends_zeros_for_a_second_on_the_mux_input(ros):
     """The drive waits for a zero after a release and Nav2 sends none, so goal_cancel does."""
     actions, node = FakeActions(), GoalCancelNode()
     actions.listen("cmd_vel_nav", TwistStamped)
-    estop = actions.create_publisher(Bool, "safety/estop", LATCHED)
+    brake = actions.create_publisher(Bool, "safety/brake", LATCHED)
     with ros.running(actions, node):
-        wait_for(lambda: ready(node) and estop.get_subscription_count() >= 2, 15, "discovery")
-        for _ in range(5):  # the estop node repeats its message
-            estop.publish(Bool(data=True))
+        wait_for(lambda: ready(node) and brake.get_subscription_count() >= 2, 15, "discovery")
+        for _ in range(5):  # the brake node repeats its message
+            brake.publish(Bool(data=True))
             settle(0.1)
         settle(0.6)
         assert actions.count("cmd_vel_nav") == 0, "no zero while stopped"
-        estop.publish(Bool(data=False))
+        brake.publish(Bool(data=False))
         wait_for(lambda: actions.count("cmd_vel_nav") >= 1, 15, "the zero")
         for _ in range(5):  # repeated release messages do not extend the window
-            estop.publish(Bool(data=False))
+            brake.publish(Bool(data=False))
             settle(0.1)
         settle(1.5)
         assert 8 <= actions.count("cmd_vel_nav") <= 14, "about 10 Hz for 1 s"
@@ -96,14 +96,14 @@ def test_a_release_sends_zeros_for_a_second_on_the_mux_input(ros):
 def test_a_new_stop_ends_the_zeros(ros):
     actions, node = FakeActions(), GoalCancelNode()
     actions.listen("cmd_vel_nav", TwistStamped)
-    estop = actions.create_publisher(Bool, "safety/estop", LATCHED)
+    brake = actions.create_publisher(Bool, "safety/brake", LATCHED)
     with ros.running(actions, node):
-        wait_for(lambda: ready(node) and estop.get_subscription_count() >= 2, 15, "discovery")
-        estop.publish(Bool(data=True))
+        wait_for(lambda: ready(node) and brake.get_subscription_count() >= 2, 15, "discovery")
+        brake.publish(Bool(data=True))
         settle(0.2)
-        estop.publish(Bool(data=False))
+        brake.publish(Bool(data=False))
         wait_for(lambda: actions.count("cmd_vel_nav") >= 1, 15, "the zero")
-        estop.publish(Bool(data=True))
+        brake.publish(Bool(data=True))
         settle(0.2)
         seen = actions.count("cmd_vel_nav")
         settle(1.0)
@@ -116,22 +116,22 @@ def test_the_zero_topic_is_a_parameter(ros):
     actions = FakeActions()
     node = GoalCancelNode(parameter_overrides=[Parameter("zero_topic", value="renamed_nav")])
     actions.listen("renamed_nav", TwistStamped)
-    estop = actions.create_publisher(Bool, "safety/estop", LATCHED)
+    brake = actions.create_publisher(Bool, "safety/brake", LATCHED)
     with ros.running(actions, node):
-        wait_for(lambda: ready(node) and estop.get_subscription_count() >= 2, 15, "discovery")
-        estop.publish(Bool(data=True))
+        wait_for(lambda: ready(node) and brake.get_subscription_count() >= 2, 15, "discovery")
+        brake.publish(Bool(data=True))
         settle(0.2)
-        estop.publish(Bool(data=False))
+        brake.publish(Bool(data=False))
         wait_for(lambda: actions.count("renamed_nav") >= 1, 15, "the zero")
 
 
 def test_a_second_stop_sends_zeros_again_only_after_its_release(ros):
     actions, node = FakeActions(), GoalCancelNode()
     actions.listen("cmd_vel_nav", TwistStamped)
-    estop = actions.create_publisher(Bool, "safety/estop", LATCHED)
+    brake = actions.create_publisher(Bool, "safety/brake", LATCHED)
     with ros.running(actions, node):
-        wait_for(lambda: ready(node) and estop.get_subscription_count() >= 2, 15, "discovery")
+        wait_for(lambda: ready(node) and brake.get_subscription_count() >= 2, 15, "discovery")
         for state in (True, False, True, False):
-            estop.publish(Bool(data=state))
+            brake.publish(Bool(data=state))
             settle(2.0 if state is False else 0.5)
         assert actions.count("cmd_vel_nav") >= 16, "two windows of about ten zeros"

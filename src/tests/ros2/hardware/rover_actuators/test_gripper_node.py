@@ -22,7 +22,7 @@ pytestmark = pytest.mark.ros
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 CONFIG = full(SHARE / "config" / "arm.yaml", directions=True)
-PROGRAM = Path(get_package_prefix("rover_actuators")) / "lib/rover_actuators/gripper_actuator_node"
+PROGRAM = Path(get_package_prefix("rover_actuators")) / "lib/rover_actuators/board_actuator_node"
 NAME, STATUS = "gripper_actuator", "gripper_actuator: gripper"
 COMMAND, HEARTBEAT, START, CHECK = 18, 0, 20, 31
 
@@ -36,9 +36,8 @@ class Declared:
 
 
 def node(**params):
-    argv = [str(PROGRAM), "--ros-args", "--params-file", str(CONFIG)]
-    # no estop node runs beside these tests: the watchdog of a silent e-stop has its own
-    for key, value in {"estop_timeout": 0.0, **params}.items():
+    argv = [str(PROGRAM), "--ros-args", "-r", f"__node:={NAME}", "--params-file", str(CONFIG)]
+    for key, value in params.items():
         argv += ["-p", f"{key}:={value}"]
     return NodeProcess(argv)
 
@@ -96,21 +95,18 @@ def test_gripper(ros):
         check_parameters(probe, NAME)
         assert probe.count_subscribers("can/gripper/rx") == 0  # it reads nothing from the bus
 
-        # not streaming: the start message is repeated and no heartbeat takes its place
+        # not streaming: the start message is repeated
         wait_for(lambda: len(probe.sent(START)) >= 5, 10.0, "start messages")
         assert {(m.node_id, m.length) for m in probe.sent(START)} == {(10, 0)}
         assert probe.sent(HEARTBEAT) == [] and probe.sent(CHECK) == []
-        wait_for(lambda: status(probe, STATUS)[2].get("heartbeat") == "paused", 10.0, "paused")
         assert probe.sent(COMMAND) == []  # nothing to hold before the first command
 
         timer = probe.create_timer(0.05, lambda: probe.readings.publish(GripperReadings()))
-        wait_for(lambda: len(probe.sent(HEARTBEAT)) >= 4, 10.0, "heartbeats once it streams")
-        beats = probe.sent(HEARTBEAT)
-        assert {(m.node_id, m.length) for m in beats} == {(10, 2)}
-        assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
+        settle(0.5)  # it streams: the start messages end
         starts = len(probe.sent(START))
         settle(0.5)
         assert len(probe.sent(START)) == starts  # no more start messages
+        assert probe.sent(HEARTBEAT) == []  # can_bus sends it, not this node
 
         probe.commands.publish(GripperCommand(motor=0.1, servo=0.5))  # refused, starts the pause
         settle(1.0)  # the next command comes after a pause, so it goes through
@@ -126,14 +122,11 @@ def test_gripper(ros):
             lambda: status(probe, STATUS)[2].get("refused") == "2", 10.0, "the refused commands"
         )
 
-        # the readings stop, the stream or the reading side being gone: started again, no heartbeat
+        # the readings stop, the stream or the reading side being gone: started again
         probe.destroy_timer(timer)
         starts = len(probe.sent(START))
         wait_for(lambda: len(probe.sent(START)) > starts + 2, 10.0, "start messages again")
-        settle(0.3)
-        count = len(probe.sent(HEARTBEAT))
-        settle(0.5)
-        assert len(probe.sent(HEARTBEAT)) == count
+        assert probe.sent(HEARTBEAT) == []
         assert_clean_exit(process.stop(), process.output())
 
 

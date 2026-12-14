@@ -1,10 +1,13 @@
-"""A silent or dead part of the drive stack stops the wheels and is reported."""
+"""A silent or dead part of the drive stack stops the wheels and is reported. The brake node is
+the exception: only a person engages the brake, so a dead or frozen one stops nothing."""
+
+import time
 
 import pytest
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from geometry_msgs.msg import TwistStamped
 from rover_test_utils import settle, wait_for
-from rover_test_utils.estop import EstopRelease
+from rover_test_utils.brake import BrakeRelease
 from rover_test_utils.system.fault import Commander, FaultInjector
 from rover_test_utils.system.stack import LaunchedStack
 from sensor_msgs.msg import JointState
@@ -35,7 +38,7 @@ class Drive:
         observer.listen("/mobility/effort_cmd", JointState)
         observer.listen("/mobility/diagnostics", DiagnosticArray)
         if release:
-            EstopRelease(observer).wait(self.timeout)
+            BrakeRelease(observer).wait(self.timeout)
         drive = self.settings["drive"]
         command = TwistStamped()
         command.twist.linear.x = drive["speed"]
@@ -139,22 +142,32 @@ def test_dead_feedback_cuts_the_effort_and_is_reported(drive):
     )
 
 
-def test_a_hung_estop_node_stops_the_wheels(drive):
-    drive.fault.freeze("estop")
-    wait_for(drive.stopped, drive.settings["deadline"], "zero wheel speed setpoints")
+def keeps_moving(drive, seconds):
+    """The wheels stay commanded for these seconds, checked every 0.1 s."""
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        assert drive.moving(), "the wheels stopped"
+        settle(0.1)
 
 
-def test_a_restarted_estop_node_stops_the_wheels_until_a_release(drive):
-    drive.fault.kill("estop")
-    wait_for(drive.stopped, drive.settings["deadline"], "zero wheel speed setpoints")
-    settle(3.0)  # the new node is up and the command keeps coming
-    assert drive.stopped()
+def test_a_hung_brake_node_does_not_stop_the_wheels(drive):
+    """Only a person engages the brake: a silent brake node engages nothing."""
+    drive.fault.freeze("brake")
+    keeps_moving(drive, drive.settings["deadline"])
+    assert drive.state() == "running"
+
+
+def test_a_dead_brake_node_does_not_stop_the_wheels(drive):
+    """The drive keeps the last state through the respawn, and the new node starts released."""
+    drive.fault.kill("brake")
+    keeps_moving(drive, drive.settings["deadline"])
+    assert drive.state() == "running"
 
 
 def test_nothing_moves_while_the_stop_is_on(observer, expected, stack):
-    """The e-stop starts released (start_stopped false), so the test asks for the stop first."""
+    """The brake starts released, so the test asks for the stop first."""
     request = SetBool.Request(data=True)
-    answer = observer.call(SetBool, "/safety/estop_request", request, expected.timeouts.startup)
+    answer = observer.call(SetBool, "/safety/brake_request", request, expected.timeouts.startup)
     assert answer.success, answer.message
     drive = Drive(observer, expected, stack, release=False)
     wait_for(lambda: drive.state() == "braking", drive.timeout, "a stopped controller")

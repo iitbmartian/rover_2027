@@ -9,4 +9,4 @@ names:
   base_commands: base_commands
   gripper_commands: gripper_commands
   arm_position_commands: arm_position_commands
-  safety/estop: safety/estop
+  safety/brake: safety/brake

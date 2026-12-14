@@ -22,9 +22,9 @@ def test_the_repository_agrees_with_the_list():
 
 
 def test_an_old_name_and_a_wrong_type_are_found(names):
-    assert names.name_problems("/mobility/estop") != []
-    assert names.name_problems("safety/estop", "std_msgs/msg/String") != []
-    assert names.name_problems("/safety/estop", "std_msgs/msg/Bool") == []
+    assert names.name_problems("/mobility/brake") != []
+    assert names.name_problems("safety/brake", "std_msgs/msg/String") != []
+    assert names.name_problems("/safety/brake", "std_msgs/msg/Bool") == []
     assert names.name_problems("cmd_vel_smoothed") == []
 
 
@@ -38,6 +38,6 @@ def test_the_drive_names_file_of_configs_is_read(tmp_path):
     (tmp_path / LIST).write_text((REPO / LIST).read_text(encoding="utf-8"), encoding="utf-8")
     drive = tmp_path / "configs" / "mobility" / "names.yaml"
     drive.parent.mkdir(parents=True)
-    drive.write_text("names:\n  estop: /mobility/estop\n", encoding="utf-8")
+    drive.write_text("names:\n  brake: /mobility/brake\n", encoding="utf-8")
     problems = InterfaceCheck(tmp_path).problems()
     assert problems and problems[0].startswith("configs/mobility/names.yaml: ")

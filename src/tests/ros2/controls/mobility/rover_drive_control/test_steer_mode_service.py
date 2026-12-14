@@ -19,7 +19,7 @@ def ask(probe, mode):
 
 
 def test_a_known_mode_is_accepted_used_and_announced_on_the_latched_topic(ros):
-    node = build(SwerveKinematicsNode, estop_timeout=0.0)
+    node = build(SwerveKinematicsNode)
     probe = Probe("mode_caller")
     probe.listen("mobility/steer_mode", String, LATCHED)
     with ros.running(probe, node):
@@ -35,7 +35,7 @@ def test_a_known_mode_is_accepted_used_and_announced_on_the_latched_topic(ros):
 
 
 def test_an_unknown_mode_is_refused_with_the_reason_and_the_mode_stays(ros):
-    node = build(SwerveKinematicsNode, estop_timeout=0.0)
+    node = build(SwerveKinematicsNode)
     probe = Probe("mode_caller")
     with ros.running(probe, node):
         before = node.solver.mode
@@ -45,7 +45,7 @@ def test_an_unknown_mode_is_refused_with_the_reason_and_the_mode_stays(ros):
 
 
 def test_the_mode_in_use_is_published_at_start_for_a_late_listener(ros):
-    node = build(SwerveKinematicsNode, estop_timeout=0.0, mode="spot")
+    node = build(SwerveKinematicsNode, mode="spot")
     probe = Probe("late_listener")
     probe.listen("mobility/steer_mode", String, LATCHED)
     with ros.running(node):
@@ -55,7 +55,7 @@ def test_the_mode_in_use_is_published_at_start_for_a_late_listener(ros):
 
 
 def test_the_modes_on_offer_come_with_what_each_axis_does(ros):
-    node = build(SwerveKinematicsNode, estop_timeout=0.0)
+    node = build(SwerveKinematicsNode)
     probe = Probe("modes_listener")
     probe.listen("mobility/steer_modes", SteerModes, LATCHED)
     with ros.running(node):
@@ -73,7 +73,6 @@ def test_the_modes_on_offer_come_with_what_each_axis_does(ros):
 def test_a_mode_missing_from_the_list_cannot_be_asked_for(ros):
     node = build(
         SwerveKinematicsNode,
-        estop_timeout=0.0,
         modes=["ackermann", "crab"],
     )
     probe = Probe("mode_caller")
@@ -84,6 +83,4 @@ def test_a_mode_missing_from_the_list_cannot_be_asked_for(ros):
 
 def test_an_initial_mode_outside_the_list_stops_the_start(ros):
     with pytest.raises(ValueError, match="mode"):
-        build(
-            SwerveKinematicsNode, estop_timeout=0.0, mode="spot", modes=["ackermann"]
-        ).destroy_node()
+        build(SwerveKinematicsNode, mode="spot", modes=["ackermann"]).destroy_node()

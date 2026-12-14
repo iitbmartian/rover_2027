@@ -28,36 +28,23 @@ target_include_directories(rover_actuators_core PUBLIC
 set_target_properties(rover_actuators_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(rover_actuators_core PUBLIC rover_can::rover_can_codec)
 
-# One component and one executable for each <name>_node.cpp under src/ (src/stm32_blackpill/,
-# src/odrive/). The class is rover_actuators::<Name>Node with every part of the name capitalised, for
-# example wheel_actuator_node.cpp -> rover_actuators::WheelActuatorNode.
-file(GLOB_RECURSE NODES CONFIGURE_DEPENDS src/*_node.cpp)
-foreach(source ${NODES})
-  get_filename_component(file ${source} NAME_WE)
-  string(REGEX REPLACE "_node$" "" name ${file})
-  set(class "")
-  string(REPLACE "_" ";" parts ${name})
-  foreach(part ${parts})
-    string(SUBSTRING ${part} 0 1 first)
-    string(TOUPPER ${first} first)
-    string(SUBSTRING ${part} 1 -1 rest)
-    string(APPEND class "${first}${rest}")
-  endforeach()
-  add_library(${name}_component SHARED ${source})
-  target_link_libraries(${name}_component PRIVATE
-    rover_actuators_core
-    ${diagnostic_msgs_TARGETS}
-    ${rover_msgs_TARGETS}
-    ${std_msgs_TARGETS}
-    ${sensor_msgs_TARGETS}
-    rclcpp::rclcpp
-    rclcpp_components::component)
-  rclcpp_components_register_node(${name}_component
-    PLUGIN "rover_actuators::${class}Node"
-    EXECUTABLE ${name}_node)
-  install(TARGETS ${name}_component
-    ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
-endforeach()
+# The one node: plugin rover_actuators::BoardActuatorNode, executable board_actuator_node. It serves
+# every board of configs/can/nodes.yaml, one process per board, and picks what the board is sent by
+# parameter class.
+add_library(board_actuator_component SHARED src/board_actuator_node.cpp)
+target_link_libraries(board_actuator_component PRIVATE
+  rover_actuators_core
+  ${diagnostic_msgs_TARGETS}
+  ${rover_msgs_TARGETS}
+  ${std_msgs_TARGETS}
+  ${sensor_msgs_TARGETS}
+  rclcpp::rclcpp
+  rclcpp_components::component)
+rclcpp_components_register_node(board_actuator_component
+  PLUGIN "rover_actuators::BoardActuatorNode"
+  EXECUTABLE board_actuator_node)
+install(TARGETS board_actuator_component
+  ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
 
 # The core and its headers are exported for the tests, which are in src/tests.
 install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})

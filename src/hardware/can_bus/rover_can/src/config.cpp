@@ -1,11 +1,12 @@
 #include "rover_can/config.hpp"
 
-#include "rover_can/cpu_affinity.hpp"
-
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <set>
 #include <stdexcept>
+
+#include "rover_can/cpu_affinity.hpp"
 
 namespace rover_can
 {
@@ -14,7 +15,7 @@ namespace
 
 constexpr int kIdBits = 11;
 constexpr int64_t kMany = 1000000;
-const std::string kDevice = "{device}";
+constexpr char kDevice[] = "{device}";
 
 [[noreturn]] void fail(const std::string & parameter, const std::string & what)
 {
@@ -219,7 +220,7 @@ std::string topic_of(const std::string & pattern, const std::string & device)
   std::string topic = pattern;
   const auto at = topic.find(kDevice);
   if (at != std::string::npos) {
-    topic.replace(at, kDevice.size(), device);
+    topic.replace(at, std::strlen(kDevice), device);
   }
   return topic;
 }

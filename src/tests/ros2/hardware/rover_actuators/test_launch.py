@@ -13,7 +13,7 @@ import rclpy
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, have_bus, on_every_bus
-from configs_values import full
+from configs_values import node_values
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -34,17 +34,23 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-DECODERS = {
-    "wheel_sensor": "wheels.yaml",
-    "wheel_actuator": "wheels.yaml",
-    "wrist_sensor": "arm.yaml",
-    "wrist_actuator": "arm.yaml",
-    "base_sensor": "arm.yaml",
-    "base_actuator": "arm.yaml",
-    "gripper_sensor": "arm.yaml",
-    "gripper_actuator": "arm.yaml",
-    "odrive_sensor": "arm.yaml",
-    "odrive_actuator": "arm.yaml",
+# the boards of configs/can/nodes.yaml and the class block each board node is given
+BOARDS = {
+    "fr": "wheel",
+    "fl": "wheel",
+    "br": "wheel",
+    "bl": "wheel",
+    "wrist": "wrist",
+    "base": "base",
+    "gripper": "gripper",
+    "shoulder": "odrive",
+    "elbow": "odrive",
+}
+# node -> (board, class block, settings file)
+NODES = {
+    f"{board}_{side}": (board, f"{kind}_{side}", "wheels.yaml" if kind == "wheel" else "arm.yaml")
+    for board, kind in BOARDS.items()
+    for side in ("sensor", "actuator")
 }
 
 
@@ -129,20 +135,34 @@ class TestCanSystem(unittest.TestCase):
             side: [e for e in contract[side] if not e.get("by")] + readings[side]
             for side in ("subscribes", "publishes")
         }
-        self.assertEqual(contract_problems(self.node, theirs, list(DECODERS), 20.0), [])
+        self.assertEqual(contract_problems(self.node, theirs, list(NODES), 20.0), [])
 
     def test_3_every_parameter_of_the_files_is_declared(self):
-        for node, file in DECODERS.items():
+        for node, (board, block, file) in NODES.items():
             names = self.call(
                 ListParameters, f"{node}/list_parameters", ListParameters.Request()
             ).result.names
             share = share_of(node) / "config"
-            params = yaml_parameters(full(share / file), node)
+            params = {**yaml_parameters(share / file, block), **flat(node_values(node))}
             self.assertTrue(params, node)
             directions = yaml.safe_load((share / "directions.yaml").read_text())
-            if node in directions:
-                params = {**params, **yaml_parameters(share / "directions.yaml", node)}
+            if block in directions:
+                params = {**params, **yaml_parameters(share / "directions.yaml", block)}
+            # a class block holds the values of every board of the class, keyed by board: the
+            # node declares those of its own board
+            others = {f"{b}." for b in BOARDS if b != board}
+            params = {k: v for k, v in params.items() if not k.startswith(tuple(others))}
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
+
+
+def flat(tree, prefix=""):
+    out = {}
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            out.update(flat(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
 
 
 @launch_testing.post_shutdown_test()

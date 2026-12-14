@@ -4,13 +4,13 @@ ros2 launch rover_teleop teleop.launch.py                      # the keyboard wi
 ros2 launch rover_teleop teleop.launch.py input:=keyboard_terminal
 ros2 launch rover_teleop teleop.launch.py input:=joy           # rover_joy launch file, teleop_joy
 
-One input controls everything: drive, steering mode, arm and e-stop. The choices exclude one
+One input controls everything: drive, steering mode, arm and brake. The choices exclude one
 another, so only one node publishes the command topics. input:=joy includes joy.launch.py of
 rover_joy with the same params, late_params, names and use_sim_time, and then starts teleop_joy.
 
-The nodes send cmd_vel_teleop and arm/jog, and call safety/estop_request, mobility/set_steer_mode
+The nodes send cmd_vel_teleop and arm/jog, and call safety/brake_request, mobility/set_steer_mode
 and arm/set_mode.
-They need twist_mux, swerve_kinematics and the estop node of rover_safety running to have an effect
+They need twist_mux, swerve_kinematics and the brake node of rover_safety running to have an effect
 on the drive, and the arm actuator nodes of rover_actuators for the arm: the launch of the whole
 stack is rover_bringup mobility.launch.py. The nodes run on wall time unless use_sim_time:=true.
 The arguments params, late_params, names and use_sim_time are those of NodeSettings in

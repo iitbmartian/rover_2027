@@ -91,12 +91,11 @@ runners pull it without a token.
 |---|---|---|
 | `deps/*.repos` | tag or commit | hand |
 | pre-commit hooks | `rev` | `pre-commit autoupdate` or hand |
-| Docker base image | digest in `Dockerfile.ci` and `BASE` in `ci_image.py` | Dependabot, monthly; `test_ci_image.py` fails until both match |
-| GitHub Actions | version tag | Dependabot, monthly |
+| Docker base image | digest in `Dockerfile.ci` and `BASE` in `ci_image.py` | hand; `test_ci_image.py` fails until both match |
+| GitHub Actions | version tag | hand |
 | apt and rosdep packages | the Ubuntu 24.04 and Jazzy repositories | system updates |
 
-[dependabot.yml](../../../../../.github/dependabot.yml) holds the schedule. Move one pin per change, read its
-release notes and build what uses it.
+Move one pin per change, read its release notes and build what uses it.
 
 ## Check before reporting done
 

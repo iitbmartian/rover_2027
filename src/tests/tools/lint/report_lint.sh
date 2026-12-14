@@ -4,7 +4,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../../../.." || exit 1
 
-BLOCKING=" ament_lint_cmake ament_xmllint shellcheck actionlint "
+BLOCKING=" ament_uncrustify ament_cpplint ament_lint_cmake ament_xmllint shellcheck actionlint "
 failed=0
 
 report() { # report <title> <command ...>
@@ -32,7 +32,14 @@ report() { # report <title> <command ...>
   fi
 }
 
-cpp_dirs() { git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control'; }
+# the projects firmware/stm32/imported.txt names are kept as they came, so they are not linted
+cpp_dirs() {
+  local skip=()
+  while read -r name; do
+    [[ -z $name || $name == \#* ]] || skip+=(":!firmware/stm32/$name")
+  done < firmware/stm32/imported.txt
+  git ls-files '*.cpp' '*.hpp' '*.h' ':!src/simulation/gz_ros2_control' "${skip[@]}"
+}
 
 case ${1:-} in
   # UP, SIM and RUF block through ruff.toml; these rules wait for their clean-up in #49

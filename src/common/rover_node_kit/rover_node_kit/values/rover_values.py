@@ -1,5 +1,5 @@
-"""The shared value files: motors, encoders and plausibility bounds of rover_description, and the
-limits of configs/mobility (found through rover_configs), read once."""
+"""The shared value files: motors, encoders, footprint and plausibility bounds of rover_description,
+and the limits of configs/mobility (found through rover_configs), read once."""
 
 import functools
 import math
@@ -25,6 +25,11 @@ class RoverValues:
         """{drive_motor, steer_motor, encoders} of rover_motors.yaml."""
         motors = RoverValues._read("rover_motors.yaml")["rover_motors"]
         return {k: dict(v) for k, v in motors.items()}
+
+    @staticmethod
+    def footprint():
+        """{length, width} in m of the footprint in rover_footprint.yaml."""
+        return dict(RoverValues._read("rover_footprint.yaml")["footprint"])
 
     @staticmethod
     def limits():

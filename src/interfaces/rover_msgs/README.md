@@ -7,10 +7,11 @@ from the repo, so a change here reaches everyone.
 |---|---|
 | `WheelFeedback`, `WheelModuleState` | Wheel angles, speeds, validity and health from a drive adapter |
 | `WheelNoiseMode` | Test control: makes a wheel relay publish Gaussian noise instead of the measurement |
-| `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/duty` JointState replaces it, and the `motors` frame of class wheel carries the values |
+| `DriveCommand` | Deprecated, kept because messages are append only: nothing publishes or reads it. The `hw/drive/<w>/duty` JointState of each wheel replaces it, and the `motors` frame of class wheel carries the values |
 | `WheelEncoders` | Deprecated, kept because messages are append only: nothing publishes or reads it. `WheelBoardState` replaces it |
 | `WheelBoardState`, `WheelLimitEvent` | Wheel board readings in physical units and steering limit changes, for `rover_sensors` |
-| `DriveState` | What the drive is doing and why: state, e-stop, steering mode and the wheels with old feedback, for `mobility/state` |
+| `DriveStatus` | What the drive is doing and why: state, brake, steering mode and the wheels with old feedback, for `mobility/state` |
+| `DriveState` | Deprecated, kept because messages are append only: nothing publishes or reads it. `DriveStatus` replaces it, with brake naming |
 | `SteerModes`, `SteerModeRoles` | The steering modes the drive offers and what each asks of the operator, for `mobility/steer_modes` |
 | `WristCommand`, `WristReadings` | Speeds (-1 to 1) of the two wrist motors, and the raw wrist readings |
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
@@ -35,7 +36,7 @@ from the repo, so a change here reaches everyone.
 |---|---|
 | `JogCameraServo` | Turns a camera's pan or tilt by an angle in rad, served by `camera_servo` of `rover_cameras` as `cameras/jog_servo` |
 
-The e-stop service `safety/estop_request` uses `std_srvs/srv/SetBool`, so it has no file here.
+The brake service `safety/brake_request` uses `std_srvs/srv/SetBool`, so it has no file here.
 
 ## Rules
 

@@ -12,6 +12,7 @@ import yaml
 from rover_configs.consistency import ConsistencyCheck
 from rover_configs.loader import SOURCE_ROOT, ConfigError, ConfigLoader
 from rover_configs.node_parameters import NodeParameters
+from rover_configs.plain_yaml import PlainYaml
 
 
 class ParameterWriter:
@@ -37,7 +38,9 @@ class ParameterWriter:
         for name, content in NodeParameters(self._config).files().items():
             path = folder / f"{name}.yaml"
             header = "# Written by rover_configs from configs/: edit those files, not this one.\n"
-            path.write_text(header + yaml.safe_dump(content, sort_keys=False), encoding="utf-8")
+            path.write_text(
+                header + yaml.dump(content, Dumper=PlainYaml, sort_keys=False), encoding="utf-8"
+            )
             paths.append(path)
         return paths
 

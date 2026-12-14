@@ -2,7 +2,7 @@
 
 Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/modes.yaml.
 Both topics are latched, so a node that starts later still learns them. The mode moves nothing,
-so this node does not follow the e-stop.
+so this node does not follow the brake.
 """
 
 from rclpy.node import Node

@@ -7,7 +7,7 @@ on Ubuntu 24.04 with ROS 2 Jazzy, and tests need `rover build` first. On Windows
 
 ## 0 scope
 
-![Steps of 0 scope: check out the full history, run affected.py, publish the selection.](diagrams/scope-steps.svg)
+<p align="center"><img src="diagrams/scope-steps.svg" alt="Steps of 0 scope: check out the full history, run affected.py, publish the selection."></p>
 
 | Checks | Command | Fails when |
 |---|---|---|
@@ -19,7 +19,7 @@ The selection appears in the job summary.
 
 It covers the whole repository for every change.
 
-![Steps of 1 lint: install tools, check files, check Python, report extra lint, check repository rules.](diagrams/lint-steps.svg)
+<p align="center"><img src="diagrams/lint-steps.svg" alt="Steps of 1 lint: install tools, check files, check Python, report extra lint, check repository rules."></p>
 
 Steps: install the lint tools, check files, check Python and its format, run the extra linters, check the
 repository rules.
@@ -28,7 +28,7 @@ repository rules.
 |---|---|---|
 | whitespace, YAML, XML, merge markers, large files, shebangs, line endings, secrets | `rover check` | a hook reports or rewrites a file |
 | ruff and ruff format | `rover check` | a finding of the rules in `ruff.toml`, `UP`, `SIM` and `RUF` among them, or a file needs formatting |
-| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the pending ruff rules, `ament_uncrustify` and `ament_cpplint` report only |
+| extra linters | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | a finding of `ament_uncrustify`, `ament_cpplint`, `ament_lint_cmake`, `ament_xmllint`, shellcheck or actionlint; the pending ruff rules report only |
 | repository rules | `rover check --rules` | a rule finds a problem |
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
@@ -40,16 +40,17 @@ Each kind runs these linters. Report only means the findings appear in the job s
 | Kind | Blocking | Report only |
 |---|---|---|
 | `python` | | ruff rules `PT`, `SIM102`, `SIM105`, `SIM115`, `SIM117`, `RUF007`, `RUF012`, until their clean-up in issue #49 |
-| `cpp` | | `ament_uncrustify`, `ament_cpplint` |
+| `cpp` | `ament_uncrustify`, `ament_cpplint` | |
 | `manifests` | `ament_lint_cmake`, `ament_xmllint` | |
 | `shell` | `shellcheck` | |
 | `workflows` | `actionlint` | |
 
-A linter that is not installed prints `not run`.
+A linter that is not installed prints `not run`. `ament_cpplint` reads the `CPPLINT.cfg` files: the one at the root
+turns off the copyright check, since no file carries a copyright line.
 
 ## 2 unit
 
-![Steps of 2 unit: install, create vcan0, build, test repository tools, Python units and C++ units, then check CAN skips and keep results.](diagrams/unit-steps.svg)
+<p align="center"><img src="diagrams/unit-steps.svg" alt="Steps of 2 unit: install, create vcan0, build, test repository tools, Python units and C++ units, then check CAN skips and keep results."></p>
 
 Steps: install dependencies, create `vcan0`, build, test the repository tools, Python units and C++ units. The CAN
 skip check and the upload of results run always.
@@ -67,7 +68,7 @@ skip check and the upload of results run always.
 
 ## 3 ros2
 
-![Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can is selected, then report and keep results.](diagrams/ros2-steps.svg)
+<p align="center"><img src="diagrams/ros2-steps.svg" alt="Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can is selected, then report and keep results."></p>
 
 Steps: set up, check the dependency graph, test nodes, launch files and launched systems. The sample board runs
 when everything or `rover_can` is selected. The node graph report, CAN skip check and upload run always.
@@ -95,7 +96,7 @@ python3 -m pytest src/tests/support/boards/sample/suite/sample/test_talk.py -rs 
 
 ## 3 firmware
 
-![Steps of 3 firmware: install dependencies and compilers, create vcan0, build the board drivers, test the boards, keep results.](diagrams/firmware-steps.svg)
+<p align="center"><img src="diagrams/firmware-steps.svg" alt="Steps of 3 firmware: install dependencies and compilers, create vcan0, build the board drivers, test the boards, keep results."></p>
 
 Steps: install dependencies and the compilers of the selected chips, create `vcan0`, build the board drivers, test
 the boards, keep the results (always).
@@ -119,7 +120,7 @@ board.
 
 `gate` runs even when earlier jobs fail, so a pull request always gets one verdict.
 
-![Steps of gate: fail unless every stage passed or was skipped by selection; pass when packages is empty; otherwise check coverage and store it on main.](diagrams/gate-steps.svg)
+<p align="center"><img src="diagrams/gate-steps.svg" alt="Steps of gate: fail unless every stage passed or was skipped by selection; pass when packages is empty; otherwise check coverage and store it on main."></p>
 
 `gate` fails on a stage result it does not accept. With `packages` empty it passes at once. Otherwise it fetches
 coverage, fails when a limit is missed, stores the numbers on `main` and passes.
@@ -144,7 +145,7 @@ result, package numbers are reported and pass. Each run on `main` stores its num
 
 ## badges
 
-![Steps of badges: download results and coverage, render the badges, push them to the branch badges.](diagrams/badges-steps.svg)
+<p align="center"><img src="diagrams/badges-steps.svg" alt="Steps of badges: download results and coverage, render the badges, push them to the branch badges."></p>
 
 | Does | Command | Fails when |
 |---|---|---|

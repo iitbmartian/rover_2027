@@ -22,7 +22,7 @@ ros2 run rover_tests run_stability_suite.sh              # a simulator per world
 ros2 run rover_tests check_wheel_feedback.py             # against the drive stack
 ```
 
-`autonomy_check.py`, `measure_rover.py`, `scripted_drive.py` and `stability_test.py` release the e-stop themselves with `EstopRelease` of
+`autonomy_check.py`, `measure_rover.py`, `scripted_drive.py` and `stability_test.py` release the brake themselves with `BrakeRelease` of
 `rover_test_utils`. The code of the scripts is in `src/tests/sim/checks/rover_tests`, the Python package this one installs.
 
 ## Test

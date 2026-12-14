@@ -2,22 +2,17 @@
 turn with it. The file as it is sends the bytes the nodes sent before it existed."""
 
 import struct
-import time
 from pathlib import Path
 
 import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from board_node import BoardNode
 from configs_values import full
-from rover_msgs.msg import (
-    ArmCommand,
-    BaseCommand,
-    CanFrame,
-    GripperCommand,
-    OdriveStatus,
-    WristCommand,
-)
+from rover_msgs.msg import BaseCommand, CanFrame, GripperCommand, WristCommand
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
+from test_odrive_node import Arm, values
+from test_odrive_node import node as odrive_node
 
 pytestmark = pytest.mark.ros
 
@@ -34,7 +29,7 @@ def leaves(node):
 
 def argv(node, files, params):
     program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
-    out = [str(program / f"{node}_node"), "--ros-args"]
+    out = [str(program / "board_actuator_node"), "--ros-args", "-r", f"__node:={node}"]
     for path in files:
         out += ["--params-file", str(path)]
     for name, value in params.items():
@@ -60,6 +55,9 @@ FLIPPED = {
     ("gripper", "servo.invert"): [128, 64, 0],
 }
 AXES = ("shoulder.invert", "elbow.invert")
+# the four wheel boards run one class: test_wheel.py flips each of these on fr
+WHEELS = ("fr", "fl", "br", "bl")
+WHEEL_SETTINGS = ("drive.invert", "steer.invert")
 # arm.yaml has pause_as_zero off; these tests unlock each board with a pause instead of a zero
 PAUSE = {"pause_as_zero": 0.5}
 
@@ -76,10 +74,18 @@ def first_command(ros, board, files, params):
     with ros.running(probe), NodeProcess(argv(f"{board}_actuator", files, PAUSE | params)):
         wait_for(publisher.get_subscription_count, 10.0, "the actuator")
         wait_for(lambda: probe.count_publishers(f"can/{board}/tx"), 10.0, "tx")
-        publisher.publish(command)  # refused, starts the pause
-        settle(1.0)  # the next command comes after a pause, so it goes through
-        publisher.publish(command)
-        wait_for(sent, 10.0, "a command")
+
+        def commanded():
+            # A command is lost when it leaves before the actuator is matched with this
+            # publisher, and so is its frame when this listener is not yet matched with the
+            # actuator. So it goes again until a frame is seen, a pause longer than pause_as_zero
+            # apart: the first is refused and starts the pause, the next goes through.
+            if sent():
+                return True
+            publisher.publish(command)
+            return False
+
+        wait_for(commanded, 20.0, "a command", interval=0.7)
         return list(sent()[0].data[: sent()[0].length])
 
 
@@ -96,12 +102,16 @@ def test_the_file_as_it_is_changes_no_byte(ros, board):
         ("wrist_actuator", "vel_l.invert"),
         ("base_actuator", "velocity.invert"),
         ("gripper_actuator", "motor.invert"),
-        ("odrive_actuator", "shoulder.invert"),
+        ("shoulder_actuator", "shoulder.invert"),
     ],
 )
 def test_a_node_without_its_directions_stops_and_names_the_first(ros, node, setting):
     """No direction has a default in the code: the file that sets them is part of the start."""
-    with NodeProcess(argv(node, [ARM], {})) as process:
+    if node == "shoulder_actuator":
+        files = [BoardNode(node, "arm.yaml", "odrive_actuator", values("shoulder")).file()]
+    else:
+        files = [ARM]
+    with NodeProcess(argv(node, files, {})) as process:
         assert process.wait_exit(15.0) not in (None, 0), process.output()
         assert f"parameter {setting} is unset" in process.output(), process.output()
 
@@ -115,37 +125,22 @@ def test_a_flipped_setting_flips_the_bytes(ros, board, setting):
 
 
 def positions(ros, params):
-    """Motor turns sent to [shoulder, elbow] for 1 rad at both joints."""
-    probe = Probe("odrive_directions")
-    for name in ("shoulder", "elbow"):
-        probe.listen(f"can/{name}/tx", CanFrame, 1000)
-    status = probe.create_publisher(OdriveStatus, "odrive_status", 100)
-    commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
-
-    def ready():
-        for name in ("shoulder", "elbow"):
-            msg = OdriveStatus(axis=name, axis_state=8, ready=True)
-            msg.header.stamp = probe.get_clock().now().to_msg()
-            status.publish(msg)
-
-    def sent(name):
-        return [m for m in probe.messages(f"can/{name}/tx") if m.type == INPUT_POS]
-
-    probe.create_timer(0.1, ready)
-    program = argv("odrive_actuator", [ARM, DIRECTIONS], PAUSE | params)
-    with ros.running(probe), NodeProcess(program):
-        wait_for(status.get_subscription_count, 10.0, "the actuator")
-        wait_for(commands.get_subscription_count, 10.0, "the actuator")
-        commands.publish(ArmCommand(pos_vel=True, pos1=1.0, pos2=1.0))  # refused, starts the pause
-        settle(1.0)  # the next command comes after a pause, so it goes through
+    """Motor turns sent to [shoulder, elbow] for 1 rad at both joints: one node for each."""
+    probe = Arm()
+    probe.ready = {"shoulder", "elbow"}
+    with ros.running(probe), odrive_node("shoulder", **params), odrive_node("elbow", **params):
+        wait_for(lambda: probe.commands.get_subscription_count() == 2, 15.0, "the actuators")
+        settle(1.0)  # ready
 
         def commanded():
-            commands.publish(ArmCommand(pos_vel=True, pos1=1.0, pos2=1.0))
-            time.sleep(0.05)
-            return sent("shoulder") and sent("elbow")
+            probe.command(pos_vel=True, pos1=1.0, pos2=1.0)  # a zero first unlocks each axis
+            return probe.sent("shoulder", INPUT_POS) and probe.sent("elbow", INPUT_POS)
 
         wait_for(commanded, 15.0, "a position of both axes")
-        return [struct.unpack("<f", bytes(sent(n)[0].data[:4]))[0] for n in ("shoulder", "elbow")]
+        return [
+            struct.unpack("<f", bytes(probe.sent(n, INPUT_POS)[0].data[:4]))[0]
+            for n in ("shoulder", "elbow")
+        ]
 
 
 @pytest.mark.limit(60)
@@ -162,6 +157,7 @@ def test_every_setting_of_the_file_is_flipped_here():
     found = {(block, name) for block in blocks for name in leaves(block)}
     tested = {(f"{board}_actuator", setting) for board, setting in FLIPPED}
     tested |= {("odrive_actuator", axis) for axis in AXES}
+    tested |= {(f"{wheel}_actuator", name) for wheel in WHEELS for name in WHEEL_SETTINGS}
     assert found == tested
 
 
@@ -177,10 +173,14 @@ def test_every_setting_of_the_file_is_flipped_here():
             {"command.servo.min_value": 200, "command.servo.max_value": 20},
             "servo.invert",
         ),
-        ("odrive_actuator", {"directions": "[1.0, -1.0]"}, "is gone"),
+        ("shoulder_actuator", {"directions": "[1.0, -1.0]"}, "is gone"),
     ],
 )
 def test_an_old_setting_stops_the_node(ros, node, params, word):
-    with NodeProcess(argv(node, [ARM, DIRECTIONS], params)) as process:
+    if node == "shoulder_actuator":
+        process = odrive_node("shoulder", **params)
+    else:
+        process = NodeProcess(argv(node, [ARM, DIRECTIONS], params))
+    with process:
         assert process.wait_exit(15.0) not in (None, 0), process.output()
         assert word in process.output(), process.output()
