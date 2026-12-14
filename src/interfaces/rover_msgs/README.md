@@ -22,6 +22,7 @@ from the repo, so a change here reaches everyone.
 | `BatteryReadings` | One sample of the Daly BMS in physical units: pack voltage, current, charge, cells and temperatures, for `health/battery` |
 | `PowerBoxReadings` | One sample of the power box: rail voltages and currents, temperature, humidity, buzzer state and link quality, for `health/power_box` |
 | `ComputerReadings` | One sample of a computer: temperatures, throttle and under-voltage flags, frequency, load, memory, disk and supply voltages, for `health/computers/<name>` |
+| `LinkProbe`, `LinkStats` | Probes of the radio link and its round trip, loss and level, from `rover_comms` |
 
 | Service | Purpose |
 |---|---|
