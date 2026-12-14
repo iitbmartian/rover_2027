@@ -6,9 +6,9 @@
 |---|---|
 | Branch | `camera-and-comms` |
 | Base | `main` at `6d7b743` |
-| Code | tree of `7406922` |
+| Code | tree of `0fe2779` |
 | Machine | one x86_64 laptop, Ubuntu 24.04, ROS 2 Jazzy, Python 3.12, no Docker image |
-| Date | 2026-12-12 |
+| Date | 2026-12-14 |
 
 ## Change areas
 
@@ -18,40 +18,44 @@
 | `rover_comms` | unit and ROS tests, and two real `zenoh-bridge-ros2dds` on loopback: the camera topics, service and action are checked at the base |
 | `rover_msgs` | message tests |
 | `src/tests/tools` | 510 tool tests |
-| repository rules | `rover check`: passed |
+| repository rules | `rover check`: all pass except `message_check`, which compares with a newer `main` that has `DriveStatus.msg` |
 
 ## Results
 
 | Stage | Tests | Passed | Failed | Skipped | Time (s) |
 |---|---|---|---|---|---|
-| unit | 1339 | 1338 | 0 | 1 | 55 |
-| ros | 45 | 45 | 0 | 0 | 56 |
-| rostest | 3 | 3 | 0 | 0 | 13 |
+| unit | 1337 | 1336 | 0 | 1 | 54 |
+| ros | 37 | 37 | 0 | 0 | 46 |
+| rostest | 26 | 4 | 13 | 9 | 407 |
 
-Unit is the whole repository. `ros` and `rostest` are the three packages below. Skipped: one expected failure of `rover_msgs`.
+Unit is the whole repository. `ros` and `rostest` are the three packages below and the two system suites. Skipped: one expected failure of `rover_msgs` in unit, and `can_hardware` without `vcan0`.
 
 ### Packages the branch adds or changes
 
 | Package | Stage | Tests | Passed | Failed |
 |---|---|---|---|---|
-| rover_cameras | ros | 14 | 14 | 0 |
+| rover_cameras | ros | 13 | 13 | 0 |
 | rover_cameras | rostest | 1 | 1 | 0 |
-| rover_cameras | unit | 54 | 54 | 0 |
-| rover_comms | ros | 26 | 26 | 0 |
+| rover_cameras | unit | 53 | 53 | 0 |
+| rover_comms | ros | 19 | 19 | 0 |
 | rover_comms | rostest | 2 | 2 | 0 |
-| rover_comms | unit | 110 | 110 | 0 |
+| rover_comms | unit | 109 | 109 | 0 |
 | rover_msgs | ros | 5 | 5 | 0 |
 | rover_msgs | unit | 25 | 24 | 0 |
 
 ## Coverage
 
-94% of 1106 statements in `rover_cameras` and `rover_comms`. Lowest: `render_cyclone.py` 60%, `render_bridge.py`
-85%, `site_config.py` 86%, mostly their command line entry points. `rover test coverage`, which runs everything
+94% of 999 statements in `rover_cameras` and `rover_comms`. Lowest: `render_cyclone.py` 62%, `render_bridge.py`
+85%, `site_config.py` 85%, mostly their command line entry points. `rover test coverage`, which runs everything
 again, was not run. CI computes the gate.
 
 ## Failures
 
-None.
+| Package | Stage | Failed | Cause | From this change |
+|---|---|---|---|---|
+| system_mobility | rostest | 13 | the `twist_mux` package is not installed on the machine | no, the branch leaves it unchanged |
+
+These have not been run on `main` on this machine.
 
 ## Not run
 
