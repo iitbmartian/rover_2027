@@ -5,7 +5,7 @@
 #include <thread>
 #include <vector>
 
-#include "rover_can/tx_queue.hpp"
+#include "rover_can/can_bus/queue/tx_queue.hpp"
 
 using rover_can::Frame;
 using rover_can::Kind;

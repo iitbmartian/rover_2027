@@ -13,8 +13,10 @@
 #include <stdexcept>
 #include <thread>
 
-#include "rover_can/cpu_affinity.hpp"
-#include "rover_can/driver.hpp"
+#include "rover_can/can_bus/driver/driver.hpp"
+#include "rover_can/can_bus/threads/cpu_affinity.hpp"
+#include "rover_can/frame/interface_counters.hpp"
+#include "rover_can/frame/socket_can.hpp"
 
 using namespace rover_can;  // NOLINT
 using std::chrono::milliseconds;

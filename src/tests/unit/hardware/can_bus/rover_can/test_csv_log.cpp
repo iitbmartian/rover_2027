@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "rover_can/csv_log.hpp"
+#include "rover_can/can_manager/report/csv_log.hpp"
 
 namespace
 {

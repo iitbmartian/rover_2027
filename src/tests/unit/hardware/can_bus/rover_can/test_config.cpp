@@ -5,7 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "rover_can/config.hpp"
+#include "rover_can/board_rules/bus_map.hpp"
+#include "rover_can/can_bus/bus_settings.hpp"
 
 namespace
 {
@@ -15,7 +16,7 @@ using rover_can::ClassSpec;
 using rover_can::DeviceSpec;
 using rover_can::Kind;
 using rover_can::MessageSpec;
-using rover_can::Settings;
+using rover_can::DriverSettings;
 
 constexpr int kShift = 5;
 
@@ -116,9 +117,9 @@ TEST(BusMap, RefusesATypeUsedTwiceInAClass)
   expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.heartbeat.type");
 }
 
-TEST(Settings, NamesTheTopicsOfABoard)
+TEST(DriverSettings, NamesTheTopicsOfABoard)
 {
-  const Settings settings;
+  const DriverSettings settings;
   EXPECT_EQ(rover_can::topic_of(settings.rx_topic, "fr"), "can/fr/rx");
   EXPECT_EQ(rover_can::topic_of(settings.tx_topic, "shoulder"), "can/shoulder/tx");
 }
@@ -161,30 +162,30 @@ TEST(BusMap, RefusesCancelsOfAMessageTheClassDoesNotHave)
   expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.drive_pwm.cancels");
 }
 
-TEST(Settings, TheDefaultsPass)
+TEST(DriverSettings, TheDefaultsPass)
 {
-  EXPECT_NO_THROW(rover_can::check_settings(Settings{}));
+  EXPECT_NO_THROW(rover_can::check_settings(DriverSettings{}));
 }
 
-TEST(Settings, RefusesABadValueAndNamesTheParameter)
+TEST(DriverSettings, RefusesABadValueAndNamesTheParameter)
 {
   const auto with = [](auto && change, const std::string & parameter) {
-      Settings bad;
+      DriverSettings bad;
       change(bad);
       expect_names([&] {rover_can::check_settings(bad);}, parameter);
     };
-  with([](Settings & s) {s.channel = "";}, "channel");
-  with([](Settings & s) {s.id_shift = 2;}, "id_shift");
-  with([](Settings & s) {s.id_shift = 9;}, "id_shift");
-  with([](Settings & s) {s.command_timeout = 0.0;}, "command_timeout");
-  with([](Settings & s) {s.rx_priority = 100;}, "rx_priority");
-  with([](Settings & s) {s.rx_depth = 0;}, "rx_depth");
-  with([](Settings & s) {s.rx_cpus = {-1};}, "rx_cpus");
-  with([](Settings & s) {s.tx_cpus = {0, 0};}, "tx_cpus");
-  with([](Settings & s) {s.tx_topic = "can/tx";}, "tx_topic");
-  with([](Settings & s) {s.rx_topic = "can/{device}/{device}";}, "rx_topic");
-  with([](Settings & s) {s.tx_topic = s.rx_topic;}, "tx_topic");
-  with([](Settings & s) {s.diagnostics_rate = -1.0;}, "diagnostics_rate");
+  with([](DriverSettings & s) {s.channel = "";}, "channel");
+  with([](DriverSettings & s) {s.id_shift = 2;}, "id_shift");
+  with([](DriverSettings & s) {s.id_shift = 9;}, "id_shift");
+  with([](DriverSettings & s) {s.command_timeout = 0.0;}, "command_timeout");
+  with([](DriverSettings & s) {s.rx_priority = 100;}, "rx_priority");
+  with([](DriverSettings & s) {s.rx_depth = 0;}, "rx_depth");
+  with([](DriverSettings & s) {s.rx_cpus = {-1};}, "rx_cpus");
+  with([](DriverSettings & s) {s.tx_cpus = {0, 0};}, "tx_cpus");
+  with([](DriverSettings & s) {s.tx_topic = "can/tx";}, "tx_topic");
+  with([](DriverSettings & s) {s.rx_topic = "can/{device}/{device}";}, "rx_topic");
+  with([](DriverSettings & s) {s.tx_topic = s.rx_topic;}, "tx_topic");
+  with([](DriverSettings & s) {s.diagnostics_rate = -1.0;}, "diagnostics_rate");
 }
 
 }  // namespace
