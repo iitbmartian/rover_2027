@@ -21,6 +21,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && { [ -f /etc/ros/rosdep/sources.list.d/20-default.list ] || rosdep init; }
 
+# the setup.debs of tools/config.yaml: packages apt has no source for, each checked against its hash
+COPY debs.py debs.yaml /tmp/image/
+RUN apt-get update \
+    && python3 /tmp/image/debs.py /tmp/image/debs.yaml \
+    && rm -rf /var/lib/apt/lists/*
+
 # rosdep keys of every package, third party ones included
 COPY deps /tmp/image/deps
 COPY manifests /tmp/image/manifests

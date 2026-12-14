@@ -34,5 +34,6 @@ On Ubuntu create `vcan0` and set `BUS_TESTS_REQUIRED=1` to match CI.
 |---|---|
 | `no test ran` | marker or folder mismatch, or a launch test without `@pytest.mark.rostest` |
 | `CAN bus tests were skipped` | the runner could not create `vcan0`: read that step |
+| `radio bridge tests were skipped` | `zenoh-bridge-ros2dds` is missing: read `Install dependencies`; it comes from `setup.debs` |
 | passed locally, failed in CI | timing on a slow runner, an undeclared dependency, a file left untracked |
 | retried then passed | a [flaky test](../../../../test/skills/write/SKILL.md#flaky-tests) to fix |

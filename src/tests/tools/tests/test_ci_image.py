@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from tree import write
 
 pytestmark = pytest.mark.unit
@@ -11,7 +12,10 @@ pytestmark = pytest.mark.unit
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "docker"))
 import ci_image  # noqa: E402
 
-CONFIG = "setup:\n  apt: [git-lfs, python3-yaml]\n  developer_apt: [pipx]\n"
+CONFIG = (
+    "setup:\n  apt: [git-lfs, python3-yaml]\n  developer_apt: [pipx]\n"
+    "  debs: {pkg: {version: '1'}}\n"
+)
 
 
 def tree(tmp_path, extra=None):
@@ -19,6 +23,7 @@ def tree(tmp_path, extra=None):
         "docker/Dockerfile.ci": "FROM x\n",
         "deps/a.repos": "repositories: {}\n",
         "tools/config.yaml": CONFIG,
+        "tools/debs.py": "print()\n",
         "src/a/package.xml": "<package/>\n",
         "src/tests/tools/run/gate.py": "",
         "README.md": "",
@@ -38,6 +43,7 @@ def listing(repo):
         ("deps/a.repos", True),
         ("src/a/package.xml", True),
         ("tools/config.yaml", True),
+        ("tools/debs.py", True),
         ("src/tests/tools/run/gate.py", False),
         ("README.md", False),
     ],
@@ -73,6 +79,10 @@ def test_the_context_holds_the_inputs_and_the_apt_list(tmp_path):
     assert (out / "apt.txt").read_text().split() == ["git-lfs", "python3-yaml"]
     assert b"\r" not in (out / "apt.txt").read_bytes()  # apt reads a CR as part of the name
     assert (out / "manifests/src/a/package.xml").is_file()
+    assert (out / "debs.py").read_text() == "print()\n"
+    assert yaml.safe_load((out / "debs.yaml").read_text()) == {
+        "setup": {"debs": {"pkg": {"version": "1"}}}
+    }
     assert (out / "deps/a.repos").is_file()
     assert not (out / "src").exists()
 
@@ -92,3 +102,8 @@ def test_the_base_is_pinned_by_digest_in_the_dockerfile():
     dockerfile = Path(ci_image.__file__).with_name("Dockerfile.ci").read_text(encoding="utf-8")
     assert f"FROM {ci_image.BASE}" in dockerfile
     assert "@sha256:" in ci_image.BASE
+
+
+def test_the_image_installs_the_pinned_packages():
+    dockerfile = Path(ci_image.__file__).with_name("Dockerfile.ci").read_text(encoding="utf-8")
+    assert "python3 /tmp/image/debs.py /tmp/image/debs.yaml" in dockerfile

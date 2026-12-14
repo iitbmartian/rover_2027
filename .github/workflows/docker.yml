@@ -4,10 +4,10 @@
 name: docker
 on:
   pull_request:
-    paths: ["docker/**", "deps/**", "**/package.xml", "tools/config.yaml", ".github/workflows/docker.yml"]
+    paths: ["docker/**", "deps/**", "**/package.xml", "tools/config.yaml", "tools/debs.py", ".github/workflows/docker.yml"]
   push:
     branches: [main]
-    paths: ["docker/**", "deps/**", "**/package.xml", "tools/config.yaml"]
+    paths: ["docker/**", "deps/**", "**/package.xml", "tools/config.yaml", "tools/debs.py"]
   workflow_dispatch:
 concurrency:
   group: docker-${{ github.ref }}

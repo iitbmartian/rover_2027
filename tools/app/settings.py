@@ -53,6 +53,7 @@ class Container:
 class Setup:
     apt: tuple
     developer_apt: tuple
+    debs: Mapping
     rosdep_list: str
     link_dir: str
 

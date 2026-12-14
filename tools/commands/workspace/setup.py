@@ -35,6 +35,8 @@ class SetupCommand(Command):
         shell.sudo(["apt-get", "update"])
         extra = () if ci else settings.developer_apt
         shell.sudo(["apt-get", "install", "-y", *settings.apt, *extra])
+        tools = self._context.path("launcher").parent
+        shell.sudo(["python3", tools / "debs.py", tools / "config.yaml"])
         if not Path(settings.rosdep_list).exists():
             shell.sudo(["rosdep", "init"])
         shell.run(["rosdep", "update"], check=False)
