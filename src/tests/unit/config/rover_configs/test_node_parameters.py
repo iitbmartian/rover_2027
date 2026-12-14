@@ -33,7 +33,7 @@ def nodes():
 def test_every_board_has_a_sensor_and_an_actuator_file(nodes):
     boards = {n for n in nodes if n.endswith(("_sensor", "_actuator"))}
     assert boards == {f"{b}_{side}" for b in BOARDS for side in ("sensor", "actuator")}
-    assert len(boards) == 18
+    assert len(boards) == 2 * len(BOARDS)
 
 
 @pytest.mark.parametrize("side", ["sensor", "actuator"])
