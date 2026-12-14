@@ -104,6 +104,24 @@ def test_the_supervisor_leaves_a_bridge_alone_when_the_radio_is_down(ros):
     assert commands.pinged and not commands.restarted
 
 
+def test_probe_echoes_prove_the_bridge_works_without_a_heartbeat(ros):
+    # an operator PC without link_heartbeat must not have a healthy bridge restarted every minute
+    commands = Commands(answers=True)
+    probe = Probe("echo_probe")
+    echoes = probe.create_publisher(LinkProbe, "comms/probe_echo", PROBE_QOS)
+    probe.create_timer(0.1, lambda: echoes.publish(LinkProbe()))
+    with ros.running(probe, supervisor(commands, silent_after=1.0, cooldown=1.0)):
+        settle(3.0)
+    assert not commands.pinged and not commands.restarted
+
+
+def test_probes_go_on_while_a_simulator_clock_stands_still(ros):
+    probe = Probe("paused_probe")
+    probe.listen("comms/probe", LinkProbe, PROBE_QOS)
+    with ros.running(probe, prober(use_sim_time=True)):  # no /clock: the node's time stays at 0
+        wait_for(lambda: probe.count("comms/probe") >= 3, 5, "probes")
+
+
 def test_probes_returned_by_the_echo_give_a_round_trip_and_an_ok_link(ros):
     probe = Probe("stats_probe")
     probe.listen("comms/link_stats", LinkStats)

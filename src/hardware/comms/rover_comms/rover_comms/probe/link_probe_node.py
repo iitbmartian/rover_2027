@@ -7,6 +7,7 @@ level says how good the link is.
 import time
 from dataclasses import fields
 
+from rclpy.clock import Clock, ClockType
 from rclpy.node import Node
 from rover_msgs.msg import LinkProbe, LinkStats
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
@@ -39,7 +40,8 @@ class LinkProbeNode(Node):
         self.probe = self.create_publisher(LinkProbe, PROBE, PROBE_QOS)
         self.stats = self.create_publisher(LinkStats, LINK_STATS, 10)
         self.create_subscription(LinkProbe, PROBE_ECHO, self.on_echo, PROBE_QOS)
-        self.create_timer(1.0 / rate, self.tick)
+        # wall time: a paused simulator must not look like a lost link
+        self.create_timer(1.0 / rate, self.tick, clock=Clock(clock_type=ClockType.STEADY_TIME))
 
     def on_echo(self, msg):
         self.estimator.received(msg.seq, msg.sent_ns / 1e9, time.monotonic_ns() / 1e9)

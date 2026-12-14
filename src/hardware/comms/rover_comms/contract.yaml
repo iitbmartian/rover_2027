@@ -4,6 +4,7 @@ package: rover_comms
 status: active
 subscribes:
   - {topic: comms/heartbeat, type: std_msgs/msg/Empty, qos: "best effort, depth 1", by: supervisor}
+  - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: supervisor, note: "shows that the bridge forwards"}
   - {topic: comms/probe_echo, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: probe, note: "the probes, returned by the base"}
   - {topic: comms/probe, type: rover_msgs/msg/LinkProbe, qos: "best effort, depth 5", by: echo, note: "from the rover"}
 publishes:
