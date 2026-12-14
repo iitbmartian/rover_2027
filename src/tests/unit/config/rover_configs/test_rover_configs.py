@@ -203,7 +203,8 @@ def test_the_driver_default_is_latest_wins():
 def test_each_bus_has_its_own_driver_and_manager(config):
     nodes = NodeParameters(config).nodes()
     assert nodes["can_manager_can1"]["driver_node"] == "can_bus_can1"
-    assert nodes["can_bus"]["devices"] == list(WHEELS)
+    assert nodes["can_manager_can0"]["driver_node"] == "can_bus_can0"
+    assert nodes["can_bus_can0"]["devices"] == list(WHEELS)
 
 
 def test_board_nodes_get_layouts_and_board_values(config):

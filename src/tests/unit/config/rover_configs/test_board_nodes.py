@@ -189,7 +189,10 @@ def test_each_manager_logs_into_a_folder_of_its_own(tmp_path):
     for bus in files.buses():
         given = yaml.safe_load(Path(files.manager(bus, settings)[0]).read_text())
         folders[bus.manager] = given[bus.manager]["ros__parameters"]["log_dir"]
-    assert folders == {"can_manager": "~/.ros/can_log", "can_manager_can1": "~/.ros/can_log/can1"}
+    assert folders == {
+        "can_manager_can0": "~/.ros/can_log/can0",
+        "can_manager_can1": "~/.ros/can_log/can1",
+    }
 
 
 def test_the_temporary_files_of_a_launch_are_removed_when_it_ends(monkeypatch):
@@ -200,7 +203,9 @@ def test_the_temporary_files_of_a_launch_are_removed_when_it_ends(monkeypatch):
     overridden = Path(LaunchFiles.override("node", {"a": 1.0}))
     renamed = Path(
         LaunchFiles._renamed(
-            REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml", "can_bus", "can_bus_x"
+            REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml",
+            "can_bus_can0",
+            "can_bus_x",
         )
     )
     try:

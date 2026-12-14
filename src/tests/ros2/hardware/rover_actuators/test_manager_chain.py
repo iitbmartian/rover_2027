@@ -39,7 +39,8 @@ pytestmark = pytest.mark.ros
 
 REPO = Path(__file__).resolve().parents[5]
 ODRIVES = (6, 7)
-HEALTH = ("can/health", "can/can1/health")  # the managers of the drive bus and of the payload bus
+# the managers of the drive bus and of the payload bus
+HEALTH = ("can/can0/health", "can/can1/health")
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
 BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base", "gripper")
 NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))
@@ -253,8 +254,8 @@ def check_stopped(watch, boards, names, since):
 
 
 def log_rows(folder):
-    """Rows of every manager's log: the first bus's in folder, each other bus's in a subfolder named
-    after the bus (rover_configs LaunchFiles.manager), rotated files included."""
+    """Rows of every manager's log: each bus's in a subfolder of folder named after the bus
+    (rover_configs LaunchFiles.manager), rotated files included."""
     out = []
     for path in sorted(Path(folder).rglob("can_manager*.csv"), reverse=True):
         with open(path, newline="") as f:
@@ -347,7 +348,7 @@ def check_missing_heartbeat(watch, boards):
     assert all("heartbeat" in watch.boards()[n].reason for n in quiet)
     watch.healthy(["fr", "br", "bl", "shoulder", "elbow"], 1.0)
     # the wheel actuator sends no duty to the wheel without a heartbeat reply and counts what it
-    # holds back, from can/health; the other wheels go on
+    # holds back, from can/can0/health; the other wheels go on
     before = {w: watch.counted(w) for w in ("fl", "fr")}
     wait_for(lambda: watch.counted("fl") > before["fl"] + 10, 5.0, "commands held back from fl")
     assert watch.counted("fr") == before["fr"]
@@ -467,7 +468,7 @@ def test_launch_arguments_reach_separate_processes(ros, rover_boards, tmp_path):
         watch.wait_states(
             {"fr": BoardHealth.HEALTHY, "fl": BoardHealth.HEALTHY, **stopped}, timeout=40.0
         )
-        assert probe.messages("can/health", 1)[0].connected
+        assert probe.messages("can/can0/health", 1)[0].connected
         assert not {"wrist", "base"} & set(watch.boards())
         for name in ("br", "bl", "wrist", "base"):
             assert rover_boards.sent_to(name, 0.0) == [], name

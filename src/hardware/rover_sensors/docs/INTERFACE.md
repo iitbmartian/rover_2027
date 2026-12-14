@@ -12,7 +12,7 @@ for a wheel.
 | STM32 Black Pill | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` | wrist | `can1` |
 | STM32 Black Pill | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` | link base | `can1` |
 | STM32 Black Pill | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` (ERROR while not streaming) | gripper | `can1` |
-| STM32 Black Pill | `drive_sensor` (Python) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `can/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
+| STM32 Black Pill | `drive_sensor` (Python) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `can/<bus>/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
 | ODrive | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` | one ODrive each | `can1` |
 
 Every board node is one class, `BoardSensorNode`, the one plugin `rover_sensors::BoardSensorNode` and program
@@ -68,7 +68,7 @@ several boards are refused by name: with one ODrive attached, the launch is give
 by each wheel; a template without `{w}` stops the node. A state whose `wheel` is not the topic's wheel is dropped.
 It turns the wheel states into `mobility/wheel_feedback` and `mobility/joint_states`: the wheel angle is
 the integrated speed (a gap longer than `max_gap` is not integrated), the steering rate comes from the angle over
-`steer_rate_window`. A wheel that is not `READY`, or not healthy in a `can/health` younger than `health_timeout`, is
+`steer_rate_window`. A wheel that is not `READY`, or not healthy in a `can/<bus>/health` younger than `health_timeout`, is
 left out. The board fuses the steering angle and keeps its zero, so ROS has no steering filter and no zero offset.
 
 `drive_sensor` is built on `FeedbackNode` of `rover_drive_adapter_kit` (joint mapping `joints.<joint>.*`, source timeout,

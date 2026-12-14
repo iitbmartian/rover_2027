@@ -26,7 +26,7 @@ nodes:
   da:       {kind: trigger, col: 1, row: 5, width: 240, text: drive_actuator, note: "rover_actuators, real target"}
   sims:     {kind: test, col: 0, row: 6, width: 220, text: Gazebo or Unity, note: "simulator physics"}
   wa:       {kind: trigger, col: 1, row: 6, width: 240, text: "fr_actuator ... bl_actuator", note: "zero duty if its board is unhealthy"}
-  can:      {kind: trigger, col: 1, row: 7, width: 240, text: rover_can, note: "can/health  CanHealth"}
+  can:      {kind: trigger, col: 1, row: 7, width: 240, text: rover_can, note: "can/<bus>/health  CanHealth"}
   pi:       {kind: trigger, col: 1, row: 8, width: 240, text: Raspberry Pi, note: "can0 drive, can1 payload"}
   wheels:   {kind: trigger, col: 1, row: 9, width: 240, text: Wheel boards, note: "fr fl br bl"}
   armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}

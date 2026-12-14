@@ -77,7 +77,7 @@ Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topi
 | Node | Reads | Publishes |
 |---|---|---|
 | `fr_sensor` ... `bl_sensor` | `can/<wheel>/rx` | `hw/drive/<wheel>/wheel_state`, `hw/drive/<wheel>/limit`, `diagnostics` |
-| `drive_sensor` (real drive adapter) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `mobility/applied_effort`, `can/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
+| `drive_sensor` (real drive adapter) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `mobility/applied_effort`, `can/<bus>/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
 | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
 | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
 | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |

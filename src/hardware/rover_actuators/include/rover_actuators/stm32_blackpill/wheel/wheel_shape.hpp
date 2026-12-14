@@ -66,7 +66,7 @@ public:
     rclcpp::SubscriptionOptions latched;
     latched.use_intra_process_comm = rclcpp::IntraProcessSetting::Disable;
     const auto topics = node_.declare_parameter<std::vector<std::string>>(
-      "health_topics", {"can/health", "can/can1/health"});  // one can_manager for each bus
+      "health_topics", {"can/can0/health", "can/can1/health"});  // one can_manager for each bus
     for (const auto & topic : topics) {
       health_.push_back(
         node_.create_subscription<CanHealth>(

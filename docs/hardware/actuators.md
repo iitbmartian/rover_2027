@@ -31,7 +31,7 @@ Each wheel's actuator node (`fr_actuator`, ...) sends to its board; its sensor n
   value that is not finite or out of range sends nothing; the driver then sends its safe frame.
 - The node sends no heartbeat: `can_bus` of `rover_can` sends each board's, also while duty is held back or
   stopped, and `can_manager` judges the reply (the sum).
-- A board that `can/health` calls unhealthy, lost or stopped is sent no duty, and each command is counted in its
+- A board that `can/<bus>/health` calls unhealthy, lost or stopped is sent no duty, and each command is counted in its
   `refused`. A report older than `health_timeout` holds nothing back. `diagnostics` has one status
   `<w>_actuator: <w>` per board, WARN while commands are refused or after `command_timeout` without one.
 - The stop guard of the arm nodes is part of this node too ([settings](actuator_settings.md)), and is switched off

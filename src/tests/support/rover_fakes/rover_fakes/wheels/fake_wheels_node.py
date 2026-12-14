@@ -1,8 +1,8 @@
 """Bench stand in for the wheel boards, the CAN driver and the board nodes.
 
 hw/drive/<w>/duty -> four simulated boards -> hw/drive/<w>/wheel_state at the board period, and a
-can/health that reports every wheel board healthy, all without a CAN bus. As the wheel sensor nodes
-do, a board turns READY restarted_hold after its first heartbeat reply following a boot.
+can/can0/health that reports every wheel board healthy, all without a CAN bus. As the wheel sensor
+nodes do, a board turns READY restarted_hold after its first heartbeat reply following a boot.
 """
 
 from functools import partial
@@ -19,7 +19,7 @@ from rover_fakes.wheels.wheel_board import FakeWheelBoard
 TOPICS = {  # as in rover_can config/can_topics.yaml; {w} is the wheel
     "duty_topic": "hw/drive/{w}/duty",
     "state_topic": "hw/drive/{w}/wheel_state",
-    "health_topic": "can/health",
+    "health_topic": "can/can0/health",
 }
 SIM_PERIOD = 0.005  # s
 

@@ -93,7 +93,7 @@ def state_of(probe, client):
 def running_node(ros, probe, channel=CHANNEL, **params):
     """The node, active and connected to the probe."""
     tx = TxTopics(probe)
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     with ros.running(probe), NodeProcess(node_argv(channel, **params)) as node:
 
         def active():
@@ -375,7 +375,7 @@ def test_a_missing_channel_is_reported_and_survived(ros):
 )
 def test_a_bad_parameter_is_refused(ros, name, value):
     probe = Probe()
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     argv = node_argv(NO_CHANNEL, **{name: value})
     with ros.running(probe), NodeProcess(argv) as node:
         wait_for(
@@ -405,7 +405,7 @@ def reports(probe, level, text):
 def test_a_parameter_of_the_wrong_type_leaves_an_unconfigured_node(ros, name, value):
     probe = Probe()
     probe.listen("diagnostics", DiagnosticArray)
-    client = probe.create_client(GetState, "can_bus/get_state")
+    client = probe.create_client(GetState, "can_bus_can0/get_state")
     with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, **{name: value})) as node:
 
         def said():
@@ -435,11 +435,11 @@ def test_a_refused_parameter_is_in_diagnostics(ros):
 def test_a_node_that_is_not_active_reports(ros):
     probe = Probe()
     probe.listen("diagnostics", DiagnosticArray)
-    client = probe.create_client(ChangeState, "can_bus/change_state")
+    client = probe.create_client(ChangeState, "can_bus_can0/change_state")
     with ros.running(probe), NodeProcess(node_argv(NO_CHANNEL, autostart="false")):
 
         def change(transition):
-            wait_for(client.service_is_ready, 10.0, "can_bus/change_state")
+            wait_for(client.service_is_ready, 10.0, "can_bus_can0/change_state")
             request = ChangeState.Request()
             request.transition.id = transition
             future = client.call_async(request)
@@ -468,7 +468,7 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
     for good by rclcpp_lifecycle, about 9 kB a cycle; what is left is the middleware's."""
     probe = Probe()
     listen_rx(probe)
-    client = probe.create_client(ChangeState, "can_bus/change_state")
+    client = probe.create_client(ChangeState, "can_bus_can0/change_state")
     cycle = (
         Transition.TRANSITION_DEACTIVATE,
         Transition.TRANSITION_CLEANUP,
@@ -487,7 +487,7 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
                     wait_for(future.done, 5.0, "the transition", interval=0.001)
                     assert future.result().success
 
-        wait_for(client.service_is_ready, 10.0, "can_bus/change_state")
+        wait_for(client.service_is_ready, 10.0, "can_bus_can0/change_state")
         cycles(60)  # warm up: pools and tables reach their size
         before = resident_kb(process.proc.pid)
         cycles(300)
@@ -497,9 +497,9 @@ def test_reconfiguring_does_not_grow_the_memory(ros, boards):
 
 
 def set_boards(probe, client, names, enable):
-    wait_for(client.service_is_ready, 10.0, "can_bus/set_boards")
+    wait_for(client.service_is_ready, 10.0, "can_bus_can0/set_boards")
     future = client.call_async(CanBoards.Request(boards=list(names), enable=enable))
-    wait_for(future.done, 5.0, "can_bus/set_boards")
+    wait_for(future.done, 5.0, "can_bus_can0/set_boards")
     return future.result()
 
 
@@ -555,7 +555,7 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
     probe = Probe()
     listen_rx(probe)
     probe.listen("diagnostics", DiagnosticArray)
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
     with running_node(ros, probe) as (node, tx), Traffic(tx, boards):
         wait_until_heard(probe, boards)
         boards.wait_for_frame(DRIVE_FR, COMMAND)
@@ -603,7 +603,7 @@ def test_a_stopped_board_is_left_alone_while_the_others_run(ros, boards):
 @pytest.mark.limit(40)
 def test_nothing_is_replayed_when_a_board_starts(ros, boards):
     probe = Probe()
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
     # a long timeout, so that only stop and start can send zeros
     with running_node(ros, probe, command_timeout=30.0) as (_, tx):
         boards.wait_for_frame(DRIVE_FR, SAFE)
@@ -631,8 +631,8 @@ def test_nothing_is_replayed_when_a_board_starts(ros, boards):
 @pytest.mark.limit(60)
 def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
     probe = Probe()
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
-    change = probe.create_client(ChangeState, "can_bus/change_state")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
+    change = probe.create_client(ChangeState, "can_bus_can0/change_state")
     probe.listen("diagnostics", DiagnosticArray)
 
     def transition(which):
@@ -671,7 +671,7 @@ def test_the_choice_of_boards_holds_across_deactivate_and_activate(ros, boards):
 @pytest.mark.limit(40)
 def test_boards_left_out_of_start_boards_hear_nothing(ros, boards):
     probe = Probe()
-    client = probe.create_client(CanBoards, "can_bus/set_boards")
+    client = probe.create_client(CanBoards, "can_bus_can0/set_boards")
     since = time.monotonic()
     with running_node(ros, probe, start_boards="[fr,fl]") as (node, _):
         boards.wait_for_frame(can_id(2, MOTORS), SAFE, since)
@@ -706,7 +706,7 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
             # Discovery leaves the queue depth out (the graph shows 0 for every subscription),
             # so read the parameter the subscription's KeepLast is made from.
             request = GetParameters.Request(names=[f"device.{board}.tx_depth"])
-            answer = probe.call(GetParameters, "can_bus/get_parameters", request)
+            answer = probe.call(GetParameters, "can_bus_can0/get_parameters", request)
             return answer.values[0].integer_value
 
         # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own

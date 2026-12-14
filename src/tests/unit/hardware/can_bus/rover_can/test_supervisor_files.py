@@ -56,9 +56,9 @@ def test_can_status_is_sent_again_at_least_once_a_second():
 def test_the_watches_follow_buses_yaml_and_the_manager_blocks_of_the_names_file():
     config = ConfigLoader(REPO / "configs").load()
     first, second = BusWatches(config, TOPICS).of("")
-    assert (first.bus, first.driver, first.manager) == ("can0", "can_bus", "can_manager")
-    assert (first.health_topic, first.control_service) == ("can/health", "can/control")
-    assert first.get_state_service == "can_bus/get_state"
+    assert (first.bus, first.driver, first.manager) == ("can0", "can_bus_can0", "can_manager_can0")
+    assert (first.health_topic, first.control_service) == ("can/can0/health", "can/can0/control")
+    assert first.get_state_service == "can_bus_can0/get_state"
     assert (second.bus, second.driver, second.manager) == (
         "can1",
         "can_bus_can1",

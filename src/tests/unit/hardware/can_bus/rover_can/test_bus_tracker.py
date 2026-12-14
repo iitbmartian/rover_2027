@@ -10,13 +10,13 @@ pytestmark = pytest.mark.unit
 WATCH = BusWatch(
     bus="can0",
     interface="can0",
-    driver="can_bus",
-    manager="can_manager",
+    driver="can_bus_can0",
+    manager="can_manager_can0",
     boards=("fr", "fl"),
-    health_topic="can/health",
-    get_state_service="can_bus/get_state",
-    change_state_service="can_bus/change_state",
-    control_service="can/control",
+    health_topic="can/can0/health",
+    get_state_service="can_bus_can0/get_state",
+    change_state_service="can_bus_can0/change_state",
+    control_service="can/can0/control",
 )
 
 

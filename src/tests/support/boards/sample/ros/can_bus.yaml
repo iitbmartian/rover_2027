@@ -1,5 +1,5 @@
 # can_bus with the sample board alone. The driver takes its other values from its own defaults.
-can_bus:
+can_bus_can0:
   ros__parameters:
     autostart: true
     id_shift: 5

@@ -60,7 +60,7 @@ class Board(Probe):
         super().__init__("wheel_probe")
         self.follows = follows  # the node under test subscribes to safety/brake
         self.command = self.create_publisher(JointState, "hw/drive/fr/duty", 1)
-        self.health = self.create_publisher(CanHealth, "can/health", LATCHED)
+        self.health = self.create_publisher(CanHealth, "can/can0/health", LATCHED)
         self.brake = self.create_publisher(Bool, BRAKE, 10)
         self.listen("can/fr/tx", CanFrame, 1000)
         self.listen("diagnostics", DiagnosticArray)

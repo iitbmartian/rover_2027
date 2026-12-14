@@ -1,6 +1,7 @@
 # The CAN driver (rover_can can_bus): its timeouts, thread priorities and buffers. The bus is in
 # buses.yaml, the boards in nodes.yaml, what may be sent to each in classes/; rover_configs gives
-# the driver those after this file. One driver runs per bus; every driver takes these settings.
+# the driver those after this file. One driver runs per bus; every driver takes these settings,
+# the launch gives them to each under its own node name.
 can_bus:
   ros__parameters:
     # The adapter is an MCP2515 on SPI (Raspberry Pi 5). It holds only two received frames and sends one at
@@ -35,7 +36,7 @@ can_bus:
     # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
     # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)
 
-    # Boards running from the start, the others are stopped until can_bus/set_boards starts them: nothing
+    # Boards running from the start, the others are stopped until can_bus_<bus>/set_boards starts them: nothing
     # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a
     # file, so the key stays out until set. Launch: boards:=fr,fl
     # start_boards: [fr, fl, br, bl]

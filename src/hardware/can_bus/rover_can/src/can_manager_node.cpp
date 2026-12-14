@@ -175,7 +175,7 @@ class CanManagerNode : public rclcpp::Node
 {
 public:
   CanManagerNode()
-  : rclcpp::Node("can_manager")
+  : rclcpp::Node("can_manager_can0")
   {
     socket_.channel = declare("channel", std::string("can0"), "CAN interface");
     socket_.rx_buffer = static_cast<int>(
@@ -188,9 +188,9 @@ public:
       "good_before_healthy", options.good_before_healthy, "good ones in a row before healthy");
     reconnect_period_ = positive("reconnect_period", 0.5, "s between attempts to open the bus");
     const double poll = positive("poll_period", 0.005, "s between reads of the socket");
-    const double publish_rate = positive("publish_rate", 2.0, "Hz of can/health");
+    const double publish_rate = positive("publish_rate", 2.0, "Hz of the health topic");
     const double rate_period = positive("rate_period", 1.0, "s of a rate window");
-    driver_node_ = declare("driver_node", std::string("can_bus"), "name of the driver");
+    driver_node_ = declare("driver_node", std::string("can_bus_can0"), "name of the driver");
     driver_timeout_ = positive("driver_timeout", 2.0, "s without diagnostics: driver gone");
 
     monitor_ = std::make_unique<BusMonitor>(options, declare_boards(), steady_now());
@@ -203,9 +203,9 @@ public:
       "reapply_period", control.reapply_period, "s between attempts to apply the boards again");
     links_ = std::make_unique<RosLinks>(
       *this,
-      name("get_state_service", "can_bus/get_state"),
-      name("change_state_service", "can_bus/change_state"),
-      name("set_boards_service", "can_bus/set_boards"));
+      name("get_state_service", "can_bus_can0/get_state"),
+      name("change_state_service", "can_bus_can0/change_state"),
+      name("set_boards_service", "can_bus_can0/set_boards"));
     std::vector<std::string> names;
     for (const auto & board : monitor_->boards()) {
       names.push_back(board.spec.name);
@@ -219,21 +219,21 @@ public:
     open_log();
 
     health_ = create_publisher<CanHealth>(
-      name("health_topic", "can/health"), rclcpp::QoS(1).reliable().transient_local());
+      name("health_topic", "can/can0/health"), rclcpp::QoS(1).reliable().transient_local());
     const auto diagnostics_topic = name("diagnostics_topic", "diagnostics");
     diagnostics_ = create_publisher<DiagnosticArray>(diagnostics_topic, rclcpp::QoS(10));
     listen_ = create_subscription<DiagnosticArray>(
       diagnostics_topic, rclcpp::QoS(50),
       [this](DiagnosticArray::ConstSharedPtr msg) {on_diagnostics(*msg);});
     control_ = create_service<CanControl>(
-      name("control_service", "can/control"),
+      name("control_service", "can/can0/control"),
       [this](
         std::shared_ptr<rclcpp::Service<CanControl>> service,
         std::shared_ptr<rmw_request_id_t> header, std::shared_ptr<CanControl::Request> request) {
         on_control(service, header, *request);
       });
     reset_ = create_service<Trigger>(
-      name("reset_service", "can/health/reset"),
+      name("reset_service", "can/can0/health/reset"),
       [this](Trigger::Request::ConstSharedPtr, Trigger::Response::SharedPtr response) {
         monitor_->reset_counts();
         log_row("command", "", "", nullptr, nullptr, "counters reset");

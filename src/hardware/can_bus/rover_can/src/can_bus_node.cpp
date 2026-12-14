@@ -1,6 +1,6 @@
 // The CAN bus as a lifecycle component. Configure reads the parameters, activate opens the bus,
 // deactivate, shutdown and exit send the safe frames before the bus closes. The service
-// can_bus/set_boards stops and starts single boards, the choice holds while the process runs.
+// can_bus_can0/set_boards stops and starts single boards, the choice holds while the process runs.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -77,7 +77,7 @@ class CanBusNode : public rclcpp_lifecycle::LifecycleNode
 {
 public:
   explicit CanBusNode(const rclcpp::NodeOptions & options)
-  : rclcpp_lifecycle::LifecycleNode("can_bus", options)
+  : rclcpp_lifecycle::LifecycleNode("can_bus_can0", options)
   {
     declare_parameters();
     // in any state: a choice made while not active applies at the next activation
@@ -718,7 +718,7 @@ private:
   }
 
   Settings settings_;
-  std::string set_boards_service_ = "can_bus/set_boards";
+  std::string set_boards_service_ = "can_bus_can0/set_boards";
   std::string diagnostics_topic_ = "diagnostics";
   bool autostart_ = false;
   std::string parameter_error_;  // a parameter that could not be read

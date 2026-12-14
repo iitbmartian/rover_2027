@@ -67,9 +67,9 @@ reads a limit input as pressed when it is high, and uses its own `SENSOR_INVALID
 
 | Argument | Default | Meaning |
 |---|---|---|
-| `buses` | every bus with boards | one name or a comma list, e.g. `can1`; the driver of `can1` is `can_bus_can1`, its manager `can_manager_can1` |
+| `buses` | every bus with boards | one name or a comma list, e.g. `can1`; the driver of a bus is `can_bus_<bus>`, its manager `can_manager_<bus>` |
 | `channel` | from `configs/can/buses.yaml` | the CAN interface (tests: `vcan0`): one name with one bus, or `bus=interface` pairs, e.g. `can0=vcan0,can1=vcan0` |
-| `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards`; a bus with none of them is left out |
+| `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus_<bus>/set_boards`; a bus with none of them is left out |
 | `composed` | `true` | the drivers in one component container, `false`: a process for each |
 | `respawn` | `true` | restart a process that died, a new container gets every driver again |
 | `manager` | `true` | start `can_manager` for each bus |
