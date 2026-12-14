@@ -145,8 +145,9 @@ for the bus `can0`. Types are in [contract.yaml](contract.yaml).
 
 ### Parameters
 
-Every node declares its parameters without a default and stops at start when one is missing, naming the parameter
-and the file it belongs in. Every parameter can be set while the node runs; `LiveParameters` checks the new value
+Every node declares its parameters without a default and names a missing one with the file it belongs in. The
+manager and the supervisor stop at start; the driver stays unconfigured and reports it on `diagnostics`, as it
+does for a value of the wrong type. Every parameter can be set while the node runs; `LiveParameters` checks the new value
 and refuses a bad one with the reason.
 
 | Group | Node | File | Holds |
