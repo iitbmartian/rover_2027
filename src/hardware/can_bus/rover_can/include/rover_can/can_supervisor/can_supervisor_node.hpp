@@ -55,7 +55,8 @@ namespace rover_can::supervisor
  *
  * \code{.cpp}
  * rclcpp::executors::MultiThreadedExecutor executor(rclcpp::ExecutorOptions(), 4);
- * executor.add_node(std::make_shared<rover_can::supervisor::CanSupervisorNode>());
+ * const auto node = std::make_shared<rover_can::supervisor::CanSupervisorNode>();
+ * executor.add_node(node);  // held weakly: keep the pointer while it spins
  * executor.spin();
  * \endcode
  */

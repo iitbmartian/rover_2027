@@ -17,7 +17,7 @@ int main(int argc, char ** argv)
   int code = 0;
   try {
     rclcpp::executors::MultiThreadedExecutor executor(rclcpp::ExecutorOptions(), kThreads);
-    // the executor holds the node weakly: the node lives here for as long as it spins
+    // the executor holds the node weakly: this pointer keeps it alive while it spins
     const auto node = std::make_shared<rover_can::supervisor::CanSupervisorNode>();
     executor.add_node(node);
     executor.spin();
