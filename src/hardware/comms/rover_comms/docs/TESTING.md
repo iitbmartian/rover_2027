@@ -21,8 +21,8 @@ rover build rover_comms rover_cameras && rover test rover_comms rover_cameras ro
 The `ros` layer includes `test_bridge_pair.py`: it renders both bridge files with `render_bridge`, runs two real
 `zenoh-bridge-ros2dds` processes in two domains with the Cyclone file `render_cyclone` makes (multicast off, unicast
 peers), and checks over them the heartbeat, the probes, the camera picture, a camera click, a servo jog (to a fake
-board), and that `bridge_guard.sh` refuses a second bridge.
-It is skipped where the bridge is not installed.
+board), and that `bridge_guard.sh` refuses a second bridge. It runs over TLS, with keys it makes for the loopback
+address. It is skipped where the bridge is not installed; CI installs it and fails when it is skipped.
 
 ## Phase 1: two computers on one router
 
@@ -35,6 +35,7 @@ same router, by cable or Wi-Fi. Any two laptops with ROS 2 jazzy, the workspace 
    the router, or static), since `site.yaml` names them.
 2. Copy `config/site_bench.yaml` somewhere (for example `~/site_bench.yaml`, the same file on both computers) and put in
    the two addresses, their `interface:` names, the router's address as both `router:` entries, and `network:`.
+   The file says `tls: false`, so phase 1 needs no keys until test 1.21.
 3. Check the router lets the two computers talk (some guest or Wi-Fi networks isolate clients):
    `ping -c 20 <other computer>` from each. No loss, else fix that first.
 4. On each computer, with its own name:
@@ -78,21 +79,22 @@ which stands in front of the radio.
 | 1.18 | Stuck bridge (T14) | `rover_pc`: `sudo systemctl kill -s STOP rover-bridge` | supervisor logs a restart after about 10 to 16 s; not more than once a minute |
 | 1.19 | Second bridge refused (T15) | on `base_pc` with everything running: `bash -c 'source /etc/rover/ros.env && sh /etc/rover/bridge_guard.sh'; echo $?` | exit 1 and the refusal message |
 | 1.20 | Late start (G6) | after an hour running, start a new node on `rover_pc` (`ros2 run demo_nodes_cpp talker`) | `ros2 topic list` on `rover_pc` shows `/chatter` within seconds (it does not cross: not listed) |
-| 1.21 | TLS (T17) | `make_certs.sh ~/site_bench.yaml ~/certs`, copy each side's files to `/etc/rover`, `tls: true` in a copy of `link.yaml`, install again with that file; then once with the base's `base.pem` removed | works with the keys; refused without. Compare `top -p $(pgrep zenoh-bridge)` CPU with and without TLS |
+| 1.21 | TLS (T17) | `make_certs.sh ~/site_bench.yaml ~/certs`, copy each side's files to `/etc/rover`, remove `tls: false` from `~/site_bench.yaml` on both, install again; then once with the base's `base.pem` removed | works with the keys; the installer stops without one. Compare `top -p $(pgrep zenoh-bridge)` CPU with and without TLS |
 
 Clean up after 1.12 to 1.15: `sudo tc qdisc del dev <iface> root` (an error just means nothing was set).
 
 ## Phase 2: all computers, routers cabled together
 
-Real addresses from `config/site.yaml`, every computer cabled to its site's router, the two routers joined by a cable
+Real addresses in your own copy of `config/site.yaml` (the repository holds placeholders), keys made and copied to
+the two gateways (README), every computer cabled to its site's router, the two routers joined by a cable
 where the radios will go. Routers in bridge mode, DHCP off (runbook sections 3.1 and 4). Install on all five computers.
 
 | # | Test | Pass |
 |---|---|---|
 | 2.1 | G1: ping every address from both sides, 100 each | no loss, one MAC per address in `ip neigh` |
-| 2.2 | G4: `ros2 node list` on the NUC | nodes of the Jetson and RPi, nothing of the base; same for base2 against base1 |
-| 2.3 | G5: on the NUC with `ROS_DOMAIN_ID=43` set by hand | no base topics either |
-| 2.4 | G7: `/cmd_vel_teleop` across | as 1.9, now between computers that are not gateways (teleop on base1, the consumer on the NUC) |
+| 2.2 | G4: `ros2 node list` on the Jetson | nodes of the NUC and RPi, nothing of the base; same for base2 against base1 |
+| 2.3 | G5: on the Jetson with `ROS_DOMAIN_ID=43` set by hand | no base topics either |
+| 2.4 | G7: `/cmd_vel_teleop` across | as 1.9, now between computers that are not gateways (teleop on base1, the consumer on the Jetson) |
 | 2.5 | T1, T2, T3, T5, 1.12 to 1.19 again | as in phase 1 |
 | 2.6 | G9: pull base2, then a rover computer that is not the gateway | the supervisor restarts nothing; pull the base router and it does, after 13 to 16 s |
 | 2.7 | T11: a second viewer (`ros2 topic echo /mobility/wheel_odom` on base2) | byte counters on the cable between the routers (`ip -s link` on a router) move by under 1 % |

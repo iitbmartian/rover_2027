@@ -87,6 +87,14 @@ def pair(tmp_path):
     link = load(PACKAGE / "config" / "link.yaml")
     for lane in link["link"]["lanes"]:
         lane["port"] = free_port()  # 7447 may be taken by an installed bridge
+    # the shipped link is encrypted: throwaway keys for the loopback address, made as for the rover
+    certs = tmp_path / "certs"
+    subprocess.run(
+        ["sh", str(PACKAGE / "scripts" / "make_certs.sh"), "127.0.0.1", str(certs)],
+        check=True,
+        capture_output=True,
+    )
+    link["link"]["cert_dir"] = str(certs)
     # multicast off, the site's own computers as unicast peers: what the real computers use
     (tmp_path / "cyclonedds.xml").write_text(cyclone_xml(site, "r"))
     envs = {d: env(d, tmp_path / "cyclonedds.xml") for d in (rover_domain, base_domain)}

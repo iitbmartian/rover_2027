@@ -58,6 +58,11 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 | B2 | every servo move is at most 5 degrees and starts from the queried angle | brownouts | boards on the old server cannot be jogged | `test_servo.py`; hardware |
 | B3 | jog angles are in radians, on `cameras/joint_states` too | ROS convention | none | `test_nodes.py` |
 | B4 | the camera picture, names, mode, click and jog cross the link, on a third lane | the base station had no camera | bandwidth on the radio | `test_bridge_pair.py`; hardware |
+| B5 | a jog can be cancelled | the operator could not stop a long jog | none | `test_servo.py`, `test_nodes.py` |
+| B6 | the link uses mutual TLS unless a site file turns it off | ports on the rover had no authentication | a gateway needs keys before it starts | `test_render_bridge.py`, `test_bridge_pair.py`; hardware |
+| B7 | probe echoes keep the supervisor from restarting the bridge, as heartbeats do | a healthy bridge was restarted every minute without `link_heartbeat` | none | `test_link_nodes.py` |
+| B8 | probes are timed by the steady clock | a paused simulator looked like a lost link | none | `test_link_nodes.py` |
+| B9 | the rover gateway is the NUC | the team's choice | the bridge shares a computer with navigation | `test_site_config.py`; hardware |
 
 ## Removed
 
@@ -73,7 +78,7 @@ interfaces/rover_msgs             LinkProbe, LinkStats, SelectCameraMode, JogCam
 ## Stays the same
 
 The picture layout, click behaviour, the board protocol, the link's sites, domains, lanes for control and
-telemetry, certificates and installer steps.
+telemetry, the installer's steps apart from the keys.
 
 ## Not doing
 
@@ -88,6 +93,6 @@ The drivers stay in Python (`rclpy`): GStreamer is used through OpenCV, and no n
 
 ## Result
 
-S1 to S6, C1 to C9 and B1 to B4 are done; the test named in each row passes. Untested on hardware: the Jetson
+S1 to S6, C1 to C9 and B1 to B9 are done; the test named in each row passes. Untested on hardware: the Jetson
 decoder, real camera streams, servo motion, the sudoers rule on the gateway, and the
 radio with the camera picture on it. See the [test report](../test-reports/2026-12-12-cameras-and-comms.md).

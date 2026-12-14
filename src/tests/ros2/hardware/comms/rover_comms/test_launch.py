@@ -15,7 +15,7 @@ SHARE = Path(get_package_share_directory("rover_comms"))
     "host,nodes",
     [
         ("base1", {"link_echo", "link_heartbeat"}),
-        ("rpi", {"bridge_supervisor", "link_probe"}),
+        ("nuc", {"bridge_supervisor", "link_probe"}),
     ],
 )
 def test_comms_launch_starts_the_nodes_of_the_host(ros, host, nodes):

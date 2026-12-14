@@ -1,6 +1,6 @@
 """The link nodes of one computer: those config/site.yaml lists for host:=.
 
-ros2 launch rover_comms comms.launch.py host:=rpi
+ros2 launch rover_comms comms.launch.py host:=nuc
 
 host and site default to ROVER_HOST and ROVER_SITE, which install_comms.sh writes into
 /etc/rover/ros.env. The bridge runs as the rover-bridge service, not from here. The arguments

@@ -25,7 +25,7 @@ NODES = {
     "bridge_supervisor": ("rover", True),  # restarts the bridge service of its own computer
     "link_probe": ("rover", False),
 }
-TOP_KEYS = {"network", "interface", "max_participants", "sites"}
+TOP_KEYS = {"network", "interface", "max_participants", "sites", "tls"}
 SITE_KEYS = {"domain", "router", "hosts"}
 HOST_KEYS = {"ip", "gateway", "interface", "nodes"}
 # RTPS default port mapping (DDSI spec): port base, domain gain, participant gain, unicast offset
@@ -86,6 +86,8 @@ def _check_nodes(name, site):
 def check(data):
     """Raise ValueError for a site file that would leak DDS across the radio or clash."""
     _keys("site file", data, TOP_KEYS)
+    if "tls" in data and not isinstance(data["tls"], bool):
+        raise ValueError("tls must be true or false")
     if sorted(data.get("sites", {})) != sorted(SITES):
         raise ValueError(f"sites must be exactly {' and '.join(SITES)}")
     domains = {}

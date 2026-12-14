@@ -3,7 +3,7 @@
 Both sides come from the same list, so their allow lists cannot drift apart. link.yaml says what
 crosses and how, site.yaml where the two gateways are and which DDS domain each side uses.
 
-usage: render_bridge.py <rover|base> --link FILE --site FILE [--out FILE]
+usage: render_bridge.py <rover|base> --link FILE --site FILE [--out FILE [--require-keys]]
 """
 
 import argparse
@@ -140,8 +140,15 @@ def ros2dds_plugin(data, side, domain):
     }
 
 
+def key_files(config):
+    """{setting: path} of the certificates and the key a configuration reads; empty without TLS."""
+    tls = config["transport"].get("link", {}).get("tls", {})
+    return {name: value for name, value in tls.items() if isinstance(value, str)}
+
+
 def render(data, site, side):
-    link = data["link"]
+    # a site file may set tls for itself: a bench has no keys
+    link = {**data["link"], **({"tls": site["tls"]} if "tls" in site else {})}
     domain = site["sites"][side]["domain"]
     rover_ip = site_config.gateway(site, "rover")[1]["ip"]
     config = {
@@ -180,12 +187,28 @@ def main(argv=None):
     parser.add_argument("--link", required=True, help="config/link.yaml")
     parser.add_argument("--site", required=True, help="config/site.yaml")
     parser.add_argument("--out", default="-")
+    parser.add_argument(
+        "--require-keys",
+        action="store_true",
+        help="stop when a TLS file is missing, else print the TLS files",
+    )
     args = parser.parse_args(argv)
+    if args.require_keys and args.out == "-":
+        parser.error("--require-keys needs --out")
     try:
         config = render(load(args.link), site_config.load(args.site), args.side)
         text = json.dumps(config, indent=2) + "\n"
     except (ValueError, KeyError, OSError, yaml.YAMLError) as error:
         sys.exit(f"render_bridge: {error}")
+    if args.require_keys:
+        files = key_files(config)
+        missing = [path for path in files.values() if not Path(path).is_file()]
+        if missing:
+            sys.exit(
+                f"render_bridge: TLS is on and these are missing: {', '.join(missing)}. "
+                "Make them with make_certs.sh and copy them there first (README)"
+            )
+        print("".join(f"{path}\n" for path in files.values()), end="")
     if args.out == "-":
         sys.stdout.write(text)
     else:

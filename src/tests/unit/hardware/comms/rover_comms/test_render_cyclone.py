@@ -25,8 +25,8 @@ def peers(data, host):
 
 def test_peers_are_the_same_site_only():
     data = site()
-    assert peers(data, "nuc") == ["localhost", "192.168.69.102", "192.168.69.103"]
-    assert peers(data, "base1") == ["localhost", "192.168.69.112"]
+    assert peers(data, "nuc") == ["localhost", "192.0.2.102", "192.0.2.103"]
+    assert peers(data, "base1") == ["localhost", "192.0.2.112"]
     rover_ips = {h["ip"] for h in data["sites"]["rover"]["hosts"].values()}
     base_ips = {h["ip"] for h in data["sites"]["base"]["hosts"].values()}
     for host in data["sites"]["rover"]["hosts"]:
@@ -47,10 +47,10 @@ def test_multicast_is_off_and_the_interface_is_named():
 def test_adding_a_base_computer_changes_only_base_peer_lists():
     before = site()
     after = copy.deepcopy(before)
-    after["sites"]["base"]["hosts"]["base3"] = {"ip": "192.168.69.23"}
+    after["sites"]["base"]["hosts"]["base3"] = {"ip": "192.0.2.23"}
     for h in ("nuc", "jetson", "rpi"):
         assert rc.cyclone_xml(before, h) == rc.cyclone_xml(after, h)
-    assert "192.168.69.23" in peers(after, "base1") and "192.168.69.23" in peers(after, "base2")
+    assert "192.0.2.23" in peers(after, "base1") and "192.0.2.23" in peers(after, "base2")
 
 
 def test_the_environment_carries_the_site_domain_and_the_host():

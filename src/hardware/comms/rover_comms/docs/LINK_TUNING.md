@@ -29,11 +29,11 @@ If the router cannot shape: keep video under 50 % of the floor (`output_quality`
 ## 2. One lost segment should not cost 200 ms
 
 Linux waits at least 200 ms before retransmitting a lost TCP segment. Towards the other site's gateway only, on each
-gateway (example on the rover gateway, base gateway `.111`):
+gateway (example on the rover gateway, with the placeholder address of the base gateway):
 
 ```bash
-sudo ip route replace 192.168.69.111/32 dev eth0 rto_min 50ms
-ss -ti dst 192.168.69.111         # rto: shows the new floor once traffic flows
+sudo ip route replace 192.0.2.111/32 dev eth0 rto_min 50ms
+ss -ti dst 192.0.2.111            # rto: shows the new floor once traffic flows
 ```
 
 Not persistent: run it from a unit that starts after `network-online.target`.
@@ -49,8 +49,9 @@ echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governo
 CPUAffinity=3
 ```
 
-`CPUAffinity` helps only if the other heavy processes stay off that core; on the RPi gateway nothing heavy should run
-anyway. `Nice=-5` is already in the unit.
+`CPUAffinity` helps only if the other heavy processes stay off that core. The rover gateway is the NUC, which also runs
+navigation: keep the navigation processes off the bridge's core, and compare the round trip with the robot driving
+autonomously and standing still. `Nice=-5` is already in the unit.
 
 ## 4. Faster control, after shaping
 

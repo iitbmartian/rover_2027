@@ -5,7 +5,7 @@
 # Names are absolute. Only what is listed crosses the link, services and actions included.
 # test_link_names.py compares every name here with the contracts of the packages that own it.
 link:
-  tls: false # true: mutual TLS, keys from scripts/make_certs.sh in cert_dir. false only on an isolated radio network
+  tls: true # mutual TLS, keys from scripts/make_certs.sh in cert_dir. site_bench.yaml turns it off for a bench
   cert_dir: /etc/rover
   reliable_routes_blocking: false # true can stall a direction on congestion
   lease_ms: 3000 # a dead link is noticed in about this long (zenoh default 10000); watch for false drops in the field

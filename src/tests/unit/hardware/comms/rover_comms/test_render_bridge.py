@@ -96,14 +96,14 @@ def test_video_has_its_own_lane_and_is_capped():
 def test_three_lanes_the_rover_listens_the_base_connects_to_the_rover_gateway():
     rover, base = render(data(), site(), "rover"), render(data(), site(), "base")
     assert rover["listen"]["endpoints"] == [
-        "tcp/0.0.0.0:7447?prio=1-3#dscp=0xb8",
-        "tcp/0.0.0.0:7448?prio=4-5#dscp=0x48",
-        "tcp/0.0.0.0:7449?prio=6-7#dscp=0x28",
+        "tls/0.0.0.0:7447?prio=1-3#dscp=0xb8",
+        "tls/0.0.0.0:7448?prio=4-5#dscp=0x48",
+        "tls/0.0.0.0:7449?prio=6-7#dscp=0x28",
     ]
     assert base["connect"]["endpoints"] == [
-        "tcp/192.168.69.103:7447?prio=1-3#dscp=0xb8",
-        "tcp/192.168.69.103:7448?prio=4-5#dscp=0x48",
-        "tcp/192.168.69.103:7449?prio=6-7#dscp=0x28",
+        "tls/192.0.2.101:7447?prio=1-3#dscp=0xb8",
+        "tls/192.0.2.101:7448?prio=4-5#dscp=0x48",
+        "tls/192.0.2.101:7449?prio=6-7#dscp=0x28",
     ]
     assert "connect" not in rover
     assert base["listen"]["endpoints"] == []  # else a router opens 7447 on the base too
@@ -111,18 +111,18 @@ def test_three_lanes_the_rover_listens_the_base_connects_to_the_rover_gateway():
         assert config["transport"]["unicast"]["max_links"] == 3
         assert config["transport"]["link"]["tx"]["lease"] == 3000
         assert config["scouting"]["multicast"]["enabled"] is False
-        assert "tls" not in config["transport"]["link"]
+        assert config["transport"]["link"]["tls"]["enable_mtls"]
 
 
 def test_moving_the_rover_gateway_moves_where_the_base_connects():
     s = site()
-    del s["sites"]["rover"]["hosts"]["rpi"]["gateway"]
-    s["sites"]["rover"]["hosts"]["nuc"]["gateway"] = True
-    assert render(data(), s, "base")["connect"]["endpoints"][0].startswith("tcp/192.168.69.101:")
+    del s["sites"]["rover"]["hosts"]["nuc"]["gateway"]
+    s["sites"]["rover"]["hosts"]["rpi"]["gateway"] = True
+    assert render(data(), s, "base")["connect"]["endpoints"][0].startswith("tls/192.0.2.103:")
 
 
 def test_without_lanes_there_is_one_plain_link():
-    d = data(port=7447)
+    d = data(port=7447, tls=False)
     del d["link"]["lanes"], d["link"]["lease_ms"]
     rover = render(d, site(), "rover")
     assert rover["listen"]["endpoints"] == ["tcp/0.0.0.0:7447"]
@@ -251,3 +251,64 @@ def test_the_installer_allows_the_restart_and_nothing_else():
     assert restart[:2] == ["sudo", "-n"]
     assert f"NOPASSWD: {' '.join(restart[2:])}\"" in script
     assert "visudo -cqf" in script
+
+
+def test_the_shipped_link_is_encrypted_and_only_the_bench_site_turns_it_off():
+    assert load(LINK)["link"]["tls"] is True
+    bench = yaml.safe_load((PACKAGE / "config" / "site_bench.yaml").read_text())
+    config = render(data(), bench, "rover")
+    assert "tls" not in config["transport"]["link"]
+    assert all(e.startswith("tcp/") for e in config["listen"]["endpoints"])
+    assert "tls" not in site()
+
+
+def render_with_keys_in(folder, tmp_path, site_file=SITE):
+    link = yaml.safe_load(LINK.read_text())
+    link["link"]["cert_dir"] = str(folder)
+    path = tmp_path / "link.yaml"
+    path.write_text(yaml.safe_dump(link))
+    command = ["python3", str(INSTALLED / "render_bridge.py"), "rover", "--link", str(path)]
+    command += ["--site", str(site_file), "--require-keys", "--out", str(tmp_path / "b.json5")]
+    return subprocess.run(command, capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+
+
+def test_a_gateway_without_its_keys_is_refused_before_anything_is_installed(tmp_path):
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    refused = render_with_keys_in(keys, tmp_path)
+    assert refused.returncode != 0 and "make_certs.sh" in refused.stderr
+    assert not (tmp_path / "b.json5").exists()
+    for name in ("ca.pem", "rover.key", "rover.pem"):
+        (keys / name).write_text("x")
+    found = render_with_keys_in(keys, tmp_path)
+    assert found.returncode == 0
+    assert sorted(found.stdout.split()) == [
+        str(keys / n) for n in ("ca.pem", "rover.key", "rover.pem")
+    ]
+
+
+def test_a_bench_site_needs_no_keys(tmp_path):
+    bench = render_with_keys_in(tmp_path / "none", tmp_path, PACKAGE / "config" / "site_bench.yaml")
+    assert bench.returncode == 0 and bench.stdout == ""
+
+
+def test_the_installer_checks_the_keys_and_lets_the_service_read_them():
+    script = (PACKAGE / "scripts" / "install_comms.sh").read_text()
+    assert "--require-keys" in script and 'chown "$RUN_AS" "$FILE"' in script
+    # make_certs.sh writes every file for its owner only; the service is not root
+    assert 'chmod 644 "$FILE"' in script and 'chmod 600 "$FILE"' in script
+    assert script.index("--require-keys") < script.index("install -d /etc/rover")
+
+
+# 7: a certificate that ends in the middle of a season takes the link down
+def test_the_certificates_outlast_a_season(tmp_path):
+    made = subprocess.run(
+        ["sh", str(PACKAGE / "scripts" / "make_certs.sh"), "127.0.0.1", str(tmp_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert made.returncode == 0 and "valid until" in made.stdout
+    for name, days in (("ca.pem", 3000), ("rover.pem", 1000), ("base.pem", 1000)):
+        command = ["openssl", "x509", "-noout", "-in", str(tmp_path / name)]
+        command += ["-checkend", str(days * 86400)]
+        assert subprocess.run(command, capture_output=True).returncode == 0, name

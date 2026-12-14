@@ -17,7 +17,8 @@ if [ "${ROLE#* }" = gateway ]; then
   command -v zenoh-bridge-ros2dds >/dev/null || { echo "install zenoh-bridge-ros2dds first (see README)" >&2; exit 1; }
   BRIDGE="$(mktemp)"
   trap 'rm -f "$BRIDGE"' EXIT
-  python3 "$SHARE/scripts/render_bridge.py" "$SIDE" --link "$LINK" --site "$SITE" --out "$BRIDGE"
+  # with TLS on this stops before anything is written when a key is missing, and prints the TLS files
+  TLS_FILES="$(python3 "$SHARE/scripts/render_bridge.py" "$SIDE" --link "$LINK" --site "$SITE" --require-keys --out "$BRIDGE")"
 fi
 install -d /etc/rover
 python3 "$SHARE/scripts/render_cyclone.py" "$HOST" --site "$SITE" --env-in "$SHARE/config/ros.env.in" --out-dir /etc/rover
@@ -27,13 +28,24 @@ install -m 644 "$SHARE/config/60-ros.conf" /etc/sysctl.d/60-ros.conf
 sysctl --system >/dev/null
 if [ "${ROLE#* }" = gateway ]; then
   install -m 644 "$BRIDGE" /etc/rover/bridge.json5
+  # make_certs.sh writes every file for its owner only, and the service runs as $RUN_AS
+  for FILE in $TLS_FILES; do
+    case "$FILE" in
+      *.key)
+        chown "$RUN_AS" "$FILE"
+        chmod 600 "$FILE"
+        ;;
+      *) chmod 644 "$FILE" ;; # certificates are public
+    esac
+  done
   install -m 755 "$SHARE/scripts/bridge_guard.sh" /etc/rover/bridge_guard.sh
   sed -e "s/@SIDE@/$SIDE/" -e "s/@USER@/$RUN_AS/" "$SHARE/systemd/rover-bridge.service" > /etc/systemd/system/rover-bridge.service
   # bridge_supervisor runs as $RUN_AS and may restart this one service, nothing else
   if [ "$RUN_AS" != root ]; then
     RULE="$(mktemp)"
     echo "$RUN_AS ALL=(root) NOPASSWD: /usr/bin/systemctl restart rover-bridge" > "$RULE"
-    visudo -cqf "$RULE" && install -m 440 "$RULE" /etc/sudoers.d/rover-bridge
+    visudo -cqf "$RULE" # on its own line, so a refused rule stops the script
+    install -m 440 "$RULE" /etc/sudoers.d/rover-bridge
     rm -f "$RULE"
   fi
   systemctl daemon-reload
