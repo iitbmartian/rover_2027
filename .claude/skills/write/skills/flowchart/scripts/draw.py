@@ -5,7 +5,7 @@ usage: draw.py [FILE.flow.yaml ...] [--check] [--png DIR]
 Without files it takes every source in the repository. Each `name.flow.yaml` writes `name.svg`
 beside it, with the colours of `../palette.yaml`.
 --check only reports: layout faults, and an SVG that differs from its source.
---png also saves a picture of each SVG at GitHub's width on a dark page, with Chrome, Chromium
+--png also saves a picture of each SVG at GitHub's width on a white page, with Chrome, Chromium
 or Edge ($CHROME overrides).
 Needs PyYAML. Exit status: 0 clean, 1 a layout fault, a stale SVG or a failed picture.
 """
@@ -35,7 +35,7 @@ BROWSERS = (
 
 
 class Screenshot:
-    """Pictures of SVG files as GitHub's dark theme shows them, to look at.
+    """Pictures of SVG files as GitHub's light theme shows them, to look at.
 
     Example: ``Screenshot(Path("out")).take(Path("jobs.svg"), 860, 700)`` returns the PNG path.
     """
@@ -51,13 +51,14 @@ class Screenshot:
         """The PNG path, or None when no browser produced one."""
         if self.browser is None:
             return None
+        svg = svg.resolve()
         shown = min(width, 830)
         high = round(height * shown / width)
         target = self.folder / f"{svg.parent.parent.name}-{svg.stem}.png"
         target.unlink(missing_ok=True)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as scratch:
             page = Path(scratch) / "page.html"
-            page.write_text(f'<body style="margin:16px;background:#0d1117">'
+            page.write_text(f'<body style="margin:16px;background:#ffffff">'
                             f'<img src="{svg.resolve().as_uri()}" width="{shown}">',
                             encoding="utf-8")
             subprocess.run([self.browser, "--headless=new", "--disable-gpu", "--hide-scrollbars",

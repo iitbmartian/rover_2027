@@ -6,7 +6,7 @@ folder. The Python library that reads it is the ament package
 [rover_configs](../src/config/rover_configs/README.md), which reads this folder in a checkout and installs it
 to its share folder.
 
-![Who reads configs: the YAML is loaded by ConfigLoader, then checked in lint, turned into can_bus and can_manager parameters, and written into the board header](../src/config/rover_configs/diagrams/readers.svg)
+<p align="center"><img src="../src/config/rover_configs/diagrams/readers.svg" alt="Who reads configs: the YAML is loaded by ConfigLoader, then checked in lint, turned into can_bus and can_manager parameters, and written into the board header"></p>
 
 The three YAML groups are loaded into one frozen `RoverConfig`. From there the lint rule checks it,
 `CanParameters` builds the parameters of `can_bus` and `can_manager` for each bus, and the firmware build

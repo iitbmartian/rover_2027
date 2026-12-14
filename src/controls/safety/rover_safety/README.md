@@ -4,7 +4,7 @@ The software brake. The `brake` node is the one publisher of `safety/brake` (rel
 Anyone asks through the service `safety/brake_request` (`std_srvs/srv/SetBool`, `data` true stops, false releases)
 and gets an answer: `success` false and a message when a release is refused.
 
-![The brake node starts released. A stop request stops. A release request releases only when the request before it is older than holdoff, otherwise the state stays](diagrams/brake_latch.svg)
+<p align="center"><img src="diagrams/brake_latch.svg" alt="The brake node starts released. A stop request stops. A release request releases only when the request before it is older than holdoff, otherwise the state stays"></p>
 
 - A release closer than `holdoff` (0.7 s) to the previous request is refused, so a held key or a double click
   leaves the rover stopped. The answer is `success: false, message: "refused: released less than holdoff after the

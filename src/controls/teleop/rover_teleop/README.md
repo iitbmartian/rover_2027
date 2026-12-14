@@ -3,7 +3,7 @@
 Operator input to commands, for the drive base and the arm. One input controls everything: the joystick, the
 keyboard window or the keyboard in a terminal, never two at once.
 
-![One input, joystick or keyboard, gives the drive commands, the arm intent and the calls for the brake](diagrams/teleop_flow.svg)
+<p align="center"><img src="diagrams/teleop_flow.svg" alt="One input, joystick or keyboard, gives the drive commands, the arm intent and the calls for the brake"></p>
 
 The operator controls one **context** at a time, drive or arm, and switches with a button or the key `M`. The drive
 sends `cmd_vel_teleop` (to `twist_mux`), `mobility/steer_rate_cmd` and the steering mode request
