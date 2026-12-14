@@ -17,7 +17,9 @@ int main(int argc, char ** argv)
   int code = 0;
   try {
     rclcpp::executors::MultiThreadedExecutor executor(rclcpp::ExecutorOptions(), kThreads);
-    executor.add_node(std::make_shared<rover_can::supervisor::CanSupervisorNode>());
+    // the executor holds the node weakly: the node lives here for as long as it spins
+    const auto node = std::make_shared<rover_can::supervisor::CanSupervisorNode>();
+    executor.add_node(node);
     executor.spin();
   } catch (const std::exception & error) {
     RCLCPP_FATAL(rclcpp::get_logger("can_supervisor"), "bad parameter %s", error.what());
