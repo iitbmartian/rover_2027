@@ -1,6 +1,6 @@
 # CAN architecture
 
-How the parts of [rover_can](../../src/hardware/can_bus/rover_can/README.md) fit together, how a frame travels, and why
+How the parts of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) fit together, how a frame travels, and why
 each part is separate. Commands are in the package README.
 
 ## Parts
@@ -31,7 +31,7 @@ Receive, step by step:
    publisher.
 4. The driver publishes the frame on `can/<board>/rx` with a reliable history of `rx_depth`, nothing is thinned. A
    stopped board's frames are counted in `rx.ignored_stopped` and not published.
-5. A node of the application decodes the data bytes with `rover_can_codec`.
+5. A node of the application decodes the data bytes with `rover_can_bus_codec`.
 
 Send, step by step:
 
@@ -86,7 +86,7 @@ never answered.
 
 `can_bus` is a lifecycle node. With the supervisor, launch leaves it unconfigured, and
 [the supervisor](supervisor.md#bring-up) configures and activates the buses one after another, each only when the bus
-before is settled. Without it (`supervisor:=false`, or `ros2 run rover_can can_bus`) the node configures and activates
+before is settled. Without it (`supervisor:=false`, or `ros2 run rover_can_bus can_bus`) the node configures and activates
 itself (`autostart` true). A missing or down interface is no startup failure: the node is active, reports
 disconnected and retries every `reconnect_period`. The lifecycle in detail: [driver](driver.md#lifecycle).
 

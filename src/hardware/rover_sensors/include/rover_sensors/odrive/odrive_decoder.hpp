@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
-#include "rover_can/codec/odrive.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
+#include "rover_can_bus/codec/odrive.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/odrive_status.hpp"
 #include "rover_sensors/odrive/odrive_logic.hpp"

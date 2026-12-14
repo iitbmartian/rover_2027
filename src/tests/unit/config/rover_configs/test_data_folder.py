@@ -23,7 +23,7 @@ OLD_PATHS = tuple(
         r"src/hardware/drive",
         r"src/hardware/bus",
         r"hardware/drive/rover_",
-        r"hardware/bus/rover_can",
+        r"hardware/bus/rover_can_bus",
         r"rover_wheel_boards",
         r"unit/configs/",
         r"(?<![\w])configs/rover_configs",

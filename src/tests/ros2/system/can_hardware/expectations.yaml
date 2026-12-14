@@ -2,13 +2,13 @@
 # the supervisor) with actuators.launch.py and sensors.launch.py beside it, which start the board nodes. Read from
 # those launch files, the node code, the settings files and the contracts, and checked against a run of them.
 launch:
-  package: rover_can
+  package: rover_can_bus
   file: can.launch.py
   arguments: {channel: "can0=vcan0,can1=vcan0"}
   also:
     - {package: rover_actuators, file: actuators.launch.py, arguments: {}}
     - {package: rover_sensors, file: sensors.launch.py, arguments: {}}
-packages: [rover_can, rover_actuators, rover_sensors, rover_node_kit, rover_msgs]
+packages: [rover_can_bus, rover_actuators, rover_sensors, rover_node_kit, rover_msgs]
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: can_container, lifecycle: false}

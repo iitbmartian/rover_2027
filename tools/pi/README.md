@@ -66,7 +66,7 @@ build:
 
 ```bash
 cd ~/rover_2027_main && source install/setup.bash
-sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh
+sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh
 ip -details link show can0 | grep -E "state|bitrate"      # UP, ERROR-ACTIVE, 500000
 ```
 
@@ -171,7 +171,7 @@ python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --wheels br,fl  
 - Every panel shows the steering angle, wheel speed, both currents and the board flags. Below them are the heartbeat
   reply (config hash, state bits, last sequence, overflows), the limit switches and the motors frame to the board.
 - **Check sensors** asks the board for its AS5600 magnet, IMU and I2C state. It runs `cansend` and `candump` on the
-  Pi over SSH, because rover_can carries only the frames of the wheel class. It needs `--pi` and an SSH key.
+  Pi over SSH, because rover_can_bus carries only the frames of the wheel class. It needs `--pi` and an SSH key.
 - A duty run stops after its seconds, at most 5 s with steering, 600 s drive only. A setpoint holds until **Stop**.
   A stopped wheel gets zero effort while another wheel still has a setpoint. Once the last one stops, the loops
   hold the wheels still (`stale_brake`). **STOP ALL**, Space or Escape stops every wheel, and with setpoints it

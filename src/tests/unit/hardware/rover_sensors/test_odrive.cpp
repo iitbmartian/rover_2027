@@ -5,8 +5,8 @@
 
 #include "rover_sensors/odrive/odrive_logic.hpp"
 
-using rover_can::codec::Data;
-using rover_can::codec::Type;
+using rover_can_bus::codec::Data;
+using rover_can_bus::codec::Type;
 using rover_sensors::OdriveReadiness;
 using rover_sensors::OdriveReadingConfig;
 

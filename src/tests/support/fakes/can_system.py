@@ -33,7 +33,7 @@ class CanSystem:
             [
                 "ros2",
                 "launch",
-                "rover_can",
+                "rover_can_bus",
                 "can.launch.py",
                 f"channel:={on_every_bus(channel)}",
                 *shared,

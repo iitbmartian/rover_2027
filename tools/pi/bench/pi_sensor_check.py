@@ -1,6 +1,6 @@
 """Asks a wheel board for its sensor check through the Pi, over SSH. No ROS.
 
-The sensor check frame is not in the wheel class of configs/can, so rover_can does not carry it:
+The sensor check frame is not in the wheel class of configs/can, so rover_can_bus does not carry it:
 the request is sent with cansend on the Pi and the reply read with candump there.
 """
 

@@ -1,6 +1,6 @@
 // The sending side of the boards of one node: a tx topic and a diagnostics entry for each board,
 // and the count of refused commands. The heartbeat is not sent here, nor are the replies read:
-// can_bus of rover_can sends it, and can_manager judges the replies and reports each board's
+// can_bus of rover_can_bus sends it, and can_manager judges the replies and reports each board's
 // health.
 #pragma once
 
@@ -16,7 +16,7 @@
 
 #include "rover_actuators/shared/frame_params.hpp"
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can_bus/codec/decoder_diagnostics.hpp"
 
 namespace rover_actuators
 {

@@ -6,7 +6,7 @@ description: >-
   guard answers an engaged brake, a command that waits for a zero first and a stale command with a
   stop or a refusal. A value that is not finite or out of range is refused and counted in diagnostics. A good
   command becomes a frame for each board it serves from the layout of rover_configs (four for the wheels, minus
-  a board that is not answering) and goes out on can/<board>/tx to rover_can,
+  a board that is not answering) and goes out on can/<board>/tx to rover_can_bus,
   which writes the bus: can0 for the wheels, can1 for the arm boards.
 width: 860
 columns: [140, 410, 710]
@@ -17,7 +17,7 @@ nodes:
   range:   {kind: decision, col: 1, row: 2, text: "Finite and\nin range?"}
   refused: {kind: skipped, col: 2, row: 2, width: 200, text: Refused, note: "counted in diagnostics"}
   frame:   {kind: step, col: 1, row: 3, width: 260, text: Board node, note: "a frame per board, from rover_configs"}
-  tx:      {kind: check, col: 1, row: 4, width: 260, text: "can/<board>/tx", note: "rover_can writes the bus"}
+  tx:      {kind: check, col: 1, row: 4, width: 260, text: "can/<board>/tx", note: "rover_can_bus writes the bus"}
   board:   {kind: pass, col: 1, row: 5, width: 260, text: Board, note: "can0 wheels, can1 arm boards"}
 edges:
   - {from: cmd, to: guard}

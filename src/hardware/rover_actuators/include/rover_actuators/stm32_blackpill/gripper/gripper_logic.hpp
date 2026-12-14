@@ -1,16 +1,16 @@
 // The gripper: its command frame (one motor and one servo), holding the servo while the motor is
-// stopped, and (from rover_can) whether it is streaming. No ROS. Times in s.
+// stopped, and (from rover_can_bus) whether it is streaming. No ROS. Times in s.
 #pragma once
 
 #include <optional>
 
 #include "rover_actuators/shared/motor_command.hpp"
-#include "rover_can/codec/stream.hpp"
+#include "rover_can_bus/codec/stream.hpp"
 
 namespace rover_actuators
 {
 
-using rover_can::codec::Stream;
+using rover_can_bus::codec::Stream;
 
 struct GripperLayout
 {

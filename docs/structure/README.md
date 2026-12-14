@@ -23,7 +23,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_description` | description | `description.launch.py` | [README](../../src/description/rover_description/README.md) |
 | `rover_node_kit` | common | none, a library | [README](../../src/common/rover_node_kit/README.md) |
 | `rover_configs` | config | none, `BoardLaunch` serves the board launch files | [README](../../src/config/rover_configs/README.md) |
-| `rover_can` | hardware/can_bus | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can_bus/rover_can/README.md) |
+| `rover_can_bus` | hardware/can_bus | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can_bus/rover_can_bus/README.md) |
 | `rover_actuators` | hardware | `actuators.launch.py` | [README](../../src/hardware/rover_actuators/README.md) |
 | `rover_sensors` | hardware | `sensors.launch.py` | [README](../../src/hardware/rover_sensors/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |

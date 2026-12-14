@@ -6,7 +6,7 @@
 # Wrist, base and gripper commands are -1 to 1: PWM = |command| * pwm_max, and the direction byte says
 # the sign, 0 with no PWM. Which way each motor and the servo turn is set in directions.yaml.
 #
-# The heartbeat is not sent here: can_bus of rover_can sends it and can_manager judges the reply.
+# The heartbeat is not sent here: can_bus of rover_can_bus sends it and can_manager judges the reply.
 wrist_actuator:
   ros__parameters:
     obey_brake: true              # safety/brake stops this board: motor power zero. false: it is not heard

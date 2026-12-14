@@ -28,7 +28,7 @@ ALIASES = {"can_bus_can1": "can_bus_can0", "can_manager_can1": "can_manager_can0
 NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
-    "can_bus_can0": ("rover_can", "can_bus", DRIVER_FILE, True),
+    "can_bus_can0": ("rover_can_bus", "can_bus", DRIVER_FILE, True),
     "wheel_sensor": (
         "rover_sensors",
         "board_sensor_node",
@@ -89,7 +89,7 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "can_manager_can0": ("rover_can", "can_manager", MANAGER_FILE, False),
+    "can_manager_can0": ("rover_can_bus", "can_manager", MANAGER_FILE, False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 

@@ -13,7 +13,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Commit this. The tree has a bug fix in rover_can, a README typo in rover_nav2 and an untracked .env.",
+      "prompt": "Commit this. The tree has a bug fix in rover_can_bus, a README typo in rover_nav2 and an untracked .env.",
       "expected_output": "Two commits staged by path, the .env left out and reported, nothing pushed.",
       "expectations": [
         "The fix and the typo are separate commits",

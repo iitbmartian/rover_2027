@@ -20,12 +20,12 @@ from the repo, so a change here reaches everyone.
 | `GripperCommand`, `GripperReadings` | Command (-1 to 1) of the gripper motor and servo, and its raw readings |
 | `ArmJog` | The operator's arm intent, one value (-1 to 1) per arm axis, for `arm/jog` |
 | `ArmModes` | The arm modes on offer, such as joint and ik, for `arm/modes` |
-| `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
+| `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
 
 | Service | Purpose |
 |---|---|
-| `CanBoards` | Stops or starts boards on the CAN bus (the driver's gate), served by `rover_can`'s `can_bus` |
+| `CanBoards` | Stops or starts boards on the CAN bus (the driver's gate), served by `rover_can_bus`'s `can_bus` |
 | `CanControl` | Start, stop, restart or ask about the CAN bus or single boards: `can_manager` for its bus, `can_supervisor` for every bus (`bus` names one) |
 | `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 | `SetArmMode` | Changes the arm mode, served by `arm_mode` of `rover_arm_control` as `arm/set_mode` |

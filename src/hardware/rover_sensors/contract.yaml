@@ -1,6 +1,6 @@
 package: rover_sensors
 status: active
-# the can/<board>/rx topics are the other side of rover_can. Every board has its own node, <board>_sensor: one node
+# the can/<board>/rx topics are the other side of rover_can_bus. Every board has its own node, <board>_sensor: one node
 # class, BoardSensorNode, program board_sensor_node. The wheel boards are fr, fl, br and bl; wrist, base and gripper
 # are the other STM32 Black Pill boards; shoulder and elbow are the ODrives. Each test takes the entries of the node it
 # runs (by: the board, or adapter for the drive adapter)

@@ -68,10 +68,10 @@ skip check and the upload of results run always.
 
 ## 3 ros2
 
-<p align="center"><img src="diagrams/ros2-steps.svg" alt="Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can is selected, then report and keep results."></p>
+<p align="center"><img src="diagrams/ros2-steps.svg" alt="Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can_bus is selected, then report and keep results."></p>
 
 Steps: set up, check the dependency graph, test nodes, launch files and launched systems. The sample board runs
-when everything or `rover_can` is selected. The node graph report, CAN skip check and upload run always.
+when everything or `rover_can_bus` is selected. The node graph report, CAN skip check and upload run always.
 
 | Checks | Command | Fails when |
 |---|---|---|

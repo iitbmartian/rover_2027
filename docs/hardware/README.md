@@ -9,7 +9,7 @@ a fact still waiting for a source.
 |---|---|---|
 | Jetson (model unknown) | runs the rover software, `linux/arm64` | [README](../../README.md), [Dockerfile.ci](../../docker/Dockerfile.ci) |
 | Intel NUC (model unknown) | runs the rover software, `linux/amd64` | [README](../../README.md), [Dockerfile.ci](../../docker/Dockerfile.ci) |
-| Raspberry Pi 5 | runs the CAN driver | [rover_can](../../src/hardware/can_bus/rover_can/README.md) |
+| Raspberry Pi 5 | runs the CAN driver | [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) |
 | Development laptops | development, `linux/amd64` | [README](../../README.md) |
 
 How the Jetson, the NUC and the Pi share the work and connect to each other: unknown.
@@ -104,7 +104,7 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 
 | Topic | One source | Another source |
 |---|---|---|
-| Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
-| MCP2515 testing | measured on a test bus on the Pi 5 ([architecture overview](../can/rover_can_architecture.pdf)) | the chip is not yet measured ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
+| Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md)) |
+| MCP2515 testing | measured on a test bus on the Pi 5 ([architecture overview](../can/rover_can_architecture.pdf)) | the chip is not yet measured ([rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md)) |
 | Link base node id | the firmware uses 9, the wrist's id | the configuration expects 8 ([configs/can](../../configs/README.md)) |
 | Board crystals | wheel code: 8 MHz | other boards: 16 MHz ([INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md)) |

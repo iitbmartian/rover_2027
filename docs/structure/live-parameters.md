@@ -19,7 +19,7 @@ and configure only. `restart_delay` is a parameter in the node's YAML file and i
 Every change is checked before it is set. A bad value is refused with the reason, and a refused value changes
 nothing and starts nothing. A refused value is reported, never clamped.
 
-`rover_can` holds this in `LiveParameters`: a node lists one `ParameterEntry` per parameter (name, kind, check) and
+`rover_can_bus` holds this in `LiveParameters`: a node lists one `ParameterEntry` per parameter (name, kind, check) and
 gives `LiveParameters` an apply function for live values and a restart function.
 
 ```cpp
@@ -58,6 +58,6 @@ unset is refused with a message that names the parameter and the file it belongs
 - The package's launch file reads the names and values from `configs/` and passes them on. It holds no fallback.
 - A second package takes the same values from the same files, so a rename is one edit.
 
-In `rover_can`, `ParameterReader::required<double>("period", "s", "supervisor.yaml")` declares `period` type-only. When
+In `rover_can_bus`, `ParameterReader::required<double>("period", "s", "supervisor.yaml")` declares `period` type-only. When
 nobody sets it, the node stops with `parameter period is not set; it belongs in configs/can/supervisor.yaml`. The
 values sit in `configs/can/`: `driver.yaml`, `manager.yaml`, `supervisor.yaml`, `names.yaml`, `buses.yaml`.

@@ -3,7 +3,7 @@
 Everything the rover moves: wheels, steering, the arm joints (wrist, shoulder, elbow, link base) and the gripper.
 Each node takes a command topic and writes the CAN frames of its board to `can/<board>/tx`. The package reads
 nothing from a bus: what the boards say is read by [`rover_sensors`](../rover_sensors/README.md), and `can_manager`
-of `rover_can`, which owns the bus, sends the heartbeats and judges their replies.
+of `rover_can_bus`, which owns the bus, sends the heartbeats and judges their replies.
 
 Every board of `configs/can/nodes.yaml` has its own process, `<board>_actuator`, and all of them are one program,
 `board_actuator_node` (plugin `rover_actuators::BoardActuatorNode`), which picks what the board is sent by parameter
@@ -12,7 +12,7 @@ gripper), with a tx topic for the board. An ODrive node serves one axis, `Odrive
 folder; the stop guard and frame settings are shared. Ids, frame layouts and gear ratios are not in the C++:
 `rover_configs` writes them from `configs/` and the launch file gives each node its file.
 
-<p align="center"><img src="diagrams/actuator_path.svg" alt="A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can writes the bus, can0 for the wheels and can1 for the arm boards."></p>
+<p align="center"><img src="diagrams/actuator_path.svg" alt="A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can_bus writes the bus, can0 for the wheels and can1 for the arm boards."></p>
 
 ## Boards and nodes
 
@@ -56,7 +56,7 @@ core library. File names stay unique in the package.
 ```bash
 rover build rover_actuators
 ros2 launch rover_actuators actuators.launch.py          # one node per board, boards:=fr,wrist for some
-ros2 launch rover_can can.launch.py                      # the drivers, managers and the supervisor, the other half
+ros2 launch rover_can_bus can.launch.py                      # the drivers, managers and the supervisor, the other half
 ```
 
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`configs/can/names.yaml`),
@@ -69,7 +69,7 @@ command comes: `pause_as_zero` is `0` in `config/arm.yaml`, so a pause in the co
 The wheel nodes hear no brake (`obey_brake: false` in `config/wheels.yaml`): the wheels hold still by braking with
 the motors, and each wheel node sends the braking effort that `drive_actuator` passes. See [actuator settings](../../../docs/hardware/actuator_settings.md).
 
-The CAN interface has to be up first, see `rover_can`. Do not start `rover_can`'s own launch file as well, and do
+The CAN interface has to be up first, see `rover_can_bus`. Do not start `rover_can_bus`'s own launch file as well, and do
 not run it next to the electronics `can_controller` and `mobility_can` nodes. A restarted driver sends zero to the
 motors and waits for a new command. Every node reports in `diagnostics`, one status `<node>: <board>` per board
 with `board`, `refused` (commands not sent because a value was not finite or out of range) and what else it counts.

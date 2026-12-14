@@ -1,5 +1,5 @@
 // The reading side of CAN boards: their rx topics, the counts of their frames and their diagnostics
-// entries. Whether a board answers the heartbeat is not judged here, can_manager of rover_can
+// entries. Whether a board answers the heartbeat is not judged here, can_manager of rover_can_bus
 // reports that. Header only: it needs rclcpp, which the logic library of the package has none of.
 #pragma once
 
@@ -15,15 +15,15 @@
 
 #include "diagnostic_msgs/msg/diagnostic_status.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
-#include "rover_can/codec/decoder_diagnostics.hpp"
-#include "rover_can/codec/wheels.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
+#include "rover_can_bus/codec/decoder_diagnostics.hpp"
+#include "rover_can_bus/codec/wheels.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
 namespace rover_sensors
 {
 
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 // One subscription for each board, one diagnostics status for each board. A fault in one board's
 // frames disables that board only: the others, and the driver, go on.

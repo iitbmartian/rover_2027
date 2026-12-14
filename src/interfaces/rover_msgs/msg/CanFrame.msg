@@ -1,4 +1,4 @@
-# One CAN frame, as received from the bus or to be sent on it. Published by rover_can on can/rx/<device>,
+# One CAN frame, as received from the bus or to be sent on it. Published by rover_can_bus on can/rx/<device>,
 # and by whoever commands a board on can/tx. The bus id is node_id and type, packed by the driver.
 
 std_msgs/Header header  # received frames: the time the kernel got the frame

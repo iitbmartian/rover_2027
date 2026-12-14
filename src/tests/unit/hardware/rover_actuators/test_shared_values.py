@@ -14,7 +14,7 @@ from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 pytestmark = pytest.mark.unit
 
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
-CAN = Path(get_package_share_directory("rover_can"))
+CAN = Path(get_package_share_directory("rover_can_bus"))
 SRC = Path(__file__).resolve().parents[4]  # the src folder of the repository
 
 
@@ -55,7 +55,9 @@ def test_the_can_files_list_the_wheels_in_the_can_order():
 
 
 def test_the_cpp_node_has_the_can_order():
-    hpp = (SRC / "hardware/can_bus/rover_can/include/rover_can/codec/wheels.hpp").read_text()
+    hpp = (
+        SRC / "hardware/can_bus/rover_can_bus/include/rover_can_bus/codec/wheels.hpp"
+    ).read_text()
     names = re.search(r"kWheelNames\{([^}]*)\}", hpp).group(1)
     assert re.findall(r'"(\w+)"', names) == list(CAN_ORDER)
 

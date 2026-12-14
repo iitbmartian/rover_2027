@@ -1,6 +1,6 @@
 # The CAN driver
 
-What `can_bus` of [rover_can](../../src/hardware/can_bus/rover_can/README.md) does with the frames it is given, and why.
+What `can_bus` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) does with the frames it is given, and why.
 Back to the [CAN overview](README.md).
 
 ## The transmit queue

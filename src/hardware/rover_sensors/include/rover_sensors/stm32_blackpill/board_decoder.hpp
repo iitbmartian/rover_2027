@@ -13,7 +13,7 @@
 
 #include "diagnostic_msgs/msg/diagnostic_status.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
 namespace rover_sensors
@@ -54,7 +54,7 @@ public:
 
 protected:
   explicit OneBoardDecoder(rclcpp::Node & node)
-  : boards_{rover_can::codec::device_param(node)} {}
+  : boards_{rover_can_bus::codec::device_param(node)} {}
 
 private:
   std::vector<std::string> boards_;
