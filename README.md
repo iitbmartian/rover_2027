@@ -2,7 +2,7 @@
 
 # Rover Agni
 
-Rover Agni is the ROS 2 Jazzy software stack of the IIT Bombay Mars Rover Team. It runs on the rover's Jetson and
+The software stack of Rover Agni by IIT Bombay Mars Rover Team. It runs on the rover's Jetson and
 Intel NUC, and on development laptops.
 
 The packages under `src/` drive and steer the rover, move the arm joint by joint, read joystick and keyboard input,
