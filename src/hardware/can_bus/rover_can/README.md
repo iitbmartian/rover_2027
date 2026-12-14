@@ -244,7 +244,7 @@ More commands and symptoms: [debugging](../../../../docs/can/debugging.md).
 
 | What | Where |
 |---|---|
-| driver node and what it is made of (C++) | `src/can_bus/can_bus_node.cpp` (wiring), `bus_parameters.cpp`, `bus_settings.cpp`; `topics/` (board topics, tx check, `set_boards`), `driver/` (bus link, receiver, sender, board gate, board restarts, stats), `queue/` (tx queue, command watchdog), `heartbeat/`, `threads/` (cpu affinity, real-time priority, histogram), `report/` (verdict, diagnostics), `live/` (which parameters are live) |
+| driver node and what it is made of (C++) | `src/can_bus/can_bus_node.cpp` (wiring), `bus_parameters.cpp`, `bus_settings.cpp`; `topics/` (board topics, tx check, `set_boards`), `driver/` (bus link, receiver, sender, board gate, board restarts, stats, the counts of each board, events), `queue/` (tx queue, command watchdog), `heartbeat/`, `threads/` (cpu affinity, real-time priority, histogram), `report/` (verdict, diagnostics, `bus_stats` message, dump text, event log, frame trace), `live/` (which parameters are live) |
 | manager node and what it is made of (C++) | `src/can_manager/can_manager_node.cpp` (wiring), `manager_parameters.cpp`; `listen/` (own socket, the driver's diagnostics), `health/` (bus monitor, tallies, heartbeat check, rules, load, status lines), `control/` (controller, driver links, control service), `report/` (health message, log), `live/` (which parameters are live) |
 | changed parameters (C++) | `src/parameters/live_parameters.cpp` (checks, live apply, one restart), `parameter_checks.cpp`; the table of each node: `can_bus/live/`, `can_manager/live/` |
 | frame, bus and SocketCAN, what each board may be sent | `src/frame/`, `src/board_rules/` |
@@ -259,6 +259,7 @@ More commands and symptoms: [debugging](../../../../docs/can/debugging.md).
 | `rover can start\|stop\|restart\|status` (the program `can_control`) | `src/can_control/` |
 | the parameter files the tools read | `src/can_tools/` (`config_files.cpp`, `tool_parameters.cpp`) |
 | reading a node's parameters | `src/parameters/parameter_reader.cpp` |
+| clocks that the manager and the supervisor share | `include/rover_can/common/clock_time.hpp` |
 
 ## Tests
 

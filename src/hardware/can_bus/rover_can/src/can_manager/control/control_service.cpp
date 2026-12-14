@@ -4,7 +4,7 @@
 
 #include "rover_can/can_manager/control/board_names.hpp"
 #include "rover_can/can_manager/health/board_lines.hpp"
-#include "rover_can/can_manager/manager_time.hpp"
+#include "rover_can/common/clock_time.hpp"
 
 namespace rover_can
 {

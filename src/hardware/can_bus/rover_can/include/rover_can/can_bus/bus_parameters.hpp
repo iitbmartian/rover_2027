@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "rcl_interfaces/msg/parameter_descriptor.hpp"
 #include "rclcpp/parameter_value.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
@@ -19,6 +18,7 @@
 #include "rover_can/board_rules/bus_map.hpp"
 #include "rover_can/can_bus/bus_settings.hpp"
 #include "rover_can/can_bus/heartbeat/heartbeats.hpp"
+#include "rover_can/parameters/parameter_reader.hpp"
 
 namespace rover_can
 {
@@ -59,6 +59,8 @@ public:
   bool autostart() const {return autostart_;}
   const std::string & set_boards_service() const {return set_boards_service_;}
   const std::string & diagnostics_topic() const {return diagnostics_topic_;}
+  const std::string & bus_stats_topic() const {return bus_stats_topic_;}
+  const std::string & dump_service() const {return dump_service_;}
   const std::vector<DeviceSpec> & devices() const {return devices_;}
   const std::vector<ClassSpec> & classes() const {return classes_;}
 
@@ -74,7 +76,7 @@ public:
   Heartbeats build_heartbeats(const BusMap & map) const;
 
   // Every name declared so far, for the table of LiveParameters.
-  const std::vector<std::string> & names() const {return names_;}
+  const std::vector<std::string> & names() const {return reader_.names();}
   const std::map<std::string, HeartbeatClass> & heartbeat_classes() const
   {
     return heartbeat_classes_;
@@ -96,45 +98,16 @@ public:
   void reload();
 
 private:
-  // `file` is the file of configs/can that holds the parameter, named when it is not set.
+  // `file` is the file of configs/can that holds the parameter, named when it is not set. A value
+  // that cannot be read is kept for configure, so that the node still loads and can say why.
   template<typename T>
   T declare(const std::string & name, const std::string & description, const std::string & file)
   {
-    // a missing value or a wrong type is kept for configure, so that the node still loads and
-    // can say why
-    names_.push_back(name);
     try {
-      if (node_.has_parameter(name)) {  // a name listed twice, reported by configure
-        return node_.get_parameter(name).get_value<T>();
-      }
-      return node_.declare_parameter<T>(name, describe(description));
-    } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
-      keep_error(name, not_set(name, file));
-      return T{};
-    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
-      keep_error(name, not_set(name, file));
-      return T{};
+      return reader_.required<T>(name, description, file);
     } catch (const std::exception & error) {
-      if (unset(name)) {
-        keep_error(name, not_set(name, file));
-      } else {
-        keep_error(name, error);
-      }
+      keep_error(error.what());
       return T{};
-    }
-  }
-
-  // A lifecycle node reports a value that is not set as a type error, and reading such a value
-  // throws: either way the parameter is declared and holds no value.
-  bool unset(const std::string & name) const
-  {
-    if (!node_.has_parameter(name)) {
-      return false;
-    }
-    try {
-      return node_.get_parameter(name).get_type() == rclcpp::ParameterType::PARAMETER_NOT_SET;
-    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
-      return true;
     }
   }
 
@@ -142,25 +115,15 @@ private:
   template<typename T>
   std::optional<T> declare_optional(const std::string & name, const std::string & description)
   {
-    names_.push_back(name);
     try {
-      if (!node_.has_parameter(name)) {
-        node_.declare_parameter(
-          name, rclcpp::ParameterValue(T{}).get_type(), describe(description));
-      }
-      T value{};
-      if (node_.get_parameter(name, value)) {
-        return value;
-      }
+      return reader_.optional<T>(name, description);
     } catch (const std::exception & error) {
-      keep_error(name, error);
+      keep_error(error.what());
     }
     return std::nullopt;
   }
 
-  static rcl_interfaces::msg::ParameterDescriptor describe(const std::string & description);
-  static std::invalid_argument not_set(const std::string & name, const std::string & file);
-  void keep_error(const std::string & name, const std::exception & error);
+  void keep_error(const std::string & what);
 
   const MessageSpec * heartbeat_message(const std::string & class_name) const;
   void declare_all();
@@ -170,10 +133,12 @@ private:
   void declare_heartbeat(const std::string & key, const std::string & class_name);
 
   rclcpp_lifecycle::LifecycleNode & node_;
-  std::vector<std::string> names_;
+  ParameterReader reader_;
   DriverSettings settings_;
   std::string set_boards_service_;
   std::string diagnostics_topic_;
+  std::string bus_stats_topic_;
+  std::string dump_service_;
   bool autostart_{};
   std::string parameter_error_;
   std::vector<DeviceSpec> devices_;

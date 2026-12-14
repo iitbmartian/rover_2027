@@ -57,10 +57,12 @@ target_include_directories(rover_can_parameters PUBLIC
 target_link_libraries(rover_can_parameters PUBLIC rclcpp::rclcpp)
 set_target_properties(rover_can_parameters PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# What the driver needs that is not ROS: the two threads and what they share, the queue and the
-# watchdog, the heartbeats, the settings, the check of the tx topics and the verdict of the report.
+# What the driver needs that is not a node: the two threads and what they share, the queue and the
+# watchdog, the heartbeats, the settings, the check of the tx topics, and the report: verdict, event
+# log, frame trace, dump text and the bus statistics message.
 add_library(rover_can_bus_core STATIC
   src/can_bus/bus_settings.cpp
+  src/can_bus/driver/board_counters.cpp
   src/can_bus/driver/board_gate.cpp
   src/can_bus/driver/board_restarts.cpp
   src/can_bus/driver/bus_link.cpp
@@ -72,13 +74,18 @@ add_library(rover_can_bus_core STATIC
   src/can_bus/heartbeat/heartbeats.cpp
   src/can_bus/queue/command_watchdog.cpp
   src/can_bus/queue/tx_queue.cpp
+  src/can_bus/report/bus_stats_message.cpp
   src/can_bus/report/bus_verdict.cpp
+  src/can_bus/report/driver_dump.cpp
+  src/can_bus/report/event_log.cpp
+  src/can_bus/report/frame_trace.cpp
   src/can_bus/threads/cpu_affinity.cpp
   src/can_bus/threads/realtime_priority.cpp
   src/can_bus/topics/tx_check.cpp)
 target_include_directories(rover_can_bus_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(rover_can_bus_core PUBLIC Threads::Threads rover_can_codec rover_can_frame)
+target_link_libraries(rover_can_bus_core PUBLIC
+  Threads::Threads rover_can_codec rover_can_frame ${rover_msgs_TARGETS})
 set_target_properties(rover_can_bus_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # The driver node: the wiring and the parts that need ROS.
@@ -95,6 +102,7 @@ target_link_libraries(can_bus_component PRIVATE
   ${diagnostic_msgs_TARGETS}
   ${lifecycle_msgs_TARGETS}
   ${rover_msgs_TARGETS}
+  ${std_srvs_TARGETS}
   rclcpp::rclcpp
   rclcpp_components::component
   rclcpp_lifecycle::rclcpp_lifecycle)

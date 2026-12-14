@@ -148,7 +148,9 @@ class FakeDriver:
         active = self.state == State.PRIMARY_STATE_ACTIVE
         values = {"stopped": ",".join(sorted(self.stopped))}
         if active:
-            values.update(connected="true", bus_off="false", send_failed="7")
+            values.update(
+                {"link.connected": "true", "link.bus_off": "false", "tx.send_failed": "7"}
+            )
         driver = DiagnosticStatus(
             name=f"can_bus_can0: {CHANNEL}",
             level=DiagnosticStatus.OK if active else DiagnosticStatus.WARN,

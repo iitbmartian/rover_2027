@@ -1,8 +1,10 @@
 #include "rover_can/can_bus/bus_settings.hpp"
 
+#include <cmath>
 #include <cstring>
 
 #include "rover_can/board_rules/value_checks.hpp"
+#include "rover_can/can_bus/report/frame_trace.hpp"
 #include "rover_can/can_bus/threads/cpu_affinity.hpp"
 
 namespace rover_can
@@ -61,6 +63,15 @@ void check_settings(const DriverSettings & s)
   positive("heartbeat_tick", s.heartbeat_tick);
   positive("warn_period", s.warn_period);
   positive("restart_delay", s.restart_delay);
+  positive("stats_rate", s.stats_rate);
+  in_range("stats_depth", s.stats_depth, 1, kMany);
+  in_range("event_log_size", s.event_log_size, 1, kMany);
+  if (!FrameTrace::valid_direction(s.trace_direction)) {
+    fail("trace.direction", "'" + s.trace_direction + "' is not rx, tx or both");
+  }
+  if (!std::isfinite(s.trace_throttle) || s.trace_throttle < 0.0 || s.trace_throttle > 1e6) {
+    fail("trace.throttle", std::to_string(s.trace_throttle) + " is not in 0 to 1e6");
+  }
 }
 
 std::string topic_of(const std::string & pattern, const std::string & device)

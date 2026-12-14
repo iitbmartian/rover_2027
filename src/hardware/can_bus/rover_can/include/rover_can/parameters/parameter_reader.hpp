@@ -7,10 +7,20 @@
 #include <string>
 #include <vector>
 
+#include "rclcpp/node_interfaces/node_parameters_interface.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 namespace rover_can
 {
+
+/// A parameter that has no value: its message names it and the file of configs/can that holds it.
+class ParameterNotSet : public std::invalid_argument
+{
+public:
+  ParameterNotSet(const std::string & parameter, const std::string & file)
+  : std::invalid_argument(
+      "parameter " + parameter + " is not set; it belongs in configs/can/" + file) {}
+};
 
 /// Declares and reads the parameters of one node, and keeps the names it declared for the table
 /// of LiveParameters.
@@ -31,20 +41,33 @@ class ParameterReader
 public:
   explicit ParameterReader(rclcpp::Node & node);
 
+  /// For a node that is not an rclcpp::Node, such as a lifecycle node: its parameters interface.
+  explicit ParameterReader(rclcpp::node_interfaces::NodeParametersInterface::SharedPtr parameters);
+
   /// The value of `parameter`; `file` is the file of configs/can that holds it, named when it is
-  /// not set. \throws std::invalid_argument starting with the name when it cannot be read.
+  /// not set. \throws ParameterNotSet when it is not set, std::invalid_argument starting with the
+  /// name when it cannot be read.
   template<typename T>
   T required(
     const std::string & parameter, const std::string & description, const std::string & file)
   {
     note(parameter);
     try {
-      if (node_.has_parameter(parameter)) {
-        return node_.get_parameter(parameter).get_value<T>();
+      if (parameters_->has_parameter(parameter)) {
+        return parameters_->get_parameter(parameter).get_value<T>();
       }
-      return node_.declare_parameter<T>(parameter, descriptor(description));
+      const rclcpp::ParameterValue declared = parameters_->declare_parameter(
+        parameter, rclcpp::ParameterValue(T{}).get_type(), descriptor(description), false);
+      if (declared.get_type() == rclcpp::ParameterType::PARAMETER_NOT_SET) {
+        throw ParameterNotSet(parameter, file);
+      }
+      return declared.get<T>();
+    } catch (const ParameterNotSet &) {
+      throw;
     } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
-      throw not_set(parameter, file);
+      throw ParameterNotSet(parameter, file);
+    } catch (const rclcpp::exceptions::ParameterUninitializedException &) {
+      throw ParameterNotSet(parameter, file);
     } catch (const std::exception & error) {
       throw std::invalid_argument(parameter + ": " + error.what());
     }
@@ -56,13 +79,13 @@ public:
   {
     note(parameter);
     try {
-      if (!node_.has_parameter(parameter)) {
-        node_.declare_parameter(
-          parameter, rclcpp::ParameterValue(T{}).get_type(), descriptor(description));
+      if (!parameters_->has_parameter(parameter)) {
+        parameters_->declare_parameter(
+          parameter, rclcpp::ParameterValue(T{}).get_type(), descriptor(description), false);
       }
-      T value{};
-      if (node_.get_parameter(parameter, value)) {
-        return value;
+      rclcpp::Parameter found;
+      if (parameters_->get_parameter(parameter, found)) {
+        return found.get_value<T>();
       }
       return std::nullopt;
     } catch (const std::exception & error) {
@@ -78,10 +101,9 @@ public:
 
 private:
   static rcl_interfaces::msg::ParameterDescriptor descriptor(const std::string & description);
-  static std::invalid_argument not_set(const std::string & parameter, const std::string & file);
   void note(const std::string & parameter) {names_.push_back(parameter);}
 
-  rclcpp::Node & node_;
+  rclcpp::node_interfaces::NodeParametersInterface::SharedPtr parameters_;
   std::vector<std::string> names_;
 };
 

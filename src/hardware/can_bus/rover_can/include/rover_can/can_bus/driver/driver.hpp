@@ -24,6 +24,7 @@
 #include <memory>
 #include <vector>
 
+#include "rover_can/can_bus/driver/driver_events.hpp"
 #include "rover_can/can_bus/driver/driver_options.hpp"
 #include "rover_can/can_bus/driver/driver_stats.hpp"
 #include "rover_can/can_bus/queue/command_watchdog.hpp"
@@ -51,9 +52,11 @@ public:
   using FrameCallback = FrameHandler;
   using LogCallback = WarnHandler;  // warnings, called from any thread
 
+  // on_event: what the driver parts report about themselves (bus lost and back, a board stopped or
+  // restarted, a safe frame), called from any thread. May be empty.
   Driver(
     DriverOptions options, std::vector<SafeRule> safe_rules, BusFactory factory,
-    FrameCallback on_frame, LogCallback warn);
+    FrameCallback on_frame, LogCallback warn, EventHandler on_event = nullptr);
   ~Driver();  // calls stop()
 
   void start();
@@ -73,6 +76,10 @@ public:
   bool board_enabled(uint8_t node) const;
 
   DriverStats stats() const;
+
+  // The counts of one board, for what only the caller sees: refusals of the tx topic check and the
+  // heartbeats it takes in.
+  BoardCounters & board_counters(uint8_t node);
 
 private:
   struct Impl;

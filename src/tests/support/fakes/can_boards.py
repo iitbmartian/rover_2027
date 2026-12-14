@@ -109,7 +109,7 @@ class Boards:
 def says_disconnected(status):
     text = " ".join([status.message, *(v.value for v in status.values)]).lower()
     flag = any(
-        v.key.lower() == "connected" and v.value.lower() in ("false", "no", "0")
+        v.key.lower() in ("connected", "link.connected") and v.value.lower() in ("false", "no", "0")
         for v in status.values
     )
     return flag or "disconnected" in text

@@ -27,9 +27,11 @@ void BoardGate::set(uint8_t node, bool enable)
   if (enable) {
     feed_.watchdog.reset_board(node, id_shift_);  // old commands are forgotten
     ++gate;
+    events_.post(EventSource::kTx, node, "board started");
     return;
   }
   ++gate;
+  events_.post(EventSource::kTx, node, "board stopped");
   restarts_.forget(node);  // starting it again is no restart
   if (feed_.running) {
     say_goodbye(node);

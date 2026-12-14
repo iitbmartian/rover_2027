@@ -23,7 +23,7 @@
 #include "rover_can/can_manager/listen/bus_listener.hpp"
 #include "rover_can/can_manager/listen/driver_report.hpp"
 #include "rover_can/can_manager/manager_parameters.hpp"
-#include "rover_can/can_manager/manager_time.hpp"
+#include "rover_can/common/clock_time.hpp"
 #include "rover_can/can_manager/report/health_diagnostics.hpp"
 #include "rover_can/can_manager/report/health_log.hpp"
 #include "rover_can/can_manager/report/health_message.hpp"

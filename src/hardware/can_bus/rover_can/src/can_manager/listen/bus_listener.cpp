@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <string>
 
-#include "rover_can/can_manager/manager_time.hpp"
+#include "rover_can/common/clock_time.hpp"
 #include "rover_can/frame/socket_can.hpp"
 
 namespace rover_can

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "rover_can/can_bus/driver/board_restarts.hpp"
+#include "rover_can/can_bus/driver/driver_events.hpp"
 #include "rover_can/can_bus/driver/tx_feed.hpp"
 #include "rover_can/frame/frame.hpp"
 
@@ -17,14 +18,14 @@ namespace rover_can
 // frame being retried can tell. Written with the feed mutex held, read without a lock.
 //
 // Example (inside Driver):
-//   BoardGate gate(feed, restarts, 5);
+//   BoardGate gate(feed, restarts, 5, events);
 //   gate.set(1, false);                     // stop board 1: its safe frames go out once
 //   const bool open = !BoardGate::closed(gate.gate(frame.id));
 class BoardGate
 {
 public:
-  BoardGate(TxFeed & feed, BoardRestarts & restarts, int id_shift)
-  : feed_(feed), restarts_(restarts), id_shift_(id_shift) {}
+  BoardGate(TxFeed & feed, BoardRestarts & restarts, int id_shift, const DriverEvents & events)
+  : feed_(feed), restarts_(restarts), events_(events), id_shift_(id_shift) {}
 
   uint16_t board_of(uint16_t id) const
   {
@@ -49,6 +50,7 @@ private:
 
   TxFeed & feed_;
   BoardRestarts & restarts_;
+  const DriverEvents & events_;
   const int id_shift_;
   alignas(64) std::array<std::atomic<uint32_t>, kMaxId + 1> gates_{};  // away from the counters
 };

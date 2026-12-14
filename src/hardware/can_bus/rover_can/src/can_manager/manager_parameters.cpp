@@ -25,15 +25,8 @@ std::string class_file(const std::string & class_name)
 
 }  // namespace
 
-std::invalid_argument ManagerParameters::not_set(
-  const std::string & parameter, const std::string & file)
-{
-  return std::invalid_argument(
-    "parameter " + parameter + " is not set; it belongs in configs/can/" + file);
-}
-
 ManagerParameters::ManagerParameters(rclcpp::Node & node)
-: node_(node)
+: reader_(node)
 {
   read();
 }
@@ -44,7 +37,7 @@ void ManagerParameters::reload()
   const auto own_timeout = own_heartbeat_timeout_;
   const auto own_silent = own_silent_after_;
   try {
-    names_.clear();
+    reader_.forget();
     own_heartbeat_timeout_.clear();
     own_silent_after_.clear();
     settings_ = ManagerSettings();

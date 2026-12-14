@@ -1,5 +1,6 @@
 find_package(rover_can REQUIRED)
-foreach(name test_config test_cpu_affinity test_driver test_heartbeats test_histogram test_tx_queue
+foreach(name test_board_counters test_bus_stats_message test_config test_cpu_affinity test_driver
+    test_driver_dump test_event_log test_frame_trace test_heartbeats test_histogram test_tx_queue
     test_watchdog)
   ament_add_ros_isolated_gtest(rover_can_${name} ${name}.cpp)
   if(TARGET rover_can_${name})

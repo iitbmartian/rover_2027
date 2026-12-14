@@ -53,6 +53,12 @@ struct DriverSettings
   double heartbeat_tick{};        // s between looks at the heartbeats that are due
   double warn_period{};           // s between two repeats of the same warning
   double restart_delay{};         // s a changed restart value waits for more changes
+  double stats_rate{};            // Hz of the bus_stats topic
+  int64_t stats_depth{};          // history of the bus_stats topic
+  int64_t event_log_size{};       // events the dump keeps
+  std::vector<std::string> trace_boards;  // boards whose frames are logged, empty: none
+  std::string trace_direction;    // rx, tx or both
+  double trace_throttle{};        // s between two logged frames of a board, 0: every frame
 };
 
 void check_settings(const DriverSettings & settings);

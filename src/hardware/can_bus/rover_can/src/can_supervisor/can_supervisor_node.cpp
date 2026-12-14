@@ -14,7 +14,7 @@
 #include <utility>
 #include <vector>
 
-#include "rover_can/can_manager/manager_time.hpp"
+#include "rover_can/common/clock_time.hpp"
 #include "rover_can/can_supervisor/collectors/boards/board_plans.hpp"
 #include "rover_can/can_supervisor/collectors/recorder/snapshot_names.hpp"
 #include "rover_can/can_supervisor/control/command_plan.hpp"

@@ -24,7 +24,7 @@ can_bus:
     rx_timing: true             # time the receive thread (diagnostics rx.*), on while measuring, see porting plan stage 1
     rx_depth: 1000              # history of each rx topic, nothing is thinned
     # Latest command wins: a command frame waiting for the bus is replaced by the newer one of its board and
-    # type (the count is `replaced` in diagnostics), so a board never gets an old command after a stall or
+    # type (the count is `tx.replaced` in diagnostics), so a board never gets an old command after a stall or
     # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
     # that is sent one-off events takes a few more: nodes.yaml, tx_depth.
     tx_depth: 1                 # history of each tx topic, unless the board sets its own
@@ -51,6 +51,17 @@ can_bus:
     # A change of a value that is not live restarts the node after this long, so several changes made
     # within it share one restart (docs/can/driver.md lists which values are live)
     restart_delay: 0.5          # s
+
+    # Statistics and debugging (docs/can/debugging.md)
+    stats_rate: 2.0             # Hz of the bus_stats topic (live)
+    stats_depth: 10             # history of the bus_stats topic
+    event_log_size: 100         # recent driver events that the dump service returns
+    # Frame trace, all three live. A listed board has its frames logged by the rx and tx loggers of the
+    # driver, at most one line per board and direction every throttle seconds.
+    # ROS cannot read an empty list from a file, so trace.boards stays out until set; it then traces nothing.
+    # trace.boards: [fr]        # boards to trace, e.g. ros2 param set /can_bus_can0 trace.boards "[fr]"
+    trace.direction: both       # rx, tx or both
+    trace.throttle: 0.5         # s, 0: every frame
 
     # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
     # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)

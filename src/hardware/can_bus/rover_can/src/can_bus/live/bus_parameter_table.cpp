@@ -25,11 +25,14 @@ std::map<std::string, std::pair<ParameterKind, ParameterCheck>> known()
   for (const char * name :
     {"command_timeout", "reconnect_period", "silent_after", "retry_pause", "retry_for",
       "report_every", "safe_retry_every", "receive_wait", "link_wait", "send_tick_min",
-      "send_tick_max", "heartbeat_tick", "warn_period", "diagnostics_rate", "restart_delay"})
+      "send_tick_max", "heartbeat_tick", "warn_period", "diagnostics_rate", "restart_delay",
+      "stats_rate"})
   {
     table[name] = {live, Checks::above_zero(name)};
   }
   table["rx_timing"] = {live, Checks::flag("rx_timing")};
+  table["trace.direction"] = {live, Checks::one_of("trace.direction", {"rx", "tx", "both"})};
+  table["trace.throttle"] = {live, Checks::number_between("trace.throttle", 0.0, 1e6)};
 
   table["channel"] = {restart, Checks::interface_name("channel")};
   table["bitrate"] = {restart, Checks::whole_number("bitrate", 1, 1000000)};
@@ -47,10 +50,14 @@ std::map<std::string, std::pair<ParameterKind, ParameterCheck>> known()
   table["tx_depth"] = {restart, Checks::whole_number("tx_depth", 1, kMany)};
   table["event_queue"] = {restart, Checks::whole_number("event_queue", 1, kMany)};
   table["diagnostics_depth"] = {restart, Checks::whole_number("diagnostics_depth", 1, kMany)};
+  table["stats_depth"] = {restart, Checks::whole_number("stats_depth", 1, kMany)};
+  table["event_log_size"] = {restart, Checks::whole_number("event_log_size", 1, kMany)};
   table["rx_topic"] = {restart, Checks::device_pattern("rx_topic")};
   table["tx_topic"] = {restart, Checks::device_pattern("tx_topic")};
   table["set_boards_service"] = {restart, Checks::text("set_boards_service")};
   table["diagnostics_topic"] = {restart, Checks::text("diagnostics_topic")};
+  table["bus_stats_topic"] = {restart, Checks::text("bus_stats_topic")};
+  table["dump_service"] = {restart, Checks::text("dump_service")};
   return table;
 }
 
@@ -63,7 +70,12 @@ bool ends_with(const std::string & text, const std::string & end)
 
 std::vector<ParameterEntry> BusParameterTable::build(const BusParameters & parameters)
 {
-  const auto table = known();
+  auto table = known();
+  std::vector<std::string> boards;
+  for (const DeviceSpec & device : parameters.devices()) {
+    boards.push_back(device.name);
+  }
+  table["trace.boards"] = {ParameterKind::kLive, Checks::names_in("trace.boards", boards)};
   std::vector<ParameterEntry> entries;
   for (const std::string & name : parameters.names()) {
     ParameterEntry entry;

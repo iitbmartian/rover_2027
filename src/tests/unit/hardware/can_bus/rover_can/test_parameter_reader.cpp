@@ -56,4 +56,16 @@ TEST_F(ParameterReaderTest, an_optional_value_is_empty_until_it_is_set)
   EXPECT_EQ(reader.optional<int64_t>("count", "how many"), std::optional<int64_t>(3));
 }
 
+TEST_F(ParameterReaderTest, a_node_given_by_its_parameters_interface_is_read_the_same)
+{
+  rclcpp::NodeOptions options;
+  options.parameter_overrides({rclcpp::Parameter("wait", 1.5)});
+  rclcpp::Node node("parameter_reader_interface_test", options);
+  ParameterReader reader(node.get_node_parameters_interface());
+  EXPECT_EQ(reader.required<double>("wait", "s", "supervisor.yaml"), 1.5);
+  EXPECT_THROW(
+    reader.required<double>("other", "s", "supervisor.yaml"), rover_can::ParameterNotSet);
+  EXPECT_FALSE(reader.optional<int64_t>("count", "how many").has_value());
+}
+
 }  // namespace

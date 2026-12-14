@@ -23,17 +23,20 @@ struct Driver::Impl
 {
   Impl(
     DriverOptions o, std::vector<SafeRule> rules, BusFactory factory, FrameCallback frame,
-    LogCallback log)
-  : options(o), live(o), feed(o.command_timeout_ns, std::move(rules)),
+    LogCallback log, EventHandler on_event)
+  : options(o), live(o), events(std::move(on_event)), feed(o.command_timeout_ns, std::move(rules)),
     link(std::move(factory), log, std::chrono::nanoseconds(o.link_wait_ns)),
-    restarts(feed, o.board_silent_ns), gate(feed, restarts, o.id_shift),
+    restarts(feed, o.board_silent_ns, events), gate(feed, restarts, o.id_shift, events),
     receiver(
       options, live, link, gate, restarts, counters, placement, std::move(frame),
       feed.running),
-    sender(options, live, link, feed, gate, restarts, counters, placement, log, feed.running) {}
+    sender(
+      options, live, link, feed, gate, restarts, counters, placement, log, events,
+      feed.running) {}
 
   const DriverOptions options;
   LiveTimings live;
+  const DriverEvents events;
   DriverCounters counters;
   ThreadPlacement placement;
   TxFeed feed;
@@ -50,9 +53,10 @@ struct Driver::Impl
 
 Driver::Driver(
   DriverOptions options, std::vector<SafeRule> safe_rules, BusFactory factory,
-  FrameCallback on_frame, LogCallback warn)
+  FrameCallback on_frame, LogCallback warn, EventHandler on_event)
 : impl_(std::make_unique<Impl>(
-      options, std::move(safe_rules), std::move(factory), std::move(on_frame), std::move(warn))) {}
+      options, std::move(safe_rules), std::move(factory), std::move(on_frame), std::move(warn),
+      std::move(on_event))) {}
 
 Driver::~Driver()
 {
@@ -76,7 +80,8 @@ void Driver::start()
   d.link.set(d.link.open());
   {
     std::lock_guard<std::mutex> lock(d.feed.mutex);
-    d.feed.queue = std::make_unique<TxQueue>(d.options.event_queue, d.options.id_shift);
+    d.feed.queue = std::make_unique<TxQueue>(
+      d.options.event_queue, d.options.id_shift, &d.counters.boards);
     d.sender.reset_safe_timer();
     d.feed.watchdog.reset();
     d.feed.pending_safe = d.link.current() ? d.gate.open_safe() : std::vector<Frame>();
@@ -123,13 +128,16 @@ bool Driver::send(const Frame & frame, Kind kind)
   }
   if (BoardGate::closed(d.gate.gate(frame.id))) {
     ++d.counters.refused_stopped;
+    ++d.counters.boards.of(d.gate.board_of(frame.id)).refused_stopped;
     return false;
   }
   Frame accepted = frame;
   accepted.passes_gate = kind == Kind::kStop;  // a stop accepted is never thrown away
+  accepted.queued_ns = steady_ns();
   // A one-off event is not kept for a later bus, the caller has to know it did not go out.
   if ((kind == Kind::kEvent && !d.link.connected()) || !d.feed.queue->push(accepted, kind)) {
     ++d.counters.events_refused;
+    ++d.counters.boards.of(d.gate.board_of(frame.id)).refused_queue_full;
     return false;
   }
   // e.g. after a change of control mode the old mode's safe frames must not follow
@@ -158,6 +166,11 @@ bool Driver::board_enabled(uint8_t node) const
   return impl_->gate.enabled(node);
 }
 
+BoardCounters & Driver::board_counters(uint8_t node)
+{
+  return impl_->counters.boards.of(node);
+}
+
 DriverStats Driver::stats() const
 {
   const Impl & d = *impl_;
@@ -172,6 +185,15 @@ DriverStats Driver::stats() const
   stats.refused_stopped = d.counters.refused_stopped;
   stats.ignored_stopped = d.counters.ignored_stopped;
   d.receiver.fill(stats.rx);
+  d.sender.fill(stats.tx);
+  for (std::size_t node = 0; node < BoardCounterTable::kNodes; ++node) {
+    const BoardStats counts = d.counters.boards.of(static_cast<uint16_t>(node)).snapshot();
+    if (counts.rx_frames + counts.sent + counts.replaced + counts.refused() + counts.safe_frames +
+      counts.heartbeats > 0)
+    {
+      stats.boards[static_cast<uint8_t>(node)] = counts;
+    }
+  }
   {
     std::lock_guard<std::mutex> lock(d.placement.mutex);
     stats.rx_cpus = d.placement.rx_pinned;

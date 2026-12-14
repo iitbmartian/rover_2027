@@ -7,18 +7,11 @@
 
 #include "rover_can/board_rules/bus_map.hpp"
 #include "rover_can/can_bus/queue/tx_queue.hpp"
+#include "rover_can/can_bus/topics/refusal_reason.hpp"
 #include "rover_can/frame/frame.hpp"
 
 namespace rover_can
 {
-
-// Why a frame was refused, in the order the checks run.
-enum class RefusalReason
-{
-  kWrongNode,    // the node_id is not the board of the topic
-  kNotInClass,   // the board's class has no message of this type
-  kWrongLength   // the length is not the one of the message
-};
 
 struct Refusal
 {

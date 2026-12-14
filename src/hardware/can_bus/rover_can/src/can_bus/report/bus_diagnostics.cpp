@@ -68,7 +68,9 @@ DiagnosticStatus BusDiagnostics::running(
   std::string silent;
   for (const auto & board : topics.boards()) {
     const uint64_t count = board->count.load(std::memory_order_relaxed);
-    add(status, "rate." + board->name, std::to_string((count - board->reported) / elapsed));
+    add(
+      status, "board." + board->name + ".rate",
+      std::to_string((count - board->reported) / elapsed));
     board->reported = count;
     // a board never heard counts from the start
     const int64_t heard = std::max(board->last_ns.load(), started_ns_);
@@ -76,25 +78,29 @@ DiagnosticStatus BusDiagnostics::running(
       silent += (silent.empty() ? "" : ", ") + board->name;
     }
   }
-  add(status, "connected", stats.connected ? "true" : "false");
-  add(status, "bus_off", stats.bus_off ? "true" : "false");
   add(status, "silent", silent);
-  add(status, "received", std::to_string(stats.received));
-  add(status, "sent", std::to_string(stats.sent));
-  add(status, "send_failed", std::to_string(stats.send_failed));
-  add(status, "refused", std::to_string(refused));
-  add(status, "heartbeats_sent", std::to_string(heartbeats_sent));
-  add(status, "events_refused", std::to_string(stats.events_refused));
-  add(status, "replaced", std::to_string(stats.replaced));  // latest wins: not a loss
-  add(status, "refused_stopped", std::to_string(stats.refused_stopped));
-  add(status, "ignored_stopped", std::to_string(stats.ignored_stopped));
-  add(status, "kernel_dropped", std::to_string(stats.kernel_dropped));
-  add(status, "adapter_lost", std::to_string(lost));
-  add(status, "error_frames", std::to_string(stats.error_frames));
-  add(status, "reconnects", std::to_string(stats.reconnects));
-  add(status, "callback_errors", std::to_string(stats.callback_errors));
+  add(status, "link.connected", stats.connected ? "true" : "false");
+  add(status, "link.bus_off", stats.bus_off ? "true" : "false");
+  add(status, "link.reconnects", std::to_string(stats.reconnects));
+  add(status, "link.kernel_dropped", std::to_string(stats.kernel_dropped));
+  add(status, "link.adapter_lost", std::to_string(lost));
+  add(status, "link.error_frames", std::to_string(stats.error_frames));
+  add(status, "rx.received", std::to_string(stats.received));
+  add(status, "rx.ignored_stopped", std::to_string(stats.ignored_stopped));
+  add(status, "rx.callback_errors", std::to_string(stats.callback_errors));
   add(status, "rx.cpus", cpu_list_text(stats.rx_cpus));
+  add(status, "tx.sent", std::to_string(stats.sent));
+  add(status, "tx.send_failed", std::to_string(stats.send_failed));
+  add(status, "tx.refused", std::to_string(refused));
+  add(status, "tx.heartbeats_sent", std::to_string(heartbeats_sent));
+  add(status, "tx.events_refused", std::to_string(stats.events_refused));
+  add(status, "tx.replaced", std::to_string(stats.replaced));  // latest wins: not a loss
+  add(status, "tx.refused_stopped", std::to_string(stats.refused_stopped));
   add(status, "tx.cpus", cpu_list_text(stats.tx_cpus));
+  add(status, "tx.latency_us_p50", std::to_string(stats.tx.latency_us_p50));
+  add(status, "tx.latency_us_p99", std::to_string(stats.tx.latency_us_p99));
+  add(status, "tx.latency_us_max", std::to_string(stats.tx.latency_us_max));
+  add(status, "tx.queue_wait_us_p99", std::to_string(stats.tx.queue_wait_us_p99));
   if (settings_.rx_timing) {
     const RxTiming & rx = stats.rx;
     add(status, "rx.publish_us_p50", std::to_string(rx.on_frame_us_p50));
