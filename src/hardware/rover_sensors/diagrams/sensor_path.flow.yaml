@@ -3,10 +3,10 @@ title: From a CAN frame to a reading topic in rover_sensors
 description: >-
   rover_can_bus puts each frame of a board on can/<board>/rx. Every board has its own sensor node, <board>_sensor, all
   of them the one program board_sensor_node. The node hands the frame to the decoder of its board class (wheel,
-  wrist, base, gripper or odrive), chosen by the class that rover_configs gives it. A frame of a type the decoder
+  wrist, base or odrive), chosen by the class that rover_configs gives it. A frame of a type the decoder
   does not read is not counted. A short or unreadable frame is counted as ignored and shows as a warning in
   diagnostics. A good frame becomes hw/drive/<board>/wheel_state or limit, wrist_readings, base_readings with
-  ls_base, gripper_readings, or hw/arm/<board>/odrive_status. An ODrive node also checks on a timer and publishes
+  ls_base, or hw/arm/<board>/odrive_status. An ODrive node also checks on a timer and publishes
   its status once more when a ready axis has gone silent.
 width: 860
 columns: [140, 410, 710]

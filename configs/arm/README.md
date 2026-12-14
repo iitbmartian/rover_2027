@@ -18,8 +18,8 @@ installs them and finds them through `ConfigFiles`; the nodes of
 
 The teleop sends only intent: `arm/jog` (`rover_msgs/ArmJog`, one value from -1 to 1 per axis) and a request on
 `arm/set_mode`. In joint mode `arm_joint_control` multiplies each axis by `top_<axis>` and `arm_speed_scale`, ramps
-it, mixes the wrist and link base axes into motors, and publishes `wrist_commands`, `base_commands`,
-`gripper_commands` and `arm_position_commands` for `rover_actuators`. In ik mode the arm holds still; the IK mapping comes later.
+it, mixes the wrist and link base axes into motors, and publishes `wrist_commands`, `base_commands` and
+`arm_position_commands` for `rover_actuators`. In ik mode the arm holds still; the IK mapping comes later.
 
 ## Not confirmed yet
 

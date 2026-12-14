@@ -1,14 +1,14 @@
 # rover_actuators
 
-Everything the rover moves: wheels, steering, the arm joints (wrist, shoulder, elbow, link base) and the gripper.
+Everything the rover moves: wheels, steering, the arm joints (wrist, shoulder, elbow, link base).
 Each node takes a command topic and writes the CAN frames of its board to `can/<board>/tx`. The package reads
 nothing from a bus: what the boards say is read by [`rover_sensors`](../rover_sensors/README.md), and `can_manager`
 of `rover_can_bus`, which owns the bus, sends the heartbeats and judges their replies.
 
 Every board of `configs/can/nodes.yaml` has its own process, `<board>_actuator`, and all of them are one program,
 `board_actuator_node` (plugin `rover_actuators::BoardActuatorNode`), which picks what the board is sent by parameter
-`class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wheel, wrist, base,
-gripper), with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
+`class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wheel, wrist, base),
+with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
 folder; the stop guard and frame settings are shared. Ids, frame layouts and gear ratios are not in the C++:
 `rover_configs` writes them from `configs/` and the launch file gives each node its file.
 
@@ -22,7 +22,6 @@ folder; the stop guard and frame settings are shared. Ids, frame layouts and gea
 | none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/<bus>/health` | `hw/drive/{fr,fl,br,bl}/duty`, `mobility/applied_effort` | none |
 | wrist | STM32 Black Pill | `wrist_actuator` | `wrist_commands` | `can/wrist/tx`, `diagnostics` | `can1` |
 | link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
-| gripper | STM32 Black Pill | `gripper_actuator` | `gripper_commands`, `gripper_readings` | `can/gripper/tx`, `diagnostics` | `can1` |
 | shoulder, elbow | ODrive | `shoulder_actuator`, `elbow_actuator` | `arm_position_commands` (its own axis), `hw/arm/<b>/odrive_status` | `can/<b>/tx`, `diagnostics` | `can1` |
 
 Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board is `configs/can/nodes.yaml`.
@@ -32,7 +31,6 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 | To change | Look in |
 |---|---|
 | what a wrist or link base command becomes (two motors) | `stm32_blackpill/motor_pair/` |
-| the gripper frame, the servo hold, the start message | `stm32_blackpill/gripper/` |
 | how a wheel duty becomes a motors frame, a board held back | `stm32_blackpill/wheel/` |
 | which class gets which shape, the one node | `src/board_actuator_node.cpp` |
 | what every STM32 board node does (guard, tx topic, refusals) | `stm32_blackpill/shape_actuator.hpp` |
@@ -43,7 +41,7 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 | behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`; the drive settings are in `configs/mobility/targets/real_drive.yaml` |
 
 ```text
-include/rover_actuators/  stm32_blackpill/ (shape_actuator.hpp, wheel/, motor_pair/, gripper/)  odrive/  shared/
+include/rover_actuators/  stm32_blackpill/ (shape_actuator.hpp, wheel/, motor_pair/)  odrive/  shared/
 src/                      board_actuator_node.cpp  stm32_blackpill/ (class folders)  odrive/  shared/
 rover_actuators/          stm32_blackpill/  Python: drive_actuator_node.py, wheel_duties.py, send_pacer.py
 ```
@@ -78,7 +76,7 @@ with `board`, `refused` (commands not sent because a value was not finite or out
 
 Every command path keeps the newest command only. The `hw/drive/<w>/duty` topics (`duty_depth` in `configs/mobility/targets/real_drive.yaml`), the command
 topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishers (`tx_depth`) have a history of 1,
-and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
+and the ODrives, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
 board is never queued more than its newest `motors` frame. `drive_actuator` checks all eight duties before it sends
 any of the four topics, so no wheel is driven while another one's duty is refused. `drive_actuator` holds back at most one effort (`SendPacer`)
 and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/<bus>/health`

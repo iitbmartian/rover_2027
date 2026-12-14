@@ -81,7 +81,7 @@ def test_the_buses_follow_buses_yaml_and_the_manager_blocks_of_the_names_file():
     assert second["health_topic"] == "can/can1/health"
     assert second["change_state_service"] == "can_bus_can1/change_state"
     assert first["boards"] == ["fr", "fl", "br", "bl"]
-    assert second["boards"] == ["wrist", "shoulder", "elbow", "base", "gripper"]
+    assert second["boards"] == ["wrist", "shoulder", "elbow", "base"]
     assert (first["interface"], first["bitrate"], first["txqueuelen"]) == ("can0", 500000, 4)
 
 

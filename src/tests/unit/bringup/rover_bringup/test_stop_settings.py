@@ -18,7 +18,6 @@ BOARD_FILES = {
     ("rover_actuators", "arm.yaml"): (
         "wrist_actuator",
         "base_actuator",
-        "gripper_actuator",
         "odrive_actuator",
     ),
 }

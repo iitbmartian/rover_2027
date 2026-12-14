@@ -16,14 +16,12 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-GRIPPER = ("gripper_sensor.yaml", "gripper_actuator.yaml")  # leaves with the gripper, not pinned
-
 
 @pytest.fixture(scope="module")
 def written(tmp_path_factory):
     folder = tmp_path_factory.mktemp("parameters")
     ParameterWriter(ConfigLoader(CONFIGS).load(), CONFIGS).write(folder)
-    return {p.name: p.read_bytes() for p in folder.glob("*.yaml") if p.name not in GRIPPER}
+    return {p.name: p.read_bytes() for p in folder.glob("*.yaml")}
 
 
 def snapshots():

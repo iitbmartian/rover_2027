@@ -29,7 +29,7 @@ nodes:
   can:      {kind: trigger, col: 1, row: 7, width: 240, text: rover_can_bus, note: "can/<bus>/health  CanHealth"}
   pi:       {kind: trigger, col: 1, row: 8, width: 240, text: Raspberry Pi, note: "can0 drive, can1 payload"}
   wheels:   {kind: trigger, col: 1, row: 9, width: 240, text: Wheel boards, note: "fr fl br bl"}
-  armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
+  armb:     {kind: trigger, col: 2, row: 9, width: 190, text: Arm boards, note: "wrist shoulder elbow\nbase"}
   ws:       {kind: trigger, col: 1, row: 10, width: 240, text: "fr_sensor ... bl_sensor", note: "rover_sensors, one per board"}
   ds:       {kind: trigger, col: 1, row: 11, width: 240, text: drive_sensor, note: "wheel_state to feedback"}
   fb:       {kind: step, col: 1, row: 12, width: 300, text: Adapter feedback, note: "from the real adapter or a simulator"}

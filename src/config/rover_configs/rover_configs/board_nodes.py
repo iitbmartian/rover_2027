@@ -24,7 +24,7 @@ SETTINGS = {
     "wheel": {"sensor": "wheel_sensor_params", "actuator": "wheel_params"},
     **{
         kind: {"sensor": "arm_sensor_params", "actuator": "arm_params"}
-        for kind in ("wrist", "base", "gripper", "odrive")
+        for kind in ("wrist", "base", "odrive")
     },
 }
 

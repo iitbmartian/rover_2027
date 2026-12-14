@@ -11,14 +11,13 @@ for a wheel.
 | STM32 Black Pill | `fr_sensor`, `fl_sensor`, `br_sensor`, `bl_sensor` | `can/<wheel>/rx` | `hw/drive/<wheel>/wheel_state`, `hw/drive/<wheel>/limit`, `diagnostics` | one wheel board each | `can0` |
 | STM32 Black Pill | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` | wrist | `can1` |
 | STM32 Black Pill | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` | link base | `can1` |
-| STM32 Black Pill | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` (ERROR while not streaming) | gripper | `can1` |
 | STM32 Black Pill | `drive_sensor` (Python) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `can/<bus>/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
 | ODrive | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` | one ODrive each | `can1` |
 
 Every board node is one class, `BoardSensorNode`, the one plugin `rover_sensors::BoardSensorNode` and program
 `board_sensor_node`. The launch starts it once per board of `configs/can/nodes.yaml` and names it `<board>_sensor`, the
 name of the parameter file `rover_configs` writes for it. The board is the parameter `device`. Its class (`wheel`,
-`wrist`, `base`, `gripper`, `odrive`) is the parameter `class`, which selects the decoder. Any other class stops the
+`wrist`, `base`, `odrive`) is the parameter `class`, which selects the decoder. Any other class stops the
 node with a message that names it. A new class adds a decoder and a line in `BoardSensorNode::make_decoder`.
 
 Sensor nodes send nothing to a bus. The board nodes start with `sensors.launch.py` (or `mobility.launch.py domain:=real can:=true`),
@@ -40,7 +39,7 @@ diagnostics rates, the ODrive check period and the wiring in `config/directions.
 | topic names | `configs/can/names.yaml`, block of the class | yes |
 | behaviour | `config/wheels.yaml`, `config/arm.yaml`, block `<class>_sensor` | yes |
 
-The launch gives each node the block of its class (`wheel_sensor`, `wrist_sensor`, `base_sensor`, `gripper_sensor`,
+The launch gives each node the block of its class (`wheel_sensor`, `wrist_sensor`, `base_sensor`,
 `odrive_sensor`) under its own name. The settings `config_hash.<w>` and `active_axes` of the nodes that served
 several boards are refused by name: with one ODrive attached, the launch is given that board alone.
 

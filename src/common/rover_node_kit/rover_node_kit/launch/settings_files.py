@@ -8,7 +8,7 @@ RENAMED_NODES = {
     "can_adapter": ("drive_actuator", "drive_sensor"),
     **{
         board: (f"{board}_actuator", f"{board}_sensor")
-        for board in ("wheel", "wrist", "base", "gripper", "odrive")
+        for board in ("wheel", "wrist", "base", "odrive")
     },
 }
 

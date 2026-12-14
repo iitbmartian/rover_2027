@@ -22,7 +22,6 @@ BOARDS = {
     "shoulder": ("odrive", 6),
     "elbow": ("odrive", 7),
     "base": ("base", 8),
-    "gripper": ("gripper", 10),
 }
 
 

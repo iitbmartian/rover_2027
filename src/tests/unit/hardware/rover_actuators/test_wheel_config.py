@@ -56,7 +56,7 @@ def test_every_board_node_has_the_whole_guard_in_its_file():
     }
     for file, nodes in (
         ("wheels.yaml", ("wheel_actuator",)),
-        ("arm.yaml", ("wrist_actuator", "base_actuator", "gripper_actuator", "odrive_actuator")),
+        ("arm.yaml", ("wrist_actuator", "base_actuator", "odrive_actuator")),
     ):
         for node in nodes:
             assert guard <= set(settings(file, node)), (node, guard - set(settings(file, node)))

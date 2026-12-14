@@ -3,7 +3,7 @@
 Detail behind the [package README](../../src/hardware/rover_actuators/README.md). Frames and the electronics side
 are in [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md); ids and layouts are in
 [configs](../../configs/README.md). The controller of each board is the one in
-[hardware](README.md#microcontroller-boards): wheels, wrist, link base and gripper are STM32 Black Pill boards, the
+[hardware](README.md#microcontroller-boards): wheels, wrist and link base are STM32 Black Pill boards, the
 shoulder and elbow are ODrives.
 
 ## Controller of each board
@@ -13,7 +13,6 @@ shoulder and elbow are ODrives.
 | fr, fl, br, bl | `wheel` | STM32 Black Pill (F411 for fr, others unknown) | `fr_actuator`, `fl_actuator`, `br_actuator`, `bl_actuator` | `stm32_blackpill/wheel/` |
 | wrist | `wrist` | STM32 Black Pill | `wrist_actuator` | `stm32_blackpill/motor_pair/` |
 | base (link base) | `base` | STM32 Black Pill | `base_actuator` | `stm32_blackpill/motor_pair/` |
-| gripper | `gripper` | STM32 Black Pill | `gripper_actuator` | `stm32_blackpill/gripper/` |
 | shoulder, elbow | `odrive` | ODrive (CANSimple), not an STM32 Black Pill board | `shoulder_actuator` (axis 1), `elbow_actuator` (axis 2) | `odrive/` |
 
 The classes are those of [nodes.yaml](../../configs/can/nodes.yaml); no board there is an ESP32. Every board has
@@ -80,9 +79,6 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   #
 - Wrist and link base (`stm32_blackpill/motor_pair/`): a command of -1 to 1 becomes direction and PWM,
   `|command| * command.pwm_max`, and the direction byte says the sign. A command outside -1..1 or not finite sends
   nothing and counts as `refused`.
-- Gripper (`stm32_blackpill/gripper/`): one motor and one servo. It is sent its start message every `start.period`
-  until it streams (judged from `gripper_readings`). When `gripper_commands`
-  stop, its motor is stopped and the servo held (`hold`).
 - Shoulder and elbow ODrives (`odrive/`): the start sequence (closed loop, then position control) is sent until a
   status confirms it; positions go through gear ratio, offset and direction, with the velocity feed forward. A
   status counts from its `header.stamp`. Each ODrive has its own node: `shoulder_actuator` and `elbow_actuator` both

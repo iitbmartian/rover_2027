@@ -66,15 +66,6 @@ ARM_NAMES = {
         "rx": {"feedback": "feedback", "limit": "limit", "heartbeat_reply": "heartbeat_reply"},
         "tx": {"motors": "command", "heartbeat": "heartbeat"},
     },
-    "gripper": {
-        "rx": {"feedback": "feedback", "heartbeat_reply": "heartbeat_reply"},
-        "tx": {
-            "motors": "command",
-            "heartbeat": "heartbeat",
-            "start": "start",
-            "sensor_check": "sensor_check",
-        },
-    },
 }
 NAMES = {"wheel": WHEEL_NAMES, **ARM_NAMES}
 

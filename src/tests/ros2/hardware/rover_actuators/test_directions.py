@@ -9,7 +9,7 @@ import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from board_node import BoardNode
 from configs_values import full
-from rover_msgs.msg import BaseCommand, CanFrame, GripperCommand, WristCommand
+from rover_msgs.msg import BaseCommand, CanFrame, WristCommand
 from rover_test_utils import NodeProcess, Probe, settle, wait_for, yaml_parameters
 from test_odrive_node import Arm, values
 from test_odrive_node import node as odrive_node
@@ -41,7 +41,6 @@ def argv(node, files, params):
 BOARDS = {
     "wrist": (WristCommand(vel_l=1.0, vel_r=-0.5), [1, 255, 0, 128]),
     "base": (BaseCommand(velocity=-1.0, velocity_2=0.4), [0, 255, 1, 102]),
-    "gripper": (GripperCommand(motor=0.5, servo=0.5), [128, 191, 0]),
 }
 # (board, setting) -> the data bytes with that one setting flipped
 FLIPPED = {
@@ -51,8 +50,6 @@ FLIPPED = {
     ("base", "velocity.invert"): [1, 255, 1, 102],
     ("base", "velocity_2.invert"): [0, 255, 0, 102],
     ("base", "swap_motors"): [1, 102, 0, 255],
-    ("gripper", "motor.invert"): [128, 191, 1],
-    ("gripper", "servo.invert"): [128, 64, 0],
 }
 AXES = ("shoulder.invert", "elbow.invert")
 # the four wheel boards run one class: test_wheel.py flips each of these on fr
@@ -101,7 +98,6 @@ def test_the_file_as_it_is_changes_no_byte(ros, board):
     [
         ("wrist_actuator", "vel_l.invert"),
         ("base_actuator", "velocity.invert"),
-        ("gripper_actuator", "motor.invert"),
         ("shoulder_actuator", "shoulder.invert"),
     ],
 )
@@ -167,12 +163,6 @@ def test_every_setting_of_the_file_is_flipped_here():
     [
         ("wrist_actuator", {"command.vel_l.positive_direction": 1}, "is gone"),
         ("base_actuator", {"command.velocity.positive_direction": 1}, "is gone"),
-        ("gripper_actuator", {"command.motor.positive_direction": 0}, "is gone"),
-        (
-            "gripper_actuator",
-            {"command.servo.min_value": 200, "command.servo.max_value": 20},
-            "servo.invert",
-        ),
         ("shoulder_actuator", {"directions": "[1.0, -1.0]"}, "is gone"),
     ],
 )

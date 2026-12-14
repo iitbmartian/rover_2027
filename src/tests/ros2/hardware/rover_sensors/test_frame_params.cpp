@@ -155,8 +155,8 @@ TEST(LargestReading, FollowsTheTypesOfTheFields)
   using rover_sensors::largest_reading;
   codec::Message wrist{2, 8, {{0, codec::Type::kUint16}, {2, codec::Type::kUint16}}};
   EXPECT_EQ(largest_reading(wrist), 65535);
-  codec::Message gripper{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kUint8}}};
-  EXPECT_EQ(largest_reading(gripper), 255);
+  codec::Message narrow{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kUint8}}};
+  EXPECT_EQ(largest_reading(narrow), 255);
   codec::Message mixed{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kInt16}}};
   EXPECT_EQ(largest_reading(mixed), 32767);
   codec::Message wide{2, 4, {{0, codec::Type::kUint32}}};
