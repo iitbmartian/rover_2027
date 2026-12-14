@@ -15,6 +15,7 @@ views:
   OdriveStatus.axis_error: axis_error
   OdriveStatus.axis_state: axis_state
   OdriveStatus.procedure_result: procedure_result
+  OdriveStatus.axis: board
   OdriveStatus.ready: health.ready
   OdriveStatus.heartbeat_lost: health.last_age
   ArmCommand.pos_vel: input_position (set) or input_velocity (set)
