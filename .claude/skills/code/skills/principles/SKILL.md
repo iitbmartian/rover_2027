@@ -62,7 +62,7 @@ in `configs/` YAML and declared type-only, and an unset one is refused with its 
 ## Reuse
 
 Search before naming anything new: the package, its group, the
-[shared packages](../../../../../README.md#structure), the
+[shared packages](../../../../../docs/structure/layout.md#which-group), the
 [homes of shared values](../../../../../docs/structure/parameters.md#where-the-shared-values-live) and, for bus
 frames, the [CAN codec](../../../../../src/hardware/can_bus/rover_can/README.md). Search by behaviour as well
 as by name: the unit, the message type, the formula.
