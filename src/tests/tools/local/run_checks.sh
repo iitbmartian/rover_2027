@@ -4,7 +4,7 @@
 set -uo pipefail
 
 [ "${ROVER_COPY:-}" = 1 ] || { echo "not run: start this through in_jazzy.py ladder" >&2; exit 3; }
-cd /cache/ws
+cd /cache/ws || exit 3
 out=/out
 clean=0
 sim=0
@@ -22,6 +22,7 @@ done
 tree=$(cat /cache/tree)
 echo "$tree" > "$out/tree"
 set +u
+# shellcheck source=/dev/null
 source /opt/ros/jazzy/setup.bash
 set -u
 
@@ -125,7 +126,7 @@ if command -v pre-commit > /dev/null; then
   rung lint - pre-commit run --all-files
   # hook auto-fixes go back to the file's owner; later rungs test the tree as it is
   git diff --binary > "$out/lint-changes.patch"
-  [ -s "$out/lint-changes.patch" ] && git checkout -q -- . || rm -f "$out/lint-changes.patch"
+  if [ -s "$out/lint-changes.patch" ]; then git checkout -q -- .; else rm -f "$out/lint-changes.patch"; fi
 else
   row lint "pre-commit run --all-files" "not run: pre-commit is missing, run setup" - - -
 fi
@@ -160,6 +161,8 @@ else
   rung unit 'test-results/*-unit*.xml' tools/rover test --layer unit --cov "${names[@]}"
   rung ros 'test-results/*-ros.xml' tools/rover test --layer ros --cov "${names[@]}"
   rung rostest 'test-results/*-rostest.xml' tools/rover test --layer rostest "${names[@]}"
+  # single quotes: the inner bash expands $layer and $@
+  # shellcheck disable=SC2016
   gtest='for layer in unit ros2; do python3 src/tests/tools/run/gtest.py $layer "$@" || exit 1; done'
   rung gtest 'build/rover_tests/test_results/*/*.gtest.xml' bash -c "$gtest" gtest ${names[@]:+--packages "${names[@]}"}
 fi

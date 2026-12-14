@@ -29,7 +29,9 @@ Verdict CommandGuard::check(bool zero, std::optional<double> age, double now)
   if (!zero && age && config_.max_command_age > 0.0 && *age > config_.max_command_age) {
     return Verdict::kStale;  // what a stall left in the queue says nothing about the operator now
   }
-  if (zero || (command_ && now - *command_ > config_.pause_as_zero)) {
+  const bool paused =
+    config_.pause_as_zero > 0.0 && command_ && now - *command_ > config_.pause_as_zero;
+  if (zero || paused) {
     waiting_ = false;
   }
   command_ = now;

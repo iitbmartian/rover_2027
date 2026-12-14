@@ -15,11 +15,13 @@ namespace rover_can::codec
 
 // Works for a node and a lifecycle node. Throws std::invalid_argument naming the parameter.
 template<typename NodeT>
-Field field_param(NodeT & node, const std::string & name, int offset, const std::string & type,
+Field field_param(
+  NodeT & node, const std::string & name, int offset, const std::string & type,
   double scale = 1.0, uint32_t default_mask = 0xFFFFFFFF)
 {
   Field field;
-  field.offset = static_cast<int>(node.template declare_parameter<int64_t>(name + ".offset", offset));
+  field.offset = static_cast<int>(node.template declare_parameter<int64_t>(name + ".offset",
+      offset));
   const auto type_name = node.template declare_parameter<std::string>(name + ".type", type);
   field.scale = node.template declare_parameter<double>(name + ".scale", scale);
   const auto mask = node.template declare_parameter<int64_t>(name + ".mask", default_mask);

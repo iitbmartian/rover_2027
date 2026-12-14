@@ -1,6 +1,6 @@
 // The one actuator node of the STM32 Blackpill boards: a command topic, one frame or more for each
-// command, the tx topic and heartbeat of each board it serves, diagnostics, the e-stop guard and the
-// refused count. What differs between board classes is a Shape, chosen by the entry file of the
+// command, the tx topic and heartbeat of each board it serves, diagnostics, the e-stop guard and
+// the refused count. What differs between board classes is a Shape, chosen by the entry file of the
 // class (src/stm32_blackpill/<class>_actuator_node.cpp): the wrist, base and gripper have one board
 // each, the wheels four boards that one command serves. Ids, frame layouts, heartbeat, depths and
 // the guard's settings have no default here: configs/ and the settings files give them
@@ -16,7 +16,7 @@
 //   Shape(const RequiredParams &, BoardSender &)    // declares its settings
 //   void received(const Command &);                 // every command, first, even a stopped one
 //   bool zero(const Command &) const;               // a stop command, always obeyed
-//   std::optional<Frames> frames(const Command &);  // a frame for each board sent one; nullopt: refuse
+//   std::optional<Frames> frames(const Command &);  // a frame per board sent one; nullopt: refuse
 //   Frames stop();                                  // the frames of an e-stop, empty: none
 //   std::string describe(const Command &) const;    // why it was refused, for the warning
 #pragma once

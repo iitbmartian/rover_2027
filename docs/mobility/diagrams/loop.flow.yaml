@@ -1,0 +1,20 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Command and feedback loop between mobility and the adapter
+description: >-
+  swerve_kinematics publishes mobility/wheel_setpoints every 10 ms and counts a cmd_vel older than 0.5 s as zero.
+  wheel_controller runs its eight loops every 10 ms on those setpoints and on mobility/wheel_feedback, and publishes
+  mobility/effort_cmd and mobility/state. It judges feedback older than 0.2 s and setpoints older than 0.3 s as stale.
+  The drive adapter of the target is the next box: it takes the effort and returns the feedback.
+width: 880
+columns: [100, 450, 790]
+gap: 60
+nodes:
+  swerve:  {kind: check, col: 1, row: 0, width: 280, text: swerve_kinematics, note: "timer 100 Hz, cmd_vel zero after 0.5 s"}
+  wc:      {kind: check, col: 1, row: 1, width: 280, text: wheel_controller, note: "timer 100 Hz\nfeedback stale 0.2 s, setpoints stale 0.3 s"}
+  adapter: {kind: test, col: 1, row: 2, width: 280, text: Drive adapter, note: "next box, not covered here"}
+  state:   {kind: step, col: 0, row: 1, width: 150, text: Drive state, note: "10 Hz and on change"}
+edges:
+  - {from: swerve, to: wc, label: "mobility/wheel_setpoints"}
+  - {from: wc, to: adapter, label: "mobility/effort_cmd"}
+  - {from: wc, to: state, label: "mobility/state"}
+  - {from: adapter, to: wc, label: "mobility/wheel_feedback", route: lane}

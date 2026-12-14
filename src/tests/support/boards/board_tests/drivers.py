@@ -82,7 +82,7 @@ class CanBusDriver(RosDriver):
         # the shipped settings hold no boards: configs/ gives them
         bus_file = full(self._bus_file) if self._bus_file == BUS_FILE else self._bus_file
         run += ["--params-file", str(bus_file), "-p", "channel:=vcan0"]
-        return run + ["-p", "rx_priority:=0", "-p", "tx_priority:=0"]
+        return [*run, "-p", "rx_priority:=0", "-p", "tx_priority:=0"]
 
     def ready(self):
         publishers = self.node.count_publishers(f"can/{self._device}/rx")

@@ -1,5 +1,5 @@
-// The wheel shape of the generic board node: one JointState of eight duties becomes a motors frame for
-// each of four boards, a silent board is held back, an e-stop gives zero duty to all.
+// The wheel shape of the generic board node: one JointState of eight duties becomes a motors frame
+// for each of four boards, a silent board is held back, an e-stop gives zero duty to all.
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -232,7 +232,8 @@ TEST(WheelShape, ASettingThatIsLeftOutStopsTheNodeWithItsName)
       Wheels wheels(0.1, name);
       FAIL() << "no exception without " << name;
     } catch (const std::invalid_argument & error) {
-      EXPECT_NE(std::string(error.what()).find("parameter " + name + " is unset"), std::string::npos)
+      EXPECT_NE(std::string(error.what()).find("parameter " + name + " is unset"),
+        std::string::npos)
         << name;
     }
   }

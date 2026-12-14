@@ -1,10 +1,18 @@
 <a href="https://github.com/iitbmartian/rover_2027/blob/badges/coverage.md"><img align="right" alt="Test Coverage" src="https://raw.githubusercontent.com/iitbmartian/rover_2027/badges/coverage.svg"></a>
 
-# rover_2027
+# Rover Agni
 
-ROS 2 software for the IITB Mars Rover Team: autonomy, hardware drivers, controls, simulation and the
-operator interfaces. It runs on the Jetson, the Intel NUC and development laptops. The boards, buses and
-computers are listed in [docs/hardware](docs/hardware/README.md).
+Rover Agni is the ROS 2 Jazzy software stack of the IIT Bombay Mars Rover Team. It runs on the rover's Jetson and
+Intel NUC, and on development laptops.
+
+The packages under `src/` drive and steer the rover, move the arm joint by joint, read joystick and keyboard input,
+and hold the e-stop. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
+topic names as the real one. On the rover, `rover_can` talks over CAN to the STM32 Blackpill and ODrive boards. On
+GitHub, CI lints each change and runs the unit and ROS 2 tests of the packages it touches.
+
+To start, follow [Setup](#setup) and open the simulator with `rover sim`. [Launch files](#launch-files) gives the
+command for each part of the rover, [docs/structure](docs/structure/README.md) maps every package, and
+[docs/hardware](docs/hardware/README.md) lists the boards, buses and computers.
 
 ## Setup
 
@@ -88,7 +96,7 @@ src/
   tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
 configs/        the CAN, board, mobility and safety YAML read by rover_configs, where the settings are tuned
 tools/          the rover command
-docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
+docs/           how the code is organised, how to port, hardware, CAN, mobility, field tests, verification
 deps/           third-party sources for vcstool
 firmware/       microcontroller code (STM32, ESP32), not built by colcon
 .claude/skills/ the team's agent skills, indexed in CLAUDE.md
@@ -149,6 +157,7 @@ state changes. Planned packages are folders with a short README and a `COLCON_IG
 - [docs/structure](docs/structure/README.md): where code goes, and a table of every package with its launch file and README
 - [docs/porting](docs/porting/README.md): bringing in existing code
 - [docs/can](docs/can/README.md): the CAN architecture
+- [docs/mobility](docs/mobility/README.md): the drive nodes, the dynamic mode and auto tuner, their topics, parameters, e-stop behaviour and tests
 - [docs/hardware](docs/hardware/README.md): computers, boards and buses
 - [docs/field](docs/field/README.md): hardware test records
 - [docs/verification](docs/verification/README.md): how a change is checked

@@ -139,7 +139,8 @@ public:
   int index_of(const std::string & name) const;
 
 private:
-  void received(BoardState & board, const Frame & frame, const FrameType & type, bool right_length,
+  void received(
+    BoardState & board, const Frame & frame, const FrameType & type, bool right_length,
     double now);
   void requested(BoardState & board, const Frame & frame);
 

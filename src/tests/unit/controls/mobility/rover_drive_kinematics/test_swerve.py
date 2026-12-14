@@ -3,12 +3,12 @@
 import math
 
 import pytest
-from rover_drive_kinematics.angles.ramp import Ramp
 from rover_drive_kinematics.angles.wrap import Angles
 from rover_drive_kinematics.forward.body_fit import BodyFit
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_drive_kinematics.swerve.swerve_limits import SwerveLimits
 from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
+from rover_node_kit.values.ramp import Ramp
 
 pytestmark = pytest.mark.unit
 

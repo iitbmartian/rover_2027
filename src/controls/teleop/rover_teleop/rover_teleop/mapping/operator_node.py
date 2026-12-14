@@ -172,6 +172,8 @@ class OperatorNode(Node):
         if on != self.estop:
             self.estop = on
             self.recentre = False
+            if not on:
+                self.arm_jog.rest_again()  # arm_joint_control waits for a jog at rest
             self.estop_changed()
 
     def estop_changed(self):
@@ -238,7 +240,10 @@ class OperatorNode(Node):
         self.arm_modes = tuple(msg.modes)
 
     def on_arm_mode(self, msg):
-        """Follow the arm mode in use, as arm/mode reports it."""
+        """Follow the arm mode in use, as arm/mode reports it. A new mode is followed by zeros on
+        arm/jog while the arm axes are at rest: arm_joint_control waits for one in joint mode."""
+        if msg.data != self.arm_mode:
+            self.arm_jog.rest_again()
         self.arm_mode = msg.data
 
     def request_next_arm_mode(self):

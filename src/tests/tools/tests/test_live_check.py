@@ -70,7 +70,7 @@ def test_a_topic_without_one_side_is_reported(side, word):
 
 def test_a_wrong_type_is_reported():
     expected = stack()
-    ends = healthy(expected) + [Endpoint("/cmd_vel", "x", "pub", "std_msgs/msg/Bool", "reliable")]
+    ends = [*healthy(expected), Endpoint("/cmd_vel", "x", "pub", "std_msgs/msg/Bool", "reliable")]
     assert any("/cmd_vel: types" in p for p in StackJudge(expected).wiring(ends))
 
 

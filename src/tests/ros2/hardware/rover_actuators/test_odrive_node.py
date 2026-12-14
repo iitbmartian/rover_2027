@@ -30,6 +30,8 @@ CONFIG = full(
 )
 SENSOR_CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml")
 AXIS_STATE, CONTROLLER_MODE, INPUT_POS = 7, 11, 12
+# arm.yaml has pause_as_zero off; these tests unlock the ODrives with a pause instead of a zero
+PAUSE = ["-p", "pause_as_zero:=0.5"]
 
 
 class Declared:
@@ -84,7 +86,7 @@ def test_start_commands_and_silence(ros):
     probe.listen("diagnostics", DiagnosticArray, 100)
     commands = probe.create_publisher(ArmCommand, "arm_position_commands", 10)
     odrives = ODrives(probe)
-    argv = command_line("actuator", CONFIG)
+    argv = [*command_line("actuator", CONFIG), *PAUSE]
     sensor_argv = command_line("sensor", SENSOR_CONFIG)
 
     def sent(since=None):
@@ -171,7 +173,7 @@ def test_a_reading_side_that_dies_makes_the_axes_not_ready(ros):
     def counts():
         return [len(probe.messages(t)) for t in tx]
 
-    argv = command_line("actuator", CONFIG)
+    argv = [*command_line("actuator", CONFIG), *PAUSE]
     with ros.running(probe), NodeProcess(argv) as process:
         with NodeProcess(command_line("sensor", SENSOR_CONFIG)) as sensor:
             wait_for(commands.get_subscription_count, 15.0, "a reader of the commands")
@@ -212,7 +214,7 @@ def test_an_old_status_does_not_count_and_a_mismatch_of_the_files_is_said(ros):
     def setpoints():
         return [m for m in probe.messages("can/shoulder/tx") if m.type == INPUT_POS]
 
-    argv = [*command_line("actuator", CONFIG), "-p", "active_axes:=[1]"]
+    argv = [*command_line("actuator", CONFIG), *PAUSE, "-p", "active_axes:=[1]"]
     with ros.running(probe), NodeProcess(argv) as process:
         wait_for(status.get_subscription_count, 15.0, "the actuator")
         wait_for(commands.get_subscription_count, 10.0, "the actuator")

@@ -33,7 +33,7 @@ def test_each_target_has_the_drive_nodes(dumps, target):
     result = dumps.dump(target)
     names = {name.lstrip("/") for name in result["nodes"]}
     assert result["mode"] == "static"
-    assert DRIVE <= names
+    assert names >= DRIVE
     assert {"teleop_rover_gui", "teleop_joy"} <= names
 
 

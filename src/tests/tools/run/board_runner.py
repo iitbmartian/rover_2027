@@ -16,7 +16,7 @@ from pathlib import Path
 from run_layer import REPO, RESULTS, run_pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "support" / "boards"))
-from board_tests.manifest import Catalogue  # noqa: E402
+from board_tests.manifest import Catalogue
 
 PARTS = ("settings", "frames", "talk", "build")
 NONE_YET = "firmware: no boards yet, nothing was tested"

@@ -3,12 +3,12 @@
 import doctest
 
 import pytest
-from rover_arm_control.joint import joint_command
+from rover_arm_control.joint import joint_command, neutral_gate
 from rover_arm_control.mode import arm_mode_switch
 
 pytestmark = pytest.mark.unit
 
-MODULES = [joint_command, arm_mode_switch]
+MODULES = [joint_command, neutral_gate, arm_mode_switch]
 
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda m: m.__name__)

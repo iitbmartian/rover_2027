@@ -29,12 +29,16 @@ class DynamicLoops:
         self.reset()
 
     def reset(self):
-        """Fresh loops and observers. The guard keeps its heat and the park supervisor its alarm."""
+        """Fresh loops and observers, and the park supervisor without its alarm or retreat, so no
+        retreat outlives an e-stop or a stop. The guard keeps its heat: a motor does not cool
+        on a restart."""
         self.loops.reset()
         for obs in self.observers.values():
             obs.reset()
         if self.drive_observer is not None:
             self.drive_observer.reset()
+        if self.park is not None:
+            self.park.reset()
         self.last_u, self.last_ext = {}, {}
         self.observed = {}  # joint -> the observer's last duty, for diagnostics
 

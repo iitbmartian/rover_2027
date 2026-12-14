@@ -59,7 +59,9 @@ ros2 launch rover_can can.launch.py                      # the drivers, managers
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can` `config/can_topics.yaml`),
 `wheel_params`, `arm_params` and `actuator_directions` (files of this package's `config/`). The arm nodes and
 `drive_actuator` follow `safety/estop` (`obey_estop`, `estop_timeout`): the arm nodes send stop frames while it is on
-or silent, so the arm moves only with the `estop` node of `rover_safety` running. The e-stop starts released.
+or silent, so the arm moves only with the `estop` node of `rover_safety` running. The e-stop starts released. After
+the start, a release or (ODrives) a lost board, an arm node refuses every command that is not zero until a zero
+command comes: `pause_as_zero` is `0` in `config/arm.yaml`, so a pause in the commands does not count.
 
 `wheel_actuator` hears no e-stop (`obey_estop: false` in `config/wheels.yaml`): the wheels hold still by braking with
 the motors, and the wheel node sends the braking effort that `drive_actuator` passes. `drive_actuator` alone judges a

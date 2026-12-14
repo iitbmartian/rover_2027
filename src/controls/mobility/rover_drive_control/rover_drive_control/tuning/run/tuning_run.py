@@ -5,7 +5,7 @@ status, finish) and fills the sample log.
   precheck  held still: the noise of every joint
   excite    the identification moves of each loop kind (drive first, steering held at 0)
   fit       per joint in a background thread while zero setpoints keep flowing
-  settle    half a second parked before a baseline or verification move
+  settle    half a second parked, on fresh feedback, before a baseline or verification move
   applying  the new gains set on wheel_controller, verified, or rolled back (run_apply.py)
 Any abort (e-stop, the drive leaves running, stale feedback, tracking error or saturation beyond
 the limits, the time cap) sends zero setpoints, rolls back what was applied and ends with code 1.
@@ -66,7 +66,7 @@ class TuningRun:
                 if self.estop:
                     return self.abort("e-stop engaged")
             getattr(self, f"_{self.phase}")()
-        except Exception as e:  # noqa: BLE001: never leave unverified gains behind
+        except Exception as e:
             if self.aborting:
                 return self.finish(f"{self.aborting}; then crashed: {e}", 1)
             self.abort(f"internal error in phase {self.phase}: {type(e).__name__}: {e}")
@@ -176,7 +176,7 @@ class TuningRun:
             )
             self.results = job.run(self.windows)
             self.k_slope, self.fit_notes = job.k_slope, job.notes
-        except Exception as e:  # noqa: BLE001: reported, then aborted from the timer
+        except Exception as e:
             self.fit_error = f"{type(e).__name__}: {e}"
 
     def _fit(self):
@@ -186,6 +186,11 @@ class TuningRun:
 
     def _settle(self):
         self.io.publish()
+        if not self.io.fresh():
+            # the fit and the work after it hold the interpreter, so the feedback can lag: the
+            # wheels stay on zero setpoints until it is fresh again, within the time cap
+            self.t_phase = self.io.now()
+            return
         if self.guard() and self.elapsed() >= 0.5:
             lp = self.kw["loop"]
             limit = float(self.excitation[lp].max_track_error)

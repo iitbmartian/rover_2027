@@ -1,0 +1,33 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Park retreat of the dynamic mode, with the reset at an e-stop
+description: >-
+  The safety guard flags a parked drive whose hold draws more than the continuous rating with its heat budget nearly spent.
+  The park supervisor then raises an alarm. When retracing is on, the rover has a path just driven, and the hold pushes the way
+  the rover came up, it backs down that path at 0.1 m/s. The retreat ends on gentler ground, at the distance, time or stall
+  limit, and the rover holds still. A drive command from the operator or planner ends the alarm. An e-stop, a brake state or a
+  return to running resets the supervisor, so no retreat survives a release.
+width: 880
+columns: [130, 440, 750]
+gap: 44
+nodes:
+  hot:     {kind: trigger, col: 1, row: 0, width: 260, text: Parked hold overheats, note: "guard state hold_hot for 1.0 s"}
+  allow:   {kind: decision, col: 1, row: 1, text: "Retrace\nallowed?"}
+  alarm:   {kind: fail, col: 2, row: 1, width: 190, text: alarm, note: "setpoints kept"}
+  retreat: {kind: step, col: 1, row: 2, width: 260, text: retreat, note: "backs down the path just driven, 0.1 m/s"}
+  ended:   {kind: decision, col: 1, row: 3, text: "Retreat\nended?"}
+  hold:    {kind: step, col: 1, row: 4, width: 260, text: hold, note: "wheels held still"}
+  cmd:     {kind: decision, col: 1, row: 5, text: "Drive command\narrives?"}
+  clear:   {kind: pass, col: 1, row: 6, width: 260, text: No alarm, note: "control handed back"}
+  stop:    {kind: trigger, col: 0, row: 3, width: 190, text: E-stop or brake, note: "or return to running"}
+  reset:   {kind: fail, col: 0, row: 4, width: 190, text: Supervisor reset, note: "alarm and retreat dropped"}
+edges:
+  - {from: hot, to: allow}
+  - {from: allow, to: alarm, label: "no"}
+  - {from: allow, to: retreat, label: "yes"}
+  - {from: retreat, to: ended}
+  - {from: ended, to: retreat, label: "no", route: lane}
+  - {from: ended, to: hold, label: "yes"}
+  - {from: hold, to: cmd}
+  - {from: alarm, to: cmd, route: lane}
+  - {from: cmd, to: clear, label: "yes"}
+  - {from: stop, to: reset}

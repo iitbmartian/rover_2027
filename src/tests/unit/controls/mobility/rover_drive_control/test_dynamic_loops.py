@@ -199,3 +199,18 @@ def test_a_bad_value_is_named(key, bad):
     values = dict(rover_values(), **{key: bad})
     problems = DynamicSettings.read(values.__getitem__, wheel_radius=0.15).problems()
     assert any(p.startswith(key) for p in problems)
+
+
+def test_an_observer_scales_the_ki_of_its_loop_only():
+    gains = PidGains(kp=1.0, ki=2.0)
+    assert DynamicSettings.scaled(gains, True, 0.25).ki == 0.5
+    assert DynamicSettings.scaled(gains, False, 0.25) is gains
+
+
+def test_the_guard_reset_keeps_the_heat_and_clears_the_rest():
+    guard = CbfFilter({"fl_drive": MOTOR}, {"fl_drive": replaced(GUARD)})
+    joint = guard.j["fl_drive"]
+    joint.heat, joint.state, joint.t_bad = 0.7, "overload", 1.5
+    guard.reset()
+    fresh = guard.j["fl_drive"]
+    assert (fresh.heat, fresh.state, fresh.t_bad) == (0.7, "ok", 0.0)

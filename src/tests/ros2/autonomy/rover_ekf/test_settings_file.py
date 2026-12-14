@@ -48,11 +48,11 @@ def test_the_real_clock_is_the_default(name):
     spec = importlib.util.spec_from_file_location("launch_file", FILE.parents[1] / "launch" / name)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    (default,) = [
+    (default,) = (
         e.default_value
         for e in module.generate_launch_description().entities
         if isinstance(e, DeclareLaunchArgument) and e.name == "use_sim_time"
-    ]
+    )
     assert perform_substitutions(LaunchContext(), default) == "false"
 
 

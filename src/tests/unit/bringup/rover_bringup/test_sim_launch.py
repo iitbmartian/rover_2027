@@ -89,7 +89,7 @@ def test_the_stack_includes_a_simulator_without_a_second_stack_or_teleop(monkeyp
 def test_the_drive_stack_group_can_read_what_its_include_needs():
     sim = load("sim")
     entities = sim.generate_launch_description().entities
-    (group,) = [a for a in entities if isinstance(a, GroupAction)]
+    (group,) = (a for a in entities if isinstance(a, GroupAction))
     context = LaunchContext()
     context.launch_configurations.update(drive_stack="true", names="renamed.yaml")
     # the group does not forward, so run what it does before its include

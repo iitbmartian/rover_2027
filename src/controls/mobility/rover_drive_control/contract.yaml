@@ -18,7 +18,7 @@ publishes:
   - {topic: mobility/steer_modes, type: rover_msgs/msg/SteerModes, qos: "reliable, transient local, depth 1", note: "swerve_kinematics: the modes on offer in operator order, and what each of linear x, linear y and angular z means (speed, yaw, spin, aim, none). Once, at start"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s; from autotune in place of swerve_kinematics during a tuning run"}
   - {topic: mobility/autotune/status, type: rover_msgs/msg/AutotuneStatus, only: "autotune", note: "autotune: the phase and every line of a tuning run, the joint it is about, a warning flag"}
-  - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
+  - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "explicit mode only: the shared angle, rad, every step. Nothing is published in the other modes"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
   - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the wheels with old feedback) and per joint error, with control_mode dynamic also the guard's state, current, heat and duty window per joint; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}
   - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, only: "health", note: "mobility_health: the drive first (state, reason in words), then one status per wheel fl fr bl br with the feedback and command state, age in s and rate in Hz; with control_mode dynamic also the guard values of the wheel's two joints, a warning while one is not ok"}

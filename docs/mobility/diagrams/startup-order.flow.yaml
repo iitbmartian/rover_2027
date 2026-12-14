@@ -1,0 +1,27 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Start order of the drive stack on one target
+description: >-
+  mobility.launch.py lists its parts in this order: the simulator or the hardware drivers when asked for, the position filter when
+  asked for, twist_mux, the robot model, the drive adapter, rover_safety, the drive nodes with model_joints and
+  mobility_health (autotune in place of swerve_kinematics when asked for), the teleop and the arm. The launch starts them together. The drive does not move until the e-stop is
+  released, a zero command is heard and setpoints and feedback are fresh.
+width: 880
+columns: [440]
+gap: 30
+nodes:
+  opt:     {kind: step, col: 0, row: 0, width: 640, text: "1  Simulator or hardware drivers", note: "only with include_sim or can:=true, started from their own packages"}
+  est:     {kind: step, col: 0, row: 1, width: 640, text: "2  Position filter", note: "only with estimation, Unity"}
+  mux:     {kind: check, col: 0, row: 2, width: 640, text: "3  twist_mux", note: "respawned after 1 s if it dies"}
+  rsp:     {kind: check, col: 0, row: 3, width: 640, text: "4  robot_state_publisher", note: "not on Gazebo, which starts its own"}
+  adapter: {kind: test, col: 0, row: 4, width: 640, text: "5  Drive adapter of the target", note: "the next box, not covered here"}
+  safety:  {kind: check, col: 0, row: 5, width: 640, text: "6  estop node", note: "starts released, publishes safety/estop at 2 Hz"}
+  drive:   {kind: check, col: 0, row: 6, width: 640, text: "7  Drive nodes", note: "swerve_kinematics or autotune, wheel_controller, mobility_health, wheel_odometry, model_joints"}
+  teleop:  {kind: trigger, col: 0, row: 7, width: 640, text: "8  Teleop and arm", note: "only with input and arm"}
+edges:
+  - {from: opt, to: est}
+  - {from: est, to: mux}
+  - {from: mux, to: rsp}
+  - {from: rsp, to: adapter}
+  - {from: adapter, to: safety}
+  - {from: safety, to: drive}
+  - {from: drive, to: teleop}

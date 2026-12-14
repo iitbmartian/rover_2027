@@ -14,6 +14,10 @@ class IdleGate:
         self._idle_zeros = idle_zeros
         self._idle_sent = 0
 
+    def restart(self):
+        """Let idle_zeros more zeros pass, as after a command that moved."""
+        self._idle_sent = 0
+
     def passes(self, engaged, moving):
         """Whether this command is to be sent."""
         if engaged or moving:

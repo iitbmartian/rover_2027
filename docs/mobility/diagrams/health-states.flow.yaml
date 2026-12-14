@@ -1,0 +1,31 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Health states of the drive, in the order mobility_health judges them
+description: >-
+  mobility_health checks the wheel feedback, the setpoints, the effort command, the e-stop and cmd_vel in this order. The first
+  problem found names the state and the reasons of all problems are joined. With no problem the state is ok.
+width: 880
+columns: [120, 430, 735]
+gap: 44
+nodes:
+  fb:      {kind: decision, col: 1, row: 0, text: "Wheel feedback\nsilent?"}
+  fbout:   {kind: fail, col: 2, row: 0, width: 180, text: error, note: "wheel_silent, commands_lost,\nno_feedback"}
+  sp:      {kind: decision, col: 1, row: 1, text: "Setpoints\nsilent?"}
+  spout:   {kind: fail, col: 2, row: 1, width: 180, text: error, note: "no_setpoints"}
+  cmd:     {kind: decision, col: 1, row: 2, text: "Effort missing\nfor a wheel?"}
+  cmdout:  {kind: fail, col: 2, row: 2, width: 180, text: error, note: "no_commands"}
+  stop:    {kind: decision, col: 1, row: 3, text: "E-stop\nengaged?"}
+  stopout: {kind: step, col: 2, row: 3, width: 180, text: warn, note: "estop"}
+  vel:     {kind: decision, col: 1, row: 4, text: "cmd_vel\nsilent?"}
+  velout:  {kind: step, col: 2, row: 4, width: 180, text: "warn or ok", note: "cmd_vel_silent, idle"}
+  ok:      {kind: pass, col: 1, row: 5, width: 180, text: ok, note: "all wheels send and receive"}
+edges:
+  - {from: fb, to: fbout, label: "yes"}
+  - {from: fb, to: sp, label: "no"}
+  - {from: sp, to: spout, label: "yes"}
+  - {from: sp, to: cmd, label: "no"}
+  - {from: cmd, to: cmdout, label: "yes"}
+  - {from: cmd, to: stop, label: "no"}
+  - {from: stop, to: stopout, label: "yes"}
+  - {from: stop, to: vel, label: "no"}
+  - {from: vel, to: velout, label: "yes"}
+  - {from: vel, to: ok, label: "no"}

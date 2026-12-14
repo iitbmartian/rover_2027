@@ -65,8 +65,8 @@ public:
         set_boards(*request, *response);
       });
 
-    // here and not in configure: a node that is not configured or not active reports too, so this is
-    // not a lifecycle publisher either
+    // here and not in configure: a node that is not configured or not active reports too, so this
+    // is not a lifecycle publisher either
     diagnostics_ =
       rclcpp::create_publisher<DiagnosticArray>(*this, diagnostics_topic_, rclcpp::QoS(10));
     double rate = settings_.diagnostics_rate;
@@ -169,8 +169,9 @@ private:
     std::string name;
     uint8_t node_id = 0;
     rclcpp::Subscription<CanFrame>::SharedPtr subscription;  // its tx topic
-    // not a lifecycle publisher: rclcpp_lifecycle keeps those for good, one more at every configure.
-    // Only the driver publishes on it, and the driver runs only while the node is active.
+    // not a lifecycle publisher: rclcpp_lifecycle keeps those for good, one more at every
+    // configure. Only the driver publishes on it, and the driver runs only while the node is
+    // active.
     rclcpp::Publisher<CanFrame>::SharedPtr publisher;
     std::atomic<uint64_t> count{0};   // frames, written by the receive thread
     std::atomic<int64_t> last_ns{0};  // steady time of the newest frame
@@ -221,7 +222,8 @@ private:
     s.rx_depth = declare("rx_depth", s.rx_depth, "history of each rx topic");
     s.tx_depth = declare("tx_depth", s.tx_depth, "default history of each tx topic");
     s.rx_topic = declare("rx_topic", s.rx_topic, "topic of a board's frames, {device} is its name");
-    s.tx_topic = declare("tx_topic", s.tx_topic, "topic of frames for a board, {device} is its name");
+    s.tx_topic = declare("tx_topic", s.tx_topic,
+        "topic of frames for a board, {device} is its name");
     set_boards_service_ =
       declare("set_boards_service", set_boards_service_, "service that stops and starts boards");
     diagnostics_topic_ = declare("diagnostics_topic", diagnostics_topic_, "topic of diagnostics");

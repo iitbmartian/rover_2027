@@ -5,7 +5,7 @@ uses them, and only then are they checked for range.
 """
 
 import math
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 from rover_drive_control.dynamic.load.disturbance_observer import ObserverSettings
 from rover_drive_control.dynamic.load.slope_calibrator import SlopeCalibratorSettings
@@ -69,13 +69,18 @@ class DynamicSettings:
             ),
         )
 
+    @staticmethod
+    def scaled(gains, observed, ki_scale):
+        """The PID's ki times ki_scale on a loop with an observer, which removes steady errors."""
+        return replace(gains, ki=gains.ki * ki_scale) if observed else gains
+
     def problems(self):
         """Values the dynamic mode cannot run with, by name: not a number, negative or NaN."""
         out = []
         for prefix, value in self._flat():
             if isinstance(value, bool):
                 continue
-            if not isinstance(value, (int, float)) or math.isnan(value) or value < 0.0:
+            if not isinstance(value, int | float) or math.isnan(value) or value < 0.0:
                 out.append(f"{prefix} must be a number, not negative: {value}")
         for kind, g in self.guard.items():
             if g.i_cont <= 0.0 or g.i_peak < g.i_cont:

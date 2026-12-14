@@ -1,5 +1,7 @@
 """What every command receives and offers."""
 
+import argparse
+import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,6 +9,8 @@ from pathlib import Path
 from app.settings import Settings
 from shell.host import Shell
 from shell.ros import RosShell
+
+WORD = re.compile(r"[a-z0-9-]+(\|[a-z0-9-]+)*")  # a fixed word of a usage, or choices: start|stop
 
 
 @dataclass(frozen=True)
@@ -45,6 +49,23 @@ class Command(ABC):
     def forms(self) -> tuple:
         """(usage, description) of each row the command has in the index."""
         return ((self.usage or self.name, self.description),)
+
+    @property
+    def completions(self) -> list:
+        """Words that tab completion offers after the command name: fixed words and options."""
+        words = [
+            word
+            for usage, _ in self.forms
+            for found in usage.split()[1:]
+            if WORD.fullmatch(found) and found != self.name
+            for word in found.split("|")
+        ]
+        if not self.passthrough:
+            parser = argparse.ArgumentParser(add_help=False)
+            self.arguments(parser)
+            for action in parser._actions:
+                words += action.option_strings or list(action.choices or ())
+        return list(dict.fromkeys(words))
 
     def arguments(self, parser):  # noqa: B027 (a command without arguments keeps this)
         """Add the command's arguments to its argparse parser."""

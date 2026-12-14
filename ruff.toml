@@ -6,7 +6,9 @@ src = [".", "src", "tools"]
 extend-exclude = ["src/third_party", ".claude/skills"]
 
 [lint]
-select = ["E", "F", "W", "I", "B", "C90", "PLR0915"]
+select = ["E", "F", "W", "I", "B", "C90", "PLR0915", "UP", "SIM", "RUF"]
+# still to fix for #49, report_lint.sh python lists them until then
+ignore = ["SIM102", "SIM105", "SIM115", "SIM117", "RUF007", "RUF012"]
 
 [lint.mccabe]
 # rough guard for the single responsibility rule, see docs/structure

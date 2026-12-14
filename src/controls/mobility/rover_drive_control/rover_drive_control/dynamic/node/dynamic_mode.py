@@ -5,8 +5,6 @@ Only the running state uses them; braking holds the wheels with the plain loops.
 in base_link axes, through the fixed transform from its frame, looked up at its first sample.
 """
 
-from dataclasses import replace
-
 from rclpy.time import Time
 from rover_drive_joints.joint_names import JOINTS
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
@@ -77,11 +75,6 @@ class DynamicMode:
             out[joint] = MotorElectrics(**{k: float(motors[f"{kind}_motor"][k]) for k in keys})
             rules[joint] = settings.guard[kind]
         return CbfFilter(out, rules)
-
-    @staticmethod
-    def scaled(gains, observed, ki_scale):
-        """The PID's ki times ki_scale on a loop with an observer, which removes steady errors."""
-        return replace(gains, ki=gains.ki * ki_scale) if observed else gains
 
     def update(self, setpoints, positions, velocities, dt, rates, stale):
         self.inputs = (positions, velocities, setpoints)

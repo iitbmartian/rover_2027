@@ -12,6 +12,12 @@ Setup links the command into `~/.local/bin`. From then on `rover <command>` work
 checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
 running `tools/rover setup` again.
 
+For tab completion of commands, stages, options, launch names and packages, add this line to `~/.bashrc`:
+
+```bash
+eval "$(rover completion)"
+```
+
 On Windows, `tools\rover.cmd` runs the command in the ROS 2 container
 ([in_jazzy.py](../src/tests/tools/local/in_jazzy.py)). It needs Docker and `py -3 -m pip install pyyaml`.
 Run `tools\rover.cmd setup` once to build the image. The container works on a copy of the checkout. The simulator
@@ -93,6 +99,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 | Command | Does |
 |---|---|
 | `help [command]` | every command, or the arguments of one; `rover` alone lists them too |
+| `completion` | bash tab completion; add `eval "$(rover completion)"` to ~/.bashrc |
 <!-- /commands -->
 
 `--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch

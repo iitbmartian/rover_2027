@@ -57,7 +57,7 @@ class RunReport:
     @staticmethod
     def result(r):
         g = None if r.gains is None else {f: float(getattr(r.gains, f)) for f in TUNED_FIELDS}
-        metrics = {k: v for k, v in r.metrics.items() if isinstance(v, (int, float, bool, str))}
+        metrics = {k: v for k, v in r.metrics.items() if isinstance(v, int | float | bool | str)}
         model = None if r.model is None else r.model.to_dict()
         return dict(
             accepted=r.accepted,

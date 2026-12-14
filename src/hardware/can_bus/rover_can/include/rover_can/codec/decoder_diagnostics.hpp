@@ -27,7 +27,8 @@ struct DecodeCounts
   std::atomic<uint64_t> refused{0};
 };
 
-inline void add_value(diagnostic_msgs::msg::DiagnosticStatus & status, const std::string & key,
+inline void add_value(
+  diagnostic_msgs::msg::DiagnosticStatus & status, const std::string & key,
   const std::string & value)
 {
   diagnostic_msgs::msg::KeyValue item;

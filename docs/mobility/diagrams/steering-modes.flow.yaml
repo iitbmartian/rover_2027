@@ -1,0 +1,19 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: Steering modes and how the mode changes
+description: >-
+  swerve_kinematics starts in the mode set by the parameter mode (ackermann). A request on mobility/set_steer_mode moves it to
+  any name in the modes parameter, from any mode. The mode decides what the three axes of cmd_vel mean.
+width: 880
+columns: [105, 325, 545, 765]
+gap: 60
+nodes:
+  req:     {kind: trigger, col: 1.5, row: 0, width: 340, text: set_steer_mode, note: "any name in modes, from any mode"}
+  ack:     {kind: check, col: 0, row: 1, width: 170, text: ackermann, note: "x speed, z yaw rate\nthe mode at start"}
+  crab:    {kind: check, col: 1, row: 1, width: 170, text: crab, note: "x, y speed\nz ignored"}
+  spot:    {kind: check, col: 2, row: 1, width: 170, text: spot, note: "z spin rate\nx, y ignored"}
+  exp:     {kind: check, col: 3, row: 1, width: 170, text: explicit, note: "x speed\nz steering rate"}
+edges:
+  - {from: req, to: ack, route: fan}
+  - {from: req, to: crab, route: fan}
+  - {from: req, to: spot, route: fan}
+  - {from: req, to: exp, route: fan}

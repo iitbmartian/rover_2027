@@ -58,7 +58,7 @@ class GainParameters:
                 if field not in GAIN_FIELDS:
                     return SetParametersResult(successful=False, reason=f"unknown gain {p.name}")
                 value = p.value
-                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                if isinstance(value, bool) or not isinstance(value, int | float):
                     if not (field in OPTIONAL_GAINS and value is None):
                         return SetParametersResult(successful=False, reason=f"{p.name}: a number")
                     continue

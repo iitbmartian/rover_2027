@@ -27,6 +27,9 @@
   their joints on `mobility/diagnostics`, as `fl: no feedback for 0.4 s`.
   With `remote: true` the one enable also goes false while any wheel is stale, because the loops elsewhere
   take a single flag.
+- With `control_mode: dynamic` the add-ons run only while `running`. An e-stop, `braking_stale` and the return to `running` reset the
+  dynamic mode, including the park supervisor, so a park retreat never survives a stop and after a release nothing moves until a
+  drive command arrives and a new parked alarm comes. The guard keeps its heat.
 - The e-stop is software only.
 
 ## Timeouts

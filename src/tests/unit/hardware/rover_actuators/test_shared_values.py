@@ -199,4 +199,4 @@ def test_the_safe_frames_of_the_arm_boards_give_no_pwm():
 def test_the_test_helpers_use_the_same_ids():
     from wheel_common import NODES
 
-    assert NODES == params("wheels.yaml", "wheel")["node_id"]
+    assert params("wheels.yaml", "wheel")["node_id"] == NODES

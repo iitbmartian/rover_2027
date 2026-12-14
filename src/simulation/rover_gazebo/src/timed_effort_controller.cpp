@@ -1,8 +1,8 @@
 // The effort controller of the driven joints, with a command timeout.
 //
-// A forward command controller applies the last command for ever, so the wheels of a simulated rover
-// kept turning after the adapter, or the bridge that gives it the clock, had died. This one commands
-// zero torque once no command has arrived for `command_timeout` seconds of simulated time.
+// A forward command controller applies the last command for ever, so the wheels of a simulated
+// rover kept turning after the adapter, or the bridge that gives it the clock, had died. This one
+// commands zero torque once no command has arrived for `command_timeout` seconds of simulated time.
 //
 // That time is counted in control cycles, one per physics step. The time handed to update() is the
 // node's clock, which comes over the bridge and stands still when the bridge has died.
