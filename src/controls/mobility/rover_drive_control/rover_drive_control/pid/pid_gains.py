@@ -27,6 +27,9 @@ class PidGains:
     deadzone: float = 0.0  # a smaller |error| counts as zero
     zero_setpoint_eps: float = 1e-3
     angular: bool = False  # wrap the error to [-pi, pi)
+    angle_limit: float = (
+        0.0  # rad, hard stops at +-angle_limit: no wrap, 0 is a joint without stops
+    )
 
     def check(self, prefix):
         """Refuse a gain that is not finite or negative, naming it as prefix.gain."""
@@ -42,6 +45,7 @@ class PidGains:
             raise ValueError(f"parameter {prefix}.out_limit must not be above 1: {self.out_limit}")
 
 
-GAIN_FIELDS = tuple(f.name for f in fields(PidGains) if f.name != "angular")
-# every gain but this one must be in the steer and drive groups of the parameter file
+NOT_GAINS = ("angular", "angle_limit")  # set by the controller, not by the parameter file
+GAIN_FIELDS = tuple(f.name for f in fields(PidGains) if f.name not in NOT_GAINS)
+# every gain but these must be in the steer and drive groups of the parameter file
 OPTIONAL_GAINS = ("hold_i_limit",)

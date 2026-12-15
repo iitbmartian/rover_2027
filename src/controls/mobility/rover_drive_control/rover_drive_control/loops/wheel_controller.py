@@ -7,9 +7,11 @@ line for line port of this file and pid/pid.py.
 import math
 from dataclasses import replace
 
-from rover_drive_kinematics.angles.wrap import Angles
+from rover_node_kit.values.rover_values import RoverValues
 
 from rover_drive_control.pid.pid import Pid
+
+STEER_LIMIT = RoverValues.limits()["steer_limit"]  # configs/mobility/limits.yaml, the one home
 
 
 class WheelController:
@@ -28,16 +30,18 @@ class WheelController:
         cos_scaling=True,
         per_joint_gains=None,
         steer_release=0.0,
+        steer_limit=STEER_LIMIT,
     ):
         """per_joint_gains overrides the shared gains of single joints. With steer_release above
         zero, a wheel with a zero drive target rolls freely while its steering error is larger
-        than that, so steering in place does not fight a locked wheel."""
+        than that, so steering in place does not fight a locked wheel. The steering joints have hard
+        stops at +-steer_limit: their error is not wrapped, so a wheel past a stop turns back."""
         self.wheels = list(wheels)
         per_joint = per_joint_gains or {}
         self.pids = {}
         for w in self.wheels:
             steer = per_joint.get(f"{w}_steer", steer_gains)
-            self.pids[f"{w}_steer"] = Pid(replace(steer, angular=True))
+            self.pids[f"{w}_steer"] = Pid(replace(steer, angular=True, angle_limit=steer_limit))
             self.pids[f"{w}_drive"] = Pid(per_joint.get(f"{w}_drive", drive_gains))
         self.cos_scaling = cos_scaling
         self.steer_release = steer_release
@@ -71,7 +75,7 @@ class WheelController:
                 measured_rate=velocities.get(s),
                 setpoint_rate=rates.get(s, 0.0),
             )
-            error = Angles.wrap(setpoints[s] - positions[s])
+            error = self.pids[s].angle_error(setpoints[s], positions[s])
             if not math.isfinite(error):
                 out[d] = 0.0
                 continue

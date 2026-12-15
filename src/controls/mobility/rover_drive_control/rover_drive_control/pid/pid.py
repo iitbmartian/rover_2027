@@ -36,6 +36,17 @@ class Pid:
         self.saturated = False
         self.error = 0.0
 
+    def angle_error(self, setpoint, measurement):
+        """setpoint - measurement, the short way round for an angle without stops.
+
+        A joint with hard stops (angle_limit above zero) is never wrapped: past a stop, the wrap
+        could send it the short way round, into the stop. It turns back through its range.
+        """
+        error = setpoint - measurement
+        if self.g.angular and not self.g.angle_limit > 0.0:
+            error = Angles.wrap(error)
+        return error
+
     def update(self, setpoint, measurement, dt, measured_rate=None, setpoint_rate=0.0):
         g = self.g
         if not (math.isfinite(setpoint) and math.isfinite(measurement)):
@@ -43,9 +54,7 @@ class Pid:
             return 0.0
         if not dt > 0.0:
             return self.output
-        error = setpoint - measurement
-        if g.angular:
-            error = Angles.wrap(error)
+        error = self.angle_error(setpoint, measurement)
         if abs(error) < g.deadzone:
             error = 0.0
         self.error = error
@@ -56,7 +65,8 @@ class Pid:
                 measured_rate = 0.0
             else:
                 change = measurement - self.prev_meas
-                measured_rate = (Angles.wrap(change) if g.angular else change) / dt
+                wraps = g.angular and not g.angle_limit > 0.0
+                measured_rate = (Angles.wrap(change) if wraps else change) / dt
         self.prev_meas = measurement
         d_raw = -g.kd * measured_rate
         if g.d_filter_tau > 0.0:

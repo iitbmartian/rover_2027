@@ -34,6 +34,7 @@ namespace Mobility
         public double deadzone;
         public double zero_setpoint_eps = 1e-3;
         public bool angular;
+        public double angle_limit;         // rad, hard stops at +-angle_limit: no wrap; 0 = none
 
         public PidGains Clone() => (PidGains)MemberwiseClone();
     }
@@ -77,6 +78,15 @@ namespace Mobility
             dState = 0.0; output = 0.0; saturated = false; error = 0.0;
         }
 
+        /// <summary>setpoint - measurement, the short way round for an angle without stops. A joint
+        /// with hard stops (angle_limit above zero) is not wrapped, so past a stop it turns back
+        /// through its range (as pid.py angle_error).</summary>
+        public double AngleError(double setpoint, double measurement)
+        {
+            double e = setpoint - measurement;
+            return g.angular && !(g.angle_limit > 0.0) ? MathUtil.WrapAngle(e) : e;
+        }
+
         /// <param name="measuredRate">Not finite = not available: finite-difference the measurement.</param>
         public double Update(double setpoint, double measurement, double dt,
                              double measuredRate = double.NaN, double setpointRate = 0.0)
@@ -88,15 +98,15 @@ namespace Mobility
             }
             if (!(dt > 0.0)) return output;   // also a dt that is NaN
             double reference = setpoint;
-            double e = reference - measurement;
-            if (g.angular) e = MathUtil.WrapAngle(e);
+            double e = AngleError(reference, measurement);
             if (Math.Abs(e) < g.deadzone) e = 0.0;
             error = e;
 
             // Derivative on measurement (no kick on setpoint steps), filtered.
             if (!double.IsFinite(measuredRate))
                 measuredRate = !havePrev ? 0.0 :
-                    (g.angular ? MathUtil.WrapAngle(measurement - prevMeas) : measurement - prevMeas) / dt;
+                    (g.angular && !(g.angle_limit > 0.0) ? MathUtil.WrapAngle(measurement - prevMeas)
+                                                         : measurement - prevMeas) / dt;
             prevMeas = measurement; havePrev = true;
             double dRaw = -g.kd * measuredRate;
             if (g.d_filter_tau > 0.0)
@@ -186,7 +196,7 @@ namespace Mobility
                 double target = spDrive[i];
                 // as controller.py: without a steering measurement no drive state is kept either
                 if (!double.IsFinite(posSteer[i])) drive[i].Reset();
-                double err = MathUtil.WrapAngle(spSteer[i] - posSteer[i]);
+                double err = steer[i].AngleError(spSteer[i], posSteer[i]);
                 if (!double.IsFinite(err)) { uDrive[i] = 0.0; continue; }   // no new target
                 if (cosScaling) target *= Math.Max(0.0, Math.Cos(err));   // don't push while turning
                 driveTarget[i] = target;

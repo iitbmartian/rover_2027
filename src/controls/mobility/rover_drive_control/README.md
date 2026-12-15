@@ -49,6 +49,12 @@ package carries a list of modes.
 
 A front end learns the modes from `mobility/steer_modes` and asks for one through the service, as `rover_teleop` does.
 
+## Steering past a stop
+
+Steering joints stop at `steer_limit` (`configs/mobility/limits.yaml`). Their loops take the error straight, so a
+wheel past a stop turns back through its range. Drive loops wrap the error. `PidGains.angle_limit` holds the stop,
+set by the controller and sent to Unity in the config. Tests: `test_steer_past_limit.py`.
+
 ## Drive state
 
 `wheel_controller` publishes `rover_msgs/DriveStatus` on `mobility/state` (latched, at every change and at
