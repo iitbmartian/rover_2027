@@ -1,0 +1,9 @@
+# Timing and QoS of power_box_bridge.
+power_box_bridge:
+  ros__parameters:
+    poll_rate: 20.0             # Hz, how often the node empties the UDP socket (the box sends 1 Hz)
+    link_window: 60             # packets over which the loss is judged
+    rate_window: 10.0           # s over which the packet rate is judged
+    qos_depth: 5                # depth of both publishers
+    qos_reliability: best_effort   # sensor stream: a late sample is worth less than the next one
+    frame_id: power_box         # frame_id of the header of the readings

@@ -1,0 +1,8 @@
+# Timing, logging and QoS of computer_monitor.
+computer_monitor:
+  ros__parameters:
+    rate: 1.0                   # Hz, how often the computer is read and published
+    log_period: 10.0            # s between two log lines with the temperature and the supply voltage
+    qos_depth: 5                # depth of the publisher
+    qos_reliability: best_effort   # sensor stream, as for the power box
+    frame_id: computer          # frame_id of the header of the readings
