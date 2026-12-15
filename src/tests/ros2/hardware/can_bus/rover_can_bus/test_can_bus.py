@@ -747,7 +747,7 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
     ("name", "file"),
     [
         ("command_timeout", "driver.yaml"),
-        ("rx_topic", "names.yaml"),
+        ("rx_topic", "boards.yaml"),
         ("stats_rate", "driver.yaml"),
         ("dump_service", "names.yaml"),
         ("devices", "boards.yaml"),

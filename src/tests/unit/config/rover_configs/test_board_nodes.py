@@ -157,7 +157,8 @@ def test_each_node_gets_the_block_of_its_class_under_its_own_name(nodes, tmp_pat
         name = f"{board}_sensor"
         topics, params, own = nodes.parameters(node(nodes, name), value)
         assert block(topics, name)["status_topic"] == "hw/arm/{device}/odrive_status"
-        assert block(topics, "/**")["rx_topic"] == "can/{device}/rx"
+        assert "/**" not in yaml.safe_load(Path(topics).read_text())
+        assert block(own, name)["rx_topic"] == f"can/{board}/rx"
         assert block(own, name)["device"] == board
     assert block(params, "elbow_sensor") == {"check_period": 0.25, "a": {"b": 1, "c": 3}}
 

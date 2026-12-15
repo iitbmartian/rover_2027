@@ -10,7 +10,8 @@ namespace rover_can_bus
 {
 
 // The single values, named as their parameters. BusParameters fills every one from the parameters
-// (configs/can/driver.yaml, buses.yaml and names.yaml); members start at zero or empty.
+// (configs/can/driver.yaml, buses.yaml, boards.yaml and names.yaml); members start at zero or
+// empty.
 //
 // Example:
 //   DriverSettings settings;  // filled from the parameters by BusParameters

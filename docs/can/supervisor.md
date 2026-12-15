@@ -62,7 +62,7 @@ too. Nothing goes on `/diagnostics`.
 | `overall` | the worst level above | the reason in words, for example `<bus>: driver inactive (left inactive); board <board> lost for 3 s` |
 
 The heartbeat comes from the board nodes of `rover_can_boards`. The supervisor subscribes to `hw/<board>/health`
-(`health_topic` of `names.yaml`, latched) and shows a board that the manager finds healthy as `unhealthy` with the
+(`defaults.topics.health` of `boards.yaml`, latched) and shows a board that the manager finds healthy as `unhealthy` with the
 node's reason while the node reports it not ready. A report older than `beat_timeout` counts as not ready, so a
 board node that died does not leave its last `ready` standing; a board that never reported keeps the manager's
 state. `heartbeat_delay` and `heartbeat_latency_ms` come from the same report.
@@ -139,7 +139,7 @@ kept:
 ## Parameters
 
 The supervisor takes no value from code. Buses, boards and frame layouts come from `configs/can` through
-`share/rover_configs/ros/can_supervisor.yaml`, names from `names.yaml`, settings from `supervisor.yaml`, and the launch
+`share/rover_configs/ros/can_supervisor.yaml` (with the `rx`, `tx` and `health` topics of the boards from `boards.yaml`), names from `names.yaml`, settings from `supervisor.yaml`, and the launch
 adds `buses`, `manager_expected`, `irq_priority` and `board_hash` (the `config_hash` of each board). A missing
 parameter stops the node, naming it and its file.
 
