@@ -24,7 +24,9 @@ SETTINGS = {
 
 def emulator(**values):
     overrides = [Parameter(k, value=v) for k, v in {**SETTINGS, **values}.items()]
-    return WheelBoardEmulator("emulator", parameter_overrides=overrides)
+    node = WheelBoardEmulator("emulator", parameter_overrides=overrides)
+    node.start_joint_state_ingest()  # a bare emulator reads the simulator only once told to
+    return node
 
 
 def joint_message(probe, angle, speed):
