@@ -44,6 +44,8 @@ namespace Mobility
     {
         public bool cos_scaling = true;
         public double steer_release;
+        public double steer_limit = double.PositiveInfinity;   // rad, steering setpoints held within
+        public double steer_overrun = double.PositiveInfinity; // rad past steer_limit, see SteerOverrun
         public PidGains[] joints = new PidGains[0];   // all 8, fully resolved
     }
 
@@ -146,19 +148,47 @@ namespace Mobility
         public readonly Pid[] steer = new Pid[4], drive = new Pid[4];
         public bool cosScaling = true;
         public double steerRelease;
+        public double steerLimit = double.PositiveInfinity;
+        public double steerOverrun = double.PositiveInfinity;
+        // as loops/steer_overrun.py: a wheel past the range that still turns out is cut until ClearCut
+        const double Outward = 2.0 * Math.PI / 180.0;   // rad further out than the innermost angle
+        readonly bool[] cut = new bool[4], past = new bool[4];
+        readonly double[] innermost = new double[4];
         public readonly double[] driveTarget = new double[4];
 
         public WheelController(ControllerConfig cfg)
         {
             cosScaling = cfg.cos_scaling;
             steerRelease = cfg.steer_release;
+            steerLimit = cfg.steer_limit;
+            steerOverrun = cfg.steer_overrun;
             for (int i = 0; i < 4; i++)
             {
                 var sg = Find(cfg, Wheels[i] + "_steer") ?? new PidGains();
-                sg.angular = true;
+                sg.angular = false;   // plain error: back in from the nearest limit, never round
                 steer[i] = new Pid(sg);
                 drive[i] = new Pid(Find(cfg, Wheels[i] + "_drive") ?? new PidGains());
             }
+        }
+
+        /// <summary>True when wheel i is cut: past steerLimit + steerOverrun and Outward further out
+        /// than the innermost angle it reached there.</summary>
+        bool Overrun(int i, double pos)
+        {
+            if (cut[i]) return true;
+            double outside = Math.Abs(pos);
+            if (!(outside > steerLimit + steerOverrun)) { past[i] = false; return false; }
+            innermost[i] = past[i] ? Math.Min(innermost[i], outside) : outside;
+            past[i] = true;
+            if (outside - innermost[i] > Outward) { cut[i] = true; return true; }
+            return false;
+        }
+
+        /// <summary>angle held within the steering range; one that is not finite stays as it is.</summary>
+        double WithinLimit(double angle)
+        {
+            if (!double.IsFinite(angle)) return angle;
+            return Math.Max(-steerLimit, Math.Min(steerLimit, angle));
         }
 
         static PidGains Find(ControllerConfig cfg, string name)
@@ -172,6 +202,12 @@ namespace Mobility
             for (int i = 0; i < 4; i++) { steer[i].Reset(); drive[i].Reset(); }
         }
 
+        /// <summary>End every steering cut, at a brake engage (as clear_cut).</summary>
+        public void ClearCut()
+        {
+            for (int i = 0; i < 4; i++) { cut[i] = false; past[i] = false; }
+        }
+
         /// <summary>
         /// All arrays FL FR BL BR, canonical units (rad, rad/s). uSteer/uDrive are filled.
         /// steerRate: measured steering rate (not finite = finite-difference).
@@ -182,11 +218,18 @@ namespace Mobility
         {
             for (int i = 0; i < 4; i++)
             {
-                uSteer[i] = steer[i].Update(spSteer[i], posSteer[i], dt, steerRate[i], spSteerRate[i]);
+                if (double.IsFinite(posSteer[i]) && Overrun(i, posSteer[i]))
+                {
+                    uSteer[i] = uDrive[i] = 0.0;
+                    steer[i].Reset(); drive[i].Reset();
+                    continue;
+                }
+                double aim = WithinLimit(spSteer[i]);
+                uSteer[i] = steer[i].Update(aim, posSteer[i], dt, steerRate[i], spSteerRate[i]);
                 double target = spDrive[i];
                 // as controller.py: without a steering measurement no drive state is kept either
                 if (!double.IsFinite(posSteer[i])) drive[i].Reset();
-                double err = MathUtil.WrapAngle(spSteer[i] - posSteer[i]);
+                double err = aim - posSteer[i];
                 if (!double.IsFinite(err)) { uDrive[i] = 0.0; continue; }   // no new target
                 if (cosScaling) target *= Math.Max(0.0, Math.Cos(err));   // don't push while turning
                 driveTarget[i] = target;

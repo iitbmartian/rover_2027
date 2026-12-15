@@ -106,11 +106,11 @@ def test_base(ros):
         probe.connect()
         wait_for(lambda: probe.count_publishers("ls_base"), 10.0, "ls_base")
         check_parameters(probe, "base_sensor")
-        probe.board.publish(frame(8, READINGS, bytes(5)))  # short
-        probe.board.publish(frame(8, READINGS, struct.pack("<HHH", 1, 4999, 2748)))
+        probe.board.publish(frame(11, READINGS, bytes(3)))  # short
+        probe.board.publish(frame(11, READINGS, struct.pack("<HH", 1, 2748)))
         (got,) = probe.wait_for_messages("base_readings")
-        assert (got.quad_1, got.quad_2, got.current) == (1, 4999, 2748)
-        probe.board.publish(frame(8, LIMIT, bytes([0, 1])))
+        assert (got.quad_1, got.quad_2, got.current) == (1, 0, 2748)
+        probe.board.publish(frame(11, LIMIT, bytes([0, 1])))
         probe.wait_for_messages("ls_base")
         assert probe.data("ls_base") == [[0, 1]]
         probe.counted("2", "1")

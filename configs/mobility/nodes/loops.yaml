@@ -12,6 +12,7 @@ wheel_controller:
     brake_hold: true           # brake holds the wheels still, false only cuts the effort
     cos_scaling: true           # drive target times cos(steering error)
     steer_release: 0.0          # rad, a parked wheel rolls free while it steers more, 0 is off
+    steer_overrun: 0.1745       # rad (10 deg) past steer_limit: a wheel there that still turns out is cut until the next brake
     stale_log_period: 5.0       # s, a wheel's lost feedback is logged at most this often (a wheel that never reported is not logged)
     diagnostics_rate: 5.0       # Hz
     state_rate: 10.0            # Hz of mobility/state, which is also sent at every change

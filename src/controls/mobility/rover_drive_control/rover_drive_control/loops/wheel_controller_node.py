@@ -26,7 +26,7 @@ from rclpy.node import Node
 from rover_drive_joints.joint_names import JOINTS, STEER_JOINTS
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
-from rover_drive_kinematics.swerve.swerve_limits import MODES
+from rover_drive_kinematics.swerve.swerve_limits import LIMITS, MODES
 from rover_node_kit.node.parameters import OVERRIDABLE, NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.safety.brake_follower import BrakeFollower
@@ -58,6 +58,7 @@ NUMBERS = (
     "setpoint_timeout",
     "sync_max_dt",
     "steer_release",
+    "steer_overrun",
     "diagnostics_rate",
     "state_rate",
     "remote_reset_time",
@@ -100,7 +101,9 @@ class WheelControllerNode(Node):
             read("feedback_timeout"), read("setpoint_timeout"), self.dt, float(read("sync_max_dt"))
         )
         self.inputs = LoopInputs(limits)
-        self.ctl = self._make_loops(bool(read("cos_scaling")), float(read("steer_release")))
+        self.ctl = self._make_loops(
+            bool(read("cos_scaling")), float(read("steer_release")), float(read("steer_overrun"))
+        )
         self.brake = False
         self.stale = StaleFeedback()  # the wheels with old feedback at the last step
         self.stale_log = StaleLog(float(read("stale_log_period")))
@@ -127,7 +130,7 @@ class WheelControllerNode(Node):
         """The safety state, see loops/drive_state.py."""
         return self.machine.state
 
-    def _make_loops(self, cos_scaling, steer_release):
+    def _make_loops(self, cos_scaling, steer_release, steer_overrun):
         gains = GainParameters(self)
         steer, drive = gains.shared("steer"), gains.shared("drive")
         overrides = {}
@@ -143,6 +146,8 @@ class WheelControllerNode(Node):
             cos_scaling=cos_scaling,
             per_joint_gains=overrides,
             steer_release=steer_release,
+            steer_limit=float(LIMITS["steer_limit"]),
+            steer_overrun=steer_overrun,
         )
 
     # -- inputs ------------------------------------------------------------
@@ -162,6 +167,8 @@ class WheelControllerNode(Node):
         if engaged != self.brake:
             self.brake = engaged
             self.get_logger().warn(f"brake {'ENGAGED' if engaged else 'released'}")
+            if engaged:
+                self.ctl.clear_cut()  # a person has stopped the rover: a cut wheel may try again
 
     def on_mode(self, msg):
         """Remember the steering mode, for the drive state message."""
@@ -236,11 +243,19 @@ class WheelControllerNode(Node):
         inputs = self.inputs
         dt = inputs.step_time(self.get_clock().now()) if self.sync else self.dt
         stale = self.stale.joints
+        cut = set(self.ctl.overrun.cut)
         if state != "running":
-            return self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt, stale=stale)
-        return self.ctl.update(
-            inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates, stale
-        )
+            u = self.ctl.update(inputs.hold, inputs.position, inputs.velocity, dt, stale=stale)
+        else:
+            u = self.ctl.update(
+                inputs.setpoints, inputs.position, inputs.velocity, dt, inputs.setpoint_rates, stale
+            )
+        for joint in sorted(self.ctl.overrun.cut - cut):
+            self.get_logger().error(
+                f"{joint}: past the steering range and still turning out, effort cut until the "
+                "brake is engaged. A reversed motor or sensor sign does this"
+            )
+        return u
 
     def _seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9

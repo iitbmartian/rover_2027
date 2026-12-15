@@ -8,7 +8,7 @@ frames:
     direction: rx
     type: 2
     length: 8
-    period: 0.2
+    period: 0.02                  # CAN_TX_PERIOD_MS 20
     fields:
       quad_1: {offset: 0, type: uint16, scale: 1.0, unit: count}
       quad_2: {offset: 2, type: uint16, scale: 1.0, unit: count}

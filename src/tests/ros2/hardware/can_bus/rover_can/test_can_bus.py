@@ -39,7 +39,7 @@ DEVICES = {
     "wrist": 9,
     "shoulder": 6,
     "elbow": 7,
-    "base": 8,
+    "base": 11,
     "gripper": 10,
 }
 MOTORS = 9  # type of the wheel class's motors frame: drive, steer and sequence, 5 bytes
@@ -205,7 +205,7 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
             (frame(4, 2, [5, 6]), can_id(4, 2), bytes([5, 6])),
             (frame(9, 18, range(4)), can_id(9, 18), bytes(range(4))),
             (frame(6, 2), can_id(6, 2), b""),  # estop
-            (frame(8, 18, [1, 2, 3, 4]), can_id(8, 18), bytes([1, 2, 3, 4])),
+            (frame(11, 18, [1, 2, 3, 4]), can_id(11, 18), bytes([1, 2, 3, 4])),
             (frame(10, 20, []), can_id(10, 20), b""),  # the gripper's start message
         ]
         for msg, ident, data in cases:

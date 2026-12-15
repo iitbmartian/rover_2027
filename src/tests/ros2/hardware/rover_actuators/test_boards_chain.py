@@ -98,7 +98,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         got = probe.wait_for_messages("wrist_readings")[-1]
         assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (0x1234, 65535, 4095, 513)
         got = probe.wait_for_messages("base_readings")[-1]
-        assert (got.quad_1, got.quad_2, got.current) == (0xBEEF, 4999, 2748)
+        assert (got.quad_1, got.quad_2, got.current) == (0xBEEF, 0, 2748)
         got = probe.wait_for_messages("gripper_readings")[-1]
         assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (0x34, 255, 0xBC, 1)
         boards.limit(1, 0)

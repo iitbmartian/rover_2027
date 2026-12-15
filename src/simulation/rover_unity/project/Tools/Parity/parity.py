@@ -92,7 +92,14 @@ def make_controller(zero_eps=1e-3):
         )
     }
     return WheelController(
-        WHEELS, steer, drive, cos_scaling=True, per_joint_gains=over, steer_release=0.035
+        WHEELS,
+        steer,
+        drive,
+        cos_scaling=True,
+        per_joint_gains=over,
+        steer_release=0.035,
+        steer_limit=1.9199,
+        steer_overrun=0.1745,
     )
 
 

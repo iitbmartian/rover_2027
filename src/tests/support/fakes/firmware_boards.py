@@ -97,7 +97,7 @@ class FirmwareBoards(Boards):
                 WRIST, kind("wrist", "feedback"), struct.pack("<HHHH", 0x1234, 0xFFFF, 4095, 513)
             )
         elif board == "base":
-            self._put(BASE, kind("base", "feedback"), struct.pack("<HHH", 0xBEEF, 4999, 2748))
+            self._put(BASE, kind("base", "feedback"), struct.pack("<HH", 0xBEEF, 2748))
         else:
             self._put(GRIPPER, kind("gripper", "feedback"), bytes([0x34, 0xFF, 0xBC, 0x01, 0]))
 

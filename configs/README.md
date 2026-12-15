@@ -60,9 +60,7 @@ A node id is unique on its bus; the same id may appear on both buses. The bus id
 `node_id << id_shift | type`.
 
 A value still to be read from the hardware is written `to_be_confirmed`. It loads as `None`, is listed in
-`RoverConfig.unconfirmed`, and the firmware header writer refuses it. Known contradiction: the link base
-firmware today uses node 9, the same as the wrist; here the base is node 8, and one board has to be
-reflashed before both share `can1`.
+`RoverConfig.unconfirmed`, and the firmware header writer refuses it.
 
 ## Use
 

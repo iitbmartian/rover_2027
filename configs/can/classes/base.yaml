@@ -1,4 +1,4 @@
-# Link base board class: today's frames. Format: see wheel.yaml.
+# Link base board class: one motor, one encoder (Blackpill_LB_Node, STM32F411). Format: see wheel.yaml.
 class: base
 heartbeat: heartbeat_reply
 heartbeat_request: heartbeat
@@ -7,26 +7,25 @@ frames:
   feedback:
     direction: rx
     type: 2
-    length: 6
-    period: 0.01
+    length: 4
+    period: 0.5                                                     # CAN_TX_PERIOD_MS 500
     fields:
-      quad_1: {offset: 0, type: uint16, scale: 1.0, unit: count}
-      quad_2: {offset: 2, type: uint16, scale: 1.0, unit: count}    # wraps at 5000 on the board
-      current: {offset: 4, type: uint16, scale: 1.0, unit: adc}     # raw, 12 bit ADC
+      quad_1: {offset: 0, type: uint16, scale: 1.0, unit: count}    # TIM3, free running 16 bit
+      current: {offset: 2, type: uint16, scale: 1.0, unit: adc}     # raw, 12 bit ADC
   limit:
     direction: rx
     type: 10
     length: 2
     fields:
-      left: {offset: 0, type: uint8, scale: 1.0, unit: pressed}    # blocks motor 1 in direction 0
-      right: {offset: 1, type: uint8, scale: 1.0, unit: pressed}   # blocks motor 2 in direction 1
+      left: {offset: 0, type: uint8, scale: 1.0, unit: pressed}    # switch PB2, blocks the motor in direction 0
+      right: {offset: 1, type: uint8, scale: 1.0, unit: pressed}   # switch PB10, blocks the motor in direction 1
   heartbeat_reply:
     direction: rx
     type: 1
     length: 1
     fields:
       sum: {offset: 0, type: uint8, scale: 1.0, unit: count}
-  motors:
+  motors:                         # the board drives velocity only; velocity_2 (bytes 2-3) is ignored
     direction: tx
     type: 18
     length: 4

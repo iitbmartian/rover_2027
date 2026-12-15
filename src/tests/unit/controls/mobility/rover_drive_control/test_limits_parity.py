@@ -1,5 +1,6 @@
 """configs/mobility/limits.yaml is the one home of the limits: code reads it, none goes above."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -83,3 +84,18 @@ def test_the_steer_sweep_of_the_keys_is_within_the_solvers_ceiling(node, device)
     assert sweep is not None, f"{node} has no max_steer_rate in the files of its launch file"
     assert sweep <= ceiling
     assert SwerveLimits().explicit_max_steer_rate >= sweep
+
+
+@pytest.mark.unit
+def test_the_description_allows_the_steer_limit():
+    """The URDF joints and the ros2_control commands of the steering reach exactly steer_limit."""
+    urdf = Path(get_package_share_directory("rover_description")) / "urdf"
+    body = (urdf / "rover_body.xacro").read_text()
+    control = (urdf / "rover_ros2_control.xacro").read_text()
+    steer = control.split('name="steer_joint"')[1]
+    control = steer.split('<command_interface name="position">')[1].split("</command_interface>")[0]
+    uppers = re.findall(r'<limit lower="-([\d.]+)" upper="([\d.]+)" effort="500.0"', body)
+    bounds = re.findall(r'<param name="(?:min|max)">-?([\d.]+)</param>', control)
+    assert len(uppers) == 4 and bounds
+    values = {float(v) for pair in uppers for v in pair} | {float(v) for v in bounds}
+    assert all(v == pytest.approx(LIMITS["steer_limit"]) for v in values)

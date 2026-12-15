@@ -35,6 +35,7 @@ wheel_controller:
     # it does not cure unstable gains (that is what kp, ki and kd are for). The cost: a steering error up
     # to 5 deg is accepted.
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
+    fl_steer: {kp: 1.0}         # FL alone, lowered from the shared 2.5 on the rover; the rest as steer
 
 drive_actuator:
   ros__parameters:

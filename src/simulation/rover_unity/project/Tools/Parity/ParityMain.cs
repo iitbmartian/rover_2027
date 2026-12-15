@@ -34,6 +34,8 @@ static class ParityMain
         {
             cos_scaling = cfgEl.GetProperty("cos_scaling").GetBoolean(),
             steer_release = cfgEl.GetProperty("steer_release").GetDouble(),
+            steer_limit = Num(cfgEl.GetProperty("steer_limit")),
+            steer_overrun = Num(cfgEl.GetProperty("steer_overrun")),
         };
         var list = new System.Collections.Generic.List<PidGains>();
         foreach (var j in cfgEl.GetProperty("joints").EnumerateArray())

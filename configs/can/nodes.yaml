@@ -9,9 +9,6 @@
 #
 # The bus of each board below is the default. Changing its `bus:` alone moves the board: drivers, managers,
 # board nodes, rover can and setup_can.sh follow after a build.
-#
-# Known contradiction: the link base firmware today uses node 9, the same as the wrist. Here the
-# base is node 8; one of the two boards has to be reflashed before both share can1.
 nodes:
   # Wheel chip and crystal: MRT_STM32_26_27 wheel-f401-kf-update board_config.h, running at 500 kbit.
   fr: {node_id: 1, bus: can0, class: wheel, chip: stm32f401ccu, crystal_hz: 8000000}
@@ -21,5 +18,5 @@ nodes:
   wrist: {node_id: 9, bus: can1, class: wrist, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
   shoulder: {node_id: 6, bus: can1, class: odrive, tx_depth: 4, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
   elbow: {node_id: 7, bus: can1, class: odrive, tx_depth: 4, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
-  base: {node_id: 8, bus: can1, class: base, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
+  base: {node_id: 11, bus: can1, class: base, chip: to_be_confirmed, crystal_hz: to_be_confirmed}
   gripper: {node_id: 10, bus: can1, class: gripper, tx_depth: 4, chip: to_be_confirmed, crystal_hz: to_be_confirmed}

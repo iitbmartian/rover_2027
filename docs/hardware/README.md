@@ -84,7 +84,7 @@ earlier rover model.
 | Four steering motors | Pro-Range PG36M555-19.2K, planetary 19.2:1, 24 V, ME-37 encoder 7 pulses per turn, then a 1:30 worm that does not back-drive | [robu.in page](https://robu.in/product/pro-range-planetary-gear-dc-motor), electronics and mechanics (2026-12-08) |
 | Motor drivers | SmartElex 30D: PWM only, 20 to 30 A continuous, about 60 A peak, brakes at zero duty | electronics (2026-12-08) |
 | Wrist, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
-| Link base, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
+| Link base, one motor | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Gripper N20 motor and one servo | servo pulse 1000 to 2000 us, model unknown | [configs](../../configs/README.md) |
 | Shoulder and elbow, ODrive each | gear ratios 100 and 50; ODrive and motor models unknown | [configs](../../configs/README.md) |
 | Biobox actuators | unknown | |
@@ -106,5 +106,4 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 |---|---|---|
 | Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
 | MCP2515 testing | measured on a test bus on the Pi 5 ([design document](../can/rover_can_architecture.tex)) | the chip is not yet measured ([rover_can](../../src/hardware/can_bus/rover_can/README.md)) |
-| Link base node id | the firmware uses 9, the wrist's id | the configuration expects 8 ([configs/can](../../configs/README.md)) |
 | Board crystals | wheel code: 8 MHz | other boards: 16 MHz ([INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md)) |

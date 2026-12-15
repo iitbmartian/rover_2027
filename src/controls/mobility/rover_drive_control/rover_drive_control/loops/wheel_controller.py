@@ -7,8 +7,7 @@ line for line port of this file and pid/pid.py.
 import math
 from dataclasses import replace
 
-from rover_drive_kinematics.angles.wrap import Angles
-
+from rover_drive_control.loops.steer_overrun import SteerOverrun
 from rover_drive_control.pid.pid import Pid
 
 
@@ -28,24 +27,41 @@ class WheelController:
         cos_scaling=True,
         per_joint_gains=None,
         steer_release=0.0,
+        steer_limit=math.inf,
+        steer_overrun=math.inf,
     ):
         """per_joint_gains overrides the shared gains of single joints. With steer_release above
         zero, a wheel with a zero drive target rolls freely while its steering error is larger
-        than that, so steering in place does not fight a locked wheel."""
+        than that, so steering in place does not fight a locked wheel.
+
+        Every steering setpoint is held within [-steer_limit, steer_limit], and the steering error
+        is the plain difference, not wrapped to the shortest way round. With the range under half
+        a turn that way always passes through zero, so a wheel found past a limit comes back in
+        from that limit and never turns through the side behind it. A wheel more than
+        steer_overrun past the limit that still turns out gets no effort until reset, see
+        loops/steer_overrun.py."""
         self.wheels = list(wheels)
         per_joint = per_joint_gains or {}
         self.pids = {}
         for w in self.wheels:
             steer = per_joint.get(f"{w}_steer", steer_gains)
-            self.pids[f"{w}_steer"] = Pid(replace(steer, angular=True))
+            self.pids[f"{w}_steer"] = Pid(replace(steer, angular=False))
             self.pids[f"{w}_drive"] = Pid(per_joint.get(f"{w}_drive", drive_gains))
         self.cos_scaling = cos_scaling
         self.steer_release = steer_release
+        self.steer_limit = steer_limit
+        self.steer_overrun = steer_overrun
+        self.overrun = SteerOverrun(steer_limit + steer_overrun)
         self.drive_target = {}  # after cos scaling
 
     def reset(self):
+        """Fresh loops. A steering cut stays: only clear_cut ends it."""
         for pid in self.pids.values():
             pid.reset()
+
+    def clear_cut(self):
+        """End every steering cut, at a brake engage."""
+        self.overrun.reset()
 
     def update(self, setpoints, positions, velocities, dt, setpoint_rates=None, stale=()):
         """setpoints: angle rad for steering, speed rad/s for drive. Returns {joint: u}.
@@ -64,14 +80,21 @@ class WheelController:
                 self.pids[s].reset()
                 self.pids[d].reset()
                 continue
+            if self.overrun.judge(s, positions[s]):
+                # past the range and still turning out: no effort on this wheel until reset
+                out[s] = out[d] = 0.0
+                self.pids[s].reset()
+                self.pids[d].reset()
+                continue
+            aim = self._within_limit(setpoints[s])
             out[s] = self.pids[s].update(
-                setpoints[s],
+                aim,
                 positions[s],
                 dt,
                 measured_rate=velocities.get(s),
                 setpoint_rate=rates.get(s, 0.0),
             )
-            error = Angles.wrap(setpoints[s] - positions[s])
+            error = aim - positions[s]
             if not math.isfinite(error):
                 out[d] = 0.0
                 continue
@@ -88,6 +111,12 @@ class WheelController:
                 out[d] = 0.0
                 self.pids[d].reset()
         return out
+
+    def _within_limit(self, angle):
+        """angle held within the steering range. A value that is not finite stays as it is."""
+        if not math.isfinite(angle):
+            return angle
+        return max(-self.steer_limit, min(self.steer_limit, angle))
 
     @staticmethod
     def _usable(setpoints, positions, steer):
@@ -106,6 +135,8 @@ class WheelController:
         return {
             "cos_scaling": bool(self.cos_scaling),
             "steer_release": float(self.steer_release),
+            "steer_limit": float(self.steer_limit),
+            "steer_overrun": float(self.steer_overrun),
             "joints": joints,
         }
 

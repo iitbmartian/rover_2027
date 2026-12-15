@@ -38,7 +38,7 @@ DECOR_FIXED = ["Ldiff", "Rdiff", "Ldiffcon", "Rdiffcon", "Ldiffcon2", "Rdiffcon2
 
 ROCKER_LIMIT = 0.45  # rad, suspension travel stop on the free joint
 FOLLOWER_LIMIT = 0.60  # rad, generous so the coupling never fights its own stop
-STEER_LIMIT = 1.75  # rad, just past a quarter turn for spot mode
+STEER_LIMIT = 1.9199  # rad (110 deg), steer_limit in configs/mobility/limits.yaml
 EFFORT = 500.0  # N m, steering and drive motors
 # The rockers are not motors. Their "actuator" stands in for a steel connector bar
 # and a differential, so the limit has to be structural rather than motor sized, or

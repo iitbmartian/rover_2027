@@ -7,4 +7,4 @@
     max_yaw_rate: 1.0           # rad/s, ackermann and crab
     max_spin_rate: 0.7854       # rad/s, spot
     min_turn_radius: 0.8        # m, ackermann
-    steer_limit: 1.5708         # rad, how far the steering joints may turn
+    steer_limit: 1.9199         # rad (110 deg), how far the steering joints may be commanded

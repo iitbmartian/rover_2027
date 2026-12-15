@@ -232,7 +232,11 @@ public class MobilityBridge : MonoBehaviour
         // Brake in every mode: setpoint mode zeroes u, twist mode holds the wheels still.
         // The connector has no QoS: the volatile and the latched subscription (a stop sent before Play)
         // are both made by the endpoint, see rover_unity/endpoint.py patch_subscriber.
-        ros.Subscribe<BoolMsg>(brakeTopic, m => brake = m.data);
+        ros.Subscribe<BoolMsg>(brakeTopic, m =>
+        {
+            if (m.data && !brake && ctl != null) ctl.ClearCut();   // as wheel_controller: the brake ends a steering cut
+            brake = m.data;
+        });
         if (rosControl == RosControl.Auto)
         {
             ros.RegisterPublisher<JointStateMsg>(controllerStateTopic);

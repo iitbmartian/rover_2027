@@ -44,11 +44,11 @@ settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the boa
 | | 3 / 3 | out / in | sensor check, no data / 4: AS5600 status (bit 5: magnet), BNO055 status, BNO055 ok, I2C errors |
 | | 7, 8 | out | 2: [direction, PWM], steering and drive |
 | | 10 | in | 2: [left, right] limit switch, on a change |
-| wrist 9, link base 8, gripper 10 | 0 / 1 | out / in | heartbeat [a, b] / their sum: wrist uint16, base and gripper one byte |
-| wrist, link base | 18 (0x12) | out | 4: [direction 1, PWM 1, direction 2, PWM 2] |
+| wrist 9, link base 11, gripper 10 | 0 / 1 | out / in | heartbeat [a, b] / their sum: wrist uint16, base and gripper one byte |
+| wrist, link base | 18 (0x12) | out | 4: [direction 1, PWM 1, direction 2, PWM 2]; the link base drives one motor and ignores bytes 2-3 |
 | wrist | 2 | in | 8: count 1, count 2, current 1, current 2, uint16 |
-| link base | 2 | in | 6: count 1, count 2 (wraps at 5000), current, uint16 |
-| | 10 | in | 2: [left, right] limit switch, on a change |
+| link base | 2 | in | 4: count, current, uint16, every 0.5 s |
+| | 10 | in | 2: [PB2, PB10] limit switch, each blocks the one motor in one direction (0, 1), on a change |
 | gripper | 18 (0x12) | out | 3: [motor PWM, servo, motor direction (0: forward)] |
 | | 20 (0x14) | out | start, no data: the board streams only after it |
 | | 31 (0x1F) | out | sensor check, no data: a board not yet started answers with a readings frame. Off by default |
@@ -100,7 +100,6 @@ Found by reading the firmware.
 |---|---|---|
 | wheels | the final frames of class `wheel` (`docs/plans/2026-12-08-wheel-ros.md`) | ROS reads no other wheel frames |
 | wheels | the command rules F1 to F5 of the section above (newest frame only, stale by sequence, zero at boot) | an old command can still sit in the board's receive buffer after a stall |
-| wrist, link base | give one of them another node id: both use 9 (here: wrist 9, base 8) | the base is not reached, and a base on the bus acts on the wrist's commands and answers its heartbeat |
 | gripper | do not block while waiting for the start message, or accept only its own ids: it takes every frame of the bus and reads one only every 0.7 s | on a busy bus the start message is mostly missed |
 | gripper | stop the motor when commands stop (as the others do after 200 ms): it only stops when the whole bus is silent | a lost Pi process leaves the motor running while other boards talk |
 | gripper | send counts and currents whole, not only their low bytes | they wrap at 256 |

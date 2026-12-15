@@ -220,7 +220,8 @@ def test_steering_during_the_entry_sweep_continues_from_where_the_wheels_are():
 def test_seeding_clamps_to_the_steer_limit():
     solver = SwerveSolver(GEO)
     solver.seed([3.0, -3.0, 0.2, 0.0])
-    assert solver.wheel_angle == pytest.approx([1.5708, -1.5708, 0.2, 0.0])
+    edge = SwerveLimits().steer_limit
+    assert solver.wheel_angle == pytest.approx([edge, -edge, 0.2, 0.0])
 
 
 @pytest.mark.parametrize("name", ["explicit_pid", "fly"])

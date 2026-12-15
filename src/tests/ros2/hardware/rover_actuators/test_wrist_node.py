@@ -186,7 +186,7 @@ def test_base(ros):
         wait_for(lambda: probe.sent(COMMAND), 10.0, "a command")
         settle(0.3)
         (sent,) = probe.sent(COMMAND)
-        assert (sent.node_id, sent.length) == (8, 4)
+        assert (sent.node_id, sent.length) == (11, 4)
         assert bytes(sent.data[:4]) == bytes([0, 255, 1, 102])
         check_no_heartbeat(probe)
         assert_clean_exit(process.stop(), process.output())

@@ -32,7 +32,7 @@ public:
   : OneBoardDecoder(node)
   {
     const RequiredParams required(node, "base");
-    feedback_ = required.message("feedback", {"quad_1", "quad_2", "current"});
+    feedback_ = required.message("feedback", {"quad_1", "current"});
     limit_ = required.message("limit", {"left", "right"});
     switch_wiring_ = limit_switches_param(node);
     readings_ = node.create_publisher<rover_msgs::msg::BaseReadings>(
@@ -55,9 +55,8 @@ public:
       }
       rover_msgs::msg::BaseReadings out;
       out.header.stamp = msg.header.stamp;
-      out.quad_1 = (*values)[0];
-      out.quad_2 = (*values)[1];
-      out.current = (*values)[2];
+      out.quad_1 = (*values)[0];  // quad_2 stays 0: the board has one encoder
+      out.current = (*values)[1];
       readings_->publish(out);
       return true;
     }
