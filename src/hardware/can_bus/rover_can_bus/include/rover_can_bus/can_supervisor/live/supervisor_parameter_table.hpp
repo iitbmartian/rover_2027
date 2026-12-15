@@ -13,11 +13,12 @@ namespace rover_can_bus::supervisor
 /// Live: period, status_rate, manager_timeout, state_timeout, confirm_timeout, command_timeout,
 /// recover, recover_after, max_retries, collect_period, command_limit, interface_check,
 /// controller_check, power_check, setup_command, flat_after, kernel_log, log_lines, log_window,
-/// temperature_warn, rate_window, rate_fraction, latency_warn, restart_window, snapshot_frames,
-/// snapshot_window, snapshot_files, snapshot_holdoff, snapshot_notice, doctor_wait, control_wait,
-/// control_answer and restart_delay. Every other declared parameter restarts the node: the buses,
-/// the topic and service names, the request limits, the frame depth, the switches board_details
-/// and recorder, log_dir, irq_priority and the buses, boards and layouts of rover_configs.
+/// temperature_warn, rate_window, rate_fraction, latency_warn, beat_timeout, restart_window,
+/// snapshot_frames, snapshot_window, snapshot_files, snapshot_holdoff, snapshot_notice,
+/// doctor_wait, control_wait, control_answer and restart_delay. Every other declared parameter
+/// restarts the node: the buses, the topic and service names, the request limits, the frame
+/// depth, the switches board_details and recorder, log_dir, irq_priority and the buses, boards and
+/// layouts of rover_configs.
 /**
  * \code{.cpp}
  * // inside the node's constructor, after SupervisorParameters:

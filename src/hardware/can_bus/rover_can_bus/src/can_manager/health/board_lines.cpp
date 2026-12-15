@@ -30,13 +30,8 @@ std::string board_lines(
       static_cast<uint64_t>(board.rx.frames), board.rx.rate,
       static_cast<uint64_t>(board.tx.frames), board.tx.rate, age,
       board.rx.longest_gap,
-      static_cast<uint64_t>(
-        board.unknown_types + board.wrong_lengths + board.wrong_heartbeats));
+      static_cast<uint64_t>(board.unknown_types + board.wrong_lengths));
     text += line + board.reason;
-    if (board.heartbeat_delay >= 0.0) {
-      std::snprintf(line, sizeof(line), " (reply %.1f ms)", board.heartbeat_delay * 1e3);
-      text += line;
-    }
     text += "\n";
   }
   return text;

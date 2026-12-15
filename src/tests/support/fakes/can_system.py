@@ -1,7 +1,8 @@
 """The real CAN system as processes for tests: can.launch.py and the board nodes launch files.
 
 can.launch.py starts the drivers, managers and the supervisor, actuators.launch.py and
-sensors.launch.py the board nodes, which talk to the drivers over the can/<board>/rx and tx topics.
+sensors.launch.py the old board nodes, boards.launch.py the board nodes that ask for the heartbeat
+(<board>_board). All talk to the drivers over the can/<board>/rx and tx topics.
 """
 
 import signal
@@ -11,12 +12,12 @@ from rover_test_utils import NodeProcess
 
 
 class CanSystem:
-    """The three launch files, started in that order on vcan0 and stopped in reverse.
+    """The four launch files, started in that order on vcan0 and stopped in reverse.
 
     Args:
         can: more arguments of can.launch.py, e.g. ("composed:=false", "boards:=fr,fl").
-        respawn: the respawn argument of all three launch files.
-        topics: a names file for all three; None: the installed one.
+        respawn: the respawn argument of all four launch files.
+        topics: a names file for the first three; None: the installed one.
         env: environment variables of the processes.
         channel: the interface both buses are put on.
 
@@ -28,6 +29,7 @@ class CanSystem:
 
     def __init__(self, can=(), respawn=None, topics=None, env=None, channel=CHANNEL):
         shared = [f"respawn:={str(respawn).lower()}"] if respawn is not None else []
+        respawn = list(shared)  # boards.launch.py takes no names file
         shared += [f"topics:={topics}"] if topics else []
         self._commands = [
             [
@@ -41,6 +43,7 @@ class CanSystem:
             ],
             ["ros2", "launch", "rover_actuators", "actuators.launch.py", *shared],
             ["ros2", "launch", "rover_sensors", "sensors.launch.py", *shared],
+            ["ros2", "launch", "rover_can_boards", "boards.launch.py", *respawn],
         ]
         self._env = env
         self._processes = []
@@ -64,7 +67,7 @@ class CanSystem:
         return all(process.alive() for process in self._processes)
 
     def output(self):
-        """The output of the three, each under the file's name."""
+        """The output of the four, each under the file's name."""
         return "\n".join(
             f"--- {command[3]}\n{process.output()}"
             for command, process in zip(self._commands, self._processes, strict=True)

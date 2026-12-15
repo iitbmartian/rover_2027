@@ -41,7 +41,6 @@ DriverStats counted()
   fr.refused_wrong_length = 2;
   fr.refused_stopped = 1;
   fr.safe_frames = 5;
-  fr.heartbeats = 9;
   BoardStats fl;
   fl.rx_frames = 40;
   fl.refused_wrong_node = 3;
@@ -94,10 +93,8 @@ TEST(BusStatsMessage, ListsTheBoardsInOrderWithZerosForOneWithoutCounts)
   EXPECT_EQ(msg.boards[1].refused_wrong_length, 2u);
   EXPECT_EQ(msg.boards[1].refused_stopped, 1u);
   EXPECT_EQ(msg.boards[1].safe_frames, 5u);
-  EXPECT_EQ(msg.boards[1].heartbeats, 9u);
   EXPECT_EQ(msg.boards[2].name, "wrist");
   EXPECT_EQ(msg.boards[2].rx_frames, 0u);
-  EXPECT_EQ(msg.boards[2].heartbeats, 0u);
 }
 
 TEST(BusStatsMessage, RefusedIsEveryRefusalOfEveryBoard)

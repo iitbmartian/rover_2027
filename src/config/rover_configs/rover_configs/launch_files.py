@@ -44,6 +44,11 @@ class LaunchFiles:
         self._config = config or ConfigLoader().load()
         self._folder = Path(folder) if folder else self._installed()
 
+    @property
+    def config(self):
+        """The RoverConfig these files were built from."""
+        return self._config
+
     @staticmethod
     def can_file(argument):
         """The file of configs/can that the launch argument `argument` names when it is left empty;

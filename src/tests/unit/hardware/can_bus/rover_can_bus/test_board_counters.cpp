@@ -238,18 +238,15 @@ TEST_F(BoardCountersTest, ASilentCommandFiresASafeFrameThatIsCounted)
   EXPECT_EQ(of(*driver, 4).safe_frames, 0u);
 }
 
-TEST_F(BoardCountersTest, HeartbeatsAndHeardFramesAreCountedPerBoard)
+TEST_F(BoardCountersTest, HeardFramesAreCountedPerBoard)
 {
   auto driver = make();
   driver->start();
-  ++driver->board_counters(3).heartbeats;
-  ++driver->board_counters(3).heartbeats;
   {
     std::lock_guard<std::mutex> lock(wire.mutex);
     wire.incoming = {frame(3), frame(3), frame(4)};
   }
   EXPECT_TRUE(eventually([&] {return of(*driver, 3).rx_frames == 2;}));
-  EXPECT_EQ(of(*driver, 3).heartbeats, 2u);
   EXPECT_EQ(of(*driver, 4).rx_frames, 1u);
 }
 

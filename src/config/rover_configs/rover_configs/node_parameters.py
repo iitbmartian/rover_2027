@@ -1,16 +1,18 @@
 """The parameters of every ROS node that talks to a board, built from the configuration.
 
 One file per node, {node: {ros__parameters: ...}}: the driver and manager of each bus, the one
-can_supervisor, and the sensor and actuator node of every board, <board>_sensor and
-<board>_actuator. A board node gets class, device, node_id, id_shift and the frame layouts and
-values of its one board. A launch file gives a node its file from here after its own settings
-file, so the node's own file holds only behaviour settings.
+can_supervisor, the sensor and actuator node of every board, <board>_sensor and
+<board>_actuator, and the board node <board>_board (BoardNodeParameters). A sensor or actuator
+node gets class, device, node_id, id_shift and the frame layouts and values of its one board. A
+launch file gives a node its file from here after its own settings file, so the node's own file
+holds only behaviour settings.
 """
 
 from pathlib import Path
 
 import yaml
 
+from rover_configs.board_node_parameters import BoardNodeParameters
 from rover_configs.can_parameters import CanParameters, SupervisorParameters
 from rover_configs.loader import SOURCE_ROOT, ConfigError
 
@@ -94,6 +96,7 @@ class NodeParameters:
             if can_class.name in builders:
                 for node in self._config.nodes_of(can_class.name):
                     found.update(self._board(can_class, node, builders[can_class.name]))
+        found.update(BoardNodeParameters(self._config).nodes())
         return found
 
     def _names(self):

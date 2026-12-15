@@ -56,7 +56,7 @@ diagnostic_msgs::msg::DiagnosticArray HealthDiagnostics::build(
     DiagnosticStatus status;
     status.name = node_name + ": " + board.name;
     status.hardware_id = board.name;
-    status.level = board.state == BoardHealth::LOST || board.state == BoardHealth::UNHEALTHY ?
+    status.level = board.state == BoardHealth::LOST ?
       DiagnosticStatus::ERROR :
       board.state == BoardHealth::HEALTHY || board.state == BoardHealth::STOPPED ?
       DiagnosticStatus::OK : DiagnosticStatus::WARN;
@@ -66,8 +66,6 @@ diagnostic_msgs::msg::DiagnosticArray HealthDiagnostics::build(
     add(status, "tx_rate", number(board.tx_rate));
     add(status, "last_age", number(board.last_age));
     add(status, "longest_gap", number(board.longest_gap));
-    add(status, "heartbeat_delay", number(board.heartbeat_delay));
-    add(status, "wrong_heartbeats", std::to_string(board.wrong_heartbeats));
     add(status, "unknown_types", std::to_string(board.unknown_types));
     add(status, "wrong_lengths", std::to_string(board.wrong_lengths));
     array.status.push_back(status);

@@ -12,7 +12,8 @@
 // overall with its reason. It sends no frame and never changes a board: a driver's lifecycle and
 // the managers' commands are all it uses. A stop it forwarded stays a stop. Read-only collectors
 // add the interface, the controller, the supply, the boards' frames and a flight recorder
-// snapshot (see docs/can/supervisor.md).
+// snapshot (see docs/can/supervisor.md). A board whose frames arrive but whose board node reports
+// its heartbeat not ready (hw/<board>/health) is shown unhealthy.
 //
 // Parameters change while the node runs. The live ones (SupervisorParameterTable) take effect at
 // once. A change of any other one rebuilds the rules, links, subscriptions, services and timers in
@@ -28,6 +29,7 @@
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "rover_can_bus/can_supervisor/collectors/boards/board_beats.hpp"
 #include "rover_can_bus/can_supervisor/collectors/boards/board_collector.hpp"
 #include "rover_can_bus/can_supervisor/collectors/collector_set.hpp"
 #include "rover_can_bus/can_supervisor/collectors/machine_ports.hpp"
@@ -39,6 +41,7 @@
 #include "rover_can_bus/can_supervisor/status/readings.hpp"
 #include "rover_can_bus/can_supervisor/supervisor_parameters.hpp"
 #include "rover_can_bus/parameters/live_parameters.hpp"
+#include "rover_msgs/msg/board_heartbeat.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/can_health.hpp"
 #include "rover_msgs/srv/can_control.hpp"
@@ -80,6 +83,7 @@ private:
   void subscribe();
 
   void on_health(const std::string & bus, const rover_msgs::msg::CanHealth & message);
+  void on_beat(const rover_msgs::msg::BoardHeartbeat & message);
   void on_frame(
     const std::string & board, const std::string & way, const rover_msgs::msg::CanFrame & message);
   void on_state(const std::string & bus, const std::string & label);
@@ -108,10 +112,12 @@ private:
   Links links_;
   std::shared_ptr<CollectorSet> collectors_;
   std::unique_ptr<BoardCollector> boards_;
+  BoardBeats beats_;  // what the board nodes say of their boards' heartbeats
   std::unique_ptr<FlightRecorder> recorder_;
   std::unique_ptr<SnapshotTrigger> trigger_;
   std::vector<Row> rows_;
-  std::map<std::string, HealthReading> health_;  // by bus
+  std::map<std::string, HealthReading> health_;  // by bus, with the board nodes' heartbeats
+  std::map<std::string, std::pair<HealthReading, double>> raw_;  // by bus: the manager's, its time
   std::pair<std::string, double> snapshot_;      // path, steady time
   MachineReading machine_;
 

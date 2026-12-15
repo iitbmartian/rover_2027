@@ -19,11 +19,8 @@ void check_board(const BoardSpec & board, int64_t id_shift)
     fail(key + ".node_id", std::to_string(board.node_id) + " is not in 0 to " +
       std::to_string(max_node));
   }
-  positive(key + ".heartbeat_timeout", board.heartbeat_timeout);
   positive(key + ".silent_after", board.silent_after);
   std::array<std::map<int64_t, int64_t>, 2> types;  // received and sent: type -> length
-  bool heartbeat = board.heartbeat.empty();
-  bool request = board.heartbeat_request.empty();
   for (const auto & type : board.types) {
     const std::string message = key + " message " + type.name;
     if (type.type < 0 || type.type > max_type) {
@@ -41,25 +38,6 @@ void check_board(const BoardSpec & board, int64_t id_shift)
     if (other != types[type.sent ? 0 : 1].end() && other->second == type.length) {
       fail(message + ".length", "type " + std::to_string(type.type) +
         " is sent and received, so the two lengths must differ");
-    }
-    heartbeat = heartbeat || (!type.sent && type.name == board.heartbeat);
-    request = request || (type.sent && type.name == board.heartbeat_request);
-  }
-  if (!heartbeat) {
-    fail(key + " heartbeat", "'" + board.heartbeat + "' is not a received message of its class");
-  }
-  if (!request) {
-    fail(key + " heartbeat_request",
-      "'" + board.heartbeat_request + "' is not a sent message of its class");
-  }
-  if (board.heartbeat.empty() && !board.heartbeat_request.empty()) {
-    fail(key + " heartbeat_request", "without a heartbeat");
-  }
-  if (!board.heartbeat_request.empty()) {
-    for (const auto & type : board.types) {
-      if (!type.sent && type.name == board.heartbeat && type.length < 1) {
-        fail(key + " heartbeat", "a reply that holds the sum has at least 1 byte");
-      }
     }
   }
 }

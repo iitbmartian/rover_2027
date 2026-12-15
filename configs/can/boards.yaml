@@ -38,6 +38,7 @@ defaults:
     command: hw/{board}/command
     health: hw/{board}/health
     diagnostics: diagnostics
+    brake: safety/brake           # std_msgs/Bool; engaged: the node sends the class's safe frame
   node:
     rx_depth: 1000                # nothing is thinned
     state_depth: 10
@@ -46,12 +47,13 @@ defaults:
     diagnostics_rate: 2.0         # Hz
     health_period: 0.5            # s between health reports when nothing changes
     restart_delay: 0.5            # s
+    accept_commands: false        # true: the node encodes hw/{board}/command; false while an older node commands the board
 
 # The classes are in name order: the supervisor lists them so.
 classes:
   base:                           # link base board: today's frames
     messages: stm32
-    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, value_max: 255}
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
         direction: rx
@@ -231,7 +233,7 @@ classes:
 
   wrist:                          # Blackpill_Wrist_Node_F401: today's frames
     messages: stm32
-    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, value_max: 255}
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
         direction: rx

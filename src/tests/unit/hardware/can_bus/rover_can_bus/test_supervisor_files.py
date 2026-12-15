@@ -18,7 +18,14 @@ READER = PACKAGE / "src" / "can_supervisor" / "supervisor_parameters.cpp"
 # read by the node, given by the launch from driver.yaml
 FROM_LAUNCH = {"irq_priority"}
 # read by the node, held in names.yaml
-NAMES = {"status_topic", "control_service", "snapshot_service", "rx_topic", "tx_topic"}
+NAMES = {
+    "status_topic",
+    "control_service",
+    "snapshot_service",
+    "health_topic",
+    "rx_topic",
+    "tx_topic",
+}
 # the helper of SupervisorParameters that reads a name, and the type it reads
 KINDS = {"seconds": float, "flag": bool, "count": int, "text": str, "required<std::string>": str}
 
@@ -46,7 +53,7 @@ def test_the_settings_file_holds_every_setting_the_node_reads_and_no_other():
 
 def test_the_names_the_node_reads_are_in_the_topics_file():
     names = block(TOPICS, "can_supervisor")
-    assert sorted(names) == ["control_service", "snapshot_service", "status_topic"]
+    assert sorted(names) == ["control_service", "health_topic", "snapshot_service", "status_topic"]
     shared = yaml.safe_load(TOPICS.read_text(encoding="utf-8"))["/**"]["ros__parameters"]
     assert {"rx_topic", "tx_topic"} <= set(shared)
     assert {*names, "rx_topic", "tx_topic"} == NAMES

@@ -139,9 +139,7 @@ private:
     silent_.heard(rover_can_bus::codec::steady_seconds());
     for (const auto & board : msg.boards) {  // a report lists the boards of its bus only
       if (board.name == wheel_) {
-        silent_.set(
-          0, board.state == BoardHealth::UNHEALTHY || board.state == BoardHealth::LOST ||
-          board.state == BoardHealth::STOPPED);
+        silent_.set(0, board.state == BoardHealth::LOST || board.state == BoardHealth::STOPPED);
       }
     }
   }

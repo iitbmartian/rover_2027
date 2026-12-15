@@ -21,7 +21,7 @@ namespace rover_can_bus
 //   BusDiagnostics diagnostics(get_name(), settings);
 //   diagnostics.restart();  // when the driver starts
 //   const auto status = driver ?
-//     diagnostics.running(driver->stats(), topics, gate, refused, heartbeats_sent) :
+//     diagnostics.running(driver->stats(), topics, gate, refused) :
 //     diagnostics.inactive(gate, error, map_configured);
 class BusDiagnostics
 {
@@ -39,7 +39,7 @@ public:
 
   diagnostic_msgs::msg::DiagnosticStatus running(
     const DriverStats & stats, const BoardTopics & topics, const BoardGateService & gate,
-    uint64_t refused, uint64_t heartbeats_sent);
+    uint64_t refused);
 
 private:
   const std::string name_;

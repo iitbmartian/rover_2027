@@ -107,19 +107,18 @@ TEST(CanDoctor, an_unhealthy_board_fails_and_an_unknown_one_warns)
   EXPECT_EQ(find(found, "board fl")[0].level, VerdictLevel::kWarn);
 }
 
-TEST(CanDoctor, an_unhealthy_board_is_sent_to_the_board_nodes_when_nobody_beats_it)
+TEST(CanDoctor, an_unhealthy_board_is_sent_to_the_health_topic_of_its_board_node)
 {
   auto quiet = board("fr", "unhealthy");
-  quiet.reason = "no heartbeat for more than 0.5 s, none is being sent to it";
-  auto found = verdicts({with_health(bus("can0", {"fr"}), health({quiet}))});
+  quiet.reason = "no heartbeat for more than 0.2 s";
+  const auto found = verdicts({with_health(bus("can0", {"fr"}), health({quiet}))});
   const auto matching = find(found, "board fr");
   ASSERT_EQ(matching.size(), 1u);
   EXPECT_EQ(matching[0].level, VerdictLevel::kFail);
-  EXPECT_TRUE(has(matching[0].fix, "actuators.launch.py"));
-  auto wrong = board("fr", "unhealthy");
-  wrong.reason = "wrong heartbeat reply for more than 0.5 s";
-  found = verdicts({with_health(bus("can0", {"fr"}), health({wrong}))});
-  EXPECT_TRUE(has(find(found, "board fr")[0].fix, "firmware"));
+  EXPECT_TRUE(has(matching[0].text, "no heartbeat for more than 0.2 s"));
+  EXPECT_TRUE(has(matching[0].fix, "hw/<board>/health"));
+  EXPECT_TRUE(has(matching[0].fix, "boards.launch.py"));
+  EXPECT_TRUE(has(matching[0].fix, "firmware"));
 }
 
 TEST(CanDoctor, a_slow_board_warns_with_its_rate)

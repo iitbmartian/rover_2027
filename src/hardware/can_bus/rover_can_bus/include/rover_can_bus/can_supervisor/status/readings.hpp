@@ -45,13 +45,13 @@ struct Report
 struct BoardReading
 {
   std::string name;
-  std::string state;              ///< unknown, healthy, unhealthy, lost or stopped
+  std::string state;              ///< unknown, healthy, unhealthy (heartbeat), lost or stopped
   int64_t node_id = 0;
   std::string reason;
   double in_state = -1.0;         ///< s in this state, -1: not known
   double rx_rate = 0.0;           ///< frames/s
   double last_age = -1.0;         ///< s since the newest frame, -1: none yet
-  double heartbeat_delay = -1.0;  ///< s from request to reply, -1: not measured
+  double heartbeat_delay = -1.0;  ///< s from request to reply, from the board node, -1: none
   int64_t restarts_recent = 0;    ///< restarts the board reported lately
   Level extra_level = Level::kOk;  ///< what the board collector found
   std::string extra_text;

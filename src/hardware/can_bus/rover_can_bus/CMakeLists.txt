@@ -24,13 +24,10 @@ find_package(Threads REQUIRED)
 # One block per library. Sources are listed, not globbed: a source in a sub-folder would be left
 # out by a one-level glob and the build would still succeed.
 
-# What the nodes that read or send the boards' frames share: the byte codec, the heartbeat sum and
-# the heartbeat numbers, and header only parameter and diagnostics helpers (include/rover_can_bus/codec,
-# those need rclcpp). The driver decodes nothing, it uses the codec only to write heartbeats.
+# What the nodes that read or send the boards' frames share: the byte codec, and header only
+# parameter and diagnostics helpers (include/rover_can_bus/codec, those need rclcpp).
 add_library(rover_can_bus_codec STATIC
-  src/codec/codec.cpp
-  src/codec/heartbeat_logic.cpp
-  src/codec/heartbeat_source_logic.cpp)
+  src/codec/codec.cpp)
 target_include_directories(rover_can_bus_codec PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 set_target_properties(rover_can_bus_codec PROPERTIES POSITION_INDEPENDENT_CODE ON)
@@ -58,7 +55,7 @@ target_link_libraries(rover_can_bus_parameters PUBLIC rclcpp::rclcpp)
 set_target_properties(rover_can_bus_parameters PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # What the driver needs that is not a node: the two threads and what they share, the queue and the
-# watchdog, the heartbeats, the settings, the check of the tx topics, and the report: verdict, event
+# watchdog, the settings, the check of the tx topics, and the report: verdict, event
 # log, frame trace, dump text and the bus statistics message.
 add_library(rover_can_bus_core STATIC
   src/can_bus/bus_settings.cpp
@@ -71,7 +68,6 @@ add_library(rover_can_bus_core STATIC
   src/can_bus/driver/receiver.cpp
   src/can_bus/driver/sender.cpp
   src/can_bus/driver/tx_feed.cpp
-  src/can_bus/heartbeat/heartbeats.cpp
   src/can_bus/queue/command_watchdog.cpp
   src/can_bus/queue/tx_queue.cpp
   src/can_bus/report/bus_stats_message.cpp
@@ -121,7 +117,6 @@ add_library(rover_can_bus_manager_core STATIC
   src/can_manager/health/bus_monitor.cpp
   src/can_manager/health/frame_tally.cpp
   src/can_manager/health/health_rules.cpp
-  src/can_manager/health/heartbeat_check.cpp
   src/can_manager/report/csv_log.cpp)
 target_include_directories(rover_can_bus_manager_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
@@ -136,6 +131,7 @@ add_library(rover_can_bus_supervisor_core STATIC
   src/can_doctor/checks/doctor_hints.cpp
   src/can_doctor/direct_rows.cpp
   src/can_doctor/verdict.cpp
+  src/can_supervisor/collectors/boards/board_beats.cpp
   src/can_supervisor/collectors/boards/board_collector.cpp
   src/can_supervisor/collectors/boards/board_detail.cpp
   src/can_supervisor/collectors/boards/board_layout.cpp

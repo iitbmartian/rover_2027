@@ -30,7 +30,7 @@ def snapshots():
 
 def test_the_same_nodes_get_a_file(written):
     assert sorted(written) == sorted(snapshots())
-    assert len(written) == 21
+    assert len(written) == 29
 
 
 @pytest.mark.parametrize("name", sorted(snapshots()))
@@ -44,3 +44,4 @@ def test_the_snapshot_covers_each_bus_the_supervisor_and_every_board():
     assert {"can_manager_can1.yaml", "can_supervisor.yaml"} <= names
     for board in ("fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"):
         assert {f"{board}_sensor.yaml", f"{board}_actuator.yaml"} <= names
+        assert f"{board}_board.yaml" in names

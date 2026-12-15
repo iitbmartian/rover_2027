@@ -54,7 +54,7 @@ DiagnosticStatus BusDiagnostics::inactive(
 
 DiagnosticStatus BusDiagnostics::running(
   const DriverStats & stats, const BoardTopics & topics, const BoardGateService & gate,
-  uint64_t refused, uint64_t heartbeats_sent)
+  uint64_t refused)
 {
   DiagnosticStatus status;
   status.name = name_ + ": " + settings_.channel;
@@ -92,7 +92,6 @@ DiagnosticStatus BusDiagnostics::running(
   add(status, "tx.sent", std::to_string(stats.sent));
   add(status, "tx.send_failed", std::to_string(stats.send_failed));
   add(status, "tx.refused", std::to_string(refused));
-  add(status, "tx.heartbeats_sent", std::to_string(heartbeats_sent));
   add(status, "tx.events_refused", std::to_string(stats.events_refused));
   add(status, "tx.replaced", std::to_string(stats.replaced));  // latest wins: not a loss
   add(status, "tx.refused_stopped", std::to_string(stats.refused_stopped));

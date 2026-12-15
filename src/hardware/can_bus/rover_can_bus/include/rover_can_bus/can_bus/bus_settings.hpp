@@ -50,7 +50,6 @@ struct DriverSettings
   double link_wait{};             // s the receive thread waits for a bus to come back
   double send_tick_min{};         // s, shortest wait of the send thread between two looks
   double send_tick_max{};         // s, longest wait
-  double heartbeat_tick{};        // s between looks at the heartbeats that are due
   double warn_period{};           // s between two repeats of the same warning
   double restart_delay{};         // s a changed restart value waits for more changes
   double stats_rate{};            // Hz of the bus_stats topic

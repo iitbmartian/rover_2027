@@ -36,4 +36,16 @@ std::vector<FrameTopic> FrameTopics::of(
   return found;
 }
 
+std::vector<FrameTopic> FrameTopics::health(
+  const std::vector<BusWatch> & watches, const std::string & pattern)
+{
+  std::vector<FrameTopic> found;
+  for (const BusWatch & watch : watches) {
+    for (const std::string & board : watch.boards) {
+      found.push_back({filled(pattern, board), board, "health"});
+    }
+  }
+  return found;
+}
+
 }  // namespace rover_can_bus::supervisor

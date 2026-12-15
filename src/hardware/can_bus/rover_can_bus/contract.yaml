@@ -6,6 +6,7 @@ subscribes:
   - {topic: can/*/health, type: rover_msgs/msg/CanHealth, by: supervisor, note: "can_supervisor: from the can_manager of each bus"}
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, by: supervisor, note: "can_supervisor, with board_details or recorder on: decodes the frames and keeps the last ones for a snapshot"}
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, by: supervisor}
+  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, qos: "reliable, transient local, depth 1", by: supervisor, note: "can_supervisor: the heartbeat verdict of each board from its board node; a board whose frames arrive but whose heartbeat is not ready is shown unhealthy"}
 publishes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray}

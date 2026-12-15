@@ -22,7 +22,6 @@ struct BoardStats
   uint64_t refused_stopped = 0;       // frames for the board while it was stopped
   uint64_t refused_queue_full = 0;    // events refused, queue full or bus lost
   uint64_t safe_frames = 0;           // safe frames the watchdog fired for a silent command
-  uint64_t heartbeats = 0;            // heartbeats the driver took in for it
 
   uint64_t refused() const
   {
@@ -36,7 +35,6 @@ struct BoardStats
 // Example:
 //   BoardCounters counters;
 //   counters.refuse(RefusalReason::kWrongLength);
-//   ++counters.heartbeats;
 //   const BoardStats stats = counters.snapshot();  // stats.refused_wrong_length == 1
 struct BoardCounters
 {
@@ -54,7 +52,6 @@ struct BoardCounters
   std::atomic<uint64_t> refused_stopped{0};
   std::atomic<uint64_t> refused_queue_full{0};
   std::atomic<uint64_t> safe_frames{0};
-  std::atomic<uint64_t> heartbeats{0};
 };
 
 // One BoardCounters for each node id a frame can carry.

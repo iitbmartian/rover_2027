@@ -44,7 +44,7 @@ FRAME = {
     "unless": None,
     "fields": Each(FIELD),
 }
-TOPICS = {k: None for k in ("rx", "tx", "state", "command", "health", "diagnostics")}
+TOPICS = {k: None for k in ("rx", "tx", "state", "command", "health", "diagnostics", "brake")}
 NODE = {
     k: None
     for k in (
@@ -55,6 +55,7 @@ NODE = {
         "diagnostics_rate",
         "health_period",
         "restart_delay",
+        "accept_commands",
     )
 }
 CLASS = {

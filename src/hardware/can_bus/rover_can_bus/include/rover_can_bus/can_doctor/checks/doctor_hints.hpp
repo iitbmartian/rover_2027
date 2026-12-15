@@ -21,7 +21,7 @@ class DoctorHints
 {
 public:
   /// The hint for `key` with its {bus}, {manager} or {driver} replaced by `fill`; empty for an
-  /// unknown key. Keys: lost, unhealthy, no heartbeat sender, unknown, bus off, not connected,
+  /// unknown key. Keys: lost, unhealthy, unknown, bus off, not connected,
   /// no diagnostics, manager silent, driver stopped, driver gone, unknown ids, under-voltage.
   static std::string of(const std::string & key, const std::string & fill = "");
 };

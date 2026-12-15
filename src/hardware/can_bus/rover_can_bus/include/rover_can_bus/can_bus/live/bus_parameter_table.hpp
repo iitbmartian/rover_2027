@@ -12,9 +12,8 @@ namespace rover_can_bus
 
 // Live: command_timeout, reconnect_period, silent_after, rx_timing, retry_pause, retry_for,
 // safe_retry_every, report_every, receive_wait, link_wait, send_tick_min, send_tick_max,
-// heartbeat_tick, warn_period, diagnostics_rate, restart_delay, stats_rate, trace.boards,
-// trace.direction, trace.throttle, and the period and value_max of each class heartbeat. Every
-// other declared parameter restarts the node.
+// warn_period, diagnostics_rate, restart_delay, stats_rate, trace.boards, trace.direction and
+// trace.throttle. Every other declared parameter restarts the node.
 //
 // Example (inside the node's constructor, after BusParameters):
 //   const auto entries = BusParameterTable::build(parameters_);
