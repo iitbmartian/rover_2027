@@ -128,11 +128,13 @@ def test_a_brake_stays_engaged_through_a_restart(running):
     wait_for(lambda: node._restart.count == 1, 10.0, "the restart")
     settle(1.0)
     assert node.brake and drive(rig) == 0.0
+    rig.report()  # the report of the start is older than health_timeout by now
     rig.brake.publish(Bool(data=False))
     settle(1.0)
     assert drive(rig) == 0.0  # released, but the restart waits for a zero effort
     rig.efforts = {}
     settle(0.5)
+    rig.report()
     rig.efforts = MOVING
     wait_for(lambda: math.isclose(drive(rig) or 0.0, 0.9, abs_tol=1e-3), 10.0, "the motion")
 
