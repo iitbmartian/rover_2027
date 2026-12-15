@@ -69,7 +69,7 @@ judged.
 
 ## Summary: `health/summary`
 
-The domains are `power`, `computers`, `mobility` (`mobility/health`), `can` (`can/health`) and `can_second`
+The domains are `power`, `computers`, `mobility` (`mobility/health`), `can` (`can/can0/health`) and `can_second`
 (`can/can1/health`). The top status has the worst level, and its `state` is `<domain>:<state>`.
 
 | A domain that | Shows |

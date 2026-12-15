@@ -8,7 +8,7 @@ subscribes:
   - {topic: health/power, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary}
   - {topic: health/computers, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary}
   - {topic: mobility/health, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary, note: "from mobility_health of rover_drive_control; optional"}
-  - {topic: can/health, type: rover_msgs/msg/CanHealth, by: health_summary, qos: "reliable, transient local, depth 1", note: "from can_manager of rover_can; optional"}
+  - {topic: can/can0/health, type: rover_msgs/msg/CanHealth, by: health_summary, qos: "reliable, transient local, depth 1", note: "from can_manager of rover_can; optional"}
   - {topic: can/can1/health, type: rover_msgs/msg/CanHealth, by: health_summary, qos: "reliable, transient local, depth 1", note: "from the manager of the second bus; optional"}
 publishes:
   - {topic: health/battery, type: rover_msgs/msg/BatteryReadings, by: power_box_bridge, qos: "best effort, volatile, depth 5", note: "the Daly BMS in physical units, once per packet of the power box (1 Hz)"}
