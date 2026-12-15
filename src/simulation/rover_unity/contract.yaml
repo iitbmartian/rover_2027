@@ -19,4 +19,5 @@ publishes:
   - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
   - {topic: unity/step_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, only: lockstep, note: "answer to a state: t, duration, 8 efforts"}
   - {topic: clock, type: rosgraph_msgs/msg/Clock, by: unity, only: lockstep, note: "Unity's physics time"}
+  - {topic: unity/rover_model, type: std_msgs/msg/String, by: unity, qos: "reliable, transient local, depth 1", note: "which rover Unity shows, old or v82, once at start"}
   - {topic: unity/effort_cmd, type: std_msgs/msg/Float64MultiArray, by: unity, note: "with publish_effort, 8 efforts: steer fl fr bl br, drive fl fr bl br"}

@@ -1,0 +1,15 @@
+# What differs for the v8.2 rover (rover_bringup mobility.launch.py domain:=unity rover_model:=v82),
+# loaded after unity_drive.yaml. Unity gives this rover the real motors (rover_motors.yaml), so its
+# gains are its own. Steering is tuned in flat-ground headless runs of drive_check (setpoint mode);
+# the drive gains are still the starting values.
+wheel_controller:
+  ros__parameters:
+    steer: {kp: 14.0, ki: 3.0, kd: 0.1, kr: 0.3, i_limit: 1.0, deadzone: 0.002}
+    drive: {kp: 0.1, ki: 0.6, kd: 0.0, kv: 0.187, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+
+# every moving joint of urdf/v82 that the wheels do not report, so robot_state_publisher has them all
+model_joints:
+  ros__parameters:
+    suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint, Ldiff_joint, Rdiff_joint,
+                        Differential_joint, arm_base_joint]
+    suspension_rest: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]

@@ -20,6 +20,7 @@ unity_adapter:
     update_rate: 100.0
     effort_timeout: 0.25
     source_timeout: 0.15        # s, a joint with no sample from Unity this long is dropped
+    rover_model: old            # the rover Unity shows, old or v82; the launch sets it
     feedback_topic: unity/joint_states
     effort_topic: unity/effort_cmd
     # lockstep (launch lockstep:=true, effort mode): Unity steps physics only when this node answers

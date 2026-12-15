@@ -8,7 +8,7 @@ on the Unity connection:
     TCP_NODELAY   small writes go out at once
     TCP_QUICKACK  re-armed after every read, so Unity's own Nagle does not wait either
 
-The brake and steer mode topics are also subscribed latched (patch_subscriber).
+The brake, steer mode and rover model topics are also subscribed latched (patch_subscriber).
 
 ROS_IP and ROS_TCP_PORT are parameters, as in the stock launch.
 """
@@ -19,6 +19,8 @@ import rclpy
 from rclpy.event_handler import SubscriptionEventCallbacks
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.topic_names import BRAKE, STEER_MODE
+
+ROVER_MODEL = "unity/rover_model"  # which rover Unity shows, from unity_adapter
 
 
 def patch_client_thread(client_thread):
@@ -43,7 +45,7 @@ def patch_client_thread(client_thread):
     client_thread.recvall = staticmethod(patched_recvall)
 
 
-def patch_subscriber(subscriber, latched_topics=(BRAKE, STEER_MODE)):
+def patch_subscriber(subscriber, latched_topics=(BRAKE, STEER_MODE, ROVER_MODEL)):
     """Also hear the latched value of these topics, as subscribe_brake does for the Python nodes.
 
     Unity's connector cannot choose a QoS, and the stock subscriber is volatile only, so a stop sent

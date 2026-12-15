@@ -1,0 +1,56 @@
+# Geometry of the v8.2 rover, from urdf/v82/rover_v82.urdf (generated from the CAD STEP file by the
+# team). rover_model:=v82 of rover_bringup picks this file in place of ../rover_kinematics.yaml.
+
+rover:
+  geometry:
+    wheel_radius: 0.144847
+    wheel_width: 0.133560
+    wheelbase: 0.726334
+    track: 0.612683
+    ground_below_chassis_origin: 0.149611
+
+  # Wheel centres in base_link axes: x forward, y left, from the centre of the four wheels.
+  # steer_sign is +1 when a positive joint angle points that wheel left.
+  # drive_sign is +1 when a positive joint speed rolls the rover forward.
+  wheels:
+    FL:
+      steer_joint: FLE_joint
+      drive_joint: FLD_joint
+      x: 0.363066
+      y: 0.305214
+      steer_sign: +1.0
+      drive_sign: +1.0
+    FR:
+      steer_joint: FRE_joint
+      drive_joint: FRD_joint
+      x: 0.363215
+      y: -0.307457
+      steer_sign: +1.0
+      drive_sign: +1.0
+    BL:
+      steer_joint: BLE_joint
+      drive_joint: BLD_joint
+      x: -0.363220
+      y: 0.307469
+      steer_sign: +1.0
+      drive_sign: +1.0
+    BR:
+      steer_joint: BRE_joint
+      drive_joint: BRD_joint
+      x: -0.363061
+      y: -0.305224
+      steer_sign: +1.0
+      drive_sign: +1.0
+
+  # Suspension coupling, linearised about the CAD pose. FLS is the single free coordinate.
+  # Positive rocker angle means that wheel moves down relative to the chassis.
+  coupling:
+    leader: FLS_joint
+    followers:
+      BLS_joint: -0.60991
+      BRS_joint: 0.60991
+      FRS_joint: -1.0
+    decorative:
+      Ldiff: -0.54289            # of FLS
+      Rdiff: -0.54289            # of FLS
+      Differential: -0.03185     # of FLS, m per rad

@@ -43,7 +43,7 @@ def test_it_declares_a_clock_that_is_off_and_a_names_file():
     context = LaunchContext()
     for argument in declared.values():
         argument.execute(context)
-    assert set(declared) == {"use_sim_time", "names"}
+    assert set(declared) == {"use_sim_time", "names", "rover_model"}
     assert context.launch_configurations["use_sim_time"] == "false"
 
 

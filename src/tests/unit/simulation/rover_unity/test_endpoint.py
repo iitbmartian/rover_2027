@@ -83,4 +83,6 @@ def test_the_brake_and_the_steer_mode_are_also_heard_latched_and_other_topics_ar
     assert FakeSubscriber("/safety/brake", object, None).made == latched
     # Unity started in twist mode after the last mode change still learns the mode in use
     assert FakeSubscriber("/mobility/steer_mode", object, None).made == latched
+    # and which rover to show, sent once when the adapter starts
+    assert FakeSubscriber("/unity/rover_model", object, None).made == latched
     assert FakeSubscriber("/mobility/setpoints", object, None).made == [("volatile", None)]

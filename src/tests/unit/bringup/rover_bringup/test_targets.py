@@ -62,7 +62,7 @@ class Started:
         for path in self.includes[launch_file]["late_params"].split(","):
             if path:
                 for node, block in yaml.safe_load(Path(path).read_text()).items():
-                    found[node] = block["ros__parameters"]
+                    found.setdefault(node, {}).update(block["ros__parameters"])
         return found
 
     def drive_nodes(self):
@@ -305,3 +305,61 @@ def test_arm_starts_the_arm_controls_with_the_targets_overrides_on_wall_time(mon
 
 def test_without_arm_no_arm_controls_start(monkeypatch):
     assert ARM not in started(monkeypatch, "mock", input="joy").includes
+
+
+GEOMETRY_NODES = ["swerve_kinematics", "wheel_odometry", "model_joints"]
+
+
+def test_the_old_rover_is_the_default_and_changes_no_file(monkeypatch):
+    seen = started(monkeypatch, "unity")
+    assert seen.files(DRIVE) == ["unity_drive.yaml"]
+    assert seen.args(MODEL)["rover_model"] == "old"
+    assert "kinematics_file" not in str(seen.late(DRIVE))
+
+
+def test_rover_model_v82_picks_its_geometry_gains_and_model(monkeypatch):
+    seen = started(monkeypatch, "unity", rover_model="v82")
+    assert seen.files(DRIVE) == ["unity_drive.yaml", "unity_drive_v82.yaml"]
+    for node in GEOMETRY_NODES:
+        path = Path(seen.late(DRIVE)[node]["kinematics_file"])
+        assert path.parts[-3:] == ("config", "v82", "rover_kinematics.yaml") and path.is_file()
+    # the setpoint mode settings stay
+    assert seen.late(DRIVE)["wheel_controller"] == {"remote": True}
+    assert seen.late(ADAPTER_FILE["unity"])["unity_adapter"] == {
+        "publish_effort": False,
+        "rover_model": "v82",
+    }
+    assert seen.args(MODEL)["rover_model"] == "v82"
+
+
+def test_rover_model_v82_keeps_the_lockstep_settings_of_the_adapter(monkeypatch):
+    seen = started(
+        monkeypatch,
+        "unity",
+        rover_model="v82",
+        unity_control="effort",
+        lockstep="true",
+        link="rover",
+    )
+    adapter = seen.late(ADAPTER_FILE["unity"])["unity_adapter"]
+    assert (
+        adapter["lockstep"] is True
+        and adapter["rover_model"] == "v82"
+        and adapter["link"]["fb_rate"]
+    )
+
+
+@pytest.mark.parametrize("domain", [d for d in TARGETS if d != "unity"])
+def test_rover_model_v82_is_for_unity_alone(monkeypatch, domain):
+    with pytest.raises(RuntimeError, match="domain:=unity"):
+        started(monkeypatch, domain, rover_model="v82")
+
+
+def test_rover_model_v82_refuses_the_estimator_which_has_the_old_geometry(monkeypatch):
+    with pytest.raises(RuntimeError, match="estimation"):
+        started(monkeypatch, "unity", rover_model="v82", estimation="true")
+
+
+def test_rover_model_offers_the_two_rovers():
+    choices = {name: values for name, _, values, _ in mobility.ARGUMENTS}
+    assert choices["rover_model"] == ["old", "v82"]

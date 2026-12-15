@@ -36,6 +36,18 @@ ros2 launch rover_unity adapter.launch.py       # the drive adapter alone, files
 The launch starts the endpoint on `127.0.0.1:10000`. Use `ros_ip:=` to bind another address, or
 `start_endpoint:=false` when it runs elsewhere. Unity's ROS settings must point at the same address.
 
+## Two rovers
+
+`rover_model:=old|v82` on `mobility.launch.py` (Unity target only) picks the rover. It sets the ROS side (geometry,
+robot model, `config/unity_drive_v82.yaml` gains) and tells Unity through `unity/rover_model`, where `RoverSelector`
+shows the matching rover. `-rover old|v82` on Unity's command line does the same without ROS. `v82` is the new rover
+with its arm held in place and the motor values of `rover_motors.yaml`. `estimation:=true` is refused with `v82`: the
+EKF launch has no geometry argument yet. The choice holds for one Play; press Play again to change it.
+
+For drive measurements add `-flatGround` to Unity's command line: the rover stands on a flat deck above the
+terrain, so rocks and props do not disturb the run. `DriveCheck` (`project/Tools/DriveCheck/drive_check.py`) drives
+forward, arc, reverse, crab, spot, explicit and brake, and reports the steering and drive error of each.
+
 ## Modes
 
 `unity_control:=` picks who closes the wheel loops.

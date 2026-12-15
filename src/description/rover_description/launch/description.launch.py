@@ -1,7 +1,8 @@
-"""Publish the rover model: robot_state_publisher with rover.urdf.xacro.
+"""Publish the rover model: robot_state_publisher with rover.urdf.xacro, or the v8.2 model.
 
 ros2 launch rover_description description.launch.py
 ros2 launch rover_description description.launch.py use_sim_time:=true
+ros2 launch rover_description description.launch.py rover_model:=v82
 
 It publishes robot_description and the fixed frames of the model under base_footprint. The moving
 joints come from joint_states: model_joints of rover_drive_control or the simulator's controllers.
@@ -21,8 +22,10 @@ from launch_ros.substitutions import FindPackageShare
 class DescriptionLaunch:
     """The launch description of the robot state publisher."""
 
+    MODELS = {"old": ["rover.urdf.xacro"], "v82": ["v82", "rover_v82.urdf"]}
+
     def description(self):
-        """Arguments use_sim_time and names, then robot_state_publisher with the model."""
+        """Arguments use_sim_time, names and rover_model, then the state publisher."""
         arguments = [
             DeclareLaunchArgument(
                 "use_sim_time",
@@ -33,13 +36,18 @@ class DescriptionLaunch:
             DeclareLaunchArgument(
                 "names", default_value="", description="YAML file `names: {old: new}` of renames"
             ),
+            DeclareLaunchArgument(
+                "rover_model",
+                default_value="old",
+                choices=list(self.MODELS),
+                description="which rover's model to publish",
+            ),
         ]
         return LaunchDescription([*arguments, OpaqueFunction(function=self._start)])
 
     def _start(self, context):
-        model = PathJoinSubstitution(
-            [FindPackageShare("rover_description"), "urdf", "rover.urdf.xacro"]
-        )
+        file = self.MODELS[LaunchConfiguration("rover_model").perform(context)]
+        model = PathJoinSubstitution([FindPackageShare("rover_description"), "urdf", *file])
         text = ParameterValue(Command(["xacro ", model]), value_type=str)
         use_sim_time = LaunchConfiguration("use_sim_time").perform(context) == "true"
         return [

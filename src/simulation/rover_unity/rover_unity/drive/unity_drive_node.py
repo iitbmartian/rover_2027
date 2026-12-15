@@ -13,6 +13,9 @@ wheel loops:
 The effort array is [steer fl fr bl br, drive fl fr bl br] in command_order, rescaled with deadband
 and max_duty like on every other target.
 
+unity/rover_model (latched, repeated every second) says which rover Unity shows, parameter
+rover_model.
+
 Unity's IMU and ground truth (unity/imu, unity/odom) go out as imu/data and odom with the ROS time.
 
 lockstep true (rover_bringup mobility.launch.py lockstep:=true): Unity steps its physics only when
@@ -27,10 +30,11 @@ from rover_drive_adapter_kit.adapter_node import AdapterNode
 from rover_drive_joints.joint_names import JOINTS
 from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import NodeParameters
+from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.values.wheels import WHEELS, WheelOrder
 from sensor_msgs.msg import Imu
-from std_msgs.msg import Float64MultiArray
+from std_msgs.msg import Float64MultiArray, String
 
 from rover_unity.drive.effort_array import EffortArray
 from rover_unity.drive.link_report import LinkReport
@@ -57,6 +61,7 @@ class UnityDriveNode(AdapterNode):
         self.effort_pub = self.create_publisher(
             Float64MultiArray, NodeParameters.read(self, "effort_topic", "unity/effort_cmd"), 10
         )
+        self.announce_rover(NodeParameters.read(self, "rover_model", "old"))
         self.lockstep = LockstepClock.from_parameters(self, self.efforts)
         # in lockstep Unity's stamps are the clock
         relay = SensorRelay(self, restamp=self.lockstep is None)
@@ -66,6 +71,17 @@ class UnityDriveNode(AdapterNode):
             self.start_joint_state_ingest()
             self.create_timer(1.0 / self.rate, self.step)
         self.create_timer(1.0, LinkReport(self).update)
+
+    def announce_rover(self, model):
+        """Tell Unity which rover to show: latched, and again every second.
+
+        The latched value can reach the endpoint before Unity's subscriber is ready, so a Unity that
+        presses Play late would hear nothing. Unity ignores a repeat of the model it already shows.
+        """
+        self.model_pub = self.create_publisher(String, "unity/rover_model", LATCHED)
+        message = String(data=model)
+        self.model_pub.publish(message)
+        self.create_timer(1.0, lambda: self.model_pub.publish(message))
 
     def on_effort(self, msg):
         """In lockstep a new effort may release Unity's next step."""

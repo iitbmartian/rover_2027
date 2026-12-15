@@ -11,6 +11,7 @@ from rover_drive_joints.joint_names import JOINTS
 from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback
+from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -21,7 +22,7 @@ from rover_test_utils import (
 )
 from rover_unity.drive.unity_drive_node import UnityDriveNode
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64MultiArray
+from std_msgs.msg import Float64MultiArray, String
 
 pytestmark = pytest.mark.ros
 
@@ -79,6 +80,14 @@ def test_feedback_is_the_joints_of_unity_as_they_come(ros):
     assert [m.drive_velocity for m in message.modules] == pytest.approx([3.0] * 4)
     assert list(mirror.name) == list(JOINTS)
     assert list(mirror.position[:4]) == pytest.approx([0.4] * 4)
+
+
+@pytest.mark.parametrize("model", ["old", "v82"])
+def test_a_unity_that_starts_late_still_learns_which_rover_to_show(ros, model):
+    with rig(ros, rover_model=model) as (_node, probe, _joints, _effort):
+        probe.listen("unity/rover_model", String, LATCHED)  # subscribed after the announcement
+        wait_for(lambda: probe.count("unity/rover_model"), 10, "rover model")
+        assert [m.data for m in probe.messages("unity/rover_model")] == [model]
 
 
 def test_efforts_go_to_unity_steering_first_each_in_the_order_of_the_wheels(ros):

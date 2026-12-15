@@ -5,6 +5,7 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
+ros2 launch rover_bringup mobility.launch.py domain:=unity rover_model:=v82 input:=joy
 ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy arm:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
@@ -119,6 +120,9 @@ DOMAINS = {
     ),
 }
 UNITY_MODES = ["setpoint", "effort", "twist"]
+ROVER_MODELS = ["old", "v82"]
+# the drive nodes that read the rover's geometry
+GEOMETRY_NODES = ["swerve_kinematics", "wheel_odometry", "model_joints"]
 FLAG = ["true", "false", "True", "False", "1", "0"]
 ARGUMENTS = [  # name, default, choices, description
     ("domain", None, list(DOMAINS), "what the stack drives"),
@@ -172,6 +176,12 @@ ARGUMENTS = [  # name, default, choices, description
         "lockstep: the rover link to emulate, rover_unity config/links/<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
+    (
+        "rover_model",
+        "old",
+        ROVER_MODELS,
+        "unity: which rover, its geometry, gains and robot model; Unity shows the same one",
+    ),
     (
         "arm",
         "false",
@@ -285,6 +295,7 @@ class Plan:
     remaps: list
     names: str  # file of the renames, '' for none
     sensor_directions: str = ""  # real: the directions file of rover_sensors, for the adapter only
+    rover_model: str = "old"  # unity: which rover
     stepped: object = None  # lockstep: the adapter's file
     synced: object = None  # lockstep: the wheel controller's file
 
@@ -318,6 +329,19 @@ def check_files(value, params, sensor_directions):
         raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
 
 
+def rover(value, domain):
+    """The rover model asked for. v82 is in Unity alone, without the estimator, whose launch
+    file has no argument for another geometry."""
+    model = value("rover_model")
+    if model == "old":
+        return model
+    if domain != "unity":
+        raise RuntimeError(f"rover_model:={model} is for domain:=unity")
+    if value("estimation").lower() in ("true", "1"):
+        raise RuntimeError(f"estimation:=true has the old rover's geometry, not {model}'s")
+    return model
+
+
 def make_plan(context, targets):
     """The Plan for the arguments of this start; RuntimeError for a combination that is refused."""
 
@@ -331,6 +355,9 @@ def make_plan(context, targets):
     on = value("lockstep").lower() in ("true", "1")
     stepped, synced = lockstep(on, domain, mode, value("link"))
     params = [limits_file(), target.file()]
+    rover_model = rover(value, domain)
+    if rover_model != "old":
+        params.append(share(target.package, "config", f"unity_drive_{rover_model}.yaml"))
     sensor_directions = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
@@ -346,6 +373,7 @@ def make_plan(context, targets):
         remaps,
         names_file(remaps),
         sensor_directions,
+        rover_model,
         stepped,
         synced,
     )
@@ -401,6 +429,9 @@ def adapter(plan):
         if plan.mode != "effort"
         else plan.stepped
     )
+    if plan.rover_model != "old":  # the adapter tells Unity which rover to show
+        named = node_file("unity_adapter", {"rover_model": plan.rover_model})
+        sent = ",".join(f for f in (sent, named) if f)
     return [
         include(
             target.package,
@@ -445,6 +476,9 @@ def drive(plan):
             )
             late.append(silent)
             nodes.append("wheel_odometry")
+    if plan.rover_model != "old":
+        geometry = share("rover_description", "config", plan.rover_model, "rover_kinematics.yaml")
+        late.extend(node_file(node, {"kinematics_file": geometry}) for node in GEOMETRY_NODES)
     return [
         include(
             "rover_drive_control",
@@ -502,7 +536,14 @@ def model(plan):
     """robot_state_publisher; gazebo has it from sim.launch.py with the simulator's own model."""
     if plan.domain == "gazebo":
         return []
-    return [include("rover_description", "description.launch.py", **plan.settings())]
+    return [
+        include(
+            "rover_description",
+            "description.launch.py",
+            rover_model=plan.rover_model,
+            **plan.settings(),
+        )
+    ]
 
 
 def setup(context, targets=DOMAINS):
