@@ -26,6 +26,8 @@ can_bus_can0:
     - wheel
     restart_ms: 100
     txqueuelen: 4
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
     class:
       wheel:
         tx:

@@ -4,7 +4,7 @@ How the debugging tools of [rover_can_bus](../../src/hardware/can_bus/rover_can_
 them. The commands are collected in the package README. Back to the [CAN overview](README.md).
 
 `can-utils` provides `candump`, `cansend` and `canbusload`. Interfaces are those of
-`configs/can/buses.yaml` (written `<interface>` below); names are those of `configs/can/names.yaml`.
+`configs/can/buses.yaml` (written `<interface>` below); names are those of `configs/can/names.yaml` and, for the topics of a board, of `defaults.topics` in `configs/can/boards.yaml`.
 
 ## Which tool answers which question
 

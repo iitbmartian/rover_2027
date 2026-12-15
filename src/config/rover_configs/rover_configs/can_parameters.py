@@ -25,6 +25,8 @@ class CanParameters:
         found = self._common(bus)
         found["restart_ms"] = self._config.bus(bus).restart_ms
         found["txqueuelen"] = self._config.bus(bus).txqueuelen
+        found["rx_topic"] = self._config.topic_pattern("rx")
+        found["tx_topic"] = self._config.topic_pattern("tx")
         for node in self._config.nodes_on(bus):  # only the driver has a tx topic per board
             if node.tx_depth is not None:
                 found["device"][node.name]["tx_depth"] = node.tx_depth
@@ -81,7 +83,8 @@ class CanParameters:
 
 class SupervisorParameters:
     """Builds the can_supervisor parameters: the buses and boards of configs/can, the frame layouts
-    of every board class, and the names of each bus's manager from the names file.
+    of every board class, the topic patterns of the boards from boards.yaml, and the names of each
+    bus's manager from the names file.
 
     Example:
         >>> parameters = SupervisorParameters(ConfigLoader().load(), names)  # doctest: +SKIP
@@ -112,6 +115,7 @@ class SupervisorParameters:
             "device": {n.name: {"node_id": n.node_id, "class": n.class_name} for n in config.nodes},
             "classes": [c.name for c in config.classes],
             "class": {c.name: self._class(c) for c in config.classes},
+            **{f"{key}_topic": config.topic_pattern(key) for key in ("rx", "tx", "health")},
         }
 
     def _bus(self, bus):

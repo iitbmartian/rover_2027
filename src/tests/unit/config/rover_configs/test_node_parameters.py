@@ -78,3 +78,34 @@ def test_the_written_file_is_keyed_by_the_node_name(tmp_path):
     assert list(given) == ["fl_actuator"]
     assert given["fl_actuator"]["ros__parameters"]["device"] == "fl"
     assert not (tmp_path / "wheel_actuator.yaml").exists()
+
+
+def test_the_topics_of_every_board_are_written_from_boards_yaml(nodes):
+    for board in BOARDS:
+        assert nodes[f"{board}_sensor"]["rx_topic"] == f"can/{board}/rx"
+        assert nodes[f"{board}_actuator"]["tx_topic"] == f"can/{board}/tx"
+        assert "tx_topic" not in nodes[f"{board}_sensor"]
+        assert "rx_topic" not in nodes[f"{board}_actuator"]
+    for driver in ("can_bus_can0", "can_bus_can1"):
+        assert nodes[driver]["rx_topic"] == "can/{device}/rx"
+        assert nodes[driver]["tx_topic"] == "can/{device}/tx"
+    assert nodes["can_supervisor"]["rx_topic"] == "can/{device}/rx"
+    assert nodes["can_supervisor"]["tx_topic"] == "can/{device}/tx"
+    assert nodes["can_supervisor"]["health_topic"] == "hw/{device}/health"
+    assert not {"rx_topic", "tx_topic"} & set(nodes["can_manager_can0"])
+
+
+def test_one_rename_in_boards_yaml_moves_every_node_that_names_a_board_topic(tmp_path):
+    shutil.copytree(CONFIGS, tmp_path / "configs")
+    file = tmp_path / "configs" / "can" / "boards.yaml"
+    file.write_text(
+        file.read_text()
+        .replace("rx: can/{board}/rx", "rx: moved/{board}/rx")
+        .replace("tx: can/{board}/tx", "tx: moved/{board}/tx")
+        .replace("health: hw/{board}/health", "health: moved/{board}/health")
+    )
+    nodes = NodeParameters(ConfigLoader(tmp_path / "configs").load()).nodes()
+    assert nodes["can_bus_can1"]["rx_topic"] == "moved/{device}/rx"
+    assert nodes["can_supervisor"]["health_topic"] == "moved/{device}/health"
+    assert nodes["elbow_sensor"]["rx_topic"] == "moved/elbow/rx"
+    assert nodes["elbow_actuator"]["tx_topic"] == "moved/elbow/tx"
