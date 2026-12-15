@@ -5,7 +5,8 @@
 //   battery pin mV, box temperature, box humidity, Wi-Fi dBm.
 // board_take id 0: a packet line, in chunks of at most 64 bytes, the last one ends with a 0 byte.
 // board_take id 1: a request for the BMS, 13 bytes.
-// board_output "buzzer": 1 while the buzzers sound. "alarm" is not offered: read it from the packet.
+// board_output "buzzer": 1 while the buzzers sound. "alarm" is not offered: read it from the
+// packet.
 #include <cstring>
 #include <deque>
 #include <string>

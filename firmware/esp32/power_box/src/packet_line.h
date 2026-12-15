@@ -15,7 +15,7 @@ struct PowerBoxValues
   int wifi_rssi = 0;                // dBm
   int buzzer_alarm = 0;             // BuzzerLogic::ALARM_*
   float bms_age = -1.0f;            // s since the last BMS frame, -1 never
-  float current_sensor_volts = NAN; // V, after SENSOR_FACTOR
+  float current_sensor_volts = NAN;  // V, after SENSOR_FACTOR
   float battery_volts = NAN;        // V, after BATTERY_FACTOR
   float box_temperature = NAN;      // degC
   float box_humidity = NAN;         // %RH

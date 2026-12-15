@@ -7,7 +7,7 @@
 #define PACKET_VERSION 1             // the number after "PB" in every line
 #define CELL_COUNT 6                 // cells of the 6S Daly BMS
 #define SEND_PERIOD_MS 1000          // one packet a second (owner)
-#define WIFI_RETRY_MS 30000          // ms the link stays down before a fresh join; over the join and DHCP time
+#define WIFI_RETRY_MS 30000          // ms down before a fresh join; over join and DHCP time
 
 // ---- pins of the DOIT ESP32 DEVKIT V1 (owner's wiring: connector pin in brackets)
 #define PIN_CURRENT_SENSOR 34        // [J2_5] current sensor voltage, ADC1, input only
@@ -36,5 +36,5 @@
 #define ALARM_DEBOUNCE_MS 3000       // PLACEHOLDER: ms under the limit before the alarm starts
 #define BEEP_ON_MS 500               // 1 Hz beep: 0.5 s on (owner)
 #define BEEP_OFF_MS 500              // 0.5 s off (owner)
-#define SILENT_BEEP_ON_MS 200        // PLACEHOLDER: slower pattern when only the battery pin can warn
+#define SILENT_BEEP_ON_MS 200        // PLACEHOLDER: slower pattern, only the battery pin can warn
 #define SILENT_BEEP_OFF_MS 1800      // PLACEHOLDER

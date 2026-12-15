@@ -87,15 +87,15 @@ void BmsFrames::handle(uint8_t cmd, const uint8_t * d)
       readings_.cycles = word(d + 5);
       break;
     case 0x95: {  // three cells a frame, the frame number starts at 1
-      const int base = (static_cast<int>(d[0]) - 1) * 3;
-      for (int i = 0; i < 3; i++) {
-        const int cell = base + i;
-        if (cell >= 0 && cell < CELL_COUNT) {
-          readings_.cell_voltage[cell] = word(d + 1 + 2 * i) / 1000.0f;
+        const int base = (static_cast<int>(d[0]) - 1) * 3;
+        for (int i = 0; i < 3; i++) {
+          const int cell = base + i;
+          if (cell >= 0 && cell < CELL_COUNT) {
+            readings_.cell_voltage[cell] = word(d + 1 + 2 * i) / 1000.0f;
+          }
         }
+        break;
       }
-      break;
-    }
     default:  // a good frame of a command the packet has no field for
       break;
   }
