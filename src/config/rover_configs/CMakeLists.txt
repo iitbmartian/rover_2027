@@ -9,6 +9,7 @@ ament_python_install_package(${PROJECT_NAME})
 # The YAML data stays in configs/ at the repository root, outside this package folder.
 set(CONFIGS_DATA ${CMAKE_CURRENT_SOURCE_DIR}/../../../configs)
 install(DIRECTORY ${CONFIGS_DATA}/can ${CONFIGS_DATA}/mobility ${CONFIGS_DATA}/safety ${CONFIGS_DATA}/arm
+        ${CONFIGS_DATA}/health
         DESTINATION share/${PROJECT_NAME})
 install(PROGRAMS scripts/write_board_header DESTINATION lib/${PROJECT_NAME})
 
