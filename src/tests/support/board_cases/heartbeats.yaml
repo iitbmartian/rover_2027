@@ -2,7 +2,7 @@
 # can_manager (health of the board on vcan0) and of today's board nodes.
 # manager: `frames` are put on the bus at `t` seconds, from the host (a request, id of a tx frame of the
 #   board) or from the board; a board that answers is right when the reply's sum, cut to the reply's
-#   length, matches one of the two newest requests (configs/can/classes/*.yaml, heartbeat_timeout 0.5 s,
+#   length, matches one of the two newest requests (configs/can/boards.yaml, heartbeat_timeout 0.5 s,
 #   silent_after 1 s, good_before_healthy 3 in configs/can/manager.yaml). `expect` is what the board's
 #   health says at some moment during or after the frames: state, a part of the reason, the count of
 #   wrong replies (at least wrong_min) and the delay range in s of the newest right reply.
@@ -210,7 +210,7 @@ odrive:
     within: 2.0
 
 # driver: the requests can_bus sends on its own, per board class: frame type, length, the largest
-# number (configs/can/classes/*.yaml heartbeat period 0.1 s, value_max) and the count in one second.
+# number (configs/can/boards.yaml heartbeat period 0.1 s, value_max) and the count in one second.
 driver:
   - {board: fr, type: 2, length: 2, value_max: 252, per_second: [6, 12]}
   - {board: fl, type: 2, length: 2, value_max: 252, per_second: [6, 12]}

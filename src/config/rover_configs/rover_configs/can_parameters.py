@@ -40,7 +40,7 @@ class CanParameters:
     def _common(self, bus):
         nodes = self._config.nodes_on(bus)
         if not nodes:
-            raise ConfigError(f"can/nodes.yaml: no board is on bus {bus}")
+            raise ConfigError(f"can/boards.yaml: no board is on bus {bus}")
         return {
             "channel": self._config.bus(bus).interface,
             "bitrate": self._config.bus(bus).bitrate,

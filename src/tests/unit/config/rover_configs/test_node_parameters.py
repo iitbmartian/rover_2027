@@ -33,7 +33,7 @@ def nodes():
 def test_every_board_has_a_sensor_and_an_actuator_file(nodes):
     boards = {n for n in nodes if n.endswith(("_sensor", "_actuator"))}
     assert boards == {f"{b}_{side}" for b in BOARDS for side in ("sensor", "actuator")}
-    assert len(boards) == 18
+    assert len(boards) == 2 * len(BOARDS)
 
 
 @pytest.mark.parametrize("side", ["sensor", "actuator"])
@@ -53,7 +53,7 @@ def test_a_wheel_node_holds_one_node_id_and_no_map(nodes):
     assert "config_hash" not in nodes["fr_sensor"]  # the launch adds it, see test_board_nodes
 
 
-def test_each_odrive_node_has_its_axis_in_the_order_of_nodes_yaml(nodes):
+def test_each_odrive_node_has_its_axis_in_the_order_of_boards_yaml(nodes):
     for side in ("sensor", "actuator"):
         assert nodes[f"shoulder_{side}"]["axis"] == 1
         assert nodes[f"elbow_{side}"]["axis"] == 2
@@ -64,11 +64,10 @@ def test_each_odrive_node_has_its_axis_in_the_order_of_nodes_yaml(nodes):
 
 def test_the_odrive_axis_follows_the_order_of_the_boards(tmp_path):
     shutil.copytree(CONFIGS, tmp_path / "configs")
-    file = tmp_path / "configs" / "can" / "nodes.yaml"
-    lines = file.read_text().splitlines(keepends=True)
-    shoulder = next(i for i, line in enumerate(lines) if line.startswith("  shoulder:"))
-    lines[shoulder], lines[shoulder + 1] = lines[shoulder + 1], lines[shoulder]
-    file.write_text("".join(lines))
+    file = tmp_path / "configs" / "can" / "boards.yaml"
+    text = file.read_text()
+    shoulder, elbow, base = (text.index(f"  {name}:\n") for name in ("shoulder", "elbow", "base"))
+    file.write_text(text[:shoulder] + text[elbow:base] + text[shoulder:elbow] + text[base:])
     nodes = NodeParameters(ConfigLoader(tmp_path / "configs").load()).nodes()
     assert (nodes["elbow_actuator"]["axis"], nodes["shoulder_actuator"]["axis"]) == (1, 2)
 

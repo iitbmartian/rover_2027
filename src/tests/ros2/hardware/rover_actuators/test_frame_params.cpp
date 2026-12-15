@@ -26,7 +26,7 @@ std::shared_ptr<rclcpp::Node> node_with(std::initializer_list<rclcpp::Parameter>
     rclcpp::NodeOptions().parameter_overrides(std::vector<rclcpp::Parameter>(values)));
 }
 
-// The settings of the wrist's motor vel_l that configs/can/classes/wrist.yaml gives.
+// The settings of the wrist's motor vel_l that configs/can/boards.yaml (class wrist) gives.
 std::vector<rclcpp::Parameter> motor_values()
 {
   return {{"command.vel_l.direction.offset", 0}, {"command.vel_l.direction.type", "uint8"},
@@ -98,7 +98,7 @@ TEST(FrameParams, AnUnsetParameterStopsTheNodeWithItsNameAndFile)
   } catch (const std::invalid_argument & error) {
     const std::string text = error.what();
     EXPECT_NE(text.find("command.length"), std::string::npos);
-    EXPECT_NE(text.find("configs/can/classes/wrist.yaml"), std::string::npos);
+    EXPECT_NE(text.find("configs/can/boards.yaml (class wrist)"), std::string::npos);
   }
 }
 

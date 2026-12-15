@@ -16,12 +16,7 @@ namespace
 constexpr char kDriver[] = "driver.yaml";
 constexpr char kBuses[] = "buses.yaml";
 constexpr char kNames[] = "names.yaml";
-constexpr char kNodes[] = "nodes.yaml";
-
-std::string class_file(const std::string & class_name)
-{
-  return "classes/" + class_name + ".yaml";
-}
+constexpr char kBoards[] = "boards.yaml";
 
 }  // namespace
 
@@ -162,13 +157,13 @@ void BusParameters::declare_settings()
 
 void BusParameters::declare_devices()
 {
-  const auto devices = declare<std::vector<std::string>>("devices", "boards on the bus", kNodes);
+  const auto devices = declare<std::vector<std::string>>("devices", "boards on the bus", kBoards);
   for (const auto & name : devices) {
     DeviceSpec device;
     device.name = name;
     const std::string key = "device." + name;
-    device.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kNodes);
-    device.board_class = declare<std::string>(key + ".class", "one of classes", kNodes);
+    device.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kBoards);
+    device.board_class = declare<std::string>(key + ".class", "one of classes", kBoards);
     device.tx_depth = declare_optional<int64_t>(key + ".tx_depth", "history of its tx topic")
       .value_or(settings_.tx_depth);
     devices_.push_back(device);
@@ -189,12 +184,12 @@ void BusParameters::declare_devices()
 
 void BusParameters::declare_classes()
 {
-  const auto classes = declare<std::vector<std::string>>("classes", "classes of boards", kNodes);
+  const auto classes = declare<std::vector<std::string>>("classes", "classes of boards", kBoards);
   for (const auto & name : classes) {
     ClassSpec board_class;
     board_class.name = name;
     const std::string key = "class." + name;
-    const std::string file = class_file(name);
+    const std::string file = kBoards;
     const auto messages =
       declare_optional<std::vector<std::string>>(key + ".tx", "what may be sent")
       .value_or(std::vector<std::string>());

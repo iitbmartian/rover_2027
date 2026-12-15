@@ -48,7 +48,7 @@ restart.
 
 The old settings (`joints.<joint>.cmd_sign`, `command.<motor>.positive_direction`, `directions` of the ODrives,
 a servo `min_value` above `max_value`) stop the node with a message. Which wheel is which board is its
-`node_id`, and the wheel motor directions are set in the board's firmware (`configs/boards/`).
+`node_id`, and the wheel motor directions are set in the board's firmware (`configs/can/boards.yaml`).
 
 **Warning, steering.** A wheel board stops the motor at a limit switch and blocks that direction only. A motor
 or sensor wired the wrong way drives the wheel into that switch. After any change: wheels off the ground,

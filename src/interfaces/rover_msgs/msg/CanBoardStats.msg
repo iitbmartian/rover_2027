@@ -1,7 +1,7 @@
 # What the CAN driver counted for one board since the driver started. Part of CanBusStats, which
 # the driver of each bus publishes.
 
-string name                     # the board, as in configs/can/nodes.yaml
+string name                     # the board, as in configs/can/boards.yaml
 uint16 node_id                  # its node on the bus
 uint64 rx_frames                # frames heard from the board
 uint64 sent                     # frames written to the bus for the board

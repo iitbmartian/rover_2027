@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Node and message ids of every board project, against configs/can/nodes.yaml.
+"""Node and message ids of every board project, against configs/can/boards.yaml.
 
-can_ids.py <folder with one folder per project> [path/to/nodes.yaml]
+can_ids.py <folder with one folder per project> [path/to/boards.yaml]
 """
 
 import re
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-CONFIG = "configs/can/nodes.yaml"
+CONFIG = "configs/can/boards.yaml"
 DEFINE = re.compile(r"^\s*#define\s+(\w+)\s+(0b[01]+|0x[0-9A-Fa-f]+|\d+)\b", re.MULTILINE)
 MAKE = re.compile(r"MAKE_ARBITRATION_ID\(\s*(\w+)\s*,\s*(\w+)\s*\)")
 SKIP = {"Drivers", "Middlewares", "build", "Debug", "Release"}
@@ -38,11 +38,11 @@ def repo_root():
     for parent in Path(__file__).resolve().parents:
         if (parent / ".git").exists():
             return parent
-    sys.exit("no .git above this script: pass the path of nodes.yaml")
+    sys.exit("no .git above this script: pass the path of boards.yaml")
 
 
 def main(folder, config):
-    nodes = yaml.safe_load(Path(config).read_text())["nodes"]
+    nodes = yaml.safe_load(Path(config).read_text())["boards"]
     known = {}  # ids repeat across buses, so one id may name two boards
     for name, node in nodes.items():
         known[node["node_id"]] = "/".join(filter(None, [known.get(node["node_id"]), name]))
@@ -51,13 +51,13 @@ def main(folder, config):
         for node, kinds in ids_of(project).items():
             boards[node].append(project.name)
             listed = " ".join(f"0x{k:02X}" for k in sorted(kinds))
-            name = known.get(node, "not in nodes.yaml")
+            name = known.get(node, "not in boards.yaml")
             print(f"{project.name}: node {node} ({name}), types {listed}")
     problems = []
     for node, projects in sorted(boards.items()):
         names = ", ".join(projects)
         if node not in known:
-            problems.append(f"node {node} of {names} is not in nodes.yaml")
+            problems.append(f"node {node} of {names} is not in boards.yaml")
         if len(projects) > 1:
             problems.append(f"node {node} is used by {names}: fine only if they are one board")
     for node, name in sorted(known.items()):

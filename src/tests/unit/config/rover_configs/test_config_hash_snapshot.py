@@ -40,7 +40,7 @@ def loader(folder):
 @pytest.fixture(scope="module")
 def filled(tmp_path_factory):
     folder = tmp_path_factory.mktemp("filled") / "configs"
-    for part in ("can", "boards"):
+    for part in ("can", "arm"):
         shutil.copytree(CONFIGS / part, folder / part)
     for old, new in FILLED.items():
         for path in folder.rglob("*.yaml"):

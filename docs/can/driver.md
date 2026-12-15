@@ -30,7 +30,7 @@ The newest command is kept at every step of the path, so a stall anywhere ends w
 | Where | How |
 |---|---|
 | nodes of the application | history 1 on their command topics |
-| `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (higher for a board that is sent one-off events) |
+| `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `boards.yaml` (higher for a board that is sent one-off events) |
 | node that commands a board | sends no command to its board while `can/<bus>/health` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current command once the reply is right again. Heartbeats go on |
 | driver queue | one slot per board and type |
 | kernel queue | `txqueuelen` 4: about 1 ms of frames at 500 kbit/s |

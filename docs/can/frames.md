@@ -10,9 +10,9 @@ A standard CAN frame has an 11 bit id. The id is `(node_id << id_shift) | type`,
 message at once, and the arbitration of CAN gives a lower node and type priority on the wire. For an illustrative board
 `b2` with node id 2, a frame of type 9 has the id `2 << 5 | 9 = 0x049`.
 
-Node ids come from `configs/can/nodes.yaml` and a node id is unique on its bus. The frames of a class are in
-`configs/can/classes/<class>.yaml`. The table shows an illustrative class `motor` for a board `b1` with node id 1; the
-types and meanings are examples, and the real ones are in the class file:
+Node ids come from `configs/can/boards.yaml` and a node id is unique on its bus. The frames of a class are in
+the same file, under `classes.<class>.frames`. The table shows an illustrative class `motor` for a board `b1` with node id 1; the
+types and meanings are examples, and the real ones are in the class:
 
 | Frame | Type | `b1` id | Direction | Meaning |
 |---|---|---|---|---|
@@ -29,12 +29,12 @@ unknown raw value. Decoding by hand: [debugging](debugging.md#decode-a-frame).
 
 The packing lives in `src/frame/` (`make_id`, `id_node`, `id_type`). The driver uses the node part to find the board of
 any frame (receive filter, board gate, stops that drop what waits for a board) and the type part to find the rule of
-the frame in the board's class. The manager and the supervisor use the same two functions and the same class files.
+the frame in the board's class. The manager and the supervisor use the same two functions and the same classes.
 
 ## Frame classes
 
-A class file lists the frames of every board of that class, in both directions, plus `settings` shared with the
-firmware. `nodes.yaml` gives each board its class.
+A class lists the frames of every board of that class, in both directions, plus `settings` shared with the
+firmware. Each board of `boards.yaml` names its class.
 
 | Key | Meaning |
 |---|---|
@@ -45,8 +45,7 @@ firmware. `nodes.yaml` gives each board its class.
 | `at_start` | default `true`. `false`: the safe frame is sent only after the message was used |
 | `cancels` | optional list of messages of the same class: sending this one stops their safe frames on that board |
 | `period`, `timeout` | rx frames: the period the board sends at, and how old the newest may be |
-| `heartbeat`, `heartbeat_request` | the rx frame that shows the board lives, and the tx frame it answers with the sum |
-| `heartbeat_while` | the heartbeat is sent only while a frame of this message was heard within its `timeout` (for a board that answers only while it streams) |
+| `heartbeat` block: `request`, `reply`, `period`, `timeout`, `value_max` | the tx frame the board answers with the sum of its bytes, the rx frame that shows the board lives, the period of the request, how late the reply may be, and the largest number the request bytes count up to |
 
 Why these keys: the driver is generic. It must know, per message, whether an old copy may be replaced (`command`),
 whether order matters (`event`), whether it must get through first (`stop`) and what a safe board looks like (`safe`).
@@ -54,7 +53,7 @@ Everything else, such as what a byte means, belongs to the node that reads or wr
 message is whatever its class defines, and the driver sends those bytes without knowing what they mean.
 
 A type listed in both directions is told apart by its length, so the two lengths differ. A frame of length 0 cannot be
-a safe frame. The classes that exist are the files in `configs/can/classes/`.
+a safe frame. The classes that exist are the keys of `classes` in `configs/can/boards.yaml`.
 
 ## From the YAML to the nodes
 
@@ -67,6 +66,6 @@ unknown `kind` or a length above 8.
 ## Adding or changing a message
 
 Edit [configs/](../../configs/README.md), build `rover_configs` and restart. A frame goes under `frames:` of its
-class, a board into `configs/can/nodes.yaml`, and its `can/<name>/rx` and `can/<name>/tx` topics follow from
+class, a board under `boards:` of `configs/can/boards.yaml`, and its `can/<name>/rx` and `can/<name>/tx` topics follow from
 `names.yaml`. What the data bytes mean is in the code that reads `can/<device>/rx` or writes `can/<device>/tx`, so
 change that and the firmware too ([files that must match](README.md#files-that-must-match-the-firmware)).

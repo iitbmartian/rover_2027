@@ -1,4 +1,4 @@
-// The actuator node of one board of configs/can/nodes.yaml: fr_actuator, wrist_actuator,
+// The actuator node of one board of configs/can/boards.yaml: fr_actuator, wrist_actuator,
 // shoulder_actuator and the others are this one executable, named by the launch. Parameter class
 // picks what the board is sent; parameter device names the board in its topics.
 #include <memory>

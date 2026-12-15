@@ -1,7 +1,7 @@
-"""Read configs/can and configs/boards into a RoverConfig.
+"""Read configs/can/boards.yaml and buses.yaml, and the arm's ODrive values, into a RoverConfig.
 
-A missing value, a key given twice, an unknown class or bus, or a missing board file stops the load
-with the file and the key. Values marked to_be_confirmed load as None and are listed in
+A missing value, a key given twice or unknown, or an unknown class or bus stops the load with the
+file and the key. Values marked to_be_confirmed load as None and are listed in
 RoverConfig.unconfirmed.
 """
 
@@ -10,22 +10,16 @@ from types import MappingProxyType
 
 import yaml
 
-from rover_configs.model import Board, Bus, CanClass, FieldLayout, FrameLayout, Node, RoverConfig
+from rover_configs.board_layers import BoardLayers
+from rover_configs.class_frames import ClassFrames
+from rover_configs.config_error import ConfigError
+from rover_configs.model import Board, BoardSpec, Bus, CanClass, Node, RoverConfig
 
 PACKAGE = "rover_configs"
 TO_BE_CONFIRMED = "to_be_confirmed"
 MISSING = object()
 # the YAML of this checkout: src/config/rover_configs/rover_configs/loader.py -> <repo>/configs
 SOURCE_ROOT = Path(__file__).resolve().parents[4] / "configs"
-
-
-class ConfigError(ValueError):
-    """A value is missing, given twice or wrong; the message names the file and the key.
-
-    Example:
-        >>> str(ConfigError("can/nodes.yaml: fr is given twice"))
-        'can/nodes.yaml: fr is given twice'
-    """
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
@@ -54,7 +48,7 @@ class Section:
     """The values of one mapping in one file, looked up by dotted key.
 
     Example:
-        >>> nodes = Section("can/nodes.yaml", {"fr": {"node_id": 1}})
+        >>> nodes = Section("can/boards.yaml", {"fr": {"node_id": 1}})
         >>> nodes.value("fr.node_id", int)
         1
     """
@@ -151,23 +145,29 @@ class ConfigLoader:
         return self._root
 
     def load(self):
-        """The RoverConfig; ConfigError on a missing, repeated or wrong value."""
+        """The RoverConfig; ConfigError on a missing, repeated, unknown or wrong value."""
         self._unconfirmed = []
         buses_file = self._read("can/buses.yaml")
-        classes = self._classes()
+        boards_file = self._read("can/boards.yaml")
+        layers = BoardLayers(boards_file.mapping)
+        arm = self._read("arm/boards.yaml").section("arm_boards").section("ros__parameters")
+        classes = self._classes(layers, arm)
         buses = self._buses(buses_file)
-        nodes = self._nodes(self._read("can/nodes.yaml"), {b.name for b in buses}, classes)
+        nodes = self._nodes(boards_file.section("boards"), layers, {b.name for b in buses})
         timing = buses_file.section("mcp2515_timing")
         return RoverConfig(
             id_shift=buses_file.value("id_shift", int),
             buses=buses,
             nodes=nodes,
             classes=tuple(classes.values()),
-            boards=tuple(self._board(n.name) for n in nodes),
+            boards=tuple(
+                self._board(boards_file.section("boards"), layers, n.name, arm) for n in nodes
+            ),
             mcp2515_timing=tuple(
                 (int(k.removeprefix("hz_")), tuple(timing.value(k, list))) for k in timing
             ),
             unconfirmed=tuple(self._unconfirmed),
+            specs=tuple(self._spec(layers, n.name) for n in nodes),
         )
 
     @staticmethod
@@ -211,90 +211,90 @@ class ConfigLoader:
         )
 
     @staticmethod
-    def _nodes(file, bus_names, classes):
-        nodes = file.section("nodes")
+    def _nodes(boards, layers, bus_names):
         found = []
-        for name in nodes:
-            node = nodes.section(name)
-            bus, class_name = node.value("bus", str), node.value("class", str)
+        for name in boards:
+            board = boards.section(name)
+            bus, class_name = board.value("bus", str), board.value("class", str)
             if bus not in bus_names:
                 raise ConfigError(
-                    f"can/nodes.yaml: nodes.{name}.bus {bus} is not in can/buses.yaml"
+                    f"can/boards.yaml: boards.{name}.bus {bus} is not in can/buses.yaml"
                 )
-            if class_name not in classes:
-                raise ConfigError(
-                    f"can/nodes.yaml: nodes.{name}.class {class_name} has no classes/ file"
-                )
+            depth = layers.board(name)["node"]["tx_depth"]
             found.append(
                 Node(
                     name=name,
-                    node_id=node.value("node_id", int),
+                    node_id=board.value("node_id", int),
                     bus=bus,
                     class_name=class_name,
-                    chip=node.hardware("chip", str),
-                    crystal_hz=node.hardware("crystal_hz", int),
-                    tx_depth=node.value("tx_depth", int, None),
+                    chip=board.hardware("chip", str),
+                    crystal_hz=board.hardware("crystal_hz", int),
+                    # only a class or a board that sets its own history; else the driver's
+                    tx_depth=None if depth == layers.defaults["node"]["tx_depth"] else depth,
                 )
             )
         return tuple(found)
 
-    def _classes(self):
+    def _classes(self, layers, arm):
         classes = {}
-        for path in sorted((self._root / "can" / "classes").glob("*.yaml")):
-            file = self._read(f"can/classes/{path.name}")
-            name = file.value("class", str)
-            if name != path.stem:
-                raise ConfigError(f"can/classes/{path.name}: class must be {path.stem}, got {name}")
-            frames = file.section("frames")
-            settings = file.value("settings", dict, {})
-            self._record_unconfirmed(f"can/classes/{path.name}", settings, "settings")
+        for name in layers.classes:
+            merged = Section(
+                "can/boards.yaml", layers.can_class(name), f"classes.{name}", self._unconfirmed
+            )
+            settings = self._settings(merged, arm)
+            self._record_unconfirmed("can/boards.yaml", settings, f"classes.{name}.settings")
+            heartbeat = merged.mapping.get("heartbeat", {})
             classes[name] = CanClass(
                 name=name,
-                frames=tuple(self._frame(frames.section(f), f) for f in frames),
-                heartbeat=file.value("heartbeat", str, None),
-                heartbeat_request=file.value("heartbeat_request", str, None),
-                heartbeat_while=file.value("heartbeat_while", str, None),
-                settings=_frozen(file.value("settings", dict, {})),
+                frames=ClassFrames(name, merged).frames(),
+                heartbeat=heartbeat.get("reply"),
+                heartbeat_request=heartbeat.get("request"),
+                settings=_frozen(settings),
             )
         return classes
 
-    def _frame(self, frame, name):
-        fields = frame.section("fields")
-        safe = frame.value("safe", list, None)
-        return FrameLayout(
-            name=name,
-            direction=frame.value("direction", str),
-            type=frame.value("type", int),
-            length=frame.value("length", int),
-            fields=tuple(self._field(fields.section(f), f) for f in fields),
-            kind=frame.value("kind", str, None),
-            safe=None if safe is None else tuple(safe),
-            at_start=frame.value("at_start", bool, None),
-            cancels=tuple(frame.value("cancels", list, [])),
-            period=frame.value("period", float, None),
-            timeout=frame.value("timeout", float, None),
-        )
+    @staticmethod
+    def _settings(merged, arm):
+        """The class values the firmware and the old nodes read: its settings, the protocol version,
+        status bits and heartbeat count of its rules, and the ODrive numbers of the arm."""
+        found = dict(merged.value("settings", dict, {}))
+        ready = merged.mapping.get("ready", {})
+        if "protocol" in ready:
+            found["protocol_version"] = ready["protocol"]["equals"]
+        if "status" in merged.mapping:
+            found["state_bits"] = dict(merged.mapping["status"]["bits"])
+        heartbeat = merged.mapping.get("heartbeat", {})
+        if "value_max" in heartbeat:
+            found["heartbeat_value_max"] = heartbeat["value_max"]
+        if merged.value("messages", str) == "odrive":
+            found.update(arm.value("odrive", dict))
+        return found
+
+    def _board(self, boards, layers, name, arm):
+        """The Board of one name: the firmware calibration, plus what the old nodes read of the
+        arm or of the frames (a PWM range, a gear ratio and a zero offset)."""
+        board = boards.section(name)
+        values = dict(board.value("calibration", dict, {}))
+        self._record_unconfirmed("can/boards.yaml", values, f"boards.{name}.calibration")
+        if board.value("class", str) in ("wrist", "base"):
+            motors = layers.board(name)["frames"]["motors"]["fields"]
+            values["pwm_max"] = motors["motor1.duty"]["full"]
+        axes = arm.section("axes")
+        if name in axes.mapping:
+            axis = axes.section(name)
+            values["gear_ratio"] = axis.value("gear_ratio", float)
+            values["zero_offset_turns"] = axis.value("zero_offset_turns", float)
+        return Board(name=name, values=_frozen(values))
 
     @staticmethod
-    def _field(field, name):
-        return FieldLayout(
+    def _spec(layers, name):
+        merged = layers.board(name)
+        return BoardSpec(
             name=name,
-            offset=field.value("offset", int),
-            type=field.value("type", str),
-            scale=field.value("scale", float),
-            unit=field.value("unit", str),
-            invalid=field.value("invalid", int, None),
-            mask=field.value("mask", int, None),
+            class_name=merged["class"],
+            messages=merged["messages"],
+            layers=_frozen(merged),
         )
-
-    def _board(self, name):
-        relative = f"boards/{name}.yaml"
-        file = self._read(relative)
-        if file.value("board", str) != name:
-            raise ConfigError(f"{relative}: board must be {name}")
-        values = {k: v for k, v in file.mapping.items() if k != "board"}
-        self._record_unconfirmed(relative, values, "")
-        return Board(name=name, values=_frozen(values))
 
     def _record_unconfirmed(self, file, values, prefix):
         for key, value in values.items():

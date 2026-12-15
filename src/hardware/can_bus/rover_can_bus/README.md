@@ -102,7 +102,7 @@ The driver is `ros2 run rover_can_bus can_bus` with the same three files (`can/d
 started alone it activates itself. The supervisor is `ros2 run rover_can_bus can_supervisor` with `can/supervisor.yaml`,
 `ros/can_supervisor.yaml`, and `irq_priority` set.
 
-To move a board to another bus, change its `bus:` in `configs/can/nodes.yaml` and rebuild `rover_configs`. The
+To move a board to another bus, change its `bus:` in `configs/can/boards.yaml` and rebuild `rover_configs`. The
 firmware needs the same bus, and the `node_id` has to be free on the new one.
 
 ## What all
@@ -153,7 +153,7 @@ and refuses a bad one with the reason.
 | Group | Node | File | Holds |
 |---|---|---|---|
 | bus | driver, manager | `configs/can/buses.yaml` | `channel`, `bitrate`, `id_shift`, `restart_ms`, `txqueuelen` |
-| boards and classes | driver, manager, supervisor | `configs/can/nodes.yaml`, `classes/<class>.yaml` | `device.<board>.*`, `class.<class>.*` frames, safe bytes |
+| boards and classes | driver, manager, supervisor | `configs/can/boards.yaml` (`classes`, `boards`) | `device.<board>.*`, `class.<class>.*` frames, safe bytes |
 | driver timing | driver | `configs/can/driver.yaml` | `command_timeout`, `reconnect_period`, `silent_after`, retries, waits, `restart_delay` |
 | driver threads and buffers | driver | `configs/can/driver.yaml` | `irq_priority`, `rx_priority`, `tx_priority`, `rx_cpus`, `tx_cpus`, `rx_buffer`, `rx_batch`, depths, `event_queue` |
 | driver reports | driver | `configs/can/driver.yaml` | `diagnostics_rate`, `stats_rate`, `event_log_size`, `rx_timing`, `trace.*` |
@@ -260,7 +260,7 @@ Stop at the first step that fails.
 3. `ros2 lifecycle get /can_bus_<bus>`: active. Otherwise `rover can start`, or `rover can doctor`.
 4. `rover can status`: a board `lost` or `unhealthy` ([states](../../../../docs/can/manager.md#health-states)).
 5. `candump <interface>,<request id>:7FF,<reply id>:7FF`: heartbeat request and reply of a board. No reply: board off, other id or bus.
-6. `ros2 topic echo /can/<board>/rx`: raw frames of one board. Silent: check `configs/can/nodes.yaml`.
+6. `ros2 topic echo /can/<board>/rx`: raw frames of one board. Silent: check `configs/can/boards.yaml`.
 7. `ros2 service call /can_bus_<bus>/set_boards rover_msgs/srv/CanBoards "{boards: [], enable: true}"`: starts every stopped board.
 
 More symptoms and the status keys: [debugging](../../../../docs/can/debugging.md#symptoms).

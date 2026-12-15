@@ -9,7 +9,7 @@
 //
 // A Shape is a class with:
 //   using Command = <message of the command topic>;
-//   static constexpr const char * kClass;           // class in configs/can/classes/
+//   static constexpr const char * kClass;           // class in configs/can/boards.yaml
 //   static constexpr const char * kTopic;           // default command topic
 //   static constexpr const char * kTopicParameter;  // the parameter that names it
 //   static std::vector<Board> boards(const RequiredParams &);   // its board: name, node id
@@ -36,7 +36,8 @@ namespace rover_actuators
 // Example: the node fr_actuator, parameter class wheel, makes
 //   ShapeActuator<WheelShape> actuator(required);   // hw/drive/fr/duty in, can/fr/tx out
 // and wrist_actuator makes ShapeActuator<MotorPairShape<WristMotors>>. With node_id unset the
-// constructor throws: parameter node_id is unset: it comes from configs/can/classes/wheel.yaml, ...
+// constructor throws: parameter node_id is unset: it comes from configs/can/boards.yaml
+// (class wheel), ...
 // Safety: an engaged brake (obey_brake) answers every command with the shape's stop frames, and the
 // guard's other rules (zero first, stale command) refuse a command and count it. A node whose
 // obey_brake is false hears no brake: the wheel nodes are set so, as drive_actuator passes the

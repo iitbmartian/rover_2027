@@ -1,7 +1,8 @@
-"""Checks a RoverConfig as a whole: ids, frame sizes, field ranges, references between files."""
+"""Checks a RoverConfig as a whole: ids, frame sizes, field ranges and the rules of every board."""
 
 from collections import Counter
 
+from rover_configs.board_rule_check import BoardRuleCheck
 from rover_configs.model import FORMATS, FRAME_BYTES, KINDS
 
 ID_BITS = 11  # standard CAN id
@@ -23,12 +24,21 @@ class ConsistencyCheck:
         found = self._node_problems()
         for can_class in self._config.classes:
             found += self._class_problems(can_class)
+        return found + self._rule_problems()
+
+    def _rule_problems(self):
+        """The rules of each distinct class once, as its first board has them merged."""
+        found, seen = [], set()
+        for spec in self._config.specs:
+            key = (spec.class_name, repr(spec.layers.get("frames")))
+            if key not in seen:
+                seen.add(key)
+                found += BoardRuleCheck(spec).problems()
         return found
 
     def _node_problems(self):
         config, found = self._config, []
         classes = {c.name for c in config.classes}
-        boards = {b.name for b in config.boards}
         largest = (1 << (ID_BITS - config.id_shift)) - 1
         for bus in config.buses:
             counts = Counter(n.node_id for n in config.nodes_on(bus.name))
@@ -37,9 +47,7 @@ class ConsistencyCheck:
             ]
         for node in config.nodes:
             if node.class_name not in classes:
-                found.append(f"{node.name}: class {node.class_name} has no classes/ file")
-            if node.name not in boards:
-                found.append(f"{node.name}: has no boards/{node.name}.yaml")
+                found.append(f"{node.name}: class {node.class_name} is not in classes")
             if not 0 <= node.node_id <= largest:
                 found.append(f"{node.name}: node_id {node.node_id} is outside 0..{largest}")
         return found

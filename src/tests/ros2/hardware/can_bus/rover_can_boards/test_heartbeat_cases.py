@@ -49,7 +49,7 @@ class FakeBusSide(Probe):
         self.board, self.mode = board, mode
         self.layout = CONFIG.can_class(CONFIG.node(board).class_name)
         self.requests = []
-        self.rx = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
+        self.feed = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
         self.create_subscription(CanFrame, f"can/{board}/tx", self._on_request, 100)
         self.listen(f"hw/{board}/health", BoardHeartbeat, LATCHED)
         self.sent = []
@@ -67,7 +67,7 @@ class FakeBusSide(Probe):
         reply = self.layout.frame(self.layout.heartbeat)
         fields = {f.name: 0 for f in reply.fields} | {"sum": total} | values
         data = reply.encode(**fields)
-        self.rx.publish(can_frame(node_id(self.board), reply.type, data))
+        self.feed.publish(can_frame(node_id(self.board), reply.type, data))
 
     def health(self):
         found = self.messages(f"hw/{self.board}/health")
@@ -148,7 +148,7 @@ def test_the_node_is_ready_and_not_ready_as_the_book_says(ros, tmp_path, case):
                 if item["type"] == 6:  # a reply of the book, with the sum of the newest request
                     data = bytearray(frame_bytes(item["data"]))
                     data[:2] = driver.requests[-1].to_bytes(2, "little")
-                    driver.rx.publish(can_frame(node_id(board), 6, bytes(data)))
+                    driver.feed.publish(can_frame(node_id(board), 6, bytes(data)))
                 if "flags" in item:
                     settle(0.05)
                     health = driver.health()
@@ -170,7 +170,7 @@ def test_an_odrive_heartbeat_keeps_the_axis_ready_for_a_while_and_no_request_goe
             wait_for(lambda: driver.health() is not None, 10.0, "the first health")
             assert not driver.health().ready
             for _ in range(3):
-                driver.rx.publish(can_frame(node_id(board), 1, frame_bytes(case["heartbeat"])))
+                driver.feed.publish(can_frame(node_id(board), 1, frame_bytes(case["heartbeat"])))
                 settle(0.1)
             wait_for(lambda: driver.health().ready, 5.0, "ready after heartbeats")
             wait_for(lambda: not driver.health().ready, 5.0, "not ready after silence")

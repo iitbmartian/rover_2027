@@ -5,7 +5,7 @@ Each node takes a command topic and writes the CAN frames of its board to `can/<
 nothing from a bus: what the boards say is read by [`rover_sensors`](../rover_sensors/README.md), and `can_manager`
 of `rover_can_bus`, which owns the bus, sends the heartbeats and judges their replies.
 
-Every board of `configs/can/nodes.yaml` has its own process, `<board>_actuator`, and all of them are one program,
+Every board of `configs/can/boards.yaml` has its own process, `<board>_actuator`, and all of them are one program,
 `board_actuator_node` (plugin `rover_actuators::BoardActuatorNode`), which picks what the board is sent by parameter
 `class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wheel, wrist, base),
 with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
@@ -24,7 +24,7 @@ folder; the stop guard and frame settings are shared. Ids, frame layouts and gea
 | link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
 | shoulder, elbow | ODrive | `shoulder_actuator`, `elbow_actuator` | `arm_position_commands` (its own axis), `hw/arm/<b>/odrive_status` | `can/<b>/tx`, `diagnostics` | `can1` |
 
-Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board is `configs/can/nodes.yaml`.
+Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board is `configs/can/boards.yaml`.
 
 ## Where things are
 
@@ -37,7 +37,7 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 | how an effort becomes duty, the four duty topics, pacing, the wheel health stop | `rover_actuators/stm32_blackpill/` (Python) |
 | the ODrive start sequence, readiness, position and velocity frames of one axis | `odrive/` |
 | brake, zero first, stale commands; frame settings | `shared/` |
-| frame layouts and node ids | `configs/can/classes/`, `configs/can/nodes.yaml` |
+| frame layouts and node ids | `configs/can/boards.yaml`, `configs/can/boards.yaml` |
 | behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`; the drive settings are in `configs/mobility/targets/real_drive.yaml` |
 
 ```text
@@ -96,7 +96,7 @@ and `zero_offset_turns`, and reads `<board>.invert` (`directions.yaml`) and the 
 
 ## Add an actuator kind
 
-A board of an existing class is an entry in `configs/can/nodes.yaml`, with no code. A new class is a shape, one line
+A board of an existing class is an entry in `configs/can/boards.yaml`, with no code. A new class is a shape, one line
 in `src/board_actuator_node.cpp` and its settings: [steps](../../../docs/hardware/actuators.md#add-a-board-or-a-board-class).
 
 ## Detail

@@ -32,7 +32,7 @@ def field(offset, kind, scale):
     return {"offset": offset, "type": kind, "scale": scale}
 
 
-# what rover_configs writes for fr: configs/can/classes/wheel.yaml, nodes.yaml, buses.yaml
+# what rover_configs writes for fr: configs/can/boards.yaml (class wheel) and buses.yaml
 FR = {
     "class": "wheel",
     "device": "fr",

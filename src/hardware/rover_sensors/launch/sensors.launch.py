@@ -3,7 +3,7 @@
 ros2 launch rover_sensors sensors.launch.py
 ros2 launch rover_sensors sensors.launch.py boards:=wrist,base
 
-Every board of configs/can/nodes.yaml gets its own node, <board>_sensor, all of them the program
+Every board of configs/can/boards.yaml gets its own node, <board>_sensor, all of them the program
 board_sensor_node. `boards:=` takes board names and starts the nodes of those boards only. Which
 bus carries a board is configs/'s business: the nodes only read can/<board>/rx. The CAN driver
 and manager are rover_can_bus's: ros2 launch rover_can_bus can.launch.py starts them. The nodes here

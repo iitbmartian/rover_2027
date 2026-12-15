@@ -80,7 +80,7 @@ wheel_command:   # mobility/effort_cmd -> drive_actuator -> hw/drive/<w>/duty ->
     expect: "8403 0000"
     quiet_for: 0.3
   pacing:
-    note: "a new effort goes out at once, two different ones at least 8 ms apart"
+    note: "a new effort goes out at once (at the latest when 8 ms after the last send are over), two different ones at least 8 ms apart; published together the older is dropped, so the second follows the first"
     wheel: fr
     first: {effort: 0.5, expect: "db01 0000"}
     second: {effort: 1.0, expect: "8403 0000"}

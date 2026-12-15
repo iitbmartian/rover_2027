@@ -80,7 +80,7 @@ class Readings(Probe):
     def __init__(self, book):
         super().__init__(f"{book.board}_readings")
         self.book = book
-        self.rx = self.create_publisher(CanFrame, f"can/{book.board}/rx", 100)
+        self.feed = self.create_publisher(CanFrame, f"can/{book.board}/rx", 100)
         self.names = sorted(
             {n for c in book.rx for n in c.expect} | {SENTINEL[book.board_class][2]}
         )
@@ -92,15 +92,15 @@ class Readings(Probe):
         return _output_topic(name, self.book.board)
 
     def ready(self):
-        found = self.rx.get_subscription_count()
+        found = self.feed.get_subscription_count()
         return found and all(self.count_publishers(self.topic(n)) for n in self.names)
 
     def case(self, case):
         """The mismatches of one case, found by feeding its frame and then the sentinel."""
         before = {n: self.count(self.topic(n)) for n in self.names}
         kind, data, last = SENTINEL[self.book.board_class]
-        self.rx.publish(can_frame(self.book.node_id, case.type, case.data, case.stamp))
-        self.rx.publish(can_frame(self.book.node_id, kind, data))
+        self.feed.publish(can_frame(self.book.node_id, case.type, case.data, case.stamp))
+        self.feed.publish(can_frame(self.book.node_id, kind, data))
         want = {n: len(case.expect.get(n, [])) + (n == last) for n in self.names}
         wait_for(
             lambda: self.count(self.topic(last)) - before[last] >= want[last],

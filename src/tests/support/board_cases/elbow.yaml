@@ -1,4 +1,4 @@
-# The elbow ODrive (node 7, axis 2, gear_ratio 50 in configs/boards/elbow.yaml), see odrive.yaml.
+# The elbow ODrive (node 7, axis 2, gear_ratio 50 in configs/arm/boards.yaml), see odrive.yaml.
 # A joint speed of 2 pi rad/s is 50 turns/s of the motor, a position of pi rad is 25 turns.
 board: elbow
 class: odrive

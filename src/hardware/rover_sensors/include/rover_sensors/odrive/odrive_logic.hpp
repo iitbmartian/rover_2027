@@ -13,7 +13,7 @@ namespace rover_sensors
 
 using rover_can_bus::codec::AxisStatus;
 
-// The values come from configs/can/classes/odrive.yaml, so none is written here.
+// The values come from configs/can/boards.yaml (class odrive), so none is written here.
 struct OdriveReadingConfig
 {
   rover_can_bus::codec::Field heartbeat_error, heartbeat_state, heartbeat_result;

@@ -377,5 +377,5 @@ stop:
   duty: 0.5
   rate: 20.0  # Hz of each hw/drive/<w>/duty
   wheel_nodes: [1, 2, 3, 4]
-  motors_type: 9  # configs/can/classes/wheel.yaml
+  motors_type: 9  # configs/can/boards.yaml (class wheel)
   deadline: 3.0  # s: command_timeout 0.2, driver_timeout 2.0, and slack

@@ -46,7 +46,7 @@ def loader(folder=CONFIGS):
 
 @pytest.fixture
 def copied(tmp_path):
-    for part in ("can", "boards"):
+    for part in ("can", "arm"):
         shutil.copytree(CONFIGS / part, tmp_path / "configs" / part)
     return tmp_path / "configs"
 
@@ -80,20 +80,21 @@ def test_config_is_frozen():
 
 
 def test_missing_key_names_key_and_file(copied):
-    wheel = copied / "can" / "classes" / "wheel.yaml"
-    wheel.write_text(wheel.read_text().replace("  board_period: 0.02", ""))
-    with pytest.raises(ConfigError, match=r"wheel.yaml: settings.board_period is missing"):
+    boards = copied / "can" / "boards.yaml"
+    boards.write_text(boards.read_text().replace("      board_period: 0.02", ""))
+    match = r"boards.yaml: classes.wheel.settings.board_period is missing"
+    with pytest.raises(ConfigError, match=match):
         loader(copied).load()
 
 
 def test_wrong_type_is_refused(copied):
-    replace_in(copied, "node_id: 2,", "node_id: two,")
+    replace_in(copied, "node_id: 2\n", "node_id: two\n")
     with pytest.raises(ConfigError, match="fl.node_id must be int"):
         loader(copied).load()
 
 
 def test_field_leaving_frame_is_refused(copied):
-    replace_in(copied, "steer_angle: {offset: 6", "steer_angle: {offset: 7")
+    replace_in(copied, "motor1.angle: {offset: 6", "motor1.angle: {offset: 7")
     with pytest.raises(ConfigError, match="leaves the frame"):
         loader(copied).load()
 
@@ -174,7 +175,7 @@ def test_hash_differs_per_board_and_fits_16_bits():
 
 
 def test_header_refused_while_values_unconfirmed():
-    with pytest.raises(ConfigError, match="boards/fl.yaml: steer_zero"):
+    with pytest.raises(ConfigError, match="can/boards.yaml: boards.fl.calibration.steer_zero"):
         HeaderWriter(loader().load()).text("fl")
 
 
@@ -203,7 +204,7 @@ def test_header_compiles_with_gcc(filled, tmp_path):
 
 def test_generated_board_passes_the_settings_check(tmp_path):
     root = tmp_path / "repo"
-    for part in ("can", "boards"):
+    for part in ("can", "arm"):
         shutil.copytree(CONFIGS / part, root / SOURCE / part)
     for old, new in FILLED.items():
         replace_in(root / SOURCE, old, new)

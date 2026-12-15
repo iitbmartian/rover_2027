@@ -48,7 +48,7 @@ class CanSelection:
         for name in boards:
             if name not in known:
                 raise ValueError(
-                    f"no board {name} in configs/can/nodes.yaml: boards are {', '.join(known)}"
+                    f"no board {name} in configs/can/boards.yaml: boards are {', '.join(known)}"
                 )
         found = {}
         for bus in started:
