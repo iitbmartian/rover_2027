@@ -138,12 +138,12 @@ class Reading(Probe):
 
     def __init__(self, board, topic, kind):
         super().__init__(f"{board}_heartbeat_probe")
-        self.rx = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
+        self.feed = self.create_publisher(CanFrame, f"can/{board}/rx", 100)
         self.topic = topic
         self.listen(topic, kind, 1000)
 
     def ready(self):
-        return self.rx.get_subscription_count() and self.count_publishers(self.topic)
+        return self.feed.get_subscription_count() and self.count_publishers(self.topic)
 
 
 @pytest.mark.parametrize("case", CASES["sensor"], ids=lambda c: c["id"])
@@ -158,7 +158,7 @@ def test_the_wheel_node_judges_replies_as_the_book_says(ros, case):
         for item in case["frames"]:
             settle(max(0.0, start + item["t"] - time.monotonic()))
             before = probe.count(probe.topic)
-            probe.rx.publish(can_frame(node_id(board), item["type"], frame_bytes(item["data"])))
+            probe.feed.publish(can_frame(node_id(board), item["type"], frame_bytes(item["data"])))
             if "flags" in item:
                 wait_for(lambda b=before: probe.count(probe.topic) > b, 10.0, "a state")
                 flags = probe.messages(probe.topic)[-1].flags
@@ -175,7 +175,7 @@ def test_an_odrive_status_times_out_as_the_book_says(ros, case):
     with ros.running(probe), NodeProcess(sensor_argv(board)):
         wait_for(probe.ready, 20.0, "the sensor node")
         probe.call(GetParameters, f"/{board}_sensor/get_parameters", GetParameters.Request(), 10.0)
-        probe.rx.publish(can_frame(node_id(board), 1, frame_bytes(case["heartbeat"])))
+        probe.feed.publish(can_frame(node_id(board), 1, frame_bytes(case["heartbeat"])))
         first = probe.wait_for_messages(probe.topic, 1)[0]
         for key, want in case["first"].items():
             assert getattr(first, key) == want, key

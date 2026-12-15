@@ -85,11 +85,11 @@ tx:
   - id: command_before_zero_is_refused
     status: ready
     wait: 1.5
-    command: {pos_vel: false, vel: 1.0}
+    command: {pos_vel: false, vel_turns: 1.0}
     expect: []
   - id: zero_unlocks_and_tells_velocity_mode
     status: ready
-    command: {pos_vel: false, vel: 0.0}
+    command: {pos_vel: false, vel_turns: 0.0}
     expect:
       - {type: 11, data: "0200 0000 0100 0000"}
       - {type: 13, data: "0000 0000 0000 0000"}

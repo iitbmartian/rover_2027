@@ -55,7 +55,7 @@ def block(path, name):
 def test_every_board_has_one_sensor_and_one_actuator_node(nodes):
     names = [n.name for n in nodes.all()]
     assert names == [f"{b}_{side}" for b in BOARDS for side in ("sensor", "actuator")]
-    assert len(names) == 18
+    assert len(names) == 2 * len(BOARDS)
 
 
 def test_both_sides_run_one_executable_for_every_board(nodes):
@@ -109,7 +109,7 @@ def test_a_board_moved_to_another_bus_keeps_its_nodes(copy, tmp_path):
     file.write_text(file.read_text().replace(old, old.replace("can0", "can1")))
     moved = board_nodes(copy, tmp_path / "ros")
     assert [n.name for n in moved.select(None, ["fr"])] == ["fr_sensor", "fr_actuator"]
-    assert len(moved.all()) == 18
+    assert len(moved.all()) == 2 * len(BOARDS)
 
 
 def test_a_board_added_gets_its_two_nodes(copy, tmp_path):
