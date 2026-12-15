@@ -283,7 +283,7 @@ def test_an_odrive_command_gives_its_canSimple_frames_in_order(ros, tmp_path, bo
 @pytest.mark.parametrize("board", ("fr", "wrist", "shoulder"))
 @pytest.mark.limit(120)
 def test_commands_are_not_read_while_accept_commands_is_false(ros, tmp_path, board):
-    side, node = started(board, tmp_path)
+    side, node = started(board, tmp_path, accept_commands=False)
     with ros.running(side), node:
         wait_for(lambda: bool(side.messages(f"hw/{board}/health")), 10.0, "the node")
         message = (

@@ -55,6 +55,10 @@ class EmulatorSide:
         """The BoardHeartbeat messages of one wheel."""
         return self.probe.messages(f"hw/{wheel}/health")
 
+    def all_health(self):
+        """True once every wheel has reported its health."""
+        return all(self.health(w) for w in WHEELS)
+
     def all_states(self):
         """True once every wheel has a state."""
         return all(self.states(w) for w in WHEELS)
