@@ -306,11 +306,14 @@ void CanSupervisorNode::on_frame(
   }
 }
 
-void CanSupervisorNode::on_state(const std::string & bus, const std::string & label)
+void CanSupervisorNode::on_state(
+  const std::string & bus, const std::string & label, double asked)
 {
   std::lock_guard<std::mutex> lock(mutex_);
   try {
-    rules_->take_driver_state(bus, label, steady_now());
+    // the time of the ask: an answer to an ask sent before a step finished tells the state from
+    // before it
+    rules_->take_driver_state(bus, label, asked);
   } catch (const std::out_of_range &) {
     return;
   }
@@ -346,7 +349,7 @@ void CanSupervisorNode::cycle()
     const std::string bus = entry.first;
     entry.second->expire(now);
     entry.second->ask_state(
-      now, [this, bus](const std::string & label) {on_state(bus, label);});
+      now, [this, bus, now](const std::string & label) {on_state(bus, label, now);});
   }
   std::vector<BusStep> steps;
   {

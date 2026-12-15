@@ -21,8 +21,8 @@ FRAME_DEPTH = 1000
 
 
 class FakeWheelsNode(Node):
-    """Four FakeWheelBoard on the driver's board topics; rx_topic and tx_topic come from
-    configs/can/names.yaml, with {device} the wheel.
+    """Four FakeWheelBoard on the driver's board topics; rx_topic and tx_topic are the patterns of
+    defaults.topics in configs/can/boards.yaml, with {device} the wheel.
 
     Example:
         rclpy.spin(FakeWheelsNode())
@@ -47,7 +47,8 @@ class FakeWheelsNode(Node):
         value = self.declare_parameter(parameter, Parameter.Type.STRING).value
         if value is None:
             raise ValueError(
-                f"parameter {parameter} is not set; it belongs in configs/can/names.yaml"
+                f"parameter {parameter} is not set; it comes from defaults.topics of "
+                "configs/can/boards.yaml"
             )
         return value
 
