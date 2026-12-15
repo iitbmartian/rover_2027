@@ -1,0 +1,32 @@
+# Settings of the fake power box. It sends the packet of configs/health/power_box.yaml.
+# The values are physical (soc 0 to 1, as the message holds it); the encoder writes the wire units.
+fake_power_box:
+  ros__parameters:
+    host: 127.0.0.1             # where the packets go; the Pi when the box is faked on another machine
+    port: 4210                  # UDP port of the bridge (udp_port of configs/health/power_box.yaml)
+    rate: 1.0                   # Hz, the real box sends one packet a second
+    first_sequence: 0           # the packet count starts here and grows by one per packet
+    value.sequence: 0               # count
+    value.uptime: 3600              # s
+    value.wifi_rssi: -61            # dBm
+    value.buzzer_alarm: 0           # 0 off, 1 under voltage, 2 BMS silent
+    value.bms_age: 0.4              # s
+    value.current_sensor_volts: 2.512 # V
+    value.battery_volts: 24.6       # V
+    value.box_temperature: 27.0     # degC
+    value.box_humidity: 55.0        # %RH
+    value.pack_voltage: 24.7        # V
+    value.pack_current: 3.2         # A
+    value.soc: 0.875                # 0 to 1
+    value.remaining_capacity: 17.5  # Ah
+    value.cycles: 12                # count
+    value.charge_mos: 1             # count
+    value.discharge_mos: 1          # count
+    value.bms_temperature_max: 31.0 # degC
+    value.bms_temperature_min: 29.0 # degC
+    value.cell_voltage_1: 4.11      # V
+    value.cell_voltage_2: 4.12      # V
+    value.cell_voltage_3: 4.1       # V
+    value.cell_voltage_4: 4.11      # V
+    value.cell_voltage_5: 4.12      # V
+    value.cell_voltage_6: 4.11      # V
