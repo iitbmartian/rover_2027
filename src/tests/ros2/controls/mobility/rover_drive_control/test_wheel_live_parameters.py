@@ -6,6 +6,7 @@ and a bad value changes nothing."""
 import math
 
 import pytest
+from rclpy.exceptions import ParameterNotDeclaredException
 from rclpy.parameter import Parameter
 from rover_msgs.msg import Stm32BoardCommand
 from rover_test_utils import settle, wait_for
@@ -37,8 +38,13 @@ def drive(rig):
 
 
 def change(node, **values):
+    """The refused results; in the same process rclpy raises for a name the node never declared."""
     parameters = [Parameter(k.replace("__", "."), value=v) for k, v in values.items()]
-    return [r for r in node.set_parameters(parameters) if not r.successful]
+    try:
+        results = node.set_parameters(parameters)
+    except ParameterNotDeclaredException as refused:
+        return [refused]
+    return [r for r in results if not r.successful]
 
 
 def moving(rig):

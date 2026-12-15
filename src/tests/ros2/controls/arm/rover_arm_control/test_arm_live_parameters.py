@@ -6,6 +6,7 @@ import math
 
 import pytest
 from arm_boards_rig import ArmBoardsRig
+from rclpy.exceptions import ParameterNotDeclaredException
 from rclpy.parameter import Parameter
 from rover_test_utils import settle, wait_for
 from test_arm_boards_chain import arm_boards, joint_control, unlock
@@ -36,9 +37,13 @@ def duty(rig, board="base"):
 
 
 def change(node, **values):
-    results = node.set_parameters(
-        [Parameter(k.replace("__", "."), value=v) for k, v in values.items()]
-    )
+    """The refused results; in the same process rclpy raises for a name the node never declared."""
+    try:
+        results = node.set_parameters(
+            [Parameter(k.replace("__", "."), value=v) for k, v in values.items()]
+        )
+    except ParameterNotDeclaredException as refused:
+        return [refused]
     return [r for r in results if not r.successful]
 
 
