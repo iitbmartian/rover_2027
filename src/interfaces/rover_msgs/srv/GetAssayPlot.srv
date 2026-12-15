@@ -1,0 +1,6 @@
+# Returns the concentration-against-time plot of the current assay run, or of the last one. Served by
+# assay_supervisor of rover_biobox as biobox/assay_plot.
+---
+bool success                              # false: no run yet
+string message
+sensor_msgs/CompressedImage plot          # PNG
