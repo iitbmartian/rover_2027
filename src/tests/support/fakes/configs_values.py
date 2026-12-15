@@ -123,7 +123,6 @@ def full(path, directions=False):
             values = merged(own, every_bus(node))
             named = names.get(NODE_NAMES[node], {}).get("ros__parameters", {})
             tree[NODE_NAMES[node]] = {"ros__parameters": merged(values, named)}
-            tree.setdefault("/**", names["/**"])  # rx_topic and tx_topic
             continue
         block["ros__parameters"] = merged(own, node_values(node))
         for name in board_nodes(node):

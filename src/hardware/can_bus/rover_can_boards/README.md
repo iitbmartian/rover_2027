@@ -41,7 +41,7 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 
 | Parameters | Meaning |
 |---|---|
-| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics |
+| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics (`defaults.topics` of `configs/can/boards.yaml`, the same names the drivers, the supervisor and the old board nodes get) |
 | `state_topic`, `command_topic`, `brake_topic` | the topics of the state, the command and the brake |
 | `rx_depth`, `tx_depth`, `state_depth`, `command_depth`, `diagnostics_rate`, `health_period`, `restart_delay` | queue depths, diagnostics rate in Hz, seconds between two health reports, seconds from the first change of a restart parameter to the restart |
 | `dump_service`, `event_log_size` | the name of the dump service and how many events it keeps |

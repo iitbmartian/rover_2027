@@ -5,6 +5,7 @@ fr_sensor:
     device: fr
     node_id: 1
     id_shift: 5
+    rx_topic: can/fr/rx
     protocol_version: 1
     state_bits:
       restarted: 0

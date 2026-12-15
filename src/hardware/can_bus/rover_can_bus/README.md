@@ -107,7 +107,7 @@ firmware needs the same bus, and the `node_id` has to be free on the new one.
 
 ## What all
 
-Names of topics and services come from `configs/can/names.yaml`; the tables show them with the placeholders `<bus>` and `<board>`. Types are in [contract.yaml](contract.yaml).
+Names of topics and services come from `configs/can/names.yaml`, but the topics of a board (`can/<board>/rx`, `can/<board>/tx` and `hw/<board>/health`), which come from `defaults.topics` of `configs/can/boards.yaml`; the tables show them with the placeholders `<bus>` and `<board>`. Types are in [contract.yaml](contract.yaml).
 
 ### Nodes and tools
 
@@ -163,12 +163,13 @@ and refuses a bad one with the reason.
 | supervisor lifecycle | supervisor | `configs/can/supervisor.yaml` | `period`, timeouts, `recover`, `recover_after`, `max_retries` |
 | supervisor collectors | supervisor | `configs/can/supervisor.yaml` | `*_check` switches, `flat_after`, `kernel_log`, rates, `temperature_warn` |
 | supervisor recorder | supervisor | `configs/can/supervisor.yaml` | `recorder`, `snapshot_*`, `log_dir` |
-| names | all | `configs/can/names.yaml` | topic and service names |
+| names | all | `configs/can/names.yaml` | topic and service names, but the `rx`, `tx` and `health` topics of a board |
+| board topics | drivers, supervisor | `configs/can/boards.yaml` | `defaults.topics`: `rx`, `tx`, `health` |
 | launch | `can.launch.py` | `configs/can/launch.yaml` | `respawn_delay`, `container` |
 | rqt groups | aggregator | `configs/can/aggregator.yaml` | `CAN/Buses`, `CAN/Boards`, `CAN/System` |
 
 Each key carries its meaning and unit in its file. `rover_configs` writes `share/rover_configs/ros/<node>.yaml`
-from `configs/can/{buses,nodes,classes}` at build; each node loads `names.yaml`, its settings file, then that file.
+from `configs/can/{buses,nodes,classes}` at build; each node loads `names.yaml`, its settings file, then that file, which also carries the board topics of `boards.yaml`.
 A settings file with the block of a renamed node is refused, and the message names the new node. The
 optional keys are `rx_cpus`, `tx_cpus`, `start_boards`, `trace.boards`, the `tx_depth` of a board, and the optional
 keys of a frame or class (`safe`, `cancels`).

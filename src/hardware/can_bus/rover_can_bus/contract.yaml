@@ -1,5 +1,7 @@
 package: rover_can_bus
 status: active
+# The names can/*/rx, can/*/tx and hw/*/health are defaults.topics of configs/can/boards.yaml, written by
+# rover_configs into the driver and supervisor files; the other names are configs/can/names.yaml's.
 subscribes:
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, note: "one topic per board in the parameter devices: frames to send, node_id must be that board's and the type in its class"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, by: manager, note: "can_manager: what the driver (<driver_node>: ...) and the board nodes (hardware_id a board) report"}

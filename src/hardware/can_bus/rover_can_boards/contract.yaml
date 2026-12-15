@@ -4,6 +4,8 @@ status: active
 # template (BoardNode<Fields>). A node does the heartbeat of its board and its health, decodes the data
 # frames of its board into the state, and encodes the command into frames (off until accept_commands
 # is true, which each board's move switches on). While safety/brake is engaged it sends the safe frames.
+# The topic names are defaults.topics of configs/can/boards.yaml, the same ones the drivers, the supervisor and
+# the old sensor and actuator nodes get from rover_configs.
 subscribes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: the frames of the board, from rover_can_bus; the node reads its heartbeat reply and its data frames"}
   - {topic: hw/*/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: accept_commands, gap: "published by wheel_boards and arm_boards once they take over each board (stages 8 to 11)", note: "one topic per board, read only with accept_commands true; the ODrive boards (shoulder, elbow) read rover_msgs/msg/OdriveAxisCommand on the same pattern; encoded into frames and sent at once"}

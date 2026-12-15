@@ -5,6 +5,7 @@ shoulder_sensor:
     device: shoulder
     node_id: 6
     id_shift: 5
+    rx_topic: can/shoulder/rx
     axis: 1
     heartbeat_timeout: 0.5
     heartbeat:

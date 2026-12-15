@@ -27,7 +27,8 @@ write commands to `can/<board>/tx` and read frames from `can/<board>/rx`.
 
 Which buses, boards, classes and names exist is configuration, not library code. `configs/can/buses.yaml` lists the
 buses (interface, `bitrate`, `id_shift`), `configs/can/boards.yaml` the boards with node id, bus and class and the frames of each class,
-and `configs/can/names.yaml` the topic and service names. The pages
+and `configs/can/names.yaml` the topic and service names. The topics of a board (`can/<board>/rx`, `tx` and
+`hw/<board>/health`) are `defaults.topics` of `boards.yaml`. The pages
 write `<bus>`, `<board>` and `<class>` for these values.
 
 ## Commands and frames in general

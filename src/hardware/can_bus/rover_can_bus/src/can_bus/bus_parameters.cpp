@@ -115,9 +115,9 @@ void BusParameters::declare_settings()
   s.rx_depth = declare<int64_t>("rx_depth", "history of each rx topic", kDriver);
   s.tx_depth = declare<int64_t>("tx_depth", "default history of each tx topic", kDriver);
   s.rx_topic = declare<std::string>(
-    "rx_topic", "topic of a board's frames, {device} is its name", kNames);
+    "rx_topic", "topic of a board's frames, {device} is its name", kBoards);
   s.tx_topic = declare<std::string>(
-    "tx_topic", "topic of frames for a board, {device} is its name", kNames);
+    "tx_topic", "topic of frames for a board, {device} is its name", kBoards);
   set_boards_service_ = declare<std::string>(
     "set_boards_service", "service that stops and starts boards", kNames);
   diagnostics_topic_ = declare<std::string>("diagnostics_topic", "topic of diagnostics", kNames);
