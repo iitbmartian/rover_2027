@@ -5,6 +5,7 @@ import pytest
 from rover_msgs.msg import ArmCommand, ArmJog, BaseCommand, WristCommand
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, settle, wait_for
+from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool, String
 from test_arm_mode import build
 
@@ -173,3 +174,34 @@ def test_without_a_mode_the_arm_holds_still(ros):
         operator.jog = jog(base=1)
         assert quiet(operator, 0.5)
         assert operator.probe.count("base_commands") == 0
+
+
+def test_the_six_motors_go_out_unsigned_as_one_joint_state_on_motor_command(ros):
+    operator = Operator()
+    operator.probe.listen("arm/motor_command", JointState)
+    with ros.running(operator.probe, node(arm_ramp=0.0)):
+        operator.mode("joint")
+        unlock(operator)
+        operator.jog = jog(base=1, shoulder=1, elbow=-1, wrist_roll=1)
+        wait_for(lambda: operator.probe.count("arm/motor_command") > 3, 10, "the motor command")
+        wait_for(
+            lambda: operator.probe.messages("arm/motor_command", last=1)[0].velocity[2] > 0.0,
+            10,
+            "the base to move",
+        )
+        state = operator.probe.messages("arm/motor_command", last=1)[0]
+        assert list(state.name) == ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
+        assert list(state.velocity) == pytest.approx([0.3, 0.3, 0.3, 0.3, 0.03, -0.03])
+        assert state.header.stamp.sec > 0
+
+
+def test_without_legacy_outputs_only_motor_command_is_published(ros):
+    operator = Operator()
+    operator.probe.listen("arm/motor_command", JointState)
+    with ros.running(operator.probe, node(arm_ramp=0.0, legacy_outputs=False)):
+        operator.mode("joint")
+        operator.jog = jog()
+        wait_for(lambda: operator.probe.count("arm/motor_command"), 10, "the unlock zero")
+        operator.jog = jog(base=1)
+        wait_for(lambda: operator.probe.count("arm/motor_command") > 3, 10, "the base to move")
+        assert all(operator.probe.count(topic) == 0 for topic in TOPICS)

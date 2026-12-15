@@ -1,7 +1,9 @@
-# arm_joint_control: turns arm/jog into the command topics of rover_actuators in joint mode.
+# arm_joint_control: turns arm/jog into arm/motor_command (and, with legacy_outputs, the command topics of
+# rover_actuators) in joint mode.
 # Loaded after limits.yaml.
 arm_joint_control:
   ros__parameters:
     update_rate: 50.0           # Hz, commands are sent this often while the arm moves
     jog_timeout: 0.5            # s without arm/jog before the arm ramps down with arm_stop_ramp
     idle_zeros: 5               # zeros sent before an idle arm goes quiet, so the boards' own timeouts take over
+    legacy_outputs: true        # also publish wrist_commands, base_commands and arm_position_commands for rover_actuators; false once the board nodes drive the arm

@@ -1,4 +1,5 @@
-"""Joint mode of the arm: arm/jog to the three command topics of rover_actuators.
+"""Joint mode of the arm: arm/jog to arm/motor_command, and while the old actuators run to their
+three command topics.
 
 Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/limits.yaml
 and configs/arm/nodes/joint.yaml. This node is the one
@@ -9,6 +10,7 @@ from rclpy.node import Node
 from rover_arm_kinematics.joints.arm_axes import AXES
 from rover_arm_kinematics.mixing.motor_split import MotorInverts, MotorSplit
 from rover_arm_kinematics.mixing.wrist_mix import WristMix
+from rover_configs import ConfigFiles
 from rover_msgs.msg import ArmJog
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
@@ -19,17 +21,22 @@ from std_msgs.msg import String
 from rover_arm_control.joint.command_outputs import TOPICS, CommandOutputs
 from rover_arm_control.joint.jog_intent import JogIntent
 from rover_arm_control.joint.joint_command import JointCommand
+from rover_arm_control.joint.legacy_signs import LegacySigns
 from rover_arm_control.joint.neutral_gate import Admit, NeutralGate
-from rover_arm_control.settings import JOINT_FILE, LIMITS_FILE
+from rover_arm_control.settings import BOARDS_FILE, JOINT_FILE, LIMITS_FILE
 
 JOINT_MODE = "joint"
 RATES = ("arm_speed_scale", "arm_ramp", "arm_stop_ramp", *(a.top for a in AXES))
 TIMING = ("update_rate", "jog_timeout", "idle_zeros")
-INVERTS = ("wrist_l", "wrist_r", "base_1", "base_2")
+STRAIGHT = MotorInverts(wrist_l=False, wrist_r=False, base_1=False, base_2=False)
 
 
 class ArmJointControlNode(Node):
     """Moves the arm from arm/jog in joint mode, and holds it still otherwise.
+
+    The motor values go out unsigned on arm/motor_command; arm_boards applies the signs. With
+    legacy_outputs the three topics of rover_actuators are published too, with the signs of
+    configs/arm/boards.yaml, until the board nodes take the arm over.
 
     Holds still, with one zero on entering, in any mode but joint and before the mode is known,
     and while the brake is engaged; the jog is ignored then. A jog older than jog_timeout counts
@@ -55,8 +62,10 @@ class ArmJointControlNode(Node):
         scale = float(values["arm_speed_scale"])
         self._tops = {a.name: float(values[a.top]) * scale for a in AXES}
         self._command = JointCommand(float(values["arm_ramp"]), float(values["arm_stop_ramp"]))
-        self._split = self._make_split(limits)
-        self._outputs = CommandOutputs(self, TOPICS, int(values["idle_zeros"]))
+        self._split = MotorSplit(WristMix(bool(limits("pitch_same_way"))), STRAIGHT)
+        legacy = bool(timing("legacy_outputs"))
+        signs = LegacySigns(ConfigFiles().path(BOARDS_FILE)).read() if legacy else None
+        self._outputs = CommandOutputs(self, TOPICS, int(values["idle_zeros"]), signs)
         self.mode = None  # the arm mode in use, None before arm/mode arrives
         self.brake = False
         self._jog = None  # the last JogIntent, None once it may not move the arm
@@ -67,11 +76,6 @@ class ArmJointControlNode(Node):
         BrakeFollower(self, self.on_brake)
         self.create_timer(self.dt, self.step)
         self.get_logger().info("arm joint control up, waiting for arm/mode")
-
-    @staticmethod
-    def _make_split(limits):
-        inverts = MotorInverts(*(bool(limits(f"invert_{motor}")) for motor in INVERTS))
-        return MotorSplit(WristMix(bool(limits("pitch_same_way"))), inverts)
 
     @property
     def holding(self):

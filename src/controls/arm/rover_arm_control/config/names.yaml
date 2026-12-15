@@ -10,6 +10,7 @@ arm_mode:
 arm_joint_control:
   jog: arm/jog
   mode_in_use: arm/mode
+  motor_command: arm/motor_command
   wrist_command: wrist_commands
   base_command: base_commands
   joint_command: arm_position_commands
@@ -17,3 +18,18 @@ arm_joint_control:
 arm_ik:
   jog: arm/jog
   mode_in_use: arm/mode
+
+arm_boards:
+  motor_command: arm/motor_command
+  mode_in_use: arm/mode
+  arm_state: arm/state
+  wrist_command: hw/wrist/command
+  base_command: hw/base/command
+  shoulder_command: hw/shoulder/command
+  elbow_command: hw/elbow/command
+  wrist_health: hw/wrist/health
+  base_health: hw/base/health
+  shoulder_health: hw/shoulder/health
+  elbow_health: hw/elbow/health
+  shoulder_state: hw/shoulder/state
+  elbow_state: hw/elbow/state

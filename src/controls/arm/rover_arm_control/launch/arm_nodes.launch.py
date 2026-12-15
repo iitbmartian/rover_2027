@@ -3,9 +3,11 @@
 ros2 launch rover_arm_control arm_nodes.launch.py
 ros2 launch rover_arm_control arm_nodes.launch.py nodes:=arm_mode,arm_joint_control
 
-Needs arm/jog from rover_teleop, the brake node and the arm boards of rover_actuators. A launch
-file that composes the stack sets the arguments params, late_params, names and use_sim_time of
-NodeSettings in rover_node_kit. A node's files are its own (settings.py), then those arguments.
+Needs arm/jog from rover_teleop, the brake node and the arm board nodes (hw/<board>/command, state
+and health). While the old actuators of rover_actuators run, arm_joint_control publishes their
+topics too. A launch file that composes the stack sets the arguments params, late_params, names and
+use_sim_time of NodeSettings in rover_node_kit. A node's files are its own (settings.py), then those
+arguments.
 The exact names of configs/arm/names.yaml apply first, then a names:= file may rename them.
 """
 
@@ -21,7 +23,7 @@ from rover_node_kit.launch.node_settings import NodeSettings
 class ArmNodesLaunch:
     """The launch description of the arm nodes."""
 
-    DEFAULT = "arm_mode,arm_joint_control,arm_ik"
+    DEFAULT = "arm_mode,arm_joint_control,arm_ik,arm_boards"
 
     def __init__(self, files, names_file):
         self._files = files
