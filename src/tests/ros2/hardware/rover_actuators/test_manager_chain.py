@@ -152,6 +152,28 @@ class Watch:
     def healthy(self, names=BOARDS, timeout=20.0):
         self.wait_states(dict.fromkeys(names, BoardHealth.HEALTHY), timeout)
 
+    def running(self, names=BOARDS, timeout=20.0, since=0.0):
+        """Wait until the board node of each board reports its heartbeat ready in a report received
+        after `since`. The manager listens to the bus itself, so healthy only says that frames
+        arrive: a ready heartbeat is what shows the drivers active, the requests of the board nodes
+        sent and the replies heard, the traffic the rates below count on."""
+
+        def reports(name):
+            return self.probe.rx[f"hw/{name}/health"]
+
+        def not_ready():
+            return [
+                n
+                for n in names
+                if not reports(n) or reports(n)[-1][0] < since or not self.beat(n).ready
+            ]
+
+        try:
+            wait_for(lambda: not not_ready(), timeout, "the heartbeats")
+        except AssertionError:
+            more = f"\n{self.explain()}" if self.explain else ""
+            raise AssertionError(f"heartbeat not ready: {not_ready()}{more}") from None
+
 
 def cli(*args, ok=True):
     out = subprocess.run(
@@ -400,6 +422,9 @@ def check_a_dead_driver(watch, boards, launch, log):
     wait_for(lambda: container_of(launch) not in ([], [old]), 20.0, "a new component container")
     died = time.monotonic()
     watch.healthy([n for n in BOARDS if n not in chosen], 40.0)
+    # the managers listen to the bus and stay healthy: the new driver has to be active, its topics
+    # matched to the board nodes, and the replies back, before anything is counted
+    watch.running([n for n in BOARDS if n not in chosen], 40.0, since=died)
     wait_for(
         lambda: any("applied again" in r["detail"] for r in log_rows(log)),
         20.0,
@@ -442,6 +467,7 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
             f"{heartbeat_path(watch, boards)}\n{cli_text('status')}\n{launch.output()}"
         )
         watch.healthy(timeout=40.0)
+        watch.running(timeout=40.0)  # the supervisor starts can1 after can0: wait for both
         time.sleep(1.0)
         before = rates(watch, boards)
         assert min(before[0].values()) >= 3 and min(before[1].values()) >= 10, before
