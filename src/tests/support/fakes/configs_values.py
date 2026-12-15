@@ -14,12 +14,23 @@ if str(REPO / "src" / "config" / "rover_configs") not in sys.path:
     sys.path.insert(0, str(REPO / "src" / "config" / "rover_configs"))
 
 from rover_configs import ConfigLoader, NodeParameters  # noqa: E402
+from rover_configs.plain_yaml import PlainYaml  # noqa: E402
 
+# the blocks of driver.yaml and manager.yaml that every bus shares
 DRIVER, MANAGER = "can_bus", "can_manager"
+# the node name a test gives each executable (node_args): the driver and manager of the first bus
+NODE_NAMES = {DRIVER: "can_bus_can0", MANAGER: "can_manager_can0"}
 DRIVER_FILE = CONFIGS / "can" / "driver.yaml"
 MANAGER_FILE = CONFIGS / "can" / "manager.yaml"
+NAMES_FILE = CONFIGS / "can" / "names.yaml"
 
 CONFIG = ConfigLoader(CONFIGS).load()
+
+
+def node_args(role):
+    """The arguments that give the executable of `role` (can_bus or can_manager) the node name its
+    blocks of full() are under."""
+    return ["-r", f"__node:={NODE_NAMES[role]}"]
 
 
 def node_id(board):
@@ -42,8 +53,19 @@ def safe_frames(at_start=True):
 
 
 def node_values(node):
-    """{parameter: value} configs/ gives `node`; {} for a node it gives nothing."""
+    """{parameter: value} configs/ gives `node` (fr_sensor, elbow_actuator, can_bus_can0); {} for a
+    node it gives nothing, a class block such as wheel_sensor included."""
     return NodeParameters(ConfigLoader(CONFIGS).load()).nodes().get(node, {})
+
+
+def board_nodes(block):
+    """The board nodes that take the settings block `block` of a class: wheel_actuator gives
+    [fr_actuator, fl_actuator, br_actuator, bl_actuator], wrist_actuator [wrist_actuator]; [] for a
+    block that is no class block (drive_actuator)."""
+    board_class, _, side = block.rpartition("_")
+    if side not in ("actuator", "sensor"):
+        return []
+    return [f"{n.name}_{side}" for n in CONFIG.nodes_of(board_class)]
 
 
 def merged(into, more):
@@ -82,20 +104,41 @@ def every_bus(side):
 
 def full(path, directions=False):
     """A copy of a node settings file with what configs/ gives its nodes laid over each block: what
-    a test hands to --params-file. can_bus and can_manager get the boards of every bus, so one
-    process on a test bus serves them all.
+    a test hands to --params-file. The shared blocks can_bus and can_manager get the boards of every
+    bus, so one process on a test bus serves them all, and the topic and service names of
+    configs/can/names.yaml, and go under the node name that node_args gives the executable
+    (NODE_NAMES). A class block (wheel_sensor) is also copied to each
+    board node of the class (fr_sensor, ...) with that node's configs/ values, as the launch does.
 
     directions: the blocks of the directions.yaml beside the file are laid over too, for a node that
     has to be told which way its motors turn (rover_actuators): the launch gives it that file."""
     path = Path(path)
     tree = yaml.safe_load(path.read_text())
     sides = yaml.safe_load((path.parent / "directions.yaml").read_text()) if directions else {}
-    for node, block in tree.items():
-        values = every_bus(node) if node in (DRIVER, MANAGER) else node_values(node)
-        block["ros__parameters"] = merged(block["ros__parameters"], values)
-        block["ros__parameters"] = merged(
-            block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {})
-        )
+    for node, block in list(tree.items()):
+        own = merged(block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {}))
+        if node in (DRIVER, MANAGER):
+            del tree[node]
+            names = yaml.safe_load(NAMES_FILE.read_text())
+            values = merged(own, every_bus(node))
+            named = names.get(NODE_NAMES[node], {}).get("ros__parameters", {})
+            tree[NODE_NAMES[node]] = {"ros__parameters": merged(values, named)}
+            tree.setdefault("/**", names["/**"])  # rx_topic and tx_topic
+            continue
+        block["ros__parameters"] = merged(own, node_values(node))
+        for name in board_nodes(node):
+            values = merged(own, tree.get(name, {}).get("ros__parameters", {}))
+            tree[name] = {"ros__parameters": merged(values, node_values(name))}
     out = Path(tempfile.mkdtemp(prefix="configs_")) / path.name
-    out.write_text(yaml.safe_dump(tree, sort_keys=False))
+    out.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
+    return out
+
+
+def renamed(path):
+    """A copy of the driver or manager settings file with its block under the node name that
+    node_args gives the executable, and nothing from configs/ laid over it."""
+    tree = yaml.safe_load(Path(path).read_text())
+    tree = {NODE_NAMES.get(node, node): block for node, block in tree.items()}
+    out = Path(tempfile.mkdtemp(prefix="configs_")) / Path(path).name
+    out.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))
     return out

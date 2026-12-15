@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_estop
+from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -29,7 +29,7 @@ from rover_msgs.msg import (
 )
 from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
-from wheel_common import MOTORS
+from wheel_common import MOTORS, duty
 from wheel_common import command as drive_command
 
 # firmware_boards put the folder of the driver's tests on the path
@@ -39,7 +39,8 @@ pytestmark = pytest.mark.ros
 
 REPO = Path(__file__).resolve().parents[5]
 ODRIVES = (6, 7)
-HEALTH = ("can/health", "can/can1/health")  # the managers of the drive bus and of the payload bus
+# the managers of the drive bus and of the payload bus
+HEALTH = ("can/can0/health", "can/can1/health")
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
 BOARDS = (*WHEEL_BOARDS, "wrist", "shoulder", "elbow", "base", "gripper")
 NODE = dict(zip(BOARDS, (1, 2, 3, 4, WRIST, 6, 7, BASE, GRIPPER), strict=True))
@@ -48,7 +49,7 @@ LATCHED = QoSProfile(
 )
 # a decoder topic of boards whose telemetry is steady enough to count
 OUTPUTS = {
-    "wheels": "hw/drive/wheel_state",
+    "wheels": "hw/drive/fl/wheel_state",  # a wheel no test here stops
     "wrist": "wrist_readings",
     "base": "base_readings",
     "gripper": "gripper_readings",
@@ -107,24 +108,28 @@ class Watch:
                 "gripper": GripperReadings,
             }.get(name, WheelBoardState)
             probe.listen(topic, kind, 2000)
-        drive = probe.create_publisher(JointState, "hw/drive/duty", 10)
+        probe.listen("hw/drive/fr/wheel_state", WheelBoardState, 2000)
+        drives = {
+            w: probe.create_publisher(JointState, f"hw/drive/{w}/duty", 10) for w in WHEEL_BOARDS
+        }
         wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
         base = probe.create_publisher(BaseCommand, "base_commands", 10)
 
         def commands():  # something that is not safe, all the time
-            drive.publish(drive_command())
+            for w, drive in drives.items():
+                drive.publish(duty(drive_command(), w))
             wrist.publish(WristCommand(vel_l=0.5, vel_r=0.5))
             base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
-        release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
+        release_brake(probe)  # the released state, as the brake node publishes it
         probe.listen("diagnostics", DiagnosticArray, 100)
 
     def counted(self, wheel):
-        """Commands wheel_actuator counted for a wheel."""
+        """Commands the actuator node of a wheel counted."""
         for message in reversed(self.probe.messages("diagnostics")):
             for status in message.status:
-                if status.name == f"wheel_actuator: {wheel}":
+                if status.name == f"{wheel}_actuator: {wheel}":
                     return int({v.key: v.value for v in status.values}["refused"])
         return 0
 
@@ -189,9 +194,9 @@ def rates(watch, boards, window=2.0):
 
 
 def heartbeat_path(watch, boards, window=1.0):
-    """Over the last window: the frames each board node published on can/<board>/tx, and the
-    heartbeats the driver put on the bus. Published heartbeats missing on the bus were lost between
-    node and driver; a gripper node publishes heartbeats only while gripper_readings arrive."""
+    """Over the last window: the heartbeats the can_bus driver put on the bus for each board and
+    the frames its node published on can/<board>/tx. The driver sends the heartbeats itself, so
+    none is published; the gripper's go out only while gripper_readings arrive."""
     since = time.monotonic() - window
     rows = []
     for name in BOARDS:
@@ -201,8 +206,8 @@ def heartbeat_path(watch, boards, window=1.0):
         published = [m.type for t, m in watch.probe.rx[f"can/{name}/tx"] if t >= since]
         on_bus = sum(kind == beat for kind, _ in boards.sent_to(name, since))
         rows.append(
-            f"{name}: {published.count(beat)} heartbeats published of {len(published)} frames "
-            f"(types {sorted(set(published))}), {on_bus} on the bus"
+            f"{name}: {on_bus} heartbeats on the bus, {len(published)} frames published by the "
+            f"node (types {sorted(set(published))})"
         )
     readings = sum(t >= since for t, _ in watch.probe.rx[OUTPUTS["gripper"]])
     rows.append(f"gripper_readings: {readings}")
@@ -249,8 +254,8 @@ def check_stopped(watch, boards, names, since):
 
 
 def log_rows(folder):
-    """Rows of every manager's log: the first bus's in folder, each other bus's in a subfolder named
-    after the bus (rover_configs LaunchFiles.manager), rotated files included."""
+    """Rows of every manager's log: each bus's in a subfolder of folder named after the bus
+    (rover_configs LaunchFiles.manager), rotated files included."""
     out = []
     for path in sorted(Path(folder).rglob("can_manager*.csv"), reverse=True):
         with open(path, newline="") as f:
@@ -309,7 +314,7 @@ def check_one_board(watch, boards, before):
     watch.healthy()
 
     def fr():
-        return sum(m.wheel == "fr" for m in probe.messages("hw/drive/wheel_state"))
+        return len(probe.messages("hw/drive/fr/wheel_state"))
 
     count = fr()
     wait_for(lambda: fr() > count, 5.0, "fr published again")
@@ -343,7 +348,7 @@ def check_missing_heartbeat(watch, boards):
     assert all("heartbeat" in watch.boards()[n].reason for n in quiet)
     watch.healthy(["fr", "br", "bl", "shoulder", "elbow"], 1.0)
     # the wheel actuator sends no duty to the wheel without a heartbeat reply and counts what it
-    # holds back, from can/health; the other wheels go on
+    # holds back, from can/can0/health; the other wheels go on
     before = {w: watch.counted(w) for w in ("fl", "fr")}
     wait_for(lambda: watch.counted("fl") > before["fl"] + 10, 5.0, "commands held back from fl")
     assert watch.counted("fr") == before["fr"]
@@ -463,7 +468,7 @@ def test_launch_arguments_reach_separate_processes(ros, rover_boards, tmp_path):
         watch.wait_states(
             {"fr": BoardHealth.HEALTHY, "fl": BoardHealth.HEALTHY, **stopped}, timeout=40.0
         )
-        assert probe.messages("can/health", 1)[0].connected
+        assert probe.messages("can/can0/health", 1)[0].connected
         assert not {"wrist", "base"} & set(watch.boards())
         for name in ("br", "bl", "wrist", "base"):
             assert rover_boards.sent_to(name, 0.0) == [], name

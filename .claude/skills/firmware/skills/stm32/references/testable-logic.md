@@ -250,12 +250,12 @@ settings:
     value: 12
     ros:
       file: src/tests/ros2/firmware/joint_demo/ros/can_bus.yaml
-      key: can_bus.ros__parameters.device.joint_demo.node_id
+      key: can_bus_can0.ros__parameters.device.joint_demo.node_id
   COMMAND_TIMEOUT_MS:
     value: 200
     ros:
       file: src/tests/ros2/firmware/joint_demo/ros/can_bus.yaml
-      key: can_bus.ros__parameters.command_timeout
+      key: can_bus_can0.ros__parameters.command_timeout
       factor: 1000
   MAX_OUTPUT: {value: 0.5}
   DRIVE_TYPE: {value: 18}
@@ -284,7 +284,7 @@ talk:
 File `src/tests/ros2/firmware/joint_demo/ros/can_bus.yaml`:
 
 ```yaml
-can_bus:
+can_bus_can0:
   ros__parameters:
     autostart: true
     id_shift: 5

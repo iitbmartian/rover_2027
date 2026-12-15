@@ -8,7 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "rover_can/health.hpp"
+#include "rover_can/can_manager/health/board_lines.hpp"
+#include "rover_can/can_manager/health/bus_monitor.hpp"
 
 namespace
 {
@@ -24,6 +25,11 @@ constexpr int kShift = 5;
 constexpr std::size_t kWheel = 0;
 constexpr std::size_t kAxis = 1;
 constexpr std::size_t kWrist = 2;
+
+MonitorOptions options()
+{
+  return {5, 500000, 1.1, 3};
+}
 
 BoardSpec wheel()
 {
@@ -64,7 +70,7 @@ Frame zeros(int node, int type, int length)
 class Monitored : public ::testing::Test
 {
 protected:
-  BusMonitor monitor{MonitorOptions{}, {wheel(), axis(), wrist()}, 0.0};
+  BusMonitor monitor{options(), {wheel(), axis(), wrist()}, 0.0};
   double now = 0.0;
   std::vector<HealthChange> changes;
 
@@ -161,7 +167,8 @@ TEST_F(Monitored, WrongRepliesDoNotCount)
 {
   run(0.5, [this]() {exchange();});
   run(0.3, [this]() {exchange(3, 4, 99);});
-  EXPECT_EQ(health(kWheel), Health::kHealthy);  // only a missing heartbeat counts, after the timeout
+  // only a missing heartbeat counts, after the timeout
+  EXPECT_EQ(health(kWheel), Health::kHealthy);
   run(0.5, [this]() {exchange(3, 4, 99);});
   EXPECT_EQ(health(kWheel), Health::kUnhealthy);
   EXPECT_NE(reason(kWheel).find("wrong heartbeat"), std::string::npos) << reason(kWheel);
@@ -183,7 +190,8 @@ TEST_F(Monitored, LostWhenNothingArrivesAndBackAfterAFew)
 {
   run(0.5, [this]() {exchange(); beat_axis(); feed_wrist();});
   run(0.7);
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);  // the heartbeat is missed before the board is lost
+  // the heartbeat is missed before the board is lost
+  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
   EXPECT_EQ(health(kWrist), Health::kHealthy);
   run(0.5);
   for (const auto board : {kWheel, kAxis, kWrist}) {
@@ -289,7 +297,7 @@ TEST(Heartbeats, AOneByteReplyHoldsTheLowByteOfTheSum)
   // request type 0, reply type 1 of one byte, as other board firmware does
   const BoardSpec board{"link", 9, {{"ask", 0, 2, true}, {"answer", 1, 1, false}},
     "answer", "ask", 0.5, 1.0};
-  BusMonitor monitor(MonitorOptions{}, {board}, 0.0);
+  BusMonitor monitor(options(), {board}, 0.0);
   monitor.frame(frame(9, 0, {200, 100}), 0.0);
   monitor.frame(frame(9, 1, {44}), 0.0);
   EXPECT_EQ(monitor.boards()[0].wrong_heartbeats, 0u);
@@ -304,7 +312,7 @@ TEST(Directions, ATypeListedBothWaysIsToldByItsLength)
     if (sent_first) {
       std::swap(board.types[0], board.types[1]);
     }
-    BusMonitor monitor(MonitorOptions{}, {board}, 0.0);
+    BusMonitor monitor(options(), {board}, 0.0);
     monitor.frame(zeros(1, 3, 0), 0.1);  // asked
     monitor.frame(zeros(1, 3, 4), 0.2);  // answered
     monitor.frame(zeros(1, 3, 2), 0.3);  // neither: a short answer
@@ -320,7 +328,7 @@ TEST(Setup, BadBoardsAreRefusedByName)
 {
   const auto refused = [](std::vector<BoardSpec> boards, const std::string & word) {
       try {
-        BusMonitor monitor(MonitorOptions{}, boards, 0.0);
+        BusMonitor monitor(options(), boards, 0.0);
         ADD_FAILURE() << "accepted: " << word;
       } catch (const std::invalid_argument & error) {
         EXPECT_NE(std::string(error.what()).find(word), std::string::npos) << error.what();

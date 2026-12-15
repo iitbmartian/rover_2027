@@ -1,5 +1,6 @@
 #include "packet_line.h"
 
+#include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
 
@@ -30,10 +31,10 @@ public:
     text(digits);
   }
 
-  void whole(long value)
+  void whole(int64_t value)
   {
     char digits[16];
-    snprintf(digits, sizeof(digits), "%ld", value);
+    snprintf(digits, sizeof(digits), "%" PRId64, value);
     text(digits);
   }
 
@@ -43,7 +44,7 @@ public:
     number(value, decimals);
   }
 
-  void field_whole(long value)
+  void field_whole(int64_t value)
   {
     text(",");
     whole(value);
@@ -94,8 +95,8 @@ size_t PacketLine::write(const PowerBoxValues & v, char * out, size_t capacity)
   char head[16];
   snprintf(head, sizeof(head), "PB%d", PACKET_VERSION);
   line.text(head);
-  line.field_whole(static_cast<long>(v.sequence));
-  line.field_whole(static_cast<long>(v.uptime_s));
+  line.field_whole(static_cast<int64_t>(v.sequence));
+  line.field_whole(static_cast<int64_t>(v.uptime_s));
   line.field_whole(v.wifi_rssi);
   line.field_whole(v.buzzer_alarm);
   line.field_float(v.bms_age, 1);

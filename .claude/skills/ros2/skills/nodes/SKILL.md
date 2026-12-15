@@ -34,7 +34,7 @@ my_robot/arm_control/
   arm_controller_node.py   parameters, topics, services, timers
   diagnostics.py           loop status to DiagnosticArray (ROS helper, beside the node)
   loops/   pid.py  loop_clock.py            plain
-  safety/  estop_latch.py  drive_state.py   plain
+  safety/  brake_latch.py  drive_state.py   plain
 ```
 
 ROS files sit beside a node. A sub-folder that has no node holds plain code only. C++ draws the same line with a
@@ -74,6 +74,9 @@ Before logic leaves an existing node, record its behaviour ([code:characterize](
   check that it has one.
 - Read and check every parameter at start, before anything can move. Values follow
   [one rule](../../../../../docs/structure/parameters.md#one-rule).
+- Expose each value as a parameter that can change while the node runs, live or restart, checked before it is set:
+  [live parameters](../../../../../docs/structure/live-parameters.md#live-parameters). A hardware or library package holds
+  no name or tuning number itself: [generic package](../../../../../docs/structure/live-parameters.md#generic-package).
 
 ## Check
 

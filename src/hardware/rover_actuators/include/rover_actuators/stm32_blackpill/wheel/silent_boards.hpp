@@ -1,4 +1,5 @@
-// Which boards of a node are sent no command because can_manager reports them not answering. No ROS.
+// Which boards of a node are sent no command because can_manager reports them not answering.
+// No ROS.
 #pragma once
 
 #include <cstddef>
@@ -8,9 +9,9 @@ namespace rover_actuators
 {
 
 // A report of can_manager says for each board it lists whether the board answers its heartbeat. A
-// board that does not is held back until a report says it does again. A report older than the timeout
-// counts for nothing: nothing is held then, so a stopped manager does not stop the wheels by itself.
-// Times are seconds of a clock that never jumps.
+// board that does not is held back until a report says it does again. A report older than the
+// timeout counts for nothing: nothing is held then, so a stopped manager does not stop the wheels
+// by itself. Times are seconds of a clock that never jumps.
 //
 // Example: four boards, one silent in a report at time 10:
 //   SilentBoards silent(4, 2.0);

@@ -4,7 +4,7 @@ from rover_node_kit.safety.board_health import BoardHealthReports
 
 
 class BoardGate(BoardHealthReports):
-    """A wheel counts only while its board is healthy in a fresh can/health.
+    """A wheel counts only while its board is healthy in a fresh can/<bus>/health.
 
     Args:
         required: False lets every wheel through (a bench without can_manager).

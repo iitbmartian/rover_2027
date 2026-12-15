@@ -2,7 +2,8 @@
 """Check the contract.yaml files that sit next to packages in src/.
 
 A contract lists the topics, services and actions a package uses. Each file needs a package name
-equal to its folder, a status, and relative topic names with a type.
+equal to its folder, a status, and relative topic names with a type. A `*` in a name stands for one
+segment (`can/*/tx`) and sits only as a whole segment or at the start or end of one.
 """
 
 import sys
@@ -11,6 +12,9 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[4]
+sys.path.append(str(REPO / "src" / "tests" / "support" / "rover_test_utils" / "rover_test_utils"))
+from name_pattern import NamePattern  # noqa: E402
+
 STATUSES = {"planned", "active", "deprecated"}
 SIDES = ("subscribes", "publishes", "bridged_from_gazebo")
 NAMED_SIDES = ("services", "actions")  # entries have a name and a type instead of a topic
@@ -25,6 +29,11 @@ def source_files(root, pattern):
     src = root / "src"
     found = src.rglob(pattern)
     return sorted(p for p in found if not NOT_OURS & set(p.relative_to(src).parts))
+
+
+def star_errors(where, name):
+    problem = NamePattern(str(name)).problem()
+    return [f"{where}: {name}: {problem}"] if problem else []
 
 
 def check(path):
@@ -43,12 +52,16 @@ def check(path):
                 errors.append(f"{where}: {side} entries need topic and type")
             elif str(item["topic"]).startswith("/"):
                 errors.append(f"{where}: use a relative topic name, got {item['topic']}")
+            else:
+                errors += star_errors(where, item["topic"])
     for side in NAMED_SIDES:
         for item in data.get(side) or []:
             if "name" not in item or "type" not in item:
                 errors.append(f"{where}: {side} entries need name and type")
             elif str(item["name"]).startswith("/"):
                 errors.append(f"{where}: use a relative {side[:-1]} name, got {item['name']}")
+            else:
+                errors += star_errors(where, item["name"])
     return errors
 
 

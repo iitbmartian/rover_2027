@@ -1,67 +1,60 @@
 # CAN overview
 
-- [rover_can_architecture.pdf](rover_can_architecture.pdf): the design document (4 pages): overview, threads and cores, topics and
-  counters, setting up the Pi, results, why there are no receive workers, failures, open items.
-- [rover_can_architecture.png](rover_can_architecture.png): the overview diagram.
-- `rover_can_architecture.tex`: source of the document, build with `pdflatex` (twice).
+Theory and design of [rover_can](../../src/hardware/can_bus/rover_can/README.md). The package README says how to run,
+call and debug it; these pages say how each part works and why it is built that way.
 
-| Page | Topic |
+| Page | Answers |
 |---|---|
-| [architecture](architecture.md) | data path, threads and priorities, startup |
-| [driver](driver.md) | latest command wins, lost bus, stops and safe frames, diagnostics |
-| [manager](manager.md) | health states, heartbeats, control, log |
-| [supervisor](supervisor.md) | lifecycle of the drivers, `can/status`, collectors, snapshots, `rover can doctor` |
-| [frames](frames.md) | id layout, frame classes, adding a message |
-| [setup](setup.md) | `config.txt`, `setup_can.sh`, real-time limits |
-| [debugging](debugging.md) | seeing and decoding frames, symptoms, the status keys |
+| [architecture](architecture.md) | which parts exist, how a frame travels, threads, the one launch |
+| [frames](frames.md) | how an id is built, what a frame class says, how to add a message |
+| [driver](driver.md) | queue order, latest command wins, safe frames, heartbeats, board gate, reconnect, lifecycle, live parameters |
+| [manager](manager.md) | how health is judged, heartbeats seen from the manager, control, log |
+| [supervisor](supervisor.md) | bring-up, recovery, `can/status`, collectors, snapshots, the doctor |
+| [setup](setup.md) | the Pi: overlay, interface values, real-time limits |
+| [debugging](debugging.md) | how the diagnostics, statistics, dump, trace and snapshots fit together |
 
-Commands to run, the steps for "no data is coming" and the tests are in the
-[package README](../../src/hardware/can_bus/rover_can/README.md).
+Architecture overview: [rover_can_architecture.pdf](rover_can_architecture.pdf) (7 pages, 14 December 2026), its
+system overview figure as [rover_can_architecture.png](rover_can_architecture.png), and the sources in
+[architecture](architecture/README.md) (build steps there). It draws every thread and worker of the driver, manager
+and supervisor and the data flow between them.
 
-Bit rate: the Pi runs the bus at 250 kbit today and the target is 500 kbit. `bitrate` in
-`configs/can/buses.yaml` holds the target, 500000, for `can0` and `can1`. Set it to 250000 for the Pi until the move.
+## The system in one picture
 
-Boards: the frames of every board are listed in
-`src/hardware/rover_actuators/docs/INTERFACE.md`, with what their firmware still has to change. The wheel boards
-send their telemetry only every 500 ms today, too slow for the drive adapter, whose timeouts stay as they are.
-The design document and diagram are a dated record: drawn before the gripper board was added and before the
-board nodes were split into `rover_sensors` and `rover_actuators` (they show the old package names).
+<p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>
 
-Packages: `src/hardware/can_bus/rover_can` (bus driver), `src/hardware/rover_sensors` (frames to readings),
-`src/hardware/rover_actuators` (commands to frames, and the drive adapters of every target). The CAN system, the
-drivers, managers and the supervisor, is started by `rover_can` `can.launch.py`, the board nodes by `actuators.launch.py` and
-`sensors.launch.py`, or all of them by `rover_bringup` `mobility.launch.py domain:=real can:=true`.
-The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx` (history 1, latest command wins), not
-inside one process.
+The library lives in `src/hardware/can_bus/rover_can` (drivers, managers, supervisor). Board nodes of other packages
+write commands to `can/<board>/tx` and read frames from `can/<board>/rx`.
+
+Which buses, boards, classes and names exist is configuration, not library code. `configs/can/buses.yaml` lists the
+buses (interface, `bitrate`, `id_shift`), `configs/can/nodes.yaml` the boards with node id, bus and class,
+`configs/can/names.yaml` the topic and service names, and `configs/can/classes/` the frames of each class. The pages
+write `<bus>`, `<board>` and `<class>` for these values.
+
+## Commands and frames in general
+
+The nodes of an application send a command to a board by publishing a `CanFrame` on `can/<board>/tx`. The driver
+checks the frame, queues it in safety order and passes it to the bus ([driver](driver.md#the-transmit-queue)). Frames
+from a board come back on `can/<board>/rx`. The health that the manager publishes on `can/<bus>/health` tells those
+nodes which boards they may send to. What a frame may carry, and which frame is safe, is what each message class
+defines ([frames](frames.md#frame-classes)).
 
 ## Files that must match the firmware
 
-Bus id: [`node << id_shift | type`](frames.md#id-layout). A change to a frame, id, scale or period goes into the firmware and these files.
+The bus id is [`node << id_shift | type`](frames.md#id-layout). A change to a frame, id, scale or period goes into the
+firmware and into these files.
 
 | What | File |
 |---|---|
 | buses, boards, node ids | `configs/can/buses.yaml`, `configs/can/nodes.yaml` |
 | every frame both ways: type, length, fields, safe bytes, periods | `configs/can/classes/<class>.yaml` |
 | driver and manager settings, board calibration | `configs/can/driver.yaml`, `manager.yaml`, `configs/boards/` |
-| scales shared by targets | `src/description/rover_description/config/rover_motors.yaml` |
 
-## can.launch.py arguments
+A board that takes these values as a generated header gets it from `ros2 run rover_configs write_board_header <board>
+<project>/Core/Inc`. The command refuses while a value in `configs/` is still `to_be_confirmed`. Values that firmware
+keeps on its own side are recorded in `configs/`. `mcp2515_timing` in `buses.yaml` holds the MCP2515 bit timing
+registers, so the Pi and a board agree.
 
-| Argument | Default | Meaning |
-|---|---|---|
-| `buses` | every bus with boards | one name or a comma list, e.g. `can1`; the driver of `can1` is `can_bus_can1`, its manager `can_manager_can1` |
-| `channel` | from `configs/can/buses.yaml` | the CAN interface (tests: `vcan0`): one name with one bus, or `bus=interface` pairs, e.g. `can0=vcan0,can1=vcan0` |
-| `boards` | all | boards running from the start, e.g. `fr,fl`; the others stay stopped until `can_bus/set_boards`; a bus with none of them is left out |
-| `composed` | `true` | the drivers in one component container, `false`: a process for each |
-| `respawn` | `true` | restart a process that died, a new container gets every driver again |
-| `manager` | `true` | start `can_manager` for each bus |
-| `supervisor` | `true` | start `can_supervisor`; the drivers then start with `autostart` false |
-| `topics` | `rover_can/config/can_topics.yaml` | topic and service names of all these nodes |
-| `can_params` | `rover_configs` `can/driver.yaml` | drivers; boards and frames follow from `configs/` |
-| `manager_params` | `rover_configs` `can/manager.yaml` | `can_manager` |
-| `supervisor_params` | `rover_can/config/can_supervisor.yaml` | `can_supervisor` |
-
-The board nodes have their own launch files with their own arguments: `actuators.launch.py` takes `boards`, `respawn`,
-`topics`, `wheel_params`, `arm_params` and `actuator_directions`, `sensors.launch.py` takes `boards`, `respawn`, `topics`,
-`wheel_sensor_params`, `arm_sensor_params` and `sensor_directions`. These are the names `can_hardware.launch.py` had, with
-the same defaults. `can_hardware.launch.py` itself is gone.
+Each board of `configs/can/nodes.yaml` can have board nodes, one executable per side, that do what the board's class
+asks. `boards:=<board>` on a board launch file starts the node of that board only. The settings files keep one block
+per class: the launch gives each node the block of its class under its own name, and a block under the node's own name
+in a file of yours wins.

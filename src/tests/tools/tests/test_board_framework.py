@@ -30,6 +30,14 @@ def test_an_empty_firmware_folder_has_no_boards(tmp_path):
     assert Catalogue.of_repository(tmp_path).names() == []
 
 
+def test_a_project_named_in_imported_txt_is_not_a_board(tmp_path):
+    board_repo(tmp_path)
+    stm32 = tmp_path / "firmware" / "stm32"
+    (stm32 / "Old_Project").mkdir()
+    (stm32 / "imported.txt").write_text("# kept as they came\nOld_Project\n")
+    assert Catalogue.of_repository(tmp_path).names() == ["lamp"]
+
+
 def test_settings_that_agree_have_no_problems(tmp_path):
     assert settings_problems(board_repo(tmp_path)) == ""
 

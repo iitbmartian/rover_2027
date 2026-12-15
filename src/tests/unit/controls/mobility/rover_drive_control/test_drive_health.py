@@ -178,25 +178,25 @@ def test_a_cmd_vel_never_heard_is_idle_and_says_so():
     assert report.cmd_vel_age == math.inf
 
 
-def test_the_estop_is_a_warning_and_explains_the_silent_cmd_vel():
+def test_the_brake_is_a_warning_and_explains_the_silent_cmd_vel():
     rig = Rig()
     rig.run(1.0, cmd_vel=True)
-    rig.health.set_estop(True)
+    rig.health.set_brake(True)
     report = rig.run(1.0)
-    assert (report.state, report.level) == ("estop", "warn")
-    assert report.estop is True
+    assert (report.state, report.level) == ("brake", "warn")
+    assert report.brake is True
 
 
-def test_a_broken_wheel_is_not_hidden_by_the_estop():
+def test_a_broken_wheel_is_not_hidden_by_the_brake():
     rig = Rig()
-    rig.health.set_estop(True)
+    rig.health.set_brake(True)
     report = rig.run(2.0, feedback=without("fl"))
     assert report.state == "wheel_silent"
-    assert "e-stop engaged" in report.reason
+    assert "brake engaged" in report.reason
 
 
-def test_the_estop_is_unknown_until_it_is_heard():
-    assert Rig().run(0.1).estop is None
+def test_the_brake_is_unknown_until_it_is_heard():
+    assert Rig().run(0.1).brake is None
 
 
 def test_the_drive_state_of_the_controller_is_passed_through():

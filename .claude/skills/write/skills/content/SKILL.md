@@ -35,7 +35,7 @@ Check the code or ask a person when a required part is still unknown.
 | Docstring | caller | formats and examples: `write:code-docs` skill | 1 line, up to 5 |
 | Log or error message | operator during a run | event, value, next action | 1 sentence |
 | Planned package README | person seeking the feature | purpose, status | 3 to 5 lines |
-| Package README | person running or changing it | purpose, status and hazards, run, interfaces, settings, test | 30 to 100 lines, extra goes to `docs/` |
+| Package README | person running or changing it | usage, what all, debugging, where things are, tests: [template](../code-docs/references/readme.md) | 30 to 100 lines, extra goes to `docs/` |
 | Docs page | person with one question | answer, then steps or table, then reasons | up to 120 lines |
 | Plan or design | person approving | summary, changes with reasons, risks, questions | up to 3 pages |
 | SKILL.md | assistant at work | when, steps, check | up to 150 lines |

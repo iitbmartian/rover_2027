@@ -2,6 +2,7 @@
 ids that nothing else in the repository uses, so other traffic on vcan0 does not disturb them."""
 
 import csv
+import os
 import subprocess
 import threading
 import time
@@ -12,15 +13,16 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, Boards, can_id, require_bus
-from configs_values import DRIVER_FILE, MANAGER_FILE, full
+from configs_values import DRIVER, DRIVER_FILE, MANAGER, MANAGER_FILE, NAMES_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
-from rcl_interfaces.srv import GetParameters, ListParameters
+from rcl_interfaces.srv import ListParameters
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import BoardHealth, CanHealth
 from rover_msgs.srv import CanBoards, CanControl
 from rover_test_utils import (
+    NamePattern,
     NodeProcess,
     Probe,
     assert_clean_exit,
@@ -48,7 +50,8 @@ LATCHED = QoSProfile(
 
 
 def argv(config=CONFIG, **params):
-    out = [str(PREFIX / "can_manager"), "--ros-args", "--params-file", str(config)]
+    out = [str(PREFIX / "can_manager"), "--ros-args", *node_args(MANAGER)]
+    out += ["--params-file", str(config)]
     for name, value in params.items():
         out += ["-p", f"{name.replace('__', '.')}:={value}"]
     return out
@@ -113,9 +116,9 @@ class FakeDriver:
         self.state = State.PRIMARY_STATE_ACTIVE
         self.stopped = set()
         self.calls = []
-        probe.create_service(GetState, "can_bus/get_state", self.get_state)
-        probe.create_service(ChangeState, "can_bus/change_state", self.change_state)
-        probe.create_service(CanBoards, "can_bus/set_boards", self.set_boards)
+        probe.create_service(GetState, "can_bus_can0/get_state", self.get_state)
+        probe.create_service(ChangeState, "can_bus_can0/change_state", self.change_state)
+        probe.create_service(CanBoards, "can_bus_can0/set_boards", self.set_boards)
         self.pub = probe.create_publisher(DiagnosticArray, "diagnostics", 10)
         self.clock = probe.get_clock()
         probe.create_timer(0.1, self.report)
@@ -145,16 +148,18 @@ class FakeDriver:
         active = self.state == State.PRIMARY_STATE_ACTIVE
         values = {"stopped": ",".join(sorted(self.stopped))}
         if active:
-            values.update(connected="true", bus_off="false", send_failed="7")
+            values.update(
+                {"link.connected": "true", "link.bus_off": "false", "tx.send_failed": "7"}
+            )
         driver = DiagnosticStatus(
-            name=f"can_bus: {CHANNEL}",
+            name=f"can_bus_can0: {CHANNEL}",
             level=DiagnosticStatus.OK if active else DiagnosticStatus.WARN,
             message="ok" if active else "inactive",
             values=[KeyValue(key=k, value=v) for k, v in values.items()],
         )
-        sensor = DiagnosticStatus(name="wheel_sensor: fr", hardware_id="fr", message="ok")
+        sensor = DiagnosticStatus(name="fr_sensor: fr", hardware_id="fr", message="ok")
         actuator = DiagnosticStatus(
-            name="wheel_actuator: fr",
+            name="fr_actuator: fr",
             hardware_id="fr",
             level=DiagnosticStatus.WARN,
             message="refusing drive commands",
@@ -168,12 +173,12 @@ class Manager:
     def __init__(self, probe, process):
         self.probe = probe
         self.process = process
-        probe.listen("can/health", CanHealth, LATCHED)
-        self.control = probe.create_client(CanControl, "can/control")
+        probe.listen("can/can0/health", CanHealth, LATCHED)
+        self.control = probe.create_client(CanControl, "can/can0/control")
 
     def health(self):
         assert self.process.alive(), f"the manager exited\n{self.process.output()}"
-        messages = self.probe.messages("can/health", 1)
+        messages = self.probe.messages("can/can0/health", 1)
         return messages[0] if messages else None
 
     def board(self, name):
@@ -209,7 +214,7 @@ def running(ros, command, probe=None, env=None):
     probe = probe or Probe()
     with ros.running(probe), NodeProcess(command, env) as process:
         manager = Manager(probe, process)
-        wait_for(manager.health, 15.0, "can/health")
+        wait_for(manager.health, 15.0, "can/can0/health")
         yield manager
         assert_clean_exit(process.stop(), process.output())
 
@@ -284,7 +289,7 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         assert types["sensors"].frames > 10 and types["heartbeat"].sent
         assert types["sensors"].longest_gap > 0.5  # the silence above
 
-        reset = manager.probe.create_client(Trigger, "can/health/reset")
+        reset = manager.probe.create_client(Trigger, "can/can0/health/reset")
         assert manager.call(reset, Trigger.Request()).success
         wait_for(lambda: manager.board("fr").wrong_heartbeats == 0, 3.0, "counters reset")
         assert manager.board("fr").state == BoardHealth.HEALTHY
@@ -316,7 +321,7 @@ def test_a_silent_or_wrong_board_is_an_error_in_diagnostics(ros, bus, fakes, tmp
     def status(name):
         for message in reversed(probe.messages("diagnostics")):
             for item in message.status:
-                if item.name == f"can_manager: {name}":
+                if item.name == f"can_manager_can0: {name}":
                     return item.level, item.message
         return None, ""
 
@@ -389,7 +394,7 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
     driver = FakeDriver(probe)
     with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL), probe) as manager:
         wait_for(lambda: manager.health().driver_alive, 10.0, "the driver to be seen")
-        said = "wheel_actuator: fr: refusing drive commands; wheel_sensor: fr: ok"  # worst first
+        said = "fr_actuator: fr: refusing drive commands; fr_sensor: fr: ok"  # worst first
         wait_for(lambda: manager.board("fr").decoder == said, 5.0, "both nodes of fr")
         assert manager.health().driver_send_failed == 7
 
@@ -428,7 +433,7 @@ def test_start_stop_and_restart_go_to_the_driver(ros, tmp_path):
 @pytest.mark.limit(60)
 def test_the_whole_stack_of_the_real_driver(ros, tmp_path):
     """The real can_bus, on an interface that does not exist, so nothing goes on a bus."""
-    driver = [str(PREFIX / "can_bus"), "--ros-args", "--params-file"]
+    driver = [str(PREFIX / "can_bus"), "--ros-args", *node_args(DRIVER), "--params-file"]
     driver += [str(full(DRIVER_FILE)), "-p", f"channel:={NO_CHANNEL}"]
     with NodeProcess(driver) as can_bus:
         with running(ros, manager_argv(tmp_path, channel=NO_CHANNEL)) as manager:
@@ -467,7 +472,7 @@ class Declared:
 
 
 def declared_names(manager):
-    client = manager.probe.create_client(ListParameters, "can_manager/list_parameters")
+    client = manager.probe.create_client(ListParameters, "can_manager_can0/list_parameters")
     return manager.call(client, ListParameters.Request()).result.names
 
 
@@ -475,29 +480,35 @@ def declared_names(manager):
 def test_the_graph_and_the_file_match(ros, tmp_path):
     with running(ros, argv(channel=NO_CHANNEL, log_dir=tmp_path)) as manager:
         contract = load_contract(SHARE / "contract.yaml", by="manager")
-        # the probe listens to can/health and so does not disturb the check of the manager's side
-        assert contract_problems(manager.probe, contract, ["can_manager"]) == []
+        # the probe listens to the health topic, so it does not disturb the check of the manager
+        assert contract_problems(manager.probe, contract, ["can_manager_can0"]) == []
         services = dict(manager.probe.get_service_names_and_types())
         for entry in contract["services"]:
-            assert services.get("/" + entry["name"]) == [entry["type"]], entry["name"]
-        params = yaml_parameters(CONFIG, "can_manager")
+            pattern = NamePattern(entry["name"])
+            found = [t for name, t in services.items() if pattern.matches(name.lstrip("/"))]
+            assert found and all(t == [entry["type"]] for t in found), entry["name"]
+        # the "/**" block of names.yaml holds the rx and tx topic names of the board nodes
+        shared = yaml_parameters(NAMES_FILE, "/**")
+        params = {
+            k: v for k, v in yaml_parameters(CONFIG, "can_manager_can0").items() if k not in shared
+        }
         assert unknown_parameters(Declared(declared_names(manager)), params) == []
 
 
-def value_of(v):
-    fields = {1: "bool_value", 2: "integer_value", 3: "double_value", 4: "string_value"}
-    return getattr(v, fields[v.type]) if v.type in fields else list(v.string_array_value)
-
-
 @pytest.mark.limit(40)
-def test_the_defaults_in_the_code_are_those_of_the_file(ros, tmp_path):
-    tree = yaml.safe_load(CONFIG.read_text())["can_manager"]["ros__parameters"]
-    boards = {k: tree[k] for k in ("devices", "device", "classes", "class")}
-    only = tmp_path / "boards.yaml"
-    only.write_text(yaml.safe_dump({"can_manager": {"ros__parameters": boards}}))
-    scalars = {k: v for k, v in tree.items() if k not in boards}
-    # the default log folder is under HOME, which is moved out of the way
-    with running(ros, argv(only), env={"HOME": str(tmp_path)}) as manager:
-        client = manager.probe.create_client(GetParameters, "can_manager/get_parameters")
-        got = manager.call(client, GetParameters.Request(names=list(scalars))).values
-    assert dict(zip(scalars, map(value_of, got), strict=True)) == scalars
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [("poll_period", "manager.yaml"), ("health_topic", "names.yaml"), ("channel", "buses.yaml")],
+)
+def test_a_node_without_a_parameter_stops_and_names_it_and_its_file(name, file, tmp_path):
+    tree = yaml.safe_load(CONFIG.read_text())
+    for block in tree.values():
+        block["ros__parameters"].pop(name, None)
+    only = tmp_path / "without.yaml"
+    only.write_text(yaml.safe_dump(tree))
+    env = {**os.environ, "HOME": str(tmp_path)}
+    done = subprocess.run(argv(only), capture_output=True, text=True, timeout=30, env=env)
+    assert done.returncode != 0
+    assert f"parameter {name} is not set; it belongs in configs/can/{file}" in (
+        done.stdout + done.stderr
+    )

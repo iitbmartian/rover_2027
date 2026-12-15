@@ -20,7 +20,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-TOPICS = REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml"
+TOPICS = REPO / "configs/can/names.yaml"
 SETUP = REPO / "src/hardware/can_bus/rover_can/scripts/setup_can.sh"
 BOARDS = tuple(yaml.safe_load((REPO / "configs/can/nodes.yaml").read_text())["nodes"])
 
@@ -75,10 +75,11 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
             assert given[node]["ros__parameters"]["devices"] == on_bus
         assert names(bus.manager)["control_service"]
     # the wheel nodes hear every manager that runs, and every board node has its file
-    for consumer in ("drive_actuator", "drive_sensor", "wheel_actuator"):
+    for consumer in ("drive_sensor", "wheel_actuator"):
         assert set(health) <= set(names(consumer)["health_topics"])
-    for node in ("wheel_actuator", "wheel_sensor", "wrist_actuator", "odrive_sensor"):
-        assert moved.files.node(node)
+    for board in BOARDS:
+        for side in ("sensor", "actuator"):
+            assert moved.files.node(f"{board}_{side}")
 
     rover_can = rover_cli_buses()(moved.root, TOPICS)
     assert [r.bus for r in rover_can.requests([])] == [bus.name for bus in started]

@@ -53,12 +53,12 @@ def test_an_unknown_target_is_refused():
 
 def test_a_missing_node_is_named_and_an_extra_one_passes():
     names = [*stack().nodes, "extra"]
-    names.remove("estop")
-    assert judge().nodes(names) == ["node estop: not in the graph"]
+    names.remove("brake")
+    assert judge().nodes(names) == ["node brake: not in the graph"]
 
 
 def test_a_node_name_used_twice_is_reported():
-    assert judge().nodes([*stack().nodes, "estop"]) == ["node estop: 2 nodes with this name"]
+    assert judge().nodes([*stack().nodes, "brake"]) == ["node brake: 2 nodes with this name"]
 
 
 @pytest.mark.parametrize("side, word", [("pub", "publisher"), ("sub", "subscriber")])
@@ -101,7 +101,7 @@ def test_rates_inside_slower_and_silent():
     good["/mobility/state"] = [i / 10.0 for i in range(40)]
     good["/mobility/wheel_setpoints"] = [i / 100.0 for i in range(200)]
     good["/mobility/effort_cmd"] = [i / 100.0 for i in range(200)]
-    good["/safety/estop"] = [i / 2.0 for i in range(8)]
+    good["/safety/brake"] = [i / 2.0 for i in range(8)]
     assert judge().rates(good) == []
     slow = {**good, name: [i / 20.0 for i in range(40)]}
     assert judge().rates(slow) == [f"{name}: 20.0 Hz, expected 100.0 to 240.0"]

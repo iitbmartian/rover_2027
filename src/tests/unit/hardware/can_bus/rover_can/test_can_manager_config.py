@@ -30,10 +30,6 @@ def params(package, name, node):
     return yaml.safe_load(path.read_text())[node]["ros__parameters"]
 
 
-def board(name, node):
-    return board_files(folder, name)[node]["ros__parameters"]
-
-
 MANAGER = merged(
     yaml.safe_load(MANAGER_FILE.read_text())["can_manager"]["ros__parameters"],
     every_bus("can_manager"),
@@ -41,10 +37,17 @@ MANAGER = merged(
 BUS = merged(
     yaml.safe_load(DRIVER_FILE.read_text())["can_bus"]["ros__parameters"], every_bus("can_bus")
 )
-WHEEL = board("wheels.yaml", "wheel")
-ARM = {n: board("arm.yaml", n) for n in ("wrist", "base", "gripper")}
-ODRIVE = board("arm.yaml", "odrive")
-DECODERS = {"wheel": WHEEL, "odrive": ODRIVE, **ARM}
+# every board's settings, both halves, with what configs/ gives its two nodes
+BOARDS = {
+    name: values["ros__parameters"]
+    for file in ("wheels.yaml", "arm.yaml")
+    for name, values in board_files(folder, file).items()
+}
+# a class's frames are the same for each of its boards: the first board of the class stands for it
+DECODERS = {}
+for _name in MANAGER["devices"]:
+    DECODERS.setdefault(MANAGER["device"][_name]["class"], BOARDS[_name])
+ODRIVE = DECODERS["odrive"]
 
 # class -> side -> the manager's name of a message: its name in the decoder's file
 WHEEL_NAMES = {
@@ -101,13 +104,10 @@ def test_the_boards_are_those_of_the_driver():
 
 
 def test_the_node_ids_are_those_of_the_decoders():
-    ids = {name: board["node_id"] for name, board in MANAGER["device"].items()}
-    assert {w: ids[w] for w in WHEEL["node_id"]} == WHEEL["node_id"]
-    for name, decoder in ARM.items():
-        assert ids[decoder["device"]] == decoder["node_id"], name
-    assert [ids[d] for d in ODRIVE["devices"]] == ODRIVE["node_ids"]
-    covered = [*WHEEL["node_id"], *(d["device"] for d in ARM.values()), *ODRIVE["devices"]]
-    assert sorted(covered) == sorted(MANAGER["devices"])
+    for name, spec in MANAGER["device"].items():
+        given = BOARDS[name]
+        assert (given["device"], given["node_id"]) == (name, spec["node_id"]), name
+        assert given["class"] == spec["class"], name
 
 
 @pytest.mark.parametrize("board_class", BUS["classes"])
@@ -121,17 +121,19 @@ def test_what_is_sent_is_what_the_driver_sends(board_class):
 @pytest.mark.parametrize("board_class", NAMES)
 def test_the_messages_are_those_of_the_decoder(board_class):
     decoder, names = DECODERS[board_class], NAMES[board_class]
-    # the heartbeat reply is judged by the manager alone once a board's nodes no longer read it
-    if "heartbeat_reply" not in decoder:
-        names = {
-            s: {k: v for k, v in n.items() if k != "heartbeat_reply"} for s, n in names.items()
-        }
+    # can_bus sends the heartbeat and the manager alone judges the reply: a board's nodes read
+    # neither, so they leave the decoder's file
+    beat = {"heartbeat", "heartbeat_reply"}
+    assert "heartbeat" not in decoder, board_class
+    names = {
+        s: {k: v for k, v in n.items() if k not in beat or k in decoder} for s, n in names.items()
+    }
     for side in ("rx", "tx"):
         known = messages(board_class, side)
         assert {n: wire(known[n]) for n in known if n in names[side]} == {
             mine: wire(decoder[theirs]) for mine, theirs in names[side].items()
         }, side
-        assert set(known) - set(names[side]) <= {"heartbeat_reply"}, side
+        assert set(known) - set(names[side]) <= beat, side
     # every message of the decoder's file is known to the manager
     assert decoder_messages(decoder) == {*names["rx"].values(), *names["tx"].values()}
 
@@ -147,12 +149,13 @@ def test_the_odrive_heartbeat_is_the_one_its_decoder_reads():
             assert wire(spec) == wire(ODRIVE[name]), name
 
 
-def test_the_heartbeats_are_those_of_the_decoders():
+def test_the_driver_sends_the_heartbeat_the_manager_judges():
     classes = MANAGER["class"]
     for name in NAMES:
         spec = classes[name]
         assert (spec["heartbeat"], spec["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
-        beat = DECODERS[name]["heartbeat"]
+        beat = BUS["class"][name]["heartbeat"]
+        assert wire(beat) == wire(spec["message"]["heartbeat"]), name
         assert (
             beat.get("timeout", MANAGER["heartbeat_timeout"]) == MANAGER["heartbeat_timeout"]
         ), name

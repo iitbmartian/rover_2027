@@ -14,7 +14,7 @@ class Admit(Enum):
 class NeutralGate:
     """Holds the jog back after a stop until the operator's arm stick has been at rest.
 
-    The gate is shut at the start and on every stop (the e-stop, leaving joint mode). While it is
+    The gate is shut at the start and on every stop (the brake, leaving joint mode). While it is
     shut a deflected jog is ignored, so a stick held through a stop does not move the arm. The
     first jog with no deflection opens it and asks for one zero command: the actuator boards
     refuse motion until they get a zero (their pause_as_zero is off).
@@ -28,7 +28,7 @@ class NeutralGate:
         'UNLOCK'
         >>> gate.admit(JogIntent({"base": 1.0})).name
         'TAKE'
-        >>> gate.shut()  # an e-stop
+        >>> gate.shut()  # a brake
     """
 
     def __init__(self):

@@ -22,19 +22,19 @@ PERIODS = {  # s between readings
 }
 
 
-def release_estop(probe, period=0.5):
-    """Publish safety/estop as released on a timer, as the estop node does at 2 Hz.
+def release_brake(probe, period=0.5):
+    """Publish safety/brake as released on a timer, as the brake node does at 2 Hz.
 
-    The arm boards count a missing e-stop message as an e-stop after estop_timeout (1.5 s) and
-    answer every command with a stop, so a test that sends them commands needs a publisher. The
-    wheel node does not obey the e-stop as shipped (obey_estop false in wheels.yaml).
+    The arm boards need no publisher to move (a silent brake engages nothing); this one makes the
+    released state explicit for the tests that send them commands. The wheel node does not obey
+    the brake as shipped (obey_brake false in wheels.yaml).
 
     Example:
-        >>> release_estop(probe)  # doctest: +SKIP
+        >>> release_brake(probe)  # doctest: +SKIP
     """
     from std_msgs.msg import Bool
 
-    released = probe.create_publisher(Bool, "safety/estop", 10)
+    released = probe.create_publisher(Bool, "safety/brake", 10)
     probe.create_timer(period, lambda: released.publish(Bool(data=False)))
 
 

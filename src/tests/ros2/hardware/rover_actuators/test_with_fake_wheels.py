@@ -31,11 +31,11 @@ SCRIPT = str(
 )
 
 
-CAN_TOPICS = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
-# the e-stop timeout and board health pair of their one owners, and the real target's one file
+CAN_TOPICS = ConfigFiles().path("can/names.yaml")
+# the board health pair of its one owner, and the real target's one file
 DRIVE_FILES = [
     ConfigFiles().path(f"mobility/{name}")
-    for name in ("estop_timeout.yaml", "board_health.yaml", "targets/real_drive.yaml")
+    for name in ("board_health.yaml", "targets/real_drive.yaml")
 ]
 
 
@@ -48,9 +48,13 @@ def adapters():
     return nodes
 
 
+def fake_wheels():
+    return FakeWheelsNode(parameter_overrides=file_overrides("fake_wheels", CAN_TOPICS))
+
+
 def test_the_nodes_match_the_contract(ros):
     watcher = Probe("contract_watcher")
-    nodes = [*adapters(), FakeWheelsNode()]
+    nodes = [*adapters(), fake_wheels()]
     with ros.running(watcher, *nodes):
         contracts = [load_contract(share / "contract.yaml", by="all") for share in (SHARE, SENSORS)]
         own = {
@@ -63,7 +67,7 @@ def test_the_nodes_match_the_contract(ros):
 
 def test_an_effort_turns_the_fake_wheels(ros):
     probe = Probe("controller")
-    nodes = [*adapters(), FakeWheelsNode()]
+    nodes = [*adapters(), fake_wheels()]
     probe.listen("mobility/wheel_feedback", WheelFeedback, 100)
     effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
     u = [0.5 if j.endswith("_drive") else 0.0 for j in JOINTS]
@@ -86,13 +90,13 @@ def test_an_effort_turns_the_fake_wheels(ros):
 
 def test_the_program_sends_zero_duty_on_exit(ros):
     probe = Probe("can_side")
-    probe.listen("hw/drive/duty", JointState, 200)
+    probe.listen("hw/drive/bl/duty", JointState, 200)
     command = [SCRIPT, "--ros-args", "--params-file", str(CAN_TOPICS)]
     for path in DRIVE_FILES:
         command += ["--params-file", str(path)]
     with ros.running(probe), NodeProcess(command) as node:
-        wait_for(lambda: probe.count("hw/drive/duty") > 5, 40, "commands")
+        wait_for(lambda: probe.count("hw/drive/bl/duty") > 5, 40, "commands")
         code = node.stop(signal.SIGINT)
-        last = probe.messages("hw/drive/duty", 1)
+        last = probe.messages("hw/drive/bl/duty", 1)
     assert_clean_exit(code, node.output())
-    assert list(last[-1].effort) == [0.0] * 8
+    assert list(last[-1].effort) == [0.0] * 2

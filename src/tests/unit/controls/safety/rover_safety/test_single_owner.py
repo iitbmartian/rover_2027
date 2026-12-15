@@ -1,6 +1,6 @@
-"""The stop state has one owner and one way in: the request service of the estop node.
+"""The stop state has one owner and one way in: the request service of the brake node.
 
-Nothing else in the product code publishes `safety/estop`, and the node changes its latch only
+Nothing else in the product code publishes `safety/brake`, and the node changes its latch only
 from the service callback, so a dashboard that calls the service is the only way to stop or release.
 
 The scan reads each file as a whole, so a publisher that spreads over several lines, or a Unity
@@ -24,8 +24,8 @@ OWNER = (
     / "safety"
     / "rover_safety"
     / "rover_safety"
-    / "estop"
-    / "estop_node.py"
+    / "brake"
+    / "brake_node.py"
 )
 BRIDGE = (
     REPO
@@ -39,7 +39,7 @@ BRIDGE = (
     / "MobilityBridge.cs"
 )
 # the stop topic as code names it: the string, the constants and the Unity field
-STATE = re.compile(r"""safety/estop['"]|\bESTOP\b|\bESTOP_TOPIC\b|estop_topic|estopTopic""")
+STATE = re.compile(r"""safety/brake['"]|\bBRAKE\b|\bBRAKE_TOPIC\b|brake_topic|brakeTopic""")
 # what makes a publisher in ROS 2 (Python and C++), in the ROS-TCP connector (C#) and in the bridge
 PUBLISHING = re.compile(
     r"\b(create_publisher|create_generic_publisher|advertise|Publisher|RegisterPublisher|Publish)"
@@ -77,21 +77,21 @@ def stop_publishers(text):
     return [line for line, call in publishing_calls(text) if STATE.search(call)]
 
 
-def test_only_the_estop_node_publishes_the_stop_state():
+def test_only_the_brake_node_publishes_the_stop_state():
     offenders = []
     for path in product_sources():
         if path == OWNER:
             continue
         for line in stop_publishers(path.read_text(encoding="utf-8")):
             offenders.append(f"{path.relative_to(REPO).as_posix()}:{line}")
-    assert not offenders, f"publishes the stop state outside the estop node: {offenders}"
+    assert not offenders, f"publishes the stop state outside the brake node: {offenders}"
 
 
 def test_the_unity_bridge_only_listens_to_the_stop_state():
     text = BRIDGE.read_text(encoding="utf-8")
-    assert "estopTopic" in text  # the scan is looking at the right file
-    assert stop_publishers(text) == [], "MobilityBridge.cs publishes on estopTopic"
-    assert re.search(r"Subscribe\s*<\s*BoolMsg\s*>\s*\(\s*estopTopic", text)
+    assert "brakeTopic" in text  # the scan is looking at the right file
+    assert stop_publishers(text) == [], "MobilityBridge.cs publishes on brakeTopic"
+    assert re.search(r"Subscribe\s*<\s*BoolMsg\s*>\s*\(\s*brakeTopic", text)
 
 
 def test_no_other_unity_script_publishes_the_stop_state():
@@ -103,10 +103,10 @@ def test_no_other_unity_script_publishes_the_stop_state():
 @pytest.mark.parametrize(
     ("suffix", "second"),
     [
-        (".cs", "        ros.RegisterPublisher<BoolMsg>(\n            estopTopic);\n"),
-        (".cs", "        ros.Publish(\n            estopTopic,\n            new BoolMsg(true));\n"),
-        (".py", "pub = node.create_publisher(\n    Bool,\n    ESTOP,\n    10,\n)\n"),
-        (".cpp", 'auto p = create_publisher<std_msgs::msg::Bool>(\n    "safety/estop", 10);\n'),
+        (".cs", "        ros.RegisterPublisher<BoolMsg>(\n            brakeTopic);\n"),
+        (".cs", "        ros.Publish(\n            brakeTopic,\n            new BoolMsg(true));\n"),
+        (".py", "pub = node.create_publisher(\n    Bool,\n    BRAKE,\n    10,\n)\n"),
+        (".cpp", 'auto p = create_publisher<std_msgs::msg::Bool>(\n    "safety/brake", 10);\n'),
     ],
 )
 def test_the_scan_finds_a_second_publisher_put_into_a_copy(tmp_path, suffix, second):

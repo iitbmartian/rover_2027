@@ -10,7 +10,7 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[4]
 RUN = "ros2 run rover_can can_control"
-DRIVE = "--service can/control"
+DRIVE = "--service can/can0/control"
 PAYLOAD = "--service can/can1/control"
 SUPERVISOR = "can/supervisor/control"
 
@@ -91,7 +91,7 @@ def test_a_bus_that_fails_leaves_the_others_to_be_reached(monkeypatch):
 
     monkeypatch.setattr("shell.ros.RosShell.run", run)
     assert App(REPO, "posix").run(["can", "stop"]) == 1
-    assert sent == ["can/control", "can/can1/control"]
+    assert sent == ["can/can0/control", "can/can1/control"]
 
 
 def test_status_falls_back_to_the_managers_when_the_supervisor_does_not_answer(monkeypatch, capsys):
@@ -103,7 +103,7 @@ def test_status_falls_back_to_the_managers_when_the_supervisor_does_not_answer(m
 
     monkeypatch.setattr("shell.ros.RosShell.run", run)
     assert App(REPO, "posix").run(["can", "status"]) == 0
-    assert sent == [SUPERVISOR, "can/control", "can/can1/control"]
+    assert sent == [SUPERVISOR, "can/can0/control", "can/can1/control"]
     assert "can_supervisor does not answer" in capsys.readouterr().out
 
 

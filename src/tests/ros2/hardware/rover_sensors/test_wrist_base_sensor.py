@@ -1,16 +1,14 @@
-"""The wrist and base sensors as processes, with arm.yaml and the frames a fake CAN driver gives."""
+"""The sensor nodes of the wrist and the link base as processes, with arm.yaml and the frames a
+fake CAN driver gives."""
 
 import struct
-from pathlib import Path
 
 import pytest
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import full
+from board_node import BoardNode
 from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import BaseReadings, CanFrame, WristReadings
 from rover_test_utils import (
-    NodeProcess,
     Probe,
     assert_clean_exit,
     settle,
@@ -22,16 +20,11 @@ from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
-CONFIG = full(Path(get_package_share_directory("rover_sensors")) / "config" / "arm.yaml")
 HEARTBEAT_REPLY, READINGS, LIMIT = 1, 2, 10
 
 
 def node(name, **params):
-    program = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
-    argv = [str(program / f"{name}_node"), "--ros-args", "--params-file", str(CONFIG)]
-    for key, value in params.items():
-        argv += ["-p", f"{key}:={value}"]
-    return NodeProcess(argv)
+    return BoardNode(name.removesuffix("_sensor")).process(**params)
 
 
 class Declared:
@@ -47,7 +40,7 @@ def check_parameters(probe, name):
     assert client.wait_for_service(timeout_sec=10.0)
     future = client.call_async(ListParameters.Request())
     wait_for(future.done, 10.0, "the parameter list")
-    params = yaml_parameters(CONFIG, name)
+    params = yaml_parameters(BoardNode(name.removesuffix("_sensor")).file, name)
     assert params
     assert unknown_parameters(Declared(future.result().result.names), params) == []
 

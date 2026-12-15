@@ -51,13 +51,13 @@ teleop_joy:
     triggers_gripper_servo: [-1, -1]
     invert_gripper_servo: false
     button_deadman: -1         # set one (LB was 4) and require_deadman to hold it to move
-    button_estop: 7            # Start, e-stop and release
+    button_brake: 7            # Start, brake and release
     button_mode: 6             # Back, next steering mode, once per press
     button_context: -1         # unused with drive_and_arm
-    button_scale_up: 5         # RB
-    button_scale_down: 4       # LB
+    button_scale_up: -1        # off: a full stick is full speed. 5 (RB) gives the speed scale buttons back
+    button_scale_down: -1      # off. 4 (LB) with the scale up button
     button_arm_mode: 8         # Logitech logo, asks arm/set_mode for the next arm mode of arm/modes
-    require_deadman: false     # the sticks alone move, like the keys; let go and it brakes
+    require_deadman: false     # the sticks alone move, like the keys; let go and it slows to zero at stop_decel
     deadband: 0.08             # part of full stick, below 1
     expo: 0.3                  # 0 linear, 1 cubic
     joy_timeout: 0.5           # s without joy before stopping

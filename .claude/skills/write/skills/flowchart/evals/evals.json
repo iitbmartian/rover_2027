@@ -2,7 +2,7 @@
   "skill_name": "write:flowchart",
   "trigger_evals": [
     {"query": "draw a flowchart of the homing routine", "should_trigger": true},
-    {"query": "diagram the e-stop states for the README", "should_trigger": true},
+    {"query": "diagram the brake states for the README", "should_trigger": true},
     {"query": "show which nodes publish and subscribe in the drive stack as a picture", "should_trigger": true},
     {"query": "add a sequence diagram of the navigate action to this PR description", "should_trigger": true},
     {"query": "make an SVG of the CI pipeline for our slides", "should_trigger": true},
@@ -14,10 +14,10 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Draw the software e-stop as a diagram for the rover_drive_control docs.",
-      "expected_output": "A coloured SVG state diagram with its .flow.yaml source, taken from the e-stop code, drawn and looked at.",
+      "prompt": "Draw the software brake as a diagram for the rover_drive_control docs.",
+      "expected_output": "A coloured SVG state diagram with its .flow.yaml source, taken from the brake code, drawn and looked at.",
       "expectations": [
-        "States and transitions match estop_latch.py, including a refused release",
+        "States and transitions match brake_latch.py, including a refused release",
         "The text says it covers the software stop",
         "draw.py reports no problem and the PNG was opened, or the diagram is reported as unchecked"
       ]
@@ -34,6 +34,17 @@
     },
     {
       "id": 3,
+      "prompt": "Draw the wheel controller loop as a flowchart, with the 50 Hz control loop shown as one block inside the whole drive cycle.",
+      "expected_output": "A coloured SVG with a .flow.yaml source that holds two nested groups: the drive cycle around the control loop.",
+      "expectations": [
+        "The groups list their member nodes, the inner group is a subset of the outer one, and the inner colour differs",
+        "The loop arrows use lane or lane-left, with an offset on the outer lane",
+        "Room is left above the first row of each group for its label",
+        "draw.py reports no problem and the PNG was opened"
+      ]
+    },
+    {
+      "id": 4,
       "prompt": "Turn these five setup commands into a flowchart.",
       "expected_output": "A numbered list is offered, since the steps have no branches.",
       "expectations": [

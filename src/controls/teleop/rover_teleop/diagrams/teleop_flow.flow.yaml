@@ -4,7 +4,7 @@ description: >-
   teleop_rover_gui. In the drive context the teleop sends cmd_vel_teleop and mobility/steer_rate_cmd for twist_mux and
   swerve_kinematics, and asks swerve_kinematics for a steering mode through mobility/set_steer_mode. In the arm context it
   sends the operator's intent on arm/jog to rover_arm_control and asks it for an arm mode through arm/set_mode. In both it
-  calls the service safety/estop_request of the estop node of rover_safety, which publishes the state on safety/estop.
+  calls the service safety/brake_request of the brake node of rover_safety, which publishes the state on safety/brake.
 width: 860
 columns: [150, 430, 710]
 gap: 90
@@ -14,7 +14,7 @@ nodes:
   mapper: {kind: step, col: 0, row: 1, width: 230, text: teleop_joy, note: "drive or arm, one at a time"}
   front:  {kind: step, col: 2, row: 1, width: 240, text: "teleop_rover,\nteleop_rover_gui", note: "drive or arm, one at a time"}
   drive:  {kind: step, col: 0, row: 2, width: 230, text: "twist_mux, then\nswerve_kinematics", note: "drive commands, mode"}
-  safety: {kind: check, col: 1, row: 2, width: 200, text: "rover_safety:\nestop", note: "estop_request"}
+  safety: {kind: check, col: 1, row: 2, width: 200, text: "rover_safety:\nbrake", note: "brake_request"}
   arm:    {kind: step, col: 2, row: 2, width: 230, text: rover_arm_control, note: "arm/jog, arm mode"}
 edges:
   - {from: joy, to: mapper}

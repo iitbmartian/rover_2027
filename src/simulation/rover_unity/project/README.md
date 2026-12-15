@@ -22,12 +22,12 @@ rocker-differential coupling, camera publishers, a bridge to ROS and tools to re
 | `/unity/joint_states`, `/unity/controller_state` | Unity to ROS | `MobilityBridge` |
 | `/unity/effort_cmd`, `/unity/step_cmd` | ROS to Unity | effort and lockstep modes |
 | `/mobility/wheel_setpoints`, `/mobility/controller_config`, `/mobility/controller_enable` | ROS to Unity | setpoint mode (C# loops) |
-| `/safety/estop` | ROS to Unity | every mode |
+| `/safety/brake` | ROS to Unity | every mode |
 | `/cmd_vel`, `/mobility/steer_mode` | ROS to Unity | twist mode |
 | `/camera/image_raw`, `/camera/depth_image`, `/camera/camera_info` | Unity to ROS | `CameraPublisher`, `DepthPublisher`, `CameraInfoPublisher` |
 
 The names are Inspector fields; they are absolute, so a `names:=` remap or a namespace on the ROS side needs the
-fields changed too. E-stop: setpoint mode zeroes the effort, twist mode sends a zero command so the servos hold
+fields changed too. Brake: setpoint mode zeroes the effort, twist mode sends a zero command so the servos hold
 the wheels still.
 
 Cameras follow the Gazebo bridge (`rover_gazebo/config/bridge.yaml`): same topic names, `rgb8` image and `32FC1`

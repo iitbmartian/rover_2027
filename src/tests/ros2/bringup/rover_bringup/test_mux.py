@@ -39,7 +39,7 @@ class Sources:
         probe.listen("cmd_vel", TwistStamped)
         self.teleop = probe.create_publisher(TwistStamped, "cmd_vel_teleop", 10)
         self.nav = probe.create_publisher(TwistStamped, "cmd_vel_nav", 10)
-        self.stop = probe.create_publisher(Bool, "safety/estop", 10)
+        self.stop = probe.create_publisher(Bool, "safety/brake", 10)
 
     def send(self, teleop=None, nav=None, seconds=1.0):
         """Send the given speeds for a while; the speeds the mux passed on in the second half."""
@@ -64,7 +64,7 @@ def test_the_priorities_and_the_lock(ros):
     sources = Sources(probe)
     try:
         with ros.running(probe):
-            for topic in ("cmd_vel_teleop", "cmd_vel_nav", "safety/estop"):
+            for topic in ("cmd_vel_teleop", "cmd_vel_nav", "safety/brake"):
                 wait_for(lambda t=topic: probe.count_subscribers(t) > 0, 20, topic)
             client = probe.create_client(ListParameters, "/twist_mux/list_parameters")
             wait_for(client.service_is_ready, 20, "the parameters of the mux")

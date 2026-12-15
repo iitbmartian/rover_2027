@@ -22,12 +22,6 @@ PACKAGE = REPO / "src" / "hardware" / "can_bus" / "rover_can"
 LAUNCH = PACKAGE / "launch" / "can.launch.py"
 
 
-def _paths(self):
-    """CanLaunch.__init__ of this checkout, which has no installed share folder."""
-    self._config = PACKAGE / "config"
-    self._configs = REPO / "configs" / "can"
-
-
 @pytest.fixture
 def launch(tmp_path, monkeypatch):
     """The launch module reading the files of this checkout. Its Node, ComposableNode and container
@@ -46,7 +40,6 @@ def launch(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "LaunchFiles", Files)
     for action in ("Node", "ComposableNode", "ComposableNodeContainer"):
         monkeypatch.setattr(module, action, lambda **kw: module.seen.setdefault(kw["name"], kw))
-    monkeypatch.setattr(module.CanLaunch, "__init__", _paths)
     return module
 
 
@@ -105,10 +98,10 @@ def test_it_declares_every_argument_of_the_one_can_launch(launch):
 def test_by_default_every_bus_gets_a_driver_a_manager_and_one_supervisor(started):
     nodes = started()
     assert sorted(nodes) == [
-        "can_bus",
+        "can_bus_can0",
         "can_bus_can1",
         "can_container",
-        "can_manager",
+        "can_manager_can0",
         "can_manager_can1",
         "can_supervisor",
     ]
@@ -118,14 +111,14 @@ def test_by_default_every_bus_gets_a_driver_a_manager_and_one_supervisor(started
 
 def test_the_drivers_wait_for_the_supervisor_to_activate_them(started):
     nodes = started()
-    assert setting(nodes["can_bus"], "autostart") is False
+    assert setting(nodes["can_bus_can0"], "autostart") is False
     assert setting(nodes["can_bus_can1"], "autostart") is False
 
 
 def test_without_the_supervisor_the_drivers_keep_their_autostart(started):
     nodes = started(supervisor="false")
     assert "can_supervisor" not in nodes
-    assert setting(nodes["can_bus"], "autostart") is True  # the driver file's own
+    assert setting(nodes["can_bus_can0"], "autostart") is True  # the driver file's own
 
 
 def test_one_bus_by_name_with_its_interface(started):
@@ -138,19 +131,36 @@ def test_one_bus_by_name_with_its_interface(started):
 
 def test_the_supervisor_gets_the_files_and_whether_a_manager_runs(started):
     nodes = started(manager="false")
-    assert "can_manager" not in nodes
+    assert "can_manager_can0" not in nodes
     supervisor = nodes["can_supervisor"]
     assert setting(supervisor, "manager_expected") is False
     assert setting(supervisor, "buses") == "can0,can1"
-    assert Path(setting(supervisor, "topics_file")).name == "can_topics.yaml"
-    assert Path(setting(supervisor, "driver_file")).name == "driver.yaml"
+    assert setting(supervisor, "irq_priority") == yaml_driver()["irq_priority"]
+    assert [Path(p).name for p in supervisor["parameters"][:3]] == [
+        "names.yaml",
+        "supervisor.yaml",
+        "can_supervisor.yaml",  # the buses, boards and layouts rover_configs wrote
+    ]
+
+
+def yaml_driver():
+    path = REPO / "configs" / "can" / "driver.yaml"
+    return yaml.safe_load(path.read_text())["can_bus"]["ros__parameters"]
+
+
+def test_the_supervisor_gets_the_hash_of_each_wheel_board(started):
+    from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+
+    hashes = setting(started()["can_supervisor"], "board_hash")
+    assert hashes == ParameterComposer.installed().config_hashes()
+    assert sorted(hashes) == ["bl", "br", "fl", "fr"] and len(set(hashes.values())) == 4
 
 
 def test_boards_set_the_boards_that_run_and_leave_out_a_bus_without_them(started):
     nodes = started(boards="fr,fl", channel="can0=vcan0")
     assert "can_bus_can1" not in nodes
-    assert setting(nodes["can_bus"], "start_boards") == ["fr", "fl"]
-    assert setting(nodes["can_bus"], "channel") == "vcan0"
+    assert setting(nodes["can_bus_can0"], "start_boards") == ["fr", "fl"]
+    assert setting(nodes["can_bus_can0"], "channel") == "vcan0"
 
 
 def test_one_channel_for_two_buses_is_refused(started):
@@ -165,6 +175,6 @@ def test_a_flag_that_is_no_boolean_is_refused(started):
 
 def test_a_file_with_an_old_node_block_stops_the_launch(started, tmp_path):
     old = tmp_path / "old.yaml"
-    old.write_text("wheel:\n  ros__parameters: {estop_brake: false}\n")
+    old.write_text("wheel:\n  ros__parameters: {brake_hold: false}\n")
     with pytest.raises(RuntimeError, match="wheel_actuator or wheel_sensor"):
         started(can_params=str(old))

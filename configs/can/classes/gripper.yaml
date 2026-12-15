@@ -3,6 +3,9 @@
 class: gripper
 heartbeat: heartbeat_reply
 heartbeat_request: heartbeat
+# can_bus sends the heartbeat only while feedback is heard (within its timeout): the board answers
+# it only while it streams
+heartbeat_while: feedback
 
 frames:
   feedback:

@@ -1,0 +1,33 @@
+title: Rover Waypoint Navigation
+description: >-
+  Autonomous waypoint navigation: load the waypoints, plan a path, drive it, replan around an obstacle
+  and repeat until every waypoint is reached.
+width: 840
+columns: [350, 640]
+gap: 44
+gaps: {2: 84, 3: 84, 6: 70, 7: 60}
+nodes:
+  start:    {kind: start, col: 0, row: 0, text: Mission Start}
+  load:     {kind: input, col: 0, row: 1, text: Load Waypoints, note: mission.yaml}
+  plan:     {kind: step, col: 0, row: 2, width: 240, text: Plan Path, note: A* to next waypoint}
+  drive:    {kind: step, col: 0, row: 3, width: 240, text: Drive Along Path, note: "pure pursuit, 1 m/s"}
+  obstacle: {kind: decision, col: 0, row: 4, text: "Obstacle Ahead?"}
+  replan:   {kind: exception, col: 1, row: 4, width: 240, text: Replan Around Obstacle, note: local costmap}
+  reached:  {kind: decision, col: 0, row: 5, text: "Reached Waypoint?"}
+  more:     {kind: decision, col: 0, row: 6, text: "More Waypoints?"}
+  done:     {kind: end, col: 0, row: 7, text: Mission Complete}
+edges:
+  - {from: start, to: load}
+  - {from: load, to: plan}
+  - {from: plan, to: drive}
+  - {from: drive, to: obstacle}
+  - {from: obstacle, to: replan, label: "Yes"}
+  - {from: replan, to: drive, route: up-side}
+  - {from: obstacle, to: reached, label: "No"}
+  - {from: reached, to: drive, route: lane-left, label: "No"}
+  - {from: reached, to: more, label: "Yes"}
+  - {from: more, to: plan, route: lane-left, offset: 40, label: "Yes"}
+  - {from: more, to: done, label: "No"}
+groups:
+  - {label: Waypoint Loop, note: once per waypoint, nodes: [plan, drive, obstacle, replan, reached, more], colour: orange}
+  - {label: Drive Control Loop, note: 10 Hz, nodes: [drive, obstacle, replan, reached], colour: violet}

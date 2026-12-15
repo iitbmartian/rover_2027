@@ -13,8 +13,10 @@
 #include <stdexcept>
 #include <thread>
 
-#include "rover_can/cpu_affinity.hpp"
-#include "rover_can/driver.hpp"
+#include "rover_can/can_bus/driver/driver.hpp"
+#include "rover_can/can_bus/threads/cpu_affinity.hpp"
+#include "rover_can/frame/interface_counters.hpp"
+#include "rover_can/frame/socket_can.hpp"
 
 using namespace rover_can;  // NOLINT
 using std::chrono::milliseconds;
@@ -139,6 +141,17 @@ protected:
     options.command_timeout_ns = 10000000000;  // silent only where a test wants it
     options.reconnect_ns = 20000000;
     options.id_shift = 0;  // each id its own board, unless a test is about boards
+    options.event_queue = 256;
+    options.rx_batch = 64;
+    options.rx_timing = true;
+    options.retry_pause_ns = 200000;
+    options.retry_for_ns = 20000000;
+    options.report_every_ns = 1000000000;
+    options.safe_retry_every_ns = 100000000;
+    options.receive_wait_ns = 50000000;
+    options.link_wait_ns = 10000000;
+    options.send_tick_min_ns = 1000000;
+    options.send_tick_max_ns = 10000000;
   }
 
   std::unique_ptr<Driver> make(
@@ -342,7 +355,8 @@ TEST_F(DriverTest, AStopStaysAndIsNotReplacedOrMergedWithCommands)
   driver->send(frame(3, 7), Kind::kCommand);  // replaces 3:6 only
   release();
   EXPECT_TRUE(sent_is("99:0 3:1 3:7 ")) << text(wire.sent_copy());
-  EXPECT_EQ(driver->stats().replaced, 1u);  // only 3:6 was replaced, the stop and the dropped 3:5 are left out
+  // only 3:6 was replaced, the stop and the dropped 3:5 are left out
+  EXPECT_EQ(driver->stats().replaced, 1u);
 }
 
 TEST_F(DriverTest, ASafeFrameIsNotReplacedByCommandsOfAnotherType)
@@ -393,7 +407,8 @@ TEST_F(DriverTest, ABoardSpeakingAgainRightAfterALostBusKeepsTheNewestCommand)
   std::this_thread::sleep_for(milliseconds(80));  // longer than board_silent_ns
   hear(32);  // waits on the wire until the bus is back
   set_down(false);
-  EXPECT_TRUE(sent_is("33:7 ")) << text(wire.sent_copy());  // the silence was the bus, not the board
+  // the silence was the bus, not the board
+  EXPECT_TRUE(sent_is("33:7 ")) << text(wire.sent_copy());
 }
 
 TEST_F(DriverTest, AStoppedBoardStartedAgainIsNotTakenForARestartedOne)
@@ -746,7 +761,9 @@ TEST_F(GateTest, WhatWaitsForAStoppedBoardIsDroppedAndItsStopsGoFirst)
   std::this_thread::sleep_for(milliseconds(150));
   auto sent = wire.sent_copy();
   ASSERT_EQ(sent.size(), 5u) << text(sent);
-  std::sort(sent.begin() + 1, sent.end(), [](const Frame & a, const Frame & b) {return a.id < b.id;});
+  std::sort(sent.begin() + 1, sent.end(), [](const Frame & a, const Frame & b) {
+      return a.id < b.id;
+    });
   EXPECT_EQ(text(sent), "99:0 33:0 34:0 36:1 66:1 ");
   EXPECT_EQ(wire.sent_copy().back().id, 66);
 }
@@ -817,7 +834,9 @@ TEST_F(GateTest, StartingReplaysNothingAndSendsTheAtStartSafeFramesFirst)
   ASSERT_TRUE(eventually([this] {return count(33) >= 2;}));
   EXPECT_EQ(count(34), 0) << text(wire.sent_copy());  // not used since the start
   EXPECT_TRUE(driver->send(frame(34, 7), Kind::kCommand));
-  EXPECT_TRUE(eventually([this] {return text(wire.sent_copy()).find("34:7 ") != std::string::npos;}));
+  EXPECT_TRUE(eventually([this] {
+      return text(wire.sent_copy()).find("34:7 ") != std::string::npos;
+    }));
   EXPECT_TRUE(eventually([this] {return count(34) >= 2;}));  // watched again
 }
 
@@ -840,8 +859,8 @@ TEST_F(GateTest, FramesOfAStoppedBoardAreNotHandedOn)
   std::mutex m;
   std::vector<Frame> got;
   auto driver = make({}, [&](const Frame & f) {
-      std::lock_guard<std::mutex> lock(m);
-      got.push_back(f);
+        std::lock_guard<std::mutex> lock(m);
+        got.push_back(f);
     });
   const auto seen = [&] {std::lock_guard<std::mutex> lock(m); return text(got);};
   driver->start();
@@ -914,7 +933,14 @@ TEST_F(DriverTest, SendingFromSeveralThreadsThroughOutages)
 }
 
 // A machine without vcan0 skips a socket test. With BUS_TESTS_REQUIRED=1 that is a failure.
-#define SKIP_WITHOUT_BUS(why)   do {     const char * required = std::getenv("BUS_TESTS_REQUIRED");     if (required != nullptr && std::string(required) == "1") {       FAIL() << "BUS_TESTS_REQUIRED=1: " << (why);     }     GTEST_SKIP() << (why);   } while (false)
+#define SKIP_WITHOUT_BUS(why) \
+  do { \
+    const char * required = std::getenv("BUS_TESTS_REQUIRED"); \
+    if (required != nullptr && std::string(required) == "1") { \
+      FAIL() << "BUS_TESTS_REQUIRED=1: " << (why); \
+    } \
+    GTEST_SKIP() << (why); \
+  } while (false)
 
 // Ids high in the range, so that other users of vcan0 do not get in the way.
 TEST(SocketCan, FiltersStampsAndCarriesFrames)
@@ -1041,8 +1067,8 @@ TEST_F(DriverTest, ReceiveTimingCountsBatchesAndTimesOnFrame)
   options.rx_batch = 2;
   std::atomic<int> got{0};
   auto driver = make({}, [&got](const Frame &) {
-      std::this_thread::sleep_for(milliseconds(2));
-      ++got;
+        std::this_thread::sleep_for(milliseconds(2));
+        ++got;
     });
   driver->start();
   wire.with([this] {wire.incoming = {frame(1), frame(2), frame(3), frame(4), frame(5)};});
@@ -1081,8 +1107,8 @@ TEST_F(DriverTest, ReceiveThreadPinsItselfToTheCpusAsked)
   std::mutex m;
   std::vector<int> seen;
   auto driver = make({}, [&](const Frame &) {
-      std::lock_guard<std::mutex> lock(m);
-      seen = thread_affinity();
+        std::lock_guard<std::mutex> lock(m);
+        seen = thread_affinity();
     });
   driver->start();
   wire.with([this] {wire.incoming = {frame(1)};});

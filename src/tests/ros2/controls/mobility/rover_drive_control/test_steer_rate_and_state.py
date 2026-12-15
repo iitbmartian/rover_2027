@@ -9,7 +9,7 @@ from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
-from rover_msgs.msg import DriveState
+from rover_msgs.msg import DriveStatus
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
@@ -20,7 +20,7 @@ pytestmark = pytest.mark.ros
 
 
 def test_the_steering_rate_topic_moves_the_aim(ros):
-    node = build(SwerveKinematicsNode, mode="explicit", estop_timeout=0.0)
+    node = build(SwerveKinematicsNode, mode="explicit")
     probe = Probe("rate_sender")
     publisher = probe.create_publisher(Float64, "mobility/steer_rate_cmd", 10)
     probe.create_timer(0.05, lambda: publisher.publish(Float64(data=0.5)))
@@ -29,11 +29,11 @@ def test_the_steering_rate_topic_moves_the_aim(ros):
 
 
 def test_the_drive_state_says_what_and_why_and_is_latched(ros):
-    node = build(WheelControllerNode, estop_timeout=0.0)
+    node = build(WheelControllerNode)
     probe = Probe("state_reader")
     mode = probe.create_publisher(String, "mobility/steer_mode", LATCHED)
     mode.publish(String(data="crab"))
-    probe.listen("mobility/state", DriveState, LATCHED)
+    probe.listen("mobility/state", DriveStatus, LATCHED)
 
     def last():
         found = probe.messages("mobility/state", last=1)
@@ -43,7 +43,7 @@ def test_the_drive_state_says_what_and_why_and_is_latched(ros):
         wait_for(lambda: last() and last().steer_mode == "crab", 10, "a drive state")
         state = last()
         # no feedback yet from any wheel
-        assert (state.state, state.estop) == (DriveState.FEEDBACK_STALE, False)
+        assert (state.state, state.brake) == (DriveStatus.FEEDBACK_STALE, False)
         assert state.reason.startswith("no wheel has fresh feedback, effort cut; fl: no feedback")
 
 

@@ -36,5 +36,5 @@
 #define ALARM_DEBOUNCE_MS 3000       // PLACEHOLDER: ms under the limit before the alarm starts
 #define BEEP_ON_MS 500               // 1 Hz beep: 0.5 s on (owner)
 #define BEEP_OFF_MS 500              // 0.5 s off (owner)
-#define SILENT_BEEP_ON_MS 200        // PLACEHOLDER: slower pattern when only the battery pin can warn
+#define SILENT_BEEP_ON_MS 200        // PLACEHOLDER: slower pattern, only the battery pin can warn
 #define SILENT_BEEP_OFF_MS 1800      // PLACEHOLDER

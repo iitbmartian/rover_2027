@@ -114,7 +114,7 @@ def test_rest_again_sends_the_idle_zeros_again_once_the_axes_are_at_rest():
     for _ in range(5):
         jog.send({}, engaged=False, brake=True)
     assert len(node.published["arm/jog"]) == 3  # the idle stream has ended
-    jog.rest_again()  # an e-stop release or an arm mode change
+    jog.rest_again()  # a brake release or an arm mode change
     for _ in range(5):
         jog.send({}, engaged=False, brake=True)
     assert len(node.published["arm/jog"]) == 5

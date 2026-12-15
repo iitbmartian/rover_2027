@@ -1,8 +1,12 @@
-# can_bus with the sample board alone. The driver takes its other values from its own defaults.
-can_bus:
+# can_bus with the sample board alone. It comes after the names and the shipped driver settings, which
+# hold the other values; the interface comes from the test.
+can_bus_can0:
   ros__parameters:
     autostart: true
     id_shift: 5
+    bitrate: 500000
+    restart_ms: 100
+    txqueuelen: 4
     command_timeout: 0.2
     devices: [sample]
     device:

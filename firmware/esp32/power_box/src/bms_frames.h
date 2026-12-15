@@ -13,7 +13,7 @@ struct BmsReadings
   float pack_voltage = NAN;       // V
   float current = NAN;            // A, positive while discharging (the BMS sends it the other way)
   float soc = NAN;                // percent
-  float remaining_capacity = NAN; // Ah
+  float remaining_capacity = NAN;  // Ah
   int cycles = -1;
   int charge_mos = -1;            // 1 on, 0 off
   int discharge_mos = -1;
@@ -62,7 +62,8 @@ private:
   uint32_t frames_ = 0;
 };
 
-// When to send which request: one round every BMS_POLL_PERIOD_MS, the requests BMS_REQUEST_GAP_MS apart.
+// When to send which request: one round every BMS_POLL_PERIOD_MS, the requests
+// BMS_REQUEST_GAP_MS apart.
 class BmsPoller
 {
 public:

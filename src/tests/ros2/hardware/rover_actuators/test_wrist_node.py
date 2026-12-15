@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import DRIVER_FILE, full
-from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
+from configs_values import DRIVER_FILE, full, node_values
+from diagnostic_msgs.msg import DiagnosticArray
 from rcl_interfaces.srv import ListParameters
 from rover_msgs.msg import (
     BaseCommand,
@@ -29,16 +29,26 @@ pytestmark = pytest.mark.ros
 CONFIG = full(
     Path(get_package_share_directory("rover_actuators")) / "config" / "arm.yaml", directions=True
 )
-COMMAND, HEARTBEAT, REPLY, READINGS, LIMIT = 18, 0, 1, 2, 10
+COMMAND, HEARTBEAT, READINGS, LIMIT = 18, 0, 2, 10
 
 
 def node(name, **params):
     program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
-    argv = [str(program / f"{name}_node"), "--ros-args", "--params-file", str(CONFIG)]
-    # no estop node runs beside these tests: the watchdog of a silent e-stop has its own
-    for key, value in {"estop_timeout": 0.0, **params}.items():
+    argv = [str(program / "board_actuator_node"), "--ros-args", "-r", f"__node:={name}"]
+    argv += ["--params-file", str(CONFIG)]
+    for key, value in params.items():
         argv += ["-p", f"{key}:={value}"]
     return NodeProcess(argv)
+
+
+def flatten(tree, prefix=""):
+    out = {}
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            out.update(flatten(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
 
 
 class Declared:
@@ -102,38 +112,6 @@ class Board(Probe):
             return None, "", {}
         return rows[-1].level, rows[-1].message, {v.key: v.value for v in rows[-1].values}
 
-    def answer_heartbeats(self, node_id, size):
-        """Reply to the newest heartbeat as the board does: the sum, cut to `size` bytes."""
-        beats = self.sent(HEARTBEAT)
-        if beats:
-            total = int(beats[-1].data[0]) + int(beats[-1].data[1])
-            reply = (total % 256**size).to_bytes(size, "little")
-            self.board.publish(frame(node_id, REPLY, reply))
-
-
-def check_heartbeat(probe, node_id, size):
-    def silent():
-        return probe.status()[2].get("heartbeat") == "silent"
-
-    wait_for(silent, 10.0, "a silent board in diagnostics")
-    assert probe.status()[0] == DiagnosticStatus.ERROR
-    beats = probe.sent(HEARTBEAT)
-    assert {(m.node_id, m.length) for m in beats} == {(node_id, 2)}
-    assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
-
-    def answered():
-        probe.answer_heartbeats(node_id, size)
-        return probe.status()[2].get("heartbeat") == "ok"
-
-    wait_for(answered, 10.0, "a board that answers")
-
-    def wrong():
-        probe.board.publish(frame(node_id, REPLY, bytes([0xFF] * size)))
-        probe.board.publish(frame(node_id, REPLY, bytes([0xFF] * size)))
-        return probe.status()[2].get("heartbeat") == "wrong"
-
-    wait_for(wrong, 10.0, "a wrong reply in diagnostics")
-
 
 class Orders(Probe):
     """The CAN driver's side of one actuator node."""
@@ -162,12 +140,10 @@ class Orders(Probe):
         return rows[-1].level, {v.key: v.value for v in rows[-1].values}
 
 
-def check_sent_heartbeat(probe, node_id):
-    wait_for(lambda: len(probe.sent(HEARTBEAT)) >= 3, 10.0, "heartbeats")
-    beats = probe.sent(HEARTBEAT)
-    assert {(m.node_id, m.length) for m in beats} == {(node_id, 2)}
-    assert len({tuple(m.data[:2]) for m in beats}) > 1  # random
-    wait_for(lambda: probe.status()[1].get("heartbeat") == "sending", 10.0, "sending")
+def check_no_heartbeat(probe):
+    settle(1.0)  # can_bus sends the heartbeat, not the actuator node
+    assert probe.sent(HEARTBEAT) == []
+    assert "heartbeat" not in probe.status()[1]
 
 
 @pytest.mark.limit(60)
@@ -191,7 +167,7 @@ def test_wrist(ros):
         assert (sent.node_id, sent.length) == (9, 4)
         assert bytes(sent.data[:4]) == bytes([1, 255, 0, 128])
         wait_for(lambda: probe.status()[1].get("refused") == "3", 10.0, "the refused commands")
-        check_sent_heartbeat(probe, 9)
+        check_no_heartbeat(probe)
         assert_clean_exit(process.stop(), process.output())
 
 
@@ -212,7 +188,7 @@ def test_base(ros):
         (sent,) = probe.sent(COMMAND)
         assert (sent.node_id, sent.length) == (8, 4)
         assert bytes(sent.data[:4]) == bytes([0, 255, 1, 102])
-        check_sent_heartbeat(probe, 8)
+        check_no_heartbeat(probe)
         assert_clean_exit(process.stop(), process.output())
 
 
@@ -233,10 +209,8 @@ def test_topic_names_are_settings(ros):
     [
         ("wrist_actuator", {"command.pwm_max": 256}, "pwm_max"),
         ("wrist_actuator", {"command.vel_l.positive_direction": 2}, "positive_direction"),
-        ("base_actuator", {"heartbeat.value_max": 300}, "value_max"),
-        # the parameter file of another board node: the class has to be the node's own
-        ("wrist_actuator", {"class": "base"}, "class is base, but this node serves class wrist"),
-        ("base_actuator", {"class": "wrist"}, "class is wrist, but this node serves class base"),
+        # a class the one board node does not serve
+        ("wrist_actuator", {"class": "wing"}, "class is wing, which this node does not serve"),
     ],
 )
 def test_a_bad_parameter_stops_the_node(ros, name, params, word):
@@ -249,8 +223,8 @@ def test_a_bad_parameter_stops_the_node(ros, name, params, word):
 def test_the_frames_are_ones_the_driver_accepts():
     """arm.yaml and the driver file name the same boards, message types and lengths."""
     bus_file = DRIVER_FILE
-    bus = yaml_parameters(full(bus_file), "can_bus")
-    names = ("wrist_actuator", "base_actuator", "gripper_actuator", "odrive_actuator")
+    bus = yaml_parameters(full(bus_file), "can_bus_can0")
+    names = ("wrist_actuator", "base_actuator", "gripper_actuator")
     arm = {name: yaml_parameters(CONFIG, name) for name in names}
 
     def accepted(board, node_id, kind, length):
@@ -264,32 +238,34 @@ def test_the_frames_are_ones_the_driver_accepts():
 
     for name in names[:3]:
         p = arm[name]
-        sent = ["command", "heartbeat"]
+        sent = ["command"]
         if name == "gripper_actuator":
             sent += ["start", "sensor_check"]
         for message in sent:
             accepted(p["device"], p["node_id"], p[f"{message}.type"], p[f"{message}.length"])
-    p = arm["odrive_actuator"]
-    for board, node_id in zip(p["devices"], p["node_ids"], strict=True):
+    for board in ("shoulder", "elbow"):  # one node per ODrive, with the values of its board
+        p = flatten(node_values(f"{board}_actuator"))
         for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
-            accepted(board, node_id, p[f"{message}.type"], p[f"{message}.length"])
+            accepted(p["device"], p["node_id"], p[f"{message}.type"], p[f"{message}.length"])
 
 
 @pytest.mark.limit(40)
 @pytest.mark.parametrize(
     "name,file",
     [
-        ("wheel_actuator", "wheel.yaml"),
+        ("fr_actuator", "wheel.yaml"),
         ("wrist_actuator", "wrist.yaml"),
         ("base_actuator", "base.yaml"),
         ("gripper_actuator", "gripper.yaml"),
-        ("odrive_actuator", "odrive.yaml"),
+        ("shoulder_actuator", "odrive.yaml"),
     ],
 )
 def test_a_node_started_without_configs_names_the_file(ros, name, file):
     """The CAN values have no default in the code: a node without its generated file stops."""
     program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
-    argv = [str(program / f"{name}_node"), "--ros-args", "-p", "device:=wrist"]
+    board_class = file.removesuffix(".yaml")
+    argv = [str(program / "board_actuator_node"), "--ros-args", "-r", f"__node:={name}"]
+    argv += ["-p", "device:=wrist", "-p", f"class:={board_class}"]
     with NodeProcess(argv) as process:
         code = process.wait_exit(15.0)
         assert code not in (None, 0), process.output()
