@@ -24,7 +24,7 @@ wheel_boards:
     feedback_source: unity
     update_rate: 100.0
     send_on_arrival: true
-    min_send_interval: 0.008
+    min_send_interval: 0.004   # s, below physics_dt: in lockstep a held send would wait on a clock only the answer moves
     repeat_after: 0.01
     effort_timeout: 0.25
     brake_hold: false
