@@ -13,16 +13,16 @@ GONE_WHEEL_NODES = (
     "wheel_sensor",
     *(f"{w}_{side}" for w in ("fr", "fl", "br", "bl") for side in ("actuator", "sensor")),
 )
-# the wrist and the link base are commanded by arm_boards, and read by their board nodes
+# the arm boards are commanded by arm_boards, and read by their board nodes
 GONE_ARM_NODES = {
     name: ("arm_boards", f"{board}_board")
-    for board in ("wrist", "base")
+    for board in ("wrist", "base", "shoulder", "elbow")
     for name in (board, f"{board}_actuator", f"{board}_sensor")
 }
 RENAMED_NODES = {
     **dict.fromkeys(GONE_WHEEL_NODES, ("wheel_boards",)),
     **GONE_ARM_NODES,
-    "odrive": ("odrive_actuator", "odrive_sensor"),
+    **dict.fromkeys(("odrive", "odrive_actuator", "odrive_sensor"), ("arm_boards",)),
 }
 
 
@@ -47,33 +47,6 @@ class SettingsFiles:
             raise RuntimeError("; ".join(found))
 
     @staticmethod
-    def refuse_unknown_settings(path, known):
-        """RuntimeError if the file at path sets something that the file at known does not list:
-        for directions.yaml, whose shipped file names every setting."""
-        shipped = SettingsFiles._read(known)
-        found = []
-        for block, content in SettingsFiles._read(path).items():
-            node = str(block).lstrip("/")
-            if node not in shipped:
-                found.append(f"node {node}")
-                continue
-            unknown = SettingsFiles._names(content or {}) - SettingsFiles._names(shipped[node])
-            found += [f"{node}: {n.removeprefix('ros__parameters.')}" for n in sorted(unknown)]
-        if found:
-            raise RuntimeError(f"{path}: not a setting of {known}: {', '.join(found)}")
-
-    @staticmethod
     def _read(path):
         with open(path) as f:
             return yaml.safe_load(f) or {}
-
-    @staticmethod
-    def _names(tree, prefix=""):
-        """The dotted names of the values in a nested mapping."""
-        if not isinstance(tree, dict):
-            return {prefix}
-        return {
-            n
-            for k, v in tree.items()
-            for n in SettingsFiles._names(v, f"{prefix}.{k}" if prefix else str(k))
-        }

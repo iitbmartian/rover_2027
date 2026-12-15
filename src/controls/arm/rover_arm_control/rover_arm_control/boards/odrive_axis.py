@@ -27,10 +27,13 @@ class AxisConfig:
     passthrough_input: int
     status_timeout: float  # an older status does not make the axis ready
     mode_resend_period: float  # control mode sent again this long after it was last sent, 0: never
+    max_feedforward: float  # turn/s of the motor, the most the frame's int16 holds; more is clamped
 
     def __post_init__(self):
         if not self.gear_ratio > 0.0:
             raise ValueError("gear_ratio must be above zero")
+        if not self.max_feedforward > 0.0:
+            raise ValueError("max_feedforward must be above zero")
         if self.max_velocity < 0.0 or self.max_position < self.min_position:
             raise ValueError(
                 "max_velocity must not be negative, max_position not below min_position"
@@ -90,10 +93,12 @@ class OdriveAxis:
     The start sequence asks for closed loop and the position control mode; `start` gives it again at
     every call until a status of a ready axis confirms it. A command says its control mode ahead of
     its setpoint when the mode changed, was lost with the readiness, or `mode_resend_period` has
-    passed. Nothing is made unless the axis is ready, inside its limits and the values fit.
+    passed. Nothing is made unless the axis is ready, inside its limits and the values fit. The
+    feed-forward velocity of a position command is clamped to `max_feedforward`, as the old
+    actuator node clamped it; a position or velocity that does not fit its float32 is refused.
 
     Example:
-        >>> config = AxisConfig(100.0, 0.0, 1.0, 0.0, 0.0, 0.0, 8, 3, 2, 1, 0.5, 1.0)
+        >>> config = AxisConfig(100.0, 0.0, 1.0, 0.0, 0.0, 0.0, 8, 3, 2, 1, 0.5, 1.0, 32.767)
         >>> axis = OdriveAxis(config)
         >>> axis.start().requested_state
         8
@@ -193,10 +198,14 @@ class OdriveAxis:
             control_mode=mode if due else -1,
             input_mode=config.passthrough_input if due else -1,
             input_position=position,
-            velocity_feedforward=speed if target.position_control else math.nan,
+            velocity_feedforward=self._clamped(speed) if target.position_control else math.nan,
             input_velocity=math.nan if target.position_control else speed,
         )
         return Refusal.NONE, command
+
+    def _clamped(self, speed):
+        limit = self._config.max_feedforward
+        return max(-limit, min(limit, speed))
 
     def motor_turns(self, rad):
         """Motor turns at a joint angle in rad."""

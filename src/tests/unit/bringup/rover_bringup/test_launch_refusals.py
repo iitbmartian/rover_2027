@@ -1,6 +1,4 @@
-"""mobility.launch.py refuses parameter files that would be ignored: a block of an old node, a
-direction that does not exist. The board launch files do the same, see the tests of rover_actuators
-and rover_sensors."""
+"""mobility.launch.py refuses parameter files that would be ignored: a block of an old node."""
 
 import importlib.util
 from pathlib import Path
@@ -61,7 +59,6 @@ class FakePlan:
             "can_channel": "",
             "board_params": "",
             "arm": "false",
-            "actuator_directions": "",
             **given,
         }
 
@@ -95,7 +92,7 @@ def test_can_true_includes_the_hardware_alone_for_the_wheels(includes):
     ]
 
 
-def test_the_arm_boards_join_the_hardware_and_the_odrives_the_old_nodes_with_arm_true(includes):
+def test_the_arm_boards_join_the_hardware_with_arm_true(includes):
     launch, calls = includes
     launch.can_system(FakePlan("real", arm="true", board_params="boards.yaml"))
     assert calls == [
@@ -104,16 +101,7 @@ def test_the_arm_boards_join_the_hardware_and_the_odrives_the_old_nodes_with_arm
             "hardware.launch.py",
             {"boards": "fr,fl,br,bl,wrist,base,shoulder,elbow", "params": "boards.yaml"},
         ),
-        ("rover_actuators", "actuators.launch.py", {"boards": "shoulder,elbow"}),
-        ("rover_sensors", "sensors.launch.py", {"boards": "shoulder,elbow"}),
     ]
-
-
-def test_the_directions_go_to_the_odrive_actuators(includes):
-    launch, calls = includes
-    launch.can_system(FakePlan("real", arm="true", actuator_directions="a.yaml"))
-    assert calls[1][2] == {"boards": "shoulder,elbow", "actuator_directions": "a.yaml"}
-    assert calls[2][2] == {"boards": "shoulder,elbow"}
 
 
 def test_can_false_starts_no_can_system(includes):

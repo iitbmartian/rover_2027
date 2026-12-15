@@ -1,5 +1,5 @@
 """One ODrive axis: the start sequence, readiness from its status, and the command of its part of an
-arm command. Carried over from test_odrive.cpp of rover_actuators; a frame there is the fields of
+arm command. The cases of the stage 1 ODrive node; a frame there is the fields of
 an OdriveAxisCommand here, in motor turns."""
 
 import math
@@ -34,6 +34,7 @@ def config(gear_ratio=100.0, **values):
         "passthrough_input": 1,
         "status_timeout": 0.5,
         "mode_resend_period": 1.0,
+        "max_feedforward": 32.767,
     }
     return AxisConfig(**{**found, **values})
 
@@ -125,6 +126,17 @@ def test_position_uses_gear_offset_direction_and_feed_forward():
     _, command = elbow.command(AxisTarget(True, PI / 2, 2 * PI * 0.01), 0.0)
     assert command.input_position == pytest.approx(-13.5)  # -(0.25 turn * 50) - 1
     assert command.velocity_feedforward == pytest.approx(-0.5)
+
+
+def test_a_feed_forward_beyond_the_int16_limit_is_clamped_not_refused():
+    axis = OdriveAxis(config())
+    say(axis, 8, 0.0)
+    refusal, fast = axis.command(AxisTarget(True, 0.0, 2 * PI), 0.0)  # 100 turn/s of the motor
+    assert refusal is Refusal.NONE and fast.velocity_feedforward == pytest.approx(32.767)
+    _, back = axis.command(AxisTarget(True, 0.0, -2 * PI), 0.0)
+    assert back.velocity_feedforward == pytest.approx(-32.767)
+    _, within = axis.command(AxisTarget(True, 0.0, 2 * PI * 0.3), 0.0)  # 30 turn/s
+    assert within.velocity_feedforward == pytest.approx(30.0)
 
 
 def test_a_velocity_is_turns_per_second_of_the_motor():
@@ -258,7 +270,12 @@ def test_new_limits_apply_to_the_next_command():
 
 @pytest.mark.parametrize(
     "values",
-    [{"gear_ratio": 0.0}, {"max_velocity": -1.0}, {"min_position": 1.0, "max_position": 0.0}],
+    [
+        {"gear_ratio": 0.0},
+        {"max_velocity": -1.0},
+        {"min_position": 1.0, "max_position": 0.0},
+        {"max_feedforward": 0.0},
+    ],
 )
 def test_values_that_cannot_be_used_are_refused(values):
     with pytest.raises(ValueError):

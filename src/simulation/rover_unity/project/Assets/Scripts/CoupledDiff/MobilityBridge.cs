@@ -111,7 +111,7 @@ public class MobilityBridge : MonoBehaviour
     public float steerMaxTorque = 150f;     // N m, joint side
     public float driveMaxTorque = 300f;     // N m, joint side
 
-    [Header("Setpoint mode: the same shaping and timeout as rover_actuators; unity.yaml names")]
+    [Header("Setpoint mode: the same shaping and timeout as rover_drive_adapter_kit; unity.yaml names")]
     [Tooltip("wheel_boards deadband (unity_drive.yaml): effort needed to overcome static friction.")]
     public float deadband = 0f;
     [Tooltip("wheel_boards max_duty: the duty an effort of 1 gives.")]

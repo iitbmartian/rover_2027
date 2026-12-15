@@ -1,9 +1,8 @@
-"""arm_joint_control turns arm/jog into the six arm motors on arm/motor_command (and the shoulder
-and elbow velocities on arm_position_commands) in joint mode, and holds the arm still on a brake, a
-silent jog and in any other mode."""
+"""arm_joint_control turns arm/jog into the six arm motors on arm/motor_command in joint mode, and
+holds the arm still on a brake, a silent jog and in any other mode."""
 
 import pytest
-from rover_msgs.msg import ArmCommand, ArmJog
+from rover_msgs.msg import ArmJog
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, settle, wait_for
 from sensor_msgs.msg import JointState
@@ -12,7 +11,7 @@ from test_arm_mode import build
 
 pytestmark = pytest.mark.ros
 
-TOPICS = {"arm/motor_command": JointState, "arm_position_commands": ArmCommand}
+TOPICS = {"arm/motor_command": JointState}
 MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
 
 
@@ -90,10 +89,6 @@ def test_a_jog_reaches_the_motors_scaled_mixed_and_unsigned(ros):
         assert list(state.name) == MOTORS
         assert list(state.velocity) == pytest.approx([0.3, 0.3, 0.3, 0.3, 0.03, -0.03])
         assert state.header.stamp.sec > 0
-        wait_for(lambda: operator.last("arm_position_commands").vel1 > 0.0, 10, "the shoulder")
-        arm = operator.last("arm_position_commands")
-        assert not arm.pos_vel
-        assert (arm.vel1, arm.vel2) == pytest.approx((0.03, -0.03))
 
 
 def test_roll_and_pitch_together_never_drive_a_wrist_motor_past_one_alone(ros):
@@ -126,8 +121,7 @@ def test_a_brake_sends_zeros_and_a_held_jog_waits_for_rest_after_it(ros):
             assert operator.probe.count(topic) == count + 1, topic
         assert wrist_is(operator, 0.0, 0.0)
         assert (operator.motor("base_1"), operator.motor("base_2")) == (0.0, 0.0)
-        arm = operator.last("arm_position_commands")
-        assert (arm.pos_vel, arm.vel1, arm.vel2) == (False, 0.0, 0.0)
+        assert (operator.motor("shoulder"), operator.motor("elbow")) == (0.0, 0.0)
         operator.jog = jog(base=1)
         wait_for(lambda: operator.motor("base_1") > 0.0, 10, "the next jog")
 

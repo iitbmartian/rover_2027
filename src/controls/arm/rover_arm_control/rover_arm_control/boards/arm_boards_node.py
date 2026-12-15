@@ -52,6 +52,7 @@ FIXED = (
     *(f"odrive.{k}" for k in ("closed_loop_state", "position_mode", "velocity_mode")),
     "odrive.passthrough_input",
     "odrive.success_result",
+    "odrive.max_feedforward",
 )
 # applied at once when changed
 LIVE = (
@@ -70,7 +71,13 @@ LIVE = (
     ),
 )
 SIGNED = ("sign", "zero_offset_turns", "min_position", "max_position")
-POSITIVE = ("gear_ratio", "status_timeout", "start_retry_period", "health_timeout")
+POSITIVE = (
+    "gear_ratio",
+    "status_timeout",
+    "start_retry_period",
+    "health_timeout",
+    "max_feedforward",
+)
 
 
 class ArmBoardsNode(Node):
@@ -163,6 +170,7 @@ class ArmBoardsNode(Node):
             passthrough_input=int(self._value("odrive.passthrough_input")),
             status_timeout=number("timing.status_timeout"),
             mode_resend_period=number("timing.mode_resend_period"),
+            max_feedforward=number("odrive.max_feedforward"),
         )
 
     def _lock_values(self):

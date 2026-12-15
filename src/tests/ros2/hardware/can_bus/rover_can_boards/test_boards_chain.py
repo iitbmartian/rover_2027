@@ -1,4 +1,4 @@
-"""can.launch.py with the board nodes (and the ODrive actuator and sensor nodes) on vcan0 against
+"""can.launch.py with the board nodes on vcan0 against
 fake boards that behave as the firmware does: the wrist and the link base are heard, answered and
 commanded through their board nodes."""
 
@@ -6,7 +6,7 @@ import signal
 import time
 
 import pytest
-from can_system import CanSystem
+from can_stack import CanStack
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from firmware_boards import BASE, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -59,7 +59,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
     release_brake(probe)  # the released state, as the brake node publishes it
     wrist = probe.create_publisher(Stm32BoardCommand, "hw/wrist/command", 10)
     base = probe.create_publisher(Stm32BoardCommand, "hw/base/command", 10)
-    with ros.running(probe), CanSystem() as launch:
+    with ros.running(probe), CanStack() as launch:
         # every board answers the heartbeat, with its own width of the sum
         def healthy():
             status = latest(probe)

@@ -1,9 +1,7 @@
 # What the arm controls decide about their boards, read by arm_boards of rover_arm_control: which board
 # motor each arm motor drives and with which sign, the wait for a zero, the command age, the ODrive axes
 # (gear ratio, zero offset, direction, limits) and the CANSimple numbers the start sequence uses.
-# These values left configs/boards/, configs/can/classes/, configs/arm/limits.yaml (invert_*) and
-# rover_actuators' directions.yaml because they belong to the arm, not to a board. rover_configs reads
-# axes.<axis>.gear_ratio, axes.<axis>.zero_offset_turns and odrive for the old nodes until they go.
+# They belong to the arm, not to a board: the board nodes only encode and decode.
 arm_boards:
   ros__parameters:
     motors:                       # arm motor -> board motor of that board, sign of its duty
@@ -39,6 +37,7 @@ arm_boards:
       velocity_mode: 2
       passthrough_input: 1
       success_result: 0
+      max_feedforward: 32.767     # turn/s of the motor, the most the ODrive's int16 velocity feed forward holds (x0.001); a larger one is clamped
     timing:
       status_timeout: 0.5         # s, an older axis status does not make the axis ready
       mode_resend_period: 1.0     # s, the control mode is sent again this often while commands flow, 0: only on a change

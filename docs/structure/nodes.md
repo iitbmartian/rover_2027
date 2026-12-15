@@ -57,7 +57,7 @@ Never call a service synchronously inside a callback.
   it to the name in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)).
 - Board data has the board in its name: `can/<board>/rx` and `tx` for raw frames, `hw/<subsystem>/<board>/<what>`
   for what a board node decodes or is sent below the adapter (`hw/fr/state`, `hw/fr/command`,
-  `hw/arm/elbow/odrive_status`). A wheel board node is named `<board>_board`, an arm board node `<board>_sensor` or `<board>_actuator`. `mobility/` and the
+  `hw/elbow/state`). A board node is named `<board>_board`. `mobility/` and the
   nodes above it never see `hw/`.
 - Every instance of a role follows one pattern, the first one included. Nodes are `<role>_<instance>`
   (`can_bus_can0`, `can_manager_can1`), topics `<area>/<instance>/<thing>` (`can/can0/health`), and a node's services
@@ -99,8 +99,7 @@ input is detected by receipt time on the node's clock. A hardware node that fail
 
 - Each package has one launch file that starts every part of the package, each part with its values from `configs/`
   (`can.launch.py` starts the driver and manager of every bus and the supervisor). Board and device nodes that belong
-  to other packages stay in their own launch files, as the board nodes of `rover_can_bus` do in `actuators.launch.py` and
-  `sensors.launch.py`. The launch is for development and its launch test.
+  to other packages stay in their own launch files, as the board nodes of `rover_can_boards` do in `boards.launch.py`. The launch is for development and its launch test.
 - `rover_bringup` includes those and adds the cross-group wiring, one top-level file per machine and one for
   simulation. Shared pieces are included, not copied.
 - What differs between runs is a launch argument with a description, such as `use_sim_time`. Its starting value comes

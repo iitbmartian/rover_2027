@@ -213,11 +213,11 @@ can_supervisor:
             type: 7
             length: 4
             fields:
-            - state
-            field.state.offset: 0
-            field.state.type: uint32
-            field.state.scale: 1.0
-            field.state.unit: state
+            - requested_state
+            field.requested_state.offset: 0
+            field.requested_state.type: uint32
+            field.requested_state.scale: 1.0
+            field.requested_state.unit: state
           controller_mode:
             direction: tx
             type: 11
@@ -238,26 +238,26 @@ can_supervisor:
             type: 12
             length: 8
             fields:
-            - position
-            - velocity_ff
-            field.position.offset: 0
-            field.position.type: float32
-            field.position.scale: 1.0
-            field.position.unit: turn
-            field.velocity_ff.offset: 4
-            field.velocity_ff.type: int16
-            field.velocity_ff.scale: 0.001
-            field.velocity_ff.unit: turn/s
+            - input_position
+            - velocity_feedforward
+            field.input_position.offset: 0
+            field.input_position.type: float32
+            field.input_position.scale: 1.0
+            field.input_position.unit: turn
+            field.velocity_feedforward.offset: 4
+            field.velocity_feedforward.type: int16
+            field.velocity_feedforward.scale: 0.001
+            field.velocity_feedforward.unit: turn/s
           input_vel:
             direction: tx
             type: 13
             length: 8
             fields:
-            - velocity
-            field.velocity.offset: 0
-            field.velocity.type: float32
-            field.velocity.scale: 1.0
-            field.velocity.unit: turn/s
+            - input_velocity
+            field.input_velocity.offset: 0
+            field.input_velocity.type: float32
+            field.input_velocity.scale: 1.0
+            field.input_velocity.unit: turn/s
       wheel:
         heartbeat: heartbeat_reply
         restarted_bit: 0

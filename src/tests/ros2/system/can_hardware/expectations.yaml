@@ -1,16 +1,13 @@
 # The CAN system and the board nodes, both buses on vcan0: can.launch.py (the driver and manager of each bus and
-# the supervisor) with actuators.launch.py, sensors.launch.py and boards.launch.py beside it, which start the board nodes
-# (boards.launch.py: one <board>_board each; the ODrive boards keep their old sensor and actuator nodes). Read from
+# the supervisor) with boards.launch.py beside it, which starts the board nodes (one <board>_board each). Read from
 # those launch files, the node code, the settings files and the contracts, and checked against a run of them.
 launch:
   package: rover_can_bus
   file: can.launch.py
   arguments: {channel: "can0=vcan0,can1=vcan0"}
   also:
-    - {package: rover_actuators, file: actuators.launch.py, arguments: {}}
-    - {package: rover_sensors, file: sensors.launch.py, arguments: {}}
     - {package: rover_can_boards, file: boards.launch.py, arguments: {}}
-packages: [rover_can_bus, rover_actuators, rover_sensors, rover_can_boards, rover_node_kit, rover_msgs]
+packages: [rover_can_bus, rover_can_boards, rover_node_kit, rover_msgs]
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: can_container, lifecycle: false}
@@ -19,10 +16,6 @@ nodes:
   - {name: can_bus_can1, lifecycle: true}
   - {name: can_manager_can1, lifecycle: false}
   - {name: can_supervisor, lifecycle: false}
-  - {name: shoulder_sensor, lifecycle: false}
-  - {name: shoulder_actuator, lifecycle: false}
-  - {name: elbow_sensor, lifecycle: false}
-  - {name: elbow_actuator, lifecycle: false}
   - {name: fr_board, lifecycle: false}
   - {name: fl_board, lifecycle: false}
   - {name: br_board, lifecycle: false}
@@ -32,12 +25,6 @@ nodes:
   - {name: shoulder_board, lifecycle: false}
   - {name: elbow_board, lifecycle: false}
 topics:
-  - name: /arm_position_commands
-    type: rover_msgs/msg/ArmCommand
-    publishers: {}
-    subscribers:
-      shoulder_actuator: ["reliable, volatile"]
-      elbow_actuator: ["reliable, volatile"]
   - name: /can/base/rx
     type: rover_msgs/msg/CanFrame
     publishers:
@@ -86,12 +73,10 @@ topics:
       can_bus_can1: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      elbow_sensor: ["reliable, volatile"]
       elbow_board: ["reliable, volatile"]
   - name: /can/elbow/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      elbow_actuator: ["reliable, volatile"]
       elbow_board: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
@@ -152,12 +137,10 @@ topics:
       can_bus_can1: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      shoulder_sensor: ["reliable, volatile"]
       shoulder_board: ["reliable, volatile"]
   - name: /can/shoulder/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      shoulder_actuator: ["reliable, volatile"]
       shoulder_board: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
@@ -198,10 +181,6 @@ topics:
       can_bus_can1: ["reliable, volatile"]
       can_manager_can0: ["reliable, volatile"]
       can_manager_can1: ["reliable, volatile"]
-      shoulder_actuator: ["reliable, volatile"]
-      shoulder_sensor: ["reliable, volatile"]
-      elbow_actuator: ["reliable, volatile"]
-      elbow_sensor: ["reliable, volatile"]
       fr_board: ["reliable, volatile"]
       fl_board: ["reliable, volatile"]
       br_board: ["reliable, volatile"]
@@ -291,6 +270,16 @@ topics:
     publishers:
       base_board: ["reliable, volatile"]
     subscribers: {}
+  - name: /hw/shoulder/command
+    type: rover_msgs/msg/OdriveAxisCommand
+    publishers: {}
+    subscribers:
+      shoulder_board: ["reliable, volatile"]
+  - name: /hw/elbow/command
+    type: rover_msgs/msg/OdriveAxisCommand
+    publishers: {}
+    subscribers:
+      elbow_board: ["reliable, volatile"]
   - name: /hw/shoulder/state
     type: rover_msgs/msg/OdriveAxisState
     publishers:
@@ -343,20 +332,6 @@ topics:
       base_board: ["reliable, transient local", "reliable, volatile"]
       shoulder_board: ["reliable, transient local", "reliable, volatile"]
       elbow_board: ["reliable, transient local", "reliable, volatile"]
-      shoulder_actuator: ["reliable, transient local", "reliable, volatile"]
-      elbow_actuator: ["reliable, transient local", "reliable, volatile"]
-  - name: /hw/arm/shoulder/odrive_status
-    type: rover_msgs/msg/OdriveStatus
-    publishers:
-      shoulder_sensor: ["reliable, volatile"]
-    subscribers:
-      shoulder_actuator: ["reliable, volatile"]
-  - name: /hw/arm/elbow/odrive_status
-    type: rover_msgs/msg/OdriveStatus
-    publishers:
-      elbow_sensor: ["reliable, volatile"]
-    subscribers:
-      elbow_actuator: ["reliable, volatile"]
 services:
   - {name: /can/can0/control, type: rover_msgs/srv/CanControl, server: can_manager_can0, clients: [can_supervisor]}
   - {name: /can/can0/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can0, clients: []}
@@ -384,7 +359,8 @@ outside_inputs:
   /safety/brake: the brake node of mobility.launch.py
   /hw/wrist/command: arm_boards of rover_arm_control, with arm:=true
   /hw/base/command: arm_boards of rover_arm_control, with arm:=true
-  /arm_position_commands: arm_joint_control of rover_arm_control, with arm:=true
+  /hw/shoulder/command: arm_boards of rover_arm_control, with arm:=true
+  /hw/elbow/command: arm_boards of rover_arm_control, with arm:=true
 flow:
   window: 4.0  # s
   # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files. per: a field
