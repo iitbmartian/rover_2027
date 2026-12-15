@@ -49,7 +49,7 @@
        material name into a <script> pointing at gazebo.material, an Ogre script
        Harmonic cannot read, and it overrides the RGBA the URDF already carries.
        Colour is set once, in rover_body.xacro's rover_grey. -->
-  <gazebo reference="chassis_link">
+  <gazebo reference="${chassis}">
     <mu1>0.5</mu1>
     <mu2>0.5</mu2>
   </gazebo>

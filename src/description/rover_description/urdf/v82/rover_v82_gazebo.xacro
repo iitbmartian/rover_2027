@@ -1,0 +1,115 @@
+<?xml version="1.0"?>
+<!--
+  Gazebo parts of the v8.2 rover. Contacts, ground truth odometry and the ros2_control plugin are
+  rover_gazebo.xacro, the joint interfaces rover_ros2_control.xacro, as for the old rover.
+
+  Sensors as the Unity rover has them: the IMU of RoverImu.cs and left_cam of mars_1 (60 deg
+  vertical at 640x360, so 91.5 deg across, clipped at 0.3 and 1000 m). Unity has no lidar; the old
+  Gazebo rover's sits here on top of the mast at the back.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find rover_description)/urdf/rover_gazebo.xacro"/>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>1</always_on>
+      <update_rate>100</update_rate>
+      <topic>/imu/data</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0002</stddev><bias_mean>0.00005</bias_mean><bias_stddev>0.00001</bias_stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.017</stddev><bias_mean>0.005</bias_mean><bias_stddev>0.001</bias_stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="camera_link">
+    <sensor name="rgbd_camera" type="rgbd_camera">
+      <always_on>1</always_on>
+      <update_rate>15</update_rate>
+      <topic>/camera</topic>
+      <!-- Images and CameraInfo must be stamped with the optical frame, not
+           camera_link. camera_link is ROS convention (x forward, y left, z up);
+           every ROS image consumer, RTAB-Map included, reads the header frame as
+           an optical frame (z forward, x right, y down) and reprojects depth in
+           it. Stamping camera_link put the whole reconstructed cloud on its
+           side. camera_optical_frame below carries the REP-103 rotation. -->
+      <gz_frame_id>camera_optical_frame</gz_frame_id>
+      <visualize>false</visualize>
+      <camera name="left_cam">
+        <horizontal_fov>1.5968</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>360</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.3</near>
+          <far>1000.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+
+  <link name="lidar3d_link">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.5"/>
+      <inertia ixx="0.0003" ixy="0" ixz="0" iyy="0.0004" iyz="0" izz="0.0003"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+      <material name="lidar_black"><color rgba="0.05 0.05 0.05 1"/></material>
+    </visual>
+  </link>
+  <joint name="lidar3d_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar3d_link"/>
+    <origin xyz="-0.391 -0.015 0.891" rpy="0 0 0"/>
+  </joint>
+  <gazebo reference="lidar3d_link">
+    <sensor name="lidar3d" type="gpu_lidar">
+      <always_on>1</always_on>
+      <update_rate>5</update_rate>
+      <topic>/lidar/points</topic>
+      <gz_frame_id>lidar3d_link</gz_frame_id>
+      <visualize>false</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.14159</min_angle>
+            <max_angle>3.14159</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>16</samples>
+            <resolution>1</resolution>
+            <min_angle>-0.261799</min_angle>
+            <max_angle>0.261799</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.5</min>
+          <max>30.0</max>
+          <resolution>0.01</resolution>
+        </range>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <xacro:if value="${'$(arg ros2_control)' in ['true', 'True', '1']}">
+    <xacro:include filename="$(find rover_description)/urdf/rover_ros2_control.xacro"/>
+  </xacro:if>
+
+</robot>

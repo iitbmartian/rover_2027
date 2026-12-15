@@ -1,0 +1,190 @@
+<?xml version="1.0"?>
+<!-- The MRT arm of the Unity rover, on the carriage arm_base_link, held at joint zero.
+     From rover_v82_arm.urdf of the team's Unity working copy, which rover_v82_arm.prefab was
+     imported from: origins, masses and inertias unchanged, every joint fixed. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <link name="linear_carriage_link">
+    <inertial>
+      <origin xyz="-0.068706 0.015667 -0.052762" rpy="0 0 0"/>
+      <mass value="1.46524"/>
+      <inertia ixx="0.00385474" ixy="-0.00095704" ixz="-0.00183905" iyy="0.00930889" iyz="-0.00046259" izz="0.00885508"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/linear_carriage_link.stl"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/linear_carriage_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="upper_arm_link">
+    <inertial>
+      <origin xyz="-0.012853 0.000145 -0.224885" rpy="0 0 0"/>
+      <mass value="1.50159"/>
+      <inertia ixx="0.04242579" ixy="-1.36e-06" ixz="0.00223873" iyy="0.04309988" iyz="-6.184e-05" izz="0.00438665"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/upper_arm_link.stl"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/upper_arm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="forearm_link">
+    <inertial>
+      <origin xyz="0.000767 0.320619 0.063365" rpy="0 0 0"/>
+      <mass value="2.66171"/>
+      <inertia ixx="0.06089388" ixy="9.406e-05" ixz="-0.00125526" iyy="0.01211339" iyz="-0.01082883" izz="0.06495473"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/forearm_link.stl"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/forearm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="wrist_pitch_link">
+    <inertial>
+      <origin xyz="-1e-06 0.008311 0.00163" rpy="0 0 0"/>
+      <mass value="0.10452"/>
+      <inertia ixx="3.685e-05" ixy="0.0" ixz="0.0" iyy="0.00011822" iyz="-1.52e-06" izz="0.00012569"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/wrist_pitch_link.stl"/>
+      </geometry>
+      <material name="white"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/wrist_pitch_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_base_link">
+    <inertial>
+      <origin xyz="-0.017886 0.049742 0.013502" rpy="0 0 0"/>
+      <mass value="1.30833"/>
+      <inertia ixx="0.00409619" ixy="-0.00053957" ixz="1.953e-05" iyy="0.00459282" iyz="-0.00050295" izz="0.00710334"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/gripper_base_link.stl"/>
+      </geometry>
+      <material name="beige"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/gripper_base_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="gripper_moving_jaw_link">
+    <inertial>
+      <origin xyz="0.001512 0.065409 0.01283" rpy="0 0 0"/>
+      <mass value="0.19629"/>
+      <inertia ixx="0.00038767" ixy="-1.449e-05" ixz="-2.84e-06" iyy="3.865e-05" iyz="-6.856e-05" izz="0.00037483"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/gripper_moving_jaw_link.stl"/>
+      </geometry>
+      <material name="red"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/gripper_moving_jaw_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="wrist_left_worm_link">
+    <inertial>
+      <origin xyz="-0.0 0.000154 -0.000785" rpy="0 0 0"/>
+      <mass value="0.08966"/>
+      <inertia ixx="4.662e-05" ixy="0.0" ixz="0.0" iyy="1e-05" iyz="-7.25e-06" izz="4.45e-05"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/wrist_left_worm_link.stl"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/wrist_left_worm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <link name="wrist_right_worm_link">
+    <inertial>
+      <origin xyz="-0.0 0.000154 -0.000785" rpy="0 0 0"/>
+      <mass value="0.08966"/>
+      <inertia ixx="4.662e-05" ixy="0.0" ixz="0.0" iyy="1e-05" iyz="-7.25e-06" izz="4.45e-05"/>
+    </inertial>
+    <visual>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/visual/wrist_right_worm_link.stl"/>
+      </geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry>
+        <mesh filename="${mesh_uri}/meshes/v82/collision/wrist_right_worm_link.stl"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="arm_mount_joint" type="fixed">
+    <parent link="arm_base_link"/>
+    <child link="linear_carriage_link"/>
+    <origin xyz="0 0 0" rpy="-2.530727 -0.000000 1.570796"/>
+  </joint>
+  <joint name="shoulder_pitch_joint" type="fixed">
+    <parent link="linear_carriage_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0 -0.07676" rpy="0 0 0"/>
+  </joint>
+  <joint name="elbow_pitch_joint" type="fixed">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="0 0 -0.50000" rpy="0 0 0"/>
+  </joint>
+  <joint name="wrist_pitch_joint" type="fixed">
+    <parent link="forearm_link"/>
+    <child link="wrist_pitch_link"/>
+    <origin xyz="0.00092 0.42893 0.08472" rpy="0 0 0"/>
+  </joint>
+  <joint name="wrist_roll_joint" type="fixed">
+    <parent link="wrist_pitch_link"/>
+    <child link="gripper_base_link"/>
+    <origin xyz="0 0.03958 0.00776" rpy="0 0 0"/>
+  </joint>
+  <joint name="gripper_joint" type="fixed">
+    <parent link="gripper_base_link"/>
+    <child link="gripper_moving_jaw_link"/>
+    <origin xyz="-0.03926 0.05106 0.01001" rpy="0 0 0"/>
+  </joint>
+  <joint name="wrist_left_worm_joint" type="fixed">
+    <parent link="forearm_link"/>
+    <child link="wrist_left_worm_link"/>
+    <origin xyz="-0.06609 0.42980 0.04413" rpy="0 0 0"/>
+  </joint>
+  <joint name="wrist_right_worm_joint" type="fixed">
+    <parent link="forearm_link"/>
+    <child link="wrist_right_worm_link"/>
+    <origin xyz="0.06820 0.41441 0.12263" rpy="0 0 0"/>
+  </joint>
+</robot>
