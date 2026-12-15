@@ -45,6 +45,21 @@ rows["health_period"] = live(Checks::above_zero("health_period"));
 rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
 ```
 
+The Python adapters of the boards (`wheel_boards`, `arm_boards`) use the same rows. `rover_node_kit` holds the
+checks, the table of a node, the restart burst and the wait for a zero (`node/live_changes.py`) and their rclpy
+wiring (`node/live_parameters.py`); each node has its table next to its logic. A change is checked whole, so a pair
+such as a start effort below a stop effort is judged with the values the change would leave.
+
+| Node | Live, applied at once | Restart, rebuilt `restart_delay` after the first change |
+|---|---|---|
+| `wheel_boards` (`WheelParameterTable`) | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `steer_rate_window`, `source_timeout`, `health_timeout`, `restart_delay` | `feedback_source`, the switches, the depths, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` |
+| `arm_boards` (`ArmParameterTable`) | `lock.*`, the axis limits, `timing.*`, `restart_delay` | `motors.*`, `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` |
+
+Both stop their boards before a restart rebuilds anything: every commanded board gets its zero duty or zero axis
+velocity on the topics in use, the node then refuses motion until a zero command arrives (`wheel_boards`: every
+effort at or below `stop_effort`; `arm_boards`: every `arm/motor_command` value zero), and a rebuild that fails keeps
+the old parts, the stops and the wait. A brake stays engaged across it.
+
 `ros2 param set <bus node> command_timeout 0.2` takes effect at once. `ros2 param set <bus node> channel can1`
 restarts the bus after `restart_delay`. The lists for the driver and the manager are in
 [driver](../can/driver.md#live-parameters) and [manager](../can/manager.md#live-parameters). A new node that takes

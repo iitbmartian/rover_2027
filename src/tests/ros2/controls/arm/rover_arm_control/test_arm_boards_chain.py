@@ -112,10 +112,12 @@ def arm(ros):
             node.destroy_node()
 
 
-def unlock(rig):
-    """The stick at rest: arm_joint_control sends one zero, and arm_boards sends it on."""
+def unlock(rig, boards=BOARDS):
+    """The stick at rest: arm_joint_control sends one zero, and arm_boards sends it on to the
+    boards that are ready. An ODrive that is not ready is sent no velocity, so it is left out of
+    `boards`."""
     rig.jog = {}
-    wait_for(lambda: all(rig.last(b) is not None for b in BOARDS), 10.0, "the zero")
+    wait_for(lambda: all(rig.last(b) is not None for b in boards), 10.0, "the zero")
     settle(0.5)
 
 
@@ -190,7 +192,7 @@ def test_an_axis_that_is_not_ready_gets_no_velocity_and_the_other_axis_goes_on(a
     case = CASES["axis_not_ready"]
     arm.status[case["idle"]] = "idle"
     settle(1.0)
-    unlock(arm)
+    unlock(arm, [b for b in BOARDS if b != case["idle"]])
     arm.jog = case["jog"]
     on_the_bus(arm, case["expect"])
     settle(case["quiet_for"])
@@ -230,6 +232,8 @@ def test_a_board_that_loses_its_health_needs_a_zero_before_it_moves_again(arm):
     settle(0.5)
     assert len(arm.commands("base")) == count  # ready again, the held jog waits for a zero
     unlock(arm)
+    # the newest command is still the one from before the loss: wait for the zero that follows it
+    wait_for(lambda: len(arm.commands("base")) > count, 10.0, "the zero of the base")
     arm.jog = {"base": 1.0}
     on_the_bus(arm, {"base": "014d 014d"})
     assert sorted(arm.state().ready_boards) == sorted(BOARDS)

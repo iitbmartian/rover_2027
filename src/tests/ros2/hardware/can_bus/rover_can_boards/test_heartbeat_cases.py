@@ -62,7 +62,7 @@ class FakeBusSide(Probe):
         self.sent = []
 
     def _on_request(self, frame):
-        total = frame.data[0] + frame.data[1]
+        total = int(frame.data[0]) + int(frame.data[1])  # numpy uint8 would wrap at 256
         self.sent.append((time.monotonic(), bytes(frame.data[: frame.length])))
         self.requests.append(total)
         late = {"right": 0, "wrong": 0, "late1": 1, "late2": 2}.get(self.mode)
@@ -213,10 +213,19 @@ def test_the_node_sends_the_requests_of_the_book_over_the_bus(ros, firmware, tmp
             return future.result().current_state.id == State.PRIMARY_STATE_ACTIVE
 
         wait_for(active, 15.0, "can_bus to become active")
-        since = time.monotonic()
-        settle(1.0)
         ident = can_id(node_id(case["board"]), case["type"])
-        rows = [(t, d) for t, i, d in list(firmware.rows) if i == ident and t >= since]
+        since = time.monotonic()
+        # the first request comes some time after the lifecycle state: count one second from it
+        wait_for(
+            lambda: any(i == ident and t >= since for t, i, _ in list(firmware.rows)),
+            10.0,
+            "the first request",
+        )
+        since = next(t for t, i, _ in list(firmware.rows) if i == ident and t >= since)
+        settle(1.0)
+        rows = [
+            (t, d) for t, i, d in list(firmware.rows) if i == ident and since <= t < since + 1.0
+        ]
         low, high = case["per_second"]
         assert low <= len(rows) <= high, len(rows)
         assert {len(d) for _, d in rows} == {case["length"]}

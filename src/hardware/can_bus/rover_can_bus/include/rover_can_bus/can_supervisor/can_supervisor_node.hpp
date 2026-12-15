@@ -86,7 +86,7 @@ private:
   void on_beat(const rover_msgs::msg::BoardHeartbeat & message);
   void on_frame(
     const std::string & board, const std::string & way, const rover_msgs::msg::CanFrame & message);
-  void on_state(const std::string & bus, const std::string & label);
+  void on_state(const std::string & bus, const std::string & label, double asked);
   void on_step(const std::string & bus, Step step, bool success);
   void cycle();
   void collect();

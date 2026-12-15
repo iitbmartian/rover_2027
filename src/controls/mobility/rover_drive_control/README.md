@@ -109,6 +109,24 @@ ros2 launch rover_drive_control mobility_nodes.launch.py nodes:=mobility_health 
 ros2 launch rover_drive_control mobility_nodes.launch.py health:=true             # with the drive nodes
 ```
 
+## Live parameters
+
+Every value of `wheel_boards` changes while it runs (`ros2 param set /wheel_boards <name> <value>`). A change is
+checked whole first; a NaN, an infinite or negative number, `max_duty` above 1, a `deadband` at or above `max_duty`,
+a `start_effort` below `stop_effort`, a pacing that does not fit `update_rate`, a topic without `{w}` or an unknown
+name is refused with its reason and changes nothing.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `steer_rate_window`, `source_timeout`, `health_timeout`, `restart_delay` | applies at once; the brake, the hysteresis and the pacing keep their state |
+| Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
+
+A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends
+every wheel board a zero duty on the topics in use (the old topics when a topic changed), rebuilds its subscriptions,
+publishers, board gate and timers from the new values, and sends zero duties until a `mobility/effort_cmd` with every
+effort at or below `stop_effort` arrives. A rebuild that fails is logged, the old parts keep running, zeros go on and
+the wait stays. An engaged brake stays engaged.
+
 ## Settings
 
 Every value is in a YAML file, and a node started without its file stops and names the missing parameter. The tuned
