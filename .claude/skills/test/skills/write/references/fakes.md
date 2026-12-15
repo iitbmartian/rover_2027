@@ -20,7 +20,7 @@ fake wheels predate the rule and move in the later code reorganisation.
 
 - Fake the boundary: bus, serial port, clock, neighbouring node. Use the real class under test.
 - Let the class take its collaborator as an argument, so the test passes the fake in.
-- A fake node takes its names from the package's names file, since defaults live only in the file:
-  `file_overrides("fake_wheels", NAMES)`.
+- A fake node takes its names from the config files, since defaults live only there: a names file by
+  `file_overrides("<node>", NAMES)`, board topics from `ConfigLoader().load().topic_pattern("rx")`.
 - Pass time in as an argument, or publish it with `ClockPublisher`.
 - A fake follows the real thing's protocol: take frame layouts and units from the code or the datasheet.

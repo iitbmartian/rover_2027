@@ -83,6 +83,7 @@ def test_four_states_come_from_one_joint_message_in_the_boards_units(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, 0.0, angle=0.5, speed=3.0)
         wait_for(side.all_states, 10, "a state of every wheel")
+        wait_for(side.all_health, 10, "the health of every wheel")
         states = {w: side.states(w)[-1] for w in WHEELS}
         health = {w: side.health(w)[-1] for w in WHEELS}
     # the steering joints of the geometry turn the other way, the wheel of br too
