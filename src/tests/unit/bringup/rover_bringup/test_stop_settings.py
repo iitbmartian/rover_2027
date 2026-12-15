@@ -21,7 +21,8 @@ BOARD_FILES = {
         "odrive_actuator",
     ),
 }
-# the files of the drive nodes and targets. The board health keys appear in no one of them.
+# the files of the drive nodes and targets. The board health keys appear in no one of them, except
+# in the wheel_boards block of the real target, which takes them over from board_health.yaml.
 DRIVE_FILES = (
     ("configs", "mobility/nodes/steering.yaml"),
     ("configs", "mobility/nodes/loops.yaml"),
@@ -60,7 +61,16 @@ def test_the_board_health_pair_has_one_owner_with_the_values_the_boards_had():
 @pytest.mark.parametrize("package, name", DRIVE_FILES)
 def test_no_drive_file_repeats_the_board_health_pair_or_sets_a_brake_timeout(package, name):
     for node, given in settings(package, name).items():
-        for key in ("brake_timeout", "require_health", "health_timeout"):
+        keys = (
+            ("brake_timeout",)
+            if node == "wheel_boards"
+            else (
+                "brake_timeout",
+                "require_health",
+                "health_timeout",
+            )
+        )
+        for key in keys:
             assert key not in given, (name, node, key)
 
 

@@ -116,7 +116,13 @@ def test_the_board_health_pair_has_one_file_and_the_wheel_board_copy_equals_it()
 
 def test_the_real_target_is_one_file_with_a_block_per_node():
     real = blocks("mobility/targets/real_drive.yaml")
-    assert sorted(real) == ["drive_actuator", "drive_sensor", "wheel_controller", "wheel_odometry"]
+    assert sorted(real) == [
+        "drive_actuator",
+        "drive_sensor",
+        "wheel_boards",
+        "wheel_controller",
+        "wheel_odometry",
+    ]
     assert not (REPO / "src/hardware/rover_actuators/config/real_drive.yaml").exists()
     assert not (REPO / "src/hardware/rover_sensors/config/real_drive.yaml").exists()
     sensor = real["drive_sensor"]["ros__parameters"]
