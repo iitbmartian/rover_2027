@@ -14,19 +14,31 @@
 // sent at once. While safety/brake is engaged the node sends the class's safe frames instead, once
 // when the brake engages and for each command.
 //
+// Live parameters: BoardParameterTable gives every parameter a kind. A live value acts at once
+// (diagnostics_rate, health_period, heartbeat.period, heartbeat.timeout, restart_delay, the trace
+// and the size of the event ring). A change of any other value restarts the node's parts once,
+// restart_delay after the first change of a burst: the node sends the class's safe frames (the
+// stop), rebuilds the subscriptions, publishers, service, timers, codec rules and heartbeat from
+// the new values, and then holds every command back, answering it with the safe frames, until a
+// zero command arrives (all duties 0 for an STM32 board, velocity 0 for an ODrive axis). A value
+// the rebuild cannot use is logged and the old parts keep running, also held back. Each restart is
+// logged on the node's logger and in the event ring.
+//
 // Debugging: each part logs under a child logger (`<node>.rx`, `.tx`, `.heartbeat`, `.brake`,
 // `.command`); the service dump_service answers with the node's state as text (BoardDump); the
 // parameters trace.direction and trace.throttle log the frames with their fields (BoardTrace) and
-// event_log_size sizes the ring of recent events (BoardEvents). These three change while the node
-// runs; any other parameter is refused with the reason that it is set in configs/can.
+// event_log_size sizes the ring of recent events (BoardEvents).
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "rclcpp/rclcpp.hpp"
+#include "rover_can_boards/board/board_counts.hpp"
 #include "rover_can_boards/board/board_diagnostics.hpp"
 #include "rover_can_boards/board/board_parameters.hpp"
 #include "rover_can_boards/codec/frame_decoder.hpp"
@@ -68,12 +80,15 @@ private:
   void on_report();
   void on_diagnostics();
   void send(const EncodedFrame & frame, const Command * command);
-  void send_safe_frames();
+  void send_safe_frames(uint64_t & counted);
   void publish_health(bool always);
-  void check_names() const;
+  static void check_names(const BoardSettings & settings);
+  void create_parts();
+  void start_timer(
+    rclcpp::TimerBase::SharedPtr & timer, double seconds, std::function<void()> callback);
+  void restart();
   rover_msgs::msg::BoardHeartbeat health_message(const HeartbeatReport & report) const;
 
-  std::vector<rover_can_bus::ParameterEntry> live_entries() const;
   void apply_live(const std::string & name, const rclcpp::ParameterValue & value);
   void trace_rx(const rover_msgs::msg::CanFrame & frame);
   void trace_tx(
@@ -85,7 +100,7 @@ private:
   std::string dump_text() const;
 
   BoardParameters parameters_;
-  const BoardSettings & settings_;
+  BoardSettings settings_;
   rclcpp::Logger rx_log_;
   rclcpp::Logger tx_log_;
   rclcpp::Logger heartbeat_log_;
@@ -103,6 +118,7 @@ private:
   std::vector<FieldUnit> units_;
   BoardCounts counts_;
   bool brake_ = false;
+  bool waiting_for_zero_ = false;
   bool published_ready_ = false;
   std::string published_reason_;
   bool published_any_ = false;

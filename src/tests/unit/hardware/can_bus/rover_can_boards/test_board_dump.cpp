@@ -81,6 +81,18 @@ TEST(BoardDump, GivesTheCountersTheBrakeAndTheLastRefusals)
   EXPECT_NE(text.find("  tx motor1.duty does not fit\n"), std::string::npos);
 }
 
+TEST(BoardDump, GivesTheRestartsTheStopFramesAndTheZeroWait)
+{
+  DumpInput input = example();
+  input.counts.restarts = 2;
+  input.counts.stop_frames_sent = 5;
+  input.waiting_for_zero = true;
+  EXPECT_NE(BoardDump::render(input).find(
+      "restart:\n  restarts 2\n  frames_sent 5\n  waiting_for_zero yes\n"), std::string::npos);
+  input.waiting_for_zero = false;
+  EXPECT_NE(BoardDump::render(input).find("  waiting_for_zero no\n"), std::string::npos);
+}
+
 TEST(BoardDump, SaysNoneForARefusalThatNeverHappened)
 {
   DumpInput input = example();

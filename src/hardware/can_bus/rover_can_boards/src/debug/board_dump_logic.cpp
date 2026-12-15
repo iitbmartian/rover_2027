@@ -67,6 +67,10 @@ void counters_text(std::string & out, const DumpInput & in)
   out += "brake:\n";
   line(out, "engaged", in.brake ? "yes" : "no");
   line(out, "frames_sent", count(c.brake_frames_sent));
+  out += "restart:\n";
+  line(out, "restarts", count(c.restarts));
+  line(out, "frames_sent", count(c.stop_frames_sent));
+  line(out, "waiting_for_zero", in.waiting_for_zero ? "yes" : "no");
   out += "last refusals:\n";
   line(out, "rx", text_or_none(c.last_rx_refusal));
   line(out, "tx", text_or_none(c.last_tx_refusal));

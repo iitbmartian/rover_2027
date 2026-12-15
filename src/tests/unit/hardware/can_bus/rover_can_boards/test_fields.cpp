@@ -166,4 +166,40 @@ TEST(OdriveFields, EveryCommandFieldIsReadByNameAndNotSetIsEmpty)
   EXPECT_EQ(OdriveFields::command_names().size(), 7u);
 }
 
+TEST(Stm32Fields, AZeroCommandSetsNoDutyOtherThanZero)
+{
+  Stm32Fields::Command command;
+  command.motor1.duty = 0.0;
+  command.motor2.duty = 0.0;
+  EXPECT_TRUE(Stm32Fields::is_zero(command));
+  command.motor2.duty = std::nan("");
+  EXPECT_TRUE(Stm32Fields::is_zero(command));
+  command.motor2.duty = -0.01;
+  EXPECT_FALSE(Stm32Fields::is_zero(command));
+  command.motor1.duty = std::nan("");
+  command.motor2.duty = std::nan("");
+  EXPECT_FALSE(Stm32Fields::is_zero(command));  // no duty at all is no zero
+}
+
+TEST(OdriveFields, AZeroCommandHasNoPositionAndNoVelocityOrTheEstop)
+{
+  OdriveFields::Command command;
+  command.requested_state = -1;
+  command.control_mode = -1;
+  command.input_mode = -1;
+  command.input_position = std::nan("");
+  command.velocity_feedforward = std::nan("");
+  command.input_velocity = 0.0;
+  EXPECT_TRUE(OdriveFields::is_zero(command));
+  command.input_velocity = 0.5;
+  EXPECT_FALSE(OdriveFields::is_zero(command));
+  command.input_velocity = std::nan("");
+  EXPECT_FALSE(OdriveFields::is_zero(command));
+  command.input_velocity = 0.0;
+  command.input_position = 1.0;
+  EXPECT_FALSE(OdriveFields::is_zero(command));
+  command.estop = true;
+  EXPECT_TRUE(OdriveFields::is_zero(command));
+}
+
 }  // namespace

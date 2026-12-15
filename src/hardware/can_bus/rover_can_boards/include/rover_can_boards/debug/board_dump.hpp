@@ -23,6 +23,7 @@ struct DumpInput
   HeartbeatReport report;
   BoardCounts counts;
   bool brake = false;
+  bool waiting_for_zero = false;  // after a restart, until a zero command arrives
   std::vector<rover_can_bus::LoggedEvent> events;  // oldest first
   int64_t now_ns = 0;
 };

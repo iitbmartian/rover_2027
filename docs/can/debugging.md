@@ -165,7 +165,9 @@ running. Its diagnostics keys come in the groups `heartbeat.*`, `rx.*`, `tx.*` a
 `/<board>_board/dump` answers with the settings, the heartbeat verdict and timings, the counters, the last refusal of each
 side and the recent events (`event_log_size` of them). The loggers are `<board>_board.rx`, `.tx`, `.heartbeat`, `.brake`
 and `.command`. The parameters `trace.direction` (`rx`, `tx`, `both`, `none`) and `trace.throttle` (seconds) log the
-frames of that board with their fields by name and unit, and are live. See the
+frames of that board with their fields by name and unit, and are live, as are the rates and the heartbeat period and
+timeout; the other parameters restart the node's parts, which sends the board's stop and holds commands until a zero
+command arrives. See the
 [rover_can_boards README](../../src/hardware/can_bus/rover_can_boards/README.md#debugging).
 
 ### A walk through, for a board that does not react

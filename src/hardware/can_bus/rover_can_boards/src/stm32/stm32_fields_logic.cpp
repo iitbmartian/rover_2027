@@ -158,4 +158,14 @@ std::optional<double> Stm32Fields::command_value(const Command & command, const 
   return value;
 }
 
+bool Stm32Fields::is_zero(const Command & command)
+{
+  const auto first = command_value(command, "motor1.duty");
+  const auto second = command_value(command, "motor2.duty");
+  if (!first && !second) {
+    return false;
+  }
+  return (!first || *first == 0.0) && (!second || *second == 0.0);
+}
+
 }  // namespace rover_can_boards

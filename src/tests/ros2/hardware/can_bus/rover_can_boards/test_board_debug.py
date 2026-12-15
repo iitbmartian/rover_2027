@@ -94,7 +94,7 @@ def test_the_trace_is_set_while_the_node_runs_and_logs_under_the_rx_and_tx_logge
 
 
 @pytest.mark.limit(60)
-def test_a_wrong_trace_setting_and_a_value_read_at_the_start_are_refused(ros, tmp_path):
+def test_a_wrong_trace_setting_and_a_wrong_value_of_another_parameter_are_refused(ros, tmp_path):
     side, node = started(ros, tmp_path)
     with ros.running(side), node:
         wait_for(lambda: bool(side.messages(f"hw/{BOARD}/health")), 10.0, "the node")
@@ -102,6 +102,9 @@ def test_a_wrong_trace_setting_and_a_value_read_at_the_start_are_refused(ros, tm
         assert not wrong.successful and "trace.direction" in wrong.reason
         negative = side.set("trace.throttle", double_value=-1.0)
         assert not negative.successful and "trace.throttle" in negative.reason
-        fixed = side.set("health_period", double_value=1.0)
-        assert not fixed.successful and "restart the node" in fixed.reason
+        negative_period = side.set("health_period", double_value=-1.0)
+        assert not negative_period.successful and "health_period" in negative_period.reason
+        unknown = side.set("brake_depth", integer_value=1)
+        assert not unknown.successful
+        assert side.set("health_period", double_value=1.0).successful
         assert side.set("event_log_size", integer_value=5).successful

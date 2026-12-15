@@ -71,6 +71,8 @@ void BoardParameters::read_node()
   above_zero("diagnostics_rate", s.diagnostics_rate);
   s.health_period = required<double>("health_period", "s between two health reports");
   above_zero("health_period", s.health_period);
+  s.restart_delay = required<double>("restart_delay", "s before a changed restart parameter acts");
+  above_zero("restart_delay", s.restart_delay);
   s.state_topic = required<std::string>("state_topic", "topic of the board's state");
   s.command_topic = required<std::string>("command_topic", "topic of the board's commands");
   s.brake_topic = required<std::string>("brake_topic", "topic of the brake");

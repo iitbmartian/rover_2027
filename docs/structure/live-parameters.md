@@ -11,7 +11,7 @@ can change while the node runs.** The logic class holds no copy of a name or a n
 | Kind | Applied | Used for |
 |---|---|---|
 | live | at once, through a thread-safe setter or an atomic, while the node keeps running | timeouts, periods, rates, warning periods |
-| restart | by the node rebuilding its own part once, `restart_delay` seconds after the first change (changes inside that window share the restart) | channel, topic name, depth, thread priority, the list of boards |
+| restart | by the node rebuilding its own part once, `restart_delay` seconds after the first change (changes inside that window share the restart) | channel, topic name, depth, thread priority, the list of boards, a board node's id and frame rules |
 
 A lifecycle node restarts through deactivate, cleanup, configure and activate. A node that was inactive runs cleanup
 and configure only. `restart_delay` is a parameter in the node's YAML file and is itself live.
@@ -33,6 +33,16 @@ live_ = std::make_unique<LiveParameters>(
   entries, restart_delay,
   [this](const std::string & name, const rclcpp::ParameterValue & value) {use(name, value);},
   [this]() {restart_self();});
+```
+
+A restart can also keep the hardware safe. A board node (`rover_can_boards`) sends its board's stop before it
+rebuilds and then answers commands with the stop until a zero command arrives, so a parameter change never causes
+motion. Its table is one more example of the rows:
+
+```cpp
+// rover_can_boards/board/board_parameter_table_logic.cpp
+rows["health_period"] = live(Checks::above_zero("health_period"));
+rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
 ```
 
 `ros2 param set <bus node> command_timeout 0.2` takes effect at once. `ros2 param set <bus node> channel can1`

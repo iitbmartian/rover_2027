@@ -4,7 +4,9 @@ A node gets its board's name and node id, its topics and depths, the heartbeat (
 timeout, and for a board that is asked, the request frame, period and largest number), the layout of
 those frames, the status bits of the reply and the readiness rules, the decode rules of the data
 frames the board sends (`rx_frames`) and the encode rules of the frames it is sent (`tx_frames`),
-whether the node takes commands (`accept_commands`), and its debugging (the dump service, the
+whether the node takes commands (`accept_commands`), the delay of its restarts (`restart_delay`:
+a changed restart parameter rebuilds the node's parts that many seconds after the first change),
+and its debugging (the dump service, the
 trace defaults, the size of the event ring), as flat dotted keys. The message pair
 of the board's class picks the program of the node.
 """
@@ -73,6 +75,7 @@ class BoardNodeParameters:
             "tx_depth": node["tx_depth"],
             "diagnostics_rate": float(node["diagnostics_rate"]),
             "health_period": float(node["health_period"]),
+            "restart_delay": float(node["restart_delay"]),
             "state_topic": topics["state"],
             "command_topic": topics["command"],
             "brake_topic": topics["brake"],
