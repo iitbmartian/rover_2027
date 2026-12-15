@@ -86,7 +86,10 @@ class UnityDriveNode(WheelBoardEmulator):
         self.pos.update(sample.pos)
         self.vel.update(sample.vel)
         self.drive_pos.update(sample.angle)
-        taken = RosTime(nanoseconds=int(round(sample.t_sample * 1e9)))
+        # on the node clock (sim time in lockstep), so the link report can compare it with now
+        taken = RosTime(
+            nanoseconds=int(round(sample.t_sample * 1e9)), clock_type=self.get_clock().clock_type
+        )
         self.src_time.update(dict.fromkeys(names, taken))
         self.mark_new(names)
         self.publish_states()
