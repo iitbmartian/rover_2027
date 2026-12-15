@@ -45,4 +45,3 @@ rover test rover_drive_joints
 
 Suite: `src/tests/unit/controls/mobility/rover_drive_joints` (`test_feedback_codecs.py`: joint order, values
 that are NaN, a list of the wrong length, a module flagged invalid).
-
