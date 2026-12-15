@@ -1,8 +1,9 @@
-"""arm_joint_control turns arm/jog into the three arm command topics in joint mode, and holds the
-arm still on a brake, a silent jog and in any other mode."""
+"""arm_joint_control turns arm/jog into the six arm motors on arm/motor_command (and the shoulder
+and elbow velocities on arm_position_commands) in joint mode, and holds the arm still on a brake, a
+silent jog and in any other mode."""
 
 import pytest
-from rover_msgs.msg import ArmCommand, ArmJog, BaseCommand, WristCommand
+from rover_msgs.msg import ArmCommand, ArmJog
 from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import Probe, settle, wait_for
 from sensor_msgs.msg import JointState
@@ -11,11 +12,8 @@ from test_arm_mode import build
 
 pytestmark = pytest.mark.ros
 
-TOPICS = {
-    "wrist_commands": WristCommand,
-    "base_commands": BaseCommand,
-    "arm_position_commands": ArmCommand,
-}
+TOPICS = {"arm/motor_command": JointState, "arm_position_commands": ArmCommand}
+MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
 
 
 class Operator:
@@ -42,6 +40,11 @@ class Operator:
         found = self.probe.messages(topic, last=1)
         return found[0] if found else None
 
+    def motor(self, name):
+        """The newest arm/motor_command value of one motor, None before any."""
+        state = self.last("arm/motor_command")
+        return None if state is None else state.velocity[MOTORS.index(name)]
+
 
 def jog(**axes):
     return ArmJog(**{name: float(value) for name, value in axes.items()})
@@ -52,8 +55,10 @@ def node(**params):
 
 
 def wrist_is(operator, vel_l, vel_r):
-    found = operator.last("wrist_commands")
-    return found is not None and (found.vel_l, found.vel_r) == pytest.approx((vel_l, vel_r))
+    state = operator.last("arm/motor_command")
+    return state is not None and (state.velocity[0], state.velocity[1]) == pytest.approx(
+        (vel_l, vel_r)
+    )
 
 
 def unlock(operator):
@@ -73,7 +78,7 @@ def quiet(operator, seconds=0.3):
     return before == {t: operator.probe.count(t) for t in TOPICS}
 
 
-def test_a_jog_reaches_the_three_topics_scaled_mixed_and_as_velocities(ros):
+def test_a_jog_reaches_the_motors_scaled_mixed_and_unsigned(ros):
     operator = Operator()
     with ros.running(operator.probe, node(arm_ramp=0.0)):
         operator.mode("joint")
@@ -81,12 +86,14 @@ def test_a_jog_reaches_the_three_topics_scaled_mixed_and_as_velocities(ros):
         operator.jog = jog(base=1, shoulder=1, elbow=-1, wrist_roll=1)
         # top 1.0, 0.1, 0.1, 1.0, 1.0 times arm_speed_scale 0.3; roll turns both wrist motors
         wait_for(lambda: wrist_is(operator, 0.3, 0.3), 10, "the wrist command")
-        base = operator.last("base_commands")
-        assert (base.velocity, base.velocity_2, base.position) == pytest.approx((0.3, 0.3, 0.0))
+        state = operator.last("arm/motor_command")
+        assert list(state.name) == MOTORS
+        assert list(state.velocity) == pytest.approx([0.3, 0.3, 0.3, 0.3, 0.03, -0.03])
+        assert state.header.stamp.sec > 0
+        wait_for(lambda: operator.last("arm_position_commands").vel1 > 0.0, 10, "the shoulder")
         arm = operator.last("arm_position_commands")
         assert not arm.pos_vel
         assert (arm.vel1, arm.vel2) == pytest.approx((0.03, -0.03))
-        assert operator.last("wrist_commands").header.stamp.sec > 0
 
 
 def test_roll_and_pitch_together_never_drive_a_wrist_motor_past_one_alone(ros):
@@ -105,12 +112,10 @@ def test_a_brake_sends_zeros_and_a_held_jog_waits_for_rest_after_it(ros):
         operator.mode("joint")
         unlock(operator)
         operator.jog = jog(base=1)
-        wait_for(lambda: operator.last("base_commands").velocity > 0.0, 10, "the base to move")
+        wait_for(lambda: (operator.motor("base_1") or 0.0) > 0.0, 10, "the base to move")
         operator.brake.publish(Bool(data=True))
         wait_for(
-            lambda: wrist_is(operator, 0.0, 0.0) and operator.last("base_commands").velocity == 0.0,
-            10,
-            "the zero",
+            lambda: wrist_is(operator, 0.0, 0.0) and operator.motor("base_1") == 0.0, 10, "the zero"
         )
         assert quiet(operator)
         operator.brake.publish(Bool(data=False))
@@ -120,12 +125,11 @@ def test_a_brake_sends_zeros_and_a_held_jog_waits_for_rest_after_it(ros):
         for topic, count in before.items():  # one zero on every topic
             assert operator.probe.count(topic) == count + 1, topic
         assert wrist_is(operator, 0.0, 0.0)
-        base = operator.last("base_commands")
-        assert (base.velocity, base.velocity_2) == (0.0, 0.0)
+        assert (operator.motor("base_1"), operator.motor("base_2")) == (0.0, 0.0)
         arm = operator.last("arm_position_commands")
         assert (arm.pos_vel, arm.vel1, arm.vel2) == (False, 0.0, 0.0)
         operator.jog = jog(base=1)
-        wait_for(lambda: operator.last("base_commands").velocity > 0.0, 10, "the next jog")
+        wait_for(lambda: operator.motor("base_1") > 0.0, 10, "the next jog")
 
 
 def test_a_silent_jog_ramps_down_with_the_stop_ramp_then_goes_quiet(ros):
@@ -135,17 +139,11 @@ def test_a_silent_jog_ramps_down_with_the_stop_ramp_then_goes_quiet(ros):
         operator.mode("joint")
         unlock(operator)
         operator.jog = jog(base=1)
-        wait_for(
-            lambda: operator.last("base_commands").velocity == 1.0
-            if operator.last("base_commands")
-            else False,
-            10,
-            "full speed",
-        )
+        wait_for(lambda: operator.motor("base_1") == 1.0, 10, "full speed")
         operator.jog = None
-        start = operator.probe.count("base_commands")
-        wait_for(lambda: operator.last("base_commands").velocity == 0.0, 10, "the stop")
-        speeds = [m.velocity for m in operator.probe.messages("base_commands")[start:]]
+        start = operator.probe.count("arm/motor_command")
+        wait_for(lambda: operator.motor("base_1") == 0.0, 10, "the stop")
+        speeds = [m.velocity[2] for m in operator.probe.messages("arm/motor_command")[start:]]
         assert any(0.0 < s < 1.0 for s in speeds)
         assert speeds == sorted(speeds, reverse=True)
         wait_for(lambda: quiet(operator), 10, "the idle zeros to end")
@@ -173,35 +171,4 @@ def test_without_a_mode_the_arm_holds_still(ros):
     with ros.running(operator.probe, node(arm_ramp=0.0)):
         operator.jog = jog(base=1)
         assert quiet(operator, 0.5)
-        assert operator.probe.count("base_commands") == 0
-
-
-def test_the_six_motors_go_out_unsigned_as_one_joint_state_on_motor_command(ros):
-    operator = Operator()
-    operator.probe.listen("arm/motor_command", JointState)
-    with ros.running(operator.probe, node(arm_ramp=0.0)):
-        operator.mode("joint")
-        unlock(operator)
-        operator.jog = jog(base=1, shoulder=1, elbow=-1, wrist_roll=1)
-        wait_for(lambda: operator.probe.count("arm/motor_command") > 3, 10, "the motor command")
-        wait_for(
-            lambda: operator.probe.messages("arm/motor_command", last=1)[0].velocity[2] > 0.0,
-            10,
-            "the base to move",
-        )
-        state = operator.probe.messages("arm/motor_command", last=1)[0]
-        assert list(state.name) == ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
-        assert list(state.velocity) == pytest.approx([0.3, 0.3, 0.3, 0.3, 0.03, -0.03])
-        assert state.header.stamp.sec > 0
-
-
-def test_without_legacy_outputs_only_motor_command_is_published(ros):
-    operator = Operator()
-    operator.probe.listen("arm/motor_command", JointState)
-    with ros.running(operator.probe, node(arm_ramp=0.0, legacy_outputs=False)):
-        operator.mode("joint")
-        operator.jog = jog()
-        wait_for(lambda: operator.probe.count("arm/motor_command"), 10, "the unlock zero")
-        operator.jog = jog(base=1)
-        wait_for(lambda: operator.probe.count("arm/motor_command") > 3, 10, "the base to move")
-        assert all(operator.probe.count(topic) == 0 for topic in TOPICS)
+        assert operator.probe.count("arm/motor_command") == 0

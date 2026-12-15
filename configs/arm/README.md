@@ -12,7 +12,7 @@ installs them and finds them through `ConfigFiles`; the nodes of
 | `limits.yaml` | the top value of each arm axis, `arm_speed_scale`, the ramps and the wrist mix (`pitch_same_way`) | `arm_joint_control` | control engineers, after the bench check of each joint |
 | `boards.yaml` | the board motor and sign of each wrist and link base motor, the zero lock and command age, the gear ratio, zero offset, direction and limits of each ODrive axis, and the CANSimple numbers and periods of the start sequence | `arm_boards` | control engineers, after the bench check of each joint |
 | `modes.yaml` | the arm modes (`joint`, `ik`) in the operator's order, and the mode at start | `arm_mode` | control engineers |
-| `nodes/joint.yaml` | `arm_joint_control`: update rate, jog timeout, idle zeros, `legacy_outputs` | `arm_joint_control` | control engineers |
+| `nodes/joint.yaml` | `arm_joint_control`: update rate, jog timeout, idle zeros | `arm_joint_control` | control engineers |
 | `names.yaml` | the exact topic and service names of the arm controls | `arm_nodes.launch.py` | each machine |
 
 ## From the operator to the boards
@@ -20,9 +20,9 @@ installs them and finds them through `ConfigFiles`; the nodes of
 The teleop sends only intent: `arm/jog` (`rover_msgs/ArmJog`, one value from -1 to 1 per axis) and a request on
 `arm/set_mode`. In joint mode `arm_joint_control` multiplies each axis by `top_<axis>` and `arm_speed_scale`, ramps
 it, mixes the wrist and link base axes into motors, and publishes the six motors on `arm/motor_command`.
-`arm_boards` signs and maps them with `boards.yaml` and sends each board its command on `hw/<board>/command`. While
-`legacy_outputs` is true `arm_joint_control` also publishes `wrist_commands`, `base_commands` and
-`arm_position_commands` for the old `rover_actuators`. In ik mode the arm holds still; the IK mapping comes later.
+`arm_boards` signs and maps them with `boards.yaml` and sends each board its command on `hw/<board>/command`. Until
+the ODrive boards take commands, `arm_joint_control` also publishes `arm_position_commands` (shoulder and elbow
+velocities) for the old `rover_actuators`. In ik mode the arm holds still; the IK mapping comes later.
 
 ## Not confirmed yet
 

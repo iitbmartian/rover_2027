@@ -1,88 +1,21 @@
-"""What the arm actuator nodes do about the brake, a stop that has just ended, old commands and
-limits. The wrist stands for the base, which shares its code. arm.yaml and a fake CAN driver."""
+"""What the ODrive actuator nodes do about the brake, a flapping axis and limits. The wrist and the
+link base are commanded by arm_boards and their board nodes, tested with them. arm.yaml and a fake
+CAN driver."""
 
 import math
-import os
-import signal
 import struct
 
 import pytest
-from rclpy.duration import Duration
-from rover_msgs.msg import ArmCommand, OdriveStatus, WristCommand
+from rover_msgs.msg import ArmCommand, OdriveStatus
 from rover_node_kit.node.topic_names import BRAKE
 from rover_test_utils import Probe, assert_clean_exit, settle, wait_for
 from std_msgs.msg import Bool
 from test_odrive_node import Arm
 from test_odrive_node import node as odrive_node
-from test_wrist_node import COMMAND, Orders, node
 
 pytestmark = pytest.mark.ros
 
-STOPPED = bytes([0, 0, 0, 0])
-MOVING = bytes([1, 255, 0, 128])  # WristCommand(vel_l=1.0, vel_r=-0.5)
 INPUT_VEL = 13
-
-
-def last(probe):
-    sent = probe.sent(COMMAND)
-    return bytes(sent[-1].data[:4]) if sent else None
-
-
-def wrist_probe(**settings):
-    probe = Orders("wrist", WristCommand, "wrist_commands")
-    probe.brake = probe.create_publisher(Bool, BRAKE, 10)
-    return probe, node("wrist_actuator", **settings)
-
-
-def connect(probe, listening=True):
-    probe.connect()
-    if listening:
-        wait_for(probe.brake.get_subscription_count, 10.0, "a reader of the brake")
-    probe.commands.publish(WristCommand())  # a zero command unlocks: arm.yaml has no pause_as_zero
-    wait_for(lambda: last(probe) == STOPPED, 10.0, "the zero")
-
-
-@pytest.mark.limit(60)
-def test_a_brake_stops_the_wrist_and_its_release_lets_commands_through(ros):
-    probe, process = wrist_probe()
-    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
-    with ros.running(probe), process:
-        connect(probe)
-        probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "a command")
-
-        probe.brake.publish(Bool(data=True))  # no command is needed for the stop
-        wait_for(lambda: last(probe) == STOPPED, 10.0, "the stop")
-        count = len(probe.sent(COMMAND))
-        probe.commands.publish(moving)  # a command held down by the operator
-        wait_for(lambda: len(probe.sent(COMMAND)) > count, 10.0, "an answer")
-        assert last(probe) == STOPPED
-
-        probe.brake.publish(Bool(data=False))
-        settle(0.3)
-        count = len(probe.sent(COMMAND))
-        timer = probe.create_timer(0.05, lambda: probe.commands.publish(moving))  # still held down
-        settle(1.0)
-        assert len(probe.sent(COMMAND)) == count  # nothing moves by itself after the release
-        probe.destroy_timer(timer)
-        probe.commands.publish(WristCommand())  # the operator lets go
-        settle(0.2)  # the history is one deep: a command right behind it would replace it
-        probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
-
-
-@pytest.mark.limit(60)
-def test_obey_brake_false_leaves_the_wrist_alone(ros):
-    probe, process = wrist_probe(obey_brake="false")
-    with ros.running(probe), process:
-        connect(probe, listening=False)  # nobody listens
-        probe.brake.publish(Bool(data=True))
-        settle(0.3)
-        probe.commands.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
-        wait_for(lambda: last(probe) == MOVING, 10.0, "a command")
-        settle(0.3)
-        # the zero of connect, then the command
-        assert [bytes(m.data[:4]) for m in probe.sent(COMMAND)] == [STOPPED, MOVING]
 
 
 @pytest.mark.limit(90)
@@ -114,122 +47,6 @@ def test_a_brake_zeroes_the_odrive_velocity_and_the_motors_stay_powered(ros):
         wait_for(lambda: len(velocities()) > count, 10.0, "an answer")
         assert set(velocities()[count:]) == {0.0}
         assert_clean_exit(process.stop(), process.output())
-
-
-@pytest.mark.limit(60)
-def test_a_silent_brake_engages_nothing(ros):
-    """Only a person engages the brake: the arm keeps moving when the brake program is gone."""
-    probe, process = wrist_probe()
-    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
-    with ros.running(probe), process:
-        released = probe.create_timer(0.2, lambda: probe.brake.publish(Bool(data=False)))
-        connect(probe)
-        probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "a command")
-        probe.destroy_timer(released)  # the brake program is gone
-        settle(2.0)
-        probe.commands.publish(moving)
-        settle(0.3)
-        assert last(probe) == MOVING
-
-
-@pytest.mark.limit(60)
-def test_after_the_start_motion_needs_a_zero_command(ros):
-    probe, process = wrist_probe()  # arm.yaml: pause_as_zero 0, no pause counts
-    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
-    with ros.running(probe), process:
-        probe.connect()
-        timer = probe.create_timer(0.05, lambda: probe.commands.publish(moving))  # held down
-        settle(1.0)
-        assert probe.sent(COMMAND) == []
-        wait_for(lambda: probe.status()[1].get("refused", "0") != "0", 10.0, "refused commands")
-        probe.destroy_timer(timer)
-        probe.commands.publish(WristCommand())  # the operator lets go
-        settle(0.2)  # the history is one deep: a command right behind it would replace it
-        probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
-
-
-@pytest.mark.limit(60)
-def test_a_held_command_that_reaches_a_node_long_after_its_start_is_still_refused(ros):
-    probe, process = wrist_probe()  # arm.yaml: pause_as_zero 0, off
-    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
-    with ros.running(probe), process:
-        probe.connect()
-        settle(1.5)  # the node has been up for a while: time alone unlocks nothing
-        timer = probe.create_timer(0.05, lambda: probe.commands.publish(moving))  # held down
-        settle(2.0)
-        assert probe.sent(COMMAND) == []
-        probe.destroy_timer(timer)
-        probe.commands.publish(WristCommand())
-        settle(0.2)
-        probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a zero")
-
-
-@pytest.mark.limit(60)
-def test_a_pause_in_the_commands_lets_motion_start(ros):
-    probe, process = wrist_probe(pause_as_zero=0.4)  # the pause, for a config that turns it on
-    moving = WristCommand(vel_l=1.0, vel_r=-0.5)
-    with ros.running(probe), process:
-        probe.connect()
-        probe.commands.publish(moving)  # right after the start, held down: refused
-        probe.commands.publish(moving)
-        settle(0.7)
-        assert probe.sent(COMMAND) == [] or last(probe) == MOVING  # the first may count as a pause
-        probe.commands.publish(moving)
-        wait_for(lambda: last(probe) == MOVING, 10.0, "motion after a pause")
-
-
-@pytest.mark.limit(60)
-def test_require_zero_after_stop_false_sends_at_once(ros):
-    probe, process = wrist_probe(require_zero_after_stop="false")
-    with ros.running(probe), process:
-        probe.connect()
-        probe.commands.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
-        wait_for(lambda: last(probe) == MOVING if probe.sent(COMMAND) else False, 10.0, "a command")
-
-
-def stamped(probe, seconds_ago, **fields):
-    msg = WristCommand(**fields)
-    if seconds_ago is not None:
-        msg.header.stamp = (probe.get_clock().now() - Duration(seconds=seconds_ago)).to_msg()
-    return msg
-
-
-@pytest.mark.limit(60)
-def test_a_command_older_than_max_command_age_is_refused_but_a_stop_is_not(ros):
-    probe, process = wrist_probe()
-    with ros.running(probe), process:
-        connect(probe)
-        count = len(probe.sent(COMMAND))  # connect's zero
-        probe.commands.publish(stamped(probe, 2.0, vel_l=1.0, vel_r=-0.5))  # old
-        settle(0.3)
-        assert len(probe.sent(COMMAND)) == count
-        wait_for(lambda: probe.status()[1].get("refused", "0") == "1", 10.0, "the refused command")
-        probe.commands.publish(stamped(probe, 0.1, vel_l=1.0, vel_r=-0.5))  # fresh
-        wait_for(lambda: last(probe) == MOVING, 10.0, "a fresh command")
-        probe.commands.publish(stamped(probe, 2.0))  # an old stop is obeyed
-        wait_for(lambda: last(probe) == STOPPED, 10.0, "an old stop")
-        probe.commands.publish(stamped(probe, None, vel_l=1.0, vel_r=-0.5))  # no stamp
-        wait_for(lambda: last(probe) == MOVING, 10.0, "a command without a stamp")
-
-
-@pytest.mark.limit(60)
-def test_only_the_newest_command_is_taken_after_a_stall(ros):
-    probe, process = wrist_probe()
-    with ros.running(probe), process:
-        connect(probe)
-        os.kill(process.proc.pid, signal.SIGSTOP)
-        try:
-            for step in range(1, 6):  # a stalled node: five commands queue up
-                probe.commands.publish(WristCommand(vel_l=step / 10, vel_r=0.0))
-            settle(0.3)
-        finally:
-            os.kill(process.proc.pid, signal.SIGCONT)
-        wait_for(lambda: len(probe.sent(COMMAND)) >= 2, 10.0, "a command")
-        settle(0.5)
-        assert [m.data[1] for m in probe.sent(COMMAND)] == [0, 128]  # connect's zero, then only 0.5
 
 
 def limited_velocity(ros, setting):

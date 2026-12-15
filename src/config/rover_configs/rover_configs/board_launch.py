@@ -13,7 +13,7 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from rover_configs.board_nodes import BoardNodes
+from rover_configs.board_nodes import DIRECTIONS, BoardNodes
 from rover_configs.launch_files import CAN_SETTINGS, LaunchFiles
 
 RESPAWN_DELAY = 2.0  # s
@@ -54,20 +54,24 @@ class BoardLaunch:
 
     def _arguments(self):
         share = Path(get_package_share_directory(self._package)) / "config"
-        return [
-            ("boards", "", "boards to start, e.g. fr,wrist, empty: every board (configs/can)"),
+        found = [
+            ("boards", "", "boards to start, e.g. shoulder, empty: every board (configs/can)"),
             ("respawn", "true", "restart a node when it dies"),
             ("topics", str(self._topics), "names of the CAN topics and services"),
             *(
                 (name, str(share / file), f"settings of {name.removesuffix('_params')} nodes")
                 for name, file in self._settings.items()
             ),
-            (
-                f"{self._side}_directions",
-                str(share / "directions.yaml"),
-                "which way every motor, servo and sensor turns or counts",
-            ),
         ]
+        if self._side in DIRECTIONS:
+            found.append(
+                (
+                    f"{self._side}_directions",
+                    str(share / "directions.yaml"),
+                    "which way every axis turns",
+                )
+            )
+        return found
 
     def _start(self, context):
         def value(name):

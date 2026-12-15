@@ -13,11 +13,7 @@ pytestmark = pytest.mark.unit
 
 # (package, file in its config/) -> the board nodes in it that follow the brake
 BOARD_FILES = {
-    ("rover_actuators", "arm.yaml"): (
-        "wrist_actuator",
-        "base_actuator",
-        "odrive_actuator",
-    ),
+    ("rover_actuators", "arm.yaml"): ("odrive_actuator",),
 }
 # the files of the drive nodes and targets. The board health keys appear in no one of them, except
 # in the wheel_boards block of the real target.

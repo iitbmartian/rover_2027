@@ -17,8 +17,8 @@ find_package(rover_can_bus REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
-# Logic without ROS: every *_logic.cpp under src/ (stm32_blackpill and its class folders, odrive,
-# shared). GLOB_RECURSE, since the class folders of stm32_blackpill sit one level deeper.
+# Logic without ROS: every *_logic.cpp under src/ (odrive, shared). GLOB_RECURSE, since they sit
+# one level deep.
 file(GLOB_RECURSE LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 add_library(rover_actuators_core STATIC ${LOGIC})
 target_include_directories(rover_actuators_core PUBLIC
@@ -27,8 +27,8 @@ set_target_properties(rover_actuators_core PROPERTIES POSITION_INDEPENDENT_CODE 
 target_link_libraries(rover_actuators_core PUBLIC rover_can_bus::rover_can_bus_codec)
 
 # The one node: plugin rover_actuators::BoardActuatorNode, executable board_actuator_node. It serves
-# every board of configs/can/boards.yaml, one process per board, and picks what the board is sent by
-# parameter class.
+# every ODrive board of configs/can/boards.yaml, one process per board, and picks what the board is
+# sent by parameter class.
 add_library(board_actuator_component SHARED src/board_actuator_node.cpp)
 target_link_libraries(board_actuator_component PRIVATE
   rover_actuators_core

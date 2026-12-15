@@ -55,8 +55,6 @@ def test_the_placeholders_become_the_exact_names(monkeypatch):
         "jog": "arm/jog",
         "mode_in_use": "arm/mode",
         "motor_command": "arm/motor_command",
-        "wrist_command": "wrist_commands",
-        "base_command": "base_commands",
         "joint_command": "arm_position_commands",
     }
 

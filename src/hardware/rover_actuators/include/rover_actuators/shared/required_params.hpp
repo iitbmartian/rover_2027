@@ -21,12 +21,12 @@ namespace rover_actuators
 
 namespace codec = rover_can_bus::codec;
 
-// Example: in a node constructor, for the boards of class wrist:
-//   const RequiredParams required(*this, "wrist");
+// Example: in a node constructor, for the boards of class odrive:
+//   const RequiredParams required(*this, "odrive");
 //   const auto id = required.integer("node_id", 0, required.node_id_max());
-//   const auto motors = required.message("motors", {"vel_l", "vel_r"});
-// With no motors.type set, the constructor throws std::invalid_argument:
-//   parameter motors.type is unset: it comes from configs/can/boards.yaml (class wrist), ...
+//   const auto state = required.message("axis_state", {"state"});
+// With no axis_state.type set, the constructor throws std::invalid_argument:
+//   parameter axis_state.type is unset: it comes from configs/can/boards.yaml (class odrive), ...
 class RequiredParams
 {
 public:

@@ -26,30 +26,6 @@ NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
     "can_bus_can0": ("rover_can_bus", "can_bus", DRIVER_FILE, True),
-    "wrist_sensor": (
-        "rover_sensors",
-        "board_sensor_node",
-        SENSORS / "config" / "arm.yaml",
-        True,
-    ),
-    "wrist_actuator": (
-        "rover_actuators",
-        "board_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
-        True,
-    ),
-    "base_sensor": (
-        "rover_sensors",
-        "board_sensor_node",
-        SENSORS / "config" / "arm.yaml",
-        True,
-    ),
-    "base_actuator": (
-        "rover_actuators",
-        "board_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
-        True,
-    ),
     "odrive_sensor": (
         "rover_sensors",
         "board_sensor_node",

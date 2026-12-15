@@ -88,11 +88,7 @@ def mode_fields(frame):
 
 
 def joint_control():
-    """arm_joint_control with the old command topics off: only arm/motor_command goes on."""
-    return ArmJointControlNode(
-        cli_args=PackageFiles().cli_args("arm_joint_control"),
-        parameter_overrides=[Parameter("legacy_outputs", value=False)],
-    )
+    return ArmJointControlNode(cli_args=PackageFiles().cli_args("arm_joint_control"))
 
 
 def arm_boards(**params):

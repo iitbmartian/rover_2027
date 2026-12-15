@@ -1,8 +1,8 @@
 title: How arm/jog becomes arm commands
 description: >-
   rover_teleop sends arm/jog and asks arm_mode for a mode through arm/set_mode. arm_mode publishes arm/mode. In joint
-  mode arm_joint_control ramps each axis, mixes the wrist and the link base and publishes wrist_commands,
-  base_commands and arm_position_commands to rover_actuators. In any other mode, or on a brake
+  mode arm_joint_control ramps each axis, mixes the wrist and the link base and publishes the six motors on
+  arm/motor_command to arm_boards, which sends each board its command. In any other mode, or on a brake
   from safety/brake, it sends one zero, then nothing. arm_ik only warns in ik mode.
 width: 860
 columns: [150, 430, 710]
@@ -15,7 +15,7 @@ nodes:
   hold:   {kind: fail, col: 2, row: 3, width: 230, text: hold still, note: "one zero, servo held"}
   ik:     {kind: step, col: 0, row: 3, width: 230, text: arm_ik, note: "warns in ik"}
   move:   {kind: pass, col: 1, row: 3, width: 230, text: arm_joint_control, note: "ramp, mix, publish"}
-  boards: {kind: step, col: 1, row: 4, width: 230, text: rover_actuators, note: "4 command topics"}
+  boards: {kind: step, col: 1, row: 4, width: 230, text: arm_boards, note: "hw/<board>/command"}
 edges:
   - {from: teleop, to: mode}
   - {from: teleop, to: joint}

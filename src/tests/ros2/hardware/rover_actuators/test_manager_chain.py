@@ -17,16 +17,12 @@ from diagnostic_msgs.msg import DiagnosticArray
 from firmware_boards import BASE, WHEELS, WRIST, FirmwareBoards, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
-    BaseCommand,
-    BaseReadings,
     BoardHealth,
     BoardHeartbeat,
     CanFrame,
     CanHealth,
     Stm32BoardCommand,
     Stm32BoardState,
-    WristCommand,
-    WristReadings,
 )
 from rover_test_utils import Probe, wait_for
 
@@ -48,8 +44,8 @@ LATCHED = QoSProfile(
 # a decoder topic of boards whose telemetry is steady enough to count
 OUTPUTS = {
     "wheels": "hw/fl/state",  # a wheel no test here stops
-    "wrist": "wrist_readings",
-    "base": "base_readings",
+    "wrist": "hw/wrist/state",
+    "base": "hw/base/state",
 }
 
 
@@ -99,27 +95,19 @@ class Watch:
         for name in BOARDS:  # what the board nodes publish for the driver to send
             probe.listen(f"can/{name}/tx", CanFrame, 1000)
             probe.listen(f"hw/{name}/health", BoardHeartbeat, LATCHED)  # the heartbeat verdicts
-        for name, topic in OUTPUTS.items():
-            kind = {
-                "wrist": WristReadings,
-                "base": BaseReadings,
-            }.get(name, Stm32BoardState)
-            probe.listen(topic, kind, 2000)
+        for topic in OUTPUTS.values():
+            probe.listen(topic, Stm32BoardState, 2000)
         probe.listen("hw/fr/state", Stm32BoardState, 2000)
         drives = {
             w: probe.create_publisher(Stm32BoardCommand, f"hw/{w}/command", 10)
-            for w in WHEEL_BOARDS
+            for w in (*WHEEL_BOARDS, "wrist", "base")
         }
-        wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
-        base = probe.create_publisher(BaseCommand, "base_commands", 10)
 
         def commands():  # something that is not safe, all the time
             for drive in drives.values():
                 move = Stm32BoardCommand()
                 move.motor1.duty, move.motor2.duty = 0.3, 0.3
                 drive.publish(move)
-            wrist.publish(WristCommand(vel_l=0.5, vel_r=0.5))
-            base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
         release_brake(probe)  # the released state, as the brake node publishes it

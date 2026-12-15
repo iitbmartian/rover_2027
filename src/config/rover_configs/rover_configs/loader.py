@@ -160,9 +160,7 @@ class ConfigLoader:
             buses=buses,
             nodes=nodes,
             classes=tuple(classes.values()),
-            boards=tuple(
-                self._board(boards_file.section("boards"), layers, n.name, arm) for n in nodes
-            ),
+            boards=tuple(self._board(boards_file.section("boards"), n.name, arm) for n in nodes),
             mcp2515_timing=tuple(
                 (int(k.removeprefix("hz_")), tuple(timing.value(k, list))) for k in timing
             ),
@@ -270,15 +268,12 @@ class ConfigLoader:
             found.update(arm.value("odrive", dict))
         return found
 
-    def _board(self, boards, layers, name, arm):
+    def _board(self, boards, name, arm):
         """The Board of one name: the firmware calibration, plus what the old nodes read of the
-        arm or of the frames (a PWM range, a gear ratio and a zero offset)."""
+        arm (a gear ratio and a zero offset)."""
         board = boards.section(name)
         values = dict(board.value("calibration", dict, {}))
         self._record_unconfirmed("can/boards.yaml", values, f"boards.{name}.calibration")
-        if board.value("class", str) in ("wrist", "base"):
-            motors = layers.board(name)["frames"]["motors"]["fields"]
-            values["pwm_max"] = motors["motor1.duty"]["full"]
         axes = arm.section("axes")
         if name in axes.mapping:
             axis = axes.section(name)

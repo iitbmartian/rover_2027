@@ -7,13 +7,23 @@ board."""
 import math
 import struct
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
+from ament_index_python.packages import get_package_prefix
 from board_node import BoardNode
+from configs_values import DRIVER_FILE, full, node_values
 from diagnostic_msgs.msg import DiagnosticArray
 from rclpy.duration import Duration
 from rover_msgs.msg import ArmCommand, CanFrame, OdriveStatus
-from rover_test_utils import NodeProcess, Probe, assert_clean_exit, settle, wait_for
+from rover_test_utils import (
+    NodeProcess,
+    Probe,
+    assert_clean_exit,
+    settle,
+    wait_for,
+    yaml_parameters,
+)
 
 pytestmark = pytest.mark.ros
 
@@ -215,3 +225,46 @@ def test_bad_parameters_stop_the_node(ros, parameter, word):
     with node("shoulder", **{name: value}) as process:
         assert process.wait_exit(15.0) not in (None, 0), process.output()
         assert word in process.output(), process.output()
+
+
+def flat(tree, prefix=""):
+    out = {}
+    for key, value in tree.items():
+        if isinstance(value, dict):
+            out.update(flat(value, f"{prefix}{key}."))
+        else:
+            out[f"{prefix}{key}"] = value
+    return out
+
+
+def test_the_frames_are_ones_the_driver_accepts():
+    """The driver file and what configs/ gives each node name the same boards, message types and
+    lengths."""
+    bus = yaml_parameters(full(DRIVER_FILE), "can_bus_can0")
+
+    def accepted(board, node_id, kind, length):
+        assert bus[f"device.{board}.node_id"] == node_id
+        board_class = bus[f"device.{board}.class"]
+        rules = {
+            bus[f"class.{board_class}.{m}.type"]: bus[f"class.{board_class}.{m}.length"]
+            for m in bus[f"class.{board_class}.tx"]
+        }
+        assert rules.get(kind) == length, (board, kind)
+
+    for board in BOARDS:  # one node per ODrive, with the values of its board
+        p = flat(node_values(f"{board}_actuator"))
+        for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
+            accepted(p["device"], p["node_id"], p[f"{message}.type"], p[f"{message}.length"])
+
+
+@pytest.mark.limit(40)
+def test_a_node_started_without_configs_names_the_file(ros):
+    """The CAN values have no default in the code: a node without its generated file stops."""
+    program = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
+    argv = [str(program / "board_actuator_node"), "--ros-args", "-r", "__node:=shoulder_actuator"]
+    argv += ["-p", "device:=shoulder", "-p", "class:=odrive"]
+    with NodeProcess(argv) as process:
+        code = process.wait_exit(15.0)
+        assert code not in (None, 0), process.output()
+        assert "is unset" in process.output(), process.output()
+        assert "configs/can/boards.yaml (class odrive)" in process.output(), process.output()

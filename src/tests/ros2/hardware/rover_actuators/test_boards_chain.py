@@ -1,5 +1,6 @@
-"""can.launch.py with actuators.launch.py and sensors.launch.py on vcan0 against fake boards that
-behave as the firmware does."""
+"""can.launch.py with the board nodes (and the ODrive actuator and sensor nodes) on vcan0 against
+fake boards that behave as the firmware does: the wrist and the link base are heard, answered and
+commanded through their board nodes."""
 
 import signal
 import time
@@ -9,16 +10,8 @@ from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from firmware_boards import BASE, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rover_msgs.msg import (
-    BaseCommand,
-    BaseReadings,
-    BoardHealth,
-    CanHealth,
-    WristCommand,
-    WristReadings,
-)
+from rover_msgs.msg import BoardHealth, CanHealth, Stm32BoardCommand, Stm32BoardState
 from rover_test_utils import Probe, wait_for
-from std_msgs.msg import Int8MultiArray
 
 # firmware_boards put the folder of the driver's tests on the path
 from can_boards import require_bus  # isort: skip
@@ -39,9 +32,8 @@ def boards():
 
 
 def listen(probe):
-    probe.listen("wrist_readings", WristReadings, 100)
-    probe.listen("base_readings", BaseReadings, 200)
-    probe.listen("ls_base", Int8MultiArray, 100)
+    probe.listen("hw/wrist/state", Stm32BoardState, 100)
+    probe.listen("hw/base/state", Stm32BoardState, 200)
     probe.listen("diagnostics", DiagnosticArray, 100)
     probe.listen("can/can0/health", CanHealth, LATCHED)
     probe.listen("can/can1/health", CanHealth, LATCHED)  # the payload bus has its own manager
@@ -51,12 +43,13 @@ def latest(probe):
     return {s.name: s for m in probe.messages("diagnostics") for s in m.status}
 
 
-STATUSES = [
-    "wrist_sensor: wrist",
-    "wrist_actuator: wrist",
-    "base_sensor: base",
-    "base_actuator: base",
-]
+STATUSES = ["wrist_board: wrist", "base_board: base"]
+
+
+def duties(first, second):
+    command = Stm32BoardCommand()
+    command.motor1.duty, command.motor2.duty = first, second
+    return command
 
 
 @pytest.mark.limit(90)
@@ -64,8 +57,8 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
     probe = Probe("boards_chain")
     listen(probe)
     release_brake(probe)  # the released state, as the brake node publishes it
-    wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
-    base = probe.create_publisher(BaseCommand, "base_commands", 10)
+    wrist = probe.create_publisher(Stm32BoardCommand, "hw/wrist/command", 10)
+    base = probe.create_publisher(Stm32BoardCommand, "hw/base/command", 10)
     with ros.running(probe), CanSystem() as launch:
         # every board answers the heartbeat, with its own width of the sum
         def healthy():
@@ -74,30 +67,26 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         wait_for(healthy, 20.0, "every board ok in diagnostics")
 
-        got = probe.wait_for_messages("wrist_readings")[-1]
-        assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (0x1234, 65535, 4095, 513)
-        got = probe.wait_for_messages("base_readings")[-1]
-        assert (got.quad_1, got.quad_2, got.current) == (0xBEEF, 4999, 2748)
+        got = probe.wait_for_messages("hw/wrist/state")[-1]
+        assert (got.motor1.angle, got.motor2.angle) == (0x1234, 65535)
+        assert (got.motor1.current, got.motor2.current) == (4095, 513)
+        got = probe.wait_for_messages("hw/base/state")[-1]
+        assert (got.motor1.angle, got.motor2.angle, got.motor1.current) == (0xBEEF, 4999, 2748)
         boards.limit(1, 0)
-        probe.wait_for_messages("ls_base")
-        assert probe.data("ls_base")[-1] == [1, 0]
+        wait_for(
+            lambda: probe.messages("hw/base/state")[-1].motor1.limit1 == 1, 10.0, "the limit frame"
+        )
+        assert probe.messages("hw/base/state")[-1].motor2.limit2 == 0
 
-        # commands reach the bus as the boards read them. After the start each board waits for a
-        # zero command (arm.yaml has no pause_as_zero), then the next one goes through.
-        wrist.publish(WristCommand())
-        base.publish(BaseCommand())
+        # commands reach the bus as the boards read them: the board node encodes the duties it is
+        # given, the zero lock and the signs are arm_boards'
         time.sleep(1.0)
         since = time.monotonic()
-        wrist.publish(WristCommand(vel_l=1.0, vel_r=-0.5))
-        base.publish(BaseCommand(velocity=-1.0, velocity_2=0.4))
-        cases = [
-            (WRIST, bytes([1, 255, 0, 128]), bytes(4)),
-            (BASE, bytes([0, 255, 1, 102]), bytes(4)),
-        ]
-        for node, command, stop in cases:
-            sent = boards.wait_for_frame(can_id(node, 18), command, since)
-            # the commands stop: no PWM
-            boards.wait_for_frame(can_id(node, 18), stop, sent)
+        wrist.publish(duties(1.0, -0.5))
+        base.publish(duties(-1.0, 0.4))
+        cases = [(WRIST, bytes([1, 255, 0, 128])), (BASE, bytes([0, 255, 1, 102]))]
+        for node, command in cases:
+            boards.wait_for_frame(can_id(node, 18), command, since)
 
         # a board that is switched off is reported
         boards.silent.add(WRIST)

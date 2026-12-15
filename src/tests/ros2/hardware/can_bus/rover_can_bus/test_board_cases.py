@@ -1,7 +1,8 @@
 """The board case books (support/board_cases) against today's nodes: frames in and values out
-(board_sensor_node), commands in and frame bytes out (board_actuator_node), for the arm boards
-(the wheel boards are the board nodes of rover_can_boards, tested in its own folder). Each board
-runs its cases in order on one node, and every case that differs lists its own mismatch."""
+(board_sensor_node), commands in and frame bytes out (board_actuator_node), for the ODrive boards
+(the wheel, wrist and base boards are the board nodes of rover_can_boards, tested in its own
+folder). Each board runs its cases in order on one node, and every case that differs lists its own
+mismatch."""
 
 import math
 
@@ -10,48 +11,25 @@ from board_case_book import BOARDS, BoardCaseBook
 from board_case_nodes import actuator_argv, can_frame, sensor_argv
 from rcl_interfaces.srv import GetParameters
 from rclpy.duration import Duration
-from rover_msgs.msg import (
-    ArmCommand,
-    BaseCommand,
-    BaseReadings,
-    CanFrame,
-    OdriveStatus,
-    WristCommand,
-    WristReadings,
-)
+from rover_msgs.msg import ArmCommand, CanFrame, OdriveStatus
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
-from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
 # message name of a book -> (topic of a board, type)
-OUTPUTS = {
-    "WristReadings": ("wrist_readings", WristReadings),
-    "BaseReadings": ("base_readings", BaseReadings),
-    "ls_base": ("ls_base", Int8MultiArray),
-    "OdriveStatus": ("hw/arm/{board}/odrive_status", OdriveStatus),
-}
+OUTPUTS = {"OdriveStatus": ("hw/arm/{board}/odrive_status", OdriveStatus)}
 # a frame of each class that gives one message of a known topic and changes no state of the node
-SENTINEL = {
-    "wrist": (2, bytes(8), "WristReadings"),
-    "base": (2, bytes(6), "BaseReadings"),
-    "odrive": (1, bytes([0, 0, 0, 0, 1, 0]), "OdriveStatus"),
-}
-ARM_BOARDS = tuple(b for b in BOARDS if b not in ("fr", "fl", "br", "bl"))
+SENTINEL = {"odrive": (1, bytes([0, 0, 0, 0, 1, 0]), "OdriveStatus")}
+ODRIVE_BOARDS = tuple(b for b in BOARDS if b in ("shoulder", "elbow"))
 TWO_PI = 2 * math.pi
 
 
 def differs(message, name, expected):
     """Why the published message is not the expected values, empty when it is."""
-    if isinstance(expected, list):  # ls_base: the switches in the order of its data
-        got = list(message.data)
-        return "" if got == list(expected) else f"data is {got!r}, expected {expected!r}"
     for key, want in expected.items():
         if key == "stamp":
             got = (message.header.stamp.sec, message.header.stamp.nanosec)
             want = tuple(want)
-        elif name == "ls_base":
-            got, want = list(message.data), list(want)
         else:
             got = getattr(message, key)
         if isinstance(want, float):
@@ -117,7 +95,7 @@ class Readings(Probe):
         return found
 
 
-@pytest.mark.parametrize("board", ARM_BOARDS)
+@pytest.mark.parametrize("board", ODRIVE_BOARDS)
 @pytest.mark.limit(120)
 def test_frames_give_the_values_of_the_book(ros, board):
     book = BoardCaseBook.of(board)
@@ -131,17 +109,12 @@ def test_frames_give_the_values_of_the_book(ros, board):
 
 
 def arm_command(book, command):
-    """The command message of the node of a wrist, base or ODrive board."""
-    fields = {
-        k: v for k, v in command.items() if k not in ("age", "vel_turns", "pos_turns", "count")
-    }
-    if book.board_class == "odrive":
-        axis = book.meta["axis"]
-        fields = {"pos_vel": command["pos_vel"]}
-        fields[f"vel{axis}"] = command.get("vel_turns", 0.0) * TWO_PI
-        fields[f"pos{axis}"] = command.get("pos_turns", 0.0) * TWO_PI
-        return ArmCommand(**fields)
-    return (WristCommand if book.board_class == "wrist" else BaseCommand)(**fields)
+    """The command message of the node of an ODrive board."""
+    axis = book.meta["axis"]
+    fields = {"pos_vel": command["pos_vel"]}
+    fields[f"vel{axis}"] = command.get("vel_turns", 0.0) * TWO_PI
+    fields[f"pos{axis}"] = command.get("pos_turns", 0.0) * TWO_PI
+    return ArmCommand(**fields)
 
 
 class Actuation(Probe):
@@ -152,17 +125,10 @@ class Actuation(Probe):
         self.book = book
         board = book.board
         self.status = ""
-        kinds = {
-            "wrist": (WristCommand, "wrist_commands"),
-            "base": (BaseCommand, "base_commands"),
-            "odrive": (ArmCommand, "arm_position_commands"),
-        }
-        kind, self.command_topic = kinds[book.board_class]
-        self.commands = self.create_publisher(kind, self.command_topic, 10)
+        self.commands = self.create_publisher(ArmCommand, "arm_position_commands", 10)
         self.listen(f"can/{board}/tx", CanFrame, 1000)
-        if book.board_class == "odrive":
-            self.report = self.create_publisher(OdriveStatus, f"hw/arm/{board}/odrive_status", 100)
-            self.create_timer(0.1, self.beat)
+        self.report = self.create_publisher(OdriveStatus, f"hw/arm/{board}/odrive_status", 100)
+        self.create_timer(0.1, self.beat)
 
     def beat(self):
         if self.status == "ready":
@@ -195,7 +161,7 @@ class Actuation(Probe):
             self.commands.publish(self.message(command))
             if expected:
                 wait_for(lambda b=before: len(self.frames()) > b, 10.0, "a frame")
-        settle(0.3 if not expected or self.book.board_class == "odrive" else 0.0)
+        settle(0.3)
 
     def case(self, case):
         """The mismatches of one case: the frames it gave against the frames of the book."""
@@ -226,7 +192,7 @@ def actuator_ready(bench, board):
     settle(0.3)
 
 
-@pytest.mark.parametrize("board", ARM_BOARDS)
+@pytest.mark.parametrize("board", ODRIVE_BOARDS)
 @pytest.mark.limit(180)
 def test_commands_give_the_frames_of_the_book(ros, board):
     book = BoardCaseBook.of(board)

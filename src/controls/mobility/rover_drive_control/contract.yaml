@@ -10,7 +10,10 @@ subscribes:
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, only: "wheel_boards", note: "from wheel_controller; zero after effort_timeout"}
-  - {topic: hw/*/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fr, fl, br, bl, from the board nodes"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fr, from its board node"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fl, from its board node"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of br, from its board node"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of bl, from its board node"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, only: "wheel_boards", qos: "reliable, transient local", note: "of fr, fl, br, bl; a board counts while its newest report is ready and not older than health_timeout"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "from the adapter"}
   - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; from gazebo_adapter, rest angles on the other targets"}
@@ -20,7 +23,10 @@ publishes:
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState, note: "steering angle rad and rate, wheel speed rad/s"}
   - {topic: mobility/steer_aim, type: std_msgs/msg/Float64, note: "shared angle in explicit mode, rad"}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState}
-  - {topic: hw/*/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fr, fl, br, bl: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fr: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of fl: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of br: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, only: "wheel_boards", qos: "reliable, depth command_depth", note: "of bl: the duty of motor1 (steering) and motor2 (drive), signed and scaled; nothing for a board that is not ready"}
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, only: "wheel_boards", note: "from the board states of the four wheels"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "wheel_boards"}
   - {topic: mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "controller state (WARN, naming the wheels with old feedback) and per joint error; mobility/cmd_vel warns when cmd_vel goes silent while asking for motion"}

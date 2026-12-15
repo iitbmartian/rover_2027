@@ -1,7 +1,7 @@
-"""Start the actuator nodes of the boards not yet moved to a board node: wrist, link base, ODrives.
+"""Start the actuator nodes of the boards not yet moved to a board node: the ODrives.
 
 ros2 launch rover_actuators actuators.launch.py
-ros2 launch rover_actuators actuators.launch.py boards:=wrist,base
+ros2 launch rover_actuators actuators.launch.py boards:=shoulder,elbow
 
 `boards:=` takes board names of configs/can/boards.yaml and starts the nodes that serve them. Which
 bus carries a board is configs/'s business: the nodes only publish can/<board>/tx. The CAN driver

@@ -13,7 +13,7 @@ pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_actuators")) / "launch" / "actuators.launch.py"
 # the boards of configs/can/boards.yaml that still have an actuator node
-BOARDS = ["wrist", "base", "shoulder", "elbow"]
+BOARDS = ["shoulder", "elbow"]
 
 
 def load():
@@ -60,13 +60,8 @@ def test_each_odrive_has_a_node_of_its_own(monkeypatch):
     assert sorted(nodes) == ["elbow_actuator", "shoulder_actuator"]
 
 
-def test_the_wheel_boards_get_no_actuator_node(monkeypatch):
-    assert started(monkeypatch, boards="fr, fl, br, bl") == {}
-
-
-def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):
-    nodes = started(monkeypatch, boards="wrist, base")
-    assert sorted(nodes) == ["base_actuator", "wrist_actuator"]
+def test_the_boards_with_a_board_node_only_get_no_actuator_node(monkeypatch):
+    assert started(monkeypatch, boards="fr, fl, br, bl, wrist, base") == {}
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):
@@ -75,9 +70,9 @@ def test_an_unknown_board_stops_the_launch(monkeypatch):
 
 
 def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
-    nodes = started(monkeypatch, boards="wrist")
-    names = [Path(p).name for p in nodes["wrist_actuator"]["parameters"]]
-    assert names == ["names.yaml", "arm.yaml", "directions.yaml", "wrist_actuator.yaml"]
+    nodes = started(monkeypatch, boards="shoulder")
+    names = [Path(p).name for p in nodes["shoulder_actuator"]["parameters"]]
+    assert names == ["names.yaml", "arm.yaml", "directions.yaml", "shoulder_actuator.yaml"]
 
 
 @pytest.mark.parametrize(
@@ -97,6 +92,6 @@ def test_a_file_with_an_old_node_block_stops_the_launch(
 
 def test_a_misspelt_direction_stops_the_launch(monkeypatch, tmp_path):
     path = tmp_path / "directions.yaml"
-    path.write_text("wrist_actuator: {ros__parameters: {vel_x: {invert: true}}}\n")
+    path.write_text("odrive_actuator: {ros__parameters: {wing: {invert: true}}}\n")
     with pytest.raises(RuntimeError, match="not a setting of"):
         started(monkeypatch, actuator_directions=str(path))

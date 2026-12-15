@@ -7,7 +7,7 @@
 #include <optional>
 #include <vector>
 
-#include "rover_actuators/shared/motor_command.hpp"
+#include "rover_actuators/shared/frame_spec.hpp"
 #include "rover_can_bus/codec/odrive.hpp"
 
 namespace rover_actuators

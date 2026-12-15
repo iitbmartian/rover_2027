@@ -19,9 +19,11 @@ mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description descr
 with arm:=true rover_arm_control arm_nodes.launch.py, and the simulator's adapter launch), and with
 domain:=real can:=true the hardware: hardware.launch.py (rover_can_bus can.launch.py for the
 buses and rover_can_boards boards.launch.py for each board node), and with arm:=true also
-rover_actuators actuators.launch.py and rover_sensors sensors.launch.py for the arm boards. The
-arguments each of them takes are those of NodeSettings in rover_node_kit. twist_mux
-(configs/mobility/mux.yaml) and wheel_boards of the real rover are started here.
+rover_actuators actuators.launch.py and rover_sensors sensors.launch.py for the ODrive boards
+(shoulder and elbow). The arguments each of them takes are those of NodeSettings in
+rover_node_kit. twist_mux (configs/mobility/mux.yaml) and wheel_boards of the real rover are
+started here. The wrist and the link base are commanded by arm_boards of rover_arm_control, which
+arm:=true starts, through their board nodes.
 
 Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
@@ -62,6 +64,7 @@ from rover_teleop.launching.teleop_files import TeleopFiles
 # the boards hardware.launch.py starts: the wheels, and with arm:=true the arm's
 WHEEL_BOARDS = ("fr", "fl", "br", "bl")
 ARM_BOARDS = ("wrist", "base", "shoulder", "elbow")
+ODRIVE_BOARDS = ("shoulder", "elbow")  # the boards that still have a sensor and an actuator node
 MUX_RESPAWN_DELAY = 1.0  # s
 
 
@@ -143,17 +146,11 @@ ARGUMENTS = [  # name, default, choices, description
         "real with arm and can: in place of rover_actuators config/directions.yaml",
     ),
     (
-        "sensor_directions",
-        "",
-        None,
-        "real with arm and can: in place of rover_sensors config/directions.yaml",
-    ),
-    (
         "can",
         "false",
         FLAG,
         "real: also start the hardware, as hardware.launch.py (the CAN buses and the board nodes), "
-        "with the arm: also rover_actuators and rover_sensors for the arm boards",
+        "with the arm: also rover_actuators and rover_sensors for the ODrive boards",
     ),
     (
         "can_channel",
@@ -314,7 +311,7 @@ def clock(value, target, stepped):
 def check_files(value, params):
     """RuntimeError for a file with a block of a node that is gone or that loosens a limit."""
     SettingsFiles.refuse_renamed_nodes(
-        value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
+        value(name) for name in ("extra_params", "actuator_directions")
     )
     files = PackageFiles()
     drive_files = [files.node_file(name) for name in NODE_FILES]
@@ -375,7 +372,8 @@ def simulation(plan):
 def can_system(plan):
     """The hardware of the real rover: hardware.launch.py (the drivers, managers and supervisor
     of the buses, and the board nodes of the boards that the stack drives). With arm:=true the
-    actuator and sensor launch files follow for the arm boards, with the directions files."""
+    actuator and sensor launch files follow for the ODrive boards, with the directions file of
+    the actuators."""
     if not plan.on("can"):
         return []
     if plan.domain != "real":
@@ -387,9 +385,9 @@ def can_system(plan):
         include("rover_bringup", "hardware.launch.py", **{k: v for k, v in hardware.items() if v})
     ]
     if plan.on("arm"):
-        arm_boards = ",".join(ARM_BOARDS)
-        actuators = {"boards": arm_boards, "actuator_directions": plan.value("actuator_directions")}
-        sensors = {"boards": arm_boards, "sensor_directions": plan.value("sensor_directions")}
+        odrives = ",".join(ODRIVE_BOARDS)
+        actuators = {"boards": odrives, "actuator_directions": plan.value("actuator_directions")}
+        sensors = {"boards": odrives}
         found += [
             include(
                 "rover_actuators",

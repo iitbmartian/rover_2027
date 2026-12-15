@@ -150,8 +150,6 @@ def test_the_wheel_node_ids_are_those_of_the_board_table():
 def test_the_arm_node_ids_are_those_of_the_board_table():
     table = board_table()
     arm = config("arm.yaml")
-    for board in ("wrist", "base"):
-        assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
     for board in ("shoulder", "elbow"):  # one node per ODrive
         assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
         assert table[board][1] == "odrive"
@@ -169,27 +167,10 @@ def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
     motors = CONFIG.can_class("wheel").frame("motors")
     assert (motors.type, motors.length) == wire("wheel", "motors")
     arm = config("arm.yaml")
-    for board, messages in (
-        ("wrist", ("command",)),
-        ("base", ("command",)),
-    ):
-        node = arm[board]["ros__parameters"]
-        for message in messages:
-            bus_name = "motors" if message == "command" else message
-            assert (node[message]["type"], node[message]["length"]) == wire(board, bus_name)
     for board in ("shoulder", "elbow"):  # one node per ODrive
         odrive = arm[board]["ros__parameters"]
         for message in ("axis_state", "controller_mode", "input_pos", "input_vel"):
             assert (odrive[message]["type"], odrive[message]["length"]) == wire("odrive", message)
-
-
-def test_the_safe_frames_of_the_arm_boards_give_no_pwm():
-    arm = config("arm.yaml")
-    for board in ("wrist", "base"):
-        command = arm[board]["ros__parameters"]["command"]
-        safe = can_bus()["class"][board]["motors"]["safe"]
-        motors = [v for v in command.values() if isinstance(v, dict) and "pwm" in v]
-        assert motors and all(safe[m["pwm"]["offset"]] == 0 for m in motors)
 
 
 def test_the_test_helpers_use_the_same_ids():

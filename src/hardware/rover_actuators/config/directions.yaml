@@ -1,19 +1,8 @@
-# Every two way choice about what is SENT to the boards: which way each motor turns,
-# and which motor is plugged where. false everywhere is the default. Read at
-# start only: change, then restart the actuators. NOTHING HERE HAS BEEN VERIFIED on the rover.
-# The wheel signs are cmd_sign in the wheel_boards block of configs/mobility/targets/real_drive.yaml.
-
-wrist_actuator:
-  ros__parameters:
-    vel_l: {invert: false}        # false: direction byte 1 for a positive command
-    vel_r: {invert: false}
-    swap_motors: false            # true: the two motors are plugged in the other way round
-
-base_actuator:
-  ros__parameters:
-    velocity: {invert: false}
-    velocity_2: {invert: false}
-    swap_motors: false
+# Every two way choice about what is SENT to the ODrives: which way each axis turns. false is the
+# default. Read at start only: change, then restart the actuators. NOTHING HERE HAS BEEN VERIFIED on
+# the rover. The wheel signs are cmd_sign in the wheel_boards block of
+# configs/mobility/targets/real_drive.yaml, the wrist and link base signs are the motors of
+# configs/arm/boards.yaml.
 
 odrive_actuator:                  # shoulder_actuator and elbow_actuator each read the one of their board
   ros__parameters:

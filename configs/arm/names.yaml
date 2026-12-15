@@ -7,8 +7,6 @@ names:
   arm/set_mode: arm/set_mode
   arm/motor_command: arm/motor_command
   arm/state: arm/state
-  wrist_commands: wrist_commands
-  base_commands: base_commands
   arm_position_commands: arm_position_commands
   safety/brake: safety/brake
   hw/wrist/command: hw/wrist/command

@@ -18,8 +18,8 @@
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/odrive_status.hpp"
 #include "rover_sensors/odrive/odrive_logic.hpp"
+#include "rover_sensors/shared/board_decoder.hpp"
 #include "rover_sensors/shared/frame_params.hpp"
-#include "rover_sensors/stm32_blackpill/board_decoder.hpp"
 
 namespace rover_sensors
 {

@@ -1,10 +1,10 @@
-"""The arm boards' sensor and actuator nodes as processes for the case books: board_sensor_node of
-rover_sensors and board_actuator_node of rover_actuators, each with arm.yaml, the values configs/
-gives it and the directions file of the package.
+"""The ODrive boards' sensor and actuator nodes as processes for the case books:
+board_sensor_node of rover_sensors and board_actuator_node of rover_actuators, each with arm.yaml,
+the values configs/ gives it and the directions file of the package.
 
 Example:
-    with NodeProcess(sensor_argv("wrist")):
-        ...                                    # wrist_sensor reads can/wrist/rx
+    with NodeProcess(sensor_argv("shoulder")):
+        ...                                    # shoulder_sensor reads can/shoulder/rx
 """
 
 from pathlib import Path

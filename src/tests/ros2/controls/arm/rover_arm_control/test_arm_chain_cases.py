@@ -1,6 +1,7 @@
-"""Today's arm chain against the chain cases of support/board_cases/chains.yaml: arm/jog through
-arm_joint_control in joint mode and the wrist, base and ODrive actuator nodes to the frames on
-can/<board>/tx."""
+"""The ODrive part of today's arm chain against the chain cases of support/board_cases/chains.yaml:
+arm/jog through arm_joint_control in joint mode and the ODrive actuator nodes of rover_actuators to
+the frames on can/<board>/tx. The wrist and the link base are tested through arm_boards, in
+test_arm_boards_chain.py."""
 
 import time
 
@@ -13,7 +14,13 @@ from rover_test_utils import settle, wait_for
 
 pytestmark = pytest.mark.ros
 
+ODRIVES = ("shoulder", "elbow")
 CASES = case_file("chains")["arm_chain"]
+
+
+def odrives(boards):
+    """The entries of a case dict that name an ODrive board."""
+    return {b: d for b, d in boards.items() if b in ODRIVES}
 
 
 @pytest.fixture
@@ -32,9 +39,7 @@ def arm(ros):
 def unlock(rig):
     """The stick at rest: arm_joint_control sends one zero to every board."""
     rig.jog = {}
-    wait_for(
-        lambda: rig.last("wrist") is not None and rig.last("base") is not None, 10.0, "the zero"
-    )
+    wait_for(lambda: all(rig.last(b) is not None for b in ODRIVES), 10.0, "the zero")
     settle(0.5)
 
 
@@ -55,42 +60,41 @@ def on_the_bus(rig, expect, timeout=10.0):
 def test_a_jog_gives_the_frames_of_the_book(arm, case):
     unlock(arm)
     arm.jog = case["jog"]
-    on_the_bus(arm, case["expect"])
+    on_the_bus(arm, odrives(case["expect"]))
 
 
 @pytest.mark.limit(90)
 def test_a_stick_held_from_the_start_moves_nothing_until_a_zero_unlocks_the_arm(arm):
     case = CASES["zero_unlock"]
-    arm.jog = case["held"]
+    arm.jog = {"shoulder": 1.0}
     settle(1.0)
-    assert all(arm.last(b) is None for b in case["nothing_before"])
+    assert all(arm.last(b) is None for b in ODRIVES)
     arm.jog = {}
-    on_the_bus(arm, case["zero_expect"])
-    arm.jog = case["held"]
-    on_the_bus(arm, {b: d for b, d in case["then"].items()})
+    on_the_bus(arm, odrives(case["zero_expect"]))
+    arm.jog = {"shoulder": 1.0}
+    on_the_bus(arm, {"shoulder": "4576 f43e 0000 0000"})
 
 
 @pytest.mark.limit(90)
 def test_a_brake_stops_every_board_and_a_zero_after_it_unlocks_the_arm(arm):
     case = CASES["brake"]
     unlock(arm)
-    arm.jog = case["jog"]
-    on_the_bus(arm, case["moving"])
+    arm.jog = {"shoulder": 1.0}
+    on_the_bus(arm, odrives(case["moving"]))
     start = time.monotonic()
     arm.brake(True)
+    braked = odrives(case["braked"])
     wait_for(
-        lambda: all(arm.last(b) == frame_bytes(d) for b, d in case["braked"].items()),
-        10.0,
-        "the stop",
+        lambda: all(arm.last(b) == frame_bytes(d) for b, d in braked.items()), 10.0, "the stop"
     )
     assert time.monotonic() - start < case["within"] + 0.5
-    on_the_bus(arm, case["braked"])  # the jog is still deflected, nothing moves
+    on_the_bus(arm, braked)  # the jog is still deflected, nothing moves
     arm.brake(False)
     settle(0.5)
-    on_the_bus(arm, case["braked"])  # released, but the arm waits for a zero
+    on_the_bus(arm, braked)  # released, but the arm waits for a zero
     unlock(arm)
-    arm.jog = case["jog"]
-    on_the_bus(arm, case["moving"])
+    arm.jog = {"shoulder": 1.0}
+    on_the_bus(arm, odrives(case["moving"]))
 
 
 @pytest.mark.limit(90)
