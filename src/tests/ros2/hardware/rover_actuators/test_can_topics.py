@@ -222,7 +222,8 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
         probe.listen(f"moved/hw/arm/{odrive}/odrive_status", OdriveStatus, 100)
     probe.listen("moved/can/can0/health", CanHealth, 10)
     probe.listen("moved/can/can1/health", CanHealth, 10)  # the payload bus has its own manager
-    control = probe.create_client(CanControl, "moved/can/can0/control")
+    bus = CONFIG.node("wrist").bus  # the control service of the bus that holds the gated board
+    control = probe.create_client(CanControl, f"moved/can/{bus}/control")
     boards = FirmwareBoards()
     home = {"HOME": str(tmp_path), **moved_configs}
     try:
