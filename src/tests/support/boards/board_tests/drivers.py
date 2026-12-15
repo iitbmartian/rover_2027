@@ -5,7 +5,7 @@ import subprocess
 import time
 
 import rclpy
-from configs_values import DRIVER, DRIVER_FILE, NAMES_FILE, full, node_args, renamed
+from configs_values import CONFIG, DRIVER, DRIVER_FILE, NAMES_FILE, full, node_args, renamed
 from rover_msgs.msg import CanFrame
 
 BUS_FILE = DRIVER_FILE
@@ -85,6 +85,10 @@ class CanBusDriver(RosDriver):
             files = [NAMES_FILE, renamed(DRIVER_FILE), self._bus_file]
         for file in files:
             run += ["--params-file", str(file)]
+        # a board's topics are boards.yaml's: rover_configs writes them into the driver's own file,
+        # which a test bus file stands in for
+        for key in ("rx", "tx"):
+            run += ["-p", f"{key}_topic:={CONFIG.topic_pattern(key)}"]
         run += ["-p", "channel:=vcan0"]
         return [*run, "-p", "rx_priority:=0", "-p", "tx_priority:=0"]
 
