@@ -328,26 +328,6 @@ topics:
     publishers:
       base_sensor: ["reliable, volatile"]
     subscribers: {}
-  - name: /hw/fr/state
-    type: rover_msgs/msg/Stm32BoardState
-    publishers:
-      fr_board: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/fl/state
-    type: rover_msgs/msg/Stm32BoardState
-    publishers:
-      fl_board: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/br/state
-    type: rover_msgs/msg/Stm32BoardState
-    publishers:
-      br_board: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/bl/state
-    type: rover_msgs/msg/Stm32BoardState
-    publishers:
-      bl_board: ["reliable, volatile"]
-    subscribers: {}
   - name: /hw/wrist/state
     type: rover_msgs/msg/Stm32BoardState
     publishers:
