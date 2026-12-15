@@ -62,7 +62,7 @@ class FakeBusSide(Probe):
         self.sent = []
 
     def _on_request(self, frame):
-        total = frame.data[0] + frame.data[1]
+        total = int(frame.data[0]) + int(frame.data[1])  # numpy uint8 would wrap at 256
         self.sent.append((time.monotonic(), bytes(frame.data[: frame.length])))
         self.requests.append(total)
         late = {"right": 0, "wrong": 0, "late1": 1, "late2": 2}.get(self.mode)
