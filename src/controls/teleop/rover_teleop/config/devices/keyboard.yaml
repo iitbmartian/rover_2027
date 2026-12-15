@@ -1,4 +1,4 @@
-# Keyboard feel of the two front ends, and the arm keys. A node reads the block of its own name
+# Keyboard feel of the two front ends, and the keys of each arm axis. A node reads the block of its own name
 # and the shared block.
 /**:
   ros__parameters:
@@ -6,10 +6,9 @@
     # Arm keys, [plus, minus]: one lowercase letter each, quoted because rcl reads a bare y or n as
     # a boolean and refuses a list of mixed types, none used twice and none of
     # w a s d c x q m, which mean something in every context.
-    keys_wrist_l: ["y", "h"]
-    keys_wrist_r: ["u", "j"]
-    keys_base_1: ["i", "k"]
-    keys_base_2: ["o", "l"]
+    keys_wrist_roll: ["y", "h"]
+    keys_wrist_pitch: ["u", "j"]
+    keys_base: ["i", "k"]
     keys_shoulder: ["r", "f"]
     keys_elbow: ["t", "g"]
     keys_gripper: ["z", "v"]

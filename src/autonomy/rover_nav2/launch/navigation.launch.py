@@ -54,7 +54,7 @@ def servers(context):
     remappings = [("/tf", "tf"), ("/tf_static", "tf_static")]
     # Raw velocity, before the smoother and the collision monitor. The smoother
     # publishes cmd_vel_smoothed, which the collision monitor reads.
-    raw_velocity = remappings + [("cmd_vel", "cmd_vel_raw")]
+    raw_velocity = [*remappings, ("cmd_vel", "cmd_vel_raw")]
 
     def server(package, executable, remaps=remappings, **kwargs):
         return Node(
@@ -81,7 +81,7 @@ def servers(context):
     ]
 
     return [
-        # cancels every goal on e-stop
+        # cancels every goal on brake
         Node(
             package="rover_nav2",
             executable="goal_cancel",

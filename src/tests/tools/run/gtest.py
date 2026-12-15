@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lint"))
-import dep_lint  # noqa: E402
+import dep_lint
 
 REPO = Path(__file__).resolve().parents[4]
 TESTS = REPO / "src" / "tests"

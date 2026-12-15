@@ -29,8 +29,8 @@ Run them from the repository root on Ubuntu 24.04 with ROS 2 Jazzy. Test command
 
 | Stage | Command | Does |
 |---|---|---|
-| lint | `rover test lint` or `rover check` | pre-commit hooks and repository rules; `--rules` for the rules alone |
-| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | linters that report and pass |
+| lint | `rover test lint` or `rover check` | pre-commit hooks, ruff with the rules in `ruff.toml`, and repository rules; `--rules` for the rules alone |
+| lint | `bash src/tests/tools/lint/report_lint.sh <python\|cpp\|manifests\|shell\|workflows>` | extra linters; the manifest, shell and workflow linters block, the pending ruff rules and the C++ linters report and pass |
 | unit | `python3 -m pytest src/tests/tools/tests` | tests of the rules and runners |
 | unit | `rover test unit [package ...]` | Python and C++ unit tests |
 | unit | `rover test --layer unit [package ...]` | Python unit tests |
@@ -127,7 +127,7 @@ stack as it was. It holds no logic of its own for the files: the mobility launch
 | `live --out DIR --target NAME` | runs `ros2 param dump` on every running node of a started target, in the same shape; needs ROS |
 | `compare BEFORE AFTER [--ignore PATTERN ...]` | lists added, removed and changed values with the file each came from; exit 0 same, 1 a difference, 2 an unreadable folder |
 
-Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `estop`,
+Nodes: `swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `model_joints`, `mobility_health`, `brake`,
 `twist_mux` and the teleop nodes of each input. `--ignore` takes fnmatch patterns for expected renames: a node
 (`/old_name*`) or `node:parameter` (`*:use_sim_time`).
 

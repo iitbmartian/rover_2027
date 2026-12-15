@@ -28,8 +28,11 @@ class ParameterComposer:
 
     Example:
         >>> composer = ParameterComposer(ConfigLoader().load())  # doctest: +SKIP
-        >>> composer.for_node("wheel_actuator")["motors"]["type"]  # doctest: +SKIP
+        >>> composer.for_node("fr_actuator")["motors"]["type"]  # doctest: +SKIP
         9
+        >>> hashes = composer.config_hashes()  # doctest: +SKIP
+        >>> hashes["fr"] == composer.for_node("fr_sensor")["config_hash"]  # doctest: +SKIP
+        True
     """
 
     def __init__(self, config):
@@ -41,17 +44,22 @@ class ParameterComposer:
         return cls(ConfigLoader().load())
 
     def for_node(self, node):
-        """Parameters of wheel_actuator, wheel_sensor, can_bus or can_manager.
+        """Parameters of <wheel>_actuator, <wheel>_sensor (fr_sensor, ...), can_bus or can_manager.
 
         Raises:
             KeyError: another node name.
         """
-        return {
-            "wheel_actuator": self._actuator,
-            "wheel_sensor": self._sensor,
-            "can_bus": self._can_bus,
-            "can_manager": self._can_manager,
-        }[node]()
+        shared = {"can_bus": self._can_bus, "can_manager": self._can_manager}
+        if node in shared:
+            return shared[node]()
+        wheel, _, side = node.rpartition("_")
+        if wheel not in self._node_ids() or side not in ("actuator", "sensor"):
+            raise KeyError(node)
+        return self._actuator(wheel) if side == "actuator" else self._sensor(wheel)
+
+    def config_hashes(self):
+        """{wheel: config_hash} of every wheel board, as the launch gives it to <wheel>_sensor."""
+        return {b.wheel: config_hash(self._config, b.wheel) for b in self._config.boards}
 
     def _node_ids(self):
         return {b.wheel: b.node_id for b in self._config.boards}
@@ -66,7 +74,7 @@ class ParameterComposer:
             layout[field.name] = entry
         return layout
 
-    def _actuator(self):
+    def _actuator(self, wheel):
         c = self._config
         motors = {**self._layout("motors"), "period": c.motors_period, "raw_max": c.motors_raw_max}
         heartbeat = {
@@ -74,14 +82,20 @@ class ParameterComposer:
             "period": c.heartbeat_period,
             "value_max": c.heartbeat_value_max,
         }
-        return {"node_id": self._node_ids(), "motors": motors, "heartbeat": heartbeat}
+        return {
+            "device": wheel,
+            "node_id": self._node_ids()[wheel],
+            "motors": motors,
+            "heartbeat": heartbeat,
+        }
 
-    def _sensor(self):
+    def _sensor(self, wheel):
         c = self._config
         return {
-            "node_id": self._node_ids(),
+            "device": wheel,
+            "node_id": self._node_ids()[wheel],
             "protocol_version": c.protocol_version,
-            "config_hash": {b.wheel: config_hash(c, b.wheel) for b in c.boards},
+            "config_hash": config_hash(c, wheel),
             "state_bits": dict(c.state_bits),
             **{name: self._layout(name) for name in RECEIVED},
         }

@@ -28,7 +28,7 @@ import firmware_check
 import yaml
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "run"))
-import run_layer  # noqa: E402
+import run_layer
 
 REPO = Path(__file__).resolve().parents[4]
 ALLOW = Path(__file__).with_name("test_check_allow.yaml")
@@ -67,7 +67,7 @@ def _name(node):
 def _functions(tree):
     found = {}
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
             found.setdefault(node.name, []).append(node)
     return found
 

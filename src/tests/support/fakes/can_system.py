@@ -30,8 +30,15 @@ class CanSystem:
         shared = [f"respawn:={str(respawn).lower()}"] if respawn is not None else []
         shared += [f"topics:={topics}"] if topics else []
         self._commands = [
-            ["ros2", "launch", "rover_can", "can.launch.py"]
-            + [f"channel:={on_every_bus(channel)}", *shared, *can],
+            [
+                "ros2",
+                "launch",
+                "rover_can",
+                "can.launch.py",
+                f"channel:={on_every_bus(channel)}",
+                *shared,
+                *can,
+            ],
             ["ros2", "launch", "rover_actuators", "actuators.launch.py", *shared],
             ["ros2", "launch", "rover_sensors", "sensors.launch.py", *shared],
         ]

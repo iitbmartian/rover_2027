@@ -3,7 +3,7 @@
   "trigger_evals": [
     {"query": "write up why CI failed this morning", "should_trigger": true},
     {"query": "we spent three hours on that TF bug, make a report", "should_trigger": true},
-    {"query": "the wheel kept spinning after the e-stop, write an incident report", "should_trigger": true},
+    {"query": "the wheel kept spinning after the brake, write an incident report", "should_trigger": true},
     {"query": "record why we chose SocketCAN over serial", "should_trigger": true},
     {"query": "why does my subscriber receive nothing?", "should_trigger": false},
     {"query": "fix the failing test", "should_trigger": false},

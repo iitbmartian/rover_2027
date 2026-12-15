@@ -1,4 +1,4 @@
-"""Cancel navigation goals on e-stop, and send the zeros the drive waits for after the release.
+"""Cancel navigation goals on brake, and send the zeros the drive waits for after the release.
 
 The drive ignores every command after a release until a zero comes (rover_drive_control), and Nav2
 sends none before a goal. goal_cancel sends zeros on the parameter zero_topic, an input of
@@ -11,7 +11,7 @@ from action_msgs.srv import CancelGoal
 from geometry_msgs.msg import TwistStamped
 from rclpy.node import Node
 from rover_node_kit.node.runner import NodeProcess
-from rover_node_kit.safety.estop_follower import EstopFollower
+from rover_node_kit.safety.brake_follower import BrakeFollower
 
 from rover_nav2.release_zeros import ReleaseZeros
 
@@ -34,9 +34,9 @@ class GoalCancelNode(Node):
             action: self.create_client(CancelGoal, f"{action}/_action/cancel_goal")
             for action in actions
         }
-        EstopFollower(self, self.on_estop, watchdog=False)
+        BrakeFollower(self, self.on_brake)
 
-    def on_estop(self, engaged):
+    def on_brake(self, engaged):
         # on every stop message, and once at the release for a goal sent during the stop
         if engaged or self.engaged:
             self.cancel_all()
@@ -44,7 +44,7 @@ class GoalCancelNode(Node):
             self.zeros.cancel()
         if engaged != self.engaged:
             self.get_logger().info(
-                "e-stop on, cancelling navigation goals" if engaged else "e-stop released"
+                "brake on, cancelling navigation goals" if engaged else "brake released"
             )
             if self.engaged and not engaged:
                 self.zeros.schedule(self.now())

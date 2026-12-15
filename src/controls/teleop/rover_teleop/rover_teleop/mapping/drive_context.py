@@ -20,7 +20,8 @@ class DriveContext:
             "drive",
             {
                 "speed": Gain("max_speed", scaled=True, boosted=True),
-                "yaw": Gain("max_yaw_rate", scaled=True),
+                # ackermann: left stays left in reverse, so the rear swings left, as in a car
+                "yaw": Gain("max_yaw_rate", scaled=True, follows_travel=True),
                 "spin": Gain("max_spin_rate", scaled=True, boosted=True),
                 "aim": Gain("max_steer_rate", jog=True),
             },

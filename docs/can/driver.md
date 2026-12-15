@@ -38,9 +38,9 @@ their own rate, so the next one follows within one period.
 
 | Where | What keeps the newest command only |
 |---|---|
-| `hw/drive/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings) |
+| `hw/drive/<w>/duty` and the actuator nodes | history 1 (`duty_depth`, `command_depth`, `tx_depth` in the actuator settings) |
 | `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (4 for the ODrives and the gripper, which are sent one-off events) |
-| `wheel_actuator` | sends a wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. Its heartbeats go on |
+| `fr_actuator` ... `bl_actuator` | each sends its wheel board no duty while `can_manager` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current duty after the reply is right again. Its heartbeats go on |
 | kernel queue | `txqueuelen` 4 in `buses.yaml`, about 1 ms of frames at 500 kbit/s |
 | board | the firmware items below |
 
@@ -83,7 +83,7 @@ or the service they call: `ros2 service call /can_bus/set_boards rover_msgs/srv/
 
 The other boards run on. An unknown name refuses the whole request. The choice holds across deactivate and activate,
 not across a restart of the process. Boards left out of the parameter `start_boards` (empty: all) are stopped from
-the start. **A stopped board gets no e-stop either**, and one that was holding a position goes on holding it. A
+the start. **A stopped board gets no brake stop frame either**, and one that was holding a position goes on holding it. A
 stopped wheel board looks silent to the drive stack, which then does not drive.
 
 ## Refusals

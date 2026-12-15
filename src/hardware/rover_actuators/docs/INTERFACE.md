@@ -6,30 +6,32 @@ What `rover_actuators` sends to each board: wheels on `can0`; wrist, link base, 
 ## Chain
 
 ```
-drive_actuator -- hw/drive/duty (sensor_msgs/JointState) --> wheel_actuator (rover_actuators)
-wheel_actuator -- can/{fr,fl,br,bl}/tx --> rover_can -- socketcan --> wheel boards -> motor drivers
-wheel boards -> rover_can -- can/{fr,fl,br,bl}/rx --> wheel_sensor (rover_sensors)
-wheel_sensor -- hw/drive/wheel_state, hw/drive/limit --> drive_sensor (rover_sensors)
+drive_actuator -- hw/drive/<w>/duty (sensor_msgs/JointState) --> <w>_actuator (rover_actuators)
+<w>_actuator -- can/<w>/tx --> rover_can -- socketcan --> wheel board <w> -> motor drivers
+wheel board <w> -> rover_can -- can/<w>/rx --> <w>_sensor (rover_sensors)
+<w>_sensor -- hw/drive/<w>/wheel_state, hw/drive/<w>/limit --> drive_sensor (rover_sensors)
 ```
 
 Start `ros2 launch rover_can can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
 `mobility.launch.py domain:=real can:=true`. Check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
-either, it also publishes `hw/drive/duty`.
+either, it drives the same boards.
 
-One duty command is four `motors` frames of 5 bytes, one per board, each on the `can/<board>/tx` of its board and
-with a sequence number of its own. A board that `can/health` calls unhealthy, lost or stopped is sent none until it
-answers again. `wheel_actuator` does not follow `safety/estop` as shipped (`obey_estop: false` in `wheels.yaml`): the
-drive holds the wheels still with the motors by passing the braking effort of an e-stop, which reaches the boards as
-the duty of the command. A silent e-stop is judged by `drive_actuator` (`estop_timeout`). With `obey_estop: true` an
-engaged `safety/estop`, or none heard for `estop_timeout`, gives every board a `motors` frame with zero duty instead.
+`drive_actuator` sends four duty topics, one per wheel board, each with the board's two joints. It checks all eight
+duties first: one missing or not a number in -1..1 sends none of the four. Each wheel node, `fr_actuator` ...
+`bl_actuator`, turns its duty into one `motors` frame of 5 bytes on `can/<w>/tx`, with a sequence number of its own,
+and refuses a command with one of its two joints missing or bad. A board that `can/health` calls unhealthy, lost or
+stopped is sent none until it answers again. The wheel nodes do not follow `safety/brake` as shipped
+(`obey_brake: false` in `wheels.yaml`): the drive holds the wheels still with the motors by passing the braking effort
+of a brake, which reaches the boards as the duty of the command. With `obey_brake: true` an engaged `safety/brake`
+gives the board a `motors` frame with zero duty instead.
 
 | Topic | Type | Content |
 |---|---|---|
-| `hw/drive/duty` | `sensor_msgs/JointState` | 8 joints `<wheel>_drive`, `<wheel>_steer`; `effort` is duty -1 to 1 |
-| `hw/drive/wheel_state` | `rover_msgs/WheelBoardState` | one per sensor frame: currents, wheel speed rad/s, steering angle rad, board flags |
-| `hw/drive/limit` | `rover_msgs/WheelLimitEvent` | one per limit frame |
+| `hw/drive/<w>/duty` | `sensor_msgs/JointState` | 2 joints `<w>_drive`, `<w>_steer`; `effort` is duty -1 to 1 |
+| `hw/drive/<w>/wheel_state` | `rover_msgs/WheelBoardState` | one per sensor frame: currents, wheel speed rad/s, steering angle rad, board flags |
+| `hw/drive/<w>/limit` | `rover_msgs/WheelLimitEvent` | one per limit frame |
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
 settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the board.
@@ -73,21 +75,23 @@ moves the servo to its middle. Each board is sent its heartbeat by the node that
 base and gripper actuators show `heartbeat: sending`, `paused` or `off` in `diagnostics`, and `can_manager` reports a
 board that does not answer.
 
-The gripper and the ODrives are split: `gripper_sensor` and `odrive_sensor` (`rover_sensors`) read the boards,
-`gripper_actuator` and `odrive_actuator` send to them. `gripper_sensor` shows whether the gripper is `streaming`. `odrive_status`
-(`rover_msgs/OdriveStatus`) carries each ODrive's heartbeat and whether the axis is ready; without a ready status
-younger than `heartbeat_timeout` the arm's commands are refused.
+The gripper and the ODrives are split: `gripper_sensor`, `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read
+the boards, `gripper_actuator`, `shoulder_actuator` and `elbow_actuator` send to them. `gripper_sensor` shows whether
+the gripper is `streaming`. `hw/arm/<b>/odrive_status` (`rover_msgs/OdriveStatus`) carries the ODrive's heartbeat and
+whether its axis is ready; without a ready status younger than `heartbeat_timeout` the axis's commands are refused.
 
 ## Shoulder and elbow ODrives
 
 | Topic | Type | Content |
 |---|---|---|
 | `arm_position_commands` | `rover_msgs/ArmCommand` | joint position (rad), or velocity (rad/s) with `pos_vel` false |
-| `odrive_status` | `rover_msgs/OdriveStatus` | from `odrive_sensor`: whether an axis is ready |
+| `hw/arm/<b>/odrive_status` | `rover_msgs/OdriveStatus` | from `<b>_sensor`: whether its axis is ready |
 
-`odrive_actuator` sends closed loop, then position control, to each active axis until its status confirms it, then
-the setpoints (node ids 6 and 7, frame types in `configs/can/classes/odrive.yaml`). Nothing is sent unless every
-active axis is ready.
+Each ODrive has its own node: `shoulder_actuator` takes `pos1` and `vel1` of the command, `elbow_actuator` `pos2` and
+`vel2` (parameter `axis`). A node sends closed loop, then position control, to its axis until its status confirms it,
+then the setpoints (node ids 6 and 7, frame types in `configs/can/classes/odrive.yaml`). An axis is judged alone:
+nothing is sent to it unless it is ready and its part of the command is inside its limits, whatever the other axis
+does.
 
 ## What the board firmware still has to change
 
@@ -135,11 +139,11 @@ ros2 launch rover_bringup mobility.launch.py domain:=real input:=keyboard   # wi
 
 ## Before every rover test
 
-Run with the wheels off the ground and the e-stop engaged, and release it only when a step needs motion.
+Run with the wheels off the ground and the brake engaged, and release it only when a step needs motion.
 
 1. **Every wheel board answers.** `rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
-   `hw/drive/wheel_state` values change.
-2. **Every wheel is ready.** `flags` of `hw/drive/wheel_state` has `READY` for all four wheels.
+   `hw/drive/<board>/wheel_state` values change.
+2. **Every wheel is ready.** `flags` of each `hw/drive/<board>/wheel_state` has `READY` for all four wheels.
 3. **Angles are right.** The angles in `mobility/wheel_feedback` follow the real
    wheels in direction and settle within about 0.2 s.
 4. **No dropped samples.** `drive_sensor` does not warn about samples stamped far from the node clock.
@@ -169,7 +173,7 @@ Each has a guess in `configs/mobility/targets/real_drive.yaml` or the model, and
 | Q5 | For each motor: does positive duty move the joint the way its encoder counts up? | yes |
 | Q6 | Which joystick and which axis and button layout? Is a dead man wanted? | Xbox style, dead man on LB |
 | Q7 | Real wheelbase, track and wheel radius. The electronics code assumes 0.90 by 0.70 m | model values, 0.745 by 0.436 m, radius 0.150 m |
-| Q8 | Is there a hardware e-stop, and should ROS see it? | software e-stop only |
+| Q8 | Is there a hardware e-stop, and should ROS see it? | software brake only |
 | Q15 | Gains on the rover | simulator gains, lower drive gains |
 | Q16 | Send rate of the motor and sensor frames, and their delay | 20 Hz or more, 100 Hz control. The firmware sends at 2 Hz today |
 | Q18 | Is `direction` true forward on every motor? | yes |

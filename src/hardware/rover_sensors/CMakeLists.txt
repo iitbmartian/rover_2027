@@ -38,7 +38,8 @@ target_link_libraries(rover_sensors_core ${SCOPE}
 
 # One component and one executable for each <name>_node.cpp below src/, in any depth. The class is
 # rover_sensors::<Name>Node with every part of the name capitalised, for example
-# src/stm32_blackpill/wheel_sensor_node.cpp -> rover_sensors::WheelSensorNode.
+# src/board_sensor_node.cpp -> rover_sensors::BoardSensorNode, executable board_sensor_node, the
+# one node of every board class.
 file(GLOB_RECURSE NODES CONFIGURE_DEPENDS src/*_node.cpp)
 foreach(source ${NODES})
   get_filename_component(file ${source} NAME_WE)

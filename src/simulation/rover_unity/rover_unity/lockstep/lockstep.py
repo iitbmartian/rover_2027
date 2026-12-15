@@ -47,7 +47,7 @@ class Lockstep:
         self.link.on_state(t, pos, vel, angle)
         samples = self.link.due_feedback(t)
         if samples:
-            self.sent = (self.sent + [t])[-20:]
+            self.sent = [*self.sent, t][-20:]
             if self.waits:
                 self.pending, self.wait_start = len(samples), wall
                 return samples, None

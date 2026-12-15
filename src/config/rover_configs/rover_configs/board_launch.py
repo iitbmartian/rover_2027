@@ -19,7 +19,8 @@ RESPAWN_DELAY = 2.0  # s
 
 
 class BoardLaunch:
-    """Every board node of one side as a process of its own, or those of the boards named.
+    """Every board node of one side as a process of its own, <board>_<side>, or those of the
+    boards named. Each node gets the block of its class in the settings files under its own name.
 
     Args:
         package: rover_actuators or rover_sensors, whose config/ holds the settings files.
@@ -82,7 +83,7 @@ class BoardLaunch:
                 package=node.package,
                 executable=node.executable,
                 name=node.name,
-                parameters=found.parameters(node.name, node.params, value),
+                parameters=found.parameters(node, value),
                 output="screen",
                 respawn=respawn == "true",
                 respawn_delay=RESPAWN_DELAY,

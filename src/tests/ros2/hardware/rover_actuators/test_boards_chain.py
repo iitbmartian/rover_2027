@@ -7,7 +7,7 @@ import time
 import pytest
 from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
-from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id, release_estop
+from firmware_boards import BASE, GRIPPER, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -43,7 +43,8 @@ def boards():
 
 
 def listen(probe):
-    probe.listen("hw/drive/wheel_state", WheelBoardState, 2000)
+    for w in NODES:
+        probe.listen(f"hw/drive/{w}/wheel_state", WheelBoardState, 2000)
     probe.listen("wrist_readings", WristReadings, 100)
     probe.listen("base_readings", BaseReadings, 200)
     probe.listen("gripper_readings", GripperReadings, 200)
@@ -57,7 +58,7 @@ def latest(probe):
     return {s.name: s for m in probe.messages("diagnostics") for s in m.status}
 
 
-STATUSES = [f"{n}: {w}" for w in NODES for n in ("wheel_sensor", "wheel_actuator", "can_manager")]
+STATUSES = [f"{n}: {w}" for w in NODES for n in (f"{w}_sensor", f"{w}_actuator", "can_manager")]
 STATUSES += [
     "wrist_sensor: wrist",
     "wrist_actuator: wrist",
@@ -72,7 +73,7 @@ STATUSES += [
 def test_every_board_is_heard_answered_and_commanded(ros, boards):
     probe = Probe("boards_chain")
     listen(probe)
-    release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
+    release_brake(probe)  # the released state, as the brake node publishes it
     wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
     base = probe.create_publisher(BaseCommand, "base_commands", 10)
     gripper = probe.create_publisher(GripperCommand, "gripper_commands", 10)
@@ -90,7 +91,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         # every wheel board becomes ready, and its values arrive
         def ready():
-            rows = probe.messages("hw/drive/wheel_state")
+            rows = [m for w in NODES for m in probe.messages(f"hw/drive/{w}/wheel_state")]
             return {m.wheel for m in rows if m.flags & WheelBoardState.READY} == set(NODES)
 
         wait_for(ready, 10.0, "every wheel board ready")
@@ -104,11 +105,11 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         probe.wait_for_messages("ls_base")
         assert probe.data("ls_base")[-1] == [1, 0]
 
-        # commands reach the bus as the boards read them. The first command after the start is
-        # refused (it starts the pause), the next one after a pause goes through.
-        wrist.publish(WristCommand(vel_l=0.1, vel_r=0.0))
-        base.publish(BaseCommand(velocity=0.1))
-        gripper.publish(GripperCommand(motor=0.1, servo=0.5))
+        # commands reach the bus as the boards read them. After the start each board waits for a
+        # zero command (arm.yaml has no pause_as_zero), then the next one goes through.
+        wrist.publish(WristCommand())
+        base.publish(BaseCommand())
+        gripper.publish(GripperCommand(motor=0.0, servo=0.5))
         time.sleep(1.0)
         since = time.monotonic()
         wrist.publish(WristCommand(vel_l=1.0, vel_r=-0.5))

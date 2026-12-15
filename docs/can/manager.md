@@ -23,7 +23,7 @@ activates a driver that a manager stopped on command.
 | `lost` | no frame at all for `silent_after` (1 s). Right heartbeats in a row make it `healthy` again |
 | `stopped` | stopped by command: the board is held back, or `can_bus` is deactivated. Any state can change to it |
 
-**The manager reports health; `wheel_actuator` is the node that acts on it**, by sending no duty to a wheel board that
+**The manager reports health; each wheel's actuator node (`fr_actuator`, ...) acts on it**, by sending no duty to its board while it
 is `unhealthy`, `lost` or `stopped` until its heartbeat reply is right again.
 
 ## Heartbeats

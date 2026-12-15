@@ -90,7 +90,7 @@ jobs:
         run: pre-commit run ruff-format --all-files --show-diff-on-failure
       - name: Check extra Python rules
         run: bash src/tests/tools/lint/report_lint.sh python
-      - name: Check C++ style
+      - name: Check C++ style and manifests
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo -v "$GITHUB_STEP_SUMMARY:/summary" \
             -e GITHUB_STEP_SUMMARY=/summary ros:jazzy-ros-base bash -c \
@@ -142,11 +142,15 @@ jobs:
           source install/setup.bash
           python3 -m pytest src/tests/tools/tests -q -p no:cacheprovider
       - name: Test Python units
-        run: tools/rover test --layer unit --cov $NAMES
+        # NAMES is a list of package names, split into words on purpose
+        run: |
+          # shellcheck disable=SC2086
+          tools/rover test --layer unit --cov $NAMES
       - name: Test C++ units
         shell: bash
         run: |
           source install/setup.bash
+          # shellcheck disable=SC2086
           python3 src/tests/tools/run/gtest.py unit --packages $NAMES
       # test counts are judged by run_layer.py and gtest.py themselves
       - name: Check CAN bus skips
@@ -211,19 +215,23 @@ jobs:
       - name: Test nodes
         shell: bash
         run: |
+          # shellcheck disable=SC2086
           tools/rover test --layer ros --cov $NAMES
           source install/setup.bash
+          # shellcheck disable=SC2086
           python3 src/tests/tools/run/gtest.py ros2 --packages $NAMES
       - name: Test launch files
         shell: bash
         run: |
           source install/setup.bash
+          # shellcheck disable=SC2086
           python3 src/tests/tools/run/run_layer.py rostest --cov --graph --packages $NAMES
       # blocking: each launched system against its expectations.yaml
       - name: Test the launched systems
         shell: bash
         run: |
           source install/setup.bash
+          # shellcheck disable=SC2086
           python3 src/tests/tools/run/run_layer.py system --cov --packages $NAMES
       - name: Prove the firmware tests on the sample board
         if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can')

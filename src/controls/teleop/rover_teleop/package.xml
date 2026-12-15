@@ -10,7 +10,6 @@
   <depend>rclpy</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
-  <depend>rover_drive_kinematics</depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>

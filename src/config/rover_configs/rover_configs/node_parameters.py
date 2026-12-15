@@ -1,8 +1,10 @@
 """The parameters of every ROS node that talks to a board, built from the configuration.
 
 One file per node, {node: {ros__parameters: ...}}: the driver and manager of each bus, and the
-sensor and actuator nodes of rover_sensors and rover_actuators. A launch file gives a node its file
-from here after its own settings file, so the node's own file holds only behaviour settings.
+sensor and actuator node of every board, <board>_sensor and <board>_actuator. A board node gets
+class, device, node_id, id_shift and the frame layouts and values of its one board. A launch file
+gives a node its file from here after its own settings file, so the node's own file holds only
+behaviour settings.
 """
 
 from rover_configs.can_parameters import CanParameters
@@ -82,26 +84,32 @@ class NodeParameters:
             found[bus.driver] = bus_parameters.can_bus(bus.name)
             found[bus.manager] = {**bus_parameters.can_manager(bus.name), "driver_node": bus.driver}
         builders = {
-            "wheel": self._wheels,
+            "wheel": self._wheel,
             "wrist": self._wrist,
             "base": self._base,
             "gripper": self._gripper,
-            "odrive": self._odrives,
+            "odrive": self._odrive,
         }
         for can_class in self._config.classes:
-            if can_class.name in builders and self._config.nodes_of(can_class.name):
-                for name, values in builders[can_class.name](can_class).items():
-                    # the board nodes check frame types and node ids against the bus layout
-                    found[name] = {**values, "id_shift": self._config.id_shift}
+            if can_class.name in builders:
+                for node in self._config.nodes_of(can_class.name):
+                    found.update(self._board(can_class, node, builders[can_class.name]))
         return found
 
-    def _single(self, can_class):
-        nodes = self._config.nodes_of(can_class.name)
-        if len(nodes) != 1:
-            raise ConfigError(
-                f"can/nodes.yaml: one board of class {can_class.name}, found {len(nodes)}"
-            )
-        return nodes[0]
+    def _board(self, can_class, node, builder):
+        """{<board>_sensor: values, <board>_actuator: values} of one board."""
+        sensor, actuator = builder(can_class, node)
+        # every board node checks frame types and node ids against the bus layout
+        shared = {
+            "class": can_class.name,
+            "device": node.name,
+            "node_id": node.node_id,
+            "id_shift": self._config.id_shift,
+        }
+        return {
+            f"{node.name}_sensor": {**shared, **sensor},
+            f"{node.name}_actuator": {**shared, **actuator},
+        }
 
     @staticmethod
     def _heartbeat(can_class):
@@ -109,52 +117,34 @@ class NodeParameters:
         value_max = can_class.settings["heartbeat_value_max"]
         return {**layout(frame), "period": frame.period, "value_max": value_max}
 
-    def _wheels(self, wheel):
-        ids = {n.name: n.node_id for n in self._config.nodes_of(wheel.name)}
-        actuator = {
-            "class": wheel.name,
-            "node_id": ids,
-            "motors": layout(wheel.frame("motors")),
-            "heartbeat": self._heartbeat(wheel),
-        }
+    def _wheel(self, wheel, node):
         sensor = {
-            "class": wheel.name,
-            "node_id": ids,
             "protocol_version": wheel.settings["protocol_version"],
             "state_bits": dict(wheel.settings["state_bits"]),
             **{n: layout(wheel.frame(n)) for n in ("sensors", "limit", "heartbeat_reply")},
         }
-        return {"wheel_actuator": actuator, "wheel_sensor": sensor}
+        actuator = {"motors": layout(wheel.frame("motors")), "heartbeat": self._heartbeat(wheel)}
+        return sensor, actuator
 
-    def _motor_board(self, can_class, readings):
-        node = self._single(can_class)
+    def _motor_board(self, can_class, node, readings):
         pwm_max = number(
             self._config.board(node.name).values["pwm_max"],
             f"boards/{node.name}.yaml: pwm_max",
             whole=True,
         )
         command = {**layout(can_class.frame("motors")), "pwm_max": pwm_max}
-        actuator = {
-            "class": can_class.name,
-            "node_id": node.node_id,
-            "device": node.name,
-            "command": command,
-            "heartbeat": self._heartbeat(can_class),
-        }
-        sensor = {"device": node.name, "class": can_class.name}
-        sensor.update({name: layout(can_class.frame(name)) for name in readings})
-        return node, actuator, sensor
+        actuator = {"command": command, "heartbeat": self._heartbeat(can_class)}
+        sensor = {name: layout(can_class.frame(name)) for name in readings}
+        return sensor, actuator
 
-    def _wrist(self, wrist):
-        _, actuator, sensor = self._motor_board(wrist, ("feedback",))
-        return {f"{wrist.name}_actuator": actuator, f"{wrist.name}_sensor": sensor}
+    def _wrist(self, wrist, node):
+        return self._motor_board(wrist, node, ("feedback",))
 
-    def _base(self, base):
-        _, actuator, sensor = self._motor_board(base, ("feedback", "limit"))
-        return {f"{base.name}_actuator": actuator, f"{base.name}_sensor": sensor}
+    def _base(self, base, node):
+        return self._motor_board(base, node, ("feedback", "limit"))
 
-    def _gripper(self, gripper):
-        node, actuator, sensor = self._motor_board(gripper, ("feedback",))
+    def _gripper(self, gripper, node):
+        sensor, actuator = self._motor_board(gripper, node, ("feedback",))
         servo = self._config.board(node.name).values["servo"]
         coerced = {
             key: number(servo[key], f"boards/{node.name}.yaml: servo.{key}", whole=True)
@@ -167,36 +157,31 @@ class NodeParameters:
             actuator[name] = {**size(frame), "period": frame.period}
         actuator["start"]["readings_timeout"] = timeout
         sensor["start"] = {"readings_timeout": timeout}
-        return {f"{gripper.name}_actuator": actuator, f"{gripper.name}_sensor": sensor}
+        return sensor, actuator
 
-    def _odrives(self, odrive):
-        nodes = self._config.nodes_of(odrive.name)
-        boards = [self._config.board(n.name).values for n in nodes]
+    def _odrive(self, odrive, node):
+        board = self._config.board(node.name).values
         settings = odrive.settings
         timeout = odrive.frame("heartbeat").timeout
-        actuator = {
-            "class": odrive.name,
+        # the axis of ArmCommand the board drives: 1 for the first ODrive of can/nodes.yaml
+        axis = self._config.nodes_of(odrive.name).index(node) + 1
+        sensor = {
+            "axis": axis,
             "heartbeat_timeout": timeout,
-            "node_ids": [n.node_id for n in nodes],
-            "devices": [n.name for n in nodes],
-            "gear_ratios": [
-                number(b["gear_ratio"], f"boards/{n.name}.yaml: gear_ratio")
-                for n, b in zip(nodes, boards, strict=True)
-            ],
-            "zero_offsets_turns": [
-                number(b["zero_offset_turns"], f"boards/{n.name}.yaml: zero_offset_turns")
-                for n, b in zip(nodes, boards, strict=True)
-            ],
+            "heartbeat": layout(odrive.frame("heartbeat"), length=False),
+            "closed_loop_state": settings["closed_loop_state"],
+            "success_result": settings["success_result"],
+        }
+        actuator = {
+            "axis": axis,
+            "heartbeat_timeout": timeout,
+            "gear_ratio": number(board["gear_ratio"], f"boards/{node.name}.yaml: gear_ratio"),
+            "zero_offset_turns": number(
+                board["zero_offset_turns"], f"boards/{node.name}.yaml: zero_offset_turns"
+            ),
             **{f: layout(odrive.frame(f)) for f in ("axis_state", "controller_mode")},
             **{f: layout(odrive.frame(f)) for f in ("input_pos", "input_vel")},
             **{k: settings[k] for k in ("closed_loop_state", "position_mode")},
             **{k: settings[k] for k in ("velocity_mode", "passthrough_input")},
         }
-        sensor = {
-            "heartbeat_timeout": timeout,
-            "devices": [n.name for n in nodes],
-            "heartbeat": layout(odrive.frame("heartbeat"), length=False),
-            "closed_loop_state": settings["closed_loop_state"],
-            "success_result": settings["success_result"],
-        }
-        return {"odrive_actuator": actuator, "odrive_sensor": sensor}
+        return sensor, actuator

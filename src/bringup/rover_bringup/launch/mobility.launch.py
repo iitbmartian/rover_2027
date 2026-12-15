@@ -5,6 +5,7 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
+ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy arm:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
 
@@ -14,14 +15,15 @@ launch, rover_fakes mock.launch.py.
 
 This file only composes: it decides the files, names and clock of each part, and includes the launch
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
-mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py and
-the target's adapter launch), and with domain:=real can:=true the CAN system: rover_can
-can.launch.py, rover_actuators actuators.launch.py and rover_sensors sensors.launch.py. The
-arguments each of them takes are those of NodeSettings in rover_node_kit. twist_mux
+mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
+with arm:=true rover_arm_control arm_nodes.launch.py, and the target's adapter launch), and with
+domain:=real can:=true the CAN system: rover_can can.launch.py, rover_actuators actuators.launch.py
+and rover_sensors sensors.launch.py. The arguments each of them takes are those of NodeSettings in
+rover_node_kit. twist_mux
 (configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
 started here.
 
-Every target also runs the e-stop (rover_safety), twist_mux (configs/mobility/mux.yaml:
+Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
 robot_state_publisher runs here, except for gazebo, where sim.launch.py starts it with the
 simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state
@@ -29,12 +31,11 @@ estimator runs (publish_tf in the target's file). The real rover's adapter is tw
 drive_actuator in rover_actuators and drive_sensor in rover_sensors, in one process
 (drive_adapter), with the one file configs/mobility/targets/real_drive.yaml and the
 directions.yaml of each package. Parameters load in the order configs/mobility/limits.yaml, the
-estop_timeout.yaml of configs/mobility (for the nodes that follow the e-stop with a timeout), the
 drive node's own file in configs/mobility/nodes, the domain's file, (real) directions.yaml,
 extra_params, the clock (use_sim_time), then the files
 this launch writes for a value that has to win: remote for the wheel loops and the health node,
 publish_tf false for the odometry, the lockstep settings, publish_effort false for the Unity
-adapter. The teleop and e-stop nodes take the domain's file, (real) directions.yaml,
+adapter. The teleop and brake nodes take the domain's file, (real) directions.yaml,
 extra_params and the clock. The drive nodes use placeholder names, mapped by
 rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
@@ -55,8 +56,8 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
-from rover_configs import ConfigFiles
-from rover_drive_control.settings import ESTOP_FILE, NODE_FILES, PackageFiles
+from rover_configs import ConfigFiles, PlainYaml
+from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
 
@@ -64,7 +65,7 @@ from rover_teleop.launching.teleop_files import TeleopFiles
 ADAPTERS = "rover_actuators"
 SENSORS = "rover_sensors"
 MUX_RESPAWN_DELAY = 1.0  # s
-# the require_health and health_timeout of drive_actuator and drive_sensor, below configs/
+# the require_health and health_timeout of drive_sensor, below configs/
 BOARD_HEALTH_FILE = "mobility/board_health.yaml"
 
 
@@ -155,6 +156,14 @@ ARGUMENTS = [  # name, default, choices, description
         "real with can: the channel argument of can.launch.py, empty: configs/can",
     ),
     ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
+    (
+        "drive_nodes",
+        "",
+        None,
+        "the drive nodes to start, commas, empty: all the target runs. "
+        "wheel_controller,mobility_health runs the loops on setpoints sent by another program "
+        "(tools/pi/bench_gui.py), with no swerve_kinematics",
+    ),
     ("keyboard_prefix", "gnome-terminal --wait --", None, "terminal for keyboard_terminal"),
     (
         "unity_control",
@@ -171,6 +180,13 @@ ARGUMENTS = [  # name, default, choices, description
         "lockstep: the rover link to emulate, rover_unity config/links/<name>.yaml",
     ),
     ("estimation", "false", FLAG, "unity: also start the position filter (rover_ekf) with the IMU"),
+    (
+        "arm",
+        "false",
+        FLAG,
+        "also start the arm controls (rover_arm_control arm_nodes.launch.py): arm/jog of the "
+        "teleop becomes the arm board commands",
+    ),
     ("start_endpoint", "true", FLAG, "unity: also start the ROS-TCP endpoint"),
     ("ros_ip", "127.0.0.1", None, "unity: bind address of the endpoint"),
 ]
@@ -220,7 +236,7 @@ def remappings(extra=""):
 def node_file(node, values):
     """A parameter file for one node. A node's own block of a file beats a "/**" block and -p."""
     with tempfile.NamedTemporaryFile("w", prefix="mobility_", suffix=".yaml", delete=False) as f:
-        yaml.safe_dump({node: {"ros__parameters": values}}, f)
+        yaml.dump({node: {"ros__parameters": values}}, f, Dumper=PlainYaml)
     return f.name
 
 
@@ -260,7 +276,7 @@ def names_file(remaps):
     with tempfile.NamedTemporaryFile(
         "w", prefix="mobility_names_", suffix=".yaml", delete=False
     ) as f:
-        yaml.safe_dump({"names": dict(remaps)}, f)
+        yaml.dump({"names": dict(remaps)}, f, Dumper=PlainYaml)
     return f.name
 
 
@@ -406,12 +422,12 @@ def adapter(plan):
 
 
 def params_of(plan):
-    """The real adapter's parameter entries, a later file winning: the limits, the e-stop timeout
-    and the board health pair (one file each), the target's file, the directions of rover_actuators
+    """The real adapter's parameter entries, a later file winning: the limits, the board health
+    pair (one file), the target's file, the directions of rover_actuators
     and of rover_sensors, extra_params, then the clock."""
     target, sent, *extra = plan.overrides
-    shared = [ConfigFiles().path(name) for name in (ESTOP_FILE, BOARD_HEALTH_FILE)]
-    files = [limits_file(), *map(str, shared), target, sent, plan.sensor_directions, *extra]
+    shared = ConfigFiles().path(BOARD_HEALTH_FILE)
+    files = [limits_file(), str(shared), target, sent, plan.sensor_directions, *extra]
     return [*files, {"use_sim_time": plan.sim_time}]
 
 
@@ -437,6 +453,7 @@ def drive(plan):
             )
             late.append(silent)
             nodes.append("wheel_odometry")
+    nodes = chosen_drive_nodes(nodes, plan.value("drive_nodes"))
     return [
         include(
             "rover_drive_control",
@@ -450,8 +467,20 @@ def drive(plan):
     ]
 
 
+def chosen_drive_nodes(nodes, wanted):
+    """The nodes named in `wanted` (commas), in their order; all for an empty one. RuntimeError for
+    a name the target does not run."""
+    names = [n.strip() for n in wanted.split(",") if n.strip()]
+    if not names:
+        return nodes
+    unknown = [n for n in names if n not in nodes]
+    if unknown:
+        raise RuntimeError(f"drive_nodes: {', '.join(unknown)} is not one of {', '.join(nodes)}")
+    return [n for n in nodes if n in names]
+
+
 def safety(plan):
-    """The e-stop owner, on every target, with or without a teleop, on wall time: the hold-off is
+    """The brake owner, on every target, with or without a teleop, on wall time: the hold-off is
     a person's timing."""
     return include(
         "rover_safety", "safety.launch.py", params=",".join(plan.overrides), **plan.settings(False)
@@ -469,6 +498,21 @@ def teleop(plan):
             "teleop.launch.py",
             input=kind,
             keyboard_prefix=plan.value("keyboard_prefix"),
+            params=",".join(plan.overrides),
+            **plan.settings(False),
+        )
+    ]
+
+
+def arm(plan):
+    """The arm controls with arm:=true, on wall time: the arm is not simulated, and its ramps and
+    timeouts are a person's timing."""
+    if not plan.on("arm"):
+        return []
+    return [
+        include(
+            "rover_arm_control",
+            "arm_nodes.launch.py",
             params=",".join(plan.overrides),
             **plan.settings(False),
         )
@@ -495,6 +539,7 @@ def setup(context, targets=DOMAINS):
         safety(plan),
         *drive(plan),
         *teleop(plan),
+        *arm(plan),
     ]
 
 

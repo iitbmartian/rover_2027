@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from can_system import CanSystem
 from diagnostic_msgs.msg import DiagnosticArray
-from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_estop
+from firmware_boards import BASE, GRIPPER, WHEELS, WRIST, FirmwareBoards, can_id, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rover_msgs.msg import (
     BaseCommand,
@@ -29,7 +29,7 @@ from rover_msgs.msg import (
 )
 from rover_test_utils import Probe, wait_for
 from sensor_msgs.msg import JointState
-from wheel_common import MOTORS
+from wheel_common import MOTORS, duty
 from wheel_common import command as drive_command
 
 # firmware_boards put the folder of the driver's tests on the path
@@ -48,7 +48,7 @@ LATCHED = QoSProfile(
 )
 # a decoder topic of boards whose telemetry is steady enough to count
 OUTPUTS = {
-    "wheels": "hw/drive/wheel_state",
+    "wheels": "hw/drive/fl/wheel_state",  # a wheel no test here stops
     "wrist": "wrist_readings",
     "base": "base_readings",
     "gripper": "gripper_readings",
@@ -107,24 +107,28 @@ class Watch:
                 "gripper": GripperReadings,
             }.get(name, WheelBoardState)
             probe.listen(topic, kind, 2000)
-        drive = probe.create_publisher(JointState, "hw/drive/duty", 10)
+        probe.listen("hw/drive/fr/wheel_state", WheelBoardState, 2000)
+        drives = {
+            w: probe.create_publisher(JointState, f"hw/drive/{w}/duty", 10) for w in WHEEL_BOARDS
+        }
         wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
         base = probe.create_publisher(BaseCommand, "base_commands", 10)
 
         def commands():  # something that is not safe, all the time
-            drive.publish(drive_command())
+            for w, drive in drives.items():
+                drive.publish(duty(drive_command(), w))
             wrist.publish(WristCommand(vel_l=0.5, vel_r=0.5))
             base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
-        release_estop(probe)  # a silent e-stop would stop the arm boards after 1.5 s
+        release_brake(probe)  # the released state, as the brake node publishes it
         probe.listen("diagnostics", DiagnosticArray, 100)
 
     def counted(self, wheel):
-        """Commands wheel_actuator counted for a wheel."""
+        """Commands the actuator node of a wheel counted."""
         for message in reversed(self.probe.messages("diagnostics")):
             for status in message.status:
-                if status.name == f"wheel_actuator: {wheel}":
+                if status.name == f"{wheel}_actuator: {wheel}":
                     return int({v.key: v.value for v in status.values}["refused"])
         return 0
 
@@ -309,7 +313,7 @@ def check_one_board(watch, boards, before):
     watch.healthy()
 
     def fr():
-        return sum(m.wheel == "fr" for m in probe.messages("hw/drive/wheel_state"))
+        return len(probe.messages("hw/drive/fr/wheel_state"))
 
     count = fr()
     wait_for(lambda: fr() > count, 5.0, "fr published again")

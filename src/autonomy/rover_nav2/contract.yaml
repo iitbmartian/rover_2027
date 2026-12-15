@@ -5,7 +5,7 @@
 package: rover_nav2
 status: active
 subscribes:
-  - {topic: safety/estop, type: std_msgs/msg/Bool, note: "every goal is cancelled on e-stop"}
+  - {topic: safety/brake, type: std_msgs/msg/Bool, note: "every goal is cancelled on brake"}
   - {topic: map, type: nav_msgs/msg/OccupancyGrid, qos: "reliable, transient local, depth 1"}
   - {topic: odom, type: nav_msgs/msg/Odometry, only: "sim: true", note: only the velocity is used}
   - {topic: lidar/points, type: sensor_msgs/msg/PointCloud2, only: "sim: true"}
@@ -14,7 +14,7 @@ subscribes:
   - {topic: tf, type: tf2_msgs/msg/TFMessage, note: map to odom to base_footprint}
   - {topic: tf_static, type: tf2_msgs/msg/TFMessage}
 publishes:
-  - {topic: cmd_vel_nav, type: geometry_msgs/msg/TwistStamped, note: "collision_monitor, and zeros from goal_cancel for a second after an e-stop release; into twist_mux"}
+  - {topic: cmd_vel_nav, type: geometry_msgs/msg/TwistStamped, note: "collision_monitor, and zeros from goal_cancel for a second after a brake release; into twist_mux"}
   - {topic: cmd_vel_raw, type: geometry_msgs/msg/TwistStamped, note: controller and behaviors}
   - {topic: cmd_vel_smoothed, type: geometry_msgs/msg/TwistStamped}
   - {topic: collision_monitor_state, type: nav2_msgs/msg/CollisionMonitorState}

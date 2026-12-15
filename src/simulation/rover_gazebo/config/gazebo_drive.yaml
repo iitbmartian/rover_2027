@@ -9,10 +9,11 @@ wheel_controller:
     sync_to_feedback: true      # run the loops on each feedback message: a timer wait is loop delay
     update_rate: 200.0
     steer_release: 0.035        # rad: do not brake a parked wheel while it steers
-    # gains in effort per rad and per rad/s: the hand tuned N m gains over the motor stall torque
-    # (144 N m steering, 72 N m drive)
-    steer: {kp: 0.8, ki: 0.5, kd: 0.03, kr: 0.125, i_limit: 0.6, deadzone: 0.002}
-    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.0625, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+    # gains in effort per rad and per rad/s, hand tuned for the earlier model motors. For the motors
+    # of rover_motors.yaml the steering gains are times 8 / 1.63, its no load speeds before and now.
+    # kr and kv are 1 / the no load speeds. The drive feedback gains stay, as loops.yaml says.
+    steer: {kp: 3.9, ki: 2.45, kd: 0.15, kr: 0.61, i_limit: 0.6, deadzone: 0.002}
+    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
 gazebo_adapter:
   ros__parameters:

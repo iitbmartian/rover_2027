@@ -18,8 +18,8 @@ names:
   mobility/joint_states: mobility/joint_states
   mobility/wheel_feedback: mobility/wheel_feedback
   mobility/effort_cmd: mobility/effort_cmd
-  safety/estop: safety/estop
-  safety/estop_request: safety/estop_request
+  safety/brake: safety/brake
+  safety/brake_request: safety/brake_request
   mobility/wheel_odom: mobility/wheel_odom
   mobility/diagnostics: mobility/diagnostics
   mobility/health: mobility/health

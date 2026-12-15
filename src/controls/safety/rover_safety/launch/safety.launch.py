@@ -1,14 +1,13 @@
-"""Start the e-stop node, the one owner of safety/estop, with its settings from config/estop.yaml.
+"""Start the brake node, the one owner of safety/brake, with its settings from config/brake.yaml.
 
 ros2 launch rover_safety safety.launch.py
 ros2 launch rover_safety safety.launch.py params:=/path/one.yaml,/path/two.yaml
 
-It starts released (start_stopped false), and is started again one second after it dies. The nodes
-that follow count the silence as a stop. The new node starts released, so a stop that was on
-before the death is gone. It runs on wall time
-unless use_sim_time:=true, though the hold-off is a person's timing. configs/mobility/limits.yaml
-comes first, as for every other node of the drive stack. The arguments params,
-late_params, names and use_sim_time are those of NodeSettings in rover_node_kit.
+It starts released, and is started again 1 s after it dies. Meanwhile the nodes that follow keep
+the last state they heard. The new node starts released, so a stop that was on before the death
+is gone. It runs on wall time unless use_sim_time:=true, though the hold-off is a person's
+timing. configs/mobility/limits.yaml comes first, as for every other node of the drive stack. The
+arguments params, late_params, names and use_sim_time are those of NodeSettings in rover_node_kit.
 """
 
 from pathlib import Path
@@ -24,7 +23,7 @@ RESPAWN_DELAY = 1.0  # s
 
 
 class SafetyLaunch:
-    """The launch description of the e-stop node."""
+    """The launch description of the brake node."""
 
     def description(self):
         """The four NodeSettings arguments, then the node."""
@@ -34,12 +33,12 @@ class SafetyLaunch:
     def _start(context):
         settings = NodeSettings.read(context)
         limits = ConfigFiles().path("mobility/limits.yaml")
-        own = Path(get_package_share_directory("rover_safety")) / "config" / "estop.yaml"
+        own = Path(get_package_share_directory("rover_safety")) / "config" / "brake.yaml"
         return [
             Node(
                 package="rover_safety",
-                executable="estop",
-                name="estop",
+                executable="brake",
+                name="brake",
                 output="screen",
                 parameters=settings.parameters([str(limits), str(own)]),
                 remappings=list(settings.renames),

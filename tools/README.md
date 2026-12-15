@@ -2,6 +2,8 @@
 
 `tools/` is the command line of this repository: setup, build, test, run and look at the rover.
 
+Running the real rover from the Raspberry Pi: [pi/README.md](pi/README.md).
+
 ## First time
 
 ```bash
@@ -11,6 +13,12 @@ tools/rover setup
 Setup links the command into `~/.local/bin`. From then on `rover <command>` works from any folder and acts on the
 checkout you stand in. ROS is sourced for you. A link made before the launcher moved into `tools/` is renewed by
 running `tools/rover setup` again.
+
+For tab completion of commands, stages, options, launch names and packages, add this line to `~/.bashrc`:
+
+```bash
+eval "$(rover completion)"
+```
 
 On Windows, `tools\rover.cmd` runs the command in the ROS 2 container
 ([in_jazzy.py](../src/tests/tools/local/in_jazzy.py)). It needs Docker and `py -3 -m pip install pyyaml`.
@@ -50,6 +58,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 ## All commands and options
 
 <!-- commands -->
+
 ### Workspace
 
 | Command | Does |
@@ -75,6 +84,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 | `sim [world] [--headless] [--autonomy]` | start the simulator |
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
+| `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 
 ### ROS 2
 
@@ -93,6 +103,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control 
 | Command | Does |
 |---|---|
 | `help [command]` | every command, or the arguments of one; `rover` alone lists them too |
+| `completion` | bash tab completion; add `eval "$(rover completion)"` to ~/.bashrc |
 <!-- /commands -->
 
 `--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch

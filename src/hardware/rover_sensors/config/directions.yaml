@@ -1,8 +1,24 @@
-# How the limit switches of the link base are wired. The file as it is changes nothing. Read at start
-# only. NOTHING HERE HAS BEEN VERIFIED on the rover. The wheel boards apply their own signs and switch
-# wiring: configs/boards/<wheel>.yaml.
+# How the limit switches of the link base are wired, and the sign of each wheel's readings. Read at
+# start only. The base switches are UNVERIFIED on the rover. The wheel boards apply their own signs
+# and switch wiring: configs/boards/<wheel>.yaml.
 
 base_sensor:
   ros__parameters:
     swap_limit_switches: false    # ls_base is [left, right]
     limit_pressed_is_one: true
+
+# The sign of each wheel's readings, set on the rover 2026-12-14: drive forward (the arm side) is
+# positive, steering anticlockwise seen from above is positive. -1.0 reverses the speed and wheel
+# angle of a drive joint, or the angle and rate of a steering joint. Only the readings change; the
+# duty sent is set in rover_actuators config/directions.yaml. Read by drive_sensor at start only.
+drive_sensor:
+  ros__parameters:
+    joints:
+      fr_drive: {sign: 1.0}    # unmeasured: fr's drive encoder reads 0 while the wheel rolls (2026-12-15)
+      fr_steer: {sign: -1.0}   # the board's angle falls as the wheel turns anticlockwise
+      fl_drive: {sign: 1.0}    # unconfirmed: fl was off the bus at the 2026-12-15 pulse test
+      fl_steer: {sign: 1.0}    # +duty turned it anticlockwise and the board angle rose (hand-pressed GUI test)
+      br_drive: {sign: -1.0}   # the board's speed is negative as the wheel rolls towards the arm
+      br_steer: {sign: 1.0}
+      bl_drive: {sign: 1.0}
+      bl_steer: {sign: -1.0}   # the board's angle falls as the wheel turns anticlockwise

@@ -47,12 +47,34 @@ FILES = (
 ARGS = ["--ros-args", *(a for path in FILES for a in ("--params-file", str(path)))]
 
 
+# the template of rover_can config/can_topics.yaml, given here so these tests do not wait for it
+STATE_TOPIC = "hw/drive/{w}/wheel_state"
+
+
 def adapter(**values):
-    values = {"backend": "dryrun", "require_health": False, **values}
+    values = {"backend": "dryrun", "require_health": False, "state_topic": STATE_TOPIC, **values}
     node = DriveSensorNode(parameter_overrides=file_overrides("drive_sensor", *FILES, **values))
     node.backend = "elec"  # report the health flags, with nothing subscribed
     node.feedback_pub, node.joint_pub = Sink(), Sink()
     return node
+
+
+def subscribed(**values):
+    """An adapter reading its topics, with {topic: callback} of its wheel state subscriptions."""
+    node = adapter(backend="elec", **values)
+    states = {
+        s.topic_name.lstrip("/"): s.callback
+        for s in node.subscriptions
+        if s.msg_type is WheelBoardState
+    }
+    return node, states
+
+
+def state(wheel, now):
+    msg = WheelBoardState(wheel=wheel, flags=WheelBoardState.READY, drive_velocity=1.0)
+    msg.steer_angle, msg.drive_current, msg.steer_current = 0.2, 0.0, 0.0
+    msg.header.stamp = Time(nanoseconds=now).to_msg()
+    return msg
 
 
 def feed(node, age=0.0, wheels=WHEELS, flags=WheelBoardState.READY, speed=2.0, angle=0.3, now=None):
@@ -82,6 +104,47 @@ def test_states_become_feedback_with_an_integrated_wheel_angle(ros):
         assert got.drive_position == pytest.approx(0.1, abs=1e-3)
         assert got.drive_current == pytest.approx(1.5) and math.isnan(got.steer_current)
         assert got.flags & WheelModuleState.DRIVE_VALID
+    finally:
+        node.destroy_node()
+
+
+def test_a_set_is_built_from_the_four_wheel_topics(ros):
+    node, states = subscribed(feedback_on_complete=True)
+    try:
+        assert sorted(states) == sorted(f"hw/drive/{w}/wheel_state" for w in WHEELS)
+        now = node.get_clock().now().nanoseconds
+        for wheel in WHEELS[:-1]:
+            states[f"hw/drive/{wheel}/wheel_state"](state(wheel, now))
+        assert node.feedback_pub.msgs == []  # not complete yet
+        states[f"hw/drive/{WHEELS[-1]}/wheel_state"](state(WHEELS[-1], now))
+        assert len(node.feedback_pub.msgs) == 1
+        assert set(modules(node)) == set(WHEELS)
+    finally:
+        node.destroy_node()
+
+
+def test_with_one_wheel_silent_the_timer_publishes(ros):
+    node, states = subscribed(feedback_on_complete=True)
+    try:
+        now = node.get_clock().now().nanoseconds
+        for wheel in WHEELS[:-1]:
+            states[f"hw/drive/{wheel}/wheel_state"](state(wheel, now))
+        assert node.feedback_pub.msgs == [] and node.last_set is None  # no complete set
+        node.step()  # the timer
+        assert len(node.feedback_pub.msgs) == 1
+        got = modules(node)
+        assert WHEELS[-1] not in got  # the silent wheel: nothing fresh
+        assert got[WHEELS[0]].drive_velocity == pytest.approx(1.0)
+    finally:
+        node.destroy_node()
+
+
+def test_a_state_on_another_wheels_topic_is_dropped(ros):
+    node, states = subscribed()
+    try:
+        now = node.get_clock().now().nanoseconds
+        states["hw/drive/fr/wheel_state"](state("fl", now))
+        assert "fl" not in node.new_wheels and "fr" not in node.new_wheels
     finally:
         node.destroy_node()
 
@@ -149,6 +212,11 @@ def test_every_key_of_the_settings_file_is_declared(ros, monkeypatch):
 def test_bad_parameters_are_refused_by_name(ros, name):
     with pytest.raises(ValueError, match=name):
         adapter(**{name: 0 if name == "sensor_depth" else 0.0})
+
+
+def test_a_state_topic_without_the_wheel_is_refused(ros):
+    with pytest.raises(ValueError, match="state_topic"):
+        adapter(state_topic="hw/drive/wheel_state")
 
 
 @pytest.mark.limit(90)

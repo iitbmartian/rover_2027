@@ -121,11 +121,12 @@ class CanSupervisorNode(Node):
 
     @staticmethod
     def _launch_hashes():
-        """config_hash of each wheel board, as the launch gives it to wheel_sensor; {} without."""
+        """{board: config_hash} of each wheel board, as the launch gives it to <board>_sensor; {}
+        without."""
         try:
             from rover_configs.wheel_boards.parameter_composer import ParameterComposer
 
-            return ParameterComposer.installed().for_node("wheel_sensor")["config_hash"]
+            return ParameterComposer.installed().config_hashes()
         except (ImportError, ValueError, OSError, KeyError):
             return {}
 

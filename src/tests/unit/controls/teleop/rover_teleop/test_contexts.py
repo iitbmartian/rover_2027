@@ -24,31 +24,16 @@ def test_the_gains_of_the_drive_read_their_top_value_from_the_shared_limits():
     assert gains["aim"].jog and gains["aim"].limit == "max_steer_rate"
 
 
-def test_the_arm_context_has_one_gain_for_each_joint_of_the_table():
+def test_the_arm_context_has_the_axes_of_the_arm_jog_message_and_no_gain():
     context = ArmContext.make()
     assert context.name == "arm"
-    assert set(context.gains) == {joint.name for joint in ArmContext.JOINTS}
-    assert all(gain.scaled and gain.limit == f"top_{name}" for name, gain in context.gains.items())
-
-
-def test_every_arm_command_topic_of_the_contracts_is_covered():
-    topics = {joint.topic for joint in ArmContext.JOINTS}
-    assert topics == {"wrist_topic", "base_topic", "gripper_topic", "joint_topic"}
-
-
-def test_the_fields_are_those_of_the_messages():
-    fields = {(joint.topic, joint.field) for joint in ArmContext.JOINTS}
-    assert fields == {
-        ("wrist_topic", "vel_l"),
-        ("wrist_topic", "vel_r"),
-        ("base_topic", "velocity"),
-        ("base_topic", "velocity_2"),
-        ("gripper_topic", "motor"),
-        ("gripper_topic", "servo"),
-        ("joint_topic", "vel1"),
-        ("joint_topic", "vel2"),
-    }
-
-
-def test_only_the_servo_is_a_position():
-    assert [j.name for j in ArmContext.JOINTS if j.position] == ["gripper_servo"]
+    assert context.gains == {}
+    assert ArmContext.AXES == (
+        "base",
+        "shoulder",
+        "elbow",
+        "wrist_pitch",
+        "wrist_roll",
+        "gripper",
+        "gripper_servo",
+    )

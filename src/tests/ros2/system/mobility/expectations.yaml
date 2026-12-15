@@ -9,7 +9,7 @@ packages: [rover_bringup, rover_safety, rover_fakes, rover_drive_control, rover_
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: mock_adapter, lifecycle: false}
-  - {name: estop, lifecycle: false}
+  - {name: brake, lifecycle: false}
   - {name: swerve_kinematics, lifecycle: false}
   - {name: wheel_controller, lifecycle: false}
   - {name: mobility_health, lifecycle: false}
@@ -40,7 +40,7 @@ topics:
     subscribers:
       robot_state_publisher: ["best effort, volatile"]
   - name: /mobility/state
-    type: rover_msgs/msg/DriveState
+    type: rover_msgs/msg/DriveStatus
     publishers:
       wheel_controller: ["reliable, transient local"]
     subscribers:
@@ -90,10 +90,10 @@ topics:
     subscribers:
       mock_adapter: ["reliable, volatile"]
       mobility_health: ["reliable, volatile"]
-  - name: /safety/estop
+  - name: /safety/brake
     type: std_msgs/msg/Bool
     publishers:
-      estop: ["reliable, transient local"]
+      brake: ["reliable, transient local"]
     subscribers:
       swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
       wheel_controller: ["reliable, transient local", "reliable, volatile"]
@@ -150,7 +150,7 @@ topics:
     subscribers: {}
 services:
   - {name: /mobility/set_steer_mode, type: rover_msgs/srv/SetSteerMode, server: swerve_kinematics, clients: []}
-  - {name: /safety/estop_request, type: std_srvs/srv/SetBool, server: estop, clients: []}
+  - {name: /safety/brake_request, type: std_srvs/srv/SetBool, server: brake, clients: []}
 actions: []
 # subscribed and published by nothing in this launch (input:=none)
 outside_inputs:
@@ -167,7 +167,7 @@ flow:
     - {name: /mobility/effort_cmd, type: sensor_msgs/msg/JointState, min_hz: 50.0, max_hz: 120.0, max_age: 0.5}
     - {name: /mobility/wheel_odom, type: nav_msgs/msg/Odometry, min_hz: 100.0, max_hz: 240.0, max_age: 0.5}
     - {name: /mobility/diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, min_hz: 3.0, max_hz: 7.0, max_age: 0.5}
-    - {name: /safety/estop, type: std_msgs/msg/Bool, min_hz: 1.4, max_hz: 2.8, max_age: null}
+    - {name: /safety/brake, type: std_msgs/msg/Bool, min_hz: 1.4, max_hz: 2.8, max_age: null}
 frames:
   # no state estimator runs here, so wheel_odometry publishes odom to base_footprint (mock_drive.yaml)
   target: mock
