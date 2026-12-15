@@ -1,0 +1,8 @@
+# Estimates the concentration of every tube in one camera frame of a biobox. Served by assay_model of
+# rover_biobox as biobox/estimate_concentration, called by assay_supervisor once per sample.
+uint8 box                                 # 1 to 4: which box's tube positions to use
+sensor_msgs/CompressedImage frame         # JPEG from feed
+---
+bool success                              # false: the frame was not read (bad JPEG, wrong size)
+string message                            # what happened, or why it failed
+TubeReading[] tubes                       # one per tube, NaN where a tube has no trained model

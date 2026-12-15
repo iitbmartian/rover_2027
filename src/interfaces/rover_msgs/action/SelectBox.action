@@ -1,0 +1,11 @@
+# Makes one biobox the active one. Served by box_supervisor of rover_biobox as biobox/select_box. The old
+# box's LED and Peltier are switched off first, then biobox_driver connects to the new box. Refused during
+# an assay run.
+uint8 box                 # 1 to 4
+---
+bool success
+string message            # what happened, including an unconfirmed switch-off of the old box
+uint8 active_box          # the active box now, 0: none
+string address            # its IPv4 address
+---
+string stage              # switching off, connecting or waiting for a frame

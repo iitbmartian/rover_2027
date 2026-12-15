@@ -1,0 +1,7 @@
+# Connects biobox_driver of rover_biobox to one biobox board, served as biobox/connect_box and called by
+# box_supervisor. The driver closes the old box's sockets and opens the new box's feed and control sockets.
+uint8 box          # 1 to 4
+string address     # IPv4 address of the board, from box_addresses in configs/bio/biobox.yaml
+---
+bool success       # true: both sockets connected
+string message     # what happened, or why it failed
