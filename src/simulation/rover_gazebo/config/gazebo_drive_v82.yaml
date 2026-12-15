@@ -1,0 +1,14 @@
+# What differs for the v8.2 rover (rover_bringup mobility.launch.py domain:=gazebo
+# rover_model:=v82), loaded after gazebo_drive.yaml. Its joint names and signs come from
+# rover_description/config/v82/rover_kinematics.yaml. The motors are those of rover_motors.yaml,
+# as for the old rover.
+wheel_controller:
+  ros__parameters:
+    steer: {kp: 14.0, ki: 3.0, kd: 0.1, kr: 0.61, i_limit: 1.0, deadzone: 0.002}
+    drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
+
+# every joint of urdf/v82 that the wheels do not report
+model_joints:
+  ros__parameters:
+    suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]
+    suspension_rest: [0.0, 0.0, 0.0, 0.0]

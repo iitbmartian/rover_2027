@@ -210,6 +210,14 @@ private:
         throw std::runtime_error("joint " + name + " is not in the joints list");
       };
     std::vector<Constraint> out;
+    if (!coupling["four_bar"]) {
+      const auto leader = index(coupling["leader"].as<std::string>());
+      for (const auto & follower : coupling["followers"]) {
+        out.push_back(
+          {index(follower.first.as<std::string>()), leader, follower.second.as<double>()});
+      }
+      return out;
+    }
     for (const char * side : {"left", "right"}) {
       const YAML::Node bar = coupling["four_bar"][side];
       out.push_back(

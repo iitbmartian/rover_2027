@@ -349,9 +349,24 @@ def test_rover_model_v82_keeps_the_lockstep_settings_of_the_adapter(monkeypatch)
     )
 
 
-@pytest.mark.parametrize("domain", [d for d in TARGETS if d != "unity"])
-def test_rover_model_v82_is_for_unity_alone(monkeypatch, domain):
-    with pytest.raises(RuntimeError, match="domain:=unity"):
+def test_rover_model_v82_in_gazebo_picks_its_geometry_and_gains(monkeypatch):
+    seen = started(monkeypatch, "gazebo", rover_model="v82")
+    assert seen.files(DRIVE) == ["gazebo_drive.yaml", "gazebo_drive_v82.yaml"]
+    late = seen.late(ADAPTER_FILE["gazebo"])["gazebo_adapter"]
+    for path in [late["kinematics_file"]] + [
+        seen.late(DRIVE)[node]["kinematics_file"] for node in GEOMETRY_NODES
+    ]:
+        assert Path(path).parts[-3:] == ("config", "v82", "rover_kinematics.yaml")
+
+
+def test_rover_model_v82_reaches_the_gazebo_simulator(monkeypatch):
+    seen = started(monkeypatch, "gazebo", rover_model="v82", include_sim="true")
+    assert seen.args("rover_bringup/sim.launch.py")["rover_model"] == "v82"
+
+
+@pytest.mark.parametrize("domain", [d for d in TARGETS if d not in ("unity", "gazebo")])
+def test_rover_model_v82_is_for_the_simulators(monkeypatch, domain):
+    with pytest.raises(RuntimeError, match="domain:=unity or gazebo"):
         started(monkeypatch, domain, rover_model="v82")
 
 

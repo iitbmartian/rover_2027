@@ -75,7 +75,8 @@ Nothing.
 
 ## Not doing
 
-Arm control from ROS, the v8.2 rover in Gazebo, mock or on hardware, lidar.
+Arm control from ROS, the v8.2 rover in Gazebo (since planned in [rover_v82_gazebo.md](rover_v82_gazebo.md)), mock or on
+hardware, lidar.
 
 ## Questions
 

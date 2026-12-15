@@ -295,7 +295,7 @@ class Plan:
     remaps: list
     names: str  # file of the renames, '' for none
     sensor_directions: str = ""  # real: the directions file of rover_sensors, for the adapter only
-    rover_model: str = "old"  # unity: which rover
+    rover_model: str = "old"  # unity and gazebo: which rover
     stepped: object = None  # lockstep: the adapter's file
     synced: object = None  # lockstep: the wheel controller's file
 
@@ -330,13 +330,13 @@ def check_files(value, params, sensor_directions):
 
 
 def rover(value, domain):
-    """The rover model asked for. v82 is in Unity alone, without the estimator, whose launch
-    file has no argument for another geometry."""
+    """The rover model asked for. v82 is in the simulators alone, without the estimator, whose
+    launch file has no argument for another geometry."""
     model = value("rover_model")
     if model == "old":
         return model
-    if domain != "unity":
-        raise RuntimeError(f"rover_model:={model} is for domain:=unity")
+    if domain not in ("unity", "gazebo"):
+        raise RuntimeError(f"rover_model:={model} is for domain:=unity or gazebo")
     if value("estimation").lower() in ("true", "1"):
         raise RuntimeError(f"estimation:=true has the old rover's geometry, not {model}'s")
     return model
@@ -357,7 +357,7 @@ def make_plan(context, targets):
     params = [limits_file(), target.file()]
     rover_model = rover(value, domain)
     if rover_model != "old":
-        params.append(share(target.package, "config", f"unity_drive_{rover_model}.yaml"))
+        params.append(share(target.package, "config", f"{domain}_drive_{rover_model}.yaml"))
     sensor_directions = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
@@ -387,6 +387,7 @@ def simulation(plan):
             "world": plan.value("world"),
             "gui": plan.value("gui"),
             "drive_stack": "false",
+            "rover_model": plan.rover_model,
             "teleop": "false",
             "teleop_gui": "false",
         }
@@ -429,9 +430,8 @@ def adapter(plan):
         if plan.mode != "effort"
         else plan.stepped
     )
-    if plan.rover_model != "old":  # the adapter tells Unity which rover to show
-        named = node_file("unity_adapter", {"rover_model": plan.rover_model})
-        sent = ",".join(f for f in (sent, named) if f)
+    if plan.rover_model != "old":
+        sent = ",".join(f for f in (sent, rover_file(plan)) if f)
     return [
         include(
             target.package,
@@ -442,6 +442,17 @@ def adapter(plan):
             **plan.settings(),
         )
     ]
+
+
+def geometry_file(model):
+    return share("rover_description", "config", model, "rover_kinematics.yaml")
+
+
+def rover_file(plan):
+    """What the adapter needs for another rover: Unity the model to show, Gazebo its geometry."""
+    if plan.domain == "unity":
+        return node_file("unity_adapter", {"rover_model": plan.rover_model})
+    return node_file("gazebo_adapter", {"kinematics_file": geometry_file(plan.rover_model)})
 
 
 def params_of(plan):
@@ -477,7 +488,7 @@ def drive(plan):
             late.append(silent)
             nodes.append("wheel_odometry")
     if plan.rover_model != "old":
-        geometry = share("rover_description", "config", plan.rover_model, "rover_kinematics.yaml")
+        geometry = geometry_file(plan.rover_model)
         late.extend(node_file(node, {"kinematics_file": geometry}) for node in GEOMETRY_NODES)
     return [
         include(

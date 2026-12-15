@@ -56,6 +56,17 @@ def test_names_and_signs_come_from_the_geometry():
     assert [maps[f"{w}_drive"]["sign"] for w in WHEELS] == [1, 1, 1, -1]
 
 
+def test_kinematics_file_picks_the_joint_signs_of_that_rover(ros):
+    path = Path(get_package_share_directory("rover_description"), "config", "v82")
+    values = parameters(kinematics_file=str(path / "rover_kinematics.yaml"))
+    node = GazeboDriveNode(parameter_overrides=values)
+    try:
+        assert [node.maps[f"{w}_steer"].sign for w in WHEELS] == [1, 1, 1, 1]
+        assert [node.maps[f"{w}_drive"].sign for w in WHEELS] == [1, 1, 1, 1]
+    finally:
+        node.destroy_node()
+
+
 @contextmanager
 def rig(ros, **overrides):
     values = {"switch_controllers": False, **overrides}

@@ -34,6 +34,28 @@ ros2 launch rover_gazebo adapter.launch.py use_sim_time:=true   # the drive adap
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard   # simulator and drive stack
 ```
 
+## The v8.2 rover
+
+`rover_model:=v82` on `sim.launch.py` or `mobility.launch.py domain:=gazebo` spawns the v8.2 rover with its arm,
+placed as the Unity rover has them. `old` is the default.
+
+```bash
+rover sim flat -- rover_model:=v82
+ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy rover_model:=v82
+ros2 run rover_tests stability_test.py --rover v82      # against that simulator
+```
+
+| Part | v8.2 |
+|---|---|
+| model | `urdf/v82/rover_v82.urdf` of `rover_description` with `sim_parts:=true` |
+| drive settings | `config/gazebo_drive_v82.yaml`, loaded after `gazebo_drive.yaml` |
+| suspension | `config/controllers_v82.yaml`: FRS, BLS and BRS follow FLS, held at the model's zero pose |
+| arm | every joint fixed at zero |
+| sensors | IMU and left camera as in Unity (640x360, 91.5 degrees across), the lidar on top of the rear mast |
+
+Unity moves the linkage pieces (`Ldiff`, `Rdiff`, `Differential`) with the suspension; here they are fixed, as
+on the old rover. State estimation and autonomy have the old rover's geometry and refuse `v82`.
+
 ## Interfaces
 
 Topics are listed in [`contract.yaml`](contract.yaml). The suspension and

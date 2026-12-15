@@ -5,7 +5,8 @@ ros2 run rover_gazebo gazebo_adapter.py, with config/gazebo_drive.yaml.
 u goes through the DC motor model to a torque on steer_pid_controller/commands and
 wheel_pid_controller/commands. With back_emf_in_physics the torque sent is the one of the duty
 alone, and the back-EMF is the damping of the joint in the robot model: the physics applies it
-without delay, as a real motor does. Joint names and signs come from the rover geometry. The
+without delay, as a real motor does. Joint names and signs come from the rover geometry, the
+file of the parameter kinematics_file. The
 simulator launch spawns those effort controllers active; switch_controllers:=true makes the adapter
 activate them itself and hold zero torque until then.
 """
@@ -37,12 +38,7 @@ class GazeboDriveNode(AdapterNode):
     SETTINGS_FILE = "config/gazebo_drive.yaml of rover_gazebo"
 
     def __init__(self, **node_kwargs):
-        geometry = GeometryLoader.load(GeometryLoader.default_path())
-        super().__init__(
-            "gazebo_adapter",
-            joint_defaults=JointTorques.joint_defaults(geometry),
-            **node_kwargs,
-        )
+        super().__init__("gazebo_adapter", joint_defaults=self._geometry_joints, **node_kwargs)
 
         def p(name, default):
             return NodeParameters.read(self, name, default)
@@ -73,6 +69,12 @@ class GazeboDriveNode(AdapterNode):
             p("switch_service", "controller_manager/switch_controller"),
         )
         self.create_timer(1.0 / self.rate, self.step)
+
+    @staticmethod
+    def _geometry_joints(node):
+        """Joint names and signs of the rover in kinematics_file, empty for the old rover."""
+        path = NodeParameters.read(node, "kinematics_file", "") or GeometryLoader.default_path()
+        return JointTorques.joint_defaults(GeometryLoader.load(path))
 
     def on_effort(self, msg):
         """Apply a new effort at once."""

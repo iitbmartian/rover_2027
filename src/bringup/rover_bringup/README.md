@@ -26,7 +26,7 @@ rover sim                          # flat ground with the teleop window
 rover sim ledge --headless         # no windows
 ```
 
-`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui` (the window; `auto` is on unless `teleop:=true`, and both `true` is refused), `physics_engine`, `mass_scale`, `mesh_collision`, `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
+`launch/sim.launch.py` arguments: `world`, `gui`, `teleop` (in the terminal), `teleop_gui` (the window; `auto` is on unless `teleop:=true`, and both `true` is refused), `physics_engine`, `mass_scale` and `mesh_collision` (old rover), `rover_model` (`old` or `v82`), `drive_stack`, `sim`, `x`, `y`, `z`, `yaw`.
 
 ## Drive stack
 

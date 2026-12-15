@@ -1,6 +1,7 @@
 """Start the rover in Gazebo with its controllers, the drive stack and, if asked, a keyboard teleop.
 
 ros2 launch rover_bringup sim.launch.py world:=flat.sdf gui:=false teleop_gui:=false
+ros2 launch rover_bringup sim.launch.py rover_model:=v82 world:=marsyard.sdf
 """
 
 import importlib.util
@@ -35,6 +36,11 @@ from rover_motor_model.motor_settings import DRIVE_MOTOR, STEER_MOTOR, MotorPara
 PKG = "rover_gazebo"
 DESCRIPTION = "rover_description"
 TELEOP = "rover_teleop"
+# the model file of each rover below rover_description/urdf, and what only v82 passes to xacro
+MODELS = {
+    "old": (("rover.urdf.xacro",), ""),
+    "v82": (("v82", "rover_v82.urdf"), " sim_parts:=true"),
+}
 
 
 def mobility_launch():
@@ -65,6 +71,34 @@ def rocker_damping(settings):
     """The xacro argument for the damping of the suspension joints."""
     with open(settings) as f:
         return f" rocker_damping:={float(yaml.safe_load(f)['rocker_damping'])}"
+
+
+def rover_files(model):
+    """The simulator's files of a rover: its drive settings, the controller settings it changes
+    and its geometry, the last two empty for the old rover."""
+    share = get_package_share_directory(PKG)
+    if model == "old":
+        return os.path.join(share, "config", "gazebo_drive.yaml"), "", ""
+    geometry = os.path.join(
+        get_package_share_directory(DESCRIPTION), "config", model, "rover_kinematics.yaml"
+    )
+    return (
+        os.path.join(share, "config", f"gazebo_drive_{model}.yaml"),
+        os.path.join(share, "config", f"controllers_{model}.yaml"),
+        geometry,
+    )
+
+
+def _old_rover_arguments(model):
+    """mass_scale and mesh_collision exist on the old model alone."""
+    if model != "old":
+        return []
+    return [
+        " mass_scale:=",
+        LaunchConfiguration("mass_scale"),
+        " mesh_collision:=",
+        LaunchConfiguration("mesh_collision"),
+    ]
 
 
 def generate_launch_description():
@@ -112,6 +146,9 @@ def generate_launch_description():
             default_value="",
             description="a file renaming some topics of configs/mobility/names.yaml",
         ),
+        DeclareLaunchArgument(
+            "rover_model", default_value="old", choices=list(MODELS), description="which rover"
+        ),
         DeclareLaunchArgument("x", default_value="0.0"),
         DeclareLaunchArgument("y", default_value="0.0"),
         DeclareLaunchArgument("z", default_value="0.02"),
@@ -120,29 +157,36 @@ def generate_launch_description():
 
     controllers_file = os.path.join(share, "config", "controllers.yaml")
     # the simulator's own settings, so that its teleop keeps to the same top speeds
-    target = os.path.join(
-        get_package_share_directory("rover_gazebo"), "config", "gazebo_drive.yaml"
-    )
+    target = rover_files("old")[0]
 
-    robot_description = ParameterValue(
-        Command(
-            [
-                "xacro ",
-                PathJoinSubstitution([FindPackageShare(DESCRIPTION), "urdf", "rover.urdf.xacro"]),
-                " sim:=",
-                LaunchConfiguration("sim"),
-                " mass_scale:=",
-                LaunchConfiguration("mass_scale"),
-                " mesh_collision:=",
-                LaunchConfiguration("mesh_collision"),
-                " controllers_file:=",
-                controllers_file,
-                *back_emf(target),
-                rocker_damping(os.path.join(share, "config", "model.yaml")),
-            ]
-        ),
-        value_type=str,
-    )
+    def description(context):
+        model = LaunchConfiguration("rover_model").perform(context)
+        file, extra = MODELS[model]
+        robot_description = ParameterValue(
+            Command(
+                [
+                    "xacro ",
+                    PathJoinSubstitution([FindPackageShare(DESCRIPTION), "urdf", *file]),
+                    extra,
+                    " sim:=",
+                    LaunchConfiguration("sim"),
+                    " controllers_file:=",
+                    controllers_file,
+                    *back_emf(target),  # v82 changes gains alone
+                    rocker_damping(os.path.join(share, "config", "model.yaml")),
+                    *_old_rover_arguments(model),
+                ]
+            ),
+            value_type=str,
+        )
+        return [
+            Node(
+                package="robot_state_publisher",
+                executable="robot_state_publisher",
+                parameters=[{"robot_description": robot_description, "use_sim_time": True}],
+                output="screen",
+            )
+        ]
 
     gz = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
@@ -176,12 +220,7 @@ def generate_launch_description():
         }.items(),
     )
 
-    rsp = Node(
-        package="robot_state_publisher",
-        executable="robot_state_publisher",
-        parameters=[{"robot_description": robot_description, "use_sim_time": True}],
-        output="screen",
-    )
+    rsp = OpaqueFunction(function=description)
 
     spawn = Node(
         package="ros_gz_sim",
@@ -224,7 +263,19 @@ def generate_launch_description():
     jsb = spawner(
         "joint_state_broadcaster", "--controller-ros-args", "-r joint_states:=gz/joint_states"
     )
-    coupling_ctl = spawner("rocker_coupling_controller")
+
+    def coupling(model):
+        _, settings, geometry = rover_files(model)
+        if model == "old":
+            return spawner("rocker_coupling_controller")
+        return spawner(
+            "rocker_coupling_controller",
+            "--param-file",
+            settings,
+            # with "=": spawner would read a separate "-p ..." as its own --param-file
+            f"--controller-ros-args=-p kinematics_file:={geometry}",
+        )
+
     # effort controllers: the drive stack's PIDs are the only control law of the driven joints
     steer_pid = spawner("steer_pid_controller")
     wheel_pid = spawner("wheel_pid_controller")
@@ -265,6 +316,7 @@ def generate_launch_description():
             "input": "none",
             "use_sim_time": "true",
             "names": LaunchConfiguration("names"),
+            "rover_model": LaunchConfiguration("rover_model"),
         }.items(),
     )
 
@@ -314,7 +366,7 @@ def generate_launch_description():
             raise RuntimeError(
                 "teleop:=true and teleop_gui:=true start two operator inputs; choose one of them"
             )
-        on_exit = [coupling_ctl, suspension_holds]
+        on_exit = [coupling(arg("rover_model")), suspension_holds]
         remaps = mobility_launch().remappings(LaunchConfiguration("names").perform(context))
         if terminal:
             on_exit.append(teleop(remaps))
@@ -329,10 +381,13 @@ def generate_launch_description():
         scoped=True,
         forwarding=False,
         # what the include reads from here, since nothing is forwarded
-        launch_configurations={"names": LaunchConfiguration("names")},
+        launch_configurations={
+            "names": LaunchConfiguration("names"),
+            "rover_model": LaunchConfiguration("rover_model"),
+        },
         condition=IfCondition(LaunchConfiguration("drive_stack")),
     )
 
     return LaunchDescription(
-        [*args, gz, rsp, bridge, spawn, after_spawn, after_jsb, drive_after_suspension, drive]
+        [*args, gz, bridge, spawn, after_spawn, after_jsb, rsp, drive_after_suspension, drive]
     )

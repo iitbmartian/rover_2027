@@ -91,13 +91,16 @@ def test_the_drive_stack_group_can_read_what_its_include_needs():
     entities = sim.generate_launch_description().entities
     (group,) = (a for a in entities if isinstance(a, GroupAction))
     context = LaunchContext()
-    context.launch_configurations.update(drive_stack="true", names="renamed.yaml")
+    context.launch_configurations.update(
+        drive_stack="true", names="renamed.yaml", rover_model="v82"
+    )
     # the group does not forward, so run what it does before its include
     for action in group.execute(context):
         if type(action).__name__ == "IncludeLaunchDescription":
             break
         action.visit(context)
     assert context.launch_configurations["names"] == "renamed.yaml"
+    assert context.launch_configurations["rover_model"] == "v82"
 
 
 def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path):
@@ -114,3 +117,15 @@ def test_the_model_gets_the_back_emf_of_the_motors_in_the_settings_file(tmp_path
     assert MotorModel.torque(motor, 0.0, 1.0) == pytest.approx(-MotorModel.back_emf_damping(motor))
     settings.write_text("gazebo_adapter:\n  ros__parameters:\n    back_emf_in_physics: false\n")
     assert [float(a.split(":=")[1]) for a in sim.back_emf(settings)] == [0.0, 0.0]
+
+
+def test_rover_model_v82_has_gains_controller_settings_and_geometry_of_its_own():
+    sim = load("sim")
+    assert sim.rover_files("old")[1:] == ("", "")
+    files = [Path(path) for path in sim.rover_files("v82")]
+    assert [f.name for f in files] == [
+        "gazebo_drive_v82.yaml",
+        "controllers_v82.yaml",
+        "rover_kinematics.yaml",
+    ]
+    assert all(f.is_file() for f in files)

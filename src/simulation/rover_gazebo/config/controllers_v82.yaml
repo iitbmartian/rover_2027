@@ -1,0 +1,10 @@
+# What the suspension hold of the v8.2 rover changes from controllers.yaml. Its constraints come
+# from rover_description/config/v82/rover_kinematics.yaml: FRS, BLS and BRS follow FLS, the law of
+# MimicJointCoupler.cs in Unity. As there, the hold is the model's zero pose: the rockers sag under
+# 64 kg before the controller is active, and that pose must not become the rest.
+rocker_coupling_controller:
+  ros__parameters:
+    stiffness: 8000.0
+    damping: 50.0
+    max_torque: 400.0
+    capture_rest: false

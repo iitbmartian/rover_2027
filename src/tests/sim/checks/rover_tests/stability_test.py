@@ -26,6 +26,7 @@ import json
 import math
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import rclpy
@@ -51,6 +52,12 @@ CONSTRAINTS = (
     ("BLS_joint", "FLS_joint", -0.577165),
     ("BRS_joint", "FRS_joint", -0.572734),
     ("BLS_joint", "BRS_joint", -1.0),
+)
+# the same of config/v82/rover_kinematics.yaml, for --rover v82
+CONSTRAINTS_V82 = (
+    ("BLS_joint", "FLS_joint", -0.60991),
+    ("BRS_joint", "FLS_joint", 0.60991),
+    ("FRS_joint", "FLS_joint", -1.0),
 )
 
 # Pass thresholds. Calm-rover baselines measured 2026-10-12 are in the comments.
@@ -303,25 +310,29 @@ def motion_check(kind, sc, tw, m, L):
     return None
 
 
-def suspension_check(pos, L):
+def suspension_check(pos, L, constraints=CONSTRAINTS):
     column = {j: 8 + i for i, j in enumerate(ROCK)}
     worst = max(
         float(np.degrees(np.mean(np.abs(pos[:, column[a]] - r * pos[:, column[b]]))))
-        for a, b, r in CONSTRAINTS
+        for a, b, r in constraints
     )
     return worst < L["residual"], f"mean constraint residual {worst:.2f} deg"
 
 
 class Tester(Node):
-    def __init__(self):
+    def __init__(self, rover="old"):
         super().__init__("stability_test")
+        self.constraints = CONSTRAINTS_V82 if rover == "v82" else CONSTRAINTS
         self.sim = 0.0
         self.recording = False
         self.idx = None
         self.js, self.odom, self.imu, self.steer_t, self.wheel_t = [], [], [], [], []
         self.aim = None
         self.driving = False  # the drive stack has published setpoints
-        self.stations = GeometryLoader.load(GeometryLoader.default_path()).stations
+        path = Path(GeometryLoader.default_path())
+        if rover != "old":
+            path = path.parent / rover / path.name
+        self.stations = GeometryLoader.load(str(path)).stations
         deep = QoSProfile(depth=500)
         self.create_subscription(Clock, "clock", self.on_clock, deep)
         self.create_subscription(JointState, "gz/joint_states", self.on_js, deep)
@@ -471,7 +482,7 @@ class Tester(Node):
         motion = motion_check(sc["kind"] if window == "drive" else "hold", sc, tw, m, L)
         if motion is not None:
             check("motion", motion)
-        check("suspension", suspension_check(pos, L))
+        check("suspension", suspension_check(pos, L, self.constraints))
         return {"checks": checks, "metrics": metrics}
 
 
@@ -510,12 +521,13 @@ def print_table(results):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--suite", choices=sorted(SUITES), default="flat")
+    ap.add_argument("--rover", choices=("old", "v82"), default="old", help="which rover_model runs")
     ap.add_argument("--only", nargs="*", help="run just these scenario names")
     ap.add_argument("--out", help="also write the JSON results to this file")
     args = ap.parse_args()
 
     rclpy.init()
-    node = Tester()
+    node = Tester(args.rover)
     if not node.wait_ready():
         print(json.dumps({"error": "no clock, joint states or setpoints; is the sim running?"}))
         return 2
