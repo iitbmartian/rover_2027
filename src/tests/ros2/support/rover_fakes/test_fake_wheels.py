@@ -1,10 +1,10 @@
 """The fake wheels node: four boards on can/<w>/tx and can/<w>/rx, answering as the firmware."""
 
 import pytest
-from rover_configs import ConfigFiles
+from rclpy.parameter import Parameter
+from rover_configs import ConfigLoader
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import CanFrame
-from rover_test_utils import file_overrides
 
 pytestmark = pytest.mark.ros
 
@@ -18,12 +18,14 @@ class Sink:
 
 
 WHEELS = ("fr", "fl", "br", "bl")
-NAMES = ConfigFiles().path("can/names.yaml")
 
 
 def fake_wheels(**values):
-    """The fake wheels node with its names from configs/can/names.yaml, then values."""
-    return FakeWheelsNode(parameter_overrides=file_overrides("fake_wheels", NAMES, **values))
+    """The fake wheels node with the board topics of configs/can/boards.yaml, then values."""
+    config = ConfigLoader().load()
+    topics = {"rx_topic": config.topic_pattern("rx"), "tx_topic": config.topic_pattern("tx")}
+    overrides = [Parameter(name, value=value) for name, value in {**topics, **values}.items()]
+    return FakeWheelsNode(parameter_overrides=overrides)
 
 
 def clocked(node, now=100.0):
@@ -113,7 +115,7 @@ def test_a_frame_with_another_node_id_is_ignored(ros):
 
 
 def test_a_missing_name_is_refused_and_names_the_file(ros):
-    with pytest.raises(ValueError, match=r"configs/can/names\.yaml"):
+    with pytest.raises(ValueError, match=r"configs/can/boards\.yaml"):
         FakeWheelsNode()
 
 

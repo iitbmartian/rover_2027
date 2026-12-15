@@ -69,6 +69,7 @@ def test_four_states_come_from_one_joint_message(ros):
     with rig(ros) as (_node, side, joints):
         keep_sending(side, joints, angle=0.4, speed=3.0)
         wait_for(side.all_states, 10, "a state of every wheel")
+        wait_for(side.all_health, 10, "the health of every wheel")
         states = [side.states(w)[-1] for w in WHEELS]
         health = [side.health(w)[-1] for w in WHEELS]
     assert [s.motor1.angle for s in states] == pytest.approx([0.4] * 4)
