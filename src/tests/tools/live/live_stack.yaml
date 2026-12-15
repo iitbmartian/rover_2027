@@ -46,23 +46,23 @@ services:
 targets:
   mock:
     launch: "ros2 launch rover_fakes mock.launch.py input:=joy"
-    sink: mock_adapter
-    source: mock_adapter
-    nodes: [mock_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    sink: wheel_boards
+    source: wheel_boards
+    nodes: [mock_adapter, wheel_boards, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     rates: {feedback: [100.0, 240.0], setpoints: [50.0, 120.0], effort: [50.0, 120.0], brake: [1.4, 2.8], state: [5.0, 40.0]}
   gazebo:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=joy"
-    sink: gazebo_adapter
-    source: gazebo_adapter
-    nodes: [gazebo_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
+    sink: wheel_boards
+    source: wheel_boards
+    nodes: [gazebo_adapter, wheel_boards, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, teleop_joy]
     tf_root: base_footprint    # nothing owns odom here (src/tests/ros2/frames.yaml)
     rates: {feedback: null, setpoints: null, effort: null, brake: [1.4, 2.8], state: null}
   unity:
     launch: "ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort input:=joy"
-    sink: unity_adapter
-    source: unity_adapter
-    nodes: [unity_adapter, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
+    sink: wheel_boards
+    source: wheel_boards
+    nodes: [unity_adapter, wheel_boards, brake, twist_mux, model_joints, robot_state_publisher, swerve_kinematics, wheel_controller, wheel_odometry, teleop_joy]
     tf_root: odom
     rates: {feedback: null, setpoints: null, effort: null, brake: [1.4, 2.8], state: null}
   bench:              # wheel_boards and the board nodes on rover_fakes' wheel boards, no CAN bus

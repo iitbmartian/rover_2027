@@ -34,5 +34,5 @@ class JointTorques:
                 joint = f"{wheel}_{kind}"
                 speed = 0.0 if self._back_emf_in_physics else speeds.get(joint, 0.0)
                 torque = MotorModel.torque(self._motors[kind], duties[joint], speed)
-                out.append(self._maps[joint].cmd_sign * torque)
+                out.append(self._maps[joint].sign * torque)
         return steer, drive
