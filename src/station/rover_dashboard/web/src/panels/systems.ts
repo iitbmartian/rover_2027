@@ -7,12 +7,17 @@ import "./systems.css";
 
 const WHEELS: Record<string, string> = { fl: "Front left", fr: "Front right", bl: "Back left", br: "Back right" };
 const LEVELS = ["dim", "ok", "warn", "bad", "dim"] as const; // by BOARD_STATES
+/** The boards of both buses: drive (can0) and arm (can1). */
+export function canBoards(store: { get<T>(topic: string): T | undefined }): BoardHealth[] {
+  const t = config.topics;
+  return [t.can_health, t.can_health_arm].flatMap((topic) => store.get<CanHealth>(topic)?.boards ?? []);
+}
+
 const title = (name: string) => WHEELS[name] ?? capital(name);
 const seconds = (value: number) => (value < 0 ? "none" : `${value.toFixed(2)} s`);
 
 export function boardsPanel(app: App): Panel {
   const { store } = app;
-  const t = config.topics;
   let selected: string | undefined;
   let busy = false;
 
@@ -68,8 +73,7 @@ export function boardsPanel(app: App): Panel {
   const root = el("div", { class: "column fill" }, grid, actions);
 
   function render() {
-    const health = store.get<CanHealth>(t.can_health);
-    for (const board of health?.boards ?? []) {
+    for (const board of canBoards(store)) {
       let view = cards.get(board.name);
       if (!view) cards.set(board.name, (view = card(board)));
       view.root.setAttribute("aria-pressed", String(board.name === selected));

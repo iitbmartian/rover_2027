@@ -10,10 +10,11 @@ import { FoxgloveSource } from "./data/foxglove";
 import { MockSource, type Scenario } from "./data/mock";
 import { Navigation } from "./data/navigation";
 import { Store } from "./data/store";
-import { BOARD_STATES, type Bool, type CanHealth, type LinkStats, type Text } from "./data/types";
+import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types";
 import { CHOICES, PANELS, SCREENS } from "./panels";
 import { listenToArm } from "./panels/arm";
 import { mainCamera } from "./panels/camera";
+import { canBoards } from "./panels/systems";
 import { type Action, Bindings, keyName, normalise } from "./ui/bindings";
 import { controls } from "./ui/controls";
 import { button, el, text } from "./ui/dom";
@@ -257,7 +258,7 @@ function watch() {
   }
   if (mode !== seen.mode && seen.mode !== undefined) store.log(`Steering mode: ${mode}`);
   if (lost !== !!seen.lost) store.log(lost ? "Link lost" : "Link back", lost ? "bad" : "info");
-  for (const board of store.get<CanHealth>(t.can_health)?.boards ?? []) {
+  for (const board of canBoards(store)) {
     const before = seen.boards.get(board.name);
     if (before !== undefined && before !== board.state)
       store.log(`Board ${board.name}: ${BOARD_STATES[board.state]}`, board.state === 3 ? "bad" : "info");
