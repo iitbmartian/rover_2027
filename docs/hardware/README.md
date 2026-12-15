@@ -87,7 +87,7 @@ earlier rover model.
 | Wrist, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Link base, two motors | PWM and direction; models unknown | [configs](../../configs/README.md) |
 | Shoulder and elbow, ODrive each | gear ratios 100 and 50; ODrive and motor models unknown | [configs](../../configs/README.md) |
-| Biobox actuators | unknown | |
+| Biobox actuators | a 12 V LED and a 12 V Peltier, each on one channel of an HL-52S 2-channel relay module (active low), driven from ESP32-CAM GPIO 12 and 13; models unknown | [biobox](../../firmware/esp32/biobox/README.md) |
 
 The motor constants in [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) are
 fitted to the makers' data: [motors](motors.md) shows the working and what is still estimated.
