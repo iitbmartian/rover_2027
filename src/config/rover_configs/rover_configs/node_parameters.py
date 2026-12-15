@@ -3,9 +3,9 @@
 One file per node, {node: {ros__parameters: ...}}: the driver and manager of each bus, the one
 can_supervisor, the sensor and actuator node of every board, <board>_sensor and
 <board>_actuator, and the board node <board>_board (BoardNodeParameters). A sensor or actuator
-node gets class, device, node_id, id_shift and the frame layouts and values of its one board. A
-launch file gives a node its file from here after its own settings file, so the node's own file
-holds only behaviour settings.
+node gets class, device, node_id, id_shift, its rx or tx topic from boards.yaml and the frame
+layouts and values of its one board. A launch file gives a node its file from here after its own
+settings file, so the node's own file holds only behaviour settings.
 """
 
 from pathlib import Path
@@ -115,9 +115,10 @@ class NodeParameters:
             "node_id": node.node_id,
             "id_shift": self._config.id_shift,
         }
+        rx, tx = (self._config.topic(node.name, key) for key in ("rx", "tx"))
         return {
-            f"{node.name}_sensor": {**shared, **sensor},
-            f"{node.name}_actuator": {**shared, **actuator},
+            f"{node.name}_sensor": {**shared, "rx_topic": rx, **sensor},
+            f"{node.name}_actuator": {**shared, "tx_topic": tx, **actuator},
         }
 
     def _wheel(self, wheel, node):

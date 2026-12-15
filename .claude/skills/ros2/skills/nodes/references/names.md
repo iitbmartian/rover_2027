@@ -14,10 +14,11 @@ Start such a node through its launch file: `ros2 run` alone leaves the placehold
 
 ## One names file
 
-All names of a package sit in one file (`configs/can/names.yaml` for `rover_can_bus`) and code holds only the placeholders. A `/**` block
-holds the names every node shares (`rx_topic`, `tx_topic`), and each node has its own block below it
-(`can_bus_can0`, `can_manager_can1`, `wheel_sensor`). Every launch loads the names file before the node's settings
-file. A name that two nodes share stands in both blocks, and a test compares them.
+All names of a package sit in one file (`configs/can/names.yaml` for `rover_can_bus`) and code holds only the placeholders. Each node
+has its own block (`can_bus_can0`, `can_manager_can1`, `wheel_sensor`). Every launch loads the names file before the node's settings
+file. A name that two nodes share stands in both blocks, and a test compares them. The topics of a board
+(`can/<board>/rx`, `tx` and `hw/<board>/health`) are the one exception: `defaults.topics` of `configs/can/boards.yaml` names them,
+and `rover_configs` writes them into each node's file.
 
 ## Choose a placeholder
 

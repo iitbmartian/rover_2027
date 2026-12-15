@@ -18,14 +18,9 @@ READER = PACKAGE / "src" / "can_supervisor" / "supervisor_parameters.cpp"
 # read by the node, given by the launch from driver.yaml
 FROM_LAUNCH = {"irq_priority"}
 # read by the node, held in names.yaml
-NAMES = {
-    "status_topic",
-    "control_service",
-    "snapshot_service",
-    "health_topic",
-    "rx_topic",
-    "tx_topic",
-}
+NAMES = {"status_topic", "control_service", "snapshot_service"}
+# read by the node, the topics of a board: defaults.topics of boards.yaml, written by rover_configs
+BOARD_TOPICS = {"rx_topic", "tx_topic", "health_topic"}
 # the helper of SupervisorParameters that reads a name, and the type it reads
 KINDS = {"seconds": float, "flag": bool, "count": int, "text": str, "required<std::string>": str}
 
@@ -48,15 +43,28 @@ def read_names():
 def test_the_settings_file_holds_every_setting_the_node_reads_and_no_other():
     read = set(read_names())
     assert read, "the reader was not found"
-    assert set(block(CONFIG / "supervisor.yaml", "can_supervisor")) == read - NAMES - FROM_LAUNCH
+    assert (
+        set(block(CONFIG / "supervisor.yaml", "can_supervisor"))
+        == read - NAMES - BOARD_TOPICS - FROM_LAUNCH
+    )
 
 
 def test_the_names_the_node_reads_are_in_the_topics_file():
     names = block(TOPICS, "can_supervisor")
-    assert sorted(names) == ["control_service", "health_topic", "snapshot_service", "status_topic"]
-    shared = yaml.safe_load(TOPICS.read_text(encoding="utf-8"))["/**"]["ros__parameters"]
-    assert {"rx_topic", "tx_topic"} <= set(shared)
-    assert {*names, "rx_topic", "tx_topic"} == NAMES
+    assert sorted(names) == ["control_service", "snapshot_service", "status_topic"]
+    assert set(names) == NAMES
+
+
+def test_the_topics_of_a_board_are_written_from_boards_yaml_not_held_in_the_topics_file():
+    held = yaml.safe_load(TOPICS.read_text(encoding="utf-8"))
+    assert "/**" not in held
+    assert not BOARD_TOPICS & {key for item in held.values() for key in item["ros__parameters"]}
+    written = node_values("can_supervisor")
+    assert {key: written[key] for key in sorted(BOARD_TOPICS)} == {
+        "health_topic": "hw/{device}/health",
+        "rx_topic": "can/{device}/rx",
+        "tx_topic": "can/{device}/tx",
+    }
 
 
 def test_a_setting_has_the_type_the_node_declares():

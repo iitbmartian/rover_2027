@@ -37,7 +37,7 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 
 | Parameters | Meaning |
 |---|---|
-| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics |
+| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics (`defaults.topics` of `configs/can/boards.yaml`, the same names the drivers, the supervisor and the old board nodes get) |
 | `state_topic`, `command_topic`, `brake_topic` | the topics of the state, the command and the brake |
 | `rx_depth`, `tx_depth`, `state_depth`, `command_depth`, `diagnostics_rate`, `health_period` | queue depths, diagnostics rate in Hz, seconds between two health reports |
 | `accept_commands` | false: the node does not read the command topic (an older node still commands the board); true: it encodes every command. The brake's safe frame goes out either way |

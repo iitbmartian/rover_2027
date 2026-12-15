@@ -5,6 +5,7 @@ wrist_sensor:
     device: wrist
     node_id: 9
     id_shift: 5
+    rx_topic: can/wrist/rx
     feedback:
       type: 2
       length: 8
