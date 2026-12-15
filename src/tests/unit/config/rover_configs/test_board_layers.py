@@ -138,6 +138,11 @@ def test_the_loader_gives_each_board_its_merged_spec():
     assert spec["fl"].layers["frames"]["motors"]["fields"]["motor2.duty"]["full"] == 1000
 
 
-def test_only_a_class_that_sets_its_own_history_has_a_tx_depth():
+def test_every_board_has_the_tx_depth_of_its_layers():
     config = ConfigLoader(CONFIGS).load()
-    assert {n.name: n.tx_depth for n in config.nodes if n.tx_depth} == {"shoulder": 4, "elbow": 4}
+    layers = BoardLayers(
+        yaml.safe_load((CONFIGS / "can" / "boards.yaml").read_text(encoding="utf-8"))
+    )
+    assert {n.name: n.tx_depth for n in config.nodes} == {
+        n.name: layers.board(n.name)["node"]["tx_depth"] for n in config.nodes
+    }

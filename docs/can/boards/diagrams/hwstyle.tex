@@ -1,0 +1,22 @@
+% Common preamble for the hardware figures
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds,fit}
+\input{mrtcolors.tex}
+\tikzset{
+  >={Stealth[length=1.6mm,width=1.2mm]},
+  every node/.style={font=\scriptsize},
+  box/.style={draw=#1D, fill=#1, rounded corners=1.5pt, line width=0.7pt, align=center, inner sep=2.5pt, minimum height=7mm},
+  hub/.style={draw=mrtdark, fill=mrtdark, text=white, rounded corners=1.5pt, line width=0.7pt, align=center, inner sep=2.5pt, minimum height=7mm},
+  sens/.style={rounded corners=3.2mm},
+  act/.style={sharp corners, line width=1.1pt},
+  box/.default=mrtBlue,
+  lab/.style={inner sep=1pt, align=center},
+  can0/.style={line width=1.4pt, draw=mrt},
+  can1/.style={line width=1.4pt, draw=mrtdark, dash pattern=on 5pt off 1.5pt},
+  eth/.style={line width=0.9pt, draw=mrtOrangeD, dash pattern=on 5pt off 1.5pt on 1pt off 1.5pt},
+  wifi/.style={line width=1pt, draw=mrt, dash pattern=on 1.5pt off 1.5pt},
+  sig/.style={line width=0.7pt, draw=ink!80},
+  pwr/.style={line width=0.9pt, draw=mrtRedD},
+}

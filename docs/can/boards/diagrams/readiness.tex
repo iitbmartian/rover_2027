@@ -1,0 +1,22 @@
+% Full text width (15.9 cm). The verdict of the heartbeat check and its reasons.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  st/.style={box=#1, minimum width=3.4cm, text width=3.2cm, minimum height=13mm}]
+\path[use as bounding box] (-0.05,-5.0) rectangle (15.95,1.0);
+\node[st=mrtGray] (none) at (1.75,0) {\textbf{not ready}\\no heartbeat reply yet};
+\node[st=mrtRed] (wrong) at (1.75,-4.0) {\textbf{not ready}\\wrong heartbeat reply};
+\node[st=mrtBlue] (ready) at (8.6,0) {\textbf{ready}};
+\node[st=mrtOrange] (rule) at (14.25,0) {\textbf{not ready}\\the reason of the first rule that fails};
+\node[st=mrtRed] (late) at (8.6,-4.0) {\textbf{not ready}\\no right reply for more than the timeout};
+\draw[flow,->] (none) -- node[elab,left]{a wrong\\reply} (wrong);
+\draw[flow,->] (none) -- node[elab,above=1pt]{a right reply,} node[elab,below=1pt]{every rule holds} (ready);
+\draw[flow,->] (wrong.north east) -- node[elab,pos=0.55,anchor=south east]{a right reply,\\every rule holds} (ready.south west);
+\draw[flow,->] ([yshift=3mm]ready.east) -- node[elab,above=1pt]{a right reply,\\a rule fails} ([yshift=3mm]rule.west);
+\draw[flow,->] ([yshift=-3mm]rule.west) -- node[elab,below=1pt]{a right reply,\\every rule holds} ([yshift=-3mm]ready.east);
+\draw[flow,->] ([xshift=-6mm]ready.south) -- node[elab,left]{no right reply\\within the timeout} ([xshift=-6mm]late.north);
+\draw[flow,->] ([xshift=6mm]late.north) -- node[elab,right]{a right reply,\\every rule holds} ([xshift=6mm]ready.south);
+\draw[flow,->] (rule.south) |- node[elab,below=1pt,pos=0.75]{no right reply within the timeout} (late.east);
+\end{tikzpicture}
+\end{document}

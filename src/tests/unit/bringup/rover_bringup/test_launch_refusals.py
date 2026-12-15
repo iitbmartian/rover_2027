@@ -49,68 +49,8 @@ def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument
         start(context)
 
 
-class FakePlan:
-    """The part of the launch's Plan that can_system reads."""
-
-    def __init__(self, domain, **given):
-        self.domain = domain
-        self._given = {
-            "can": "true",
-            "can_channel": "",
-            "board_params": "",
-            "arm": "false",
-            **given,
-        }
-
-    def value(self, name):
-        return self._given[name]
-
-    def on(self, name):
-        return self._given[name] == "true"
-
-
-@pytest.fixture
-def includes(monkeypatch):
-    """The launches the mobility launch includes for the CAN system: (package, file, arguments)."""
+def test_the_mobility_launch_has_no_hardware_arguments():
     launch = load("mobility")
-    calls = []
-    monkeypatch.setattr(
-        launch, "include", lambda package, file, **args: calls.append((package, file, args))
-    )
-    return launch, calls
-
-
-def test_can_true_includes_the_hardware_alone_for_the_wheels(includes):
-    launch, calls = includes
-    launch.can_system(FakePlan("real", can_channel="can0=vcan0,can1=vcan0"))
-    assert calls == [
-        (
-            "rover_bringup",
-            "hardware.launch.py",
-            {"boards": "fr,fl,br,bl", "channel": "can0=vcan0,can1=vcan0"},
-        ),
-    ]
-
-
-def test_the_arm_boards_join_the_hardware_with_arm_true(includes):
-    launch, calls = includes
-    launch.can_system(FakePlan("real", arm="true", board_params="boards.yaml"))
-    assert calls == [
-        (
-            "rover_bringup",
-            "hardware.launch.py",
-            {"boards": "fr,fl,br,bl,wrist,base,shoulder,elbow", "params": "boards.yaml"},
-        ),
-    ]
-
-
-def test_can_false_starts_no_can_system(includes):
-    launch, calls = includes
-    assert launch.can_system(FakePlan("real", can="false")) == []
-    assert calls == []
-
-
-def test_can_true_on_another_target_is_refused(includes):
-    launch, _ = includes
-    with pytest.raises(RuntimeError, match="domain:=real"):
-        launch.can_system(FakePlan("gazebo"))
+    names = {a.name for a in launch.declared_arguments(launch.DOMAINS, default="real")}
+    assert not names & {"can", "can_channel", "board_params"}
+    assert not hasattr(launch, "can_system")

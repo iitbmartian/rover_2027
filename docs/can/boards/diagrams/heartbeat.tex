@@ -1,0 +1,27 @@
+% Full text width (15.9 cm). The heartbeat exchange of a board node: request, sum, check, verdict.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  st/.style={box=#1, text width=4.0cm, minimum height=15mm}]
+\path[use as bounding box] (-0.05,-8.0) rectangle (15.95,1.0);
+\node[part=mrtGray, minimum width=4.2cm, minimum height=9mm] (n) at (2.2,0.2) {\textbf{Board node}\\asks and checks};
+\node[part=mrtBlue, minimum width=4.2cm, minimum height=9mm] (d) at (7.95,0.2) {\textbf{Driver}\\passes frames};
+\node[part=mrtYellow, minimum width=4.2cm, minimum height=9mm] (b) at (13.7,0.2) {\textbf{Board}\\answers};
+\foreach \x in {n,d,b}{\draw[greyline, dashed, line width=0.6pt] (\x.south) -- (\x.south |- 0,-3.3);}
+\draw[flow,->] (n.south |- 0,-1.1) -- node[elab,above=1pt]{1. request: two random numbers from 0 to \tp{value_max}, every \tp{heartbeat.period}}
+  node[elab,below=2pt]{the node keeps the sums of its two newest requests, with their times} (b.south |- 0,-1.1);
+\draw[flow,->] (b.south |- 0,-2.7) -- node[elab,above=1pt]{2. reply: the sum, cut to the width of its field; status bits, version, hash} (n.south |- 0,-2.7);
+% judging
+\node[st=mrtGray] (chk) at (2.2,-4.9) {3. Is the reply long enough, and is its sum one of the two kept sums?};
+\node[st=mrtGreen] (ok) at (7.95,-4.0) {\textbf{Right:} the delay is the time since that request; the board counts as heard.};
+\node[st=mrtRed] (bad) at (7.95,-6.3) {\textbf{Wrong:} counted in \tp{wrong_replies}; it never counts as heard.};
+\node[st=mrtGray] (pub) at (13.7,-4.9) {4. The ready rules are checked, and the verdict goes out on \tp{hw/<board>/health}.};
+\draw[flow,->] (n.south |- 0,-2.7) -- (chk.north);
+\draw[flow,->] ([yshift=3mm]chk.east) -- ++(0.6,0) |- node[elab,above=1pt,pos=0.75]{yes} (ok.west);
+\draw[flow,->] ([yshift=-3mm]chk.east) -- ++(0.6,0) |- node[elab,below=1pt,pos=0.75]{no} (bad.west);
+\draw[flow,->] (ok.east) -| ([xshift=-12mm]pub.north);
+\draw[flow,->] (bad.east) -| ([xshift=-12mm]pub.south);
+\node[box=mrtGray, minimum width=15.9cm, minimum height=8mm] at (7.95,-7.6) {A board that sends its heartbeat unasked has no request and no timer: every reply of the right length is right.};
+\end{tikzpicture}
+\end{document}

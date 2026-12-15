@@ -39,7 +39,7 @@ std::string number(double value)
 DiagnosticStatus BoardDiagnostics::status(
   const std::string & node, const std::string & board, const std::string & kind,
   const BoardCounts & counts, const HeartbeatReport & report, bool brake,
-  const std::vector<FieldUnit> & units)
+  bool waiting_for_zero, const std::vector<FieldUnit> & units)
 {
   DiagnosticStatus status;
   status.name = node + ": " + board;
@@ -48,6 +48,14 @@ DiagnosticStatus BoardDiagnostics::status(
   status.message = report.ready ? "ready" : report.reason;
   add(status, "kind", kind);
   add(status, "heartbeat.ready", report.ready ? "yes" : "no");
+  add(status, "heartbeat.reason", report.ready ? "none" : report.reason);
+  std::string flags;
+  for (const std::string & flag : report.flags) {
+    flags += (flags.empty() ? "" : ",") + flag;
+  }
+  add(status, "heartbeat.flags", flags.empty() ? "none" : flags);
+  add(status, "heartbeat.protocol_version", std::to_string(report.protocol_version));
+  add(status, "heartbeat.config_hash", std::to_string(report.config_hash));
   add(status, "heartbeat.requests_sent", std::to_string(counts.requests_sent));
   add(status, "heartbeat.replies_seen", std::to_string(counts.replies_seen));
   add(status, "heartbeat.wrong_replies", std::to_string(report.wrong_replies));
@@ -60,6 +68,9 @@ DiagnosticStatus BoardDiagnostics::status(
   add(status, "tx.frames_sent", std::to_string(counts.frames_sent));
   add(status, "tx.commands_sent", std::to_string(counts.commands_sent));
   add(status, "tx.commands_refused", std::to_string(counts.commands_refused));
+  add(status, "tx.stop_frames_sent", std::to_string(counts.stop_frames_sent));
+  add(status, "tx.restarts", std::to_string(counts.restarts));
+  add(status, "tx.waiting_for_zero", waiting_for_zero ? "yes" : "no");
   add(status, "tx.last_refusal", counts.last_tx_refusal.empty() ? "none" : counts.last_tx_refusal);
   add(status, "brake.engaged", brake ? "yes" : "no");
   add(status, "brake.frames_sent", std::to_string(counts.brake_frames_sent));

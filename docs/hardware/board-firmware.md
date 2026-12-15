@@ -48,7 +48,7 @@ Run with the wheels off the ground and the brake engaged, and release it only wh
    `state` 1 and its `reason` names that wheel (`fl: no feedback for 0.4 s`), that wheel's duty goes to zero and the other
    three keep theirs. Plug the board back in and the wheel runs again by itself.
 
-Start the drive with `ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy` after checking that
+Start the drive with `ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy` after checking that
 the channel is `can0` and not the virtual `vcan0`.
 
 ## Steering zero

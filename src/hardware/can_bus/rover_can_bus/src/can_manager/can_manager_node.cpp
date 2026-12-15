@@ -241,7 +241,7 @@ private:
       if (status.name.rfind(parameters_.settings().driver_node + ": ", 0) == 0) {
         on_driver(status, rclcpp::Time(array.header.stamp, RCL_ROS_TIME), time);
       } else if (monitor_->index_of(status.hardware_id) >= 0) {
-        // two nodes report a board, its sensor and its actuator side: the newest of each is kept
+        // the board node <board>_board reports its board: the newest status of each node is kept
         decoders_.note(status.hardware_id, status.name, status.message, status.level, time);
       }
     }

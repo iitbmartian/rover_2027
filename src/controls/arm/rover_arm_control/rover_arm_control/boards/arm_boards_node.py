@@ -170,7 +170,7 @@ class ArmBoardsNode(Node):
                         BoardHeartbeat,
                         f"{board}_health",
                         lambda msg, b=board: self.on_health(b, msg),
-                        10,
+                        LATCHED,  # the board node's newest verdict, also from before this start
                     )
                 )
             for board in axis_boards.values():

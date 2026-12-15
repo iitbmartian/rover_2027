@@ -156,4 +156,15 @@ TEST_F(LiveParametersTest, ALiveChangeBesideARestartChangeStillApplies)
   EXPECT_EQ(restarts_, 1);
 }
 
+TEST_F(LiveParametersTest, ANewTableMakesANewNameSettableAndDropsAnOldOne)
+{
+  node_->declare_parameter<int64_t>("extra", 1);
+  EXPECT_FALSE(set("extra", int64_t{2}).successful);  // not in the table yet
+  live_->set_entries(
+    {{"extra", ParameterKind::kRestart, ParameterChecks::whole_number("extra", 1, 100)}});
+  EXPECT_TRUE(set("extra", int64_t{2}).successful);
+  EXPECT_TRUE(live_->restart_pending());
+  EXPECT_FALSE(set("speed", 2.0).successful);  // dropped from the table
+}
+
 }  // namespace

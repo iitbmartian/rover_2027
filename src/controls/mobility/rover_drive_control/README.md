@@ -15,7 +15,7 @@ drives, and the sign of each wheel's duty (`cmd_sign`). `configs/can/boards.yaml
 
 ## Usage
 
-    ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy    # the real rover: drive stack, CAN, board nodes
+    ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy    # the controls of the real rover; hardware.launch.py starts its boards
     ros2 launch rover_fakes mock.launch.py input:=keyboard                           # the mock target, no hardware
     ros2 topic echo hw/fr/command                                                     # the duties sent to a wheel board
     ros2 topic echo hw/fr/health                                                      # whether a wheel board is ready

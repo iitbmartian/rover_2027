@@ -7,7 +7,8 @@ ros2 launch rover_bringup hardware.launch.py buses:=can0 channel:=can0=vcan0
 
 It includes rover_can_bus can.launch.py (the driver and manager of each bus and the supervisor) and
 rover_can_boards boards.launch.py (one node per board). The buses are those of buses:=, or the buses
-of the boards chosen. The target launches (mobility.launch.py) include this file.
+of the boards chosen. It starts no controls: on the real rover mobility.launch.py domain:=real runs
+beside it, in its own terminal.
 """
 
 from pathlib import Path

@@ -1,7 +1,7 @@
-# CAN library architecture report
+# CAN bus architecture report
 
-Sources of `../rover_can_architecture.pdf`: how a Linux computer with SocketCAN talks to CAN boards, with every
-thread, worker and data path. The page layout, fonts, colours and diagram style follow the IRC 2027 report.
+Sources of `../rover_can_architecture.pdf`: how `rover_can_bus` lets a Linux computer with SocketCAN talk to CAN boards, with every
+thread, worker and data path. The board nodes have their own report in [boards](../boards/README.md). The page layout, fonts, colours and diagram style follow the IRC 2027 report.
 
 ## Build
 

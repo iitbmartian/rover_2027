@@ -77,8 +77,8 @@ the wheel class the verdict also needs the protocol version, the `config_hash` o
 3. The wheel board answers on the bus; `rover_can_bus` publishes `can/<w>/rx`.
 4. `<w>_board` decodes it and publishes `hw/<w>/state` and `hw/<w>/health`, which `wheel_boards` reads.
 
-`mobility.launch.py domain:=real can:=true` starts `wheel_boards` and `hardware.launch.py` (drivers, managers, board
-nodes). `wheel_boards` sends nothing to a wheel whose `hw/<w>/health` is not ready. While `safety/brake` is engaged
+`hardware.launch.py` starts the drivers, managers and board nodes, and `mobility.launch.py domain:=real` starts `wheel_boards`
+and the other controls (two launches, run both). `wheel_boards` sends nothing to a wheel whose `hw/<w>/health` is not ready. While `safety/brake` is engaged
 the board node sends zero duty. Without the rover, `ros2 launch rover_fakes bench.launch.py` runs the same nodes on fake
 wheel boards. The arm's chain is `arm_joint_control` on `arm/motor_command`, `arm_boards`, the board nodes.
 
