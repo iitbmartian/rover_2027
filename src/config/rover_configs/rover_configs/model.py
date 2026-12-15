@@ -1,5 +1,6 @@
 """Frozen data of the configuration: buses, nodes, classes with their frames, and boards."""
 
+import dataclasses
 import struct
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -201,6 +202,8 @@ class RoverConfig:
     mcp2515_timing: tuple  # of (crystal_hz, (cnf1, cnf2, cnf3))
     unconfirmed: tuple  # of (file, dotted key)
     specs: tuple = ()  # of BoardSpec, in file order
+    # defaults.topics of boards.yaml: rx, tx, health, ...
+    topics: MappingProxyType = dataclasses.field(default_factory=lambda: MappingProxyType({}))
 
     def bus(self, name):
         """The Bus of that name; KeyError if there is none."""
@@ -209,6 +212,15 @@ class RoverConfig:
     def node(self, name):
         """The Node of that name; KeyError if there is none."""
         return {n.name: n for n in self.nodes}[name]
+
+    def topic(self, board, key):
+        """The topic `key` (rx, tx, health, ...) of a board: the pattern of boards.yaml with the
+        board's name."""
+        return self.topics[key].replace("{board}", board)
+
+    def topic_pattern(self, key):
+        """The topic `key` as the drivers and the supervisor take it, {device} for the board."""
+        return self.topics[key].replace("{board}", "{device}")
 
     def nodes_on(self, bus):
         """The nodes of one bus, in file order."""

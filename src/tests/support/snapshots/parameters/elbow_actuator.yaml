@@ -5,6 +5,7 @@ elbow_actuator:
     device: elbow
     node_id: 7
     id_shift: 5
+    tx_topic: can/elbow/tx
     axis: 2
     heartbeat_timeout: 0.5
     gear_ratio: 50.0

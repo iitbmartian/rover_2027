@@ -67,5 +67,5 @@ unknown `kind` or a length above 8.
 
 Edit [configs/](../../configs/README.md), build `rover_configs` and restart. A frame goes under `frames:` of its
 class, a board under `boards:` of `configs/can/boards.yaml`, and its `can/<name>/rx` and `can/<name>/tx` topics follow from
-`names.yaml`. What the data bytes mean is in the code that reads `can/<device>/rx` or writes `can/<device>/tx`, so
+`defaults.topics` of `boards.yaml`. What the data bytes mean is in the code that reads `can/<device>/rx` or writes `can/<device>/tx`, so
 change that and the firmware too ([files that must match](README.md#files-that-must-match-the-firmware)).

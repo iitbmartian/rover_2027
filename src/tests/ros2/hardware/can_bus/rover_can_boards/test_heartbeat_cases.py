@@ -10,7 +10,7 @@ import pytest
 from ament_index_python.packages import get_package_prefix
 from board_case_book import case_file, frame_bytes
 from board_case_nodes import can_frame
-from board_node_files import board_argv
+from board_node_files import board_argv, board_parameters
 from can_boards import can_id, require_bus
 from configs_values import CONFIG, DRIVER, DRIVER_FILE, full, node_args, node_id
 from firmware_boards import FirmwareBoards
@@ -40,6 +40,11 @@ MODES = {
 # the book's replies carry protocol 0 and no hash: these cases judge the sum and the delay only
 READY = {"ready.conditions": ["fresh_start"]}
 REASONS = {"no_reply_while_requests_go_out": "no heartbeat reply yet"}
+
+
+def ready_of(board):
+    """READY for a board whose class has the fresh_start rule, none for a class without rules."""
+    return READY if "ready.fresh_start.reason" in board_parameters(board) else {}
 
 
 class FakeBusSide(Probe):
@@ -112,7 +117,7 @@ def test_the_node_judges_the_replies_as_the_book_says(ros, tmp_path, case):
         expect["delay"] = [low - 0.02, high + 0.05]
     driver = FakeBusSide(board, MODES[case["id"]])
     with ros.running(driver):
-        with NodeProcess(board_argv(board, tmp_path, **READY)) as node:
+        with NodeProcess(board_argv(board, tmp_path, **ready_of(board))) as node:
             try:
                 wait_for(lambda: not judged(driver.health(), expect), 10.0, f"{case['id']}")
             except AssertionError:

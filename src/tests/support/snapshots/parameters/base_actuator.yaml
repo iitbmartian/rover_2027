@@ -5,6 +5,7 @@ base_actuator:
     device: base
     node_id: 8
     id_shift: 5
+    tx_topic: can/base/tx
     command:
       type: 18
       length: 4

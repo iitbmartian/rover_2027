@@ -6,6 +6,7 @@ from rover_configs.board_rule_check import BoardRuleCheck
 from rover_configs.model import FORMATS, FRAME_BYTES, KINDS
 
 ID_BITS = 11  # standard CAN id
+TOPICS_OF_PATTERN = ("rx", "tx", "health")  # the board topics the drivers and supervisor take
 
 
 class ConsistencyCheck:
@@ -24,7 +25,24 @@ class ConsistencyCheck:
         found = self._node_problems()
         for can_class in self._config.classes:
             found += self._class_problems(can_class)
-        return found + self._rule_problems()
+        return found + self._topic_problems() + self._rule_problems()
+
+    def _topic_problems(self):
+        """The drivers and the supervisor take one pattern for the topics of every board, so a board
+        whose rx, tx or health topic is not the pattern of defaults.topics is refused."""
+        config, found = self._config, []
+        for key in TOPICS_OF_PATTERN if config.specs else ():
+            pattern = config.topics.get(key)
+            if pattern is None or pattern.count("{board}") != 1:
+                found.append(f"can/boards.yaml: defaults.topics.{key} needs one {{board}}")
+                continue
+            found += [
+                f"can/boards.yaml: {spec.name}: topics.{key} {spec.layers['topics'][key]} is not "
+                f"{config.topic(spec.name, key)}, the drivers take one pattern for every board"
+                for spec in config.specs
+                if spec.layers["topics"][key] != config.topic(spec.name, key)
+            ]
+        return found
 
     def _rule_problems(self):
         """The rules of each distinct class once, as its first board has them merged."""
