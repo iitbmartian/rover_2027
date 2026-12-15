@@ -31,6 +31,8 @@ from rover_drive_adapter_kit.feedback.module_state import ModuleState
 class FeedbackNode(Node):
     """Subclasses fill the feedback state, then call publish_feedback.
 
+    joint_defaults  {joint: map keys}, or a function of the node that returns it
+
     pos, vel     steering angle, and every joint's rate
     drive_pos    accumulated wheel angle of the drive joints
     var          variance of a steering angle or a drive speed
@@ -67,6 +69,8 @@ class FeedbackNode(Node):
             fixed=("update_rate", "source_timeout"),
         )
         default_topic = required("feedback_topic") if self.INGESTS_JOINT_STATES else None
+        if callable(joint_defaults):  # names and signs that depend on a parameter of the node
+            joint_defaults = joint_defaults(self)
         self._read_joint_maps(default_topic, joint_defaults or {})
         self.pos, self.vel, self.drive_pos = {}, {}, {}
         self.var, self.applied, self.src_time = {}, {}, {}
