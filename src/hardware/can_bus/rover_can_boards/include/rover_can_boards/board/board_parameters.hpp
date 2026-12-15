@@ -13,6 +13,11 @@
 //   status.field, status.names (the name of bit 0, 1, ...)
 //   ready.conditions and, for each, ready.<name>.field and .equals (unset: not checked), or
 //   .status and .clear, and .reason
+//   state_topic, command_topic, brake_topic, state_depth, command_depth, accept_commands
+//   rx_frames and tx_frames, the data frames; for each, <side>.<frame>.type, .length, .fields and
+//   .field.<name>.offset and .type, and where the frame or field has it: .field.<name>.scale,
+//   .full, .invalid, .range, .sign_offset, .counter (first, last), .constant, .unit; tx frames
+//   .send_when, .unless, .safe, .at_start, .cancels
 #pragma once
 
 #include <cstdint>
@@ -21,6 +26,7 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
+#include "rover_can_boards/codec/frame_rules.hpp"
 #include "rover_can_boards/heartbeat/heartbeat_check.hpp"
 #include "rover_can_bus/codec/codec.hpp"
 #include "rover_can_bus/parameters/parameter_reader.hpp"
@@ -53,10 +59,18 @@ struct BoardSettings
   std::string tx_topic;
   std::string health_topic;
   std::string diagnostics_topic;
+  std::string state_topic;
+  std::string command_topic;
+  std::string brake_topic;
   int64_t rx_depth = 0;
   int64_t tx_depth = 0;
   double diagnostics_rate = 0.0;  // Hz
   double health_period = 0.0;     // s between two health reports when nothing changes
+  int64_t state_depth = 0;
+  int64_t command_depth = 0;
+  bool accept_commands = false;   // true: the node encodes hw/<board>/command
+  std::vector<FrameRule> rx_frames;  // the data frames the board sends
+  std::vector<FrameRule> tx_frames;  // the data frames the board is sent
   FrameSpec request;              // the heartbeat request, empty name: the board sends it unasked
   FrameSpec reply;
   double period = 0.0;            // s between two requests
@@ -94,6 +108,9 @@ private:
   FrameSpec read_frame(
     const std::string & side, const std::string & name, const std::vector<std::string> & fields);
   NamedField read_field(const std::string & prefix, const std::string & name);
+  std::vector<FrameRule> read_rules(const std::string & side);
+  FrameRule read_rule(const std::string & side, const std::string & name);
+  FieldRule read_field_rule(const std::string & prefix, const NamedField & named, int length);
   void read_status();
   void read_ready();
   std::string field_of(const std::string & parameter, const std::string & reference) const;

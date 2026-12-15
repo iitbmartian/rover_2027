@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "diagnostic_msgs/msg/key_value.hpp"
 
@@ -37,7 +38,7 @@ std::string number(double value)
 
 DiagnosticStatus BoardDiagnostics::status(
   const std::string & node, const std::string & board, const std::string & kind,
-  const BoardCounts & counts, const HeartbeatReport & report)
+  const BoardCounts & counts, const HeartbeatReport & report, const std::vector<FieldUnit> & units)
 {
   DiagnosticStatus status;
   status.name = node + ": " + board;
@@ -51,6 +52,15 @@ DiagnosticStatus BoardDiagnostics::status(
   add(status, "wrong_replies", std::to_string(report.wrong_replies));
   add(status, "heartbeat_delay", number(report.delay));
   add(status, "last_age", number(report.last_age));
+  add(status, "frames_decoded", std::to_string(counts.frames_decoded));
+  add(status, "frames_refused", std::to_string(counts.frames_refused));
+  add(status, "commands_sent", std::to_string(counts.commands_sent));
+  add(status, "commands_refused", std::to_string(counts.commands_refused));
+  add(status, "brake_frames_sent", std::to_string(counts.brake_frames_sent));
+  add(status, "last_refusal", counts.last_refusal.empty() ? "none" : counts.last_refusal);
+  for (const FieldUnit & unit : units) {
+    add(status, "unit " + unit.first, unit.second);
+  }
   return status;
 }
 

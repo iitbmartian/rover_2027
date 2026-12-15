@@ -11,6 +11,12 @@ fr_board:
     tx_depth: 1
     diagnostics_rate: 2.0
     health_period: 0.5
+    state_topic: hw/fr/state
+    command_topic: hw/fr/command
+    brake_topic: safety/brake
+    state_depth: 10
+    command_depth: 1
+    accept_commands: false
     heartbeat.reply: heartbeat_reply
     heartbeat.timeout: 0.2
     heartbeat.request: heartbeat
@@ -43,6 +49,75 @@ fr_board:
     tx.heartbeat.field.first.type: uint8
     tx.heartbeat.field.second.offset: 1
     tx.heartbeat.field.second.type: uint8
+    rx_frames:
+    - sensors
+    - limit
+    rx.sensors.type: 4
+    rx.sensors.length: 8
+    rx.sensors.fields:
+    - motor2.current
+    - motor1.current
+    - motor2.velocity
+    - motor1.angle
+    rx.sensors.field.motor2.current.offset: 0
+    rx.sensors.field.motor2.current.type: int16
+    rx.sensors.field.motor2.current.scale: 0.01
+    rx.sensors.field.motor2.current.invalid: -32768
+    rx.sensors.field.motor2.current.unit: A
+    rx.sensors.field.motor1.current.offset: 2
+    rx.sensors.field.motor1.current.type: int16
+    rx.sensors.field.motor1.current.scale: 0.01
+    rx.sensors.field.motor1.current.invalid: -32768
+    rx.sensors.field.motor1.current.unit: A
+    rx.sensors.field.motor2.velocity.offset: 4
+    rx.sensors.field.motor2.velocity.type: int16
+    rx.sensors.field.motor2.velocity.scale: 0.001
+    rx.sensors.field.motor2.velocity.invalid: -32768
+    rx.sensors.field.motor2.velocity.unit: rad/s
+    rx.sensors.field.motor1.angle.offset: 6
+    rx.sensors.field.motor1.angle.type: int16
+    rx.sensors.field.motor1.angle.scale: 0.0001
+    rx.sensors.field.motor1.angle.invalid: -32768
+    rx.sensors.field.motor1.angle.unit: rad
+    rx.limit.type: 10
+    rx.limit.length: 2
+    rx.limit.fields:
+    - motor1.limit1
+    - motor1.limit2
+    rx.limit.field.motor1.limit1.offset: 0
+    rx.limit.field.motor1.limit1.type: uint8
+    rx.limit.field.motor1.limit1.unit: pressed
+    rx.limit.field.motor1.limit2.offset: 1
+    rx.limit.field.motor1.limit2.type: uint8
+    rx.limit.field.motor1.limit2.unit: pressed
+    tx_frames:
+    - motors
+    tx.motors.type: 9
+    tx.motors.length: 5
+    tx.motors.fields:
+    - motor2.duty
+    - motor1.duty
+    - sequence
+    tx.motors.safe:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    tx.motors.field.motor2.duty.offset: 0
+    tx.motors.field.motor2.duty.type: int16
+    tx.motors.field.motor2.duty.full: 1000.0
+    tx.motors.field.motor2.duty.unit: duty
+    tx.motors.field.motor1.duty.offset: 2
+    tx.motors.field.motor1.duty.type: int16
+    tx.motors.field.motor1.duty.full: 1000.0
+    tx.motors.field.motor1.duty.unit: duty
+    tx.motors.field.sequence.offset: 4
+    tx.motors.field.sequence.type: uint8
+    tx.motors.field.sequence.counter:
+    - 1
+    - 255
+    tx.motors.field.sequence.unit: count
     status.field: heartbeat_reply.state
     status.names:
     - restarted
