@@ -345,6 +345,14 @@ services:
   - {name: /can_bus_can1/dump, type: std_srvs/srv/Trigger, server: can_bus_can1, clients: []}
   - {name: /can_bus_can1/get_state, type: lifecycle_msgs/srv/GetState, server: can_bus_can1, clients: [can_manager_can1, can_supervisor]}
   - {name: /can_bus_can1/set_boards, type: rover_msgs/srv/CanBoards, server: can_bus_can1, clients: [can_manager_can1]}
+  - {name: /fr_board/dump, type: std_srvs/srv/Trigger, server: fr_board, clients: []}
+  - {name: /fl_board/dump, type: std_srvs/srv/Trigger, server: fl_board, clients: []}
+  - {name: /br_board/dump, type: std_srvs/srv/Trigger, server: br_board, clients: []}
+  - {name: /bl_board/dump, type: std_srvs/srv/Trigger, server: bl_board, clients: []}
+  - {name: /wrist_board/dump, type: std_srvs/srv/Trigger, server: wrist_board, clients: []}
+  - {name: /base_board/dump, type: std_srvs/srv/Trigger, server: base_board, clients: []}
+  - {name: /shoulder_board/dump, type: std_srvs/srv/Trigger, server: shoulder_board, clients: []}
+  - {name: /elbow_board/dump, type: std_srvs/srv/Trigger, server: elbow_board, clients: []}
   - {name: /can/supervisor/control, type: rover_msgs/srv/CanControl, server: can_supervisor, clients: []}
   - {name: /can/supervisor/snapshot, type: std_srvs/srv/Trigger, server: can_supervisor, clients: []}
   - {name: /can_container/_container/list_nodes, type: composition_interfaces/srv/ListNodes, server: can_container, clients: []}
