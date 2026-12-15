@@ -44,6 +44,14 @@ def test_a_node_names_its_board_topics_and_depths(nodes, board):
     assert (found["diagnostics_rate"], found["health_period"]) == (2.0, 0.5)
 
 
+@pytest.mark.parametrize("board", (*WHEELS, *ARM))
+def test_a_node_gets_its_dump_service_and_the_trace_defaults(nodes, board):
+    found = nodes[f"{board}_board"]
+    assert found["dump_service"] == f"{board}_board/dump"
+    assert (found["trace.direction"], found["trace.throttle"]) == ("none", 0.5)
+    assert found["event_log_size"] == 50
+
+
 def test_a_wheel_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, config):
     found = nodes["fr_board"]
     assert found["node_id"] == config.node("fr").node_id == 1

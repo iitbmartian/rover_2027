@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "rover_can_boards/debug/board_trace.hpp"
+
 namespace rover_can_boards
 {
 
@@ -77,6 +79,17 @@ void BoardParameters::read_node()
   s.command_depth = required<int64_t>("command_depth", "history of the command topic");
   in_range("command_depth", s.command_depth, 1, kMaxValue);
   s.accept_commands = required<bool>("accept_commands", "true: the node encodes commands");
+  s.dump_service = required<std::string>("dump_service", "service that answers with the state");
+  s.trace_direction = required<std::string>("trace.direction", "rx, tx, both or none");
+  if (!BoardTrace::valid_direction(s.trace_direction)) {
+    refuse("trace.direction", "'" + s.trace_direction + "' is not rx, tx, both or none");
+  }
+  s.trace_throttle = required<double>("trace.throttle", "s between two traced frames");
+  if (!(s.trace_throttle >= 0.0 && std::isfinite(s.trace_throttle) && s.trace_throttle <= 1e6)) {
+    refuse("trace.throttle", "must be 0 or above");
+  }
+  s.event_log_size = required<int64_t>("event_log_size", "events the dump keeps");
+  in_range("event_log_size", s.event_log_size, 1, kMaxValue);
 }
 
 std::vector<FrameRule> BoardParameters::read_rules(const std::string & side)

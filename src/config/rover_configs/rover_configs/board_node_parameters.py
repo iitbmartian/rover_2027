@@ -4,7 +4,8 @@ A node gets its board's name and node id, its topics and depths, the heartbeat (
 timeout, and for a board that is asked, the request frame, period and largest number), the layout of
 those frames, the status bits of the reply and the readiness rules, the decode rules of the data
 frames the board sends (`rx_frames`) and the encode rules of the frames it is sent (`tx_frames`),
-and whether the node takes commands (`accept_commands`), as flat dotted keys. The message pair
+whether the node takes commands (`accept_commands`), and its debugging (the dump service, the
+trace defaults, the size of the event ring), as flat dotted keys. The message pair
 of the board's class picks the program of the node.
 """
 
@@ -78,6 +79,10 @@ class BoardNodeParameters:
             "state_depth": node["state_depth"],
             "command_depth": node["command_depth"],
             "accept_commands": bool(node["accept_commands"]),
+            "dump_service": topics["dump"],
+            "trace.direction": str(node["trace_direction"]),
+            "trace.throttle": float(node["trace_throttle"]),
+            "event_log_size": node["event_log_size"],
         }
         self._heartbeat(spec, found)
         self._data_frames(spec, found)

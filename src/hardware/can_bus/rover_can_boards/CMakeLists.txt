@@ -16,14 +16,17 @@ find_package(rclcpp_components REQUIRED)
 find_package(rover_can_bus REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
 
-# The logic without ROS nodes: every *_logic.cpp under src/ (heartbeat, frame codec, field tables).
+# The logic without ROS nodes: every *_logic.cpp under src/ (heartbeat, frame codec, field tables,
+# trace, dump text and event ring).
 file(GLOB_RECURSE LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 add_library(rover_can_boards_core STATIC ${LOGIC})
 target_include_directories(rover_can_boards_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(rover_can_boards_core PUBLIC
   rover_can_bus::rover_can_bus_codec
+  rover_can_bus::rover_can_bus_core
   ${rover_msgs_TARGETS})
 set_target_properties(rover_can_boards_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
@@ -41,6 +44,7 @@ target_link_libraries(board_component PRIVATE
   rover_can_bus::rover_can_bus_parameters
   ${diagnostic_msgs_TARGETS}
   ${std_msgs_TARGETS}
+  ${std_srvs_TARGETS}
   ${rover_msgs_TARGETS}
   rclcpp::rclcpp
   rclcpp_components::component)
