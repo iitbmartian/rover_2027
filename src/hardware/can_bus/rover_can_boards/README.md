@@ -28,7 +28,7 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 | Topic | Type | Direction | Holds |
 |---|---|---|---|
 | `can/<board>/rx` | `rover_msgs/CanFrame` | in | the frames of the board; the node reads its heartbeat reply |
-| `can/<board>/tx` | `rover_msgs/CanFrame` | out | the heartbeat request, every `heartbeat.period`; the frames of a command and the safe frames, for a board that takes commands (until a board moves here its commands have other publishers) |
+| `can/<board>/tx` | `rover_msgs/CanFrame` | out | the heartbeat request, every `heartbeat.period`; the frames of a command and the safe frames, for a board that takes commands |
 | `hw/<board>/state` | `Stm32BoardState` or `OdriveAxisState` | out | the newest value of every field, once per data frame received; a value the board does not send is NaN or -1 |
 | `hw/<board>/command` | `Stm32BoardCommand` or `OdriveAxisCommand` | in | read only while `accept_commands` is true; each command is encoded and sent at once; a value that is NaN or -1 is not set |
 | `safety/brake` | `std_msgs/Bool` | in | engaged: the node sends the safe frames of its class, once on engaging and for each command; released: commands go out again |
@@ -46,7 +46,7 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 | `rx_depth`, `tx_depth`, `state_depth`, `command_depth`, `diagnostics_rate`, `health_period`, `restart_delay` | queue depths, diagnostics rate in Hz, seconds between two health reports, seconds from the first change of a restart parameter to the restart |
 | `dump_service`, `event_log_size` | the name of the dump service and how many events it keeps |
 | `trace.direction`, `trace.throttle` | `rx`, `tx`, `both` or `none`: the frames logged with their fields under the node's `rx` and `tx` loggers; seconds between two lines of one direction, 0 logs every frame |
-| `accept_commands` | false: the node does not read the command topic (an older node still commands the board); true: it encodes every command. The brake's safe frame goes out either way |
+| `accept_commands` | false: the node does not read the command topic; true: it encodes every command. The brake's safe frame goes out either way |
 | `rx_frames`, `tx_frames` | the names of the data frames: those the board sends and those it is sent, the heartbeat frames of a board that is asked left out |
 | `rx.<frame>.fields`, `.field.<name>.offset`, `.type`, `.scale`, `.invalid`, `.range`, `.unit` | a data frame the board sends: `<name>` is a field of the state message; value = raw * scale, the raw `invalid` gives NaN, `range` gives `<name>_range` |
 | `tx.<frame>.fields`, `.field.<name>.offset`, `.type`, `.scale`, `.full`, `.sign_offset`, `.counter`, `.constant`, `.unit` | a data frame the board is sent: `<name>` is a field of the command message; raw = value * `full` (or value / `scale`), `sign_offset` is the byte of the direction, `counter` is `[first, last]` per frame sent |

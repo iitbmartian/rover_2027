@@ -15,7 +15,7 @@ pytestmark = pytest.mark.unit
 
 def test_the_array_is_steering_then_driving_in_the_wheel_order_with_signs():
     joints = [f"{w}_{k}" for k in ("steer", "drive") for w in ("fl", "br")]
-    maps = {j: SimpleNamespace(cmd_sign=-1 if j == "br_drive" else 1) for j in joints}
+    maps = {j: SimpleNamespace(sign=-1 if j == "br_drive" else 1) for j in joints}
     effort = {"fl_steer": 0.1, "br_steer": 0.2, "fl_drive": 0.3, "br_drive": 0.4}
     assert EffortArray(maps, ["br", "fl"]).of(effort) == [0.2, 0.1, -0.4, 0.3]
 

@@ -3,7 +3,7 @@
 
 python3 wheel_gui.py fr|fl|br|bl (see README.md here).
 """
-# Needs CAN, actuators and sensors running, and mobility stopped: it publishes the wheel's duty.
+# Needs CAN and the board nodes running, and mobility stopped: it publishes hw/<w>/command.
 # A motor runs only while its button is held, for at most MAX_PRESS seconds. Releasing, leaving or
 # closing the window, or an engaged brake sends zero. The board stops 200 ms after the last frame.
 
@@ -13,10 +13,10 @@ import time
 import tkinter as tk
 
 import rclpy
+from bench.command_signs import CommandSigns
 from rclpy.node import Node
-from rclpy.qos import QoSProfile, ReliabilityPolicy
-from rover_msgs.msg import WheelBoardState
-from sensor_msgs.msg import JointState
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from rover_msgs.msg import BoardHeartbeat, Stm32BoardCommand, Stm32BoardState
 from std_msgs.msg import Bool
 
 WHEELS = ("fl", "fr", "bl", "br")
@@ -36,12 +36,13 @@ class WheelGui(Node):
         self.wheel = wheel
         self.root, self.held, self.since, self.zeros = root, None, 0.0, 0
         self.brake, self.state, self.state_time = False, None, 0.0
-        self.names = [f"{wheel}_drive", f"{wheel}_steer"]
+        self.signs = CommandSigns.load()
+        self.ready = False
         best = QoSProfile(depth=10, reliability=ReliabilityPolicy.BEST_EFFORT)
-        self.duty = self.create_publisher(JointState, f"/hw/drive/{wheel}/duty", 1)
-        self.create_subscription(
-            WheelBoardState, f"/hw/drive/{wheel}/wheel_state", self.on_state, best
-        )
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.duty = self.create_publisher(Stm32BoardCommand, f"/hw/{wheel}/command", 1)
+        self.create_subscription(Stm32BoardState, f"/hw/{wheel}/state", self.on_state, best)
+        self.create_subscription(BoardHeartbeat, f"/hw/{wheel}/health", self.on_health, latched)
         self.create_subscription(Bool, "/safety/brake", self.on_brake, best)
 
         root.title(f"{self.wheel} wheel test")
@@ -71,8 +72,11 @@ class WheelGui(Node):
         root.bind("<FocusOut>", lambda e: self.release() if e.widget is root else None)
 
     def on_state(self, msg):
-        if msg.wheel == self.wheel:
+        if msg.board == self.wheel:
             self.state, self.state_time = msg, time.monotonic()
+
+    def on_health(self, msg):
+        self.ready = msg.ready
 
     def on_brake(self, msg):
         self.brake = msg.data
@@ -89,10 +93,11 @@ class WheelGui(Node):
             self.send({})
 
     def send(self, effort):
-        msg = JointState()
+        msg = Stm32BoardCommand()
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.name = self.names
-        msg.effort = [float(effort.get(n, 0.0)) for n in self.names]
+        for motor, name in ((msg.motor1, "steer"), (msg.motor2, "drive")):
+            joint = f"{self.wheel}_{name}"
+            motor.duty = float(effort.get(joint, 0.0)) * self.signs.of(joint)
         self.duty.publish(msg)
 
     def tick(self):
@@ -117,21 +122,19 @@ class WheelGui(Node):
             self.info.set(f"no sensor data from {self.wheel}")
             return
         flags = [
-            t
-            for bit, t in (
-                (1, "ready"),
-                (2, "LEFT LIMIT"),
-                (4, "RIGHT LIMIT"),
-                (8, "steer cut"),
-                (16, "filter fault"),
+            text
+            for on, text in (
+                (self.ready, "ready"),
+                (s.motor1.limit1 == 1, "LEFT LIMIT"),
+                (s.motor1.limit2 == 1, "RIGHT LIMIT"),
             )
-            if s.flags & bit
+            if on
         ]
         running = f"{self.held[0]} {self.held[1] * self.power.get():+.2f}" if self.held else "off"
         self.info.set(
             f"motor        {running}\n"
-            f"steer angle  {math.degrees(s.steer_angle):7.1f} deg  (+ left)\n"
-            f"drive speed  {s.drive_velocity:7.3f} rad/s (+ forward)\n"
+            f"steer angle  {math.degrees(s.motor1.angle):7.1f} deg  (+ left)\n"
+            f"drive speed  {s.motor2.velocity:7.3f} rad/s (+ forward)\n"
             f"board        {', '.join(flags) or 'not ready'}"
             + ("\nBRAKE ENGAGED" if self.brake else "")
         )

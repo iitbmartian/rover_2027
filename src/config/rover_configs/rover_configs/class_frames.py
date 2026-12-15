@@ -1,14 +1,13 @@
-"""The frames of one class of configs/can/boards.yaml as the FrameLayouts the nodes read today.
+"""The frames of one class of configs/can/boards.yaml as the FrameLayouts the wheel firmware reads.
 
-boards.yaml names a frame field by the message field it fills (motor2.velocity). The nodes and the
-wheel firmware still use their own names (drive_velocity), and a field with a `sign` or a `full` is
-the pair direction and pwm, or a scale, in their layouts. The tables below map one to the other
-until the board nodes of rover_can_boards replace rover_sensors and rover_actuators.
+boards.yaml names a frame field by the message field it fills (motor2.velocity). The wheel firmware
+still uses its own names (drive_velocity), and a field with a `sign` or a `full` is the pair
+direction and pwm, or a scale, in its layouts. The table below maps one to the other.
 """
 
 from rover_configs.model import FieldLayout, FrameLayout
 
-# class -> frame -> message field -> the name the nodes and the firmware give it
+# class -> frame -> message field -> the name the firmware gives it
 LEGACY_NAMES = {
     "wheel": {
         "sensors": {
@@ -37,11 +36,6 @@ LEGACY_NAMES = {
         },
         "limit": {"motor1.limit1": "left", "motor2.limit2": "right"},
         "motors": {"motor1.duty": "velocity", "motor2.duty": "velocity_2"},
-    },
-    "odrive": {
-        "axis_state": {"requested_state": "state"},
-        "input_pos": {"input_position": "position", "velocity_feedforward": "velocity_ff"},
-        "input_vel": {"input_velocity": "velocity"},
     },
 }
 

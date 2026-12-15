@@ -16,6 +16,8 @@
   <depend>rover_arm_kinematics</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>rover_configs</exec_depend>
   <export>

@@ -1,1 +1,1 @@
-"""Joint mode: arm/jog to the command topics of rover_actuators."""
+"""Joint mode: arm/jog to arm/motor_command."""

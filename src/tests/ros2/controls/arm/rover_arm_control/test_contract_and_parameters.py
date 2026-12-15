@@ -41,6 +41,7 @@ def test_each_node_loads_the_files_of_configs_arm():
         "arm_mode": ["modes.yaml"],
         "arm_joint_control": ["limits.yaml", "joint.yaml"],
         "arm_ik": [],
+        "arm_boards": ["boards.yaml"],
     }
 
 

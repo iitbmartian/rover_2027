@@ -11,7 +11,7 @@ class EffortArray:
     def of(self, effort):
         """The eight efforts (-1 to 1) of `effort` by joint name, in Unity's order."""
         return [
-            self._maps[f"{w}_{kind}"].cmd_sign * effort[f"{w}_{kind}"]
+            self._maps[f"{w}_{kind}"].sign * effort[f"{w}_{kind}"]
             for kind in ("steer", "drive")
             for w in self._order
         ]

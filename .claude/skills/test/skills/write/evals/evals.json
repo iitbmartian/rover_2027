@@ -23,7 +23,7 @@
     },
     {
       "id": 2,
-      "prompt": "I need a fake motor driver for the node test. Put it in rover_actuators.",
+      "prompt": "I need a fake motor driver for the node test. Put it in rover_can_boards.",
       "expected_output": "Places the fake under src/tests and says why.",
       "expectations": ["The fake is under src/tests", "The main package gains no test double"]
     },

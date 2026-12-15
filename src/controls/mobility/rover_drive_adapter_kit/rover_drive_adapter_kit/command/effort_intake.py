@@ -1,7 +1,8 @@
-"""The command half of every drive adapter: mobility/effort_cmd (u in -1 to 1) in.
+"""The command half of the drive adapter: mobility/effort_cmd (u in -1 to 1) in.
 
-Every adapter takes the same effort and rescales it for its own actuators with deadband and
-max_duty from its settings file, so one controller works on every target. The joint mapping adds
+wheel_boards takes the same effort on every target and rescales it for the wheel boards with
+deadband and max_duty from its settings file, so one controller works on every target. A joint's
+settings add
     cmd_sign  sign of the actuator
     deadband  as the parameter deadband, for this joint only
 """
@@ -32,12 +33,11 @@ class EffortIntake:
 
     # where a missing value belongs, a target names its own file
     SETTINGS_FILE = "the settings file of this target"
-    COMMAND_JOINT_KEYS = ("deadband", "cmd_sign")
 
     def init_effort(self, joints, signs):
         """Declare the command settings and subscribe the effort.
 
-        joints: joint -> its COMMAND_JOINT_KEYS settings. signs: joint -> default cmd_sign.
+        joints: joint -> its deadband and cmd_sign settings. signs: joint -> default cmd_sign.
         Returns joint -> cmd_sign.
         """
         required = RequiredSettings(self, self.SETTINGS_FILE).read

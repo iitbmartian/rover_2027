@@ -1,4 +1,4 @@
-# config_hash of each wheel board as the launch gives it to <wheel>_sensor (rover_configs, configs/ today)
+# config_hash of each wheel board, as the launch gives it to the board node (rover_configs, configs/ today)
 fr: 46956
 fl: 39859
 br: 21622

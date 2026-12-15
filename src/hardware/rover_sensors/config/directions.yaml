@@ -1,8 +1,0 @@
-# How the limit switches of the link base are wired. The file as it is changes nothing. Read at start
-# only. NOTHING HERE HAS BEEN VERIFIED on the rover. The wheel boards apply their own signs and switch
-# wiring: the calibration in configs/can/boards.yaml.
-
-base_sensor:
-  ros__parameters:
-    swap_limit_switches: false    # ls_base is [left, right]
-    limit_pressed_is_one: true

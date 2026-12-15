@@ -4,8 +4,8 @@ import math
 from types import SimpleNamespace
 
 import pytest
-from rover_drive_adapter_kit.feedback.joint_ingest import JointIngest
-from rover_drive_adapter_kit.feedback.joint_map import JointMap
+from rover_drive_adapter_kit.emulation.joint_ingest import JointIngest
+from rover_drive_adapter_kit.emulation.joint_map import JointMap
 from rover_drive_adapter_kit.feedback.module_state import ModuleState
 from rover_msgs.msg import WheelModuleState
 

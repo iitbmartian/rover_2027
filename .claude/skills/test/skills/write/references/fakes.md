@@ -1,8 +1,7 @@
 # Fakes
 
-**Every mock and fake lives under `src/tests/`.** A main package holds run-time code alone. The mock adapter, the
-fake wheels and the link emulator in `rover_actuators` predate the rule and move in the later code
-reorganisation.
+**Every mock and fake lives under `src/tests/`.** A main package holds run-time code alone. The mock adapter and the
+fake wheels predate the rule and move in the later code reorganisation.
 
 | A double used by | Goes in |
 |---|---|
