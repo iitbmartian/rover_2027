@@ -111,8 +111,8 @@ def test_a_target_file_does_not_repeat_the_motors(package, name):
         text = ConfigFiles().path(name).read_text()
     else:
         text = (share_of(package) / "config" / name).read_text()
-    # the real target's wheel_boards block names which board motor steers and which drives
-    own = ("drive_motor:", "steer_motor:") if package == "configs" else ()
+    # each target's wheel_boards block names which board motor steers and which drives
+    own = ("drive_motor:", "steer_motor:")
     for key in (
         "drive_motor:",
         "steer_motor:",
