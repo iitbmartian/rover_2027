@@ -1,6 +1,5 @@
 #include "rover_can_bus/can_bus/live/bus_parameter_table.hpp"
 
-#include <climits>
 #include <map>
 #include <string>
 #include <utility>
@@ -25,8 +24,7 @@ std::map<std::string, std::pair<ParameterKind, ParameterCheck>> known()
   for (const char * name :
     {"command_timeout", "reconnect_period", "silent_after", "retry_pause", "retry_for",
       "report_every", "safe_retry_every", "receive_wait", "link_wait", "send_tick_min",
-      "send_tick_max", "heartbeat_tick", "warn_period", "diagnostics_rate", "restart_delay",
-      "stats_rate"})
+      "send_tick_max", "warn_period", "diagnostics_rate", "restart_delay", "stats_rate"})
   {
     table[name] = {live, Checks::above_zero(name)};
   }
@@ -90,24 +88,6 @@ std::vector<ParameterEntry> BusParameterTable::build(const BusParameters & param
       entry.check = Checks::any();
     }
     entries.push_back(entry);
-  }
-  for (const auto & beat : parameters.heartbeat_classes()) {
-    const std::string key = "class." + beat.first + ".heartbeat.";
-    for (ParameterEntry & entry : entries) {
-      if (entry.name == key + "period") {
-        entry.kind = ParameterKind::kLive;
-        entry.check = Checks::above_zero(entry.name);
-      } else if (entry.name == key + "value_max") {
-        entry.kind = ParameterKind::kLive;
-        const BusParameters * source = &parameters;
-        const std::string class_name = beat.first;
-        const ParameterCheck whole = Checks::whole_number(entry.name, 0, INT32_MAX);
-        entry.check = [source, class_name, whole](const rclcpp::ParameterValue & value) {
-            const std::string why = whole(value);
-            return why.empty() ? source->heartbeat_fit(class_name, value.get<int64_t>()) : why;
-          };
-      }
-    }
   }
   return entries;
 }

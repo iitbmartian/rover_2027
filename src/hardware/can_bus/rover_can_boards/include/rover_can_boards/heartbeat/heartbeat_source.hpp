@@ -5,7 +5,7 @@
 #include <random>
 #include <utility>
 
-namespace rover_can_bus::codec
+namespace rover_can_boards
 {
 
 // Every board has its own source, so its numbers are its own. Example:
@@ -30,4 +30,4 @@ private:
   int second_ = 0;
 };
 
-}  // namespace rover_can_bus::codec
+}  // namespace rover_can_boards

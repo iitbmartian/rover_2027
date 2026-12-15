@@ -23,8 +23,6 @@ std::string state_name(uint8_t state)
   switch (state) {
     case BoardHealth::HEALTHY:
       return "healthy";
-    case BoardHealth::UNHEALTHY:
-      return "unhealthy";
     case BoardHealth::LOST:
       return "lost";
     case BoardHealth::STOPPED:
@@ -45,7 +43,6 @@ BoardReading board_reading(const BoardHealth & board, double now_seconds)
   reading.in_state = since > 0.0 ? now_seconds - since : -1.0;
   reading.rx_rate = board.rx_rate;
   reading.last_age = board.last_age;
-  reading.heartbeat_delay = board.heartbeat_delay;
   return reading;
 }
 

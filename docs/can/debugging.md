@@ -98,7 +98,7 @@ The status `can_bus_<bus>: <interface>` on `diagnostics`, at `diagnostics_rate`.
 |---|---|
 | `link.*` | `connected`, `bus_off`, `reconnects`, `kernel_dropped`, `adapter_lost` (what the interface lost before the socket since it came up), `error_frames` |
 | `rx.*` | `received`, `ignored_stopped`, `callback_errors`, `cpus`; with `rx_timing`: `publish_us_p50/p99/p999/max`, `gap_us_p99/max`, `backlog_max`, `batch_full`, `batches`, `batch_p50/p99` |
-| `tx.*` | `sent`, `send_failed`, `refused`, `replaced`, `events_refused`, `refused_stopped`, `heartbeats_sent`, `cpus`, `latency_us_p50/p99/max`, `queue_wait_us_p99` |
+| `tx.*` | `sent`, `send_failed`, `refused`, `replaced`, `events_refused`, `refused_stopped`, `cpus`, `latency_us_p50/p99/max`, `queue_wait_us_p99` |
 | `board.<name>.rate` | frames per second of each board |
 | `stopped`, `silent` | boards stopped by command, boards silent for `silent_after` |
 
@@ -130,7 +130,7 @@ frame in to the send thread taking it out.
 | `refused_queue_full` rising | one-off events are refused: the event queue is full or the bus was lost | `event_queue`, the bus state |
 | `replaced` rising | newer commands took the place of waiting ones | [latest command wins](driver.md#latest-command-wins) |
 | `safe_frames` rising | its command went silent for `command_timeout` | the node that commands it |
-| `heartbeats` not rising | no heartbeat reaches the board | [heartbeats](driver.md#heartbeats) |
+| no heartbeat on the bus | the board node does not run or has no parameters | `ros2 topic echo hw/<board>/health`, [heartbeats](driver.md#heartbeats) |
 | `rx_frames` not rising | the board is silent | `candump -td -ta <interface>` |
 
 ### dump
@@ -149,7 +149,7 @@ started or restarted, a safe frame fired, refusals, and parameter restarts.
 
 The driver logs under one child logger per part: `can_bus_<bus>.rx` (received frames, the trace, a restarted board),
 `.tx` (refusals, stopped and started boards), `.watchdog` (a safe frame fired, debug), `.link` (bus lost and reopened,
-thread warnings) and `.heartbeat` (each heartbeat sent, debug). Each level can be set alone, so tracing frames does not
+thread warnings). Each level can be set alone, so tracing frames does not
 raise the level of everything else.
 
 The trace logs the frames of the boards in `trace.boards` at the moment they pass, on the `rx` logger for frames from

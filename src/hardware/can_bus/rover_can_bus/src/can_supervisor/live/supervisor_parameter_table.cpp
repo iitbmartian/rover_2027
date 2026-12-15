@@ -60,6 +60,7 @@ std::map<std::string, Row> known()
   }
   table["rx_topic"] = {restart, Checks::device_pattern("rx_topic")};
   table["tx_topic"] = {restart, Checks::device_pattern("tx_topic")};
+  table["health_topic"] = {restart, Checks::device_pattern("health_topic")};
   return table;
 }
 

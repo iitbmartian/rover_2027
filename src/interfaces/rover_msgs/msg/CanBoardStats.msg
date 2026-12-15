@@ -12,4 +12,3 @@ uint64 refused_wrong_length     # tx topic frames of the wrong length
 uint64 refused_stopped          # frames for the board while it was stopped
 uint64 refused_queue_full       # one-off events refused, the event queue was full or the bus lost
 uint64 safe_frames              # safe frames the watchdog sent after a command went silent
-uint64 heartbeats               # heartbeats the driver took in for the board

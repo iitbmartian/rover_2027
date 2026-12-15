@@ -3,6 +3,7 @@
 #include "rover_can_bus/can_supervisor/can_supervisor_node.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <exception>
 #include <limits>
@@ -28,6 +29,7 @@ namespace rover_can_bus::supervisor
 {
 
 using diagnostic_msgs::msg::DiagnosticArray;
+using rover_msgs::msg::BoardHeartbeat;
 using rover_msgs::msg::CanFrame;
 using rover_msgs::msg::CanHealth;
 
@@ -84,6 +86,8 @@ void CanSupervisorNode::build()
   status_ = create_publisher<DiagnosticArray>(s.status_topic, latched());
   rows_.clear();
   health_.clear();
+  raw_.clear();
+  beats_.clear();
   snapshot_ = {"", -std::numeric_limits<double>::infinity()};
   machine_ = MachineReading();
   make_collectors();
@@ -225,6 +229,12 @@ void CanSupervisorNode::subscribe()
         watch.health_topic, latched(),
         [this, bus](CanHealth::ConstSharedPtr message) {on_health(bus, *message);}, options));
   }
+  for (const FrameTopic & topic : FrameTopics::health(s.watches, s.health_topic)) {
+    subscriptions_.push_back(
+      create_subscription<BoardHeartbeat>(
+        topic.topic, latched(),
+        [this](BoardHeartbeat::ConstSharedPtr message) {on_beat(*message);}, options));
+  }
   if (!boards_ && !recorder_) {
     return;
   }
@@ -250,8 +260,9 @@ void CanSupervisorNode::on_health(const std::string & bus, const CanHealth & mes
     if (boards_) {
       reading = with_restarts(std::move(reading), now);
     }
-    health_[bus] = reading;
-    rules_->take_health(bus, reading, now);
+    raw_[bus] = {reading, now};
+    health_[bus] = beats_.apply(std::move(reading));
+    rules_->take_health(bus, health_[bus], now);
   } catch (const std::out_of_range &) {
     return;  // a bus that a rebuild left out
   }
@@ -263,6 +274,17 @@ HealthReading CanSupervisorNode::with_restarts(HealthReading reading, double now
     board.restarts_recent = boards_->restarts_recent(board.name, now);
   }
   return reading;
+}
+
+void CanSupervisorNode::on_beat(const BoardHeartbeat & message)
+{
+  const double delay = message.heartbeat_delay;
+  std::lock_guard<std::mutex> lock(mutex_);
+  beats_.take(message.board, {message.ready, message.reason, std::isfinite(delay) ? delay : -1.0});
+  for (const auto & item : raw_) {  // the manager's time stays: a beat is no sign of the manager
+    health_[item.first] = beats_.apply(item.second.first);
+    rules_->take_health(item.first, health_[item.first], item.second.second);
+  }
 }
 
 void CanSupervisorNode::on_frame(

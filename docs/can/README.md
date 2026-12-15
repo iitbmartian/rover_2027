@@ -7,8 +7,8 @@ call and debug it; these pages say how each part works and why it is built that 
 |---|---|
 | [architecture](architecture.md) | which parts exist, how a frame travels, threads, the one launch |
 | [frames](frames.md) | how an id is built, what a frame class says, how to add a message |
-| [driver](driver.md) | queue order, latest command wins, safe frames, heartbeats, board gate, reconnect, lifecycle, live parameters |
-| [manager](manager.md) | how health is judged, heartbeats seen from the manager, control, log |
+| [driver](driver.md) | queue order, latest command wins, safe frames, board gate, reconnect, lifecycle, live parameters |
+| [manager](manager.md) | how health is judged from frames, control, log |
 | [supervisor](supervisor.md) | bring-up, recovery, `can/status`, collectors, snapshots, the doctor |
 | [setup](setup.md) | the Pi: overlay, interface values, real-time limits |
 | [debugging](debugging.md) | how the diagnostics, statistics, dump, trace and snapshots fit together |

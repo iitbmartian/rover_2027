@@ -208,7 +208,7 @@ private:
       since_[change.board] = now();
       const std::string text = board + ": " + health_name(change.from) + " -> " +
         health_name(change.to) + " (" + change.reason + ")";
-      if (change.to == Health::kUnhealthy || change.to == Health::kLost) {
+      if (change.to == Health::kLost) {
         RCLCPP_WARN(get_logger(), "%s", text.c_str());
       } else {
         RCLCPP_INFO(get_logger(), "%s", text.c_str());

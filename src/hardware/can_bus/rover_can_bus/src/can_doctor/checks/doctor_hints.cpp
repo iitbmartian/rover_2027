@@ -17,12 +17,11 @@ std::map<std::string, std::string> written_hints()
   std::map<std::string, std::string> table;
   table["lost"] = "candump -td -ta <the interface of {bus}>: no frames mean wiring, board power, ";
   table["lost"] += "crystal or bit rate";
-  table["unhealthy"] = "frames arrive but the heartbeat is wrong: check the board's firmware ";
-  table["unhealthy"] += "and its heartbeat settings (docs/can/manager.md)";
-  // the board answers; the node that commands it, and so beats it, is absent
-  table["no heartbeat sender"] = "nothing beats this board: the node that commands it sends ";
-  table["no heartbeat sender"] += "its heartbeat, so start the board nodes with ";
-  table["no heartbeat sender"] += "ros2 launch rover_actuators actuators.launch.py";
+  // the board's node reports the heartbeat on hw/<board>/health, with its reason
+  table["unhealthy"] = "frames arrive but the heartbeat is not right: ros2 topic echo ";
+  table["unhealthy"] += "hw/<board>/health, check the board's firmware and its heartbeat ";
+  table["unhealthy"] += "settings. No such topic: start the board nodes with ";
+  table["unhealthy"] += "ros2 launch rover_can_boards boards.launch.py";
   table["unknown"] = "wait a few seconds; a board stays unknown until it sends frames";
   table["bus off"] = "check the wiring and the 120 ohm terminations, then ";
   table["bus off"] += "rover can restart --bus {bus}";

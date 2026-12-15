@@ -118,7 +118,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         def wrist_is_gone():
             messages = probe.messages("can/can1/health", 1)  # the wrist is on the payload bus
             states = {b.name: b.state for b in messages[0].boards} if messages else {}
-            return states.get("wrist") in (BoardHealth.UNHEALTHY, BoardHealth.LOST)
+            return states.get("wrist") == BoardHealth.LOST
 
         wait_for(wrist_is_gone, 10.0, "a silent wrist")
         assert launch.alive(), launch.output()

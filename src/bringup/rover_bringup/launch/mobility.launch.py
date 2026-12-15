@@ -17,8 +17,9 @@ This file only composes: it decides the files, names and clock of each part, and
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
 with arm:=true rover_arm_control arm_nodes.launch.py, and the target's adapter launch), and with
-domain:=real can:=true the CAN system: rover_can_bus can.launch.py,
-rover_actuators actuators.launch.py and rover_sensors sensors.launch.py. The arguments each of them
+domain:=real can:=true the hardware: hardware.launch.py (rover_can_bus can.launch.py for the
+buses and rover_can_boards boards.launch.py for the heartbeat of each board), then rover_actuators
+actuators.launch.py and rover_sensors sensors.launch.py. The arguments each of them
 takes are those of NodeSettings in rover_node_kit. twist_mux
 (configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
 started here.
@@ -64,6 +65,9 @@ from rover_teleop.launching.teleop_files import TeleopFiles
 # the real adapter's two packages: it sends from one and reads in the other
 ADAPTERS = "rover_actuators"
 SENSORS = "rover_sensors"
+# the boards hardware.launch.py starts: the wheels, and with arm:=true the arm's
+WHEEL_BOARDS = ("fr", "fl", "br", "bl")
+ARM_BOARDS = ("wrist", "base", "shoulder", "elbow")
 MUX_RESPAWN_DELAY = 1.0  # s
 # the require_health and health_timeout of drive_sensor, below configs/
 BOARD_HEALTH_FILE = "mobility/board_health.yaml"
@@ -146,14 +150,20 @@ ARGUMENTS = [  # name, default, choices, description
         "can",
         "false",
         FLAG,
-        "real: also start the CAN system, as rover_can_bus can.launch.py with rover_actuators "
-        "actuators.launch.py and rover_sensors sensors.launch.py beside it",
+        "real: also start the hardware, as hardware.launch.py (the CAN buses and the board nodes) "
+        "with rover_actuators actuators.launch.py and rover_sensors sensors.launch.py beside it",
     ),
     (
         "can_channel",
         "",
         None,
-        "real with can: the channel argument of can.launch.py, empty: configs/can",
+        "real with can: the channel argument of hardware.launch.py, empty: configs/can",
+    ),
+    (
+        "board_params",
+        "",
+        None,
+        "real with can: the parameter files of the board nodes, comma separated",
     ),
     ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     (
@@ -378,18 +388,21 @@ def simulation(plan):
 
 
 def can_system(plan):
-    """The CAN system of the real rover, as the three launch files side by side: the drivers,
-    managers and supervisor, then the board nodes. The adapter's directions files go to the board
-    nodes too, so one file decides which way a motor turns."""
+    """The hardware of the real rover: hardware.launch.py (the drivers, managers and supervisor
+    of the buses, and the board nodes of the boards that the stack drives), then the actuator and
+    sensor launch files. The adapter's directions files go to those nodes too, so one file decides
+    which way a motor turns."""
     if not plan.on("can"):
         return []
     if plan.domain != "real":
         raise RuntimeError("can:=true starts the CAN system of the real rover: use domain:=real")
-    can = {"channel": plan.value("can_channel")} if plan.value("can_channel") else {}
+    boards = (*WHEEL_BOARDS, *(ARM_BOARDS if plan.on("arm") else ()))
+    hardware = {"boards": ",".join(boards), "channel": plan.value("can_channel")}
+    hardware["params"] = plan.value("board_params")
     actuators = {"actuator_directions": plan.value("actuator_directions")}
     sensors = {"sensor_directions": plan.value("sensor_directions")}
     return [
-        include("rover_can_bus", "can.launch.py", **can),
+        include("rover_bringup", "hardware.launch.py", **{k: v for k, v in hardware.items() if v}),
         include(
             "rover_actuators", "actuators.launch.py", **{k: v for k, v in actuators.items() if v}
         ),

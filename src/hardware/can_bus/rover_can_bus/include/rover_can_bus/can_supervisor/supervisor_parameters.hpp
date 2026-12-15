@@ -58,6 +58,7 @@ struct SupervisorSettings
   std::string snapshot_service;
   std::string rx_topic;  ///< pattern with {device}
   std::string tx_topic;
+  std::string health_topic;  ///< pattern with {device}: the heartbeat of a board, from its node
 };
 
 /// Declares the parameters of the supervisor node and reads them into SupervisorSettings. Needs

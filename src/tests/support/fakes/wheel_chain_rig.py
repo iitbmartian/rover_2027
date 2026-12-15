@@ -65,9 +65,9 @@ class WheelRig:
         return frames[-1][1] if frames else None
 
     def report(self, healthy=WHEELS, unhealthy=()):
-        """The manager of can0 says which boards are healthy."""
+        """The manager of can0 says which boards are healthy; the others are lost."""
         boards = [BoardHealth(name=w, state=BoardHealth.HEALTHY) for w in healthy]
-        boards += [BoardHealth(name=w, state=BoardHealth.UNHEALTHY) for w in unhealthy]
+        boards += [BoardHealth(name=w, state=BoardHealth.LOST) for w in unhealthy]
         self.health.publish(CanHealth(boards=boards))
 
     def board_frame(self, wheel, kind, data, age=0.0, now=None):

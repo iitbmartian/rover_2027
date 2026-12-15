@@ -189,6 +189,9 @@ void SupervisorParameters::read()
   s.snapshot_service = text("snapshot_service", kNames);
   s.rx_topic = text("rx_topic", kNames);
   s.tx_topic = text("tx_topic", kNames);
+  s.health_topic = reader_.optional<std::string>(
+    "health_topic", "topic of a board's heartbeat, {device} is its name")
+    .value_or("hw/{device}/health");
 
   s.watches = WatchParameters(reader_).read().of(s.buses);
   if (with_boards_ && (s.board_details || s.recorder)) {

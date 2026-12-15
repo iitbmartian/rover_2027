@@ -13,7 +13,6 @@
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "rover_can_bus/board_rules/board_specs.hpp"
 #include "rover_can_bus/can_bus/bus_settings.hpp"
-#include "rover_can_bus/can_bus/heartbeat/heartbeats.hpp"
 #include "rover_can_bus/can_bus/report/frame_trace.hpp"
 #include "rover_can_bus/frame/frame.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
@@ -41,7 +40,7 @@ struct Board
 //
 // Example (inside the node, at configure):
 //   topics_ = std::make_unique<BoardTopics>(
-//     *this, settings, devices, map.node_ids(), heartbeats.get(), trace.get(),
+//     *this, settings, devices, map.node_ids(), trace.get(),
 //     [this](const Board & board, const CanFrame & msg) {on_tx(board, msg);});
 //   // in the driver's frame callback:
 //   topics_->on_rx(frame);
@@ -50,11 +49,11 @@ class BoardTopics
 public:
   using TxHandler = std::function<void(const Board &, const rover_msgs::msg::CanFrame &)>;
 
-  // node_ids: one per device, in the order of the devices. heartbeats and trace may be null.
+  // node_ids: one per device, in the order of the devices. trace may be null.
   BoardTopics(
     rclcpp_lifecycle::LifecycleNode & node, const DriverSettings & settings,
     const std::vector<DeviceSpec> & devices, const std::vector<uint16_t> & node_ids,
-    Heartbeats * heartbeats, FrameTrace * trace, TxHandler on_tx);
+    FrameTrace * trace, TxHandler on_tx);
 
   // The board of this node id on the bus, nullptr when it is not one of ours.
   const Board * board_of(uint8_t node_id) const {return by_node_[node_id];}
@@ -71,7 +70,6 @@ public:
 
 private:
   const int id_shift_;
-  Heartbeats * heartbeats_;  // heard() is the receive thread's, due() the timer's
   FrameTrace * trace_;
   std::vector<std::unique_ptr<Board>> boards_;
   std::array<Board *, 256> by_node_{};
