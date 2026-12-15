@@ -32,6 +32,7 @@
   <exec_depend>rover_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>rover_drive_control</exec_depend>
+  <exec_depend>rover_health</exec_depend>
 
   <exec_depend>rover_unity</exec_depend>
   <exec_depend>joy</exec_depend>
