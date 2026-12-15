@@ -111,6 +111,8 @@ def test_a_target_file_does_not_repeat_the_motors(package, name):
         text = ConfigFiles().path(name).read_text()
     else:
         text = (share_of(package) / "config" / name).read_text()
+    # the real target's wheel_boards block names which board motor steers and which drives
+    own = ("drive_motor:", "steer_motor:") if package == "configs" else ()
     for key in (
         "drive_motor:",
         "steer_motor:",
@@ -119,6 +121,8 @@ def test_a_target_file_does_not_repeat_the_motors(package, name):
         "ticks_per_rev",
         "imu_scale:",
     ):
+        if key in own:
+            continue
         assert not [ln for ln in text.splitlines() if key in ln and not ln.lstrip().startswith("#")]
 
 

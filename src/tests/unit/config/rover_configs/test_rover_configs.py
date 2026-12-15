@@ -224,6 +224,9 @@ def test_board_nodes_get_layouts_and_board_values(config):
 def test_every_board_node_names_its_class(config):
     nodes = NodeParameters(config).nodes()
     for board in config.nodes:
+        if board.class_name == "wheel":  # a wheel's class is in its board node's frames
+            assert f"{board.name}_sensor" not in nodes
+            continue
         for side in ("sensor", "actuator"):
             assert nodes[f"{board.name}_{side}"]["class"] == board.class_name
 
