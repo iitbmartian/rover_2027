@@ -265,4 +265,6 @@ def test_a_node_started_without_configs_names_the_file(ros, name, file):
         code = process.wait_exit(15.0)
         assert code not in (None, 0), process.output()
         assert "is unset" in process.output(), process.output()
-        assert f"configs/can/classes/{file}" in process.output(), process.output()
+        assert (
+            f"configs/can/boards.yaml (class {board_class})" in process.output()
+        ), process.output()

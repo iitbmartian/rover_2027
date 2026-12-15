@@ -1,7 +1,7 @@
 # The wheel class (fr, fl, br, bl) as today's nodes treat it: rx frames to the values of
 # WheelBoardState and WheelLimitEvent (board_sensor_node, class wheel), commands of
 # hw/drive/<wheel>/duty to the motors frame (board_actuator_node, class wheel).
-# Expected values come from configs/can/classes/wheel.yaml (little endian):
+# Expected values come from the wheel class of configs/can/boards.yaml (little endian):
 #   sensors (type 4, 8 bytes): drive_current int16 x0.01 A, steer_current int16 x0.01 A,
 #     drive_velocity int16 x0.001 rad/s, steer_angle int16 x0.0001 rad, -32768 is unknown (NaN)
 #   limit (type 10, 2 bytes): left, right, any value but 0 is pressed

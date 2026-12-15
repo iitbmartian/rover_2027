@@ -22,7 +22,7 @@ struct BoardPlan
   std::optional<int64_t> expected_hash;  ///< none where the launch gives the board none
 };
 
-/// One board of configs/can/nodes.yaml.
+/// One board of configs/can/boards.yaml.
 struct BoardDevice
 {
   std::string name;

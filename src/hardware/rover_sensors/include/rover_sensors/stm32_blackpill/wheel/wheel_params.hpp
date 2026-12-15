@@ -1,6 +1,6 @@
 // The values of the wheel class that the wheel boards' frames are read with: the layouts of the
 // sensors, heartbeat reply and limit frames, the state bits and the protocol version. All of them
-// come from configs/can/classes/wheel.yaml, through the parameters of the node.
+// come from configs/can/boards.yaml (class wheel), through the parameters of the node.
 #pragma once
 
 #include <cstdint>

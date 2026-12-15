@@ -3,7 +3,7 @@
 # settings file.
 # To rename, change it here. A name that two nodes share stands in both blocks: change both (a test
 # compares them). The nodes read every name from here and stop when one is missing.
-# Names are relative. {device} is a board of configs/can/nodes.yaml; {w} is fr, fl, br or bl and {W} the same
+# Names are relative. {device} is a board of configs/can/boards.yaml; {w} is fr, fl, br or bl and {W} the same
 # in capitals. contract.yaml of rover_can_bus, rover_actuators and rover_sensors list the names as set here.
 # A board node (fr_sensor) takes the block of its class (wheel_sensor) below, renamed by the launch.
 /**:

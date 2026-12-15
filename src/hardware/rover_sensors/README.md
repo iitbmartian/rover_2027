@@ -23,7 +23,7 @@ The controller of each board is the one the [hardware page](../../../docs/hardwa
 
 Every board has its own node, `<board>_sensor`, and every one runs the same program, `board_sensor_node` (plugin
 `rover_sensors::BoardSensorNode`). The node reads the board of its parameter `device` and picks a decoder by the board
-class that `configs/can/nodes.yaml` gives it (parameter `class`). Frame layouts, scales and ids come only from `configs/can/`, through the parameter
+class that `configs/can/boards.yaml` gives it (parameter `class`). Frame layouts, scales and ids come only from `configs/can/`, through the parameter
 file `rover_configs` writes for the node; a missing one stops the node and names it. Nodes, topics and settings are in
 [INTERFACE](docs/INTERFACE.md), topics also in `contract.yaml`.
 
@@ -53,7 +53,7 @@ is `rover_sensors::<Name>Node` for `<name>_node.cpp`.
 
 ## Add a board class
 
-For a new class, add `configs/can/classes/<class>.yaml` and a node line in `can/nodes.yaml`, a decoder beside the
+For a new class, add `configs/can/boards.yaml` and a node line in `can/boards.yaml`, a decoder beside the
 others (`stm32_blackpill/` or the folder of its controller) and a line in `BoardSensorNode::make_decoder`. The program
 `board_sensor_node` serves the new class as it is. For `rover_configs`, add the class to `NodeParameters` and the
 board nodes, and give the class a block `<class>_sensor` in `config/` and in `configs/can/names.yaml`.

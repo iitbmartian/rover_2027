@@ -16,12 +16,7 @@ namespace
 constexpr char kManager[] = "manager.yaml";
 constexpr char kBuses[] = "buses.yaml";
 constexpr char kNames[] = "names.yaml";
-constexpr char kNodes[] = "nodes.yaml";
-
-std::string class_file(const std::string & class_name)
-{
-  return "classes/" + class_name + ".yaml";
-}
+constexpr char kBoards[] = "boards.yaml";
 
 }  // namespace
 
@@ -180,10 +175,10 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
 
   std::map<std::string, BoardSpec> classes;
   const auto class_names =
-    declare<std::vector<std::string>>("classes", "classes of boards", kNodes);
+    declare<std::vector<std::string>>("classes", "classes of boards", kBoards);
   for (const auto & board_class : class_names) {
     const std::string key = "class." + board_class;
-    const std::string file = class_file(board_class);
+    const std::string file = kBoards;
     BoardSpec & spec = classes[board_class];
     for (const bool sent : {false, true}) {
       const std::string side = sent ? ".tx" : ".rx";
@@ -207,10 +202,10 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
   }
 
   std::vector<BoardSpec> boards;
-  const auto devices = declare<std::vector<std::string>>("devices", "boards on the bus", kNodes);
+  const auto devices = declare<std::vector<std::string>>("devices", "boards on the bus", kBoards);
   for (const auto & device : devices) {
     const std::string key = "device." + device;
-    const auto board_class = declare<std::string>(key + ".class", "one of classes", kNodes);
+    const auto board_class = declare<std::string>(key + ".class", "one of classes", kBoards);
     const auto found = classes.find(board_class);
     if (found == classes.end()) {
       throw std::invalid_argument(key + ".class: '" + board_class + "' is not in classes");
@@ -229,7 +224,7 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
     spec.heartbeat_request = declare_optional<std::string>(
       key + ".heartbeat_request", "empty: none, this board").value_or(spec.heartbeat_request);
     spec.name = device;
-    spec.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kNodes);
+    spec.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kBoards);
     const auto own_timeout = declare_optional<double>(
       key + ".heartbeat_timeout", "s, this board");
     const auto own_silent = declare_optional<double>(key + ".silent_after", "s, this board");

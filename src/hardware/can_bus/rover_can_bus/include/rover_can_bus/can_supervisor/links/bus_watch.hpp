@@ -27,7 +27,7 @@ struct BusWatch
   std::string interface;             ///< the kernel's name of the CAN interface
   std::string driver;                ///< node name
   std::string manager;               ///< node name
-  std::vector<std::string> boards;   ///< names, in the order of configs/can/nodes.yaml
+  std::vector<std::string> boards;   ///< names, in the order of configs/can/boards.yaml
   std::string health_topic;          ///< CanHealth of the manager, latched
   std::string get_state_service;     ///< lifecycle of the driver
   std::string change_state_service;

@@ -46,7 +46,7 @@ public:
   // The one board: parameters device and node_id.
   static std::vector<Board> boards(const RequiredParams & required) {return single_board(required);}
 
-  // types, lengths, offsets and scales of the motors frame: configs/can/classes/wheel.yaml
+  // types, lengths, offsets and scales of the motors frame: configs/can/boards.yaml (class wheel)
   WheelShape(const RequiredParams & required, BoardSender & link)
   : node_(required.node()), link_(link), wheel_(link.name()),
     codec_(required.message("motors", {"drive", "steer", "sequence"})),

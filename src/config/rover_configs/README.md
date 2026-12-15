@@ -2,19 +2,22 @@
 
 The code that reads [configs/](../../../configs/README.md): the loader, the node parameters built from it, the
 consistency check, and the wheel boards' loader, parameter composer and firmware header writer. The values
-themselves live in configs/ at the repository root: frames in `can/classes/`, node ids, chips and crystals in
-`can/nodes.yaml`, calibration in `boards/{fr,fl,br,bl,...}.yaml`.
+themselves live in configs/ at the repository root: `can/boards.yaml` holds the frames of each class, and each
+board's node id, chip, crystal and calibration, in three layers (defaults, classes, boards).
 
 The package reads configs/ from the checkout (the source tree), and from `share/rover_configs` once installed.
-The build installs `can/`, `boards/`, `mobility/` and `safety/` from the root folder into that share folder and writes one parameter file
+The build installs `can/`, `arm/`, `mobility/` and `safety/` from the root folder into that share folder and writes one parameter file
 per node into `share/rover_configs/ros/`.
 
 | File | Holds |
 |---|---|
 | `rover_configs/loader.py` | `ConfigLoader`: reads configs/; a missing value stops with its key and file |
 | `rover_configs/config_files.py` | `ConfigFiles`: the path of a file of configs/ (mobility, safety), from the share or the checkout; refuses a path outside configs/ |
-| `rover_configs/model.py` | frozen data: `RoverConfig`, `Bus`, `Node`, `Board`, `CanClass`, `FrameLayout` |
-| `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes. A board node is named for its board (`fr_sensor`, `elbow_actuator`), one file each, and gets `class`, `device`, `node_id`, `id_shift`, the frame layouts of its class and the values of its one board (an ODrive also its `axis`: 1 for the first ODrive of `nodes.yaml`, 2 for the second) as numbers of the type its node declares (a `gear_ratio: 50` is written as 50.0); a value that is no number stops the build, naming the board file |
+| `rover_configs/board_layers.py` | `BoardLayers`: merges the defaults, class and board layers of `can/boards.yaml` key by key, refuses an unknown key, fills `{board}` and `{bus}` |
+| `rover_configs/class_frames.py` | `ClassFrames`: the frames of a class as the layouts the nodes and the firmware read today; the table of their old field names stays until `rover_can_boards` replaces `rover_sensors` and `rover_actuators` |
+| `rover_configs/board_messages.py`, `board_rule_check.py` | the fields of the board messages, and the rules `ConsistencyCheck` applies to each class: fields name real message fields, no two share a byte, offsets lie inside the length, every state field has a unit |
+| `rover_configs/model.py` | frozen data: `RoverConfig`, `Bus`, `Node`, `Board`, `BoardSpec`, `CanClass`, `FrameLayout` |
+| `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes. A board node is named for its board (`fr_sensor`, `elbow_actuator`), one file each, and gets `class`, `device`, `node_id`, `id_shift`, the frame layouts of its class and the values of its one board (an ODrive also its `axis`: 1 for the first ODrive of `boards.yaml`, 2 for the second) as numbers of the type its node declares (a `gear_ratio: 50` is written as 50.0); a value that is no number stops the build, naming its file |
 | `rover_configs/consistency.py` | `ConsistencyCheck` |
 | `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node; the temporary ones it writes are removed when the launching process ends |
 | `rover_configs/board_nodes.py` | `BoardNodes`: the sensor and actuator node of every board (18 for 9 boards), and their parameter files: each settings file reaches a node with the block of its class renamed to the node, a block under the node's own name winning |

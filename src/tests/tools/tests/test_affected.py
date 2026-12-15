@@ -250,4 +250,4 @@ def test_no_package_of_the_repository_misses_a_dependency_in_its_build(changed):
 
 
 def test_the_yaml_of_configs_selects_the_rover_configs_package(repo):
-    assert select(repo, "configs/can/nodes.yaml").names == ["rover_configs"]
+    assert select(repo, "configs/can/boards.yaml").names == ["rover_configs"]

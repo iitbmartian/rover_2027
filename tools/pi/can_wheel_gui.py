@@ -19,7 +19,7 @@ import time
 import tkinter as tk
 
 NODES = {"fr": 1, "fl": 2, "br": 3, "bl": 4}  # configs/can: node ids of the wheel boards
-# frame types, configs/can/classes/wheel.yaml
+# frame types, configs/can/boards.yaml (class wheel)
 HEARTBEAT, SENSORS, REPLY, MOTORS, LIMIT = 2, 4, 6, 9, 10
 RAW_MAX = 1000  # motors_raw_max: raw duty of full duty
 INVALID = -32768

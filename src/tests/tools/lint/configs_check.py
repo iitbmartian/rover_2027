@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check configs/, the one source of CAN and board configuration.
 
-- Every file loads: no missing value, no key given twice, every node has a class and a board file.
+- Every file loads: no missing value, no key given twice, every board has a class.
 - Node ids are unique on each bus, frames fit 8 bytes, fields fit their frame and their type.
 - No CAN setting is defined outside configs/: ids, bus values, frames, field layouts, PWM range and
   bus timeouts in a package's YAML, or an interface name written into a script or Python file.

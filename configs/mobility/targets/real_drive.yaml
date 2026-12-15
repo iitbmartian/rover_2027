@@ -56,7 +56,7 @@ drive_actuator:
     deadband: 0.05             # [OPEN Q3, Q22] duty needed to overcome static friction
     start_effort: 0.01          # an effort from this size turns the duty on
     stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
-    # which way each motor turns: configs/boards/<wheel>.yaml (invert), applied on the board
+    # which way each motor turns: calibration.invert of the board in configs/can/boards.yaml, applied on the board
 
 # No IMU on the rover yet, so wheel odometry owns odom -> base_footprint.
 wheel_odometry:
@@ -64,7 +64,7 @@ wheel_odometry:
     publish_tf: true
 
 # The reading half of the real drive adapter. Signs, steering zero and current calibration are
-# applied on the boards: configs/boards/<wheel>.yaml.
+# applied on the boards: calibration in configs/can/boards.yaml.
 drive_sensor:
   ros__parameters:
     update_rate: 100.0         # Hz of the feedback while no set completes

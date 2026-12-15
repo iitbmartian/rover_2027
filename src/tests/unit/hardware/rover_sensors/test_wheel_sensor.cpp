@@ -13,7 +13,7 @@ using rover_sensors::BoardState;
 using rover_sensors::StateBits;
 using rover_sensors::WheelFrameCodec;
 
-// the bit numbers of configs/can/classes/wheel.yaml settings.state_bits
+// the bit numbers of configs/can/boards.yaml (class wheel) settings.state_bits
 constexpr StateBits kBits{0, 1, 2, 3, 4};
 
 TEST(WheelFrame, ValuesAndUnknownMarkers)

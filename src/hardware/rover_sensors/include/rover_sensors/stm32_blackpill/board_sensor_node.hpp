@@ -1,7 +1,7 @@
 // The sensor node of one CAN board: one class for every board class, with the difference in
 // decoders. The STM32 Blackpill boards (wheel, wrist, base) and the ODrives (odrive) are
 // all read here. The board comes from parameter device and its class from parameter class, both
-// written by rover_configs from configs/can/nodes.yaml; frame layouts, scales, ids and bus values
+// written by rover_configs from configs/can/boards.yaml; frame layouts, scales, ids and bus values
 // come from the same files. Plugin rover_sensors::BoardSensorNode (src/board_sensor_node.cpp),
 // started once per board as <board>_sensor.
 #pragma once

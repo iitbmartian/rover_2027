@@ -34,11 +34,11 @@ gives the board a `motors` frame with zero duty instead.
 | `hw/drive/<w>/limit` | `rover_msgs/WheelLimitEvent` | one per limit frame |
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
-settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the board.
+settings (`configs/can/boards.yaml`, `configs/can/boards.yaml`). "Out" is to the board.
 
 | Boards (node) | Type | Direction | Bytes |
 |---|---|---|---|
-| wheels FR 1, FL 2, BR 3, BL 4 | see `configs/can/classes/wheel.yaml` | both | `sensors`, `motors`, `heartbeat`, `heartbeat_reply`, `limit` |
+| wheels FR 1, FL 2, BR 3, BL 4 | see `configs/can/boards.yaml`, class `wheel` | both | `sensors`, `motors`, `heartbeat`, `heartbeat_reply`, `limit` |
 | | 1 | in | 4: steering angle uint16 (12 bit), steering rate int16 |
 | | 2 / 6 | out / in | heartbeat [a, b] / their sum, uint16 |
 | | 3 / 3 | out / in | sensor check, no data / 4: AS5600 status (bit 5: magnet), BNO055 status, BNO055 ok, I2C errors |
@@ -61,7 +61,7 @@ settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the boa
 
 The wrist and the link base are each split: `wrist_actuator` and `base_actuator` (`rover_actuators`) take the
 commands, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the readings and
-`ls_base`. The layouts are in `configs/can/classes/`.
+`ls_base`. The layouts are in `configs/can/boards.yaml`.
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
 actuator nodes send no heartbeat: `can_bus` of `rover_can_bus` sends each board's,
@@ -80,7 +80,7 @@ whether its axis is ready; without a ready status younger than `heartbeat_timeou
 
 Each ODrive has its own node: `shoulder_actuator` takes `pos1` and `vel1` of the command, `elbow_actuator` `pos2` and
 `vel2` (parameter `axis`). A node sends closed loop, then position control, to its axis until its status confirms it,
-then the setpoints (node ids 6 and 7, frame types in `configs/can/classes/odrive.yaml`). An axis is judged alone:
+then the setpoints (node ids 6 and 7, frame types in `configs/can/boards.yaml`, class `odrive`). An axis is judged alone:
 nothing is sent to it unless it is ready and its part of the command is inside its limits, whatever the other axis
 does.
 
@@ -103,7 +103,7 @@ Found by reading the firmware.
 The software sends the newest command only: each topic and the driver keep one waiting command per board and
 frame type (latest wins), and a board that comes back after a restart is sent commands given after its return.
 The board completes this on its side, so that a command that waited in a buffer never moves a motor. The items
-are for the wheel boards (class `wheel`) and read the frame fields of `configs/can/classes/wheel.yaml`; the
+are for the wheel boards (class `wheel`) and read the frame fields of `configs/can/boards.yaml`, class `wheel`; the
 other STM32 boards take the same rules for their `motors` frame. Each item has a check that a person runs on a
 bench with the wheel off the ground.
 
@@ -141,7 +141,7 @@ Run with the wheels off the ground and the brake engaged, and release it only wh
 
 ## Steering zero
 
-The wheel board measures and keeps the steering angle and its zero (`configs/boards/`). ROS has no zero offset.
+The wheel board measures and keeps the steering angle and its zero (`configs/can/boards.yaml`). ROS has no zero offset.
 
 ## Known gaps
 

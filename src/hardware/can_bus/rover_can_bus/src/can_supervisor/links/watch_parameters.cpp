@@ -13,7 +13,7 @@ namespace
 // The files of configs/can that hold the parameters, named when one is not set.
 constexpr char kBuses[] = "buses.yaml";
 constexpr char kNames[] = "names.yaml";
-constexpr char kNodes[] = "nodes.yaml";
+constexpr char kBoards[] = "boards.yaml";
 
 }  // namespace
 
@@ -46,7 +46,7 @@ BusWatch WatchParameters::read_bus(const std::string & bus)
   watch.txqueuelen = reader_.required<int64_t>(key + "txqueuelen", "frames", kBuses);
   watch.restart_ms = reader_.required<int64_t>(key + "restart_ms", "ms", kBuses);
   watch.boards = reader_.required<std::vector<std::string>>(
-    key + "boards", "boards of the bus, in the order of nodes.yaml", kNodes);
+    key + "boards", "boards of the bus, in the order of boards.yaml", kBoards);
   watch.health_topic = reader_.required<std::string>(
     key + "health_topic", "name of a topic or service", kNames);
   watch.get_state_service = reader_.required<std::string>(

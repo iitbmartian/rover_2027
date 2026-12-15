@@ -83,7 +83,7 @@ TEST(RequiredParams, AMissingValueIsNamedWithItsFile)
     auto node = node_with("missing", given);
     const std::string error = error_of(node, "feedback");
     EXPECT_NE(error.find("parameter " + missing + " is unset"), std::string::npos) << missing;
-    EXPECT_NE(error.find("configs/can/classes/wrist.yaml"), std::string::npos) << missing;
+    EXPECT_NE(error.find("configs/can/boards.yaml (class wrist)"), std::string::npos) << missing;
   }
 }
 

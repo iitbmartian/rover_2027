@@ -12,7 +12,7 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_actuators")) / "launch" / "actuators.launch.py"
-# the boards of configs/can/nodes.yaml
+# the boards of configs/can/boards.yaml
 BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"]
 
 

@@ -76,7 +76,7 @@ class LaunchFiles:
         return [b for b in used if b.name in names]
 
     def boards(self):
-        """Every board of configs/can/nodes.yaml, with its class_name and bus."""
+        """Every board of configs/can/boards.yaml, with its class_name and bus."""
         return tuple(self._config.nodes)
 
     def nodes_on(self, bus):

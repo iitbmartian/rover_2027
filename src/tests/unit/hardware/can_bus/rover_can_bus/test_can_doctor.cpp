@@ -193,7 +193,7 @@ TEST(CanDoctor, unknown_ids_on_the_bus_warn)
   ASSERT_EQ(matching.size(), 1u);
   EXPECT_EQ(matching[0].level, VerdictLevel::kWarn);
   EXPECT_TRUE(has(matching[0].text, "12"));
-  EXPECT_TRUE(has(matching[0].fix, "configs/can/nodes.yaml"));
+  EXPECT_TRUE(has(matching[0].fix, "configs/can/boards.yaml"));
 }
 
 TEST(CanDoctor, the_interface_check_names_a_wrong_bitrate_and_the_fix)

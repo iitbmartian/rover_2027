@@ -71,7 +71,7 @@ Keeps CAN ids, frame layouts, scales and periods equal in firmware and ROS YAML.
 
 | File | Open it |
 |---|---|
-| [can_ids.py](skills/can-protocol/scripts/can_ids.py) | to compare each project's ids with `configs/can/nodes.yaml` |
+| [can_ids.py](skills/can-protocol/scripts/can_ids.py) | to compare each project's ids with `configs/can/boards.yaml` |
 
 ## firmware:stm32-change
 

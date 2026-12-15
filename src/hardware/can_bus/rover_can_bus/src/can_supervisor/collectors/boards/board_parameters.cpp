@@ -14,12 +14,7 @@ namespace
 {
 
 // The files of configs/can that hold the parameters, named when one is not set.
-constexpr char kNodes[] = "nodes.yaml";
-
-std::string class_file(const std::string & class_name)
-{
-  return "classes/" + class_name + ".yaml";
-}
+constexpr char kBoards[] = "boards.yaml";
 
 }  // namespace
 
@@ -32,18 +27,18 @@ BoardData BoardParameters::read()
 {
   BoardData data;
   const auto classes = reader_.required<std::vector<std::string>>(
-    "classes", "classes of boards", kNodes);
+    "classes", "classes of boards", kBoards);
   for (const std::string & name : classes) {
     data.classes.push_back(read_class(name));
   }
   const auto devices = reader_.required<std::vector<std::string>>(
-    "devices", "every board", kNodes);
+    "devices", "every board", kBoards);
   for (const std::string & name : devices) {
     const std::string key = "device." + name;
     BoardDevice device;
     device.name = name;
-    device.node_id = reader_.required<int64_t>(key + ".node_id", "board on the bus", kNodes);
-    device.board_class = reader_.required<std::string>(key + ".class", "one of classes", kNodes);
+    device.node_id = reader_.required<int64_t>(key + ".node_id", "board on the bus", kBoards);
+    device.board_class = reader_.required<std::string>(key + ".class", "one of classes", kBoards);
     data.devices.push_back(device);
     const auto hash = reader_.optional<int64_t>(
       "board_hash." + name, "config_hash the launch gives the board");
@@ -57,7 +52,7 @@ BoardData BoardParameters::read()
 BoardLayout BoardParameters::read_class(const std::string & name)
 {
   const std::string key = "class." + name;
-  const std::string file = class_file(name);
+  const std::string file = kBoards;
   BoardLayout layout;
   layout.name = name;
   layout.heartbeat = reader_.optional<std::string>(
