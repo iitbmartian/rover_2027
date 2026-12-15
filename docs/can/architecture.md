@@ -78,7 +78,8 @@ large enough `net.core.rmem_max`, otherwise it is smaller.
    the boards.
 
 Every node loads `names.yaml`, then its settings file, then its generated file of `share/rover_configs/ros`, so
-values and names have one home each. A container that dies is started again after `respawn_delay` under a new name
+values and names have one home each: the topics of a board are `boards.yaml`'s and reach the drivers,
+the supervisor and the board nodes through their generated files. A container that dies is started again after `respawn_delay` under a new name
 (`can_container_1`), because the dead container's services stay listed for a while and a load request sent to them is
 never answered.
 

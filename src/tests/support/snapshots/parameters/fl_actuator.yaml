@@ -5,6 +5,7 @@ fl_actuator:
     device: fl
     node_id: 2
     id_shift: 5
+    tx_topic: can/fl/tx
     motors:
       type: 9
       length: 5

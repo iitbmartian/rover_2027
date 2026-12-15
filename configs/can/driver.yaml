@@ -28,7 +28,7 @@ can_bus:
     # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
     # that is sent one-off events takes a few more: boards.yaml, node.tx_depth.
     tx_depth: 1                 # history of each tx topic, unless the board sets its own
-    # the names of its topics and service are in names.yaml
+    # the names of its services are in names.yaml, the rx and tx topics of its boards in boards.yaml
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz

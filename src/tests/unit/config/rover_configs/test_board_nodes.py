@@ -150,7 +150,8 @@ def test_each_node_gets_the_block_of_its_class_under_its_own_name(nodes, tmp_pat
         name = f"{wheel}_sensor"
         topics, params, directions, own, hashed = nodes.parameters(node(nodes, name), value)
         assert block(topics, name)["state_topic"] == "hw/drive/{device}/wheel_state"
-        assert block(topics, "/**")["rx_topic"] == "can/{device}/rx"
+        assert "/**" not in yaml.safe_load(Path(topics).read_text())
+        assert block(own, name)["rx_topic"] == f"can/{wheel}/rx"
         assert directions == value("sensor_directions")  # no wheel_sensor block in it
         assert block(own, name)["device"] == wheel
         assert block(hashed, name) == {"config_hash": HASHES[wheel]}

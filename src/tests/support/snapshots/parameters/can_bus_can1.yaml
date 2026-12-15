@@ -30,6 +30,8 @@ can_bus_can1:
     - base
     restart_ms: 100
     txqueuelen: 4
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
     class:
       wrist:
         tx:

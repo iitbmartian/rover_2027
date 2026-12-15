@@ -168,6 +168,7 @@ class ConfigLoader:
             ),
             unconfirmed=tuple(self._unconfirmed),
             specs=tuple(self._spec(layers, n.name) for n in nodes),
+            topics=_frozen(layers.defaults["topics"]),
         )
 
     @staticmethod

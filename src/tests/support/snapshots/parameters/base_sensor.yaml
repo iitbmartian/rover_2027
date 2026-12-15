@@ -5,6 +5,7 @@ base_sensor:
     device: base
     node_id: 8
     id_shift: 5
+    rx_topic: can/base/rx
     feedback:
       type: 2
       length: 6

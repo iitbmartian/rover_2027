@@ -31,7 +31,7 @@ One template, `BoardNode`, two programs: `stm32_board_node` and `odrive_axis_nod
 
 | Parameters | Meaning |
 |---|---|
-| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics |
+| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics (`defaults.topics` of `configs/can/boards.yaml`, the same names the drivers, the supervisor and the old board nodes get) |
 | `rx_depth`, `tx_depth`, `diagnostics_rate`, `health_period` | queue depths, diagnostics rate in Hz, seconds between two health reports |
 | `heartbeat.reply`, `heartbeat.timeout` | the rx frame of the heartbeat and the seconds a right reply keeps the board alive |
 | `heartbeat.request`, `heartbeat.period`, `heartbeat.value_max` | for a board that is asked: the tx frame, the seconds between requests, the largest number |

@@ -3,6 +3,8 @@ status: active
 # One node per board, <board>_board: program stm32_board_node or odrive_axis_node, both from one node
 # template (BoardNode). In this stage a node does the heartbeat of its board and its health only; the
 # data frames, the state and the command topics come with the frame codec.
+# The topic names are defaults.topics of configs/can/boards.yaml, the same ones the drivers, the supervisor and
+# the old sensor and actuator nodes get from rover_configs.
 subscribes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: the frames of the board, from rover_can_bus; the node reads its heartbeat reply"}
 publishes:

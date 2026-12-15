@@ -5,6 +5,7 @@ elbow_sensor:
     device: elbow
     node_id: 7
     id_shift: 5
+    rx_topic: can/elbow/rx
     axis: 2
     heartbeat_timeout: 0.5
     heartbeat:

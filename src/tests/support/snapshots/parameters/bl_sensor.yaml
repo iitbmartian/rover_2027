@@ -5,6 +5,7 @@ bl_sensor:
     device: bl
     node_id: 4
     id_shift: 5
+    rx_topic: can/bl/rx
     protocol_version: 1
     state_bits:
       restarted: 0
