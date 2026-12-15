@@ -1,7 +1,8 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
-import { BOARD_STATES, type ArmCommand, type BaseReadings, type CanHealth, type GripperReadings, type OdriveStatus, type WristReadings } from "../data/types";
+import { BOARD_STATES, type ArmCommand, type BaseReadings, type GripperReadings, type OdriveStatus, type WristReadings } from "../data/types";
 import { el, panel, readout, text } from "../ui/dom";
+import { canBoards } from "./systems";
 import "./arm.css";
 
 // one message per axis on one topic, and the store keeps only the last: keep one per axis here
@@ -89,7 +90,7 @@ export function armStatusPanel(app: App): Panel {
     wrist.render();
     base.render();
     gripper.render();
-    const health = store.get<CanHealth>(t.can_health)?.boards.find((b) => b.name === "gripper");
+    const health = canBoards(store).find((b) => b.name === "gripper");
     board.set("Board", health ? BOARD_STATES[health.state] : "—", health?.state === 1 ? "ok" : "dim");
   }
   return { root, render };

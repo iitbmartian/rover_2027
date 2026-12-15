@@ -6,7 +6,8 @@ topics:                      # relative ROS names
   wheel_feedback: mobility/wheel_feedback
   wheel_odom: mobility/wheel_odom
   cmd_vel: cmd_vel
-  can_health: can/health
+  can_health: can/health   # Pi on main still publishes the drive bus here
+  can_health_arm: can/can1/health   # arm bus: wrist, link base, ODrives, gripper
   odrive_status: odrive_status
   arm_command: arm_position_commands
   wrist: wrist_readings
