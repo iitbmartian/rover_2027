@@ -110,6 +110,10 @@ public class MobilityBridge : MonoBehaviour
     public float driveGearRatio = 50f;
     public float steerMaxTorque = 150f;     // N m, joint side
     public float driveMaxTorque = 300f;     // N m, joint side
+    [Tooltip("Own values of one motor, 0 = the shared kt, ke and resistance above. A gearbox " +
+             "efficiency is folded into kt.")]
+    public float steerKt, steerKe, steerResistance;
+    public float driveKt, driveKe, driveResistance;
 
     [Header("Setpoint mode: the same shaping and timeout as rover_actuators; unity.yaml names")]
     [Tooltip("unity_adapter deadband: effort needed to overcome static friction.")]
@@ -201,7 +205,7 @@ public class MobilityBridge : MonoBehaviour
     public static bool autoAttach = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void AttachToRovers()
+    public static void AttachToRovers()
     {
         if (!autoAttach) return;
         foreach (var r in FindObjectsByType<RoverDriveController>(FindObjectsSortMode.None))
@@ -491,8 +495,10 @@ public class MobilityBridge : MonoBehaviour
             rc.enabled = false;
             for (int i = 0; i < 4; i++)
             {
-                SetMotorDrive(rc.SteerJoint(i), BemfDamping(steerGearRatio), steerMaxTorque);
-                SetMotorDrive(rc.DriveJoint(i), BemfDamping(driveGearRatio), driveMaxTorque);
+                SetMotorDrive(rc.SteerJoint(i),
+                    BemfDamping(steerGearRatio, steerKt, steerKe, steerResistance), steerMaxTorque);
+                SetMotorDrive(rc.DriveJoint(i),
+                    BemfDamping(driveGearRatio, driveKt, driveKe, driveResistance), driveMaxTorque);
             }
         }
         else
@@ -617,8 +623,12 @@ public class MobilityBridge : MonoBehaviour
 
     // -------------------------------------------------------------------- effort mode
 
-    float BemfDamping(float gear) => gear * gear * kt * ke / Mathf.Max(1e-6f, resistance);
-    float StallTorque(float gear) => gear * kt * busVoltage / Mathf.Max(1e-6f, resistance);
+    static float Own(float own, float shared) => own > 0f ? own : shared;
+
+    float BemfDamping(float gear, float motorKt, float motorKe, float ohm) =>
+        gear * gear * Own(motorKt, kt) * Own(motorKe, ke) / Mathf.Max(1e-6f, Own(ohm, resistance));
+    float StallTorque(float gear, float motorKt, float ohm) =>
+        gear * Own(motorKt, kt) * busVoltage / Mathf.Max(1e-6f, Own(ohm, resistance));
 
     static void SetMotorDrive(ArticulationBody j, float damping, float forceLimit)
     {
@@ -634,7 +644,8 @@ public class MobilityBridge : MonoBehaviour
 
     void ApplyMotors()
     {
-        float stallS = StallTorque(steerGearRatio), stallD = StallTorque(driveGearRatio);
+        float stallS = StallTorque(steerGearRatio, steerKt, steerResistance);
+        float stallD = StallTorque(driveGearRatio, driveKt, driveResistance);
         for (int i = 0; i < 4; i++)
         {
             // u is in the ROS convention; the joint's own sense comes from the calibration.

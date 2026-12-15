@@ -71,6 +71,9 @@ Third party assets whose licence was not checked, to resolve before this reposit
 ## Tools
 
 - `Tools/Parity/`: PID parity, above.
+- `Tools/DriveCheck/`: `drive_check.py` drives the shown rover through forward, arc, reverse, crab, spot, explicit and
+  brake and writes the errors. Run it headless with `-executeMethod PlayFromCommandLine.Run -rover old|v82
+  -flatGround` and a launch of `mobility.launch.py domain:=unity rover_model:=<same>`.
 - `Tools/RoverAcceptance/`: headless acceptance drive on flat ground in a throwaway copy (needs the editor, and
   the project opened once for `Library/PackageCache`; set `UNITY_EDITOR`).
 - `Tools/Dataset/`, `inspect_dataset.py`, `Assets/SynthCapture/`: dataset capture (YOLO, trajectories) and checks.

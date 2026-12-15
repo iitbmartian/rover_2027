@@ -12,3 +12,5 @@ rover text eol=lf
 src/simulation/rover_unity/project/**/*.fbx filter=lfs diff=lfs merge=lfs -text
 src/simulation/rover_unity/project/**/*.tif filter=lfs diff=lfs merge=lfs -text
 src/simulation/rover_unity/project/**/*.png filter=lfs diff=lfs merge=lfs -text
+# generated mesh assets of the v8.2 rover and its arm are megabytes each
+src/simulation/rover_unity/project/Assets/**/meshes/**/*.asset filter=lfs diff=lfs merge=lfs -text

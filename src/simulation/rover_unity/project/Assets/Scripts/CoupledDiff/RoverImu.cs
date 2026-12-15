@@ -68,7 +68,7 @@ public class RoverImu : MonoBehaviour
     int published;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void AttachToRovers()
+    public static void AttachToRovers()
     {
         if (!autoAttach) return;
         foreach (var r in FindObjectsByType<RoverDriveController>(FindObjectsSortMode.None))

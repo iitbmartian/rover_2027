@@ -225,6 +225,7 @@ public class RoverDriveController : MonoBehaviour
         if (!ready) return;
 
         LimitSteering();
+        IgnoreParentContact();
         wheelColliders.Init(drives, wheelRadius);
         appliedWheelCollision = RoverWheelColliders.Shape.Mesh;
         ApplyWheelCollision();
@@ -315,6 +316,25 @@ public class RoverDriveController : MonoBehaviour
     /// The imported steering joints spin freely. Give them the real hard stop so
     /// neither mode can wind a wheel round past its cabling.
     /// </summary>
+    void IgnoreParentContact()
+    {
+        // The convex hull of an imported chassis or suspension link fills the cut-out where the real
+        // steering bracket swings, and jams the joint on one side. A steering assembly (the link and
+        // everything below it) therefore ignores every link above it, as the real parts clear each other.
+        foreach (var s in steers)
+        {
+            var below = s.GetComponentsInChildren<Collider>();
+            for (var up = s.transform.parent; up != null; up = up.parent)
+            {
+                var body = up.GetComponent<ArticulationBody>();
+                if (body == null) continue;
+                foreach (var b in up.GetComponents<Collider>().Concat(up.GetComponentsInChildren<Collider>()
+                             .Where(c => c.GetComponentInParent<ArticulationBody>() == body)).Distinct())
+                    foreach (var a in below) Physics.IgnoreCollision(a, b, true);
+            }
+        }
+    }
+
     void LimitSteering()
     {
         foreach (var s in steers)
