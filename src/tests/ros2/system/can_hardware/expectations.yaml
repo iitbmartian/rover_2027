@@ -380,6 +380,46 @@ topics:
     publishers:
       base_sensor: ["reliable, volatile"]
     subscribers: {}
+  - name: /hw/fr/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      fr_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/fl/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      fl_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/br/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      br_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/bl/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      bl_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/wrist/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      wrist_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/base/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      base_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/shoulder/state
+    type: rover_msgs/msg/OdriveAxisState
+    publishers:
+      shoulder_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/elbow/state
+    type: rover_msgs/msg/OdriveAxisState
+    publishers:
+      elbow_board: ["reliable, volatile"]
+    subscribers: {}
   - name: /safety/brake
     type: std_msgs/msg/Bool
     publishers: {}
@@ -388,6 +428,14 @@ topics:
       shoulder_actuator: ["reliable, transient local", "reliable, volatile"]
       elbow_actuator: ["reliable, transient local", "reliable, volatile"]
       wrist_actuator: ["reliable, transient local", "reliable, volatile"]
+      fr_board: ["reliable, transient local", "reliable, volatile"]
+      fl_board: ["reliable, transient local", "reliable, volatile"]
+      br_board: ["reliable, transient local", "reliable, volatile"]
+      bl_board: ["reliable, transient local", "reliable, volatile"]
+      wrist_board: ["reliable, transient local", "reliable, volatile"]
+      base_board: ["reliable, transient local", "reliable, volatile"]
+      shoulder_board: ["reliable, transient local", "reliable, volatile"]
+      elbow_board: ["reliable, transient local", "reliable, volatile"]
   - name: /hw/arm/shoulder/odrive_status
     type: rover_msgs/msg/OdriveStatus
     publishers:
