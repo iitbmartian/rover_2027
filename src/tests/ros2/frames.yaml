@@ -2,7 +2,8 @@
 # moving, and how old a moving one may be (s). Read by tools/lint/frame_check.py and by the system
 # frame tests. The model frames follow rover_description/urdf, the rest the launch files.
 future_tolerance: 0.1  # s a stamp may be ahead of the clock
-other_names: {}  # frame_id values that name no transform -> why
+other_names:  # frame_id values that name no transform -> why
+  biobox_camera: the camera of the active biobox (rover_biobox), its mount has no transform yet
 frames:
   odom: {parent: map, owner: rtabmap, kind: moving, max_age: 1.0}
   base_footprint:

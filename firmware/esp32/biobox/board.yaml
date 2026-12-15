@@ -5,7 +5,7 @@ header: settings.h
 sources: [biobox_logic.cpp]     # free of chip calls: built for the board and for the PC
 # {out} is a scratch folder. The Arduino core is pinned in CI (.github/workflows/ci.yml).
 build: [arduino-cli, compile, --fqbn, "esp32:esp32:esp32cam", --output-dir, "{out}", .]
-driver: [src/controls/bio]      # ROS folders whose change retests the board
+driver: [src/controls/bio, src/hardware/rover_biobox]  # ROS folders whose change retests the board
 settings:                       # every #define of the header; ros: where ROS holds the same
   BOX_ID: {value: 1}
   NET_PREFIX_1: {value: 192}
@@ -36,8 +36,12 @@ settings:                       # every #define of the header; ros: where ROS ho
   STATE_REQUEST_LENGTH: {value: 1}
   STATE_TYPE: {value: 3}
   STATE_LENGTH: {value: 3}
-  PACKET_HEADER_BYTES: {value: 2}
-  PACKET_DATA_MAX_BYTES: {value: 8}
+  PACKET_HEADER_BYTES:
+    value: 2
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.packet_header_bytes}
+  PACKET_DATA_MAX_BYTES:
+    value: 8
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.packet_data_max}
   PACKET_BUFFER_BYTES: {value: 64}
   REPLY_QUEUE_PACKETS: {value: 8}
   FEED_TYPE:

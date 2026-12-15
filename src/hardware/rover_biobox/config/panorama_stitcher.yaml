@@ -1,0 +1,7 @@
+# Values of panorama_stitcher, the node that stitches the photos of a panorama.
+panorama_stitcher:
+  ros__parameters:
+    hfov_deg: 60.0  # deg, horizontal field of view of the panorama camera. placeholder: unknown camera, ABex's value, set it once measured
+    max_width: 1280  # px, wider frames are scaled down before stitching
+    min_aspect: 3.0  # width / height, the height is cropped to reach 1:3
+    output_folder: ~/biobox_data/panorama  # one attempt_<stamp> folder per stitch below it, ~ is expanded

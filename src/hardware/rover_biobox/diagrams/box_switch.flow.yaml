@@ -1,0 +1,32 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: How box_supervisor switches the active box
+description: >-
+  A SelectBox goal during an assay run or another switch is aborted with the reason. Otherwise active_box goes to 0,
+  the old box's LED and Peltier are switched off (skipped when the same box is selected again), and connect_box is
+  called with the new box's address. A refused or late connect, or no new frame in time, aborts the goal with
+  active_box 0. A new frame makes the box active.
+width: 860
+columns: [300, 640]
+gap: 30
+nodes:
+  goal:     {kind: trigger, col: 0, row: 0, width: 260, text: SelectBox goal for box N}
+  busy:     {kind: decision, col: 0, row: 1, text: "Assay or switch\nrunning?"}
+  refused:  {kind: fail, col: 1, row: 1, width: 250, text: Abort with the reason, note: "the active box stays"}
+  zero:     {kind: step, col: 0, row: 2, width: 260, text: Publish active_box 0, note: "output requests ignored until done"}
+  same:     {kind: decision, col: 0, row: 3, text: "Same box\nagain?"}
+  off:      {kind: step, col: 0, row: 4, width: 260, text: Switch the old box off, note: "LED and Peltier, confirm_timeout"}
+  connect:  {kind: step, col: 0, row: 5, width: 260, text: Call connect_box, note: "address from box_addresses, 7 s"}
+  frame:    {kind: decision, col: 0, row: 6, text: "New frame\nin time?"}
+  failed:   {kind: fail, col: 1, row: 6, width: 250, text: "Abort, active_box 0", note: "connect refused or no frame"}
+  active:   {kind: pass, col: 0, row: 7, width: 260, text: Publish active_box N}
+edges:
+  - {from: goal, to: busy}
+  - {from: busy, to: refused, label: "yes"}
+  - {from: busy, to: zero, label: "no"}
+  - {from: zero, to: same}
+  - {from: same, to: off, label: "no"}
+  - {from: same, to: connect, label: "yes", route: lane}
+  - {from: off, to: connect}
+  - {from: connect, to: frame}
+  - {from: frame, to: failed, label: "no"}
+  - {from: frame, to: active, label: "yes"}
