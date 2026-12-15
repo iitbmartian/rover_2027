@@ -1,7 +1,7 @@
 // An extended Kalman filter with sequential updates, and the guards a filter that adapts needs.
 //
-// It knows nothing of the adaptation: update() returns everything a law needs (innovation, gain, the
-// covariances before and after) and the caller decides what to do with it. No ROS.
+// It knows nothing of the adaptation: update() returns everything a law needs (innovation, gain,
+// the covariances before and after) and the caller decides what to do with it. No ROS.
 #pragma once
 
 #include <map>

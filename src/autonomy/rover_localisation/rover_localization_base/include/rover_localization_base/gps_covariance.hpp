@@ -1,7 +1,7 @@
 // The covariance the GPS conversion is given when the source sends none. No ROS.
 //
-// The simulator's GPS, like some receivers, leaves the covariance of its NavSatFix empty and says it
-// is unknown. A filter would read those zeros as an exact position.
+// The simulator's GPS, like some receivers, leaves the covariance of its NavSatFix empty and says
+// it is unknown. A filter would read those zeros as an exact position.
 #pragma once
 
 #include <array>

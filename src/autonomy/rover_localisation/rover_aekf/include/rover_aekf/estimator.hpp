@@ -48,7 +48,8 @@ class Estimator
 {
 public:
   Estimator(
-    std::vector<Source> sources, std::shared_ptr<AdaptationLaw> law, const std::vector<double> & q_rate,
+    std::vector<Source> sources, std::shared_ptr<AdaptationLaw> law,
+    const std::vector<double> & q_rate,
     const std::vector<double> & p0, bool planar = true, double gate_probability = 1.0,
     double max_trace = 1e6);
 

@@ -8,7 +8,8 @@ namespace rover_aekf_paper
 {
 
 Eigen::MatrixXd hold(
-  const Eigen::MatrixXd & estimate_in, const Eigen::MatrixXd & previous, const Eigen::VectorXd & floor,
+  const Eigen::MatrixXd & estimate_in, const Eigen::MatrixXd & previous,
+  const Eigen::VectorXd & floor,
   bool diagonal_only)
 {
   if (!estimate_in.allFinite()) {

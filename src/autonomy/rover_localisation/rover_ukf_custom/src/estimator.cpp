@@ -30,7 +30,8 @@ std::vector<Source> build_sources(
   const SourceSpec & wheels, const SourceSpec & body_yaw, const std::optional<SourceSpec> & imu,
   const std::optional<SourceSpec> & gps)
 {
-  auto make = [](const std::string & name, const std::vector<std::string> & states, double variance) {
+  auto make = [](const std::string & name, const std::vector<std::string> & states,
+    double variance) {
       return Source{name, named_states(states, name), variance};
     };
   std::vector<Source> sources;
@@ -81,7 +82,8 @@ Estimator::Estimator(
 }
 
 bool Estimator::process(
-  const std::string & name, const Eigen::VectorXd & z, const Eigen::VectorXd & variance, double stamp)
+  const std::string & name, const Eigen::VectorXd & z, const Eigen::VectorXd & variance,
+  double stamp)
 {
   const Source & source = sources_.at(index_.at(name));
   if (!z.allFinite() || !std::isfinite(stamp)) {

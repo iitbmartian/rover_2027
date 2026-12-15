@@ -50,14 +50,17 @@ bool positive_definite(const Eigen::MatrixXd & m)
 
 namespace
 {
-UpdateInfo info(double innovation = 0.2, double residual = 0.1, double prior = 0.01, double gain = 0.5)
+UpdateInfo info(
+  double innovation = 0.2, double residual = 0.1, double prior = 0.01,
+  double gain = 0.5)
 {
   Mat p = Mat::Zero();
   p(6, 6) = prior;
   Eigen::MatrixXd k = Eigen::MatrixXd::Zero(N, 1);
   k(6, 0) = gain;
   static const Source source = kVx;
-  return {&source, one(innovation), one(residual), Eigen::MatrixXd::Identity(1, 1), k, p, p, 0.0, false};
+  return {&source, one(innovation), one(residual), Eigen::MatrixXd::Identity(1, 1), k, p, p, 0.0,
+    false};
 }
 
 Adaptation no_floor()
@@ -162,7 +165,8 @@ TEST(PaperLaw, FullMatricesStayPositiveDefiniteWhenDiagonalOnlyIsOff)
   Eigen::VectorXd innovation(2), residual(2);
   innovation << 0.3, -0.3;
   residual << 0.2, 0.1;
-  const UpdateInfo u{&two, innovation, residual, Eigen::MatrixXd::Identity(2, 2), k, p, p, 0.0, false};
+  const UpdateInfo u{&two, innovation, residual, Eigen::MatrixXd::Identity(2, 2), k, p, p, 0.0,
+    false};
   Eigen::MatrixXd r = Eigen::MatrixXd::Identity(2, 2) * 0.04;
   for (int i = 0; i < 50; ++i) {
     r = law.adapt_r(u, r, r);
@@ -194,29 +198,32 @@ TEST(PaperLaw, ASensorThatAlwaysReadsZeroCannotDriveRToZero)
 
 namespace
 {
-const SourceSpec kWheel{{"vx", "vy", "vz"}, 0.01};
-const SourceSpec kBody{{"vyaw"}, 0.01};
+  const SourceSpec kWheel{{"vx", "vy", "vz"}, 0.01};
+  const SourceSpec kBody{{"vyaw"}, 0.01};
 
-std::shared_ptr<AdaptationLaw> off()
-{
-  Adaptation a;
-  a.adapt_r = a.adapt_q = false;
-  return std::make_shared<PaperLaw>(a);
-}
+  std::shared_ptr<AdaptationLaw> off()
+  {
+    Adaptation a;
+    a.adapt_r = a.adapt_q = false;
+    return std::make_shared<PaperLaw>(a);
+  }
 
-Estimator estimator(std::shared_ptr<AdaptationLaw> law = off(), bool planar = true, double gate = 1.0)
-{
-  return Estimator(
+  Estimator estimator(
+    std::shared_ptr<AdaptationLaw> law = off(), bool planar = true,
+    double gate = 1.0)
+  {
+    return Estimator(
     build_sources(kWheel, kBody, SourceSpec{{"roll", "pitch"}, 0.1}, std::nullopt), law,
     std::vector<double>(N, 0.01), std::vector<double>(N, 0.01), planar, gate);
-}
+  }
 }  // namespace
 
 TEST(Estimator, TheSourcesAreFourWheelsTheBodyYawAndWhatIsSwitchedOn)
 {
   EXPECT_EQ(build_sources(kWheel, kBody, std::nullopt, std::nullopt).size(), 5u);
   const auto imu = build_sources(
-    kWheel, kBody, SourceSpec{{"roll", "pitch", "vroll", "vyaw"}, 0.1}, SourceSpec{{"x", "y"}, 1.0});
+    kWheel, kBody, SourceSpec{{"roll", "pitch", "vroll", "vyaw"}, 0.1},
+    SourceSpec{{"x", "y"}, 1.0});
   ASSERT_EQ(imu.size(), 8u);
   EXPECT_EQ(imu[5].name, "imu_orientation");
   EXPECT_EQ(imu[5].states, (std::vector<int>{3, 4}));

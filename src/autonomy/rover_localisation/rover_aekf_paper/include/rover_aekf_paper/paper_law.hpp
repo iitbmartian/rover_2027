@@ -18,8 +18,8 @@
 // - The same holds for R. A state a sensor always reads as 0 (the wheel vz) has a residual of 0, R
 //   falls towards 0, the filter trusts that sensor without limit and S becomes singular.
 //   `r_min_ratio` holds R above that fraction of its start, and 0 is the paper.
-// - Fig. 1 of the paper draws R_k before the gain, which needs the posterior: the gain uses R_{k-1}.
-// Only the two laws are taken from the paper, the rover model is the one of rover_aekf.
+// - Fig. 1 of the paper draws R_k before the gain, which needs the posterior: the gain uses
+// R_{k-1}. Only the two laws are taken from the paper, the rover model is the one of rover_aekf.
 #pragma once
 
 #include "rover_aekf_paper/estimator.hpp"

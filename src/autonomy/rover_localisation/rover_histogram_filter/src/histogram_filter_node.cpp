@@ -45,7 +45,8 @@ public:
     declare_parameter<std::string>("filter.odom_frame", "odom");
     declare_parameter<std::string>("filter.child_frame", "base_footprint");
     declare_parameter<double>("filter.report_period", 0.5);  // s
-    declare_parameter<bool>("filter.publish_grid", false);  // the belief as an OccupancyGrid, for RViz
+    // the belief as an OccupancyGrid, for RViz
+    declare_parameter<bool>("filter.publish_grid", false);
     declare_parameter<double>("filter.grid_period", 1.0);  // s between the debug grids
     const GridSettings g;
     declare_parameter<double>("grid.resolution", g.resolution);
@@ -118,8 +119,8 @@ public:
     if (get_parameter("publish_tf").as_bool()) {
       tf_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
     }
-    // individual_wheels: each wheel's velocity and the yaw rate of the drive stack's wheel odometry.
-    // wheel_odometry: that odometry alone, as vx, vy and the yaw rate.
+    // individual_wheels: each wheel's velocity and the yaw rate of the drive stack's wheel
+    // odometry. wheel_odometry: that odometry alone, as vx, vy and the yaw rate.
     const auto wheel_input = get_parameter("wheel_input").as_string();
     if (wheel_input != "individual_wheels" && wheel_input != "wheel_odometry") {
       throw std::invalid_argument(
@@ -131,11 +132,12 @@ public:
       for (const char * wheel : kWheels) {
         subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
           std::string(wheel) + "/odom_relayed", 10,
-          [this, name = std::string(wheel), wheels_default](nav_msgs::msg::Odometry::SharedPtr m) {
-            const auto & c = m->twist.covariance;
-            localizer_->velocity(
+            [this, name = std::string(wheel),
+            wheels_default](nav_msgs::msg::Odometry::SharedPtr m) {
+              const auto & c = m->twist.covariance;
+              localizer_->velocity(
               name, seconds(m->header.stamp),
-              {{"vx", {m->twist.twist.linear.x, c[0]}}, {"vy", {m->twist.twist.linear.y, c[7]}}},
+                {{"vx", {m->twist.twist.linear.x, c[0]}}, {"vy", {m->twist.twist.linear.y, c[7]}}},
               wheels_default);
           }));
       }
@@ -143,29 +145,29 @@ public:
     const double body_default = get_parameter("sources.body_yaw.default_variance").as_double();
     subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
       get_parameter("sources.body_yaw.topic").as_string(), 10,
-      [this, body_default, odometry_only](nav_msgs::msg::Odometry::SharedPtr m) {
-        const auto & t = m->twist;
-        AxisValues values = {
-          {"vyaw", {t.twist.angular.z, t.covariance[35]}}};
-        if (odometry_only) {
-          values["vx"] = {t.twist.linear.x, t.covariance[0]};
-          values["vy"] = {t.twist.linear.y, t.covariance[7]};
-        }
-        localizer_->velocity("body_yaw", seconds(m->header.stamp), values, body_default);
+        [this, body_default, odometry_only](nav_msgs::msg::Odometry::SharedPtr m) {
+          const auto & t = m->twist;
+          AxisValues values = {
+            {"vyaw", {t.twist.angular.z, t.covariance[35]}}};
+          if (odometry_only) {
+            values["vx"] = {t.twist.linear.x, t.covariance[0]};
+            values["vy"] = {t.twist.linear.y, t.covariance[7]};
+          }
+          localizer_->velocity("body_yaw", seconds(m->header.stamp), values, body_default);
       }));
     if (get_parameter("use_imu").as_bool()) {
       imu_default_ = get_parameter("sources.imu.default_variance").as_double();
       subs_.push_back(create_subscription<sensor_msgs::msg::Imu>(
         get_parameter("sources.imu.topic").as_string(), 10,
-        [this](sensor_msgs::msg::Imu::SharedPtr m) {on_imu(*m);}));
+          [this](sensor_msgs::msg::Imu::SharedPtr m) {on_imu(*m);}));
     }
     if (get_parameter("use_gps").as_bool()) {
       gps_default_ = get_parameter("sources.gps.default_variance").as_double();
       subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
         get_parameter("sources.gps.topic").as_string(), 10,
-        [this](nav_msgs::msg::Odometry::SharedPtr m) {
-          const auto & p = m->pose;
-          localizer_->gps(
+          [this](nav_msgs::msg::Odometry::SharedPtr m) {
+            const auto & p = m->pose;
+            localizer_->gps(
             seconds(m->header.stamp), p.pose.position.x, p.pose.position.y, p.covariance[0],
             p.covariance[7], gps_default_);
         }));
@@ -271,7 +273,8 @@ private:
     diagnostic_msgs::msg::DiagnosticStatus status;
     status.name = std::string(get_name()) + ": belief";
     status.level = diagnostic_msgs::msg::DiagnosticStatus::OK;
-    status.message = localizer_->dead_reckoning() ? "dead reckoning, nothing corrects the position" :
+    status.message =
+      localizer_->dead_reckoning() ? "dead reckoning, nothing corrects the position" :
       "running";
     for (const auto & [key, value] : localizer_->report(now())) {
       if (key == "resets" && value != "0") {

@@ -46,7 +46,9 @@ bool positive_definite(const Eigen::MatrixXd & m)
 }
 
 // what a law sees of one correction
-UpdateInfo info(double innovation = 0.2, double prior = 0.01, double posterior = 0.02, double gain = 0.5)
+UpdateInfo info(
+  double innovation = 0.2, double prior = 0.01, double posterior = 0.02,
+  double gain = 0.5)
 {
   Mat p = Mat::Zero(), post = Mat::Zero();
   p(6, 6) = prior;
@@ -54,7 +56,8 @@ UpdateInfo info(double innovation = 0.2, double prior = 0.01, double posterior =
   Eigen::MatrixXd k = Eigen::MatrixXd::Zero(N, 1);
   k(6, 0) = gain;
   static const Source source = kVx;
-  return {&source, one(innovation), one(0.1), Eigen::MatrixXd::Identity(1, 1), k, p, post, 0.0, false};
+  return {&source, one(innovation), one(0.1), Eigen::MatrixXd::Identity(1, 1), k, p, post, 0.0,
+    false};
 }
 
 const Adaptation kLoose = [] {
@@ -104,7 +107,8 @@ TEST(Model, TheJacobianMatchesTheClosedFormAndPredictsASmallChange)
   }
   const Vec x2 = state({{6, 1.0}, {7, 0.2}, {5, 0.5}, {3, 0.1}, {4, -0.2}, {11, 0.3}, {9, 0.1}});
   EXPECT_NEAR(
-    (propagate(x2 + delta, 0.2) - propagate(x2, 0.2) - jacobian(x2, 0.2) * delta).norm(), 0.0, 1e-6);
+    (propagate(x2 + delta, 0.2) - propagate(x2, 0.2) - jacobian(x2, 0.2) * delta).norm(), 0.0,
+    1e-6);
 }
 
 TEST(Model, APitchOf90DegreesStaysFinite)
@@ -255,7 +259,8 @@ TEST(Measurements, WhatAMessageGivesASource)
   EXPECT_NEAR(imu.at("pitch").first, -0.2, 1e-12);
   EXPECT_EQ(imu.at("vyaw"), std::make_pair(3.0, 0.7));
   EXPECT_EQ(imu.count("yaw"), 0u);
-  const auto flat = imu_values({0, 0, 0, 1}, {-1, 0, 0, 0, 0, 0, 0, 0, 0}, {1, 2, 3}, {0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1});
+  const auto flat = imu_values({0, 0, 0, 1}, {-1, 0, 0, 0, 0, 0, 0, 0, 0}, {1, 2, 3},
+      {0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1});
   EXPECT_EQ(flat.size(), 3u);
 }
 
@@ -366,7 +371,8 @@ TEST(SageHusa, AFullMatrixIsKeptPositiveDefinite)
 {
   Eigen::MatrixXd previous = Eigen::MatrixXd::Identity(2, 2) * 0.01, wild(2, 2);
   wild << 0.02, 0.5, 0.5, 0.02;  // indefinite
-  const Eigen::VectorXd low = Eigen::VectorXd::Constant(2, 1e-4), high = Eigen::VectorXd::Constant(2, 1.0);
+  const Eigen::VectorXd low = Eigen::VectorXd::Constant(2, 1e-4),
+    high = Eigen::VectorXd::Constant(2, 1.0);
   const auto out = condition(wild, previous, low, high, 100.0, false);
   EXPECT_TRUE(positive_definite(out));
 }
@@ -375,29 +381,32 @@ TEST(SageHusa, AFullMatrixIsKeptPositiveDefinite)
 
 namespace
 {
-const SourceSpec kWheel{{"vx", "vy", "vz"}, 0.01};
-const SourceSpec kBody{{"vyaw"}, 0.01};
+  const SourceSpec kWheel{{"vx", "vy", "vz"}, 0.01};
+  const SourceSpec kBody{{"vyaw"}, 0.01};
 
-std::shared_ptr<AdaptationLaw> off()
-{
-  Adaptation a;
-  a.adapt_r = a.adapt_q = false;
-  return std::make_shared<SageHusa>(a);
-}
+  std::shared_ptr<AdaptationLaw> off()
+  {
+    Adaptation a;
+    a.adapt_r = a.adapt_q = false;
+    return std::make_shared<SageHusa>(a);
+  }
 
-Estimator estimator(std::shared_ptr<AdaptationLaw> law = off(), bool planar = true, double gate = 1.0)
-{
-  return Estimator(
+  Estimator estimator(
+    std::shared_ptr<AdaptationLaw> law = off(), bool planar = true,
+    double gate = 1.0)
+  {
+    return Estimator(
     build_sources(kWheel, kBody, SourceSpec{{"roll", "pitch"}, 0.1}, std::nullopt), law,
     std::vector<double>(N, 0.01), std::vector<double>(N, 0.01), planar, gate);
-}
+  }
 }  // namespace
 
 TEST(Estimator, TheSourcesAreFourWheelsTheBodyYawAndWhatIsSwitchedOn)
 {
   EXPECT_EQ(build_sources(kWheel, kBody, std::nullopt, std::nullopt).size(), 5u);
   const auto imu = build_sources(
-    kWheel, kBody, SourceSpec{{"roll", "pitch", "vroll", "vyaw"}, 0.1}, SourceSpec{{"x", "y"}, 1.0});
+    kWheel, kBody, SourceSpec{{"roll", "pitch", "vroll", "vyaw"}, 0.1},
+    SourceSpec{{"x", "y"}, 1.0});
   ASSERT_EQ(imu.size(), 8u);
   EXPECT_EQ(imu[5].name, "imu_orientation");
   EXPECT_EQ(imu[5].states, (std::vector<int>{3, 4}));

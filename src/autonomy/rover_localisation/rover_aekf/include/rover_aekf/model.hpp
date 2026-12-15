@@ -1,13 +1,13 @@
 // The motion model of the rover: 12 states, body velocities integrated into a world pose.
 //
-// State: x y z, roll pitch yaw, vx vy vz (body frame), wroll wpitch wyaw (body rates). The speeds are
-// constant over a step, so the filter learns them from the wheels and the IMU. No ROS.
+// State: x y z, roll pitch yaw, vx vy vz (body frame), wroll wpitch wyaw (body rates). The speeds
+// are constant over a step, so the filter learns them from the wheels and the IMU. No ROS.
 #pragma once
+
+#include <Eigen/Dense>
 
 #include <array>
 #include <string>
-
-#include <Eigen/Dense>
 
 namespace rover_aekf
 {

@@ -26,7 +26,8 @@ Wheels load_wheels(const std::string & path)
       for (char & c : lower) {
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
       }
-      out.stations[i] = {w["x"].as<double>(), w["y"].as<double>(), lower + "_drive", lower + "_steer"};
+      out.stations[i] = {w["x"].as<double>(), w["y"].as<double>(), lower + "_drive",
+        lower + "_steer"};
     }
     return out;
   } catch (const std::exception & why) {

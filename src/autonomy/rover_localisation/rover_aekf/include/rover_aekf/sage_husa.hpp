@@ -7,10 +7,10 @@
 //   Q_k = (1 - d_k) Q_{k-1} + d_k (K e e^T K^T + P+ - F P+_{k-1} F^T)
 //
 // Both subtract a covariance, so the raw estimate can be negative or not symmetric. Every estimate
-// goes through safeguards before it is used: only the diagonal is taken by default, each element may
-// move by a bounded factor per update, and R and Q are held within a factor of where they started and
-// above a floor, so they stay positive definite and cannot drift apart from each other. Nothing
-// adapts during warm-up, after a refused update, or on a gap in the data.
+// goes through safeguards before it is used: only the diagonal is taken by default, each element
+// may move by a bounded factor per update, and R and Q are held within a factor of where they
+// started and above a floor, so they stay positive definite and cannot drift apart from each other.
+// Nothing adapts during warm-up, after a refused update, or on a gap in the data.
 #pragma once
 
 #include <map>
@@ -29,7 +29,8 @@ struct Adaptation
   bool diagonal_only = true;
   int warmup_updates = 20;  // per quantity, before it starts to change
   double max_change_ratio = 1.5;  // per update, of each diagonal element (1 stops adaptation)
-  double r_ratio_bound = 100.0;  // R stays within [R0 / bound, R0 * bound], in each diagonal element
+  // R stays within [R0 / bound, R0 * bound], in each diagonal element
+  double r_ratio_bound = 100.0;
   double r_floor = 1e-6;
   double q_ratio_bound = 10.0;  // Q stays within [Q0 / bound, Q0 * bound], in each diagonal element
   double q_floor = 1e-6;  // smallest Q per second
@@ -39,8 +40,8 @@ struct Adaptation
 // d_k, the weight of the newest evidence after `count` earlier ones.
 double weight(double forgetting, int count);
 
-// The estimate held to safe values, or `previous` when it is not finite. Each diagonal element moves
-// by at most `ratio` from `previous` and stays within [low, high]. With diagonal_only the
+// The estimate held to safe values, or `previous` when it is not finite. Each diagonal element
+// moves by at most `ratio` from `previous` and stays within [low, high]. With diagonal_only the
 // off-diagonal terms are dropped, otherwise they are kept and the eigenvalues are held above the
 // smallest `low`, so that the result is positive definite.
 Eigen::MatrixXd condition(

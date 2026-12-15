@@ -28,8 +28,9 @@ struct Wheels
 // rover_description's config/rover_kinematics.yaml
 std::string default_geometry_path();
 
-// Throws std::runtime_error naming the file when it cannot be used. Every adapter has already turned
-// its own joint names and signs into <w>_drive and <w>_steer, positive forward and to the left.
+// Throws std::runtime_error naming the file when it cannot be used. Every adapter has already
+// turned its own joint names and signs into <w>_drive and <w>_steer, positive forward and to the
+// left.
 Wheels load_wheels(const std::string & path);
 
 }  // namespace rover_localization_base

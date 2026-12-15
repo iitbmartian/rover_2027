@@ -317,32 +317,37 @@ TEST(Velocity, SettingsThatCannotWorkAreRefused)
 
 namespace
 {
-Localizer localizer(double max_dt = 0.5, bool yaw_absolute = false, GridSettings s = GridSettings())
-{
-  s.position_noise = s.position_noise == GridSettings().position_noise ? 0.02 : s.position_noise;
-  return Localizer(HistogramFilter(s), VelocityFusion(0.5, 1e-4), max_dt, yaw_absolute);
-}
-
-double drive(Localizer & loc, double seconds, double vx = 0.5, double start = 0.0)
-{
-  double t = start;
-  for (int i = 0; i < static_cast<int>(seconds * 20); ++i) {
-    t += 0.05;
-    loc.velocity("wheel", t, {{"vx", {vx, 0.01}}, {"vy", {0.0, 0.01}}, {"vyaw", {0.0, 0.01}}}, 1.0);
-    loc.step(t);
+  Localizer localizer(
+    double max_dt = 0.5, bool yaw_absolute = false,
+    GridSettings s = GridSettings())
+  {
+    s.position_noise = s.position_noise == GridSettings().position_noise ? 0.02 : s.position_noise;
+    return Localizer(HistogramFilter(s), VelocityFusion(0.5, 1e-4), max_dt, yaw_absolute);
   }
-  return t;
-}
 
-std::string value_of(const Localizer & loc, const std::string & key, std::optional<double> now = std::nullopt)
-{
-  for (const auto & [k, v] : loc.report(now)) {
-    if (k == key) {
-      return v;
+  double drive(Localizer & loc, double seconds, double vx = 0.5, double start = 0.0)
+  {
+    double t = start;
+    for (int i = 0; i < static_cast<int>(seconds * 20); ++i) {
+      t += 0.05;
+      loc.velocity("wheel", t, {{"vx", {vx, 0.01}}, {"vy", {0.0, 0.01}}, {"vyaw", {0.0, 0.01}}},
+        1.0);
+      loc.step(t);
     }
+    return t;
   }
-  return "";
-}
+
+  std::string value_of(
+    const Localizer & loc, const std::string & key,
+    std::optional<double> now = std::nullopt)
+  {
+    for (const auto & [k, v] : loc.report(now)) {
+      if (k == key) {
+        return v;
+      }
+    }
+    return "";
+  }
 }  // namespace
 
 TEST(Localizer, TheFirstStepOnlySetsTheTime)

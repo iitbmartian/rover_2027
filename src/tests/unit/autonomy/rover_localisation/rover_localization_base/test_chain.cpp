@@ -145,7 +145,8 @@ TEST(WheelVelocity, TheCovarianceOfAWheel)
 TEST(Covariances, ImuAndGps)
 {
   const auto none = diagonal(-1.0, 0.0, 0.0);
-  EXPECT_EQ(orientation_covariance({-1.0, 0, 0, 0, 0, 0, 0, 0, 0}, diagonal(0.1, 0.1, 0.05))[0], -1.0);
+  EXPECT_EQ(orientation_covariance({-1.0, 0, 0, 0, 0, 0, 0, 0, 0}, diagonal(0.1, 0.1, 0.05))[0],
+    -1.0);
   EXPECT_EQ(orientation_covariance({7, 7, 7, 7, 7, 7, 7, 7, 7}, diagonal(0.1, 0.1, 0.05))[8], 0.05);
   (void)none;
   const auto [given, kind] = position_covariance({}, kCovarianceUnknown, 0.25, 1.0);

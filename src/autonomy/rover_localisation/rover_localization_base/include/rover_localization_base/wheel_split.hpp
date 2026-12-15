@@ -25,7 +25,7 @@ struct WheelEncoder
 class EncoderSplitter
 {
 public:
-  EncoderSplitter(const std::array<Station, 4> & stations, double min_dt = kMinDt);
+  explicit EncoderSplitter(const std::array<Station, 4> & stations, double min_dt = kMinDt);
 
   // The wheels due now. Positive drive rolls the rover forward, positive steer points the wheel
   // left. stamp is the message time in seconds.

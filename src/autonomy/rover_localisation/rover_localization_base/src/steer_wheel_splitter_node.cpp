@@ -28,7 +28,8 @@ public:
       *this, std::vector<std::string>{"min_dt"}, std::set<std::string>{}, std::set<std::string>{},
       std::set<std::string>{"kinematics_file", "min_dt", "frame_id"});
     const auto wheels = load_wheels(get_parameter("kinematics_file").as_string());
-    splitter_ = std::make_unique<EncoderSplitter>(wheels.stations, get_parameter("min_dt").as_double());
+    splitter_ = std::make_unique<EncoderSplitter>(wheels.stations,
+        get_parameter("min_dt").as_double());
     frame_id_ = get_parameter("frame_id").as_string();
     for (size_t i = 0; i < kWheels.size(); ++i) {
       pubs_[i] = create_publisher<sensor_msgs::msg::JointState>(

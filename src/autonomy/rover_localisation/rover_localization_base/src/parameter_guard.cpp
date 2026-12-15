@@ -58,7 +58,7 @@ ParameterGuard::ParameterGuard(
   }
   const std::set<std::string> checked(names.begin(), names.end());
   handle_ = node.add_on_set_parameters_callback(
-    [=](const std::vector<rclcpp::Parameter> & parameters) {
+    [ = ](const std::vector<rclcpp::Parameter> & parameters) {
       rcl_interfaces::msg::SetParametersResult result;
       result.successful = true;
       for (const auto & p : parameters) {

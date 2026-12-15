@@ -15,7 +15,8 @@ namespace
 
 constexpr double kTwoPi = 2.0 * rover_localization_base::kPi;
 constexpr double kMinMass = 1e-12;
-constexpr double kMinBlur = 0.4;  // cells, the blur is applied once the collected spread reaches this
+// cells, the blur is applied once the collected spread reaches this
+constexpr double kMinBlur = 0.4;
 
 // a moved by whole cells on its two spatial axes: what leaves is dropped, what enters is 0
 void shift_plane(const double * from, double * to, int h, int w, int dy, int dx)
@@ -52,7 +53,8 @@ std::vector<double> kernel(double sigma)
 // Blur along one axis of an array [bins, cells, cells]: `stride` between neighbours, `lines` start
 // offsets of the lines along it, each `length` long. wrap picks the edge mode, else zeros.
 void blur_axis(
-  std::vector<double> & data, std::vector<double> & scratch, double sigma, size_t stride, int length,
+  std::vector<double> & data, std::vector<double> & scratch, double sigma, size_t stride,
+  int length,
   const std::vector<size_t> & starts, bool wrap)
 {
   const auto k = kernel(sigma);
@@ -172,7 +174,8 @@ bool HistogramFilter::predict(
     }
     belief_.swap(scratch_);
   }
-  blur_var_[0] += s_.position_noise * s_.position_noise * dt + std::max(var_velocity, 0.0) * dt * dt;
+  const double velocity_spread = std::max(var_velocity, 0.0) * dt * dt;
+  blur_var_[0] += s_.position_noise * s_.position_noise * dt + velocity_spread;
   blur_var_[1] += s_.yaw_noise * s_.yaw_noise * dt + std::max(var_rate, 0.0) * dt * dt;
   blur();
   normalize();
@@ -296,7 +299,8 @@ void HistogramFilter::reset()
 Mean HistogramFilter::mean_safe() const
 {
   const double total = std::accumulate(belief_.begin(), belief_.end(), 0.0);
-  const bool finite = std::all_of(belief_.begin(), belief_.end(), [](double v) {return std::isfinite(v);});
+  // a NaN or an infinity in any cell makes the total one too
+  const bool finite = std::isfinite(total);
   if (finite && total > 0) {
     return mean();
   }

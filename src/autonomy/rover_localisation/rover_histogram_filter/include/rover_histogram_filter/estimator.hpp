@@ -15,7 +15,8 @@
 namespace rover_histogram_filter
 {
 
-constexpr double kTiny = 1e-6;  // variance given in the covariance to what the filter does not estimate
+// variance given in the covariance to what the filter does not estimate
+constexpr double kTiny = 1e-6;
 
 struct State
 {
@@ -41,7 +42,8 @@ public:
   // Move the belief to `now` with the fused velocity. False if nothing was predicted.
   bool step(double now);
   State state() const;
-  // Counters as text, for /diagnostics. The seconds since a correction is left out until there is one.
+  // Counters as text, for /diagnostics. The seconds since a correction is left out until there is
+  // one.
   std::vector<std::pair<std::string, std::string>> report(std::optional<double> now) const;
   bool dead_reckoning() const {return grid.corrections == 0;}
 

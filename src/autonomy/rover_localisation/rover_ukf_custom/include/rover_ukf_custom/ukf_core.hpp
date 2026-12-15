@@ -6,13 +6,14 @@
 // wrapped.
 //
 // Correction: every measurement here is a direct reading of some states, so h is linear, and for a
-// linear h the unscented transform gives exactly the Kalman equations. They are used as such, in the
-// Joseph form, which keeps P positive.
+// linear h the unscented transform gives exactly the Kalman equations. They are used as such, in
+// the Joseph form, which keeps P positive.
 //
-// Guards, because a covariance that stops being positive definite turns a UKF into not a number: P is
-// made symmetric after every step, a square root that fails is repaired by clipping the eigenvalues
-// (and counted), a measurement that is not finite, an outlier or one with a singular S is refused,
-// and a state or covariance that is not finite, or has grown beyond use, is started again. No ROS.
+// Guards, because a covariance that stops being positive definite turns a UKF into not a number: P
+// is made symmetric after every step, a square root that fails is repaired by clipping the
+// eigenvalues (and counted), a measurement that is not finite, an outlier or one with a singular S
+// is refused, and a state or covariance that is not finite, or has grown beyond use, is started
+// again. No ROS.
 #pragma once
 
 #include <map>

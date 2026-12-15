@@ -81,7 +81,9 @@ TEST(Prediction, ForALinearModelItIsThatOfTheKalmanFilter)
   for (double alpha : {1.0, 0.3}) {
     const auto w = weights(4, alpha, 2.0, 0.0);
     const auto out = unscented_prediction(
-      x, p, [&](const Eigen::MatrixXd & points) {return Eigen::MatrixXd(points * f.transpose());}, w);
+      x, p, [&](const Eigen::MatrixXd & points) {
+        return Eigen::MatrixXd(points * f.transpose());
+      }, w);
     EXPECT_NEAR((out.mean - f * x).norm(), 0.0, 1e-9);
     EXPECT_NEAR((out.covariance - f * p * f.transpose()).norm(), 0.0, 1e-8);
     EXPECT_FALSE(out.repaired);
@@ -323,7 +325,7 @@ TEST(Measurements, WhatAMessageGivesASource)
   EXPECT_EQ(odometry.at("vyaw"), std::make_pair(0.4, 35.0));
   const auto q = rover_localization_base::quaternion_from_rpy(0.1, -0.2, 0.7);
   const auto imu = imu_values(q, {0.1, 0, 0, 0, 0.2, 0, 0, 0, 0.3}, {1, 2, 3},
-    {0.5, 0, 0, 0, 0.6, 0, 0, 0, 0.7});
+      {0.5, 0, 0, 0, 0.6, 0, 0, 0, 0.7});
   EXPECT_NEAR(imu.at("pitch").first, -0.2, 1e-12);
   EXPECT_EQ(imu_values({0, 0, 0, 1}, {-1, 0, 0, 0, 0, 0, 0, 0, 0}, {1, 2, 3},
     {0.1, 0, 0, 0, 0.1, 0, 0, 0, 0.1}).size(), 3u);

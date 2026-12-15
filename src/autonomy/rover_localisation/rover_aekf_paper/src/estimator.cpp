@@ -31,7 +31,8 @@ std::vector<Source> build_sources(
   const SourceSpec & wheels, const SourceSpec & body_yaw, const std::optional<SourceSpec> & imu,
   const std::optional<SourceSpec> & gps)
 {
-  auto make = [](const std::string & name, const std::vector<std::string> & states, double variance) {
+  auto make = [](const std::string & name, const std::vector<std::string> & states,
+    double variance) {
       return Source{name, named_states(states, name), variance};
     };
   std::vector<Source> sources;
@@ -58,7 +59,8 @@ std::vector<Source> build_sources(
 }
 
 Estimator::Estimator(
-  std::vector<Source> sources, std::shared_ptr<AdaptationLaw> law, const std::vector<double> & q_rate,
+  std::vector<Source> sources, std::shared_ptr<AdaptationLaw> law,
+  const std::vector<double> & q_rate,
   const std::vector<double> & p0, bool planar, double gate_probability, double max_trace)
 : sources_(std::move(sources)), law_(std::move(law)),
   core_(p0, planar, gate_probability, max_trace)
@@ -83,7 +85,8 @@ Estimator::Estimator(
 }
 
 bool Estimator::process(
-  const std::string & name, const Eigen::VectorXd & z, const Eigen::VectorXd & variance, double stamp)
+  const std::string & name, const Eigen::VectorXd & z, const Eigen::VectorXd & variance,
+  double stamp)
 {
   const Source & source = sources_.at(index_.at(name));
   if (!r_.count(name)) {

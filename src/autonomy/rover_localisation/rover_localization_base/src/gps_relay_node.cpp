@@ -38,7 +38,8 @@ public:
       std::set<std::string>{"horizontal_variance", "vertical_variance", "origin_fixes"});
     horizontal_ = get_parameter("horizontal_variance").as_double();
     vertical_ = get_parameter("vertical_variance").as_double();
-    origin_ = std::make_unique<OriginAverage>(static_cast<int>(get_parameter("origin_fixes").as_int()));
+    origin_ =
+      std::make_unique<OriginAverage>(static_cast<int>(get_parameter("origin_fixes").as_int()));
     pub_ = create_publisher<sensor_msgs::msg::NavSatFix>("gps_relay", 10);
     // best effort: takes a receiver of either reliability
     sub_ = create_subscription<sensor_msgs::msg::NavSatFix>(

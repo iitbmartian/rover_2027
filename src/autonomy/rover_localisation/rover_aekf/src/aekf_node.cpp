@@ -34,7 +34,7 @@ std::vector<std::string> split(const std::string & text)
 {
   std::vector<std::string> out;
   std::stringstream stream(text);
-  for (std::string item; std::getline(stream, item, ',');) {
+  for (std::string item; std::getline(stream, item, ','); ) {
     out.push_back(item);
   }
   return out;
@@ -109,8 +109,8 @@ public:
     if (get_parameter("publish_tf").as_bool()) {
       tf_ = std::make_unique<tf2_ros::TransformBroadcaster>(this);
     }
-    // individual_wheels: each wheel's velocity and the yaw rate of the drive stack's wheel odometry.
-    // wheel_odometry: that odometry alone, as vx, vy and the yaw rate.
+    // individual_wheels: each wheel's velocity and the yaw rate of the drive stack's wheel
+    // odometry. wheel_odometry: that odometry alone, as vx, vy and the yaw rate.
     const auto wheel_input = get_parameter("wheel_input").as_string();
     if (wheel_input != "individual_wheels" && wheel_input != "wheel_odometry") {
       throw std::invalid_argument(
@@ -121,18 +121,18 @@ public:
       for (const char * wheel : kWheels) {
         subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
           std::string(wheel) + "/odom_relayed", 10,
-          [this, name = std::string(wheel)](nav_msgs::msg::Odometry::SharedPtr m) {
-            const auto & t = m->twist;
-            use(name, wheel_values({t.twist.linear.x, t.twist.linear.y, t.twist.linear.z},
+            [this, name = std::string(wheel)](nav_msgs::msg::Odometry::SharedPtr m) {
+              const auto & t = m->twist;
+              use(name, wheel_values({t.twist.linear.x, t.twist.linear.y, t.twist.linear.z},
               t.covariance), m->header.stamp);
           }));
       }
     }
     subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
       get_parameter("sources.body_yaw.topic").as_string(), 10,
-      [this, odometry_only](nav_msgs::msg::Odometry::SharedPtr m) {
-        const auto & t = m->twist;
-        use("body_yaw",
+        [this, odometry_only](nav_msgs::msg::Odometry::SharedPtr m) {
+          const auto & t = m->twist;
+          use("body_yaw",
           odometry_only ?
           odometry_values(t.twist.linear.x, t.twist.linear.y, t.twist.angular.z, t.covariance) :
           body_values(t.twist.angular.z, t.covariance),
@@ -141,24 +141,25 @@ public:
     if (get_parameter("use_imu").as_bool()) {
       subs_.push_back(create_subscription<sensor_msgs::msg::Imu>(
         get_parameter("sources.imu.topic").as_string(), 10,
-        [this](sensor_msgs::msg::Imu::SharedPtr m) {on_imu(*m);}));
+          [this](sensor_msgs::msg::Imu::SharedPtr m) {on_imu(*m);}));
     }
     if (get_parameter("use_gps").as_bool()) {
       subs_.push_back(create_subscription<nav_msgs::msg::Odometry>(
         get_parameter("sources.gps.topic").as_string(), 10,
-        [this](nav_msgs::msg::Odometry::SharedPtr m) {
-          const auto & p = m->pose;
-          use("gps", gps_values({p.pose.position.x, p.pose.position.y, p.pose.position.z},
+          [this](nav_msgs::msg::Odometry::SharedPtr m) {
+            const auto & p = m->pose;
+            use("gps", gps_values({p.pose.position.x, p.pose.position.y, p.pose.position.z},
             p.covariance), m->header.stamp);
         }));
     }
     timers_.push_back(rclcpp::create_timer(
-      this, get_clock(), rclcpp::Duration::from_seconds(1.0 / get_parameter("filter.rate").as_double()),
-      [this] {publish();}));
+      this, get_clock(),
+        rclcpp::Duration::from_seconds(1.0 / get_parameter("filter.rate").as_double()),
+        [this] {publish();}));
     timers_.push_back(rclcpp::create_timer(
       this, get_clock(),
       rclcpp::Duration::from_seconds(get_parameter("filter.report_period").as_double()),
-      [this] {report();}));
+        [this] {report();}));
   }
 
 private:
@@ -166,8 +167,8 @@ private:
   {
     auto source = [this](const std::string & name) {
         return SourceSpec{
-          split(get_parameter("sources." + name + ".fuse").as_string()),
-          get_parameter("sources." + name + ".default_variance").as_double()};
+        split(get_parameter("sources." + name + ".fuse").as_string()),
+        get_parameter("sources." + name + ".default_variance").as_double()};
       };
     const bool imu = get_parameter("use_imu").as_bool();
     const bool gps = get_parameter("use_gps").as_bool();
@@ -187,14 +188,17 @@ private:
       build_sources(
         source("wheels"), source("body_yaw"), imu ? std::optional(source("imu")) : std::nullopt,
         gps ? std::optional(source("gps")) : std::nullopt),
-      std::make_shared<SageHusa>(a), get_parameter("filter.process_noise_diagonal").as_double_array(),
+      std::make_shared<SageHusa>(a),
+        get_parameter("filter.process_noise_diagonal").as_double_array(),
       get_parameter("filter.initial_estimate_diagonal").as_double_array(),
       get_parameter("filter.two_d_mode").as_bool(),
       get_parameter("filter.gate_probability").as_double(),
       get_parameter("filter.max_covariance_trace").as_double());
   }
 
-  void use(const std::string & name, const Values & values, const builtin_interfaces::msg::Time & stamp)
+  void use(
+    const std::string & name, const Values & values,
+    const builtin_interfaces::msg::Time & stamp)
   {
     const auto & sources = estimator_->sources();
     for (const auto & source : sources) {

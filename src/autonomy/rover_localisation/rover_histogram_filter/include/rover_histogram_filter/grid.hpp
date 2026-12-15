@@ -15,10 +15,10 @@
 //   around the last mean, the mass that leaves the window is counted, and the window is re-centred.
 #pragma once
 
+#include <Eigen/Dense>
+
 #include <array>
 #include <vector>
-
-#include <Eigen/Dense>
 
 namespace rover_histogram_filter
 {
@@ -34,7 +34,8 @@ struct GridSettings
   double start_yaw_sigma = 0.05;  // rad
   double recenter_fraction = 0.5;  // of half_size, how far the mean may go before the window moves
   double reset_sigma = 1.0;  // m, of the prior after a reset
-  double likelihood_floor = 1e-3;  // share of a flat likelihood, so an outlier cannot kill the belief
+  // share of a flat likelihood, so an outlier cannot kill the belief
+  double likelihood_floor = 1e-3;
 };
 
 struct Mean
@@ -46,7 +47,8 @@ class HistogramFilter
 {
 public:
   explicit HistogramFilter(
-    const GridSettings & settings = GridSettings(), double x = 0.0, double y = 0.0, double yaw = 0.0);
+    const GridSettings & settings = GridSettings(), double x = 0.0, double y = 0.0,
+    double yaw = 0.0);
 
   // Move the belief by the body velocity (vx, vy, wz) for dt seconds. var_velocity and var_rate are
   // the variances of the velocity measurement, they spread the belief like the noise of the model.
