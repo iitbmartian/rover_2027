@@ -186,7 +186,12 @@ void BoardParameters::read_ready()
     const auto field = optional<std::string>(key + ".field", "reply field that has to be equal");
     if (field && !field->empty()) {
       rule.field = field_of(key + ".field", *field);
-      rule.equals = required<int64_t>(key + ".equals", "the value of the field");
+      const auto equals = optional<int64_t>(
+        key + ".equals", "the value of the field, unset: the rule is not checked");
+      if (!equals) {
+        continue;  // a hash the launch could not compute: the board is not held back by it
+      }
+      rule.equals = *equals;
     } else {
       rule.status = required<std::string>(key + ".status", "status bit that has to be clear");
       rule.clear = optional<bool>(key + ".clear", "false: the bit has to be set").value_or(true);

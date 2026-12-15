@@ -57,9 +57,15 @@ too. Nothing goes on `/diagnostics`.
 | Status | Level | Message |
 |---|---|---|
 | `bus <bus>` | ERROR: driver does not answer or is finalized, manager silent, bus off, not connected, driver sends no diagnostics. WARN: driver inactive or unconfigured, bus error warning or passive, a setting differs from `configs/`. OK: otherwise | the problems, or `ok` |
-| `board <board>` | ERROR: lost, unhealthy. WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
+| `board <board>` | ERROR: lost, unhealthy (frames arrive, the heartbeat of its board node is not ready or its reports stopped). WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
 | `system` | ERROR: under-voltage now. WARN: under-voltage since boot, throttled, hot SoC | the findings, or `ok` |
 | `overall` | the worst level above | the reason in words, for example `<bus>: driver inactive (left inactive); board <board> lost for 3 s` |
+
+The heartbeat comes from the board nodes of `rover_can_boards`. The supervisor subscribes to `hw/<board>/health`
+(`health_topic` of `names.yaml`, latched) and shows a board that the manager finds healthy as `unhealthy` with the
+node's reason while the node reports it not ready. A report older than `beat_timeout` counts as not ready, so a
+board node that died does not leave its last `ready` standing; a board that never reported keeps the manager's
+state. `heartbeat_delay` and `heartbeat_latency_ms` come from the same report.
 
 A manager not heard for `manager_timeout` makes its bus ERROR and its boards `unknown`. A driver without an answer for
 `state_timeout` is `no answer`. For the first seconds both are `waiting`, which is no error. A board that restarted
@@ -139,8 +145,8 @@ parameter stops the node, naming it and its file.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `period`, `status_rate`, `manager_timeout`, `state_timeout`, `confirm_timeout`, `command_timeout`, `recover`, `recover_after`, `max_retries`, `collect_period`, `command_limit`, the collector switches and values (`interface_check`, `controller_check`, `power_check`, `setup_command`, `flat_after`, `kernel_log`, `log_lines`, `log_window`, `temperature_warn`), `rate_window`, `rate_fraction`, `latency_warn`, `restart_window`, `snapshot_frames`, `snapshot_window`, `snapshot_files`, `snapshot_holdoff`, `snapshot_notice`, `doctor_wait`, `control_wait`, `control_answer`, `restart_delay` | applies at once; timers restart at the new rate, a collector value rebuilds the collectors |
-| Restart | `buses`, `manager_expected`, `board_details`, `recorder`, `frame_depth`, `log_dir`, `irq_priority`, `ask_limit`, `change_limit`, `manager_wait`, names, buses, boards and layouts | the node rebuilds rules, links, subscriptions, services and timers after `restart_delay` |
+| Live | `period`, `status_rate`, `manager_timeout`, `state_timeout`, `confirm_timeout`, `command_timeout`, `recover`, `recover_after`, `max_retries`, `collect_period`, `command_limit`, the collector switches and values (`interface_check`, `controller_check`, `power_check`, `setup_command`, `flat_after`, `kernel_log`, `log_lines`, `log_window`, `temperature_warn`), `rate_window`, `rate_fraction`, `latency_warn`, `beat_timeout`, `restart_window`, `snapshot_frames`, `snapshot_window`, `snapshot_files`, `snapshot_holdoff`, `snapshot_notice`, `doctor_wait`, `control_wait`, `control_answer`, `restart_delay` | applies at once; timers restart at the new rate, a collector value rebuilds the collectors |
+| Restart | `buses`, `manager_expected`, `board_details`, `recorder`, `frame_depth`, `health_topic`, `log_dir`, `irq_priority`, `ask_limit`, `change_limit`, `manager_wait`, names, buses, boards and layouts | the node rebuilds rules, links, subscriptions, services and timers after `restart_delay` |
 
 After a rebuild every bus starts as waiting and the keepers count their tries from zero. When the new values do not
 build, the log says why and the node keeps the values it had.

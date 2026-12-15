@@ -88,6 +88,7 @@ void CanSupervisorNode::build()
   health_.clear();
   raw_.clear();
   beats_.clear();
+  beats_.set_timeout(s.beat_timeout);
   snapshot_ = {"", -std::numeric_limits<double>::infinity()};
   machine_ = MachineReading();
   make_collectors();
@@ -169,6 +170,7 @@ void CanSupervisorNode::apply_live(const std::string & name, const rclcpp::Param
   const SupervisorSettings & s = parameters_.settings();
   rules_->set_times(s.times);
   rules_->set_keeper_options(s.keeper);
+  beats_.set_timeout(s.beat_timeout);
   if (boards_) {
     boards_->set_options(s.board_options);
   }
@@ -261,7 +263,7 @@ void CanSupervisorNode::on_health(const std::string & bus, const CanHealth & mes
       reading = with_restarts(std::move(reading), now);
     }
     raw_[bus] = {reading, now};
-    health_[bus] = beats_.apply(std::move(reading));
+    health_[bus] = beats_.apply(std::move(reading), now);
     rules_->take_health(bus, health_[bus], now);
   } catch (const std::out_of_range &) {
     return;  // a bus that a rebuild left out
@@ -280,9 +282,11 @@ void CanSupervisorNode::on_beat(const BoardHeartbeat & message)
 {
   const double delay = message.heartbeat_delay;
   std::lock_guard<std::mutex> lock(mutex_);
-  beats_.take(message.board, {message.ready, message.reason, std::isfinite(delay) ? delay : -1.0});
+  const double now = steady_now();
+  beats_.take(
+    message.board, {message.ready, message.reason, std::isfinite(delay) ? delay : -1.0}, now);
   for (const auto & item : raw_) {  // the manager's time stays: a beat is no sign of the manager
-    health_[item.first] = beats_.apply(item.second.first);
+    health_[item.first] = beats_.apply(item.second.first, now);
     rules_->take_health(item.first, health_[item.first], item.second.second);
   }
 }

@@ -20,6 +20,7 @@ from rover_msgs.msg import (
     BaseCommand,
     BaseReadings,
     BoardHealth,
+    BoardHeartbeat,
     CanFrame,
     CanHealth,
     WheelBoardState,
@@ -99,6 +100,7 @@ class Watch:
             probe.listen(topic, CanHealth, LATCHED)
         for name in BOARDS:  # what the board nodes publish for the driver to send
             probe.listen(f"can/{name}/tx", CanFrame, 1000)
+            probe.listen(f"hw/{name}/health", BoardHeartbeat, LATCHED)  # the heartbeat verdicts
         for name, topic in OUTPUTS.items():
             kind = {
                 "wrist": WristReadings,
@@ -129,6 +131,11 @@ class Watch:
                 if status.name == f"{wheel}_actuator: {wheel}":
                     return int({v.key: v.value for v in status.values}["refused"])
         return 0
+
+    def beat(self, name):
+        """The newest heartbeat verdict of a board's node, None before the first."""
+        found = self.probe.messages(f"hw/{name}/health", 1)
+        return found[0] if found else None
 
     def boards(self):
         found = {}
@@ -286,7 +293,7 @@ def check_status():
     rows = status_rows(cli("status"))
     wanted = ["bus can0", "bus can1", *(f"board {n}" for n in BOARDS), "overall"]
     assert [n for n in wanted if n not in rows] == [], rows
-    assert all(rows[n].startswith("ok ") for n in wanted), rows
+    assert all(rows[n].startswith("ok ") for n in wanted), rows  # every heartbeat is ready
     assert rows["overall"].endswith(f"2 buses and {len(BOARDS)} boards ok"), rows["overall"]
     # named boards go to the managers of their buses (rover can asks the supervisor only for the
     # whole system), which answer a line per board: its name first, then its health
@@ -333,6 +340,32 @@ def check_several_boards(watch, boards, before):
     cli("restart", "wrist,base")
     watch.healthy()
     assert_unchanged(before, rates(watch, boards), [])
+
+
+def check_missing_heartbeat(watch, boards):
+    # frames go on and the heartbeat reply is gone: the node of the board says not ready, the
+    # supervisor shows the board unhealthy, the manager (frames only) still says healthy
+    quiet = {"fl": 2, "wrist": WRIST, "base": BASE}
+    boards.mute = set(quiet.values())
+
+    def gone(name):
+        beat = watch.beat(name)
+        return beat is not None and not beat.ready and "heartbeat" in beat.reason
+
+    wait_for(lambda: all(gone(n) for n in quiet), 10.0, "the board nodes to miss the replies")
+    wait_for(
+        lambda: all(
+            "unhealthy" in status_rows(cli_text("status")).get(f"board {n}", "") for n in quiet
+        ),
+        15.0,
+        "the supervisor to show the boards unhealthy",
+    )
+    watch.healthy()
+    ready = [n for n in BOARDS if n not in quiet]
+    assert all(watch.beat(n).ready for n in ready), [watch.beat(n) for n in ready]
+    boards.mute = set()
+    wait_for(lambda: all(watch.beat(n).ready for n in quiet), 10.0, "the replies to come back")
+    watch.healthy()
 
 
 def check_a_silent_odrive(watch, boards):
@@ -423,6 +456,7 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
         check_status()
         check_one_board(watch, boards, before)
         check_several_boards(watch, boards, before)
+        check_missing_heartbeat(watch, boards)
         check_a_silent_odrive(watch, boards)
         check_whole_stack(watch, boards, before)
         check_a_dead_driver(watch, boards, launch, tmp_path / ".ros" / "can_log")

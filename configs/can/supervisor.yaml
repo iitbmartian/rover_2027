@@ -47,6 +47,7 @@ can_supervisor:
     # CI runner), so only a board at half its rate or less is reported. can_manager judges lost boards.
     rate_fraction: 0.5
     latency_warn: 0.05          # s from heartbeat request to reply
+    beat_timeout: 2.0           # s without a report of a board node (hw/<board>/health): its heartbeat is not ready
     restart_window: 30.0        # s a restart counts as recent
 
     # flight recorder

@@ -1,5 +1,5 @@
 # The CAN manager (rover_can_bus can_manager): health, load and log settings. The bus is in buses.yaml,
-# the boards, their messages and heartbeats in boards.yaml, and driver_node follows
+# the boards and their messages in boards.yaml, and driver_node follows
 # buses.yaml; rover_configs gives the manager those after this file. One manager runs per bus;
 # every manager takes these settings, the launch gives them to each under its own node name.
 can_manager:
@@ -17,9 +17,8 @@ can_manager:
     warn_period: 5.0            # s between two repeats of the warning that the bus cannot be opened
 
     # health
-    heartbeat_timeout: 0.5      # s without a right heartbeat: unhealthy (a board may set its own)
     silent_after: 1.0           # s without any frame: lost (a board may set its own)
-    good_before_healthy: 3      # right heartbeats, or frames, in a row
+    good_before_healthy: 3      # frames in a row
     publish_rate: 2.0           # Hz, health is also published at every change
     rate_period: 1.0            # s over which rates, load and the counts in the log are taken
 
@@ -44,8 +43,7 @@ can_manager:
     diagnostics_depth: 10       # diagnostics published
     listen_depth: 50            # diagnostics read from the driver and the board nodes
 
-    # boards: boards.yaml. A board takes its messages and heartbeat from its class
-    # (classes there) and may change them in a file given after this one: heartbeat_timeout,
-    # silent_after, heartbeat and heartbeat_request ("" : none), and message.<name>.type and .length.
+    # boards: boards.yaml. A board takes its messages from its class (classes there) and may change
+    # them in a file given after this one: silent_after and message.<name>.type and .length.
     # rx frames are taken as at least their length, tx frames as exactly; a frame of the tx length counts
-    # as sent. The driver sends the heartbeat requests.
+    # as sent. The heartbeat is the board node's (rover_can_boards).

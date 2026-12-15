@@ -37,6 +37,8 @@ MODES = {
     "wrist_right_replies": "right",
     "base_sum_wraps_in_one_byte": "right",
 }
+# the book's replies carry protocol 0 and no hash: these cases judge the sum and the delay only
+READY = {"ready.conditions": ["fresh_start"]}
 REASONS = {"no_reply_while_requests_go_out": "no heartbeat reply yet"}
 
 
@@ -110,7 +112,7 @@ def test_the_node_judges_the_replies_as_the_book_says(ros, tmp_path, case):
         expect["delay"] = [low - 0.02, high + 0.05]
     driver = FakeBusSide(board, MODES[case["id"]])
     with ros.running(driver):
-        with NodeProcess(board_argv(board, tmp_path)) as node:
+        with NodeProcess(board_argv(board, tmp_path, **READY)) as node:
             try:
                 wait_for(lambda: not judged(driver.health(), expect), 10.0, f"{case['id']}")
             except AssertionError:
@@ -122,25 +124,12 @@ def test_the_node_judges_the_replies_as_the_book_says(ros, tmp_path, case):
 @pytest.mark.limit(60)
 def test_the_node_is_ready_and_not_ready_as_the_book_says(ros, tmp_path, case):
     board = case["board"]
-    ready = [
-        {
-            "name": "protocol",
-            "field": "heartbeat_reply.protocol_version",
-            "equals": 1,
-            "reason": "protocol version {value}",
-        },
-        {
-            "name": "configuration",
-            "field": "heartbeat_reply.config_hash",
-            "equals": case["config_hash"],
-            "reason": "flashed with another configuration",
-        },
-        {"name": "fresh_start", "status": "restarted", "clear": True, "reason": "restarted"},
-    ]
     problems = []
     driver = FakeBusSide(board, "none")
     with ros.running(driver):
-        with NodeProcess(board_argv(board, tmp_path, ready=ready)) as node:
+        with NodeProcess(
+            board_argv(board, tmp_path, **{"ready.configuration.equals": case["config_hash"]})
+        ) as node:
             wait_for(lambda: driver.requests, 10.0, "the first request")
             start = time.monotonic()
             for item in case["frames"]:

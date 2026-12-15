@@ -12,10 +12,10 @@ the health of the bus (frames per board, silent and lost boards, load).
     ros2 topic echo hw/fr/health                                                    # the verdict of a board
     ros2 run rover_can_boards stm32_board_node --ros-args -r __node:=fr_board --params-file <file>
 
-`params:=` takes the parameter files with a block `<board>_board` for each node. rover_configs writes
-them from `configs/can/boards.yaml`, which the launch will then take on its own (`BoardList` in the
-launch file is the one place that changes). `overrides:=` is one file of blocks under node names,
-loaded last by every node.
+The launch takes the boards, the program of each (by the message pair of its class) and the parameter
+file `<board>_board.yaml` from rover_configs, which writes them out of `configs/can/boards.yaml`.
+`params:=` adds parameter files with a block `<board>_board`, `overrides:=` is one file of blocks
+under node names, loaded last by every node. A wheel's `config_hash` comes from the launch.
 
 ## What all
 
@@ -38,7 +38,7 @@ One template, `BoardNode`, two programs: `stm32_board_node` and `odrive_axis_nod
 | `rx.<reply>.type`, `.length`, `.fields`, `.field.<name>.offset`, `.type` | the layout of the reply (a field `sum` when the board answers a request) |
 | `tx.<request>.type`, `.length`, `.field.first` and `.field.second` `.offset`, `.type` | the layout of the request |
 | `status.field`, `status.names` | the reply field with the status bits, and the name of bit 0, 1, ... |
-| `ready.conditions`, `ready.<name>.field` and `.equals`, or `.status` and `.clear`, and `.reason` | the conditions of readiness, in order; the first that fails is the reason |
+| `ready.conditions`, `ready.<name>.field` and `.equals`, or `.status` and `.clear`, and `.reason` | the conditions of readiness, in order; the first that fails is the reason. A field rule without `.equals` (a hash the launch could not compute) is not checked |
 
 Each value is set in a file, never in the code; a missing one stops the node and names it.
 

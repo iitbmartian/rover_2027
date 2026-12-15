@@ -51,7 +51,7 @@ defaults:
 classes:
   base:                           # link base board: today's frames
     messages: stm32
-    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, value_max: 255}
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
         direction: rx
@@ -231,7 +231,7 @@ classes:
 
   wrist:                          # Blackpill_Wrist_Node_F401: today's frames
     messages: stm32
-    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, value_max: 255}
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
         direction: rx

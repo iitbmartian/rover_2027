@@ -18,6 +18,8 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from rover_configs import LaunchFiles
+from rover_configs.board_node_parameters import BoardNodeParameters
+from rover_configs.wheel_boards.parameter_composer import ParameterComposer
 
 RESPAWN_DELAY = 2.0  # s
 
@@ -40,28 +42,23 @@ class BoardEntry:
 
 
 class BoardList:
-    """The boards of the rover and what each is started with. This is the one place that knows where
-    the boards and their parameters come from.
-
-    Today the boards come from the nodes of configs/can and the parameter files from the launch
-    argument `params`. The boards and their per-board files come from rover_configs once it writes
-    each node's parameters from configs/can/boards.yaml, and only `of` changes.
+    """The boards of the rover and what each node is started with, all from rover_configs: the
+    boards of configs/can/boards.yaml, the program of each by the message pair of its class, and
+    the parameter file rover_configs wrote for it. Files of `params` and then `overrides` follow.
 
     Example:
         entries = BoardList(params=["boards.yaml"]).of(["fr", "wrist"])
     """
 
-    ODRIVE = "odrive_axis_node"
-    STM32 = "stm32_board_node"
-
     def __init__(self, params=(), overrides=""):
         self._files = LaunchFiles()
+        self._parameters = BoardNodeParameters(self._files.config)
         self._params = tuple(params)
         self._overrides = overrides
 
     def known(self):
-        """{board: class} of every board."""
-        return {board.name: board.class_name for board in self._files.boards()}
+        """The names of every board."""
+        return [board.name for board in self._files.boards()]
 
     def of(self, names):
         """The entries for the boards named, every board for none; ValueError for an unknown one."""
@@ -71,13 +68,26 @@ class BoardList:
             raise ValueError(
                 f"not a board: {', '.join(unknown)}; the boards are {', '.join(sorted(known))}"
             )
-        chosen = names or list(known)
-        parameters = (*self._params, *([self._overrides] if self._overrides else []))
-        return [BoardEntry(name, self._program(known[name]), parameters) for name in chosen]
+        chosen = names or known
+        hashes = self._config_hashes()
+        return [self._entry(name, hashes) for name in chosen]
 
-    @classmethod
-    def _program(cls, board_class):
-        return cls.ODRIVE if board_class == "odrive" else cls.STM32
+    def _entry(self, name, hashes):
+        files = [self._files.node(f"{name}_board"), *self._params]
+        keys = self._parameters.hashed(name)
+        if keys and name in hashes:
+            files.append(LaunchFiles.override(f"{name}_board", dict.fromkeys(keys, hashes[name])))
+        if self._overrides:
+            files.append(self._overrides)
+        return BoardEntry(name, self._parameters.program_of(name), tuple(files))
+
+    @staticmethod
+    def _config_hashes():
+        """{board: config_hash} of the boards that report one, {} where it cannot be computed."""
+        try:
+            return ParameterComposer.installed().config_hashes()
+        except (ImportError, ValueError, OSError, KeyError):
+            return {}
 
 
 class BoardsLaunch:

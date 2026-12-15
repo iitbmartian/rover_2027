@@ -22,7 +22,7 @@ std::map<std::string, Row> known()
   std::map<std::string, Row> table;
   for (const char * name :
     {"period", "status_rate", "manager_timeout", "state_timeout", "collect_period",
-      "command_limit", "rate_window", "restart_delay"})
+      "command_limit", "rate_window", "beat_timeout", "restart_delay"})
   {
     table[name] = {live, Checks::above_zero(name)};
   }

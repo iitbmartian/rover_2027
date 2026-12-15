@@ -33,8 +33,6 @@ can_manager_can0:
         tx:
         - motors
         - heartbeat
-        heartbeat: heartbeat_reply
-        heartbeat_request: heartbeat
         message:
           sensors:
             type: 4

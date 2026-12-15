@@ -11,8 +11,8 @@
 //   .type for each of them; tx.<request>.type, .length and .field.first / .field.second .offset and
 //   .type
 //   status.field, status.names (the name of bit 0, 1, ...)
-//   ready.conditions and, for each, ready.<name>.field and .equals, or .status and .clear, and
-//   .reason
+//   ready.conditions and, for each, ready.<name>.field and .equals (unset: not checked), or
+//   .status and .clear, and .reason
 #pragma once
 
 #include <cstdint>

@@ -123,3 +123,4 @@ can_supervisor:
     status_topic: can/status                  # latched summary, DiagnosticArray
     control_service: can/supervisor/control   # start, stop, restart, status of every bus
     snapshot_service: can/supervisor/snapshot # writes a flight recorder snapshot
+    health_topic: hw/{device}/health          # the heartbeat verdict of a board, from its board node
