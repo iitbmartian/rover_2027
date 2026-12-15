@@ -157,6 +157,7 @@ classes:
 
   wheel:                          # Blackpill_Wheel_Node_*_F401: the final wheel frames of docs/plans/2026-12-08-wheel-ros.md
     messages: stm32               # motor1 TIM5 CH3 (steering), motor2 TIM5 CH4 (drive)
+    node: {accept_commands: true} # wheel_boards of rover_drive_control sends the wheel commands
     heartbeat:
       request: heartbeat
       reply: heartbeat_reply

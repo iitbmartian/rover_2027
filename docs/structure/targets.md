@@ -2,8 +2,8 @@
 
 Mock, Gazebo, Unity and the real rover run the same drive stack. Only the adapter and its settings file
 differ. Each adapter and its file are in the target's package: `rover_gazebo`, `rover_unity`, `rover_fakes` (mock,
-with its own launch) or, for the real rover, two nodes, `drive_actuator` in `rover_actuators` and `drive_sensor` with
-a file of its own in `rover_sensors`.
+with its own launch) or, for the real rover, `wheel_boards` in `rover_drive_control`, which commands the board nodes `<w>_board` of
+`rover_can_boards` (started by `rover_bringup`'s `hardware.launch.py`) and reads their states.
 
 ```
 teleop, navigation -> twist_mux -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> ADAPTER -> actuators
@@ -27,7 +27,7 @@ simulator's own joints are `gz/joint_states`. `odom` to `base_footprint` belongs
 | `configs/mobility/nodes/` `steering.yaml`, `loops.yaml`, `odometry.yaml`, `health.yaml` | one drive node each (`swerve_kinematics`, `wheel_controller`, `wheel_odometry`, `mobility_health`), shared by every target, read through `rover_configs` |
 | `rover_drive_control/config/` `model.yaml`, `names.yaml` | the wiring of `model_joints`, and the exact name behind each placeholder of a drive node |
 | `rover_teleop/config/`, `rover_safety/config/brake.yaml` | operator input and the brake, shared by every target |
-| the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `configs/mobility/targets/real_drive.yaml`) | its adapter's parameters (real: the sending and the reading half in the one file), and only what differs from the shared files for any other node |
+| the target's file (`rover_fakes/config/mock_drive.yaml`, `rover_gazebo/config/gazebo_drive.yaml`, `rover_unity/config/unity_drive.yaml`, `configs/mobility/targets/real_drive.yaml`) | its adapter's parameters (real: the `wheel_boards` block), and only what differs from the shared files for any other node |
 | `configs/mobility/names.yaml`, `configs/mobility/mux.yaml` | topic and service names applied as remaps, and the `twist_mux` sources and priorities |
 
 ## Units
@@ -43,7 +43,7 @@ An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joint
 hysteresis (`start_effort` on, `stop_effort` off, held per joint) so a small noisy effort does not chatter, then turns
 it into its own command: a motor model to joint torque in a simulator, direction and PWM on the rover. Encoder
 counts, offsets and directions are applied below the effort too (simulators: `joints.<joint>.sign` and `cmd_sign` in
-the adapter; the rover's wheels: `calibration.invert` of the board in `configs/can/boards.yaml`, on the board), so nothing above the
+the adapter; the rover's wheels: `cmd_sign` of `wheel_boards` in the target's file, and `calibration.invert` of the board in `configs/can/boards.yaml`, on the board), so nothing above the
 adapter depends on the target.
 
 ## Unity

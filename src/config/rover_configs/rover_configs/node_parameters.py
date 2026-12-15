@@ -86,12 +86,7 @@ class NodeParameters:
             found[bus.driver] = bus_parameters.can_bus(bus.name)
             found[bus.manager] = {**bus_parameters.can_manager(bus.name), "driver_node": bus.driver}
         found["can_supervisor"] = SupervisorParameters(self._config, self._names()).build()
-        builders = {
-            "wheel": self._wheel,
-            "wrist": self._wrist,
-            "base": self._base,
-            "odrive": self._odrive,
-        }
+        builders = {"wrist": self._wrist, "base": self._base, "odrive": self._odrive}
         for can_class in self._config.classes:
             if can_class.name in builders:
                 for node in self._config.nodes_of(can_class.name):
@@ -119,15 +114,6 @@ class NodeParameters:
             f"{node.name}_sensor": {**shared, **sensor},
             f"{node.name}_actuator": {**shared, **actuator},
         }
-
-    def _wheel(self, wheel, node):
-        sensor = {
-            "protocol_version": wheel.settings["protocol_version"],
-            "state_bits": dict(wheel.settings["state_bits"]),
-            **{n: layout(wheel.frame(n)) for n in ("sensors", "limit", "heartbeat_reply")},
-        }
-        actuator = {"motors": layout(wheel.frame("motors"))}
-        return sensor, actuator
 
     def _motor_board(self, can_class, node, readings):
         pwm_max = number(

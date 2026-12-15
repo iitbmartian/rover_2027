@@ -7,7 +7,7 @@ every adapter through `mobility/effort_cmd` (in) and `mobility/wheel_feedback`, 
 
 | Target | Adapter node | Package |
 |---|---|---|
-| real rover | `drive_actuator` (command half) and `drive_sensor` (feedback half), run as one process by `rover_bringup` | `rover_actuators`, `rover_sensors` |
+| real rover | `wheel_boards` | `rover_drive_control` |
 | Gazebo | `gazebo_adapter.py` | `rover_gazebo` |
 | Unity | `unity_adapter.py` | `rover_unity` |
 | mock | `mock_adapter` | `rover_fakes` |

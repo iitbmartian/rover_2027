@@ -24,14 +24,10 @@ stops and names it. `brake_topic` (`safety/brake`) is in the same sections. The 
 it heard, and before the first message the brake counts as released. So the arm moves while the `brake` node is
 down.
 
-The wheel actuator nodes (`fr_actuator`, ...) have the same guard, with their settings in the `wheel_actuator` section
-of `config/wheels.yaml`, and there `obey_brake` is `false`: it hears no brake and makes no subscription. The wheels hold still against a
-brake by braking with the motors: `drive_actuator` follows `safety/brake` and `can/<bus>/health`, passes the braking
-effort of the controller while `brake_hold` is `true`, and the wheel node sends that duty on. On the real rover
-`brake_hold` is `false` in `wheel_controller` and `drive_actuator` (`configs/mobility/targets/real_drive.yaml`):
-a brake gives every motor zero duty, and only the motor driver's own braking at zero duty resists rolling. With `obey_brake`
-`true` the node would replace it by a zero duty for every board, and the rover could roll. In `wheels.yaml` `require_zero_after_stop` is `false` and
-`max_command_age` is `0`, so the wheels take the newest command at once.
+The wheels are served by `rover_can_boards`. Their board nodes send the safe frame while
+`safety/brake` is engaged, and `wheel_boards` (`configs/mobility/targets/real_drive.yaml`) follows `safety/brake` and
+`hw/<w>/health`: with `brake_hold: false`, as in `wheel_controller` and `wheel_boards` on the real rover, a brake gives
+every motor zero duty, and only the motor driver's own braking at zero duty resists rolling.
 
 ## Directions and swaps
 
@@ -48,7 +44,8 @@ restart.
 
 The old settings (`joints.<joint>.cmd_sign`, `command.<motor>.positive_direction`, `directions` of the ODrives,
 a servo `min_value` above `max_value`) stop the node with a message. Which wheel is which board is its
-`node_id`, and the wheel motor directions are set in the board's firmware (`configs/can/boards.yaml`).
+`node_id`, the wheel motor directions are set in the board's firmware (`configs/can/boards.yaml`) and the ROS side
+signs in the `wheel_boards` block (`cmd_sign`).
 
 **Warning, steering.** A wheel board stops the motor at a limit switch and blocks that direction only. A motor
 or sensor wired the wrong way drives the wheel into that switch. After any change: wheels off the ground,

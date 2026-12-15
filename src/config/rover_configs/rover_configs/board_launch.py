@@ -27,7 +27,7 @@ class BoardLaunch:
         package: rover_actuators or rover_sensors, whose config/ holds the settings files.
         side: actuator or sensor.
         settings: launch argument -> file name in the package's config/, for each argument that
-            names a settings file (wheel_params -> wheels.yaml).
+            names a settings file (arm_params -> arm.yaml).
         topics: the file of the CAN topic names, configs/can/names.yaml.
         check: called with value(argument) before anything starts; raises to stop the launch.
 

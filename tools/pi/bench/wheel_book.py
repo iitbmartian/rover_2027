@@ -4,7 +4,7 @@ import math
 from collections import deque
 from dataclasses import dataclass
 
-# flags of rover_msgs/WheelBoardState
+# flags that bench_link.py builds from hw/<w>/state (end stops) and hw/<w>/health (ready)
 FLAG_NAMES = ((1, "ready"), (2, "LIMIT LEFT"), (4, "LIMIT RIGHT"), (8, "steer cut"))
 FLAG_NAMES += ((16, "filter fault"),)
 RATE_WINDOW = 1.0  # s of states counted for the rate
@@ -13,7 +13,7 @@ PROBLEM_WIDTH = 48  # characters of a sensor check problem, so the panel keeps i
 
 @dataclass(frozen=True)
 class WheelState:
-    """One hw/drive/<w>/wheel_state: NaN is unknown."""
+    """One hw/<w>/state with the board's health: NaN is unknown."""
 
     angle: float  # rad, positive left
     speed: float  # rad/s, positive forward

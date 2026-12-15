@@ -4,73 +4,58 @@ Detail behind the [package README](../../src/hardware/rover_actuators/README.md)
 are in [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md); ids and layouts are in
 [configs](../../configs/README.md). The controller of each board is the one in
 [hardware](README.md#microcontroller-boards): wheels, wrist and link base are STM32 Black Pill boards, the
-shoulder and elbow are ODrives.
+shoulder and elbow are ODrives. The wheel boards run through the board nodes of
+[rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md); `rover_actuators` serves the arm boards.
 
 ## Controller of each board
 
 | Board | Class | Controller | Node | Source folder |
 |---|---|---|---|---|
-| fr, fl, br, bl | `wheel` | STM32 Black Pill (F411 for fr, others unknown) | `fr_actuator`, `fl_actuator`, `br_actuator`, `bl_actuator` | `stm32_blackpill/wheel/` |
 | wrist | `wrist` | STM32 Black Pill | `wrist_actuator` | `stm32_blackpill/motor_pair/` |
 | base (link base) | `base` | STM32 Black Pill | `base_actuator` | `stm32_blackpill/motor_pair/` |
 | shoulder, elbow | `odrive` | ODrive (CANSimple), not an STM32 Black Pill board | `shoulder_actuator` (axis 1), `elbow_actuator` (axis 2) | `odrive/` |
 
 The classes are those of [boards.yaml](../../configs/can/boards.yaml); no board there is an ESP32. Every board has
 its own process of one executable, `board_actuator_node`, named `<board>_actuator`; the class of the board picks
-what it does. Its settings are the block of its class (`wheel_actuator`, `odrive_actuator`, ...) in `config/`, which
+what it does. Its settings are the block of its class (`wrist_actuator`, `odrive_actuator`, ...) in `config/`, which
 the launch gives it under its own name.
 
 ## Wheels
 
-Each wheel's actuator node (`fr_actuator`, ...) sends to its board; its sensor node (`fr_sensor`, ...) of
-`rover_sensors` reads what the board says. One node serves one board: a tx topic and a status.
+The four wheel boards (`wheel` class, STM32 Black Pill, F411 for fr, others unknown) are served by
+`rover_can_boards`. Each has a board node `<w>_board` in `rover_can_boards`, which sends the heartbeat requests, decodes the frames into
+`hw/<w>/state`, publishes `hw/<w>/health` and, with `accept_commands: true` (the wheel class), encodes
+`hw/<w>/command` into the 5 byte `motors` frame: drive duty, steering duty and a sequence number 1 to 255 (0 is
+the safe frame). While `safety/brake` is engaged the node sends the safe frame (zero duty).
 
-- `hw/drive/<w>/duty` (`JointState` of the wheel's two joints, `effort` is duty -1 to 1) becomes one 5 byte `motors` frame: drive
-  duty, steering duty and a sequence number 1 to 255 (0 is the safe frame). A command with a missing joint or a
-  value that is not finite or out of range sends nothing; the driver then sends its safe frame.
-- The node sends no heartbeat: `can_bus` of `rover_can_bus` sends each board's, also while duty is held back or
-  stopped, and `can_manager` judges the reply (the sum).
-- A board that `can/<bus>/health` calls unhealthy, lost or stopped is sent no duty, and each command is counted in its
-  `refused`. A report older than `health_timeout` holds nothing back. `diagnostics` has one status
-  `<w>_actuator: <w>` per board, WARN while commands are refused or after `command_timeout` without one.
-- The stop guard of the arm nodes is part of this node too ([settings](actuator_settings.md)), and is switched off
-  here (`obey_brake: false` in `wheels.yaml`): the wheels hold still against a brake by braking with the motors,
-  `drive_actuator` passes the braking effort, and the node sends that duty on. With `obey_brake: true` an engaged
-  brake gives the board a zero duty frame, held back or not.
-
-### Drive adapter
-
-On the real rover the adapter is two nodes: `drive_actuator` turns `mobility/effort_cmd` into the four `hw/drive/<w>/duty` topics, and
-`drive_sensor` of `rover_sensors` turns the boards' wheel states into `mobility/wheel_feedback`. Neither opens the
-bus. What the real and simulated adapters share (`EffortIntake`, `AdapterNode`, `FeedbackNode`, `DutyShaper`) is in
+`wheel_boards` of [rover_drive_control](../../src/controls/mobility/rover_drive_control/README.md) sits on top. It
+owns the effort to duty step (deadband, `max_duty`, start and stop effort, pacing), which motor steers and which
+drives, the signs, the effort timeout and the health gate. A wheel whose `hw/<w>/health` is not ready is skipped. Its values are the `wheel_boards` block of `configs/mobility/targets/real_drive.yaml`.
+It turns the board states into `mobility/wheel_feedback` and `mobility/joint_states`. What the real and simulated
+adapters share (`EffortIntake`, `AdapterNode`, `FeedbackNode`, `DutyShaper`) is in
 [rover_drive_adapter_kit](../../src/controls/mobility/rover_drive_adapter_kit/README.md), the joint names and message codecs in
 [rover_drive_joints](../../src/controls/mobility/rover_drive_joints/README.md) and the simulated motor model in
 [rover_motor_model](../../src/simulation/rover_motor_model/README.md).
-`mobility.launch.py domain:=real` runs both nodes in one process, `drive_adapter` of `rover_bringup` (a crash ends
-both, and the driver's safe frames stop the wheels). `ros2 run` of `drive_actuator` starts one alone, given
-`configs/can/names.yaml` and `configs/mobility/targets/real_drive.yaml` with `--params-file`. It uses rclpy's events executor.
 
-`drive_actuator` sends zero when efforts stop coming, and on exit, passes the braking effort
-on brake, and publishes the applied effort on `mobility/applied_effort`, which is what the feedback carries.
-When it sends (`configs/mobility/targets/real_drive.yaml`):
+`mobility.launch.py domain:=real can:=true` starts `wheel_boards` and `hardware.launch.py` of `rover_bringup` (the
+CAN drivers, managers and the board nodes). When it sends (`wheel_boards` block):
 
-| Event | `hw/drive/<w>/duty` goes out |
+| Event | `hw/<w>/command` goes out |
 |---|---|
 | a new effort | at once; two sends are at least `min_send_interval` (8 ms) apart, so a flood of efforts gives at most 125 commands a second, each with the newest effort |
 | a brake engages | at once, whatever the spacing |
 | no new effort for `repeat_after` (20 ms) | the last effort again, then at `update_rate` (100 Hz); zeros once `effort_timeout` passed |
 | `send_on_arrival: false` | only at `update_rate`: an effort waits up to 10 ms |
 
-`backend: dryrun` only logs the commands. On the command line name the node,
-`-p drive_actuator:backend:=dryrun`: a plain `-p backend:=dryrun` loses to the `drive_actuator` block of the
-settings file. The bench stand-in for the wheel boards is `fake_wheels` of `rover_fakes`; the other targets'
-adapters use the same names: [rover_gazebo](../../src/simulation/rover_gazebo/README.md),
+The bench stand-in for the wheel boards is `fake_wheels` of `rover_fakes`: four fake boards on `can/<w>/rx` and
+`can/<w>/tx`, so the real board nodes and `wheel_boards` run on a bench. The other targets'
+adapters use the same board topics: [rover_gazebo](../../src/simulation/rover_gazebo/README.md),
 [rover_unity](../../src/simulation/rover_unity/README.md) and
 [rover_fakes](../../src/tests/support/rover_fakes/README.md).
 
 ```bash
-ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy
-ros2 launch rover_fakes bench.launch.py        # beside mobility.launch.py, no boards
+ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy
+ros2 launch rover_fakes bench.launch.py        # beside mobility.launch.py, fake wheel boards on a virtual bus
 ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   # releases (the node starts released)
 ```
 
@@ -104,7 +89,7 @@ its layouts. A bad value stops the node with the parameter's name. Settings are 
 ## Add a board or a board class
 
 A new board of a known class is an entry in `configs/can/boards.yaml`: no code.
-The launch starts its two nodes, `<board>_sensor` and `<board>_actuator`. For a new class, for example a drill on an STM32 Black Pill, in the order of `code:characterize` and
+The arm launch starts its two nodes, `<board>_sensor` and `<board>_actuator`. For a new class, for example a drill on an STM32 Black Pill, in the order of `code:characterize` and
 `test:write`:
 
 1. Add the board (`bus: can1`) and its class with its frames to `configs/can/boards.yaml`.
@@ -113,7 +98,7 @@ The launch starts its two nodes, `<board>_sensor` and `<board>_actuator`. For a 
 3. Add a shape under `include/rover_actuators/stm32_blackpill/<class>/<class>_shape.hpp`: a class that says which
    message it takes and which boards it serves, and turns a command into `Frames` (a frame and its board index)
    with `put_motor` or `FrameSpec` of `shared/motor_command.hpp`, refusing what is not finite or out of range.
-   One board: `single_board` and `alone`; four: `WheelShape`. Its contract is at the top of
+   One board: `single_board` and `alone`. Its contract is at the top of
    `stm32_blackpill/board_actuator_node.hpp`.
 4. Add `src/stm32_blackpill/<class>_actuator_node.cpp`: a class of a few lines derived from
    `BoardActuatorNode<YourShape>`. The CMake globs build `<class>_actuator_node` with no list to edit.

@@ -30,7 +30,7 @@ def snapshots():
 
 def test_the_same_nodes_get_a_file(written):
     assert sorted(written) == sorted(snapshots())
-    assert len(written) == 29
+    assert len(written) == 21
 
 
 @pytest.mark.parametrize("name", sorted(snapshots()))

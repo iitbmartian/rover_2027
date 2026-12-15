@@ -1,12 +1,12 @@
 """sensors.launch.py starts the node of every board, or those of the boards named."""
 
 import pytest
-from configs_values import CONFIG
+from configs_values import SENSOR_ACTUATOR_BOARDS
 from rover_test_utils import NodeProcess, Probe, wait_for
 
 pytestmark = pytest.mark.rostest
 
-ALL = {f"{node.name}_sensor" for node in CONFIG.nodes}
+ALL = {f"{board}_sensor" for board in SENSOR_ACTUATOR_BOARDS}
 
 
 def running(probe):

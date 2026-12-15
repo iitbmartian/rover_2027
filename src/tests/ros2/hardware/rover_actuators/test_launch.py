@@ -35,12 +35,10 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the boards of configs/can/boards.yaml and the class block each board node is given
+# the wheel boards have a board node only; the arm boards also keep a sensor and an actuator node
+WHEELS = ("fr", "fl", "br", "bl")
+# the arm boards of configs/can/boards.yaml and the class block each of their nodes is given
 BOARDS = {
-    "fr": "wheel",
-    "fl": "wheel",
-    "br": "wheel",
-    "bl": "wheel",
     "wrist": "wrist",
     "base": "base",
     "shoulder": "odrive",
@@ -48,7 +46,7 @@ BOARDS = {
 }
 # node -> (board, class block, settings file)
 NODES = {
-    f"{board}_{side}": (board, f"{kind}_{side}", "wheels.yaml" if kind == "wheel" else "arm.yaml")
+    f"{board}_{side}": (board, f"{kind}_{side}", "arm.yaml")
     for board, kind in BOARDS.items()
     for side in ("sensor", "actuator")
 }
@@ -131,7 +129,7 @@ class TestCanSystem(unittest.TestCase):
             side: [e for e in readings[side] if e.get("by") != "adapter"]
             for side in ("subscribes", "publishes")
         }
-        # the drive adapter's entries are tested with the adapter
+        # the entries of wheel_boards and the other control packages are tested with them
         theirs = {
             side: [e for e in contract[side] if not e.get("by")] + readings[side]
             for side in ("subscribes", "publishes")
@@ -159,7 +157,7 @@ class TestCanSystem(unittest.TestCase):
         contract = load_contract(
             Path(get_package_share_directory("rover_can_boards")) / "contract.yaml"
         )
-        nodes = [f"{board}_board" for board in BOARDS]
+        nodes = [f"{board}_board" for board in (*WHEELS, *BOARDS)]
         self.assertEqual(contract_problems(self.node, contract, nodes, 20.0), [])
         for node in nodes:
             names = self.call(
