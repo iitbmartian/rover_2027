@@ -45,7 +45,7 @@ firmware. Each board of `boards.yaml` names its class.
 | `at_start` | default `true`. `false`: the safe frame is sent only after the message was used |
 | `cancels` | optional list of messages of the same class: sending this one stops their safe frames on that board |
 | `period`, `timeout` | rx frames: the period the board sends at, and how old the newest may be |
-| `heartbeat` block: `request`, `reply`, `period`, `timeout`, `value_max` | the tx frame the board answers with the sum of its bytes, the rx frame that shows the board lives, the period of the request, how late the reply may be, and the largest number the request bytes count up to |
+| `heartbeat` block: `request`, `reply`, `period`, `timeout`, `value_max` | read by the board node and the supervisor, not by the driver: the tx frame the board answers with the sum of its bytes, the rx frame that shows the board lives, the period of the request, how late the reply may be, and the largest number the request bytes count up to |
 
 Why these keys: the driver is generic. It must know, per message, whether an old copy may be replaced (`command`),
 whether order matters (`event`), whether it must get through first (`stop`) and what a safe board looks like (`safe`).
@@ -58,8 +58,9 @@ a safe frame. The classes that exist are the keys of `classes` in `configs/can/b
 ## From the YAML to the nodes
 
 `rover_configs` builds the parameters at build time: the driver gets, per class, the tx frames with `type`, `kind`,
-`length`, `safe`, `at_start`, `cancels` and the heartbeat as `class.<class>.heartbeat.*`; the manager gets rx and tx
-names, `message.<name>.type` and `.length`, and the heartbeat names; the supervisor gets the full layouts for decoding.
+`length`, `safe`, `at_start` and `cancels`; the manager gets the rx and tx names and `message.<name>.type` and
+`.length`; the supervisor gets the full layouts for decoding and the heartbeat names of each class. A board node gets
+the rules of its own board ([rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md)).
 Each node validates what it receives and stops with the parameter name when a value does not fit, for example an
 unknown `kind` or a length above 8.
 

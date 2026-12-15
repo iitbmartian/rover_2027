@@ -7,6 +7,11 @@ scaling of the frame protocol only. Signs, limits, pacing and joint names belong
 packages. Heartbeat and health live here and not in rover_can_bus, which keeps the health of
 the bus (frames per board, silent and lost boards, load).
 
+Who owns what: the board node decodes and encodes only. `wheel_boards` of rover_drive_control owns the mobility
+physics and safety of the wheels, and `arm_boards` of rover_arm_control the arm's (motor map and signs, zero lock,
+ODrive start sequence). `configs/can/boards.yaml` holds board facts only and is the one place for each board's topic
+names. [boards](../../../../docs/hardware/boards.md) describes each board class and how to add a board or a class.
+
 ## Usage
 
     ros2 launch rover_can_boards boards.launch.py boards:=fr,wrist params:=<file>   # the board nodes
@@ -41,7 +46,7 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 
 | Parameters | Meaning |
 |---|---|
-| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics (`defaults.topics` of `configs/can/boards.yaml`, the same names the drivers, the supervisor and the old board nodes get) |
+| `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics (`defaults.topics` of `configs/can/boards.yaml`, the same names the drivers and the supervisor get) |
 | `state_topic`, `command_topic`, `brake_topic` | the topics of the state, the command and the brake |
 | `rx_depth`, `tx_depth`, `state_depth`, `command_depth`, `diagnostics_rate`, `health_period`, `restart_delay` | queue depths, diagnostics rate in Hz, seconds between two health reports, seconds from the first change of a restart parameter to the restart |
 | `dump_service`, `event_log_size` | the name of the dump service and how many events it keeps |

@@ -84,6 +84,13 @@ Merge copies that **must change together**, meaning one reason would edit all of
 - Within a package, shared code goes in the closest common parent
   ([folders.md](../../../../../docs/structure/folders.md#feature-folders)).
 
+## One source, no leftovers
+
+- Each name, value and rule has one source. A second copy that must be kept equal is a bug waiting.
+- No wrapper around a wrapper, no class that only forwards, no shim that keeps an old name alive.
+- Remove, do not deprecate: when a message, parameter, file or function is replaced, delete the old one and change every
+  user in the same change. A deprecated leftover stays for ever.
+
 ## Only what is needed
 
 For everything a change adds, ask what breaks or who gets lost without it.

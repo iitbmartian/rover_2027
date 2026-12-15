@@ -4,8 +4,8 @@ A generic CAN library for a Raspberry Pi 5 with one MCP2515 per bus, over Socket
 publishes the frames of every board and sends the frames it is given, a manager per bus judges the health of the
 boards, and one supervisor brings the drivers up and summarises the whole system on `can/status`. The nodes of an
 application send commands to a board on `can/<board>/tx` and read its frames on `can/<board>/rx`; the driver checks
-each command, queues it in safety order and passes it to the bus, and the health on `can/<bus>/health` tells those
-nodes which boards they may send to. The library `rover_can_bus_codec` (namespace `rover_can_bus::codec`) holds what readers
+each command, queues it in safety order and passes it to the bus. The manager's health on `can/<bus>/health` goes to
+the supervisor; the nodes that command a board read `hw/<board>/health` of its board node. The library `rover_can_bus_codec` (namespace `rover_can_bus::codec`) holds what readers
 and writers of those topics share: byte layouts and field and board parameters. The heartbeat of each
 board belongs to its node in [rover_can_boards](../rover_can_boards/README.md); its verdict is on
 `hw/<board>/health`.

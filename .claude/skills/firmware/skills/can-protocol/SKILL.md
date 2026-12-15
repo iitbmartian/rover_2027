@@ -17,7 +17,9 @@ The id layout and the YAML files that must match the firmware are listed in
    unsigned, scale and unit.
    Then compare the sender, the period and what happens when the frame stops.
 3. Write the differences as a table: frame, firmware, ROS side, which one should change.
-4. Change both sides together, or say which side is still to change. ROS values change in `configs/`.
+4. Change both sides together, or say which side is still to change. ROS values change in `configs/can/boards.yaml`,
+   which holds board facts only: the board node decodes and encodes with the protocol's own scaling, and signs,
+   limits and timing stay in the control package.
 5. Add or update a test with example bytes taken from the firmware's own packing code.
 6. Prove it on the virtual bus (`vcan0`) with a fake board that behaves like the firmware
    ([ros2:hardware](../../../ros2/skills/hardware/SKILL.md)).

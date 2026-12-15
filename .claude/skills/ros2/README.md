@@ -170,7 +170,7 @@ Connects ROS 2 to devices: SocketCAN, serial, drivers with fakes, reconnect and 
 **Steps**
 
 1. State the protocol, command timeout and safe state.
-2. Put framing, scaling and limits in plain code with unit tests.
+2. Put framing and scaling in one pure codec node per board class, and physics and safety in the control package.
 3. Build a fake and test silence, bad data and disconnect.
 4. Hand over the bring-up order.
 

@@ -18,6 +18,7 @@ from the repo, so a change here reaches everyone.
 | `ArmModes` | The arm modes on offer, such as joint and ik, for `arm/modes` |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
+| `CanBusStats`, `CanBoardStats` | Counts and timings of one bus and of each of its boards, on `can/<bus>/bus_stats`, from the driver |
 
 | Service | Purpose |
 |---|---|

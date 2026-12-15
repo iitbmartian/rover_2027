@@ -24,3 +24,5 @@ fake wheels predate the rule and move in the later code reorganisation.
   `file_overrides("fake_wheels", NAMES)`.
 - Pass time in as an argument, or publish it with `ClockPublisher`.
 - A fake follows the real thing's protocol: take frame layouts and units from the code or the datasheet.
+- A simulator or mock stands in for the boards, not for the control package above them: it answers on the board topics
+  (`hw/<board>/state`, `health`) as the board nodes do, so the control package runs unchanged on every target.

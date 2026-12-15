@@ -7,15 +7,12 @@
 \path[use as bounding box] (-0.05,-5.5) rectangle (15.95,0.9);
 \node[st=mrtGray] (u) at (1.4,0) {unknown};
 \node[st=mrtBlue] (h) at (7.8,0) {healthy};
-\node[st=mrtOrange] (uh) at (7.8,-4.4) {unhealthy};
-\node[st=mrtRed] (l) at (1.4,-4.4) {lost};
-\node[st=mrtPurple] (s) at (14.4,-2.2) {stopped};
-\draw[flow,->] (u) -- node[elab,above=1pt]{3 right answers in a row} (h);
-\draw[flow,->] ([xshift=-6mm]h.south) -- node[elab,left,align=right]{no right answer\\for 0.5 s} ([xshift=-6mm]uh.north);
-\draw[flow,->] ([xshift=6mm]uh.north) -- node[elab,right,align=left]{3 right\\answers} ([xshift=6mm]h.south);
-\draw[flow,->] (uh) -- node[elab,above=1pt]{silent for 1.0 s} (l);
-\draw[flow,->] (l.north) -- node[elab,left]{heard again} (u.south);
+\node[st=mrtRed] (l) at (7.8,-3.6) {lost};
+\node[st=mrtPurple] (s) at (14.4,-1.8) {stopped};
+\draw[flow,->] (u) -- node[elab,above=1pt]{3 frames in a row} (h);
+\draw[flow,->] ([xshift=-6mm]h.south) -- node[elab,left,align=right]{no frame\\for 1.0 s} ([xshift=-6mm]l.north);
+\draw[flow,->] ([xshift=6mm]l.north) -- node[elab,right,align=left]{3 frames\\in a row} ([xshift=6mm]h.south);
 \draw[flow,->] (h.east) -| node[elab,above=1pt,pos=0.25]{stop command} (s.north);
-\draw[flow,->] (s.south) |- node[elab,below=1pt,pos=0.75]{start command} (uh.east);
+\draw[flow,->] (s.south) -- (14.4,-5.0) -- node[elab,below=1pt,pos=0.5]{start command} (1.4,-5.0) -- (u.south);
 \end{tikzpicture}
 \end{document}

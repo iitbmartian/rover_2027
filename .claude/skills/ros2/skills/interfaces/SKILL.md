@@ -33,7 +33,7 @@ or a field reused for a second meaning, leaves every reader guessing.
 | Rule | Detail |
 |---|---|
 | Append only | add fields at the end; keep the order, type, name and default of existing ones |
-| Breaking change | a new message name; keep the old one for a deprecation period, marked in its comment |
+| Breaking change | a new message name; remove the old one and every use of it in the same change, with no deprecated copy |
 | New meaning | a new field name; a reused name still compiles and misleads every reader |
 | Names | one interface per file, CamelCase noun; fields snake_case; constants UPPER_CASE |
 | Families | a shared prefix, such as `Arm*` |

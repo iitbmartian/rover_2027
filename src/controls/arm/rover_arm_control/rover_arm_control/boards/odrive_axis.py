@@ -94,8 +94,8 @@ class OdriveAxis:
     every call until a status of a ready axis confirms it. A command says its control mode ahead of
     its setpoint when the mode changed, was lost with the readiness, or `mode_resend_period` has
     passed. Nothing is made unless the axis is ready, inside its limits and the values fit. The
-    feed-forward velocity of a position command is clamped to `max_feedforward`, as the old
-    actuator node clamped it; a position or velocity that does not fit its float32 is refused.
+    feed-forward velocity of a position command is clamped to `max_feedforward`; a position or
+    velocity that does not fit its float32 is refused.
 
     Example:
         >>> config = AxisConfig(100.0, 0.0, 1.0, 0.0, 0.0, 0.0, 8, 3, 2, 1, 0.5, 1.0, 32.767)

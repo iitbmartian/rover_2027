@@ -23,7 +23,7 @@ Bags, logs and video stay outside git.
 
 | Fact | Home |
 |---|---|
-| checks before every rover test, steering zero, open hardware questions | [electronics interface](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
+| checks before every rover test, steering zero, open hardware questions | [board firmware](../hardware/board-firmware.md#before-every-rover-test) |
 | arm motor map and signs, gear ratios, arm zero offsets and limits | [boards.yaml](../../configs/arm/boards.yaml), `axes` of the same file for the ODrives |
 | steering offsets, wheel signs | [real_drive.yaml](../../configs/mobility/targets/real_drive.yaml) |
 | drive motor constants | [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) |
