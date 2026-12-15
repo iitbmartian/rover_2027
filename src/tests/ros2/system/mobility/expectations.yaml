@@ -98,6 +98,7 @@ topics:
     subscribers:
       swerve_kinematics: ["reliable, transient local", "reliable, volatile"]
       wheel_controller: ["reliable, transient local", "reliable, volatile"]
+      wheel_boards: ["reliable, transient local", "reliable, volatile"]
       mobility_health: ["reliable, transient local", "reliable, volatile"]
       twist_mux: ["best effort, volatile"]
   - name: /mobility/joint_states
