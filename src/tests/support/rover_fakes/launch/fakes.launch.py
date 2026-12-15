@@ -14,7 +14,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from rover_configs import LaunchFiles
+from rover_configs import ConfigLoader
 from rover_node_kit.launch.adapter_launch import AdapterLaunch
 from rover_node_kit.launch.node_settings import NodeSettings
 
@@ -45,13 +45,14 @@ class FakesLaunch:
 
     @staticmethod
     def _wheels():
-        names = LaunchFiles.can_file("topics")
+        config = ConfigLoader().load()
+        topics = {"rx_topic": config.topic_pattern("rx"), "tx_topic": config.topic_pattern("tx")}
         return Node(
             package="rover_fakes",
             executable="fake_wheels",
             name="fake_wheels",
             output="screen",
-            parameters=[names],
+            parameters=[topics],
         )
 
 
