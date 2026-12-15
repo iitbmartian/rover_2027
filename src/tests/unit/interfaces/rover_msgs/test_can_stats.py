@@ -16,7 +16,6 @@ BOARD_COUNTS = [
     "refused_stopped",
     "refused_queue_full",
     "safe_frames",
-    "heartbeats",
 ]
 BUS_COUNTS = [
     "received",

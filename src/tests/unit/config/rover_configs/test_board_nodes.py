@@ -22,15 +22,14 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base")
+BOARDS = ("wrist", "shoulder", "elbow", "base")
 TOPICS = REPO / "configs/can/names.yaml"
-HASHES = {"fr": 11, "fl": 22, "br": 33, "bl": 44}
 
 
 def board_nodes(configs, folder):
     config = ConfigLoader(configs).load()
     ParameterWriter(config).write(folder)
-    return BoardNodes(LaunchFiles(config, folder), lambda: HASHES)
+    return BoardNodes(LaunchFiles(config, folder))
 
 
 @pytest.fixture(scope="module")
@@ -68,13 +67,21 @@ def test_both_sides_run_one_executable_for_every_board(nodes):
         "odrive",
         "elbow",
     )
-    fr = node(nodes, "fr_sensor")
-    assert (fr.package, fr.plugin, fr.executable) == (
+    wrist = node(nodes, "wrist_sensor")
+    assert (wrist.package, wrist.plugin, wrist.executable) == (
         "rover_sensors",
         "rover_sensors::BoardSensorNode",
         "board_sensor_node",
     )
-    assert (fr.params, fr.block, fr.device) == ("wheel_sensor_params", "wheel_sensor", "fr")
+    assert (wrist.params, wrist.block, wrist.device) == (
+        "arm_sensor_params",
+        "wrist_sensor",
+        "wrist",
+    )
+
+
+def test_the_wheel_boards_have_no_sensor_and_actuator_node(nodes):
+    assert nodes.select(None, ["fr", "fl", "br", "bl"]) == []
 
 
 def test_no_board_names_selects_every_node_of_the_side(nodes):
@@ -84,8 +91,8 @@ def test_no_board_names_selects_every_node_of_the_side(nodes):
 
 
 def test_a_board_selects_its_own_nodes_only(nodes):
-    assert [n.name for n in nodes.select("sensor", ["fr"])] == ["fr_sensor"]
-    assert [n.name for n in nodes.select("actuator", ["fr"])] == ["fr_actuator"]
+    assert [n.name for n in nodes.select("sensor", ["wrist"])] == ["wrist_sensor"]
+    assert [n.name for n in nodes.select("actuator", ["wrist"])] == ["wrist_actuator"]
     assert [n.name for n in nodes.select(None, ["shoulder"])] == [
         "shoulder_sensor",
         "shoulder_actuator",
@@ -98,17 +105,17 @@ def test_a_board_selects_its_own_nodes_only(nodes):
 
 def test_an_unknown_board_is_refused_by_name(nodes):
     with pytest.raises(ValueError, match="nowhere"):
-        nodes.select("actuator", ["fr", "nowhere"])
+        nodes.select("actuator", ["wrist", "nowhere"])
     with pytest.raises(ValueError, match="wheel"):  # a class is no board
         nodes.select("sensor", ["wheel"])
 
 
 def test_a_board_moved_to_another_bus_keeps_its_nodes(copy, tmp_path):
     file = copy / "can" / "boards.yaml"
-    old = "    node_id: 1\n    bus: can0"
-    file.write_text(file.read_text().replace(old, old.replace("can0", "can1")))
+    old = "    node_id: 9\n    bus: can1"
+    file.write_text(file.read_text().replace(old, old.replace("can1", "can0")))
     moved = board_nodes(copy, tmp_path / "ros")
-    assert [n.name for n in moved.select(None, ["fr"])] == ["fr_sensor", "fr_actuator"]
+    assert [n.name for n in moved.select(None, ["wrist"])] == ["wrist_sensor", "wrist_actuator"]
     assert len(moved.all()) == 2 * len(BOARDS)
 
 
@@ -143,18 +150,17 @@ def test_a_node_named_as_its_class_block_gets_the_files_themselves(nodes, tmp_pa
 
 
 def test_each_node_gets_the_block_of_its_class_under_its_own_name(nodes, tmp_path):
-    settings = {"wheel_sensor": {"ros__parameters": {"check_period": 0.5, "a": {"b": 1, "c": 2}}}}
-    settings["bl_sensor"] = {"ros__parameters": {"check_period": 0.25, "a": {"c": 3}}}
-    value = given_files(tmp_path, wheel_sensor_params=settings, sensor_directions={})
-    for wheel in ("fr", "bl"):
-        name = f"{wheel}_sensor"
-        topics, params, directions, own, hashed = nodes.parameters(node(nodes, name), value)
-        assert block(topics, name)["state_topic"] == "hw/drive/{device}/wheel_state"
+    settings = {"odrive_sensor": {"ros__parameters": {"check_period": 0.5, "a": {"b": 1, "c": 2}}}}
+    settings["elbow_sensor"] = {"ros__parameters": {"check_period": 0.25, "a": {"c": 3}}}
+    value = given_files(tmp_path, arm_sensor_params=settings, sensor_directions={})
+    for board in ("shoulder", "elbow"):
+        name = f"{board}_sensor"
+        topics, params, directions, own = nodes.parameters(node(nodes, name), value)
+        assert block(topics, name)["status_topic"] == "hw/arm/{device}/odrive_status"
         assert block(topics, "/**")["rx_topic"] == "can/{device}/rx"
-        assert directions == value("sensor_directions")  # no wheel_sensor block in it
-        assert block(own, name)["device"] == wheel
-        assert block(hashed, name) == {"config_hash": HASHES[wheel]}
-    assert block(params, "bl_sensor") == {"check_period": 0.25, "a": {"b": 1, "c": 3}}
+        assert directions == value("sensor_directions")  # no odrive_sensor block in it
+        assert block(own, name)["device"] == board
+    assert block(params, "elbow_sensor") == {"check_period": 0.25, "a": {"b": 1, "c": 3}}
 
 
 def test_odrive_nodes_take_the_names_of_their_class(nodes, tmp_path):
@@ -162,12 +168,6 @@ def test_odrive_nodes_take_the_names_of_their_class(nodes, tmp_path):
     topics = nodes.parameters(node(nodes, "elbow_actuator"), value)[0]
     assert block(topics, "elbow_actuator")["status_topic"] == "hw/arm/{device}/odrive_status"
     assert block(topics, "elbow_actuator")["command_topic"] == "arm_position_commands"
-
-
-def test_only_wheel_sensors_get_a_config_hash(nodes, tmp_path):
-    value = given_files(tmp_path, wheel_params={}, actuator_directions={})
-    files = nodes.parameters(node(nodes, "fr_actuator"), value)
-    assert files[-1].endswith("fr_actuator.yaml")
 
 
 def test_a_configuration_that_is_not_consistent_writes_no_file(tmp_path):

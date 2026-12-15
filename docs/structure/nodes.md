@@ -56,8 +56,8 @@ Never call a service synchronously inside a callback.
   prefixed with the subsystem when the name is not standard. A node writes a placeholder, and launch remaps
   it to the name in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)).
 - Board data has the board in its name: `can/<board>/rx` and `tx` for raw frames, `hw/<subsystem>/<board>/<what>`
-  for what a board node decodes or is sent below the adapter (`hw/drive/fr/wheel_state`, `hw/drive/fr/duty`,
-  `hw/arm/elbow/odrive_status`). A board node is named `<board>_sensor` or `<board>_actuator`. `mobility/` and the
+  for what a board node decodes or is sent below the adapter (`hw/fr/state`, `hw/fr/command`,
+  `hw/arm/elbow/odrive_status`). A wheel board node is named `<board>_board`, an arm board node `<board>_sensor` or `<board>_actuator`. `mobility/` and the
   nodes above it never see `hw/`.
 - Every instance of a role follows one pattern, the first one included. Nodes are `<role>_<instance>`
   (`can_bus_can0`, `can_manager_can1`), topics `<area>/<instance>/<thing>` (`can/can0/health`), and a node's services
@@ -83,7 +83,7 @@ These are the values to write in YAML ([names](../../.claude/skills/ros2/skills/
 
 ### Names with `*` in `contract.yaml`
 
-One entry stands for every board, bus or wheel: `can/*/tx`, `can_bus_*/set_boards`, `hw/drive/*/duty`. `*` is one name
+One entry stands for every board, bus or wheel: `can/*/tx`, `can_bus_*/set_boards`, `hw/*/command`. `*` is one name
 segment and never crosses a `/`. It is a whole segment or the start or end of one. Names that are one fixed topic stay
 exact. `contract_check`, `wiring_check`, `interface_check` and `frame_check` read `*` the same way, through `NamePattern`. List the boards
 as `can/*/tx`, not one entry per board. `by:` takes one group, a list or `"*"`. The full rules are in

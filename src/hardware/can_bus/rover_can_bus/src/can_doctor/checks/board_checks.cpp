@@ -24,10 +24,8 @@ std::vector<Verdict> BoardChecks::of(const std::string & name, const Row & row)
     return {{VerdictLevel::kPass, title + "stopped on purpose", ""}};
   }
   if (state == "lost" || state == "unhealthy") {
-    // the manager says so while the board's heartbeat request stays absent
-    const bool unbeaten = supervisor::contains(row.message, "none is being sent to it");
-    const std::string fix =
-      DoctorHints::of(unbeaten ? "no heartbeat sender" : state, row.values.text("bus"));
+    // unhealthy: the frames arrive and the board's node (hw/<board>/health) reports no heartbeat
+    const std::string fix = DoctorHints::of(state, row.values.text("bus"));
     return {{VerdictLevel::kFail, title + row.message, fix}};
   }
   return {{VerdictLevel::kWarn, title + row.message, DoctorHints::of(state)}};

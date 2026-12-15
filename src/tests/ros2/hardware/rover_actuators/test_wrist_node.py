@@ -249,7 +249,6 @@ def test_the_frames_are_ones_the_driver_accepts():
 @pytest.mark.parametrize(
     "name,file",
     [
-        ("fr_actuator", "wheel.yaml"),
         ("wrist_actuator", "wrist.yaml"),
         ("base_actuator", "base.yaml"),
         ("shoulder_actuator", "odrive.yaml"),

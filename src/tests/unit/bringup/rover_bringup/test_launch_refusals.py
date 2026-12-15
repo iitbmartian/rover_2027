@@ -36,7 +36,8 @@ def started(launch, **given):
 @pytest.mark.parametrize(
     "name,argument,block,new",
     [
-        ("mobility", "extra_params", "can_adapter", "drive_actuator or drive_sensor"),
+        ("mobility", "extra_params", "can_adapter", "wheel_boards"),
+        ("mobility", "extra_params", "drive_actuator", "wheel_boards"),
     ],
 )
 def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument, block, new):
@@ -50,31 +51,19 @@ def test_a_file_with_an_old_node_block_stops_the_launch(tmp_path, name, argument
         start(context)
 
 
-@pytest.mark.parametrize(
-    "name,argument,content",
-    [
-        ("mobility", "actuator_directions", "drive_actuator: {joints: {fl_stear: {invert: true}}}"),
-        ("mobility", "sensor_directions", "drive_sensor: {wheels: {fx: {invert: true}}}"),
-    ],
-)
-def test_a_misspelt_direction_stops_the_launch(tmp_path, name, argument, content):
-    path = tmp_path / "directions.yaml"
-    node, settings = content.split(": ", 1)
-    path.write_text(f"{node}: {{ros__parameters: {settings}}}\n")
-    given = {argument: str(path)}
-    if name == "mobility":
-        given["domain"] = "real"
-    start, context = started(load(name), **given)
-    with pytest.raises(RuntimeError, match="not a setting of"):
-        start(context)
-
-
 class FakePlan:
     """The part of the launch's Plan that can_system reads."""
 
     def __init__(self, domain, **given):
         self.domain = domain
-        self._given = {"can": "true", "can_channel": "", "actuator_directions": "", **given}
+        self._given = {
+            "can": "true",
+            "can_channel": "",
+            "board_params": "",
+            "arm": "false",
+            "actuator_directions": "",
+            **given,
+        }
         self._given.setdefault("sensor_directions", "")
 
     def value(self, name):
@@ -95,21 +84,39 @@ def includes(monkeypatch):
     return launch, calls
 
 
-def test_can_true_includes_the_three_can_launch_files_of_the_real_rover(includes):
+def test_can_true_includes_the_hardware_alone_for_the_wheels(includes):
     launch, calls = includes
     launch.can_system(FakePlan("real", can_channel="can0=vcan0,can1=vcan0"))
     assert calls == [
-        ("rover_can_bus", "can.launch.py", {"channel": "can0=vcan0,can1=vcan0"}),
-        ("rover_actuators", "actuators.launch.py", {}),
-        ("rover_sensors", "sensors.launch.py", {}),
+        (
+            "rover_bringup",
+            "hardware.launch.py",
+            {"boards": "fr,fl,br,bl", "channel": "can0=vcan0,can1=vcan0"},
+        ),
     ]
 
 
-def test_the_directions_of_the_adapter_go_to_the_board_nodes_too(includes):
+def test_the_arm_boards_join_the_hardware_and_the_old_nodes_with_arm_true(includes):
     launch, calls = includes
-    launch.can_system(FakePlan("real", actuator_directions="a.yaml", sensor_directions="s.yaml"))
-    assert calls[1][2] == {"actuator_directions": "a.yaml"}
-    assert calls[2][2] == {"sensor_directions": "s.yaml"}
+    launch.can_system(FakePlan("real", arm="true", board_params="boards.yaml"))
+    boards = "wrist,base,shoulder,elbow"
+    assert calls == [
+        (
+            "rover_bringup",
+            "hardware.launch.py",
+            {"boards": f"fr,fl,br,bl,{boards}", "params": "boards.yaml"},
+        ),
+        ("rover_actuators", "actuators.launch.py", {"boards": boards}),
+        ("rover_sensors", "sensors.launch.py", {"boards": boards}),
+    ]
+
+
+def test_the_directions_go_to_the_arm_nodes(includes):
+    launch, calls = includes
+    plan = FakePlan("real", arm="true", actuator_directions="a.yaml", sensor_directions="s.yaml")
+    launch.can_system(plan)
+    assert calls[1][2] == {"boards": "wrist,base,shoulder,elbow", "actuator_directions": "a.yaml"}
+    assert calls[2][2] == {"boards": "wrist,base,shoulder,elbow", "sensor_directions": "s.yaml"}
 
 
 def test_can_false_starts_no_can_system(includes):

@@ -4,14 +4,16 @@ import time
 
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy
-from rover_msgs.msg import CanFrame, WheelBoardState
+from rover_msgs.msg import BoardHeartbeat, CanFrame, Stm32BoardCommand, Stm32BoardState
 from rover_node_kit.node.qos import LATCHED, STATE_SUB
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
 
-# topics: rover_sensors and rover_actuators contract.yaml, configs/mobility/names.yaml
-STATE, RX, TX, DUTY = "hw/drive/{}/wheel_state", "can/{}/rx", "can/{}/tx", "hw/drive/{}/duty"
+# topics: rover_can_boards contract.yaml, configs/mobility/names.yaml
+STATE, HEALTH, COMMAND = "hw/{}/state", "hw/{}/health", "hw/{}/command"
+RX, TX = "can/{}/rx", "can/{}/tx"
+READY, LIMIT_LEFT, LIMIT_RIGHT = 1, 2, 4  # bits of the flags that WheelBook keeps
 SETPOINTS, EFFORT = "mobility/wheel_setpoints", "mobility/effort_cmd"
 BRAKE, BRAKE_REQUEST = "safety/brake", "safety/brake_request"
 # a busy link drops old samples instead of queueing them
@@ -20,26 +22,34 @@ COMMANDS = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)  # newest
 
 
 class BenchNode(Node):
-    """Feeds a WheelBook and publishes duties or setpoints for the window.
+    """Feeds a WheelBook and publishes board commands or setpoints for the window.
 
     Example:
-        node = BenchNode(book, {"br": WheelFrames(config, "br")})
+        node = BenchNode(book, {"br": WheelFrames(config, "br")}, CommandSigns.load())
         node.send_duties({"br": (0.2, 0.0)})
     """
 
-    def __init__(self, book, frames):
+    def __init__(self, book, frames, signs):
         super().__init__("bench_gui")
         self.book = book
         self.frames = frames
+        self.signs = signs
+        self.ready = dict.fromkeys(frames, False)  # newest hw/<w>/health
         self.brake = None  # None: not heard yet
         self.brake_answer = ""
-        self._duty = {
-            w: self.create_publisher(JointState, DUTY.format(w), COMMANDS) for w in frames
+        self._command = {
+            w: self.create_publisher(Stm32BoardCommand, COMMAND.format(w), COMMANDS) for w in frames
         }
         self._setpoints = self.create_publisher(JointState, SETPOINTS, 10)
         self._brake_client = self.create_client(SetBool, BRAKE_REQUEST)
         for wheel in frames:
-            self.create_subscription(WheelBoardState, STATE.format(wheel), self._on_state, SAMPLES)
+            self.create_subscription(Stm32BoardState, STATE.format(wheel), self._on_state, SAMPLES)
+            self.create_subscription(
+                BoardHeartbeat,
+                HEALTH.format(wheel),
+                lambda msg, w=wheel: self._on_health(w, msg),
+                LATCHED,
+            )
             for pattern in (RX, TX):
                 self.create_subscription(
                     CanFrame,
@@ -57,16 +67,23 @@ class BenchNode(Node):
         return time.monotonic()
 
     def _on_state(self, msg):
-        if msg.wheel in self.frames:
-            self.book.take_state(
-                msg.wheel,
-                msg.steer_angle,
-                msg.drive_velocity,
-                msg.drive_current,
-                msg.steer_current,
-                msg.flags,
-                self._now(),
-            )
+        if msg.board not in self.frames:
+            return
+        flags = READY if self.ready[msg.board] else 0
+        flags |= LIMIT_LEFT if msg.motor1.limit1 == 1 else 0
+        flags |= LIMIT_RIGHT if msg.motor1.limit2 == 1 else 0
+        self.book.take_state(
+            msg.board,
+            msg.motor1.angle,
+            msg.motor2.velocity,
+            msg.motor2.current,
+            msg.motor1.current,
+            flags,
+            self._now(),
+        )
+
+    def _on_health(self, wheel, msg):
+        self.ready[wheel] = msg.ready
 
     def _on_frame(self, wheel, msg):
         try:
@@ -94,12 +111,12 @@ class BenchNode(Node):
 
     def others_publishing(self, topic):
         """How many other nodes publish a topic."""
-        own = 1 if topic == SETPOINTS or topic.startswith("hw/drive/") else 0
+        own = 1 if topic == SETPOINTS or topic in {COMMAND.format(w) for w in self.frames} else 0
         return max(0, self.count_publishers(topic) - own)
 
     def duty_blocker(self):
         """Why duties may not be sent now, or ""."""
-        busy = [w for w in self.frames if self.others_publishing(DUTY.format(w))]
+        busy = [w for w in self.frames if self.others_publishing(COMMAND.format(w))]
         if busy:
             return (
                 f"another node sends the duty of {', '.join(busy)} (mobility?): "
@@ -119,14 +136,16 @@ class BenchNode(Node):
         return ""
 
     def send_duties(self, duties):
-        """duties: {wheel: (drive, steer)}, each from -1 to 1."""
+        """duties: {wheel: (drive, steer)}, each from -1 to 1 as the contract says (drive forward,
+        steering left). Motor 1 of the board steers and motor 2 drives, with the sign of
+        wheel_boards."""
         stamp = self.get_clock().now().to_msg()
         for wheel, (drive, steer) in duties.items():
-            msg = JointState()
+            msg = Stm32BoardCommand()
             msg.header.stamp = stamp
-            msg.name = [f"{wheel}_drive", f"{wheel}_steer"]
-            msg.effort = [float(drive), float(steer)]
-            self._duty[wheel].publish(msg)
+            msg.motor1.duty = float(steer) * self.signs.of(f"{wheel}_steer")
+            msg.motor2.duty = float(drive) * self.signs.of(f"{wheel}_drive")
+            self._command[wheel].publish(msg)
 
     def send_setpoints(self, names, position, velocity):
         msg = JointState()

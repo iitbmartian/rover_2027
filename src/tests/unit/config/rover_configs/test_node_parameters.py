@@ -17,7 +17,6 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 pytestmark = pytest.mark.unit
 
 BOARDS = {
-    **{w: ("wheel", i) for i, w in enumerate(("fr", "fl", "br", "bl"), 1)},
     "wrist": ("wrist", 9),
     "shoulder": ("odrive", 6),
     "elbow": ("odrive", 7),
@@ -44,13 +43,10 @@ def test_a_node_file_names_its_board_class_and_node_id(nodes, board, side):
     assert values["id_shift"] == 5
 
 
-def test_a_wheel_node_holds_one_node_id_and_no_map(nodes):
-    for side in ("sensor", "actuator"):
-        assert isinstance(nodes[f"br_{side}"]["node_id"], int)
-    assert set(nodes["fr_sensor"]) >= {"protocol_version", "state_bits", "sensors", "limit"}
-    assert set(nodes["fr_actuator"]) >= {"motors"}
-    assert "heartbeat" not in nodes["fr_actuator"]  # can_bus sends it
-    assert "config_hash" not in nodes["fr_sensor"]  # the launch adds it, see test_board_nodes
+def test_the_wheel_boards_have_a_board_node_file_only(nodes):
+    for wheel in ("fr", "fl", "br", "bl"):
+        assert f"{wheel}_board" in nodes
+        assert f"{wheel}_sensor" not in nodes and f"{wheel}_actuator" not in nodes
 
 
 def test_each_odrive_node_has_its_axis_in_the_order_of_boards_yaml(nodes):
@@ -74,7 +70,7 @@ def test_the_odrive_axis_follows_the_order_of_the_boards(tmp_path):
 
 def test_the_written_file_is_keyed_by_the_node_name(tmp_path):
     ParameterWriter(ConfigLoader(CONFIGS).load()).write(tmp_path)
-    given = yaml.safe_load((tmp_path / "fl_actuator.yaml").read_text())
-    assert list(given) == ["fl_actuator"]
-    assert given["fl_actuator"]["ros__parameters"]["device"] == "fl"
-    assert not (tmp_path / "wheel_actuator.yaml").exists()
+    given = yaml.safe_load((tmp_path / "base_actuator.yaml").read_text())
+    assert list(given) == ["base_actuator"]
+    assert given["base_actuator"]["ros__parameters"]["device"] == "base"
+    assert not (tmp_path / "fl_actuator.yaml").exists()

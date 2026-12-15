@@ -8,9 +8,8 @@
 namespace rover_can_bus
 {
 
-// A stopped board is not judged. A board never heard or silent for silent_after is lost. One with
-// a heartbeat is unhealthy when it misses its heartbeat_timeout. Healthy takes good_before_healthy
-// good ones in a row.
+// A stopped board is not judged. A board never heard or silent for silent_after is lost. Healthy
+// takes good_before_healthy frames in a row.
 //
 // Example:
 //   const HealthRules rules(3);

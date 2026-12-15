@@ -30,7 +30,6 @@ BoardStats BoardCounters::snapshot() const
   stats.refused_stopped = refused_stopped;
   stats.refused_queue_full = refused_queue_full;
   stats.safe_frames = safe_frames;
-  stats.heartbeats = heartbeats;
   return stats;
 }
 

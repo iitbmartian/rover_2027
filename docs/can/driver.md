@@ -69,15 +69,9 @@ boards need their own timeout** (F3). A `cancels` list of a message ends the saf
 
 ## Heartbeats
 
-Boards of a class with `heartbeat_request` answer a pair of random numbers with their sum. The driver sends the
-request, and the manager judges the reply ([manager](manager.md#heartbeats)).
-
-1. A timer of `heartbeat_tick` asks `Heartbeats` what is due; each board has its own `period` and `value_max` (live
-   parameters `class.<class>.heartbeat.*`).
-2. Each due board gets two fresh numbers from 0 to `value_max`, packed at the offsets of the class.
-3. The frame enters the queue as a command, so it keeps its own slot and counts in `tx.heartbeats_sent`.
-4. A board whose class has `heartbeat_while` is skipped until a frame of that message was heard within its
-   `timeout`. A stopped board is sent none.
+The heartbeat of a board belongs to its node in `rover_can_boards`, which sends the request on `can/<board>/tx`
+([rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md)). The driver passes that frame like any
+command and keeps no timer for it. A board that is stopped is sent none.
 
 ## Board gate
 

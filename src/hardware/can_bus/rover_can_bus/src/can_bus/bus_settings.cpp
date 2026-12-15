@@ -60,7 +60,6 @@ void check_settings(const DriverSettings & s)
   positive("link_wait", s.link_wait);
   positive("send_tick_min", s.send_tick_min);
   positive("send_tick_max", s.send_tick_max);
-  positive("heartbeat_tick", s.heartbeat_tick);
   positive("warn_period", s.warn_period);
   positive("restart_delay", s.restart_delay);
   positive("stats_rate", s.stats_rate);

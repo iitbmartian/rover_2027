@@ -1,14 +1,10 @@
 #include "rover_can_bus/can_bus/bus_parameters.hpp"
 
-#include <climits>
-#include <random>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
-
-#include "rover_can_bus/codec/codec.hpp"
 
 namespace rover_can_bus
 {
@@ -54,7 +50,6 @@ void BusParameters::reload()
   classes_.clear();
   unknown_at_start_.clear();
   stopped_at_start_.clear();
-  heartbeat_classes_.clear();
   try {
     declare_all();
   } catch (const std::exception & error) {
@@ -72,7 +67,7 @@ bool BusParameters::update(const std::string & name, const rclcpp::ParameterValu
     {"report_every", &s.report_every}, {"safe_retry_every", &s.safe_retry_every},
     {"receive_wait", &s.receive_wait}, {"link_wait", &s.link_wait},
     {"send_tick_min", &s.send_tick_min}, {"send_tick_max", &s.send_tick_max},
-    {"heartbeat_tick", &s.heartbeat_tick}, {"warn_period", &s.warn_period},
+    {"warn_period", &s.warn_period},
     {"restart_delay", &s.restart_delay}, {"stats_rate", &s.stats_rate},
     {"trace.throttle", &s.trace_throttle}};
   for (const auto & number : numbers) {
@@ -93,76 +88,7 @@ bool BusParameters::update(const std::string & name, const rclcpp::ParameterValu
     s.trace_direction = value.get<std::string>();
     return true;
   }
-  for (auto & entry : heartbeat_classes_) {
-    const std::string key = "class." + entry.first + ".heartbeat.";
-    if (name == key + "period") {
-      entry.second.period = value.get<double>();
-      return true;
-    }
-    if (name == key + "value_max") {
-      entry.second.value_max = value.get<int64_t>();
-      return true;
-    }
-  }
   return false;
-}
-
-void BusParameters::apply_heartbeats(Heartbeats & heartbeats, const BusMap & map) const
-{
-  for (std::size_t i = 0; i < devices_.size(); ++i) {
-    const auto found = heartbeat_classes_.find(devices_[i].board_class);
-    if (found == heartbeat_classes_.end()) {
-      continue;
-    }
-    const auto node = static_cast<uint8_t>(map.node_ids()[i]);
-    heartbeats.set_period(node, found->second.period);
-    heartbeats.set_value_max(node, found->second.value_max);
-  }
-}
-
-const MessageSpec * BusParameters::heartbeat_message(const std::string & class_name) const
-{
-  const auto beat = heartbeat_classes_.find(class_name);
-  if (beat == heartbeat_classes_.end()) {
-    return nullptr;
-  }
-  for (const ClassSpec & board_class : classes_) {
-    for (const MessageSpec & spec : board_class.tx) {
-      if (board_class.name == class_name && spec.name == beat->second.message) {
-        return &spec;
-      }
-    }
-  }
-  return nullptr;
-}
-
-std::string BusParameters::heartbeat_fit(const std::string & class_name, int64_t value_max) const
-{
-  const std::string key = "class." + class_name + ".heartbeat.value_max";
-  if (value_max < 0 || value_max > INT32_MAX) {
-    return key + ": must be 0 to 2147483647";
-  }
-  const MessageSpec * spec = heartbeat_message(class_name);
-  if (spec == nullptr) {
-    return "";
-  }
-  const HeartbeatClass & beat = heartbeat_classes_.at(class_name);
-  const auto first = codec::type_from_name(beat.first_type);
-  const auto second = codec::type_from_name(beat.second_type);
-  if (!first || !second) {
-    return "";
-  }
-  codec::Message message;
-  message.type = static_cast<uint8_t>(spec->type);
-  message.length = static_cast<uint8_t>(spec->length);
-  message.fields = {
-    codec::Field{static_cast<int>(beat.first_offset), *first},
-    codec::Field{static_cast<int>(beat.second_offset), *second}};
-  const double top = static_cast<double>(value_max);
-  if (!codec::write(message, {top, top})) {
-    return key + ": " + std::to_string(value_max) + " does not fit the two fields";
-  }
-  return "";
 }
 
 void BusParameters::declare_settings()
@@ -214,8 +140,6 @@ void BusParameters::declare_settings()
   s.link_wait = declare<double>("link_wait", "s the receive thread waits for a bus", kDriver);
   s.send_tick_min = declare<double>("send_tick_min", "s, shortest send wait", kDriver);
   s.send_tick_max = declare<double>("send_tick_max", "s, longest send wait", kDriver);
-  s.heartbeat_tick = declare<double>(
-    "heartbeat_tick", "s between looks at the heartbeats that are due", kDriver);
   s.warn_period = declare<double>("warn_period", "s between repeats of a warning", kDriver);
   s.restart_delay = declare<double>(
     "restart_delay", "s a changed restart value waits for more changes", kDriver);
@@ -266,7 +190,6 @@ void BusParameters::declare_classes()
     board_class.name = name;
     const std::string key = "class." + name;
     const std::string file = kBoards;
-    declare_heartbeat(key + ".heartbeat", name);
     const auto messages =
       declare_optional<std::vector<std::string>>(key + ".tx", "what may be sent")
       .value_or(std::vector<std::string>());
@@ -287,76 +210,6 @@ void BusParameters::declare_classes()
     }
     classes_.push_back(board_class);
   }
-}
-
-void BusParameters::declare_heartbeat(const std::string & key, const std::string & class_name)
-{
-  HeartbeatClass beat;
-  const std::string file = kBoards;
-  const auto message = declare_optional<std::string>(
-    key + ".message", "tx frame that is the heartbeat");
-  if (!message || message->empty()) {
-    return;
-  }
-  beat.message = *message;
-  beat.period = declare<double>(key + ".period", "s between heartbeats", file);
-  beat.value_max = declare<int64_t>(key + ".value_max", "the numbers are 0 to this", file);
-  beat.first_offset = declare<int64_t>(key + ".first.offset", "byte of the first", file);
-  beat.first_type = declare<std::string>(key + ".first.type", "its type", file);
-  beat.second_offset = declare<int64_t>(key + ".second.offset", "byte of the second", file);
-  beat.second_type = declare<std::string>(key + ".second.type", "its type", file);
-  beat.while_type = declare<int64_t>(
-    key + ".while_type", "rx type that has to be heard, -1: always", file);
-  beat.while_timeout = declare<double>(key + ".while_timeout", "s that type may be silent", file);
-  heartbeat_classes_[class_name] = beat;
-}
-
-Heartbeats BusParameters::build_heartbeats(const BusMap & map) const
-{
-  std::vector<HeartbeatSpec> specs;
-  std::random_device random;
-  for (std::size_t i = 0; i < devices_.size(); ++i) {
-    const auto found = heartbeat_classes_.find(devices_[i].board_class);
-    if (found == heartbeat_classes_.end()) {
-      continue;
-    }
-    const std::string key = "class." + devices_[i].board_class + ".heartbeat";
-    const HeartbeatClass & beat = found->second;
-    const MessageSpec * message = nullptr;
-    for (const ClassSpec & board_class : classes_) {
-      for (const MessageSpec & spec : board_class.tx) {
-        if (board_class.name == devices_[i].board_class && spec.name == beat.message) {
-          message = &spec;
-        }
-      }
-    }
-    if (message == nullptr) {
-      throw std::invalid_argument(key + ".message: " + beat.message + " is not a tx message");
-    }
-    const auto field = [&key](int64_t offset, const std::string & type, const char * which) {
-        const auto kind = codec::type_from_name(type);
-        if (!kind) {
-          throw std::invalid_argument(key + "." + which + ".type: unknown type " + type);
-        }
-        codec::Field out;
-        out.offset = static_cast<int>(offset);
-        out.type = *kind;
-        return out;
-      };
-    HeartbeatSpec spec;
-    spec.node_id = static_cast<uint8_t>(map.node_ids()[i]);
-    spec.type = static_cast<uint8_t>(message->type);
-    spec.length = static_cast<uint8_t>(message->length);
-    spec.first = field(beat.first_offset, beat.first_type, "first");
-    spec.second = field(beat.second_offset, beat.second_type, "second");
-    spec.period = beat.period;
-    spec.value_max = beat.value_max;
-    spec.while_type = beat.while_type;
-    spec.while_timeout = beat.while_timeout;
-    spec.seed = random();  // each board its own numbers
-    specs.push_back(spec);
-  }
-  return Heartbeats(specs, static_cast<int>(settings_.id_shift));
 }
 
 }  // namespace rover_can_bus

@@ -3,25 +3,20 @@
 <package format="3">
   <name>rover_actuators</name>
   <version>0.1.0</version>
-  <description>Every actuator of the rover: wheels, steering, and arm joints, as commands to the CAN boards</description>
+  <description>What the rover sends to the arm boards: wrist, link base and ODrive commands as CAN frames</description>
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
-  <buildtool_depend>ament_cmake_python</buildtool_depend>
   <depend>diagnostic_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
-  <depend>rclpy</depend>
   <depend>rover_can_bus</depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>rover_configs</exec_depend>
-  <depend>rover_drive_adapter_kit</depend>
-  <depend>rover_drive_joints</depend>
   <depend>rover_msgs</depend>
   <depend>rover_node_kit</depend>
-  <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
 
   <export>

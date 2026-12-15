@@ -3,8 +3,8 @@
     mobility/effort_cmd (u in -1 to 1)  --write-->  the target's actuators
     the target's sensors  --ingest-->  mobility/wheel_feedback and mobility/joint_states
 
-The real rover runs the halves as two nodes: rover_actuators' drive_actuator (command.EffortIntake)
-and rover_sensors' drive_sensor (feedback.FeedbackNode).
+The real rover's wheel_boards (rover_drive_control) uses command.EffortIntake and
+feedback.FeedbackNode in the same way.
 """
 
 from rover_drive_adapter_kit.command.effort_intake import EffortIntake

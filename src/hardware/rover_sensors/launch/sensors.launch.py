@@ -1,10 +1,11 @@
-"""Start the sensor nodes of the rover's boards: wheels, wrist, link base and ODrives.
+"""Start the sensor nodes of the boards not yet moved to a board node: wrist, link base and ODrives.
 
 ros2 launch rover_sensors sensors.launch.py
 ros2 launch rover_sensors sensors.launch.py boards:=wrist,base
 
-Every board of configs/can/boards.yaml gets its own node, <board>_sensor, all of them the program
-board_sensor_node. `boards:=` takes board names and starts the nodes of those boards only. Which
+Every wrist, base and ODrive board of configs/can/boards.yaml gets its own node, <board>_sensor, all
+of them the program board_sensor_node. The wheel boards have their board node, rover_can_boards.
+`boards:=` takes board names and starts the nodes of those boards only. Which
 bus carries a board is configs/'s business: the nodes only read can/<board>/rx. The CAN driver
 and manager are rover_can_bus's: ros2 launch rover_can_bus can.launch.py starts them. The nodes here
 talk to them over the topics can/<board>/rx and tx, not inside one process.
@@ -19,15 +20,14 @@ from rover_node_kit.launch.settings_files import SettingsFiles
 
 PACKAGE = "rover_sensors"
 TOPICS = LaunchFiles.can_file("topics")
-SETTINGS = {"wheel_sensor_params": "wheels.yaml", "arm_sensor_params": "arm.yaml"}
+SETTINGS = {"arm_sensor_params": "arm.yaml"}
 
 
 class SensorsLaunch:
     """The launch description of the sensor nodes."""
 
     def description(self):
-        """Arguments boards, respawn, topics, wheel_sensor_params, arm_sensor_params and
-        sensor_directions."""
+        """Arguments boards, respawn, topics, arm_sensor_params and sensor_directions."""
         return BoardLaunch(PACKAGE, "sensor", SETTINGS, TOPICS, self._check).description()
 
     @staticmethod

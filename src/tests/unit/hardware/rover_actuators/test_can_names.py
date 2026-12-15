@@ -6,10 +6,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
-from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
 from rover_configs import ConfigFiles
-from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
-from rover_sensors.stm32_blackpill.drive_sensor_node import DriveSensorNode
 from rover_test_utils import yaml_parameters
 
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
@@ -29,18 +26,6 @@ NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
     "can_bus_can0": ("rover_can_bus", "can_bus", DRIVER_FILE, True),
-    "wheel_sensor": (
-        "rover_sensors",
-        "board_sensor_node",
-        SENSORS / "config" / "wheels.yaml",
-        True,
-    ),
-    "wheel_actuator": (
-        "rover_actuators",
-        "board_actuator_node",
-        ACTUATION / "config" / "wheels.yaml",
-        True,
-    ),
     "wrist_sensor": (
         "rover_sensors",
         "board_sensor_node",
@@ -82,11 +67,6 @@ CPP = {
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 
 
-PYTHON = {
-    "drive_sensor": DriveSensorNode,
-    "drive_actuator": DriveActuatorNode,
-    "fake_wheels": FakeWheelsNode,
-}
 # the supervisor is C++ and reads its names from the block of its own name, which has no
 # diagnostics topic
 SUPERVISOR = "can_supervisor"
@@ -102,7 +82,7 @@ def is_name(key):
 
 @pytest.mark.unit
 def test_every_can_node_has_a_block_and_only_names():
-    assert sorted(NODES) == sorted([*CPP, *PYTHON, SUPERVISOR])
+    assert sorted(NODES) == sorted([*CPP, SUPERVISOR])
     assert sorted(SHARED) == ["rx_topic", "tx_topic"]
     for node in NODES:
         assert all(is_name(k) for k in names_of(node)), node
@@ -120,7 +100,7 @@ def test_each_bus_has_the_names_of_can0_with_its_own_bus_name():
 # Settings that end in _topic and belong to other homes: `joints` lists joint names. `brake_topic`
 # is the placeholder of the brake that every guarded node of the rover reads (rover_node_kit
 # BRAKE, safety/brake). configs/mobility/names.yaml renames it with the drive stack. A second home
-# in the CAN names file would leave drive_actuator on the old name in the renaming test.
+# in the CAN names file would leave a guarded node on the old name in the renaming test.
 NOT_CAN_NAMES = ("joints", "brake_topic")
 
 
@@ -142,12 +122,12 @@ def test_no_other_settings_file_holds_a_name():
 @pytest.mark.unit
 def test_the_brake_placeholder_is_the_one_name_of_the_brake():
     """The settings of every guarded node give the brake name that configs/mobility/names.yaml
-    renames, so the guard and drive_actuator stay on one topic."""
+    renames, so the guard and the brake stay on one topic."""
     renamed = yaml.safe_load(ConfigFiles().path("mobility/names.yaml").read_text())["names"]
-    for path in (ACTUATION / "config" / "arm.yaml", ACTUATION / "config" / "wheels.yaml"):
-        for node, block in yaml.safe_load(path.read_text()).items():
-            if "brake_topic" in block["ros__parameters"]:
-                assert block["ros__parameters"]["brake_topic"] in renamed, f"{path.name}: {node}"
+    path = ACTUATION / "config" / "arm.yaml"
+    for node, block in yaml.safe_load(path.read_text()).items():
+        if "brake_topic" in block["ros__parameters"]:
+            assert block["ros__parameters"]["brake_topic"] in renamed, f"{path.name}: {node}"
 
 
 @pytest.mark.unit
@@ -155,21 +135,6 @@ def test_the_two_ends_of_a_name_agree():
     def pick(node, key):
         return names_of(node)[key]
 
-    # {w} of the drive's four topics is the {device} of each wheel board node: the boards are named
-    # after their wheels
-    for sender in ("drive_actuator", "fake_wheels"):
-        duty = pick(sender, "duty_topic")
-        assert "{w}" in duty
-        assert duty.replace("{w}", "{device}") == pick("wheel_actuator", "duty_topic")
-    assert pick("fake_wheels", "health_topic") == pick("can_manager_can0", "health_topic")
-    managers = [pick(m, "health_topic") for m in ("can_manager_can0", "can_manager_can1")]
-    for consumer in ("drive_sensor", "wheel_actuator"):
-        assert pick(consumer, "health_topics") == managers
-    for reader in ("drive_sensor", "fake_wheels"):
-        state = pick(reader, "state_topic").replace("{w}", "{device}")
-        assert state == pick("wheel_sensor", "state_topic")
-    applied = "applied_effort_topic"
-    assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
     assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
     for bus in ("can0", "can1"):
         manager, driver = f"can_manager_{bus}", f"can_bus_{bus}"

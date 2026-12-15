@@ -1,4 +1,4 @@
-// The actuator node of one board of configs/can/boards.yaml: fr_actuator, wrist_actuator,
+// The actuator node of one board of configs/can/boards.yaml: wrist_actuator, base_actuator,
 // shoulder_actuator and the others are this one executable, named by the launch. Parameter class
 // picks what the board is sent; parameter device names the board in its topics.
 #include <memory>
@@ -12,13 +12,12 @@
 #include "rover_actuators/shared/required_params.hpp"
 #include "rover_actuators/stm32_blackpill/motor_pair/motor_pair_shape.hpp"
 #include "rover_actuators/stm32_blackpill/shape_actuator.hpp"
-#include "rover_actuators/stm32_blackpill/wheel/wheel_shape.hpp"
 
 namespace rover_actuators
 {
 
-// Example: ros2 run rover_actuators board_actuator_node --ros-args -r __node:=fr_actuator
-//   --params-file fr_actuator.yaml   (class wheel, device fr, node_id, layouts, settings)
+// Example: ros2 run rover_actuators board_actuator_node --ros-args -r __node:=wrist_actuator
+//   --params-file wrist_actuator.yaml   (class wrist, device wrist, node_id, layouts, settings)
 // A class this node does not serve stops it, naming the class and the ones it serves.
 class BoardActuatorNode : public rclcpp::Node
 {
@@ -34,9 +33,6 @@ public:
 private:
   std::unique_ptr<BoardActuator> make() const
   {
-    if (class_ == WheelShape::kClass) {
-      return std::make_unique<ShapeActuator<WheelShape>>(required_);
-    }
     if (class_ == WristMotors::kClass) {
       return std::make_unique<ShapeActuator<MotorPairShape<WristMotors>>>(required_);
     }
@@ -48,7 +44,7 @@ private:
     }
     throw std::invalid_argument(
             "parameter class is " + class_ +
-            ", which this node does not serve: one of wheel, wrist, base, odrive");
+            ", which this node does not serve: one of wrist, base, odrive");
   }
 
   const std::string class_;

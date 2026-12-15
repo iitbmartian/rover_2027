@@ -10,13 +10,11 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
-find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rover_can_bus REQUIRED)
 find_package(rover_msgs REQUIRED)
-find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
 # Logic without ROS: every *_logic.cpp under src/ (stm32_blackpill and its class folders, odrive,
@@ -37,7 +35,6 @@ target_link_libraries(board_actuator_component PRIVATE
   ${diagnostic_msgs_TARGETS}
   ${rover_msgs_TARGETS}
   ${std_msgs_TARGETS}
-  ${sensor_msgs_TARGETS}
   rclcpp::rclcpp
   rclcpp_components::component)
 rclcpp_components_register_node(board_actuator_component
@@ -52,11 +49,6 @@ install(TARGETS rover_actuators_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rover_can_bus)
-# drive_actuator (Python, rover_actuators/stm32_blackpill/)
-ament_python_install_package(${PROJECT_NAME})
-install(PROGRAMS
-  scripts/drive_actuator
-  DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config docs launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 

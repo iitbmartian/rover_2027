@@ -9,34 +9,32 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy a
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
 
-The nodes are the same everywhere. Only the adapter and its settings file change, both in the
-target's package: rover_gazebo, rover_unity or rover_actuators. The mock target has its own
-launch, rover_fakes mock.launch.py.
+The drive nodes and wheel_boards are the same everywhere. Only the adapter of a simulator and its
+settings file change, both in the target's package: rover_gazebo or rover_unity. The mock target has
+its own launch, rover_fakes mock.launch.py.
 
 This file only composes: it decides the files, names and clock of each part, and includes the launch
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
-with arm:=true rover_arm_control arm_nodes.launch.py, and the target's adapter launch), and with
-domain:=real can:=true the CAN system: rover_can_bus can.launch.py,
-rover_actuators actuators.launch.py and rover_sensors sensors.launch.py. The arguments each of them
-takes are those of NodeSettings in rover_node_kit. twist_mux
-(configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
-started here.
+with arm:=true rover_arm_control arm_nodes.launch.py, and the simulator's adapter launch), and with
+domain:=real can:=true the hardware: hardware.launch.py (rover_can_bus can.launch.py for the
+buses and rover_can_boards boards.launch.py for each board node), and with arm:=true also
+rover_actuators actuators.launch.py and rover_sensors sensors.launch.py for the arm boards. The
+arguments each of them takes are those of NodeSettings in rover_node_kit. twist_mux
+(configs/mobility/mux.yaml) and wheel_boards of the real rover are started here.
 
 Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
 robot_state_publisher runs here, except for gazebo, where sim.launch.py starts it with the
 simulator's model. The transform odom -> base_footprint is wheel_odometry's where no state
-estimator runs (publish_tf in the target's file). The real rover's adapter is two nodes,
-drive_actuator in rover_actuators and drive_sensor in rover_sensors, in one process
-(drive_adapter), with the one file configs/mobility/targets/real_drive.yaml and the
-directions.yaml of each package. Parameters load in the order configs/mobility/limits.yaml, the
-drive node's own file in configs/mobility/nodes, the domain's file, (real) directions.yaml,
-extra_params, the clock (use_sim_time), then the files
-this launch writes for a value that has to win: remote for the wheel loops and the health node,
-publish_tf false for the odometry, the lockstep settings, publish_effort false for the Unity
-adapter. The teleop and brake nodes take the domain's file, (real) directions.yaml,
-extra_params and the clock. The drive nodes use placeholder names, mapped by
+estimator runs (publish_tf in the target's file). The real rover's wheels are wheel_boards of
+rover_drive_control, which commands the board nodes <w>_board, with the file
+configs/mobility/targets/real_drive.yaml. Parameters load in the order configs/mobility/limits.yaml,
+the drive node's own file in configs/mobility/nodes, the domain's file, extra_params, the clock
+(use_sim_time), then the files this launch writes for a value that has to win: remote for the wheel
+loops and the health node, publish_tf false for the odometry, the lockstep settings, publish_effort
+false for the Unity adapter. The teleop and brake nodes take the domain's file, extra_params and
+the clock. The drive nodes use placeholder names, mapped by
 rover_drive_control config/names.yaml; configs/mobility/names.yaml renames the exact names.
 """
 
@@ -56,17 +54,15 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
-from rover_configs import ConfigFiles, LaunchFiles, PlainYaml
+from rover_configs import ConfigFiles, PlainYaml
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
 
-# the real adapter's two packages: it sends from one and reads in the other
-ADAPTERS = "rover_actuators"
-SENSORS = "rover_sensors"
+# the boards hardware.launch.py starts: the wheels, and with arm:=true the arm's
+WHEEL_BOARDS = ("fr", "fl", "br", "bl")
+ARM_BOARDS = ("wrist", "base", "shoulder", "elbow")
 MUX_RESPAWN_DELAY = 1.0  # s
-# the require_health and health_timeout of drive_sensor, below configs/
-BOARD_HEALTH_FILE = "mobility/board_health.yaml"
 
 
 @dataclass(frozen=True)
@@ -101,9 +97,9 @@ DOMAINS = {
         "rover_gazebo", "gazebo_adapter.py", "gazebo_adapter", "gazebo_drive.yaml", True
     ),
     "real": Target(
-        ADAPTERS,
-        "drive_actuator",
-        "drive_actuator",
+        "rover_drive_control",
+        "wheel_boards",
+        "wheel_boards",
         "real_drive.yaml",
         False,
         odometry=True,
@@ -140,20 +136,36 @@ ARGUMENTS = [  # name, default, choices, description
         "one more parameter file, loaded after the target's files; the clock and the files this "
         "launch writes (remote, publish_tf false, lockstep) follow it",
     ),
-    ("actuator_directions", "", None, "real: in place of rover_actuators config/directions.yaml"),
-    ("sensor_directions", "", None, "real: in place of rover_sensors config/directions.yaml"),
+    (
+        "actuator_directions",
+        "",
+        None,
+        "real with arm and can: in place of rover_actuators config/directions.yaml",
+    ),
+    (
+        "sensor_directions",
+        "",
+        None,
+        "real with arm and can: in place of rover_sensors config/directions.yaml",
+    ),
     (
         "can",
         "false",
         FLAG,
-        "real: also start the CAN system, as rover_can_bus can.launch.py with rover_actuators "
-        "actuators.launch.py and rover_sensors sensors.launch.py beside it",
+        "real: also start the hardware, as hardware.launch.py (the CAN buses and the board nodes), "
+        "with the arm: also rover_actuators and rover_sensors for the arm boards",
     ),
     (
         "can_channel",
         "",
         None,
-        "real with can: the channel argument of can.launch.py, empty: configs/can",
+        "real with can: the channel argument of hardware.launch.py, empty: configs/can",
+    ),
+    (
+        "board_params",
+        "",
+        None,
+        "real with can: the parameter files of the board nodes, comma separated",
     ),
     ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     (
@@ -245,19 +257,6 @@ def teleop_files(overrides):
     return TeleopFiles().list(overrides)
 
 
-def real_files(domain, params, value):
-    """The real adapter: adds the directions file of rover_actuators to params and returns the one
-    of rover_sensors, which only the adapter process loads. '' for the other targets."""
-    if domain != "real":
-        return ""
-    sent = value("actuator_directions") or share(ADAPTERS, "config", "directions.yaml")
-    read = value("sensor_directions") or share(SENSORS, "config", "directions.yaml")
-    for path, package in ((sent, ADAPTERS), (read, SENSORS)):
-        SettingsFiles.refuse_unknown_settings(path, share(package, "config", "directions.yaml"))
-    params.append(sent)
-    return read
-
-
 def flag(on):
     return "true" if on else "false"
 
@@ -289,10 +288,9 @@ class Plan:
     target: Target
     mode: str  # unity: setpoint, effort or twist; the other targets: effort
     sim_time: bool
-    overrides: tuple  # the target's settings file, directions (real), extra_params
+    overrides: tuple  # the target's settings file, extra_params
     remaps: list
     names: str  # file of the renames, '' for none
-    sensor_directions: str = ""  # real: the directions file of rover_sensors, for the adapter only
     stepped: object = None  # lockstep: the adapter's file
     synced: object = None  # lockstep: the wheel controller's file
 
@@ -313,15 +311,14 @@ def clock(value, target, stepped):
     return sim_time
 
 
-def check_files(value, params, sensor_directions):
+def check_files(value, params):
     """RuntimeError for a file with a block of a node that is gone or that loosens a limit."""
     SettingsFiles.refuse_renamed_nodes(
         value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
     )
     files = PackageFiles()
     drive_files = [files.node_file(name) for name in NODE_FILES]
-    also = [sensor_directions] if sensor_directions else []
-    raised = raised_limits(params[0], drive_files + params[1:] + also)
+    raised = raised_limits(params[0], drive_files + params[1:])
     if raised:
         raise RuntimeError("a settings file may only lower a limit: " + "; ".join(raised))
 
@@ -339,10 +336,9 @@ def make_plan(context, targets):
     on = value("lockstep").lower() in ("true", "1")
     stepped, synced = lockstep(on, domain, mode, value("link"))
     params = [limits_file(), target.file()]
-    sensor_directions = real_files(domain, params, value)
     if value("extra_params"):
         params.append(value("extra_params"))
-    check_files(value, params, sensor_directions)
+    check_files(value, params)
     remaps = remappings(value("names"))
     return Plan(
         value,
@@ -353,7 +349,6 @@ def make_plan(context, targets):
         tuple(params[1:]),
         remaps,
         names_file(remaps),
-        sensor_directions,
         stepped,
         synced,
     )
@@ -378,30 +373,40 @@ def simulation(plan):
 
 
 def can_system(plan):
-    """The CAN system of the real rover, as the three launch files side by side: the drivers,
-    managers and supervisor, then the board nodes. The adapter's directions files go to the board
-    nodes too, so one file decides which way a motor turns."""
+    """The hardware of the real rover: hardware.launch.py (the drivers, managers and supervisor
+    of the buses, and the board nodes of the boards that the stack drives). With arm:=true the
+    actuator and sensor launch files follow for the arm boards, with the directions files."""
     if not plan.on("can"):
         return []
     if plan.domain != "real":
         raise RuntimeError("can:=true starts the CAN system of the real rover: use domain:=real")
-    can = {"channel": plan.value("can_channel")} if plan.value("can_channel") else {}
-    actuators = {"actuator_directions": plan.value("actuator_directions")}
-    sensors = {"sensor_directions": plan.value("sensor_directions")}
-    return [
-        include("rover_can_bus", "can.launch.py", **can),
-        include(
-            "rover_actuators", "actuators.launch.py", **{k: v for k, v in actuators.items() if v}
-        ),
-        include("rover_sensors", "sensors.launch.py", **{k: v for k, v in sensors.items() if v}),
+    boards = (*WHEEL_BOARDS, *(ARM_BOARDS if plan.on("arm") else ()))
+    hardware = {"boards": ",".join(boards), "channel": plan.value("can_channel")}
+    hardware["params"] = plan.value("board_params")
+    found = [
+        include("rover_bringup", "hardware.launch.py", **{k: v for k, v in hardware.items() if v})
     ]
+    if plan.on("arm"):
+        arm_boards = ",".join(ARM_BOARDS)
+        actuators = {"boards": arm_boards, "actuator_directions": plan.value("actuator_directions")}
+        sensors = {"boards": arm_boards, "sensor_directions": plan.value("sensor_directions")}
+        found += [
+            include(
+                "rover_actuators",
+                "actuators.launch.py",
+                **{k: v for k, v in actuators.items() if v},
+            ),
+            include(
+                "rover_sensors", "sensors.launch.py", **{k: v for k, v in sensors.items() if v}
+            ),
+        ]
+    return found
 
 
 def adapter(plan):
-    """The target's adapter: its package's launch file, or the real rover's process."""
+    """The target's adapter: its package's launch file, or wheel_boards of the real rover."""
     if plan.domain == "real":
-        can_names = [LaunchFiles.can_file("topics")]
-        return [real_adapter(can_names + params_of(plan), plan.remaps)]
+        return [wheel_boards(params_of(plan), plan.remaps)]
     target = plan.target
     # unity setpoint and twist: Unity runs the wheel loops or follows cmd_vel, so no effort goes out
     sent = (
@@ -422,12 +427,9 @@ def adapter(plan):
 
 
 def params_of(plan):
-    """The real adapter's parameter entries, a later file winning: the limits, the board health
-    pair (one file), the target's file, the directions of rover_actuators
-    and of rover_sensors, extra_params, then the clock."""
-    target, sent, *extra = plan.overrides
-    shared = ConfigFiles().path(BOARD_HEALTH_FILE)
-    files = [limits_file(), str(shared), target, sent, plan.sensor_directions, *extra]
+    """The parameter entries of wheel_boards, a later file winning: the limits, the target's file,
+    extra_params, then the clock."""
+    files = [limits_file(), *plan.overrides]
     return [*files, {"use_sim_time": plan.sim_time}]
 
 
@@ -558,12 +560,12 @@ def mux(remaps):
     )
 
 
-def real_adapter(params, remaps):
-    """The real adapter: drive_actuator and drive_sensor in one process (drive_adapter). The files
-    hold a block for each node. No name here: it would rename both nodes."""
+def wheel_boards(params, remaps):
+    """wheel_boards of rover_drive_control, the wheels of the real rover."""
     return Node(
-        package="rover_bringup",  # the process that joins the two packages
-        executable="drive_adapter",
+        package="rover_drive_control",
+        executable="wheel_boards",
+        name="wheel_boards",
         output="screen",
         parameters=params,
         remappings=remaps,

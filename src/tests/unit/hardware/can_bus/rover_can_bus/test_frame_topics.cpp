@@ -47,6 +47,16 @@ TEST(FrameTopics, a_pattern_may_name_the_board_twice)
   EXPECT_EQ(found.front().topic, "fr/fr");
 }
 
+TEST(FrameTopics, each_board_has_a_health_topic_in_bus_order)
+{
+  const auto found = FrameTopics::health({watch({"fr"}), watch({"wrist"})}, "hw/{device}/health");
+  ASSERT_EQ(found.size(), 2u);
+  EXPECT_EQ(found[0].topic, "hw/fr/health");
+  EXPECT_EQ(found[0].board, "fr");
+  EXPECT_EQ(found[0].direction, "health");
+  EXPECT_EQ(found[1].topic, "hw/wrist/health");
+}
+
 TEST(FrameTopics, no_board_gives_no_topic)
 {
   EXPECT_TRUE(FrameTopics::of({watch({})}, "a", "b").empty());

@@ -14,13 +14,11 @@ from rover_msgs.msg import (
     BaseReadings,
     BoardHealth,
     CanHealth,
-    WheelBoardState,
     WristCommand,
     WristReadings,
 )
 from rover_test_utils import Probe, wait_for
 from std_msgs.msg import Int8MultiArray
-from wheel_common import NODES
 
 # firmware_boards put the folder of the driver's tests on the path
 from can_boards import require_bus  # isort: skip
@@ -41,8 +39,6 @@ def boards():
 
 
 def listen(probe):
-    for w in NODES:
-        probe.listen(f"hw/drive/{w}/wheel_state", WheelBoardState, 2000)
     probe.listen("wrist_readings", WristReadings, 100)
     probe.listen("base_readings", BaseReadings, 200)
     probe.listen("ls_base", Int8MultiArray, 100)
@@ -56,9 +52,6 @@ def latest(probe):
 
 
 STATUSES = [
-    f"{n}: {w}" for w in NODES for n in (f"{w}_sensor", f"{w}_actuator", "can_manager_can0")
-]
-STATUSES += [
     "wrist_sensor: wrist",
     "wrist_actuator: wrist",
     "base_sensor: base",
@@ -81,12 +74,6 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
 
         wait_for(healthy, 20.0, "every board ok in diagnostics")
 
-        # every wheel board becomes ready, and its values arrive
-        def ready():
-            rows = [m for w in NODES for m in probe.messages(f"hw/drive/{w}/wheel_state")]
-            return {m.wheel for m in rows if m.flags & WheelBoardState.READY} == set(NODES)
-
-        wait_for(ready, 10.0, "every wheel board ready")
         got = probe.wait_for_messages("wrist_readings")[-1]
         assert (got.quad_1, got.quad_2, got.current_1, got.current_2) == (0x1234, 65535, 4095, 513)
         got = probe.wait_for_messages("base_readings")[-1]
@@ -118,7 +105,7 @@ def test_every_board_is_heard_answered_and_commanded(ros, boards):
         def wrist_is_gone():
             messages = probe.messages("can/can1/health", 1)  # the wrist is on the payload bus
             states = {b.name: b.state for b in messages[0].boards} if messages else {}
-            return states.get("wrist") in (BoardHealth.UNHEALTHY, BoardHealth.LOST)
+            return states.get("wrist") == BoardHealth.LOST
 
         wait_for(wrist_is_gone, 10.0, "a silent wrist")
         assert launch.alive(), launch.output()
