@@ -38,6 +38,7 @@ wheel_boards:
     steer_rate_window: 0.02     # s over which the steering rate is taken from the angle
     require_health: true
     health_timeout: 2.0
+    restart_delay: 0.5          # s from the first change of a restart parameter to the restart
     state_depth: 5
     command_depth: 1
     topics:

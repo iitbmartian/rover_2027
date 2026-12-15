@@ -1,5 +1,6 @@
 """arm_boards: every value comes from configs/arm/boards.yaml, the lock and limit values change
-while it runs, and the motor map and the ODrive numbers are read at the start only."""
+while it runs, and the motor map and the ODrive numbers restart the node
+(test_arm_live_parameters)."""
 
 from pathlib import Path
 
@@ -25,18 +26,18 @@ def test_a_missing_value_stops_the_node_by_name_and_file(ros):
     "name,value",
     [
         ("motors.wrist_l.sign", -1.0),
-        ("motors.wrist_l.motor", "motor2"),
+        ("motors.wrist_l.board", "wrist2"),
         ("axes.shoulder.gear_ratio", 10.0),
         ("axes.shoulder.zero_offset_turns", 1.0),
         ("axes.shoulder.invert", True),
         ("odrive.velocity_mode", 5),
     ],
 )
-def test_the_map_the_gear_and_the_odrive_numbers_are_read_at_start_only(ros, name, value):
+def test_the_map_the_gear_and_the_odrive_numbers_restart_the_node_when_changed(ros, name, value):
     node = arm_boards()
     try:
-        result = node.set_parameters([Parameter(name, value=value)])[0]
-        assert not result.successful and "only read at start" in result.reason
+        assert node.set_parameters([Parameter(name, value=value)])[0].successful
+        assert node.live is not None
     finally:
         node.destroy_node()
 

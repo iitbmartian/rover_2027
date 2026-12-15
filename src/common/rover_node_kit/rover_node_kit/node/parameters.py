@@ -59,6 +59,12 @@ class NodeParameters:
         node.add_on_set_parameters_callback(on_set)
 
     @staticmethod
+    def at_start(node, names):
+        """The names a node reads at start only: all of them, or none for a node that sets
+        TAKES_CHANGES because it takes every change itself (live or restart)."""
+        return () if getattr(node, "TAKES_CHANGES", False) else tuple(names)
+
+    @staticmethod
     def read(node, name, default):
         """Declare if needed and read."""
         if not node.has_parameter(name):

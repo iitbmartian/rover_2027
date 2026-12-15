@@ -32,6 +32,11 @@ class WheelTrack:
         self._time = None  # of the newest usable speed
         self._sample = None  # of the newest state with new values
 
+    def configure(self, max_gap, rate_window):
+        """New values while the track runs; the samples and the position stay."""
+        self.max_gap = max_gap
+        self._rate.window = rate_window
+
     @property
     def sample_time(self):
         """Seconds of the newest sample taken, None before any."""

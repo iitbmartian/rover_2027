@@ -24,6 +24,10 @@ class SendPacer:
         self.due = None  # when the timer has to send
         self.pending = False  # new data waits for the end of the spacing
 
+    def configure(self, min_interval, period, repeat_after):
+        """New spacings while the pacer runs; the last send and the pending data stay."""
+        self.min_interval, self.period, self.repeat_after = min_interval, period, repeat_after
+
     def offer(self, now):
         """New data. True: send it now. Else it waits and goes out, with anything newer, at due."""
         # a clock that jumped back (now before last) holds nothing up
