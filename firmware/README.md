@@ -9,7 +9,8 @@ Code that runs on the rover's microcontroller boards. It is outside `src/`: colc
 
 The boards, chips and CAN controllers are listed in [`../docs/hardware`](../docs/hardware/README.md).
 
-`stm32/` holds the team's STM32 board projects, imported as they are. `esp32/` is empty for now.
+`stm32/` holds the team's STM32 board projects, imported as they are. `esp32/` holds the biobox board, which
+follows the rule below.
 
 ## The rule for board code
 

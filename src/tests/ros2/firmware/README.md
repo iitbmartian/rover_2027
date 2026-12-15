@@ -1,7 +1,8 @@
 # Firmware tests
 
-Stage 3 ties each board under `firmware/<chip>/<board>` to ROS 2. **There are no boards yet.** The framework is
-proven on a sample board in `src/tests/support/boards/sample`, which is test code and is never flashed.
+Stage 3 ties each board under `firmware/<chip>/<board>` to ROS 2. The first board is the biobox,
+`firmware/esp32/biobox`. The framework is also proven on a sample board in
+`src/tests/support/boards/sample`, which is test code and is never flashed.
 
 ## The four tests of a board
 
