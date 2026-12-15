@@ -1,4 +1,5 @@
-"""configs/can/names.yaml holds every topic and service name of the CAN nodes, once."""
+"""configs/can/names.yaml holds each topic and service name of the CAN nodes once, the board topics
+aside: those are boards.yaml's."""
 
 import pytest
 import yaml
@@ -9,12 +10,13 @@ TOPICS_FILE = ConfigFiles().path("can/names.yaml")
 
 
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
-SHARED = TOPICS["/**"]["ros__parameters"]
+# the topics of a board are defaults.topics of boards.yaml, written into the node files
+BOARD_TOPICS = ("health_topic", "rx_topic", "tx_topic")
 
 
 # the driver and manager of can1 (configs/can/buses.yaml): the nodes of can0, named after their bus
 ALIASES = {"can_bus_can1": "can_bus_can0", "can_manager_can1": "can_manager_can0"}
-NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
+NODES = [name for name in TOPICS if name not in ALIASES]
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
     "can_bus_can0": ("rover_can_bus", "can_bus", DRIVER_FILE, True),
@@ -37,10 +39,13 @@ def is_name(key):
 @pytest.mark.unit
 def test_every_can_node_has_a_block_and_only_names():
     assert sorted(NODES) == sorted([*CPP, SUPERVISOR])
-    assert sorted(SHARED) == ["rx_topic", "tx_topic"]
+    assert (
+        "/**" not in TOPICS
+    ), "no name is shared by every node: the board topics are boards.yaml's"
     for node in NODES:
         assert all(is_name(k) for k in names_of(node)), node
-        assert not set(SHARED) & set(names_of(node)), f"{node} repeats a shared pattern"
+        held = set(BOARD_TOPICS) & set(names_of(node))
+        assert not held, f"{node} holds {sorted(held)}, which are in boards.yaml"
 
 
 @pytest.mark.unit

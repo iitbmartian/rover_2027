@@ -470,3 +470,6 @@ can_supervisor:
             field.second.type: uint8
             field.second.scale: 1.0
             field.second.unit: count
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
+    health_topic: hw/{device}/health

@@ -17,6 +17,7 @@ namespace
 // The files of configs/can that hold the parameters, named when one is not set.
 constexpr char kSettings[] = "supervisor.yaml";
 constexpr char kNames[] = "names.yaml";
+constexpr char kBoards[] = "boards.yaml";
 constexpr char kDriver[] = "driver.yaml";
 
 }  // namespace
@@ -188,9 +189,9 @@ void SupervisorParameters::read()
   s.status_topic = text("status_topic", kNames);
   s.control_service = text("control_service", kNames);
   s.snapshot_service = text("snapshot_service", kNames);
-  s.rx_topic = text("rx_topic", kNames);
-  s.tx_topic = text("tx_topic", kNames);
-  s.health_topic = text("health_topic", kNames);
+  s.rx_topic = text("rx_topic", kBoards);
+  s.tx_topic = text("tx_topic", kBoards);
+  s.health_topic = text("health_topic", kBoards);
 
   s.watches = WatchParameters(reader_).read().of(s.buses);
   if (with_boards_ && (s.board_details || s.recorder)) {
