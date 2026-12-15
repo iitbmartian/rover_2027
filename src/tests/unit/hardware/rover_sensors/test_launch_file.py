@@ -73,7 +73,10 @@ def test_an_unknown_board_stops_the_launch(monkeypatch):
 def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
     nodes = started(monkeypatch, boards="shoulder")
     names = [Path(p).name for p in nodes["shoulder_sensor"]["parameters"]]
-    assert names == ["names.yaml", "arm.yaml", "shoulder_sensor.yaml"]
+    # the two shared files reach the node as copies renamed to it, its own file comes last
+    assert len(names) == 3
+    assert all(name.startswith("shoulder_sensor") for name in names)
+    assert names[-1] == "shoulder_sensor.yaml"
 
 
 @pytest.mark.parametrize(

@@ -140,9 +140,11 @@ class TestCanSystem(unittest.TestCase):
             share = share_of(node) / "config"
             params = {**yaml_parameters(share / file, block), **flat(node_values(node))}
             self.assertTrue(params, node)
-            directions = yaml.safe_load((share / "directions.yaml").read_text())
-            if block in directions:
-                params = {**params, **yaml_parameters(share / "directions.yaml", block)}
+            # only the actuators ship a directions file
+            if (share / "directions.yaml").exists():
+                directions = yaml.safe_load((share / "directions.yaml").read_text())
+                if block in directions:
+                    params = {**params, **yaml_parameters(share / "directions.yaml", block)}
             # a class block holds the values of every board of the class, keyed by board: the
             # node declares those of its own board
             others = {f"{b}." for b in BOARDS if b != board}
