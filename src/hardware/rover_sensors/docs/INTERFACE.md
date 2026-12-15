@@ -1,7 +1,7 @@
 # rover_sensors interface
 
 What each node reads, what it publishes and how its settings are laid out. The topic list with QoS is
-`contract.yaml`; names are set in `rover_can/config/can_topics.yaml`, where `{device}` stands for the board and `{w}`
+`contract.yaml`; names are set in `configs/can/names.yaml`, where `{device}` stands for the board and `{w}`
 for a wheel.
 
 ## Nodes
@@ -12,7 +12,7 @@ for a wheel.
 | STM32 Black Pill | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` | wrist | `can1` |
 | STM32 Black Pill | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` | link base | `can1` |
 | STM32 Black Pill | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` (ERROR while not streaming) | gripper | `can1` |
-| STM32 Black Pill | `drive_sensor` (Python) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `can/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
+| STM32 Black Pill | `drive_sensor` (Python) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `can/<bus>/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
 | ODrive | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` | one ODrive each | `can1` |
 
 Every board node is one class, `BoardSensorNode`, the one plugin `rover_sensors::BoardSensorNode` and program
@@ -37,7 +37,7 @@ diagnostics rates, the ODrive check period and the wiring in `config/directions.
 | frame layouts of the class | `rover_configs` | yes |
 | `config_hash` | `rover_configs` | wheel only, -1: not checked |
 | `axis` (1 or 2) | `rover_configs` | ODrive only, read by its actuator node, checked here when given |
-| topic names | `rover_can` `config/can_topics.yaml`, block of the class | yes |
+| topic names | `configs/can/names.yaml`, block of the class | yes |
 | behaviour | `config/wheels.yaml`, `config/arm.yaml`, block `<class>_sensor` | yes |
 
 The launch gives each node the block of its class (`wheel_sensor`, `wrist_sensor`, `base_sensor`, `gripper_sensor`,
@@ -68,7 +68,7 @@ several boards are refused by name: with one ODrive attached, the launch is give
 by each wheel; a template without `{w}` stops the node. A state whose `wheel` is not the topic's wheel is dropped.
 It turns the wheel states into `mobility/wheel_feedback` and `mobility/joint_states`: the wheel angle is
 the integrated speed (a gap longer than `max_gap` is not integrated), the steering rate comes from the angle over
-`steer_rate_window`. A wheel that is not `READY`, or not healthy in a `can/health` younger than `health_timeout`, is
+`steer_rate_window`. A wheel that is not `READY`, or not healthy in a `can/<bus>/health` younger than `health_timeout`, is
 left out. The board fuses the steering angle and keeps its zero, so ROS has no steering filter and no zero offset.
 
 `drive_sensor` is built on `FeedbackNode` of `rover_drive_adapter_kit` (joint mapping `joints.<joint>.*`, source timeout,

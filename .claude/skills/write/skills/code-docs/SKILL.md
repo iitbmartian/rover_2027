@@ -85,6 +85,18 @@ class takes the header's `ros2 launch` lines as its example.
 
 ruff is the Python style gate, set in `ruff.toml`.
 
+## Comment content
+
+A code comment says what the code does, and only that. A remark about what the code leaves out or is free of
+(`// No ROS.`, `// no node, no spinning`, `// Plain data, the checks are in X`) adds nothing: the includes and the
+class show it. Existing comments stay as they are. This applies to comments you write or change.
+
+## Package README
+
+A package README guides use, and a page under `docs/` explains the theory and design in depth, step by step. Each
+links to the other and neither repeats the other. The README template is in
+[references/readme.md](references/readme.md).
+
 ## Existing code
 
 Bring a file up to these rules when you touch it, for the elements you change and their class. When a non-main

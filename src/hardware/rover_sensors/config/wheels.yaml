@@ -6,7 +6,7 @@
 # the heartbeat is also judged by can_manager.
 wheel_sensor:
   ros__parameters:
-    # topic names: rover_can's config/can_topics.yaml
+    # topic names: configs/can/names.yaml
 
     rx_depth: 1000          # history of can/<wheel>/rx, nothing is thinned
     sensor_depth: 1000      # history of hw/drive/<wheel>/wheel_state and limit

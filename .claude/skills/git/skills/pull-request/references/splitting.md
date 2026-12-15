@@ -38,3 +38,13 @@ After splitting, compare the result with the backup. Empty output means nothing 
 ```bash
 git diff backup/<name> HEAD
 ```
+
+## Stacked pull requests
+
+One branch per stage, each PR based on the branch before it.
+
+- Once the PRs are open, bring a change up by merging the lower branch into the next one. A merge resolves each
+  conflict once and keeps pushed history as it is.
+- GitHub skips the `pull_request` workflows of a PR that conflicts with its base. A new commit whose CI
+  never starts means `gh pr view <n> --json mergeable` shows `CONFLICTING`: merge the base in.
+- A generated file in a conflict, such as a diagram SVG, is redrawn from its source.

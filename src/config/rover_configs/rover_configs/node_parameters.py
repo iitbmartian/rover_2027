@@ -1,14 +1,18 @@
 """The parameters of every ROS node that talks to a board, built from the configuration.
 
-One file per node, {node: {ros__parameters: ...}}: the driver and manager of each bus, and the
-sensor and actuator node of every board, <board>_sensor and <board>_actuator. A board node gets
-class, device, node_id, id_shift and the frame layouts and values of its one board. A launch file
-gives a node its file from here after its own settings file, so the node's own file holds only
-behaviour settings.
+One file per node, {node: {ros__parameters: ...}}: the driver and manager of each bus, the one
+can_supervisor, and the sensor and actuator node of every board, <board>_sensor and
+<board>_actuator. A board node gets class, device, node_id, id_shift and the frame layouts and
+values of its one board. A launch file gives a node its file from here after its own settings
+file, so the node's own file holds only behaviour settings.
 """
 
-from rover_configs.can_parameters import CanParameters
-from rover_configs.loader import ConfigError
+from pathlib import Path
+
+import yaml
+
+from rover_configs.can_parameters import CanParameters, SupervisorParameters
+from rover_configs.loader import SOURCE_ROOT, ConfigError
 
 
 def layout(frame, length=True):
@@ -67,8 +71,9 @@ class NodeParameters:
         'wrist'
     """
 
-    def __init__(self, config):
+    def __init__(self, config, names_file=None):
         self._config = config
+        self._names_file = Path(names_file) if names_file else SOURCE_ROOT / "can" / "names.yaml"
 
     def files(self):
         """{node name: {node name: {ros__parameters: values}}} of every node."""
@@ -83,6 +88,7 @@ class NodeParameters:
                 continue
             found[bus.driver] = bus_parameters.can_bus(bus.name)
             found[bus.manager] = {**bus_parameters.can_manager(bus.name), "driver_node": bus.driver}
+        found["can_supervisor"] = SupervisorParameters(self._config, self._names()).build()
         builders = {
             "wheel": self._wheel,
             "wrist": self._wrist,
@@ -95,6 +101,12 @@ class NodeParameters:
                 for node in self._config.nodes_of(can_class.name):
                     found.update(self._board(can_class, node, builders[can_class.name]))
         return found
+
+    def _names(self):
+        try:
+            return yaml.safe_load(self._names_file.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError) as error:
+            raise ConfigError(f"{self._names_file}: cannot read ({error})") from error
 
     def _board(self, can_class, node, builder):
         """{<board>_sensor: values, <board>_actuator: values} of one board."""

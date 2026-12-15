@@ -2,7 +2,7 @@
 #include <string>
 
 #include "gtest/gtest.h"
-#include "rover_can/heartbeats.hpp"
+#include "rover_can/can_bus/heartbeat/heartbeats.hpp"
 
 using rover_can::Frame;
 using rover_can::HeartbeatSpec;

@@ -7,6 +7,8 @@ from rclpy.action.graph import get_action_server_names_and_types_by_node
 from rclpy.node import NodeNameNonExistentError
 from rclpy.qos import DurabilityPolicy, ReliabilityPolicy
 
+from rover_test_utils.name_pattern import NamePattern
+
 # Topics every node has for free, not worth listing in a contract.
 IMPLICIT = {"/rosout", "/parameter_events", "/clock"}
 SIDES = ("publishes", "subscribes")
@@ -17,6 +19,7 @@ SERVED = ("services", "actions")
 def load_contract(path, by=None, on=()):
     """The contract. A package with several groups of nodes marks entries with `by: <group>`:
     by=None keeps the entries without the mark, by="group" only that group's, by="all" all.
+    An entry may name several groups (`by: [fr, fl]`) or every group (`by: "*"`).
     on names the options that are on, as written after `only:`: their entries are checked too."""
     with open(path) as f:
         contract = yaml.safe_load(f)
@@ -28,8 +31,14 @@ def load_contract(path, by=None, on=()):
     if by == "all" or not any("by" in e for side in sides for e in contract.get(side) or []):
         return contract
     for side in sides:
-        contract[side] = [e for e in contract.get(side) or [] if e.get("by") == by]
+        contract[side] = [e for e in contract.get(side) or [] if _marked(e.get("by"), by)]
     return contract
+
+
+def _marked(mark, group):
+    if mark is None or group is None:
+        return mark == group
+    return mark == "*" or group in (mark if isinstance(mark, list) else [mark])
 
 
 def parse_qos(text):
@@ -62,6 +71,20 @@ def parse_qos(text):
 
 def _absolute(topic):
     return "/" + topic.lstrip("/")
+
+
+def _matching(pattern, names):
+    """The names an entry stands for: the entry itself when exact, else the matching ones."""
+    if not NamePattern.is_pattern(pattern):
+        return [pattern]
+    found = NamePattern(pattern)
+    return sorted(n for n in names if found.matches(n))
+
+
+def _listed(topic, entries):
+    return any(
+        topic == t or (NamePattern.is_pattern(t) and NamePattern(t).matches(topic)) for t in entries
+    )
 
 
 def _qos_problems(topic, wanted, info):
@@ -98,21 +121,29 @@ def _endpoints(node, topic, side, node_names, count_unknown=False):
 def _check_once(node, contract, node_names):
     problems = []
     listed = {s: {_absolute(e["topic"]) for e in contract.get(s) or []} for s in SIDES}
+    live = [name for name, _ in node.get_topic_names_and_types()]
     for side in SIDES:
         for entry in contract.get(side) or []:
             if "only" in entry:
                 continue  # exists only with an option the test does not turn on
             topic = _absolute(entry["topic"])
-            infos = _endpoints(node, topic, side, node_names, count_unknown=True)
+            names = _matching(topic, live)
+            infos = [
+                i for n in names for i in _endpoints(node, n, side, node_names, count_unknown=True)
+            ]
             if not infos:
                 seen = [
-                    (i.node_namespace, i.node_name) for i in _endpoints(node, topic, side, None)
+                    (i.node_namespace, i.node_name)
+                    for n in names
+                    for i in _endpoints(node, n, side, None)
                 ]
+                matched = f", live names it matches {names}" if names != [topic] else ""
                 problems.append(
                     f"{topic}: contract says it is {PAST[side]}, nothing does "
-                    f"(nodes under test {node_names}, seen on the topic {seen})"
+                    f"(nodes under test {node_names}, seen on the topic {seen}{matched})"
                 )
                 continue
+            topic = topic if names == [topic] else f"{topic} (matched {names})"
             if not any(i.topic_type == entry["type"] for i in infos):
                 found = sorted({i.topic_type for i in infos})
                 problems.append(f"{topic}: type is {found}, contract says {entry['type']}")
@@ -122,8 +153,9 @@ def _check_once(node, contract, node_names):
         if node_names:
             # a topic listed on the opposite side is an internal link between the package's nodes
             allowed = listed["publishes"] | listed["subscribes"]
-            for topic, _ in node.get_topic_names_and_types():
-                if topic in allowed or topic in IMPLICIT or "/_action/" in topic:  # actions below
+            for topic in live:
+                # actions are checked below
+                if _listed(topic, allowed) or topic in IMPLICIT or "/_action/" in topic:
                     continue
                 if _endpoints(node, topic, side, node_names):
                     problems.append(f"{topic}: {PAST[side]} by the nodes but not in the contract")
@@ -157,11 +189,15 @@ def _served_problems(node, contract, node_names):
         found = _served(node, kind, node_names)
         for entry in entries:
             name = _absolute(entry["name"])
-            if name not in found:
-                problems.append(f"{name}: contract lists it in {kind}, no node serves it")
-            elif entry["type"] not in found[name]:
-                types = sorted(found[name])
-                problems.append(f"{name}: type is {types}, contract says {entry['type']}")
+            names = _matching(name, found)
+            if not [n for n in names if n in found]:
+                matched = f" (no live name matches {name})" if names != [name] else ""
+                problems.append(f"{name}: contract lists it in {kind}, no node serves it{matched}")
+                continue
+            types = sorted({t for n in names for t in found[n]})
+            if entry["type"] not in types:
+                shown = name if names == [name] else f"{name} (matched {names})"
+                problems.append(f"{shown}: type is {types}, contract says {entry['type']}")
     return problems
 
 

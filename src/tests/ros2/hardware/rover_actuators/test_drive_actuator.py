@@ -44,7 +44,7 @@ def parameters(**values):
 # then the real target's one file
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 FILES = (
-    Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml",
+    ConfigFiles().path("can/names.yaml"),
     ConfigFiles().path("mobility/board_health.yaml"),
     REAL_DRIVE,
 )

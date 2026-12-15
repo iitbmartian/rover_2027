@@ -191,6 +191,7 @@ Check the durability limits before enabling it on a transient local topic (unver
 |---|---|
 | node runs, publishes nothing | `ros2 lifecycle get`: it may be unconfigured or inactive |
 | component not found | registration in CMake; workspace sourced where the container starts |
+| a component's constructor throws, and a test shows no clear message | the generated `rclcpp_components` main hides the error: keep the check for `on_configure`, which reports it |
 | parameters ignored in a container | give them in the `ComposableNode` entry or the load command |
 
 ## Sources

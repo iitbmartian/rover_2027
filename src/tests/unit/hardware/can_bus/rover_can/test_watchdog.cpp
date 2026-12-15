@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include "rover_can/watchdog.hpp"
+#include "rover_can/can_bus/queue/command_watchdog.hpp"
 
 using rover_can::CommandWatchdog;
 using rover_can::Frame;

@@ -56,7 +56,7 @@ A front end learns the modes from `mobility/steer_modes` and asks for one throug
 names them, as `fl: no feedback for 0.4 s`. Each state is the message constant of its name in capitals, as `brake_cut`
 is `BRAKE_CUT`.
 
-![The brake, feedback age and setpoint age decide the drive state](diagrams/drive_state.svg)
+<p align="center"><img src="diagrams/drive_state.svg" alt="The brake, feedback age and setpoint age decide the drive state"></p>
 
 ## Safety
 

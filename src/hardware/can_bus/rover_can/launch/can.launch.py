@@ -2,26 +2,28 @@
 and one supervisor that brings the drivers up and shows which bus and board is healthy.
 
 ros2 launch rover_can can.launch.py                                  # every bus
-ros2 launch rover_can can.launch.py buses:=can1                      # one bus
-ros2 launch rover_can can.launch.py buses:=can0 channel:=vcan0       # a virtual interface
-ros2 launch rover_can can.launch.py channel:=can0=vcan0,can1=vcan0   # both on vcan0 (tests)
-ros2 launch rover_can can.launch.py boards:=fr,fl composed:=false
+ros2 launch rover_can can.launch.py buses:=<bus>                       # one bus
+ros2 launch rover_can can.launch.py buses:=<bus> channel:=<interface>   # another interface
+ros2 launch rover_can can.launch.py channel:=<bus>=<interface>,<bus>=<interface>
+ros2 launch rover_can can.launch.py boards:=<board>,<board> composed:=false
 ros2 launch rover_can can.launch.py supervisor:=false                # drivers bring themselves up
 
 This launch is for the frames and the health of the buses only. The sensor and actuator nodes of the
 boards are started by rover_actuators actuators.launch.py and rover_sensors sensors.launch.py, and
-talk to the drivers over the topics can/<board>/rx and tx. The CAN interfaces have to be up first
+talk to the drivers over the rx and tx topic of each board. The CAN interfaces have to be up first
 (setup_can.sh).
 
 With the supervisor, the drivers start with autostart false and the supervisor configures and
 activates them one bus after the other; without it each driver activates itself. The buses, boards,
-driver and manager names come from configs/ (rover_configs); each node loads can_topics.yaml, then
-its settings file, then the file of share/rover_configs/ros.
+driver and manager names, the settings files and the values of this launch come from configs/can
+(rover_configs); each node loads the names file, then its settings file, then the file of
+share/rover_configs/ros. can_supervisor, can_manager and can_bus are C++ and take their values
+live: ros2 param set changes the live ones at once and rebuilds the node for the others.
 """
 
 from pathlib import Path
 
-from ament_index_python.packages import get_package_share_directory
+import yaml
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -34,9 +36,9 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import ComposableNodeContainer, Node
 from launch_ros.descriptions import ComposableNode
 from rover_configs import CanSelection, LaunchFiles
+from rover_configs.can_parameters import SupervisorParameters
 from rover_node_kit.launch.settings_files import SettingsFiles
 
-RESPAWN_DELAY = 2.0  # s
 SETTINGS = ("topics", "can_params", "manager_params", "supervisor_params")
 
 
@@ -44,12 +46,11 @@ class CanLaunch:
     """The CAN launch: its arguments, and the drivers, managers and supervisor they select.
 
     Example:
-        ros2 launch rover_can can.launch.py buses:=can0 channel:=vcan0
+        ros2 launch rover_can can.launch.py buses:=<bus> channel:=<interface>
     """
 
     def __init__(self):
-        self._config = Path(get_package_share_directory("rover_can")) / "config"
-        self._configs = Path(get_package_share_directory("rover_configs")) / "can"
+        self._values = LaunchFiles.can_launch()
 
     def description(self):
         """Declare the arguments, then start what they ask for."""
@@ -61,14 +62,14 @@ class CanLaunch:
 
     def _arguments(self):
         return [
-            ("buses", "", "buses to start, e.g. can0 or can0,can1, empty: every bus (configs/can)"),
+            ("buses", "", "comma list of the buses to start, empty: every bus of configs/can"),
             (
                 "channel",
                 "",
-                "CAN interface (tests: vcan0): one name for one bus, or bus=interface pairs, "
-                "e.g. can0=vcan0,can1=vcan0; empty: those of configs/can/buses.yaml",
+                "CAN interface for one bus, or <bus>=<interface> pairs separated by commas; "
+                "empty: those of configs/can/buses.yaml",
             ),
-            ("boards", "", "boards running from the start, e.g. fr,fl, the rest stay stopped"),
+            ("boards", "", "comma list of the boards started running, the others stay stopped"),
             ("composed", "true", "drivers in one component container, false: a process each"),
             ("respawn", "true", "restart a process when it dies"),
             ("manager", "true", "start can_manager of each bus, without it no board is judged"),
@@ -77,21 +78,13 @@ class CanLaunch:
                 "true",
                 "start can_supervisor: it activates the drivers and shows health",
             ),
-            (
-                "topics",
-                str(self._config / "can_topics.yaml"),
-                "names of the CAN topics and services",
-            ),
-            ("can_params", str(self._configs / "driver.yaml"), "settings of every driver"),
-            (
-                "manager_params",
-                str(self._configs / "manager.yaml"),
-                "settings of every can_manager",
-            ),
+            ("topics", "", "names of the CAN topics and services, empty: the file of configs/can"),
+            ("can_params", "", "settings of every driver, empty: the file of configs/can"),
+            ("manager_params", "", "settings of every can_manager, empty: the file of configs/can"),
             (
                 "supervisor_params",
-                str(self._config / "can_supervisor.yaml"),
-                "settings of can_supervisor",
+                "",
+                "settings of can_supervisor, empty: the file of configs/can",
             ),
         ]
 
@@ -99,7 +92,8 @@ class CanLaunch:
         """The actions for the arguments; refuses an unknown name or a stale settings file."""
 
         def value(name):
-            return LaunchConfiguration(name).perform(context)
+            text = LaunchConfiguration(name).perform(context)
+            return text or (LaunchFiles.can_file(name) if name in SETTINGS else "")
 
         SettingsFiles.refuse_renamed_nodes(value(name) for name in SETTINGS)
         flags = {
@@ -119,7 +113,7 @@ class CanLaunch:
         ]
         actions += self._drivers(drivers, flags)
         if flags["supervisor"]:
-            actions.append(self._supervisor(selection, value, flags))
+            actions.append(self._supervisor(files, selection, value, flags))
         return actions
 
     @staticmethod
@@ -154,7 +148,7 @@ class CanLaunch:
             parameters=found,
             output="screen",
             respawn=flags["respawn"],
-            respawn_delay=RESPAWN_DELAY,
+            respawn_delay=self._values["respawn_delay"],
         )
 
     def _drivers(self, drivers, flags):
@@ -169,7 +163,7 @@ class CanLaunch:
                 parameters=parameters,
                 output="screen",
                 respawn=flags["respawn"],
-                respawn_delay=RESPAWN_DELAY,
+                respawn_delay=self._values["respawn_delay"],
             )
             for bus, parameters in drivers
         ]
@@ -178,7 +172,8 @@ class CanLaunch:
         """One component container with every driver, and what starts the next one when it dies."""
         # A new name after each death: the dead container's services stay listed for a while, and a
         # load request sent to them is never answered.
-        name = f"can_container_{restarts}" if restarts else "can_container"
+        container = self._values["container"]
+        name = f"{container}_{restarts}" if restarts else container
         process = ComposableNodeContainer(
             package="rclcpp_components",
             executable="component_container",
@@ -205,34 +200,68 @@ class CanLaunch:
             again = OpaqueFunction(
                 function=lambda _: self._container(drivers, respawn, restarts + 1)
             )
-            return [TimerAction(period=RESPAWN_DELAY, actions=[again])]
+            return [TimerAction(period=self._values["respawn_delay"], actions=[again])]
 
         return [
             RegisterEventHandler(OnProcessExit(target_action=process, on_exit=restart)),
             process,
         ]
 
-    def _supervisor(self, selection, value, flags):
-        """can_supervisor of the buses started; it needs the names file and the driver settings."""
+    def _supervisor(self, files, selection, value, flags):
+        """The supervisor of the buses started. Its settings file is followed by the buses, boards
+        and layouts of configs/ that rover_configs wrote for it, then the values of this launch."""
+        node = LaunchFiles.node_of(value("supervisor_params"))
         values = {
-            "topics_file": value("topics"),
-            "driver_file": value("can_params"),
             "buses": ",".join(bus.name for bus in selection.buses),
             "manager_expected": flags["manager"],
+            "irq_priority": self._irq_priority(value("can_params")),
         }
+        hashes = self._launch_hashes()
+        if hashes:
+            values["board_hash"] = hashes
+        values["bus"] = self._manager_names(value("topics"), selection.buses)
         return Node(
             package="rover_can",
             executable="can_supervisor",
-            name="can_supervisor",
+            name=node,
             parameters=[
                 value("topics"),
                 value("supervisor_params"),
-                LaunchFiles.override("can_supervisor", values),
+                files.node(node),
+                LaunchFiles.override(node, values),
             ],
             output="screen",
             respawn=flags["respawn"],
-            respawn_delay=RESPAWN_DELAY,
+            respawn_delay=self._values["respawn_delay"],
         )
+
+    @staticmethod
+    def _manager_names(names_file, buses):
+        """{bus: {name: value}}: how the supervisor reaches each bus's manager, from the names file
+        of this launch. The generated file holds those of configs/can/names.yaml only."""
+        blocks = yaml.safe_load(Path(names_file).read_text(encoding="utf-8"))
+        found = {}
+        for bus in buses:
+            values = blocks[bus.manager]["ros__parameters"]
+            found[bus.name] = {key: values[key] for key in SupervisorParameters.MANAGER_NAMES}
+        return found
+
+    @staticmethod
+    def _irq_priority(driver_file):
+        """irq_priority of the driver settings file, which the controller check expects."""
+        blocks = yaml.safe_load(Path(driver_file).read_text(encoding="utf-8"))
+        return int(blocks[LaunchFiles.node_of(driver_file)]["ros__parameters"]["irq_priority"])
+
+    @staticmethod
+    def _launch_hashes():
+        """{board: config_hash} of each wheel board, as the launch gives it to <board>_sensor; {}
+        without."""
+        try:
+            from rover_configs.wheel_boards.parameter_composer import ParameterComposer
+
+            return ParameterComposer.installed().config_hashes()
+        except (ImportError, ValueError, OSError, KeyError):
+            return {}
 
 
 def generate_launch_description():

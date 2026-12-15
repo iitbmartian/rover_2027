@@ -5,7 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "rover_can/config.hpp"
+#include "rover_can/board_rules/bus_map.hpp"
+#include "rover_can/can_bus/bus_settings.hpp"
 
 namespace
 {
@@ -15,7 +16,7 @@ using rover_can::ClassSpec;
 using rover_can::DeviceSpec;
 using rover_can::Kind;
 using rover_can::MessageSpec;
-using rover_can::Settings;
+using rover_can::DriverSettings;
 
 constexpr int kShift = 5;
 
@@ -30,7 +31,7 @@ std::vector<ClassSpec> classes()
 
 std::vector<DeviceSpec> devices()
 {
-  return {{"fr", 1, "wheel"}, {"elbow", 7, "odrive"}};
+  return {{"fr", 1, "wheel", 1}, {"elbow", 7, "odrive", 1}};
 }
 
 // The message names the parameter at fault.
@@ -78,7 +79,7 @@ TEST(BusMap, TakesAMadeUpClassAndMessage)
 {
   const MessageSpec spin{"flux_spin", 21, "command", 3, {9, 8, 7}, true};
   const MessageSpec zap{"zap", 30, "event", 5, {}, true};
-  const BusMap map(kShift, {{"gizmo", {spin, zap}}}, {{"widget", 33, "gizmo"}});
+  const BusMap map(kShift, {{"gizmo", {spin, zap}}}, {{"widget", 33, "gizmo", 1}});
   ASSERT_NE(map.find(33, 21), nullptr);
   EXPECT_EQ(map.find(33, 21)->kind, Kind::kCommand);
   EXPECT_EQ(map.find(33, 21)->length, 3);
@@ -116,9 +117,49 @@ TEST(BusMap, RefusesATypeUsedTwiceInAClass)
   expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.heartbeat.type");
 }
 
-TEST(Settings, NamesTheTopicsOfABoard)
+// Every value a driver reads from its parameters, as configs/can holds them.
+DriverSettings complete_settings()
 {
-  const Settings settings;
+  DriverSettings s;
+  s.channel = "can0";
+  s.bitrate = 500000;
+  s.restart_ms = 100;
+  s.txqueuelen = 4;
+  s.id_shift = 5;
+  s.command_timeout = 0.2;
+  s.reconnect_period = 0.5;
+  s.rx_buffer = 4194304;
+  s.rx_batch = 64;
+  s.rx_depth = 1000;
+  s.tx_depth = 1;
+  s.rx_topic = "can/{device}/rx";
+  s.tx_topic = "can/{device}/tx";
+  s.event_queue = 256;
+  s.silent_after = 0.5;
+  s.diagnostics_rate = 2.0;
+  s.diagnostics_depth = 10;
+  s.retry_pause = 0.0002;
+  s.retry_for = 0.02;
+  s.report_every = 1.0;
+  s.safe_retry_every = 0.1;
+  s.receive_wait = 0.05;
+  s.link_wait = 0.01;
+  s.send_tick_min = 0.001;
+  s.send_tick_max = 0.01;
+  s.heartbeat_tick = 0.01;
+  s.warn_period = 1.0;
+  s.restart_delay = 0.5;
+  s.stats_rate = 2.0;
+  s.stats_depth = 10;
+  s.event_log_size = 100;
+  s.trace_direction = "both";
+  s.trace_throttle = 1.0;
+  return s;
+}
+
+TEST(DriverSettings, NamesTheTopicsOfABoard)
+{
+  const DriverSettings settings = complete_settings();
   EXPECT_EQ(rover_can::topic_of(settings.rx_topic, "fr"), "can/fr/rx");
   EXPECT_EQ(rover_can::topic_of(settings.tx_topic, "shoulder"), "can/shoulder/tx");
 }
@@ -147,7 +188,7 @@ TEST(BusMap, ExpandsCancelsToTheIdsOfEachBoard)
   const MessageSpec spin{"spin", 13, "command", 1, {0}, false};
   const MessageSpec creep{"creep", 12, "command", 1, {}, true};
   const BusMap map(kShift, {{"gizmo", {halt, spin, creep}}},
-    {{"a", 1, "gizmo"}, {"b", 2, "gizmo"}});
+    {{"a", 1, "gizmo", 1}, {"b", 2, "gizmo", 1}});
   const auto id = [](int node, int type) {return static_cast<uint16_t>((node << kShift) | type);};
   const std::map<uint16_t, std::vector<uint16_t>> expected{
     {id(1, 3), {id(1, 13), id(1, 12)}}, {id(2, 3), {id(2, 13), id(2, 12)}}};
@@ -161,30 +202,30 @@ TEST(BusMap, RefusesCancelsOfAMessageTheClassDoesNotHave)
   expect_names([&] {BusMap(kShift, bad, devices());}, "class.wheel.drive_pwm.cancels");
 }
 
-TEST(Settings, TheDefaultsPass)
+TEST(DriverSettings, CompleteSettingsPass)
 {
-  EXPECT_NO_THROW(rover_can::check_settings(Settings{}));
+  EXPECT_NO_THROW(rover_can::check_settings(complete_settings()));
 }
 
-TEST(Settings, RefusesABadValueAndNamesTheParameter)
+TEST(DriverSettings, RefusesABadValueAndNamesTheParameter)
 {
   const auto with = [](auto && change, const std::string & parameter) {
-      Settings bad;
+      DriverSettings bad = complete_settings();
       change(bad);
       expect_names([&] {rover_can::check_settings(bad);}, parameter);
     };
-  with([](Settings & s) {s.channel = "";}, "channel");
-  with([](Settings & s) {s.id_shift = 2;}, "id_shift");
-  with([](Settings & s) {s.id_shift = 9;}, "id_shift");
-  with([](Settings & s) {s.command_timeout = 0.0;}, "command_timeout");
-  with([](Settings & s) {s.rx_priority = 100;}, "rx_priority");
-  with([](Settings & s) {s.rx_depth = 0;}, "rx_depth");
-  with([](Settings & s) {s.rx_cpus = {-1};}, "rx_cpus");
-  with([](Settings & s) {s.tx_cpus = {0, 0};}, "tx_cpus");
-  with([](Settings & s) {s.tx_topic = "can/tx";}, "tx_topic");
-  with([](Settings & s) {s.rx_topic = "can/{device}/{device}";}, "rx_topic");
-  with([](Settings & s) {s.tx_topic = s.rx_topic;}, "tx_topic");
-  with([](Settings & s) {s.diagnostics_rate = -1.0;}, "diagnostics_rate");
+  with([](DriverSettings & s) {s.channel = "";}, "channel");
+  with([](DriverSettings & s) {s.id_shift = 2;}, "id_shift");
+  with([](DriverSettings & s) {s.id_shift = 9;}, "id_shift");
+  with([](DriverSettings & s) {s.command_timeout = 0.0;}, "command_timeout");
+  with([](DriverSettings & s) {s.rx_priority = 100;}, "rx_priority");
+  with([](DriverSettings & s) {s.rx_depth = 0;}, "rx_depth");
+  with([](DriverSettings & s) {s.rx_cpus = {-1};}, "rx_cpus");
+  with([](DriverSettings & s) {s.tx_cpus = {0, 0};}, "tx_cpus");
+  with([](DriverSettings & s) {s.tx_topic = "can/tx";}, "tx_topic");
+  with([](DriverSettings & s) {s.rx_topic = "can/{device}/{device}";}, "rx_topic");
+  with([](DriverSettings & s) {s.tx_topic = s.rx_topic;}, "tx_topic");
+  with([](DriverSettings & s) {s.diagnostics_rate = -1.0;}, "diagnostics_rate");
 }
 
 }  // namespace

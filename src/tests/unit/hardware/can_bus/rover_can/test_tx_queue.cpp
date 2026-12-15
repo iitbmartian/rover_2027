@@ -5,7 +5,7 @@
 #include <thread>
 #include <vector>
 
-#include "rover_can/tx_queue.hpp"
+#include "rover_can/can_bus/queue/tx_queue.hpp"
 
 using rover_can::Frame;
 using rover_can::Kind;
@@ -62,7 +62,7 @@ TEST(TxQueue, StopDropsTheWaitingCommandOfItsId)
 
 TEST(TxQueue, FullEventQueueRefuses)
 {
-  TxQueue queue(2);
+  TxQueue queue(2, 5);
   EXPECT_TRUE(queue.push(frame(1), Kind::kEvent));
   EXPECT_TRUE(queue.push(frame(1), Kind::kEvent));
   EXPECT_FALSE(queue.push(frame(1), Kind::kEvent));
@@ -72,7 +72,7 @@ TEST(TxQueue, FullEventQueueRefuses)
 
 TEST(TxQueue, BusyLowIdDoesNotStarveOthers)
 {
-  TxQueue queue(1);
+  TxQueue queue(1, 5);
   queue.push(frame(1, 1), Kind::kCommand);
   queue.push(frame(9, 1), Kind::kCommand);
   Frame f;
@@ -97,7 +97,7 @@ TEST(TxQueue, ClearCommandsKeepsStopsAndEvents)
 
 TEST(TxQueue, CloseWakesPopAndKeepsWhatWaits)
 {
-  TxQueue queue(4);
+  TxQueue queue(4, 5);
   std::thread closer([&queue] {
       std::this_thread::sleep_for(milliseconds(20));
       queue.close();
@@ -126,7 +126,7 @@ TEST(TxQueue, StopDropsWaitingEventsAndCommandsOfItsBoardOnly)
 
 TEST(TxQueue, DropSafeTakesBackOnlySafeFrames)
 {
-  TxQueue queue(4);
+  TxQueue queue(4, 5);
   queue.push_safe(frame(1, 0));
   queue.push_safe(frame(2, 0));
   queue.push(frame(2, 5), Kind::kCommand);

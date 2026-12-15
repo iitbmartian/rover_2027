@@ -4,13 +4,13 @@
 # come from configs/ at the repository root (class wheel), given to each node after this file.
 wheel_actuator:
   ros__parameters:
-    # topic names: rover_can's config/can_topics.yaml
+    # topic names: configs/can/names.yaml
 
     command_depth: 1        # hw/drive/<wheel>/duty: only the newest counts, no replay after a stall
     tx_depth: 1             # history of can/<wheel>/tx: the newest frame is the one sent
     diagnostics_rate: 2.0   # Hz
     command_timeout: 0.5    # s without a duty command, after the first one, before the diagnostics warn
-    health_timeout: 2.0     # s: an older can/health (the manager's, 2 Hz) counts no silent board
+    health_timeout: 2.0     # s: an older can/<bus>/health (the manager's, 2 Hz) counts no silent board
 
     # The stop guard of the arm nodes, set to leave the wheels alone. The wheels hold still against an
     # brake by braking with the motors: drive_actuator passes the controller's braking effort

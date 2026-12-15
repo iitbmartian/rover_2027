@@ -6,15 +6,17 @@ snapshot."""
 import signal
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import CONFIG, DRIVER_FILE
+from ament_index_python.packages import get_package_prefix
+from configs_values import DRIVER_FILE, node_values
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus
 from fake_can_stack import LATCHED, FakeCanDriver, FakeCanManager
 from lifecycle_msgs.msg import Transition
-from rover_can_supervisor.bus_watch import BusWatches
+from rover_configs import ConfigFiles
+from rover_configs.plain_yaml import PlainYaml
 from rover_msgs.msg import BoardHealth
 from rover_msgs.srv import CanControl
 from rover_test_utils import NodeProcess, Probe, assert_clean_exit, wait_for
@@ -22,10 +24,12 @@ from std_srvs.srv import Trigger
 
 pytestmark = pytest.mark.ros
 
-SHARE = Path(get_package_share_directory("rover_can"))
+SUPERVISOR = ConfigFiles().path("can/supervisor.yaml")
 PREFIX = Path(get_package_prefix("rover_can")) / "lib" / "rover_can"
-TOPICS = SHARE / "config" / "can_topics.yaml"
+TOPICS = ConfigFiles().path("can/names.yaml")
 NAMES = yaml.safe_load(TOPICS.read_text())["can_supervisor"]["ros__parameters"]
+GENERATED = node_values("can_supervisor")  # the buses, boards and layouts rover_configs writes
+DRIVER = yaml.safe_load(DRIVER_FILE.read_text())["can_bus"]["ros__parameters"]
 CONFIGURE, ACTIVATE = Transition.TRANSITION_CONFIGURE, Transition.TRANSITION_ACTIVATE
 # faster than the shipped values, so a test waits seconds and not minutes
 SETTINGS = {
@@ -56,7 +60,9 @@ class Rig:
         try:
             wait_for(lambda: test(self.overall()), timeout, f"overall status: {what}")
         except AssertionError as failure:
-            raise AssertionError(f"{failure}; it says {self.overall().message!r}") from None
+            raise AssertionError(
+                f"{failure}; it says {self.overall().message!r}; rows {sorted(self.status())}"
+            ) from None
 
     def wait_settled(self, timeout=30.0):
         """Wait until every driver is up and every keeper is done bringing it up.
@@ -72,23 +78,39 @@ class Rig:
         try:
             wait_for(settled, timeout, "every driver up and settled")
         except AssertionError as failure:
-            raise AssertionError(f"{failure}; it says {self.overall().message!r}") from None
+            raise AssertionError(
+                f"{failure}; it says {self.overall().message!r}; rows {sorted(self.status())}"
+            ) from None
 
     def control(self, action, boards=(), bus=""):
         request = CanControl.Request(action=action, boards=list(boards), bus=bus)
         return self.probe.call(CanControl, NAMES["control_service"], request, timeout=20.0)
 
 
+def watches():
+    """One SimpleNamespace per bus with boards: bus, driver, manager, boards and the names of the
+    manager's topic and services, from the parameters rover_configs writes for the supervisor."""
+    found = []
+    for name in GENERATED["bus_names"]:
+        values = dict(GENERATED["bus"][name])
+        values["boards"] = tuple(values["boards"])
+        found.append(SimpleNamespace(bus=name, **values))
+    return found
+
+
 def command(folder, **given):
+    generated = folder / "can_supervisor_generated.yaml"
+    generated.write_text(
+        yaml.dump({"can_supervisor": {"ros__parameters": GENERATED}}, Dumper=PlainYaml)
+    )
     values = {
-        "topics_file": TOPICS,
-        "driver_file": DRIVER_FILE,
+        "irq_priority": DRIVER["irq_priority"],
         "log_dir": folder / "snapshots",
         **SETTINGS,
         **given,
     }
     out = [str(PREFIX / "can_supervisor"), "--ros-args", "--params-file", str(TOPICS)]
-    out += ["--params-file", str(SHARE / "config" / "can_supervisor.yaml")]
+    out += ["--params-file", str(SUPERVISOR), "--params-file", str(generated)]
     for name, value in values.items():
         out += ["-p", f"{name}:={value}"]
     return out
@@ -96,11 +118,11 @@ def command(folder, **given):
 
 @pytest.fixture
 def rig(ros, tmp_path):
-    watches = BusWatches(CONFIG, TOPICS).of("")
+    found = watches()
     events = []
-    drivers = {w.bus: FakeCanDriver(w.driver, events=events) for w in watches}
-    healthy = {w.bus: {n: (BoardHealth.HEALTHY, 10.0) for n in w.boards} for w in watches}
-    managers = {w.bus: FakeCanManager(w, drivers[w.bus], healthy[w.bus]) for w in watches}
+    drivers = {w.bus: FakeCanDriver(w.driver, events=events) for w in found}
+    healthy = {w.bus: {n: (BoardHealth.HEALTHY, 10.0) for n in w.boards} for w in found}
+    managers = {w.bus: FakeCanManager(w, drivers[w.bus], healthy[w.bus]) for w in found}
     probe = Probe("supervisor_probe")
     probe.listen("can/status", DiagnosticArray, LATCHED)
     with ros.running(probe, *drivers.values(), *managers.values()):
@@ -111,8 +133,11 @@ def rig(ros, tmp_path):
 def supervisor(rig):
     with NodeProcess(command(rig.folder)) as process:
         yield process
-        assert process.alive(), process.output()
-        assert_clean_exit(process.stop(signal.SIGINT, 15.0), process.output())
+        alive = process.alive()
+        code = process.stop(signal.SIGINT, 15.0)
+        print(process.output())  # shown with a failed test, complete once the process is gone
+        assert alive, process.output()
+        assert_clean_exit(code, process.output())
 
 
 def buses(rig):

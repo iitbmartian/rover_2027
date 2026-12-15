@@ -2,9 +2,10 @@
 the wheel sensor nodes do: not READY."""
 
 import pytest
-from rclpy.parameter import Parameter
+from rover_configs import ConfigFiles
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import WheelBoardState
+from rover_test_utils import file_overrides
 from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
@@ -19,6 +20,12 @@ class Sink:
 
 
 WHEELS = ("fr", "fl", "br", "bl")
+NAMES = ConfigFiles().path("can/names.yaml")
+
+
+def fake_wheels(**values):
+    """The fake wheels node with its names from configs/can/names.yaml, then values."""
+    return FakeWheelsNode(parameter_overrides=file_overrides("fake_wheels", NAMES, **values))
 
 
 def sinks(node):
@@ -36,7 +43,7 @@ def ready(node):
 
 
 def test_each_wheel_has_its_own_state_and_duty_topic(ros):
-    node = FakeWheelsNode()
+    node = fake_wheels()
     try:
         topics = {w: p.topic_name for w, p in node.state_pubs.items()}
         assert topics == {w: f"/hw/drive/{w}/wheel_state" for w in WHEELS}
@@ -57,7 +64,7 @@ def test_each_wheel_has_its_own_state_and_duty_topic(ros):
 
 
 def test_a_duty_reaches_only_the_board_of_its_topic(ros):
-    node = FakeWheelsNode()
+    node = fake_wheels()
     try:
         before = {w: b.sequence for w, b in node.boards.items()}
         node.on_duty("br", JointState(name=["br_drive", "br_steer"], effort=[0.5, 0.0]))
@@ -67,13 +74,18 @@ def test_a_duty_reaches_only_the_board_of_its_topic(ros):
         node.destroy_node()
 
 
+def test_a_missing_name_is_refused_and_names_the_file(ros):
+    with pytest.raises(ValueError, match=r"configs/can/names\.yaml"):
+        FakeWheelsNode()
+
+
 def test_a_topic_without_the_wheel_is_refused(ros):
     with pytest.raises(ValueError, match="duty_topic"):
-        FakeWheelsNode(parameter_overrides=[Parameter("duty_topic", value="hw/drive/duty")])
+        fake_wheels(duty_topic="hw/drive/duty")
 
 
 def test_a_rebooted_board_is_not_ready_until_a_while_after_its_reply(ros):
-    node = FakeWheelsNode()
+    node = fake_wheels()
     try:
         node.now = 100.0
         node._seconds = lambda: node.now

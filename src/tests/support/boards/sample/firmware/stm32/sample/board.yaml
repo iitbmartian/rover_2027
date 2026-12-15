@@ -10,10 +10,10 @@ can: {bus_file: src/tests/support/boards/sample/ros/can_bus.yaml, device: sample
 settings:                       # every #define of the header; ros: where ROS holds the same
   NODE_ID:
     value: 12
-    ros: {file: src/tests/support/boards/sample/ros/can_bus.yaml, key: can_bus.ros__parameters.device.sample.node_id}
+    ros: {file: src/tests/support/boards/sample/ros/can_bus.yaml, key: can_bus_can0.ros__parameters.device.sample.node_id}
   COMMAND_TIMEOUT_MS:
     value: 200
-    ros: {file: src/tests/support/boards/sample/ros/can_bus.yaml, key: can_bus.ros__parameters.command_timeout, factor: 1000}
+    ros: {file: src/tests/support/boards/sample/ros/can_bus.yaml, key: can_bus_can0.ros__parameters.command_timeout, factor: 1000}
   DRIVE_TYPE: {value: 18}
   DRIVE_LENGTH: {value: 2}
   DRIVE_SPEED_SCALE: {value: 0.5}

@@ -29,10 +29,10 @@ def test_a_report_counts_from_its_arrival_to_the_timeout():
 
 def test_each_bus_keeps_its_own_report():
     gate = BoardGate(required=True, timeout=2.0)
-    gate.take(healthy("fl"), 1.0, "can/health")
+    gate.take(healthy("fl"), 1.0, "can/can0/health")
     gate.take(healthy("br"), 2.0, "can/can1/health")
     assert gate.open("fl", 2.0) and gate.open("br", 2.0)
-    gate.take([], 2.5, "can/health")  # replaces only that bus
+    gate.take([], 2.5, "can/can0/health")  # replaces only that bus
     assert not gate.open("fl", 2.5)
     assert gate.open("br", 2.5)
 

@@ -19,7 +19,7 @@ a time in the future is not fresh.
 | how a node asks the brake service, without blocking, and sends a stop again until it is answered | `safety/brake_client.py` (`BrakeClient`) |
 | one non-blocking service call that logs its answer (the brake client and the steer mode channel) | `node/service_call.py` (`ServiceCall`) |
 | when an input counts as old | `safety/freshness.py` |
-| which wheel boards a fresh `can/health` reports healthy | `safety/board_health.py` (`BoardHealthReports`) |
+| which wheel boards a fresh `can/<bus>/health` reports healthy | `safety/board_health.py` (`BoardHealthReports`) |
 | wheel names and order, shared motor and limit values, clamp, rate limits (`Ramp`, `SlewLimiter` with its own braking rate, used by the drive, the teleop and the arm controls) | `values/` |
 
 Wheel feedback and joint names are in [rover_drive_joints](../../controls/mobility/rover_drive_joints/README.md).

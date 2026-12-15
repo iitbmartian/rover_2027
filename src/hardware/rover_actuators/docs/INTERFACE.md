@@ -21,7 +21,7 @@ either, it drives the same boards.
 `drive_actuator` sends four duty topics, one per wheel board, each with the board's two joints. It checks all eight
 duties first: one missing or not a number in -1..1 sends none of the four. Each wheel node, `fr_actuator` ...
 `bl_actuator`, turns its duty into one `motors` frame of 5 bytes on `can/<w>/tx`, with a sequence number of its own,
-and refuses a command with one of its two joints missing or bad. A board that `can/health` calls unhealthy, lost or
+and refuses a command with one of its two joints missing or bad. A board that `can/<bus>/health` calls unhealthy, lost or
 stopped is sent none until it answers again. The wheel nodes do not follow `safety/brake` as shipped
 (`obey_brake: false` in `wheels.yaml`): the drive holds the wheels still with the motors by passing the braking effort
 of a brake, which reaches the boards as the duty of the command. With `obey_brake: true` an engaged `safety/brake`

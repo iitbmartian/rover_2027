@@ -33,7 +33,7 @@ CAN_KEYS = {
 INTERFACE = re.compile(r"""(?:["']|=)v?can\d["']""")
 SKIPPED = {"rover_configs", "tests", "third_party", "gz_ros2_control"}
 # not settings: topic names and contracts
-NOT_SETTINGS = {"contract.yaml", "can_topics.yaml"}
+NOT_SETTINGS = {"contract.yaml"}
 
 
 class ConfigsCheck:

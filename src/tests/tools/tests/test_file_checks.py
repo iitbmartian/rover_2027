@@ -49,3 +49,36 @@ def test_the_contract_check_reads_services_and_actions(tmp_path, monkeypatch):
     assert "relative action name" in errors
     file.write_text("package: demo\nstatus: active\nservices:\n  - {name: arm, type: a/srv/B}\n")
     assert contract_check.check(file) == []
+
+
+@pytest.mark.parametrize("name", ["*", "can/**/tx", "can/f*r/tx"])
+def test_the_contract_check_refuses_a_misplaced_star(tmp_path, monkeypatch, name):
+    monkeypatch.setattr(contract_check, "REPO", tmp_path)
+    file = tmp_path / "src/g/demo/contract.yaml"
+    write(
+        tmp_path,
+        {
+            "src/g/demo/package.xml": "",
+            "src/g/demo/contract.yaml": "package: demo\nstatus: active\nsubscribes:\n"
+            f"  - {{topic: '{name}', type: a/msg/A}}\nservices:\n"
+            f"  - {{name: '{name}', type: a/srv/B}}\n",
+        },
+    )
+    errors = contract_check.check(file)
+    assert len(errors) == 2
+    assert all("contract.yaml" in e and name in e for e in errors)
+
+
+def test_the_contract_check_accepts_a_star_for_a_segment(tmp_path, monkeypatch):
+    monkeypatch.setattr(contract_check, "REPO", tmp_path)
+    file = tmp_path / "src/g/demo/contract.yaml"
+    write(
+        tmp_path,
+        {
+            "src/g/demo/package.xml": "",
+            "src/g/demo/contract.yaml": "package: demo\nstatus: active\nsubscribes:\n"
+            "  - {topic: can/*/tx, type: a/msg/A}\nservices:\n"
+            "  - {name: can_bus_*/set_boards, type: a/srv/B}\n",
+        },
+    )
+    assert contract_check.check(file) == []

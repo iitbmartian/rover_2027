@@ -7,7 +7,7 @@ GPS and others) get a folder of their own when they come. The package depends on
 `RequiredParams`, the reader of board parameters that both packages use: a value with no default in the code, and a
 message that names the parameter and its files when one is missing.
 
-![From a CAN frame to a reading topic: the sensor node of a board and its decoder, and the ODrive check](diagrams/sensor_path.svg)
+<p align="center"><img src="diagrams/sensor_path.svg" alt="From a CAN frame to a reading topic: the sensor node of a board and its decoder, and the ODrive check"></p>
 
 ## Boards and controllers
 
@@ -58,7 +58,7 @@ is `rover_sensors::<Name>Node` for `<name>_node.cpp`.
 For a new class, add `configs/can/classes/<class>.yaml` and a node line in `can/nodes.yaml`, a decoder beside the
 others (`stm32_blackpill/` or the folder of its controller) and a line in `BoardSensorNode::make_decoder`. The program
 `board_sensor_node` serves the new class as it is. For `rover_configs`, add the class to `NodeParameters` and the
-board nodes, and give the class a block `<class>_sensor` in `config/` and in `rover_can` `config/can_topics.yaml`.
+board nodes, and give the class a block `<class>_sensor` in `config/` and in `configs/can/names.yaml`.
 
 ## Run
 
@@ -69,7 +69,7 @@ ros2 launch rover_can can.launch.py                               # the drivers,
 ```
 
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can`
-`config/can_topics.yaml`), `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions` (files of this package's
+`configs/can/names.yaml`), `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions` (files of this package's
 `config/`). The CAN interface has to be up first, see `rover_can`.
 
 ## Topics
@@ -77,13 +77,13 @@ Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topi
 | Node | Reads | Publishes |
 |---|---|---|
 | `fr_sensor` ... `bl_sensor` | `can/<wheel>/rx` | `hw/drive/<wheel>/wheel_state`, `hw/drive/<wheel>/limit`, `diagnostics` |
-| `drive_sensor` (real drive adapter) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `mobility/applied_effort`, `can/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
+| `drive_sensor` (real drive adapter) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `mobility/applied_effort`, `can/<bus>/health` | `mobility/wheel_feedback`, `mobility/joint_states` |
 | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` |
 | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` |
 | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` |
 | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status`, `diagnostics` |
 
-Topic names are templates in `rover_can` `config/can_topics.yaml`, `{device}` the board. Types and QoS are in
+Topic names are templates in `configs/can/names.yaml`, `{device}` the board. Types and QoS are in
 `contract.yaml`. Settings are in `config/` (`wheels.yaml`, `arm.yaml`, `directions.yaml`); the drive
 settings are in `configs/mobility/targets/real_drive.yaml`; ids and frame layouts are in `configs/can/`.
 

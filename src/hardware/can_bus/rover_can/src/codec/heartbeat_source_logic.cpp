@@ -1,10 +1,17 @@
 #include "rover_can/codec/heartbeat_source.hpp"
 
+#include <random>
+
 namespace rover_can::codec
 {
 
 HeartbeatSource::HeartbeatSource(int value_max, uint32_t seed)
 : random_(seed), any_(0, value_max) {}
+
+void HeartbeatSource::set_value_max(int value_max)
+{
+  any_.param(std::uniform_int_distribution<int>::param_type(0, value_max));
+}
 
 void HeartbeatSource::next()
 {

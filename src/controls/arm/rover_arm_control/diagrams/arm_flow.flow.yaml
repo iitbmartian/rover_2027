@@ -23,5 +23,5 @@ edges:
   - {from: brake, to: joint}
   - {from: mode, to: ik}
   - {from: joint, to: move, label: "yes"}
-  - {from: joint, to: hold, label: "no"}
+  - {from: joint, to: hold, route: side-down, label: "no"}
   - {from: move, to: boards}
