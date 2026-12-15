@@ -43,7 +43,7 @@ REASONS = {"no_reply_while_requests_go_out": "no heartbeat reply yet"}
 
 
 def ready_of(board):
-    """READY for a board whose class has the fresh_start rule; none for a class with no ready rules."""
+    """READY for a board whose class has the fresh_start rule, none for a class without rules."""
     return READY if "ready.fresh_start.reason" in board_parameters(board) else {}
 
 
