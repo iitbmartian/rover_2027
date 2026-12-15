@@ -10,7 +10,7 @@ subscribes:
   - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, only: "wheel_boards", note: "from wheel_controller; zero after effort_timeout"}
-  - {topic: hw/*/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fr, fl, br, bl, from the board nodes"}
+  - {topic: hw/*/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fr, fl, br, bl, from the board nodes or the simulator's board emulator"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, only: "wheel_boards", qos: "reliable, transient local", note: "of fr, fl, br, bl; a board counts while its newest report is ready and not older than health_timeout"}
   - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "from the adapter"}
   - {topic: mobility/suspension_states, type: sensor_msgs/msg/JointState, only: "model_joints", note: "model joint names; from gazebo_adapter, rest angles on the other targets"}

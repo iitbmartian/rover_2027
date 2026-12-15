@@ -12,7 +12,6 @@ from rover_drive_joints.messages.joint_state_msg import JointStateMsg
 from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_msgs.msg import WheelFeedback, WheelModuleState
 from rover_test_utils import file_overrides
-from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
 
@@ -34,7 +33,7 @@ MOCK = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive
 
 
 def make(cls=AdapterNode, **kwargs):
-    overrides = file_overrides("mock_adapter", MOCK)
+    overrides = file_overrides("wheel_boards", MOCK)
     node = cls("test_adapter", parameter_overrides=overrides, **kwargs)
     node.feedback_pub, node.joint_pub = Sink(), Sink()
     return node
@@ -97,7 +96,8 @@ def test_feedback_and_its_mirror_carry_the_same_values_and_flags(ros):
 def test_a_silent_source_joint_is_left_out(ros):
     node = make()
     try:
-        node.ingest("joint_states", JointState(name=["fl_drive"], velocity=[1.0]))
+        node.vel["fl_drive"] = 1.0
+        node.src_time["fl_drive"] = node.get_clock().now()
         node.publish_feedback()
         assert node.joint_pub.msgs[-1].name == ["fl_drive"]
         node.source_timeout = 1e-9
@@ -107,13 +107,10 @@ def test_a_silent_source_joint_is_left_out(ros):
         node.destroy_node()
 
 
-def test_joint_defaults_and_parameters_map_the_source(ros):
-    node = make(joint_defaults={"fl_steer": {"name": "FLE", "sign": -1.0}})
-    try:
-        node.ingest("joint_states", JointState(name=["FLE"], position=[0.4]))
-        assert node.pos == {"fl_steer": -0.4}
-    finally:
-        node.destroy_node()
+def test_the_joint_mapping_belongs_to_the_emulator_not_to_the_adapter(ros):
+    overrides = file_overrides("wheel_boards", MOCK, **{"joints.fl_steer.sign": -1.0})
+    with pytest.raises(ValueError, match="joints.fl_steer.sign"):
+        AdapterNode("test_adapter", parameter_overrides=overrides)
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf])
@@ -136,21 +133,5 @@ def test_an_effort_names_only_the_joints_it_refreshes(ros):
         want = dict.fromkeys(JOINTS, 0.0)
         want["fl_drive"] = 0.5
         assert node.current_effort() == want  # the others kept their own age and lapsed
-    finally:
-        node.destroy_node()
-
-
-@pytest.mark.parametrize("bad", [1e308, -1e308, 1e30])
-def test_an_absurd_source_value_is_not_passed_on(ros, bad):
-    node = make()
-    try:
-        msg = JointState(name=["fl_steer"], position=[bad], velocity=[bad])
-        node.ingest("joint_states", msg)
-        node.ingest("joint_states", JointState(name=["fl_drive"], position=[bad], velocity=[bad]))
-        assert (node.pos, node.vel, node.drive_pos) == ({}, {}, {})
-        node.publish_feedback()
-        assert not node.feedback_pub.msgs
-        node.ingest("joint_states", JointState(name=["fl_drive"], position=[7e5], velocity=[16.0]))
-        assert (node.vel, node.drive_pos) == ({"fl_drive": 16.0}, {"fl_drive": 7e5})
     finally:
         node.destroy_node()

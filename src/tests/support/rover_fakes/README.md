@@ -5,7 +5,7 @@ mock stack, and has three launch files that start only fakes or the mock drive s
 
 | Launch file | Starts |
 |---|---|
-| `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `mock_adapter` as the adapter (`domain` is `mock`) |
+| `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `wheel_boards` and `mock_adapter` as the wheel board emulator (`domain` is `mock`) |
 | `bench.launch.py` | the real rover's drive stack (`wheel_boards`), the board nodes `fr_board` ... `bl_board` and `fake_wheels` |
 | `fakes.launch.py` | one fake alone: `node:=mock_adapter` (default) or `node:=fake_wheels` |
 
@@ -21,11 +21,14 @@ timeout, sends the sensors frame at the board period and a limit frame on a chan
 nodes of `rover_can_boards` and `wheel_boards` run on it. The CAN tests put `FakeWheelBoard` on `vcan0`
 through `src/tests/support/fakes/firmware_boards.py`.
 
-## Mock drive adapter
+## Mock wheel board emulator
 
-`mock_adapter` takes `mobility/effort_cmd` and publishes `mobility/wheel_feedback` and
-`mobility/joint_states`, the names of the real adapter. Each joint is a DC motor driving an inertia with
-friction. It shows that the pipeline works; it is not the rover's physics.
+`mock_adapter` stands in for the four wheel boards: it takes `hw/<w>/command` (`Stm32BoardCommand`, motor1
+steering duty, motor2 drive duty; a command older than `command_timeout`, 0.2 s, counts as zero) and publishes
+`hw/<w>/state` (`Stm32BoardState`: `motor1.angle` steering rad, `motor2.velocity` wheel rad/s) and
+`hw/<w>/health` (ready), the topics of the real board nodes. `wheel_boards` of `rover_drive_control` runs above it,
+as on every target, and gives `mobility/wheel_feedback` and `mobility/joint_states`. Each joint is a DC motor
+driving an inertia with friction. It shows that the pipeline works; it is not the rover's physics.
 
 ## Run
 
@@ -46,8 +49,8 @@ The mock stack starts the brake released, so the rover moves on the first comman
 | its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
 | the launch files | `launch/` |
 
-Topics: `mobility/effort_cmd` (mock adapter) and `can/<w>/tx` (fake wheels, one per wheel: fr, fl, br, bl) in,
-`mobility/wheel_feedback`, `mobility/joint_states` (mock adapter) and `can/<w>/rx` (fake wheels) out, with types and QoS in [`contract.yaml`](contract.yaml).
+Topics: `hw/<w>/command` (mock adapter) and `can/<w>/tx` (fake wheels, one per wheel: fr, fl, br, bl) in,
+`hw/<w>/state`, `hw/<w>/health` (mock adapter) and `can/<w>/rx` (fake wheels) out, with types and QoS in [`contract.yaml`](contract.yaml).
 
 ## Test
 

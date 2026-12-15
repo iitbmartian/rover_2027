@@ -38,6 +38,7 @@ wheel_controller:
 # states. Duties go to hw/<w>/command already signed; the board node only encodes them. Read at start.
 wheel_boards:
   ros__parameters:
+    feedback_source: real      # what mobility/wheel_feedback names as its source
     update_rate: 100.0         # [ELEC] commands at 100 Hz; Hz of the feedback while no set completes
     # true: a new mobility/effort_cmd (and a brake that engages) is sent at once, the timer only
     # repeats. false: only the timer sends, at update_rate, and the two settings below are unused

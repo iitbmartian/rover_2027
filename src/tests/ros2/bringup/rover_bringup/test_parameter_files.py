@@ -112,10 +112,14 @@ def test_every_parameter_is_in_a_file(ros, make, files, same_as_code):
         node.destroy_node()
 
 
-def test_every_parameter_of_wheel_boards_is_in_its_file(ros):
-    node = WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", REAL_DRIVE))
+WHEEL_BOARDS_FILES = [REAL_DRIVE, MOCK, GAZEBO, UNITY]
+
+
+@pytest.mark.parametrize("file", WHEEL_BOARDS_FILES, ids=[f.stem for f in WHEEL_BOARDS_FILES])
+def test_every_parameter_of_wheel_boards_is_in_the_file_of_every_target(ros, file):
+    node = WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", file))
     try:
-        missing = missing_parameters(node, merged("wheel_boards", [REAL_DRIVE]), EXEMPT)
+        missing = missing_parameters(node, merged("wheel_boards", [file]), EXEMPT)
         # joints.<joint>.* are optional per joint overrides
         assert [n for n in missing if not n.startswith("joints.")] == []
     finally:
@@ -130,17 +134,24 @@ def test_the_code_defaults_equal_the_shared_limits():
 
 # the adapters start only from their files: node, its name, its files, a value it must be given
 NEEDED = [
-    (MockAdapterNode, "mock_adapter", [MOCK], "effort_timeout"),
-    (MockAdapterNode, "mock_adapter", [MOCK], "feedback_topic"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "command_timeout"),
+    (MockAdapterNode, "mock_adapter", [MOCK], "health_period"),
     (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "update_rate"),
-    (UnityDriveNode, "unity_adapter", [UNITY], "max_duty"),
+    (GazeboDriveNode, "gazebo_adapter", [GAZEBO], "feedback_topic"),
+    (UnityDriveNode, "unity_adapter", [UNITY], "command_timeout"),
     (BrakeNode, "brake", [BRAKE], "holdoff"),
     (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "min_send_interval"),
     (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "source_timeout"),
+    (WheelBoardsNode, "wheel_boards", [REAL_DRIVE], "feedback_source"),
+    (WheelBoardsNode, "wheel_boards", [GAZEBO], "deadband"),
+    (WheelBoardsNode, "wheel_boards", [UNITY], "max_duty"),
+    (WheelBoardsNode, "wheel_boards", [MOCK], "effort_timeout"),
 ]
 
 
-@pytest.mark.parametrize("make,name,files,missing", NEEDED, ids=[f"{n[1]}-{n[3]}" for n in NEEDED])
+@pytest.mark.parametrize(
+    "make,name,files,missing", NEEDED, ids=[f"{n[1]}-{n[2][0].stem}-{n[3]}" for n in NEEDED]
+)
 def test_a_missing_value_stops_the_adapter_by_name(ros, make, name, files, missing):
     given = [p for p in file_overrides(name, *files) if p.name != missing]
     with pytest.raises(ValueError, match=f"parameter {missing} is not set"):

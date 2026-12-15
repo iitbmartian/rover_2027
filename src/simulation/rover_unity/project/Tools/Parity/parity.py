@@ -15,6 +15,7 @@ Drives both with the same input sequences and fails if any output differs by mor
   hold    the effort hysteresis (start_effort, stop_effort) over sequences of noisy efforts
   values  the inspector defaults of MobilityBridge.cs (deadband, max_duty, effort_timeout,
           start_effort, stop_effort) and the wheel order equal rover_unity/config/unity_drive.yaml
+          (the wheel_boards block, and command_order of unity_adapter)
 
   python3 parity.py [path/to/MobilityPid.cs]
 
@@ -260,13 +261,15 @@ def cs_wheels():
 def check_values():
     """C# defaults and wheel order against unity_drive.yaml; returns the problems found."""
     path = REPO / "src/simulation/rover_unity/config/unity_drive.yaml"
-    yml = yaml.safe_load(path.read_text())["unity_adapter"]["ros__parameters"]
+    blocks = yaml.safe_load(path.read_text())
+    yml = blocks["unity_adapter"]["ros__parameters"]
+    boards = blocks["wheel_boards"]["ros__parameters"]  # the shaping of the duties
     problems = []
     for name, value in cs_defaults().items():
-        if name not in yml:
-            problems.append(f"{name} is not in the adapter settings")
-        elif value is None or abs(value - float(yml[name])) > 1e-6:
-            problems.append(f"{name}: C# {value}, unity_drive.yaml {yml[name]}")
+        if name not in boards:
+            problems.append(f"{name} is not in the wheel_boards settings")
+        elif value is None or abs(value - float(boards[name])) > 1e-6:
+            problems.append(f"{name}: C# {value}, unity_drive.yaml {boards[name]}")
     cs_order = cs_wheels()
     if list(yml.get("command_order", [])) != cs_order:
         # MobilityBridge reads the effort array in the order of MobilityPid Wheels

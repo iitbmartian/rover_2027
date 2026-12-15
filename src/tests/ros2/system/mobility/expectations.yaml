@@ -9,6 +9,7 @@ packages: [rover_bringup, rover_safety, rover_fakes, rover_drive_control, rover_
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: mock_adapter, lifecycle: false}
+  - {name: wheel_boards, lifecycle: false}
   - {name: brake, lifecycle: false}
   - {name: swerve_kinematics, lifecycle: false}
   - {name: wheel_controller, lifecycle: false}
@@ -88,7 +89,7 @@ topics:
     publishers:
       wheel_controller: ["reliable, volatile"]
     subscribers:
-      mock_adapter: ["reliable, volatile"]
+      wheel_boards: ["reliable, volatile"]
       mobility_health: ["reliable, volatile"]
   - name: /safety/brake
     type: std_msgs/msg/Bool
@@ -102,9 +103,81 @@ topics:
   - name: /mobility/joint_states
     type: sensor_msgs/msg/JointState
     publishers:
-      mock_adapter: ["reliable, volatile"]
+      wheel_boards: ["reliable, volatile"]
     subscribers:
       model_joints: ["reliable, volatile"]
+  - name: /hw/fr/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      wheel_boards: ["reliable, volatile"]
+    subscribers:
+      mock_adapter: ["reliable, volatile"]
+  - name: /hw/fr/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      mock_adapter: ["reliable, volatile"]
+    subscribers:
+      wheel_boards: ["reliable, volatile"]
+  - name: /hw/fr/health
+    type: rover_msgs/msg/BoardHeartbeat
+    publishers:
+      mock_adapter: ["reliable, transient local"]
+    subscribers:
+      wheel_boards: ["reliable, transient local"]
+  - name: /hw/fl/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      wheel_boards: ["reliable, volatile"]
+    subscribers:
+      mock_adapter: ["reliable, volatile"]
+  - name: /hw/fl/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      mock_adapter: ["reliable, volatile"]
+    subscribers:
+      wheel_boards: ["reliable, volatile"]
+  - name: /hw/fl/health
+    type: rover_msgs/msg/BoardHeartbeat
+    publishers:
+      mock_adapter: ["reliable, transient local"]
+    subscribers:
+      wheel_boards: ["reliable, transient local"]
+  - name: /hw/br/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      wheel_boards: ["reliable, volatile"]
+    subscribers:
+      mock_adapter: ["reliable, volatile"]
+  - name: /hw/br/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      mock_adapter: ["reliable, volatile"]
+    subscribers:
+      wheel_boards: ["reliable, volatile"]
+  - name: /hw/br/health
+    type: rover_msgs/msg/BoardHeartbeat
+    publishers:
+      mock_adapter: ["reliable, transient local"]
+    subscribers:
+      wheel_boards: ["reliable, transient local"]
+  - name: /hw/bl/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers:
+      wheel_boards: ["reliable, volatile"]
+    subscribers:
+      mock_adapter: ["reliable, volatile"]
+  - name: /hw/bl/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      mock_adapter: ["reliable, volatile"]
+    subscribers:
+      wheel_boards: ["reliable, volatile"]
+  - name: /hw/bl/health
+    type: rover_msgs/msg/BoardHeartbeat
+    publishers:
+      mock_adapter: ["reliable, transient local"]
+    subscribers:
+      wheel_boards: ["reliable, transient local"]
   - name: /mobility/steer_aim
     type: std_msgs/msg/Float64
     publishers:
@@ -124,7 +197,7 @@ topics:
   - name: /mobility/wheel_feedback
     type: rover_msgs/msg/WheelFeedback
     publishers:
-      mock_adapter: ["reliable, volatile"]
+      wheel_boards: ["reliable, volatile"]
     subscribers:
       swerve_kinematics: ["reliable, volatile"]
       wheel_controller: ["reliable, volatile"]

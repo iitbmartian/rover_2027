@@ -8,7 +8,7 @@ from rover_motor_model.motor_settings import MotorParams
 
 pytestmark = pytest.mark.unit
 
-MAPS = {"fl_steer": SimpleNamespace(cmd_sign=-1), "fl_drive": SimpleNamespace(cmd_sign=1)}
+MAPS = {"fl_steer": SimpleNamespace(sign=-1), "fl_drive": SimpleNamespace(sign=1)}
 
 
 @pytest.mark.parametrize("in_physics, drive", [(True, 61.943784), (False, 0.0)])

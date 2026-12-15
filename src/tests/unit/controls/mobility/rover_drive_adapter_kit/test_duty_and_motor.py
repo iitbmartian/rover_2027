@@ -4,7 +4,7 @@ import math
 
 import pytest
 from rover_drive_adapter_kit.command.duty_shaper import DutyShaper
-from rover_drive_adapter_kit.feedback.joint_map import JointMap
+from rover_drive_adapter_kit.emulation.joint_map import JointMap
 
 pytestmark = pytest.mark.unit
 
