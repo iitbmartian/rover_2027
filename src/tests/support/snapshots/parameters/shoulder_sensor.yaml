@@ -1,0 +1,25 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+shoulder_sensor:
+  ros__parameters:
+    class: odrive
+    device: shoulder
+    node_id: 6
+    id_shift: 5
+    axis: 1
+    heartbeat_timeout: 0.5
+    heartbeat:
+      type: 1
+      axis_error:
+        offset: 0
+        type: uint32
+        scale: 1.0
+      axis_state:
+        offset: 4
+        type: uint8
+        scale: 1.0
+      procedure_result:
+        offset: 5
+        type: uint8
+        scale: 1.0
+    closed_loop_state: 8
+    success_result: 0
