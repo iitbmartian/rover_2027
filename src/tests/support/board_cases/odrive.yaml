@@ -1,14 +1,17 @@
-# The ODrive class (shoulder, elbow) as today's nodes treat it: heartbeat frames to OdriveStatus
-# (board_sensor_node) and ArmCommand to the CANSimple frames (board_actuator_node).
+# The ODrive class (shoulder, elbow) as the nodes of stage 1 treated it: heartbeat frames to OdriveStatus
+# and ArmCommand to the CANSimple frames. Those nodes and both messages are removed; the cases are kept
+# as the record of that behaviour, and `views` names the field of OdriveAxisState or OdriveAxisCommand
+# that each of their values became. The old actuator clamped a velocity feed forward to the int16 of
+# its frame (as the largest value in that direction); OdriveAxis of arm_boards does the same.
 #   heartbeat (type 1, 6 bytes): axis_error uint32, axis_state uint8, procedure_result uint8;
 #     ready is closed loop (state 8), no error, result 0, heard within 0.5 s
 #   axis_state (type 7): requested state uint32 (closed loop is 8)
 #   controller_mode (type 11): control_mode uint32 (position 3, velocity 2), input_mode uint32 (1)
 #   input_pos (type 12): position float32 turns, velocity_ff int16 x0.001 turn/s, 2 zero bytes
 #   input_vel (type 13): velocity float32 turn/s, 4 zero bytes
-# The node of an axis reads pos1/vel1 (shoulder) or pos2/vel2 (elbow) of ArmCommand. Before a
+# The old node of an axis read pos1/vel1 (shoulder) or pos2/vel2 (elbow) of ArmCommand. Before a
 # first zero command (position_control false, velocity 0) it refuses commands. The encoder
-# estimates (type 9) are not read today.
+# estimates (type 9) were not read.
 class: odrive
 
 views:

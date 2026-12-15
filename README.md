@@ -99,14 +99,14 @@ Everything else: `rover help`.
 | laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |
 | `can0` is down or `ERROR-PASSIVE` | run `setup_can.sh` again; `ERROR-PASSIVE` means no board answers: check power and wiring |
 | `rover can doctor` says a board is not ready | its firmware `CONFIG_HASH` differs from `configs/`: reflash it ([tools/pi](tools/pi/README.md#3-flash-the-boards)) |
-| a wheel steers away from its target | a motor or sensor direction is reversed: [directions.yaml](src/hardware/rover_actuators/config/directions.yaml) |
+| a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` of the wheel in [real_drive.yaml](configs/mobility/targets/real_drive.yaml) |
 
 ## Repository layout
 
 | Folder | Holds |
 |---|---|
 | `src/controls/` | drive control and kinematics, the brake, teleop, arm control |
-| `src/hardware/` | `rover_can_bus`, the actuator and sensor nodes of the CAN boards, the joystick driver |
+| `src/hardware/` | `rover_can_bus`, `rover_can_boards` (the board nodes), the joystick driver |
 | `src/autonomy/` | EKF, SLAM (RTAB-Map), Nav2 |
 | `src/simulation/` | Gazebo, Unity, the motor models |
 | `src/bringup/` | launch files that start a whole target ([rover_bringup](src/bringup/rover_bringup/README.md)) |

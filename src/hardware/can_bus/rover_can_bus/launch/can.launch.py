@@ -8,10 +8,9 @@ ros2 launch rover_can_bus can.launch.py channel:=<bus>=<interface>,<bus>=<interf
 ros2 launch rover_can_bus can.launch.py boards:=<board>,<board> composed:=false
 ros2 launch rover_can_bus can.launch.py supervisor:=false              # drivers bring themselves up
 
-This launch is for the frames and the health of the buses only. The sensor and actuator nodes of the
-boards are started by rover_actuators actuators.launch.py and rover_sensors sensors.launch.py, and
-talk to the drivers over the rx and tx topic of each board. The CAN interfaces have to be up first
-(setup_can.sh).
+This launch is for the frames and the health of the buses only. The board nodes are
+started by rover_can_boards boards.launch.py, and talk to the drivers over the rx and tx topic of
+each board. The CAN interfaces have to be up first (setup_can.sh).
 
 With the supervisor, the drivers start with autostart false and the supervisor configures and
 activates them one bus after the other; without it each driver activates itself. The buses, boards,
@@ -254,7 +253,7 @@ class CanLaunch:
 
     @staticmethod
     def _launch_hashes():
-        """{board: config_hash} of each wheel board, as the launch gives it to <board>_sensor; {}
+        """{board: config_hash} of each wheel board, as the launch gives it to <board>_board; {}
         without."""
         try:
             from rover_configs.wheel_boards.parameter_composer import ParameterComposer

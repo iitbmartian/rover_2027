@@ -161,7 +161,7 @@ leaves out queue depth, so a test compares each contract depth with the paramete
 ### `*` in a contract name
 
 When one thing exists per board, bus or wheel, write one entry with `*` instead of one entry each
-(`can/*/tx`, `can_bus_*/set_boards`, `hw/drive/*/duty`). List the boards of a bus with `can/*/tx`, not with
+(`can/*/tx`, `can_bus_*/set_boards`, `hw/*/command`). List the boards of a bus with `can/*/tx`, not with
 one entry per board.
 
 - `contract_check`, `wiring_check`, `interface_check`, `frame_check` and `contract_problems` read `*` through one class,

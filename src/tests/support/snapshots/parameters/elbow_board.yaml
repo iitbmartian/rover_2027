@@ -16,7 +16,7 @@ elbow_board:
     brake_topic: safety/brake
     state_depth: 10
     command_depth: 1
-    accept_commands: false
+    accept_commands: true
     dump_service: elbow_board/dump
     trace.direction: none
     trace.throttle: 0.5

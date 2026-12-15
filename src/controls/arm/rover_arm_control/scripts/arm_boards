@@ -1,0 +1,4 @@
+#!/usr/bin/env python3
+from rover_arm_control.boards.arm_boards_node import main
+
+main()

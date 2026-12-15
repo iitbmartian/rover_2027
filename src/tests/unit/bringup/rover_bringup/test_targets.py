@@ -29,7 +29,7 @@ mock_spec.loader.exec_module(mock)
 TARGETS = {**mobility.DOMAINS, **mock.MockStack().targets}
 
 CORE = ["swerve_kinematics", "wheel_controller", "mobility_health", "wheel_odometry"]
-# the package launch file of each target's adapter, and the real rover's own process
+# the package launch file of each target's adapter; the real rover's wheel_boards is a node
 ADAPTER_FILE = {
     "gazebo": "rover_gazebo/adapter.launch.py",
     "unity": "rover_unity/adapter.launch.py",
@@ -90,9 +90,8 @@ def started(monkeypatch, domain, **arguments):
 
 
 def shared(domain, settings):
-    """The target's files, the real rover with its directions."""
-    directions = ["directions.yaml"] if domain == "real" else []
-    return [settings, *directions]
+    """The target's files."""
+    return [settings]
 
 
 @pytest.mark.parametrize("domain", list(TARGETS))
@@ -110,11 +109,15 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
 @pytest.mark.parametrize("domain", list(TARGETS))
 def test_each_target_has_its_own_adapter(monkeypatch, domain):
     seen = started(monkeypatch, domain)
-    if domain == "real":  # one process of two packages, in rover_bringup
-        node = seen.nodes["drive_adapter"]
-        assert node["package"] == "rover_bringup" and "name" not in node
+    # wheel_boards of rover_drive_control on every target, with the target's file and clock
+    node = seen.nodes["wheel_boards"]
+    assert node["package"] == "rover_drive_control" and node["executable"] == "wheel_boards"
+    names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
+    assert names == ["limits.yaml", Path(TARGETS[domain].settings).name]
+    assert node["parameters"][-1] == {"use_sim_time": domain == "gazebo"}
+    if domain == "real":  # the board nodes of rover_can_boards are its boards
         assert not set(ADAPTER_FILE.values()) & set(seen.includes)
-    else:
+    else:  # the simulator's adapter emulates the wheel boards
         assert ADAPTER_FILE[domain] in seen.includes
         # the adapter's launch file owns the settings file: only the files after it are given
         assert seen.files(ADAPTER_FILE[domain]) == []
@@ -265,23 +268,13 @@ def test_every_target_starts_the_brake_owner_without_a_teleop(monkeypatch, domai
     assert TELEOP not in seen.includes
 
 
-def test_the_real_adapter_is_one_process_with_one_target_file_and_the_directions_of_both(
-    monkeypatch, tmp_path
-):
+def test_the_real_wheels_are_wheel_boards_with_the_one_target_file(monkeypatch, tmp_path):
     extra = tmp_path / "extra.yaml"
-    extra.write_text("drive_sensor:\n  ros__parameters:\n    source_timeout: 0.2\n")
-    node = started(monkeypatch, "real", extra_params=str(extra)).nodes["drive_adapter"]
+    extra.write_text("wheel_boards:\n  ros__parameters:\n    source_timeout: 0.2\n")
+    node = started(monkeypatch, "real", extra_params=str(extra)).nodes["wheel_boards"]
     names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
-    owners = ["board_health.yaml"]
-    directions = ["directions.yaml", "directions.yaml"]
-    wanted = ["names.yaml", "limits.yaml", *owners, "real_drive.yaml", *directions]
-    wanted.append("extra.yaml")
-    assert names == wanted
+    assert names == ["limits.yaml", "real_drive.yaml", "extra.yaml"]
     assert node["parameters"][-1] == {"use_sim_time": False}
-    own = [p for p in node["parameters"] if str(p).endswith("directions.yaml")]
-    assert own == [
-        mobility.share(p, "config", "directions.yaml") for p in ("rover_actuators", "rover_sensors")
-    ]
     real = Path(next(p for p in node["parameters"] if "real_drive" in str(p)))
     assert real.parent.name == "targets"
 
@@ -311,7 +304,7 @@ def test_drive_nodes_starts_the_loops_without_swerve_kinematics(monkeypatch):
     # tools/pi/bench_gui.py sends the wheel setpoints itself
     seen = started(monkeypatch, "real", drive_nodes="wheel_controller,mobility_health")
     assert seen.drive_nodes() == ["wheel_controller", "mobility_health"]
-    assert "drive_adapter" in seen.nodes and SAFETY in seen.includes
+    assert "wheel_boards" in seen.nodes and SAFETY in seen.includes
 
 
 def test_empty_drive_nodes_starts_every_drive_node_of_the_target(monkeypatch):

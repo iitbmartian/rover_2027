@@ -16,10 +16,13 @@ PACKAGE = "rover_arm_control"
 LIMITS_FILE = "arm/limits.yaml"
 # the joint mode settings, below configs/
 JOINT_FILE = "arm/nodes/joint.yaml"
+# the arm boards: motor map, signs, lock, ODrive axes, below configs/
+BOARDS_FILE = "arm/boards.yaml"
 # node name -> its parameter files below configs/, in the order they load
 NODE_FILES = {
     "arm_mode": ("arm/modes.yaml",),
     "arm_joint_control": (LIMITS_FILE, JOINT_FILE),
+    "arm_boards": (BOARDS_FILE,),
     "arm_ik": (),
 }
 

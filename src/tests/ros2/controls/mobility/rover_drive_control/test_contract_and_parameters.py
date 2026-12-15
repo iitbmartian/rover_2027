@@ -7,6 +7,7 @@ import yaml
 from ament_index_python.packages import get_package_share_directory
 from geometry_msgs.msg import TwistStamped
 from nav_msgs.msg import Odometry
+from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
 from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.model.model_joints_node import ModelJointsNode
@@ -81,11 +82,13 @@ def test_the_nodes_match_the_contract_and_drive_the_mock(ros):
     controller = build("wheel_controller")
     settings = Path(get_package_share_directory("rover_fakes")) / "config" / "mock_drive.yaml"
     mock = MockAdapterNode(parameter_overrides=file_overrides("mock_adapter", settings))
+    boards = WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", settings))
     nodes = [
         build("swerve_kinematics"),
         controller,
         build("wheel_odometry"),
         build("mobility_health"),
+        boards,
         mock,
     ]
     publisher = watcher.create_publisher(TwistStamped, "cmd_vel", 10)
