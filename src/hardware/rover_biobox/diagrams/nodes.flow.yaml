@@ -1,0 +1,32 @@
+# Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
+title: How the six biobox nodes connect
+description: >-
+  The ESP32-CAM of the active box sends frames and relay states to biobox_driver, which publishes feed.
+  box_supervisor tells the driver which box to connect to and which outputs to switch. assay_supervisor samples feed
+  and asks assay_model for each tube's concentration, then writes the run folder. panorama_supervisor takes frames
+  from panorama_camera and has panorama_stitcher join them.
+width: 860
+columns: [140, 435, 730]
+gap: 46
+nodes:
+  board:    {kind: input, col: 0, row: 0, width: 200, text: ESP32-CAM board, note: "the active box"}
+  driver:   {kind: step, col: 0, row: 1, width: 200, text: biobox_driver, note: "TCP client of one box"}
+  assay:    {kind: step, col: 0, row: 2, width: 200, text: assay_supervisor, note: "AssayRun, per sample_period"}
+  store:    {kind: end, col: 0, row: 3, width: 200, text: Run folder, note: "readings.csv, frames, plot.png"}
+  operator: {kind: trigger, col: 1, row: 0, width: 200, text: Operator and dashboard, note: "SelectBox, output_request"}
+  boxsup:   {kind: step, col: 1, row: 1, width: 200, text: box_supervisor, note: "active box, LED and Peltier"}
+  model:    {kind: step, col: 1, row: 2, width: 200, text: assay_model, note: "CNN per tube, NaN without weights"}
+  camera:   {kind: input, col: 2, row: 0, width: 200, text: panorama_camera, note: "driver still missing"}
+  pano:     {kind: step, col: 2, row: 1, width: 200, text: panorama_supervisor, note: "TakePanorama, N frames"}
+  stitch:   {kind: step, col: 2, row: 2, width: 200, text: panorama_stitcher, note: "features, angles, 1:3 crop"}
+  image:    {kind: end, col: 2, row: 3, width: 200, text: Panorama image, note: "attempt folder"}
+edges:
+  - {from: board, to: driver, label: "ports 5000, 5001"}
+  - {from: driver, to: assay, label: feed}
+  - {from: assay, to: model, label: estimate}
+  - {from: assay, to: store}
+  - {from: operator, to: boxsup}
+  - {from: boxsup, to: driver, label: "connect_box"}
+  - {from: camera, to: pano}
+  - {from: pano, to: stitch, label: stitch}
+  - {from: stitch, to: image}

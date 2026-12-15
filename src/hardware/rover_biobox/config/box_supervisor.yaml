@@ -1,0 +1,15 @@
+# Values of box_supervisor (rover_biobox). command_timeout and box_addresses come from the board file.
+box_supervisor:
+  ros__parameters:
+    board_file: ""             # path of the board file, "": configs/bio/biobox.yaml
+    # must exceed 2 x connect_timeout of biobox_driver: it connects feed, then control, in series
+    connect_timeout: 7.0       # s to wait for the reply of connect_box
+    first_frame_timeout: 2.0   # s to wait for the first new feed frame after the connect (10 frames at 5 Hz)
+    confirm_timeout: 1.0       # s for the board's state to confirm a command
+    max_on_time: 600.0         # s the Peltier may stay on per request  # placeholder: unknown, set it once measured
+    tick_rate: 10.0            # Hz of the step that sends commands and moves the box switch on
+    qos:
+      feed_depth: 5            # frames kept of feed (best effort); only the arrival is used
+      command_depth: 10        # messages kept of relay_commands (reliable)
+      request_depth: 10        # messages kept of output_request (reliable)
+      board_state_depth: 10    # messages kept of board_state (reliable)

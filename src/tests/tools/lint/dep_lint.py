@@ -40,6 +40,7 @@ KEYS = {
     "matplotlib": ["python3-matplotlib"],
     "pytest": ["python3-pytest"],
     "scipy": ["python3-scipy"],
+    "matplotlib": ["python3-matplotlib"],
     "serial": ["python3-serial"],
     "websockets": ["python3-websockets"],
     "cv2": ["python3-opencv", "cv_bridge"],
