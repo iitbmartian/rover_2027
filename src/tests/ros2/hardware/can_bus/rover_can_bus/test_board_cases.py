@@ -49,6 +49,9 @@ TWO_PI = 2 * math.pi
 
 def differs(message, name, expected):
     """Why the published message is not the expected values, empty when it is."""
+    if isinstance(expected, list):  # ls_base: the switches in the order of its data
+        got = list(message.data)
+        return "" if got == list(expected) else f"data is {got!r}, expected {expected!r}"
     for key, want in expected.items():
         if key == "stamp":
             got = (message.header.stamp.sec, message.header.stamp.nanosec)
