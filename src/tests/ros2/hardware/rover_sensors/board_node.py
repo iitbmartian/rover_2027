@@ -14,6 +14,7 @@ from rover_test_utils import NodeProcess
 
 SHARE = Path(get_package_share_directory("rover_sensors"))
 PROGRAM = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors" / "board_sensor_node"
+SETTINGS = {"odrive": "arm.yaml"}  # class -> settings file of this package
 
 
 class BoardNode:
@@ -64,7 +65,7 @@ class BoardNode:
 
     def _settings(self):
         """The block of the node's class in the settings file of this package."""
-        tree = yaml.safe_load((SHARE / "config" / "arm.yaml").read_text())
+        tree = yaml.safe_load((SHARE / "config" / SETTINGS[self.board_class]).read_text())
         return tree[f"{self.board_class}_sensor"]["ros__parameters"]
 
     def _write(self, values):

@@ -36,10 +36,11 @@ def arm(ros):
         node.destroy_node()
 
 
-def unlock(rig):
-    """The stick at rest: arm_joint_control sends one zero to every board."""
+def unlock(rig, boards=ODRIVES):
+    """The stick at rest: arm_joint_control sends one zero to every board. An ODrive that is not
+    ready is sent no velocity, so it is left out of `boards`."""
     rig.jog = {}
-    wait_for(lambda: all(rig.last(b) is not None for b in ODRIVES), 10.0, "the zero")
+    wait_for(lambda: all(rig.last(b) is not None for b in boards), 10.0, "the zero")
     settle(0.5)
 
 
@@ -127,7 +128,7 @@ def test_an_axis_that_is_not_ready_gets_no_velocity_and_the_other_axis_goes_on(a
     case = CASES["axis_not_ready"]
     arm.status[case["idle"]] = "idle"
     settle(1.0)
-    unlock(arm)
+    unlock(arm, [b for b in ODRIVES if b != case["idle"]])
     arm.jog = case["jog"]
     on_the_bus(arm, case["expect"])
     settle(case["quiet_for"])
