@@ -58,8 +58,10 @@ def test_the_names_the_node_reads_are_in_the_topics_file():
 def test_the_topics_of_a_board_are_written_from_boards_yaml_not_held_in_the_topics_file():
     held = yaml.safe_load(TOPICS.read_text(encoding="utf-8"))
     assert "/**" not in held
-    assert not BOARD_TOPICS & {key for item in held.values() for key in item["ros__parameters"]}
     written = node_values("can_supervisor")
+    patterns = [written[key] for key in sorted(BOARD_TOPICS)]
+    names = [name for item in held.values() for name in item["ros__parameters"].values()]
+    assert not [name for name in names if name in patterns]
     assert {key: written[key] for key in sorted(BOARD_TOPICS)} == {
         "health_topic": "hw/{device}/health",
         "rx_topic": "can/{device}/rx",
