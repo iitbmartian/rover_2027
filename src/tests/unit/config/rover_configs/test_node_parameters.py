@@ -33,7 +33,7 @@ def test_the_written_file_is_keyed_by_the_node_name(tmp_path):
     ParameterWriter(ConfigLoader(CONFIGS).load()).write(tmp_path)
     given = yaml.safe_load((tmp_path / "elbow_board.yaml").read_text())
     assert list(given) == ["elbow_board"]
-    assert given["elbow_board"]["ros__parameters"]["device"] == "elbow"
+    assert given["elbow_board"]["ros__parameters"]["board"] == "elbow"
     assert not (tmp_path / "elbow_actuator.yaml").exists()
 
 
