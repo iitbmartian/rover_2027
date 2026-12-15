@@ -36,6 +36,7 @@ protected:
     node_->declare_parameter<double>("speed", 1.0);
     node_->declare_parameter<int64_t>("depth", 5);
     node_->declare_parameter<int64_t>("stray", 1);  // declared, but not in the table
+    node_->declare_parameter<int64_t>("extra", 1);  // declared, but not in the table yet
     const std::vector<ParameterEntry> entries = {
       {"speed", ParameterKind::kLive, ParameterChecks::above_zero("speed")},
       {"depth", ParameterKind::kRestart, ParameterChecks::whole_number("depth", 1, 100)}};
@@ -158,7 +159,6 @@ TEST_F(LiveParametersTest, ALiveChangeBesideARestartChangeStillApplies)
 
 TEST_F(LiveParametersTest, ANewTableMakesANewNameSettableAndDropsAnOldOne)
 {
-  node_->declare_parameter<int64_t>("extra", 1);
   EXPECT_FALSE(set("extra", int64_t{2}).successful);  // not in the table yet
   live_->set_entries(
     {{"extra", ParameterKind::kRestart, ParameterChecks::whole_number("extra", 1, 100)}});
