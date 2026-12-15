@@ -19,7 +19,7 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
   - All four share: Q_THETA 424.97, Q_OMEGA 4249.72, R_QUAD 1.0.
 - **Hardware and project settings:** **STM32F401CCU6** on all four boards (confirmed by the user). The projects were switched from CEU6: linker `STM32F401CCUX_*.ld` (64K RAM / 256K flash, `_estack` 0x20010000); `.cproject` MCU STM32F401CCUx and define `STM32F401xC`; `.ioc` CPN STM32F401CCU6 / Name STM32F401C(B-C)Ux; `.mxproject`; `board_config.h` `CHIP_STM32F401CCU`. `stm32f401xc.h` was added from `~/STM32Cube/Repository/STM32Cube_FW_F4_V1.28.3` (the same CMSIS version as the project). The startup file stays `startup_stm32f401ceux.s` (same vector table). The CPU runs at 72 MHz from the internal oscillator. CubeIDE managed build, MCP2515 over SPI2 (prescaler /16, crystal 8 MHz), CAN at 500 kbit/s.
 - **Sources, each authoritative for its own part only:**
-  - **ROS2 repo** `Desktop/rover_2027` (branch `config`, uncommitted): the CAN contract, in `configs/can/classes/wheel.yaml`.
+  - **ROS2 repo** `Desktop/rover_2027` (branch `config`, uncommitted): the CAN contract, in `configs/can/boards.yaml`, class `wheel`.
   - **F411 wheel projects** (`Blackpill_Wheel_Node_1` = FR, `_FL`, `_BR`, `_BL`): since 2026-12-13 they carry the F401 code. `Core/` was copied from the matching `_F401` project; only these stay F411-specific: the startup file and linker scripts, the CMSIS headers, `board_config.h` `CHIP_STM32F411CEU`, and `main.c` `PWR_REGULATOR_VOLTAGE_SCALE1`. Each `.ioc` got `I2C1.ClockSpeed=50000` and SPI2 /16. Same pins and 72 MHz clock as the F401. All four build with 0 warnings and 0 errors (after CubeIDE regenerates the Debug makefiles to add `steer_filter.c`). Copy F401 changes over in the same way. The old F411 EKF/ZERO_CAL/TUNE_EKF/accel code is gone.
   - **`Downloads/its_done_bro.zip`:** the KF and calibration only. It is a test rig; its hardware setup is not used.
   - **`Downloads/wheel_calib_{FR,FL,BR}.txt`** plus **`wheel_value_notes.md`:** the per-wheel values.
@@ -152,7 +152,7 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - **Fault bit:** `steer_filter_fault` = not valid, or a slip within the last 1 s → state bit 4.
 
 ## 9. ROS-side changes made (rover_2027, uncommitted)
-- **`configs/boards/{fl,fr,br}.yaml`:** `steer_zero` plus a `steer_filter:` block (`q_theta`, `q_omega`, `r_mag`, `r_gyro`, `r_quad`).
+- **`boards.<wheel>.calibration` in `configs/can/boards.yaml`:** `steer_zero` plus a `steer_filter:` block (`q_theta`, `q_omega`, `r_mag`, `r_gyro`, `r_quad`).
   - `bl.yaml`: `steer_zero`, `r_mag` and `r_gyro` are `to_be_confirmed`.
 - **Config loading:**
   - `rover_configs/wheel_boards/config_loader.py` CALIBRATION gains `steer_filter_*`;
@@ -161,7 +161,7 @@ Read this first. It is dense on purpose. Paths are relative to `Desktop/STM32` u
 - **Gear ratio:**
   - `wheel.yaml` `gear_ratio_key` → `rover_description/.../rover_motors.yaml` `encoders.drive_gear_ratio: 377.22` (new key);
   - the simulator's `drive_motor.gear_ratio` 50 is untouched.
-- **Chip and crystal:** `configs/can/nodes.yaml` sets `chip: stm32f401ccu` and `crystal_hz: 8000000` for fr, fl, br and bl (fr was stm32f411ceu). The tests now use wrist's chip and `invert.drive_motor` as their unconfirmed examples.
+- **Chip and crystal:** `configs/can/boards.yaml` sets `chip: stm32f401ccu` and `crystal_hz: 8000000` for fr, fl, br and bl (fr was stm32f411ceu). The tests now use wrist's chip and `invert.drive_motor` as their unconfirmed examples.
 - **Docs:** `docs/can/README.md` and `docs/hardware/README.md` now say the bus runs at 500 kbit/s and the wheel crystal is 8 MHz.
 - **Tests:** `src/tests/unit/config/` gives 186 passed, 2 skipped (ruff clean). `test_wheel_boards.py` and `test_rover_configs.py` were updated. The READMEs were updated.
 

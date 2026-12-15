@@ -16,7 +16,7 @@ namespace rover_actuators
 using rover_can_bus::codec::AxisStatus;
 
 // The id, gear ratio, zero offset, frame layouts, states and the heartbeat timeout have no value
-// here: configs/ gives them (configs/can/nodes.yaml, classes/odrive.yaml, boards/<board>.yaml).
+// here: configs/ gives them (configs/can/boards.yaml, configs/arm/boards.yaml).
 struct OdriveConfig
 {
   uint8_t node_id = 0;

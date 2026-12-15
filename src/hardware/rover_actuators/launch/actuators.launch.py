@@ -3,7 +3,7 @@
 ros2 launch rover_actuators actuators.launch.py
 ros2 launch rover_actuators actuators.launch.py boards:=wrist,base
 
-`boards:=` takes board names of configs/can/nodes.yaml and starts the nodes that serve them. Which
+`boards:=` takes board names of configs/can/boards.yaml and starts the nodes that serve them. Which
 bus carries a board is configs/'s business: the nodes only publish can/<board>/tx. The CAN driver
 and manager are rover_can_bus's: ros2 launch rover_can_bus can.launch.py starts them. The nodes here
 talk to them over the topics can/<board>/rx and tx, not inside one process.

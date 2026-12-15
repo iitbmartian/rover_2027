@@ -10,7 +10,7 @@ description: >-
 The id layout and the YAML files that must match the firmware are listed in
 [docs/can](../../../../../docs/can/README.md#files-that-must-match-the-firmware).
 
-1. List each project's node and message ids and what disagrees with `configs/can/nodes.yaml`:
+1. List each project's node and message ids and what disagrees with `configs/can/boards.yaml`:
    `python3 .claude/skills/firmware/skills/can-protocol/scripts/can_ids.py firmware/stm32`
    It reads `MAKE_ARBITRATION_ID(node, type)` calls with `#define` values. Compare ids written another way by hand.
 2. For each frame, compare by hand from the code that packs or reads the bytes: length, byte order, signed or

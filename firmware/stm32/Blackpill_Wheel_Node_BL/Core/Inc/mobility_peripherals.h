@@ -66,7 +66,7 @@
 #define AS5600_COUNTS_PER_REV 4096.0f
 
 /* Steering angle filter (steer_filter.h) -------------------------------------*/
-// The noise values and STEER_ZERO are each board's own, in board_config.h (configs/boards/<wheel>.yaml
+// The noise values and STEER_ZERO are each board's own, in board_config.h (the calibration in configs/can/boards.yaml
 // steer_zero and steer_filter.*). A board_config.h without them does not build: regenerate it.
 #define BNO_GYRO_DPS_PER_LSB 0.0625f   // BNO055 GYR_DATA: 16 LSB = 1 deg/s
 

@@ -46,7 +46,7 @@ DEVICES = {
 MOTORS = 9  # type of the wheel class's motors frame: drive, steer and sequence, 5 bytes
 COMMAND = bytes([1, 100, 0, 0, 1])  # a motors command that is not the safe frame
 SAFE = bytes(5)  # the safe frame of motors
-EVENT_DEPTH = 4  # tx_depth of the ODrives in configs/can/nodes.yaml, the boards sent events
+EVENT_DEPTH = 4  # tx_depth of the ODrives in configs/can/boards.yaml, the boards sent events
 DRIVE_FR = can_id(1, MOTORS)
 HEARTBEAT_FR = can_id(1, 2)
 
@@ -714,7 +714,7 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
             own = parameter(f"device.{board}.tx_depth")
             return own if own else parameter("tx_depth")
 
-        # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
+        # tx_depth of configs/can/driver.yaml, and of boards.yaml for the boards that name their own
         assert {name: depth(name) for name in ("fr", "wrist", "shoulder")} == {
             "fr": 1,
             "wrist": 1,
@@ -750,7 +750,7 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
         ("rx_topic", "names.yaml"),
         ("stats_rate", "driver.yaml"),
         ("dump_service", "names.yaml"),
-        ("devices", "nodes.yaml"),
+        ("devices", "boards.yaml"),
         ("channel", "buses.yaml"),
     ],
 )

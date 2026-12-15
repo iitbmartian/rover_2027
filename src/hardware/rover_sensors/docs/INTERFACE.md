@@ -15,7 +15,7 @@ for a wheel.
 | ODrive | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` | one ODrive each | `can1` |
 
 Every board node is one class, `BoardSensorNode`, the one plugin `rover_sensors::BoardSensorNode` and program
-`board_sensor_node`. The launch starts it once per board of `configs/can/nodes.yaml` and names it `<board>_sensor`, the
+`board_sensor_node`. The launch starts it once per board of `configs/can/boards.yaml` and names it `<board>_sensor`, the
 name of the parameter file `rover_configs` writes for it. The board is the parameter `device`. Its class (`wheel`,
 `wrist`, `base`, `odrive`) is the parameter `class`, which selects the decoder. Any other class stops the
 node with a message that names it. A new class adds a decoder and a line in `BoardSensorNode::make_decoder`.
@@ -91,4 +91,4 @@ Every two way choice about what is read is in `config/directions.yaml` (what is 
 | `base_sensor` | `swap_limit_switches` | `true`: left and right exchanged in `ls_base` |
 | `base_sensor` | `limit_pressed_is_one` | `false`: a pressed switch reads 0 |
 
-Directions of the wheel motors and sensors are set in the wheel firmware (`configs/boards/`).
+Directions of the wheel motors and sensors are set in the wheel firmware (`configs/can/boards.yaml`).

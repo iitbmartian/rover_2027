@@ -1,6 +1,6 @@
 // What differs between the board classes: how a frame of the board becomes readings.
-// BoardSensorNode picks one decoder by the board class that nodes.yaml gives the board. A new class
-// adds a decoder, a branch in make_decoder of board_sensor_node.hpp, and in rover_configs its
+// BoardSensorNode picks one decoder by the board class that boards.yaml gives the board. A new
+// class adds a decoder, a branch in make_decoder of board_sensor_node.hpp, and in rover_configs its
 // classes in board_nodes.py and a builder in node_parameters.py. The entry file
 // src/board_sensor_node.cpp serves every class as it is.
 #pragma once

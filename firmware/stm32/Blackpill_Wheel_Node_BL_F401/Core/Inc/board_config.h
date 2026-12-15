@@ -1,14 +1,14 @@
 /* PLACEHOLDER - REPLACE WITH THE GENERATED HEADER.
  *
- * On rover_2027 core-reorg the ROS side writes this file from configs/ (can/classes/wheel.yaml,
- * can/nodes.yaml, boards/<wheel>.yaml):
+ * On rover_2027 core-reorg the ROS side writes this file from configs/ (the wheel class of can/boards.yaml,
+ * can/boards.yaml, boards/<wheel>.yaml):
  *     ros2 run rover_configs write_board_header bl <this project>/Core/Inc
  * (it refuses while values in configs/ are still to_be_confirmed). Until then this placeholder keeps
  * the project building with the same macro names. Its CONFIG_HASH does not match the YAML, so ROS
  * reports the board "flashed with another configuration" (not ready) until the generated file is here.
  * Values below reproduce the firmware's previous behaviour (no inversion, currents invalid), except
  * the steering zero and the steering filter, which come from wheel_calib_BL.txt (2026-12-11) and
- * are also in configs/boards/bl.yaml, so the generated header carries the same numbers.
+ * are also in the calibration of configs/can/boards.yaml, so the generated header carries the same numbers.
  */
 #ifndef WHEEL_BOARD_CONFIG_H
 #define WHEEL_BOARD_CONFIG_H

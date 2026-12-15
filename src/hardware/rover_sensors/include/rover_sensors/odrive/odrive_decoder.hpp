@@ -1,6 +1,6 @@
 // One ODrive (shoulder or elbow), the reading side: each heartbeat to its odrive_status topic with
 // whether the axis is ready, and once more when a ready axis has gone silent. The heartbeat layout,
-// the ready state and the timeout come from configs/can/classes/odrive.yaml.
+// the ready state and the timeout come from configs/can/boards.yaml (class odrive).
 #pragma once
 
 #include <chrono>

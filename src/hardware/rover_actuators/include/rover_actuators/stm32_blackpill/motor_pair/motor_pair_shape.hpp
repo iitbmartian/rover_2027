@@ -30,7 +30,7 @@ inline void swap_motors_param(const RequiredParams & required, MotorPairLayout &
   }
 }
 
-// Class wrist: configs/can/classes/wrist.yaml names its motors vel_l and vel_r.
+// Class wrist: configs/can/boards.yaml (class wrist) names its motors vel_l and vel_r.
 struct WristMotors
 {
   using Message = rover_msgs::msg::WristCommand;
@@ -42,8 +42,8 @@ struct WristMotors
   static double second(const Message & msg) {return msg.vel_r;}
 };
 
-// Class base: configs/can/classes/base.yaml names its motors velocity and velocity_2. The position
-// field of its message is not part of the board's frame.
+// Class base: configs/can/boards.yaml (class base) names its motors velocity and velocity_2. The
+// position field of its message is not part of the board's frame.
 struct BaseMotors
 {
   using Message = rover_msgs::msg::BaseCommand;

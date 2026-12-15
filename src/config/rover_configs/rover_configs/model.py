@@ -124,7 +124,7 @@ class FrameLayout:
 
 @dataclass(frozen=True)
 class CanClass:
-    """The frames every board of one class exchanges, from can/classes/<name>.yaml."""
+    """The frames every board of one class exchanges, from classes.<name> of can/boards.yaml."""
 
     name: str
     frames: tuple  # of FrameLayout, in file order
@@ -160,7 +160,7 @@ class Bus:
 
 @dataclass(frozen=True)
 class Node:
-    """One board on a bus, from can/nodes.yaml."""
+    """One board on a bus, from can/boards.yaml."""
 
     name: str
     node_id: int
@@ -173,10 +173,20 @@ class Node:
 
 @dataclass(frozen=True)
 class Board:
-    """One board's own values (calibration), from boards/<name>.yaml, read only."""
+    """One board's calibration, with the PWM range or axis values the old nodes read; read only."""
 
     name: str
     values: MappingProxyType
+
+
+@dataclass(frozen=True)
+class BoardSpec:
+    """One board of can/boards.yaml with its three layers merged: defaults, class and board."""
+
+    name: str
+    class_name: str
+    messages: str  # stm32 or odrive: the message pair of the board's node
+    layers: MappingProxyType  # the merged values, {board} and {bus} filled in
 
 
 @dataclass(frozen=True)
@@ -190,6 +200,7 @@ class RoverConfig:
     boards: tuple  # of Board
     mcp2515_timing: tuple  # of (crystal_hz, (cnf1, cnf2, cnf3))
     unconfirmed: tuple  # of (file, dotted key)
+    specs: tuple = ()  # of BoardSpec, in file order
 
     def bus(self, name):
         """The Bus of that name; KeyError if there is none."""

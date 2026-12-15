@@ -32,15 +32,15 @@ def test_the_mobility_and_safety_folders_are_ignored(tmp_path, folder):
 
 def test_a_load_error_is_a_problem(tmp_path):
     root = copy_configs(tmp_path)
-    (root / "configs" / "boards" / "wrist.yaml").unlink()
+    (root / "configs" / "can" / "boards.yaml").unlink()
     found = configs_check.ConfigsCheck(root).problems()
-    assert len(found) == 1 and "wrist.yaml" in found[0]
+    assert len(found) == 1 and "boards.yaml" in found[0]
 
 
 def test_an_inconsistency_is_a_problem(tmp_path):
     root = copy_configs(tmp_path)
-    nodes = root / "configs" / "can" / "nodes.yaml"
-    nodes.write_text(nodes.read_text().replace("node_id: 2,", "node_id: 1,"))
+    boards = root / "configs" / "can" / "boards.yaml"
+    boards.write_text(boards.read_text().replace("node_id: 2\n", "node_id: 1\n"))
     assert any("node_id 1" in p for p in configs_check.ConfigsCheck(root).problems())
 
 

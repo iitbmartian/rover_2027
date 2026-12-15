@@ -26,8 +26,8 @@ def field(offset, kind, scale=1.0):
 
 
 def values(board):
-    """What rover_configs writes for the node of board: configs/can/classes/odrive.yaml, nodes.yaml
-    and boards/<board>.yaml."""
+    """What rover_configs writes for the node of board: configs/can/boards.yaml (class odrive)
+    and configs/arm/boards.yaml."""
     axis, node_id, gear_ratio = BOARDS[board]
     return {
         "class": "odrive",

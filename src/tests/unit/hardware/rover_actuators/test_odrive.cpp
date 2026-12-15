@@ -23,7 +23,7 @@ namespace
 
 constexpr double kPi = 3.14159265358979323846;
 
-// The values of configs/can/classes/odrive.yaml, nodes.yaml and boards/ for the shoulder (node 6)
+// The values of configs/can/boards.yaml and configs/arm/boards.yaml for the shoulder (node 6)
 // or the elbow (node 7): the config has no default.
 OdriveConfig config(uint8_t node_id = 6, double gear_ratio = 100.0)
 {

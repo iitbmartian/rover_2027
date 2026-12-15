@@ -45,9 +45,9 @@ def number(value, where, whole=False):
     has a fraction.
 
     Example:
-        >>> number(50, "boards/elbow.yaml: gear_ratio")
+        >>> number(50, "arm/boards.yaml: gear_ratio")
         50.0
-        >>> number(255.0, "boards/wrist.yaml: pwm_max", whole=True)
+        >>> number(255.0, "can/boards.yaml: pwm_max", whole=True)
         255
     """
     if isinstance(value, bool) or not isinstance(value, int | float):
@@ -129,7 +129,7 @@ class NodeParameters:
     def _motor_board(self, can_class, node, readings):
         pwm_max = number(
             self._config.board(node.name).values["pwm_max"],
-            f"boards/{node.name}.yaml: pwm_max",
+            f"can/boards.yaml: classes.{can_class.name}.frames.motors.fields.motor1.duty.full",
             whole=True,
         )
         command = {**layout(can_class.frame("motors")), "pwm_max": pwm_max}
@@ -147,7 +147,7 @@ class NodeParameters:
         board = self._config.board(node.name).values
         settings = odrive.settings
         timeout = odrive.frame("heartbeat").timeout
-        # the axis of ArmCommand the board drives: 1 for the first ODrive of can/nodes.yaml
+        # the axis of ArmCommand the board drives: 1 for the first ODrive of can/boards.yaml
         axis = self._config.nodes_of(odrive.name).index(node) + 1
         sensor = {
             "axis": axis,
@@ -159,9 +159,11 @@ class NodeParameters:
         actuator = {
             "axis": axis,
             "heartbeat_timeout": timeout,
-            "gear_ratio": number(board["gear_ratio"], f"boards/{node.name}.yaml: gear_ratio"),
+            "gear_ratio": number(
+                board["gear_ratio"], f"arm/boards.yaml: axes.{node.name}.gear_ratio"
+            ),
             "zero_offset_turns": number(
-                board["zero_offset_turns"], f"boards/{node.name}.yaml: zero_offset_turns"
+                board["zero_offset_turns"], f"arm/boards.yaml: axes.{node.name}.zero_offset_turns"
             ),
             **{f: layout(odrive.frame(f)) for f in ("axis_state", "controller_mode")},
             **{f: layout(odrive.frame(f)) for f in ("input_pos", "input_vel")},

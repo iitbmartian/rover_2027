@@ -3,7 +3,7 @@
 #   feedback (type 2, 8 bytes): quad_1 uint16, quad_2 uint16, current_1 uint16, current_2 uint16
 #   motors (type 18, 4 bytes): direction, pwm of motor 1, direction, pwm of motor 2
 # pwm = round(|command| x 255), direction 1 for a positive command and 0 for zero or negative
-# (configs/boards/wrist.yaml pwm_max 255, directions.yaml: no invert, no swap).
+# (`full: 255` in configs/can/boards.yaml, directions.yaml: no invert, no swap).
 # After the start the node refuses commands until a zero comes (arm.yaml require_zero_after_stop).
 board: wrist
 class: wrist

@@ -59,7 +59,7 @@ class Layout:
         for part in ref["key"].split("."):
             block = block[part]
         # keys a codec does not use, such as a field's unknown marker, are left out. A frame of
-        # configs/can/classes holds its fields under fields:, a ROS parameter block beside type.
+        # configs/can/boards.yaml holds its fields under fields:, a ROS parameter block beside type.
         known = set(Field.__dataclass_fields__) - {"name"}
         items = block["fields"].items() if isinstance(block.get("fields"), dict) else block.items()
         fields = [

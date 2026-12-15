@@ -1,6 +1,6 @@
 // A wheel board, what it says: one WheelBoardState per sensors frame and one WheelLimitEvent per
 // limit frame. Every frame is published as it arrives: nothing is stored, repeated or thinned.
-// Layouts, state bits and protocol version come from configs/can/classes/wheel.yaml.
+// Layouts, state bits and protocol version come from configs/can/boards.yaml (class wheel).
 #pragma once
 
 #include <cstddef>

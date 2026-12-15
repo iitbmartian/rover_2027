@@ -10,7 +10,7 @@ namespace rover_sensors
 {
 
 // Bit numbers of heartbeat_reply.state. The one home of the numbers is settings.state_bits in
-// configs/can/classes/wheel.yaml, so no default is written here.
+// configs/can/boards.yaml (class wheel), so no default is written here.
 struct StateBits
 {
   int restarted;

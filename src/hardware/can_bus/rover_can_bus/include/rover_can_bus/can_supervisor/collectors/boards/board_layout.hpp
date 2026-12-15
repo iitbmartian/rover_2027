@@ -1,4 +1,5 @@
-// BoardLayout: the frames of one board class from configs/can/classes, as plain data that decodes.
+// BoardLayout: the frames of one board class from configs/can/boards.yaml, as plain data that
+// decodes.
 #pragma once
 
 #include <cstdint>
@@ -49,7 +50,7 @@ struct FrameLayout
   Decoded decode(const std::vector<uint8_t> & data) const;
 };
 
-/// The frames every board of one class exchanges, from can/classes/<name>.yaml.
+/// The frames every board of one class exchanges, from boards.yaml (classes.<name>).
 /**
  * \code{.cpp}
  * using rover_can_bus::supervisor::FieldLayout;
