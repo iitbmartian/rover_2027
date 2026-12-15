@@ -22,7 +22,7 @@ TOPICS_FILE = ConfigFiles().path("can/names.yaml")
 
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
 # the topics of a board are defaults.topics of boards.yaml, written into the node files
-BOARD_TOPICS = ("health_topic", "rx_topic", "tx_topic")
+BOARD_TOPICS = ("hw/{device}/health", "can/{device}/rx", "can/{device}/tx")
 
 
 # the driver and manager of can1 (configs/can/buses.yaml): the nodes of can0, named after their bus
@@ -110,8 +110,8 @@ def test_every_can_node_has_a_block_and_only_names():
     ), "no name is shared by every node: the board topics are boards.yaml's"
     for node in NODES:
         assert all(is_name(k) for k in names_of(node)), node
-        held = set(BOARD_TOPICS) & set(names_of(node))
-        assert not held, f"{node} holds {sorted(held)}, which are in boards.yaml"
+        held = [key for key, name in names_of(node).items() if name in BOARD_TOPICS]
+        assert not held, f"{node} holds {held}, which are in boards.yaml"
 
 
 @pytest.mark.unit
