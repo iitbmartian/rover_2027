@@ -477,7 +477,12 @@ void BoardNode<Fields>::restart()
     check_ = std::move(check);
     decoder_ = FrameDecoder(settings_.rx_frames);
     encoder_ = FrameEncoder(settings_.tx_frames);
+    // the frames that were stopped stay due, so a refused command is answered with their stop
+    const std::vector<EncodedFrame> stopped = safe_.due();
     safe_ = SafeFrames(settings_.tx_frames);
+    for (const EncodedFrame & frame : stopped) {
+      safe_.sent(frame.name);
+    }
     source_ = HeartbeatSource(static_cast<int>(settings_.value_max), std::random_device{}());
     trace_ = BoardTrace(settings_.board);
     trace_.set(settings_.trace_direction, settings_.trace_throttle);

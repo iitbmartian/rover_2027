@@ -108,8 +108,8 @@ class ArmBoardsNode(Node):
         NodeParameters.guard(
             self,
             names,
-            signed=[n for n in names if n.rsplit(".", 1)[1] in SIGNED],
-            positive=[n for n in names if n.rsplit(".", 1)[1] in POSITIVE],
+            signed=[n for n in names if n.rsplit(".", 1)[-1] in SIGNED],
+            positive=[n for n in names if n.rsplit(".", 1)[-1] in POSITIVE],
         )
         self._health = {}  # board -> (BoardHeartbeat, time it came)
         self._was_ready = {}  # board -> readiness at the last look
