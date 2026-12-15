@@ -71,7 +71,7 @@ Joystick, the Logitech F310 with its switch on X (any Xbox style pad fits), by t
 | Y, A | wrist pitch, forward and back |
 | Back | next steering mode, once per press |
 | Start | brake, and release |
-| Logitech logo | asks `arm/set_mode` for the mode after the one in use on `arm/mode`; nothing until `arm/modes` is known |
+| Logitech logo (Turbo on the EG-C3070W) | asks `arm/set_mode` for the mode after the one in use on `arm/mode`; nothing until `arm/modes` is known |
 | RB, LB | unused: the joystick drives the full range, a full stick is `max_speed`. `button_scale_up` and `button_scale_down` in `devices/xbox.yaml` give the drive speed scale buttons back |
 
 Each arm axis in the file is a stick axis, a button pair or a trigger pair (`axis_`, `buttons_`, `triggers_`,
