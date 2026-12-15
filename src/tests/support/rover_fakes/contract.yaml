@@ -1,10 +1,16 @@
 package: rover_fakes
 status: active
-# entries marked by: mock belong to the mock drive adapter, mock_adapter
+# entries marked by: mock belong to the mock drive adapter, mock_adapter, which emulates the four wheel boards
 subscribes:
-  - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, by: mock}
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of fr: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of fl: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of br: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, by: mock, note: "of bl: motor1 steering duty, motor2 drive duty; older than command_timeout counts as zero"}
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, by: wheels, note: "of fr, fl, br, bl: the frames the board nodes send, commands and heartbeat requests"}
 publishes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, by: wheels, note: "of fr, fl, br, bl: heartbeat replies, sensors frames at the board period and limit frames on a change"}
-  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, by: mock}
-  - {topic: mobility/joint_states, type: sensor_msgs/msg/JointState, by: mock, note: "mirror of wheel_feedback"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of fr: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of fl: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of br: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: mock, qos: "reliable", note: "of bl: motor1.angle steering rad, motor2.velocity wheel rad/s, from the motor model"}
+  - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: mock, qos: "reliable, transient local", note: "of fr, fl, br, bl: ready while the adapter runs"}
