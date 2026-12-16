@@ -34,5 +34,6 @@ def test_the_launch_file_starts_the_window_for_unity_with_the_address_given():
                 if entity.name == "ros_ip"
                 else "".join(getattr(part, "text", "") for part in entity.default_value)
             )
-    node = load().window(context)[0]
-    assert "--simulator" in node._Node__arguments if hasattr(node, "_Node__arguments") else True
+    (node,) = load().window(context)
+    arguments = ["".join(getattr(part, "text", "") for part in a) for a in node.cmd[1:]]
+    assert arguments[:2] == ["--simulator", "unity"]
