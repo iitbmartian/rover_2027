@@ -29,7 +29,7 @@ class LoopParameterTable:
         rows = {name: (LIVE, Checks.number(name, above=0.0)) for name in POSITIVE}
         rows.update({name: (LIVE, Checks.number(name, at_least=0.0)) for name in NOT_NEGATIVE})
         rows.update({name: (LIVE, Checks.flag(name)) for name in SWITCHES})
-        rows.update({name: (LIVE, Checks.start_only(name)) for name in START})
+        rows.update({name: Checks.at_start(name) for name in START})
         for group in ("steer", "drive", *JOINTS):
             for gain in GAIN_FIELDS:
                 name = f"{group}.{gain}"

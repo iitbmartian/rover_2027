@@ -18,7 +18,6 @@ from geometry_msgs.msg import Twist, TwistStamped
 from rclpy.node import Node
 from rover_drive_joints.messages.feedback_subscription import FeedbackSubscription
 from rover_msgs.msg import DriveStatus
-from rover_node_kit.node.live_changes import LIVE, Checks, ParameterTable
 from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.runner import NodeProcess
@@ -26,6 +25,7 @@ from rover_node_kit.safety.brake_follower import BrakeFollower
 from sensor_msgs.msg import JointState
 
 from rover_drive_control.health.health_diagnostics import HealthDiagnostics
+from rover_drive_control.health.health_parameters import LIMIT_NAMES, HealthParameterTable
 from rover_drive_control.health.health_rows import HealthRows
 from rover_drive_control.health.rules.drive_health import DriveHealth
 from rover_drive_control.health.rules.health_limits import HealthLimits
@@ -33,14 +33,7 @@ from rover_drive_control.loops.drive_state import REASONS
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.state_subscription import StateSubscription
 
-LIMIT_NAMES = (
-    "command_timeout",
-    "setpoint_timeout",
-    "cmd_vel_timeout",
-    "rate_window",
-)
 NUMBERS = (*LIMIT_NAMES, "publish_rate", "zero_command")
-START = ("rate_window", "publish_rate", "feedback_msg", "cmd_vel_stamped", "remote")
 POSITIVE = (*LIMIT_NAMES, "publish_rate")  # feedback_timeout is the controller's, see __init__
 STATE_NAMES = {getattr(DriveStatus, state.upper()): state for state in REASONS}
 
@@ -80,16 +73,8 @@ class MobilityHealthNode(Node):
         self.diagnostics = HealthDiagnostics(self)
         self.create_timer(1.0 / read("publish_rate"), self.publish_health)
         # no value restarts this node: the ones it uses at start only are refused
-        self.live = LiveParameters(self, self._table(), self._apply, None, delay=0.0)
+        self.live = LiveParameters(self, HealthParameterTable.build(), self._apply, None, delay=0.0)
         self.get_logger().info("mobility health up")
-
-    @staticmethod
-    def _table():
-        """Live: the ages and what counts as no motion. At start only: the rest."""
-        rows = {n: (LIVE, Checks.number(n, above=0.0)) for n in LIMIT_NAMES}
-        rows["zero_command"] = (LIVE, Checks.number("zero_command", at_least=0.0))
-        rows.update({n: (LIVE, Checks.start_only(n)) for n in START})
-        return ParameterTable(rows)
 
     def _limits(self):
         return HealthLimits(self._feedback_timeout, *(float(self._read(n)) for n in LIMIT_NAMES))

@@ -26,5 +26,5 @@ class JointParameterTable:
         scale = Checks.number("arm_speed_scale", at_least=0.0, at_most=1.0)
         rows["arm_speed_scale"] = (LIVE, scale)
         rows["jog_timeout"] = (LIVE, Checks.number("jog_timeout", above=0.0))
-        rows.update({n: (LIVE, Checks.start_only(n)) for n in START})
+        rows.update({n: Checks.at_start(n) for n in START})
         return ParameterTable(rows)

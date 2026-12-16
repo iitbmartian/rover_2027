@@ -26,39 +26,25 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.values.slew_limiter import SlewLimiter
 from sensor_msgs.msg import Joy
 
-from rover_teleop.arm.arm_context import ArmContext
 from rover_teleop.input.device_map import DeviceMap
 from rover_teleop.input.joy_frame import JoyFrame
 from rover_teleop.input.pad_control import PadControl
 from rover_teleop.input.stale_input import StaleInput
+from rover_teleop.mapping.joy_parameters import (
+    ARM,
+    AXES,
+    BUTTONS,
+    DRIVE_AXES,
+    FLAGS,
+    KINDS,
+    NUMBERS,
+)
 from rover_teleop.mapping.operator_node import OperatorNode
 from rover_teleop.shaping.axis_shaper import AxisShaper
 from rover_teleop.shaping.dead_man import DeadMan
 from rover_teleop.shaping.edge_detector import EdgeDetector
 from rover_teleop.shaping.square_stick import SquareStick
 
-DRIVE_AXES = ("vx", "vy", "wz")
-AXES = (*DRIVE_AXES, "scale")
-ARM = ArmContext.AXES
-BUTTONS = ("deadman", "brake", "mode", "context", "scale_up", "scale_down", "arm_mode")
-NUMBERS = (
-    "accel",
-    "decel",
-    "stop_decel",
-    "yaw_accel",
-    "yaw_brake_factor",
-    "deadband",
-    "expo",
-    "joy_timeout",
-)
-FLAGS = ("require_deadman", "drive_and_arm", "square_stick")
-KINDS = (  # parameter prefix, controls
-    ("axis", (*AXES, *ARM)),
-    ("invert", (*AXES, *ARM)),
-    ("button", BUTTONS),
-    ("buttons", ARM),
-    ("triggers", ARM),
-)
 STILL = (0.0, 0.0, 0.0)
 
 
