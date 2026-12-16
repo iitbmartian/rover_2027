@@ -8,6 +8,7 @@ from commands.quality.test import TestCommand
 from commands.robot.can import CanCommand
 from commands.robot.sim import SimCommand
 from commands.robot.stack import StackCommand
+from commands.robot.up import UpCommand
 from commands.ros2.bag import BagCommand
 from commands.ros2.inspect import ShortcutCommand
 from commands.ros2.launch import LaunchCommand
@@ -26,6 +27,7 @@ COMMANDS = (
     SimCommand,
     CanCommand,
     StackCommand,
+    UpCommand,
     Ros2Command,
     LaunchCommand,
     BagCommand,

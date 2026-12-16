@@ -1,0 +1,20 @@
+"""rover up: the dashboard that starts, stops and tests the rover from a laptop."""
+
+from ..base import Command
+
+
+class UpCommand(Command):
+    """Opens the dashboard on its Launch screen: full stack, bench, stop, brake and recording.
+
+    Example: rover up pi@192.168.1.5; then only: rover up. Once per Pi: rover up --setup
+    """
+
+    name = "up"
+    group = "Robot"
+    usage = "up [user@pi] [--setup] [--max-duty <duty>]"
+    description = "the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench"
+    passthrough = True
+
+    def run(self, args) -> int:
+        script = self._context.repo / self._context.settings.up.script
+        return self._context.ros.run(["python3", script, *args.words])

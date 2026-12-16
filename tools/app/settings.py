@@ -138,6 +138,12 @@ class Stack:
 
 
 @dataclass(frozen=True)
+class Up:
+    script: str  # the laptop's server, which reads the table below by itself
+    server: Mapping
+
+
+@dataclass(frozen=True)
 class Settings:
     """Every value of the command.
 
@@ -160,6 +166,7 @@ class Settings:
     launch: Launch
     bag: Bag
     stack: Stack
+    up: Up
 
     @classmethod
     def load(cls, path: Path):

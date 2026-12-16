@@ -128,3 +128,18 @@ stack:
   joy_launch: teleop.launch.py
   joy_files:
     - configs/mobility/targets/real_drive.yaml
+
+up:
+  script: tools/pi/rover_up.py  # runs on the laptop, reaches the Pi over SSH
+  server:
+    dashboard: src/station/rover_dashboard/start.sh
+    page_port: 5173  # of the dashboard page
+    api_port: 8766  # on 127.0.0.1 only: the buttons of the Launch and Bench screens
+    domain: 10  # ROS domain of the rover
+    pi_repo: rover_2027_main  # checkout on the Pi, from its home folder
+    can_service: rover-can.service  # installed by tools/pi/install_can_service.sh
+    poll: 2.0  # s between looks at what runs on the Pi
+    can: [can0, can1]
+    parts:  # what rover.sh starts: the words after `ros2 launch`
+      hardware: rover_bringup hardware.launch.py
+      mobility: rover_bringup mobility.launch.py

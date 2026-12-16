@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Run the rover from one command on the laptop: the dashboard, the Pi's stack, joystick and bench.
+
+rover up [user@pi-address] [--setup]
+
+Opens the dashboard on its Launch screen. Full stack starts everything on the Pi over SSH and the
+joystick here; Bench starts the boards alone for the Bench screen; Stop all ends both. The address
+is remembered. --setup, once per Pi: an SSH key, and a service that brings up CAN at every boot.
+
+Ctrl+C ends what runs on the laptop. The stack on the Pi stays as it is, its brake too; without the
+joystick the wheels get no new command.
+"""
+
+import argparse
+import os
+import secrets
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import webbrowser
+from pathlib import Path
+
+import yaml
+from up.api import ApiServer, Routes
+from up.controller import Controller
+from up.jobs import JobRunner
+from up.pi_link import LinkError, PiLink, PiState
+from up.programs import Program
+
+REPO = Path(__file__).resolve().parents[2]
+WHEELS = ("fl", "fr", "bl", "br")
+MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
+MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
+LOGS = Path.home() / ".ros" / "rover_up"
+
+
+class NoRos:
+    """Stands in for RosSide on a laptop without ROS or a build: start and stop still work."""
+
+    brake = None
+
+    def __init__(self, problem):
+        self._problem = problem
+
+    @property
+    def bench(self):
+        raise ValueError(self._problem)
+
+    def request_brake(self, engage):
+        raise ValueError(self._problem)
+
+    def close(self):
+        """Nothing runs."""
+
+
+class Services:
+    """What the Routes call.
+
+    Example:
+        ApiServer(port, token, origins, Routes(Services(link, joystick, jobs, controller, ros)))
+    """
+
+    def __init__(self, link, joystick, jobs, controller, ros, sensor_check, poll_period):
+        self._link, self._joystick, self._jobs = link, joystick, jobs
+        self._controller, self._ros, self._sensor_check = controller, ros, sensor_check
+        self._period = poll_period
+        self._pi = PiState()
+        self._ended = threading.Event()
+
+    def watch(self):
+        """Ask the Pi what runs, over and over. For a thread of its own."""
+        while not self._ended.is_set():
+            self._pi = self._link.probe()
+            self._ended.wait(self._period)
+
+    def end(self):
+        self._ended.set()
+
+    def state(self):
+        pi = self._pi
+        return {
+            "host": self._link.host,
+            "reachable": pi.reachable,
+            "problem": pi.problem,
+            "can": pi.can,
+            "parts": pi.parts,
+            "recording": pi.recording,
+            "joystick": self._joystick.running,
+            "brake": self._ros.brake,
+            "job": self._jobs.view(),
+        }
+
+    def act(self, action):
+        work = self._controller.actions.get(action)
+        if work is None:
+            raise ValueError(f"no action {action}")
+        self._jobs.start(action, work)
+
+    def brake(self, engage):
+        return self._ros.request_brake(engage)
+
+    def bench(self):
+        return self._ros.bench
+
+    def check_sensors(self, wheel):
+        from bench.wheel_frames import SENSOR_CHECK_TYPE
+
+        def ask(frames, answer):
+            self._sensor_check.start(frames.can_id(SENSOR_CHECK_TYPE), answer)
+
+        self.bench().check(wheel, ask)
+
+
+class UpApp:
+    """Reads the arguments, then runs until Ctrl+C."""
+
+    def __init__(self):
+        config = yaml.safe_load((REPO / "tools" / "config.yaml").read_text(encoding="utf-8"))
+        self._values = config["up"]["server"]
+
+    def arguments(self, argv):
+        parser = argparse.ArgumentParser(prog="rover up", description=__doc__.splitlines()[0])
+        parser.add_argument("host", nargs="?", help="user@pi-address, remembered for next time")
+        parser.add_argument("--setup", action="store_true", help="once per Pi: key and CAN at boot")
+        parser.add_argument("--pi-repo", default=self._values["pi_repo"], help="checkout on the Pi")
+        parser.add_argument("--domain", type=int, default=self._values["domain"])
+        parser.add_argument("--max-duty", type=float, default=0.4, help="bench: at most 0.9")
+        parser.add_argument("--page-port", type=int, default=self._values["page_port"])
+        parser.add_argument("--no-browser", action="store_true")
+        args = parser.parse_args(argv)
+        if not 0.0 < args.max_duty <= MAX_DUTY_CAP:
+            parser.error(f"--max-duty is above 0 and at most {MAX_DUTY_CAP}")
+        remembered = MEMORY.read_text(encoding="utf-8").strip() if MEMORY.is_file() else ""
+        args.host = args.host or os.environ.get("PI") or remembered
+        if not args.host:
+            parser.error("say which Pi, once: rover up <user>@<pi-address>")
+        return args
+
+    def run(self, argv):
+        args = self.arguments(argv)
+        values = {**self._values, "pi_repo": args.pi_repo, "domain": args.domain}
+        values["page_port"] = args.page_port
+        try:
+            link = PiLink(args.host, values)
+        except LinkError as error:
+            sys.exit(str(error))
+        MEMORY.parent.mkdir(parents=True, exist_ok=True)
+        MEMORY.write_text(args.host + "\n", encoding="utf-8")
+        return self._setup(args.host, values) if args.setup else self._serve(args, link, values)
+
+    @staticmethod
+    def _setup(host, values):
+        """Asks for the Pi's password in this terminal; nothing is kept but the key."""
+        script = REPO / "tools" / "pi" / "install_can_service.sh"
+        there = ".rover_install_can_service.sh"
+        steps = (
+            ["ssh-copy-id", host],
+            ["scp", script, f"{host}:{there}"],
+            ["ssh", "-t", host, f"sudo bash {there} {values['pi_repo']}; rm -f {there}"],
+        )
+        for step in steps:
+            print("$", *step, flush=True)
+            code = subprocess.run([str(s) for s in step]).returncode
+            if code:
+                return code
+        return 0
+
+    @staticmethod
+    def _ros(args):
+        os.environ["ROS_DOMAIN_ID"] = str(args.domain)
+        try:
+            from up.ros_side import RosSide
+        except ImportError as error:
+            print(f"No brake button and no bench: {error}. Run `rover build` here first.")
+            return NoRos(f"this laptop has no build ({error.name}): run `rover build`")
+        return RosSide(REPO, WHEELS, args.max_duty)
+
+    @staticmethod
+    def _port_taken(port):
+        with socket.socket() as probe:
+            return probe.connect_ex(("127.0.0.1", port)) == 0
+
+    def _serve(self, args, link, values):
+        from bench.pi_sensor_check import PiSensorCheck
+
+        if self._port_taken(args.page_port):
+            sys.exit(
+                f"port {args.page_port} is in use: another dashboard runs on this laptop. "
+                "End it, or add --page-port <other>"
+            )
+        token = secrets.token_urlsafe(24)
+        page = f"localhost:{values['page_port']}"
+        env = {**os.environ, "ROS_DOMAIN_ID": str(args.domain), "DOMAIN": str(args.domain)}
+        env["PAGE_PORT"] = str(args.page_port)
+        joystick = Program(["tools/rover", "stack", "joy"], LOGS / "joystick.log", env, REPO)
+        dashboard = Program([values["dashboard"]], LOGS / "dashboard.log", env, REPO)
+        ros = self._ros(args)
+
+        def halt_bench():
+            if not isinstance(ros, NoRos):
+                ros.bench.shut()
+
+        controller = Controller(
+            link,
+            joystick,
+            halt_bench,
+            lambda: dashboard.signal(signal.SIGUSR1),
+            values["can_service"],
+        )
+        services = Services(
+            link, joystick, JobRunner(), controller, ros, PiSensorCheck(args.host), values["poll"]
+        )
+        origins = (f"http://{page}", f"http://127.0.0.1:{values['page_port']}")
+        ended = threading.Event()
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, lambda *_: ended.set())
+        try:
+            server = ApiServer(values["api_port"], token, origins, Routes(services))
+        except OSError as error:
+            ros.close()
+            sys.exit(f"port {values['api_port']}: {error.strerror}. Is `rover up` already running?")
+        try:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            threading.Thread(target=services.watch, daemon=True).start()
+            print(f"Pi {args.host}, ROS domain {args.domain}. Starting the page...", flush=True)
+            try:
+                dashboard.start(settle=3.0)
+            except RuntimeError as error:
+                sys.exit(f"the dashboard did not start: {error}")
+            address = f"http://{page}/?screen=launch#launcher={server.server_address[1]}:{token}"
+            print(f"Open {address}\nCtrl+C ends it here; the Pi keeps running.", flush=True)
+            if not args.no_browser:
+                webbrowser.open(address)
+            ended.wait()
+        finally:
+            services.end()
+            server.shutdown()
+            ros.close()
+            joystick.stop()
+            dashboard.stop()
+            print("Closed. The Pi was left as it is.")
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(UpApp().run(sys.argv[1:]))
