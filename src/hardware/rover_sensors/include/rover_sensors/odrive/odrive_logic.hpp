@@ -5,18 +5,18 @@
 #include <cstdint>
 #include <optional>
 
-#include "rover_can/codec/codec.hpp"
-#include "rover_can/codec/odrive.hpp"
+#include "rover_can_bus/codec/codec.hpp"
+#include "rover_can_bus/codec/odrive.hpp"
 
 namespace rover_sensors
 {
 
-using rover_can::codec::AxisStatus;
+using rover_can_bus::codec::AxisStatus;
 
 // The values come from configs/can/classes/odrive.yaml, so none is written here.
 struct OdriveReadingConfig
 {
-  rover_can::codec::Field heartbeat_error, heartbeat_state, heartbeat_result;
+  rover_can_bus::codec::Field heartbeat_error, heartbeat_state, heartbeat_result;
   uint32_t closed_loop_state = 0;  // axis_state of a ready axis
   uint32_t success_result = 0;     // procedure_result of a ready axis
   double heartbeat_timeout = 0.0;  // s, an older heartbeat does not make an axis ready
@@ -40,7 +40,9 @@ public:
   : config_(config) {}
 
   // A heartbeat. Nothing for a short or unreadable frame.
-  std::optional<AxisReading> heartbeat(const rover_can::codec::Data & data, int length, double now);
+  std::optional<AxisReading> heartbeat(
+    const rover_can_bus::codec::Data & data, int length,
+    double now);
 
   // Once when the heartbeat of a ready axis has become too old.
   std::optional<AxisReading> check(double now);

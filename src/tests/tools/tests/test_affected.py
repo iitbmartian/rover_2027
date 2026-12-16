@@ -20,7 +20,7 @@ def repo(tmp_path_factory):
             "src/hardware/reader/package.xml": package("reader"),
             "src/hardware/faked/package.xml": package("faked"),
             "src/hardware/alone/package.xml": package("alone"),
-            "src/hardware/can_bus/rover_can/package.xml": package("rover_can"),
+            "src/hardware/can_bus/rover_can_bus/package.xml": package("rover_can_bus"),
             "src/config/rover_configs/package.xml": package("rover_configs"),
             "src/tests/support/rover_tests/package.xml": package("rover_tests", "demo", "alone"),
             "src/tests/support/rover_test_utils/package.xml": package("rover_test_utils"),
@@ -129,7 +129,10 @@ def test_firmware_selects_boards(repo, changed, boards):
 
 def test_a_board_yaml_or_the_codec_in_ros_selects_boards_too(repo):
     assert select(repo, "src/hardware/alone/config/wrist.yaml").boards == ["wrist"]
-    assert select(repo, "src/hardware/can_bus/rover_can/src/codec.cpp").boards == ["wheel", "wrist"]
+    assert select(repo, "src/hardware/can_bus/rover_can_bus/src/codec.cpp").boards == [
+        "wheel",
+        "wrist",
+    ]
 
 
 def test_a_suite_change_of_a_used_package_is_not_compared_with_main(repo):

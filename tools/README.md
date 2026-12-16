@@ -47,12 +47,12 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover help [command]` | the full list |
 
 ```bash
-rover build rover_can                  # one package
-rover test rover_can                   # its tests
+rover build rover_can_bus                  # one package
+rover test rover_can_bus                   # its tests
 rover create hardware rover_lights     # a new package
 rover can stop                         # every bus
 rover can status --bus can1            # one bus
-rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control stop fr fl --service can/control
+rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_control stop fr fl --service can/can0/control
 ```
 
 ## All commands and options

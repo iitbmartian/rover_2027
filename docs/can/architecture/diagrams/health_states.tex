@@ -1,0 +1,21 @@
+% Full text width (15.9 cm). Health states of one board, as judged by the manager.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  st/.style={box=#1, minimum width=2.6cm, minimum height=10mm, text width=2.4cm, font=\footnotesize\bfseries}]
+\path[use as bounding box] (-0.05,-5.5) rectangle (15.95,0.9);
+\node[st=mrtGray] (u) at (1.4,0) {unknown};
+\node[st=mrtBlue] (h) at (7.8,0) {healthy};
+\node[st=mrtOrange] (uh) at (7.8,-4.4) {unhealthy};
+\node[st=mrtRed] (l) at (1.4,-4.4) {lost};
+\node[st=mrtPurple] (s) at (14.4,-2.2) {stopped};
+\draw[flow,->] (u) -- node[elab,above=1pt]{3 right answers in a row} (h);
+\draw[flow,->] ([xshift=-6mm]h.south) -- node[elab,left,align=right]{no right answer\\for 0.5 s} ([xshift=-6mm]uh.north);
+\draw[flow,->] ([xshift=6mm]uh.north) -- node[elab,right,align=left]{3 right\\answers} ([xshift=6mm]h.south);
+\draw[flow,->] (uh) -- node[elab,above=1pt]{silent for 1.0 s} (l);
+\draw[flow,->] (l.north) -- node[elab,left]{heard again} (u.south);
+\draw[flow,->] (h.east) -| node[elab,above=1pt,pos=0.25]{stop command} (s.north);
+\draw[flow,->] (s.south) |- node[elab,below=1pt,pos=0.75]{start command} (uh.east);
+\end{tikzpicture}
+\end{document}

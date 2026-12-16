@@ -12,7 +12,7 @@ pytestmark = pytest.mark.unit
 
 
 def test_ids_types_and_lengths_match_the_driver():
-    bus = node_values("can_bus")
+    bus = node_values("can_bus_can0")
     for name, node_id in NODES.items():
         wheel = node_values(f"{name}_actuator")
         assert (wheel["class"], wheel["device"]) == ("wheel", name)
@@ -56,7 +56,7 @@ def test_every_board_node_has_the_whole_guard_in_its_file():
     }
     for file, nodes in (
         ("wheels.yaml", ("wheel_actuator",)),
-        ("arm.yaml", ("wrist_actuator", "base_actuator", "gripper_actuator", "odrive_actuator")),
+        ("arm.yaml", ("wrist_actuator", "base_actuator", "odrive_actuator")),
     ):
         for node in nodes:
             assert guard <= set(settings(file, node)), (node, guard - set(settings(file, node)))

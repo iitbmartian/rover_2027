@@ -1,6 +1,6 @@
 """Fake drivers and managers of the CAN buses, for the tests of can_supervisor.
 
-A FakeCanDriver serves the lifecycle services of can_bus and keeps the state itself. A
+A FakeCanDriver serves the lifecycle services of a driver and keeps the state itself. A
 FakeCanManager publishes a CanHealth, serves CanControl and acts on its driver as the real manager
 does: stop deactivates it, start configures and activates it. Both are named and wired from
 configs/ and the CAN topic names file, so the supervisor under test runs with its real settings.
@@ -29,7 +29,7 @@ class FakeCanDriver(Node):
     """A driver that is only a lifecycle state: unconfigured, inactive or active.
 
     Example:
-        driver = FakeCanDriver("can_bus")
+        driver = FakeCanDriver("can_bus_can0")
         driver.state          # 'unconfigured'; `steps` lists the transitions asked of it
     """
 

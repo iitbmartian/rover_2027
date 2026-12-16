@@ -1,4 +1,4 @@
-"""The arm axis values to the values of the eight arm motors. No ROS."""
+"""The arm axis values to the values of the six arm motors. No ROS."""
 
 import math
 from dataclasses import dataclass
@@ -39,8 +39,7 @@ class MotorSplit:
         self._inverts = inverts
 
     def motors(self, axes):
-        """{motor: value} of wrist_l, wrist_r, base_1, base_2, shoulder, elbow, gripper and
-        gripper_servo, in that order."""
+        """{motor: value} of wrist_l, wrist_r, base_1, base_2, shoulder and elbow, in that order."""
         axis = {a.name: self._finite(axes.get(a.name, 0.0)) for a in AXES}
         wrist_l, wrist_r = self._wrist_mix.motors(
             roll=axis["wrist_roll"], pitch=axis["wrist_pitch"]
@@ -52,8 +51,6 @@ class MotorSplit:
             "base_2": self._turned("base_2", axis["base"]),
             "shoulder": axis["shoulder"],
             "elbow": axis["elbow"],
-            "gripper": axis["gripper"],
-            "gripper_servo": axis["gripper_servo"],
         }
 
     @staticmethod

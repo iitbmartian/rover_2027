@@ -17,9 +17,9 @@ This file only composes: it decides the files, names and clock of each part, and
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
 with arm:=true rover_arm_control arm_nodes.launch.py, and the target's adapter launch), and with
-domain:=real can:=true the CAN system: rover_can can.launch.py, rover_actuators actuators.launch.py
-and rover_sensors sensors.launch.py. The arguments each of them takes are those of NodeSettings in
-rover_node_kit. twist_mux
+domain:=real can:=true the CAN system: rover_can_bus can.launch.py,
+rover_actuators actuators.launch.py and rover_sensors sensors.launch.py. The arguments each of them
+takes are those of NodeSettings in rover_node_kit. twist_mux
 (configs/mobility/mux.yaml) and the real adapter, which joins two packages in one process, are
 started here.
 
@@ -56,7 +56,7 @@ from launch.actions import (
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetRemap
-from rover_configs import ConfigFiles, PlainYaml
+from rover_configs import ConfigFiles, LaunchFiles, PlainYaml
 from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
@@ -146,7 +146,7 @@ ARGUMENTS = [  # name, default, choices, description
         "can",
         "false",
         FLAG,
-        "real: also start the CAN system, as rover_can can.launch.py with rover_actuators "
+        "real: also start the CAN system, as rover_can_bus can.launch.py with rover_actuators "
         "actuators.launch.py and rover_sensors sensors.launch.py beside it",
     ),
     (
@@ -389,7 +389,7 @@ def can_system(plan):
     actuators = {"actuator_directions": plan.value("actuator_directions")}
     sensors = {"sensor_directions": plan.value("sensor_directions")}
     return [
-        include("rover_can", "can.launch.py", **can),
+        include("rover_can_bus", "can.launch.py", **can),
         include(
             "rover_actuators", "actuators.launch.py", **{k: v for k, v in actuators.items() if v}
         ),
@@ -400,7 +400,7 @@ def can_system(plan):
 def adapter(plan):
     """The target's adapter: its package's launch file, or the real rover's process."""
     if plan.domain == "real":
-        can_names = [share("rover_can", "config", "can_topics.yaml")]
+        can_names = [LaunchFiles.can_file("topics")]
         return [real_adapter(can_names + params_of(plan), plan.remaps)]
     target = plan.target
     # unity setpoint and twist: Unity runs the wheel loops or follows cmd_vel, so no effort goes out

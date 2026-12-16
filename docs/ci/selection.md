@@ -58,7 +58,7 @@ A file inside a ROS package, a package suite or a system suite can also select b
 
 | Changed | Boards |
 |---|---|
-| anything in the package `rover_can` (codec and driver) | every board |
+| anything in the package `rover_can_bus` (codec and driver) | every board |
 | a `<board>.yaml` file inside a ROS package | that board |
 | a ROS YAML file or driver folder that a `board.yaml` names | that board |
 

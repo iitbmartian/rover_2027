@@ -20,8 +20,8 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-TOPICS = REPO / "src/hardware/can_bus/rover_can/config/can_topics.yaml"
-SETUP = REPO / "src/hardware/can_bus/rover_can/scripts/setup_can.sh"
+TOPICS = REPO / "configs/can/names.yaml"
+SETUP = REPO / "src/hardware/can_bus/rover_can_bus/scripts/setup_can.sh"
 BOARDS = tuple(yaml.safe_load((REPO / "configs/can/nodes.yaml").read_text())["nodes"])
 
 
@@ -81,10 +81,10 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
         for side in ("sensor", "actuator"):
             assert moved.files.node(f"{board}_{side}")
 
-    rover_can = rover_cli_buses()(moved.root, TOPICS)
-    assert [r.bus for r in rover_can.requests([])] == [bus.name for bus in started]
+    rover_can_bus = rover_cli_buses()(moved.root, TOPICS)
+    assert [r.bus for r in rover_can_bus.requests([])] == [bus.name for bus in started]
     for board, bus in moves.items():
-        (request,) = rover_can.requests([board])
+        (request,) = rover_can_bus.requests([board])
         assert (request.bus, request.boards) == (bus, (board,))
 
 

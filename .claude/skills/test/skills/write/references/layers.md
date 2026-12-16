@@ -114,9 +114,14 @@ if(BUILD_TESTING)
 endif()
 ```
 
+- Keep the object alive: `const auto & r = make().reports.at(0);` dangles once the line ends. Store the result in a
+  variable first.
+- A "complete settings" helper sets every field that each check requires. A change that adds a setting adds it to
+  the helper in the same change.
+
 In this repository C++ tests sit in the suite folder with their own `CMakeLists.txt` and an empty
 `COLCON_IGNORE` beside it. Target names are in [naming.md](naming.md). Follow an existing suite such as
-`src/tests/unit/hardware/can_bus/rover_can/`. `gtest.py` fails a target that runs no test.
+`src/tests/unit/hardware/can_bus/rover_can_bus/`. `gtest.py` fails a target that runs no test.
 
 ## sim
 
@@ -133,6 +138,7 @@ simulator's ground truth, and wait on sim time. Check scripts that need a runnin
 | flaky | fixed sleeps, wall-clock timing | `wait_for`, `ClockPublisher` |
 | subscriber in the test stays silent | QoS, namespace | match the node |
 | import error | workspace built and sourced | `rover build <package>` |
+| ruff F811 on a pytest fixture imported from another test module | the argument redefines the import | `# ruff: noqa: F811  (the pytest fixtures are imported and then named as arguments)` after the module docstring |
 
 ## Sources
 

@@ -7,6 +7,5 @@ names:
   arm/set_mode: arm/set_mode
   wrist_commands: wrist_commands
   base_commands: base_commands
-  gripper_commands: gripper_commands
   arm_position_commands: arm_position_commands
   safety/brake: safety/brake

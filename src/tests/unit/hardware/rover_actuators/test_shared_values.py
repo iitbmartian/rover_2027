@@ -14,7 +14,7 @@ from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 pytestmark = pytest.mark.unit
 
 ACTUATION = Path(get_package_share_directory("rover_actuators"))
-CAN = Path(get_package_share_directory("rover_can"))
+CAN = Path(get_package_share_directory("rover_can_bus"))
 SRC = Path(__file__).resolve().parents[4]  # the src folder of the repository
 
 
@@ -55,7 +55,9 @@ def test_the_can_files_list_the_wheels_in_the_can_order():
 
 
 def test_the_cpp_node_has_the_can_order():
-    hpp = (SRC / "hardware/can_bus/rover_can/include/rover_can/codec/wheels.hpp").read_text()
+    hpp = (
+        SRC / "hardware/can_bus/rover_can_bus/include/rover_can_bus/codec/wheels.hpp"
+    ).read_text()
     names = re.search(r"kWheelNames\{([^}]*)\}", hpp).group(1)
     assert re.findall(r'"(\w+)"', names) == list(CAN_ORDER)
 
@@ -148,7 +150,7 @@ def test_the_wheel_node_ids_are_those_of_the_board_table():
 def test_the_arm_node_ids_are_those_of_the_board_table():
     table = board_table()
     arm = config("arm.yaml")
-    for board in ("wrist", "base", "gripper"):
+    for board in ("wrist", "base"):
         assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
     for board in ("shoulder", "elbow"):  # one node per ODrive
         assert arm[board]["ros__parameters"]["node_id"] == table[board][0]
@@ -159,7 +161,7 @@ def test_the_arm_node_ids_are_those_of_the_board_table():
 def test_the_board_ids_are_those_of_the_boards():
     table = board_table()
     # the link base firmware also uses 9 today: one of the two has to change on the board
-    assert (table["wrist"][0], table["gripper"][0], table["base"][0]) == (9, 10, 8)
+    assert (table["wrist"][0], table["base"][0]) == (9, 8)
     assert (table["shoulder"][0], table["elbow"][0]) == (6, 7)
 
 
@@ -172,7 +174,6 @@ def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
     for board, messages in (
         ("wrist", ("command",)),
         ("base", ("command",)),
-        ("gripper", ("command", "start", "sensor_check")),
     ):
         node = arm[board]["ros__parameters"]
         for message in messages:
@@ -184,15 +185,9 @@ def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
             assert (odrive[message]["type"], odrive[message]["length"]) == wire("odrive", message)
 
 
-def test_the_gripper_holds_its_servo_before_the_driver_gives_up():
-    gripper = params("arm.yaml", "gripper")
-    hold, timeout = gripper["hold"], can_bus()["command_timeout"]
-    assert hold["after"] + hold["tick"] < timeout and hold["period"] + hold["tick"] < timeout
-
-
 def test_the_safe_frames_of_the_arm_boards_give_no_pwm():
     arm = config("arm.yaml")
-    for board in ("wrist", "base", "gripper"):
+    for board in ("wrist", "base"):
         command = arm[board]["ros__parameters"]["command"]
         safe = can_bus()["class"][board]["motors"]["safe"]
         motors = [v for v in command.values() if isinstance(v, dict) and "pwm" in v]

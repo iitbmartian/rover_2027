@@ -1,15 +1,15 @@
 // What every motor board command is made of: a frame's address, and one motor's direction and PWM
-// bytes from a command of -1 to 1. No ROS. The wrist, link base and gripper build on it.
+// bytes from a command of -1 to 1. No ROS. The wrist and link base build on it.
 #pragma once
 
 #include <cstdint>
 
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
 namespace rover_actuators
 {
 
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 // One frame: of a board, of a message type, with this many bytes.
 struct FrameSpec

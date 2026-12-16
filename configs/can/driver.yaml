@@ -1,6 +1,7 @@
-# The CAN driver (rover_can can_bus): its timeouts, thread priorities and buffers. The bus is in
+# The CAN driver (rover_can_bus can_bus): its timeouts, thread priorities and buffers. The bus is in
 # buses.yaml, the boards in nodes.yaml, what may be sent to each in classes/; rover_configs gives
-# the driver those after this file. One driver runs per bus; every driver takes these settings.
+# the driver those after this file. One driver runs per bus; every driver takes these settings,
+# the launch gives them to each under its own node name.
 can_bus:
   ros__parameters:
     # The adapter is an MCP2515 on SPI (Raspberry Pi 5). It holds only two received frames and sends one at
@@ -23,19 +24,49 @@ can_bus:
     rx_timing: true             # time the receive thread (diagnostics rx.*), on while measuring, see porting plan stage 1
     rx_depth: 1000              # history of each rx topic, nothing is thinned
     # Latest command wins: a command frame waiting for the bus is replaced by the newer one of its board and
-    # type (the count is `replaced` in diagnostics), so a board never gets an old command after a stall or
+    # type (the count is `tx.replaced` in diagnostics), so a board never gets an old command after a stall or
     # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
     # that is sent one-off events takes a few more: nodes.yaml, tx_depth.
     tx_depth: 1                 # history of each tx topic, unless the board sets its own
-    # the names of its topics and service are in rover_can config/can_topics.yaml
+    # the names of its topics and service are in names.yaml
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz
+    diagnostics_depth: 10       # history of the diagnostics topic
+
+    # Send thread. A frame that meets a full kernel queue is sent again after retry_pause, for retry_for at most.
+    retry_pause: 0.0002         # s, about one frame at 500 kbit/s
+    retry_for: 0.02             # s a frame is retried before it is given up
+    report_every: 1.0           # s between two warnings about frames that could not be sent
+    safe_retry_every: 0.1       # s before a safe frame that was not sent is tried again (leaves room for other frames)
+    send_tick_min: 0.001        # s, the send thread waits command_timeout / 10, at least this long
+    send_tick_max: 0.01         # s, and at most this long
+
+    # Waits that bound how late a thread notices a stop or a change
+    receive_wait: 0.05          # s one read of the bus waits, which is how long stop() may wait for the receive thread
+    link_wait: 0.01             # s the receive thread waits for a bus to be opened again
+    heartbeat_tick: 0.01        # s between looks at the heartbeats that are due; a heartbeat is sent at most this late
+    warn_period: 1.0            # s between two repeats of the same warning
+
+    # A change of a value that is not live restarts the node after this long, so several changes made
+    # within it share one restart (docs/can/driver.md lists which values are live)
+    restart_delay: 0.5          # s
+
+    # Statistics and debugging (docs/can/debugging.md)
+    stats_rate: 2.0             # Hz of the bus_stats topic (live)
+    stats_depth: 10             # history of the bus_stats topic
+    event_log_size: 100         # recent driver events that the dump service returns
+    # Frame trace, all three live. A listed board has its frames logged by the rx and tx loggers of the
+    # driver, at most one line per board and direction every throttle seconds.
+    # ROS cannot read an empty list from a file, so trace.boards stays out until set; it then traces nothing.
+    # trace.boards: [fr]        # boards to trace, e.g. ros2 param set /can_bus_can0 trace.boards "[fr]"
+    trace.direction: both       # rx, tx or both
+    trace.throttle: 0.5         # s, 0: every frame
 
     # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
     # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)
 
-    # Boards running from the start, the others are stopped until can_bus/set_boards starts them: nothing
+    # Boards running from the start, the others are stopped until can_bus_<bus>/set_boards starts them: nothing
     # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a
     # file, so the key stays out until set. Launch: boards:=fr,fl
     # start_boards: [fr, fl, br, bl]

@@ -8,6 +8,7 @@ Read these before writing a package, node, launch file or config file.
 | Which folder, how is it named, when is it split? | [folders.md](folders.md) |
 | One node or several, topic or service or action, names, QoS, frames, launch? | [nodes.md](nodes.md) |
 | Where does a value live, how is it declared, checked and overridden? | [parameters.md](parameters.md) |
+| How does a node take parameter changes while it runs, and what stays out of a hardware package? | [live-parameters.md](live-parameters.md) |
 | What differs between mock, Gazebo, Unity and the real rover? | [targets.md](targets.md) |
 
 ## Where is what
@@ -22,9 +23,10 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_description` | description | `description.launch.py` | [README](../../src/description/rover_description/README.md) |
 | `rover_node_kit` | common | none, a library | [README](../../src/common/rover_node_kit/README.md) |
 | `rover_configs` | config | none, `BoardLaunch` serves the board launch files | [README](../../src/config/rover_configs/README.md) |
-| `rover_can` | hardware/can_bus | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can_bus/rover_can/README.md) |
+| `rover_can_bus` | hardware/can_bus | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can_bus/rover_can_bus/README.md) |
 | `rover_actuators` | hardware | `actuators.launch.py` | [README](../../src/hardware/rover_actuators/README.md) |
 | `rover_sensors` | hardware | `sensors.launch.py` | [README](../../src/hardware/rover_sensors/README.md) |
+| `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
 | `rover_cameras` | hardware/cameras | `cameras.launch.py` | [README](../../src/hardware/cameras/rover_cameras/README.md) |
 | `comms` | hardware | planned | [comms](../../src/hardware/comms/README.md) |
@@ -44,7 +46,7 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_unity` | simulation | `adapter.launch.py`, `endpoint.launch.py` | [README](../../src/simulation/rover_unity/README.md) |
 | `rover_motor_model` | simulation | none, a library | [README](../../src/simulation/rover_motor_model/README.md) |
 | `rover_dashboard` | station | planned | [README](../../src/station/rover_dashboard/README.md) |
-| `rover_bringup` | bringup | `mobility.launch.py` (`can:=true` adds the CAN system), `sim.launch.py`, `pipeline.launch.py` | [README](../../src/bringup/rover_bringup/README.md) |
+| `rover_bringup` | bringup | `mobility.launch.py` (`can:=true` adds the CAN system), `health.launch.py`, `sim.launch.py`, `pipeline.launch.py` | [README](../../src/bringup/rover_bringup/README.md) |
 | `rover_fakes` | tests/support | `mock.launch.py`, `bench.launch.py`, `fakes.launch.py` | [README](../../src/tests/support/rover_fakes/README.md) |
 | `rover_test_utils` | tests/support | none, a library | [README](../../src/tests/support/rover_test_utils/README.md) |
 | `rover_tests` | tests/support | none, installs the simulator checks | [README](../../src/tests/support/rover_tests/README.md) |

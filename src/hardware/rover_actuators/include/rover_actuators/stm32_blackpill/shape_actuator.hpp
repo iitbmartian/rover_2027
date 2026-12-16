@@ -1,10 +1,10 @@
 // The sending side of one STM32 Blackpill board: its command topic, one frame or more for each
 // command, the tx topic of the board, diagnostics, the brake guard and the refused
 // count. What differs between board classes is a Shape: the wheels, the wrist and link base (a
-// motor pair) and the gripper. BoardActuatorNode (src/board_actuator_node.cpp) picks the shape by
+// motor pair). BoardActuatorNode (src/board_actuator_node.cpp) picks the shape by
 // parameter class. Ids, frame layouts, depths and the guard's settings have no default
 // here: configs/ and the settings files give them (RequiredParams). The topic names default to
-// those of rover_can's can_topics.yaml, which a test proves equal; "{device}" in a topic is the
+// those of configs/can/names.yaml, which a test proves equal; "{device}" in a topic is the
 // board's name.
 //
 // A Shape is a class with:

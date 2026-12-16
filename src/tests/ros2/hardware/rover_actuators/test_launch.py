@@ -42,7 +42,6 @@ BOARDS = {
     "bl": "wheel",
     "wrist": "wrist",
     "base": "base",
-    "gripper": "gripper",
     "shoulder": "odrive",
     "elbow": "odrive",
 }
@@ -71,7 +70,7 @@ def generate_test_description():
             launch_arguments={**arguments, "respawn": "false"}.items(),
         )
         for package, file, arguments in (
-            ("rover_can", "can.launch.py", {"channel": channel}),
+            ("rover_can_bus", "can.launch.py", {"channel": channel}),
             ("rover_actuators", "actuators.launch.py", {}),
             ("rover_sensors", "sensors.launch.py", {}),
         )
@@ -116,7 +115,7 @@ class TestCanSystem(unittest.TestCase):
     def test_1_the_supervisor_activates_the_driver(self):
         deadline = time.monotonic() + 20.0
         while True:
-            state = self.call(GetState, "can_bus/get_state", GetState.Request()).current_state
+            state = self.call(GetState, "can_bus_can0/get_state", GetState.Request()).current_state
             if state.id == State.PRIMARY_STATE_ACTIVE:
                 return
             self.assertLess(time.monotonic(), deadline, f"can_bus stayed {state.label}")

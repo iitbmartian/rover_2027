@@ -2,164 +2,134 @@
 
 # Rover Agni
 
-Rover Agni is the ROS 2 Jazzy software stack of the IIT Bombay Mars Rover Team. It runs on the rover's Jetson and
-Intel NUC, and on development laptops.
+Rover Agni is the Mars rover built by the IIT Bombay Mars Rover Team. This repository holds its software: the
+drive and steering control, the robotic arm, autonomous navigation, and the CAN interface. The simulations are built on Gazebo and Unity.
 
-The packages under `src/` drive and steer the rover, move the arm joint by joint, read joystick and keyboard input,
-and hold the brake. The cameras are tiled into one picture for the base station. Autonomy uses an EKF, SLAM and Nav2. Gazebo and Unity simulate the rover with the same node and
-topic names as the real one. On the rover, `rover_can` talks over CAN to the STM32 Blackpill and ODrive boards. On
-GitHub, CI lints each change and runs the unit and ROS 2 tests of the packages it touches.
-
-To start, follow [Setup](#setup) and open the simulator with `rover sim`. [Launch files](#launch-files) gives the
-command for each part of the rover, [docs/structure](docs/structure/README.md) maps every package, and
-[docs/hardware](docs/hardware/README.md) lists the boards, buses and computers.
+The stack is built on ROS 2 Jazzy and Ubuntu 24.04. On the rover it runs across an Intel NUC, a Jetson and a
+Raspberry Pi 5.
 
 ## Setup
 
-You need Ubuntu 24.04 with [ROS 2 Jazzy](https://docs.ros.org/en/jazzy/Installation.html) and `git`.
-
 ```bash
 git clone git@github.com:iitbmartian/rover_2027.git && cd rover_2027
-tools/rover setup      # once: installs what the repository needs (asks for sudo), puts `rover` on your PATH
+tools/rover setup      # installs ROS dependencies (asks for sudo), puts `rover` on your PATH
 rover build
-rover test
 ```
 
-Open a new terminal if `rover` is not found right after setup.
+Open a new terminal if `rover` is not found. Add `eval "$(rover completion)"` to `~/.bashrc` for tab completion.
+On Windows the command runs in Docker: see [tools](tools/README.md#first-time).
 
-### On Windows
+## Simulation
 
-The command runs in a Docker container, so start Docker Desktop first. In PowerShell, in the repository:
-
-```powershell
-py -3 -m pip install pyyaml     # once
-.\tools\rover.cmd setup         # once: builds the image, which needs several GB
-.\tools\rover.cmd test unit
+```bash
+rover sim                          # Gazebo, flat world, with a keyboard window
+rover sim marsyard.sdf             # other worlds: bars, ledge, empty_world
+rover sim marsyard.sdf --autonomy  # adds EKF, SLAM and Nav2, with RViz to send goals
 ```
 
-The container has no windows, so start the simulator with `--headless`.
+In the keyboard window: `W` `S` drive, `A` `D` steer, `1` to `4` steering mode, `Space` stop, `X` brake. A gamepad:
+`ros2 launch rover_teleop teleop.launch.py input:=joy`. Every key and button:
+[rover_teleop](src/controls/teleop/rover_teleop/README.md#controls).
 
-## Commands
+## Real rover
 
-| Command | Does |
+The rover's Raspberry Pi 5 runs the CAN buses, the board nodes and the drive stack. Your laptop runs the gamepad.
+The full procedure, with the board checks and the safety list, is [tools/pi](tools/pi/README.md). Read its
+safety section before the first run: **the brake is not a power cut.**
+
+```bash
+PI=<user>@<pi-address> tools/pi/sync.py   # laptop: copy your changes to the Pi and build what changed
+```
+
+On the Pi, after every boot:
+
+```bash
+cd ~/rover_2027_main && source install/setup.bash
+sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
+rover stack start input=none   # CAN, boards and drive stack; starts with the brake engaged
+rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
+```
+
+On the laptop, with `export ROS_DOMAIN_ID=10` as on the Pi:
+
+```bash
+rover stack joy                # the Logitech F310: Start releases and engages the brake
+```
+
+| Gamepad | Does |
 |---|---|
-| `rover build [package]` | build everything, or one package and what it needs |
-| `rover test [package]` | all tests, or one package's |
-| `rover test lint`, `unit`, `ros2` | one CI stage |
-| `rover test sim --report` | simulator tests, with a report for your pull request |
-| `rover check` | style and repository rules |
-| `rover create <group> <name>` | new package with its tests |
-| `rover sim [world]` | start the Gazebo simulator; `--headless` for no window, `--autonomy` adds the autonomy stack |
-| `rover can start`, `stop`, `restart`, `status [board ...]`, `doctor` | the CAN bus or single boards, and its checklist |
-| `rover topics`, `nodes`, `graph` | look at the running system |
-| `rover launch <name>` | start a launch file by its short name |
-| `rover bag record`, `play` | record or replay |
-| `rover ros2 <anything>` | any ros2 command, with ROS already set up |
-| `rover help [command]` | the full list |
+| Left stick | drive and steer |
+| Back | next steering mode |
+| Start | brake, and release |
+| Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
-`--dry-run` before a command shows what it would run, for example `rover --dry-run build`. Every option is in
-[tools](tools/README.md).
+Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
+One wheel on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
+([section 7](tools/pi/README.md#7-test-one-wheel)).
 
-## Launch files
+## Development
 
-Every package with nodes has its own launch file, and `rover_bringup` composes them. Each target has the same node
-and topic names (mock, Gazebo, Unity, real).
+1. Branch from an up to date `main`: `git fetch && git switch -c controls-my-change origin/main`.
+2. Edit, then `rover build <package>` and `rover test <package>`.
+3. `rover check` runs the style and repository rules that CI runs.
+4. Open a pull request. It needs one approval and green checks. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
 
-| What | Command |
+A new package: `rover create <group> <name>`, which also makes its test folders.
+
+## Debugging
+
+| Task | Command |
 |---|---|
-| CAN drivers, managers and the supervisor (health, lifecycle) | `ros2 launch rover_can can.launch.py` |
-| actuators, sensors | `ros2 launch rover_actuators actuators.launch.py`, `ros2 launch rover_sensors sensors.launch.py` |
-| drive controls | `ros2 launch rover_drive_control mobility_nodes.launch.py` |
-| brake node | `ros2 launch rover_safety safety.launch.py` |
-| operator input | `ros2 launch rover_teleop teleop.launch.py input:=joy` (or `keyboard`, `keyboard_terminal`) |
-| cameras, on the Jetson | `ros2 launch rover_cameras cameras.launch.py params:=<local yaml> hw_decode:=true` |
-| a whole target | `ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard` (also `real`, `unity`) |
+| list topics, nodes, the graph | `rover topics`, `rover nodes`, `rover graph` |
+| see the drive's health | `rover ros2 topic echo /mobility/health` |
+| see the CAN buses | `rover can status`, `rover can doctor` |
+| stop the rover from a terminal | `rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"` |
+| record, replay | `rover bag record [topic ...]`, `rover bag play <bag>` |
+| see what a command would run | `rover --dry-run <command>` |
 
-The brake starts released and is operated by one service, `ros2 service call /safety/brake_request
-std_srvs/srv/SetBool "{data: true}"` (`true` stops, `false` releases). The steering mode is set by
-`mobility/set_steer_mode`. Watch the drive with `ros2 topic echo /mobility/health` and the CAN stack with
-`ros2 topic echo /can/status` or `rover can doctor`.
+Everything else: `rover help`.
 
-## Structure
+## Troubleshooting
 
-```
-src/
-  interfaces/   messages (rover_msgs)
-  description/  robot model (rover_description)
-  common/       shared node helpers (rover_node_kit)
-  config/       rover_configs, the reader of configs/
-  autonomy/     navigation, SLAM, estimation; planned: perception
-  simulation/   Gazebo, gz_ros2_control, Unity, rover_motor_model (plant models)
-  hardware/     can_bus/ (CAN drivers, managers, supervisor), rover_actuators and rover_sensors (by controller: stm32_blackpill, odrive), input/ (rover_joy), cameras/ (rover_cameras); planned: comms/
-  controls/     mobility/ (drive control, kinematics, joints, adapter kit), safety/ (brake), teleop/ (operator input), arm/ (arm kinematics and joint control; no IK yet); planned: bio
-  station/      planned: rover_dashboard
-  bringup/      rover_bringup, the launch files per machine
-  tests/        unit, ros2 and sim tests of the groups above, shared support and the check tools
-configs/        the CAN, board, mobility and safety YAML read by rover_configs, where the settings are tuned
-tools/          the rover command
-docs/           how the code is organised, how to port, hardware, CAN, field tests, verification
-deps/           third-party sources for vcstool
-firmware/       microcontroller code (STM32, ESP32), not built by colcon
-.claude/skills/ the team's agent skills, indexed in CLAUDE.md
-```
+| Symptom | Fix |
+|---|---|
+| `rover: command not found` | open a new terminal, or run `tools/rover setup` again |
+| `package 'twist_mux' not found`, or another package | `tools/rover setup` installs the missing ROS packages |
+| the rover does not move | the brake is on: `Start` on the gamepad, or `X` in the keyboard window |
+| laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |
+| `can0` is down or `ERROR-PASSIVE` | run `setup_can.sh` again; `ERROR-PASSIVE` means no board answers: check power and wiring |
+| `rover can doctor` says a board is not ready | its firmware `CONFIG_HASH` differs from `configs/`: reflash it ([tools/pi](tools/pi/README.md#3-flash-the-boards)) |
+| a wheel steers away from its target | a motor or sensor direction is reversed: [directions.yaml](src/hardware/rover_actuators/config/directions.yaml) |
 
-Packages depend on `src/interfaces`, `src/description`, `src/common`, `src/config`, `rover_drive_kinematics`,
-`rover_drive_joints`, `rover_drive_adapter_kit` and their own group, not on other groups. Only `src/bringup` and `src/tests` reach across groups.
+## Repository layout
 
-## Owners and status
+| Folder | Holds |
+|---|---|
+| `src/controls/` | drive control and kinematics, the brake, teleop, arm control |
+| `src/hardware/` | `rover_can_bus`, the actuator and sensor nodes of the CAN boards, `rover_health` (battery, power box and computer health), `rover_cameras` (camera feeds, tiled picture, pan and tilt), the joystick driver |
+| `src/autonomy/` | EKF, SLAM (RTAB-Map), Nav2 |
+| `src/simulation/` | Gazebo, Unity, the motor models |
+| `src/bringup/` | launch files that start a whole target ([rover_bringup](src/bringup/rover_bringup/README.md)) |
+| `src/interfaces/`, `src/description/`, `src/common/`, `src/config/` | messages, URDF, shared node helpers, the YAML reader |
+| `src/tests/` | every test, the fakes and the CI tools |
+| `configs/` | the values to tune: CAN ids, boards, limits, gains, safety |
+| `firmware/` | STM32 and ESP32 board code, built outside colcon |
+| `tools/` | the `rover` command and the Pi scripts |
+| `docs/` | how the code is organised, CAN, hardware, test records |
 
-| State | Meaning |
-|:---:|---|
-| 🏆 | working on hardware |
-| 🧪 | built, hardware test pending |
-| 🚧 | in progress |
-| 📋 | not started |
+[docs/structure](docs/structure/README.md) lists every package with its launch file and README.
+[docs/hardware](docs/hardware/README.md) lists the computers, boards and buses.
 
-| Area | Package | Owner | State | Notes |
-|---|---|---|:---:|---|
-| Autonomy | `rover_ekf` | Nishant Miglani | 🧪 | |
-| Autonomy | `rover_nav2` | Ram Singhal | 🧪 | |
-| Autonomy | `rover_slam` | Sohan Kalidas Chelekar | 🧪 | |
-| Autonomy | `rover_perception` | Ram Singhal | 📋 | |
-| Hardware | `rover_can` | Ram Singhal, Ritvik Nainawatee | 🧪 | |
-| Hardware | `rover_actuators` | Ram Singhal | 🧪 | |
-| Hardware | `rover_sensors` | Ram Singhal | 🚧 | more sensors to come |
-| Hardware | `rover_joy` | Ram Singhal | 🧪 | |
-| Hardware | `rover_cameras` | Ram Singhal | 🧪 | |
-| Hardware | `comms` | Ram Singhal | 📋 | |
-| Controls | `rover_drive_control` | Apratim Anand, Aarav Barnwal | 🧪 | |
-| Controls | `rover_drive_adapter_kit`, `rover_drive_joints`, `rover_safety` | Apratim Anand, Aarav Barnwal | 🧪 | |
-| Controls | `rover_teleop` | Ram Singhal | 🧪 | |
-| Controls | `rover_arm_kinematics`, `rover_arm_control` | Ram Singhal | 🚧 | joint mode only; IK holds the arm still |
-| Controls | `bio` | Ram Singhal | 📋 | |
-| Simulation | `rover_gazebo`, `gz_ros2_control` | Pradyun | 🏆 | |
-| Simulation | `rover_unity` | Apratim Anand | 🚧 | |
-| Simulation | `rover_motor_model` | Apratim Anand, Aarav Barnwal | 🧪 | |
-| Interfaces | `rover_msgs` | Ram Singhal, Madhav Agrawal | 🏆 | |
-| Interfaces | `rover_description` | Ram Singhal, Apratim Anand | 🏆 | |
-| Common | `rover_node_kit` | Ram Singhal, Madhav Agrawal | 🏆 | |
-| Config | `rover_configs` | Ram Singhal, Madhav Agrawal | 🧪 | |
-| Tests | `rover_fakes`, `rover_tests` | no owners, anyone may change them | 🧪 | |
-| Controls | `rover_drive_kinematics` | Apratim Anand, Aarav Barnwal | 🏆 | |
-| Station | `rover_dashboard` | Ram Singhal | 📋 | |
-| Bringup | `rover_bringup` | Ram Singhal, Madhav Agrawal | 🧪 | |
-| Firmware | `firmware/stm32`, `firmware/esp32` | Saikiran Guruprasad | 📋 | code to be added |
-| CI | `.github/`, `src/tests/tools`, `support`, `ros2/system`, `docs/ci` | Ram Singhal, Madhav Agrawal | 🏆 | |
-| Skills | `.claude/` (the Claude skills), `CLAUDE.md` | Ram Singhal, Madhav Agrawal | 🏆 | |
-| Tools | `tools/`, the `rover` command | Ram Singhal, Madhav Agrawal | 🏆 | |
-| Everything else | repository files, Docker, docs | Ram Singhal | 🏆 | |
+## Maintainers
 
-[`.github/CODEOWNERS`](.github/CODEOWNERS) sets who reviews each change. Update this table when an owner or a
-state changes. Planned packages are folders with a short README and a `COLCON_IGNORE`.
+| Area | People |
+|---|---|
+| Drive control, kinematics, Unity, motor models | Apratim Anand, Aarav Barnwal |
+| CAN, boards, teleop, arm, bringup, tools, CI | Ram Singhal, Madhav Agrawal, Ritvik Nainawatee (CAN) |
+| EKF | Nishant Miglani |
+| SLAM | Sohan Kalidas Chelekar |
+| Nav2 | Ram Singhal |
+| Gazebo | Pradyun |
+| Firmware | Saikiran Guruprasad |
 
-## More
-
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to make a change
-- [CLAUDE.md](CLAUDE.md): which skill to use for which task
-- [docs/structure](docs/structure/README.md): where code goes, and a table of every package with its launch file and README
-- [docs/porting](docs/porting/README.md): bringing in existing code
-- [docs/can](docs/can/README.md): the CAN architecture
-- [docs/hardware](docs/hardware/README.md): computers, boards and buses
-- [docs/field](docs/field/README.md): hardware test records
-- [docs/verification](docs/verification/README.md): how a change is checked
-- [docs/ci](docs/ci/README.md): the CI job graph, what a change runs, and how to read a failure
+[`.github/CODEOWNERS`](.github/CODEOWNERS) sets who reviews each change.

@@ -2,18 +2,18 @@
 # the supervisor) with actuators.launch.py and sensors.launch.py beside it, which start the board nodes. Read from
 # those launch files, the node code, the settings files and the contracts, and checked against a run of them.
 launch:
-  package: rover_can
+  package: rover_can_bus
   file: can.launch.py
   arguments: {channel: "can0=vcan0,can1=vcan0"}
   also:
     - {package: rover_actuators, file: actuators.launch.py, arguments: {}}
     - {package: rover_sensors, file: sensors.launch.py, arguments: {}}
-packages: [rover_can, rover_actuators, rover_sensors, rover_node_kit, rover_msgs]
+packages: [rover_can_bus, rover_actuators, rover_sensors, rover_node_kit, rover_msgs]
 timeouts: {startup: 30.0, settle: 2.0}
 nodes:
   - {name: can_container, lifecycle: false}
-  - {name: can_bus, lifecycle: true}
-  - {name: can_manager, lifecycle: false}
+  - {name: can_bus_can0, lifecycle: true}
+  - {name: can_manager_can0, lifecycle: false}
   - {name: can_bus_can1, lifecycle: true}
   - {name: can_manager_can1, lifecycle: false}
   - {name: can_supervisor, lifecycle: false}
@@ -33,8 +33,6 @@ nodes:
   - {name: elbow_actuator, lifecycle: false}
   - {name: base_sensor, lifecycle: false}
   - {name: base_actuator, lifecycle: false}
-  - {name: gripper_sensor, lifecycle: false}
-  - {name: gripper_actuator, lifecycle: false}
 topics:
   - name: /arm_position_commands
     type: rover_msgs/msg/ArmCommand
@@ -69,7 +67,7 @@ topics:
   - name: /can/bl/rx
     type: rover_msgs/msg/CanFrame
     publishers:
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       bl_sensor: ["reliable, volatile"]
@@ -79,11 +77,11 @@ topics:
       bl_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
   - name: /can/br/rx
     type: rover_msgs/msg/CanFrame
     publishers:
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       br_sensor: ["reliable, volatile"]
@@ -93,7 +91,7 @@ topics:
       br_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
   - name: /can/elbow/rx
     type: rover_msgs/msg/CanFrame
     publishers:
@@ -111,7 +109,7 @@ topics:
   - name: /can/fl/rx
     type: rover_msgs/msg/CanFrame
     publishers:
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       fl_sensor: ["reliable, volatile"]
@@ -121,11 +119,11 @@ topics:
       fl_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
   - name: /can/fr/rx
     type: rover_msgs/msg/CanFrame
     publishers:
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
       fr_sensor: ["reliable, volatile"]
@@ -135,31 +133,27 @@ topics:
       fr_actuator: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      can_bus: ["reliable, volatile"]
-  - name: /can/gripper/rx
-    type: rover_msgs/msg/CanFrame
+      can_bus_can0: ["reliable, volatile"]
+  - name: /can/can0/bus_stats
+    type: rover_msgs/msg/CanBusStats
     publishers:
-      can_bus_can1: ["reliable, volatile"]
-    subscribers:
-      can_supervisor: ["best effort, volatile"]
-      gripper_sensor: ["reliable, volatile"]
-  - name: /can/gripper/tx
-    type: rover_msgs/msg/CanFrame
-    publishers:
-      gripper_actuator: ["reliable, volatile"]
-    subscribers:
-      can_supervisor: ["best effort, volatile"]
-      can_bus_can1: ["reliable, volatile"]
-  - name: /can/health
+      can_bus_can0: ["reliable, volatile"]
+    subscribers: {}
+  - name: /can/can0/health
     type: rover_msgs/msg/CanHealth
     publishers:
-      can_manager: ["reliable, transient local"]
+      can_manager_can0: ["reliable, transient local"]
     subscribers:
       can_supervisor: ["reliable, transient local"]
       fr_actuator: ["reliable, transient local"]
       fl_actuator: ["reliable, transient local"]
       br_actuator: ["reliable, transient local"]
       bl_actuator: ["reliable, transient local"]
+  - name: /can/can1/bus_stats
+    type: rover_msgs/msg/CanBusStats
+    publishers:
+      can_bus_can1: ["reliable, volatile"]
+    subscribers: {}
   - name: /can/can1/health
     type: rover_msgs/msg/CanHealth
     publishers:
@@ -203,10 +197,10 @@ topics:
     publishers:
       can_supervisor: ["reliable, transient local"]
     subscribers: {}
-  - name: /can_bus/transition_event
+  - name: /can_bus_can0/transition_event
     type: lifecycle_msgs/msg/TransitionEvent
     publishers:
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
     subscribers: {}
   - name: /can_bus_can1/transition_event
     type: lifecycle_msgs/msg/TransitionEvent
@@ -218,12 +212,10 @@ topics:
     publishers:
       base_actuator: ["reliable, volatile"]
       base_sensor: ["reliable, volatile"]
-      can_bus: ["reliable, volatile"]
+      can_bus_can0: ["reliable, volatile"]
       can_bus_can1: ["reliable, volatile"]
-      can_manager: ["reliable, volatile"]
+      can_manager_can0: ["reliable, volatile"]
       can_manager_can1: ["reliable, volatile"]
-      gripper_actuator: ["reliable, volatile"]
-      gripper_sensor: ["reliable, volatile"]
       shoulder_actuator: ["reliable, volatile"]
       shoulder_sensor: ["reliable, volatile"]
       elbow_actuator: ["reliable, volatile"]
@@ -239,19 +231,8 @@ topics:
       wrist_actuator: ["reliable, volatile"]
       wrist_sensor: ["reliable, volatile"]
     subscribers:
-      can_manager: ["reliable, volatile"]
+      can_manager_can0: ["reliable, volatile"]
       can_manager_can1: ["reliable, volatile"]
-  - name: /gripper_commands
-    type: rover_msgs/msg/GripperCommand
-    publishers: {}
-    subscribers:
-      gripper_actuator: ["reliable, volatile"]
-  - name: /gripper_readings
-    type: rover_msgs/msg/GripperReadings
-    publishers:
-      gripper_sensor: ["reliable, volatile"]
-    subscribers:
-      gripper_actuator: ["reliable, volatile"]
   - name: /hw/drive/fr/duty
     type: sensor_msgs/msg/JointState
     publishers: {}
@@ -322,7 +303,6 @@ topics:
     publishers: {}
     subscribers:
       base_actuator: ["reliable, transient local", "reliable, volatile"]
-      gripper_actuator: ["reliable, transient local", "reliable, volatile"]
       shoulder_actuator: ["reliable, transient local", "reliable, volatile"]
       elbow_actuator: ["reliable, transient local", "reliable, volatile"]
       wrist_actuator: ["reliable, transient local", "reliable, volatile"]
@@ -349,14 +329,16 @@ topics:
       wrist_sensor: ["reliable, volatile"]
     subscribers: {}
 services:
-  - {name: /can/control, type: rover_msgs/srv/CanControl, server: can_manager, clients: [can_supervisor]}
-  - {name: /can/health/reset, type: std_srvs/srv/Trigger, server: can_manager, clients: []}
-  - {name: /can_bus/change_state, type: lifecycle_msgs/srv/ChangeState, server: can_bus, clients: [can_manager, can_supervisor]}
-  - {name: /can_bus/get_state, type: lifecycle_msgs/srv/GetState, server: can_bus, clients: [can_manager, can_supervisor]}
-  - {name: /can_bus/set_boards, type: rover_msgs/srv/CanBoards, server: can_bus, clients: [can_manager]}
+  - {name: /can/can0/control, type: rover_msgs/srv/CanControl, server: can_manager_can0, clients: [can_supervisor]}
+  - {name: /can/can0/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can0, clients: []}
+  - {name: /can_bus_can0/change_state, type: lifecycle_msgs/srv/ChangeState, server: can_bus_can0, clients: [can_manager_can0, can_supervisor]}
+  - {name: /can_bus_can0/dump, type: std_srvs/srv/Trigger, server: can_bus_can0, clients: []}
+  - {name: /can_bus_can0/get_state, type: lifecycle_msgs/srv/GetState, server: can_bus_can0, clients: [can_manager_can0, can_supervisor]}
+  - {name: /can_bus_can0/set_boards, type: rover_msgs/srv/CanBoards, server: can_bus_can0, clients: [can_manager_can0]}
   - {name: /can/can1/control, type: rover_msgs/srv/CanControl, server: can_manager_can1, clients: [can_supervisor]}
   - {name: /can/can1/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can1, clients: []}
   - {name: /can_bus_can1/change_state, type: lifecycle_msgs/srv/ChangeState, server: can_bus_can1, clients: [can_manager_can1, can_supervisor]}
+  - {name: /can_bus_can1/dump, type: std_srvs/srv/Trigger, server: can_bus_can1, clients: []}
   - {name: /can_bus_can1/get_state, type: lifecycle_msgs/srv/GetState, server: can_bus_can1, clients: [can_manager_can1, can_supervisor]}
   - {name: /can_bus_can1/set_boards, type: rover_msgs/srv/CanBoards, server: can_bus_can1, clients: [can_manager_can1]}
   - {name: /can/supervisor/control, type: rover_msgs/srv/CanControl, server: can_supervisor, clients: []}
@@ -373,7 +355,6 @@ outside_inputs:
   /safety/brake: the brake node of mobility.launch.py
   /wrist_commands: no arm control node yet (contract gap)
   /base_commands: no arm control node yet (contract gap)
-  /gripper_commands: no arm control node yet (contract gap)
   /arm_position_commands: no arm control node yet (contract gap)
 flow:
   window: 4.0  # s
@@ -386,8 +367,7 @@ flow:
     - {name: /hw/drive/bl/wheel_state, type: rover_msgs/msg/WheelBoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: wheel}
     - {name: /wrist_readings, type: rover_msgs/msg/WristReadings, min_hz: 2.5, max_hz: 6.5, max_age: 0.5}
     - {name: /base_readings, type: rover_msgs/msg/BaseReadings, min_hz: 40.0, max_hz: 130.0, max_age: 0.5}
-    - {name: /gripper_readings, type: rover_msgs/msg/GripperReadings, min_hz: 10.0, max_hz: 26.0, max_age: 0.5}
-    - {name: /can/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
+    - {name: /can/can0/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
     - {name: /can/can1/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
     - {name: /can/status, type: diagnostic_msgs/msg/DiagnosticArray, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
 frames:

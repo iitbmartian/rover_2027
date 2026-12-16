@@ -12,7 +12,6 @@ arm_joint_control:
   mode_in_use: arm/mode
   wrist_command: wrist_commands
   base_command: base_commands
-  gripper_command: gripper_commands
   joint_command: arm_position_commands
 
 arm_ik:

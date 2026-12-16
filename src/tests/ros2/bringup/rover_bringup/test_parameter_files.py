@@ -51,7 +51,7 @@ LIMITS = ConfigFiles().path("mobility/limits.yaml")
 BOARD_HEALTH = ConfigFiles().path("mobility/board_health.yaml")
 REAL_DRIVE = ConfigFiles().path("mobility/targets/real_drive.yaml")
 # the topic names of the CAN side, loaded beside real_drive.yaml
-CAN_TOPICS = config("rover_can", "can_topics.yaml")
+CAN_TOPICS = ConfigFiles().path("can/names.yaml")
 BRAKE = config("rover_safety", "brake.yaml")
 TELEOP = {
     KeyboardNode: TeleopFiles("keyboard").list(),

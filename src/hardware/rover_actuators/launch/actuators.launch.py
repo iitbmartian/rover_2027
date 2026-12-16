@@ -1,22 +1,23 @@
-"""Start the actuator nodes of the rover's boards: wheels, wrist, link base, gripper and ODrives.
+"""Start the actuator nodes of the rover's boards: wheels, wrist, link base and ODrives.
 
 ros2 launch rover_actuators actuators.launch.py
-ros2 launch rover_actuators actuators.launch.py boards:=wrist,gripper
+ros2 launch rover_actuators actuators.launch.py boards:=wrist,base
 
 `boards:=` takes board names of configs/can/nodes.yaml and starts the nodes that serve them. Which
 bus carries a board is configs/'s business: the nodes only publish can/<board>/tx. The CAN driver
-and manager are rover_can's: ros2 launch rover_can can.launch.py starts them. The nodes here talk
-to them over the topics can/<board>/rx and tx, not inside one process.
+and manager are rover_can_bus's: ros2 launch rover_can_bus can.launch.py starts them. The nodes here
+talk to them over the topics can/<board>/rx and tx, not inside one process.
 """
 
 from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
+from rover_configs import LaunchFiles
 from rover_configs.board_launch import BoardLaunch
 from rover_node_kit.launch.settings_files import SettingsFiles
 
 PACKAGE = "rover_actuators"
-TOPICS = Path(get_package_share_directory("rover_can")) / "config" / "can_topics.yaml"
+TOPICS = LaunchFiles.can_file("topics")
 SETTINGS = {"wheel_params": "wheels.yaml", "arm_params": "arm.yaml"}
 
 

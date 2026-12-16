@@ -60,6 +60,14 @@ def test_every_disagreement_is_named(tmp_path, file, old, new, expected):
     assert expected in settings_problems(board_repo(tmp_path, {file: text.replace(old, new)}))
 
 
+def test_a_board_that_takes_no_commands_needs_no_command_timeout(tmp_path):
+    manifest = MANIFEST.replace("link: can", "link: can\ncommands: false")
+    manifest = manifest.replace("COMMAND_TIMEOUT_MS", "OTHER_MS")
+    header = HEADER.replace("COMMAND_TIMEOUT_MS", "OTHER_MS")
+    root = board_repo(tmp_path, {f"{BOARD}/board.yaml": manifest, f"{BOARD}/config.h": header})
+    assert "COMMAND_TIMEOUT_MS" not in settings_problems(root)
+
+
 def test_a_layout_is_read_from_the_ros_file(tmp_path):
     layout = Layout.of(lamp(board_repo(tmp_path)), tmp_path, "drive")
     assert (layout.type, layout.length, layout.to) == (18, 2, "board")
@@ -107,7 +115,7 @@ def test_the_packages_to_build_come_from_the_drivers(tmp_path):
     root = board_repo(
         tmp_path, {"src/hardware/lamp_driver/package.xml": "<package><name>l</name></package>"}
     )
-    assert board_runner.build_packages(root, "all") == ["l", "rover_can"]
+    assert board_runner.build_packages(root, "all") == ["l", "rover_can_bus"]
 
 
 @pytest.mark.parametrize(

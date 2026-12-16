@@ -14,12 +14,12 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
 namespace rover_actuators
 {
 
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 // Example: in a node constructor, for the boards of class wrist:
 //   const RequiredParams required(*this, "wrist");

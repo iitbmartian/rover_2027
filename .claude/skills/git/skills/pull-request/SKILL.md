@@ -180,4 +180,5 @@ can merge it.
 
 Add new commits, so the reviewer sees what changed. Run the checks again, and draft an updated title, body and
 boxes when the change differs from them. A rebase during review needs a force-push: say so in the PR, and follow
-`git:hygiene`.
+`git:hygiene`. In a stack of PRs, merge the lower branch up instead
+([stacked pull requests](references/splitting.md#stacked-pull-requests)).

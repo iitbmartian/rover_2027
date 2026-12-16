@@ -36,6 +36,7 @@ Designs nodes and interfaces from how they are used, adding ROS content to the `
 | [usage-polls.md](skills/design/references/usage-polls.md) | before asking how the feature is used |
 | [decisions.md](skills/design/references/decisions.md) | for edge cases between topic, service, action, parameter, lifecycle and QoS |
 | [patterns.md](skills/design/references/patterns.md) | when splitting into nodes: mux, watchdog, adapter, manager |
+| [debuggable-hardware.md](skills/design/references/debuggable-hardware.md) | when the node talks to a bus or device: diagnostics, stats, dump, loggers, trace |
 
 ## ros2:nodes
 

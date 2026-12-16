@@ -29,24 +29,24 @@ def dry(capsys):
 
 
 def test_build_takes_packages_and_colcon_options(dry):
-    _, lines = dry("build", "rover_can", "--", "--event-handlers", "console_cohesion+")
+    _, lines = dry("build", "rover_can_bus", "--", "--event-handlers", "console_cohesion+")
     assert lines == [
-        "colcon build --symlink-install --packages-up-to rover_can rover_tests"
+        "colcon build --symlink-install --packages-up-to rover_can_bus rover_tests"
         " --event-handlers console_cohesion+"
     ]
 
 
 def test_the_old_layer_form_runs_that_layer_alone(dry):
-    _, lines = dry("test", "--layer", "unit", "--cov", "rover_can")
-    assert lines == [f"{RUN_LAYER} unit --packages rover_can --cov"]
+    _, lines = dry("test", "--layer", "unit", "--cov", "rover_can_bus")
+    assert lines == [f"{RUN_LAYER} unit --packages rover_can_bus --cov"]
 
 
 @pytest.mark.parametrize("stage", ["unit", "ros2"])
 def test_a_stage_runs_the_python_and_cpp_tests(dry, stage):
-    _, lines = dry("test", stage, "rover_can")
+    _, lines = dry("test", stage, "rover_can_bus")
     assert lines == [
-        f"{RUN_LAYER} {stage} --packages rover_can",
-        f"{GTEST} {stage} --packages rover_can",
+        f"{RUN_LAYER} {stage} --packages rover_can_bus",
+        f"{GTEST} {stage} --packages rover_can_bus",
     ]
 
 
@@ -124,10 +124,10 @@ def test_setup_for_a_developer_links_rover_and_ci_leaves_it(dry):
 
 
 def test_windows_sends_the_command_into_the_container(dry):
-    _, lines = dry("build", "rover_can", platform="nt")
+    _, lines = dry("build", "rover_can_bus", platform="nt")
     assert len(lines) == 1
     assert "in_jazzy.py run --fetch " in lines[0]
-    assert lines[0].endswith("-- tools/rover build rover_can")
+    assert lines[0].endswith("-- tools/rover build rover_can_bus")
     assert dry("setup", platform="nt")[1][0].endswith("in_jazzy.py setup")
 
 
@@ -142,8 +142,8 @@ def test_setup_links_the_launcher_of_this_checkout(dry):
 
 
 def test_packages_may_follow_an_option(dry):
-    assert dry("test", "unit", "--cov", "rover_can")[1][0] == (
-        f"{RUN_LAYER} unit --packages rover_can --cov"
+    assert dry("test", "unit", "--cov", "rover_can_bus")[1][0] == (
+        f"{RUN_LAYER} unit --packages rover_can_bus --cov"
     )
     assert dry("test", "sim", "--report", "rover_bringup")[0] == 0
     assert dry("test", "unit", "--nothing")[0] == 2

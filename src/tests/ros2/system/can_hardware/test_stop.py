@@ -79,10 +79,10 @@ def test_a_silent_commander_gets_safe_frames(drive):
 
 
 def test_a_hung_driver_is_reported(observer, expected, stack):
-    observer.listen("/can/health", CanHealth)
+    observer.listen("/can/can0/health", CanHealth)
 
     def driver_alive():
-        last = observer.messages("/can/health", last=1)
+        last = observer.messages("/can/can0/health", last=1)
         return last and last[0].driver_alive
 
     wait_for(driver_alive, expected.timeouts.startup, "the driver to be reported alive")
@@ -90,7 +90,9 @@ def test_a_hung_driver_is_reported(observer, expected, stack):
     fault.freeze("can_container")
     try:
         wait_for(
-            lambda: not driver_alive(), expected.stop["deadline"], "can/health to lose the driver"
+            lambda: not driver_alive(),
+            expected.stop["deadline"],
+            "can/can0/health to lose the driver",
         )
     finally:
         fault.thaw()

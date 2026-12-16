@@ -44,10 +44,10 @@ start() { # full | boards | loops
         ;;
     esac
     if ! ip link show can0 | grep -q "state UP"; then
-        echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh"
+        echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh"
         exit 1
     fi
-    launch rover_can can.launch.py
+    launch rover_can_bus can.launch.py
     launch rover_actuators actuators.launch.py boards:=$BOARDS
     launch rover_sensors sensors.launch.py boards:=$BOARDS
     case "$part" in
@@ -118,7 +118,7 @@ stop() {
 
 status() {
     local p
-    for p in rover_can rover_actuators rover_sensors rover_bringup; do
+    for p in rover_can_bus rover_actuators rover_sensors rover_bringup; do
         if running $p; then echo "$p: running"; else echo "$p: NOT running (see ~/$p.log)"; fi
     done
     echo "brake engaged: $(timeout 6 ros2 topic echo --once /safety/brake 2>/dev/null | awk '/data/ {print $2}')"

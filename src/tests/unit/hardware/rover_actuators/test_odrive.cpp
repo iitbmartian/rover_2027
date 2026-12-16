@@ -11,12 +11,12 @@
 
 using rover_actuators::AxisTarget;
 using rover_actuators::Change;
-using rover_can::codec::Data;
+using rover_can_bus::codec::Data;
 using rover_actuators::OdriveAxis;
 using rover_actuators::OdriveConfig;
 using rover_actuators::OutFrame;
 using rover_actuators::Refusal;
-using rover_can::codec::Type;
+using rover_can_bus::codec::Type;
 
 namespace
 {

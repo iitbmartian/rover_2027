@@ -9,12 +9,12 @@
 #include <cstdint>
 
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
 namespace rover_sensors
 {
 
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 using rover_actuators::RequiredParams;
 

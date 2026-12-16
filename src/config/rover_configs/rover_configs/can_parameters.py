@@ -1,7 +1,7 @@
-"""The parameters rover_can's can_bus and can_manager read, built for one bus.
+"""The parameters rover_can_bus's can_bus and can_manager read, built for one bus.
 
 Only the values that come from configs/ are built: the bus, the boards and their classes. The
-driver's and the manager's own settings (priorities, buffers, timeouts) stay in rover_can's
+driver's and the manager's own settings (priorities, buffers, timeouts) stay in rover_can_bus's
 settings files.
 """
 
@@ -103,4 +103,100 @@ class CanParameters:
         if can_class.heartbeat_request is not None:
             found["heartbeat_request"] = can_class.heartbeat_request
         found["message"] = {f.name: {"type": f.type, "length": f.length} for f in can_class.frames}
+        return found
+
+
+class SupervisorParameters:
+    """Builds the can_supervisor parameters: the buses and boards of configs/can, the frame layouts
+    of every board class, and the names of each bus's manager from the names file.
+
+    Example:
+        >>> parameters = SupervisorParameters(ConfigLoader().load(), names)  # doctest: +SKIP
+        >>> parameters.build()["bus"]["can0"]["control_service"]  # doctest: +SKIP
+        'can/can0/control'
+    """
+
+    # the keys of a manager's block in the names file that the supervisor uses
+    MANAGER_NAMES = (
+        "health_topic",
+        "get_state_service",
+        "change_state_service",
+        "control_service",
+    )
+
+    def __init__(self, config, names):
+        self._config = config
+        self._names = names
+
+    def build(self):
+        """{parameter: value} of can_supervisor; ConfigError for a manager the names file lacks."""
+        config = self._config
+        buses = [b for b in config.buses if config.nodes_on(b.name)]
+        return {
+            "bus_names": [b.name for b in buses],
+            "bus": {b.name: self._bus(b) for b in buses},
+            "devices": [n.name for n in config.nodes],
+            "device": {n.name: {"node_id": n.node_id, "class": n.class_name} for n in config.nodes},
+            "classes": [c.name for c in config.classes],
+            "class": {c.name: self._class(c) for c in config.classes},
+        }
+
+    def _bus(self, bus):
+        block = (self._names.get(bus.manager) or {}).get("ros__parameters")
+        if block is None:
+            raise ConfigError(f"can/names.yaml: no block for the manager {bus.manager}")
+        found = {
+            "interface": bus.interface,
+            "driver": bus.driver,
+            "manager": bus.manager,
+            "bitrate": bus.bitrate,
+            "txqueuelen": bus.txqueuelen,
+            "restart_ms": bus.restart_ms,
+            "boards": [n.name for n in self._config.nodes_on(bus.name)],
+        }
+        for name in self.MANAGER_NAMES:
+            if name not in block:
+                raise ConfigError(f"can/names.yaml: {bus.manager} has no {name}")
+            found[name] = block[name]
+        return found
+
+    @staticmethod
+    def _class(can_class):
+        found = {}
+        if can_class.heartbeat is not None:
+            found["heartbeat"] = can_class.heartbeat
+        restarted = dict(can_class.settings.get("state_bits", {})).get("restarted")
+        if restarted is not None:
+            found["restarted_bit"] = restarted
+        if can_class.frames:
+            found["frames"] = [f.name for f in can_class.frames]
+            found["frame"] = {f.name: SupervisorParameters._frame(f) for f in can_class.frames}
+        return found
+
+    @staticmethod
+    def _frame(frame):
+        found = {"direction": frame.direction, "type": frame.type, "length": frame.length}
+        if frame.period:
+            found["period"] = float(frame.period)
+        if frame.fields:
+            found["fields"] = [f.name for f in frame.fields]
+            # one flat key per value, field.<name>.offset: a field name may hold a dot, and the ROS
+            # YAML parser takes the prefix of the next key wrong after a dotted key that holds a map
+            for f in frame.fields:
+                for key, value in SupervisorParameters._field(f).items():
+                    found[f"field.{f.name}.{key}"] = value
+        return found
+
+    @staticmethod
+    def _field(field):
+        found = {
+            "offset": field.offset,
+            "type": field.type,
+            "scale": float(field.scale),
+            "unit": field.unit,
+        }
+        if field.invalid is not None:
+            found["invalid"] = field.invalid
+        if field.mask is not None:
+            found["mask"] = field.mask
         return found

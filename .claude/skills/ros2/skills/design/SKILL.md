@@ -59,6 +59,9 @@ ownership are in [docs/structure/nodes.md](../../../../../docs/structure/nodes.m
 | reliable, transient local, 1 | state published on change, late starters | both sides request it |
 | reliable, deep queue | every sample counts, such as received bus frames | measure drops |
 
+A node for a bus or device also lists its diagnostics, stats, dump and trace
+([debuggable hardware](references/debuggable-hardware.md)).
+
 Message types follow [ros2:interfaces](../interfaces/SKILL.md#choose-the-type). The number of nodes, topics and
 conversions, and composition, follow [nodes.md](../../../../../docs/structure/nodes.md#one-node-or-several).
 

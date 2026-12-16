@@ -21,10 +21,20 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 |---|---|---|
 | `can/buses.yaml` | `can0` and `can1`: interface, bit rate, `restart_ms`, `txqueuelen` (4: the kernel queue holds about 1 ms of frames), controller, crystal; `id_shift`; MCP2515 timing | `CanParameters`, `setup_can.sh` values, firmware build |
 | `can/nodes.yaml` | every board: `node_id`, bus, class, chip, crystal, and optionally `tx_depth` (history of its tx topic, default `driver.yaml` `tx_depth` 1) | `CanParameters`, board nodes, firmware build |
-| `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, priorities, buffers, health | launch files, `setup_can.sh` |
+| `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, retry and wait times, priorities, buffers, depths, health | launch files, `setup_can.sh` |
+| `can/names.yaml` | every topic and service name of the CAN nodes, a block for each node or class | the CAN nodes, board node launches, `rover_fakes`, `rover can` |
+| `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
+| `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
 | `can/classes/<class>.yaml` | every frame in and out: type, length, fields with scale and unit, period, timeout, kind, safe bytes, `at_start`, `cancels`; class settings | `CanParameters`, actuator and sensor nodes, firmware build |
 | `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
+
+## No value in rover_can_bus
+
+The `rover_can_bus` package holds no bus, board, node, topic or service name and no number in its code, launch file or a
+`config/` folder: every one is in `can/`. A node declares each parameter without a value and stops at start when one is
+missing, with `parameter <name> is not set; it belongs in configs/can/<file>`. Leave a key out only where the file says
+it may stay unset (`rx_cpus`, `tx_cpus`, `start_boards`, a board's `tx_depth`).
 
 ## Mobility and safety
 
@@ -59,7 +69,7 @@ Both buses are on the Raspberry Pi 5, each through its own MCP2515 on SPI, at 50
 | Bus | Role | Boards |
 |---|---|---|
 | `can0` | drive | `fr`, `fl`, `br`, `bl` |
-| `can1` | payload | `wrist`, `shoulder`, `elbow`, `base`, `gripper`; bio and drill boards join here |
+| `can1` | payload | `wrist`, `shoulder`, `elbow`, `base`; bio and drill boards join here |
 
 A node id is unique on its bus; the same id may appear on both buses. The bus id of a frame is
 `node_id << id_shift | type`.
@@ -99,8 +109,25 @@ A bio board on the payload bus, as an example:
 The driver and manager of `can1` pick the board up from `CanParameters`, with its topics
 `can/drill/rx` and `can/drill/tx`.
 
+## Health
+
+`health/` holds the settings of the health nodes of [rover_health](../src/hardware/rover_health/README.md) as ROS
+parameter files. Like `arm/`, they are not CAN data. Every value has its unit and source in a comment.
+
+| File | Holds | Read by |
+|---|---|---|
+| `health/power_box.yaml` | the UDP port, the packet layout (`field_names`, `field_kinds`, `field_scales`), the rails, `zero_volts` and `sensitivity` of the current sensor | `power_box_bridge`, `fake_power_box` |
+| `health/nodes/power_box_bridge.yaml` | poll rate, loss and rate windows, QoS | `power_box_bridge` |
+| `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor` |
+| `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor` |
+| `health/limits.yaml` | warn, error and margin of every limit, and the timeouts of the verdicts (all placeholders until the bench test) | `power_health`, `computer_health`, `health_summary` |
+| `health/nodes/power_health.yaml`, `computer_health.yaml`, `health_summary.yaml` | rate, QoS, the watched computers | the manager of that name |
+
+The packet itself is described in [power_box_packet.md](../docs/hardware/power_box_packet.md). Changing the order or
+scale of a field there means changing the sketch in `firmware/esp32/power_box/` as well.
+
 ## Tests
 
-- `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can values
+- `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can_bus values
   where the content is the same), consistency.
 - `src/tests/tools/tests/test_configs_check.py`: the lint rule.

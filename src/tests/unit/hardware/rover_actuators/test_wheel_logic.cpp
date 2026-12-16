@@ -12,9 +12,9 @@
 using rover_actuators::MotorFrameCodec;
 using rover_actuators::SilentBoards;
 using rover_actuators::WheelDuty;
-using rover_can::codec::Data;
-using rover_can::codec::Message;
-using rover_can::codec::Type;
+using rover_can_bus::codec::Data;
+using rover_can_bus::codec::Message;
+using rover_can_bus::codec::Type;
 
 namespace
 {

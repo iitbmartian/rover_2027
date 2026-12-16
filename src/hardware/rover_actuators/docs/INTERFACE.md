@@ -1,18 +1,18 @@
 # The electronics interface
 
-What `rover_actuators` sends to each board: wheels on `can0`; wrist, link base, gripper and the ODrives on
+What `rover_actuators` sends to each board: wheels on `can0`; wrist, link base and the ODrives on
 `can1`. Folders and nodes are in the [README](../README.md).
 
 ## Chain
 
 ```
 drive_actuator -- hw/drive/<w>/duty (sensor_msgs/JointState) --> <w>_actuator (rover_actuators)
-<w>_actuator -- can/<w>/tx --> rover_can -- socketcan --> wheel board <w> -> motor drivers
-wheel board <w> -> rover_can -- can/<w>/rx --> <w>_sensor (rover_sensors)
+<w>_actuator -- can/<w>/tx --> rover_can_bus -- socketcan --> wheel board <w> -> motor drivers
+wheel board <w> -> rover_can_bus -- can/<w>/rx --> <w>_sensor (rover_sensors)
 <w>_sensor -- hw/drive/<w>/wheel_state, hw/drive/<w>/limit --> drive_sensor (rover_sensors)
 ```
 
-Start `ros2 launch rover_can can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
+Start `ros2 launch rover_can_bus can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
 `mobility.launch.py domain:=real can:=true`. Check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
@@ -21,7 +21,7 @@ either, it drives the same boards.
 `drive_actuator` sends four duty topics, one per wheel board, each with the board's two joints. It checks all eight
 duties first: one missing or not a number in -1..1 sends none of the four. Each wheel node, `fr_actuator` ...
 `bl_actuator`, turns its duty into one `motors` frame of 5 bytes on `can/<w>/tx`, with a sequence number of its own,
-and refuses a command with one of its two joints missing or bad. A board that `can/health` calls unhealthy, lost or
+and refuses a command with one of its two joints missing or bad. A board that `can/<bus>/health` calls unhealthy, lost or
 stopped is sent none until it answers again. The wheel nodes do not follow `safety/brake` as shipped
 (`obey_brake: false` in `wheels.yaml`): the drive holds the wheels still with the motors by passing the braking effort
 of a brake, which reaches the boards as the duty of the command. With `obey_brake: true` an engaged `safety/brake`
@@ -44,24 +44,19 @@ settings (`configs/can/classes/`, `configs/can/nodes.yaml`). "Out" is to the boa
 | | 3 / 3 | out / in | sensor check, no data / 4: AS5600 status (bit 5: magnet), BNO055 status, BNO055 ok, I2C errors |
 | | 7, 8 | out | 2: [direction, PWM], steering and drive |
 | | 10 | in | 2: [left, right] limit switch, on a change |
-| wrist 9, link base 8, gripper 10 | 0 / 1 | out / in | heartbeat [a, b] / their sum: wrist uint16, base and gripper one byte |
+| wrist 9, link base 8 | 0 / 1 | out / in | heartbeat [a, b] / their sum: wrist uint16, base one byte |
 | wrist, link base | 18 (0x12) | out | 4: [direction 1, PWM 1, direction 2, PWM 2] |
 | wrist | 2 | in | 8: count 1, count 2, current 1, current 2, uint16 |
 | link base | 2 | in | 6: count 1, count 2 (wraps at 5000), current, uint16 |
 | | 10 | in | 2: [left, right] limit switch, on a change |
-| gripper | 18 (0x12) | out | 3: [motor PWM, servo, motor direction (0: forward)] |
-| | 20 (0x14) | out | start, no data: the board streams only after it |
-| | 31 (0x1F) | out | sensor check, no data: a board not yet started answers with a readings frame. Off by default |
-| | 2 | in | 5: count 1, count 2, current 1, current 2 (low bytes only), 0 |
 
-## Wrist, link base and gripper
+## Wrist and link base
 
 | Topic | Type | Content |
 |---|---|---|
 | `wrist_commands` | `rover_msgs/WristCommand` | `vel_l`, `vel_r`: -1 to 1 of full PWM, motor 1 and 2 |
 | `base_commands` | `rover_msgs/BaseCommand` | `velocity`, `velocity_2`: -1 to 1, motor 1 and 2 |
-| `gripper_commands` | `rover_msgs/GripperCommand` | `motor`: -1 to 1, `servo`: -1 to 1 of its range |
-| `wrist_readings`, `base_readings`, `gripper_readings` | `rover_msgs/*Readings` | raw counts and currents |
+| `wrist_readings`, `base_readings` | `rover_msgs/*Readings` | raw counts and currents |
 | `ls_base` | `std_msgs/Int8MultiArray` | `[left, right]`, 1: pressed |
 
 The wrist and the link base are each split: `wrist_actuator` and `base_actuator` (`rover_actuators`) take the
@@ -69,14 +64,11 @@ commands, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the reading
 `ls_base`. The layouts are in `configs/can/classes/`.
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
-gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo
-where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
-moves the servo to its middle. The actuator nodes send no heartbeat: `can_bus` of `rover_can` sends each board's,
+actuator nodes send no heartbeat: `can_bus` of `rover_can_bus` sends each board's,
 and `can_manager` reports a board that does not answer.
 
-The gripper and the ODrives are split: `gripper_sensor`, `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read
-the boards, `gripper_actuator`, `shoulder_actuator` and `elbow_actuator` send to them. `gripper_sensor` shows whether
-the gripper is `streaming`. `hw/arm/<b>/odrive_status` (`rover_msgs/OdriveStatus`) carries the ODrive's heartbeat and
+The ODrives are split: `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read the boards, `shoulder_actuator`
+and `elbow_actuator` send to them. `hw/arm/<b>/odrive_status` (`rover_msgs/OdriveStatus`) carries the ODrive's heartbeat and
 whether its axis is ready; without a ready status younger than `heartbeat_timeout` the axis's commands are refused.
 
 ## Shoulder and elbow ODrives
@@ -101,10 +93,7 @@ Found by reading the firmware.
 | wheels | the final frames of class `wheel` (`docs/plans/2026-12-08-wheel-ros.md`) | ROS reads no other wheel frames |
 | wheels | the command rules F1 to F5 of the section above (newest frame only, stale by sequence, zero at boot) | an old command can still sit in the board's receive buffer after a stall |
 | wrist, link base | give one of them another node id: both use 9 (here: wrist 9, base 8) | the base is not reached, and a base on the bus acts on the wrist's commands and answers its heartbeat |
-| gripper | do not block while waiting for the start message, or accept only its own ids: it takes every frame of the bus and reads one only every 0.7 s | on a busy bus the start message is mostly missed |
-| gripper | stop the motor when commands stop (as the others do after 200 ms): it only stops when the whole bus is silent | a lost Pi process leaves the motor running while other boards talk |
-| gripper | send counts and currents whole, not only their low bytes | they wrap at 256 |
-| link base, gripper | retry a failed CAN start | a power cycle |
+| link base | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
 | all | check the direction pins and signs on a test stand | every direction and swap is a setting in the two `config/directions.yaml`, none verified |
@@ -157,7 +146,7 @@ The wheel board measures and keeps the steering angle and its zero (`configs/boa
 ## Known gaps
 
 - By its code the wheel firmware stops the motors after 200 ms without a PWM command.
-  `rover_can` also zeros them after its `command_timeout`.
+  `rover_can_bus` also zeros them after its `command_timeout`.
 - There is no hardware e-stop in this software.
 
 ## Open questions

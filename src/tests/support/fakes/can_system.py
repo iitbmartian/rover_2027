@@ -16,7 +16,7 @@ class CanSystem:
     Args:
         can: more arguments of can.launch.py, e.g. ("composed:=false", "boards:=fr,fl").
         respawn: the respawn argument of all three launch files.
-        topics: a can_topics.yaml for all three; None: the installed one.
+        topics: a names file for all three; None: the installed one.
         env: environment variables of the processes.
         channel: the interface both buses are put on.
 
@@ -33,7 +33,7 @@ class CanSystem:
             [
                 "ros2",
                 "launch",
-                "rover_can",
+                "rover_can_bus",
                 "can.launch.py",
                 f"channel:={on_every_bus(channel)}",
                 *shared,

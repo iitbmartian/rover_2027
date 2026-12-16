@@ -1,5 +1,5 @@
-"""rover_configs: the loader, the parameters it builds for rover_can and the board nodes, and the
-consistency check."""
+"""rover_configs: the loader, the parameters it builds for rover_can_bus and the board nodes, and
+the consistency check."""
 
 import dataclasses
 import shutil
@@ -24,7 +24,7 @@ from rover_configs import (  # noqa: E402
 from rover_configs.loader import Section  # noqa: E402
 
 pytestmark = pytest.mark.unit
-ARM = ("wrist", "shoulder", "elbow", "base", "gripper")
+ARM = ("wrist", "shoulder", "elbow", "base")
 WHEELS = ("fr", "fl", "br", "bl")
 
 
@@ -117,9 +117,9 @@ def test_an_unknown_class_is_refused(copy):
         ConfigLoader(copy).load()
 
 
-# ---- rover_can parameters
+# ---- rover_can_bus parameters
 
-HEARTBEAT_ARM = ("wrist", "base", "gripper")
+HEARTBEAT_ARM = ("wrist", "base")
 
 
 def test_the_drive_bus_carries_the_wheel_frames(config):
@@ -144,7 +144,7 @@ def test_the_payload_bus_carries_the_arm_classes(config):
     driver = CanParameters(config).can_bus("can1")
     assert driver["channel"] == "can1"
     assert driver["devices"] == list(ARM)
-    assert driver["classes"] == ["wrist", "odrive", "base", "gripper"]
+    assert driver["classes"] == ["wrist", "odrive", "base"]
     odrive = driver["class"]["odrive"]
     assert odrive["estop"] == {"type": 2, "kind": "stop", "length": 0, "cancels": ["input_vel"]}
     assert odrive["input_vel"]["at_start"] is False
@@ -170,12 +170,8 @@ def test_can_bus_sends_the_heartbeat_of_every_class_that_has_one(config):
     assert "message" not in arm["odrive"].get("heartbeat", {})
 
 
-def test_only_the_gripper_is_sent_heartbeats_while_it_streams(config):
+def test_every_heartbeat_is_sent_whatever_the_board_streams(config):
     classes = CanParameters(config).can_bus("can1")["class"]
-    gripper = classes["gripper"]["heartbeat"]
-    feedback = config.can_class("gripper").frame("feedback")
-    assert gripper["while_type"] == feedback.type == 2
-    assert gripper["while_timeout"] == feedback.timeout == 0.5
     for name in ("wrist", "base"):
         assert classes[name]["heartbeat"]["while_type"] == -1
 
@@ -188,7 +184,6 @@ def test_a_board_that_sends_events_has_its_own_tx_depth_and_the_wheels_use_the_d
         "shoulder": 4,
         "elbow": 4,
         "base": None,
-        "gripper": 4,
     }
     assert all("tx_depth" not in d for d in parameters.can_bus("can0")["device"].values())
     # only the driver has a tx topic per board
@@ -203,7 +198,8 @@ def test_the_driver_default_is_latest_wins():
 def test_each_bus_has_its_own_driver_and_manager(config):
     nodes = NodeParameters(config).nodes()
     assert nodes["can_manager_can1"]["driver_node"] == "can_bus_can1"
-    assert nodes["can_bus"]["devices"] == list(WHEELS)
+    assert nodes["can_manager_can0"]["driver_node"] == "can_bus_can0"
+    assert nodes["can_bus_can0"]["devices"] == list(WHEELS)
 
 
 def test_board_nodes_get_layouts_and_board_values(config):
@@ -214,7 +210,6 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
     assert "heartbeat" not in wrist  # can_bus sends it
     assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
-    assert nodes["gripper_actuator"]["command"]["servo"]["max_value"] == 255
     assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
     assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
     assert "length" not in nodes["elbow_sensor"]["heartbeat"]
@@ -241,16 +236,15 @@ def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
     boards = copy / "boards"
     edit(boards / "shoulder.yaml", "gear_ratio: 100.0", "gear_ratio: 100")
     edit(boards / "shoulder.yaml", "zero_offset_turns: 0.0", "zero_offset_turns: 2")
-    edit(boards / "gripper.yaml", "pwm_max: 255", "pwm_max: 255.0")
+    edit(boards / "wrist.yaml", "pwm_max: 255", "pwm_max: 255.0")
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
     shoulder, elbow = nodes["shoulder_actuator"], nodes["elbow_actuator"]
     ratios = [shoulder["gear_ratio"], elbow["gear_ratio"]]
     offsets = [shoulder["zero_offset_turns"], elbow["zero_offset_turns"]]
     assert ratios == [100.0, 50.0] and all(isinstance(r, float) for r in ratios)
     assert offsets[0] == 2.0 and all(isinstance(o, float) for o in offsets)
-    command = nodes["gripper_actuator"]["command"]
+    command = nodes["wrist_actuator"]["command"]
     assert command["pwm_max"] == 255 and isinstance(command["pwm_max"], int)
-    assert all(isinstance(command["servo"][k], int) for k in ("min_value", "max_value"))
 
 
 @pytest.mark.parametrize(
@@ -258,7 +252,6 @@ def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
     [
         ("shoulder", "gear_ratio: 100.0", "gear_ratio: fast", "boards/shoulder.yaml: gear_ratio"),
         ("wrist", "pwm_max: 255", "pwm_max: 25.5", "boards/wrist.yaml: pwm_max"),
-        ("gripper", "min_value: 0", "min_value: true", "boards/gripper.yaml: servo.min_value"),
     ],
 )
 def test_a_board_value_that_is_no_number_stops_the_build_and_names_the_file(
@@ -279,20 +272,6 @@ def test_a_bus_without_boards_is_refused(config):
 
 def test_the_repository_configs_are_consistent(config):
     assert ConsistencyCheck(config).problems() == []
-
-
-@pytest.mark.parametrize(
-    "old,new,named",
-    [
-        ("heartbeat_request: heartbeat\n", "", "heartbeat_while needs a heartbeat_request"),
-        ("heartbeat_while: feedback", "heartbeat_while: motors", "motors is not an rx frame"),
-        ("    timeout: 0.5 ", "    # no timeout ", "feedback has no timeout"),
-    ],
-)
-def test_a_heartbeat_while_that_cannot_be_judged_is_found(copy, old, new, named):
-    edit(copy / "can" / "classes" / "gripper.yaml", old, new)
-    found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
-    assert any(p.startswith("gripper:") and named in p for p in found), found
 
 
 def test_a_node_id_used_twice_on_a_bus_is_found(copy):
@@ -325,9 +304,9 @@ def test_a_marker_outside_the_field_range_is_found(copy):
 
 
 def test_safe_bytes_of_another_length_are_found(copy):
-    edit(copy / "can" / "classes" / "gripper.yaml", "safe: [0, 128, 0]", "safe: [0, 128]")
+    edit(copy / "can" / "classes" / "wrist.yaml", "safe: [0, 0, 0, 0]", "safe: [0, 0]")
     found = ConsistencyCheck(ConfigLoader(copy).load()).problems()
-    assert any("gripper" in p and "safe" in p for p in found)
+    assert any("wrist" in p and "safe" in p for p in found)
 
 
 def test_a_cancel_of_an_unknown_frame_is_found(copy):

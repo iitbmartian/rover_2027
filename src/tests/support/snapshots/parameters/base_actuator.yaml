@@ -1,0 +1,29 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+base_actuator:
+  ros__parameters:
+    class: base
+    device: base
+    node_id: 8
+    id_shift: 5
+    command:
+      type: 18
+      length: 4
+      velocity:
+        direction:
+          offset: 0
+          type: uint8
+          scale: 1.0
+        pwm:
+          offset: 1
+          type: uint8
+          scale: 1.0
+      velocity_2:
+        direction:
+          offset: 2
+          type: uint8
+          scale: 1.0
+        pwm:
+          offset: 3
+          type: uint8
+          scale: 1.0
+      pwm_max: 255

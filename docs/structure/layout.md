@@ -28,7 +28,7 @@ src/
   controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_joints  rover_drive_adapter_kit)
                 safety/ (rover_safety)  teleop/ (rover_teleop)  bio/
                 arm/ (rover_arm_control  rover_arm_kinematics)
-  hardware/     can_bus/ (rover_can)  rover_actuators  rover_sensors
+  hardware/     can_bus/ (rover_can_bus)  rover_actuators  rover_sensors
                 input/ (rover_joy)  cameras/ (rover_cameras)  comms/
   autonomy/  simulation/  station/  bringup/  tests/
 configs/        CAN classes, node ids and board calibration (YAML), read by rover_configs and the firmware build
@@ -79,3 +79,5 @@ Create a package with `rover create`. The licence and maintainer it writes come 
 - Large binaries go through Git LFS. Generated files are built, not committed, unless their input is not in
   the repository. Then the file says which tool wrote it.
 - Tests are never inside the package, see `src/tests/README.md`.
+- The README guides use (usage, what all, debugging, where things are, tests) and `docs/` explains theory and
+  design. They link to each other and do not repeat: [README template](../../.claude/skills/write/skills/code-docs/references/readme.md).

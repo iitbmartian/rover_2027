@@ -13,7 +13,7 @@ pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_actuators")) / "launch" / "actuators.launch.py"
 # the boards of configs/can/nodes.yaml
-BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "gripper", "shoulder", "elbow"]
+BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"]
 
 
 def load():
@@ -61,8 +61,8 @@ def test_each_wheel_and_odrive_has_a_node_of_its_own(monkeypatch):
 
 
 def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):
-    nodes = started(monkeypatch, boards="wrist, gripper")
-    assert sorted(nodes) == ["gripper_actuator", "wrist_actuator"]
+    nodes = started(monkeypatch, boards="wrist, base")
+    assert sorted(nodes) == ["base_actuator", "wrist_actuator"]
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):
@@ -73,7 +73,7 @@ def test_an_unknown_board_stops_the_launch(monkeypatch):
 def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
     nodes = started(monkeypatch, boards="wrist")
     names = [Path(p).name for p in nodes["wrist_actuator"]["parameters"]]
-    assert names == ["can_topics.yaml", "arm.yaml", "directions.yaml", "wrist_actuator.yaml"]
+    assert names == ["names.yaml", "arm.yaml", "directions.yaml", "wrist_actuator.yaml"]
 
 
 @pytest.mark.parametrize(

@@ -57,6 +57,10 @@ Report:    status (done | failed | needs <answer>), files changed, check results
 
 Give each file one owner among the agents running at the same time.
 
+When nothing is compiled locally, CI is the first build. Each brief therefore asks for ruff at CI's version,
+`cpplint` and `uncrustify` on every file the agent touches, extensionless Python scripts included, and a list of
+compile-risk notes for the review.
+
 ## Run
 
 1. List the pieces of work and what each waits for.

@@ -56,8 +56,8 @@ def test_it_starts_a_node_for_every_board_by_default(monkeypatch):
 
 
 def test_boards_picks_only_the_nodes_of_those_boards(monkeypatch):
-    nodes = started(monkeypatch, boards="fr, gripper")
-    assert sorted(nodes) == ["fr_sensor", "gripper_sensor"]
+    nodes = started(monkeypatch, boards="fr, base")
+    assert sorted(nodes) == ["base_sensor", "fr_sensor"]
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):
@@ -68,7 +68,7 @@ def test_an_unknown_board_stops_the_launch(monkeypatch):
 def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
     nodes = started(monkeypatch, boards="wrist")
     names = [Path(p).name for p in nodes["wrist_sensor"]["parameters"]]
-    assert names == ["can_topics.yaml", "arm.yaml", "directions.yaml", "wrist_sensor.yaml"]
+    assert names == ["names.yaml", "arm.yaml", "directions.yaml", "wrist_sensor.yaml"]
 
 
 @pytest.mark.parametrize(

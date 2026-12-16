@@ -17,15 +17,17 @@ from the repo, so a change here reaches everyone.
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |
 | `OdriveStatus` | State of one ODrive axis from its heartbeat, and whether it is ready for commands |
-| `GripperCommand`, `GripperReadings` | Command (-1 to 1) of the gripper motor and servo, and its raw readings |
 | `ArmJog` | The operator's arm intent, one value (-1 to 1) per arm axis, for `arm/jog` |
 | `ArmModes` | The arm modes on offer, such as joint and ik, for `arm/modes` |
-| `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can` |
+| `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |
 | `CanHealth`, `BoardHealth`, `CanTypeStats` | Health and traffic of the CAN bus and its boards, from `can_manager` |
+| `BatteryReadings` | One sample of the Daly BMS in physical units: pack voltage, current, charge, cells and temperatures, for `health/battery` |
+| `PowerBoxReadings` | One sample of the power box: rail voltages and currents, temperature, humidity, buzzer state and link quality, for `health/power_box` |
+| `ComputerReadings` | One sample of a computer: temperatures, throttle and under-voltage flags, frequency, load, memory, disk and supply voltages, for `health/computers/<name>` |
 
 | Service | Purpose |
 |---|---|
-| `CanBoards` | Stops or starts boards on the CAN bus (the driver's gate), served by `rover_can`'s `can_bus` |
+| `CanBoards` | Stops or starts boards on the CAN bus (the driver's gate), served by `rover_can_bus`'s `can_bus` |
 | `CanControl` | Start, stop, restart or ask about the CAN bus or single boards: `can_manager` for its bus, `can_supervisor` for every bus (`bus` names one) |
 | `SetSteerMode` | Changes the steering mode, served by `swerve_kinematics` as `mobility/set_steer_mode` |
 | `SetArmMode` | Changes the arm mode, served by `arm_mode` of `rover_arm_control` as `arm/set_mode` |

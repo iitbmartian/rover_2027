@@ -1,0 +1,20 @@
+% Full text width (15.9 cm). A command to a board and the frames back.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  nd/.style={minimum width=3.2cm, minimum height=11mm, text width=3.0cm}]
+\path[use as bounding box] (-0.05,-3.4) rectangle (15.95,1.2);
+\node[part=mrtBlue, minimum width=2.6cm, minimum height=44mm] (st) at (1.3,-1.1) {\textbf{Application nodes}};
+\node[part=mrtGray, nd] (an) at (6.3,0) {\textbf{Actuator node}\\of the board};
+\node[part=mrtGray, nd] (sn) at (6.3,-2.2) {\textbf{Sensor node}\\of the board};
+\node[part=mrtBlue, minimum width=1.8cm, minimum height=44mm] (dr) at (11.0,-1.1) {\textbf{Driver}};
+\node[part=mrtYellow, minimum width=1.8cm, minimum height=44mm] (wb) at (14.7,-1.1) {\textbf{Board}};
+\draw[flow,->] (st.east |- an.west) -- node[elab,above=1pt]{command} (an.west);
+\draw[flow,->] (an.east) -- node[elab,above=1pt]{\tp{can/<board>/tx}} (an.east -| dr.west);
+\draw[flow,->] (dr.east |- an.east) -- node[elab,above=1pt]{wire} (wb.west |- an.east);
+\draw[flow,->] (wb.west |- sn.east) -- node[elab,below=1pt]{wire} (dr.east |- sn.east);
+\draw[flow,->] (sn.east -| dr.west) -- node[elab,below=1pt]{\tp{can/<board>/rx}} (sn.east);
+\draw[flow,->] (sn.west) -- node[elab,below=1pt]{values} (st.east |- sn.west);
+\end{tikzpicture}
+\end{document}

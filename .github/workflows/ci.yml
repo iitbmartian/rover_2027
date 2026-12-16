@@ -234,7 +234,7 @@ jobs:
           # shellcheck disable=SC2086
           python3 src/tests/tools/run/run_layer.py system --cov --packages $NAMES
       - name: Prove the firmware tests on the sample board
-        if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can')
+        if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can_bus')
         shell: bash
         run: |
           source install/setup.bash
@@ -302,7 +302,12 @@ jobs:
           apt-get install -y python3-serial
           url=https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index --additional-urls "$url"
-          arduino-cli core install esp32:esp32 --additional-urls "$url"
+          # 3.x on purpose: core 4.0 no longer ships the BLE library the power box sketch includes
+          arduino-cli core install esp32:esp32@3.3.13 --additional-urls "$url"
+      - name: Install the Arduino libraries of the ESP32 boards
+        if: contains(needs.scope.outputs.chips, 'esp32')
+        # the DHT11 of the power box, and the library it needs (see firmware/esp32/power_box/README.md)
+        run: arduino-cli lib install "DHT sensor library" "Adafruit Unified Sensor"
       - name: Create the virtual CAN bus
         run: |
           apt-get install -y iproute2 kmod
