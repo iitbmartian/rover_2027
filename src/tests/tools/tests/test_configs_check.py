@@ -44,6 +44,17 @@ def test_an_inconsistency_is_a_problem(tmp_path):
     assert any("node_id 1" in p for p in configs_check.ConfigsCheck(root).problems())
 
 
+def test_a_board_topic_in_the_names_file_is_a_problem(tmp_path):
+    root = copy_configs(tmp_path)
+    names = root / "configs" / "can" / "names.yaml"
+    names.write_text(
+        names.read_text()
+        + "\nfake_wheels_again:\n  ros__parameters:\n    rx_topic: can/{device}/rx\n"
+    )
+    found = configs_check.ConfigsCheck(root).problems()
+    assert any("names.yaml" in p and "rx_topic" in p and "defaults.topics" in p for p in found)
+
+
 @pytest.mark.parametrize(
     ("block", "what"),
     [

@@ -35,18 +35,17 @@ BoardSpec wheel()
 {
   return {"fr", 1,
     {{"motor", 0, 8, false}, {"reply", 6, 2, false}, {"drive", 8, 2, true}, {"beat", 2, 2, true}},
-    "reply", "beat", 0.5, 1.0};
+    1.0};
 }
 
 BoardSpec axis()
 {
-  return {"elbow", 7, {{"heartbeat", 1, 6, false}, {"input_vel", 13, 8, true}},
-    "heartbeat", "", 0.5, 1.0};
+  return {"elbow", 7, {{"heartbeat", 1, 6, false}, {"input_vel", 13, 8, true}}, 1.0};
 }
 
 BoardSpec wrist()
 {
-  return {"wrist", 5, {{"feedback", 1, 5, false}, {"velocity", 0, 8, true}}, "", "", 0.5, 1.0};
+  return {"wrist", 5, {{"feedback", 1, 5, false}, {"velocity", 0, 8, true}}, 1.0};
 }
 
 Frame frame(int node, int type, std::initializer_list<int> data, int64_t stamp_ns = 0)
@@ -96,13 +95,8 @@ protected:
     }
   }
 
-  // The host's heartbeat and the wheel's reply to it.
-  void exchange(int a = 3, int b = 4, int answer = -1)
-  {
-    const int sum = answer < 0 ? a + b : answer;
-    monitor.frame(frame(1, 2, {a, b}, 1000000000), now);
-    monitor.frame(frame(1, 6, {sum & 255, sum >> 8}, 1002000000), now);
-  }
+  // A frame from the wheel.
+  void feed_wheel() {monitor.frame(zeros(1, 0, 8), now);}
 
   void beat_axis() {monitor.frame(zeros(7, 1, 8), now);}
   void feed_wrist() {monitor.frame(zeros(5, 1, 5), now);}
@@ -122,102 +116,65 @@ TEST_F(Monitored, UnknownAtStartThenLostWhenNeverHeard)
   EXPECT_EQ(changes.size(), 3u);
 }
 
-TEST_F(Monitored, HealthyOnlyAfterSeveralGoodHeartbeats)
+TEST_F(Monitored, HealthyOnlyAfterSeveralFrames)
 {
-  exchange();
+  feed_wheel();
   judge();
   run(0.1);
-  exchange();
+  feed_wheel();
   judge();
   EXPECT_EQ(health(kWheel), Health::kUnknown);
   run(0.1);
-  exchange(200, 201);  // the sum needs both bytes of the reply
+  feed_wheel();
   judge();
   EXPECT_EQ(health(kWheel), Health::kHealthy);
-  EXPECT_NEAR(monitor.boards()[kWheel].heartbeat_delay, 0.002, 1e-9);
+  EXPECT_EQ(reason(kWheel), "frames arriving");
 }
 
-TEST_F(Monitored, UnhealthyOnAMissingHeartbeatWhileFramesGoOn)
+TEST_F(Monitored, ARequestOrAReplyOfTheHeartbeatIsNoMoreThanAFrame)
 {
-  run(0.5, [this]() {exchange();});
-  ASSERT_EQ(health(kWheel), Health::kHealthy);
+  // the heartbeat is the board node's: here the frames of its type are counted like any other
   run(
-    1.0, [this]() {
-      monitor.frame(zeros(1, 0, 8), now);
-      monitor.frame(frame(1, 2, {1, 1}), now);
+    0.5, [this]() {
+      monitor.frame(frame(1, 2, {3, 4}), now);
+      monitor.frame(frame(1, 6, {7, 0}), now);
     });
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
-  EXPECT_NE(reason(kWheel).find("no heartbeat"), std::string::npos) << reason(kWheel);
-  // back: not at the first good one
-  exchange();
-  judge();
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
-  run(0.3, [this]() {exchange();});
   EXPECT_EQ(health(kWheel), Health::kHealthy);
-}
-
-TEST_F(Monitored, SaysWhenNoHeartbeatIsSentToTheBoard)
-{
-  run(1.0, [this]() {monitor.frame(zeros(1, 0, 8), now);});
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
-  EXPECT_NE(reason(kWheel).find("none is being sent"), std::string::npos) << reason(kWheel);
-}
-
-TEST_F(Monitored, WrongRepliesDoNotCount)
-{
-  run(0.5, [this]() {exchange();});
-  run(0.3, [this]() {exchange(3, 4, 99);});
-  // only a missing heartbeat counts, after the timeout
-  EXPECT_EQ(health(kWheel), Health::kHealthy);
-  run(0.5, [this]() {exchange(3, 4, 99);});
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
-  EXPECT_NE(reason(kWheel).find("wrong heartbeat"), std::string::npos) << reason(kWheel);
-  EXPECT_GE(monitor.boards()[kWheel].wrong_heartbeats, 8u);
-}
-
-TEST_F(Monitored, AReplyMayBeLateByOneHeartbeat)
-{
-  monitor.frame(frame(1, 2, {1, 2}), now);
-  monitor.frame(frame(1, 2, {5, 6}), now);
-  monitor.frame(frame(1, 6, {3, 0}), now);
-  EXPECT_EQ(monitor.boards()[kWheel].wrong_heartbeats, 0u);
-  monitor.frame(frame(1, 2, {7, 8}), now);
-  monitor.frame(frame(1, 6, {3, 0}), now);  // two behind
-  EXPECT_EQ(monitor.boards()[kWheel].wrong_heartbeats, 1u);
+  EXPECT_EQ(monitor.boards()[kWheel].wrong_lengths, 0u);
 }
 
 TEST_F(Monitored, LostWhenNothingArrivesAndBackAfterAFew)
 {
-  run(0.5, [this]() {exchange(); beat_axis(); feed_wrist();});
+  run(0.5, [this]() {feed_wheel(); beat_axis(); feed_wrist();});
   run(0.7);
-  // the heartbeat is missed before the board is lost
-  EXPECT_EQ(health(kWheel), Health::kUnhealthy);
-  EXPECT_EQ(health(kWrist), Health::kHealthy);
+  for (const auto board : {kWheel, kAxis, kWrist}) {
+    EXPECT_EQ(health(board), Health::kHealthy);
+  }
   run(0.5);
   for (const auto board : {kWheel, kAxis, kWrist}) {
     EXPECT_EQ(health(board), Health::kLost);
   }
   changes.clear();
-  run(0.5, [this]() {exchange(); beat_axis(); feed_wrist();});
+  run(0.5, [this]() {feed_wheel(); beat_axis(); feed_wrist();});
   for (const auto board : {kWheel, kAxis, kWrist}) {
     EXPECT_EQ(health(board), Health::kHealthy);
   }
   EXPECT_EQ(changes.size(), 3u);  // straight from lost to healthy
 }
 
-TEST_F(Monitored, ABoardWithoutAHeartbeatIsNeverUnhealthy)
+TEST_F(Monitored, ASlowBoardIsHealthyWhileItIsNotSilentForTooLong)
 {
   run(3.0, [this, n = 0]() mutable {if (n++ % 8 == 0) {feed_wrist();}});  // every 0.8 s
   EXPECT_EQ(health(kWrist), Health::kHealthy);
   for (const auto & change : changes) {
-    EXPECT_FALSE(change.board == kWrist && change.to == Health::kUnhealthy);
+    EXPECT_FALSE(change.board == kWrist && change.to == Health::kLost);
   }
 }
 
-TEST_F(Monitored, AShortHeartbeatIsNone)
+TEST_F(Monitored, AShortFrameIsCountedAndStillShowsTheBoardAlive)
 {
   run(1.0, [this]() {monitor.frame(zeros(7, 1, 5), now);});
-  EXPECT_EQ(health(kAxis), Health::kUnhealthy);
+  EXPECT_EQ(health(kAxis), Health::kHealthy);
   EXPECT_EQ(monitor.boards()[kAxis].wrong_lengths, 10u);
 }
 
@@ -279,9 +236,9 @@ TEST_F(Monitored, CountsEachDirectionAndType)
 
 TEST_F(Monitored, ResettingCountersKeepsTheHealth)
 {
-  run(0.5, [this]() {exchange();});
+  run(0.5, [this]() {feed_wheel();});
   monitor.reset_counts();
-  run(0.1, [this]() {exchange();});
+  run(0.1, [this]() {feed_wheel();});
   EXPECT_EQ(health(kWheel), Health::kHealthy);
 }
 
@@ -292,23 +249,10 @@ TEST_F(Monitored, StatusLinesNameTheWantedBoards)
   EXPECT_EQ(text.find("elbow"), std::string::npos);
 }
 
-TEST(Heartbeats, AOneByteReplyHoldsTheLowByteOfTheSum)
-{
-  // request type 0, reply type 1 of one byte, as other board firmware does
-  const BoardSpec board{"link", 9, {{"ask", 0, 2, true}, {"answer", 1, 1, false}},
-    "answer", "ask", 0.5, 1.0};
-  BusMonitor monitor(options(), {board}, 0.0);
-  monitor.frame(frame(9, 0, {200, 100}), 0.0);
-  monitor.frame(frame(9, 1, {44}), 0.0);
-  EXPECT_EQ(monitor.boards()[0].wrong_heartbeats, 0u);
-  monitor.frame(frame(9, 1, {45}), 0.0);
-  EXPECT_EQ(monitor.boards()[0].wrong_heartbeats, 1u);
-}
-
 TEST(Directions, ATypeListedBothWaysIsToldByItsLength)
 {
   for (const bool sent_first : {false, true}) {
-    BoardSpec board{"fr", 1, {{"status", 3, 4, false}, {"ask", 3, 0, true}}, "", "", 0.5, 1.0};
+    BoardSpec board{"fr", 1, {{"status", 3, 4, false}, {"ask", 3, 0, true}}, 1.0};
     if (sent_first) {
       std::swap(board.types[0], board.types[1]);
     }
@@ -336,12 +280,6 @@ TEST(Setup, BadBoardsAreRefusedByName)
     };
   refused({}, "devices");
   BoardSpec bad = wheel();
-  bad.heartbeat = "nothing";
-  refused({bad}, "heartbeat");
-  bad = wheel();
-  bad.heartbeat_request = "motor";  // received, not sent
-  refused({bad}, "heartbeat_request");
-  bad = wheel();
   bad.types.push_back({"twice", 0, 1, false});  // received twice
   refused({bad}, "type");
   bad = wheel();

@@ -17,7 +17,7 @@ namespace rover_can_bus
 //
 // Example (inside the node):
 //   HealthLog log(*this, settings.log_dir, settings.log_max_bytes, settings.log_files, 5.0);
-//   log.row("health", "fr", "healthy", nullptr, nullptr, "heartbeat ok");
+//   log.row("health", "fr", "healthy", nullptr, nullptr, "frames arriving");
 //   log.flush();
 class HealthLog
 {

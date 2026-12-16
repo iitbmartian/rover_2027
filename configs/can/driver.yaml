@@ -28,7 +28,7 @@ can_bus:
     # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
     # that is sent one-off events takes a few more: boards.yaml, node.tx_depth.
     tx_depth: 1                 # history of each tx topic, unless the board sets its own
-    # the names of its topics and service are in names.yaml
+    # the names of its services are in names.yaml, the rx and tx topics of its boards in boards.yaml
     event_queue: 256            # one-off frames that may wait
     silent_after: 0.5           # s without a frame before a board is reported silent
     diagnostics_rate: 2.0       # Hz
@@ -45,7 +45,6 @@ can_bus:
     # Waits that bound how late a thread notices a stop or a change
     receive_wait: 0.05          # s one read of the bus waits, which is how long stop() may wait for the receive thread
     link_wait: 0.01             # s the receive thread waits for a bus to be opened again
-    heartbeat_tick: 0.01        # s between looks at the heartbeats that are due; a heartbeat is sent at most this late
     warn_period: 1.0            # s between two repeats of the same warning
 
     # A change of a value that is not live restarts the node after this long, so several changes made

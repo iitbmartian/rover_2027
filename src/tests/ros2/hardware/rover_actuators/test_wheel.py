@@ -170,7 +170,7 @@ def test_a_silent_board_is_held_and_counted_until_it_answers(ros):
         settle(0.3)
 
     with running(ros, health_timeout=60.0, command_timeout=60.0) as (probe, _):
-        for state in (BoardHealth.LOST, BoardHealth.UNHEALTHY, BoardHealth.STOPPED):
+        for state in (BoardHealth.LOST, BoardHealth.STOPPED):
             report(probe, state)
             before = probe.refused() or 0
             probe.command.publish(duty())

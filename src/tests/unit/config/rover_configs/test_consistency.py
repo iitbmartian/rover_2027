@@ -102,3 +102,10 @@ def test_a_ready_rule_names_a_field_of_a_frame(problems):
 def test_an_unknown_message_pair_is_found(problems):
     found = problems("messages: odrive", "messages: servo")
     assert any("odrive" in p and "messages must be one of" in p for p in found)
+
+
+def test_a_board_whose_topic_is_not_the_pattern_of_the_defaults_is_found(problems):
+    found = problems(
+        "elbow:\n    class: odrive\n", "elbow:\n    class: odrive\n    topics: {rx: x/rx}\n"
+    )
+    assert any("elbow" in p and "topics.rx" in p and "one pattern" in p for p in found)

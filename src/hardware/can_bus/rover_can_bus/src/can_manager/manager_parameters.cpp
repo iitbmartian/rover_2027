@@ -29,11 +29,9 @@ ManagerParameters::ManagerParameters(rclcpp::Node & node)
 void ManagerParameters::reload()
 {
   const ManagerSettings before = settings_;
-  const auto own_timeout = own_heartbeat_timeout_;
   const auto own_silent = own_silent_after_;
   try {
     reader_.forget();
-    own_heartbeat_timeout_.clear();
     own_silent_after_.clear();
     settings_ = ManagerSettings();
     read();
@@ -41,7 +39,6 @@ void ManagerParameters::reload()
     static_cast<void>(BusMonitor(settings_.monitor, settings_.boards, 0.0));
   } catch (...) {
     settings_ = before;
-    own_heartbeat_timeout_ = own_timeout;
     own_silent_after_ = own_silent;
     throw;
   }
@@ -68,12 +65,10 @@ bool ManagerParameters::update(const std::string & name, const rclcpp::Parameter
     s.log_max_bytes = value.get<int64_t>();
   } else if (name == "log_files") {
     s.log_files = value.get<int64_t>();
-  } else if (name == "heartbeat_timeout" || name == "silent_after") {
-    const bool beat = name == "heartbeat_timeout";
+  } else if (name == "silent_after") {
     for (BoardSpec & board : s.boards) {
-      const auto & own = beat ? own_heartbeat_timeout_ : own_silent_after_;
-      if (own.count(board.name) == 0) {
-        (beat ? board.heartbeat_timeout : board.silent_after) = value.get<double>();
+      if (own_silent_after_.count(board.name) == 0) {
+        board.silent_after = value.get<double>();
       }
     }
   } else {
@@ -169,8 +164,6 @@ double ManagerParameters::positive_value(
 std::vector<BoardSpec> ManagerParameters::declare_boards()
 {
   const std::vector<std::string> none;
-  const double timeout = declare<double>(
-    "heartbeat_timeout", "s without a heartbeat: unhealthy", kManager);
   const double silent = declare<double>("silent_after", "s without a frame: lost", kManager);
 
   std::map<std::string, BoardSpec> classes;
@@ -194,11 +187,6 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
         spec.types.push_back(type);
       }
     }
-    spec.heartbeat = declare_optional<std::string>(
-      key + ".heartbeat", "received heartbeat").value_or(spec.heartbeat);
-    spec.heartbeat_request = declare_optional<std::string>(
-      key + ".heartbeat_request", "sent message the heartbeat answers")
-      .value_or(spec.heartbeat_request);
   }
 
   std::vector<BoardSpec> boards;
@@ -219,20 +207,10 @@ std::vector<BoardSpec> ManagerParameters::declare_boards()
       type.length = declare_optional<int64_t>(prefix + ".length", "bytes, this board")
         .value_or(type.length);
     }
-    spec.heartbeat = declare_optional<std::string>(
-      key + ".heartbeat", "empty: none, this board").value_or(spec.heartbeat);
-    spec.heartbeat_request = declare_optional<std::string>(
-      key + ".heartbeat_request", "empty: none, this board").value_or(spec.heartbeat_request);
     spec.name = device;
     spec.node_id = declare<int64_t>(key + ".node_id", "board on the bus", kBoards);
-    const auto own_timeout = declare_optional<double>(
-      key + ".heartbeat_timeout", "s, this board");
     const auto own_silent = declare_optional<double>(key + ".silent_after", "s, this board");
-    spec.heartbeat_timeout = own_timeout.value_or(timeout);
     spec.silent_after = own_silent.value_or(silent);
-    if (own_timeout) {
-      own_heartbeat_timeout_.insert(device);
-    }
     if (own_silent) {
       own_silent_after_.insert(device);
     }

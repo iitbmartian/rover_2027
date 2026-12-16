@@ -1,15 +1,14 @@
-# Every ROS topic and service name of the CAN nodes: the driver, the board nodes, the drive adapter, the
-# bench wheels, the manager and the supervisor. Every launch of one of them loads this file before its
-# settings file.
+# Every ROS topic and service name of the CAN nodes but the rx, tx and health topics of a board: the
+# driver, the drive adapter, the bench wheels, the manager and the supervisor. Every launch of one of
+# them loads this file before its settings file.
 # To rename, change it here. A name that two nodes share stands in both blocks: change both (a test
 # compares them). The nodes read every name from here and stop when one is missing.
+# The topics of a board, can/<board>/rx and tx and hw/<board>/health, are not here: they are
+# boards.yaml's defaults.topics, which rover_configs writes into the node files of the drivers, the
+# supervisor, the board nodes and the old sensor and actuator nodes, so each is named once.
 # Names are relative. {device} is a board of configs/can/boards.yaml; {w} is fr, fl, br or bl and {W} the same
 # in capitals. contract.yaml of rover_can_bus, rover_actuators and rover_sensors list the names as set here.
 # A board node (fr_sensor) takes the block of its class (wheel_sensor) below, renamed by the launch.
-/**:
-  ros__parameters:
-    rx_topic: can/{device}/rx     # frames of a board, from can_bus to the board's nodes
-    tx_topic: can/{device}/tx     # frames for a board, from the board's actuator node to can_bus
 
 # ---- the drive bus (can0): its driver here, its manager further down. Each bus has its own driver
 # and manager, named in configs/can/buses.yaml; every name of a bus holds the bus name.
@@ -97,8 +96,7 @@ can_manager_can0:
     get_state_service: can_bus_can0/get_state
     change_state_service: can_bus_can0/change_state
 
-# ---- the payload bus (can1): its own driver and manager, named in configs/can/buses.yaml. The board
-# topics can/<board>/rx and tx are the same pattern as on can0.
+# ---- the payload bus (can1): its own driver and manager, named in configs/can/buses.yaml.
 can_bus_can1:
   ros__parameters:
     set_boards_service: can_bus_can1/set_boards

@@ -5,6 +5,7 @@ fr_actuator:
     device: fr
     node_id: 1
     id_shift: 5
+    tx_topic: can/fr/tx
     motors:
       type: 9
       length: 5

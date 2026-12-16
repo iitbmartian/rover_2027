@@ -12,6 +12,7 @@
   <exec_depend>rover_actuators</exec_depend>
   <exec_depend>rover_sensors</exec_depend>
   <exec_depend>rover_can_bus</exec_depend>
+  <exec_depend>rover_can_boards</exec_depend>
   <exec_depend>rover_configs</exec_depend>
   <exec_depend>rclcpp_components</exec_depend>
   <exec_depend>rover_node_kit</exec_depend>

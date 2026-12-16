@@ -5,6 +5,7 @@ wrist_actuator:
     device: wrist
     node_id: 9
     id_shift: 5
+    tx_topic: can/wrist/tx
     command:
       type: 18
       length: 4

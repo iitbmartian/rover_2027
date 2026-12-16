@@ -1,5 +1,6 @@
 # can_supervisor (rover_can_bus): the lifecycle of every CAN driver and the one summary can/status.
-# Topic and service names are in names.yaml, the buses, boards and frame layouts come from the other files
+# Topic and service names are in names.yaml, but the rx, tx and health topics of a board are boards.yaml's.
+# The buses, boards and frame layouts come from the other files
 # of configs/can through rover_configs (share/rover_configs/ros/can_supervisor.yaml). can.launch.py sets
 # buses, manager_expected, irq_priority (of driver.yaml) and the config_hash of each board for the launch
 # it belongs to. These values are live, a change takes effect at once: the timeouts and rates, recover,
@@ -47,6 +48,7 @@ can_supervisor:
     # CI runner), so only a board at half its rate or less is reported. can_manager judges lost boards.
     rate_fraction: 0.5
     latency_warn: 0.05          # s from heartbeat request to reply
+    beat_timeout: 2.0           # s without a report of a board node (hw/<board>/health): its heartbeat is not ready
     restart_window: 30.0        # s a restart counts as recent
 
     # flight recorder

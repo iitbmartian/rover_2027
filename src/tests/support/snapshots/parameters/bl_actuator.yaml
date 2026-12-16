@@ -5,6 +5,7 @@ bl_actuator:
     device: bl
     node_id: 4
     id_shift: 5
+    tx_topic: can/bl/tx
     motors:
       type: 9
       length: 5

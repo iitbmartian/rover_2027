@@ -99,8 +99,7 @@ private:
 
   ParameterReader reader_;
   ManagerSettings settings_;
-  std::set<std::string> own_heartbeat_timeout_;  // boards that set their own
-  std::set<std::string> own_silent_after_;
+  std::set<std::string> own_silent_after_;  // boards that set their own
 };
 
 }  // namespace rover_can_bus

@@ -1,0 +1,7 @@
+find_package(rover_can_boards REQUIRED)
+foreach(name test_heartbeat)
+  ament_add_ros_isolated_gtest(rover_can_boards_${name} ${name}.cpp)
+  if(TARGET rover_can_boards_${name})
+    target_link_libraries(rover_can_boards_${name} rover_can_boards::rover_can_boards_core)
+  endif()
+endforeach()

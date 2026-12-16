@@ -1,0 +1,30 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+wrist_board:
+  ros__parameters:
+    board: wrist
+    node_id: 9
+    rx_topic: can/wrist/rx
+    tx_topic: can/wrist/tx
+    health_topic: hw/wrist/health
+    diagnostics_topic: diagnostics
+    rx_depth: 1000
+    tx_depth: 1
+    diagnostics_rate: 2.0
+    health_period: 0.5
+    heartbeat.reply: heartbeat_reply
+    heartbeat.timeout: 0.2
+    heartbeat.request: heartbeat
+    heartbeat.period: 0.1
+    heartbeat.value_max: 255
+    rx.heartbeat_reply.type: 1
+    rx.heartbeat_reply.length: 2
+    rx.heartbeat_reply.fields:
+    - sum
+    rx.heartbeat_reply.field.sum.offset: 0
+    rx.heartbeat_reply.field.sum.type: uint16
+    tx.heartbeat.type: 0
+    tx.heartbeat.length: 2
+    tx.heartbeat.field.first.offset: 0
+    tx.heartbeat.field.first.type: uint8
+    tx.heartbeat.field.second.offset: 1
+    tx.heartbeat.field.second.type: uint8

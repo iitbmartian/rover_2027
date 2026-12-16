@@ -74,7 +74,14 @@ class FakePlan:
 
     def __init__(self, domain, **given):
         self.domain = domain
-        self._given = {"can": "true", "can_channel": "", "actuator_directions": "", **given}
+        self._given = {
+            "can": "true",
+            "can_channel": "",
+            "board_params": "",
+            "arm": "false",
+            "actuator_directions": "",
+            **given,
+        }
         self._given.setdefault("sensor_directions", "")
 
     def value(self, name):
@@ -95,14 +102,27 @@ def includes(monkeypatch):
     return launch, calls
 
 
-def test_can_true_includes_the_three_can_launch_files_of_the_real_rover(includes):
+def test_can_true_includes_the_hardware_and_the_old_board_launch_files_of_the_real_rover(includes):
     launch, calls = includes
     launch.can_system(FakePlan("real", can_channel="can0=vcan0,can1=vcan0"))
     assert calls == [
-        ("rover_can_bus", "can.launch.py", {"channel": "can0=vcan0,can1=vcan0"}),
+        (
+            "rover_bringup",
+            "hardware.launch.py",
+            {"boards": "fr,fl,br,bl", "channel": "can0=vcan0,can1=vcan0"},
+        ),
         ("rover_actuators", "actuators.launch.py", {}),
         ("rover_sensors", "sensors.launch.py", {}),
     ]
+
+
+def test_the_arm_boards_join_the_hardware_with_arm_true(includes):
+    launch, calls = includes
+    launch.can_system(FakePlan("real", arm="true", board_params="boards.yaml"))
+    assert calls[0][2] == {
+        "boards": "fr,fl,br,bl,wrist,base,shoulder,elbow",
+        "params": "boards.yaml",
+    }
 
 
 def test_the_directions_of_the_adapter_go_to_the_board_nodes_too(includes):

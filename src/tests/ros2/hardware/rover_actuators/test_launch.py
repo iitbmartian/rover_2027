@@ -1,6 +1,7 @@
-"""can.launch.py with actuators.launch.py and sensors.launch.py: every node starts, the supervisor
-activates the drivers, the board nodes match contract.yaml and the parameter files, and everything
-stops cleanly. It runs on vcan0, or without a bus where there is none."""
+"""can.launch.py with actuators.launch.py, sensors.launch.py and boards.launch.py: every node
+starts, the supervisor activates the drivers, the board nodes match contract.yaml and the
+parameter files, and everything stops cleanly. It runs on vcan0, or without a bus where there is
+none."""
 
 import time
 import unittest
@@ -73,6 +74,7 @@ def generate_test_description():
             ("rover_can_bus", "can.launch.py", {"channel": channel}),
             ("rover_actuators", "actuators.launch.py", {}),
             ("rover_sensors", "sensors.launch.py", {}),
+            ("rover_can_boards", "boards.launch.py", {}),
         )
     ]
     return LaunchDescription([*includes, ReadyToTest()])
@@ -151,6 +153,20 @@ class TestCanSystem(unittest.TestCase):
             # node declares those of its own board
             others = {f"{b}." for b in BOARDS if b != board}
             params = {k: v for k, v in params.items() if not k.startswith(tuple(others))}
+            self.assertEqual(unknown_parameters(Declared(names), params), [], node)
+
+    def test_4_the_board_nodes_match_their_contract_and_declare_every_parameter(self):
+        contract = load_contract(
+            Path(get_package_share_directory("rover_can_boards")) / "contract.yaml"
+        )
+        nodes = [f"{board}_board" for board in BOARDS]
+        self.assertEqual(contract_problems(self.node, contract, nodes, 20.0), [])
+        for node in nodes:
+            names = self.call(
+                ListParameters, f"{node}/list_parameters", ListParameters.Request()
+            ).result.names
+            params = node_values(node)
+            self.assertTrue(params, node)
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 
 

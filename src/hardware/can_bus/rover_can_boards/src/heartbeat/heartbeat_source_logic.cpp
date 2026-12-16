@@ -1,8 +1,9 @@
-#include "rover_can_bus/codec/heartbeat_source.hpp"
+#include "rover_can_boards/heartbeat/heartbeat_source.hpp"
 
 #include <random>
+#include <utility>
 
-namespace rover_can_bus::codec
+namespace rover_can_boards
 {
 
 HeartbeatSource::HeartbeatSource(int value_max, uint32_t seed)
@@ -24,4 +25,4 @@ std::pair<double, double> HeartbeatSource::numbers() const
   return {static_cast<double>(first_), static_cast<double>(second_)};
 }
 
-}  // namespace rover_can_bus::codec
+}  // namespace rover_can_boards

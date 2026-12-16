@@ -17,6 +17,7 @@ namespace
 // The files of configs/can that hold the parameters, named when one is not set.
 constexpr char kSettings[] = "supervisor.yaml";
 constexpr char kNames[] = "names.yaml";
+constexpr char kBoards[] = "boards.yaml";
 constexpr char kDriver[] = "driver.yaml";
 
 }  // namespace
@@ -53,7 +54,7 @@ bool SupervisorParameters::update(const std::string & name, const rclcpp::Parame
     {"temperature_warn", &s.collectors.temperature_warn},
     {"rate_window", &s.board_options.rate_window},
     {"rate_fraction", &s.board_options.rate_fraction},
-    {"latency_warn", &s.board_options.latency_warn},
+    {"latency_warn", &s.board_options.latency_warn}, {"beat_timeout", &s.beat_timeout},
     {"restart_window", &s.board_options.restart_window},
     {"snapshot_window", &s.snapshot_window}, {"snapshot_holdoff", &s.snapshot_holdoff},
     {"snapshot_notice", &s.snapshot_notice}, {"doctor_wait", &s.doctor_wait},
@@ -166,6 +167,7 @@ void SupervisorParameters::read()
     "irq_priority", "SCHED_FIFO of the CAN interrupt thread, from the driver's file", kDriver);
 
   s.board_details = flag("board_details", "decode the boards' frames");
+  s.beat_timeout = seconds("beat_timeout", "s a board node's report counts", true);
   s.frame_depth = count("frame_depth", "history of the frame subscriptions", 1);
   s.board_options.rate_window = seconds("rate_window", "s of a frame rate", true);
   s.board_options.rate_fraction = seconds("rate_fraction", "share of the period", false);
@@ -187,8 +189,9 @@ void SupervisorParameters::read()
   s.status_topic = text("status_topic", kNames);
   s.control_service = text("control_service", kNames);
   s.snapshot_service = text("snapshot_service", kNames);
-  s.rx_topic = text("rx_topic", kNames);
-  s.tx_topic = text("tx_topic", kNames);
+  s.rx_topic = text("rx_topic", kBoards);
+  s.tx_topic = text("tx_topic", kBoards);
+  s.health_topic = text("health_topic", kBoards);
 
   s.watches = WatchParameters(reader_).read().of(s.buses);
   if (with_boards_ && (s.board_details || s.recorder)) {

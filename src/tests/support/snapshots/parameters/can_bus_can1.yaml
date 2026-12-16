@@ -30,6 +30,8 @@ can_bus_can1:
     - base
     restart_ms: 100
     txqueuelen: 4
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
     class:
       wrist:
         tx:
@@ -48,17 +50,6 @@ can_bus_can1:
           type: 0
           kind: command
           length: 2
-          message: heartbeat
-          period: 0.1
-          value_max: 255
-          first:
-            offset: 0
-            type: uint8
-          second:
-            offset: 1
-            type: uint8
-          while_type: -1
-          while_timeout: 0.0
       odrive:
         tx:
         - estop
@@ -119,14 +110,3 @@ can_bus_can1:
           type: 0
           kind: command
           length: 2
-          message: heartbeat
-          period: 0.1
-          value_max: 255
-          first:
-            offset: 0
-            type: uint8
-          second:
-            offset: 1
-            type: uint8
-          while_type: -1
-          while_timeout: 0.0

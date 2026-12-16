@@ -1,5 +1,8 @@
-"""The CAN nodes take their names from configs/can/names.yaml: renaming there is enough."""
+"""The CAN nodes take their names from configs/can/names.yaml, and the topics of a board from
+defaults.topics of configs/can/boards.yaml: renaming in those two files is enough."""
 
+import os
+import shutil
 import signal
 import tempfile
 import time
@@ -15,7 +18,8 @@ from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rclpy.parameter import Parameter
 from rover_actuators.stm32_blackpill.drive_actuator_node import DriveActuatorNode
-from rover_configs import ConfigFiles
+from rover_configs import ConfigFiles, ConfigLoader
+from rover_configs.write_parameters import ParameterWriter
 from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
@@ -36,7 +40,6 @@ TOPICS_FILE = ConfigFiles().path("can/names.yaml")
 
 
 TOPICS = yaml.safe_load(TOPICS_FILE.read_text())
-SHARED = TOPICS["/**"]["ros__parameters"]
 
 
 # ROS names the lifecycle services after the driver's node, so these follow it and not the file
@@ -72,20 +75,20 @@ def sensor(block, node):
     """A board node of rover_sensors: its executable is board_sensor_node."""
     settings = "wheels.yaml" if node == "fr_sensor" else "arm.yaml"
     file = board_file("rover_sensors", settings, block, node)
-    return ("rover_sensors", "board_sensor_node", file, True, node)
+    return ("rover_sensors", "board_sensor_node", file, node)
 
 
 def actuator(block, node):
     """A board node of rover_actuators: its executable is board_actuator_node."""
     settings = "wheels.yaml" if node == "fr_actuator" else "arm.yaml"
     file = board_file("rover_actuators", settings, block, node, directions=node != "fr_actuator")
-    return ("rover_actuators", "board_actuator_node", file, True, node)
+    return ("rover_actuators", "board_actuator_node", file, node)
 
 
 # The driver and the manager of rover_can_bus hold no names in code; their tests start them without
 # one.
-# block of names.yaml -> (package, executable, settings file, whether it reads the shared board
-# patterns, the node that stands for the block: one board of the class)
+# block of names.yaml -> (package, executable, settings file, the node that stands for the block:
+# one board of the class)
 CPP = {
     "wheel_sensor": sensor("wheel_sensor", "fr_sensor"),
     "wheel_actuator": actuator("wheel_actuator", "fr_actuator"),
@@ -136,14 +139,8 @@ def ask(client, names, what):
 def test_the_defaults_of_the_board_nodes_are_those_of_the_file(ros, tmp_path):
     probe = Probe("names")
     with ros.running(probe):
-        for block, (package, executable, settings, shared, node) in CPP.items():
-            patterns = dict(SHARED if shared else {})
-            # a node that only reads a board has no tx pattern, one that only sends no rx pattern
-            if node.endswith("_sensor"):
-                del patterns["tx_topic"]
-            if node.endswith("_actuator"):
-                del patterns["rx_topic"]
-            wanted = {**patterns, **names_of(block)}
+        for block, (package, executable, settings, node) in CPP.items():
+            wanted = names_of(block)
             command = [str(Path(get_package_prefix(package)) / "lib" / package / executable)]
             command += ["--ros-args", "-r", f"__node:={node}", "--params-file", str(settings)]
             with NodeProcess(command, env={"HOME": str(tmp_path)}) as process:
@@ -182,10 +179,43 @@ def renamed(folder, prefix="moved/"):
     return path
 
 
+def renamed_configs(folder, names, prefix="moved/"):
+    """The environment of processes that see a rover_configs whose names.yaml is `names` and whose
+    boards.yaml has the topics under `defaults.topics` moved under a prefix. It is a copy of the
+    installed share with the node files written again from the renamed files, as the build writes
+    them, put first on the ament index so that each launch file finds it."""
+    prefix_folder = Path(folder) / "ament"
+    share = prefix_folder / "share" / "rover_configs"
+    shutil.copytree(
+        get_package_share_directory("rover_configs"), share, ignore=shutil.ignore_patterns("ros")
+    )
+    shutil.copy(names, share / "can" / "names.yaml")
+    boards = share / "can" / "boards.yaml"
+    tree = yaml.safe_load(boards.read_text())
+    topics = tree["defaults"]["topics"]
+    tree["defaults"]["topics"] = {key: prefix + name for key, name in topics.items()}
+    boards.write_text(yaml.safe_dump(tree, sort_keys=False))
+    ParameterWriter(ConfigLoader(share).load(), share).write(share / "ros")
+    marker = prefix_folder / "share" / "ament_index" / "resource_index" / "packages"
+    marker.mkdir(parents=True)
+    (marker / "rover_configs").touch()
+    return {
+        "AMENT_PREFIX_PATH": os.pathsep.join([str(prefix_folder), os.environ["AMENT_PREFIX_PATH"]])
+    }
+
+
+def board_topics():
+    """The topics of the boards that boards.yaml gives by default, with their absolute names."""
+    names = {
+        CONFIG.topic(node.name, key) for node in CONFIG.nodes for key in ("rx", "tx", "health")
+    }
+    return {"/" + name for name in (*names, CONFIG.topics["diagnostics"])}
+
+
 def expanded():
-    """Every topic and service name the file gives by default, patterns filled in."""
+    """Every topic and service name the files give by default, patterns filled in."""
     boards = every_bus("can_bus")["devices"]
-    out = set()
+    out = {name.removeprefix("/") for name in board_topics()}
     for block_name, block in TOPICS.items():
         # a class block names the boards of its class only, the shared block every board
         board_class, _, side = block_name.rpartition("_")
@@ -216,6 +246,7 @@ def graph(probe):
 def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     require_bus()
     topics = renamed(tmp_path)
+    moved_configs = renamed_configs(tmp_path, topics)
     lib = Path(get_package_prefix("rover_actuators")) / "lib" / "rover_actuators"
     limits = ConfigFiles().path("mobility/limits.yaml")
     readers = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors"
@@ -239,7 +270,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     probe.listen("moved/can/can1/health", CanHealth, 10)  # the payload bus has its own manager
     control = probe.create_client(CanControl, "moved/can/can0/control")
     boards = FirmwareBoards()
-    home = {"HOME": str(tmp_path)}
+    home = {"HOME": str(tmp_path), **moved_configs}
     try:
         with ros.running(probe), CanSystem(topics=topics, env=home) as stack:
             with NodeProcess(actuator) as drive, NodeProcess(sensor) as feedback:

@@ -283,7 +283,7 @@ def test_safe_frames_are_sent_at_start(ros, boards):
         settle(0.5)
         for ident, data in SAFE_AT_START.items():
             assert {d for _, d in boards.frames(ident)} == {data}, hex(ident)
-        # zero velocity only after velocity was used; the driver's own heartbeats are no safe frame
+        # zero velocity only after velocity was used
         for ident in NOT_AT_START:
             assert boards.frames(ident) == [], hex(ident)
 
@@ -747,7 +747,7 @@ def test_a_burst_of_commands_ends_with_the_newest_and_the_count_is_reported(ros,
     ("name", "file"),
     [
         ("command_timeout", "driver.yaml"),
-        ("rx_topic", "names.yaml"),
+        ("rx_topic", "boards.yaml"),
         ("stats_rate", "driver.yaml"),
         ("dump_service", "names.yaml"),
         ("devices", "boards.yaml"),
