@@ -36,6 +36,9 @@ export function readout(names: string[]) {
   }
   return {
     root,
+    show(name: string, on: boolean) {
+      values.get(name)!.parentElement!.hidden = !on;
+    },
     set(name: string, value: string, level: "" | "ok" | "warn" | "bad" | "sel" | "dim" = "") {
       const node = values.get(name)!;
       text(node, value);

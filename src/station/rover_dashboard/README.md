@@ -10,6 +10,19 @@ rover up <user>@<pi-address> --setup   # once per Pi: asks for its password
 rover up                               # every time after that, the address is remembered
 ```
 
+Without the rover, the same dashboard on a simulator:
+
+```bash
+rover up --sim                                        # Gazebo, flat world
+rover up --sim gazebo --world marsyard --autonomy     # with SLAM and Nav2; send goals from RViz
+rover up --sim unity                                  # then press Play in the Unity editor
+```
+
+Press **Full stack** there too. A gamepad drives when one is plugged in, the keyboard window otherwise. The battery
+is made up, and "Pi" on the Health screen is this laptop. The simulator has a ROS domain of its own (42) and refuses the
+rover's, so it cannot move the real rover. Bench and the CAN boards are for the real rover only. Unity needs the
+ROS-TCP-Endpoint that `rover setup` fetches.
+
 The page opens on the **Launch** screen.
 
 | Button | On the Pi | On the laptop |

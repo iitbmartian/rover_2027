@@ -2,10 +2,14 @@
 """Run the rover from one command on the laptop: the dashboard, the Pi's stack, joystick and bench.
 
 rover up [user@pi-address] [--setup]
+rover up --sim [gazebo|unity] [--world marsyard] [--autonomy]
 
 Opens the dashboard on its Launch screen. Full stack starts everything on the Pi over SSH and the
 joystick here; Bench starts the boards alone for the Bench screen; Stop all ends both. The address
 is remembered. --setup, once per Pi: an SSH key, and a service that brings up CAN at every boot.
+
+--sim runs a simulator on this laptop in the place of the Pi, with the same dashboard. It has
+a ROS domain of its own and refuses the rover's, so it cannot move the real rover.
 
 Ctrl+C ends what runs on the laptop. The stack on the Pi stays as it is, its brake too; without the
 joystick the wheels get no new command.
@@ -32,6 +36,7 @@ from up.controller import Controller
 from up.jobs import JobRunner
 from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
+from up.sim_side import JOYSTICK, REAL_ONLY, SimController, SimRig
 
 from params.file_values import FileValues
 from params.file_watch import FileWatch
@@ -42,6 +47,11 @@ WHEELS = ("fl", "fr", "bl", "br")
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
+SIMULATORS = {  # and the drive settings of each
+    "gazebo": "src/simulation/rover_gazebo/config/gazebo_drive.yaml",
+    "unity": "src/simulation/rover_unity/config/unity_drive.yaml",
+}
+SIM_BATTERY = "src/tests/support/rover_fakes/config/fake_power_box.yaml"
 LOGS = Path.home() / ".ros" / "rover_up"
 
 
@@ -72,9 +82,12 @@ class Services:
         ApiServer(port, token, origins, Routes(Services(link, joystick, jobs, controller, ros)))
     """
 
-    def __init__(self, link, joystick, jobs, controller, ros, sensor_check, live, periods, refresh):
+    def __init__(
+        self, link, joystick, jobs, controller, ros, sensor_check, live, periods, refresh, sim=""
+    ):
         self._link, self._joystick, self._jobs = link, joystick, jobs
         self._controller, self._ros, self._sensor_check = controller, ros, sensor_check
+        self._sim = sim  # gazebo or unity in the place of the Pi, "" for the real rover
         self._live = live  # LiveParams, None without ROS
         self._periods = periods
         self._refresh = refresh  # restarts the bridge of the page
@@ -128,6 +141,7 @@ class Services:
         pi = self._pi
         return {
             "host": self._link.host,
+            "sim": self._sim,
             "reachable": pi.reachable,
             "problem": pi.problem,
             "can": pi.can,
@@ -153,6 +167,8 @@ class Services:
         return self._ros.request_brake(engage)
 
     def bench(self):
+        if self._sim:
+            raise ValueError(REAL_ONLY)
         return self._ros.bench
 
     def check_sensors(self, wheel):
@@ -175,14 +191,30 @@ class UpApp:
         parser = argparse.ArgumentParser(prog="rover up", description=__doc__.splitlines()[0])
         parser.add_argument("host", nargs="?", help="user@pi-address, remembered for next time")
         parser.add_argument("--setup", action="store_true", help="once per Pi: key and CAN at boot")
+        parser.add_argument(
+            "--sim", nargs="?", const="gazebo", choices=SIMULATORS, help="instead of the Pi"
+        )
+        parser.add_argument("--world", default="flat", help="gazebo: flat, bars, ledge, marsyard")
+        parser.add_argument("--autonomy", action="store_true", help="gazebo: also SLAM and Nav2")
+        parser.add_argument("--headless", action="store_true", help="gazebo: no window")
         parser.add_argument("--pi-repo", default=self._values["pi_repo"], help="checkout on the Pi")
-        parser.add_argument("--domain", type=int, default=self._values["domain"])
+        parser.add_argument("--domain", type=int, help="ROS domain")
         parser.add_argument("--max-duty", type=float, default=0.4, help="bench: at most 0.9")
         parser.add_argument("--page-port", type=int, default=self._values["page_port"])
         parser.add_argument("--no-browser", action="store_true")
         args = parser.parse_args(argv)
         if not 0.0 < args.max_duty <= MAX_DUTY_CAP:
             parser.error(f"--max-duty is above 0 and at most {MAX_DUTY_CAP}")
+        own = self._values["sim_domain"] if args.sim else self._values["domain"]
+        args.domain = own if args.domain is None else args.domain
+        if args.sim:
+            if args.autonomy and args.sim == "unity":
+                parser.error("--autonomy is for gazebo: Unity sends no lidar or camera yet")
+            if args.domain == self._values["domain"]:
+                parser.error(
+                    f"domain {args.domain} is the real rover's: the simulator stays out of it"
+                )
+            return args
         remembered = MEMORY.read_text(encoding="utf-8").strip() if MEMORY.is_file() else ""
         args.host = args.host or os.environ.get("PI") or remembered
         if not args.host:
@@ -193,6 +225,13 @@ class UpApp:
         args = self.arguments(argv)
         values = {**self._values, "pi_repo": args.pi_repo, "domain": args.domain}
         values["page_port"] = args.page_port
+        if args.sim:
+            # The domain alone keeps the simulator away from the rover. Discovery limited to this
+            # laptop finds about 32 processes: with autonomy there are more, and Nav2 never starts.
+            for limit in ("ROS_AUTOMATIC_DISCOVERY_RANGE", "ROS_LOCALHOST_ONLY"):
+                os.environ.pop(limit, None)
+            os.environ["GZ_PARTITION"] = "rover_up"
+            return self._serve(args, None, values)
         try:
             link = PiLink(args.host, values)
         except LinkError as error:
@@ -229,11 +268,47 @@ class UpApp:
         return RosSide(REPO, WHEELS, args.max_duty)
 
     @staticmethod
-    def _live_params(link, ros):
+    def _live_params(link, ros, target):
         if ros.params is None:
             return None
-        files = FileValues(REPO, "real")
+        files = FileValues(REPO, target)
         return LiveParams(REPO, files, FileWatch(REPO), ros.params, link.store)
+
+    @staticmethod
+    def _joystick(args):
+        if not args.sim:
+            return ["tools/rover", "stack", "joy"]
+        launch = ["tools/rover", "ros2", "launch", "rover_teleop", "teleop.launch.py"]
+        return [*launch, "input:=joy", f"params:={REPO / SIMULATORS[args.sim]}"]
+
+    @staticmethod
+    def _sim_rig(args, env):
+        """The simulator with the drive stack, and the health nodes with a made up power box."""
+
+        def program(name, *words):
+            log = LOGS / f"{name.replace(' ', '_')}.log"
+            return Program(["tools/rover", *words], log, env, REPO, stop_after=15)
+
+        keys = not JOYSTICK.exists()  # without a gamepad the keyboard window drives
+        programs = {}
+        if args.sim == "gazebo":
+            windows = ["--headless"] if args.headless else []
+            extra = ["--autonomy", "--", "viz:=false"] if args.autonomy else ["--"]
+            words = ["sim", args.world, *windows, *extra, f"teleop_gui:={str(keys).lower()}"]
+            programs["simulator"] = program("simulator", *words)
+            # the speed on the dashboard; it publishes no transform, so it fits beside the filter
+            words = ["rover_drive_control", "mobility_nodes.launch.py", "nodes:=wheel_odometry"]
+            words += [f"params:={REPO / SIMULATORS['gazebo']}", "use_sim_time:=true"]
+            programs["odometry"] = program("odometry", "ros2", "launch", *words)
+        else:
+            words = ["rover_bringup", "mobility.launch.py", "domain:=unity"]
+            words.append(f"input:={'keyboard' if keys else 'none'}")
+            programs["simulator"] = program("simulator", "ros2", "launch", *words)
+        health = ["rover_bringup", "health.launch.py"]
+        programs["health"] = program("health", "ros2", "launch", *health)
+        box = ["rover_fakes", "fake_power_box", "--ros-args", "--params-file", REPO / SIM_BATTERY]
+        programs["made up battery"] = program("battery", "ros2", "run", *box)
+        return SimRig(args.sim, programs, program("bag", "bag", "record"))
 
     @staticmethod
     def _port_taken(port):
@@ -252,7 +327,7 @@ class UpApp:
         page = f"localhost:{values['page_port']}"
         env = {**os.environ, "ROS_DOMAIN_ID": str(args.domain), "DOMAIN": str(args.domain)}
         env["PAGE_PORT"] = str(args.page_port)
-        joystick = Program(["tools/rover", "stack", "joy"], LOGS / "joystick.log", env, REPO)
+        joystick = Program(self._joystick(args), LOGS / "joystick.log", env, REPO)
         dashboard = Program([values["dashboard"]], LOGS / "dashboard.log", env, REPO)
         ros = self._ros(args)
 
@@ -263,17 +338,22 @@ class UpApp:
         def refresh():
             dashboard.signal(signal.SIGUSR1)
 
-        controller = Controller(link, joystick, halt_bench, refresh, values["can_service"])
+        if args.sim:
+            link = self._sim_rig(args, env)
+            controller = SimController(link, joystick, refresh)
+        else:
+            controller = Controller(link, joystick, halt_bench, refresh, values["can_service"])
         services = Services(
             link,
             joystick,
             JobRunner(),
             controller,
             ros,
-            PiSensorCheck(args.host),
-            self._live_params(link, ros),
+            None if args.sim else PiSensorCheck(args.host),
+            self._live_params(link, ros, args.sim or "real"),
             values,
             refresh,
+            sim=args.sim or "",
         )
         origins = (f"http://{page}", f"http://127.0.0.1:{values['page_port']}")
         ended = threading.Event()
@@ -288,13 +368,14 @@ class UpApp:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             threading.Thread(target=services.watch, daemon=True).start()
             threading.Thread(target=services.follow_files, daemon=True).start()
-            print(f"Pi {args.host}, ROS domain {args.domain}. Starting the page...", flush=True)
+            print(f"{link.host}, ROS domain {args.domain}. Starting the page...", flush=True)
             try:
                 dashboard.start(settle=3.0)
             except RuntimeError as error:
                 sys.exit(f"the dashboard did not start: {error}")
             address = f"http://{page}/?screen=launch#launcher={server.server_address[1]}:{token}"
-            print(f"Open {address}\nCtrl+C ends it here; the Pi keeps running.", flush=True)
+            after = "the simulator too" if args.sim else "the Pi keeps running"
+            print(f"Open {address}\nCtrl+C ends it here; {after}.", flush=True)
             if not args.no_browser:
                 webbrowser.open(address)
             ended.wait()
@@ -304,7 +385,9 @@ class UpApp:
             ros.close()
             joystick.stop()
             dashboard.stop()
-            print("Closed. The Pi was left as it is.")
+            if args.sim:
+                link.stop()
+            print("Closed." if args.sim else "Closed. The Pi was left as it is.")
         return 0
 
 

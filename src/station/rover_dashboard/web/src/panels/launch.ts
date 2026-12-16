@@ -7,7 +7,9 @@ import { boardSummary } from "./systems";
 import { button, el, panel, readout, text } from "../ui/dom";
 
 const LEVELS = { up: "ok", down: "warn", missing: "bad" } as const;
-const ROWS = ["can0", "can1", "CAN and boards", "Mobility", "Wheel boards", "Arm boards", "Brake", "Joystick", "Recording", "Pi clock", "Health"];
+const ROWS = ["Simulator", "can0", "can1", "CAN and boards", "Mobility", "Wheel boards", "Arm boards", "Brake", "Joystick", "Recording", "Pi clock", "Health"];
+const SIM_ROW = "Simulator";
+const REAL_ROWS = ["can0", "can1", "CAN and boards", "Mobility", "Wheel boards", "Arm boards", "Pi clock"];
 const CLOCK_OFF = 5; // s
 
 /** The notice that stands in for a panel when the server is not there. */
@@ -76,6 +78,14 @@ export function launchPanel(app: App): Panel {
       checks.set(name, bus, LEVELS[bus]);
     }
     const part = (name: string, on: boolean) => checks.set(name, on ? "running" : "stopped", on ? "ok" : "dim");
+    for (const row of REAL_ROWS) checks.show(row, !state.sim);
+    checks.show(SIM_ROW, !!state.sim);
+    if (state.sim) {
+      // Unity is started by hand: the stack may run and wait for it
+      const moves = store.age(config.topics.wheel_feedback) <= config.stale_after;
+      if (!state.parts.simulator || moves) part(SIM_ROW, state.parts.simulator);
+      else checks.set(SIM_ROW, state.sim === "unity" ? "waiting: press Play in Unity" : "starting", "warn");
+    }
     part("CAN and boards", state.parts.hardware);
     part("Mobility", state.parts.mobility);
     part("Joystick", state.joystick);
@@ -95,6 +105,7 @@ export function launchPanel(app: App): Panel {
     text(record, state.recording ? "Stop recording" : "Record");
     for (const b of buttons) b.disabled = job.running || !state.reachable;
     stop.disabled = job.running;
+    bench.hidden = check.hidden = !!state.sim; // they test the boards of the real rover
     text(jobTitle, job.name ? `${job.name}: ${job.running ? "running..." : job.ok ? "done" : job.ok === false ? "failed" : ""}` : "");
     const lines = job.lines.join("\n");
     if (lines !== shown) {

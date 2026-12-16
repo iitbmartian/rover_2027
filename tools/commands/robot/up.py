@@ -7,11 +7,13 @@ class UpCommand(Command):
     """Opens the dashboard on its Launch screen: full stack, bench, stop, brake and recording.
 
     Example: rover up pi@192.168.1.5; then only: rover up. Once per Pi: rover up --setup
+    Simulated: rover up --sim, rover up --sim gazebo --world marsyard --autonomy,
+    rover up --sim unity
     """
 
     name = "up"
     group = "Robot"
-    usage = "up [user@pi] [--setup] [--max-duty <duty>]"
+    usage = "up [user@pi] [--setup] [--sim [gazebo|unity]]"
     description = "the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench"
     passthrough = True
 

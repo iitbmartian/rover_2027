@@ -40,29 +40,38 @@ fi
 cd "$HERE/web"
 [ -d node_modules ] || npm install
 
+# the program itself, not `ros2 run`: killing that would leave the bridge behind on its port
+BRIDGE_PROGRAM="$(ros2 pkg prefix foxglove_bridge)/lib/foxglove_bridge/foxglove_bridge"
 start_bridge() {
-  # the program itself, not `ros2 run`: killing that would leave the bridge behind on its port
-  "$(ros2 pkg prefix foxglove_bridge)/lib/foxglove_bridge/foxglove_bridge" --ros-args \
-    -p address:="$ADDRESS" -p port:=$BRIDGE_PORT \
+  "$BRIDGE_PROGRAM" --ros-args \
+    -p address:="$ADDRESS" -p port:="$BRIDGE_PORT" \
     -p "client_topic_whitelist:=['^$']" -p "service_whitelist:=['^$']" \
     -p "capabilities:=['connectionGraph']" &
   BRIDGE=$!
 }
-# a bridge older than the Pi's stack misses its topics: USR1 starts a new one, the page reconnects
-restart_bridge() {
-  kill "$BRIDGE" 2> /dev/null || true
-  wait "$BRIDGE" 2> /dev/null || true
-  start_bridge
-}
-start_bridge
+# a bridge older than the rover's stack misses its topics: USR1 asks for a new one, the page
+# reconnects. The signal only leaves a note: two that come close together must not meet halfway.
+NEW_BRIDGE=""
+trap 'NEW_BRIDGE=1' USR1
 trap 'kill $BRIDGE $PAGE 2> /dev/null' EXIT
 trap 'exit 130' INT TERM
-trap restart_bridge USR1
+start_bridge
 
 echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID. Open http://localhost:$PAGE_PORT here, or http://<this laptop's address>:$PAGE_PORT on" \
   "another device: $(hostname -I 2> /dev/null | cut -d' ' -f1)"
 # vite itself, not `npm run`: killing npm would leave the page behind on its port
 node_modules/.bin/vite --host "$ADDRESS" --port "$PAGE_PORT" --strictPort &
 PAGE=$!
-# a trapped signal ends wait, so wait again while the page runs
-while kill -0 "$PAGE" 2> /dev/null; do wait "$PAGE" || true; done
+# a signal, the end of the bridge or the end of the page wakes this
+while kill -0 "$PAGE" 2> /dev/null; do
+  if [ -n "$NEW_BRIDGE" ]; then
+    NEW_BRIDGE=""
+    kill "$BRIDGE" 2> /dev/null || true
+    wait "$BRIDGE" 2> /dev/null || true
+  fi
+  if ! kill -0 "$BRIDGE" 2> /dev/null; then
+    sleep 1 # a bridge that cannot start must not be tried in a tight loop
+    start_bridge
+  fi
+  [ -n "$NEW_BRIDGE" ] || wait -n || true
+done

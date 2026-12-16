@@ -7,10 +7,11 @@ type Keep = Pick<Storage, "getItem" | "setItem">;
 export type Job = { name: string; running: boolean; ok: boolean | null; lines: string[] };
 export interface LaunchState {
   host: string;
+  sim: "" | "gazebo" | "unity"; // the simulator in the place of the Pi
   reachable: boolean;
   problem: string;
   can: Record<string, "up" | "down" | "missing">;
-  parts: Record<"hardware" | "mobility", boolean>;
+  parts: Record<string, boolean>;
   recording: boolean;
   joystick: boolean;
   brake: boolean | null;
