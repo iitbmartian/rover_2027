@@ -72,6 +72,8 @@ class FakeBusSide(Probe):
     def reply(self, total, **values):
         """A reply that says `total`, with the other fields as the board has them at its start."""
         reply = self.layout.frame(self.layout.heartbeat)
+        sum_field = next(f for f in reply.fields if f.name == "sum")
+        total %= sum_field.raw_range[1] + 1  # the board's sum wraps in its field
         fields = {f.name: 0 for f in reply.fields} | {"sum": total} | values
         data = reply.encode(**fields)
         self.feed.publish(can_frame(node_id(self.board), reply.type, data))
