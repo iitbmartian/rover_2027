@@ -44,7 +44,7 @@ std::vector<rclcpp::Parameter> feedback()
 std::string error_of(const rclcpp::Node::SharedPtr & node, const std::string & name)
 {
   try {
-    RequiredParams(*node, "wrist").message(name, {"quad_1", "quad_2"});
+    RequiredParams(*node, "odrive").message(name, {"quad_1", "quad_2"});
   } catch (const std::invalid_argument & error) {
     return error.what();
   }
@@ -56,7 +56,7 @@ std::string error_of(const rclcpp::Node::SharedPtr & node, const std::string & n
 TEST(RequiredParams, ALayoutIsReadAsGiven)
 {
   auto node = node_with("layout", feedback());
-  const auto message = RequiredParams(*node, "wrist").message("feedback", {"quad_1", "quad_2"});
+  const auto message = RequiredParams(*node, "odrive").message("feedback", {"quad_1", "quad_2"});
   EXPECT_EQ(message.type, 2);
   EXPECT_EQ(message.length, 4);
   ASSERT_EQ(message.fields.size(), 2u);
@@ -83,7 +83,7 @@ TEST(RequiredParams, AMissingValueIsNamedWithItsFile)
     auto node = node_with("missing", given);
     const std::string error = error_of(node, "feedback");
     EXPECT_NE(error.find("parameter " + missing + " is unset"), std::string::npos) << missing;
-    EXPECT_NE(error.find("configs/can/boards.yaml (class wrist)"), std::string::npos) << missing;
+    EXPECT_NE(error.find("configs/can/boards.yaml (class odrive)"), std::string::npos) << missing;
   }
 }
 
@@ -101,7 +101,7 @@ TEST(RequiredParams, AFieldOutsideItsFrameIsRefused)
 TEST(RequiredParams, AnOptionalValueIsOnlyReadWhenGiven)
 {
   auto node = node_with("optional", {rclcpp::Parameter("a.invalid", -32768)});
-  const RequiredParams required(*node, "wrist");
+  const RequiredParams required(*node, "odrive");
   EXPECT_EQ(required.optional_integer("a.invalid"), -32768);
   EXPECT_FALSE(required.optional_integer("b.invalid"));
 }
@@ -120,11 +120,11 @@ TEST(RequiredParams, ANodeThatDoesNotKnowItsClassYetStillNamesTheValue)
 TEST(RequiredParams, TheLargestTypeAndNodeIdFollowIdShift)
 {
   auto node = node_with("shifted", {rclcpp::Parameter("id_shift", 6)});
-  const RequiredParams required(*node, "wrist");
+  const RequiredParams required(*node, "odrive");
   EXPECT_EQ(required.type_max(), 63);
   EXPECT_EQ(required.node_id_max(), 31);
   auto standard = node_with("standard", {rclcpp::Parameter("id_shift", 5)});
-  const RequiredParams usual(*standard, "wrist");  // read once, however often it is asked
+  const RequiredParams usual(*standard, "odrive");  // read once, however often it is asked
   EXPECT_EQ(usual.type_max(), 31);
   EXPECT_EQ(usual.node_id_max(), 63);
 }
@@ -144,24 +144,9 @@ TEST(RequiredParams, ASecondInstanceOfOneNodeReadsTheDeclaredIdShift)
 TEST(RequiredParams, AMissingIdShiftIsNamed)
 {
   auto node = node_with("noshift", {});
-  EXPECT_THROW(RequiredParams(*node, "wrist").type_max(), std::invalid_argument);
+  EXPECT_THROW(RequiredParams(*node, "odrive").type_max(), std::invalid_argument);
   auto zero = node_with("zeroshift", {rclcpp::Parameter("id_shift", 0)});
-  EXPECT_THROW(RequiredParams(*zero, "wrist").node_id_max(), std::invalid_argument);
-}
-
-// What codec::reading takes as its limit: the widest type of the message.
-TEST(LargestReading, FollowsTheTypesOfTheFields)
-{
-  using rover_sensors::largest_reading;
-  codec::Message wrist{2, 8, {{0, codec::Type::kUint16}, {2, codec::Type::kUint16}}};
-  EXPECT_EQ(largest_reading(wrist), 65535);
-  codec::Message narrow{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kUint8}}};
-  EXPECT_EQ(largest_reading(narrow), 255);
-  codec::Message mixed{2, 5, {{0, codec::Type::kUint8}, {1, codec::Type::kInt16}}};
-  EXPECT_EQ(largest_reading(mixed), 32767);
-  codec::Message wide{2, 4, {{0, codec::Type::kUint32}}};
-  EXPECT_EQ(largest_reading(wide), 2147483647);
-  EXPECT_EQ(largest_reading(codec::Message{}), 0);
+  EXPECT_THROW(RequiredParams(*zero, "odrive").node_id_max(), std::invalid_argument);
 }
 
 int main(int argc, char ** argv)

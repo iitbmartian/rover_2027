@@ -1,14 +1,13 @@
 # rover_actuators
 
-Everything the arm moves: the arm joints (wrist, shoulder, elbow, link base). The wheels are driven through the board nodes of [`rover_can_boards`](../can_bus/rover_can_boards/README.md).
+The ODrive axes of the arm (shoulder, elbow). The wheels, the wrist and the link base are driven through the board nodes of [`rover_can_boards`](../can_bus/rover_can_boards/README.md), the arm ones commanded by `arm_boards` of `rover_arm_control`.
 Each node takes a command topic and writes the CAN frames of its board to `can/<board>/tx`. The package reads
 nothing from a bus: what the boards say is read by [`rover_sensors`](../rover_sensors/README.md), and `can_manager`
 of `rover_can_bus`, which owns the bus, sends the heartbeats and judges their replies.
 
-Every board of `configs/can/boards.yaml` has its own process, `<board>_actuator`, and all of them are one program,
+Every ODrive board of `configs/can/boards.yaml` has its own process, `<board>_actuator`, and all of them are one program,
 `board_actuator_node` (plugin `rover_actuators::BoardActuatorNode`), which picks what the board is sent by parameter
-`class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wrist, base),
-with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
+`class`. An ODrive node serves one axis, `OdriveActuator`, in its own
 folder; the stop guard and frame settings are shared. Ids, frame layouts and gear ratios are not in the C++:
 `rover_configs` writes them from `configs/` and the launch file gives each node its file.
 
@@ -18,8 +17,6 @@ folder; the stop guard and frame settings are shared. Ids, frame layouts and gea
 
 | Board | Controller | Node | Input topic | Output | Bus |
 |---|---|---|---|---|---|
-| wrist | STM32 Black Pill | `wrist_actuator` | `wrist_commands` | `can/wrist/tx`, `diagnostics` | `can1` |
-| link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
 | shoulder, elbow | ODrive | `shoulder_actuator`, `elbow_actuator` | `arm_position_commands` (its own axis), `hw/arm/<b>/odrive_status` | `can/<b>/tx`, `diagnostics` | `can1` |
 
 Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board is `configs/can/boards.yaml`.
@@ -28,17 +25,15 @@ Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board
 
 | To change | Look in |
 |---|---|
-| what a wrist or link base command becomes (two motors) | `stm32_blackpill/motor_pair/` |
-| which class gets which shape, the one node | `src/board_actuator_node.cpp` |
-| what every STM32 board node does (guard, tx topic, refusals) | `stm32_blackpill/shape_actuator.hpp` |
+| which class gets which actuator, the one node | `src/board_actuator_node.cpp` |
 | the ODrive start sequence, readiness, position and velocity frames of one axis | `odrive/` |
 | brake, zero first, stale commands; frame settings | `shared/` |
 | frame layouts and node ids | `configs/can/boards.yaml`, `configs/can/boards.yaml` |
 | behaviour settings of a node | `config/arm.yaml`, `directions.yaml`; the wheel settings are in `configs/mobility/targets/real_drive.yaml` (`wheel_boards`) |
 
 ```text
-include/rover_actuators/  stm32_blackpill/ (shape_actuator.hpp, motor_pair/)  odrive/  shared/
-src/                      board_actuator_node.cpp  stm32_blackpill/ (class folders)  odrive/  shared/
+include/rover_actuators/  odrive/  shared/
+src/                      board_actuator_node.cpp  odrive/  shared/
 ```
 
 `src/board_actuator_node.cpp` is the one component and executable; logic files end in `_logic.cpp` and go into the
@@ -48,7 +43,7 @@ core library. File names stay unique in the package.
 
 ```bash
 rover build rover_actuators
-ros2 launch rover_actuators actuators.launch.py          # one node per board, boards:=fr,wrist for some
+ros2 launch rover_actuators actuators.launch.py          # one node per ODrive board, boards:=shoulder for one
 ros2 launch rover_can_bus can.launch.py                      # the drivers, managers and the supervisor, the other half
 ```
 
@@ -58,7 +53,7 @@ the last state heard, so the arm moves while the `brake` node is down. After
 the start, a release or (ODrives) a lost axis, an arm node refuses every command that is not zero until a zero
 command comes: `pause_as_zero` is `0` in `config/arm.yaml`, so a pause in the commands does not count.
 
-The stop guard and the swaps are in [actuator settings](../../../docs/hardware/actuator_settings.md).
+The stop guard and the axis directions are in [actuator settings](../../../docs/hardware/actuator_settings.md).
 
 The CAN interface has to be up first, see `rover_can_bus`. Do not start `rover_can_bus`'s own launch file as well, and do
 not run it next to the electronics `can_controller` and `mobility_can` nodes. A restarted driver sends zero to the
@@ -79,14 +74,14 @@ too) with no default in the code, and a missing one stops it, naming the paramet
 repeat `configs/can/names.yaml`, and a test proves them equal; `{device}` in a topic is the board's name.
 `rover_configs` writes `class`, `device`, `node_id` and `id_shift` into each node's file: `class` picks what the board
 is sent (a class the node does not serve stops it), `id_shift` sets the largest frame type and node id. The settings
-files keep one block per class (`wrist_actuator`, `odrive_actuator`, ...), which the launch gives every board node of
+files keep one block per class (`odrive_actuator`), which the launch gives every board node of
 the class. An ODrive node also gets `axis` (1: `pos1` and `vel1` of `ArmCommand`, 2: `pos2` and `vel2`), `gear_ratio`
 and `zero_offset_turns`, and reads `<board>.invert` (`directions.yaml`) and the limits `<board>.max_velocity`,
 `<board>.min_position` and `<board>.max_position` (`arm.yaml`) of its own board.
 
 ## Add an actuator kind
 
-A board of an existing class is an entry in `configs/can/boards.yaml`, with no code. A new class is a shape, one line
+A board of an existing class is an entry in `configs/can/boards.yaml`, with no code. A new class is an actuator class, one line
 in `src/board_actuator_node.cpp` and its settings: [steps](../../../docs/hardware/actuators.md#add-a-board-or-a-board-class).
 
 ## Detail

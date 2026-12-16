@@ -1,10 +1,10 @@
-"""The arm boards' sensor and actuator nodes as processes for the case books: board_sensor_node of
-rover_sensors and board_actuator_node of rover_actuators, each with arm.yaml, the values configs/
-gives it and the directions file of the package.
+"""The ODrive boards' sensor and actuator nodes as processes for the case books:
+board_sensor_node of rover_sensors and board_actuator_node of rover_actuators, each with arm.yaml,
+the values configs/ gives it and, for the actuators, the directions file of the package.
 
 Example:
-    with NodeProcess(sensor_argv("wrist")):
-        ...                                    # wrist_sensor reads can/wrist/rx
+    with NodeProcess(sensor_argv("shoulder")):
+        ...                                    # shoulder_sensor reads can/shoulder/rx
 """
 
 from pathlib import Path
@@ -14,9 +14,9 @@ from configs_values import full
 from rover_msgs.msg import CanFrame
 
 
-def _file(package):
+def _file(package, directions=False):
     share = Path(get_package_share_directory(package)) / "config"
-    return full(share / "arm.yaml", directions=True)
+    return full(share / "arm.yaml", directions=directions)
 
 
 def _argv(package, program, name, files, params):
@@ -43,7 +43,7 @@ def actuator_argv(board, **params):
         "rover_actuators",
         "board_actuator_node",
         f"{board}_actuator",
-        [_file("rover_actuators")],
+        [_file("rover_actuators", directions=True)],
         params,
     )
 

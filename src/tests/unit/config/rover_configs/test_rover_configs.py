@@ -25,9 +25,6 @@ from rover_configs.loader import Section  # noqa: E402
 
 pytestmark = pytest.mark.unit
 ARM = ("wrist", "shoulder", "elbow", "base")
-WRIST_DUTY = (
-    "motor1.duty: {offset: 1, type: uint8, full: 255, unit: pwm, sign: {offset: 0}}   # full"
-)
 WHEELS = ("fr", "fl", "br", "bl")
 
 
@@ -210,12 +207,11 @@ def test_each_bus_has_its_own_driver_and_manager(config):
 
 def test_board_nodes_get_layouts_and_board_values(config):
     nodes = NodeParameters(config).nodes()
-    wrist = nodes["wrist_actuator"]
-    assert wrist["node_id"] == 9 and wrist["command"]["pwm_max"] == 255
-    assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
-    assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
-    assert "heartbeat" not in wrist  # can_bus sends it
-    assert nodes["wrist_sensor"]["feedback"]["quad_2"]["offset"] == 2
+    shoulder = nodes["shoulder_actuator"]
+    assert shoulder["node_id"] == 6 and shoulder["id_shift"] == 5 and shoulder["class"] == "odrive"
+    assert shoulder["input_vel"]["velocity"] == {"offset": 0, "type": "float32", "scale": 1.0}
+    assert "heartbeat" not in shoulder  # the board node sends it
+    assert nodes["shoulder_sensor"]["heartbeat"]["axis_state"]["offset"] == 4
     assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
     assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
     assert "length" not in nodes["elbow_sensor"]["heartbeat"]
@@ -224,58 +220,36 @@ def test_board_nodes_get_layouts_and_board_values(config):
 def test_every_board_node_names_its_class(config):
     nodes = NodeParameters(config).nodes()
     for board in config.nodes:
-        if board.class_name == "wheel":  # a wheel's class is in its board node's frames
-            assert f"{board.name}_sensor" not in nodes
-            continue
+        assert f"{board.name}_board" in nodes
         for side in ("sensor", "actuator"):
-            assert nodes[f"{board.name}_{side}"]["class"] == board.class_name
+            found = nodes.get(f"{board.name}_{side}")
+            assert (found is not None) == (board.class_name == "odrive")
+            if found:
+                assert found["class"] == board.class_name
 
 
 def test_the_nodes_are_named_for_the_board(copy):
     edit(copy / "can" / "boards.yaml", "  wrist:\n    class: wrist", "  wrist2:\n    class: wrist")
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    assert "wrist_actuator" not in nodes and "wrist_sensor" not in nodes
-    assert nodes["wrist2_actuator"]["device"] == "wrist2"
-    assert nodes["wrist2_sensor"]["device"] == "wrist2"
+    assert "wrist_board" not in nodes
+    assert "wrist2_board" in nodes
 
 
 def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
     arm = copy / "arm" / "boards.yaml"
     edit(arm, "gear_ratio: 100.0", "gear_ratio: 100")
     edit(arm, "zero_offset_turns: 0.0", "zero_offset_turns: 2")
-    edit(copy / "can" / "boards.yaml", WRIST_DUTY, WRIST_DUTY.replace("full: 255", "full: 255.0"))
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
     shoulder, elbow = nodes["shoulder_actuator"], nodes["elbow_actuator"]
     ratios = [shoulder["gear_ratio"], elbow["gear_ratio"]]
     offsets = [shoulder["zero_offset_turns"], elbow["zero_offset_turns"]]
     assert ratios == [100.0, 50.0] and all(isinstance(r, float) for r in ratios)
     assert offsets[0] == 2.0 and all(isinstance(o, float) for o in offsets)
-    command = nodes["wrist_actuator"]["command"]
-    assert command["pwm_max"] == 255 and isinstance(command["pwm_max"], int)
 
 
-@pytest.mark.parametrize(
-    "file,old,new,named",
-    [
-        (
-            "arm",
-            "gear_ratio: 100.0",
-            "gear_ratio: fast",
-            r"arm/boards\.yaml: .*shoulder\.gear_ratio",
-        ),
-        (
-            "can",
-            WRIST_DUTY,
-            WRIST_DUTY.replace("full: 255", "full: 25.5"),
-            r"boards\.yaml: .*wrist.*full",
-        ),
-    ],
-)
-def test_a_board_value_that_is_no_number_stops_the_build_and_names_the_file(
-    copy, file, old, new, named
-):
-    edit(copy / file / "boards.yaml", old, new)
-    with pytest.raises(ConfigError, match=named):
+def test_a_board_value_that_is_no_number_stops_the_build_and_names_the_file(copy):
+    edit(copy / "arm" / "boards.yaml", "gear_ratio: 100.0", "gear_ratio: fast")
+    with pytest.raises(ConfigError, match=r"arm/boards\.yaml: .*shoulder\.gear_ratio"):
         NodeParameters(ConfigLoader(copy).load()).nodes()
 
 

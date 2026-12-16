@@ -18,12 +18,7 @@ from firmware_boards import FirmwareBoards
 from rcl_interfaces.srv import GetParameters
 from rover_configs import ConfigFiles, ConfigLoader
 from rover_configs.write_parameters import ParameterWriter
-from rover_msgs.msg import (
-    BaseReadings,
-    CanHealth,
-    OdriveStatus,
-    WristReadings,
-)
+from rover_msgs.msg import CanHealth, OdriveStatus
 from rover_msgs.srv import CanControl
 from rover_test_utils import NodeProcess, Probe, wait_for, yaml_parameters
 
@@ -82,10 +77,6 @@ def actuator(block, node):
 # block of names.yaml -> (package, executable, settings file, the node that stands for the block:
 # one board of the class)
 CPP = {
-    "wrist_sensor": sensor("wrist_sensor", "wrist_sensor"),
-    "wrist_actuator": actuator("wrist_actuator", "wrist_actuator"),
-    "base_sensor": sensor("base_sensor", "base_sensor"),
-    "base_actuator": actuator("base_actuator", "base_actuator"),
     "odrive_sensor": sensor("odrive_sensor", "shoulder_sensor"),
     "odrive_actuator": actuator("odrive_actuator", "shoulder_actuator"),
 }
@@ -216,8 +207,6 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     topics = renamed(tmp_path)
     moved_configs = renamed_configs(tmp_path, topics)
     probe = Probe("moved")
-    probe.listen("moved/wrist_readings", WristReadings, 100)
-    probe.listen("moved/base_readings", BaseReadings, 100)
     for odrive in ("shoulder", "elbow"):
         probe.listen(f"moved/hw/arm/{odrive}/odrive_status", OdriveStatus, 100)
     probe.listen("moved/can/can0/health", CanHealth, 10)
@@ -228,9 +217,6 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
     home = {"HOME": str(tmp_path), **moved_configs}
     try:
         with ros.running(probe), CanSystem(topics=topics, env=home) as stack:
-            for board in ("wrist", "base"):
-                probe.wait_for_messages(f"moved/{board}_readings", timeout=20.0)
-
             # healthy needs the heartbeat replies to reach the manager on the moved rx topics
             def healthy():
                 states = {}
@@ -251,10 +237,10 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
             command("stop")  # through the moved gate service of the driver
             command("start")
 
-            def heard():  # discovered after the node starts
-                return probe.count_subscribers("moved/wrist_commands") == 1
+            def heard():  # discovered after the nodes start
+                return probe.count_subscribers("moved/arm_position_commands") == 2
 
-            wait_for(heard, 10.0, "wrist_actuator")
+            wait_for(heard, 10.0, "shoulder_actuator and elbow_actuator")
             assert sorted(graph(probe) & expanded()) == [], "names that did not move"
             moved = {n.replace("/", "/moved/", 1) for n in expanded()}
             wait_for(lambda: moved <= graph(probe), 10.0, "every moved name")

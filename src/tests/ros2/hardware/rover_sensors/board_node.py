@@ -14,17 +14,16 @@ from rover_test_utils import NodeProcess
 
 SHARE = Path(get_package_share_directory("rover_sensors"))
 PROGRAM = Path(get_package_prefix("rover_sensors")) / "lib" / "rover_sensors" / "board_sensor_node"
-SETTINGS = {"wrist": "arm.yaml", "base": "arm.yaml", "odrive": "arm.yaml"}
-READINGS = {"wrist": ("feedback",), "base": ("feedback", "limit")}
+SETTINGS = {"odrive": "arm.yaml"}  # class -> settings file of this package
 
 
 class BoardNode:
     """The parameter file and command line of one board's sensor node.
 
     Example:
-        node = BoardNode("wrist")
+        node = BoardNode("shoulder")
         with node.process():
-            ...                                  # wrist_sensor reads can/wrist/rx
+            ...                                  # shoulder_sensor reads can/shoulder/rx
     """
 
     def __init__(self, board, **values):
@@ -44,16 +43,12 @@ class BoardNode:
             "node_id": node.node_id,
             "id_shift": CONFIG.id_shift,
         }
-        if self.board_class == "odrive":
-            boards = [n.name for n in CONFIG.nodes_of("odrive")]
-            found["axis"] = boards.index(self.board) + 1
-            found["heartbeat_timeout"] = can_class.frame("heartbeat").timeout
-            found["heartbeat"] = layout(can_class.frame("heartbeat"), length=False)
-            for key in ("closed_loop_state", "success_result"):
-                found[key] = can_class.settings[key]
-        else:
-            for frame in READINGS[self.board_class]:
-                found[frame] = layout(can_class.frame(frame))
+        boards = [n.name for n in CONFIG.nodes_of("odrive")]
+        found["axis"] = boards.index(self.board) + 1
+        found["heartbeat_timeout"] = can_class.frame("heartbeat").timeout
+        found["heartbeat"] = layout(can_class.frame("heartbeat"), length=False)
+        for key in ("closed_loop_state", "success_result"):
+            found[key] = can_class.settings[key]
         return found
 
     def argv(self, *files, **params):

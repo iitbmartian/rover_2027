@@ -21,8 +21,8 @@ namespace rover_sensors
 
 // Reads the frames of a board of one class and publishes their readings.
 //
-// Example: a decoder of the wrist class, as BoardSensorNode drives it:
-//   WristDecoder decoder(*this);                          // declares its parameters and topics
+// Example: a decoder of the odrive class, as BoardSensorNode drives it:
+//   OdriveDecoder decoder(*this);                         // declares its parameters and topics
 //   BoardReader reader(*this, decoder.boards());
 //   reader.start(decoder.read_types(), [&](std::size_t board, const CanFrame & frame) {
 //     return decoder.decode(board, frame);

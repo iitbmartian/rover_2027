@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from board_files import board_files
-from configs_values import CONFIG, DRIVER_FILE, MANAGER_FILE, every_bus, merged, node_values
+from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, merged, node_values
 
 pytestmark = pytest.mark.unit
 
@@ -37,47 +37,12 @@ MANAGER = merged(
 BUS = merged(
     yaml.safe_load(DRIVER_FILE.read_text())["can_bus"]["ros__parameters"], every_bus("can_bus")
 )
-# every board's settings, both halves, with what configs/ gives its two nodes
+# the settings of the boards that still have a sensor and an actuator node, the ODrives, both
+# halves, with what configs/ gives the two nodes
 BOARDS = {
     name: values["ros__parameters"] for name, values in board_files(folder, "arm.yaml").items()
 }
-# a wheel board has no settings file: its frames are those of its class in configs/can/boards.yaml
-for _board in CONFIG.nodes_of("wheel"):
-    BOARDS[_board.name] = {
-        "device": _board.name,
-        "node_id": _board.node_id,
-        "class": "wheel",
-        **{
-            _frame.name: {"type": _frame.type, "length": _frame.length}
-            for _frame in CONFIG.can_class("wheel").frames
-            if not _frame.name.startswith("heartbeat")
-        },
-    }
-# a class's frames are the same for each of its boards: the first board of the class stands for it
-DECODERS = {}
-for _name in MANAGER["devices"]:
-    DECODERS.setdefault(MANAGER["device"][_name]["class"], BOARDS[_name])
-ODRIVE = DECODERS["odrive"]
-
-# class -> side -> the manager's name of a message: its name in the decoder's file
-WHEEL_NAMES = {
-    side: {name: name for name in names}
-    for side, names in (
-        ("rx", ("sensors", "limit", "heartbeat_reply")),
-        ("tx", ("motors", "heartbeat")),
-    )
-}
-ARM_NAMES = {
-    "wrist": {
-        "rx": {"feedback": "feedback", "heartbeat_reply": "heartbeat_reply"},
-        "tx": {"motors": "command", "heartbeat": "heartbeat"},
-    },
-    "base": {
-        "rx": {"feedback": "feedback", "limit": "limit", "heartbeat_reply": "heartbeat_reply"},
-        "tx": {"motors": "command", "heartbeat": "heartbeat"},
-    },
-}
-NAMES = {"wheel": WHEEL_NAMES, **ARM_NAMES}
+ODRIVE = BOARDS["shoulder"]  # a class's frames are the same for each of its boards
 
 
 def messages(board_class, side):
@@ -89,15 +54,9 @@ def wire(message):
     return message["type"], message["length"]
 
 
-def decoder_messages(decoder):
-    """The messages a decoder's file describes: the entries with a type."""
-    return {k for k, v in decoder.items() if isinstance(v, dict) and "type" in v}
-
-
 def test_the_boards_are_those_of_the_driver():
     assert MANAGER["devices"] == BUS["devices"]
     assert MANAGER["classes"] == BUS["classes"]
-    assert set(MANAGER["classes"]) == set(DECODERS)
     for name in BUS["devices"]:
         mine, theirs = MANAGER["device"][name], BUS["device"][name]
         assert (mine["node_id"], mine["class"]) == (theirs["node_id"], theirs["class"]), name
@@ -106,6 +65,8 @@ def test_the_boards_are_those_of_the_driver():
 
 def test_the_node_ids_are_those_of_the_decoders():
     for name, spec in MANAGER["device"].items():
+        if name not in BOARDS:  # the board nodes of rover_can_boards are tested with them
+            continue
         given = BOARDS[name]
         assert (given["device"], given["node_id"]) == (name, spec["node_id"]), name
         assert given["class"] == spec["class"], name
@@ -117,26 +78,6 @@ def test_what_is_sent_is_what_the_driver_sends(board_class):
     assert {n: wire(m) for n, m in messages(board_class, "tx").items()} == {
         n: wire(spec[n]) for n in spec["tx"]
     }
-
-
-@pytest.mark.parametrize("board_class", NAMES)
-def test_the_messages_are_those_of_the_decoder(board_class):
-    decoder, names = DECODERS[board_class], NAMES[board_class]
-    # the heartbeat is the board node's (<board>_board): the sensor and actuator nodes read neither,
-    # so they leave the decoder's file
-    beat = {"heartbeat", "heartbeat_reply"}
-    assert "heartbeat" not in decoder, board_class
-    names = {
-        s: {k: v for k, v in n.items() if k not in beat or k in decoder} for s, n in names.items()
-    }
-    for side in ("rx", "tx"):
-        known = messages(board_class, side)
-        assert {n: wire(known[n]) for n in known if n in names[side]} == {
-            mine: wire(decoder[theirs]) for mine, theirs in names[side].items()
-        }, side
-        assert set(known) - set(names[side]) <= beat, side
-    # every message of the decoder's file is known to the manager
-    assert decoder_messages(decoder) == {*names["rx"].values(), *names["tx"].values()}
 
 
 def test_the_odrive_heartbeat_is_the_one_its_decoder_reads():
@@ -155,7 +96,9 @@ BOARD_OF = {"wheel": "fr", "wrist": "wrist", "base": "base", "odrive": "shoulder
 
 def test_the_board_node_asks_with_a_frame_the_driver_passes_and_reads_one_the_manager_counts():
     classes = MANAGER["class"]
-    for name in NAMES:
+    for name in BOARD_OF:
+        if name == "odrive":
+            continue
         node = node_values(f"{BOARD_OF[name]}_board")
         request, reply = node["heartbeat.request"], node["heartbeat.reply"]
         assert request == "heartbeat" and reply == "heartbeat_reply", name

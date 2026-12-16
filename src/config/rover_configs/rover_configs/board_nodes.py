@@ -1,12 +1,12 @@
 """The actuator and sensor nodes of the CAN boards not yet moved to a board node, and the parameter
 files of each.
 
-Every wrist, base and ODrive board of configs/can/boards.yaml has one sensor node, <board>_sensor
-(rover_sensors, reads), and one actuator node, <board>_actuator (rover_actuators, sends). Both sides
-run one executable for every board; the class of the board, from configs/, picks what the node does.
-The wheel boards have only their board node, <board>_board (rover_can_boards).
+Every ODrive board of configs/can/boards.yaml has one sensor node, <board>_sensor (rover_sensors,
+reads), and one actuator node, <board>_actuator (rover_actuators, sends). Both sides run one
+executable for every board; the class of the board, from configs/, picks what the node does. The
+wheel, wrist and base boards have only their board node, <board>_board (rover_can_boards).
 
-The settings files keep one block per class (wrist_sensor, odrive_actuator, ...): each node gets the
+The settings files keep one block per class (odrive_sensor, odrive_actuator): each node gets the
 block of its class under its own name.
 """
 
@@ -21,10 +21,8 @@ SIDES = ("sensor", "actuator")  # sensors first, so they listen before a driver 
 PACKAGES = {"sensor": "rover_sensors", "actuator": "rover_actuators"}
 PLUGINS = {"sensor": "BoardSensorNode", "actuator": "BoardActuatorNode"}
 # class -> launch argument naming the settings file of its nodes, for each side
-SETTINGS = {
-    kind: {"sensor": "arm_sensor_params", "actuator": "arm_params"}
-    for kind in ("wrist", "base", "odrive")
-}
+SETTINGS = {"odrive": {"sensor": "arm_sensor_params", "actuator": "arm_params"}}
+DIRECTIONS = ("actuator",)  # the sides whose nodes read a directions file
 
 
 @dataclass(frozen=True)
@@ -33,7 +31,7 @@ class BoardNode:
     settings file.
 
     BoardNode("rover_actuators", "rover_actuators::BoardActuatorNode", "board_actuator_node",
-              "wrist_actuator", "arm_params", "wrist", "wrist")
+              "shoulder_actuator", "arm_params", "odrive", "shoulder")
     """
 
     package: str
@@ -74,8 +72,8 @@ class BoardNodes:
 
     Example:
         >>> nodes = BoardNodes()  # doctest: +SKIP
-        >>> [n.name for n in nodes.select("actuator", ["wrist"])]  # doctest: +SKIP
-        ['wrist_actuator']
+        >>> [n.name for n in nodes.select("actuator", ["shoulder"])]  # doctest: +SKIP
+        ['shoulder_actuator']
     """
 
     def __init__(self, files=None):
@@ -109,10 +107,12 @@ class BoardNodes:
 
     def parameters(self, node, value):
         """The files of a BoardNode, in the order a later one wins. The names come first, so that
-        a node's own file may still set one. Then its settings file, its directions and its file of
-        configs/. `value(argument)` gives the file of a launch argument; each reaches the node with
-        its class block renamed to the node."""
-        arguments = ["topics", node.params, f"{node.side}_directions"]
+        a node's own file may still set one. Then its settings file, its directions (actuators) and
+        its file of configs/. `value(argument)` gives the file of a launch argument; each reaches
+        the node with its class block renamed to the node."""
+        arguments = ["topics", node.params]
+        if node.side in DIRECTIONS:
+            arguments.append(f"{node.side}_directions")
         parameters = [self.renamed(value(argument), node) for argument in arguments]
         parameters.append(self._files.node(node.name))
         return parameters

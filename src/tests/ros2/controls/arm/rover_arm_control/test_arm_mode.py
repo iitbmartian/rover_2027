@@ -2,6 +2,7 @@
 
 import pytest
 from rclpy.parameter import Parameter
+from rover_arm_control.boards.arm_boards_node import ArmBoardsNode
 from rover_arm_control.ik.arm_ik_node import ArmIkNode
 from rover_arm_control.joint.arm_joint_control_node import ArmJointControlNode
 from rover_arm_control.mode.arm_mode_node import ArmModeNode
@@ -14,7 +15,12 @@ from std_msgs.msg import String
 
 pytestmark = pytest.mark.ros
 
-NODES = {"arm_mode": ArmModeNode, "arm_joint_control": ArmJointControlNode, "arm_ik": ArmIkNode}
+NODES = {
+    "arm_mode": ArmModeNode,
+    "arm_joint_control": ArmJointControlNode,
+    "arm_ik": ArmIkNode,
+    "arm_boards": ArmBoardsNode,
+}
 
 
 def build(name, **params):

@@ -35,15 +35,11 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the wheel boards have a board node only; the arm boards also keep a sensor and an actuator node
-WHEELS = ("fr", "fl", "br", "bl")
-# the arm boards of configs/can/boards.yaml and the class block each of their nodes is given
-BOARDS = {
-    "wrist": "wrist",
-    "base": "base",
-    "shoulder": "odrive",
-    "elbow": "odrive",
-}
+# the wheels, the wrist and the link base have a board node only; the ODrive boards also keep a
+# sensor and an actuator node
+BOARD_NODE_ONLY = ("fr", "fl", "br", "bl", "wrist", "base")
+# the ODrive boards of configs/can/boards.yaml and the class block each of their nodes is given
+BOARDS = {"shoulder": "odrive", "elbow": "odrive"}
 # node -> (board, class block, settings file)
 NODES = {
     f"{board}_{side}": (board, f"{kind}_{side}", "arm.yaml")
@@ -144,9 +140,11 @@ class TestCanSystem(unittest.TestCase):
             share = share_of(node) / "config"
             params = {**yaml_parameters(share / file, block), **flat(node_values(node))}
             self.assertTrue(params, node)
-            directions = yaml.safe_load((share / "directions.yaml").read_text())
-            if block in directions:
-                params = {**params, **yaml_parameters(share / "directions.yaml", block)}
+            # only the actuators ship a directions file
+            if (share / "directions.yaml").exists():
+                directions = yaml.safe_load((share / "directions.yaml").read_text())
+                if block in directions:
+                    params = {**params, **yaml_parameters(share / "directions.yaml", block)}
             # a class block holds the values of every board of the class, keyed by board: the
             # node declares those of its own board
             others = {f"{b}." for b in BOARDS if b != board}
@@ -154,10 +152,11 @@ class TestCanSystem(unittest.TestCase):
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 
     def test_4_the_board_nodes_match_their_contract_and_declare_every_parameter(self):
+        boards = (*BOARD_NODE_ONLY, *BOARDS)
         contract = load_contract(
-            Path(get_package_share_directory("rover_can_boards")) / "contract.yaml"
+            Path(get_package_share_directory("rover_can_boards")) / "contract.yaml", on=boards
         )
-        nodes = [f"{board}_board" for board in (*WHEELS, *BOARDS)]
+        nodes = [f"{board}_board" for board in boards]
         self.assertEqual(contract_problems(self.node, contract, nodes, 20.0), [])
         for node in nodes:
             names = self.call(

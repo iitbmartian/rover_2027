@@ -1,17 +1,33 @@
 package: rover_can_boards
 status: active
 # One node per board, <board>_board: program stm32_board_node or odrive_axis_node, both from one node
-# template (BoardNode<Fields>). A node does the heartbeat of its board and its health, decodes the data
+# template (BoardNode<Fields>). The state and command topics of each board are listed by name, as the
+# STM32 boards and the ODrive boards use other types; an entry with only: <board> exists for a test that
+# starts that board. A node does the heartbeat of its board and its health, decodes the data
 # frames of its board into the state, and encodes the command into frames (off until accept_commands
 # is true, which each board's move switches on). While safety/brake is engaged it sends the safe frames.
 # The topic names are defaults.topics of configs/can/boards.yaml, the same ones the drivers, the supervisor and
 # the old sensor and actuator nodes get from rover_configs.
 subscribes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: the frames of the board, from rover_can_bus; the node reads its heartbeat reply and its data frames"}
-  - {topic: hw/*/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: accept_commands, note: "one topic per board, read only with accept_commands true; the ODrive boards (shoulder, elbow) read rover_msgs/msg/OdriveAxisCommand on the same pattern; encoded into frames and sent at once"}
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fr, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: fl, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: br, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: bl, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/wrist/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: wrist, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/base/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: base, note: "read only with accept_commands true; encoded into the frames of the board and sent at once"}
+  - {topic: hw/shoulder/command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: accept_commands, note: "read only with accept_commands true, which the ODrive boards do not have yet; encoded into CANSimple frames and sent at once"}
+  - {topic: hw/elbow/command, type: rover_msgs/msg/OdriveAxisCommand, qos: "reliable, depth 1", only: accept_commands, note: "read only with accept_commands true, which the ODrive boards do not have yet; encoded into CANSimple frames and sent at once"}
   - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "a live and a latched subscription; engaged: the node sends the safe frames of its class once, and for each command"}
 publishes:
-  - {topic: hw/*/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", note: "one topic per board: the newest value of every field, once per data frame received; the ODrive boards (shoulder, elbow) publish rover_msgs/msg/OdriveAxisState on the same pattern"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fr, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: fl, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: br, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: bl, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: wrist, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/base/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", only: base, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/shoulder/state, type: rover_msgs/msg/OdriveAxisState, qos: "reliable, depth 10", only: shoulder, note: "the newest value of every field, once per data frame received"}
+  - {topic: hw/elbow/state, type: rover_msgs/msg/OdriveAxisState, qos: "reliable, depth 10", only: elbow, note: "the newest value of every field, once per data frame received"}
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: its heartbeat request every heartbeat.period, and the frames of a command of a board that accepts commands; until a board moves here its other frames have other publishers"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, qos: "reliable, transient local, depth 1", note: "one topic per board: ready and why not, the delay of the reply, the status bits; at each reply, at each change and every health_period"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status <board>_board: <board>: what the node counts and what its heartbeat says"}

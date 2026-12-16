@@ -16,12 +16,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-BOARDS = {
-    "wrist": ("wrist", 9),
-    "shoulder": ("odrive", 6),
-    "elbow": ("odrive", 7),
-    "base": ("base", 8),
-}
+BOARDS = {"shoulder": ("odrive", 6), "elbow": ("odrive", 7)}
 
 
 @pytest.fixture(scope="module")
@@ -43,10 +38,10 @@ def test_a_node_file_names_its_board_class_and_node_id(nodes, board, side):
     assert values["id_shift"] == 5
 
 
-def test_the_wheel_boards_have_a_board_node_file_only(nodes):
-    for wheel in ("fr", "fl", "br", "bl"):
-        assert f"{wheel}_board" in nodes
-        assert f"{wheel}_sensor" not in nodes and f"{wheel}_actuator" not in nodes
+def test_the_boards_with_a_board_node_only_have_no_sensor_or_actuator_file(nodes):
+    for board in ("fr", "fl", "br", "bl", "wrist", "base"):
+        assert f"{board}_board" in nodes
+        assert f"{board}_sensor" not in nodes and f"{board}_actuator" not in nodes
 
 
 def test_each_odrive_node_has_its_axis_in_the_order_of_boards_yaml(nodes):
@@ -70,9 +65,9 @@ def test_the_odrive_axis_follows_the_order_of_the_boards(tmp_path):
 
 def test_the_written_file_is_keyed_by_the_node_name(tmp_path):
     ParameterWriter(ConfigLoader(CONFIGS).load()).write(tmp_path)
-    given = yaml.safe_load((tmp_path / "base_actuator.yaml").read_text())
-    assert list(given) == ["base_actuator"]
-    assert given["base_actuator"]["ros__parameters"]["device"] == "base"
+    given = yaml.safe_load((tmp_path / "elbow_actuator.yaml").read_text())
+    assert list(given) == ["elbow_actuator"]
+    assert given["elbow_actuator"]["ros__parameters"]["device"] == "elbow"
     assert not (tmp_path / "fl_actuator.yaml").exists()
 
 

@@ -24,8 +24,8 @@ Bags, logs and video stay outside git.
 | Fact | Home |
 |---|---|
 | checks before every rover test, steering zero, open hardware questions | [electronics interface](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| motor and servo directions, gear ratios, arm zero offsets and limits | [directions.yaml](../../src/hardware/rover_actuators/config/directions.yaml), [arm.yaml](../../src/hardware/rover_actuators/config/arm.yaml) |
-| sensor directions, steering offsets | [directions.yaml](../../src/hardware/rover_sensors/config/directions.yaml), [real_drive.yaml](../../configs/mobility/targets/real_drive.yaml) |
+| arm motor map and signs, gear ratios, arm zero offsets and limits | [boards.yaml](../../configs/arm/boards.yaml), [directions.yaml](../../src/hardware/rover_actuators/config/directions.yaml) (ODrive axes), [arm.yaml](../../src/hardware/rover_actuators/config/arm.yaml) |
+| steering offsets, wheel signs | [real_drive.yaml](../../configs/mobility/targets/real_drive.yaml) |
 | drive motor constants | [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) |
 | software brake and its reach | [rover_drive_control](../../src/controls/mobility/rover_drive_control/README.md#brake) |
 | launch files | [rover_bringup](../../src/bringup/rover_bringup/README.md) |

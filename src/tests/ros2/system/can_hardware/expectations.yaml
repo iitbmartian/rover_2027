@@ -1,6 +1,6 @@
 # The CAN system and the board nodes, both buses on vcan0: can.launch.py (the driver and manager of each bus and
 # the supervisor) with actuators.launch.py, sensors.launch.py and boards.launch.py beside it, which start the board nodes
-# (boards.launch.py: one <board>_board each; the arm boards keep their old sensor and actuator nodes). Read from
+# (boards.launch.py: one <board>_board each; the ODrive boards keep their old sensor and actuator nodes). Read from
 # those launch files, the node code, the settings files and the contracts, and checked against a run of them.
 launch:
   package: rover_can_bus
@@ -19,14 +19,10 @@ nodes:
   - {name: can_bus_can1, lifecycle: true}
   - {name: can_manager_can1, lifecycle: false}
   - {name: can_supervisor, lifecycle: false}
-  - {name: wrist_sensor, lifecycle: false}
-  - {name: wrist_actuator, lifecycle: false}
   - {name: shoulder_sensor, lifecycle: false}
   - {name: shoulder_actuator, lifecycle: false}
   - {name: elbow_sensor, lifecycle: false}
   - {name: elbow_actuator, lifecycle: false}
-  - {name: base_sensor, lifecycle: false}
-  - {name: base_actuator, lifecycle: false}
   - {name: fr_board, lifecycle: false}
   - {name: fl_board, lifecycle: false}
   - {name: br_board, lifecycle: false}
@@ -42,28 +38,16 @@ topics:
     subscribers:
       shoulder_actuator: ["reliable, volatile"]
       elbow_actuator: ["reliable, volatile"]
-  - name: /base_commands
-    type: rover_msgs/msg/BaseCommand
-    publishers: {}
-    subscribers:
-      base_actuator: ["reliable, volatile"]
-  - name: /base_readings
-    type: rover_msgs/msg/BaseReadings
-    publishers:
-      base_sensor: ["reliable, volatile"]
-    subscribers: {}
   - name: /can/base/rx
     type: rover_msgs/msg/CanFrame
     publishers:
       can_bus_can1: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      base_sensor: ["reliable, volatile"]
       base_board: ["reliable, volatile"]
   - name: /can/base/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      base_actuator: ["reliable, volatile"]
       base_board: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
@@ -184,12 +168,10 @@ topics:
       can_bus_can1: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
-      wrist_sensor: ["reliable, volatile"]
       wrist_board: ["reliable, volatile"]
   - name: /can/wrist/tx
     type: rover_msgs/msg/CanFrame
     publishers:
-      wrist_actuator: ["reliable, volatile"]
       wrist_board: ["reliable, volatile"]
     subscribers:
       can_supervisor: ["best effort, volatile"]
@@ -212,8 +194,6 @@ topics:
   - name: /diagnostics
     type: diagnostic_msgs/msg/DiagnosticArray
     publishers:
-      base_actuator: ["reliable, volatile"]
-      base_sensor: ["reliable, volatile"]
       can_bus_can0: ["reliable, volatile"]
       can_bus_can1: ["reliable, volatile"]
       can_manager_can0: ["reliable, volatile"]
@@ -222,8 +202,6 @@ topics:
       shoulder_sensor: ["reliable, volatile"]
       elbow_actuator: ["reliable, volatile"]
       elbow_sensor: ["reliable, volatile"]
-      wrist_actuator: ["reliable, volatile"]
-      wrist_sensor: ["reliable, volatile"]
       fr_board: ["reliable, volatile"]
       fl_board: ["reliable, volatile"]
       br_board: ["reliable, volatile"]
@@ -293,6 +271,36 @@ topics:
     publishers:
       bl_board: ["reliable, volatile"]
     subscribers: {}
+  - name: /hw/wrist/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      wrist_board: ["reliable, volatile"]
+  - name: /hw/wrist/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      wrist_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/base/command
+    type: rover_msgs/msg/Stm32BoardCommand
+    publishers: {}
+    subscribers:
+      base_board: ["reliable, volatile"]
+  - name: /hw/base/state
+    type: rover_msgs/msg/Stm32BoardState
+    publishers:
+      base_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/shoulder/state
+    type: rover_msgs/msg/OdriveAxisState
+    publishers:
+      shoulder_board: ["reliable, volatile"]
+    subscribers: {}
+  - name: /hw/elbow/state
+    type: rover_msgs/msg/OdriveAxisState
+    publishers:
+      elbow_board: ["reliable, volatile"]
+    subscribers: {}
   - name: /hw/elbow/health
     type: rover_msgs/msg/BoardHeartbeat
     publishers:
@@ -323,39 +331,10 @@ topics:
       wrist_board: ["reliable, transient local"]
     subscribers:
       can_supervisor: ["reliable, transient local"]
-  - name: /ls_base
-    type: std_msgs/msg/Int8MultiArray
-    publishers:
-      base_sensor: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/wrist/state
-    type: rover_msgs/msg/Stm32BoardState
-    publishers:
-      wrist_board: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/base/state
-    type: rover_msgs/msg/Stm32BoardState
-    publishers:
-      base_board: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/shoulder/state
-    type: rover_msgs/msg/OdriveAxisState
-    publishers:
-      shoulder_board: ["reliable, volatile"]
-    subscribers: {}
-  - name: /hw/elbow/state
-    type: rover_msgs/msg/OdriveAxisState
-    publishers:
-      elbow_board: ["reliable, volatile"]
-    subscribers: {}
   - name: /safety/brake
     type: std_msgs/msg/Bool
     publishers: {}
     subscribers:
-      base_actuator: ["reliable, transient local", "reliable, volatile"]
-      shoulder_actuator: ["reliable, transient local", "reliable, volatile"]
-      elbow_actuator: ["reliable, transient local", "reliable, volatile"]
-      wrist_actuator: ["reliable, transient local", "reliable, volatile"]
       fr_board: ["reliable, transient local", "reliable, volatile"]
       fl_board: ["reliable, transient local", "reliable, volatile"]
       br_board: ["reliable, transient local", "reliable, volatile"]
@@ -364,6 +343,8 @@ topics:
       base_board: ["reliable, transient local", "reliable, volatile"]
       shoulder_board: ["reliable, transient local", "reliable, volatile"]
       elbow_board: ["reliable, transient local", "reliable, volatile"]
+      shoulder_actuator: ["reliable, transient local", "reliable, volatile"]
+      elbow_actuator: ["reliable, transient local", "reliable, volatile"]
   - name: /hw/arm/shoulder/odrive_status
     type: rover_msgs/msg/OdriveStatus
     publishers:
@@ -376,16 +357,6 @@ topics:
       elbow_sensor: ["reliable, volatile"]
     subscribers:
       elbow_actuator: ["reliable, volatile"]
-  - name: /wrist_commands
-    type: rover_msgs/msg/WristCommand
-    publishers: {}
-    subscribers:
-      wrist_actuator: ["reliable, volatile"]
-  - name: /wrist_readings
-    type: rover_msgs/msg/WristReadings
-    publishers:
-      wrist_sensor: ["reliable, volatile"]
-    subscribers: {}
 services:
   - {name: /can/can0/control, type: rover_msgs/srv/CanControl, server: can_manager_can0, clients: [can_supervisor]}
   - {name: /can/can0/health/reset, type: std_srvs/srv/Trigger, server: can_manager_can0, clients: []}
@@ -411,9 +382,9 @@ outside_inputs:
   /hw/br/command: wheel_boards of mobility.launch.py domain:=real
   /hw/bl/command: wheel_boards of mobility.launch.py domain:=real
   /safety/brake: the brake node of mobility.launch.py
-  /wrist_commands: no arm control node yet (contract gap)
-  /base_commands: no arm control node yet (contract gap)
-  /arm_position_commands: no arm control node yet (contract gap)
+  /hw/wrist/command: arm_boards of rover_arm_control, with arm:=true
+  /hw/base/command: arm_boards of rover_arm_control, with arm:=true
+  /arm_position_commands: arm_joint_control of rover_arm_control, with arm:=true
 flow:
   window: 4.0  # s
   # nominal rates: the periods of support/fakes/firmware_boards.py and the settings files. per: a field
@@ -423,8 +394,8 @@ flow:
     - {name: /hw/fl/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
     - {name: /hw/br/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
     - {name: /hw/bl/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 20.0, max_hz: 65.0, max_age: 0.5, per: board}
-    - {name: /wrist_readings, type: rover_msgs/msg/WristReadings, min_hz: 2.5, max_hz: 6.5, max_age: 0.5}
-    - {name: /base_readings, type: rover_msgs/msg/BaseReadings, min_hz: 40.0, max_hz: 130.0, max_age: 0.5}
+    - {name: /hw/wrist/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 2.5, max_hz: 6.5, max_age: 0.5, per: board}
+    - {name: /hw/base/state, type: rover_msgs/msg/Stm32BoardState, min_hz: 40.0, max_hz: 130.0, max_age: 0.5, per: board}
     - {name: /can/can0/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
     - {name: /can/can1/health, type: rover_msgs/msg/CanHealth, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}
     - {name: /can/status, type: diagnostic_msgs/msg/DiagnosticArray, min_hz: 1.4, max_hz: 6.0, max_age: 0.5}

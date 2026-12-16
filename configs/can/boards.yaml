@@ -47,12 +47,13 @@ defaults:
     diagnostics_rate: 2.0         # Hz
     health_period: 0.5            # s between health reports when nothing changes
     restart_delay: 0.5            # s
-    accept_commands: false        # true: the node encodes hw/{board}/command; false while an older node commands the board
+    accept_commands: false        # true: the node encodes hw/{board}/command; false while an older node commands the board (the ODrives)
 
 # The classes are in name order: the supervisor lists them so.
 classes:
   base:                           # link base board: today's frames
     messages: stm32
+    node: {accept_commands: true} # arm_boards of rover_arm_control sends the base commands
     heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
@@ -234,6 +235,7 @@ classes:
 
   wrist:                          # Blackpill_Wrist_Node_F401: today's frames
     messages: stm32
+    node: {accept_commands: true} # arm_boards of rover_arm_control sends the wrist commands
     heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:

@@ -3,8 +3,6 @@
 import pytest
 from rover_msgs.msg import (
     ArmStatus,
-    BaseCommand,
-    BaseReadings,
     BoardHeartbeat,
     OdriveAxisCommand,
     OdriveAxisState,
@@ -14,7 +12,6 @@ from rover_msgs.msg import (
     Stm32BoardState,
     Stm32MotorCommand,
     Stm32MotorState,
-    WristReadings,
 )
 
 pytestmark = pytest.mark.unit
@@ -26,21 +23,6 @@ def fields(message):
 
 def all_fields(message):
     return list(message.get_fields_and_field_types().items())
-
-
-def test_commands():
-    assert fields(BaseCommand) == [
-        ("velocity", "float"),
-        ("position", "float"),
-        ("velocity_2", "float"),
-    ]
-
-
-def test_readings():
-    assert fields(WristReadings) == [
-        (n, "uint16") for n in ("quad_1", "quad_2", "current_1", "current_2")
-    ]
-    assert fields(BaseReadings) == [(n, "uint16") for n in ("quad_1", "quad_2", "current")]
 
 
 def test_odrive_status():

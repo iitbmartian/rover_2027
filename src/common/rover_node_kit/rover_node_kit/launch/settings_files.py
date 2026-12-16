@@ -13,9 +13,16 @@ GONE_WHEEL_NODES = (
     "wheel_sensor",
     *(f"{w}_{side}" for w in ("fr", "fl", "br", "bl") for side in ("actuator", "sensor")),
 )
+# the wrist and the link base are commanded by arm_boards, and read by their board nodes
+GONE_ARM_NODES = {
+    name: ("arm_boards", f"{board}_board")
+    for board in ("wrist", "base")
+    for name in (board, f"{board}_actuator", f"{board}_sensor")
+}
 RENAMED_NODES = {
     **dict.fromkeys(GONE_WHEEL_NODES, ("wheel_boards",)),
-    **{board: (f"{board}_actuator", f"{board}_sensor") for board in ("wrist", "base", "odrive")},
+    **GONE_ARM_NODES,
+    "odrive": ("odrive_actuator", "odrive_sensor"),
 }
 
 

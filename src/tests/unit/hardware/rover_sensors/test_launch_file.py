@@ -45,7 +45,8 @@ def test_it_declares_boards_respawn_and_its_files():
         for e in load().generate_launch_description().entities
         if isinstance(e, DeclareLaunchArgument)
     }
-    assert {"boards", "respawn", "topics", "sensor_directions"} <= declared
+    assert {"boards", "respawn", "topics", "arm_sensor_params"} <= declared
+    assert "sensor_directions" not in declared
 
 
 def test_it_starts_a_node_for_every_board_by_default(monkeypatch):
@@ -56,12 +57,12 @@ def test_it_starts_a_node_for_every_board_by_default(monkeypatch):
 
 
 def test_boards_picks_only_the_nodes_of_those_boards(monkeypatch):
-    nodes = started(monkeypatch, boards="elbow, base")
-    assert sorted(nodes) == ["base_sensor", "elbow_sensor"]
+    nodes = started(monkeypatch, boards="elbow")
+    assert sorted(nodes) == ["elbow_sensor"]
 
 
-def test_the_wheel_boards_get_no_sensor_node(monkeypatch):
-    assert started(monkeypatch, boards="fr, fl, br, bl") == {}
+def test_the_boards_with_a_board_node_only_get_no_sensor_node(monkeypatch):
+    assert started(monkeypatch, boards="fr, fl, br, bl, wrist, base") == {}
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):
@@ -70,9 +71,12 @@ def test_an_unknown_board_stops_the_launch(monkeypatch):
 
 
 def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
-    nodes = started(monkeypatch, boards="wrist")
-    names = [Path(p).name for p in nodes["wrist_sensor"]["parameters"]]
-    assert names == ["names.yaml", "arm.yaml", "directions.yaml", "wrist_sensor.yaml"]
+    nodes = started(monkeypatch, boards="shoulder")
+    names = [Path(p).name for p in nodes["shoulder_sensor"]["parameters"]]
+    # the two shared files reach the node as copies renamed to it, its own file comes last
+    assert len(names) == 3
+    assert all(name.startswith("shoulder_sensor") for name in names)
+    assert names[-1] == "shoulder_sensor.yaml"
 
 
 @pytest.mark.parametrize(
@@ -88,10 +92,3 @@ def test_a_file_with_an_old_node_block_stops_the_launch(
     old.write_text(f"{block}:\n  ros__parameters: {{brake_hold: false}}\n")
     with pytest.raises(RuntimeError, match=new):
         started(monkeypatch, **{argument: str(old)})
-
-
-def test_a_misspelt_direction_stops_the_launch(monkeypatch, tmp_path):
-    path = tmp_path / "directions.yaml"
-    path.write_text("base_sensor: {ros__parameters: {swap_limit_switch: true}}\n")
-    with pytest.raises(RuntimeError, match="not a setting of"):
-        started(monkeypatch, sensor_directions=str(path))

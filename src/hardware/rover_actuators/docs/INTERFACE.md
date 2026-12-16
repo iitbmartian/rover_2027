@@ -1,7 +1,7 @@
 # The electronics interface
 
-What the boards are sent: the wheels on `can0` by the board nodes of `rover_can_boards`; wrist, link base and the
-ODrives on `can1` by `rover_actuators`. Folders and nodes are in the [README](../README.md).
+What the boards are sent: the wheels on `can0` and the wrist and link base on `can1` by the board nodes of
+`rover_can_boards`; the ODrives on `can1` by `rover_actuators`. Folders and nodes are in the [README](../README.md).
 
 ## Chain
 
@@ -41,20 +41,15 @@ settings (`configs/can/boards.yaml`, `configs/can/boards.yaml`). "Out" is to the
 
 ## Wrist and link base
 
-| Topic | Type | Content |
-|---|---|---|
-| `wrist_commands` | `rover_msgs/WristCommand` | `vel_l`, `vel_r`: -1 to 1 of full PWM, motor 1 and 2 |
-| `base_commands` | `rover_msgs/BaseCommand` | `velocity`, `velocity_2`: -1 to 1, motor 1 and 2 |
-| `wrist_readings`, `base_readings` | `rover_msgs/*Readings` | raw counts and currents |
-| `ls_base` | `std_msgs/Int8MultiArray` | `[left, right]`, 1: pressed |
-
-The wrist and the link base are each split: `wrist_actuator` and `base_actuator` (`rover_actuators`) take the
-commands, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the readings and
-`ls_base`. The layouts are in `configs/can/boards.yaml`.
+`arm_boards` of `rover_arm_control` sends each of the two boards one `Stm32BoardCommand` on `hw/wrist/command` and
+`hw/base/command`, with the duty of each motor (-1 to 1 of full PWM) already signed by its motor map in
+`configs/arm/boards.yaml`. The board's node (`wrist_board`, `base_board` in `rover_can_boards`) encodes it into the
+`motors` frame of 4 bytes, type 18 (direction and PWM of each motor), and publishes the frames of the board as
+`Stm32BoardState` on `hw/<board>/state`. The layouts are in `configs/can/boards.yaml`. The zero after a stop and the
+command age are `arm_boards`'. While `safety/brake` is engaged the board node sends the safe frame (both PWM zero).
 
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
-actuator nodes send no heartbeat: `can_bus` of `rover_can_bus` sends each board's,
-and `can_manager` reports a board that does not answer.
+board nodes send each board's heartbeat, and report a board that does not answer on `hw/<board>/health`.
 
 The ODrives are split: `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read the boards, `shoulder_actuator`
 and `elbow_actuator` send to them. `hw/arm/<b>/odrive_status` (`rover_msgs/OdriveStatus`) carries the ODrive's heartbeat and
@@ -85,7 +80,7 @@ Found by reading the firmware.
 | link base | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
-| all | check the direction pins and signs on a test stand | every direction and swap is a setting (`wheel_boards` signs, `config/directions.yaml` of this package for the arm), none verified |
+| all | check the direction pins and signs on a test stand | every direction is a setting (`wheel_boards` signs, the motors of `configs/arm/boards.yaml` for the wrist and link base, `config/directions.yaml` of this package for the ODrives), none verified |
 
 ## What the board firmware does with commands
 

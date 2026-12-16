@@ -1,12 +1,13 @@
-"""Fake neighbours of today's arm chain: the operator's jog, the arm mode and the brake, the
-heartbeats of the two ODrives, and the bus side of the four arm boards.
+"""Fake neighbours of the arm chain that still runs through the old nodes, the ODrives: the
+operator's jog, the arm mode and the brake, the heartbeats of the two ODrives, and the bus side of
+their boards. The wrist and the link base are tested through arm_boards (arm_boards_rig).
 
 Example:
     rig = ArmRig()
     with ros.running(rig.probe, joint_control), rig.nodes():
         rig.mode("joint")
-        rig.jog = {"base": 1.0}                # published at 20 Hz
-        wait_for(lambda: rig.last("base", 18) == bytes.fromhex("014d014d"), 10.0, "the base")
+        rig.jog = {"shoulder": 1.0}            # published at 20 Hz
+        wait_for(lambda: rig.last("shoulder") is not None, 10.0, "the shoulder")
 """
 
 from contextlib import ExitStack, contextmanager
@@ -18,10 +19,10 @@ from rover_node_kit.node.qos import LATCHED
 from rover_test_utils import NodeProcess, Probe, wait_for
 from std_msgs.msg import Bool, String
 
-BOARDS = ("wrist", "base", "shoulder", "elbow")
-ODRIVES = ("shoulder", "elbow")
+BOARDS = ("shoulder", "elbow")
+ODRIVES = BOARDS
 # the frame type that carries a board's motion, and its data length in the cases
-MOTION = {"wrist": (18, 4), "base": (18, 4), "shoulder": (13, 8), "elbow": (13, 8)}
+MOTION = {"shoulder": (13, 8), "elbow": (13, 8)}
 
 
 class ArmRig:
@@ -76,14 +77,14 @@ class ArmRig:
 
     @contextmanager
     def nodes(self):
-        """The four actuator nodes as processes, up and matched with this rig."""
+        """The two actuator nodes as processes, up and matched with this rig."""
         with ExitStack() as stack:
             for board in BOARDS:
                 stack.enter_context(NodeProcess(actuator_argv(board)))
             wait_for(
                 lambda: all(self.probe.count_publishers(f"can/{b}/tx") for b in BOARDS),
                 25.0,
-                "the arm actuator nodes",
+                "the ODrive actuator nodes",
             )
             for board in BOARDS:
                 request = f"/{board}_actuator/get_parameters"

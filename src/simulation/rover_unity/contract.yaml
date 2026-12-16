@@ -11,9 +11,15 @@ subscribes:
   - {topic: unity/joint_states, type: sensor_msgs/msg/JointState, by: unity, note: "from Unity, 8 joints fl_steer to br_drive, rad and rad/s", source: "MobilityBridge in the Unity project"}
   - {topic: unity/imu, type: sensor_msgs/msg/Imu, by: unity, note: "Unity's simulated IMU, physics time stamps", source: "RoverImu in the Unity project"}
   - {topic: unity/odom, type: nav_msgs/msg/Odometry, by: unity, note: "ground truth from Unity", source: "RoverImu in the Unity project"}
-  - {topic: hw/*/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of fr, fl, br, bl: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
+  - {topic: hw/fr/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of fr: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
+  - {topic: hw/fl/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of fl: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
+  - {topic: hw/br/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of br: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
+  - {topic: hw/bl/command, type: rover_msgs/msg/Stm32BoardCommand, by: unity, note: "of bl: motor1 steering duty, motor2 drive duty; ignored in setpoint and twist mode"}
 publishes:
-  - {topic: hw/*/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of fr, fl, br, bl: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
+  - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of fr: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
+  - {topic: hw/fl/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of fl: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
+  - {topic: hw/br/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of br: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
+  - {topic: hw/bl/state, type: rover_msgs/msg/Stm32BoardState, by: unity, qos: "reliable", note: "of bl: motor1.angle steering rad, motor2.velocity wheel rad/s, stamped with the sample time"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, by: unity, qos: "reliable, transient local", note: "of fr, fl, br, bl: ready while the adapter runs"}
   - {topic: imu/data, type: sensor_msgs/msg/Imu, frame: imu_link, by: unity, note: "unity/imu with ROS time"}
   - {topic: odom, type: nav_msgs/msg/Odometry, by: unity, note: "unity/odom with ROS time, ground truth"}
