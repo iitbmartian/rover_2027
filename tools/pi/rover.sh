@@ -9,10 +9,12 @@
 # (candump), into ~/bags/<date>_<name>/.
 # stop closes a running recording first.
 # REPO=<folder> picks another checkout. The brake is engaged right after the start: Start on the gamepad releases it.
+# ARM=false leaves the arm boards and the arm controls out of full.
 # INPUT=none runs no input on the Pi, for a joystick on another computer (teleop.launch.py input:=joy there).
 
 REPO=${REPO:-$HOME/rover_2027_main}
 INPUT=${INPUT:-joy}
+ARM=${ARM:-true} # full: also the arm boards and the arm controls
 BOARDS=fr,fl,br,bl
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-10}
 
@@ -61,9 +63,13 @@ start() { # full | boards | loops | health
         echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh"
         exit 1
     fi
-    launch rover_bringup hardware.launch.py boards:=$BOARDS
+    if [ "$part" = full ] && [ "$ARM" = true ]; then
+        launch rover_bringup hardware.launch.py buses:= # every board
+    else
+        launch rover_bringup hardware.launch.py boards:=$BOARDS
+    fi
     case "$part" in
-    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" ;;
+    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" arm:="$ARM" ;;
     loops)
         launch rover_bringup mobility.launch.py domain:=real input:=none \
             drive_nodes:=wheel_controller,mobility_health

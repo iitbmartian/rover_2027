@@ -75,8 +75,8 @@ class FakePi:
         self.can0 = "up" if self.can_fixable else self.can0
         return 0
 
-    def script(self, words, say):
-        self.asked.append(" ".join(words))
+    def script(self, words, say, arm=True):
+        self.asked.append(" ".join(words) + ("" if arm else " without the arm"))
         if words[0] == "stop" and not self.deaf:
             self.running, self.loops = set(), False
         if words == ["start", "health"]:
@@ -115,6 +115,12 @@ def test_full_starts_the_stack_then_the_joystick():
     pi = FakePi()
     joystick, _ = press(pi, "full")
     assert pi.asked == ["start full"] and joystick.running
+
+
+def test_the_arm_can_be_left_out():
+    pi = FakePi()
+    press(pi, "full_wheels")
+    assert pi.asked == ["start full without the arm"]
 
 
 def test_full_on_a_running_stack_leaves_it_alone_and_only_adds_the_joystick():

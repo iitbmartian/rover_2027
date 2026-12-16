@@ -77,7 +77,7 @@ export function cameraPanel(app: App, slot: CameraSlot): Panel {
   const input = el("span", { class: "chip top-right" });
   const heading = el("span", { class: "chip top-center num live" });
   const modes = config.modes.map((mode) =>
-    button("", () => source.publish(t.mode_request, { data: mode }), "chip-button"));
+    button("", () => app.chooseMode(mode), "chip-button"));
   const hud = [
     heading, input,
     el("div", { class: "chip bottom-left speed live" },

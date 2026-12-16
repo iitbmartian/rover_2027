@@ -47,6 +47,7 @@ WHEELS = ("fl", "fr", "bl", "br")
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
+REAL_SETTINGS = "configs/mobility/targets/real_drive.yaml"
 SIMULATORS = {  # and the drive settings of each
     "gazebo": "src/simulation/rover_gazebo/config/gazebo_drive.yaml",
     "unity": "src/simulation/rover_unity/config/unity_drive.yaml",
@@ -60,6 +61,7 @@ class NoRos:
 
     brake = None
     params = None
+    nav = drive = property(lambda self: self.bench)  # refused with the same words
 
     def __init__(self, problem):
         self._problem = problem
@@ -171,6 +173,27 @@ class Services:
             raise ValueError(REAL_ONLY)
         return self._ros.bench
 
+    def drive(self):
+        return self._ros.drive
+
+    def nav(self):
+        return self._ros.nav
+
+    def use_joystick(self, on):
+        """One of them drives: the joystick, or the keys of the page."""
+        if not on:
+            self._joystick.stop()
+        elif not self._joystick.running:
+            if not JOYSTICK.exists():
+                raise ValueError("no gamepad is plugged into this laptop")
+            try:
+                self._joystick.start(settle=3.0)
+            except RuntimeError as error:
+                raise ValueError(f"the joystick did not start: {error}") from None
+
+    def save_live(self):
+        return {"saved": [asdict(change) for change in self.live().save_running()]}
+
     def check_sensors(self, wheel):
         from bench.wheel_frames import SENSOR_CHECK_TYPE
 
@@ -201,6 +224,7 @@ class UpApp:
         parser.add_argument("--domain", type=int, help="ROS domain")
         parser.add_argument("--max-duty", type=float, default=0.4, help="bench: at most 0.9")
         parser.add_argument("--page-port", type=int, default=self._values["page_port"])
+        parser.add_argument("--api-port", type=int, default=self._values["api_port"])
         parser.add_argument("--no-browser", action="store_true")
         args = parser.parse_args(argv)
         if not 0.0 < args.max_duty <= MAX_DUTY_CAP:
@@ -224,13 +248,13 @@ class UpApp:
     def run(self, argv):
         args = self.arguments(argv)
         values = {**self._values, "pi_repo": args.pi_repo, "domain": args.domain}
-        values["page_port"] = args.page_port
+        values["page_port"], values["api_port"] = args.page_port, args.api_port
         if args.sim:
             # The domain alone keeps the simulator away from the rover. Discovery limited to this
             # laptop finds about 32 processes: with autonomy there are more, and Nav2 never starts.
             for limit in ("ROS_AUTOMATIC_DISCOVERY_RANGE", "ROS_LOCALHOST_ONLY"):
                 os.environ.pop(limit, None)
-            os.environ["GZ_PARTITION"] = "rover_up"
+            os.environ["GZ_PARTITION"] = f"rover_up_{args.domain}"  # two simulators stay apart
             return self._serve(args, None, values)
         try:
             link = PiLink(args.host, values)
@@ -258,14 +282,15 @@ class UpApp:
         return 0
 
     @staticmethod
-    def _ros(args):
+    def _ros(args, joystick):
         os.environ["ROS_DOMAIN_ID"] = str(args.domain)
         try:
             from up.ros_side import RosSide
         except ImportError as error:
             print(f"No brake button and no bench: {error}. Run `rover build` here first.")
             return NoRos(f"this laptop has no build ({error.name}): run `rover build`")
-        return RosSide(REPO, WHEELS, args.max_duty)
+        settings = REPO / (SIMULATORS[args.sim] if args.sim else REAL_SETTINGS)
+        return RosSide(REPO, WHEELS, args.max_duty, settings, lambda: joystick.running)
 
     @staticmethod
     def _live_params(link, ros, target):
@@ -289,21 +314,28 @@ class UpApp:
             log = LOGS / f"{name.replace(' ', '_')}.log"
             return Program(["tools/rover", *words], log, env, REPO, stop_after=15)
 
-        keys = not JOYSTICK.exists()  # without a gamepad the keyboard window drives
         programs = {}
         if args.sim == "gazebo":
             windows = ["--headless"] if args.headless else []
             extra = ["--autonomy", "--", "viz:=false"] if args.autonomy else ["--"]
-            words = ["sim", args.world, *windows, *extra, f"teleop_gui:={str(keys).lower()}"]
+            words = ["sim", args.world, *windows, *extra, "teleop_gui:=false"]
             programs["simulator"] = program("simulator", *words)
             # the speed on the dashboard; it publishes no transform, so it fits beside the filter
             words = ["rover_drive_control", "mobility_nodes.launch.py", "nodes:=wheel_odometry"]
             words += [f"params:={REPO / SIMULATORS['gazebo']}", "use_sim_time:=true"]
             programs["odometry"] = program("odometry", "ros2", "launch", *words)
         else:
-            words = ["rover_bringup", "mobility.launch.py", "domain:=unity"]
-            words.append(f"input:={'keyboard' if keys else 'none'}")
+            words = ["rover_bringup", "mobility.launch.py", "domain:=unity", "input:=none"]
             programs["simulator"] = program("simulator", "ros2", "launch", *words)
+        if args.sim == "gazebo":  # the browser shows JPEG, the simulator sends raw pictures
+            names = [
+                "-r",
+                "in:=camera/image_raw",
+                "-r",
+                "out/compressed:=camera/image_raw/compressed",
+            ]
+            words = ["image_transport", "republish", "raw", "compressed", "--ros-args", *names]
+            programs["camera"] = program("camera", "ros2", "run", *words)
         health = ["rover_bringup", "health.launch.py"]
         programs["health"] = program("health", "ros2", "launch", *health)
         box = ["rover_fakes", "fake_power_box", "--ros-args", "--params-file", REPO / SIM_BATTERY]
@@ -329,7 +361,7 @@ class UpApp:
         env["PAGE_PORT"] = str(args.page_port)
         joystick = Program(self._joystick(args), LOGS / "joystick.log", env, REPO)
         dashboard = Program([values["dashboard"]], LOGS / "dashboard.log", env, REPO)
-        ros = self._ros(args)
+        ros = self._ros(args, joystick)
 
         def halt_bench():
             if not isinstance(ros, NoRos):

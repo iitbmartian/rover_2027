@@ -46,7 +46,8 @@ start_bridge() {
   "$BRIDGE_PROGRAM" --ros-args \
     -p address:="$ADDRESS" -p port:="$BRIDGE_PORT" \
     -p "client_topic_whitelist:=['^$']" -p "service_whitelist:=['^$']" \
-    -p "capabilities:=['connectionGraph']" &
+    -p include_hidden:=true \
+    -p "capabilities:=['connectionGraph']" & # hidden: the progress of navigation goals
   BRIDGE=$!
 }
 # a bridge older than the rover's stack misses its topics: USR1 asks for a new one, the page

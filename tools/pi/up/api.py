@@ -41,6 +41,15 @@ class Routes:
             ("POST", "/api/brake"): lambda q, b: {
                 "message": self._s.brake(self._flag(b, "engage"))
             },
+            ("POST", "/api/drive"): self._drive,
+            ("POST", "/api/drive/mode"): lambda q, b: self._s.drive().choose_mode(
+                self._text(b, "mode")
+            ),
+            ("POST", "/api/input"): lambda q, b: self._s.use_joystick(self._flag(b, "joystick")),
+            ("POST", "/api/nav/goal"): lambda q, b: self._s.nav().goal(b.get("point")),
+            ("POST", "/api/nav/route"): lambda q, b: self._s.nav().route(b.get("points")),
+            ("POST", "/api/nav/cancel"): lambda q, b: {"cancelled": self._s.nav().cancel()},
+            ("POST", "/api/live/save"): lambda q, b: self._s.save_live(),
             ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(q.get("mode", "")),
             ("POST", "/api/bench/duty"): self._duty,
             ("POST", "/api/bench/setpoint"): self._setpoint,
@@ -66,6 +75,12 @@ class Routes:
         return body[name]
 
     @staticmethod
+    def _text(body, name):
+        if not isinstance(body.get(name), str):
+            raise ValueError(f"{name} is a word")
+        return body[name]
+
+    @staticmethod
     def _number(body, name, optional=False):
         value = body.get(name)
         if value is None and optional:
@@ -79,6 +94,10 @@ class Routes:
             self._s.act_on_can(body.get("verb"), body.get("board"))
         else:
             self._s.act(body.get("action"))
+
+    def _drive(self, query, body):
+        boost, stop = self._flag(body, "boost"), self._flag(body, "stop")
+        return self._s.drive().hold(body.get("keys"), boost, self._number(body, "scale"), stop)
 
     def _duty(self, query, body):
         values = (self._number(body, n) for n in ("drive", "steer", "seconds"))

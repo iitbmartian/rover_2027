@@ -31,12 +31,17 @@ class FakeProgram:
         self.running = False
 
 
-def rig(pad=NOWHERE, dies=False, simulator="gazebo"):
+def rig(pad=NOWHERE, dies=False, simulator="gazebo", log=None):
     history = []
     programs = {n: FakeProgram(n, history, dies) for n in ("simulator", "health")}
+    programs["simulator"].log = SimpleNamespace(
+        is_file=lambda: True, read_text=lambda **_: log or "activated wheel_pid_controller"
+    )
     joystick = FakeProgram("joystick", history)
     sim = SimRig(simulator, programs, FakeProgram("bag", history))
-    controller = SimController(sim, joystick, lambda: history.append("bridge"), pad)
+    controller = SimController(
+        sim, joystick, lambda: history.append("bridge"), pad, lambda _s: None
+    )
     return SimpleNamespace(sim=sim, history=history, press=controller.actions, can=controller.can)
 
 
@@ -54,7 +59,15 @@ def test_without_a_gamepad_the_keyboard_window_is_named_and_unity_wants_play():
     r, said = rig(simulator="unity"), []
     r.press["full"](said.append)
     assert "start joystick" not in r.history
-    assert any("keyboard" in line for line in said) and any("Play" in line for line in said)
+    assert any("the keys" in line for line in said) and any("Play" in line for line in said)
+
+
+@pytest.mark.parametrize("log", ["Failed to activate controller : wheel", "still loading"])
+def test_a_simulator_whose_wheels_cannot_move_is_not_called_ready(log):
+    r = rig(log=log)
+    with pytest.raises(LinkError, match="wheel motors"):
+        r.press["full"](lambda line: None)
+    assert "bridge" not in r.history
 
 
 def test_a_simulator_that_does_not_start_is_said_with_its_reason():

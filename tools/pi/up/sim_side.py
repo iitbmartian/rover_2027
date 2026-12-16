@@ -1,11 +1,16 @@
 """`rover up --sim`: Gazebo or Unity on this laptop in the place of the Pi. No ROS."""
 
+import time
 from pathlib import Path
 
 from up.pi_link import LinkError, PiState
 
 REAL_ONLY = "this is for the boards of the real rover, the simulator has none"
 JOYSTICK = Path("/dev/input/js0")
+# in the log of the simulator: the wheels can move, or never will in this run
+MOTORS_ON = {"gazebo": "activated wheel_pid_controller"}
+MOTORS_FAILED = "Failed to activate controller"
+MOTORS_WAIT = 90.0  # s
 
 
 class SimRig:
@@ -46,10 +51,11 @@ class SimController:
         SimController(rig, joystick, refresh).actions["full"](print)
     """
 
-    def __init__(self, rig, joystick, refresh, pad=JOYSTICK):
+    def __init__(self, rig, joystick, refresh, pad=JOYSTICK, sleep=time.sleep):
         self._rig, self._joystick, self._refresh, self._pad = rig, joystick, refresh, pad
+        self._sleep = sleep
         self.actions = {
-            "full": self.full,
+            **dict.fromkeys(("full", "full_wheels"), self.full),  # the arm is not simulated
             "stop": self.stop,
             "logs": self.logs,
             "record": lambda say: self.record(say, True),
@@ -76,15 +82,36 @@ class SimController:
                 program.start(settle=6.0)
             except RuntimeError as error:
                 raise LinkError(f"{name} did not start: {error}") from None
+        self._wait_for_motors(say)
         if self._pad.exists():
             say("starting the joystick")
             self._joystick.start(settle=4.0)
         else:
-            say("no gamepad is plugged in: drive with the keyboard window of the simulator")
+            say("no gamepad is plugged in: drive with the keys, on the Drive screen")
         self._refresh()
         if self._rig.simulator == "unity":
             say("now press Play in the Unity editor, with ROS at 127.0.0.1:10000")
         say("ready. If nothing moves, release the brake")
+
+    def _wait_for_motors(self, say):
+        """Gazebo switches the wheel motors on half a minute after it starts, and on a busy laptop
+        sometimes not at all: the rover then never moves, however healthy the rest looks."""
+        wanted = MOTORS_ON.get(self._rig.simulator)
+        if wanted is None:
+            return
+        say("waiting for the wheel motors of the simulator")
+        log = self._rig.programs["simulator"].log
+        for _ in range(int(MOTORS_WAIT)):
+            text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+            if wanted in text:
+                return
+            if MOTORS_FAILED in text:
+                break
+            self._sleep(1.0)
+        raise LinkError(
+            "Gazebo did not switch on the wheel motors, the laptop may be too busy: "
+            "press Stop all, then Full stack again"
+        )
 
     def stop(self, say):
         """End the joystick, then the simulator."""

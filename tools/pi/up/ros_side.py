@@ -20,6 +20,8 @@ from std_srvs.srv import SetBool
 
 from params.param_client import ParamClient
 from up.bench_session import BenchSession, BenchTimes
+from up.drive_session import DriveSession, DriveTimes
+from up.nav_side import NavSide
 
 ANSWER_WAIT = 3.0  # s for the brake node to answer
 SPINS = 10  # callbacks per round while the bench is open: about 800 messages a second come in
@@ -33,7 +35,8 @@ class RosSide:
         ros.request_brake(True)  # "brake engaged"
     """
 
-    def __init__(self, repo, wheels, max_duty):
+    def __init__(self, repo, wheels, max_duty, settings, joystick):
+        """settings: the target's drive settings file. joystick(): True while it drives."""
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self._executor = SingleThreadedExecutor()
         self._node = rclpy.create_node("rover_up")
@@ -67,6 +70,21 @@ class RosSide:
             BenchTimes(),
             time.monotonic,
         )
+
+        def make_teleop():
+            from rover_teleop.keyboard.keyboard_node import KeyboardNode
+            from rover_teleop.launching.teleop_files import TeleopFiles
+
+            files = TeleopFiles("keyboard").cli_args([str(settings)])
+            node = KeyboardNode("teleop_dashboard", cli_args=files)
+            self._executor.add_node(node)
+            return node
+
+        # the lock is shared: the callbacks of every node run in the one thread below
+        self.drive = DriveSession(
+            make_teleop, drop, joystick, DriveTimes(), time.monotonic, self.bench.lock
+        )
+        self.nav = NavSide(self._node, self.bench.lock)
         self.params = ParamClient(self._node, self.bench.lock)
         self._going = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -106,18 +124,20 @@ class RosSide:
         next_look = 0.0
         while self._going:
             with self.bench.lock:
-                for _ in range(SPINS if self.bench.open else 1):
+                for _ in range(SPINS if self.bench.open else 3):
                     self._executor.spin_once(timeout_sec=0.0)
                 now = time.monotonic()
                 if now >= next_look:
                     next_look = now + 0.5
                     self._forget_dead_brake()
                 self.bench.tick(now)
-            time.sleep(0.005 if self.bench.open else 0.02)
+                self.drive.tick(now)
+            time.sleep(0.005)
 
     def close(self):
         self._going = False
         self._thread.join(2.0)
+        self.drive.shut()
         self.bench.shut()
         self._node.destroy_node()
         rclpy.try_shutdown()

@@ -57,6 +57,16 @@ export function livePanel(app: App): Panel {
       compared = undefined;
     });
   }, "warn");
+  const save = button("Write into the files", () => {
+    if (!confirm("The files on this laptop take the running values shown above. Nothing is committed. Continue?")) return;
+    work(async () => {
+      const { saved } = await launcher.post<{ saved: LiveChange[] }>("/api/live/save", {});
+      const failed = saved.filter((c) => c.result === "refused");
+      for (const c of failed) store.log(`${c.node} ${c.name} not written: ${c.reason}`, "warn");
+      store.log(`${saved.length - failed.length} values written into the files`);
+      compared = undefined;
+    });
+  });
   const root = el("section", { class: "panel live-panel" },
     el("header", {}, el("h2", {}, "Live parameters")),
     note, el("div", { class: "buttons" }, compare, sendAll), list);
@@ -76,6 +86,7 @@ export function livePanel(app: App): Panel {
           button("Close", () => { compared = undefined; })),
         ...differences.map((c) => el("div", { class: "live-line" }, el("span", {}, `${c.node} ${c.name}`),
           el("b", {}, `rover ${c.old}, file ${c.new}`), el("small", { class: "dim" }, c.file))),
+        ...(differences.length ? [save] : []),
         ...(silent.length ? [el("small", { class: "dim" }, `Not running: ${silent.join(", ")}`)] : [])));
     }
     for (const { save, at, lines, silent } of bySave(view?.changes ?? [])) {

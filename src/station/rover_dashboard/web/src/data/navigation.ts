@@ -1,6 +1,7 @@
 // What navigation reports (map, where the rover is on it, planned path, goal) and the two things it can be told:
 // go to a point or along a route of points, and cancel.
 import { config } from "../config";
+import type { NavRemote } from "./control";
 import type { DataSource } from "./source";
 import type { Store } from "./store";
 import type { OccupancyGrid, Path } from "./types";
@@ -44,7 +45,8 @@ export class Navigation {
   /** The Manual / Autonomous switch of the dashboard. In Autonomous the drive keys do nothing. */
   autonomous = false;
 
-  constructor(private source: DataSource, private store: Store, private now: () => number) {
+  constructor(private source: DataSource, private store: Store, private now: () => number,
+    private remote?: NavRemote) {
     const t = config.topics;
     source.subscribe(t.tf, (msg) => this.onTransforms((msg as { transforms: Transform[] }).transforms));
     const list = (msg: unknown) => (msg as { status_list: GoalStatus[] }).status_list;
@@ -149,9 +151,13 @@ export class Navigation {
     return this.store.get<Path>(config.topics.plan)?.poses.map((p) => p.pose.position) ?? [];
   }
 
+  /** Arrive facing the way it came. */
+  private arrival(from: Point, to: Point): number {
+    return Math.atan2(to.y - from.y, to.x - from.x);
+  }
+
   private poseStamped(from: Point, to: Point) {
-    // arrive facing the way it came
-    const yaw = Math.atan2(to.y - from.y, to.x - from.x);
+    const yaw = this.arrival(from, to);
     return {
       header: { stamp: { sec: 0, nanosec: 0 }, frame_id: config.frames.map },
       pose: {
@@ -169,10 +175,20 @@ export class Navigation {
       return;
     }
     // otherwise the follower would take the new goal for a failed leg and carry on with the route
-    if (this.waypoint !== undefined) await this.stop(config.services.route_cancel);
+    if (this.remote) {
+      try {
+        if (this.waypoint !== undefined) await this.remote.cancel();
+        await this.remote.goal([point.x, point.y, this.arrival(from, point)]);
+      } catch (error) {
+        this.store.log(`Goal not sent: ${(error as Error).message}`, "warn");
+        return;
+      }
+    } else {
+      if (this.waypoint !== undefined) await this.stop(config.services.route_cancel);
+      this.source.publish(config.topics.goal_pose, this.poseStamped(from, point));
+    }
     this.route = undefined;
     this.goal = point;
-    this.source.publish(config.topics.goal_pose, this.poseStamped(from, point));
     this.store.log(`Goal sent: x ${point.x.toFixed(1)} m, y ${point.y.toFixed(1)} m`);
   }
 
@@ -185,6 +201,15 @@ export class Navigation {
     }
     this.goal = undefined;
     this.next = 0;
+    if (this.remote) {
+      try {
+        await this.remote.route(points.map((p, i) => [p.x, p.y, this.arrival(i ? points[i - 1] : from, p)]));
+        this.store.log(`Route sent: ${points.length} waypoints`);
+      } catch (error) {
+        this.store.log(`Route not sent: ${(error as Error).message}`, "warn");
+      }
+      return;
+    }
     const goal = {
       number_of_loops: 0,
       goal_index: 0,
@@ -213,6 +238,14 @@ export class Navigation {
 
   /** Cancels the route and every navigation goal, whoever sent them. */
   async cancel(): Promise<void> {
+    if (this.remote) {
+      try {
+        this.store.log((await this.remote.cancel()) ? "Cancel accepted" : "Nothing to cancel");
+      } catch (error) {
+        this.store.log(`Not cancelled: ${(error as Error).message}`, "warn");
+      }
+      return;
+    }
     // the route first, or the follower moves on to its next point
     const route = await this.stop(config.services.route_cancel);
     const goal = await this.stop(config.services.nav_cancel);

@@ -9,6 +9,7 @@ import { config, heartbeatTopic } from "./config";
 import { FoxgloveSource } from "./data/foxglove";
 import { Launcher, takeKey, withoutKey } from "./data/launcher";
 import { MockSource, type Scenario } from "./data/mock";
+import { type DriveKey, KeySender, NavRemote } from "./data/control";
 import { Navigation } from "./data/navigation";
 import { Store } from "./data/store";
 import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types";
@@ -73,16 +74,21 @@ const bindings = new Bindings([
 // the server of `rover up` gives its port and token in the address once; the browser keeps them
 const launcher = new Launcher(takeKey(location.hash, localStorage));
 if (location.hash.includes("launcher=")) history.replaceState(null, "", location.pathname + location.search + withoutKey(location.hash));
+const sender = new KeySender(launcher, (reason) => store.log(`Not driving: ${reason}`, "warn"));
 const app: App = {
   mock: !!mock,
   bindings,
   launcher,
-  navigation: new Navigation(source, store, () => performance.now()),
+  navigation: new Navigation(source, store, () => performance.now(), launcher.available ? new NavRemote(launcher) : undefined),
   source,
   store,
   drive: { input: "keyboard", scale: config.speed_scale },
   cameras: new Set(),
   linkLost: () => store.silence() > config.link_lost_after,
+  chooseMode(name) {
+    if (!launcher.available) source.publish(t.mode_request, { data: name });
+    else launcher.post("/api/drive/mode", { mode: name }).catch((error) => store.log((error as Error).message, "warn"));
+  },
   async request(service, request) {
     const reply = await source.call(service, request);
     store.log(reply.message, reply.success ? "info" : "warn");
@@ -203,7 +209,9 @@ const held = new Map<string, string>();
 const DRIVE = ["forward", "back", "left", "right", "boost"];
 const holding = (action: string) => [...held.values()].includes(action);
 
+/** Let go of everything. At once, not eased: it is called for a stop and when the window is left. */
 function release() {
+  if (held.size && launcher.available) sender.send({ keys: [], boost: false, scale: state.scale, stop: true });
   held.clear();
 }
 
@@ -240,9 +248,16 @@ addEventListener("keydown", (event) => {
   else if (action === "stop") release();
   else if (action === "input") {
     release();
-    state.input = state.input === "keyboard" ? "joystick" : "keyboard";
+    if (!launcher.available) state.input = state.input === "keyboard" ? "joystick" : "keyboard";
+    else {
+      // only one of them drives, so this starts or stops the joystick itself
+      const joystick = state.input === "keyboard";
+      store.log(joystick ? "Starting the joystick" : "Stopping the joystick");
+      launcher.post("/api/input", { joystick }).then(() => launcher.refresh())
+        .catch((error) => store.log((error as Error).message, "warn"));
+    }
   } else if (mode) {
-    source.publish(t.mode_request, { data: config.modes[Number(mode[1]) - 1] });
+    app.chooseMode(config.modes[Number(mode[1]) - 1]);
   } else if (action === "faster" || action === "slower") {
     const step = action === "slower" ? -config.speed_scale_step : config.speed_scale_step;
     state.scale = Math.round(Math.min(1, Math.max(0.1, state.scale + step)) * 10) / 10;
@@ -296,12 +311,23 @@ function watch() {
 // -- clocks -------------------------------------------------------------------
 let last = performance.now();
 let wasDriving = false;
+let lastKeys = -Infinity;
 setInterval(() => {
   // send while held, and once more as zero: if this stops, the rover stops by its command timeout
   const axis = (plus: string, minus: string) => Number(holding(plus)) - Number(holding(minus));
   const fwd = axis("forward", "back"), turn = axis("left", "right");
   const driving = state.input === "keyboard" && !app.navigation.autonomous && (fwd !== 0 || turn !== 0);
-  if (driving || wasDriving) {
+  if (launcher.available) {
+    if (launcher.state) state.input = launcher.state.joystick ? "joystick" : "keyboard";
+    const runs = !!(launcher.state?.parts.mobility || launcher.state?.parts.simulator);
+    // now and then without a key: it keeps the sender ready, so that the first press acts at once
+    const idle = runs && state.input === "keyboard" && !document.hidden && performance.now() - lastKeys > 10000;
+    if (driving || wasDriving || idle) {
+      const keys = (["forward", "back", "left", "right"] as DriveKey[]).filter((key) => driving && holding(key));
+      sender.send({ keys, boost: holding("boost"), scale: state.scale, stop: false });
+      lastKeys = performance.now();
+    }
+  } else if (driving || wasDriving) {
     source.publish(t.keys, {
       axes: driving ? [fwd, turn, state.scale] : [0, 0, state.scale], buttons: [Number(holding("boost"))],
     });

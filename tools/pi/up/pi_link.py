@@ -168,7 +168,9 @@ class PiLink:
         )
         return self.command(f"{enter}; export ROS_DOMAIN_ID={domain}; {command}", say)
 
-    def script(self, words, say):
+    def script(self, words, say, arm=True):
         """Run an action of the Pi's rover.sh. The gamepad is on this laptop, never on the Pi."""
         action = " ".join(shlex.quote(w) for w in words)
-        return self.in_checkout(f'REPO="$PWD" INPUT=none bash tools/pi/rover.sh {action}', say)
+        return self.in_checkout(
+            f'REPO="$PWD" INPUT=none ARM={str(arm).lower()} bash tools/pi/rover.sh {action}', say
+        )

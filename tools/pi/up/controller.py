@@ -28,6 +28,7 @@ class Controller:
         self._sleep = sleep
         self.actions = {
             "full": self.full,
+            "full_wheels": lambda say: self.full(say, arm=False),
             "bench": lambda say: self.bench(say, loops=False),
             "bench_loops": lambda say: self.bench(say, loops=True),
             "stop": self.stop,
@@ -68,7 +69,7 @@ class Controller:
         if left:
             raise LinkError(f"still running on the Pi: {', '.join(left)}")
 
-    def _start_pi(self, words, wanted, say):
+    def _start_pi(self, words, wanted, say, arm=True):
         """rover.sh start; LinkError when a wanted part does not run or the brake is not on."""
         lines = []
 
@@ -76,7 +77,7 @@ class Controller:
             lines.append(line)
             say(line)
 
-        self._link.script(["start", *words], keep)
+        self._link.script(["start", *words], keep, arm)
         state = self._probe()
         missing = [part for part in wanted if not state.parts.get(part)]
         if missing:
@@ -91,7 +92,7 @@ class Controller:
         words = f"tools/rover can {verb}" + (f" {board}" if board else "")
         return lambda say: self._expect(self._link.in_checkout(words, say))
 
-    def full(self, say):
+    def full(self, say, arm=True):
         """CAN, boards and mobility on the Pi with the brake on, then the joystick here."""
         self._halt_bench()
         state = self._probe()
@@ -105,7 +106,7 @@ class Controller:
             if not state.parts.get(HEALTH):
                 self._link.script(["start", "health"], say)  # it only reads: no brake, no motion
         else:
-            self._start_pi(["full"], [HARDWARE, MOBILITY], say)
+            self._start_pi(["full"], [HARDWARE, MOBILITY], say, arm)
         if self._probe().own_joystick:
             say("the stack on the Pi reads a gamepad plugged into the Pi, none is started here")
         else:

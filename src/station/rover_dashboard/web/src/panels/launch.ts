@@ -42,7 +42,11 @@ export function launchPanel(app: App): Panel {
   const start = (action: string, what: string) => () =>
     send(action, running() ? `This stops what is running now, then starts ${what}. Continue?` : "");
 
-  const full = button("Full stack", start("full", "the full stack"), "big");
+  const arm = el("input", { type: "checkbox" });
+  arm.checked = localStorage.getItem("with_arm") !== "";
+  arm.addEventListener("change", () => localStorage.setItem("with_arm", arm.checked ? "1" : ""));
+  const armChoice = el("label", {}, arm, " Full stack includes the arm: the right stick and the triggers move it");
+  const full = button("Full stack", () => start(arm.checked ? "full" : "full_wheels", "the full stack")(), "big");
   const bench = button("Bench", start("bench", "the wheel bench"), "big");
   const stop = button("Stop all", () => send("stop", "Stop everything on the rover?"), "big bad");
   const record = button("Record", () => send(launcher.state?.recording ? "unrecord" : "record"));
@@ -53,6 +57,7 @@ export function launchPanel(app: App): Panel {
   const body = el("div", { class: "column" },
     el("div", {}, host, " ", problem),
     el("div", { class: "buttons fill" }, full, bench, stop),
+    armChoice,
     checks.root,
     el("div", { class: "buttons" }, record, check, logs, note),
     el("div", {}, jobTitle),
@@ -105,6 +110,7 @@ export function launchPanel(app: App): Panel {
     text(record, state.recording ? "Stop recording" : "Record");
     for (const b of buttons) b.disabled = job.running || !state.reachable;
     stop.disabled = job.running;
+    armChoice.hidden = !!state.sim;
     bench.hidden = check.hidden = !!state.sim; // they test the boards of the real rover
     text(jobTitle, job.name ? `${job.name}: ${job.running ? "running..." : job.ok ? "done" : job.ok === false ? "failed" : ""}` : "");
     const lines = job.lines.join("\n");

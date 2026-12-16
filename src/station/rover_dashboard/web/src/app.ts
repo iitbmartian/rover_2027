@@ -23,6 +23,8 @@ export interface App {
   cameras: Set<CameraSlot>;
   /** Seconds without any message: the link is considered lost. */
   linkLost(): boolean;
+  /** Ask for a steering mode; the rover answers on its topic. */
+  chooseMode(name: string): void;
   /** Call a service and put its reply in the event log. */
   request(service: string, request: unknown): Promise<void>;
 }
