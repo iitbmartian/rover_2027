@@ -1,8 +1,8 @@
 """assay_model: one concentration per tube from one biobox frame, as a service. Holds no run state.
 
 Serves EstimateConcentration on the placeholder estimate (config/names.yaml). Values come from
-config/assay_model.yaml: the tubes, the frame size, the tube boxes of boxes 1 to 4 and each tube's
-model. A tube without trained weights reads NaN.
+config/assay/assay_model.yaml: the tubes, the frame size, the tube boxes of each box and each
+tube's model. A tube without trained weights reads NaN.
 """
 
 from ament_index_python.packages import get_package_share_directory
@@ -24,7 +24,8 @@ class AssayModelNode(Node):
     """Crops the tube boxes of the asked box out of the frame and runs each tube's model.
 
     Example:
-        ros2 run rover_biobox assay_model --ros-args --params-file <share>/config/assay_model.yaml
+        ros2 run rover_biobox assay_model --ros-args \
+            --params-file <share>/config/assay/assay_model.yaml
     """
 
     def __init__(self, **node_kwargs):

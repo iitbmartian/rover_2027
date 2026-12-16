@@ -35,7 +35,8 @@ class BioboxDriverNode(Node):
     The socket threads call back into this node; the connected box and its links sit behind a
     lock, and a callback of a replaced connection publishes nothing.
     Example:
-        ros2 run rover_biobox biobox_driver --ros-args --params-file biobox_driver.yaml
+        ros2 run rover_biobox biobox_driver --ros-args \
+            --params-file <share>/config/boxes/biobox_driver.yaml
     """
 
     def __init__(self, **node_kwargs):

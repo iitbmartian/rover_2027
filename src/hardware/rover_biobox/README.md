@@ -37,7 +37,8 @@ Topic names stay the same when the box changes. Every name is in [contract.yaml]
 | `rover_biobox/panorama/`, `panorama_supervisor/` | the stitcher and its node, the capture plan and steps |
 | `rover_biobox/storage/`, `settings.py` | stamped folders; each node's files and the board file |
 | `tools/` | `draw_tube_boxes.py`, and `cnn/` to define and export the CNN off the rover (needs PyTorch) |
-| `config/`, `diagrams/` | one parameter file per node plus `names.yaml`; the `.flow.yaml` sources of the pictures here |
+| `config/` | `names.yaml`, and each node's parameter file in `boxes/`, `assay/` or `panorama/` |
+| `diagrams/` | the `.flow.yaml` sources of the pictures here |
 
 ## Selecting a box
 
@@ -84,17 +85,18 @@ ros2 action send_goal --feedback /biobox/take_panorama rover_msgs/action/TakePan
 
 ## Settings
 
-Each node reads `config/<node>.yaml`, and a missing value stops the node and names it. The ports, packet layouts,
+Each node reads its file in `config/boxes/`, `config/assay/` or `config/panorama/`, and a missing value stops the node
+and names it. The ports, packet layouts,
 Peltier timeout and `box_addresses` come from [configs/bio/biobox.yaml](../../../configs/bio/biobox.yaml). The
 firmware tests compare that file with `settings.h`. These values are placeholders until someone measures them:
 
 | Value | File | How to set it |
 |---|---|---|
-| `tube_boxes.box<N>.<tube>` | `assay_model.yaml` | `python3 tools/draw_tube_boxes.py <frame.jpg> --box N` prints the block |
-| `model.<tube>.weights`, `model.<tube>.unit` | `assay_model.yaml` | export trained weights with `tools/cnn/export_onnx.py` |
-| `max_on_time` | `box_supervisor.yaml` | after a bench test of the Peltier with its heatsink |
-| `frame_count`, `frame_period`, `angles_deg` | `panorama_supervisor.yaml` | once the panorama camera and its mount are fitted |
-| `hfov_deg` | `panorama_stitcher.yaml` | from the panorama camera's lens |
+| `tube_boxes.box<N>.<tube>` | `config/assay/assay_model.yaml` | `python3 tools/draw_tube_boxes.py <frame.jpg> --box N` prints the block |
+| `model.<tube>.weights`, `model.<tube>.unit` | `config/assay/assay_model.yaml` | export trained weights with `tools/cnn/export_onnx.py` |
+| `max_on_time` | `config/boxes/box_supervisor.yaml` | after a bench test of the Peltier with its heatsink |
+| `frame_count`, `frame_period`, `angles_deg` | `config/panorama/panorama_supervisor.yaml` | once the panorama camera and its mount are fitted |
+| `hfov_deg` | `config/panorama/panorama_stitcher.yaml` | from the panorama camera's lens |
 
 Every tube uses the same CNN, defined in `tools/cnn/concentration_cnn.py`: 62 977 parameters, a square RGB input of
 `cnn_input_size` (64) px. Its normalisation is inside the exported graph.

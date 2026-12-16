@@ -15,12 +15,12 @@ def test_names_yaml_names_exactly_the_six_nodes():
 
 
 FILES = {
-    "biobox_driver": "config/biobox_driver.yaml",
-    "box_supervisor": "config/box_supervisor.yaml",
-    "assay_supervisor": "config/assay_supervisor.yaml",
-    "assay_model": "config/assay_model.yaml",
-    "panorama_supervisor": "config/panorama_supervisor.yaml",
-    "panorama_stitcher": "config/panorama_stitcher.yaml",
+    "biobox_driver": "config/boxes/biobox_driver.yaml",
+    "box_supervisor": "config/boxes/box_supervisor.yaml",
+    "assay_supervisor": "config/assay/assay_supervisor.yaml",
+    "assay_model": "config/assay/assay_model.yaml",
+    "panorama_supervisor": "config/panorama/panorama_supervisor.yaml",
+    "panorama_stitcher": "config/panorama/panorama_stitcher.yaml",
 }
 
 
@@ -29,6 +29,11 @@ def test_each_node_reads_its_own_file():
         (path,) = PackageFiles().parameters(node)
         assert path.endswith(name)
     assert set(FILES) == set(NODES)
+
+
+def test_config_holds_only_the_names_and_one_folder_per_feature():
+    config = Path(PackageFiles().names_path()).parent
+    assert sorted(p.name for p in config.iterdir()) == ["assay", "boxes", "names.yaml", "panorama"]
 
 
 def test_every_node_has_its_parameter_file():

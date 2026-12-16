@@ -47,9 +47,9 @@ behaviour kept and its tests as characterization tests.
 
 | Value | Where | Who sets it |
 |---|---|---|
-| tube box positions per box | `config/assay_model.yaml` | a person, with `tools/draw_tube_boxes.py` |
-| tube units, trained weights | `config/assay_model.yaml` | whoever trains the model |
-| `max_on_time` of the Peltier | `config/box_supervisor.yaml` | a person, after a bench test |
+| tube box positions per box | `config/assay/assay_model.yaml` | a person, with `tools/draw_tube_boxes.py` |
+| tube units, trained weights | `config/assay/assay_model.yaml` | whoever trains the model |
+| `max_on_time` of the Peltier | `config/boxes/box_supervisor.yaml` | a person, after a bench test |
 | `frame_count`, `frame_period`, `angles_deg`, `hfov_deg` | `config/panorama_*.yaml` | a person, once the camera is fitted |
 
 ## Result
@@ -74,6 +74,8 @@ Changes from the plan:
 - A refused `SelectBox` goal is accepted and then aborted, so its result carries the reason.
 - The CNN's mean and standard deviation are inside the exported ONNX graph, not in `CnnInput`.
 - `box_addresses` is a list, and the number of boxes is its length.
+- The six node files sit in `config/boxes/`, `config/assay/` and `config/panorama/`: `docs/structure/folders.md`
+  nests a `config/` past about 5 files by feature.
 
 Only hardware can show: real frames and stamps, the tube boxes, the Peltier and LED on the relays, and Wi-Fi drops.
 A person runs the bench test with `field:session`.

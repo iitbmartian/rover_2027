@@ -1,6 +1,6 @@
 """The files of this package, and the board file of the biobox.
 
-Every value of a node comes from its own file config/<node>.yaml of this package, and every topic,
+Every value of a node comes from its file in config/<feature>/ of this package, and every topic,
 service and action name from config/names.yaml. The board's link (ports, packet layouts, the
 Peltier timeout and the box addresses) is configs/bio/biobox.yaml, shared with the firmware tests,
 and is read as plain YAML because its block is named after the board, not a node. Used by the
@@ -18,14 +18,16 @@ from rover_node_kit.launch.names_file import NamesFile
 
 PACKAGE = "rover_biobox"
 BOARD_FILE = "bio/biobox.yaml"  # below configs/
-NODES = (
-    "biobox_driver",
-    "box_supervisor",
-    "assay_supervisor",
-    "assay_model",
-    "panorama_supervisor",
-    "panorama_stitcher",
-)
+# node name -> its parameter file below config/, one folder per feature
+NODE_FILES = {
+    "biobox_driver": "boxes/biobox_driver.yaml",
+    "box_supervisor": "boxes/box_supervisor.yaml",
+    "assay_supervisor": "assay/assay_supervisor.yaml",
+    "assay_model": "assay/assay_model.yaml",
+    "panorama_supervisor": "panorama/panorama_supervisor.yaml",
+    "panorama_stitcher": "panorama/panorama_stitcher.yaml",
+}
+NODES = tuple(NODE_FILES)
 
 
 class PackageFiles:
@@ -43,7 +45,7 @@ class PackageFiles:
         """The parameter files of a node, as strings, in the order they load."""
         if node not in NODES:
             raise KeyError(f"{node} is not a node of {PACKAGE}")
-        return [os.path.join(self._share, "config", f"{node}.yaml")]
+        return [os.path.join(self._share, "config", NODE_FILES[node])]
 
     def remappings(self, node, renames=()):
         """(placeholder, exact name) pairs of a node. renames: (exact, new) pairs of a machine."""
@@ -60,7 +62,7 @@ class PackageFiles:
     @staticmethod
     def source(node):
         """Where a missing value of a node is set, for the error that names it."""
-        return f"config/{node}.yaml of {PACKAGE}"
+        return f"config/{NODE_FILES[node]} of {PACKAGE}"
 
 
 @dataclass(frozen=True)

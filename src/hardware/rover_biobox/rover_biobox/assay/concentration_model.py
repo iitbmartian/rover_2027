@@ -8,7 +8,7 @@ import numpy as np
 
 
 class ConcentrationModel(ABC):
-    """Gives one concentration per tube crop, in the tube's unit (config/assay_model.yaml)."""
+    """Gives one concentration per tube crop, in the tube's unit (config/assay/assay_model.yaml)."""
 
     @abstractmethod
     def predict(self, crops: Mapping[str, np.ndarray]) -> dict[str, float]:
