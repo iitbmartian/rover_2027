@@ -1,14 +1,16 @@
 """The wheel boards of the drive on every target: efforts to board commands, states to feedback.
 
 Per wheel the node publishes an Stm32BoardCommand on hw/<w>/command (motor duties, already scaled
-and signed) and reads the Stm32BoardState on hw/<w>/state and the BoardHeartbeat on hw/<w>/health.
-mobility/effort_cmd becomes the duties: EffortIntake of the kit clamps it, applies the deadband,
-max_duty and hysteresis, and cmd_sign of each joint flips it. All eight duties are checked before
-any is sent (DutyCheck). With send_on_arrival a new effort is sent at once, two sends at least
-min_send_interval apart, and the last effort is repeated at update_rate once none arrived for
-repeat_after; zeros go out from the start and after effort_timeout of silence. A brake that engages
-is sent at once, as zero duty or, with brake_hold, as the controller's braking effort. A wheel whose
-board is not ready in a fresh health report gets no command and gives no feedback.
+and signed, stamped like the effort they come from) and reads the Stm32BoardState on hw/<w>/state
+and the BoardHeartbeat on hw/<w>/health. The board is the real board node or, on a simulated target,
+the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the duties: EffortIntake of the kit
+clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it. All
+eight duties are checked before any is sent (DutyCheck). With send_on_arrival a new effort is sent
+at once, two sends at least min_send_interval apart, and the last effort is repeated at update_rate
+once none arrived for repeat_after; zeros go out from the start and after effort_timeout of silence.
+A brake that engages is sent at once, as zero duty or, with brake_hold, as the controller's braking
+effort. A wheel whose board is not ready in a fresh health report gets no command and gives no
+feedback.
 
 The wheel angle is integrated from the speed, the steering rate comes from the angle over
 steer_rate_window (WheelTrack). A set is complete when every wheel sent a new sample, and is then
@@ -41,6 +43,12 @@ from rover_drive_control.boards.send_pacer import SendPacer
 from rover_drive_control.boards.wheel_map import DutyCheck, WheelMap
 from rover_drive_control.boards.wheel_track import WheelTrack
 
+SOURCES = {
+    "mock": WheelFeedback.SOURCE_MOCK,
+    "gazebo": WheelFeedback.SOURCE_GAZEBO,
+    "unity": WheelFeedback.SOURCE_UNITY,
+    "real": WheelFeedback.SOURCE_REAL,
+}
 NUMBERS = ("feedback_max_wait", "max_stamp_offset", "steer_rate_window", "health_timeout")
 DEPTHS = ("state_depth", "command_depth")
 SWITCHES = ("feedback_on_complete", "require_health", "send_on_arrival", "brake_hold")
@@ -55,13 +63,15 @@ class WheelBoardsNode(AdapterNode):
         rclpy.spin(node)
     """
 
-    SOURCE = WheelFeedback.SOURCE_REAL
-    SETTINGS_FILE = "configs/mobility/targets/real_drive.yaml"
-    INGESTS_JOINT_STATES = False  # it reads hw/<w>/state
+    SETTINGS_FILE = "the wheel_boards block of the target's file"
 
     def __init__(self, **node_kwargs):
         super().__init__("wheel_boards", **node_kwargs)
         p = RequiredSettings(self, self.SETTINGS_FILE).read
+        target = p("feedback_source")
+        if target not in SOURCES:
+            raise ValueError(f"parameter feedback_source must be one of {list(SOURCES)}")
+        self.SOURCE = SOURCES[target]
         values = {name: p(name) for name in (*NUMBERS, *DEPTHS, *SWITCHES)}
         positive = (*NUMBERS, *DEPTHS)
         NodeParameters.guard(self, list(positive), positive=positive, fixed=(*positive, *SWITCHES))
@@ -82,6 +92,7 @@ class WheelBoardsNode(AdapterNode):
         self.tracks = {w: WheelTrack(self.source_timeout, window) for w in WHEELS}
         self.gate = BoardGate(values["require_health"], float(values["health_timeout"]))
         self.brake = False
+        self.effort_stamp = None  # of the newest effort message, which the commands carry
         self.stopped = False  # exiting: nothing but zeros from now on
         self.sent = {}  # joint -> the effort last sent to the boards
         self.sent_time = None
@@ -99,8 +110,8 @@ class WheelBoardsNode(AdapterNode):
         for name in sorted(NodeParameters.group(self, "joints")):
             if name.split(".")[0] not in JOINTS:
                 raise ValueError(f"parameter joints.{name}: no such joint, one of {list(JOINTS)}")
-        for joint, joint_map in self.maps.items():
-            if abs(joint_map.cmd_sign) != 1.0:
+        for joint, sign in self.cmd_sign.items():
+            if abs(sign) != 1.0:
                 raise ValueError(f"parameter joints.{joint}.cmd_sign must be 1 or -1")
 
     @staticmethod
@@ -164,6 +175,7 @@ class WheelBoardsNode(AdapterNode):
 
     def on_effort(self, msg):
         super().on_effort(msg)
+        self.effort_stamp = msg.header.stamp
         if self.on_arrival:
             self._request()
 
@@ -189,18 +201,26 @@ class WheelBoardsNode(AdapterNode):
         """Publish the duty of every wheel whose board is ready."""
         if self.stopped or self._cut():
             u = dict.fromkeys(JOINTS, 0.0)
-        duty = {j: self.maps[j].cmd_sign * self.duty(j, u[j]) for j in JOINTS}
+        duty = {j: self.cmd_sign[j] * self.duty(j, u[j]) for j in JOINTS}
         problem = DutyCheck.problem(duty)
         if problem:
             self.get_logger().error(f"no duty sent: {problem}", throttle_duration_sec=1.0)
             return
         self.sent, self.sent_time = dict(u), self.get_clock().now()
-        stamp = self.sent_time.to_msg()
+        stamp = self._command_stamp()
         now = self._seconds()
         for wheel in WHEELS:
             if self.gate.open(wheel, now):
                 command = self.wheels.command(stamp, duty[f"{wheel}_steer"], duty[f"{wheel}_drive"])
                 self.command_pubs[wheel].publish(command)
+
+    def _command_stamp(self):
+        """The stamp of the effort the duties come from; the time of the send for an unstamped one.
+        A simulator in lockstep pairs the command with the state it answers by this stamp."""
+        stamp = self.effort_stamp
+        if stamp is None or (stamp.sec == 0 and stamp.nanosec == 0):
+            return self.sent_time.to_msg()
+        return stamp
 
     def _cut(self):
         """With brake_hold the controller's braking effort passes, else a brake gives zero."""
@@ -294,20 +314,20 @@ class WheelBoardsNode(AdapterNode):
         """The usable values of every wheel into the feedback state."""
         now = self._seconds()
         for wheel, track in self.tracks.items():
-            steer, drive = self.maps[f"{wheel}_steer"], self.maps[f"{wheel}_drive"]
+            steer, drive = f"{wheel}_steer", f"{wheel}_drive"
             usable = self.gate.open(wheel, now)
             if usable and track.angle is not None:
-                self.pos[steer.joint] = steer.value(track.angle)
-                self.vel[steer.joint] = steer.rate(track.angle_rate)
+                self.pos[steer] = track.angle
+                self.vel[steer] = track.angle_rate
             else:
-                self.pos.pop(steer.joint, None)
-                self.vel.pop(steer.joint, None)
-            speed = None if track.speed is None else drive.rate(track.speed)
+                self.pos.pop(steer, None)
+                self.vel.pop(steer, None)
+            speed = track.speed
             if usable and speed is not None and abs(speed) <= self.max_speed:
-                self.vel[drive.joint] = speed
+                self.vel[drive] = speed
             else:
-                self.vel.pop(drive.joint, None)  # never an old or implausible speed as fresh
-            self.drive_pos[drive.joint] = drive.rate(track.position)
+                self.vel.pop(drive, None)  # never an old or implausible speed as fresh
+            self.drive_pos[drive] = track.position
 
     def publish_feedback(self):
         """The usable wheels, with the effort last sent while it is still fresh."""

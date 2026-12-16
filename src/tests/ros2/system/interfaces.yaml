@@ -8,7 +8,7 @@ prefixes: [mobility/, safety/, cmd_vel]
 internal: [cmd_vel_raw, cmd_vel_smoothed, cmd_vel_out]  # inside Nav2 and twist_mux
 
 # what the adapter of each target may be called
-adapters: [mock_adapter, gazebo_adapter, unity_adapter, wheel_boards]
+adapters: [wheel_boards]
 teleops: [teleop_joy, teleop_rover, teleop_rover_gui]
 
 topics:

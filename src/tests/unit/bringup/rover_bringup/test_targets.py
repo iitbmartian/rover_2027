@@ -109,11 +109,15 @@ def test_every_target_runs_the_same_core_with_the_shared_files(monkeypatch, doma
 @pytest.mark.parametrize("domain", list(TARGETS))
 def test_each_target_has_its_own_adapter(monkeypatch, domain):
     seen = started(monkeypatch, domain)
-    if domain == "real":  # wheel_boards of rover_drive_control, one node
-        node = seen.nodes["wheel_boards"]
-        assert node["package"] == "rover_drive_control" and node["executable"] == "wheel_boards"
+    # wheel_boards of rover_drive_control on every target, with the target's file and clock
+    node = seen.nodes["wheel_boards"]
+    assert node["package"] == "rover_drive_control" and node["executable"] == "wheel_boards"
+    names = [Path(p).name for p in node["parameters"] if isinstance(p, str)]
+    assert names == ["limits.yaml", Path(TARGETS[domain].settings).name]
+    assert node["parameters"][-1] == {"use_sim_time": domain == "gazebo"}
+    if domain == "real":  # the board nodes of rover_can_boards are its boards
         assert not set(ADAPTER_FILE.values()) & set(seen.includes)
-    else:
+    else:  # the simulator's adapter emulates the wheel boards
         assert ADAPTER_FILE[domain] in seen.includes
         # the adapter's launch file owns the settings file: only the files after it are given
         assert seen.files(ADAPTER_FILE[domain]) == []

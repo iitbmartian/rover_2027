@@ -7,6 +7,7 @@ from ament_index_python.packages import get_package_share_directory
 from fake_unity import FakeUnity
 from geometry_msgs.msg import TwistStamped
 from rclpy.parameter import Parameter
+from rover_drive_control.boards.wheel_boards_node import WheelBoardsNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
@@ -41,6 +42,7 @@ class Stack:
             self.unity,
             self.operator,
             UnityDriveNode(parameter_overrides=adapter),
+            WheelBoardsNode(parameter_overrides=file_overrides("wheel_boards", SETTINGS)),
             SwerveKinematicsNode(cli_args=files.cli_args("swerve_kinematics")),
             self.controller,
         ]

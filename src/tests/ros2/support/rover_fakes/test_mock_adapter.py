@@ -1,13 +1,15 @@
-"""The mock adapter: contract entries (by: mock), keys of mock_drive.yaml, bad values, exit."""
+"""The mock wheel board emulator: contract entries (by: mock), keys of mock_drive.yaml, bad values,
+exit, board states from the motor model and the 200 ms timeout."""
 
 import signal
 from pathlib import Path
 
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from emulator_side import EmulatorSide
 from rover_fakes.mock.mock_adapter_node import MockAdapterNode
-from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import OVERRIDABLE
+from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
     NodeProcess,
     Probe,
@@ -20,7 +22,6 @@ from rover_test_utils import (
     wait_for,
     yaml_parameters,
 )
-from sensor_msgs.msg import JointState
 
 pytestmark = pytest.mark.ros
 
@@ -65,6 +66,7 @@ def test_every_key_of_the_mock_settings_is_declared(ros, monkeypatch):
     [
         ("substeps", 0),
         ("update_rate", 0.0),
+        ("command_timeout", 0.0),
         ("drive_motor.resistance", 0.0),
         ("steer_plant.inertia", 0.0),
     ],
@@ -91,18 +93,41 @@ def test_the_adapter_stops_cleanly_even_with_a_stopped_clock(ros, sig, tmp_path)
     assert_clean_exit(code, node.output())
 
 
-def test_an_effort_turns_that_wheel_forward(ros):
-    node, probe = mock(), Probe("drive_side")
-    probe.listen("mobility/wheel_feedback", WheelFeedback)
-    effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
-    command = JointState(name=["fl_drive"], effort=[0.5])
-    probe.create_timer(0.02, lambda: effort.publish(command))
-    with ros.running(node, probe):
+def test_a_drive_duty_turns_that_wheel_forward_in_its_board_state(ros):
+    node, side = mock(), EmulatorSide("drive_side")
+    with ros.running(node, side.probe):
+        wait_for(side.peers, 10, "the mock adapter")
+        side.probe.create_timer(0.02, lambda: side.send(steer=0.0, drive=0.5, wheels=("fl",)))
 
         def turning():
-            messages = probe.messages("mobility/wheel_feedback")
-            return bool(messages) and messages[-1].modules[0].drive_velocity > 1.0
+            states = side.states("fl")
+            return bool(states) and states[-1].motor2.velocity > 1.0
 
         wait_for(turning, 10, "the front left wheel to turn")
-        modules = probe.messages("mobility/wheel_feedback")[-1].modules
-    assert [m.drive_velocity for m in modules[1:]] == [0.0] * 3
+        others = [side.states(w)[-1].motor2.velocity for w in WHEELS[1:]]
+    assert others == [0.0] * 3
+
+
+def test_the_boards_report_ready_and_publish_four_states_per_tick(ros):
+    node, side = mock(), EmulatorSide("board_side")
+    with ros.running(node, side.probe):
+        wait_for(lambda: side.all_states() and all(side.health(w) for w in WHEELS), 10, "states")
+        counts = [len(side.states(w)) for w in WHEELS]
+        stamps = [side.states(w)[-1].motor1.stamp for w in WHEELS]
+    assert max(counts) - min(counts) <= 2
+    assert all(side.health(w)[-1].ready for w in WHEELS)
+    assert len({(s.sec, s.nanosec) for s in stamps}) <= 2
+
+
+def test_a_command_older_than_the_timeout_stops_the_wheel(ros):
+    node, side = mock(command_timeout=0.2), EmulatorSide("timeout_side")
+    with ros.running(node, side.probe):
+        wait_for(side.peers, 10, "the mock adapter")
+        timer = side.keep_commanding(drive=0.8)
+        wait_for(
+            lambda: side.states("fl") and side.states("fl")[-1].motor2.velocity > 1.0, 10, "turn"
+        )
+        side.probe.destroy_timer(timer)
+        peak = max(s.motor2.velocity for s in side.states("fl"))
+        # the duty counts as zero 0.2 s after the last command, so the wheel slows down
+        wait_for(lambda: side.states("fl")[-1].motor2.velocity < 0.9 * peak, 10, "slowing down")
