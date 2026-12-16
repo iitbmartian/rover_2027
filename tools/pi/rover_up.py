@@ -37,11 +37,14 @@ from up.controller import Controller
 from up.jobs import JobRunner
 from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
+from up.restarter import Restarter
 from up.sim_side import JOYSTICK, REAL_ONLY, SimController, SimRig
 
 from params.file_values import FileValues
 from params.file_watch import FileWatch
 from params.live_params import LiveParams
+from params.param_page import CONFIG as PAGE
+from params.param_page import ParamPage
 
 REPO = Path(__file__).resolve().parents[2]
 WHEELS = ("fl", "fr", "bl", "br")
@@ -87,11 +90,23 @@ class Services:
     """
 
     def __init__(
-        self, link, joystick, jobs, controller, ros, sensor_check, live, periods, refresh, sim=""
+        self,
+        link,
+        joystick,
+        jobs,
+        controller,
+        ros,
+        sensor_check,
+        live,
+        periods,
+        refresh,
+        sim="",
+        page=None,
     ):
         self._link, self._joystick, self._jobs = link, joystick, jobs
         self._controller, self._ros, self._sensor_check = controller, ros, sensor_check
         self._sim = sim  # gazebo or unity in the place of the Pi, "" for the real rover
+        self._page = page
         self._live = live  # LiveParams, None without ROS
         self._periods = periods
         self._refresh = refresh  # restarts the bridge of the page
@@ -119,6 +134,10 @@ class Services:
         if self._live is None:
             raise ValueError("live parameters need a build on this laptop: run `rover build`")
         return self._live
+
+    def page(self):
+        self.live()  # refuses without a build
+        return self._page
 
     def live_view(self):
         return self.live().view()
@@ -298,8 +317,17 @@ class UpApp:
     def _live_params(link, ros, target):
         if ros.params is None:
             return None
-        files = FileValues(REPO, target)
+        files = FileValues(REPO, target, yaml.safe_load(PAGE.read_text(encoding="utf-8")))
         return LiveParams(REPO, files, FileWatch(REPO), ros.params, link.store)
+
+    @staticmethod
+    def _param_page(link, ros, live, joystick, refresh):
+        """The Parameters page, None without ROS."""
+        if live is None:
+            return None
+        running, keys = ros.params.running, ros.drive.shut
+        restart = Restarter(running, link.restart_nodes, joystick, keys, refresh)
+        return ParamPage(REPO, live, live.files, ros.params, restart, link.restart_can)
 
     @staticmethod
     def _joystick(args):
@@ -387,6 +415,7 @@ class UpApp:
             heard = partial(self._brake_answers, ros)
             service = values["can_service"]
             controller = Controller(link, joystick, halt_bench, refresh, service, heard)
+        live = self._live_params(link, ros, args.sim or "real")
         services = Services(
             link,
             joystick,
@@ -394,10 +423,11 @@ class UpApp:
             controller,
             ros,
             None if args.sim else PiSensorCheck(args.host),
-            self._live_params(link, ros, args.sim or "real"),
+            live,
             values,
             refresh,
             sim=args.sim or "",
+            page=self._param_page(link, ros, live, joystick, refresh),
         )
         origins = (f"http://{page}", f"http://127.0.0.1:{values['page_port']}")
         ended = threading.Event()

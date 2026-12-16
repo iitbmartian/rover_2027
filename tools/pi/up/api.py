@@ -50,6 +50,10 @@ class Routes:
             ("POST", "/api/nav/route"): lambda q, b: self._s.nav().route(b.get("points")),
             ("POST", "/api/nav/cancel"): lambda q, b: {"cancelled": self._s.nav().cancel()},
             ("POST", "/api/live/save"): lambda q, b: self._s.save_live(),
+            ("GET", "/api/params"): lambda q, b: self._s.page().view(),
+            ("POST", "/api/params/apply"): lambda q, b: self._results(self._s.page().apply, b),
+            ("POST", "/api/params/save"): lambda q, b: self._results(self._s.page().save, b),
+            ("POST", "/api/params/restart"): lambda q, b: self._results(self._s.page().restart, b),
             ("GET", "/api/bench"): lambda q, b: self._s.bench().poll(q.get("mode", "")),
             ("POST", "/api/bench/duty"): self._duty,
             ("POST", "/api/bench/setpoint"): self._setpoint,
@@ -67,6 +71,10 @@ class Routes:
             raise Refused(409, str(busy)) from None
         except ValueError as problem:
             raise Refused(400, str(problem)) from None
+
+    @staticmethod
+    def _results(action, body):
+        return {"results": action(body.get("changes"))}
 
     @staticmethod
     def _flag(body, name):

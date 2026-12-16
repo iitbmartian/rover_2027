@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 HOST = re.compile(r"[A-Za-z0-9_][\w.-]*(@[A-Za-z0-9][\w.:-]*)?")  # never an option of ssh
 DRIVING = ("hardware", "mobility")  # the parts that make the whole stack
+NODE = re.compile(r"[a-z][a-z0-9_]{0,60}")
 SSH_FAILED = 255  # exit code of ssh itself
 
 
@@ -167,6 +168,20 @@ class PiLink:
             f"cd {repo} || {{ echo 'no checkout {self._values['pi_repo']} on the Pi'; exit 1; }}"
         )
         return self.command(f"{enter}; export ROS_DOMAIN_ID={domain}; {command}", say)
+
+    def restart_nodes(self, nodes):
+        """End these programs: their launch starts them again with the files as they are now."""
+        if not all(NODE.fullmatch(node) for node in nodes):
+            raise ValueError("not the name of a node")
+        ends = "; ".join(f"pkill -INT -f -- '[_]_node:={node}( |$)'" for node in nodes)
+        self.command(ends, lambda line: None)
+        return ""
+
+    def restart_can(self):
+        """Build the CAN files again and restart the CAN system. Returns a problem in words."""
+        lines = []
+        code = self.script(["restart-can"], lines.append)
+        return f"the CAN system did not restart: {' '.join(lines[-2:])}" if code else ""
 
     def script(self, words, say, arm=True):
         """Run an action of the Pi's rover.sh. The gamepad is on this laptop, never on the Pi."""

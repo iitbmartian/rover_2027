@@ -1,0 +1,214 @@
+"""The Parameters page: what is in the tree, and what apply, save and restart do. No ROS."""
+
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
+from rover_node_kit.node.live_changes import LIVE as TAKES
+from rover_node_kit.node.live_changes import Checks, ParameterTable
+
+from params.file_values import FilesError, FileValue
+from params.file_watch import FileWatch
+from params.live_params import ABSENT, APPLIED, REFUSED, RESTART, Answer, LiveParams
+from params.param_page import CAN, CONFIG, LIVE, PROGRAM, ParamPage
+
+pytestmark = pytest.mark.unit
+REPO = Path(__file__).resolve().parents[4]
+LOOPS = """loops:
+  ros__parameters:
+    steer: {kp: 2.5}  # duty per rad
+    remote: false     # who runs the loops
+"""
+LIMITS = """/**:
+  ros__parameters:
+    top: 0.6  # m/s
+"""
+BOARDS = "boards:\n  fr: {node_id: 1}\n"
+
+
+class Files:
+    """The two nodes `loops` and `other`; other loads the limits and has no table."""
+
+    def __init__(self, repo):
+        self.repo, self.files = repo, {}
+
+    def read(self):
+        try:
+            loops = yaml.safe_load((self.repo / "configs/loops.yaml").read_text())
+            limits = yaml.safe_load((self.repo / "configs/limits.yaml").read_text())
+        except yaml.YAMLError:
+            raise FilesError("not valid YAML") from None
+        own, top = loops["loops"]["ros__parameters"], limits["/**"]["ros__parameters"]["top"]
+        if top > 1.0:
+            raise FilesError("a settings file may only lower a limit")
+        shared = {"top": FileValue(top, "configs/limits.yaml")}
+        return {
+            "loops": {
+                "steer.kp": FileValue(own["steer"]["kp"], "configs/loops.yaml"),
+                "remote": FileValue(own["remote"], "configs/loops.yaml"),
+                "rate": FileValue(1.0, "launch argument"),
+                **shared,
+            },
+            "other": dict(shared),
+        }
+
+
+class Nodes:
+    def __init__(self):
+        self.has, self.up = {"steer.kp": 2.5, "remote": False, "top": 0.6}, True
+
+    def send(self, node, values):
+        if not self.up:
+            return dict.fromkeys(values, Answer(ABSENT, "off"))
+        if "remote" in values:
+            rest = {n: v for n, v in values.items() if n != "remote"}
+            return {"remote": Answer(RESTART, "read at start only"), **self.send(node, rest)}
+        if values.get("steer.kp") == 7.0:
+            return {"steer.kp": Answer(REFUSED, "too much for this rover")}
+        self.has.update(values)
+        return dict.fromkeys(values, Answer(APPLIED))
+
+    def read(self, node, names):
+        return {n: self.has[n] for n in names if n in self.has} if self.up else None
+
+
+class LoopsTable:
+    @staticmethod
+    def build():
+        return ParameterTable(
+            {
+                "steer.kp": (TAKES, Checks.number("steer.kp", at_least=0.0)),
+                "top": (TAKES, Checks.number("top", at_least=0.0)),
+                "remote": Checks.at_start("remote"),
+            }
+        )
+
+
+@pytest.fixture
+def rig(tmp_path, monkeypatch):
+    (tmp_path / "configs").mkdir()
+    for name, text in (("loops", LOOPS), ("limits", LIMITS), ("boards", BOARDS)):
+        (tmp_path / f"configs/{name}.yaml").write_text(text)
+    monkeypatch.setitem(sys.modules, "fake_tables", SimpleNamespace(LoopsTable=LoopsTable))
+    nodes, files, ended = Nodes(), Files(tmp_path), []
+    live = LiveParams(tmp_path, files, FileWatch(tmp_path), nodes)
+    config = {
+        "places": [{"file": "configs/limits.yaml", "place": "Limits"}],
+        "tables": {"loops": "fake_tables:LoopsTable"},
+        "can_files": {"configs/boards.yaml": "CAN / Boards"},
+    }
+    page = ParamPage(
+        tmp_path,
+        live,
+        files,
+        nodes,
+        lambda names: ended.append(names) or "",
+        lambda: ended.append("CAN") or "",
+        config,
+    )
+    by_name = {row.name: row.id for row in page.rows().values()}
+
+    def change(**values):
+        return [{"id": by_name[n.replace("__", ".")], "value": v} for n, v in values.items()]
+
+    def text(name):
+        return (tmp_path / f"configs/{name}.yaml").read_text()
+
+    return SimpleNamespace(page=page, nodes=nodes, ended=ended, change=change, text=text)
+
+
+def test_the_tree_has_each_value_once_with_its_meaning_and_kind(rig):
+    rows = {r["name"]: r for r in rig.page.view()["rows"]}
+    assert set(rows) == {"steer.kp", "remote", "top", "boards.fr.node_id"}  # no launch argument
+    assert (rows["steer.kp"]["comment"], rows["steer.kp"]["kind"]) == ("duty per rad", LIVE)
+    assert (rows["remote"]["kind"], rows["boards.fr.node_id"]["kind"]) == (PROGRAM, CAN)
+    # `other` only loads the limits: the node that uses the value decides that it is live
+    assert (rows["top"]["place"], rows["top"]["kind"], rows["top"]["nodes"]) == (
+        "Limits",
+        LIVE,
+        ["loops"],
+    )
+
+
+def test_apply_reaches_the_rover_and_leaves_the_file(rig):
+    assert rig.page.apply(rig.change(steer__kp=3))[0]["result"] == APPLIED
+    assert rig.nodes.has["steer.kp"] == 3.0 and rig.text("loops") == LOOPS
+
+
+def test_save_also_writes_the_file_and_nothing_else_in_it(rig):
+    rig.page.save(rig.change(steer__kp=3.0, top=0.5))
+    assert rig.text("loops") == LOOPS.replace("2.5", "3.0")
+    assert rig.text("limits") == LIMITS.replace("0.6", "0.5") and rig.ended == []
+
+
+def test_what_the_rover_refuses_is_not_saved(rig):
+    results = rig.page.save(rig.change(steer__kp=7.0, top=0.5))
+    assert [r["result"] for r in results] == [REFUSED, APPLIED]
+    assert rig.text("loops") == LOOPS and "0.5" in rig.text("limits")
+
+
+def test_a_value_that_needs_a_restart_is_neither_applied_nor_saved(rig):
+    for button in (rig.page.apply, rig.page.save):
+        with pytest.raises(ValueError, match="needs a restart: remote"):
+            button(rig.change(remote=True, steer__kp=3.0))
+    assert rig.text("loops") == LOOPS and rig.nodes.has["steer.kp"] == 2.5
+
+
+def test_apply_and_restart_saves_and_restarts_only_what_reads_it(rig):
+    assert rig.page.restart(rig.change(remote=True, steer__kp=3.0))[0]["result"] == APPLIED
+    assert rig.ended == [["loops"]] and "remote: true " in rig.text("loops")
+    assert rig.nodes.has["steer.kp"] == 3.0
+
+
+def test_a_can_id_restarts_the_can_system(rig):
+    rig.page.restart(rig.change(boards__fr__node_id=12))
+    assert rig.ended == ["CAN"] and rig.text("boards") == BOARDS.replace("1}", "12}")
+
+
+def test_a_save_works_with_the_rover_off(rig):
+    rig.nodes.up = False
+    assert rig.page.save(rig.change(steer__kp=3.0))[0]["result"] == ABSENT
+    assert "kp: 3.0" in rig.text("loops")
+
+
+def test_a_limit_that_the_launch_would_refuse_leaves_every_file_as_it_was(rig):
+    with pytest.raises(ValueError, match="only lower a limit"):
+        rig.page.save(rig.change(top=2.0, steer__kp=3.0))
+    assert rig.text("limits") == LIMITS and rig.text("loops") == LOOPS
+
+
+@pytest.mark.parametrize(
+    "values", [{"steer__kp": "3"}, {"steer__kp": -1.0}, {"remote": 1}, {"boards__fr__node_id": 1.5}]
+)
+def test_a_wrong_type_or_value_changes_nothing(rig, values):
+    with pytest.raises(ValueError):
+        rig.page.restart(rig.change(**values))
+    assert rig.ended == [] and rig.text("loops") == LOOPS and rig.text("boards") == BOARDS
+
+
+def test_the_files_of_the_other_nodes_are_those_of_their_packages():
+    from rover_arm_control.settings import NODE_FILES as ARM
+
+    health = (REPO / "src/hardware/rover_health/rover_health/settings.py").read_text()
+    start = health.index("NODE_FILES = {") + len("NODE_FILES = ")
+    wanted = {
+        **ARM,
+        **yaml.safe_load(
+            health[start : health.index("\n}", start) + 2].replace("(", "[").replace(")", "]")
+        ),
+    }
+    given = yaml.safe_load(CONFIG.read_text())["more_nodes"]
+    assert given == {n: [f"configs/{f}" for f in files] for n, files in wanted.items() if files}
+
+
+def test_every_table_of_the_page_exists_and_knows_its_node():
+    from params.param_page import Tables
+
+    tables = Tables(yaml.safe_load(CONFIG.read_text())["tables"])
+    assert all(tables.table(node) is not None for node in tables._classes)
+    assert tables.kind("wheel_controller", "steer.kp") == LIVE
+    assert tables.kind("wheel_controller", "remote") == PROGRAM

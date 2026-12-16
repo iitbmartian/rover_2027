@@ -186,6 +186,11 @@ class LiveParams:
             return self.look()
 
     @property
+    def files(self):
+        """The FileValues that this follows."""
+        return self._files
+
+    @property
     def nodes(self):
         """The names of the nodes that the files speak of."""
         return tuple(self._values)

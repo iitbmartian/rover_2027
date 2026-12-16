@@ -1,0 +1,62 @@
+# The tree of the Parameters page. The first rule that fits a value places it.
+# place: the branch, levels separated by " / ". The last levels come from the dots of the name, so
+# steer.kp of the wheel loops is under "Drive / Wheel loops / steer".
+places:
+  - {file: configs/mobility/limits.yaml, place: Drive / Limits}
+  - {node: swerve_kinematics, place: Drive / Steering}
+  - {node: wheel_controller, place: Drive / Wheel loops}
+  - {node: wheel_boards, place: Drive / Wheel output}
+  - {node: wheel_odometry, place: Drive / Odometry}
+  - {node: mobility_health, place: Drive / Health}
+  - {node: model_joints, place: Drive / Model}
+  - {node: twist_mux, place: Drive / Who drives}
+  - {node: brake, place: Drive / Brake}
+  - {file: configs/arm/limits.yaml, place: Arm / Limits}
+  - {node: arm_joint_control, place: Arm / Joint mode}
+  - {node: arm_mode, place: Arm / Modes}
+  - {node: arm_boards, place: Arm / Boards}
+  - {file: src/controls/teleop/rover_teleop/config/names.yaml, place: Operator / Topic names}
+  - {file: src/controls/teleop/rover_teleop/config/devices/xbox.yaml, place: Operator / Gamepad}
+  - {file: src/controls/teleop/rover_teleop/config/devices/keyboard.yaml, place: Operator / Keyboard}
+  - {node: teleop_joy, place: Operator / Shared}
+  - {node: teleop_rover, place: Operator / Shared}
+  - {node: teleop_rover_gui, place: Operator / Shared}
+  - {file: configs/health/limits.yaml, place: Power and computers / Limits}
+  - {node: power_box_bridge, place: Power and computers / Power box}
+  - {node: computer_monitor, place: Power and computers / Computers}
+  - {node: power_health, place: Power and computers / Verdicts}
+  - {node: computer_health, place: Power and computers / Verdicts}
+  - {node: health_summary, place: Power and computers / Verdicts}
+
+# Nodes that the static dump of the drive stack leaves out, and their files in the order they load: NODE_FILES of
+# rover_arm_control and rover_health, kept equal by a test.
+more_nodes:
+  arm_mode: [configs/arm/modes.yaml]
+  arm_joint_control: [configs/arm/limits.yaml, configs/arm/nodes/joint.yaml]
+  arm_boards: [configs/arm/boards.yaml]
+  power_box_bridge: [configs/health/power_box.yaml, configs/health/nodes/power_box_bridge.yaml]
+  computer_monitor: [configs/health/computers.yaml, configs/health/nodes/computer_monitor.yaml]
+  power_health: [configs/health/limits.yaml, configs/health/nodes/power_health.yaml]
+  computer_health: [configs/health/limits.yaml, configs/health/nodes/computer_health.yaml]
+  health_summary: [configs/health/limits.yaml, configs/health/nodes/health_summary.yaml]
+
+# Nodes of no launch that take the values of another: the keys of the dashboard drive as the keyboard window does.
+same_as: {teleop_dashboard: teleop_rover_gui}
+
+# The table of a node that says which values it takes while it runs. A node without one reads its values when it starts.
+tables:
+  wheel_controller: rover_drive_control.loops.loop_parameters:LoopParameterTable
+  swerve_kinematics: rover_drive_control.steering.steering_parameters:SteeringParameterTable
+  wheel_boards: rover_drive_control.boards.wheel_parameters:WheelParameterTable
+  mobility_health: rover_drive_control.health.health_parameters:HealthParameterTable
+  arm_joint_control: rover_arm_control.joint.joint_parameters:JointParameterTable
+  arm_boards: rover_arm_control.boards.arm_parameters:ArmParameterTable
+  teleop_joy: rover_teleop.mapping.joy_parameters:JoyParameterTable
+
+# Files that are no parameter files: every value of them restarts the CAN system.
+can_files:
+  configs/can/boards.yaml: CAN / Boards
+  configs/can/buses.yaml: CAN / Buses
+  configs/can/driver.yaml: CAN / Driver
+  configs/can/manager.yaml: CAN / Manager
+  configs/can/supervisor.yaml: CAN / Supervisor

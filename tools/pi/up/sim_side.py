@@ -1,5 +1,7 @@
 """`rover up --sim`: Gazebo or Unity on this laptop in the place of the Pi. No ROS."""
 
+import os
+import signal
 import time
 from pathlib import Path
 
@@ -35,6 +37,25 @@ class SimRig:
     @staticmethod
     def store(_path, _before, _after):
         """The nodes were started from the file itself: there is nothing to copy."""
+        return ""
+
+    @staticmethod
+    def restart_nodes(nodes):
+        """End these programs of this simulator: their launch starts them again."""
+        domain = f"ROS_DOMAIN_ID={os.environ['ROS_DOMAIN_ID']}".encode()
+        for folder in Path("/proc").glob("[0-9]*"):
+            try:
+                words = (folder / "cmdline").read_bytes().split(b"\0")
+                mine = domain in (folder / "environ").read_bytes().split(b"\0")
+            except OSError:
+                continue  # it ended meanwhile, or belongs to another user
+            if mine and any(f"__node:={node}".encode() in words for node in nodes):
+                os.kill(int(folder.name), signal.SIGINT)
+        return ""
+
+    @staticmethod
+    def restart_can():
+        """Saved in the file is all there is to do."""
         return ""
 
     def stop(self):

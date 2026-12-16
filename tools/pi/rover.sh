@@ -82,6 +82,24 @@ start() { # full | boards | loops | health
     status
 }
 
+# the CAN ids and frames are written into the node files when rover_configs is built
+restart_can() {
+    local pid group words
+    pid=$(pgrep -f "[r]os2 launch rover_bringup hardware.launch.py " | head -1)
+    colcon build --symlink-install --cmake-args -DBUILD_TESTING=OFF --packages-select rover_configs ||
+        { echo "rover_configs does not build"; exit 1; }
+    [ -z "$pid" ] && { echo "the CAN system was not running: the new values count from the next start"; return; }
+    mapfile -d '' -t words <"/proc/$pid/cmdline" # python3 ros2 launch package file arguments
+    group=$(ps -o pgid= -p "$pid" | tr -d ' ')
+    kill -INT -- "-$group"
+    for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+    kill -KILL -- "-$group" 2>/dev/null
+    # shellcheck source=/dev/null
+    source install/setup.bash
+    launch "${words[@]:3}"
+    running rover_bringup hardware.launch.py || { echo "hardware did not start again"; exit 1; }
+}
+
 record() {
     if pgrep -f "[r]ecord_bag.py" >/dev/null; then
         echo "already recording: $(pgrep -af '[r]ecord_bag.py' | awk '{print $NF}')"
@@ -137,6 +155,7 @@ status() {
 case "$1" in
 start) start "$2" ;;
 stop) stop ;;
+restart-can) restart_can ;;
 status) status ;;
 watch)
     echo "motor frames: 029 fr, 049 fl, 069 br, 089 bl. All zeros = stop. Ctrl+C to leave."
@@ -147,7 +166,7 @@ record) record "$2" ;;
 unrecord) unrecord ;;
 log) grep -hE "ERROR|Traceback|process has died" "$HOME"/rover_*.log | tail -20 ;;
 *)
-    echo "use: $0 start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord"
+    echo "use: $0 start [full|boards|loops|health] | stop | restart-can | status | watch | brake | log | record [name] | unrecord"
     exit 1
     ;;
 esac

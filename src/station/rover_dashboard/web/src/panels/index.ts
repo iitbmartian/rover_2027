@@ -9,6 +9,7 @@ import { eventsPanel, mapPanel, wheelsPanel } from "./drive";
 import { launchPanel } from "./launch";
 import { computersPanel, healthSummaryPanel, powerPanel } from "./health";
 import { livePanel } from "./live";
+import { paramsPanel } from "./params";
 import { sciencePanel } from "./science";
 import { boardsPanel, busPanel, cameraStatusPanel, healthPanel, radioPanel } from "./systems";
 import { topicPanel } from "./topic";
@@ -65,6 +66,7 @@ export const PANELS: Record<string, { title: string; make: Make }> = {
   computers: { title: "Computers", make: computersPanel },
   healthSummary: { title: "Whole rover", make: healthSummaryPanel },
   live: { title: "Live parameters", make: livePanel },
+  params: { title: "Every parameter", make: paramsPanel },
   science: { title: "Science", make: sciencePanel },
   launch: { title: "Launch", make: launchPanel },
   bench: { title: "Bench", make: benchPanel },
@@ -150,4 +152,5 @@ export const SCREENS: Record<string, Place[]> = {
     { id: "summary", type: "healthSummary", at: ["power", "right"], width: 760, height: 300 },
     { id: "computers", type: "computers", at: ["summary", "below"] },
   ],
+  Parameters: [{ id: "params", type: "params" }],
 };

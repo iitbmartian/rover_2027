@@ -31,7 +31,7 @@ import "./panels/launch.css";
 import "./panels/systems.css";
 
 const t = config.topics;
-const LAUNCHER_SCREENS = ["Launch", "Bench", "Health"];
+const LAUNCHER_SCREENS = ["Launch", "Bench", "Health", "Parameters"];
 const params = new URLSearchParams(location.search);
 // live data from the bridge; ?source=mock or ?scenario= shows the made up rover instead
 const mock = params.get("source") === "mock" || params.has("scenario")
@@ -228,6 +228,9 @@ addEventListener("keydown", (event) => {
     release();
     if (!screen) return;
   }
+  // a field that takes text has the keyboard: an x typed there is no brake
+  const typing = event.target instanceof HTMLInputElement && ["text", "search"].includes(event.target.type);
+  if (typing && !screen) return;
   // while typing or choosing from a list, only the screen keys and the brake act
   if ((event.target === minutes || event.target instanceof HTMLSelectElement) && !screen && action !== "brake") {
     if (event.key === "Enter" && event.target === minutes) {

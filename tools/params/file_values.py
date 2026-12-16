@@ -7,6 +7,11 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/tests/tools/param_dump"))
+from dump_merge import ParamMerger
+
 DUMP = "src/tests/tools/param_dump/param_dump.py"
 # values compiled into the boards or used while a bus starts: no node takes them from a file save
 NOT_LIVE = (
@@ -43,8 +48,12 @@ class FileValues:
         FileValues(repo, "real").read()["wheel_controller"]["steer.kp"].value  # 2.5
     """
 
-    def __init__(self, repo, target, run=subprocess.run):
+    def __init__(self, repo, target, page=None, run=subprocess.run):
+        """page: page.yaml, for the nodes that the dump of the drive stack leaves out."""
         self._repo, self._target, self._run = Path(repo), target, run
+        page = page or {}
+        self._more_nodes, self._same_as = page.get("more_nodes", {}), page.get("same_as", {})
+        self.files = {}  # node -> its files in the order they load, once read
 
     def read(self):
         """{node: {parameter: FileValue}}; FilesError when a file cannot be read or is refused."""
@@ -55,13 +64,33 @@ class FileValues:
             if done.returncode:
                 raise FilesError(self._reason(done.stderr))
             found = json.loads((Path(folder) / f"{self._target}.json").read_text(encoding="utf-8"))
-        return {
+        self.files = {name.lstrip("/"): node["files"] for name, node in found["nodes"].items()}
+        values = {
             name.lstrip("/"): {
                 key: FileValue(value, node["origins"][key])
                 for key, value in node["parameters"].items()
             }
             for name, node in found["nodes"].items()
         }
+        values.update(self._more())
+        for node, other in self._same_as.items():
+            values[node], self.files[node] = values[other], self.files[other]
+        return values
+
+    def _more(self):
+        """The nodes that the dump of the drive stack leaves out."""
+        out = {}
+        for node, files in self._more_nodes.items():
+            try:
+                merged = ParamMerger().merge(node, [str(self._repo / f) for f in files])
+            except (OSError, yaml.YAMLError) as error:
+                raise FilesError(f"{node}: {' '.join(str(error).split())}") from None
+            base = f"{self._repo}/"
+            out[node] = {
+                k: FileValue(v["value"], v["origin"].removeprefix(base)) for k, v in merged.items()
+            }
+            self.files[node] = list(files)
+        return out
 
     @staticmethod
     def _reason(stderr):

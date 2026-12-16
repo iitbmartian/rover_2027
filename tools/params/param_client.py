@@ -25,6 +25,11 @@ class ParamClient:
         self._node, self._lock, self._timeout = node, lock or threading.RLock(), timeout
         self._clients = {}
 
+    def running(self):
+        """The names of the nodes that run now."""
+        with self._lock:
+            return self._node.get_node_names()
+
     def _client(self, name):
         """The client of a running node, None when there is none."""
         with self._lock:
