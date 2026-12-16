@@ -1,4 +1,4 @@
-// The wheel board class of configs/can/classes/wheel.yaml as a BoardLayout, for the unit tests.
+// The wheel class of configs/can/boards.yaml as a BoardLayout, for the unit tests.
 #pragma once
 
 #include <cstdint>

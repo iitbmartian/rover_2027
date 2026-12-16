@@ -1,6 +1,6 @@
 # Deprecated: nothing publishes or reads it. It stays because messages are append only. Use
 # `WheelBoardState` (hw/drive/wheel_state), which `rover_sensors` fills in physical units from the `sensors`
-# frame of class wheel (configs/can/classes/wheel.yaml).
+# frame of class wheel (the wheel class of configs/can/boards.yaml).
 # Raw readings of one wheel board, once per CAN frame. A frame carries only part of the readings: the flags
 # say which are filled.
 

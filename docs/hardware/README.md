@@ -24,12 +24,12 @@ How the Jetson, the NUC and the Pi share the work and connect to each other: unk
 | ESP32 | biobox and others | [firmware](../../firmware/README.md) |
 | ESP32, DOIT ESP32 DEVKIT V1 | the power box: battery and current sensing, DHT11, buzzers, BLE link to the Daly BMS, Wi-Fi to the Pi | [power_box_packet](power_box_packet.md); sketch in [power_box](../../firmware/esp32/power_box/README.md), written and not yet flashed |
 
-Which board is an F401 and which an F411: unknown, except fr (F411, [nodes.yaml](../../configs/can/nodes.yaml)).
+Which board is an F401 and which an F411: unknown, except fr (F411, [boards.yaml](../../configs/can/boards.yaml)).
 The firmware source is outside this repository today.
 
 Which node drives which board, and which controller each one has: [actuators](actuators.md#controller-of-each-board).
 The wheels, wrist and link base are STM32 Black Pill boards; the shoulder and elbow are ODrives; no board
-in `configs/can/nodes.yaml` is an ESP32.
+in `configs/can/boards.yaml` is an ESP32.
 
 ## CAN controllers
 
@@ -52,7 +52,7 @@ CAN transceivers and bus termination: unknown.
 |---|---|---|
 | CAN `can0` | by default the drive bus (wheel boards), SocketCAN, 11 bit ids | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | CAN bit rate | 250 kbit/s today, 500 kbit/s target | [CAN](../can/README.md) |
-| CAN `can1` | second MCP2515 on the Pi, by default the arm boards; `bus:` of a board moves it | [nodes.yaml](../../configs/can/nodes.yaml) |
+| CAN `can1` | second MCP2515 on the Pi, by default the arm boards; `bus:` of a board moves it | [boards.yaml](../../configs/can/boards.yaml) |
 | I2C | read errors counted by the wheel boards, with AS5600 and BNO055 status | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
 | Radio link to the base station | planned, with Zenoh transport; radio hardware unknown | [comms](../../src/hardware/comms/README.md) |
 

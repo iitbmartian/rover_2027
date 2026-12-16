@@ -14,7 +14,7 @@ each part is separate. Commands are in the package README.
 | tools `can_doctor`, `can_control` | on demand | read `can/status` once, or send one control request |
 
 Each bus has its own MCP2515, interface, driver and manager. Which buses exist is `configs/can/buses.yaml`, and which
-board sits on which bus is the `bus:` of that board in `configs/can/nodes.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
+board sits on which bus is the `bus:` of that board in `configs/can/boards.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
 each, `composed:=false`). The nodes of an application reach the drivers over the topics `can/<board>/rx` and `can/<board>/tx`.
 
 ## Data path
@@ -25,7 +25,7 @@ Receive, step by step:
 
 1. A board sends a frame. The MCP2515 holds two received frames, and the kernel interrupt thread (`irq_priority`)
    moves them to the socket.
-2. A socket filter lets through the ids of the nodes listed in `configs/can/nodes.yaml` for this bus. Other ids stay
+2. A socket filter lets through the ids of the nodes listed in `configs/can/boards.yaml` for this bus. Other ids stay
    with the kernel, so a foreign node cannot load the driver.
 3. The receive thread reads up to `rx_batch` frames, each with the kernel's timestamp, and hands them to the
    publisher.

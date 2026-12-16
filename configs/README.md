@@ -8,25 +8,24 @@ to its share folder.
 
 <p align="center"><img src="../src/config/rover_configs/diagrams/readers.svg" alt="Who reads configs: the YAML is loaded by ConfigLoader, then checked in lint, turned into can_bus and can_manager parameters, and written into the board header"></p>
 
-The three YAML groups are loaded into one frozen `RoverConfig`. From there the lint rule checks it,
+`can/buses.yaml` and `can/boards.yaml` are loaded into one frozen `RoverConfig`. From there the lint rule checks it,
 `CanParameters` builds the parameters of `can_bus` and `can_manager` for each bus, and the firmware build
 writes a board's header.
 
 By default the wheel boards are on `can0` and the arm boards on `can1`. To move a board, change its `bus:` in
-`can/nodes.yaml` and build; `node_id` stays unique on its bus (`rover check`).
+`can/boards.yaml` and build; `node_id` stays unique on its bus (`rover check`).
 
 ## What lives here
 
 | File | Holds | Read by |
 |---|---|---|
 | `can/buses.yaml` | `can0` and `can1`: interface, bit rate, `restart_ms`, `txqueuelen` (4: the kernel queue holds about 1 ms of frames), controller, crystal; `id_shift`; MCP2515 timing | `CanParameters`, `setup_can.sh` values, firmware build |
-| `can/nodes.yaml` | every board: `node_id`, bus, class, chip, crystal, and optionally `tx_depth` (history of its tx topic, default `driver.yaml` `tx_depth` 1) | `CanParameters`, board nodes, firmware build |
+| `can/boards.yaml` | every board in three layers, `defaults`, `classes` and `boards`, a later layer winning key by key and an unknown key refused. A class holds its frames in and out (type, length, fields named by message field with scale, unit, `invalid`, `full`, `sign`, `range`, `counter`, `send_when`, `unless`; period, timeout, kind, safe bytes, `at_start`, `cancels`), its heartbeat, `ready` and `status` rules and settings; a board holds `node_id`, bus, class, chip, crystal, the firmware calibration (signs, zeros, current scale, limit wiring), and may set `node.tx_depth` (history of its tx topic, default `driver.yaml` `tx_depth` 1). Board facts only: no control logic | `CanParameters`, board nodes, firmware build |
 | `can/driver.yaml`, `can/manager.yaml` | settings of `can_bus` and `can_manager`: bus timeouts, retry and wait times, priorities, buffers, depths, health | launch files, `setup_can.sh` |
 | `can/names.yaml` | every topic and service name of the CAN nodes, a block for each node or class | the CAN nodes, board node launches, `rover_fakes`, `rover can` |
 | `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
 | `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
-| `can/classes/<class>.yaml` | every frame in and out: type, length, fields with scale and unit, period, timeout, kind, safe bytes, `at_start`, `cancels`; class settings | `CanParameters`, actuator and sensor nodes, firmware build |
-| `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
+| `arm/boards.yaml` | what the arm decides about its ODrive boards: gear ratio and zero offset of each axis, and the CANSimple numbers of the start sequence (until `arm_boards` reads them) | `NodeParameters` |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
 ## No value in rover_can_bus
@@ -85,21 +84,21 @@ config.frame("wrist", "feedback").decode(data)
 CanParameters(config).can_bus("can1")     # the parameters can_bus reads for that bus
 ```
 
-`ConfigLoader` stops with the file and the key on a missing value, a key given twice, an unknown bus or
-class, or a missing board file. `ConsistencyCheck` lists what loads but does not fit together.
+`ConfigLoader` stops with the file and the key on a missing value, a key given twice, an unknown key, an unknown bus
+or class, or a board without a class. `ConsistencyCheck` lists what loads but does not fit together.
 
 ## Add a board
 
 A bio board on the payload bus, as an example:
 
-1. Add one line to `can/nodes.yaml` with a node id that is free on `can1`:
-   `drill: {node_id: 11, bus: can1, class: drill, chip: to_be_confirmed, crystal_hz: to_be_confirmed}`.
-2. Add `can/classes/drill.yaml` with `class: drill`, the `heartbeat` and `heartbeat_request` frame names (and `heartbeat_while`, an rx frame, when `can_bus` should send the heartbeat only while it is heard)
-   and every frame under `frames:`, in the format described at the top of `can/classes/wheel.yaml`. A
-   board of an existing class skips this step.
-3. Add `boards/drill.yaml` with `board: drill` and its calibration values.
-4. Run `python3 src/tests/tools/lint/configs_check.py`; it reports a repeated id, a frame over 8 bytes, a
-   field outside its frame or type, and a missing class or board file.
+1. Add the board under `boards:` in `can/boards.yaml` with a node id that is free on `can1`:
+   `drill: {class: drill, node_id: 11, bus: can1, chip: to_be_confirmed, crystal_hz: to_be_confirmed}`.
+2. Add the class `drill` under `classes:` with its `messages` pair, the `heartbeat` block (request frame,
+   reply frame, period, timeout) and every frame under `frames:`, in the format described at the top of
+   `can/boards.yaml`. A board of an existing class skips this step.
+3. Run `python3 src/tests/tools/lint/configs_check.py`; it reports a repeated id, a frame over 8 bytes, a
+   field outside its frame or type, a field that is no message field, two fields on one byte, a state
+   field without a unit, and an unknown class.
 
 The driver and manager of `can1` pick the board up from `CanParameters`, with its topics
 `can/drill/rx` and `can/drill/tx`.
@@ -125,4 +124,5 @@ scale of a field there means changing the sketch in `firmware/esp32/power_box/` 
 
 - `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can_bus values
   where the content is the same), consistency.
+- `test_board_layers.py`: the three layers merge and refuse unknown keys; `test_consistency.py`: the rules of the fields.
 - `src/tests/tools/tests/test_configs_check.py`: the lint rule.

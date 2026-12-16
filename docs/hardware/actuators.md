@@ -15,7 +15,7 @@ shoulder and elbow are ODrives.
 | base (link base) | `base` | STM32 Black Pill | `base_actuator` | `stm32_blackpill/motor_pair/` |
 | shoulder, elbow | `odrive` | ODrive (CANSimple), not an STM32 Black Pill board | `shoulder_actuator` (axis 1), `elbow_actuator` (axis 2) | `odrive/` |
 
-The classes are those of [nodes.yaml](../../configs/can/nodes.yaml); no board there is an ESP32. Every board has
+The classes are those of [boards.yaml](../../configs/can/boards.yaml); no board there is an ESP32. Every board has
 its own process of one executable, `board_actuator_node`, named `<board>_actuator`; the class of the board picks
 what it does. Its settings are the block of its class (`wheel_actuator`, `odrive_actuator`, ...) in `config/`, which
 the launch gives it under its own name.
@@ -82,7 +82,7 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   #
 - Shoulder and elbow ODrives (`odrive/`): the start sequence (closed loop, then position control) is sent until a
   status confirms it; positions go through gear ratio, offset and direction, with the velocity feed forward. A
   status counts from its `header.stamp`. Each ODrive has its own node: `shoulder_actuator` and `elbow_actuator` both
-  read `arm_position_commands` and take their own axis (`axis`, 1 or 2, from the order of `nodes.yaml`), and each
+  read `arm_position_commands` and take their own axis (`axis`, 1 or 2, from the order of `boards.yaml`), and each
   reads the status of its own board on `hw/arm/<board>/odrive_status`. Each axis is judged alone: one not ready or
   out of limit leaves the other moving.
 - The heartbeat is sent by `can_bus`, not by these nodes, and only `can_manager` judges the replies.
@@ -91,23 +91,23 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   #
 
 Node ids, frame types, lengths, offsets, scales, `pwm_max`, servo bytes, ODrive node ids, gear ratios,
 zero offsets, states and `heartbeat_timeout` have no default in the C++. `rover_configs` writes them from
-`configs/can/classes/<class>.yaml`, `configs/can/nodes.yaml` and `configs/boards/` into
+`configs/can/boards.yaml` and `configs/arm/boards.yaml` into
 `share/rover_configs/ros/<node>.yaml`, which the launch file gives each node. A node started without one stops at
-once with `parameter <name> is unset: it comes from configs/can/classes/<class>.yaml ...`. Tests set them or use
+once with `parameter <name> is unset: it comes from configs/can/boards.yaml ...`. Tests set them or use
 the generated files. Behaviour settings (timeouts, depths, directions) keep their defaults in `config/`.
 
 ## Changing a frame layout
 
-Edit the class file in `configs/can/classes/`, build `rover_configs` and restart: the launch file gives each node
+Edit the class in `configs/can/boards.yaml`, build `rover_configs` and restart: the launch file gives each node
 its layouts. A bad value stops the node with the parameter's name. Settings are read at start only.
 
 ## Add a board or a board class
 
-A new board of a known class is an entry in `configs/can/nodes.yaml` and `configs/boards/<board>.yaml`: no code.
+A new board of a known class is an entry in `configs/can/boards.yaml`: no code.
 The launch starts its two nodes, `<board>_sensor` and `<board>_actuator`. For a new class, for example a drill on an STM32 Black Pill, in the order of `code:characterize` and
 `test:write`:
 
-1. Add the board to `configs/can/nodes.yaml` (`bus: can1`) and its frames to `configs/can/classes/<class>.yaml`.
+1. Add the board (`bus: can1`) and its class with its frames to `configs/can/boards.yaml`.
 2. Write the failing tests: logic in `src/tests/unit/hardware/rover_actuators/test_<class>.cpp`, the node in
    `src/tests/ros2/hardware/rover_actuators/test_<class>_node.py`.
 3. Add a shape under `include/rover_actuators/stm32_blackpill/<class>/<class>_shape.hpp`: a class that says which

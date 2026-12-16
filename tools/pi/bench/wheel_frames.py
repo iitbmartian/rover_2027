@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-# frames of the wheel class that the window reads: configs/can/classes/wheel.yaml
+# frames of the wheel class that the window reads: configs/can/boards.yaml (class wheel)
 REPLY, MOTORS, LIMIT = "heartbeat_reply", "motors", "limit"
 SENSOR_CHECK_TYPE = 3  # firmware SENSORS_CHECK: not in the class, so not on ROS
 SENSOR_CHECK_BYTES = 4  # firmware CAN_Send_SensorCheck

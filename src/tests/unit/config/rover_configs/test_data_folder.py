@@ -45,7 +45,7 @@ def test_the_loader_reads_the_checkout_when_nothing_is_installed(monkeypatch):
 
 def test_the_loader_reads_an_installed_share_folder(tmp_path, monkeypatch):
     share = tmp_path / "share" / "rover_configs"
-    for part in ("can", "boards"):  # what the package build installs from configs/
+    for part in ("can", "arm"):  # what the package build installs from configs/
         shutil.copytree(SOURCE_ROOT / part, share / part)
     packages = type(sys)("ament_index_python.packages")
     packages.get_package_share_directory = lambda name: str(share)

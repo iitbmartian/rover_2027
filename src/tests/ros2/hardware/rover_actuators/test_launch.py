@@ -34,7 +34,7 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the boards of configs/can/nodes.yaml and the class block each board node is given
+# the boards of configs/can/boards.yaml and the class block each board node is given
 BOARDS = {
     "fr": "wheel",
     "fl": "wheel",

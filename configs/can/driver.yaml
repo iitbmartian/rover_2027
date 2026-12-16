@@ -1,5 +1,5 @@
 # The CAN driver (rover_can_bus can_bus): its timeouts, thread priorities and buffers. The bus is in
-# buses.yaml, the boards in nodes.yaml, what may be sent to each in classes/; rover_configs gives
+# buses.yaml, the boards and what may be sent to each in boards.yaml; rover_configs gives
 # the driver those after this file. One driver runs per bus; every driver takes these settings,
 # the launch gives them to each under its own node name.
 can_bus:
@@ -26,7 +26,7 @@ can_bus:
     # Latest command wins: a command frame waiting for the bus is replaced by the newer one of its board and
     # type (the count is `tx.replaced` in diagnostics), so a board never gets an old command after a stall or
     # a restart. A history of 1 makes the topic behave the same way before the driver reads it. A board
-    # that is sent one-off events takes a few more: nodes.yaml, tx_depth.
+    # that is sent one-off events takes a few more: boards.yaml, node.tx_depth.
     tx_depth: 1                 # history of each tx topic, unless the board sets its own
     # the names of its topics and service are in names.yaml
     event_queue: 256            # one-off frames that may wait
@@ -63,12 +63,12 @@ can_bus:
     trace.direction: both       # rx, tx or both
     trace.throttle: 0.5         # s, 0: every frame
 
-    # boards on the bus, each with can/<name>/rx and can/<name>/tx: nodes.yaml
-    # (a board may add tx_depth in nodes.yaml: its own history of its tx topic)
+    # boards on the bus, each with can/<name>/rx and can/<name>/tx: boards.yaml
+    # (a class or a board may set node.tx_depth in boards.yaml: its own history of its tx topic)
 
     # Boards running from the start, the others are stopped until can_bus_<bus>/set_boards starts them: nothing
     # is sent to them and their frames are not published. Empty: all. ROS cannot read an empty list from a
     # file, so the key stays out until set. Launch: boards:=fr,fl
     # start_boards: [fr, fl, br, bl]
 
-    # What may be sent to each class of board (kind, safe bytes, at_start, cancels): classes/.
+    # What may be sent to each class of board (kind, safe bytes, at_start, cancels): boards.yaml.

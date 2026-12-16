@@ -91,7 +91,7 @@ All read the machine and write nothing. Each runs every `collect_period` s in it
 | interface | `ip -json -details -statistics link show <iface>`, `tc -json -statistics qdisc show dev <iface>` | the interface is down, its bitrate, `txqueuelen` or `restart_ms` differs from `buses.yaml` (the message names the `setup_can.sh` line), the controller is error warning, passive or bus off, the bus-off count rose |
 | controller | `/proc/interrupts`, `ps -eo pid,cls,rtprio,comm`, with `kernel_log: true` `dmesg --since` | the mcp251x interrupt count stays flat for `flat_after` s while a board is silent, or the irq thread priority differs from `irq_priority` |
 | power | `vcgencmd get_throttled`, `vcgencmd measure_temp`, or the firmware file and the thermal zone | under-voltage, throttling, a capped frequency, the SoC above `temperature_warn` |
-| board | `can/<board>/rx` and `tx` (best effort, depth `frame_depth`), decoded with the layouts of `configs/can/classes` | a periodic frame arrives below `rate_fraction` of its period, the reply takes longer than `latency_warn`, or its `config_hash` is not the launch's |
+| board | `can/<board>/rx` and `tx` (best effort, depth `frame_depth`), decoded with the layouts of `configs/can/boards.yaml` | a periodic frame arrives below `rate_fraction` of its period, the reply takes longer than `latency_warn`, or its `config_hash` is not the launch's |
 | flight recorder | the same frames | writes a snapshot on a trigger |
 
 The board collector subscribes best effort, which loses frames on a busy machine, so only a board at half its rate

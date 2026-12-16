@@ -34,7 +34,7 @@ std::map<std::string, std::string> written_hints()
   table["driver gone"] = "ros2 lifecycle get /{driver}: is the process running? Or: ";
   table["driver gone"] += kStartCommand;
   table["unknown ids"] = "candump the bus and compare the ids with node_id in ";
-  table["unknown ids"] += "configs/can/nodes.yaml";
+  table["unknown ids"] += "configs/can/boards.yaml";
   table["under-voltage"] = "check the supply: a dip resets boards; a stiffer supply, ";
   table["under-voltage"] += "a shorter cable";
   return table;

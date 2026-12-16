@@ -1,5 +1,5 @@
 // The wrist board's readings: its feedback frames to wrist_readings. The layout comes from
-// configs/can/classes/wrist.yaml.
+// configs/can/boards.yaml (class wrist).
 #pragma once
 
 #include <cstddef>

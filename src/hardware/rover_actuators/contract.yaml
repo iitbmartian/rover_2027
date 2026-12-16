@@ -1,6 +1,6 @@
 package: rover_actuators
 status: active
-# One node per board of configs/can/nodes.yaml, <board>_actuator: one node class, BoardActuatorNode, program
+# One node per board of configs/can/boards.yaml, <board>_actuator: one node class, BoardActuatorNode, program
 # board_actuator_node, which picks what the board is sent by its class. The wheel boards are fr_actuator,
 # fl_actuator, br_actuator and bl_actuator; wrist_actuator and base_actuator are the other STM32
 # Black Pill boards; shoulder_actuator and elbow_actuator are the ODrives, one axis each. drive_actuator is the drive

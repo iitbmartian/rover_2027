@@ -587,7 +587,7 @@ void i2c_seq_sync(void){
 	i2c_seq_tick = HAL_GetTick();
 }
 
-// steering filter with this board's noise values (board_config.h, from configs/boards/<wheel>.yaml)
+// steering filter with this board's noise values (board_config.h, from the calibration in configs/can/boards.yaml)
 void steer_init(void){
 	const SteerFilterNoise noise = {
 		.q_theta = (float)STEER_FILTER_Q_THETA,

@@ -1,5 +1,5 @@
 // The link base board's readings: its feedback frames to base_readings and its limit frames, read
-// as directions.yaml says, to ls_base. The layouts come from configs/can/classes/base.yaml.
+// as directions.yaml says, to ls_base. The layouts come from configs/can/boards.yaml (class base).
 #pragma once
 
 #include <cstddef>
