@@ -9,10 +9,20 @@ topics:                      # relative ROS names
   can_health: can/can0/health   # drive bus: the wheels
   can_health_old: can/health    # the same on a rover whose package is still rover_can
   can_health_arm: can/can1/health   # arm bus: wrist, link base, ODrives
-  odrive_status: odrive_status
-  arm_command: arm_position_commands
-  wrist: wrist_readings
-  base: base_readings
+  shoulder: hw/shoulder/state   # ODrive axis
+  elbow: hw/elbow/state
+  wrist: hw/wrist/state         # STM32 board
+  base: hw/base/state
+  arm_command: arm/motor_command   # the six arm motors
+  arm_state: arm/state          # latched: which boards take commands, and why the others wait
+  health_summary: health/summary      # rover_health: one verdict of the whole rover
+  health_power: health/power
+  health_computers: health/computers
+  battery: health/battery             # readings of the power box
+  power_box: health/power_box
+  computer_pi: health/computers/pi
+  computer_jetson: health/computers/jetson
+  computer_nuc: health/computers/nuc
   keys: teleop/keys          # WASD as held, for a teleop_keys node: none on this branch
   mode_request: teleop/mode  # a steering mode asked for, the answer is steer_mode
   camera_aim: camera/aim     # where each movable camera points: no driver exists yet
@@ -28,6 +38,8 @@ topics:                      # relative ROS names
   local_costmap: local_costmap/costmap
   global_costmap: global_costmap/costmap
   link: link/stats           # latency, loss, use: nothing on the rover publishes this yet
+board_heartbeat: hw/{board}/health   # latched: whether the board takes commands, and why not
+boards: [fl, fr, bl, br, shoulder, elbow, wrist, base]
 services:
   brake_request: safety/brake_request  # std_srvs/SetBool, true: brake, false: release
   can_control: can/control
@@ -38,6 +50,7 @@ services:
 frames: {map: map, odom: odom, base: base_footprint}
 bridge_port: 8765            # foxglove_bridge, on the machine that served the page unless ?bridge= says otherwise
 stale_after: 1.0             # s without a message before a value is greyed
+health_stale_after: 4.0      # s, the health nodes report once a second
 can_stale_after: 3.0         # s, the CAN health comes twice a second
 link_lost_after: 0.5         # s without any message before "Link lost"
 timer_minutes: 15            # what the countdown offers at start
@@ -75,6 +88,7 @@ bindings:
   screen_5: F5
   screen_6: F6
   screen_7: F7
+  screen_8: F8
   layout: l
   help: h
 speed_scale: 0.5             # part of full speed at start

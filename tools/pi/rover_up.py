@@ -21,6 +21,7 @@ import sys
 import threading
 import time
 import webbrowser
+from dataclasses import asdict
 from pathlib import Path
 
 import yaml
@@ -104,6 +105,11 @@ class Services:
 
     def live_view(self):
         return self.live().view()
+
+    def compare_live(self):
+        live = self.live()
+        found = [asdict(change) for change in live.differences()]
+        return {"differences": found, "silent": live.silent_nodes()}
 
     def _follow(self, before, after, now):
         """A bridge older than the nodes of the Pi may miss their topics, whoever started them: the

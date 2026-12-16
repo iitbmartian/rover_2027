@@ -99,6 +99,13 @@ def test_undo_puts_the_old_text_and_value_back(rig):
     assert rig.nodes.has["kp"] == 1.0 and rig.pi == "kp: 1.0\nki: 2.0\n"
 
 
+def test_a_partly_refused_save_can_be_undone_too(rig):
+    rig.save("kp: -3.0\nki: 7.0\n")
+    assert rig.nodes.has == {"kp": 1.0, "ki": 7.0} and rig.live.view()["undoable"] == [1]
+    rig.live.undo(1)
+    assert rig.nodes.has == {"kp": 1.0, "ki": 2.0}
+
+
 def test_undo_never_drops_a_newer_text(rig):
     rig.save("kp: 3.0\nki: 2.0\n")
     rig.save("kp: 3.0\nki: 7.0\n")

@@ -21,6 +21,13 @@ The page opens on the **Launch** screen.
 - **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-wheel) does, with the same limits.
   Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
   window loses focus, and one second after the page stops answering.
+- **Health screen:** battery, cells, power box and computers, with the verdicts of
+  [rover_health](../../hardware/rover_health/README.md), which Full stack and Bench start on the Pi. The battery is in
+  the top bar too. The limits are placeholders until the bench test of the power box.
+- **Live parameters**, beside Launch: save a YAML file in `configs/` on this laptop and the running nodes take the new
+  values within about a second. A refused value is shown with its reason and the old one stays. An accepted file is
+  copied to the Pi, unless the Pi's copy differs from what you started with. **Undo** puts the file and the values back.
+  The same in a terminal: `rover params watch`, `diff` and `apply`.
 - **Systems screen:** start, stop and restart of a board run `rover can` on the Pi. A bus that stops reporting shows
   "No data" for its boards.
 - **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
@@ -114,7 +121,7 @@ screen, `?bridge=ws://host:8765` reads from a bridge on another machine.
 | `web/src/panels/` | every panel, and the starting layout of each screen (`index.ts`) |
 | `web/src/main.ts` | top bar, keys, render loop |
 
-Keys: F1 to F7 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
+Keys: F1 to F8 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
 L lock or unlock the layout, Tab next camera, J keyboard or joystick, H the list of controls. The Controls button at
 the bottom right (or H) shows them and changes them; the defaults are `bindings` in `config/dashboard.yaml`, and a
 change is kept in that browser.

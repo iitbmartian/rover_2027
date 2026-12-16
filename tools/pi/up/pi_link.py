@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass, field
 
 HOST = re.compile(r"[A-Za-z0-9_][\w.-]*(@[A-Za-z0-9][\w.:-]*)?")  # never an option of ssh
+DRIVING = ("hardware", "mobility")  # the parts that make the whole stack
 SSH_FAILED = 255  # exit code of ssh itself
 
 
@@ -36,7 +37,7 @@ class PiState:
     @property
     def drives(self):
         """The whole stack runs, not a part of it for the bench."""
-        return bool(self.parts) and all(self.parts.values()) and not self.loops
+        return all(self.parts.get(part) for part in DRIVING) and not self.loops
 
 
 class PiLink:

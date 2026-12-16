@@ -1,6 +1,6 @@
 import type { App, Panel } from "../app";
-import { config } from "../config";
-import { BOARD_STATES, type BoardHealth, type CanHealth, type LinkStats } from "../data/types";
+import { config, heartbeatTopic } from "../config";
+import { BOARD_STATES, type BoardHealth, type BoardHeartbeat, type CanHealth, type LinkStats } from "../data/types";
 import { button, el, panel, readout, text } from "../ui/dom";
 import { capital } from "./drive";
 import "./systems.css";
@@ -20,10 +20,23 @@ export function canBuses(store: Reader): Bus[] {
   });
 }
 
+/** The bus says whether frames come, the board's own node whether it takes commands. A board that
+ * sends and is not ready is unhealthy, however well its frames arrive. */
+function withHeartbeat(store: Reader, board: BoardHealth): BoardHealth {
+  const own = store.get<BoardHeartbeat>(heartbeatTopic(board.name));
+  if (!own) return board;
+  const refuses = board.state === 1 && !own.ready;
+  const flags = own.flags.length ? ` (${own.flags.join(", ")})` : "";
+  return {
+    ...board, heartbeat_delay: own.heartbeat_delay,
+    ...(refuses && { state: 2, reason: `not ready: ${own.reason || "no reason given"}${flags}` }),
+  };
+}
+
 /** The boards of both buses. One whose bus says nothing any more is unknown, whatever it was. */
 export function canBoards(store: Reader): (BoardHealth & { bus: string; stale: boolean })[] {
   return canBuses(store).flatMap(({ name, health, stale }) =>
-    health.boards.map((board) => ({ ...board, bus: name, stale, ...(stale && { state: 0, reason: "" }) })));
+    health.boards.map((board) => ({ ...withHeartbeat(store, board), bus: name, stale, ...(stale && { state: 0, reason: "" }) })));
 }
 
 /** "fl healthy; fr, br lost", and the colour of the worst. */
@@ -122,7 +135,7 @@ export function boardsPanel(app: App): Panel {
       view.state.className = `dot live ${LEVELS[board.state] ?? "dim"}`;
       view.values.set("Frames/s", board.stale ? "—" : String(Math.round(board.rx_rate)));
       view.values.set("Heartbeat delay",
-        board.stale ? "—" : board.heartbeat_delay < 0 ? "none" : `${Math.round(board.heartbeat_delay * 1000)} ms`);
+        board.stale ? "—" : !((board.heartbeat_delay ?? -1) >= 0) ? "none" : `${Math.round(board.heartbeat_delay! * 1000)} ms`);
       view.values.set("Last frame", board.stale ? "—" : seconds(board.last_age));
       text(view.reason, board.reason);
     }

@@ -5,7 +5,7 @@ import "@fontsource/source-sans-3/700.css";
 import "@fontsource/b612/400.css";
 import "./ui/style.css";
 import type { App } from "./app";
-import { config } from "./config";
+import { config, heartbeatTopic } from "./config";
 import { FoxgloveSource } from "./data/foxglove";
 import { Launcher, takeKey, withoutKey } from "./data/launcher";
 import { MockSource, type Scenario } from "./data/mock";
@@ -13,7 +13,7 @@ import { Navigation } from "./data/navigation";
 import { Store } from "./data/store";
 import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types";
 import { CHOICES, PANELS, SCREENS } from "./panels";
-import { listenToArm } from "./panels/arm";
+import { batteryWords } from "./panels/health";
 import { mainCamera } from "./panels/camera";
 import { benchShown } from "./panels/bench";
 import { canBoards } from "./panels/systems";
@@ -30,7 +30,7 @@ import "./panels/launch.css";
 import "./panels/systems.css";
 
 const t = config.topics;
-const LAUNCHER_SCREENS = ["Launch", "Bench"];
+const LAUNCHER_SCREENS = ["Launch", "Bench", "Health"];
 const params = new URLSearchParams(location.search);
 // live data from the bridge; ?source=mock or ?scenario= shows the made up rover instead
 const mock = params.get("source") === "mock" || params.has("scenario")
@@ -47,7 +47,7 @@ const source = mock ?? new FoxgloveSource(
 const commands = [...Object.keys(sent), t.camera_aim_request];
 const reported = Object.values(t).filter((topic) => !commands.includes(topic));
 const images = config.cameras.flatMap((c) => (c.image ? [c.image] : []));
-const store = new Store(source, [...reported, ...images], () => performance.now());
+const store = new Store(source, [...reported, ...images, ...config.boards.map(heartbeatTopic)], () => performance.now());
 // wall clock and kept in the browser, so that every window counts the same time
 const countdown = new Countdown(() => Date.now());
 countdown.load(localStorage.getItem("timer"));
@@ -91,7 +91,6 @@ const app: App = {
 const state = app.drive;
 app.navigation.autonomous = !!localStorage.getItem("autonomous");
 const mode = modeSwitch(app);
-listenToArm(app);
 
 // a window popped out of another shows one panel (?pop=) or a screen with a layout of its own (?win=)
 const popped = params.get("pop");
@@ -136,7 +135,7 @@ const stat = (name: string) => {
   const value = el("b");
   return { value, root: el("span", {}, el("span", { class: "dim" }, name), value) };
 };
-const latency = stat("Latency"), loss = stat("Loss"), link = stat("Link");
+const latency = stat("Latency"), loss = stat("Loss"), link = stat("Link"), battery = stat("Battery");
 
 const minutes = el("input", {
   type: "number", min: "1", max: "999", step: "1", value: String(config.timer_minutes), "aria-label": "Timer minutes",
@@ -185,7 +184,7 @@ const topbar = el("div", { class: "topbar" },
   editButton,
   ...(single ? [] : [addTopic]),
   ...(single ? [] : [newWindow]),
-  el("div", { class: "stats" }, ...(mock ? [el("span", { class: "warn" }, "Mock data")] : []), latency.root, loss.root, link.root), timer);
+  el("div", { class: "stats" }, ...(mock ? [el("span", { class: "warn" }, "Mock data")] : []), battery.root, latency.root, loss.root, link.root), timer);
 const help = controls(bindings, () => release());
 const main = el("main", {}, ...screens.map(({ view }) => view.root), banner, editTools, ...help.nodes);
 document.querySelector("#app")!.append(topbar, main);
@@ -331,6 +330,12 @@ function frame() {
     text(advice, never
       ? app.launcher.available ? "Press Full stack on the Launch screen." : "Start the simulator or the rover."
       : "The rover stops itself when the link drops. When it returns, release the brake, then drive.");
+  }
+  const charge = batteryWords(store);
+  battery.root.hidden = !charge; // nothing to say without a power box
+  if (charge) {
+    text(battery.value, charge.words);
+    battery.value.className = charge.level;
   }
   const stats = store.get<LinkStats>(t.link);
   text(latency.value, lost ? "no reply" : stats ? `${stats.latency} ms` : "—");

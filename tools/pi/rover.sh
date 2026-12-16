@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
-#   ~/rover.sh start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord
+#   ~/rover.sh start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord
 # start full (the default): the whole stack. boards: the CAN buses and the board nodes only, for duty tests
 # (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
-# swerve_kinematics, for wheel setpoints from bench_gui.py.
+# swerve_kinematics, for wheel setpoints from bench_gui.py. Each of them also starts health.
+# health: battery, power box and computer readings alone (rover_health). It only reads.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
 # (candump), into ~/bags/<date>_<name>/.
 # stop closes a running recording first.
@@ -35,12 +36,24 @@ launch() { # package, launch file and arguments; the log is ~/rover_<launch file
     sleep 6
 }
 
-start() { # full | boards | loops
+start_health() { # it only reads, so a rover without it still starts
+    if ros2 pkg prefix rover_health >/dev/null 2>&1; then
+        launch rover_bringup health.launch.py computer:=pi
+    else
+        echo "health: rover_health is not built here, left out"
+    fi
+}
+
+start() { # full | boards | loops | health
     local part=${1:-full}
     case "$part" in
     full | boards | loops) ;;
+    health)
+        start_health
+        return
+        ;;
     *)
-        echo "use: $0 start [full|boards|loops]"
+        echo "use: $0 start [full|boards|loops|health]"
         exit 1
         ;;
     esac
@@ -57,6 +70,7 @@ start() { # full | boards | loops
         ;;
     esac
     [ "$part" = boards ] || engage_brake
+    start_health # after the brake: nothing here may delay it
     [ "$part" != full ] || [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] ||
         echo "WARNING: no gamepad at /dev/input/js0"
     sleep 6
@@ -118,7 +132,7 @@ stop() {
 status() {
     local p
     local f
-    for f in hardware mobility; do
+    for f in hardware mobility health; do
         if running rover_bringup "$f.launch.py"; then
             echo "$f: running"
         else
@@ -142,7 +156,7 @@ record) record "$2" ;;
 unrecord) unrecord ;;
 log) grep -hE "ERROR|Traceback|process has died" "$HOME"/rover_*.log | tail -20 ;;
 *)
-    echo "use: $0 start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord"
+    echo "use: $0 start [full|boards|loops|health] | stop | status | watch | brake | log | record [name] | unrecord"
     exit 1
     ;;
 esac

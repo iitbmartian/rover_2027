@@ -114,6 +114,7 @@ operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 ```bash
 rover stack start input=none     # on the Pi; input=joy when the gamepad is on the Pi (the default)
 rover stack start boards         # or loops: a part of the stack for the bench window (section 7)
+rover stack start health         # battery, power box and computer readings alone; every start includes them
 rover stack joy                  # on the operator computer: the F310 with the settings of the real rover
 rover stack status               # also: watch, brake, log, record [name], unrecord, stop
 ```

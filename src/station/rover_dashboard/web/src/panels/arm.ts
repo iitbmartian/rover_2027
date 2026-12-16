@@ -1,35 +1,32 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
-import { type ArmCommand, type BaseReadings, type OdriveStatus, type WristReadings } from "../data/types";
+import type { ArmStatus, JointState, OdriveAxisState, Stm32BoardState } from "../data/types";
+import { number } from "../ui/format";
 import { el, panel, readout, text } from "../ui/dom";
 import "./arm.css";
 
-// one message per axis on one topic, and the store keeps only the last: keep one per axis here
-const heard = new Map<string, { status: OdriveStatus; at: number }>();
+const CLOSED_LOOP = 8; // ODrive axis state that takes commands
+const MOTORS: [string, string, string][] = [ // name in arm/motor_command, shown as, unit
+  ["shoulder", "Shoulder", "rad/s"], ["elbow", "Elbow", "rad/s"], ["wrist_l", "Wrist left", ""],
+  ["wrist_r", "Wrist right", ""], ["base_1", "Base 1", ""], ["base_2", "Base 2", ""],
+];
 
-/** Call once at start, before any message arrives. */
-export function listenToArm({ source }: App): void {
-  source.subscribe(config.topics.odrive_status, (msg) => {
-    const status = msg as OdriveStatus;
-    heard.set(status.axis, { status, at: performance.now() });
-  });
-}
-
+/** What arm_joint_control asks of each motor. It goes quiet while the arm rests. */
 export function armCommandPanel(app: App): Panel {
   const { store } = app;
   const t = config.topics;
   const command = panel("Command");
-  const targets = readout(["Shoulder target", "Elbow target"]);
+  const targets = readout(MOTORS.map(([, label]) => label));
   command.root.append(targets.root);
 
   function render() {
-    const target = store.get<ArmCommand>(t.arm_command);
+    const msg = store.get<JointState>(t.arm_command);
     const old = store.age(t.arm_command) > config.stale_after;
-    text(command.meta, !target ? "" : `${target.pos_vel ? "Position" : "Velocity"} control${old ? " · Stale" : ""}`);
-    const values = target && (target.pos_vel ? [target.pos1, target.pos2] : [target.vel1, target.vel2]);
-    ["Shoulder target", "Elbow target"].forEach((name, i) =>
-      targets.set(name, values ? `${values[i].toFixed(2)} ${target.pos_vel ? "rad" : "rad/s"}` : "—", old ? "dim" : "sel"));
-
+    text(command.meta, !msg ? "No command yet" : old ? "At rest" : "Moving");
+    for (const [name, label, unit] of MOTORS) {
+      const i = msg?.name.indexOf(name) ?? -1;
+      targets.set(label, i < 0 ? "—" : number(msg!.velocity[i], 2, unit), old ? "dim" : "sel");
+    }
   }
   return { root: command.root, render };
 }
@@ -37,53 +34,55 @@ export function armCommandPanel(app: App): Panel {
 export function armStatusPanel(app: App): Panel {
   const { store } = app;
   const t = config.topics;
-  const axes = ["shoulder", "elbow"].map((axis) => {
+  const overall = readout(["Mode", "Brake", "Takes commands", "Waiting"]);
+  const axes = ([["shoulder", t.shoulder], ["elbow", t.elbow]] as const).map(([axis, topic]) => {
     const state = el("span");
-    const values = readout(["Axis state", "Axis error"]);
+    const values = readout(["Position", "Velocity", "Axis state", "Axis error"]);
     const name = axis.charAt(0).toUpperCase() + axis.slice(1);
     const root = el("div", { class: "axis" }, el("header", {}, el("b", {}, name), state), values.root);
-    return { axis, state, values, root };
+    return { topic, state, values, root };
   });
-  const odrive = panel("ODrive axes", ...axes.map((a) => a.root));
-  odrive.meta.textContent = "From heartbeat";
-
-  // a panel of raw sensor counts from one topic, greyed when old
-  const counts = <T>(title: string, topic: string, rows: Record<string, (msg: T) => string>) => {
-    const values = readout(Object.keys(rows));
+  const boards = ([["Wrist", t.wrist], ["Base", t.base]] as const).map(([title, topic]) => {
+    const values = readout(["Encoder 1 / 2", "Current 1 / 2", "Limit switches"]);
     const box = panel(title, values.root);
-    const render = () => {
-      const msg = store.get<T>(topic);
-      const stale = store.age(topic) > config.stale_after;
-      text(box.meta, stale ? "Raw counts · Stale" : "Raw counts");
-      for (const [name, read] of Object.entries(rows)) values.set(name, msg ? read(msg) : "—", stale ? "dim" : "");
-    };
-    return { root: box.root, values, render };
-  };
-  const wrist = counts<WristReadings>("Wrist", t.wrist, {
-    "Encoder 1 / 2": (m: WristReadings) => `${m.quad_1} / ${m.quad_2}`,
-    "Current 1 / 2": (m: WristReadings) => `${m.current_1} / ${m.current_2}`,
+    return { topic, values, box };
   });
-  const base = counts<BaseReadings>("Base", t.base, {
-    "Encoder 1 / 2": (m) => `${m.quad_1} / ${m.quad_2}`,
-    Current: (m) => String(m.current),
-  });
-
-  const root = el("div", { class: "stack" }, odrive.root, wrist.root, base.root);
+  const root = el("div", { class: "stack" },
+    panel("Arm", overall.root).root,
+    panel("ODrive axes", ...axes.map((a) => a.root)).root,
+    ...boards.map((b) => b.box.root));
 
   function render() {
-    for (const { axis, state, values } of axes) {
-      const last = heard.get(axis);
-      const stale = !last || (performance.now() - last.at) / 1000 > config.stale_after;
-      const [label, level] = last?.status.heartbeat_lost ? ["Heartbeat lost", "bad"]
-        : stale ? ["Stale", "dim"] : last.status.ready ? ["Ready", "ok"] : ["Not ready", "warn"];
+    const arm = store.get<ArmStatus>(t.arm_state);
+    overall.set("Mode", arm?.mode || "—");
+    overall.set("Brake", !arm ? "—" : arm.brake ? "engaged" : "released", arm?.brake ? "warn" : "");
+    overall.set("Takes commands", !arm ? "—" : arm.ready_boards.join(", ") || "none", arm?.ready_boards.length ? "ok" : "dim");
+    overall.set("Waiting", !arm ? "—" : arm.waiting.join("; ") || "none", arm?.waiting.length ? "warn" : "dim");
+    for (const { topic, state, values } of axes) {
+      const msg = store.get<OdriveAxisState>(topic);
+      const stale = store.age(topic) > config.stale_after;
+      const [label, level] = !msg ? ["No data", "dim"] : stale ? ["Stale", "dim"]
+        : msg.axis_error > 0 ? ["Error", "bad"] : msg.axis_state === CLOSED_LOOP ? ["Ready", "ok"] : ["Not ready", "warn"];
       text(state, label);
       state.className = `dot live ${level}`;
-      values.set("Axis state", last ? String(last.status.axis_state) : "—", stale ? "dim" : "");
-      values.set("Axis error", last ? String(last.status.axis_error) : "—", stale ? "dim" : last.status.axis_error ? "bad" : "");
+      const old = stale ? "dim" : "";
+      values.set("Position", msg ? number(msg.position_estimate, 2, "turns") : "—", old);
+      values.set("Velocity", msg ? number(msg.velocity_estimate, 2, "turn/s") : "—", old);
+      values.set("Axis state", msg && msg.axis_state >= 0 ? String(msg.axis_state) : "—", old);
+      values.set("Axis error", msg && msg.axis_error >= 0 ? `0x${msg.axis_error.toString(16)}` : "—",
+        stale ? "dim" : msg && msg.axis_error > 0 ? "bad" : "");
     }
-
-    wrist.render();
-    base.render();
+    for (const { topic, values, box } of boards) {
+      const msg = store.get<Stm32BoardState>(topic);
+      const stale = store.age(topic) > config.stale_after;
+      text(box.meta, !msg ? "No data" : stale ? "Stale" : "");
+      const pair = (key: "angle" | "current") => `${number(msg!.motor1[key], 0)} / ${number(msg!.motor2[key], 0)}`;
+      const pressed = !msg ? [] : ([["motor1", "limit1"], ["motor1", "limit2"], ["motor2", "limit1"], ["motor2", "limit2"]] as const)
+        .filter(([m, l]) => msg[m][l] === 1).map(([m, l]) => `${m.slice(-1)}.${l.slice(-1)}`);
+      values.set("Encoder 1 / 2", msg ? pair("angle") : "—", stale ? "dim" : "");
+      values.set("Current 1 / 2", msg ? pair("current") : "—", stale ? "dim" : "");
+      values.set("Limit switches", !msg ? "—" : pressed.length ? `pressed: ${pressed.join(", ")}` : "free", stale ? "dim" : pressed.length ? "warn" : "");
+    }
   }
   return { root, render };
 }

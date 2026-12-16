@@ -29,9 +29,7 @@ PAGE = "http://localhost:5173"
 
 # -- the link ----------------------------------------------------------------------------------
 def test_the_probe_lines_become_a_state():
-    text = (
-        "can can0=up\ncan can1=missing\npart hardware=yes\npart mobility=no\nloops=no\n"
-    )
+    text = "can can0=up\ncan can1=missing\npart hardware=yes\npart mobility=no\nloops=no\n"
     state = PiLink.parse(text + "own_joystick=no\nrecording=yes\n")
     assert state.can == {"can0": "up", "can1": "missing"}
     assert state.parts == {"hardware": True, "mobility": False}
@@ -81,7 +79,9 @@ class FakePi:
         self.asked.append(" ".join(words))
         if words[0] == "stop" and not self.deaf:
             self.running, self.loops = set(), False
-        if words[0] == "start":
+        if words == ["start", "health"]:
+            self.running.add("health")
+        elif words[0] == "start":
             self.running |= set(PARTS[:1] if words[1] == "boards" else PARTS)
             self.loops = words[1] == "loops"
             if not self.brake:
@@ -121,6 +121,12 @@ def test_full_on_a_running_stack_leaves_it_alone_and_only_adds_the_joystick():
     pi = FakePi(running=PARTS)
     joystick, _ = press(pi, "full")
     assert pi.asked == [] and joystick.running
+
+
+def test_full_adds_the_health_to_a_stack_that_runs_without_it_and_touches_nothing_else():
+    pi = FakePi(running=("hardware", "mobility"))
+    press(pi, "full")
+    assert pi.asked == ["start health"]
 
 
 def test_full_after_the_bench_loops_stops_them_first():

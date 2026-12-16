@@ -141,12 +141,35 @@ export class MockSource implements DataSource {
     };
     this.emit(t.can_health, health);
 
-    for (const axis of ["shoulder", "elbow"]) {
-      const ready = axis === "shoulder";
-      this.emit(t.odrive_status, { axis, axis_error: 0, axis_state: ready ? 8 : 1, ready, heartbeat_lost: false });
+    for (const [topic, board, ready] of [[t.shoulder, "shoulder", true], [t.elbow, "elbow", false]] as const) {
+      this.emit(topic, { board, axis_error: 0, axis_state: ready ? 8 : 1, position_estimate: 1.2, velocity_estimate: 0 });
     }
-    this.emit(t.arm_command, { pos_vel: true, pos1: 0.42, pos2: 1.1, vel1: 0, vel2: 0 });
-    this.emit(t.wrist, { quad_1: 10432, quad_2: 9981, current_1: 212, current_2: 208 });
-    this.emit(t.base, { quad_1: 5120, quad_2: 2450, current: 190 });
+    this.emit(t.arm_state, { mode: "joint", brake: this.brake, ready_boards: ["wrist", "base", "shoulder"], waiting: ["elbow: axis state 1"] });
+    this.emit(t.arm_command, { name: ["shoulder", "elbow", "wrist_l", "wrist_r", "base_1", "base_2"], position: [], velocity: [0.03, 0, 0.2, -0.2, 0, 0] });
+    const motor = (angle: number, current: number) => ({ angle, velocity: NaN, current, limit1: 0, limit2: -1 });
+    this.emit(t.wrist, { board: "wrist", motor1: motor(10432, 212), motor2: motor(9981, 208) });
+    this.emit(t.base, { board: "base", motor1: motor(5120, 190), motor2: motor(NaN, NaN) });
+
+    const volts = [3.98, 3.99, 3.97, 3.85, 3.98, 3.99];
+    this.emit(t.battery, {
+      voltage: 23.76, current: 6.2 + speed * 8, soc: 0.71, remaining_capacity: 14.2, cycles: 38, bms_age: 0.6,
+      cell_voltages: volts, cell_temperatures: [31, 29], charge_mos: 1, discharge_mos: 1,
+    });
+    this.emit(t.power_box, {
+      rail_names: ["battery", "current_sensor"], rail_voltages: [23.7, 2.71], rail_currents: [NaN, 6.3],
+      temperature: 34.5, humidity: 48, buzzer_alarm: 0, uptime: 1800 + this.time, wifi_rssi: -58, link_loss: 0.01,
+    });
+    this.emit(t.computer_pi, {
+      name: "pi", cpu_temperature: 57, cpu_frequency: 2400, throttled: false, under_voltage: false, under_voltage_since_boot: true,
+      load_1m: 1.84, memory_used: 0.37, disk_used: 0.62, uptime: 8000 + this.time, voltage_names: [], voltages: [],
+    });
+    const status = (name: string, level: number, message: string) => ({ name, level, message, values: [] });
+    this.emit(t.health_power, { status: [status("health/power", 1, "cells differ by 0.14 V")] });
+    this.emit(t.health_computers, { status: [status("health/computers", 1, "pi: an under-voltage happened since boot")] });
+    this.emit(t.health_summary, { status: [
+      status("health/summary", 1, "power: cells differ by 0.14 V"), status("health/summary/power", 1, "cells differ by 0.14 V"),
+      status("health/summary/computers", 1, "pi: an under-voltage happened since boot"), status("health/summary/mobility", 0, "ok"),
+      status("health/summary/can", 0, "ok"), status("health/summary/can_second", 3, "not running"),
+    ] });
   }
 }

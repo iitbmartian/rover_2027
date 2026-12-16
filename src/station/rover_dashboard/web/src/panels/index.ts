@@ -7,6 +7,8 @@ import { goalPanel, navigationPanel, positionPanel, waypointListPanel, waypointM
 import { cameraListPanel, cameraPanel } from "./camera";
 import { eventsPanel, mapPanel, wheelsPanel } from "./drive";
 import { launchPanel } from "./launch";
+import { computersPanel, healthSummaryPanel, powerPanel } from "./health";
+import { livePanel } from "./live";
 import { sciencePanel } from "./science";
 import { boardsPanel, busPanel, cameraStatusPanel, healthPanel, radioPanel } from "./systems";
 import { topicPanel } from "./topic";
@@ -59,6 +61,10 @@ export const PANELS: Record<string, { title: string; make: Make }> = {
   radio: { title: "Radio", make: radioPanel },
   cameraStatus: { title: "Camera status", make: cameraStatusPanel },
   health: { title: "Bus, radio and cameras", make: healthPanel },
+  power: { title: "Power", make: powerPanel },
+  computers: { title: "Computers", make: computersPanel },
+  healthSummary: { title: "Whole rover", make: healthSummaryPanel },
+  live: { title: "Live parameters", make: livePanel },
   science: { title: "Science", make: sciencePanel },
   launch: { title: "Launch", make: launchPanel },
   bench: { title: "Bench", make: benchPanel },
@@ -134,6 +140,14 @@ export const SCREENS: Record<string, Place[]> = {
     { id: "radio", type: "radio", at: ["bus", "below"] },
     { id: "cameraStatus", type: "cameraStatus", at: ["radio", "below"], height: 290 },
   ],
-  Launch: [{ id: "launch", type: "launch" }],
+  Launch: [
+    { id: "launch", type: "launch" },
+    { id: "live", type: "live", at: ["launch", "right"], width: 560 },
+  ],
   Bench: [{ id: "bench", type: "bench" }],
+  Health: [
+    { id: "power", type: "power" },
+    { id: "summary", type: "healthSummary", at: ["power", "right"], width: 760, height: 300 },
+    { id: "computers", type: "computers", at: ["summary", "below"] },
+  ],
 };

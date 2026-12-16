@@ -29,4 +29,16 @@ describe("the CAN buses", () => {
     expect(boardSummary(store, "can0")).toEqual({ words: "fl healthy; fr, br lost", level: "bad" });
     expect(boardSummary(store, "can1").words).toBe("no data");
   });
+
+  it("shows a board that sends frames and refuses commands as unhealthy, with its reason", () => {
+    const own = { board: "fl", ready: false, reason: "config_hash 0x1, the launch has 0x2", heartbeat_delay: 0.002, flags: [] };
+    const store = reader({
+      "can/can0/health": { msg: health(["fl", 1], ["fr", 3]), age: 0.2 },
+      "hw/fl/health": { msg: own as unknown as CanHealth, age: 5 },
+    });
+    const [fl, fr] = canBoards(store);
+    expect([fl.state, fl.reason]).toEqual([2, "not ready: config_hash 0x1, the launch has 0x2"]);
+    expect(fr.state).toBe(3);
+    expect(boardSummary(store, "can0").level).toBe("bad");
+  });
 });

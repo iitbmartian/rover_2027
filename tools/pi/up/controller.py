@@ -6,7 +6,7 @@ import time
 from up.pi_link import LinkError
 
 NO_BRAKE = "could not engage the brake"  # of rover.sh
-HARDWARE, MOBILITY = "hardware", "mobility"  # parts in tools/config.yaml
+HARDWARE, MOBILITY, HEALTH = "hardware", "mobility", "health"  # parts in tools/config.yaml
 CAN_VERBS = ("start", "stop", "restart")
 BOARD = re.compile(r"[a-z][a-z0-9_]{0,20}")
 
@@ -102,8 +102,10 @@ class Controller:
         self._bring_up_can(state, say)
         if state.drives:
             say("the stack already runs on the Pi, left as it is")
+            if not state.parts.get(HEALTH):
+                self._link.script(["start", "health"], say)  # it only reads: no brake, no motion
         else:
-            self._start_pi(["full"], state.parts, say)
+            self._start_pi(["full"], [HARDWARE, MOBILITY], say)
         if self._probe().own_joystick:
             say("the stack on the Pi reads a gamepad plugged into the Pi, none is started here")
         else:

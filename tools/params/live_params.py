@@ -146,11 +146,11 @@ class LiveParams:
             if needs:
                 notes.append(self._note(number, save.path, RESTART, f"not sent: {needs}"))
                 continue
+            self._saves[number] = [*self._saves.get(number, []), save]
             mine = [c for c in changes if c.file == save.path]
             if any(c.result == REFUSED for c in mine):
                 notes.append(self._note(number, save.path, NOTE, "not copied to the rover"))
                 continue
-            self._saves[number] = [*self._saves.get(number, []), save]
             problem = self._keep(save.path, self._rover_has[save.path], save.after)
             if not problem:
                 self._rover_has[save.path] = save.after

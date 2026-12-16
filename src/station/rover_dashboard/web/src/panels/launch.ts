@@ -1,11 +1,13 @@
 // Start and stop the rover stack from the browser, through the server that `rover up` runs.
 import type { App, Panel } from "../app";
+import { config } from "../config";
 import { NOT_RUNNING } from "../data/launcher";
+import { verdict } from "./health";
 import { boardSummary } from "./systems";
 import { button, el, panel, readout, text } from "../ui/dom";
 
 const LEVELS = { up: "ok", down: "warn", missing: "bad" } as const;
-const ROWS = ["can0", "can1", "CAN and boards", "Mobility", "Wheel boards", "Arm boards", "Brake", "Joystick", "Recording", "Pi clock"];
+const ROWS = ["can0", "can1", "CAN and boards", "Mobility", "Wheel boards", "Arm boards", "Brake", "Joystick", "Recording", "Pi clock", "Health"];
 const CLOCK_OFF = 5; // s
 
 /** The notice that stands in for a panel when the server is not there. */
@@ -86,6 +88,8 @@ export function launchPanel(app: App): Panel {
     checks.set("Pi clock", !state.reachable ? "—" : off <= CLOCK_OFF ? "in step"
       : `${off >= 3600 ? `${(off / 3600).toFixed(1)} h` : `${Math.round(off)} s`} ${state.clock_behind > 0 ? "behind" : "ahead"}`,
       off > CLOCK_OFF ? "warn" : "ok");
+    const health = verdict(store, config.topics.health_summary);
+    checks.set("Health", health.known ? health.words : "no data", health.level);
     const brake = state.brake;
     checks.set("Brake", brake === null ? "unknown" : brake ? "engaged" : "released", brake === null ? "dim" : brake ? "warn" : "ok");
     text(record, state.recording ? "Stop recording" : "Record");

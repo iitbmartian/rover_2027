@@ -147,3 +147,4 @@ up:
     parts:  # what rover.sh starts: the words after `ros2 launch`
       hardware: rover_bringup hardware.launch.py
       mobility: rover_bringup mobility.launch.py
+      health: rover_bringup health.launch.py  # only reads: the stack counts as running without it
