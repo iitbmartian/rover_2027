@@ -10,7 +10,7 @@ export interface LaunchState {
   reachable: boolean;
   problem: string;
   can: Record<string, "up" | "down" | "missing">;
-  parts: Record<"rover_can_bus" | "rover_actuators" | "rover_sensors" | "rover_bringup", boolean>;
+  parts: Record<"hardware" | "mobility", boolean>;
   recording: boolean;
   joystick: boolean;
   brake: boolean | null;

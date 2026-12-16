@@ -1,5 +1,6 @@
 """Talks to the rover computer over SSH: what runs there, and its rover.sh. No ROS."""
 
+import hashlib
 import os
 import re
 import shlex
@@ -25,7 +26,7 @@ class PiState:
     reachable: bool = False
     problem: str = "not asked yet"
     can: dict = field(default_factory=dict)  # interface: up, down or missing
-    parts: dict = field(default_factory=dict)  # package: its launch runs
+    parts: dict = field(default_factory=dict)  # part of rover.sh: its launch runs
     loops: bool = False  # mobility runs for the bench: wheel loops alone
     own_joystick: bool = False  # mobility was started with a gamepad on the Pi
     recording: bool = False
@@ -41,7 +42,7 @@ class PiLink:
 
     Example:
         link = PiLink("pi@192.168.1.5", values)
-        link.probe().parts["rover_bringup"]
+        link.probe().parts["mobility"]
         link.script(["start", "boards"], print)
     """
 
@@ -65,8 +66,8 @@ class PiLink:
         values = self._values
         # [r]os2: pgrep must not find the shell that runs this script
         checks = {f"part {p}": f"[r]os2 launch {e} " for p, e in values["parts"].items()}
-        checks["loops"] = "[r]os2 launch rover_bringup .*drive_nodes:="
-        checks["own_joystick"] = "[r]os2 launch rover_bringup .*input:=joy"
+        checks["loops"] = "[r]os2 launch rover_bringup mobility.launch.py .*drive_nodes:="
+        checks["own_joystick"] = "[r]os2 launch rover_bringup mobility.launch.py .*input:=joy"
         checks["recording"] = "[r]ecord_bag.py"
         lines = [
             f"if [ ! -e /sys/class/net/{bus} ]; then echo 'can {bus}=missing'; "
@@ -112,6 +113,27 @@ class PiLink:
             own_joystick=found.get("own_joystick") == "yes",
             recording=found.get("recording") == "yes",
         )
+
+    def store(self, path, before, after):
+        """Replace a file of the Pi's checkout, only if it still holds `before`: the Pi may run
+        other values that this laptop has never seen. Returns a problem in words, "" when done."""
+        old, new = (hashlib.sha256(text.encode()).hexdigest() for text in (before, after))
+        name = shlex.quote(path)
+        script = (
+            f"cd {shlex.quote(self._values['pi_repo'])} && has=$(sha256sum {name} | cut -d' ' -f1)"
+            f' && {{ [ "$has" = {new} ] && exit 0; [ "$has" = {old} ] || exit 3; }};'
+            f" [ $? = 0 ] || exit 4; cat >{name}.new && chmod --reference={name} {name}.new"
+            f" && mv {name}.new {name}"
+        )
+        try:
+            done = self._run(
+                self.ssh(script), input=after, capture_output=True, text=True, timeout=10
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return "not copied: no answer from the Pi, a restart there brings the old value back"
+        if done.returncode == 3:
+            return "not copied: the Pi's file differs from yours, run tools/pi/sync.py"
+        return f"not copied: {done.stderr.strip()[-120:]}" if done.returncode else ""
 
     # -- actions -------------------------------------------------------------------------------
     def command(self, script, say):

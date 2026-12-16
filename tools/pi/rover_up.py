@@ -23,6 +23,11 @@ import webbrowser
 from pathlib import Path
 
 import yaml
+
+sys.path.insert(1, str(Path(__file__).resolve().parents[1]))  # tools/, for params
+from params.file_values import FileValues
+from params.file_watch import FileWatch
+from params.live_params import LiveParams
 from up.api import ApiServer, Routes
 from up.controller import Controller
 from up.jobs import JobRunner
@@ -40,6 +45,7 @@ class NoRos:
     """Stands in for RosSide on a laptop without ROS or a build: start and stop still work."""
 
     brake = None
+    params = None
 
     def __init__(self, problem):
         self._problem = problem
@@ -62,10 +68,11 @@ class Services:
         ApiServer(port, token, origins, Routes(Services(link, joystick, jobs, controller, ros)))
     """
 
-    def __init__(self, link, joystick, jobs, controller, ros, sensor_check, poll_period):
+    def __init__(self, link, joystick, jobs, controller, ros, sensor_check, live, periods):
         self._link, self._joystick, self._jobs = link, joystick, jobs
         self._controller, self._ros, self._sensor_check = controller, ros, sensor_check
-        self._period = poll_period
+        self._live = live  # LiveParams, None without ROS
+        self._periods = periods
         self._pi = PiState()
         self._ended = threading.Event()
 
@@ -73,7 +80,24 @@ class Services:
         """Ask the Pi what runs, over and over. For a thread of its own."""
         while not self._ended.is_set():
             self._pi = self._link.probe()
-            self._ended.wait(self._period)
+            self._ended.wait(self._periods["poll"])
+
+    def follow_files(self):
+        """Send what a save of a YAML file changed, over and over. For a thread of its own."""
+        while self._live and not self._ended.is_set():
+            try:
+                self._live.look()
+            except Exception as error:  # the next save must still be noticed
+                print(f"live parameters: {type(error).__name__}: {error}", flush=True)
+            self._ended.wait(self._periods["files"])
+
+    def live(self):
+        if self._live is None:
+            raise ValueError("live parameters need a build on this laptop: run `rover build`")
+        return self._live
+
+    def live_view(self):
+        return self.live().view()
 
     def end(self):
         self._ended.set()
@@ -178,6 +202,13 @@ class UpApp:
         return RosSide(REPO, WHEELS, args.max_duty)
 
     @staticmethod
+    def _live_params(link, ros):
+        if ros.params is None:
+            return None
+        files = FileValues(REPO, "real")
+        return LiveParams(REPO, files, FileWatch(REPO), ros.params, link.store)
+
+    @staticmethod
     def _port_taken(port):
         with socket.socket() as probe:
             return probe.connect_ex(("127.0.0.1", port)) == 0
@@ -210,7 +241,14 @@ class UpApp:
             values["can_service"],
         )
         services = Services(
-            link, joystick, JobRunner(), controller, ros, PiSensorCheck(args.host), values["poll"]
+            link,
+            joystick,
+            JobRunner(),
+            controller,
+            ros,
+            PiSensorCheck(args.host),
+            self._live_params(link, ros),
+            values,
         )
         origins = (f"http://{page}", f"http://127.0.0.1:{values['page_port']}")
         ended = threading.Event()
@@ -224,6 +262,7 @@ class UpApp:
         try:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             threading.Thread(target=services.watch, daemon=True).start()
+            threading.Thread(target=services.follow_files, daemon=True).start()
             print(f"Pi {args.host}, ROS domain {args.domain}. Starting the page...", flush=True)
             try:
                 dashboard.start(settle=3.0)

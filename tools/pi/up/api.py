@@ -34,6 +34,8 @@ class Routes:
         self._routes = {
             ("GET", "/api/state"): lambda q, b: self._s.state(),
             ("POST", "/api/action"): self._action,
+            ("GET", "/api/live"): lambda q, b: self._s.live_view(),
+            ("POST", "/api/live/undo"): lambda q, b: self._s.live().undo(b.get("save")) and {},
             ("POST", "/api/brake"): lambda q, b: {
                 "message": self._s.brake(self._flag(b, "engage"))
             },

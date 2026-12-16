@@ -6,6 +6,7 @@ from commands.help import HelpCommand
 from commands.quality.check import CheckCommand
 from commands.quality.test import TestCommand
 from commands.robot.can import CanCommand
+from commands.robot.params import ParamsCommand
 from commands.robot.sim import SimCommand
 from commands.robot.stack import StackCommand
 from commands.robot.up import UpCommand
@@ -28,6 +29,7 @@ COMMANDS = (
     CanCommand,
     StackCommand,
     UpCommand,
+    ParamsCommand,
     Ros2Command,
     LaunchCommand,
     BagCommand,

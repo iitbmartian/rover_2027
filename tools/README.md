@@ -86,6 +86,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 | `up [user@pi] [--setup] [--max-duty <duty>]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
+| `params watch\|apply\|diff [--target real\|gazebo\|unity\|mock]` | YAML values on the running nodes: at every save, once, or only compared |
 
 ### ROS 2
 

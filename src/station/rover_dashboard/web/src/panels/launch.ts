@@ -4,7 +4,7 @@ import { NOT_RUNNING } from "../data/launcher";
 import { button, el, panel, readout, text } from "../ui/dom";
 
 const LEVELS = { up: "ok", down: "warn", missing: "bad" } as const;
-const ROWS = ["can0", "can1", "CAN driver", "Actuators", "Sensors", "Mobility", "Brake", "Joystick", "Recording"];
+const ROWS = ["can0", "can1", "CAN and boards", "Mobility", "Brake", "Joystick", "Recording"];
 
 /** The notice that stands in for a panel when the server is not there. */
 export function notice(app: App, words = ""): HTMLElement {
@@ -72,10 +72,8 @@ export function launchPanel(app: App): Panel {
       checks.set(name, bus, LEVELS[bus]);
     }
     const part = (name: string, on: boolean) => checks.set(name, on ? "running" : "stopped", on ? "ok" : "dim");
-    part("CAN driver", state.parts.rover_can_bus);
-    part("Actuators", state.parts.rover_actuators);
-    part("Sensors", state.parts.rover_sensors);
-    part("Mobility", state.parts.rover_bringup);
+    part("CAN and boards", state.parts.hardware);
+    part("Mobility", state.parts.mobility);
     part("Joystick", state.joystick);
     part("Recording", state.recording);
     const brake = state.brake;

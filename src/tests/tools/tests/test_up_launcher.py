@@ -29,11 +29,11 @@ PAGE = "http://localhost:5173"
 # -- the link ----------------------------------------------------------------------------------
 def test_the_probe_lines_become_a_state():
     text = (
-        "can can0=up\ncan can1=missing\npart rover_can_bus=yes\npart rover_bringup=no\nloops=no\n"
+        "can can0=up\ncan can1=missing\npart hardware=yes\npart mobility=no\nloops=no\n"
     )
     state = PiLink.parse(text + "own_joystick=no\nrecording=yes\n")
     assert state.can == {"can0": "up", "can1": "missing"}
-    assert state.parts == {"rover_can_bus": True, "rover_bringup": False}
+    assert state.parts == {"hardware": True, "mobility": False}
     assert state.recording and not state.loops and not state.drives
 
 
@@ -81,7 +81,7 @@ class FakePi:
         if words[0] == "stop" and not self.deaf:
             self.running, self.loops = set(), False
         if words[0] == "start":
-            self.running |= set(PARTS[:3] if words[1] == "boards" else PARTS)
+            self.running |= set(PARTS[:1] if words[1] == "boards" else PARTS)
             self.loops = words[1] == "loops"
             if not self.brake:
                 say("WARNING: could not engage the brake, run: rover.sh brake")
@@ -151,7 +151,7 @@ def test_bench_does_not_start_beside_a_stack_that_would_not_stop():
 
 
 def test_bench_loops_after_the_boards_adds_the_loops():
-    pi = FakePi(running=PARTS[:3])
+    pi = FakePi(running=PARTS[:1])
     press(pi, "bench_loops")
     assert pi.asked == ["start loops"] and pi.loops
 

@@ -6,8 +6,10 @@ import time
 import rclpy
 from bench.bench_commands import DutyLimits, DutySchedule, SetpointBook, SetpointLimits
 from bench.bench_link import BRAKE, BRAKE_REQUEST, BenchNode
+from bench.command_signs import CommandSigns
 from bench.wheel_book import WheelBook, WheelText
 from bench.wheel_frames import WheelFrames
+from params.param_client import ParamClient
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rover_configs import ConfigLoader
@@ -47,7 +49,7 @@ class RosSide:
         radius = GeometryLoader.load(GeometryLoader.default_path()).wheel_radius
 
         def make():
-            node = BenchNode(WheelBook(wheels), frames)
+            node = BenchNode(WheelBook(wheels), frames, CommandSigns.load())
             self._executor.add_node(node)
             return node
 
@@ -65,6 +67,7 @@ class RosSide:
             BenchTimes(),
             time.monotonic,
         )
+        self.params = ParamClient(self._node, self.bench.lock)
         self._going = True
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()

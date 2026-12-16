@@ -138,6 +138,11 @@ class Stack:
 
 
 @dataclass(frozen=True)
+class Params:
+    script: str  # sends the values of the YAML files to the running nodes
+
+
+@dataclass(frozen=True)
 class Up:
     script: str  # the laptop's server, which reads the table below by itself
     server: Mapping
@@ -167,6 +172,7 @@ class Settings:
     bag: Bag
     stack: Stack
     up: Up
+    params: Params
 
     @classmethod
     def load(cls, path: Path):
