@@ -26,7 +26,7 @@ br_actuator:
 bl_actuator:
   ros__parameters:
     drive: {invert: false}
-    steer: {invert: false}
+    steer: {invert: true}
 
 wrist_actuator:
   ros__parameters:

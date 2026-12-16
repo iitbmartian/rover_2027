@@ -14,11 +14,11 @@ base_sensor:
 drive_sensor:
   ros__parameters:
     joints:
-      fr_drive: {sign: 1.0}    # unmeasured: fr's drive encoder reads 0 while the wheel rolls (2026-12-15)
+      fr_drive: {sign: -1.0}   # positive duty read as negative speed: the loop ran away (2026-12-16)
       fr_steer: {sign: -1.0}   # the board's angle falls as the wheel turns anticlockwise
-      fl_drive: {sign: 1.0}    # unconfirmed: fl was off the bus at the 2026-12-15 pulse test
+      fl_drive: {sign: -1.0}   # ramped up under mobility, as fr (2026-12-16)
       fl_steer: {sign: 1.0}    # +duty turned it anticlockwise and the board angle rose (hand-pressed GUI test)
       br_drive: {sign: -1.0}   # the board's speed is negative as the wheel rolls towards the arm
       br_steer: {sign: 1.0}
       bl_drive: {sign: 1.0}
-      bl_steer: {sign: -1.0}   # the board's angle falls as the wheel turns anticlockwise
+      bl_steer: {sign: 1.0}    # flipped with the motor: it steered the mirror way (2026-12-16)

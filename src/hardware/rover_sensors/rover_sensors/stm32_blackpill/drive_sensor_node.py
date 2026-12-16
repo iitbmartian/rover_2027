@@ -79,6 +79,10 @@ class DriveSensorNode(FeedbackNode):
         window = float(values["steer_rate_window"])
         self.tracks = {w: WheelTrack(self.source_timeout, window) for w in WHEELS}
         self.gate = BoardGate(bool(values["require_health"]), float(values["health_timeout"]))
+        # real wheel speed per speed the board reports, for a wheel whose gearing differs
+        self.speed_scale = {
+            w: float(NodeParameters.read(self, f"speed_scale.{w}", 1.0)) for w in WHEELS
+        }
         self.new_wheels = set()  # since the last complete set
         self.last_set = None  # when it was published
         self.late = 0  # samples dropped for their time stamp
@@ -198,10 +202,10 @@ class DriveSensorNode(FeedbackNode):
                 self.vel.pop(steer.joint, None)
             speed = None if track.speed is None else drive.rate(track.speed)
             if usable and speed is not None and abs(speed) <= self.max_speed:
-                self.vel[drive.joint] = speed
+                self.vel[drive.joint] = speed * self.speed_scale[wheel]
             else:
                 self.vel.pop(drive.joint, None)  # never an old or implausible speed as fresh
-            self.drive_pos[drive.joint] = drive.rate(track.position)
+            self.drive_pos[drive.joint] = drive.rate(track.position) * self.speed_scale[wheel]
 
     def publish_feedback(self):
         """The usable wheels, with the effort last sent while the command side still says it."""

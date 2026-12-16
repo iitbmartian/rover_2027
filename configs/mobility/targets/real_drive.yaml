@@ -38,11 +38,9 @@ wheel_controller:
     # fr only: its steering and drive hunted on the bench, so lower gains (halve kp and ki; kd 0 if it buzzes at standstill).
     # With gain_changes: true a value can also be tried live: ros2 param set /wheel_controller fr_steer.kp 1.0
     fr_steer: {kp: 1.5, ki: 0.3, kd: 0.05}
-    # fr_drive: its encoder reads 0 while the wheel rolls (2026-12-15), so the effort follows the target alone,
-    # with ki 0 so that it cannot wind up. Back to {kp: 0.03, ki: 0.15} once the encoder reads.
-    fr_drive: {kp: 0.05, ki: 0.0}
-    # fl_drive: speed read 0 while the wheel turned in a hand-pressed GUI test, so the same as fr_drive until it reads.
-    fl_drive: {kp: 0.15, ki: 0.0}
+    # fr drive turns about 1.9 times faster than the others, so its feedforward is 0.19 / 1.9. A small i_limit
+    # and kp keep a wrong encoder reading from adding much duty (its reading has dropped out before).
+    fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 drive_actuator:
   ros__parameters:
@@ -69,8 +67,8 @@ drive_actuator:
       fl_drive: {deadband: 0.1}
       br_drive: {deadband: 0.1}
       bl_drive: {deadband: 0.1}
-    start_effort: 0.01          # an effort from this size turns the duty on
-    stop_effort: 0.005           # and one below this turns it off, in between it holds (no chatter)
+    start_effort: 0.15          # an effort from this size turns the duty on
+    stop_effort: 0.12           # and one below this turns it off, in between it holds (no chatter)
     # which way each motor turns: configs/boards/<wheel>.yaml (invert), applied on the board
 
 # No IMU on the rover yet, so wheel odometry owns odom -> base_footprint.
@@ -82,6 +80,8 @@ wheel_odometry:
 # applied on the boards: configs/boards/<wheel>.yaml.
 drive_sensor:
   ros__parameters:
+    # fr turns faster than its board reports: 1.9 from timed hand runs (2026-12-16)
+    speed_scale: {fr: 1.9}
     update_rate: 100.0         # Hz of the feedback while no set completes
     backend: elec              # elec, or dryrun (nothing is read, no feedback)
     publish_on_new_data: false
