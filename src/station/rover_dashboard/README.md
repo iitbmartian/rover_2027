@@ -1,7 +1,35 @@
 # rover_dashboard
 
 Operator dashboard for the base station. It shows live ROS data from the rover through `foxglove_bridge`, in a
-browser. On this branch it is **view only**: driving, the brake and CAN control stay on the joystick and the Pi.
+browser. Started with `rover up`, it also starts and stops the rover, works the brake and tests the wheels.
+
+## The whole rover from the laptop
+
+```bash
+rover up <user>@<pi-address> --setup   # once per Pi: asks for its password
+rover up                               # every time after that, the address is remembered
+```
+
+The page opens on the **Launch** screen.
+
+| Button | On the Pi | On the laptop |
+|---|---|---|
+| Full stack | CAN, boards and mobility, with the brake on | starts the joystick |
+| Bench | stops mobility, starts the boards alone | stops the joystick |
+| Stop all | stops the stack and closes a recording | stops the joystick |
+
+- **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-wheel) does, with the same limits.
+  Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
+  window loses focus, and one second after the page stops answering.
+- **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it
+  was. The next `rover up` finds it, and Full stack then only adds the joystick.
+- **Who can press the buttons:** only the browser that `rover up` opened on this laptop. The page on another device
+  shows data alone.
+- `--setup` copies your SSH key, and installs `rover-can.service`, which brings up CAN at every boot
+  ([install_can_service.sh](../../../tools/pi/install_can_service.sh)). It lets the Pi's user restart that one service
+  without a password. Run it again after a change of `configs/can/buses.yaml` or `driver.yaml`.
+
+Without `rover up` the page is **view only**, as below.
 
 ## On the laptop, with the rover
 
@@ -36,8 +64,8 @@ What to expect:
 - **Panels empty after the Pi restarts:** a bridge started before the Pi's stack passes on only the latched brake
   state. Stop the script and start it again, then reload the page.
 - **Link lost:** no ROS data arrives at all, so the stack on the Pi is stopped or the laptop is on another network.
-- **Brake (X):** shows the brake from `safety/brake`. Pressing it only logs an error, since the bridge allows no
-  service call. Brake with the joystick (Start toggles it) or `~/rover.sh brake` on the Pi.
+- **Brake (X):** shows the brake from `safety/brake`. Without `rover up`, pressing it only logs an error, since the
+  bridge allows no service call. Brake with the joystick (Start toggles it) or `~/rover.sh brake` on the Pi.
 - **Drive keys, steering modes, CAN buttons, goals and routes** send nothing, for the same reason.
 - **+ Topic** in the top bar adds a panel that shows any topic as text; add as many as needed. Each has Pause,
   Close and Pop out, and keeps its topic after a reload. Odometry shows the pose and twist only.
@@ -80,7 +108,7 @@ screen, `?bridge=ws://host:8765` reads from a bridge on another machine.
 | `web/src/panels/` | every panel, and the starting layout of each screen (`index.ts`) |
 | `web/src/main.ts` | top bar, keys, render loop |
 
-Keys: F1 to F5 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
+Keys: F1 to F7 screens, W A S D drive, Shift boost, Space stop, 1 to 4 steering mode, + and - speed, X brake,
 L lock or unlock the layout, Tab next camera, J keyboard or joystick, H the list of controls. The Controls button at
 the bottom right (or H) shows them and changes them; the defaults are `bindings` in `config/dashboard.yaml`, and a
 change is kept in that browser.
