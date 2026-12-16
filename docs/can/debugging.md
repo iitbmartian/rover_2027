@@ -158,6 +158,16 @@ per direction every `trace.throttle` s (0 logs every frame), and an empty `trace
 live parameters. A line reads `b1 tx type 9 length 5 data 01 64 00 00 01`, with `type` as in
 [the id layout](frames.md#id-layout). A board name that is not on the bus is refused with its name.
 
+### Board nodes
+
+Each board node `<board>_board` has the same tools for its own board, so one board is debugged with its bus and its node
+running. Its diagnostics keys come in the groups `heartbeat.*`, `rx.*`, `tx.*` and `brake.*`. The service
+`/<board>_board/dump` answers with the settings, the heartbeat verdict and timings, the counters, the last refusal of each
+side and the recent events (`event_log_size` of them). The loggers are `<board>_board.rx`, `.tx`, `.heartbeat`, `.brake`
+and `.command`. The parameters `trace.direction` (`rx`, `tx`, `both`, `none`) and `trace.throttle` (seconds) log the
+frames of that board with their fields by name and unit, and are live. See the
+[rover_can_boards README](../../src/hardware/can_bus/rover_can_boards/README.md#debugging).
+
 ### A walk through, for a board that does not react
 
 1. `rover can status <board>` says whether the manager sees the board.

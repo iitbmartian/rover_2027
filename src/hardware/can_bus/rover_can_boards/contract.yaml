@@ -31,3 +31,5 @@ publishes:
   - {topic: can/*/tx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: its heartbeat request every heartbeat.period, and the frames of a command of the board"}
   - {topic: hw/*/health, type: rover_msgs/msg/BoardHeartbeat, qos: "reliable, transient local, depth 1", note: "one topic per board: ready and why not, the delay of the reply, the status bits; at each reply, at each change and every health_period"}
   - {topic: diagnostics, type: diagnostic_msgs/msg/DiagnosticArray, note: "one status <board>_board: <board>: what the node counts and what its heartbeat says"}
+services:
+  - {name: "*_board/dump", type: std_srvs/srv/Trigger, note: "the board node's settings, heartbeat verdict and timings, counters, brake, last refusals and recent events as text in message"}

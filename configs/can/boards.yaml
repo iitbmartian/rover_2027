@@ -39,6 +39,7 @@ defaults:
     health: hw/{board}/health
     diagnostics: diagnostics
     brake: safety/brake           # std_msgs/Bool; engaged: the node sends the class's safe frame
+    dump: "{board}_board/dump"    # std_srvs/Trigger: the node's state as text
   node:
     rx_depth: 1000                # nothing is thinned
     state_depth: 10
@@ -47,6 +48,9 @@ defaults:
     diagnostics_rate: 2.0         # Hz
     health_period: 0.5            # s between health reports when nothing changes
     restart_delay: 0.5            # s
+    trace_direction: none         # rx, tx, both or none: frames logged under the node's rx and tx loggers
+    trace_throttle: 0.5           # s between two traced frames of one direction, 0 logs every frame
+    event_log_size: 50            # events the dump service keeps
     accept_commands: false        # true: the node encodes hw/{board}/command
 
 # The classes are in name order: the supervisor lists them so.

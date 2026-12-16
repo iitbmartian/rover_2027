@@ -17,6 +17,10 @@ wrist_board:
     state_depth: 10
     command_depth: 1
     accept_commands: true
+    dump_service: wrist_board/dump
+    trace.direction: none
+    trace.throttle: 0.5
+    event_log_size: 50
     heartbeat.reply: heartbeat_reply
     heartbeat.timeout: 0.2
     heartbeat.request: heartbeat
