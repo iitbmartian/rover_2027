@@ -33,7 +33,7 @@ def build(**params):
     )
 
 
-class FakeDriver(Probe):
+class FakeBioboxDriver(Probe):
     """Stands in for biobox_driver and its boards, as the real board and driver behave: one
     board_state on each connect, and one after each relay_commands message (the driver asks for
     it), with the board's actual outputs. answer=False: the board never answers."""
@@ -116,7 +116,7 @@ def select(operator, box):
 
 
 def test_a_goal_connects_the_box_and_announces_it_after_the_first_frame(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         result = select(operator, 2)
         assert (result.success, result.active_box, result.address) == (True, 2, "192.168.0.70")
@@ -127,7 +127,7 @@ def test_a_goal_connects_the_box_and_announces_it_after_the_first_frame(ros):
 
 
 def test_a_second_box_switches_the_old_box_off_first(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 1)
         operator.request.publish(BioboxOutputs(box=1, led=True, peltier=True))
@@ -147,7 +147,7 @@ def test_a_second_box_switches_the_old_box_off_first(ros):
 
 
 def test_an_old_box_that_does_not_confirm_off_is_switched_and_reported(ros):
-    driver, operator = FakeDriver(answer=False), Operator()
+    driver, operator = FakeBioboxDriver(answer=False), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 1)
         result = select(operator, 2)
@@ -155,7 +155,7 @@ def test_an_old_box_that_does_not_confirm_off_is_switched_and_reported(ros):
 
 
 def test_a_request_is_sent_to_the_driver_and_confirmed_by_the_board(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 4)
         operator.request.publish(BioboxOutputs(box=4, led=True, peltier=False))
@@ -169,7 +169,7 @@ def test_a_request_is_sent_to_the_driver_and_confirmed_by_the_board(ros):
 
 
 def test_a_driver_that_is_down_fails_the_goal(ros):
-    driver, operator = FakeDriver(serve=False), Operator()
+    driver, operator = FakeBioboxDriver(serve=False), Operator()
     with ros.running(driver, operator, build()):
         result = select(operator, 2)
         assert not result.success and result.active_box == 0
@@ -177,14 +177,14 @@ def test_a_driver_that_is_down_fails_the_goal(ros):
 
 
 def test_no_frame_after_the_connect_fails_the_goal(ros):
-    driver, operator = FakeDriver(frames=False), Operator()
+    driver, operator = FakeBioboxDriver(frames=False), Operator()
     with ros.running(driver, operator, build()):
         result = select(operator, 2)
         assert not result.success and "no frame" in result.message
 
 
 def test_a_goal_during_an_assay_run_is_aborted_with_the_reason(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         operator.assay_running(True)
         settle(1.0)  # the latched flag reaches box_supervisor
@@ -194,7 +194,7 @@ def test_a_goal_during_an_assay_run_is_aborted_with_the_reason(ros):
 
 
 def test_a_second_goal_while_switching_is_aborted_and_leaves_the_switch_alone(ros):
-    driver, operator = FakeDriver(frames=False), Operator()
+    driver, operator = FakeBioboxDriver(frames=False), Operator()
     with ros.running(driver, operator, build(first_frame_timeout=3.0)):
         first = operator.send(1)
         assert first.accepted
@@ -206,7 +206,7 @@ def test_a_second_goal_while_switching_is_aborted_and_leaves_the_switch_alone(ro
 
 
 def test_a_box_outside_1_to_4_fails_with_its_number(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         result = select(operator, 5)
         assert not result.success and "box 5" in result.message
@@ -228,7 +228,7 @@ def last_output_state(operator):
 
 
 def test_switching_away_from_a_box_with_its_outputs_off_confirms_the_off(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 1)
         result = select(operator, 2)
@@ -236,7 +236,7 @@ def test_switching_away_from_a_box_with_its_outputs_off_confirms_the_off(ros):
 
 
 def test_after_a_switch_the_new_box_outputs_are_confirmed(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 1)
         select(operator, 3)
@@ -249,7 +249,7 @@ def test_after_a_switch_the_new_box_outputs_are_confirmed(ros):
 
 
 def test_the_active_box_again_reconnects_and_keeps_its_outputs(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 2)
         operator.request.publish(BioboxOutputs(box=2, led=True, peltier=True))
@@ -266,7 +266,7 @@ def test_the_active_box_again_reconnects_and_keeps_its_outputs(ros):
 
 
 def test_a_request_during_a_switch_is_ignored(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build(confirm_timeout=2.0)):
         select(operator, 1)
         driver.answer = False
@@ -278,7 +278,7 @@ def test_a_request_during_a_switch_is_ignored(ros):
 
 
 def test_output_state_unconfirms_when_the_board_goes_silent(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 2)
         operator.request.publish(BioboxOutputs(box=2, led=False, peltier=True))
@@ -295,7 +295,7 @@ def test_output_state_unconfirms_when_the_board_goes_silent(ros):
 
 
 def test_a_stale_assay_running_from_a_stopped_publisher_does_not_block_a_switch(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     assay = Probe("stopped_assay_supervisor")
     flag = assay.create_publisher(Bool, "biobox/assay_running", LATCHED)
     with ros.running(driver, operator, build()):
@@ -307,7 +307,7 @@ def test_a_stale_assay_running_from_a_stopped_publisher_does_not_block_a_switch(
 
 
 def test_a_refused_goal_reports_the_active_box_and_its_address(ros):
-    driver, operator = FakeDriver(), Operator()
+    driver, operator = FakeBioboxDriver(), Operator()
     with ros.running(driver, operator, build()):
         select(operator, 1)
         operator.assay_running(True)

@@ -2,8 +2,8 @@
 // WiFi name and password are NOT here: they live in secrets.h (never
 // committed). Every #define of this file is listed in board.yaml, and
 // the ROS values are in configs/bio/biobox.yaml: a test compares them.
-#ifndef FIRMWARE_ESP32_BIOBOX_SETTINGS_H_
-#define FIRMWARE_ESP32_BIOBOX_SETTINGS_H_
+#ifndef FIRMWARE__ESP32__BIOBOX__SETTINGS_H_
+#define FIRMWARE__ESP32__BIOBOX__SETTINGS_H_
 
 // ---- Which box is this? 1..4. Sets the static IP (last octet =
 // NET_HOST_BASE + BOX_ID).
@@ -90,4 +90,4 @@
 // ---- Time given to the WiFi join before it is tried again, in milliseconds.
 #define WIFI_RETRY_MS 10000
 
-#endif  // FIRMWARE_ESP32_BIOBOX_SETTINGS_H_
+#endif  // FIRMWARE__ESP32__BIOBOX__SETTINGS_H_

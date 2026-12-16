@@ -5,7 +5,7 @@
 
 #include <string>
 
-#include "biobox_logic.h"
+#include "biobox_logic.hpp"
 #include "host_abi.h"
 
 namespace

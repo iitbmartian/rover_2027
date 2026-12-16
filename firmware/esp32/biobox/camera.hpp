@@ -1,6 +1,6 @@
 // The OV2640 camera of the AI-Thinker ESP32-CAM.
-#ifndef FIRMWARE_ESP32_BIOBOX_CAMERA_H_
-#define FIRMWARE_ESP32_BIOBOX_CAMERA_H_
+#ifndef FIRMWARE__ESP32__BIOBOX__CAMERA_HPP_
+#define FIRMWARE__ESP32__BIOBOX__CAMERA_HPP_
 
 #include "Arduino.h"
 #include "esp_camera.h"
@@ -25,7 +25,8 @@
 #define HREF_GPIO_NUM 23
 #define PCLK_GPIO_NUM 22
 
-namespace biobox {
+namespace biobox
+{
 
 // Sizes of the camera library's enum, which the settings header cannot name. 800x600 JPEGs at
 // 5 per second fit the board's WiFi, which a 1600x1200 frame would not.
@@ -33,9 +34,11 @@ constexpr framesize_t kFrameSizeWithPsram = FRAMESIZE_SVGA;
 constexpr framesize_t kFrameSizeNoPsram = FRAMESIZE_VGA;
 constexpr uint32_t kCameraClockHz = 20000000;  // clock of the OV2640, fixed by the module
 
-class Camera {
- public:
-  bool Begin() {
+class Camera
+{
+public:
+  bool Begin()
+  {
     // Zero every field first: fb_location and grab_mode must not hold stack garbage.
     camera_config_t config = {};
     config.ledc_channel = LEDC_CHANNEL_0;
@@ -86,4 +89,4 @@ class Camera {
 
 }  // namespace biobox
 
-#endif  // FIRMWARE_ESP32_BIOBOX_CAMERA_H_
+#endif  // FIRMWARE__ESP32__BIOBOX__CAMERA_HPP_

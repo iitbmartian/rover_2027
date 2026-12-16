@@ -1,22 +1,26 @@
 // One relay channel of the 2-channel relay module (Arduino calls).
-#ifndef FIRMWARE_ESP32_BIOBOX_RELAY_OUTPUT_H_
-#define FIRMWARE_ESP32_BIOBOX_RELAY_OUTPUT_H_
+#ifndef FIRMWARE__ESP32__BIOBOX__RELAY_OUTPUT_HPP_
+#define FIRMWARE__ESP32__BIOBOX__RELAY_OUTPUT_HPP_
 
 #include "Arduino.h"
 
 #include "settings.h"
 
-namespace biobox {
+namespace biobox
+{
 
 // One relay channel. Active-low module: "on" pulls the pin LOW, "off" releases it (input, high
 // impedance) so the module's own 5 V side keeps the channel fully off. The level is written
 // before the pin becomes an output, so there is no glitch.
-class RelayOutput {
- public:
-  explicit RelayOutput(int pin) : pin_(pin) {}
+class RelayOutput
+{
+public:
+  explicit RelayOutput(int pin)
+  : pin_(pin) {}
 
-  void Set(bool on) {
-    if (known_ && on == on_) return;
+  void Set(bool on)
+  {
+    if (known_ && on == on_) {return;}
     known_ = true;
     on_ = on;
 #if RELAY_ACTIVE_LOW
@@ -32,7 +36,7 @@ class RelayOutput {
 #endif
   }
 
- private:
+private:
   const int pin_;
   bool on_ = false;
   bool known_ = false;
@@ -40,4 +44,4 @@ class RelayOutput {
 
 }  // namespace biobox
 
-#endif  // FIRMWARE_ESP32_BIOBOX_RELAY_OUTPUT_H_
+#endif  // FIRMWARE__ESP32__BIOBOX__RELAY_OUTPUT_HPP_
