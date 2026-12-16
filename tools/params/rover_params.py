@@ -15,17 +15,18 @@ import threading
 import time
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tools/, for params
 
 import rclpy
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
+from rclpy.signals import SignalHandlerOptions
+
 from params.file_values import FileValues
 from params.file_watch import FileWatch
 from params.live_params import ABSENT, REFUSED, LiveParams
 from params.param_client import ParamClient
-from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
-from rclpy.signals import SignalHandlerOptions
 
+REPO = Path(__file__).resolve().parents[2]
 LOOK = 0.3  # s between looks at the files
 
 

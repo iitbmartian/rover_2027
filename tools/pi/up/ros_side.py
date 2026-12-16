@@ -9,7 +9,6 @@ from bench.bench_link import BRAKE, BRAKE_REQUEST, BenchNode
 from bench.command_signs import CommandSigns
 from bench.wheel_book import WheelBook, WheelText
 from bench.wheel_frames import WheelFrames
-from params.param_client import ParamClient
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.signals import SignalHandlerOptions
 from rover_configs import ConfigLoader
@@ -19,6 +18,7 @@ from rover_node_kit.values.rover_values import RoverValues
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
 
+from params.param_client import ParamClient
 from up.bench_session import BenchSession, BenchTimes
 
 ANSWER_WAIT = 3.0  # s for the brake node to answer

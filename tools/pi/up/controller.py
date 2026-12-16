@@ -5,7 +5,10 @@ import time
 from up.pi_link import LinkError
 
 NO_BRAKE = "could not engage the brake"  # of rover.sh
-HARDWARE, MOBILITY = "hardware", "mobility"  # parts of tools/config.yaml: CAN with the boards, controls
+HARDWARE, MOBILITY = (
+    "hardware",
+    "mobility",
+)  # parts in tools/config.yaml
 
 
 class Controller:

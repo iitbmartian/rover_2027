@@ -25,14 +25,15 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(1, str(Path(__file__).resolve().parents[1]))  # tools/, for params
-from params.file_values import FileValues
-from params.file_watch import FileWatch
-from params.live_params import LiveParams
 from up.api import ApiServer, Routes
 from up.controller import Controller
 from up.jobs import JobRunner
 from up.pi_link import LinkError, PiLink, PiState
 from up.programs import Program
+
+from params.file_values import FileValues
+from params.file_watch import FileWatch
+from params.live_params import LiveParams
 
 REPO = Path(__file__).resolve().parents[2]
 WHEELS = ("fl", "fr", "bl", "br")
