@@ -7,6 +7,8 @@ explicit mode the shared steering angle is moved by the steering rate command.
 The steering modes are defined here and nowhere else. The node serves set_steer_mode, publishes the
 mode in use on steering_mode and the list of modes, with what each asks of the operator, on
 steering_modes. Both topics are latched.
+
+The limits, ramps, timeouts and rates may change while it drives (steering/steering_parameters.py).
 """
 
 import math
@@ -22,6 +24,7 @@ from rover_drive_kinematics.swerve.swerve_limits import MODES, SwerveLimits
 from rover_drive_kinematics.swerve.swerve_solver import SwerveSolver
 from rover_msgs.msg import SteerModeRoles, SteerModes
 from rover_msgs.srv import SetSteerMode
+from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
@@ -32,17 +35,13 @@ from std_msgs.msg import Float64, String
 from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.mode_switch import ModeSwitch
 from rover_drive_control.steering.steer_mode_registry import SteerModeRegistry
-from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
-
-LIMIT_NAMES = tuple(vars(SwerveLimits()))
-NUMBERS = (
-    "update_rate",
-    "command_timeout",
-    "release_settle",
-    "zero_command",
-    "diagnostics_rate",
-    *LIMIT_NAMES,
+from rover_drive_control.steering.steering_parameters import (
+    LIMIT_NAMES,
+    NUMBERS,
+    TIMERS,
+    SteeringParameterTable,
 )
+from rover_drive_control.steering.steering_session import SessionSettings, SteeringSession
 
 
 class SwerveKinematicsNode(Node):
@@ -57,9 +56,8 @@ class SwerveKinematicsNode(Node):
         read = RequiredSettings(self, PackageFiles.source(self.get_name())).read
         for name in (*NUMBERS, "feedback_msg"):
             read(name)
-        NodeParameters.guard(
-            self, NUMBERS, positive=("update_rate", "diagnostics_rate"), fixed=NUMBERS
-        )
+        NodeParameters.guard(self, NUMBERS, positive=TIMERS)
+        self._read = read
         self.dt = 1.0 / read("update_rate")
         self.session = self._make_session(read)
         self.registry = self._make_registry(read)
@@ -81,8 +79,11 @@ class SwerveKinematicsNode(Node):
         self.setpoint_pub = self.create_publisher(JointState, "wheel_targets", 10)
         self.aim_pub = self.create_publisher(Float64, "steering_aim", 10)
         self.diag_pub = self.create_publisher(DiagnosticArray, "status_report", 10)
-        self.create_timer(self.dt, self.step)
-        self.create_timer(1.0 / read("diagnostics_rate"), self.publish_diagnostics)
+        self._periodic = []
+        self._start_timers()
+        # no value restarts this node: the ones it uses at start only are refused
+        table = SteeringParameterTable.build()
+        self.live = LiveParameters(self, table, self._apply, None, delay=0.0)
         self.publish_modes()
         self.get_logger().info(f"swerve kinematics up, mode={self.solver.mode}")
 
@@ -95,16 +96,33 @@ class SwerveKinematicsNode(Node):
         return registry
 
     def _make_session(self, read):
-        limits = SwerveLimits(**{n: float(read(n)) for n in LIMIT_NAMES})
         path = read("kinematics_file") or GeometryLoader.default_path()
-        solver = SwerveSolver(GeometryLoader.load(path), limits, mode=read("mode"))
-        settings = SessionSettings(
-            float(read("command_timeout")),
-            float(read("release_settle")),
-            float(read("zero_command")),
-            self.dt,
-        )
-        return SteeringSession(solver, settings)
+        solver = SwerveSolver(GeometryLoader.load(path), self._limits(), mode=read("mode"))
+        return SteeringSession(solver, self._timing())
+
+    def _limits(self):
+        return SwerveLimits(**{n: float(self._read(n)) for n in LIMIT_NAMES})
+
+    def _timing(self):
+        names = ("command_timeout", "release_settle", "zero_command")
+        return SessionSettings(*(float(self._read(n)) for n in names), self.dt)
+
+    def _start_timers(self):
+        for timer in self._periodic:
+            self.destroy_timer(timer)
+        self._periodic = [
+            self.create_timer(self.dt, self.step),
+            self.create_timer(1.0 / self._read("diagnostics_rate"), self.publish_diagnostics),
+        ]
+
+    def _apply(self, changed):
+        """Use the parameters as they are now; changed names the ones that are new. Runs between
+        two steps, on the node's one thread."""
+        self.dt = 1.0 / self._read("update_rate")
+        self.session.retune(self._limits(), self._timing())
+        if any(name in changed for name in TIMERS):
+            self._start_timers()
+        self.get_logger().info(f"changed: {', '.join(f'{k} {v}' for k, v in changed.items())}")
 
     @property
     def solver(self):

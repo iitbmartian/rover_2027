@@ -42,6 +42,13 @@ class SteeringSession:
         self.gate = CommandGate(settings.release_settle)
         self._previous = None  # steering angles of the last step
 
+    def retune(self, limits, settings):
+        """New solver limits and timing while driving; the commands and the motion stay."""
+        self.solver.set_limits(limits)
+        self.settings = settings
+        self.velocity.timeout = self.aim.rate.timeout = settings.command_timeout
+        self.gate.settle = settings.release_settle
+
     def take_velocity(self, body, now):
         """A body motion command (vx m/s, vy m/s, yaw rate rad/s)."""
         zero = self._zero(*body) and (not self._explicit or self._zero(self.aim.rate.value(now)))
