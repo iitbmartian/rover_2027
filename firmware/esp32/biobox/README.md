@@ -3,7 +3,7 @@
 Firmware for one BIOBOX: an AI-Thinker ESP32-CAM that sends time stamped camera frames at 5 Hz and switches a
 **12 V LED (GPIO 12)** and a **12 V Peltier (GPIO 13)**, each through one channel of a 2-channel relay module.
 It talks to the onboard computer (Raspberry Pi or NUC) over two TCP sockets on WiFi. There are up to four boxes,
-each with its own static IP. The ROS driver is written in [`src/controls/bio`](../../../src/controls/bio/README.md).
+each with its own static IP. The ROS driver is `biobox_driver` of [`rover_biobox`](../../../src/hardware/rover_biobox/README.md).
 [docs/INTERFACE.md](docs/INTERFACE.md) is the contract between the two.
 
 ```

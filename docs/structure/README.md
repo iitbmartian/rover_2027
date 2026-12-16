@@ -30,6 +30,7 @@ some of these launch files, and a person starts the others beside them. A planne
 | `rover_can_boards` | hardware/can | `boards.launch.py`: one board node per board | [README](../../src/hardware/can/rover_can_boards/README.md) |
 | `rover_bench` | hardware | `bench.launch.py`: the Bench, the action server `bench/run` that runs one board by hand, real rover only | [README](../../src/hardware/rover_bench/README.md) |
 | `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
+| `rover_biobox` | hardware | `biobox.launch.py`: driver, box switching, assay and panorama | [README](../../src/hardware/rover_biobox/README.md) |
 | `rover_joints` | hardware/joints | `joints.launch.py`: `wheel_joints`, included by `hardware.launch.py`; `rover calibrate sensors` and `rover calibrate filter` open the calibration windows | [README](../../src/hardware/joints/rover_joints/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
 | `cameras`, `comms` | hardware | planned | [cameras](../../src/hardware/cameras/README.md), [comms](../../src/hardware/comms/README.md) |
@@ -40,7 +41,7 @@ some of these launch files, and a person starts the others beside them. A planne
 | `rover_teleop` | controls/teleop | `teleop.launch.py`: the brake and one input (`input:=keyboard`, `keyboard_terminal`, `joy`, `none`) | [README](../../src/controls/teleop/rover_teleop/README.md) |
 | `rover_arm_control` | controls/arm | `arm_nodes.launch.py` | [README](../../src/controls/arm/rover_arm_control/README.md) |
 | `rover_arm_kinematics` | controls/arm | none, a library | [README](../../src/controls/arm/rover_arm_kinematics/README.md) |
-| `bio` | controls | planned | [bio](../../src/controls/bio/README.md) |
+| `bio` | controls | planned (the biobox software is in `rover_biobox`) | [bio](../../src/controls/bio/README.md) |
 | `rover_ekf` | autonomy | `ekf.launch.py`, `gps_fusion.launch.py` | [README](../../src/autonomy/rover_ekf/README.md) |
 | `rover_slam` | autonomy | `slam.launch.py` | [README](../../src/autonomy/rover_slam/README.md) |
 | `rover_nav2` | autonomy | `navigation.launch.py` | [README](../../src/autonomy/rover_nav2/README.md) |
