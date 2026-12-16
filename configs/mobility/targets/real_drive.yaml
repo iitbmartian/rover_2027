@@ -35,8 +35,9 @@ wheel_controller:
     steer: {kp: 2.5, ki: 0.8, kd: 0.05, deadzone: 0.0873}
     # fr steering hunted on the bench: lower gains
     fr_steer: {kp: 1.5, ki: 0.3, kd: 0.05}
-    # fr drive oscillated a little at about 0.12 duty with the shared kp
-    fr_drive: {kp: 0.03}
+    # fr turns about 1.9 times faster than the others, so its feedforward is 0.19 / 1.9. A small i_limit and kp
+    # keep a wrong encoder reading from adding much duty (as rover_2027_main on the rover, 2026-12-16).
+    fr_drive: {kp: 0.01, kv: 0.1, i_limit: 0.1}
 
 # The real rover's wheel boards (rover_drive_control wheel_boards): efforts to duties and back from board
 # states. Duties go to hw/<w>/command already signed; the board node only encodes them. Read at start.
@@ -86,7 +87,7 @@ wheel_boards:
       fl_steer: {cmd_sign: 1.0, read_sign: 1.0}
       br_drive: {cmd_sign: 1.0, read_sign: -1.0, deadband: 0.1}
       br_steer: {cmd_sign: 1.0, read_sign: 1.0}
-      bl_drive: {cmd_sign: 1.0, read_sign: 1.0, deadband: 0.1}
+      bl_drive: {cmd_sign: -1.0, read_sign: 1.0, deadband: 0.1}   # motor flipped on the rover 2026-12-16 evening, as bl_steer
       bl_steer: {cmd_sign: -1.0, read_sign: 1.0}
 
 # No IMU on the rover yet, so wheel odometry owns odom -> base_footprint.
