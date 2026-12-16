@@ -1,0 +1,12 @@
+# Takes a panorama: frame_count photos frame_period apart, then stitched. Served by panorama_supervisor
+# of rover_biobox as biobox/take_panorama. Cancel stops it and nothing is stitched.
+---
+bool success
+string message
+string method                      # features, angles or failed
+string saved_path                  # the panorama image on disk, empty when it failed
+sensor_msgs/CompressedImage panorama   # JPEG
+---
+uint32 frames_taken
+uint32 frame_count
+string stage                       # capturing or stitching

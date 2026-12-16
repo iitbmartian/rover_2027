@@ -158,6 +158,7 @@ trust the folder, so the categories load. Each category README summarises its sk
 | [Gazebo port](docs/porting/rover_gazebo.md) | plan for the Gazebo simulation |
 | [mobility port](docs/porting/rover_drive_control.md) | plan for the drive stack |
 | [Unity port](docs/porting/rover_unity.md) | plan for the ROS side of the Unity simulation |
+| [biobox port](docs/porting/rover_biobox.md) | plan and result of the biobox driver, box switch, assay and panorama |
 
 ## Checks before reporting a task done
 

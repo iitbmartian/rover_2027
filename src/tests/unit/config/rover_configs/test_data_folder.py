@@ -63,6 +63,14 @@ def test_the_cmake_installs_the_data_from_the_root_folder():
     assert "../../../configs" in cmake and "install(DIRECTORY ${CONFIGS_DATA}/can" in cmake
 
 
+def test_every_folder_of_configs_with_yaml_is_installed():
+    cmake = (REPO / "src/config/rover_configs/CMakeLists.txt").read_text(encoding="utf-8")
+    installed = set(re.findall(r"\$\{CONFIGS_DATA\}/(\w+)", cmake))
+    folders = [p for p in (REPO / "configs").iterdir() if p.is_dir()]
+    with_yaml = {p.name for p in folders if any(p.rglob("*.yaml"))}
+    assert with_yaml - installed == set()
+
+
 def test_no_tracked_file_names_a_folder_that_was_moved():
     listed = subprocess.run(
         ["git", "-C", str(REPO), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],

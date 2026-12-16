@@ -1,0 +1,13 @@
+# Stitches photos into one panorama: feature matching, then the known pan angles when matching fails,
+# then a crop to 1:3. Served by panorama_stitcher of rover_biobox as biobox/stitch_panorama, sent by
+# panorama_supervisor.
+sensor_msgs/CompressedImage[] frames   # JPEGs in capture order
+float64[] angles_deg                   # deg, pan angle of each frame, empty: unknown
+---
+bool success
+string message
+string method                      # features, angles or failed
+string saved_path                  # the panorama image on disk, empty when it failed
+sensor_msgs/CompressedImage panorama   # JPEG
+---
+string stage                       # stitching or saving

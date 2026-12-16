@@ -1,0 +1,73 @@
+# Manifest of the BIOBOX board (ESP32-CAM). Schema: src/tests/ros2/firmware/README.md.
+board: biobox
+link: tcp                       # control socket: packets [type, length, data]. The camera feed has its own socket
+header: settings.h
+sources: [biobox_logic.cpp]     # free of chip calls: built for the board and for the PC
+# {out} is a scratch folder. The Arduino core is pinned in CI (.github/workflows/ci.yml).
+build: [arduino-cli, compile, --fqbn, "esp32:esp32:esp32cam", --output-dir, "{out}", .]
+driver: [src/controls/bio, src/hardware/rover_biobox]  # ROS folders whose change retests the board
+settings:                       # every #define of the header; ros: where ROS holds the same
+  BOX_ID: {value: 1}
+  NET_PREFIX_1: {value: 192}
+  NET_PREFIX_2: {value: 168}
+  NET_PREFIX_3: {value: 0}
+  NET_HOST_BASE: {value: 68}
+  NET_GATEWAY_4: {value: 1}
+  NET_SUBNET_MASK_1: {value: 255}
+  NET_SUBNET_MASK_2: {value: 255}
+  NET_SUBNET_MASK_3: {value: 255}
+  NET_SUBNET_MASK_4: {value: 0}
+  FEED_PORT:
+    value: 5000
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.feed_port}
+  CONTROL_PORT:
+    value: 5001
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.control_port}
+  LED_PIN: {value: 12}
+  PELTIER_PIN: {value: 13}
+  RELAY_ACTIVE_LOW: {value: 1}
+  LED_COMMAND_TIMEOUT_MS: {value: 0}
+  COMMAND_TIMEOUT_MS:
+    value: 10000
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.command_timeout, factor: 1000}
+  RELAY_COMMAND_TYPE: {value: 1}
+  RELAY_COMMAND_LENGTH: {value: 2}
+  STATE_REQUEST_TYPE: {value: 2}
+  STATE_REQUEST_LENGTH: {value: 1}
+  STATE_TYPE: {value: 3}
+  STATE_LENGTH: {value: 3}
+  PACKET_HEADER_BYTES:
+    value: 2
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.packet_header_bytes}
+  PACKET_DATA_MAX_BYTES:
+    value: 8
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.packet_data_max}
+  PACKET_BUFFER_BYTES: {value: 64}
+  REPLY_QUEUE_PACKETS: {value: 8}
+  FEED_TYPE:
+    value: 16
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.feed.type}
+  FEED_HEADER_BYTES:
+    value: 13
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.feed.header_bytes}
+  FEED_PERIOD_MS:
+    value: 200
+    ros: {file: configs/bio/biobox.yaml, key: biobox.ros__parameters.feed_period, factor: 1000}
+  FEED_JPEG_QUALITY: {value: 10}
+  FEED_JPEG_QUALITY_NO_PSRAM: {value: 12}
+  FEED_SEND_TIMEOUT_S: {value: 2}
+  FEED_IDLE_MS: {value: 20}
+  FEED_STACK_BYTES: {value: 8192}
+  CONTROL_READ_CHUNK_BYTES: {value: 32}
+  CONTROL_SEND_TIMEOUT_S: {value: 1}
+  SERIAL_BAUD: {value: 115200}
+  TICK_PERIOD_MS: {value: 20}
+  WIFI_RETRY_MS: {value: 10000}
+messages:                       # to: who receives. The layout is read from the ROS file
+  relay_command: {to: board, file: configs/bio/biobox.yaml, key: biobox.ros__parameters.relay_command}
+  state_request: {to: board, file: configs/bio/biobox.yaml, key: biobox.ros__parameters.state_request}
+  state: {to: ros, file: configs/bio/biobox.yaml, key: biobox.ros__parameters.state}
+talk:
+  command: {message: relay_command, values: {led: 1, peltier: 1}}
+  safe: {peltier: 0}            # the LED has no timeout, only the Peltier is made safe
+  request: {message: state_request, values: {token: 7}, reply: state, expect: {token: 7, led: 0, peltier: 0}}
