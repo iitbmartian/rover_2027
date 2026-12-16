@@ -5,7 +5,9 @@ import math
 
 import pytest
 from rclpy.parameter import Parameter
+from rover_drive_control.health.mobility_health_node import MobilityHealthNode
 from rover_drive_control.loops.wheel_controller_node import WheelControllerNode
+from rover_drive_control.settings import PackageFiles
 from rover_drive_control.steering.swerve_kinematics_node import SwerveKinematicsNode
 from rover_node_kit.node.live_changes import NOT_OURS, START_ONLY
 from rover_test_utils import settle
@@ -101,3 +103,14 @@ def test_both_nodes_keep_running_after_a_change_of_their_rates(ros, loops, steer
         assert change(steering, update_rate=40.0)[0]
         settle(0.3)
         assert len(list(loops.timers)) == len({id(t) for t in loops.timers})
+
+
+def test_the_health_judges_by_the_new_age_and_keeps_what_it_heard(ros):
+    node = MobilityHealthNode(cli_args=PackageFiles().cli_args("mobility_health"))
+    try:
+        node.health.take_setpoints(1.0)
+        assert change(node, setpoint_timeout=9.0, zero_command=0.5) == (True, "")
+        assert node.health.limits.setpoint_timeout == 9.0 and node.zero_command == 0.5
+        assert START_ONLY in change(node, publish_rate=3.0)[1]
+    finally:
+        node.destroy_node()

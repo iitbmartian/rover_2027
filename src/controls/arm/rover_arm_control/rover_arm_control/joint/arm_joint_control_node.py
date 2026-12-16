@@ -10,6 +10,7 @@ from rover_arm_kinematics.joints.arm_axes import AXES
 from rover_arm_kinematics.mixing.motor_split import MotorInverts, MotorSplit
 from rover_arm_kinematics.mixing.wrist_mix import WristMix
 from rover_msgs.msg import ArmJog
+from rover_node_kit.node.live_parameters import LiveParameters
 from rover_node_kit.node.parameters import NodeParameters, RequiredSettings
 from rover_node_kit.node.qos import LATCHED
 from rover_node_kit.node.runner import NodeProcess
@@ -19,6 +20,7 @@ from std_msgs.msg import String
 from rover_arm_control.joint.command_outputs import TOPICS, CommandOutputs
 from rover_arm_control.joint.jog_intent import JogIntent
 from rover_arm_control.joint.joint_command import JointCommand
+from rover_arm_control.joint.joint_parameters import JointParameterTable
 from rover_arm_control.joint.neutral_gate import Admit, NeutralGate
 from rover_arm_control.settings import JOINT_FILE, LIMITS_FILE
 
@@ -49,13 +51,10 @@ class ArmJointControlNode(Node):
         limits = RequiredSettings(self, f"configs/{LIMITS_FILE}").read
         timing = RequiredSettings(self, f"configs/{JOINT_FILE}").read
         values = {name: limits(name) for name in RATES} | {name: timing(name) for name in TIMING}
-        NodeParameters.guard(
-            self, (*RATES, *TIMING), positive=("update_rate",), fixed=(*RATES, *TIMING)
-        )
+        NodeParameters.guard(self, (*RATES, *TIMING), positive=("update_rate",))
         self.dt = 1.0 / float(values["update_rate"])
         self._jog_timeout = float(values["jog_timeout"])
-        scale = float(values["arm_speed_scale"])
-        self._tops = {a.name: float(values[a.top]) * scale for a in AXES}
+        self._tops = self._scaled_tops(values)
         self._command = JointCommand(float(values["arm_ramp"]), float(values["arm_stop_ramp"]))
         self._split = MotorSplit(WristMix(bool(limits("pitch_same_way"))), STRAIGHT)
         self._outputs = CommandOutputs(self, TOPICS, int(values["idle_zeros"]))
@@ -68,7 +67,25 @@ class ArmJointControlNode(Node):
         self.create_subscription(String, "mode_in_use", self.on_mode, LATCHED)
         BrakeFollower(self, self.on_brake)
         self.create_timer(self.dt, self.step)
+        self._limits_read = limits
+        # no value restarts this node: the ones it uses at start only are refused
+        table = JointParameterTable.build()
+        self.live = LiveParameters(self, table, self._apply, None, delay=0.0)
         self.get_logger().info("arm joint control up, waiting for arm/mode")
+
+    @staticmethod
+    def _scaled_tops(values):
+        scale = float(values["arm_speed_scale"])
+        return {a.name: float(values[a.top]) * scale for a in AXES}
+
+    def _apply(self, _changed):
+        """Use the parameters as they are now, between two steps on the node's one thread."""
+        values = {name: self._limits_read(name) for name in RATES}
+        tops = self._scaled_tops(values)
+        ramps = float(values["arm_ramp"]), float(values["arm_stop_ramp"])
+        self._command.retune(*ramps, self._tops, tops)
+        self._tops = tops
+        self._jog_timeout = float(self._limits_read("jog_timeout"))
 
     @property
     def holding(self):

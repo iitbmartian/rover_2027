@@ -40,6 +40,10 @@ class WheelLinks:
         self._log = log
         self._timeout = timeout  # s
 
+    def set_timeout(self, timeout):
+        """The age in s after which a joint counts as absent, from now on."""
+        self._timeout = timeout
+
     def report(self, wheel, now):
         """The LinkReport of `wheel` at time `now` (s)."""
         joints = WHEEL_JOINTS[wheel]

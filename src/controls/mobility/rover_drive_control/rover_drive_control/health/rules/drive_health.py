@@ -4,7 +4,7 @@ The node tells this class what arrived and when, and asks for a report. Times ar
 node's clock.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from rover_drive_control.health.rules.arrival_log import ArrivalLog
 from rover_drive_control.health.rules.drive_verdict import DriveVerdict, StreamFacts
@@ -77,6 +77,12 @@ class DriveHealth:
     def limits(self):
         """The HealthLimits this judges by."""
         return self._limits
+
+    def set_limits(self, limits):
+        """New ages, kept apart from what was heard so far. The rate window stays."""
+        self._limits = replace(limits, rate_window=self._limits.rate_window)
+        self._feedback_links.set_timeout(limits.feedback_timeout)
+        self._command_links.set_timeout(limits.command_timeout)
 
     def take_feedback(self, joints, now):
         """The joints that a feedback message carried usable data for."""
