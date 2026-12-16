@@ -15,7 +15,7 @@ find_package(diagnostic_msgs REQUIRED)
 find_package(rover_actuators REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
-find_package(rover_can REQUIRED)
+find_package(rover_can_bus REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
 
@@ -34,7 +34,7 @@ target_include_directories(rover_sensors_core ${SCOPE}
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 # rover_actuators gives the one reader of board parameters (RequiredParams), headers only here
 target_link_libraries(rover_sensors_core ${SCOPE}
-  rover_can::rover_can_codec rover_actuators::rover_actuators_core)
+  rover_can_bus::rover_can_bus_codec rover_actuators::rover_actuators_core)
 
 # One component and one executable for each <name>_node.cpp below src/, in any depth. The class is
 # rover_sensors::<Name>Node with every part of the name capitalised, for example
@@ -72,7 +72,7 @@ install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_sensors_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(rover_can rover_actuators)
+ament_export_dependencies(rover_can_bus rover_actuators)
 
 ament_python_install_package(${PROJECT_NAME})
 file(GLOB SCRIPTS CONFIGURE_DEPENDS scripts/*)

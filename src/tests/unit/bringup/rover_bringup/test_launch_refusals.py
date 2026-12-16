@@ -99,7 +99,7 @@ def test_can_true_includes_the_three_can_launch_files_of_the_real_rover(includes
     launch, calls = includes
     launch.can_system(FakePlan("real", can_channel="can0=vcan0,can1=vcan0"))
     assert calls == [
-        ("rover_can", "can.launch.py", {"channel": "can0=vcan0,can1=vcan0"}),
+        ("rover_can_bus", "can.launch.py", {"channel": "can0=vcan0,can1=vcan0"}),
         ("rover_actuators", "actuators.launch.py", {}),
         ("rover_sensors", "sensors.launch.py", {}),
     ]

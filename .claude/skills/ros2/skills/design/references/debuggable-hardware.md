@@ -1,8 +1,8 @@
 # Debuggable hardware nodes
 
 A node that talks to a bus or a device is designed so that a person finds a fault from the outside, while it runs.
-Put these in the skeleton as lines of their own. `can_bus` of `rover_can` is the worked example
-([package README](../../../../../../src/hardware/can_bus/rover_can/README.md)).
+Put these in the skeleton as lines of their own. `can_bus` of `rover_can_bus` is the worked example
+([package README](../../../../../../src/hardware/can_bus/rover_can_bus/README.md)).
 
 | Need | Design | In `can_bus` |
 |---|---|---|

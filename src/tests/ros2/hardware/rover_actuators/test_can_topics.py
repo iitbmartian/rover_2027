@@ -83,7 +83,8 @@ def actuator(block, node):
     return ("rover_actuators", "board_actuator_node", file, True, node)
 
 
-# The driver and the manager of rover_can hold no names in code; their tests start them without one.
+# The driver and the manager of rover_can_bus hold no names in code; their tests start them without
+# one.
 # block of names.yaml -> (package, executable, settings file, whether it reads the shared board
 # patterns, the node that stands for the block: one board of the class)
 CPP = {

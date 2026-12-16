@@ -4,7 +4,7 @@ status: active
 # board_actuator_node, which picks what the board is sent by its class. The wheel boards are fr_actuator,
 # fl_actuator, br_actuator and bl_actuator; wrist_actuator, base_actuator and gripper_actuator are the other STM32
 # Black Pill boards; shoulder_actuator and elbow_actuator are the ODrives, one axis each. drive_actuator is the drive
-# adapter. The can/<board>/tx topics are the other side of rover_can.
+# adapter. The can/<board>/tx topics are the other side of rover_can_bus.
 subscribes:
   - {topic: hw/drive/*/duty, type: sensor_msgs/msg/JointState, qos: "reliable", note: "<board>_actuator of a wheel board: effort is duty, -1 to 1, of its drive and steer joints"}
   - {topic: can/*/health, type: rover_msgs/msg/CanHealth, qos: "reliable, transient local, depth 1", note: "from the can_manager of each bus: a wheel node counts the commands to its board while the board is silent"}

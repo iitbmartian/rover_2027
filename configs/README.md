@@ -29,9 +29,9 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `boards/<board>.yaml` | one board's calibration: signs, zeros, current scale, PWM range, gear ratio | board nodes, firmware build |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
-## No value in rover_can
+## No value in rover_can_bus
 
-The `rover_can` package holds no bus, board, node, topic or service name and no number in its code, launch file or a
+The `rover_can_bus` package holds no bus, board, node, topic or service name and no number in its code, launch file or a
 `config/` folder: every one is in `can/`. A node declares each parameter without a value and stops at start when one is
 missing, with `parameter <name> is not set; it belongs in configs/can/<file>`. Leave a key out only where the file says
 it may stay unset (`rx_cpus`, `tx_cpus`, `start_boards`, a board's `tx_depth`).
@@ -123,6 +123,6 @@ scale of a field there means changing the sketch in `firmware/esp32/power_box/` 
 
 ## Tests
 
-- `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can values
+- `src/tests/unit/config/rover_configs/test_rover_configs.py`: loader, parameters (equal to today's rover_can_bus values
   where the content is the same), consistency.
 - `src/tests/tools/tests/test_configs_check.py`: the lint rule.

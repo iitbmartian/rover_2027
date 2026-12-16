@@ -1,4 +1,4 @@
-# The CAN driver (rover_can can_bus): its timeouts, thread priorities and buffers. The bus is in
+# The CAN driver (rover_can_bus can_bus): its timeouts, thread priorities and buffers. The bus is in
 # buses.yaml, the boards in nodes.yaml, what may be sent to each in classes/; rover_configs gives
 # the driver those after this file. One driver runs per bus; every driver takes these settings,
 # the launch gives them to each under its own node name.

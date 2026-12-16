@@ -67,7 +67,7 @@ apply it in a post-set callback, or mark it `read_only`.
 A node that takes changes while it runs gives each parameter a kind. A live one is applied at once. A restart one
 makes the node rebuild its own part once, `restart_delay` after the first change, and a lifecycle node goes
 deactivate, cleanup, configure, activate. The check runs first and a refused value comes back with its reason.
-In C++ use the `LiveParameters` pattern of `rover_can` (a table of name, kind and check, one apply function, one
+In C++ use the `LiveParameters` pattern of `rover_can_bus` (a table of name, kind and check, one apply function, one
 restart function). The rule and the example are in
 [docs/structure/live-parameters.md](../../../../../../docs/structure/live-parameters.md#live-parameters). In Python the
 callbacks above do the same: the on-set callback is the check and the post-set callback applies.

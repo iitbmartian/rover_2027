@@ -1,4 +1,4 @@
-"""Message layouts from the ROS YAML, and the ROS codec itself (rover_can) called from Python."""
+"""Message layouts from the ROS YAML, and the ROS codec of rover_can_bus called from Python."""
 
 import ctypes
 from dataclasses import dataclass
@@ -9,8 +9,8 @@ import yaml
 from board_tests.compiler import HERE, shared_library
 
 REPO = Path(__file__).resolve().parents[5]
-CODEC = REPO / "src" / "hardware" / "can_bus" / "rover_can"
-# in the order of rover_can::codec::Type: name -> (bytes, signed)
+CODEC = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+# in the order of rover_can_bus::codec::Type: name -> (bytes, signed)
 TYPES = {
     "uint8": (1, False),
     "int8": (1, True),
@@ -72,7 +72,7 @@ class Layout:
 
 
 class RosCodec:
-    """rover_can's codec.cpp built for the PC: RosCodec().encode(layout, [1.0]) -> bytes."""
+    """rover_can_bus's codec.cpp built for the PC: RosCodec().encode(layout, [1.0]) -> bytes."""
 
     def __init__(self):
         sources = [CODEC / "src" / "codec" / "codec.cpp", HERE / "ros_codec_bridge.cpp"]

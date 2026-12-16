@@ -47,7 +47,7 @@ several boards are refused by name: with one ODrive attached, the launch is give
 ## Boards
 
 - Settings are in `config/wheels.yaml` and `config/arm.yaml`; the sending side's are in `rover_actuators`. The byte
-  codec is `rover_can`'s `rover_can_codec`.
+  codec is `rover_can_bus`'s `rover_can_bus_codec`.
 - `diagnostics` has one status `<board>_sensor: <board>`: `board`, `decoded`, `ignored` (short or unreadable
   frames, WARN while new ones come), `refused` (always 0). A board whose decoding throws is no longer read and
   reports ERROR; the other boards' nodes go on.

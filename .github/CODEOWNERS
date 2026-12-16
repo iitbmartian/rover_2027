@@ -9,7 +9,7 @@
 /src/**/rover_slam/             @sohanchelekar276
 
 # hardware
-/src/**/rover_can/              @ramsinghal08 @RitvikNainawatee1
+/src/**/rover_can_bus/              @ramsinghal08 @RitvikNainawatee1
 /src/**/rover_actuators/        @ramsinghal08
 /src/**/rover_sensors/          @ramsinghal08
 /src/**/rover_health/           @PranavMintri

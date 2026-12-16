@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
 namespace rover_sensors
 {
@@ -20,15 +20,17 @@ public:
   // invalid: per field the raw value that means unknown, nullopt for none. May be shorter than
   // the fields.
   explicit WheelFrameCodec(
-    rover_can::codec::Message message, std::vector<std::optional<int64_t>> invalid = {});
+    rover_can_bus::codec::Message message, std::vector<std::optional<int64_t>> invalid = {});
 
   // The fields in their order, scaled.
-  std::optional<std::vector<double>> read(const rover_can::codec::Data & data, int length) const;
+  std::optional<std::vector<double>> read(
+    const rover_can_bus::codec::Data & data,
+    int length) const;
 
   uint8_t type() const {return message_.type;}
 
 private:
-  rover_can::codec::Message message_;
+  rover_can_bus::codec::Message message_;
   std::vector<std::optional<int64_t>> invalid_;
 };
 

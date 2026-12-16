@@ -13,7 +13,7 @@
 #include "rover_sensors/shared/frame_params.hpp"
 
 using rover_sensors::RequiredParams;
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 // The sensor nodes and the actuator nodes read their parameters with one class.
 static_assert(std::is_same_v<RequiredParams, rover_actuators::RequiredParams>);

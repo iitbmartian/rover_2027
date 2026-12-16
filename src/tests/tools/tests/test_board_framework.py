@@ -115,7 +115,7 @@ def test_the_packages_to_build_come_from_the_drivers(tmp_path):
     root = board_repo(
         tmp_path, {"src/hardware/lamp_driver/package.xml": "<package><name>l</name></package>"}
     )
-    assert board_runner.build_packages(root, "all") == ["l", "rover_can"]
+    assert board_runner.build_packages(root, "all") == ["l", "rover_can_bus"]
 
 
 @pytest.mark.parametrize(

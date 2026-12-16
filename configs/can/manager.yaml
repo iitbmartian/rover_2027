@@ -1,4 +1,4 @@
-# The CAN manager (rover_can can_manager): health, load and log settings. The bus is in buses.yaml,
+# The CAN manager (rover_can_bus can_manager): health, load and log settings. The bus is in buses.yaml,
 # the boards in nodes.yaml, their messages and heartbeats in classes/, and driver_node follows
 # buses.yaml; rover_configs gives the manager those after this file. One manager runs per bus;
 # every manager takes these settings, the launch gives them to each under its own node name.

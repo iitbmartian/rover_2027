@@ -38,7 +38,7 @@ Blank issues are off: use a template and keep its headings.
 | something fails | [bug.md](../../../../../.github/ISSUE_TEMPLATE/bug.md) | `bug` |
 | something to add | [feature.md](../../../../../.github/ISSUE_TEMPLATE/feature.md) | `enhancement` |
 
-- **Title:** package and symptom or goal, such as `rover_can: node exits when vcan0 is down`.
+- **Title:** package and symptom or goal, such as `rover_can_bus: node exits when vcan0 is down`.
 - **One problem per issue.**
 - **Facts:** exact commands, machine, commit hash, error lines verbatim. Ask the person for a missing answer, or
   write "unknown".

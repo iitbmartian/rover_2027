@@ -10,9 +10,9 @@
 
 #include "diagnostic_msgs/msg/diagnostic_status.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
-#include "rover_can/codec/decoder_diagnostics.hpp"
-#include "rover_can/codec/stream.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
+#include "rover_can_bus/codec/decoder_diagnostics.hpp"
+#include "rover_can_bus/codec/stream.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/gripper_readings.hpp"
 #include "rover_sensors/shared/frame_params.hpp"

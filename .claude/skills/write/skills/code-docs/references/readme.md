@@ -20,13 +20,13 @@ More sections are allowed where they help, such as hazards or hardware needs. Th
 ## Example outline
 
 ```markdown
-# rover_can
+# rover_can_bus
 
 One line: what the package is and what it talks to.
 
 ## Usage
 
-    ros2 launch rover_can can.launch.py          # starts the driver, manager and supervisor of every bus
+    ros2 launch rover_can_bus can.launch.py          # starts the driver, manager and supervisor of every bus
     ros2 param set <bus node> command_timeout 0.2   # changes a live value while the bus runs
 
 ## What all

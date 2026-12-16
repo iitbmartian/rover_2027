@@ -7,12 +7,12 @@ What `rover_actuators` sends to each board: wheels on `can0`; wrist, link base, 
 
 ```
 drive_actuator -- hw/drive/<w>/duty (sensor_msgs/JointState) --> <w>_actuator (rover_actuators)
-<w>_actuator -- can/<w>/tx --> rover_can -- socketcan --> wheel board <w> -> motor drivers
-wheel board <w> -> rover_can -- can/<w>/rx --> <w>_sensor (rover_sensors)
+<w>_actuator -- can/<w>/tx --> rover_can_bus -- socketcan --> wheel board <w> -> motor drivers
+wheel board <w> -> rover_can_bus -- can/<w>/rx --> <w>_sensor (rover_sensors)
 <w>_sensor -- hw/drive/<w>/wheel_state, hw/drive/<w>/limit --> drive_sensor (rover_sensors)
 ```
 
-Start `ros2 launch rover_can can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
+Start `ros2 launch rover_can_bus can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
 `mobility.launch.py domain:=real can:=true`. Check that the channel is `can0`
 (not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
 are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
@@ -71,7 +71,7 @@ commands, `wrist_sensor` and `base_sensor` (`rover_sensors`) publish the reading
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
 gripper's board has no command timeout of its own, so the `gripper_actuator` node stops the motor and keeps the servo
 where it was last commanded (`hold`); the driver's safe frame, used when that node is gone and at start, also
-moves the servo to its middle. The actuator nodes send no heartbeat: `can_bus` of `rover_can` sends each board's,
+moves the servo to its middle. The actuator nodes send no heartbeat: `can_bus` of `rover_can_bus` sends each board's,
 and `can_manager` reports a board that does not answer.
 
 The gripper and the ODrives are split: `gripper_sensor`, `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read
@@ -157,7 +157,7 @@ The wheel board measures and keeps the steering angle and its zero (`configs/boa
 ## Known gaps
 
 - By its code the wheel firmware stops the motors after 200 ms without a PWM command.
-  `rover_can` also zeros them after its `command_timeout`.
+  `rover_can_bus` also zeros them after its `command_timeout`.
 - There is no hardware e-stop in this software.
 
 ## Open questions

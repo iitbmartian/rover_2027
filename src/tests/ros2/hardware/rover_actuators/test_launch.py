@@ -71,7 +71,7 @@ def generate_test_description():
             launch_arguments={**arguments, "respawn": "false"}.items(),
         )
         for package, file, arguments in (
-            ("rover_can", "can.launch.py", {"channel": channel}),
+            ("rover_can_bus", "can.launch.py", {"channel": channel}),
             ("rover_actuators", "actuators.launch.py", {}),
             ("rover_sensors", "sensors.launch.py", {}),
         )

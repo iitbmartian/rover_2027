@@ -90,7 +90,7 @@ sim:
   autonomy_window_arguments: [viz, nav_rviz]
 
 can:
-  package: rover_can
+  package: rover_can_bus
   executable: can_control
   doctor: can_doctor  # rover can doctor: the checklist of the CAN system
   actions: [start, stop, restart, status, doctor]
@@ -108,7 +108,7 @@ launch:
     sim: [rover_bringup, sim.launch.py]
     pipeline: [rover_bringup, pipeline.launch.py]
     mobility: [rover_bringup, mobility.launch.py]
-    can: [rover_can, can.launch.py]
+    can: [rover_can_bus, can.launch.py]
 
 bag:
   folder: bags  # recordings, ignored by git

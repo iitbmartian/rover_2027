@@ -7,12 +7,12 @@ namespace rover_sensors
 namespace
 {
 
-using rover_can::codec::Data;
-using rover_can::codec::Field;
+using rover_can_bus::codec::Data;
+using rover_can_bus::codec::Field;
 
 std::optional<uint32_t> unsigned_value(const Field & field, const Data & data, int length)
 {
-  const auto value = rover_can::codec::decode(data, length, field);
+  const auto value = rover_can_bus::codec::decode(data, length, field);
   if (!value || !(*value >= 0.0 && *value <= std::numeric_limits<uint32_t>::max())) {
     return std::nullopt;
   }

@@ -2,7 +2,7 @@
 title: Steps of 3 ros2
 description: >-
   Install, create vcan0 and build, check the dependency graph, test nodes, launch files and launched systems.
-  The sample board is tested when everything or rover_can is selected. Report the node graph and check CAN
+  The sample board is tested when everything or rover_can_bus is selected. Report the node graph and check CAN
   skips, then keep the results.
 width: 860
 columns: [130, 385, 676]
@@ -13,7 +13,7 @@ nodes:
   c: {kind: test, col: 2, row: 0, width: 215, text: Test nodes}
   d: {kind: test, col: 0, row: 1, width: 215, text: Test launch files}
   e: {kind: test, col: 1, row: 1, width: 215, text: Test launched systems}
-  f: {kind: decision, col: 2, row: 1, text: "Everything or\nrover_can selected?"}
+  f: {kind: decision, col: 2, row: 1, text: "Everything or\nrover_can_bus\nselected?"}
   g: {kind: test, col: 2, row: 2, width: 215, text: Test the sample board}
   h: {kind: check, col: 2, row: 3, width: 215, text: Node graph and CAN skips, note: runs always}
   i: {kind: step, col: 1, row: 3, width: 215, text: Keep results, note: runs always}

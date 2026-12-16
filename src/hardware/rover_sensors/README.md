@@ -2,7 +2,7 @@
 
 Everything the rover reads: the frames of the CAN boards turned into reading topics. It is the sibling of
 [`rover_actuators`](../rover_actuators/README.md), which sends to the boards, and uses the same folders by controller
-type. `rover_can` owns the bus, and its `can_manager` judges the heartbeat replies. Sensor drivers of their own (IMU,
+type. `rover_can_bus` owns the bus, and its `can_manager` judges the heartbeat replies. Sensor drivers of their own (IMU,
 GPS and others) get a folder of their own when they come. The package depends on `rover_actuators` for one header,
 `RequiredParams`, the reader of board parameters that both packages use: a value with no default in the code, and a
 message that names the parameter and its files when one is missing.
@@ -65,12 +65,12 @@ board nodes, and give the class a block `<class>_sensor` in `config/` and in `co
 ```bash
 rover build rover_sensors
 ros2 launch rover_sensors sensors.launch.py                       # a sensor node per board, boards:=wrist,fr for some
-ros2 launch rover_can can.launch.py                               # the drivers, managers and the supervisor, the other half
+ros2 launch rover_can_bus can.launch.py                               # the drivers, managers and the supervisor, the other half
 ```
 
-Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can`
+Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`rover_can_bus`
 `configs/can/names.yaml`), `wheel_sensor_params`, `arm_sensor_params` and `sensor_directions` (files of this package's
-`config/`). The CAN interface has to be up first, see `rover_can`.
+`config/`). The CAN interface has to be up first, see `rover_can_bus`.
 
 ## Topics
 

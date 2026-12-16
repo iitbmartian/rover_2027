@@ -1,6 +1,6 @@
 # CAN overview
 
-Theory and design of [rover_can](../../src/hardware/can_bus/rover_can/README.md). The package README says how to run,
+Theory and design of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md). The package README says how to run,
 call and debug it; these pages say how each part works and why it is built that way.
 
 | Page | Answers |
@@ -22,7 +22,7 @@ and supervisor and the data flow between them.
 
 <p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>
 
-The library lives in `src/hardware/can_bus/rover_can` (drivers, managers, supervisor). Board nodes of other packages
+The library lives in `src/hardware/can_bus/rover_can_bus` (drivers, managers, supervisor). Board nodes of other packages
 write commands to `can/<board>/tx` and read frames from `can/<board>/rx`.
 
 Which buses, boards, classes and names exist is configuration, not library code. `configs/can/buses.yaml` lists the

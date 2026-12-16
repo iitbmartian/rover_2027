@@ -1,5 +1,5 @@
-"""rover_configs: the loader, the parameters it builds for rover_can and the board nodes, and the
-consistency check."""
+"""rover_configs: the loader, the parameters it builds for rover_can_bus and the board nodes, and
+the consistency check."""
 
 import dataclasses
 import shutil
@@ -117,7 +117,7 @@ def test_an_unknown_class_is_refused(copy):
         ConfigLoader(copy).load()
 
 
-# ---- rover_can parameters
+# ---- rover_can_bus parameters
 
 HEARTBEAT_ARM = ("wrist", "base", "gripper")
 

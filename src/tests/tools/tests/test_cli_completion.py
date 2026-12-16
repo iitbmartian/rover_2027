@@ -49,8 +49,8 @@ def test_each_command_lists_its_fixed_words_options_and_packages(script):
         if ') words="' in line
     }
     assert {"start", "stop", "restart", "status", "doctor", "--bus"} <= set(case["can"])
-    assert {"lint", "unit", "sim", "--layer", "--cov", "rover_can"} <= set(case["test"])
-    assert {"rover_can", "rover_msgs"} <= set(case["build"])
+    assert {"lint", "unit", "sim", "--layer", "--cov", "rover_can_bus"} <= set(case["test"])
+    assert {"rover_can_bus", "rover_msgs"} <= set(case["build"])
     assert {"record", "play"} == set(case["bag"])
     assert {"sim", "can"} <= set(case["launch"])
     assert {"build", "completion"} <= set(case["help"])
@@ -65,7 +65,7 @@ def test_each_command_lists_its_fixed_words_options_and_packages(script):
         ("--dry-run c", {"check", "create", "can", "completion"}),
         ("can st", {"start", "stop", "status"}),
         ("test li", {"lint"}),
-        ("build rover_ca", {"rover_can"}),
+        ("build rover_ca", {"rover_can_bus"}),
     ],
 )
 def test_bash_completes_the_last_word(script, line, expected):
