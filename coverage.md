@@ -1,7 +1,7 @@
 # Coverage of main
 
-Commit c8c28b8. Python statements that ran in the unit and ros2 layers.
-Tests: 2795 passed, 3 skipped.
+Commit 0c1161b. Python statements that ran in the unit and ros2 layers.
+Tests: 2831 passed, 3 skipped.
 
 | package | coverage |
 |---|---|
@@ -10,7 +10,7 @@ Tests: 2795 passed, 3 skipped.
 | rover_arm_kinematics | 100.0% |
 | rover_bringup | 98.8% |
 | rover_can_bus | 98.1% |
-| rover_configs | 93.9% |
+| rover_configs | 94.7% |
 | rover_description | 100.0% |
 | rover_drive_adapter_kit | 97.2% |
 | rover_drive_control | 98.6% |
@@ -28,4 +28,4 @@ Tests: 2795 passed, 3 skipped.
 | rover_slam | 100.0% |
 | rover_teleop | 81.5% |
 | rover_unity | 28.8% |
-| **total** | **85.0%** |
+| **total** | **85.3%** |
