@@ -44,6 +44,7 @@ def test_the_duty_pacing_window_and_timeout_values_are_live(name):
         "feedback_on_complete",
         "publish_on_new_data", "state_depth", "command_depth", "topics.command", "topics.state",
         "topics.health", "wheel.steer_motor", "wheel.drive_motor", "joints.fl_drive.cmd_sign",
+        "joints.fl_steer.read_sign",
     ],
 )  # fmt: skip
 def test_the_switches_depths_topics_wheel_map_and_signs_restart_the_node(name):
@@ -145,3 +146,8 @@ def test_the_pacer_takes_new_spacings_and_keeps_its_state():
     pacer.configure(0.004, 0.005, 0.01)
     assert (pacer.min_interval, pacer.period, pacer.repeat_after) == (0.004, 0.005, 0.01)
     assert pacer.last == 1.0
+
+
+@pytest.mark.parametrize("bad", [0.0, 2.0, math.nan])
+def test_a_read_sign_other_than_plus_or_minus_one_is_refused(bad):
+    assert TABLE.refusal({"joints.br_drive.read_sign": bad}, CURRENT)
