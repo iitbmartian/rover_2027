@@ -36,8 +36,8 @@ class LaunchFiles:
         >>> files = LaunchFiles()  # doctest: +SKIP
         >>> [b.driver for b in files.buses()]  # doctest: +SKIP
         ['can_bus_can0', 'can_bus_can1']
-        >>> files.node("shoulder_actuator")  # doctest: +SKIP
-        '/opt/.../share/rover_configs/ros/shoulder_actuator.yaml'
+        >>> files.node("shoulder_board")  # doctest: +SKIP
+        '/opt/.../share/rover_configs/ros/shoulder_board.yaml'
     """
 
     def __init__(self, config=None, folder=None):

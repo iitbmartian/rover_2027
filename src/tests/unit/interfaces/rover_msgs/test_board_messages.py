@@ -6,7 +6,6 @@ from rover_msgs.msg import (
     BoardHeartbeat,
     OdriveAxisCommand,
     OdriveAxisState,
-    OdriveStatus,
     Stm32BoardCommand,
     Stm32BoardSensors,
     Stm32BoardState,
@@ -23,14 +22,6 @@ def fields(message):
 
 def all_fields(message):
     return list(message.get_fields_and_field_types().items())
-
-
-def test_odrive_status():
-    assert fields(OdriveStatus) == [
-        ("axis", "string"),
-        *((n, "uint32") for n in ("axis_error", "axis_state", "procedure_result")),
-        *((n, "boolean") for n in ("ready", "heartbeat_lost")),
-    ]
 
 
 TIME = "builtin_interfaces/Time"

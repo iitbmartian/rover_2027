@@ -1,5 +1,4 @@
-# arm_joint_control: turns arm/jog into arm/motor_command (and the shoulder and elbow velocities of
-# arm_position_commands, until the ODrive boards take them over) in joint mode.
+# arm_joint_control: turns arm/jog into arm/motor_command in joint mode.
 # Loaded after limits.yaml.
 arm_joint_control:
   ros__parameters:

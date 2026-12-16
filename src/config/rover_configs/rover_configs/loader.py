@@ -1,4 +1,4 @@
-"""Read configs/can/boards.yaml and buses.yaml, and the arm's ODrive values, into a RoverConfig.
+"""Read configs/can/boards.yaml and buses.yaml into a RoverConfig.
 
 A missing value, a key given twice or unknown, or an unknown class or bus stops the load with the
 file and the key. Values marked to_be_confirmed load as None and are listed in
@@ -150,8 +150,7 @@ class ConfigLoader:
         buses_file = self._read("can/buses.yaml")
         boards_file = self._read("can/boards.yaml")
         layers = BoardLayers(boards_file.mapping)
-        arm = self._read("arm/boards.yaml").section("arm_boards").section("ros__parameters")
-        classes = self._classes(layers, arm)
+        classes = self._classes(layers)
         buses = self._buses(buses_file)
         nodes = self._nodes(boards_file.section("boards"), layers, {b.name for b in buses})
         timing = buses_file.section("mcp2515_timing")
@@ -160,7 +159,7 @@ class ConfigLoader:
             buses=buses,
             nodes=nodes,
             classes=tuple(classes.values()),
-            boards=tuple(self._board(boards_file.section("boards"), n.name, arm) for n in nodes),
+            boards=tuple(self._board(boards_file.section("boards"), n.name) for n in nodes),
             mcp2515_timing=tuple(
                 (int(k.removeprefix("hz_")), tuple(timing.value(k, list))) for k in timing
             ),
@@ -234,13 +233,13 @@ class ConfigLoader:
             )
         return tuple(found)
 
-    def _classes(self, layers, arm):
+    def _classes(self, layers):
         classes = {}
         for name in layers.classes:
             merged = Section(
                 "can/boards.yaml", layers.can_class(name), f"classes.{name}", self._unconfirmed
             )
-            settings = self._settings(merged, arm)
+            settings = self._settings(merged)
             self._record_unconfirmed("can/boards.yaml", settings, f"classes.{name}.settings")
             heartbeat = merged.mapping.get("heartbeat", {})
             classes[name] = CanClass(
@@ -253,9 +252,9 @@ class ConfigLoader:
         return classes
 
     @staticmethod
-    def _settings(merged, arm):
-        """The class values the firmware and the old nodes read: its settings, the protocol version,
-        status bits and heartbeat count of its rules, and the ODrive numbers of the arm."""
+    def _settings(merged):
+        """The class values the firmware and the board nodes read: its settings, the protocol
+        version, status bits and heartbeat count of its rules."""
         found = dict(merged.value("settings", dict, {}))
         ready = merged.mapping.get("ready", {})
         if "protocol" in ready:
@@ -265,21 +264,13 @@ class ConfigLoader:
         heartbeat = merged.mapping.get("heartbeat", {})
         if "value_max" in heartbeat:
             found["heartbeat_value_max"] = heartbeat["value_max"]
-        if merged.value("messages", str) == "odrive":
-            found.update(arm.value("odrive", dict))
         return found
 
-    def _board(self, boards, name, arm):
-        """The Board of one name: the firmware calibration, plus what the old nodes read of the
-        arm (a gear ratio and a zero offset)."""
+    def _board(self, boards, name):
+        """The Board of one name: its firmware calibration."""
         board = boards.section(name)
         values = dict(board.value("calibration", dict, {}))
         self._record_unconfirmed("can/boards.yaml", values, f"boards.{name}.calibration")
-        axes = arm.section("axes")
-        if name in axes.mapping:
-            axis = axes.section(name)
-            values["gear_ratio"] = axis.value("gear_ratio", float)
-            values["zero_offset_turns"] = axis.value("zero_offset_turns", float)
         return Board(name=name, values=_frozen(values))
 
     @staticmethod

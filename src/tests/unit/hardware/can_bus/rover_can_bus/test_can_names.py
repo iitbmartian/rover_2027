@@ -1,19 +1,11 @@
 """configs/can/names.yaml holds each topic and service name of the CAN nodes once, the board topics
 aside: those are boards.yaml's."""
 
-from pathlib import Path
-
 import pytest
 import yaml
-from ament_index_python.packages import get_package_share_directory
 from configs_values import DRIVER_FILE, MANAGER_FILE
 from rover_configs import ConfigFiles
-from rover_test_utils import yaml_parameters
 
-ACTUATION = Path(get_package_share_directory("rover_actuators"))
-
-
-SENSORS = Path(get_package_share_directory("rover_sensors"))
 TOPICS_FILE = ConfigFiles().path("can/names.yaml")
 
 
@@ -28,22 +20,8 @@ NODES = [name for name in TOPICS if name not in ALIASES]
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
     "can_bus_can0": ("rover_can_bus", "can_bus", DRIVER_FILE, True),
-    "odrive_sensor": (
-        "rover_sensors",
-        "board_sensor_node",
-        SENSORS / "config" / "arm.yaml",
-        True,
-    ),
-    "odrive_actuator": (
-        "rover_actuators",
-        "board_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
-        True,
-    ),
     "can_manager_can0": ("rover_can_bus", "can_manager", MANAGER_FILE, False),
 }
-SENSORS = Path(get_package_share_directory("rover_sensors"))
-
 
 # the supervisor is C++ and reads its names from the block of its own name, which has no
 # diagnostics topic
@@ -78,45 +56,11 @@ def test_each_bus_has_the_names_of_can0_with_its_own_bus_name():
             assert names_of(alias)[key] == name.replace("can0", "can1"), f"{alias}: {key}"
 
 
-# Settings that end in _topic and belong to other homes: `joints` lists joint names. `brake_topic`
-# is the placeholder of the brake that every guarded node of the rover reads (rover_node_kit
-# BRAKE, safety/brake). configs/mobility/names.yaml renames it with the drive stack. A second home
-# in the CAN names file would leave a guarded node on the old name in the renaming test.
-NOT_CAN_NAMES = ("joints", "brake_topic")
-
-
-@pytest.mark.unit
-def test_no_other_settings_file_holds_a_name():
-    files = [f for share in (ACTUATION, SENSORS) for f in (share / "config").glob("*.yaml")]
-    for path in files:
-        if path.name == TOPICS_FILE.name:
-            continue
-        blocks = yaml.safe_load(path.read_text()) or {}  # a skeleton file holds comments only
-        for node in NODES:
-            if node not in blocks:
-                continue
-            given = yaml_parameters(path, node)
-            names = [k for k in given if is_name(k) and k not in NOT_CAN_NAMES]
-            assert names == [], f"{path.name}: {node}"
-
-
-@pytest.mark.unit
-def test_the_brake_placeholder_is_the_one_name_of_the_brake():
-    """The settings of every guarded node give the brake name that configs/mobility/names.yaml
-    renames, so the guard and the brake stay on one topic."""
-    renamed = yaml.safe_load(ConfigFiles().path("mobility/names.yaml").read_text())["names"]
-    path = ACTUATION / "config" / "arm.yaml"
-    for node, block in yaml.safe_load(path.read_text()).items():
-        if "brake_topic" in block["ros__parameters"]:
-            assert block["ros__parameters"]["brake_topic"] in renamed, f"{path.name}: {node}"
-
-
 @pytest.mark.unit
 def test_the_two_ends_of_a_name_agree():
     def pick(node, key):
         return names_of(node)[key]
 
-    assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
     for bus in ("can0", "can1"):
         manager, driver = f"can_manager_{bus}", f"can_bus_{bus}"
         assert pick(manager, "set_boards_service") == pick(driver, "set_boards_service")

@@ -7,7 +7,7 @@ subscribes:
   - {topic: mobility/steer_rate_cmd, type: std_msgs/msg/Float64, note: "explicit mode: steering rate of all wheels, rad/s, left positive. Zero after command_timeout"}
   - {topic: mobility/steer_mode, type: std_msgs/msg/String, note: "wheel_controller: the mode in use, from swerve_kinematics; live and latched publishers are both heard"}
   - {topic: safety/brake, type: std_msgs/msg/Bool, note: "true stops; live and latched publishers are both heard"}
-  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (rover_actuators)"}
+  - {topic: mobility/wheel_feedback, type: rover_msgs/msg/WheelFeedback, note: "from the adapter (wheel_boards, or the simulator's adapter)"}
   - {topic: mobility/wheel_setpoints, type: sensor_msgs/msg/JointState}
   - {topic: mobility/effort_cmd, type: sensor_msgs/msg/JointState, only: "wheel_boards", note: "from wheel_controller; zero after effort_timeout"}
   - {topic: hw/fr/state, type: rover_msgs/msg/Stm32BoardState, only: "wheel_boards", qos: "reliable, depth state_depth", note: "of fr, from its board node or the simulator's board emulator"}

@@ -25,7 +25,7 @@ By default the wheel boards are on `can0` and the arm boards on `can1`. To move 
 | `can/names.yaml` | every topic and service name of the CAN nodes but the `rx`, `tx` and `health` topics of a board (those are `defaults.topics` of `can/boards.yaml`), a block for each node or class | the CAN nodes, board node launches, `rover_fakes`, `rover can` |
 | `can/supervisor.yaml`, `can/aggregator.yaml` | settings of `can_supervisor` and `can_doctor`; the groups of `rqt_robot_monitor` | `can.launch.py`, the CAN command line tools |
 | `can/launch.yaml` | what `can.launch.py` itself needs: respawn delay, name of the container | `can.launch.py` through `LaunchFiles` |
-| `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards`; `NodeParameters` reads the axes and `odrive` for the old nodes until they go |
+| `arm/boards.yaml` | what the arm decides about its boards: the board motor and sign of each wrist and link base motor, the zero lock, the gear ratio, zero offset and limits of each ODrive axis, and the CANSimple numbers of the start sequence | `arm_boards` |
 | [`rover_configs`](../src/config/rover_configs/README.md) | the library: `ConfigLoader`, `CanParameters`, `ConsistencyCheck`, wheel board code | launch files, tools, tests |
 
 ## No value in rover_can_bus

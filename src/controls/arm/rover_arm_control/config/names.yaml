@@ -11,7 +11,6 @@ arm_joint_control:
   jog: arm/jog
   mode_in_use: arm/mode
   motor_command: arm/motor_command
-  joint_command: arm_position_commands
 
 arm_ik:
   jog: arm/jog

@@ -1,5 +1,4 @@
-"""Joint mode of the arm: arm/jog to arm/motor_command, and the shoulder and elbow velocities to
-arm_position_commands while the old ODrive actuators run.
+"""Joint mode of the arm: arm/jog to arm/motor_command.
 
 Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/limits.yaml
 and configs/arm/nodes/joint.yaml. This node is the one
@@ -37,7 +36,7 @@ class ArmJointControlNode(Node):
     Holds still, with one zero on entering, in any mode but joint and before the mode is known,
     and while the brake is engaged; the jog is ignored then. A jog older than jog_timeout counts
     as let go and ramps down with the stop ramp. At the start, back in joint and after a release the
-    arm waits for a jog with no deflection: that one sends a zero, which unlocks the actuator
+    arm waits for a jog with no deflection: that one sends a zero, which unlocks the boards
     boards, and the jogs after it move the arm. A stick held through a stop moves nothing. A
     missing parameter stops the start, naming it and its file.
 

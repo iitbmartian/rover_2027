@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 import pytest
-from can_system import CanSystem
+from can_stack import CanStack
 from diagnostic_msgs.msg import DiagnosticArray
 from firmware_boards import BASE, WHEELS, WRIST, FirmwareBoards, release_brake
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -31,7 +31,7 @@ from can_boards import SAFE_AT_START, require_bus  # isort: skip
 
 pytestmark = pytest.mark.ros
 
-REPO = Path(__file__).resolve().parents[5]
+REPO = Path(__file__).resolve().parents[6]
 ODRIVES = (6, 7)
 # the managers of the drive bus and of the payload bus
 HEALTH = ("can/can0/health", "can/can1/health")
@@ -448,7 +448,7 @@ def test_the_manager_beside_the_real_driver(ros, rover_boards, tmp_path):
     boards = rover_boards
     probe = Probe("manager_chain")
     watch = Watch(probe)
-    with ros.running(probe), CanSystem(env={"HOME": str(tmp_path)}) as launch:
+    with ros.running(probe), CanStack(env={"HOME": str(tmp_path)}) as launch:
         # a wait that fails says where each heartbeat stops, what the supervisor shows and what
         # the launch files printed (why a driver did not come up)
         watch.explain = lambda: (
@@ -477,7 +477,7 @@ def test_launch_arguments_reach_separate_processes(ros, rover_boards, tmp_path):
     probe = Probe("separate")
     watch = Watch(probe)
     can = ("composed:=false", "boards:=fr,fl")
-    system = CanSystem(can, respawn=False, env={"HOME": str(tmp_path)})
+    system = CanStack(can, respawn=False, env={"HOME": str(tmp_path)})
     with ros.running(probe), system as launch:
         # wrist and base are on can1, a bus that stays down while no board of it is named
         stopped = dict.fromkeys(("br", "bl"), BoardHealth.STOPPED)

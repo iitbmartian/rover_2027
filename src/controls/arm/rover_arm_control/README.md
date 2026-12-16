@@ -9,7 +9,7 @@ motor map and signs, the zero lock, and the ODrive start sequence and turns. The
 | Node | Does |
 |---|---|
 | `arm_mode` | serves `arm/set_mode`, publishes `arm/mode` and `arm/modes` (both latched). Does not follow the brake: the mode moves nothing |
-| `arm_joint_control` | in joint mode: ramps each axis of `arm/jog`, mixes the wrist and the link base, publishes the six arm motors on `arm/motor_command`. The one publisher of it. It also publishes `arm_position_commands` (shoulder and elbow velocities) for the ODrive nodes of `rover_actuators`, until the ODrive boards take commands |
+| `arm_joint_control` | in joint mode: ramps each axis of `arm/jog`, mixes the wrist and the link base, publishes the six arm motors on `arm/motor_command`. The one publisher of it |
 | `arm_boards` | turns `arm/motor_command` into `hw/<board>/command`: `Stm32BoardCommand` for the wrist and the link base, `OdriveAxisCommand` for the shoulder and the elbow. Reads `hw/<board>/health` and `hw/shoulder/state`, `hw/elbow/state`; publishes `arm/state` (`ArmStatus`) |
 | `arm_ik` | in ik mode: warns at most every 5 s that IK is not mapped yet while the operator jogs. Publishes nothing |
 
@@ -37,7 +37,7 @@ The axes and the mixing are in [rover_arm_kinematics](../rover_arm_kinematics/RE
 | `arm/modes.yaml` | `modes` in operator order and `start_mode` |
 | `arm/limits.yaml` | `arm_speed_scale`, `arm_ramp`, `arm_stop_ramp`, `top_<axis>` per axis, `pitch_same_way` |
 | `arm/nodes/joint.yaml` | `update_rate`, `jog_timeout`, `idle_zeros` |
-| `arm/boards.yaml` | `arm_boards`: `motors` (board, board motor and sign of each arm motor), `lock`, `axes` (board, gear ratio, zero offset, invert and limits of each ODrive axis), `odrive` (CANSimple numbers), `timing` |
+| `arm/boards.yaml` | `arm_boards`: `motors` (board, board motor and sign of each arm motor), `lock`, `axes` (board, gear ratio, zero offset, invert and limits of each ODrive axis), `odrive` (CANSimple numbers and `max_feedforward`, the most the int16 feed forward of the position frame holds), `timing` |
 
 A top value times `arm_speed_scale` is what a full deflection sends.
 

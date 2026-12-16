@@ -11,10 +11,6 @@ from rover_drive_control.settings import PackageFiles
 
 pytestmark = pytest.mark.unit
 
-# (package, file in its config/) -> the board nodes in it that follow the brake
-BOARD_FILES = {
-    ("rover_actuators", "arm.yaml"): ("odrive_actuator",),
-}
 # the files of the drive nodes and targets. The board health keys appear in no one of them, except
 # in the wheel_boards block of the real target.
 DRIVE_FILES = (
@@ -68,12 +64,6 @@ def test_no_drive_file_repeats_the_board_health_pair_or_sets_a_brake_timeout(pac
 def test_every_drive_node_that_follows_the_brake_loads_the_limits_and_its_own_file(node):
     names = [Path(p).name for p in PackageFiles().parameters(node)]
     assert names[0] == "limits.yaml" and len(names) == 2
-
-
-@pytest.mark.parametrize("package, name", BOARD_FILES)
-def test_no_board_node_sets_a_brake_timeout(package, name):
-    for node in BOARD_FILES[package, name]:
-        assert "brake_timeout" not in settings(package, name)[node]
 
 
 def test_the_brake_starts_released_and_no_target_changes_that():

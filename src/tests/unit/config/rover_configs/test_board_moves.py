@@ -73,12 +73,9 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
             given = yaml.safe_load(Path(moved.files.node(node)).read_text())
             assert given[node]["ros__parameters"]["devices"] == on_bus
         assert names(bus.manager)["control_service"]
-    # every board has its board node file, and the ODrive boards their sensor and actuator files
+    # every board has its board node file
     for board in BOARDS:
         assert moved.files.node(f"{board}_board")
-        if moved.config.node(board).class_name == "odrive":
-            for side in ("sensor", "actuator"):
-                assert moved.files.node(f"{board}_{side}")
 
     rover_can_bus = rover_cli_buses()(moved.root, TOPICS)
     assert [r.bus for r in rover_can_bus.requests([])] == [bus.name for bus in started]

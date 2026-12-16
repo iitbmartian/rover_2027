@@ -25,8 +25,6 @@ MANAGER_FILE = CONFIGS / "can" / "manager.yaml"
 NAMES_FILE = CONFIGS / "can" / "names.yaml"
 
 CONFIG = ConfigLoader(CONFIGS).load()
-# the boards that still have a sensor and an actuator node: the ODrives
-SENSOR_ACTUATOR_BOARDS = [n.name for n in CONFIG.nodes if n.class_name == "odrive"]
 
 
 def node_args(role):
@@ -55,19 +53,9 @@ def safe_frames(at_start=True):
 
 
 def node_values(node):
-    """{parameter: value} configs/ gives `node` (fr_sensor, elbow_actuator, can_bus_can0); {} for a
-    node it gives nothing, a class block such as wheel_sensor included."""
+    """{parameter: value} configs/ gives `node` (fr_board, can_bus_can0); {} for a node it gives
+    nothing."""
     return NodeParameters(ConfigLoader(CONFIGS).load()).nodes().get(node, {})
-
-
-def board_nodes(block):
-    """The board nodes that take the settings block `block` of a class: odrive_actuator gives
-    [shoulder_actuator, elbow_actuator]; [] for a
-    block that is no class block (wheel_boards)."""
-    board_class, _, side = block.rpartition("_")
-    if side not in ("actuator", "sensor"):
-        return []
-    return [f"{n.name}_{side}" for n in CONFIG.nodes_of(board_class)]
 
 
 def merged(into, more):
@@ -79,11 +67,6 @@ def merged(into, more):
         else:
             out[key] = value
     return out
-
-
-def with_configs(node, values):
-    """A node's settings file values with what configs/ gives it laid over them."""
-    return merged(values, node_values(node))
 
 
 def every_bus(side):
@@ -104,21 +87,16 @@ def every_bus(side):
     return found
 
 
-def full(path, directions=False):
+def full(path):
     """A copy of a node settings file with what configs/ gives its nodes laid over each block: what
     a test hands to --params-file. The shared blocks can_bus and can_manager get the boards of every
     bus, so one process on a test bus serves them all, and the topic and service names of
     configs/can/names.yaml, and go under the node name that node_args gives the executable
-    (NODE_NAMES). A class block (wheel_sensor) is also copied to each
-    board node of the class (fr_sensor, ...) with that node's configs/ values, as the launch does.
-
-    directions: the blocks of the directions.yaml beside the file are laid over too, for a node that
-    has to be told which way its motors turn (rover_actuators): the launch gives it that file."""
+    (NODE_NAMES)."""
     path = Path(path)
     tree = yaml.safe_load(path.read_text())
-    sides = yaml.safe_load((path.parent / "directions.yaml").read_text()) if directions else {}
     for node, block in list(tree.items()):
-        own = merged(block["ros__parameters"], sides.get(node, {}).get("ros__parameters", {}))
+        own = block["ros__parameters"]
         if node in (DRIVER, MANAGER):
             del tree[node]
             names = yaml.safe_load(NAMES_FILE.read_text())
@@ -127,9 +105,6 @@ def full(path, directions=False):
             tree[NODE_NAMES[node]] = {"ros__parameters": merged(values, named)}
             continue
         block["ros__parameters"] = merged(own, node_values(node))
-        for name in board_nodes(node):
-            values = merged(own, tree.get(name, {}).get("ros__parameters", {}))
-            tree[name] = {"ros__parameters": merged(values, node_values(name))}
     out = Path(tempfile.mkdtemp(prefix="configs_")) / path.name
     out.write_text(yaml.dump(tree, Dumper=PlainYaml, sort_keys=False))  # ROS refuses aliases
     return out

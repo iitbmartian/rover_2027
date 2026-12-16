@@ -1,6 +1,6 @@
-"""The arm-motor to board-motor map and its signs. Carried over from test_wrist.cpp and
-test_base.cpp of rover_actuators, which tested direction and PWM in the frame; the duty now goes to
-the board node signed and scaled, and the sign and the swap are the two things left here."""
+"""The arm-motor to board-motor map and its signs. The cases of the stage 1 wrist and base nodes,
+which tested direction and PWM in the frame; the duty now goes to the board node signed and scaled,
+and the sign and the swap are the two things left here."""
 
 import math
 

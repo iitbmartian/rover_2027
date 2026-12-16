@@ -205,27 +205,11 @@ def test_each_bus_has_its_own_driver_and_manager(config):
     assert nodes["can_bus_can0"]["devices"] == list(WHEELS)
 
 
-def test_board_nodes_get_layouts_and_board_values(config):
-    nodes = NodeParameters(config).nodes()
-    shoulder = nodes["shoulder_actuator"]
-    assert shoulder["node_id"] == 6 and shoulder["id_shift"] == 5 and shoulder["class"] == "odrive"
-    assert shoulder["input_vel"]["velocity"] == {"offset": 0, "type": "float32", "scale": 1.0}
-    assert "heartbeat" not in shoulder  # the board node sends it
-    assert nodes["shoulder_sensor"]["heartbeat"]["axis_state"]["offset"] == 4
-    assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
-    assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
-    assert "length" not in nodes["elbow_sensor"]["heartbeat"]
-
-
-def test_every_board_node_names_its_class(config):
+def test_every_board_has_its_board_node_and_no_other(config):
     nodes = NodeParameters(config).nodes()
     for board in config.nodes:
         assert f"{board.name}_board" in nodes
-        for side in ("sensor", "actuator"):
-            found = nodes.get(f"{board.name}_{side}")
-            assert (found is not None) == (board.class_name == "odrive")
-            if found:
-                assert found["class"] == board.class_name
+    assert not [n for n in nodes if n.endswith(("_sensor", "_actuator"))]
 
 
 def test_the_nodes_are_named_for_the_board(copy):
@@ -233,24 +217,6 @@ def test_the_nodes_are_named_for_the_board(copy):
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
     assert "wrist_board" not in nodes
     assert "wrist2_board" in nodes
-
-
-def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
-    arm = copy / "arm" / "boards.yaml"
-    edit(arm, "gear_ratio: 100.0", "gear_ratio: 100")
-    edit(arm, "zero_offset_turns: 0.0", "zero_offset_turns: 2")
-    nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    shoulder, elbow = nodes["shoulder_actuator"], nodes["elbow_actuator"]
-    ratios = [shoulder["gear_ratio"], elbow["gear_ratio"]]
-    offsets = [shoulder["zero_offset_turns"], elbow["zero_offset_turns"]]
-    assert ratios == [100.0, 50.0] and all(isinstance(r, float) for r in ratios)
-    assert offsets[0] == 2.0 and all(isinstance(o, float) for o in offsets)
-
-
-def test_a_board_value_that_is_no_number_stops_the_build_and_names_the_file(copy):
-    edit(copy / "arm" / "boards.yaml", "gear_ratio: 100.0", "gear_ratio: fast")
-    with pytest.raises(ConfigError, match=r"arm/boards\.yaml: .*shoulder\.gear_ratio"):
-        NodeParameters(ConfigLoader(copy).load()).nodes()
 
 
 def test_a_bus_without_boards_is_refused(config):

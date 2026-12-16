@@ -1,5 +1,5 @@
 """What an arm board may be sent: the brake, the wait for a zero after a stop and the command age.
-Carried over from test_command_guard.cpp of rover_actuators."""
+The cases of the stage 1 command guard, now run on CommandLock."""
 
 import pytest
 from rover_arm_control.boards.command_lock import CommandLock, Verdict

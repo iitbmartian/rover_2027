@@ -39,8 +39,7 @@ public:
   static DriverView parse(const diagnostic_msgs::msg::DiagnosticStatus & status);
 };
 
-// What the other nodes say about each board: its sensor and its actuator node both report it, the
-// newest of each is kept.
+// What the other nodes say about each board; the newest report of each is kept.
 //
 // Example:
 //   DecoderNotes notes;

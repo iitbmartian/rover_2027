@@ -1,7 +1,7 @@
 # The electronics interface
 
-What the boards are sent: the wheels on `can0` and the wrist and link base on `can1` by the board nodes of
-`rover_can_boards`; the ODrives on `can1` by `rover_actuators`. Folders and nodes are in the [README](../README.md).
+What the boards are sent: the wheels on `can0`; the wrist, link base and ODrives on `can1`; all by the board
+nodes of `rover_can_boards`. Folders and nodes are in the [README](../README.md).
 
 ## Chain
 
@@ -20,7 +20,7 @@ run them, they would drive the same bus. Their own drive node must not run eithe
 board node encodes it into one `motors` frame of 5 bytes on `can/<w>/tx`, with a sequence number of its own. A board
 that `hw/<w>/health` reports not ready is sent no command. While `safety/brake` is engaged the board node sends the
 class's safe frame (zero duty). Topics and decoding are in the
-[rover_can_boards README](../../can_bus/rover_can_boards/README.md).
+[rover_can_boards README](../README.md).
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
 settings (`configs/can/boards.yaml`, `configs/can/boards.yaml`). "Out" is to the board.
@@ -51,22 +51,20 @@ command age are `arm_boards`'. While `safety/brake` is engaged the board node se
 A command has to keep coming: after `can_bus.command_timeout` (0.2 s) of silence the motors get zero PWM. The
 board nodes send each board's heartbeat, and report a board that does not answer on `hw/<board>/health`.
 
-The ODrives are split: `shoulder_sensor` and `elbow_sensor` (`rover_sensors`) read the boards, `shoulder_actuator`
-and `elbow_actuator` send to them. `hw/arm/<b>/odrive_status` (`rover_msgs/OdriveStatus`) carries the ODrive's heartbeat and
-whether its axis is ready; without a ready status younger than `heartbeat_timeout` the axis's commands are refused.
-
 ## Shoulder and elbow ODrives
 
 | Topic | Type | Content |
 |---|---|---|
-| `arm_position_commands` | `rover_msgs/ArmCommand` | joint position (rad), or velocity (rad/s) with `pos_vel` false |
-| `hw/arm/<b>/odrive_status` | `rover_msgs/OdriveStatus` | from `<b>_sensor`: whether its axis is ready |
+| `hw/<b>/command` | `rover_msgs/OdriveAxisCommand` | from `arm_boards`: the axis state to request, the control mode, a position or a velocity, in motor turns |
+| `hw/<b>/state` | `rover_msgs/OdriveAxisState` | from `<b>_board`: the ODrive's heartbeat (axis error, axis state, procedure result) and its stamp |
+| `hw/<b>/health` | `rover_msgs/BoardHeartbeat` | from `<b>_board`: whether the heartbeats arrive in time |
 
-Each ODrive has its own node: `shoulder_actuator` takes `pos1` and `vel1` of the command, `elbow_actuator` `pos2` and
-`vel2` (parameter `axis`). A node sends closed loop, then position control, to its axis until its status confirms it,
-then the setpoints (node ids 6 and 7, frame types in `configs/can/boards.yaml`, class `odrive`). An axis is judged alone:
-nothing is sent to it unless it is ready and its part of the command is inside its limits, whatever the other axis
-does.
+Each ODrive has its own board node, `shoulder_board` and `elbow_board` (node ids 6 and 7, frame layouts in
+`configs/can/boards.yaml`, class `odrive`). The node only encodes the command into CANSimple frames and decodes the
+heartbeat. `arm_boards` of `rover_arm_control` owns the rest: it sends closed loop, then position control, to an axis
+until its state confirms it, then the velocities (turns from the gear ratio and zero offset of
+`configs/arm/boards.yaml`). An axis is judged alone: nothing is sent to it unless its heartbeat is recent, it is in
+closed loop without an error and the command is inside its limits, whatever the other axis does.
 
 ## What the board firmware still has to change
 
@@ -80,7 +78,7 @@ Found by reading the firmware.
 | link base | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
-| all | check the direction pins and signs on a test stand | every direction is a setting (`wheel_boards` signs, the motors of `configs/arm/boards.yaml` for the wrist and link base, `config/directions.yaml` of this package for the ODrives), none verified |
+| all | check the direction pins and signs on a test stand | every direction is a setting (`wheel_boards` signs, the motors of `configs/arm/boards.yaml` for the wrist and link base, `axes` of the same file for the ODrives), none verified |
 
 ## What the board firmware does with commands
 

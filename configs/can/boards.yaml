@@ -47,7 +47,7 @@ defaults:
     diagnostics_rate: 2.0         # Hz
     health_period: 0.5            # s between health reports when nothing changes
     restart_delay: 0.5            # s
-    accept_commands: false        # true: the node encodes hw/{board}/command; false while an older node commands the board (the ODrives)
+    accept_commands: false        # true: the node encodes hw/{board}/command
 
 # The classes are in name order: the supervisor lists them so.
 classes:
@@ -100,7 +100,7 @@ classes:
     messages: odrive
     heartbeat: {reply: heartbeat, timeout: 0.5}   # sent unasked: every heartbeat of the right length counts;
                                                   # an older one does not make an axis ready
-    node: {tx_depth: 4}           # closed loop and control mode of an axis go out together; the driver's too
+    node: {tx_depth: 4, accept_commands: true}   # arm_boards of rover_arm_control sends the axis commands; closed loop and control mode of an axis go out together; the driver's too
     frames:
       heartbeat:
         direction: rx
