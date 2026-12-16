@@ -50,6 +50,12 @@ class FeedLayout:
             int(board_values["feed_port"]), int(feed["type"]), int(feed["header_bytes"]), formats
         )
 
+    @property
+    def capture_wrap_ms(self):
+        """ms after which capture_ms starts again from 0: the range of its number type."""
+        fmt = next(fmt for name, _, fmt in self.formats if name == "capture_ms")
+        return 2 ** (8 * struct.calcsize(fmt))
+
     def parse_header(self, data):
         """The FeedHeader in data, or a ValueError for a wrong length or type."""
         if len(data) != self.header_bytes:

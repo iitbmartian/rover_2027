@@ -2,6 +2,7 @@
 # trained model of each tube. Read once at start; a missing value stops the node and names it.
 assay_model:
   ros__parameters:
+    board_file: ""                                # path of the board file, "": configs/bio/biobox.yaml
     tubes: [t1_bradford, t2_dpa, t3_xtt, t4_ph]   # tube names, in the order of every reading
     image_width: 800                              # px, frame width of the biobox camera (INTERFACE.md)
     image_height: 600                             # px, frame height of the biobox camera

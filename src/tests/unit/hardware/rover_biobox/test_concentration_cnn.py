@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 import pytest
+import yaml
 
 pytestmark = pytest.mark.unit
 
@@ -52,7 +53,7 @@ def test_the_export_read_by_opencv_matches_torch(cnn, tmp_path):
     cnn.torch.manual_seed(1)
     plain = cnn.network.ConcentrationCnn()
     network = cnn.network.Normalised(plain, mean=(0.4, 0.5, 0.6), std=(0.2, 0.25, 0.3)).eval()
-    path = cnn.export.CnnExporter(network).write(tmp_path, "t2_dpa")
+    path = cnn.export.CnnExporter(network, 64).write(tmp_path, "t2_dpa")
     assert path == tmp_path / "t2_dpa.onnx"
     blob = np.random.default_rng(3).random((1, 3, 64, 64), dtype=np.float32)
     net = cv2.dnn.readNetFromONNX(str(path))
@@ -62,3 +63,16 @@ def test_the_export_read_by_opencv_matches_torch(cnn, tmp_path):
         from_torch = network(cnn.torch.from_numpy(blob)).numpy()
     assert from_opencv.shape == (1, 1)
     assert from_opencv == pytest.approx(from_torch, abs=1e-4)
+
+
+def test_the_export_size_is_the_one_assay_model_reads(cnn):
+    config = TOOLS.parents[1] / "config" / "assay" / "assay_model.yaml"
+    values = yaml.safe_load(config.read_text(encoding="utf-8"))["assay_model"]["ros__parameters"]
+    assert cnn.export.input_size() == values["cnn_input_size"]
+
+
+def test_an_export_takes_crops_of_its_size(cnn, tmp_path):
+    onnx = pytest.importorskip("onnx", reason="onnx is not installed")
+    path = cnn.export.CnnExporter.random(32).write(tmp_path, "small")
+    dims = onnx.load(str(path)).graph.input[0].type.tensor_type.shape.dim
+    assert [d.dim_value for d in dims] == [1, 3, 32, 32]

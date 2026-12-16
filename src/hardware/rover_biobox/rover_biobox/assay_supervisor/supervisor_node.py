@@ -33,7 +33,7 @@ from rover_biobox.assay_supervisor.run_store import RunStore
 from rover_biobox.assay_supervisor.sampler import Sampler
 from rover_biobox.settings import PackageFiles
 
-NUMBERS = ["sample_period", "estimate_timeout", "plot.width_px", "plot.height_px"]
+NUMBERS = ["sample_period", "estimate_timeout", "plot.width_px", "plot.height_px", "plot.dpi"]
 NUMBERS += ["ticks_per_period", "qos.feed_depth", "qos.readings_depth"]
 
 
@@ -85,7 +85,8 @@ class AssaySupervisorNode(Node):
         self._period = values["sample_period"]  # s
         self._tick = self._period / values["ticks_per_period"]  # s
         self._estimate_timeout = values["estimate_timeout"]  # s
-        self._renderer = PlotRenderer(int(values["plot.width_px"]), int(values["plot.height_px"]))
+        size = (int(values["plot.width_px"]), int(values["plot.height_px"]))
+        self._renderer = PlotRenderer(*size, int(values["plot.dpi"]))
         self._sampler = Sampler(self._period)
         self._history = ReadingHistory()
         self._lock = threading.Lock()

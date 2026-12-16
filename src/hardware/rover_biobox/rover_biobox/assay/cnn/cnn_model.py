@@ -17,7 +17,7 @@ class CnnModel(ConcentrationModel):
     """One network per tube, or None for a tube without trained weights.
 
     Example:
-        model = CnnModel.from_settings(["t2_dpa"], {"t2_dpa": "models/t2_dpa.onnx"}, share)
+        model = CnnModel.from_settings(["t2_dpa"], {"t2_dpa": "models/t2_dpa.onnx"}, share, 64)
         model.predict({"t2_dpa": crop})  # {"t2_dpa": 0.42}
     """
 
@@ -32,7 +32,7 @@ class CnnModel(ConcentrationModel):
         tubes: Sequence[str],
         weights_by_tube: Mapping[str, str],
         base_folder,
-        input_size: int = 64,
+        input_size: int,
         warn: Callable[[str], None] = print,
     ):
         """Load each tube's ONNX file. A relative path is below base_folder, "" means no model.

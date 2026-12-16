@@ -63,3 +63,18 @@ def test_offsets_come_from_the_board_file_not_the_code():
     }
     moved = FeedLayout.from_board(values)
     assert moved.parse_header(header(9, 100, 2, 3)) == FeedHeader(3, 2, 100)
+
+
+def test_the_uptime_wraps_at_the_size_of_its_board_file_type(layout):
+    assert layout.capture_wrap_ms == 2**32
+    values = {
+        "feed_port": 7000,
+        "feed": {
+            "type": 9,
+            "header_bytes": 7,
+            "capture_ms": {"offset": 1, "type": "uint16"},
+            "sequence": {"offset": 3, "type": "uint16"},
+            "jpeg_length": {"offset": 5, "type": "uint16"},
+        },
+    }
+    assert FeedLayout.from_board(values).capture_wrap_ms == 2**16
