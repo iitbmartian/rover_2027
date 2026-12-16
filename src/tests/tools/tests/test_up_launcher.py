@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools" / "pi"))
+from rover_up import Services
 from up.api import ApiServer, Routes
 from up.controller import Controller
 from up.jobs import Busy, JobRunner
@@ -154,6 +155,34 @@ def test_bench_loops_after_the_boards_adds_the_loops():
     pi = FakePi(running=PARTS[:1])
     press(pi, "bench_loops")
     assert pi.asked == ["start loops"] and pi.loops
+
+
+def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
+    asked = []
+    link = SimpleNamespace(in_checkout=lambda words, say: asked.append(words) or 0, script=None)
+    controller = Controller(link, None, None, None, "")
+    controller.can("restart", "fr")(print)
+    controller.can("restart", None)(print)
+    assert asked == ["tools/rover can restart fr", "tools/rover can restart"]
+    for verb, board in (("restart", "fr; reboot"), ("erase", "fr"), ("stop", "-x")):
+        with pytest.raises(ValueError):
+            controller.can(verb, board)
+
+
+def test_parts_that_start_by_any_hand_give_the_page_a_new_bridge():
+    refreshed = []
+    services = Services(None, None, None, None, None, None, None, {}, lambda: refreshed.append(1))
+    off, on = PiState(True, parts={"a": False}), PiState(True, parts={"a": True})
+    services._follow(off, on, 100.0)
+    services._follow(on, on, 104.0)
+    assert refreshed == []  # its nodes are still coming up
+    services._follow(on, on, 109.0)
+    services._follow(on, on, 120.0)
+    assert refreshed == [1]
+
+
+def test_the_clock_of_the_pi_is_compared():
+    assert PiLink.parse("clock=1000\n", now=1060.0).clock_behind == 60.0
 
 
 def test_can_that_is_down_is_brought_up_or_named():

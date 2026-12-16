@@ -37,10 +37,9 @@ class BenchNode(Node):
         self.ready = dict.fromkeys(frames, False)  # newest hw/<w>/health
         self.brake = None  # None: not heard yet
         self.brake_answer = ""
-        self._command = {
-            w: self.create_publisher(Stm32BoardCommand, COMMAND.format(w), COMMANDS) for w in frames
-        }
-        self._setpoints = self.create_publisher(JointState, SETPOINTS, 10)
+        # topic -> publisher, made with the first command: another bench window that is running
+        # stops its wheels when it sees a second sender, so only looking must not make one
+        self._senders = {}
         self._brake_client = self.create_client(SetBool, BRAKE_REQUEST)
         for wheel in frames:
             self.create_subscription(Stm32BoardState, STATE.format(wheel), self._on_state, SAMPLES)
@@ -111,12 +110,25 @@ class BenchNode(Node):
 
     def others_publishing(self, topic):
         """How many other nodes publish a topic."""
-        own = 1 if topic == SETPOINTS or topic in {COMMAND.format(w) for w in self.frames} else 0
-        return max(0, self.count_publishers(topic) - own)
+        return max(0, self.count_publishers(topic) - (topic in self._senders))
+
+    def _sender(self, topic, kind, qos):
+        if topic not in self._senders:
+            self._senders[topic] = self.create_publisher(kind, topic, qos)
+        return self._senders[topic]
+
+    def names_publishing(self, topic):
+        """The other nodes that publish a topic, for a person. Two windows share one name."""
+        names = [i.node_name for i in self.get_publishers_info_by_topic(topic)]
+        if topic in self._senders and self.get_name() in names:
+            names.remove(self.get_name())
+        return sorted(set(names))
 
     def duty_blocker(self):
         """Why duties may not be sent now, or ""."""
         busy = [w for w in self.frames if self.others_publishing(COMMAND.format(w))]
+        if busy and self.get_name() in self.names_publishing(COMMAND.format(busy[0])):
+            return "another bench window is open (bench_gui.py, or rover up elsewhere): close it"
         if busy:
             return (
                 f"another node sends the duty of {', '.join(busy)} (mobility?): "
@@ -145,7 +157,7 @@ class BenchNode(Node):
             msg.header.stamp = stamp
             msg.motor1.duty = float(steer) * self.signs.of(f"{wheel}_steer")
             msg.motor2.duty = float(drive) * self.signs.of(f"{wheel}_drive")
-            self._command[wheel].publish(msg)
+            self._sender(COMMAND.format(wheel), Stm32BoardCommand, COMMANDS).publish(msg)
 
     def send_setpoints(self, names, position, velocity):
         msg = JointState()
@@ -153,7 +165,7 @@ class BenchNode(Node):
         msg.name = list(names)
         msg.position = [float(v) for v in position]
         msg.velocity = [float(v) for v in velocity]
-        self._setpoints.publish(msg)
+        self._sender(SETPOINTS, JointState, 10).publish(msg)
 
     def request_brake(self, engage):
         """Ask the brake node to engage (True) or release; the answer lands in brake_answer."""

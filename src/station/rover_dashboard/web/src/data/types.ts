@@ -39,6 +39,8 @@ export interface CanHealth {
   kernel_dropped: number;
   unknown_ids: number;
   driver_alive: boolean;
+  driver_status: string;
+  driver_send_failed: number;
   boards: BoardHealth[];
 }
 

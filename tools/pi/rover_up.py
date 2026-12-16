@@ -19,6 +19,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
 
@@ -39,6 +40,7 @@ REPO = Path(__file__).resolve().parents[2]
 WHEELS = ("fl", "fr", "bl", "br")
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
+NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
 LOGS = Path.home() / ".ros" / "rover_up"
 
 
@@ -69,18 +71,21 @@ class Services:
         ApiServer(port, token, origins, Routes(Services(link, joystick, jobs, controller, ros)))
     """
 
-    def __init__(self, link, joystick, jobs, controller, ros, sensor_check, live, periods):
+    def __init__(self, link, joystick, jobs, controller, ros, sensor_check, live, periods, refresh):
         self._link, self._joystick, self._jobs = link, joystick, jobs
         self._controller, self._ros, self._sensor_check = controller, ros, sensor_check
         self._live = live  # LiveParams, None without ROS
         self._periods = periods
+        self._refresh = refresh  # restarts the bridge of the page
+        self._refresh_at = None
         self._pi = PiState()
         self._ended = threading.Event()
 
     def watch(self):
         """Ask the Pi what runs, over and over. For a thread of its own."""
         while not self._ended.is_set():
-            self._pi = self._link.probe()
+            before, self._pi = self._pi, self._link.probe()
+            self._follow(before, self._pi, time.monotonic())
             self._ended.wait(self._periods["poll"])
 
     def follow_files(self):
@@ -100,6 +105,16 @@ class Services:
     def live_view(self):
         return self.live().view()
 
+    def _follow(self, before, after, now):
+        """A bridge older than the nodes of the Pi may miss their topics, whoever started them: the
+        page gets a new one once the newly started parts had time to come up."""
+        started = [p for p, runs in after.parts.items() if runs and not before.parts.get(p)]
+        if started:
+            self._refresh_at = now + NODES_UP
+        if self._refresh_at is not None and now >= self._refresh_at:
+            self._refresh_at = None
+            self._refresh()
+
     def end(self):
         self._ended.set()
 
@@ -112,6 +127,7 @@ class Services:
             "can": pi.can,
             "parts": pi.parts,
             "recording": pi.recording,
+            "clock_behind": pi.clock_behind,
             "joystick": self._joystick.running,
             "brake": self._ros.brake,
             "job": self._jobs.view(),
@@ -122,6 +138,10 @@ class Services:
         if work is None:
             raise ValueError(f"no action {action}")
         self._jobs.start(action, work)
+
+    def act_on_can(self, verb, board):
+        name = f"{verb} {board or 'the CAN buses'}"
+        self._jobs.start(name, self._controller.can(verb, board))
 
     def brake(self, engage):
         return self._ros.request_brake(engage)
@@ -234,13 +254,10 @@ class UpApp:
             if not isinstance(ros, NoRos):
                 ros.bench.shut()
 
-        controller = Controller(
-            link,
-            joystick,
-            halt_bench,
-            lambda: dashboard.signal(signal.SIGUSR1),
-            values["can_service"],
-        )
+        def refresh():
+            dashboard.signal(signal.SIGUSR1)
+
+        controller = Controller(link, joystick, halt_bench, refresh, values["can_service"])
         services = Services(
             link,
             joystick,
@@ -250,6 +267,7 @@ class UpApp:
             PiSensorCheck(args.host),
             self._live_params(link, ros),
             values,
+            refresh,
         )
         origins = (f"http://{page}", f"http://127.0.0.1:{values['page_port']}")
         ended = threading.Event()

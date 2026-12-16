@@ -21,6 +21,12 @@ The page opens on the **Launch** screen.
 - **Bench screen:** what [bench_gui.py](../../../tools/pi/README.md#7-test-one-wheel) does, with the same limits.
   Switching to Angle and speed starts the wheel loops on the Pi. Every motor stops when the screen is left or the
   window loses focus, and one second after the page stops answering.
+- **Systems screen:** start, stop and restart of a board run `rover can` on the Pi. A bus that stops reporting shows
+  "No data" for its boards.
+- **Two bench windows:** the Bench screen can stay open beside `bench_gui.py`. It shows the readings and sends nothing
+  while the other one is sending.
+- **Page without data:** the page gets a new bridge by itself about 8 s after parts start on the Pi, whoever started
+  them.
 - **Closing:** Ctrl+C ends the page and the joystick. The stack on the Pi keeps running and the brake stays as it
   was. The next `rover up` finds it, and Full stack then only adds the joystick.
 - **Who can press the buttons:** only the browser that `rover up` opened on this laptop. The page on another device

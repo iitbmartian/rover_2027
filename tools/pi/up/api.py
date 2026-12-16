@@ -73,7 +73,10 @@ class Routes:
         return float(value)
 
     def _action(self, query, body):
-        self._s.act(body.get("action"))
+        if body.get("action") == "can":
+            self._s.act_on_can(body.get("verb"), body.get("board"))
+        else:
+            self._s.act(body.get("action"))
 
     def _duty(self, query, body):
         values = (self._number(body, n) for n in ("drive", "steer", "seconds"))

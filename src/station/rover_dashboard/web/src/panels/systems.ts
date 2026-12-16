@@ -7,11 +7,40 @@ import "./systems.css";
 
 const WHEELS: Record<string, string> = { fl: "Front left", fr: "Front right", bl: "Back left", br: "Back right" };
 const LEVELS = ["dim", "ok", "warn", "bad", "dim"] as const; // by BOARD_STATES
-/** The boards of both buses: drive (can0) and arm (can1). */
-export function canBoards(store: { get<T>(topic: string): T | undefined }): BoardHealth[] {
+interface Reader { get<T>(topic: string): T | undefined; age(topic: string): number }
+export interface Bus { name: string; health: CanHealth; stale: boolean }
+
+/** The buses heard so far. The drive bus has one of two topic names, by the age of the rover's code. */
+export function canBuses(store: Reader): Bus[] {
   const t = config.topics;
-  return [t.can_health, t.can_health_arm].flatMap((topic) => store.get<CanHealth>(topic)?.boards ?? []);
+  const drive = store.age(t.can_health) <= store.age(t.can_health_old) ? t.can_health : t.can_health_old;
+  return [["can0", drive], ["can1", t.can_health_arm]].flatMap(([name, topic]) => {
+    const health = store.get<CanHealth>(topic);
+    return health ? [{ name, health, stale: store.age(topic) > config.can_stale_after }] : [];
+  });
 }
+
+/** The boards of both buses. One whose bus says nothing any more is unknown, whatever it was. */
+export function canBoards(store: Reader): (BoardHealth & { bus: string; stale: boolean })[] {
+  return canBuses(store).flatMap(({ name, health, stale }) =>
+    health.boards.map((board) => ({ ...board, bus: name, stale, ...(stale && { state: 0, reason: "" }) })));
+}
+
+/** "fl healthy; fr, br lost", and the colour of the worst. */
+export function boardSummary(store: Reader, bus: string): { words: string; level: "ok" | "warn" | "bad" | "dim" } {
+  const boards = canBoards(store).filter((b) => b.bus === bus);
+  if (!boards.length || boards[0].stale) return { words: "no data", level: "dim" };
+  const groups = new Map<number, string[]>();
+  for (const b of boards) groups.set(b.state, [...(groups.get(b.state) ?? []), b.name]);
+  const words = [...groups].map(([state, names]) => `${names.join(", ")} ${BOARD_STATES[state]?.toLowerCase() ?? "unknown"}`);
+  return { words: words.join("; "), level: groups.has(3) ? "bad" : groups.size === 1 && groups.has(1) ? "ok" : "warn" };
+}
+
+/** What to look at for a bus state that is not ok. */
+const ADVICE: Record<string, string> = {
+  "error passive": "check board power, wiring and the 120 ohm terminators",
+  "bus off": "restart the bus, then check wiring and bit rate",
+};
 
 const title = (name: string) => WHEELS[name] ?? capital(name);
 const seconds = (value: number) => (value < 0 ? "none" : `${value.toFixed(2)} s`);
@@ -24,13 +53,13 @@ export function boardsPanel(app: App): Panel {
   // one card per reported board, made when the board first shows up
   const grid = el("div", { class: "boards" });
   const cards = new Map<string, ReturnType<typeof card>>();
-  function card(board: BoardHealth) {
+  function card(board: BoardHealth & { bus: string }) {
     const root = button("", () => (selected = board.name));
     const state = el("b", { class: "live" });
     const values = readout(["Frames/s", "Heartbeat delay", "Last frame"]);
     const reason = el("span", { class: "meta live" });
     root.append(
-      el("header", {}, el("b", {}, title(board.name)), el("span", { class: "meta" }, `node ${board.node_id}`)),
+      el("header", {}, el("b", {}, title(board.name)), el("span", { class: "meta" }, `${board.bus}, node ${board.node_id}`)),
       state, values.root, reason);
     grid.append(root);
     return { root, state, values, reason };
@@ -45,27 +74,39 @@ export function boardsPanel(app: App): Panel {
       busy = false;
     }
   }
+  const { launcher } = app;
   const enable = (board: string, on: boolean) =>
     app.request(config.services.can_boards, { boards: [board], enable: on });
+  /** Through `rover up`, which runs `rover can` on the rover: the bridge of the page is view only. */
+  async function ask(verb: "start" | "stop" | "restart", board: string | null) {
+    try {
+      await launcher.post("/api/action", { action: "can", verb, board });
+      await launcher.refresh();
+    } catch (error) {
+      store.log((error as Error).message, "warn");
+    }
+  }
 
   const start = button("Start board", () => {
     const board = selected;
-    if (board) run(() => enable(board, true));
+    if (board) run(() => (launcher.available ? ask("start", board) : enable(board, true)));
   });
   const restart = button("Restart board", () => {
     const board = selected;
-    if (board) run(async () => {
+    if (board && launcher.available) run(() => ask("restart", board));
+    else if (board) run(async () => {
       await enable(board, false);
       await enable(board, true);
     });
   });
   const stop = button("Stop board", () => {
     const board = selected;
-    if (board && confirm(`Stop the ${title(board)} board?`)) run(() => enable(board, false));
+    if (board && confirm(`Stop the ${title(board)} board?`)) run(() => (launcher.available ? ask("stop", board) : enable(board, false)));
   }, "warn");
   const stack = button("Restart CAN stack", () => {
     if (confirm("Restart the whole CAN stack? All boards are interrupted."))
-      run(() => app.request(config.services.can_control, { action: "restart", boards: [] }));
+      run(() => (launcher.available ? ask("restart", null)
+        : app.request(config.services.can_control, { action: "restart", boards: [] })));
   }, "bad");
   const chosen = el("span");
   const actions = el("div", { class: "panel buttons actions" }, chosen, start, restart, stop, stack);
@@ -77,39 +118,68 @@ export function boardsPanel(app: App): Panel {
       let view = cards.get(board.name);
       if (!view) cards.set(board.name, (view = card(board)));
       view.root.setAttribute("aria-pressed", String(board.name === selected));
-      text(view.state, BOARD_STATES[board.state] ?? "Unknown");
+      text(view.state, board.stale ? "No data" : BOARD_STATES[board.state] ?? "Unknown");
       view.state.className = `dot live ${LEVELS[board.state] ?? "dim"}`;
-      view.values.set("Frames/s", String(Math.round(board.rx_rate)));
+      view.values.set("Frames/s", board.stale ? "—" : String(Math.round(board.rx_rate)));
       view.values.set("Heartbeat delay",
-        board.heartbeat_delay < 0 ? "none" : `${Math.round(board.heartbeat_delay * 1000)} ms`);
-      view.values.set("Last frame", seconds(board.last_age));
+        board.stale ? "—" : board.heartbeat_delay < 0 ? "none" : `${Math.round(board.heartbeat_delay * 1000)} ms`);
+      view.values.set("Last frame", board.stale ? "—" : seconds(board.last_age));
       text(view.reason, board.reason);
     }
-    text(chosen, selected ? `Selected: ${title(selected)}` : "Select a board");
-    for (const node of [start, restart, stop]) node.disabled = busy || !selected;
-    stack.disabled = busy;
+    const here = launcher.available || app.mock;
+    const job = launcher.state?.job;
+    const can = !!job && /^(start|stop|restart) /.test(job.name);
+    const last = job && !job.running && job.ok === false ? `: ${job.lines.at(-1) ?? ""}` : "";
+    text(chosen, !here ? "View only. Start with `rover up` to use these buttons"
+      : can && (job.running || job.ok === false) ? `${job.name} ${job.running ? "..." : "failed"}${last}`
+      : selected ? `Selected: ${title(selected)}` : "Select a board");
+    const waits = busy || !here || !!job?.running;
+    for (const node of [start, restart, stop]) node.disabled = waits || !selected;
+    stack.disabled = waits;
   }
 
   return { root, render };
 }
 
+const BUS_ROWS: [string, (h: CanHealth) => string, (h: CanHealth) => "" | "ok" | "warn" | "bad"][] = [
+  ["State", (h) => (h.connected ? h.bus_state : "disconnected"), (h) => (h.connected && h.bus_state === "ok" ? "ok" : "bad")],
+  ["Load", (h) => `${Math.round(h.bus_load * 100)} %`, () => ""],
+  ["Error frames", (h) => String(h.error_frames), () => ""],
+  ["Send failures", (h) => String(h.driver_send_failed), (h) => (h.driver_send_failed ? "warn" : "")],
+  ["Dropped by kernel", (h) => String(h.kernel_dropped), (h) => (h.kernel_dropped ? "warn" : "")],
+  ["Unknown IDs", (h) => String(h.unknown_ids), (h) => (h.unknown_ids ? "warn" : "")],
+  ["Driver", (h) => (h.driver_alive ? "alive" : "not responding"), (h) => (h.driver_alive ? "ok" : "bad")],
+];
+
 export function busPanel(app: App): Panel {
-  const { store } = app;
-  const bus = panel("CAN bus");
-  const busValues = readout(["State", "Load", "Error frames", "Dropped by kernel", "Unknown IDs", "Driver"]);
-  bus.root.append(busValues.root);
+  const names = ["can0", "can1"];
+  const cells = new Map<string, HTMLElement>();
+  const table = el("table", { class: "bus-table" },
+    el("tr", {}, el("th"), ...names.map((name) => el("th", {}, name))),
+    ...BUS_ROWS.map(([row]) => el("tr", {}, el("th", {}, row), ...names.map((name) => {
+      const cell = el("td", {}, "—");
+      cells.set(`${name} ${row}`, cell);
+      return cell;
+    }))));
+  const advice = el("p", { class: "bus-advice warn" });
+  const bus = panel("CAN buses", advice, table);
 
   function render() {
-    const health = store.get<CanHealth>(config.topics.can_health);
-    text(bus.meta, !health ? "No data yet" : store.age(config.topics.can_health) > config.stale_after ? "Stale" : "");
-    if (!health) return;
-    busValues.set("State", health.connected ? health.bus_state : "disconnected",
-      health.connected && health.bus_state === "ok" ? "ok" : "bad");
-    busValues.set("Load", `${Math.round(health.bus_load * 100)} %`);
-    busValues.set("Error frames", String(health.error_frames));
-    busValues.set("Dropped by kernel", String(health.kernel_dropped));
-    busValues.set("Unknown IDs", String(health.unknown_ids));
-    busValues.set("Driver", health.driver_alive ? "alive" : "not responding", health.driver_alive ? "ok" : "bad");
+    const buses = canBuses(app.store);
+    text(bus.meta, !buses.length ? "No data yet" : buses.every((b) => b.stale) ? "No data any more" : "");
+    for (const name of names) {
+      const found = buses.find((b) => b.name === name);
+      for (const [row, read, level] of BUS_ROWS) {
+        const cell = cells.get(`${name} ${row}`)!;
+        text(cell, !found ? "—" : found.stale ? "no data" : read(found.health));
+        const colour = !found || found.stale ? "dim" : level(found.health);
+        if (cell.className !== colour) cell.className = colour;
+      }
+    }
+    const words = buses.filter((b) => !b.stale && ADVICE[b.health.bus_state])
+      .map((b) => `${b.name}: ${ADVICE[b.health.bus_state]}`);
+    text(advice, words.join("\n"));
+    advice.hidden = !words.length;
   }
   return { root: el("div", { class: "stack" }, bus.root), render };
 }

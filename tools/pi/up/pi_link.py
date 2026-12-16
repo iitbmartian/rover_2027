@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import subprocess
+import time
 from dataclasses import dataclass, field
 
 HOST = re.compile(r"[A-Za-z0-9_][\w.-]*(@[A-Za-z0-9][\w.:-]*)?")  # never an option of ssh
@@ -30,6 +31,7 @@ class PiState:
     loops: bool = False  # mobility runs for the bench: wheel loops alone
     own_joystick: bool = False  # mobility was started with a gamepad on the Pi
     recording: bool = False
+    clock_behind: float = 0.0  # s the Pi's clock is behind this laptop's
 
     @property
     def drives(self):
@@ -80,6 +82,7 @@ class PiLink:
             f"else echo '{name}=no'; fi"
             for name, pattern in checks.items()
         ]
+        lines.append('echo "clock=$(date +%s)"')
         return "; ".join(lines)
 
     def probe(self):
@@ -96,7 +99,7 @@ class PiLink:
         return self.parse(done.stdout)
 
     @staticmethod
-    def parse(text):
+    def parse(text, now=None):
         """The PiState in the lines of the probe script."""
         found = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
 
@@ -112,6 +115,7 @@ class PiLink:
             loops=found.get("loops") == "yes",
             own_joystick=found.get("own_joystick") == "yes",
             recording=found.get("recording") == "yes",
+            clock_behind=(now or time.time()) - float(found["clock"]) if "clock" in found else 0.0,
         )
 
     def store(self, path, before, after):

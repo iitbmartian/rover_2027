@@ -74,6 +74,7 @@ const bindings = new Bindings([
 const launcher = new Launcher(takeKey(location.hash, localStorage));
 if (location.hash.includes("launcher=")) history.replaceState(null, "", location.pathname + location.search + withoutKey(location.hash));
 const app: App = {
+  mock: !!mock,
   bindings,
   launcher,
   navigation: new Navigation(source, store, () => performance.now()),

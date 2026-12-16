@@ -61,7 +61,8 @@ trap restart_bridge USR1
 
 echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID. Open http://localhost:$PAGE_PORT here, or http://<this laptop's address>:$PAGE_PORT on" \
   "another device: $(hostname -I 2> /dev/null | cut -d' ' -f1)"
-npm run dev -- --host "$ADDRESS" --port "$PAGE_PORT" --strictPort &
+# vite itself, not `npm run`: killing npm would leave the page behind on its port
+node_modules/.bin/vite --host "$ADDRESS" --port "$PAGE_PORT" --strictPort &
 PAGE=$!
 # a trapped signal ends wait, so wait again while the page runs
 while kill -0 "$PAGE" 2> /dev/null; do wait "$PAGE" || true; done

@@ -18,6 +18,8 @@ export interface App {
   navigation: Navigation;
   /** The server of `rover up`; not available when the page was opened without it. */
   launcher: Launcher;
+  /** The made up rover: its services answer in the page itself. */
+  mock: boolean;
   cameras: Set<CameraSlot>;
   /** Seconds without any message: the link is considered lost. */
   linkLost(): boolean;

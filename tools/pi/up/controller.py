@@ -1,14 +1,14 @@
 """What the buttons of the Launch screen do, step by step. No ROS."""
 
+import re
 import time
 
 from up.pi_link import LinkError
 
 NO_BRAKE = "could not engage the brake"  # of rover.sh
-HARDWARE, MOBILITY = (
-    "hardware",
-    "mobility",
-)  # parts in tools/config.yaml
+HARDWARE, MOBILITY = "hardware", "mobility"  # parts in tools/config.yaml
+CAN_VERBS = ("start", "stop", "restart")
+BOARD = re.compile(r"[a-z][a-z0-9_]{0,20}")
 
 
 class Controller:
@@ -83,6 +83,13 @@ class Controller:
             raise LinkError(f"did not start: {', '.join(missing)} (press Logs)")
         if any(NO_BRAKE in line for line in lines):
             raise LinkError("the stack runs but its brake did not answer, the joystick stays off")
+
+    def can(self, verb, board):
+        """The action that starts, stops or restarts one board, or every bus without a board."""
+        if verb not in CAN_VERBS or not (board is None or BOARD.fullmatch(str(board))):
+            raise ValueError("start, stop or restart, and the name of a board")
+        words = f"tools/rover can {verb}" + (f" {board}" if board else "")
+        return lambda say: self._expect(self._link.in_checkout(words, say))
 
     def full(self, say):
         """CAN, boards and mobility on the Pi with the brake on, then the joystick here."""

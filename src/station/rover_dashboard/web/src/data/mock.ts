@@ -137,7 +137,7 @@ export class MockSource implements DataSource {
     });
     const health: CanHealth = {
       connected: true, bus_state: "ok", bus_load: 0.34, error_frames: 0,
-      kernel_dropped: 0, unknown_ids: 0, driver_alive: true, boards,
+      kernel_dropped: 0, unknown_ids: 0, driver_alive: true, driver_status: "ok", driver_send_failed: 0, boards,
     };
     this.emit(t.can_health, health);
 

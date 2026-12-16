@@ -130,7 +130,7 @@ export const SCREENS: Record<string, Place[]> = {
   Science: [{ id: "science", type: "science" }],
   Systems: [
     { id: "boards", type: "boards" },
-    { id: "bus", type: "bus", at: ["boards", "right"], width: 372, height: 280 },
+    { id: "bus", type: "bus", at: ["boards", "right"], width: 372, height: 320 },
     { id: "radio", type: "radio", at: ["bus", "below"] },
     { id: "cameraStatus", type: "cameraStatus", at: ["radio", "below"], height: 290 },
   ],

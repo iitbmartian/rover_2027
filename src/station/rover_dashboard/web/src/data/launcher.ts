@@ -14,6 +14,7 @@ export interface LaunchState {
   recording: boolean;
   joystick: boolean;
   brake: boolean | null;
+  clock_behind: number; // s
   job: Job;
 }
 export interface BenchWheel { lines: string[]; active: boolean }

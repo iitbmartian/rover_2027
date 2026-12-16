@@ -4,3 +4,9 @@
 .boards header { display: flex; justify-content: space-between; align-items: baseline; }
 .actions { flex: none; justify-content: flex-end; }
 .actions > span { margin-right: auto; }
+.bus-table { width: 100%; border-collapse: collapse; }
+.bus-table th { font-weight: 400; text-align: left; color: var(--dim); padding: 2px 0; }
+.bus-table tr + tr { border-top: 1px solid var(--line); }
+.bus-table tr > * + * { text-align: right; }
+.bus-table td { font: 12px var(--mono); }
+.bus-advice { margin: 0 0 4px; white-space: pre-line; }

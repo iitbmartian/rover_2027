@@ -6,7 +6,8 @@ topics:                      # relative ROS names
   wheel_feedback: mobility/wheel_feedback
   wheel_odom: mobility/wheel_odom
   cmd_vel: cmd_vel
-  can_health: can/can0/health       # drive bus: the wheels
+  can_health: can/can0/health   # drive bus: the wheels
+  can_health_old: can/health    # the same on a rover whose package is still rover_can
   can_health_arm: can/can1/health   # arm bus: wrist, link base, ODrives
   odrive_status: odrive_status
   arm_command: arm_position_commands
@@ -37,6 +38,7 @@ services:
 frames: {map: map, odom: odom, base: base_footprint}
 bridge_port: 8765            # foxglove_bridge, on the machine that served the page unless ?bridge= says otherwise
 stale_after: 1.0             # s without a message before a value is greyed
+can_stale_after: 3.0         # s, the CAN health comes twice a second
 link_lost_after: 0.5         # s without any message before "Link lost"
 timer_minutes: 15            # what the countdown offers at start
 # The cameras of the rover. pan and tilt mark the ones on servos. An aim is any value from -1 to 1
