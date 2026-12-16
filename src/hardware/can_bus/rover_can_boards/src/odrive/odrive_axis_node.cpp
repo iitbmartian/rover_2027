@@ -2,16 +2,17 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp_components/register_node_macro.hpp"
 #include "rover_can_boards/board/board_node.hpp"
+#include "rover_can_boards/odrive/odrive_fields.hpp"
 
 namespace rover_can_boards
 {
 
 // The board node for the boards that speak OdriveAxisState and OdriveAxisCommand.
-class OdriveAxisNode : public BoardNode
+class OdriveAxisNode : public BoardNode<OdriveFields>
 {
 public:
   explicit OdriveAxisNode(const rclcpp::NodeOptions & options)
-  : BoardNode("odrive", options) {}
+  : BoardNode<OdriveFields>(options) {}
 };
 
 }  // namespace rover_can_boards

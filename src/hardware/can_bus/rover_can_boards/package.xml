@@ -7,11 +7,13 @@
   <maintainer email="software.mrt.iitb@gmail.com">TBD</maintainer>
   <license>TODO</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>builtin_interfaces</depend>
   <depend>diagnostic_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>rover_can_bus</depend>
   <depend>rover_msgs</depend>
+  <depend>std_msgs</depend>
   <!-- launch/boards.launch.py -->
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>

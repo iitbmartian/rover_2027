@@ -2,13 +2,16 @@
 
 A node gets its board's name and node id, its topics and depths, the heartbeat (the reply frame and
 timeout, and for a board that is asked, the request frame, period and largest number), the layout of
-those frames, the status bits of the reply and the readiness rules, as flat dotted keys. The message
-pair of the board's class picks the program of the node.
+those frames, the status bits of the reply and the readiness rules, the decode rules of the data
+frames the board sends (`rx_frames`) and the encode rules of the frames it is sent (`tx_frames`),
+and whether the node takes commands (`accept_commands`), as flat dotted keys. The message pair
+of the board's class picks the program of the node.
 """
 
 from rover_configs.config_error import ConfigError
 
 CONFIG_HASH = "$config_hash"
+COUNT_WIDTH = {"uint8": 256, "uint16": 65536, "uint32": 4294967296}
 PROGRAMS = {"stm32": "stm32_board_node", "odrive": "odrive_axis_node"}  # by message pair
 
 
@@ -69,8 +72,15 @@ class BoardNodeParameters:
             "tx_depth": node["tx_depth"],
             "diagnostics_rate": float(node["diagnostics_rate"]),
             "health_period": float(node["health_period"]),
+            "state_topic": topics["state"],
+            "command_topic": topics["command"],
+            "brake_topic": topics["brake"],
+            "state_depth": node["state_depth"],
+            "command_depth": node["command_depth"],
+            "accept_commands": bool(node["accept_commands"]),
         }
         self._heartbeat(spec, found)
+        self._data_frames(spec, found)
         self._status(spec, found)
         self._ready(spec, found)
         return found
@@ -90,6 +100,60 @@ class BoardNodeParameters:
         self._frame(found, "rx", beat["reply"], frames[beat["reply"]], None)
         if "request" in beat:
             self._frame(found, "tx", beat["request"], frames[beat["request"]], ("first", "second"))
+
+    @classmethod
+    def _data_frames(cls, spec, found):
+        """The frames that fill the state message (rx) and are filled from the command (tx): every
+        frame of the class but the two of the heartbeat of a board that is asked."""
+        layers = spec.layers
+        beat = layers.get("heartbeat", {})
+        asked = {beat.get("request"), beat.get("reply")} if "request" in beat else set()
+        for side in ("rx", "tx"):
+            frames = {
+                name: frame
+                for name, frame in layers["frames"].items()
+                if frame["direction"] == side
+                and name not in asked
+                and (frame["fields"] or "send_when" in frame)
+            }
+            if not frames:
+                continue
+            found[f"{side}_frames"] = list(frames)
+            for name, frame in frames.items():
+                cls._frame_rules(found, side, name, frame)
+
+    @classmethod
+    def _frame_rules(cls, found, side, name, frame):
+        prefix = f"{side}.{name}"
+        found[f"{prefix}.type"] = frame["type"]
+        found[f"{prefix}.length"] = frame["length"]
+        if frame["fields"]:
+            found[f"{prefix}.fields"] = list(frame["fields"])
+        for key in ("send_when", "unless", "safe", "at_start", "cancels"):
+            value = frame.get(key)
+            if value not in (None, [], ()):
+                found[f"{prefix}.{key}"] = list(value) if isinstance(value, tuple) else value
+        for field, entry in frame["fields"].items():
+            cls._field_rules(found, f"{prefix}.field.{field}", field, entry)
+
+    @staticmethod
+    def _field_rules(found, key, name, entry):
+        found[f"{key}.offset"] = entry["offset"]
+        found[f"{key}.type"] = entry["type"]
+        for rule, cast in (("scale", float), ("full", float), ("invalid", int)):
+            if rule in entry:
+                found[f"{key}.{rule}"] = cast(entry[rule])
+        if "sign" in entry:
+            found[f"{key}.sign_offset"] = entry["sign"]["offset"]
+        for rule in ("counter", "constant", "unit"):
+            if rule in entry:
+                value = entry[rule]
+                found[f"{key}.{rule}"] = list(value) if isinstance(value, tuple) else value
+        # a count of an angle wraps at its range, the width of its type unless the file says
+        if "range" in entry:
+            found[f"{key}.range"] = int(entry["range"])
+        elif name.endswith(".angle") and entry.get("unit") == "count":
+            found[f"{key}.range"] = COUNT_WIDTH[entry["type"]]
 
     @staticmethod
     def _frame(found, side, name, frame, only):

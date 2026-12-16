@@ -15,13 +15,16 @@ find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
 find_package(rover_can_bus REQUIRED)
 find_package(rover_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
-# The logic without ROS: every *_logic.cpp under src/ (the heartbeat now; the frame codec later).
+# The logic without ROS nodes: every *_logic.cpp under src/ (heartbeat, frame codec, field tables).
 file(GLOB_RECURSE LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 add_library(rover_can_boards_core STATIC ${LOGIC})
 target_include_directories(rover_can_boards_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-target_link_libraries(rover_can_boards_core PUBLIC rover_can_bus::rover_can_bus_codec)
+target_link_libraries(rover_can_boards_core PUBLIC
+  rover_can_bus::rover_can_bus_codec
+  ${rover_msgs_TARGETS})
 set_target_properties(rover_can_boards_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # The two programs of the one node template: plugins rover_can_boards::Stm32BoardNode and
@@ -37,6 +40,7 @@ target_link_libraries(board_component PRIVATE
   rover_can_boards_core
   rover_can_bus::rover_can_bus_parameters
   ${diagnostic_msgs_TARGETS}
+  ${std_msgs_TARGETS}
   ${rover_msgs_TARGETS}
   rclcpp::rclcpp
   rclcpp_components::component)
@@ -54,7 +58,7 @@ install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_can_boards_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(rover_can_bus)
+ament_export_dependencies(rover_can_bus rover_msgs)
 
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
