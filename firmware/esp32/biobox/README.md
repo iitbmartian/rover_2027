@@ -9,7 +9,7 @@ each with its own static IP. The ROS driver is `biobox_driver` of [`rover_biobox
 ```
 biobox/
 ├── biobox.ino             Arduino sketch: camera, WiFi, sockets, relay pins (chip calls only)
-├── biobox_logic.h/.cpp    packets, command timeouts and the feed pace, plain C++ that runs on a PC
+├── biobox_logic.hpp/.cpp    packets, command timeouts and the feed pace, plain C++ that runs on a PC
 ├── settings.h             every number: IP, ports, pins, timeouts, packet types
 ├── secrets.example.h      copy to secrets.h (git ignores it) and add the WiFi name and password
 ├── board.yaml             board manifest, compared with settings.h and configs/bio/biobox.yaml

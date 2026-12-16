@@ -9,11 +9,11 @@
 #include "soc/rtc_cntl_reg.h"  // brownout register
 #include "soc/soc.h"
 
-#include "camera.h"
-#include "control_server.h"
-#include "feed_server.h"
+#include "camera.hpp"
+#include "control_server.hpp"
+#include "feed_server.hpp"
 #include "settings.h"
-#include "wifi_link.h"
+#include "wifi_link.hpp"
 
 namespace {
 

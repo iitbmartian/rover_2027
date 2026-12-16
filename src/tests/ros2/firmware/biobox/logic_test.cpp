@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "biobox_logic.h"
+#include "biobox_logic.hpp"
 
 using biobox::Board;
 using biobox::Controller;
@@ -15,15 +15,18 @@ using biobox::Wire;
 
 static int failures = 0;
 
-#define CHECK(condition)                                  \
-  do {                                                    \
-    if (!(condition)) {                                   \
+#define CHECK(condition) \
+  do { \
+    if (!(condition)) { \
       printf("FAIL line %d: %s\n", __LINE__, #condition); \
-      ++failures;                                         \
-    }                                                     \
+      ++failures; \
+    } \
   } while (0)
 
-static void Send(Board* board, uint8_t type, const uint8_t* data, uint8_t length, uint32_t now) {
+#define CHECK_EQ(actual, expected) CHECK((actual) == (expected))
+
+static void Send(Board * board, uint8_t type, const uint8_t * data, uint8_t length, uint32_t now)
+{
   uint8_t packet[PACKET_HEADER_BYTES + PACKET_DATA_MAX_BYTES + 1];
   packet[0] = type;
   packet[1] = length;
@@ -31,14 +34,16 @@ static void Send(Board* board, uint8_t type, const uint8_t* data, uint8_t length
   board->Receive(packet, 2u + length, now);
 }
 
-static void Command(Board* board, uint8_t led, uint8_t peltier, uint32_t now) {
+static void Command(Board * board, uint8_t led, uint8_t peltier, uint32_t now)
+{
   const uint8_t data[] = {led, peltier};
   Send(board, RELAY_COMMAND_TYPE, data, sizeof(data), now);
 }
 
-static bool Take(Board* board, uint8_t* token, uint8_t* led, uint8_t* peltier) {
+static bool Take(Board * board, uint8_t * token, uint8_t * led, uint8_t * peltier)
+{
   uint8_t packet[PACKET_HEADER_BYTES + PACKET_DATA_MAX_BYTES];
-  if (board->TakePacket(packet, sizeof(packet)) == 0) return false;
+  if (board->TakePacket(packet, sizeof(packet)) == 0) {return false;}
   CHECK(packet[0] == STATE_TYPE && packet[1] == STATE_LENGTH);
   *token = packet[2];
   *led = packet[3];
@@ -46,22 +51,25 @@ static bool Take(Board* board, uint8_t* token, uint8_t* led, uint8_t* peltier) {
   return true;
 }
 
-static size_t Waiting(Board* board) {
+static size_t Waiting(Board * board)
+{
   uint8_t packet[PACKET_HEADER_BYTES + PACKET_DATA_MAX_BYTES];
   size_t count = 0;
-  while (board->TakePacket(packet, sizeof(packet)) != 0) ++count;
+  while (board->TakePacket(packet, sizeof(packet)) != 0) {++count;}
   return count;
 }
 
-static void TestStartsOff() {
+static void TestStartsOff()
+{
   Controller c(0, 10000);
   CHECK(!c.led() && !c.peltier());
   Board board;
   CHECK(!board.led() && !board.peltier());
-  CHECK(Waiting(&board) == 0);
+  CHECK_EQ(Waiting(&board), 0);
 }
 
-static void TestCommandsAndValues() {
+static void TestCommandsAndValues()
+{
   Controller c(0, 10000);
   CHECK(c.Apply(RelayCommand{1, 0}, 0));
   CHECK(c.led() && !c.peltier());
@@ -73,7 +81,8 @@ static void TestCommandsAndValues() {
   CHECK(!c.led() && c.peltier());
 }
 
-static void TestPeltierTimeout() {
+static void TestPeltierTimeout()
+{
   Controller c(0, 10000);
   c.Apply(RelayCommand{1, 1}, 1000);
   CHECK(!c.Tick(10999));
@@ -84,7 +93,8 @@ static void TestPeltierTimeout() {
   CHECK(!c.Tick(1000000));
 }
 
-static void TestRepeatedCommandKeepsPeltierOn() {
+static void TestRepeatedCommandKeepsPeltierOn()
+{
   Controller c(0, 10000);
   for (uint32_t t = 0; t <= 60000; t += 2500) {
     c.Apply(RelayCommand{0, 1}, t);
@@ -95,7 +105,8 @@ static void TestRepeatedCommandKeepsPeltierOn() {
   CHECK(!c.peltier());
 }
 
-static void TestLedTimeoutWhenSet() {
+static void TestLedTimeoutWhenSet()
+{
   Controller c(500, 0);
   c.Apply(RelayCommand{1, 1}, 0);
   CHECK(c.Tick(500));
@@ -103,7 +114,8 @@ static void TestLedTimeoutWhenSet() {
   CHECK(c.peltier());  // a Peltier timeout of 0 means none
 }
 
-static void TestTimeoutAcrossClockWrap() {
+static void TestTimeoutAcrossClockWrap()
+{
   Controller c(0, 10000);
   const uint32_t near_wrap = 0xFFFFFFFFu - 4000u;
   c.Apply(RelayCommand{0, 1}, near_wrap);
@@ -111,22 +123,24 @@ static void TestTimeoutAcrossClockWrap() {
   CHECK(c.Tick(near_wrap + 10000u));
 }
 
-static void TestOffCommandSwitchesAtOnce() {
+static void TestOffCommandSwitchesAtOnce()
+{
   Controller c(0, 10000);
   c.Apply(RelayCommand{0, 1}, 0);
   c.Apply(RelayCommand{0, 0}, 1);
   CHECK(!c.peltier());
 }
 
-static void TestPacketsFromAStream() {
+static void TestPacketsFromAStream()
+{
   PacketReader r;
   uint8_t type = 0;
   uint8_t data[PACKET_DATA_MAX_BYTES];
   size_t length = 0;
   const uint8_t stream[] = {1, 2, 1, 1, 2, 1, 9, 77};  // a command, then half... a request
-  CHECK(r.Push(stream, 3) == 3);  // one byte short of the command
+  CHECK_EQ(r.Push(stream, 3), 3);  // one byte short of the command
   CHECK(r.Next(&type, data, &length) == PacketReader::Status::kNone);
-  CHECK(r.Push(stream + 3, 5) == 5);
+  CHECK_EQ(r.Push(stream + 3, 5), 5);
   CHECK(r.Next(&type, data, &length) == PacketReader::Status::kPacket);
   CHECK(type == 1 && length == 2 && data[0] == 1 && data[1] == 1);
   CHECK(r.Next(&type, data, &length) == PacketReader::Status::kPacket);
@@ -138,13 +152,15 @@ static void TestPacketsFromAStream() {
   CHECK(r.Next(&type, data, &length) == PacketReader::Status::kBad);
 }
 
-static void TestReaderTakesNoMoreThanItHolds() {
+static void TestReaderTakesNoMoreThanItHolds()
+{
   PacketReader r;
   uint8_t big[PACKET_BUFFER_BYTES + 10] = {};
   CHECK(r.Push(big, sizeof(big)) == PACKET_BUFFER_BYTES);
 }
 
-static void TestBoardAnswersARequest() {
+static void TestBoardAnswersARequest()
+{
   Board board;
   const uint8_t token[] = {42};
   Send(&board, STATE_REQUEST_TYPE, token, 1, 0);
@@ -154,21 +170,23 @@ static void TestBoardAnswersARequest() {
   CHECK(!Take(&board, &t, &led, &peltier));
 }
 
-static void TestStateIsSentWhenAnOutputChanges() {
+static void TestStateIsSentWhenAnOutputChanges()
+{
   Board board;
   uint8_t t, led, peltier;
   Command(&board, 1, 1, 0);
   CHECK(Take(&board, &t, &led, &peltier));
   CHECK(t == 0 && led == 1 && peltier == 1);
   Command(&board, 1, 1, 100);  // nothing changed: no reply
-  CHECK(Waiting(&board) == 0);
+  CHECK_EQ(Waiting(&board), 0);
   board.Tick(10100);  // the Peltier times out
   CHECK(!board.peltier());
   CHECK(Take(&board, &t, &led, &peltier));
   CHECK(t == 0 && led == 1 && peltier == 0);
 }
 
-static void TestBadCommandsChangeNothingAndAreAnswered() {
+static void TestBadCommandsChangeNothingAndAreAnswered()
+{
   Board board;
   uint8_t t, led, peltier;
   Command(&board, 1, 0, 0);
@@ -183,16 +201,18 @@ static void TestBadCommandsChangeNothingAndAreAnswered() {
   CHECK(Take(&board, &t, &led, &peltier));
 }
 
-static void TestUnknownTypeIsIgnored() {
+static void TestUnknownTypeIsIgnored()
+{
   Board board;
   const uint8_t data[] = {1, 1};
   Send(&board, 99, data, 2, 0);
   CHECK(!board.led() && !board.peltier());
-  CHECK(Waiting(&board) == 0);
+  CHECK_EQ(Waiting(&board), 0);
   CHECK(!board.out_of_step());
 }
 
-static void TestTwoPacketsInOneRead() {
+static void TestTwoPacketsInOneRead()
+{
   Board board;
   const uint8_t both[] = {RELAY_COMMAND_TYPE, 2, 1, 0, STATE_REQUEST_TYPE, 1, 3};
   board.Receive(both, sizeof(both), 0);
@@ -203,7 +223,8 @@ static void TestTwoPacketsInOneRead() {
   CHECK(t == 0 && led == 1);
 }
 
-static void TestALongReadIsCutIntoPackets() {
+static void TestALongReadIsCutIntoPackets()
+{
   Board board;
   uint8_t stream[200];
   size_t at = 0;
@@ -217,7 +238,8 @@ static void TestALongReadIsCutIntoPackets() {
   CHECK(Waiting(&board) == REPLY_QUEUE_PACKETS);  // the rest were dropped, none crashed
 }
 
-static void TestOutOfStepAndRecovery() {
+static void TestOutOfStepAndRecovery()
+{
   Board board;
   const uint8_t garbage[] = {1, 200, 0, 0};
   board.Receive(garbage, sizeof(garbage), 0);
@@ -230,7 +252,8 @@ static void TestOutOfStepAndRecovery() {
   CHECK(board.led());
 }
 
-static void TestHeaderWords() {
+static void TestHeaderWords()
+{
   uint8_t out[FEED_HEADER_BYTES];
   CHECK(Wire::EncodeFeedHeader(0x01020304u, 5, 6, out) == FEED_HEADER_BYTES);
   CHECK(out[0] == FEED_TYPE);
@@ -238,7 +261,8 @@ static void TestHeaderWords() {
   CHECK(out[5] == 5 && out[9] == 6);
 }
 
-static void TestFeedPace() {
+static void TestFeedPace()
+{
   FeedPacer p(200);
   uint32_t n = 99;
   CHECK(p.Take(1000, &n) && n == 0);
@@ -249,7 +273,8 @@ static void TestFeedPace() {
   CHECK(p.Take(2100, &n) && n == 3);
 }
 
-int main() {
+int main()
+{
   TestStartsOff();
   TestCommandsAndValues();
   TestPeltierTimeout();
@@ -268,6 +293,6 @@ int main() {
   TestOutOfStepAndRecovery();
   TestHeaderWords();
   TestFeedPace();
-  if (failures == 0) printf("all tests passed\n");
+  if (failures == 0) {printf("all tests passed\n");}
   return failures == 0 ? 0 : 1;
 }
