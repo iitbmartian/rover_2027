@@ -26,6 +26,7 @@ import threading
 import time
 import webbrowser
 from dataclasses import asdict
+from functools import partial
 from pathlib import Path
 
 import yaml
@@ -46,6 +47,7 @@ REPO = Path(__file__).resolve().parents[2]
 WHEELS = ("fl", "fr", "bl", "br")
 MAX_DUTY_CAP = 0.9  # max_duty of configs/mobility/targets/real_drive.yaml
 MEMORY = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "rover" / "pi"
+BRAKE_WAIT = 15.0  # s for the brake node to be heard after a start
 NODES_UP = 8.0  # s from a launch on the Pi until its nodes are heard
 REAL_SETTINGS = "configs/mobility/targets/real_drive.yaml"
 SIMULATORS = {  # and the drive settings of each
@@ -343,6 +345,14 @@ class UpApp:
         return SimRig(args.sim, programs, program("bag", "bag", "record"))
 
     @staticmethod
+    def _brake_answers(ros):
+        """Whether the brake node is heard, waiting for it a while."""
+        until = time.monotonic() + BRAKE_WAIT
+        while ros.brake is None and time.monotonic() < until:
+            time.sleep(0.2)
+        return ros.brake is not None
+
+    @staticmethod
     def _port_taken(port):
         with socket.socket() as probe:
             return probe.connect_ex(("127.0.0.1", port)) == 0
@@ -374,7 +384,9 @@ class UpApp:
             link = self._sim_rig(args, env)
             controller = SimController(link, joystick, refresh)
         else:
-            controller = Controller(link, joystick, halt_bench, refresh, values["can_service"])
+            heard = partial(self._brake_answers, ros)
+            service = values["can_service"]
+            controller = Controller(link, joystick, halt_bench, refresh, service, heard)
         services = Services(
             link,
             joystick,

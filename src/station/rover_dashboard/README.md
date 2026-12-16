@@ -27,7 +27,7 @@ The page opens on the **Launch** screen.
 
 | Button | On the Pi | On the laptop |
 |---|---|---|
-| Full stack | CAN, boards and mobility, with the brake on | starts the joystick |
+| Full stack | CAN, boards and mobility. The brake starts released | starts the joystick |
 | Bench | stops mobility, starts the boards alone | stops the joystick |
 | Stop all | stops the stack and closes a recording | stops the joystick |
 

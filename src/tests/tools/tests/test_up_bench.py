@@ -107,14 +107,13 @@ def test_setpoints_end_with_the_page_and_no_brake_is_asked(bench):
     assert len(bench.node.setpoints) == sent and bench.node.brakes == []
 
 
-def test_stop_all_engages_the_brake_only_after_setpoints(bench):
+def test_stop_all_stops_every_wheel_and_leaves_the_brake_to_the_person(bench):
     bench.open(LOOPS)
     bench.node.brake = False
-    bench.session.stop_all()
-    assert bench.node.brakes == []
     bench.session.set_point("br", 10.0, None)
     bench.session.stop_all()
-    assert bench.node.brakes == [True]
+    assert bench.session.poll(LOOPS)["wheels"]["br"]["active"] is False
+    assert bench.node.brakes == []
 
 
 def test_changing_the_mode_stops_the_run(bench):

@@ -5,7 +5,6 @@ import time
 
 from up.pi_link import LinkError
 
-NO_BRAKE = "could not engage the brake"  # of rover.sh
 HARDWARE, MOBILITY, HEALTH = "hardware", "mobility", "health"  # parts in tools/config.yaml
 CAN_VERBS = ("start", "stop", "restart")
 BOARD = re.compile(r"[a-z][a-z0-9_]{0,20}")
@@ -16,15 +15,19 @@ class Controller:
 
     link: PiLink; joystick: Program; halt_bench(): stops what the bench sends;
     refresh(): called once new nodes run on the Pi.
+    brake_answers(): True when the brake node is heard.
 
     Example:
-        jobs.start("full", Controller(link, joystick, halt, refresh, service).actions["full"])
+        controller = Controller(link, joystick, halt, refresh, service, heard)
+        jobs.start("full", controller.actions["full"])
     """
 
-    def __init__(self, link, joystick, halt_bench, refresh, can_service, sleep=time.sleep):
+    def __init__(
+        self, link, joystick, halt_bench, refresh, can_service, brake_answers, sleep=time.sleep
+    ):
         self._link, self._joystick = link, joystick
         self._halt_bench, self._refresh = halt_bench, refresh
-        self._can_service = can_service
+        self._can_service, self._brake_answers = can_service, brake_answers
         self._sleep = sleep
         self.actions = {
             "full": self.full,
@@ -70,20 +73,12 @@ class Controller:
             raise LinkError(f"still running on the Pi: {', '.join(left)}")
 
     def _start_pi(self, words, wanted, say, arm=True):
-        """rover.sh start; LinkError when a wanted part does not run or the brake is not on."""
-        lines = []
-
-        def keep(line):
-            lines.append(line)
-            say(line)
-
-        self._link.script(["start", *words], keep, arm)
+        """rover.sh start; LinkError when a wanted part does not run."""
+        self._link.script(["start", *words], say, arm)
         state = self._probe()
         missing = [part for part in wanted if not state.parts.get(part)]
         if missing:
             raise LinkError(f"did not start: {', '.join(missing)} (press Logs)")
-        if any(NO_BRAKE in line for line in lines):
-            raise LinkError("the stack runs but its brake did not answer, the joystick stays off")
 
     def can(self, verb, board):
         """The action that starts, stops or restarts one board, or every bus without a board."""
@@ -93,7 +88,8 @@ class Controller:
         return lambda say: self._expect(self._link.in_checkout(words, say))
 
     def full(self, say, arm=True):
-        """CAN, boards and mobility on the Pi with the brake on, then the joystick here."""
+        """CAN, boards and mobility on the Pi, then the joystick here. Nothing engages the brake,
+        but the joystick only starts once the brake could be used."""
         self._halt_bench()
         state = self._probe()
         if state.loops:
@@ -110,13 +106,15 @@ class Controller:
         if self._probe().own_joystick:
             say("the stack on the Pi reads a gamepad plugged into the Pi, none is started here")
         else:
+            if not self._brake_answers():
+                raise LinkError("the stack runs, its brake does not answer: the joystick stays off")
             say("starting the joystick")
             try:
                 self._joystick.start(settle=4.0)
             except RuntimeError as error:
                 raise LinkError(f"the stack runs, the joystick does not: {error}") from None
         self._refresh()
-        say("ready. Release the brake to drive")
+        say("ready. The brake starts released: the sticks move the rover")
 
     def bench(self, say, loops):
         """The boards, with or without the wheel loops, and nothing else that moves a wheel."""

@@ -107,8 +107,8 @@ Then move each wheel by hand and watch `/hw/<w>/state` (section 5):
 
 ## 5. Run the stack
 
-`rover stack` starts CAN, the board nodes and mobility for all four wheels. The brake node always starts
-released, so the script engages the brake as soon as it answers. Start the stack on the Pi and the joystick on the
+`rover stack` starts CAN, the board nodes and mobility for all four wheels. The brake starts
+released, and only a person engages it: **the sticks move the rover as soon as the stack is up.** Start the stack on the Pi and the joystick on the
 operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
 ```bash
@@ -177,8 +177,8 @@ python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --wheels br,fl  
   Pi over SSH, because rover_can_bus carries only the frames of the wheel class. It needs `--pi` and an SSH key.
 - A duty run stops after its seconds, at most 5 s with steering, 600 s drive only. A setpoint holds until **Stop**.
   A stopped wheel gets zero effort while another wheel still has a setpoint. Once the last one stops, the loops
-  hold the wheels still (`stale_brake`). **STOP ALL**, Space or Escape stops every wheel, and with setpoints it
-  also engages the brake, which cuts the loops' effort on the real rover.
+  hold the wheels still (`stale_brake`). **STOP ALL**, Space or Escape stops every wheel. Only the
+  brake cuts the effort with which the loops hold them, and only a person engages it.
 - In angle and speed mode the loops of `wheel_controller` drive the wheel, so release the brake first. Omega alone
   holds the angle measured at Send. The loops give a wheel with an unknown steering angle zero effort on both motors,
   so the window refuses it. The real-rover steering gains are still to be checked (Safety first): start with one

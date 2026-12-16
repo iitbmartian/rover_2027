@@ -84,8 +84,6 @@ class FakePi:
         elif words[0] == "start":
             self.running |= set(PARTS[:1] if words[1] == "boards" else PARTS)
             self.loops = words[1] == "loops"
-            if not self.brake:
-                say("WARNING: could not engage the brake, run: rover.sh brake")
         return 0
 
 
@@ -105,7 +103,13 @@ class FakeJoystick:
 def press(pi, button, joystick=None):
     joystick, said = joystick or FakeJoystick(), []
     controller = Controller(
-        pi, joystick, lambda: None, lambda: None, "rover-can.service", sleep=lambda s: None
+        pi,
+        joystick,
+        lambda: None,
+        lambda: None,
+        "rover-can.service",
+        lambda: pi.brake,
+        sleep=lambda s: None,
     )
     controller.actions[button](said.append)
     return joystick, said
@@ -172,7 +176,7 @@ def test_bench_loops_after_the_boards_adds_the_loops():
 def test_a_board_is_restarted_on_the_pi_and_an_odd_name_is_not():
     asked = []
     link = SimpleNamespace(in_checkout=lambda words, say: asked.append(words) or 0, script=None)
-    controller = Controller(link, None, None, None, "")
+    controller = Controller(link, None, None, None, "", None)
     controller.can("restart", "fr")(print)
     controller.can("restart", None)(print)
     assert asked == ["tools/rover can restart fr", "tools/rover can restart"]

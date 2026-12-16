@@ -10,7 +10,7 @@ and I2C state over SSH, which ROS does not carry.
 
 A duty run lasts its time and stops; with steering at most 5 s. A setpoint holds until Stop: a
 stopped wheel gets no effort while others still have setpoints, and once the last one stops, the
-loops hold the wheels still. STOP ALL, Space or Escape stops every wheel and, with setpoints,
+loops hold the wheels still. STOP ALL, Space or Escape stops every wheel; only a person
 engages the brake, which cuts the loops' effort. A lost link: the board stops its motors 200 ms
 after the last motors frame, and the loops hold the wheels still 0.3 s after the last setpoint.
 """
@@ -199,13 +199,10 @@ class BenchWindow:
         self.setpoints.clear(wheel)
 
     def stop_all(self):
-        """Every wheel stops. In angle and speed mode the brake is engaged too: without setpoints
-        the loops hold the wheels still (stale_brake), and only the brake cuts their effort."""
+        """Every wheel stops. Without setpoints the loops hold the wheels still (stale_brake); only
+        the brake cuts their effort, and only a person engages it."""
         self.duty.stop_all()
-        had_setpoints = bool(self.setpoints.message()[0])
         self.setpoints.clear_all()
-        if had_setpoints and self.node.brake is False:
-            self.node.request_brake(True)
 
     def check(self, wheel):
         if self.sensor_check is None:

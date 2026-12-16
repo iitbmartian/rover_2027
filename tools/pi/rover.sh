@@ -8,7 +8,7 @@
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
 # (candump), into ~/bags/<date>_<name>/.
 # stop closes a running recording first.
-# REPO=<folder> picks another checkout. The brake is engaged right after the start: Start on the gamepad releases it.
+# REPO=<folder> picks another checkout. Nothing engages the brake but a person: the stack starts released.
 # ARM=false leaves the arm boards and the arm controls out of full.
 # INPUT=none runs no input on the Pi, for a joystick on another computer (teleop.launch.py input:=joy there).
 
@@ -75,8 +75,7 @@ start() { # full | boards | loops | health
             drive_nodes:=wheel_controller,mobility_health
         ;;
     esac
-    [ "$part" = boards ] || engage_brake
-    start_health # after the brake: nothing here may delay it
+    start_health
     [ "$part" != full ] || [ "$INPUT" != joy ] || [ -e /dev/input/js0 ] ||
         echo "WARNING: no gamepad at /dev/input/js0"
     sleep 6
@@ -108,20 +107,6 @@ unrecord() {
     pkill -INT -f "[c]andump -L"
     for _ in $(seq 20); do pgrep -f "[r]ecord_bag.py" >/dev/null || break; sleep 0.5; done
     pgrep -f "[r]ecord_bag.py" >/dev/null && echo "the bag is still closing, check again" || echo "recording closed"
-}
-
-# the brake node always starts released: stop the rover as soon as it answers
-engage_brake() {
-    local _
-    for _ in $(seq 30); do
-        if timeout 5 ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}" 2>/dev/null |
-            grep -q "success=True"; then
-            echo "brake: engaged"
-            return
-        fi
-        sleep 1
-    done
-    echo "WARNING: could not engage the brake, run: $0 brake"
 }
 
 stop() {

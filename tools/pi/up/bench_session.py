@@ -126,13 +126,10 @@ class BenchSession:
             self._setpoints.clear(wheel)
 
     def stop_all(self):
-        """Every wheel stops. With setpoints the brake is engaged too: without them the loops hold
-        the wheels still, and only the brake cuts their effort."""
+        """Every wheel stops. Without setpoints the loops hold the wheels still; only the brake cuts
+        their effort, and only a person engages it."""
         with self._lock:
-            had_setpoints = bool(self._setpoints.message()[0])
             self._halt()
-            if had_setpoints and self._node and self._node.brake is False:
-                self._node.request_brake(True)
 
     def _halt(self):
         self._duty.stop_all()

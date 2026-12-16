@@ -46,7 +46,7 @@ On the Pi, after every boot:
 ```bash
 cd ~/rover_2027_main && source install/setup.bash
 sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
-rover stack start input=none   # CAN, boards and drive stack; starts with the brake engaged
+rover stack start input=none   # CAN, boards and drive stack; the brake starts released
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
 ```
 
