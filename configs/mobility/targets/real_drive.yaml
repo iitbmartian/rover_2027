@@ -61,6 +61,7 @@ wheel_boards:
     steer_rate_window: 0.04    # s over which the steering rate is taken from the angle
     require_health: true       # a wheel counts and is commanded only while hw/<w>/health is ready
     health_timeout: 2.0        # s, an older hw/<w>/health counts as none
+    restart_delay: 0.5         # s from the first change of a restart parameter to the restart (switches, depths, topics, wheel map, signs); changes inside it share it
     # history of each hw/<w>/state subscription: kept short, so a busy computer skips old samples and
     # reads the newest instead of working through a backlog that is all too late
     state_depth: 5

@@ -11,6 +11,7 @@ shoulder_board:
     tx_depth: 4
     diagnostics_rate: 2.0
     health_period: 0.5
+    restart_delay: 0.5
     state_topic: hw/shoulder/state
     command_topic: hw/shoulder/command
     brake_topic: safety/brake

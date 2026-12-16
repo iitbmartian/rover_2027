@@ -58,4 +58,6 @@ registers, so the Pi and a board agree.
 Each board of `configs/can/boards.yaml` can have board nodes, one executable per side, that do what the board's class
 asks. `boards:=<board>` on a board launch file starts the node of that board only. The settings files keep one block
 per class: the launch gives each node the block of its class under its own name, and a block under the node's own name
-in a file of yours wins.
+in a file of yours wins. Every parameter of a board node changes while it runs: timings and the trace at once, ids,
+topics and frame rules by a restart that sends the board's stop and waits for a zero command
+([board node live parameters](../../src/hardware/can_bus/rover_can_boards/README.md#live-parameters)).

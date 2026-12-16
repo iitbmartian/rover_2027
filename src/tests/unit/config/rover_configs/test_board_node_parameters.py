@@ -42,6 +42,7 @@ def test_a_node_names_its_board_topics_and_depths(nodes, board):
     assert found["diagnostics_topic"] == "diagnostics"
     assert found["rx_depth"] == 1000
     assert (found["diagnostics_rate"], found["health_period"]) == (2.0, 0.5)
+    assert found["restart_delay"] == 0.5
 
 
 @pytest.mark.parametrize("board", (*WHEELS, *ARM))

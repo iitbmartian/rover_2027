@@ -19,7 +19,7 @@ find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 
 # The logic without ROS nodes: every *_logic.cpp under src/ (heartbeat, frame codec, field tables,
-# trace, dump text and event ring).
+# trace, dump text, event ring and the table of live and restart parameters).
 file(GLOB_RECURSE LOGIC CONFIGURE_DEPENDS src/*_logic.cpp)
 add_library(rover_can_boards_core STATIC ${LOGIC})
 target_include_directories(rover_can_boards_core PUBLIC
@@ -27,6 +27,7 @@ target_include_directories(rover_can_boards_core PUBLIC
 target_link_libraries(rover_can_boards_core PUBLIC
   rover_can_bus::rover_can_bus_codec
   rover_can_bus::rover_can_bus_core
+  rover_can_bus::rover_can_bus_parameters
   ${rover_msgs_TARGETS})
 set_target_properties(rover_can_boards_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 

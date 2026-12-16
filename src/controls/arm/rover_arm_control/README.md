@@ -41,8 +41,21 @@ The axes and the mixing are in [rover_arm_kinematics](../rover_arm_kinematics/RE
 
 A top value times `arm_speed_scale` is what a full deflection sends.
 
-In `arm_boards` the motor map, the gear ratios, the zero offsets, the inverts and the `odrive` numbers are read at the
-start and refused when changed. The lock values, the axis limits and the `timing` values change while it runs.
+Every value of `arm_boards` changes while it runs (`ros2 param set /arm_boards <name> <value>`). A change is checked
+whole first; a NaN, an infinite or negative number, a value out of range, a `max_position` below `min_position`, two
+arm motors on one board motor or an unknown name is refused with its reason and changes nothing.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `lock.*`, `axes.<axis>.max_velocity`, `min_position`, `max_position`, `timing.*`, `restart_delay` | applies at once; the locks keep their brake and their wait for a zero |
+| Restart | `motors.*` (board, board motor, sign), `axes.<axis>.board`, `gear_ratio`, `zero_offset_turns`, `invert`, `odrive.*` | the node rebuilds its parts |
+
+A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it, and a value
+equal to the current one starts nothing. The node then sends every board its stop on the topics in use (zero duties,
+zero axis velocity), rebuilds the outputs, axes, locks, publishers and subscriptions from the new values, and sends
+a stop for every `arm/motor_command` until one arrives with every value zero, so a change never moves the arm. A
+rebuild that fails is logged, the old parts keep running, the stops go on and the wait for a zero stays. An engaged
+brake stays engaged. The ODrive start sequence runs again after the rebuild.
 
 ## Safety
 

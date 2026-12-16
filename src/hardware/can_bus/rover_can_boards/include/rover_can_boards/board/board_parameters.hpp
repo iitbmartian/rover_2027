@@ -4,7 +4,7 @@
 //
 // What a node reads:
 //   board, node_id, rx_topic, tx_topic, health_topic, diagnostics_topic, rx_depth, tx_depth,
-//   diagnostics_rate, health_period
+//   diagnostics_rate, health_period, restart_delay
 //   heartbeat.reply, heartbeat.timeout, and for a board that is asked: heartbeat.request,
 //   heartbeat.period, heartbeat.value_max
 //   rx.<reply>.type, rx.<reply>.length, rx.<reply>.fields and rx.<reply>.field.<name>.offset and
@@ -67,6 +67,7 @@ struct BoardSettings
   int64_t tx_depth = 0;
   double diagnostics_rate = 0.0;  // Hz
   double health_period = 0.0;     // s between two health reports when nothing changes
+  double restart_delay = 0.0;     // s from the first change of a restart parameter to the restart
   int64_t state_depth = 0;
   int64_t command_depth = 0;
   std::string dump_service;       // std_srvs/Trigger that answers with the node's state as text

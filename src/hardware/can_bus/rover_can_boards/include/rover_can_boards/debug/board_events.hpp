@@ -20,6 +20,8 @@ namespace rover_can_boards
 //   events.heartbeat(false, "no heartbeat reply yet", now_ns);
 //   events.heartbeat(true, "", now_ns);   // "heartbeat ready"
 //   events.brake(true, now_ns);           // "brake engaged"
+//   events.restarted("stopped, rebuilt", now_ns);   // "restart: stopped, rebuilt"
+//   events.commands_resumed(now_ns);      // "zero command received, commands pass again"
 //   const auto recent = events.recent();  // oldest first
 class BoardEvents
 {
@@ -34,6 +36,12 @@ public:
 
   // side is "rx" or "tx".
   void refusal(const std::string & side, const std::string & why, int64_t now_ns);
+
+  // A restart of the node's parts, or its failure, with what was done or why.
+  void restarted(const std::string & detail, int64_t now_ns);
+
+  // The first zero command after a restart.
+  void commands_resumed(int64_t now_ns);
 
   std::vector<rover_can_bus::LoggedEvent> recent() const {return log_.recent();}
 

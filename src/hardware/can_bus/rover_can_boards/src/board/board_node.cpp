@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "rover_can_boards/board/board_parameter_table.hpp"
 #include "rover_can_boards/debug/board_dump.hpp"
 #include "rover_can_boards/odrive/odrive_fields.hpp"
 #include "rover_can_boards/stm32/stm32_fields.hpp"
@@ -73,8 +74,37 @@ BoardNode<Fields>::BoardNode(const rclcpp::NodeOptions & options)
   safe_(settings_.tx_frames),
   state_(Fields::blank_state())
 {
-  check_names();
+  check_names(settings_);
   trace_.set(settings_.trace_direction, settings_.trace_throttle);
+  create_parts();
+  live_ = std::make_unique<rover_can_bus::LiveParameters>(
+    get_node_parameters_interface(), get_node_base_interface(), get_node_timers_interface(),
+    BoardParameterTable::build(parameters_.names()), settings_.restart_delay,
+    [this](const std::string & name, const rclcpp::ParameterValue & value) {
+      apply_live(name, value);
+    },
+    [this]() {restart();});
+  publish_health(true);
+  RCLCPP_INFO(
+    get_logger(), "board %s (%s) ready, commands %s", settings_.board.c_str(), Fields::kKind,
+    settings_.accept_commands ? "accepted" : "not accepted");
+}
+
+template<typename Fields>
+void BoardNode<Fields>::create_parts()
+{
+  rx_.reset();
+  command_.reset();
+  brake_live_.reset();
+  brake_latched_.reset();
+  tx_.reset();
+  state_pub_.reset();
+  health_.reset();
+  diagnostics_.reset();
+  dump_.reset();
+  heartbeat_timer_.reset();
+  report_timer_.reset();
+  diagnostics_timer_.reset();
   const auto reliable = [](int64_t depth) {
       return rclcpp::QoS(rclcpp::KeepLast(static_cast<std::size_t>(depth))).reliable();
     };
@@ -105,13 +135,12 @@ BoardNode<Fields>::BoardNode(const rclcpp::NodeOptions & options)
     settings_.diagnostics_topic, reliable(10));
 
   if (settings_.rules.answers) {
-    heartbeat_timer_ = create_wall_timer(
-      rover_can_bus::period(settings_.period), [this]() {on_heartbeat();});
+    start_timer(heartbeat_timer_, settings_.period, [this]() {on_heartbeat();});
   }
-  report_timer_ = create_wall_timer(
-    rover_can_bus::period(settings_.health_period), [this]() {on_report();});
-  diagnostics_timer_ = create_wall_timer(
-    rover_can_bus::period(1.0 / settings_.diagnostics_rate), [this]() {on_diagnostics();});
+  start_timer(report_timer_, settings_.health_period, [this]() {on_report();});
+  start_timer(
+    diagnostics_timer_, 1.0 / settings_.diagnostics_rate, [this]() {on_diagnostics();});
+  units_.clear();
   for (const auto & [side, rules] :
     {std::make_pair("rx", &settings_.rx_frames), std::make_pair("tx", &settings_.tx_frames)})
   {
@@ -129,28 +158,27 @@ BoardNode<Fields>::BoardNode(const rclcpp::NodeOptions & options)
       response->success = true;
       response->message = dump_text();
     });
-  live_ = std::make_unique<rover_can_bus::LiveParameters>(
-    get_node_parameters_interface(), get_node_base_interface(), get_node_timers_interface(),
-    live_entries(), 0.5,
-    [this](const std::string & name, const rclcpp::ParameterValue & value) {
-      apply_live(name, value);
-    },
-    []() {});
-  publish_health(true);
-  RCLCPP_INFO(
-    get_logger(), "board %s (%s) ready, commands %s", settings_.board.c_str(), Fields::kKind,
-    settings_.accept_commands ? "accepted" : "not accepted");
 }
 
 template<typename Fields>
-void BoardNode<Fields>::check_names() const
+void BoardNode<Fields>::start_timer(
+  rclcpp::TimerBase::SharedPtr & timer, double seconds, std::function<void()> callback)
+{
+  if (timer) {
+    timer->cancel();
+  }
+  timer = create_wall_timer(rover_can_bus::period(seconds), std::move(callback));
+}
+
+template<typename Fields>
+void BoardNode<Fields>::check_names(const BoardSettings & settings)
 {
   const auto & states = Fields::state_names();
   const auto & commands = Fields::command_names();
   const auto known = [](const std::vector<std::string> & names, const std::string & name) {
       return std::find(names.begin(), names.end(), name) != names.end();
     };
-  for (const FrameRule & rule : settings_.rx_frames) {
+  for (const FrameRule & rule : settings.rx_frames) {
     for (const FieldRule & field : rule.fields) {
       if (!known(states, field.name)) {
         throw std::invalid_argument(
@@ -158,7 +186,7 @@ void BoardNode<Fields>::check_names() const
       }
     }
   }
-  for (const FrameRule & rule : settings_.tx_frames) {
+  for (const FrameRule & rule : settings.tx_frames) {
     for (const FieldRule & field : rule.fields) {
       if (!field.counter && !field.constant && !known(commands, field.name)) {
         throw std::invalid_argument(
@@ -219,8 +247,23 @@ void BoardNode<Fields>::on_command(const Command & command)
 {
   if (brake_) {
     RCLCPP_DEBUG(command_log_, "command answered with the safe frames, the brake is engaged");
-    send_safe_frames();
+    send_safe_frames(counts_.brake_frames_sent);
     return;
+  }
+  if (waiting_for_zero_) {
+    if (!Fields::is_zero(command)) {
+      const std::string why = "waiting for a zero command after a restart";
+      ++counts_.commands_refused;
+      counts_.last_tx_refusal = why;
+      events_.refusal("tx", why, steady_ns());
+      RCLCPP_WARN_THROTTLE(
+        command_log_, *get_clock(), 5000, "command refused: %s", why.c_str());
+      send_safe_frames(counts_.stop_frames_sent);
+      return;
+    }
+    waiting_for_zero_ = false;
+    events_.commands_resumed(steady_ns());
+    RCLCPP_INFO(command_log_, "zero command received, commands pass again");
   }
   const Encoding found = encoder_.encode(
     [&command](const std::string & name) {return Fields::command_value(command, name);});
@@ -250,16 +293,16 @@ void BoardNode<Fields>::on_brake(bool engaged)
   events_.brake(engaged, steady_ns());
   RCLCPP_DEBUG(brake_log_, "brake %s", engaged ? "engaged" : "released");
   if (engaging) {
-    send_safe_frames();
+    send_safe_frames(counts_.brake_frames_sent);
   }
 }
 
 template<typename Fields>
-void BoardNode<Fields>::send_safe_frames()
+void BoardNode<Fields>::send_safe_frames(uint64_t & counted)
 {
   for (const EncodedFrame & frame : safe_.due()) {
     send(frame, nullptr);
-    ++counts_.brake_frames_sent;
+    ++counted;
   }
 }
 
@@ -385,42 +428,78 @@ BoardHeartbeat BoardNode<Fields>::health_message(const HeartbeatReport & report)
 }
 
 template<typename Fields>
-std::vector<rover_can_bus::ParameterEntry> BoardNode<Fields>::live_entries() const
-{
-  using Checks = rover_can_bus::ParameterChecks;
-  using rover_can_bus::ParameterKind;
-  std::vector<rover_can_bus::ParameterEntry> entries;
-  for (const std::string & name : parameters_.names()) {
-    rover_can_bus::ParameterEntry entry;
-    entry.name = name;
-    entry.kind = ParameterKind::kLive;
-    if (name == "trace.direction") {
-      entry.check = Checks::one_of(name, {"rx", "tx", "both", "none"});
-    } else if (name == "trace.throttle") {
-      entry.check = Checks::number_between(name, 0.0, 1e6);
-    } else if (name == "event_log_size") {
-      entry.check = Checks::whole_number(name, 1, 1000000);
-    } else {
-      entry.check = [name](const rclcpp::ParameterValue &) {
-          return name + ": is set in configs/can and read at the start; restart the node";
-        };
-    }
-    entries.push_back(entry);
-  }
-  return entries;
-}
-
-template<typename Fields>
 void BoardNode<Fields>::apply_live(const std::string & name, const rclcpp::ParameterValue & value)
 {
   if (name == "event_log_size") {
-    events_.set_capacity(static_cast<std::size_t>(value.get<int64_t>()));
+    settings_.event_log_size = value.get<int64_t>();
+    events_.set_capacity(static_cast<std::size_t>(settings_.event_log_size));
   } else if (name == "trace.direction") {
-    trace_.set(value.get<std::string>(), trace_.throttle());
+    settings_.trace_direction = value.get<std::string>();
+    trace_.set(settings_.trace_direction, trace_.throttle());
   } else if (name == "trace.throttle") {
-    trace_.set(trace_.direction(), value.get<double>());
+    settings_.trace_throttle = value.get<double>();
+    trace_.set(trace_.direction(), settings_.trace_throttle);
+  } else if (name == "diagnostics_rate") {
+    settings_.diagnostics_rate = value.get<double>();
+    start_timer(
+      diagnostics_timer_, 1.0 / settings_.diagnostics_rate, [this]() {on_diagnostics();});
+  } else if (name == "health_period") {
+    settings_.health_period = value.get<double>();
+    start_timer(report_timer_, settings_.health_period, [this]() {on_report();});
+  } else if (name == "heartbeat.period") {
+    settings_.period = value.get<double>();
+    if (settings_.rules.answers) {
+      start_timer(heartbeat_timer_, settings_.period, [this]() {on_heartbeat();});
+    }
+  } else if (name == "heartbeat.timeout") {
+    settings_.rules.timeout = value.get<double>();
+    check_.set_timeout(settings_.rules.timeout);
+  } else if (name == "restart_delay") {
+    settings_.restart_delay = value.get<double>();
+    live_->set_restart_delay(settings_.restart_delay);
   }
   RCLCPP_INFO(get_logger(), "parameter %s is now set", name.c_str());
+}
+
+template<typename Fields>
+void BoardNode<Fields>::restart()
+{
+  RCLCPP_INFO(get_logger(), "restart: parameters changed, sending the stop and rebuilding");
+  send_safe_frames(counts_.stop_frames_sent);
+  waiting_for_zero_ = true;
+  ++counts_.restarts;
+  try {
+    const BoardParameters fresh(*this);
+    check_names(fresh.settings());
+    HeartbeatCheck check(fresh.settings().rules);
+    settings_ = fresh.settings();
+    check_ = std::move(check);
+    decoder_ = FrameDecoder(settings_.rx_frames);
+    encoder_ = FrameEncoder(settings_.tx_frames);
+    // the frames that were stopped stay due, so a refused command is answered with their stop
+    const std::vector<EncodedFrame> stopped = safe_.due();
+    safe_ = SafeFrames(settings_.tx_frames);
+    for (const EncodedFrame & frame : stopped) {
+      safe_.sent(frame.name);
+    }
+    source_ = HeartbeatSource(static_cast<int>(settings_.value_max), std::random_device{}());
+    trace_.set(settings_.trace_direction, settings_.trace_throttle);
+    events_.set_capacity(static_cast<std::size_t>(settings_.event_log_size));
+    live_->set_restart_delay(settings_.restart_delay);
+    create_parts();
+    published_any_ = false;
+    publish_health(true);
+    events_.restarted("stopped, rebuilt, waiting for a zero command", steady_ns());
+    RCLCPP_INFO(
+      get_logger(), "restart: board %s rebuilt, commands wait for a zero command",
+      settings_.board.c_str());
+  } catch (const std::exception & error) {
+    events_.restarted(
+      std::string("failed, the old parts keep running: ") + error.what(), steady_ns());
+    RCLCPP_ERROR(
+      get_logger(), "restart failed, the old parts keep running, commands wait for a zero: %s",
+      error.what());
+  }
 }
 
 template<typename Fields>
@@ -531,10 +610,12 @@ std::string BoardNode<Fields>::dump_text() const
     {"trace.direction", trace_.direction()},
     {"trace.throttle", number(trace_.throttle())},
     {"event_log_size", std::to_string(settings_.event_log_size)},
+    {"restart_delay", number(settings_.restart_delay) + " s"},
   };
   input.report = check_.report(rover_can_bus::steady_now());
   input.counts = counts_;
   input.brake = brake_;
+  input.waiting_for_zero = waiting_for_zero_;
   input.events = events_.recent();
   input.now_ns = steady_ns();
   return BoardDump::render(input);

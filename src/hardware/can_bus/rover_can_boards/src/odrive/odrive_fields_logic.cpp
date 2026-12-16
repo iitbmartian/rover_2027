@@ -103,4 +103,13 @@ std::optional<double> OdriveFields::command_value(const Command & command, const
   return value;
 }
 
+bool OdriveFields::is_zero(const Command & command)
+{
+  if (command.estop) {
+    return true;
+  }
+  const auto velocity = command_value(command, "input_velocity");
+  return !command_value(command, "input_position") && velocity && *velocity == 0.0;
+}
+
 }  // namespace rover_can_boards
