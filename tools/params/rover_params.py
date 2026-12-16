@@ -4,6 +4,7 @@
 rover params watch    at every save, until Ctrl+C
 rover params apply    once, every value that differs
 rover params diff     only show what differs
+rover params save     write the running values into the files; --dry-run only shows them
 
 It sets the running nodes alone. `rover up` does the same and also copies the file to the Pi.
 """
@@ -28,6 +29,7 @@ from params.param_client import ParamClient
 
 REPO = Path(__file__).resolve().parents[2]
 LOOK = 0.3  # s between looks at the files
+HEAR = 8.0  # s to hear of the running nodes
 
 
 class ParamsApp:
@@ -43,11 +45,13 @@ class ParamsApp:
 
     def run(self, argv):
         parser = argparse.ArgumentParser(prog="rover params", description=__doc__.split("\n")[0])
-        parser.add_argument("action", choices=["watch", "apply", "diff"])
+        parser.add_argument("action", choices=["watch", "apply", "diff", "save"])
+        parser.add_argument("--dry-run", action="store_true", help="save: change no file")
         parser.add_argument(
             "--target", default="real", choices=["real", "gazebo", "unity", "mock", "bench"]
         )
         args = parser.parse_args(argv)
+        self._dry_run = args.dry_run
         rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         node = rclpy.create_node("rover_params")
         executor = SingleThreadedExecutor()
@@ -60,6 +64,9 @@ class ParamsApp:
             if args.action != "watch":
                 return 1
         try:
+            if args.action != "watch" and not self._nodes_heard(node, live):
+                print("none of the nodes run: start the stack, and check ROS_DOMAIN_ID")
+                return 1
             return getattr(self, args.action)(live)
         except KeyboardInterrupt:
             return 0
@@ -68,6 +75,19 @@ class ParamsApp:
             spinning.join(2.0)
             node.destroy_node()
             rclpy.try_shutdown()
+
+    @staticmethod
+    def _nodes_heard(node, live):
+        """Wait until the nodes of the files are known: a program that just started hears of them
+        one by one. False when there are none."""
+        seen, until = set(), time.monotonic() + HEAR
+        while time.monotonic() < until:
+            now = set(node.get_node_names()) & set(live.nodes)
+            if now and now == seen:
+                return True
+            seen = now
+            time.sleep(1.0)
+        return bool(seen)
 
     @staticmethod
     def _spin(executor):
@@ -91,6 +111,19 @@ class ParamsApp:
         """1 when a node refused a value."""
         changes = live.apply_all()
         print("\n".join(self.line(c) for c in changes) or "the running nodes have every value")
+        return int(any(c.result == REFUSED for c in changes))
+
+    def save(self, live):
+        """1 when a value could not be written. Nothing is committed: read git diff."""
+        changes = live.save_running(self._dry_run)
+        for c in changes:
+            print(
+                f"{c.file}: {self.line(c)}".replace(
+                    "  applied", "  would be written" if self._dry_run else "  written"
+                )
+            )
+        if not changes:
+            print("the files have the values of the running nodes")
         return int(any(c.result == REFUSED for c in changes))
 
     def diff(self, live):

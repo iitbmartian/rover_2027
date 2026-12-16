@@ -11,8 +11,10 @@ class ParamsCommand(Command):
 
     name = "params"
     group = "Robot"
-    usage = "params watch|apply|diff [--target real|gazebo|unity|mock]"
-    description = "YAML values on the running nodes: at every save, once, or only compared"
+    usage = "params watch|apply|diff|save [--target real|gazebo|unity|mock]"
+    description = (
+        "YAML values on the running nodes: at every save or once, compared, or written back"
+    )
     passthrough = True
 
     def run(self, args) -> int:

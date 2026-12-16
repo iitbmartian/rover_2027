@@ -3,9 +3,10 @@
 import threading
 import time
 from collections import deque
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from params.file_values import FilesError, FileValues
+from params.yaml_edit import EditError, YamlEdit
 
 APPLIED, REFUSED, RESTART, ABSENT, NOTE = "applied", "refused", "restart", "not running", "note"
 
@@ -228,6 +229,28 @@ class LiveParams:
             self._changes.extend(new)
             self._show()
             return new
+
+    def save_running(self, dry_run=False):
+        """Write every running value that differs into the file that decides it: [Change], old the
+        file's value. Nothing is sent: the nodes have these values."""
+        with self._lock:
+            done, texts = [], {}
+            for d in self.differences():
+                path = self._repo / d.file
+                running = self._nodes.read(d.node, [d.name])[d.name]
+                result, reason = APPLIED, ""
+                try:
+                    if not path.is_file():
+                        raise EditError("set by the launch, not by a file")
+                    text = texts.get(path) or path.read_text(encoding="utf-8")
+                    texts[path] = YamlEdit.replace(text, d.node, d.name, running)
+                except EditError as error:
+                    result, reason = REFUSED, str(error)
+                done.append(replace(d, old=d.new, new=d.old, result=result, reason=reason))
+            if not dry_run:
+                for path, text in texts.items():
+                    path.write_text(text, encoding="utf-8")
+            return done
 
     def _show(self):
         self._view = {

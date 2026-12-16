@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
 from params.file_values import FilesError, FileValue, FileValues
 from params.file_watch import FileWatch
 from params.live_params import ABSENT, APPLIED, NOTE, REFUSED, Answer, LiveParams
+from params.yaml_edit import EditError, YamlEdit
 
 pytestmark = pytest.mark.unit
 FILE = "configs/loops.yaml"
@@ -129,3 +130,36 @@ def test_differences_compares_with_the_running_node(rig):
 def test_files_compiled_into_the_boards_are_never_live():
     assert "flash" in FileValues.not_live("configs/can/boards.yaml")
     assert FileValues.not_live("configs/mobility/nodes/loops.yaml") == ""
+
+
+TEXT = """# tuned on the bench
+/**:
+  ros__parameters:
+    top: 0.6   # m/s
+loops:
+  ros__parameters:
+    steer: {kp: 2.5, ki: 0.8}  # with the new motors
+    on: false
+    list:
+      - 1
+"""
+
+
+@pytest.mark.parametrize(
+    "name,value,line",
+    [
+        ("steer.kp", 3.0, "    steer: {kp: 3.0, ki: 0.8}  # with the new motors"),
+        ("steer.ki", 1e-05, "    steer: {kp: 2.5, ki: 1.0e-05}  # with the new motors"),
+        ("top", 0.5, "    top: 0.5   # m/s"),
+        ("on", True, "    on: true"),
+    ],
+)
+def test_a_saved_value_changes_its_place_and_nothing_else(name, value, line):
+    before, after = TEXT.splitlines(), YamlEdit.replace(TEXT, "loops", name, value).splitlines()
+    assert [b for a, b in zip(before, after, strict=True) if a != b] == [line]
+
+
+@pytest.mark.parametrize("name", ["steer.kd", "list"])
+def test_what_cannot_be_written_safely_is_refused(name):
+    with pytest.raises(EditError):
+        YamlEdit.replace(TEXT, "loops", name, [2])
