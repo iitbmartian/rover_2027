@@ -1,37 +1,26 @@
 # The electronics interface
 
-What `rover_actuators` sends to each board: wheels on `can0`; wrist, link base and the ODrives on
-`can1`. Folders and nodes are in the [README](../README.md).
+What the boards are sent: the wheels on `can0` by the board nodes of `rover_can_boards`; wrist, link base and the
+ODrives on `can1` by `rover_actuators`. Folders and nodes are in the [README](../README.md).
 
 ## Chain
 
 ```
-drive_actuator -- hw/drive/<w>/duty (sensor_msgs/JointState) --> <w>_actuator (rover_actuators)
-<w>_actuator -- can/<w>/tx --> rover_can_bus -- socketcan --> wheel board <w> -> motor drivers
-wheel board <w> -> rover_can_bus -- can/<w>/rx --> <w>_sensor (rover_sensors)
-<w>_sensor -- hw/drive/<w>/wheel_state, hw/drive/<w>/limit --> drive_sensor (rover_sensors)
+mobility/effort_cmd -> wheel_boards (rover_drive_control) -- hw/<w>/command --> <w>_board (rover_can_boards)
+<w>_board -- can/<w>/tx --> rover_can_bus -- socketcan --> wheel board <w> -> motor drivers
+wheel board <w> -> rover_can_bus -- can/<w>/rx --> <w>_board -- hw/<w>/state, hw/<w>/health --> wheel_boards
 ```
 
-Start `ros2 launch rover_can_bus can.launch.py`, then `actuators.launch.py` and `sensors.launch.py`, or all three with
-`mobility.launch.py domain:=real can:=true`. Check that the channel is `can0`
-(not the virtual `vcan0`), then start the drive stack. The electronics `can_controller` and `mobility_can` nodes
-are not used with these nodes: do not run them, they would drive the same bus. Their own drive node must not run
-either, it drives the same boards.
+Start `mobility.launch.py domain:=real can:=true`: it starts `wheel_boards` and `hardware.launch.py` of
+`rover_bringup` (the buses and the board nodes). Check that the channel is `can0` (not the virtual `vcan0`), then
+start the drive stack. The electronics `can_controller` and `mobility_can` nodes are not used with these nodes: do not
+run them, they would drive the same bus. Their own drive node must not run either, it drives the same boards.
 
-`drive_actuator` sends four duty topics, one per wheel board, each with the board's two joints. It checks all eight
-duties first: one missing or not a number in -1..1 sends none of the four. Each wheel node, `fr_actuator` ...
-`bl_actuator`, turns its duty into one `motors` frame of 5 bytes on `can/<w>/tx`, with a sequence number of its own,
-and refuses a command with one of its two joints missing or bad. A board that `can/<bus>/health` calls unhealthy, lost or
-stopped is sent none until it answers again. The wheel nodes do not follow `safety/brake` as shipped
-(`obey_brake: false` in `wheels.yaml`): the drive holds the wheels still with the motors by passing the braking effort
-of a brake, which reaches the boards as the duty of the command. With `obey_brake: true` an engaged `safety/brake`
-gives the board a `motors` frame with zero duty instead.
-
-| Topic | Type | Content |
-|---|---|---|
-| `hw/drive/<w>/duty` | `sensor_msgs/JointState` | 2 joints `<w>_drive`, `<w>_steer`; `effort` is duty -1 to 1 |
-| `hw/drive/<w>/wheel_state` | `rover_msgs/WheelBoardState` | one per sensor frame: currents, wheel speed rad/s, steering angle rad, board flags |
-| `hw/drive/<w>/limit` | `rover_msgs/WheelLimitEvent` | one per limit frame |
+`wheel_boards` sends one `Stm32BoardCommand` per wheel board with the duties already signed and scaled. The wheel's
+board node encodes it into one `motors` frame of 5 bytes on `can/<w>/tx`, with a sequence number of its own. A board
+that `hw/<w>/health` reports not ready is sent no command. While `safety/brake` is engaged the board node sends the
+class's safe frame (zero duty). Topics and decoding are in the
+[rover_can_boards README](../../can_bus/rover_can_boards/README.md).
 
 CAN frames, to read `candump`: 11 bit id = node << 5 | type, little endian. Layouts, types and node ids are
 settings (`configs/can/boards.yaml`, `configs/can/boards.yaml`). "Out" is to the board.
@@ -96,7 +85,7 @@ Found by reading the firmware.
 | link base | retry a failed CAN start | a power cycle |
 | link base | pull resistors on the limit switch pins, if the wiring has none | switches may read at random |
 | all | check the MCP2515 crystal: the wheel code assumes 8 MHz, the other boards' bit timing 16 MHz | a wrong one gives a wrong bit rate |
-| all | check the direction pins and signs on a test stand | every direction and swap is a setting in the two `config/directions.yaml`, none verified |
+| all | check the direction pins and signs on a test stand | every direction and swap is a setting (`wheel_boards` signs, `config/directions.yaml` of this package for the arm), none verified |
 
 ## What the board firmware does with commands
 
@@ -129,12 +118,12 @@ ros2 launch rover_bringup mobility.launch.py domain:=real input:=keyboard   # wi
 
 Run with the wheels off the ground and the brake engaged, and release it only when a step needs motion.
 
-1. **Every wheel board answers.** `rover can status` (`can_manager`'s `diagnostics`) shows every board healthy. Turn each wheel by hand: only its
-   `hw/drive/<board>/wheel_state` values change.
-2. **Every wheel is ready.** `flags` of each `hw/drive/<board>/wheel_state` has `READY` for all four wheels.
+1. **Every wheel board answers.** `rover can status` shows every board healthy. Turn each wheel by hand: only its
+   `hw/<board>/state` values change.
+2. **Every wheel is ready.** `ready` of each `hw/<board>/health` is true for all four wheels.
 3. **Angles are right.** The angles in `mobility/wheel_feedback` follow the real
    wheels in direction and settle within about 0.2 s.
-4. **No dropped samples.** `drive_sensor` does not warn about samples stamped far from the node clock.
+4. **No dropped samples.** `wheel_boards` does not warn about samples stamped far from the node clock.
 5. **A lost board stops its wheel alone.** With a small command driving, unplug one wheel board: `mobility/state` keeps
    `state` 1 and its `reason` names that wheel (`fl: no feedback for 0.4 s`), that wheel's duty goes to zero and the other three
    keep theirs. Plug the board back in and the wheel runs again by itself.

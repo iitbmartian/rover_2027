@@ -6,14 +6,14 @@ from pathlib import Path
 import pytest
 import rover_configs.board_launch as board_launch
 from ament_index_python.packages import get_package_share_directory
-from configs_values import CONFIG
+from configs_values import SENSOR_ACTUATOR_BOARDS
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 
 pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_sensors")) / "launch" / "sensors.launch.py"
-BOARDS = [node.name for node in CONFIG.nodes]
+BOARDS = SENSOR_ACTUATOR_BOARDS
 
 
 def load():
@@ -56,8 +56,12 @@ def test_it_starts_a_node_for_every_board_by_default(monkeypatch):
 
 
 def test_boards_picks_only_the_nodes_of_those_boards(monkeypatch):
-    nodes = started(monkeypatch, boards="fr, base")
-    assert sorted(nodes) == ["base_sensor", "fr_sensor"]
+    nodes = started(monkeypatch, boards="elbow, base")
+    assert sorted(nodes) == ["base_sensor", "elbow_sensor"]
+
+
+def test_the_wheel_boards_get_no_sensor_node(monkeypatch):
+    assert started(monkeypatch, boards="fr, fl, br, bl") == {}
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):
@@ -74,7 +78,6 @@ def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
 @pytest.mark.parametrize(
     ("argument", "block", "new"),
     [
-        ("wheel_sensor_params", "wheel", "wheel_actuator or wheel_sensor"),
         ("arm_sensor_params", "odrive", "odrive_actuator or odrive_sensor"),
     ],
 )
@@ -89,6 +92,6 @@ def test_a_file_with_an_old_node_block_stops_the_launch(
 
 def test_a_misspelt_direction_stops_the_launch(monkeypatch, tmp_path):
     path = tmp_path / "directions.yaml"
-    path.write_text("wheel_sensor: {ros__parameters: {fl: {swap_limit_switch: true}}}\n")
+    path.write_text("base_sensor: {ros__parameters: {swap_limit_switch: true}}\n")
     with pytest.raises(RuntimeError, match="not a setting of"):
         started(monkeypatch, sensor_directions=str(path))

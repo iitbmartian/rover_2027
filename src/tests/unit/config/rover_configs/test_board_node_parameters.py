@@ -86,14 +86,15 @@ def test_an_odrive_sends_its_heartbeat_unasked(nodes):
     assert found["rx.heartbeat.fields"] == ["axis_error", "axis_state", "procedure_result"]
 
 
-def test_a_node_names_its_state_command_and_brake_topics_and_takes_no_commands_yet(nodes):
+def test_a_node_names_its_state_command_and_brake_topics_and_a_wheel_takes_commands(nodes):
     for board in (*WHEELS, *ARM):
         found = nodes[f"{board}_board"]
         assert found["state_topic"] == f"hw/{board}/state"
         assert found["command_topic"] == f"hw/{board}/command"
         assert found["brake_topic"] == "safety/brake"
         assert (found["state_depth"], found["command_depth"]) == (10, 1)
-        assert found["accept_commands"] is False
+        # wheel_boards commands the wheels; older nodes still command the arm boards
+        assert found["accept_commands"] is (board in WHEELS)
 
 
 def test_a_wheel_decodes_its_sensor_and_limit_frames_and_leaves_the_heartbeat_reply(nodes):

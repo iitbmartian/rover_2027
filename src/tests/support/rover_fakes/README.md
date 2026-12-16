@@ -6,7 +6,7 @@ mock stack, and has three launch files that start only fakes or the mock drive s
 | Launch file | Starts |
 |---|---|
 | `mock.launch.py` | the drive stack of `rover_bringup` `mobility.launch.py` with `mock_adapter` as the adapter (`domain` is `mock`) |
-| `bench.launch.py` | the real rover's drive stack on `fake_wheels` |
+| `bench.launch.py` | the real rover's drive stack (`wheel_boards`), the board nodes `fr_board` ... `bl_board` and `fake_wheels` |
 | `fakes.launch.py` | one fake alone: `node:=mock_adapter` (default) or `node:=fake_wheels` |
 
 ## Fake wheel boards
@@ -14,9 +14,12 @@ mock stack, and has three launch files that start only fakes or the mock drive s
 | Stand-in | For | File |
 |---|---|---|
 | `FakeWheelBoard` | one board on the CAN bus: heartbeat reply, motors and their timeout, sensor and limit frames | `rover_fakes/wheels/wheel_board.py` |
-| `fake_wheels` | the boards, `can_bus` and the board nodes, as ROS topics only | `rover_fakes/wheels/fake_wheels_node.py` |
+| `fake_wheels` | the CAN driver and the four boards: reads `can/<w>/tx`, sends `can/<w>/rx` | `rover_fakes/wheels/fake_wheels_node.py` |
 
-The CAN tests put `FakeWheelBoard` on `vcan0` through `src/tests/support/fakes/firmware_boards.py`.
+`fake_wheels` answers heartbeat requests as the firmware does, takes the motors frame with its 200 ms
+timeout, sends the sensors frame at the board period and a limit frame on a change, so the real board
+nodes of `rover_can_boards` and `wheel_boards` run on it. The CAN tests put `FakeWheelBoard` on `vcan0`
+through `src/tests/support/fakes/firmware_boards.py`.
 
 ## Mock drive adapter
 
@@ -30,7 +33,7 @@ friction. It shows that the pipeline works; it is not the rover's physics.
 rover build rover_fakes
 ros2 launch rover_fakes mock.launch.py input:=keyboard      # arguments of mobility.launch.py
 ros2 launch rover_fakes mock.launch.py publish_odom:=true   # as the system check mobility runs it
-ros2 launch rover_fakes bench.launch.py                     # the real adapter on fake wheel boards
+ros2 launch rover_fakes bench.launch.py                     # wheel_boards and the board nodes on fake wheel boards
 ros2 launch rover_fakes fakes.launch.py node:=fake_wheels   # one fake alone
 ```
 
@@ -43,8 +46,8 @@ The mock stack starts the brake released, so the rover moves on the first comman
 | its settings: noise, encoder counts, shaping | `config/mock_drive.yaml` |
 | the launch files | `launch/` |
 
-Topics: `mobility/effort_cmd` and `hw/drive/<w>/duty` (one per wheel: fr, fl, br, bl) in,
-`mobility/wheel_feedback`, `mobility/joint_states`, `hw/drive/<w>/wheel_state` and `can/can0/health` out, with types and QoS in [`contract.yaml`](contract.yaml).
+Topics: `mobility/effort_cmd` (mock adapter) and `can/<w>/tx` (fake wheels, one per wheel: fr, fl, br, bl) in,
+`mobility/wheel_feedback`, `mobility/joint_states` (mock adapter) and `can/<w>/rx` (fake wheels) out, with types and QoS in [`contract.yaml`](contract.yaml).
 
 ## Test
 

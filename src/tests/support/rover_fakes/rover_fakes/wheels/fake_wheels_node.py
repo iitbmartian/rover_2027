@@ -1,32 +1,28 @@
-"""Bench stand in for the wheel boards, the CAN driver and the board nodes.
+"""Bench stand in for the CAN driver and the four wheel boards.
 
-hw/drive/<w>/duty -> four simulated boards -> hw/drive/<w>/wheel_state at the board period, and a
-a health topic that reports every wheel board healthy, all without a CAN bus. As the wheel sensor
-nodes do, a board turns READY restarted_hold after its first heartbeat reply following a boot.
+can/<w>/tx (what the board nodes send) -> four FakeWheelBoard -> can/<w>/rx (what the boards send),
+as CanFrame on the topics of the driver. A board answers a heartbeat request with its reply, takes
+the motors frame with its 200 ms timeout, sends the sensors frame at the board period and a limit
+frame when a limit switch changes. As the firmware does, a board reports `restarted` until
+restarted_hold after its first heartbeat reply following a boot. The real board nodes of
+rover_can_boards run on it, and wheel_boards on them.
 """
-
-from functools import partial
 
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import DurabilityPolicy, QoSProfile
-from rover_msgs.msg import BoardHealth, CanHealth, WheelBoardState
+from rover_msgs.msg import CanFrame
 from rover_node_kit.node.runner import NodeProcess
 from rover_node_kit.values.wheels import WHEELS
-from sensor_msgs.msg import JointState
 
 from rover_fakes.wheels.wheel_board import FakeWheelBoard
 
-TOPICS = (
-    "duty_topic",
-    "state_topic",
-    "health_topic",
-)  # set in configs/can/names.yaml, {w} is the wheel
 SIM_PERIOD = 0.005  # s
+FRAME_DEPTH = 1000
 
 
 class FakeWheelsNode(Node):
-    """Four FakeWheelBoard behind the topics of the wheel nodes (fr_sensor, ...) and can_manager.
+    """Four FakeWheelBoard on the driver's board topics; rx_topic and tx_topic are the patterns of
+    defaults.topics in configs/can/boards.yaml, with {device} the wheel.
 
     Example:
         rclpy.spin(FakeWheelsNode())
@@ -35,87 +31,65 @@ class FakeWheelsNode(Node):
     def __init__(self, **node_kwargs):
         super().__init__("fake_wheels", **node_kwargs)
         steer = float(self.declare_parameter("initial_steer", 0.0).value)
-        topics = {n: self._name(n) for n in TOPICS}
+        rx, tx = self._name("rx_topic"), self._name("tx_topic")
         self.boards = {w: FakeWheelBoard(w, steer) for w in WHEELS}
-        self.state_pubs = {
-            w: self.create_publisher(
-                WheelBoardState, self._wheel_topic(topics, "state_topic", w), 100
-            )
-            for w in WHEELS
+        self.frames_out = {
+            w: self.create_publisher(CanFrame, self._topic(rx, w), FRAME_DEPTH) for w in WHEELS
         }
-        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.health_pub = self.create_publisher(CanHealth, topics["health_topic"], latched)
         for w in WHEELS:
-            topic = self._wheel_topic(topics, "duty_topic", w)
-            self.create_subscription(JointState, topic, partial(self.on_duty, w), 1)
+            self.create_subscription(
+                CanFrame, self._topic(tx, w), lambda msg, w=w: self.on_frame(w, msg), FRAME_DEPTH
+            )
         self.create_timer(SIM_PERIOD, self.simulate)
-        self.create_timer(self.boards["fl"].settings["board_period"], self.publish_states)
-        self.create_timer(0.5, self.publish_health)
-        self.publish_health()
+        self.create_timer(self.boards["fl"].settings["board_period"], self.send_sensors)
 
     def _name(self, parameter):
         value = self.declare_parameter(parameter, Parameter.Type.STRING).value
         if value is None:
             raise ValueError(
-                f"parameter {parameter} is not set; it belongs in configs/can/names.yaml"
+                f"parameter {parameter} is not set; it comes from defaults.topics of "
+                "configs/can/boards.yaml"
             )
         return value
 
     @staticmethod
-    def _wheel_topic(topics, name, wheel):
-        """The topic of one wheel; ValueError for a name without {w}, which all four would share."""
-        template = topics[name]
-        if "{w}" not in template:
-            raise ValueError(f"parameter {name} must hold {{w}}, got '{template}'")
-        return template.replace("{w}", wheel)
+    def _topic(template, wheel):
+        """The topic of one wheel; ValueError for a name without {device}, which all four would
+        share."""
+        if "{device}" not in template:
+            raise ValueError(f"a board topic must hold {{device}}, got '{template}'")
+        return template.replace("{device}", wheel)
 
-    def on_duty(self, wheel, msg):
-        """Send the board of `wheel` its motors frame."""
-        effort = dict(zip(msg.name, msg.effort, strict=False))
+    def on_frame(self, wheel, msg):
+        """A frame sent to the board of `wheel`: its replies go out on can/<wheel>/rx."""
         board = self.boards[wheel]
-        frame = board.can.frame("motors")
-        data = frame.encode(
-            drive=effort.get(f"{wheel}_drive", 0.0),
-            steer=effort.get(f"{wheel}_steer", 0.0),
-            sequence=board.sequence % 255 + 1,
-        )
-        board.receive(frame.type, data, self._seconds())
+        if msg.node_id != board.node_id:
+            return
+        data = bytes(msg.data[: msg.length])
+        for kind, reply in board.receive(msg.type, data, self._seconds()):
+            self.send(wheel, kind, reply)
+
+    def send(self, wheel, kind, data):
+        """One frame from the board of `wheel`."""
+        board = self.boards[wheel]
+        msg = CanFrame(node_id=board.node_id, type=kind, length=len(data))
+        msg.data = list(bytes(data).ljust(8, b"\0"))
+        msg.header.stamp = self.get_clock().now().to_msg()
+        self.frames_out[wheel].publish(msg)
 
     def simulate(self):
+        """Move the motors; send the limit frames of a changed switch."""
         now = self._seconds()
-        for board in self.boards.values():
-            board.step(SIM_PERIOD, now)
-
-    def publish_states(self):
-        stamp = self.get_clock().now().to_msg()
         for wheel, board in self.boards.items():
-            if board.silent:
-                continue
-            msg = WheelBoardState(wheel=wheel, flags=self._flags(board, self._seconds()))
-            msg.header.stamp = stamp
-            msg.drive_velocity = float(board.drive.vel)
-            msg.steer_angle = float(board.steer.pos)
-            self.state_pubs[wheel].publish(msg)
+            for kind, data in board.step(SIM_PERIOD, now):
+                self.send(wheel, kind, data)
 
-    @staticmethod
-    def _flags(board, now):
-        left, right = board.limits
-        flags = 0 if board.restarted(now) else WheelBoardState.READY
-        flags |= WheelBoardState.LIMIT_LEFT if left else 0
-        return flags | (WheelBoardState.LIMIT_RIGHT if right else 0)
-
-    def publish_health(self):
-        """Ask each board for its heartbeat, as can_manager does, and report them."""
-        for board in self.boards.values():
-            beat = board.type_of("heartbeat")
-            board.receive(beat, FakeWheelBoard.request(0, 0), self._seconds())
-        boards = [
-            BoardHealth(
-                name=w, state=BoardHealth.LOST if b.silent or b.mute else BoardHealth.HEALTHY
-            )
-            for w, b in self.boards.items()
-        ]
-        self.health_pub.publish(CanHealth(boards=boards))
+    def send_sensors(self):
+        """The sensors frame of every board that is not silent."""
+        for wheel, board in self.boards.items():
+            if not board.silent:
+                kind, data = board.sensors()
+                self.send(wheel, kind, data)
 
     def _seconds(self):
         return self.get_clock().now().nanoseconds * 1e-9

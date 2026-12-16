@@ -26,6 +26,7 @@ from pathlib import Path
 import rclpy
 from bench.bench_commands import DutyLimits, DutySchedule, SetpointBook, SetpointLimits
 from bench.bench_link import BenchNode
+from bench.command_signs import CommandSigns
 from bench.pi_sensor_check import PiSensorCheck
 from bench.wheel_book import WheelBook, WheelText
 from bench.wheel_frames import SENSOR_CHECK_TYPE, WheelFrames
@@ -320,7 +321,7 @@ class BenchApp:
         config = ConfigLoader(REPO / "configs").load()
         frames = {w: WheelFrames(config, w) for w in wheels}
         rclpy.init()
-        node = BenchNode(WheelBook(wheels), frames)
+        node = BenchNode(WheelBook(wheels), frames, CommandSigns.load())
         root = tk.Tk()
         window = BenchWindow(
             root,

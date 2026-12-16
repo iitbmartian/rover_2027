@@ -13,6 +13,7 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
 | `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
 | `wheel_controller` | the eight loops, brake and stale input checks, `mobility/state` |
 | `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
+| `wheel_boards` | efforts to the duties of the wheel boards (`hw/<w>/command`, deadband, max duty, hysteresis, pacing, brake, board health), and board states to `mobility/wheel_feedback` and `mobility/joint_states`; its values are the `wheel_boards` block of the target's file |
 | `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
 | `mobility_health` | for debugging: whether data comes from every wheel and commands go to every wheel, on `mobility/health`; started with `health:=true` |
 
@@ -29,6 +30,7 @@ The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_un
 | `pid/` | one loop and its gains |
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
 | `odometry/` | odometry node and pose integration |
+| `boards/` | `wheel_boards` node, `WheelMap` (which motor steers and drives), `SendPacer`, `WheelTrack`, `RateWindow`, `BoardGate` |
 | `model/` | model joint node and its name map |
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
 | `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |

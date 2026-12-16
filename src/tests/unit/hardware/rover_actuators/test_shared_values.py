@@ -7,7 +7,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_share_directory
 from board_files import board_files
-from configs_values import DRIVER_FILE, every_bus, merged
+from configs_values import CONFIG, DRIVER_FILE, every_bus, merged, node_id
 from rover_configs import ConfigFiles
 from rover_node_kit.values.wheels import CAN_ORDER, WHEELS
 
@@ -23,7 +23,7 @@ def share_of(package):
 
 
 def config(name):
-    if name in ("wheels.yaml", "arm.yaml"):  # a board may be split over both packages
+    if name == "arm.yaml":  # a board may be split over both packages
         return board_files(share_of, name)
     return yaml.safe_load((ACTUATION / "config" / name).read_text())
 
@@ -48,7 +48,7 @@ def test_wheel_orders_of_the_targets():
 
 
 def test_the_can_files_list_the_wheels_in_the_can_order():
-    ids = [params("wheels.yaml", w)["node_id"] for w in CAN_ORDER]  # one node per wheel board
+    ids = [node_id(w) for w in CAN_ORDER]
     assert ids == sorted(ids)
     assert can_bus()["devices"][:4] == list(CAN_ORDER)
     assert list(can_bus()["device"])[:4] == list(CAN_ORDER)
@@ -111,6 +111,8 @@ def test_a_target_file_does_not_repeat_the_motors(package, name):
         text = ConfigFiles().path(name).read_text()
     else:
         text = (share_of(package) / "config" / name).read_text()
+    # the real target's wheel_boards block names which board motor steers and which drives
+    own = ("drive_motor:", "steer_motor:") if package == "configs" else ()
     for key in (
         "drive_motor:",
         "steer_motor:",
@@ -119,6 +121,8 @@ def test_a_target_file_does_not_repeat_the_motors(package, name):
         "ticks_per_rev",
         "imu_scale:",
     ):
+        if key in own:
+            continue
         assert not [ln for ln in text.splitlines() if key in ln and not ln.lstrip().startswith("#")]
 
 
@@ -141,7 +145,7 @@ def wire(bus_class, message):
 
 def test_the_wheel_node_ids_are_those_of_the_board_table():
     table = board_table()
-    ids = {w: params("wheels.yaml", w)["node_id"] for w in CAN_ORDER}
+    ids = {w: node_id(w) for w in CAN_ORDER}
     assert {w: table[w][0] for w in CAN_ORDER} == ids
     assert {table[w][1] for w in CAN_ORDER} == {"wheel"}
     assert sorted(ids.values()) == [1, 2, 3, 4]
@@ -166,10 +170,8 @@ def test_the_board_ids_are_those_of_the_boards():
 
 
 def test_the_frame_types_and_lengths_sent_are_those_of_the_driver():
-    for board in CAN_ORDER:  # one node per wheel board
-        wheel = params("wheels.yaml", board)
-        for message in ("motors",):
-            assert (wheel[message]["type"], wheel[message]["length"]) == wire("wheel", message)
+    motors = CONFIG.can_class("wheel").frame("motors")
+    assert (motors.type, motors.length) == wire("wheel", "motors")
     arm = config("arm.yaml")
     for board, messages in (
         ("wrist", ("command",)),
@@ -195,6 +197,6 @@ def test_the_safe_frames_of_the_arm_boards_give_no_pwm():
 
 
 def test_the_test_helpers_use_the_same_ids():
-    from wheel_common import NODES
+    from wheel_frames import NODES
 
-    assert {w: params("wheels.yaml", w)["node_id"] for w in CAN_ORDER} == NODES
+    assert {w: node_id(w) for w in CAN_ORDER} == NODES

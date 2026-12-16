@@ -23,14 +23,12 @@ from rover_msgs.msg import (
     BoardHeartbeat,
     CanFrame,
     CanHealth,
-    WheelBoardState,
+    Stm32BoardCommand,
+    Stm32BoardState,
     WristCommand,
     WristReadings,
 )
 from rover_test_utils import Probe, wait_for
-from sensor_msgs.msg import JointState
-from wheel_common import command as drive_command
-from wheel_common import duty
 
 # firmware_boards put the folder of the driver's tests on the path
 from can_boards import SAFE_AT_START, require_bus  # isort: skip
@@ -49,7 +47,7 @@ LATCHED = QoSProfile(
 )
 # a decoder topic of boards whose telemetry is steady enough to count
 OUTPUTS = {
-    "wheels": "hw/drive/fl/wheel_state",  # a wheel no test here stops
+    "wheels": "hw/fl/state",  # a wheel no test here stops
     "wrist": "wrist_readings",
     "base": "base_readings",
 }
@@ -105,32 +103,27 @@ class Watch:
             kind = {
                 "wrist": WristReadings,
                 "base": BaseReadings,
-            }.get(name, WheelBoardState)
+            }.get(name, Stm32BoardState)
             probe.listen(topic, kind, 2000)
-        probe.listen("hw/drive/fr/wheel_state", WheelBoardState, 2000)
+        probe.listen("hw/fr/state", Stm32BoardState, 2000)
         drives = {
-            w: probe.create_publisher(JointState, f"hw/drive/{w}/duty", 10) for w in WHEEL_BOARDS
+            w: probe.create_publisher(Stm32BoardCommand, f"hw/{w}/command", 10)
+            for w in WHEEL_BOARDS
         }
         wrist = probe.create_publisher(WristCommand, "wrist_commands", 10)
         base = probe.create_publisher(BaseCommand, "base_commands", 10)
 
         def commands():  # something that is not safe, all the time
-            for w, drive in drives.items():
-                drive.publish(duty(drive_command(), w))
+            for drive in drives.values():
+                move = Stm32BoardCommand()
+                move.motor1.duty, move.motor2.duty = 0.3, 0.3
+                drive.publish(move)
             wrist.publish(WristCommand(vel_l=0.5, vel_r=0.5))
             base.publish(BaseCommand(velocity=0.5, velocity_2=0.5))
 
         probe.create_timer(0.05, commands)
         release_brake(probe)  # the released state, as the brake node publishes it
         probe.listen("diagnostics", DiagnosticArray, 100)
-
-    def counted(self, wheel):
-        """Commands the actuator node of a wheel counted."""
-        for message in reversed(self.probe.messages("diagnostics")):
-            for status in message.status:
-                if status.name == f"{wheel}_actuator: {wheel}":
-                    return int({v.key: v.value for v in status.values}["refused"])
-        return 0
 
     def beat(self, name):
         """The newest heartbeat verdict of a board's node, None before the first."""
@@ -338,7 +331,7 @@ def check_one_board(watch, boards, before):
     watch.healthy()
 
     def fr():
-        return len(probe.messages("hw/drive/fr/wheel_state"))
+        return len(probe.messages("hw/fr/state"))
 
     count = fr()
     wait_for(lambda: fr() > count, 5.0, "fr published again")

@@ -3,13 +3,19 @@ node asks for, so a setting kept under an old or misspelt name would be dropped 
 
 import yaml
 
-# node block of before the split into a sending and a reading node -> the nodes that replace it
+# node block of a node that is gone -> the nodes that replace it
+GONE_WHEEL_NODES = (
+    "can_adapter",
+    "drive_actuator",
+    "drive_sensor",
+    "wheel",
+    "wheel_actuator",
+    "wheel_sensor",
+    *(f"{w}_{side}" for w in ("fr", "fl", "br", "bl") for side in ("actuator", "sensor")),
+)
 RENAMED_NODES = {
-    "can_adapter": ("drive_actuator", "drive_sensor"),
-    **{
-        board: (f"{board}_actuator", f"{board}_sensor")
-        for board in ("wheel", "wrist", "base", "odrive")
-    },
+    **dict.fromkeys(GONE_WHEEL_NODES, ("wheel_boards",)),
+    **{board: (f"{board}_actuator", f"{board}_sensor") for board in ("wrist", "base", "odrive")},
 }
 
 

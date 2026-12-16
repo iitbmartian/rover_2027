@@ -16,7 +16,7 @@ fl_board:
     brake_topic: safety/brake
     state_depth: 10
     command_depth: 1
-    accept_commands: false
+    accept_commands: true
     heartbeat.reply: heartbeat_reply
     heartbeat.timeout: 0.2
     heartbeat.request: heartbeat

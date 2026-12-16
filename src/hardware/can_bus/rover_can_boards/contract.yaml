@@ -8,7 +8,7 @@ status: active
 # the old sensor and actuator nodes get from rover_configs.
 subscribes:
   - {topic: can/*/rx, type: rover_msgs/msg/CanFrame, qos: "reliable", note: "one topic per board: the frames of the board, from rover_can_bus; the node reads its heartbeat reply and its data frames"}
-  - {topic: hw/*/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: accept_commands, gap: "published by wheel_boards and arm_boards once they take over each board (stages 8 to 11)", note: "one topic per board, read only with accept_commands true; the ODrive boards (shoulder, elbow) read rover_msgs/msg/OdriveAxisCommand on the same pattern; encoded into frames and sent at once"}
+  - {topic: hw/*/command, type: rover_msgs/msg/Stm32BoardCommand, qos: "reliable, depth 1", only: accept_commands, note: "one topic per board, read only with accept_commands true; the ODrive boards (shoulder, elbow) read rover_msgs/msg/OdriveAxisCommand on the same pattern; encoded into frames and sent at once"}
   - {topic: safety/brake, type: std_msgs/msg/Bool, qos: "reliable", note: "a live and a latched subscription; engaged: the node sends the safe frames of its class once, and for each command"}
 publishes:
   - {topic: hw/*/state, type: rover_msgs/msg/Stm32BoardState, qos: "reliable, depth 10", note: "one topic per board: the newest value of every field, once per data frame received; the ODrive boards (shoulder, elbow) publish rover_msgs/msg/OdriveAxisState on the same pattern"}

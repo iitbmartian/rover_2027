@@ -215,7 +215,7 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
     assert "heartbeat" not in wrist  # can_bus sends it
-    assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
+    assert nodes["wrist_sensor"]["feedback"]["quad_2"]["offset"] == 2
     assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
     assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
     assert "length" not in nodes["elbow_sensor"]["heartbeat"]
@@ -224,6 +224,9 @@ def test_board_nodes_get_layouts_and_board_values(config):
 def test_every_board_node_names_its_class(config):
     nodes = NodeParameters(config).nodes()
     for board in config.nodes:
+        if board.class_name == "wheel":  # a wheel's class is in its board node's frames
+            assert f"{board.name}_sensor" not in nodes
+            continue
         for side in ("sensor", "actuator"):
             assert nodes[f"{board.name}_{side}"]["class"] == board.class_name
 

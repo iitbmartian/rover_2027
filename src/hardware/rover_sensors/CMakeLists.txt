@@ -10,7 +10,6 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 find_package(ament_cmake REQUIRED)
-find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(rover_actuators REQUIRED)
 find_package(rclcpp REQUIRED)
@@ -74,11 +73,6 @@ install(TARGETS rover_sensors_core EXPORT export_${PROJECT_NAME}
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rover_can_bus rover_actuators)
 
-ament_python_install_package(${PROJECT_NAME})
-file(GLOB SCRIPTS CONFIGURE_DEPENDS scripts/*)
-if(SCRIPTS)
-  install(PROGRAMS ${SCRIPTS} DESTINATION lib/${PROJECT_NAME})
-endif()
 install(DIRECTORY config docs launch DESTINATION share/${PROJECT_NAME})
 install(FILES contract.yaml DESTINATION share/${PROJECT_NAME})
 

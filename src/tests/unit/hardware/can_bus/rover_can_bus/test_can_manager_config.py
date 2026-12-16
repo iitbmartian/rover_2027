@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from board_files import board_files
-from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, merged, node_values
+from configs_values import CONFIG, DRIVER_FILE, MANAGER_FILE, every_bus, merged, node_values
 
 pytestmark = pytest.mark.unit
 
@@ -39,10 +39,20 @@ BUS = merged(
 )
 # every board's settings, both halves, with what configs/ gives its two nodes
 BOARDS = {
-    name: values["ros__parameters"]
-    for file in ("wheels.yaml", "arm.yaml")
-    for name, values in board_files(folder, file).items()
+    name: values["ros__parameters"] for name, values in board_files(folder, "arm.yaml").items()
 }
+# a wheel board has no settings file: its frames are those of its class in configs/can/boards.yaml
+for _board in CONFIG.nodes_of("wheel"):
+    BOARDS[_board.name] = {
+        "device": _board.name,
+        "node_id": _board.node_id,
+        "class": "wheel",
+        **{
+            _frame.name: {"type": _frame.type, "length": _frame.length}
+            for _frame in CONFIG.can_class("wheel").frames
+            if not _frame.name.startswith("heartbeat")
+        },
+    }
 # a class's frames are the same for each of its boards: the first board of the class stands for it
 DECODERS = {}
 for _name in MANAGER["devices"]:

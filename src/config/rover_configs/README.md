@@ -17,7 +17,7 @@ per node into `share/rover_configs/ros/`.
 | `rover_configs/class_frames.py` | `ClassFrames`: the frames of a class as the layouts the nodes and the firmware read today; the table of their old field names stays until `rover_can_boards` replaces `rover_sensors` and `rover_actuators` |
 | `rover_configs/board_messages.py`, `board_rule_check.py` | the fields of the board messages, and the rules `ConsistencyCheck` applies to each class: fields name real message fields, no two share a byte, offsets lie inside the length, every state field has a unit |
 | `rover_configs/model.py` | frozen data: `RoverConfig`, `Bus`, `Node`, `Board`, `BoardSpec`, `CanClass`, `FrameLayout` |
-| `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes. A board node is named for its board (`fr_sensor`, `elbow_actuator`), one file each, and gets `class`, `device`, `node_id`, `id_shift`, the frame layouts of its class and the values of its one board (an ODrive also its `axis`: 1 for the first ODrive of `boards.yaml`, 2 for the second) as numbers of the type its node declares (a `gear_ratio: 50` is written as 50.0); a value that is no number stops the build, naming its file |
+| `rover_configs/can_parameters.py`, `node_parameters.py` | parameters of `can_bus`, `can_manager` and the board nodes. The arm boards (wrist, base, shoulder, elbow) have a sensor and an actuator node named for their board (`wrist_sensor`, `elbow_actuator`), one file each; every board has its board node (`fr_board`). An arm node gets `class`, `device`, `node_id`, `id_shift`, the frame layouts of its class and the values of its one board (an ODrive also its `axis`: 1 for the first ODrive of `boards.yaml`, 2 for the second) as numbers of the type its node declares (a `gear_ratio: 50` is written as 50.0); a value that is no number stops the build, naming its file |
 | `rover_configs/consistency.py` | `ConsistencyCheck` |
 | `rover_configs/launch_files.py` | `LaunchFiles`: the parameter files a launch file gives each node; the temporary ones it writes are removed when the launching process ends |
 | `rover_configs/board_nodes.py` | `BoardNodes`: the sensor and actuator node of every board (18 for 9 boards), and their parameter files: each settings file reaches a node with the block of its class renamed to the node, a block under the node's own name winning |
@@ -45,8 +45,8 @@ A value written `to_be_confirmed` is still to be read from the hardware. It load
 refuses a board that has one. The gear ratio comes from `rover_description/config/rover_motors.yaml`, where it is a
 guess.
 
-The wheel boards run class `wheel`. The wheel nodes, `can_bus` and `can_manager` take its frames from the parameter
-files of configs/; the launch of `rover_sensors` adds each board's own `config_hash` from `ParameterComposer` to its sensor node (`fr_sensor` gets fr's), and `can_supervisor` compares it with the one the board reports.
+The wheel boards run class `wheel`. The wheel board nodes (`fr_board`), `can_bus` and `can_manager` take its frames from the parameter
+files of configs/; the launch of `rover_can_boards` adds each board's own `config_hash` from `ParameterComposer` to its board node (`fr_board` gets fr's), and the heartbeat check compares it with the one the board reports.
 
 ## Use
 
@@ -62,7 +62,7 @@ In a launch file, after the node's own YAML:
 ```python
 from rover_configs.wheel_boards.parameter_composer import ParameterComposer
 
-parameters = [node_yaml, ParameterComposer.installed().for_node("fr_sensor")]
+parameters = [node_yaml, ParameterComposer.installed().for_node("can_bus")]
 ```
 
 Encode or decode a frame:

@@ -61,7 +61,7 @@ class ParameterComposer:
         return self._actuator(wheel) if side == "actuator" else self._sensor(wheel)
 
     def config_hashes(self):
-        """{wheel: config_hash} of every wheel board, as the launch gives it to <wheel>_sensor."""
+        """{wheel: config_hash} of every wheel board, as the launch gives it to <wheel>_board."""
         return {b.wheel: config_hash(self._config, b.wheel) for b in self._config.boards}
 
     def _node_ids(self):
