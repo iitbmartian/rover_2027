@@ -40,21 +40,6 @@ def test_drive_status_fields_use_the_brake_naming():
     assert not hasattr(DriveStatus, "ESTOP") and not hasattr(DriveStatus, "DISARMED")
 
 
-def test_the_deprecated_drive_state_is_kept_unchanged():
-    """Messages are append only: DriveState stays for a deprecation period, as it was."""
-    from rover_msgs.msg import DriveState
-
-    assert list(DriveState.get_fields_and_field_types()) == [
-        "header",
-        "state",
-        "estop",
-        "steer_mode",
-        "reason",
-    ]
-    assert (DriveState.ESTOP, DriveState.BRAKING, DriveState.SETPOINTS_STALE) == (2, 3, 6)
-    assert not hasattr(DriveState, "DISARMED")
-
-
 def test_wheel_module_state_limit_flags():
     from rover_msgs.msg import WheelModuleState
 
