@@ -46,7 +46,7 @@ inline std::optional<Frames> alone(const std::optional<OutFrame> & frame)
   return Frames{{0, *frame}};
 }
 
-// The one board of a node of class wrist, base or gripper: parameters device and node_id (0 to the
+// The one board of a node of class wrist or base: parameters device and node_id (0 to the
 // largest id of the bus).
 inline std::vector<Board> single_board(const RequiredParams & required)
 {

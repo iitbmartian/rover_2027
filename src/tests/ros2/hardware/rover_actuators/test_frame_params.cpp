@@ -80,12 +80,12 @@ TEST(FrameParams, ASingleBoardTakesItsNodeIdFromTheBusLayout)
 
 TEST(FrameParams, ADepthAndATimeoutHaveNoDefault)
 {
-  auto node = node_with({{"state_depth", 100}, {"hold.after", 0.15}});
-  const RequiredParams required(*node, "gripper");
+  auto node = node_with({{"state_depth", 100}, {"guard.after", 0.15}});
+  const RequiredParams required(*node, "wrist");
   EXPECT_NO_THROW(required.depth("state_depth"));
-  EXPECT_DOUBLE_EQ(required.seconds("hold.after"), 0.15);
+  EXPECT_DOUBLE_EQ(required.seconds("guard.after"), 0.15);
   EXPECT_THROW(required.depth("command_depth"), std::invalid_argument);
-  EXPECT_THROW(required.seconds("hold.tick"), std::invalid_argument);
+  EXPECT_THROW(required.seconds("guard.tick"), std::invalid_argument);
 }
 
 TEST(FrameParams, AnUnsetParameterStopsTheNodeWithItsNameAndFile)

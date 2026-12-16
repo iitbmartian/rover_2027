@@ -80,3 +80,38 @@ def test_other_settings_pass(tmp_path):
     file.parent.mkdir(parents=True)
     file.write_text("demo:\n  ros__parameters:\n    command_timeout: 0.5\n    channel: left\n")
     assert configs_check.ConfigsCheck(root).problems() == []
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "src/hardware/demo/config/demo.yaml",
+        "src/hardware/demo/src/demo_gripper.cpp",
+        "docs/hardware/actuators.md",
+        ".claude/skills/ros2/skills/nodes/SKILL.md",
+    ],
+)
+def test_the_gripper_outside_its_homes_is_a_problem(tmp_path, where):
+    root = copy_configs(tmp_path)
+    file = root / where
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text("the Gripper board\n")
+    found = configs_check.ConfigsCheck(root).problems()
+    assert len(found) == 1 and where in found[0] and "gripper" in found[0]
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "firmware/stm32/Blackpill_Gripper_Node/Core/Src/main.c",
+        "docs/plans/2026-12-14-demo.md",
+        "docs/test-reports/2026-12-09-demo.md",
+        ".claude/skills/firmware/skills/stm32-change/SKILL.md",
+    ],
+)
+def test_the_gripper_in_its_homes_passes(tmp_path, where):
+    root = copy_configs(tmp_path)
+    file = root / where
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text("the gripper board\n")
+    assert configs_check.ConfigsCheck(root).problems() == []

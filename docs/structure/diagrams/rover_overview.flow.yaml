@@ -35,7 +35,7 @@ nodes:
   sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "<board>_sensor,\ndrive_sensor"}
   pi:      {kind: trigger, col: 3, row: 8, width: 138, text: Raspberry Pi, note: "can0 drive,\ncan1 payload"}
   wheels:  {kind: trigger, col: 3, row: 9, width: 138, text: Wheel boards, note: "fr fl br bl"}
-  armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
+  armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase"}
   msgs:    {kind: step, col: 0.5, row: 10, width: 200, text: rover_msgs, note: "messages and services"}
   desc:    {kind: step, col: 2, row: 10, width: 200, text: rover_description, note: "robot model"}
   kit:     {kind: step, col: 3.5, row: 10, width: 200, text: rover_node_kit, note: "helpers shared by nodes"}

@@ -42,7 +42,6 @@ DEVICES = {
     "shoulder": 6,
     "elbow": 7,
     "base": 8,
-    "gripper": 10,
 }
 MOTORS = 9  # type of the wheel class's motors frame: drive, steer and sequence, 5 bytes
 COMMAND = bytes([1, 100, 0, 0, 1])  # a motors command that is not the safe frame
@@ -208,7 +207,6 @@ def test_frames_of_the_tx_topics_appear_on_the_bus(ros, boards):
             (frame(9, 18, range(4)), can_id(9, 18), bytes(range(4))),
             (frame(6, 2), can_id(6, 2), b""),  # estop
             (frame(8, 18, [1, 2, 3, 4]), can_id(8, 18), bytes([1, 2, 3, 4])),
-            (frame(10, 20, []), can_id(10, 20), b""),  # the gripper's start message
         ]
         for msg, ident, data in cases:
             since = time.monotonic()
@@ -717,11 +715,10 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
             return own if own else parameter("tx_depth")
 
         # tx_depth of configs/can/driver.yaml, and of nodes.yaml for the boards that name their own
-        assert {name: depth(name) for name in ("fr", "wrist", "shoulder", "gripper")} == {
+        assert {name: depth(name) for name in ("fr", "wrist", "shoulder")} == {
             "fr": 1,
             "wrist": 1,
             "shoulder": 4,
-            "gripper": 4,
         }
 
 

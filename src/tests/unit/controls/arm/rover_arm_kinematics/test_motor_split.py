@@ -1,4 +1,4 @@
-"""The wrist mix and the split of the arm axes into the eight motor values."""
+"""The wrist mix and the split of the arm axes into the six motor values."""
 
 import math
 
@@ -10,20 +10,17 @@ from rover_arm_kinematics.mixing.wrist_mix import WristMix
 pytestmark = pytest.mark.unit
 
 STRAIGHT = MotorInverts(wrist_l=False, wrist_r=False, base_1=False, base_2=False)
-MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow", "gripper", "gripper_servo"]
+MOTORS = ["wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow"]
 
 
-def test_the_axes_follow_the_field_order_of_arm_jog_and_only_the_servo_holds_a_position():
+def test_the_axes_follow_the_field_order_of_arm_jog():
     assert [a.name for a in AXES] == [
         "base",
         "shoulder",
         "elbow",
         "wrist_pitch",
         "wrist_roll",
-        "gripper",
-        "gripper_servo",
     ]
-    assert [a.name for a in AXES if a.position] == ["gripper_servo"]
     assert AXES[0] == ArmAxis("base", "top_base")
 
 
@@ -51,8 +48,6 @@ def test_the_split_gives_every_motor_its_axis_and_base_drives_both_base_motors()
             "shoulder": 0.1,
             "elbow": -0.1,
             "wrist_roll": 0.5,
-            "gripper": -1.0,
-            "gripper_servo": 0.25,
         }
     )
     assert list(motors) == MOTORS
@@ -63,8 +58,6 @@ def test_the_split_gives_every_motor_its_axis_and_base_drives_both_base_motors()
         "base_2": 0.5,
         "shoulder": 0.1,
         "elbow": -0.1,
-        "gripper": -1.0,
-        "gripper_servo": 0.25,
     }
 
 

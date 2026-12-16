@@ -5,7 +5,7 @@ Nest folders when that makes the search shorter. Group and package come first: [
 
 ## Feature folders
 
-A feature is one thing the package does, named in the rover's words: `brake`, `wheel`, `gripper`, `codec`.
+A feature is one thing the package does, named in the rover's words: `brake`, `wheel`, `wrist`, `codec`.
 
 - A feature folder holds its node and the logic that serves it, side by side.
 - The folder says what its files are about, and each file name says which part: `brake/brake_node.py`,

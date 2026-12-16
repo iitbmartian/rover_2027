@@ -5,16 +5,15 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class ArmAxis:
-    """One arm axis, the parameter of its top value, and whether it moves a held position.
+    """One arm axis and the parameter of its top value.
 
     Example:
-        >>> ArmAxis("elbow", "top_elbow").position
-        False
+        >>> ArmAxis("elbow", "top_elbow").top
+        'top_elbow'
     """
 
     name: str  # the field of rover_msgs/ArmJog
     top: str  # the parameter in configs/arm/limits.yaml: what a full deflection means
-    position: bool = False  # the deflection is a rate of a position that stays when let go
 
 
 AXES = (
@@ -23,6 +22,4 @@ AXES = (
     ArmAxis("elbow", "top_elbow"),
     ArmAxis("wrist_pitch", "top_wrist_pitch"),
     ArmAxis("wrist_roll", "top_wrist_roll"),
-    ArmAxis("gripper", "top_gripper"),
-    ArmAxis("gripper_servo", "top_gripper_servo", position=True),
 )

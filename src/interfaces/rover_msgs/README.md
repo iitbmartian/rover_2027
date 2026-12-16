@@ -17,7 +17,6 @@ from the repo, so a change here reaches everyone.
 | `ArmCommand` | Shoulder and elbow command, position or velocity |
 | `BaseCommand`, `BaseReadings` | Command (-1 to 1) of the two link base motors, and its raw readings |
 | `OdriveStatus` | State of one ODrive axis from its heartbeat, and whether it is ready for commands |
-| `GripperCommand`, `GripperReadings` | Command (-1 to 1) of the gripper motor and servo, and its raw readings |
 | `ArmJog` | The operator's arm intent, one value (-1 to 1) per arm axis, for `arm/jog` |
 | `ArmModes` | The arm modes on offer, such as joint and ik, for `arm/modes` |
 | `CanFrame` | One CAN frame, received from or to be sent on the bus by `rover_can_bus` |

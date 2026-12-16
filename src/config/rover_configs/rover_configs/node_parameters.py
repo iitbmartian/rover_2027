@@ -37,11 +37,6 @@ def layout(frame, length=True):
     return found
 
 
-def size(frame):
-    """{type, length} of a frame."""
-    return {"type": frame.type, "length": frame.length}
-
-
 def number(value, where, whole=False):
     """`value` as a float, or as an int with whole=True: a ROS parameter has one type, so a board
     file that says 50 where the node declares a double still reaches it as 50.0.
@@ -93,7 +88,6 @@ class NodeParameters:
             "wheel": self._wheel,
             "wrist": self._wrist,
             "base": self._base,
-            "gripper": self._gripper,
             "odrive": self._odrive,
         }
         for can_class in self._config.classes:
@@ -148,22 +142,6 @@ class NodeParameters:
 
     def _base(self, base, node):
         return self._motor_board(base, node, ("feedback", "limit"))
-
-    def _gripper(self, gripper, node):
-        sensor, actuator = self._motor_board(gripper, node, ("feedback",))
-        servo = self._config.board(node.name).values["servo"]
-        coerced = {
-            key: number(servo[key], f"boards/{node.name}.yaml: servo.{key}", whole=True)
-            for key in ("min_value", "max_value")
-        }
-        actuator["command"]["servo"].update({**dict(servo), **coerced})
-        timeout = gripper.frame("feedback").timeout
-        for name in ("start", "sensor_check"):
-            frame = gripper.frame(name)
-            actuator[name] = {**size(frame), "period": frame.period}
-        actuator["start"]["readings_timeout"] = timeout
-        sensor["start"] = {"readings_timeout": timeout}
-        return sensor, actuator
 
     def _odrive(self, odrive, node):
         board = self._config.board(node.name).values

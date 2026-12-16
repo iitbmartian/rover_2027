@@ -2,8 +2,8 @@ title: How arm/jog becomes arm commands
 description: >-
   rover_teleop sends arm/jog and asks arm_mode for a mode through arm/set_mode. arm_mode publishes arm/mode. In joint
   mode arm_joint_control ramps each axis, mixes the wrist and the link base and publishes wrist_commands,
-  base_commands, gripper_commands and arm_position_commands to rover_actuators. In any other mode, or on a brake
-  from safety/brake, it sends one zero with the servo held, then nothing. arm_ik only warns in ik mode.
+  base_commands and arm_position_commands to rover_actuators. In any other mode, or on a brake
+  from safety/brake, it sends one zero, then nothing. arm_ik only warns in ik mode.
 width: 860
 columns: [150, 430, 710]
 gap: 90
