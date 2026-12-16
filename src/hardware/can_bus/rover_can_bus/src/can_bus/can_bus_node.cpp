@@ -12,7 +12,7 @@
 // For debugging it publishes the counts and timings of the bus (CanBusStats, the topic and rate are
 // parameters), answers the dump service with the driver's state as text, keeps the last events in
 // an EventLog and logs the frames of the boards in trace.boards. Each part logs under a child of
-// the node's logger (rx, tx, watchdog, link, heartbeat), so its level can be set on its own.
+// the node's logger (rx, tx, watchdog, link), so its level can be set on its own.
 //
 // This file only wires the parts together: BusParameters (parameters), LiveParameters (changes),
 // BoardTopics (topics), TxCheck (what may be sent), BoardGateService (set_boards), Driver (the
@@ -40,7 +40,6 @@
 #include "rover_can_bus/board_rules/value_checks.hpp"
 #include "rover_can_bus/can_bus/bus_settings.hpp"
 #include "rover_can_bus/can_bus/driver/driver.hpp"
-#include "rover_can_bus/can_bus/heartbeat/heartbeats.hpp"
 #include "rover_can_bus/can_bus/live/bus_parameter_table.hpp"
 #include "rover_can_bus/can_bus/report/bus_diagnostics.hpp"
 #include "rover_can_bus/can_bus/report/bus_stats_message.hpp"
@@ -94,8 +93,7 @@ public:
     diagnostics_(get_name(), parameters_.settings()),
     events_(static_cast<std::size_t>(std::max<int64_t>(parameters_.settings().event_log_size, 0))),
     rx_log_(get_logger().get_child("rx")), tx_log_(get_logger().get_child("tx")),
-    watchdog_log_(get_logger().get_child("watchdog")), link_log_(get_logger().get_child("link")),
-    heartbeat_log_(get_logger().get_child("heartbeat"))
+    watchdog_log_(get_logger().get_child("watchdog")), link_log_(get_logger().get_child("link"))
   {
     make_endpoints();
 
@@ -270,16 +268,8 @@ private:
       std::chrono::nanoseconds(to_ns(report_period())), [this]() {report();});
   }
 
-  // Call with mutex_ held, with heartbeats_ set.
-  void make_heartbeat_timer()
-  {
-    heartbeat_timer_ = create_wall_timer(
-      std::chrono::nanoseconds(to_ns(parameters_.settings().heartbeat_tick)),
-      [this]() {send_heartbeats();});
-  }
-
-  // A live parameter was set: the settings, the running driver, the heartbeats and the timers
-  // take the new value.
+  // A live parameter was set: the settings, the running driver and the timers take
+  // the new value.
   void apply_live(const std::string & name, const rclcpp::ParameterValue & value)
   {
     if (name == "restart_delay") {
@@ -290,9 +280,6 @@ private:
     try {
       if (driver_) {
         driver_->set_live(make_options());
-      }
-      if (heartbeats_ && map_) {
-        parameters_.apply_heartbeats(*heartbeats_, *map_);
       }
       if (trace_ && name.rfind("trace.", 0) == 0) {
         const DriverSettings & settings = parameters_.settings();
@@ -306,9 +293,6 @@ private:
     }
     if (name == "stats_rate" && stats_timer_) {
       make_stats_timer();
-    }
-    if (name == "heartbeat_tick" && heartbeat_timer_) {
-      make_heartbeat_timer();
     }
   }
 
@@ -361,23 +345,6 @@ private:
     return false;
   }
 
-  // Wall timer: sends what is due. Only while the driver runs.
-  void send_heartbeats()
-  {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!driver_ || !heartbeats_) {
-      return;
-    }
-    for (const Frame & frame : heartbeats_->due(steady_ns())) {
-      if (driver_->send(frame, Kind::kCommand)) {
-        ++heartbeats_sent_;
-        const int node = id_node(frame.id, static_cast<int>(parameters_.settings().id_shift));
-        ++driver_->board_counters(static_cast<uint8_t>(node)).heartbeats;
-        RCLCPP_DEBUG(heartbeat_log_, "heartbeat to %s", board_name(node).c_str());
-      }  // else: the board is stopped or the bus is lost, refused and counted by the driver
-    }
-  }
-
   void configure_bus()
   {
     if (!parameters_.error().empty()) {
@@ -399,16 +366,6 @@ private:
     map_.emplace(settings.id_shift, parameters_.classes(), parameters_.devices());
     tx_check_.emplace(*map_, static_cast<int>(settings.id_shift));
 
-    auto heartbeats = std::make_unique<Heartbeats>(parameters_.build_heartbeats(*map_));
-    const bool beats = !heartbeats->empty();
-    {
-      std::lock_guard<std::mutex> lock(mutex_);
-      heartbeats_ = std::move(heartbeats);
-      if (beats) {
-        make_heartbeat_timer();
-      }
-    }
-
     trace_ = std::make_unique<FrameTrace>(
       [this](TraceDirection direction, const std::string & line) {
         const rclcpp::Logger & logger = direction == TraceDirection::kRx ? rx_log_ : tx_log_;
@@ -418,7 +375,7 @@ private:
     trace_->set(settings.trace_boards, settings.trace_direction, settings.trace_throttle);
 
     topics_ = std::make_unique<BoardTopics>(
-      *this, settings, parameters_.devices(), map_->node_ids(), heartbeats_.get(), trace_.get(),
+      *this, settings, parameters_.devices(), map_->node_ids(), trace_.get(),
       [this](const Board & board, const CanFrame & msg) {on_tx(board, msg);});
   }
 
@@ -484,7 +441,6 @@ private:
   {
     topics_->reset_counts();
     refused_ = 0;
-    heartbeats_sent_ = 0;
     diagnostics_.restart();
   }
 
@@ -502,8 +458,6 @@ private:
     stop_driver();
     topics_.reset();
     trace_.reset();
-    heartbeat_timer_.reset();
-    heartbeats_.reset();
     tx_check_.reset();
     map_.reset();
   }
@@ -639,7 +593,7 @@ private:
   {
     std::lock_guard<std::mutex> lock(mutex_);
     const auto status = driver_ ?
-      diagnostics_.running(driver_->stats(), *topics_, gate_service_, refused_, heartbeats_sent_) :
+      diagnostics_.running(driver_->stats(), *topics_, gate_service_, refused_) :
       diagnostics_.inactive(gate_service_, error_, map_.has_value());
     DiagnosticArray array;
     array.header.stamp = now();
@@ -656,7 +610,6 @@ private:
   rclcpp::Logger tx_log_;
   rclcpp::Logger watchdog_log_;
   rclcpp::Logger link_log_;
-  rclcpp::Logger heartbeat_log_;
   std::string error_;  // why configure or activate failed, for diagnostics
   std::optional<BusMap> map_;
   std::optional<TxCheck> tx_check_;
@@ -665,7 +618,6 @@ private:
   // before the topics, which use it.
   std::unique_ptr<FrameTrace> trace_;
   std::unique_ptr<BoardTopics> topics_;
-  std::unique_ptr<Heartbeats> heartbeats_;  // heard() is the receive thread's, due() the timer's
 
   std::unique_ptr<LiveParameters> live_;
   rclcpp::Service<CanBoards>::SharedPtr set_boards_;
@@ -674,14 +626,12 @@ private:
   rclcpp::Publisher<CanBusStats>::SharedPtr stats_publisher_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
   rclcpp::TimerBase::SharedPtr stats_timer_;
-  rclcpp::TimerBase::SharedPtr heartbeat_timer_;
   rclcpp::TimerBase::SharedPtr autostart_timer_;
   rclcpp::PreShutdownCallbackHandle shutdown_handle_;
 
   std::mutex mutex_;  // driver_ and exiting_: the shutdown callback runs in another thread
   bool exiting_ = false;
   uint64_t refused_ = 0;  // unknown (node, type) or wrong length
-  uint64_t heartbeats_sent_ = 0;  // taken by the driver
   uint8_t level_ = 0;  // of the newest diagnostics: 0 ok, 1 warn, 2 error
   std::unique_ptr<Driver> driver_;  // last: ends first, while all it uses still exists
 };

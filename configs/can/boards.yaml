@@ -38,6 +38,8 @@ defaults:
     command: hw/{board}/command
     health: hw/{board}/health
     diagnostics: diagnostics
+    brake: safety/brake           # std_msgs/Bool; engaged: the node sends the class's safe frame
+    dump: "{board}_board/dump"    # std_srvs/Trigger: the node's state as text
   node:
     rx_depth: 1000                # nothing is thinned
     state_depth: 10
@@ -45,13 +47,18 @@ defaults:
     tx_depth: 1                   # also the driver's history of can/<board>/tx
     diagnostics_rate: 2.0         # Hz
     health_period: 0.5            # s between health reports when nothing changes
-    restart_delay: 0.5            # s
+    restart_delay: 0.5            # s from the first change of a restart parameter to the node rebuilding its parts
+    trace_direction: none         # rx, tx, both or none: frames logged under the node's rx and tx loggers
+    trace_throttle: 0.5           # s between two traced frames of one direction, 0 logs every frame
+    event_log_size: 50            # events the dump service keeps
+    accept_commands: false        # true: the node encodes hw/{board}/command
 
 # The classes are in name order: the supervisor lists them so.
 classes:
   base:                           # link base board: today's frames
     messages: stm32
-    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, value_max: 255}
+    node: {accept_commands: true} # arm_boards of rover_arm_control sends the base commands
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
         direction: rx
@@ -97,7 +104,7 @@ classes:
     messages: odrive
     heartbeat: {reply: heartbeat, timeout: 0.5}   # sent unasked: every heartbeat of the right length counts;
                                                   # an older one does not make an axis ready
-    node: {tx_depth: 4}           # closed loop and control mode of an axis go out together; the driver's too
+    node: {tx_depth: 4, accept_commands: true}   # arm_boards of rover_arm_control sends the axis commands; closed loop and control mode of an axis go out together; the driver's too
     frames:
       heartbeat:
         direction: rx
@@ -155,6 +162,7 @@ classes:
 
   wheel:                          # Blackpill_Wheel_Node_*_F401: the final wheel frames of docs/plans/2026-12-08-wheel-ros.md
     messages: stm32               # motor1 TIM5 CH3 (steering), motor2 TIM5 CH4 (drive)
+    node: {accept_commands: true} # wheel_boards of rover_drive_control sends the wheel commands
     heartbeat:
       request: heartbeat
       reply: heartbeat_reply
@@ -231,7 +239,8 @@ classes:
 
   wrist:                          # Blackpill_Wrist_Node_F401: today's frames
     messages: stm32
-    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, value_max: 255}
+    node: {accept_commands: true} # arm_boards of rover_arm_control sends the wrist commands
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
     frames:
       feedback:
         direction: rx

@@ -10,7 +10,6 @@ Example:
 """
 
 from rover_configs.board_layers import BoardLayers
-from rover_configs.board_nodes import BoardNode, BoardNodes
 from rover_configs.can_parameters import CanParameters
 from rover_configs.can_selection import CanSelection
 from rover_configs.config_files import ConfigFiles
@@ -32,8 +31,6 @@ from rover_configs.plain_yaml import PlainYaml
 
 __all__ = [
     "BoardLayers",
-    "BoardNode",
-    "BoardNodes",
     "Board",
     "BoardSpec",
     "Bus",

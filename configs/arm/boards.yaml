@@ -1,21 +1,47 @@
-# What the arm controls decide about their boards: the ODrive axes (gear ratio, zero offset) and the
-# CANSimple numbers the start sequence uses. These values left configs/boards/ and configs/can/classes/
-# because they belong to the arm, not to a board. rover_configs reads them until arm_boards takes them
-# over (stage 10 of docs/plans/2026-12-14-sensors-actuators-restructure.md).
+# What the arm controls decide about their boards, read by arm_boards of rover_arm_control: which board
+# motor each arm motor drives and with which sign, the wait for a zero, the command age, the ODrive axes
+# (gear ratio, zero offset, direction, limits) and the CANSimple numbers the start sequence uses.
+# They belong to the arm, not to a board: the board nodes only encode and decode.
 arm_boards:
   ros__parameters:
+    restart_delay: 0.5            # s from the first change of a restart parameter (motors, axis boards, gear ratios, offsets, inverts, odrive) to the restart; changes inside it share it
+    motors:                       # arm motor -> board motor of that board, sign of its duty
+      # sign -1.0 turns a motor that runs the wrong way for its axis; two swapped motors are two
+      # swapped `motor` values. NOT VERIFIED on the rover: the bench check of the arm is still to do.
+      wrist_l: {board: wrist, motor: motor1, sign: 1.0}
+      wrist_r: {board: wrist, motor: motor2, sign: 1.0}
+      base_1: {board: base, motor: motor1, sign: 1.0}
+      base_2: {board: base, motor: motor2, sign: 1.0}
+    lock:
+      require_zero_after_stop: true # after the start, a brake or a lost board a command waits for a zero command (arm_joint_control sends one once the arm stick is at rest)
+      max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
     axes:                         # ODrive axis per arm joint
       shoulder:
         board: shoulder           # axis 1
         gear_ratio: 100.0         # motor turns per joint turn
         zero_offset_turns: 0.0    # motor turns at joint 0, NOT CALIBRATED
+        invert: false             # true: the axis turns the other way round
+        max_velocity: 0.0         # rad/s at the joint, at most this either way, 0: none
+        min_position: 0.0         # rad, a position outside min_position..max_position is refused ...
+        max_position: 0.0         # ... when max_position is above min_position
       elbow:
         board: elbow              # axis 2
         gear_ratio: 50.0          # motor turns per joint turn
         zero_offset_turns: 0.0    # motor turns at joint 0, NOT CALIBRATED
+        invert: false
+        max_velocity: 0.0
+        min_position: 0.0
+        max_position: 0.0
     odrive:
       closed_loop_state: 8
       position_mode: 3
       velocity_mode: 2
       passthrough_input: 1
       success_result: 0
+      max_feedforward: 32.767     # turn/s of the motor, the most the ODrive's int16 velocity feed forward holds (x0.001); a larger one is clamped
+    timing:
+      status_timeout: 0.5         # s, an older axis status does not make the axis ready
+      mode_resend_period: 1.0     # s, the control mode is sent again this often while commands flow, 0: only on a change
+      start_retry_period: 0.5     # s between start sequences until the axis reports closed loop; also the period of arm/state
+      unheard_warning: 5.0        # s after the start without any state of an axis before one warning
+      health_timeout: 2.0         # s, an older hw/<board>/health does not make the board ready

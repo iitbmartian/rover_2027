@@ -73,8 +73,6 @@ CanHealth HealthMessage::build(const HealthSources & in)
     item.tx_rate = static_cast<float>(board.tx.rate);
     item.last_age = age(board.rx.last);
     item.longest_gap = static_cast<float>(board.rx.longest_gap);
-    item.heartbeat_delay = static_cast<float>(board.heartbeat_delay);
-    item.wrong_heartbeats = board.wrong_heartbeats;
     item.unknown_types = board.unknown_types;
     item.wrong_lengths = board.wrong_lengths;
     for (const auto & [type, tally] : board.types) {

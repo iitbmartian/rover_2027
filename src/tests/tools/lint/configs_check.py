@@ -3,6 +3,8 @@
 
 - Every file loads: no missing value, no key given twice, every board has a class.
 - Node ids are unique on each bus, frames fit 8 bytes, fields fit their frame and their type.
+- The rx, tx and health topics of a board are defaults.topics of can/boards.yaml and no other file
+  of configs/ names them: names.yaml holds none, and a board follows the pattern.
 - No CAN setting is defined outside configs/: ids, bus values, frames, field layouts, PWM range and
   bus timeouts in a package's YAML, or an interface name written into a script or Python file.
   Left out: src/tests, third party code, and the C++ fallback values of the nodes.
@@ -34,6 +36,7 @@ CAN_KEYS = {
     "readings_timeout",
     "cancels",
 }
+BOARD_TOPICS = ("rx", "tx", "health")  # of defaults.topics, in no other file
 INTERFACE = re.compile(r"""(?:["']|=)v?can\d["']""")
 SKIPPED = {"rover_configs", "tests", "third_party", "gz_ros2_control"}
 # not settings: topic names and contracts
@@ -70,7 +73,25 @@ class ConfigsCheck:
             config = ConfigLoader(self._root).load()
         except ConfigError as error:
             return [f"configs/{error}"]
-        return ConsistencyCheck(config).problems() + self._outside() + self._removed_part()
+        return (
+            ConsistencyCheck(config).problems()
+            + self._board_topics(config)
+            + self._outside()
+            + self._removed_part()
+        )
+
+    def _board_topics(self, config):
+        """The names file giving a topic that boards.yaml gives to every board."""
+        path = self._root / "can" / "names.yaml"
+        blocks = yaml.safe_load(path.read_text(encoding="utf-8"))
+        patterns = {config.topic_pattern(key) for key in BOARD_TOPICS}
+        return [
+            f"configs/can/names.yaml: {block}.{key} is a board topic, it belongs in "
+            "can/boards.yaml defaults.topics"
+            for block, content in blocks.items()
+            for key, value in content["ros__parameters"].items()
+            if isinstance(value, str) and value in patterns
+        ]
 
     def _files(self, *suffixes):
         for path in sorted((self._repo / "src").rglob("*")):

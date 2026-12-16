@@ -1,0 +1,107 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+shoulder_board:
+  ros__parameters:
+    board: shoulder
+    node_id: 6
+    rx_topic: can/shoulder/rx
+    tx_topic: can/shoulder/tx
+    health_topic: hw/shoulder/health
+    diagnostics_topic: diagnostics
+    rx_depth: 1000
+    tx_depth: 4
+    diagnostics_rate: 2.0
+    health_period: 0.5
+    restart_delay: 0.5
+    state_topic: hw/shoulder/state
+    command_topic: hw/shoulder/command
+    brake_topic: safety/brake
+    state_depth: 10
+    command_depth: 1
+    accept_commands: true
+    dump_service: shoulder_board/dump
+    trace.direction: none
+    trace.throttle: 0.5
+    event_log_size: 50
+    heartbeat.reply: heartbeat
+    heartbeat.timeout: 0.5
+    rx.heartbeat.type: 1
+    rx.heartbeat.length: 6
+    rx.heartbeat.fields:
+    - axis_error
+    - axis_state
+    - procedure_result
+    rx.heartbeat.field.axis_error.offset: 0
+    rx.heartbeat.field.axis_error.type: uint32
+    rx.heartbeat.field.axis_state.offset: 4
+    rx.heartbeat.field.axis_state.type: uint8
+    rx.heartbeat.field.procedure_result.offset: 5
+    rx.heartbeat.field.procedure_result.type: uint8
+    rx_frames:
+    - heartbeat
+    rx.heartbeat.field.axis_error.unit: bits
+    rx.heartbeat.field.axis_state.unit: state
+    rx.heartbeat.field.procedure_result.unit: state
+    tx_frames:
+    - estop
+    - axis_state
+    - controller_mode
+    - input_pos
+    - input_vel
+    tx.estop.type: 2
+    tx.estop.length: 0
+    tx.estop.send_when: estop
+    tx.estop.cancels:
+    - input_vel
+    tx.axis_state.type: 7
+    tx.axis_state.length: 4
+    tx.axis_state.fields:
+    - requested_state
+    tx.axis_state.field.requested_state.offset: 0
+    tx.axis_state.field.requested_state.type: uint32
+    tx.axis_state.field.requested_state.unit: state
+    tx.controller_mode.type: 11
+    tx.controller_mode.length: 8
+    tx.controller_mode.fields:
+    - control_mode
+    - input_mode
+    tx.controller_mode.cancels:
+    - input_vel
+    tx.controller_mode.field.control_mode.offset: 0
+    tx.controller_mode.field.control_mode.type: uint32
+    tx.controller_mode.field.control_mode.unit: state
+    tx.controller_mode.field.input_mode.offset: 4
+    tx.controller_mode.field.input_mode.type: uint32
+    tx.controller_mode.field.input_mode.unit: state
+    tx.input_pos.type: 12
+    tx.input_pos.length: 8
+    tx.input_pos.fields:
+    - input_position
+    - velocity_feedforward
+    tx.input_pos.cancels:
+    - input_vel
+    tx.input_pos.field.input_position.offset: 0
+    tx.input_pos.field.input_position.type: float32
+    tx.input_pos.field.input_position.unit: turn
+    tx.input_pos.field.velocity_feedforward.offset: 4
+    tx.input_pos.field.velocity_feedforward.type: int16
+    tx.input_pos.field.velocity_feedforward.scale: 0.001
+    tx.input_pos.field.velocity_feedforward.unit: turn/s
+    tx.input_vel.type: 13
+    tx.input_vel.length: 8
+    tx.input_vel.fields:
+    - input_velocity
+    tx.input_vel.unless:
+    - input_position
+    tx.input_vel.safe:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    tx.input_vel.at_start: false
+    tx.input_vel.field.input_velocity.offset: 0
+    tx.input_vel.field.input_velocity.type: float32
+    tx.input_vel.field.input_velocity.unit: turn/s

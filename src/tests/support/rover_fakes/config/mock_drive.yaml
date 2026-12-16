@@ -9,19 +9,47 @@ wheel_odometry:
   ros__parameters:
     publish_tf: true
 
+# The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
+# states and health it publishes become the wheel feedback.
+wheel_boards:
+  ros__parameters:
+    feedback_source: mock
+    update_rate: 200.0
+    send_on_arrival: true
+    min_send_interval: 0.004
+    repeat_after: 0.005
+    effort_timeout: 0.25
+    brake_hold: false
+    max_duty: 1.0               # largest duty
+    deadband: 0.0               # effort needed to overcome static friction
+    start_effort: 0.001         # an effort from this size turns the duty on
+    stop_effort: 0.001          # and one below this turns it off, in between it holds (no chatter)
+    publish_on_new_data: false
+    feedback_on_complete: true
+    feedback_max_wait: 0.03
+    max_stamp_offset: 0.5
+    source_timeout: 0.15        # s, a wheel with no state this long is dropped
+    steer_rate_window: 0.02     # s over which the steering rate is taken from the angle
+    require_health: true
+    health_timeout: 2.0
+    restart_delay: 0.5          # s from the first change of a restart parameter to the restart
+    state_depth: 5
+    command_depth: 1
+    topics:
+      command: hw/{w}/command
+      state: hw/{w}/state
+      health: hw/{w}/health
+    wheel:
+      steer_motor: motor1
+      drive_motor: motor2
+
+# Emulates the four wheel boards with a motor model per joint.
 mock_adapter:
   ros__parameters:
-    update_rate: 200.0
+    update_rate: 200.0          # Hz of the motor model and the board states
     substeps: 5
-    effort_timeout: 0.25
-    source_timeout: 0.15
-    feedback_topic: joint_states
-    publish_on_new_data: false
-    # how an effort of -1 to 1 becomes this target's actuator command
-    deadband: 0.0               # effort needed to overcome static friction
-    start_effort: 0.001          # an effort from this size turns the duty on
-    stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
-    max_duty: 1.0               # largest duty
+    command_timeout: 0.2        # s, an older board command counts as zero duty, as on the board
+    health_period: 0.5          # s between the boards' health reports
     vel_noise_std: 0.0          # rad/s, 0.2 is like encoder noise
     pos_noise_std: 0.0          # rad
     encoder_counts: 0           # counts per wheel turn, 0 is off

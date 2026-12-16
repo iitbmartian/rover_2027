@@ -13,10 +13,11 @@ cmd_vel, steer_rate_cmd -> swerve_kinematics -> wheel_controller (8 PIDs) -> eff
 | `swerve_kinematics` | body motion, steering mode and steering rate to wheel angles and speeds |
 | `wheel_controller` | the eight loops, brake and stale input checks, `mobility/state` |
 | `wheel_odometry` | body motion from the wheels, for checks and tests; publishes `odom` to `base_footprint` where no state estimator runs |
+| `wheel_boards` | efforts to the duties of the wheel boards (`hw/<w>/command`, deadband, max duty, hysteresis, pacing, brake, board health), and board states to `mobility/wheel_feedback` and `mobility/joint_states`; its values are the `wheel_boards` block of the target's file |
 | `model_joints` | `joint_states` under the robot model's names; started by `rover_bringup` on every target, here with `model:=true` |
 | `mobility_health` | for debugging: whether data comes from every wheel and commands go to every wheel, on `mobility/health`; started with `health:=true` |
 
-The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_unity` and `rover_fakes`. This package's nodes alone:
+Below this package, the real rover runs the board nodes of `rover_can_boards`, and the simulators run the board emulators of `rover_gazebo`, `rover_unity` and `rover_fakes`, all on `hw/<wheel>/*`. This package's nodes alone:
 `ros2 launch rover_drive_control mobility_nodes.launch.py` (`nodes:=` picks some, `model:=true` adds `model_joints`, `health:=true` adds `mobility_health`). A whole target is started by
 `rover_bringup mobility.launch.py`.
 
@@ -29,6 +30,7 @@ The adapters of every target are in `rover_actuators`, `rover_gazebo`, `rover_un
 | `pid/` | one loop and its gains |
 | `outputs/` | effort, remote loop settings and enable, diagnostics, drive state |
 | `odometry/` | odometry node and pose integration |
+| `boards/` | `wheel_boards` node, `WheelMap` (which motor steers and drives), `SendPacer`, `WheelTrack`, `RateWindow`, `BoardGate` |
 | `model/` | model joint node and its name map |
 | `health/` | health node, diagnostic rows and their publishing; `health/rules/` holds the arrival log, the drive and wheel health rules, the verdict and the limits |
 | `settings.py` | required parameters, and where each node's file and the names are (`PackageFiles`) |
@@ -83,6 +85,24 @@ drive first, then one status per wheel). States, levels and timeouts: [docs/HEAL
 ros2 launch rover_drive_control mobility_nodes.launch.py nodes:=mobility_health   # beside a running stack
 ros2 launch rover_drive_control mobility_nodes.launch.py health:=true             # with the drive nodes
 ```
+
+## Live parameters
+
+Every value of `wheel_boards` changes while it runs (`ros2 param set /wheel_boards <name> <value>`). A change is
+checked whole first; a NaN, an infinite or negative number, `max_duty` above 1, a `deadband` at or above `max_duty`,
+a `start_effort` below `stop_effort`, a pacing that does not fit `update_rate`, a topic without `{w}` or an unknown
+name is refused with its reason and changes nothing.
+
+| Kind | Parameters | What happens |
+|---|---|---|
+| Live | `max_duty`, `deadband`, `joints.<joint>.deadband`, `start_effort`, `stop_effort`, `update_rate`, `min_send_interval`, `repeat_after`, `effort_timeout`, `feedback_max_wait`, `max_stamp_offset`, `steer_rate_window`, `source_timeout`, `health_timeout`, `restart_delay` | applies at once; the brake, the hysteresis and the pacing keep their state |
+| Restart | `feedback_source`, `send_on_arrival`, `brake_hold`, `require_health`, `feedback_on_complete`, `publish_on_new_data`, `state_depth`, `command_depth`, `topics.*`, `wheel.*`, `joints.<joint>.cmd_sign` | the node rebuilds its parts |
+
+A restart runs once, `restart_delay` (0.5 s) after the first change; changes inside that window share it. The node sends
+every wheel board a zero duty on the topics in use (the old topics when a topic changed), rebuilds its subscriptions,
+publishers, board gate and timers from the new values, and sends zero duties until a `mobility/effort_cmd` with every
+effort at or below `stop_effort` arrives. A rebuild that fails is logged, the old parts keep running, zeros go on and
+the wait stays. An engaged brake stays engaged.
 
 ## Settings
 

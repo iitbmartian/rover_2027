@@ -188,8 +188,8 @@ DriverStats Driver::stats() const
   d.sender.fill(stats.tx);
   for (std::size_t node = 0; node < BoardCounterTable::kNodes; ++node) {
     const BoardStats counts = d.counters.boards.of(static_cast<uint16_t>(node)).snapshot();
-    if (counts.rx_frames + counts.sent + counts.replaced + counts.refused() + counts.safe_frames +
-      counts.heartbeats > 0)
+    if (counts.rx_frames + counts.sent + counts.replaced + counts.refused() +
+      counts.safe_frames > 0)
     {
       stats.boards[static_cast<uint8_t>(node)] = counts;
     }

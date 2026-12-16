@@ -37,6 +37,7 @@ struct SupervisorSettings
   CollectorOptions collectors;
 
   bool board_details = false;
+  double beat_timeout = 0.0;  ///< s a board node's report counts; older: the heartbeat is not ready
   int64_t frame_depth = 0;  ///< history of the subscriptions to the boards' frames
   BoardOptions board_options;
 
@@ -58,6 +59,7 @@ struct SupervisorSettings
   std::string snapshot_service;
   std::string rx_topic;  ///< pattern with {device}
   std::string tx_topic;
+  std::string health_topic;  ///< pattern with {device}: the heartbeat of a board, from its node
 };
 
 /// Declares the parameters of the supervisor node and reads them into SupervisorSettings. Needs

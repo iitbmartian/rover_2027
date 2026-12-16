@@ -25,6 +25,8 @@ class CanParameters:
         found = self._common(bus)
         found["restart_ms"] = self._config.bus(bus).restart_ms
         found["txqueuelen"] = self._config.bus(bus).txqueuelen
+        found["rx_topic"] = self._config.topic_pattern("rx")
+        found["tx_topic"] = self._config.topic_pattern("tx")
         for node in self._config.nodes_on(bus):  # only the driver has a tx topic per board
             if node.tx_depth is not None:
                 found["device"][node.name]["tx_depth"] = node.tx_depth
@@ -67,29 +69,6 @@ class CanParameters:
             if frame.cancels:
                 entry["cancels"] = list(frame.cancels)
             found[frame.name] = entry
-        if can_class.heartbeat_request is not None:
-            # beside type, kind and length of the frame, which is named heartbeat
-            found.setdefault("heartbeat", {}).update(CanParameters._heartbeat(can_class))
-        return found
-
-    @staticmethod
-    def _heartbeat(can_class):
-        """The heartbeat can_bus sends to the boards of a class, as flat parameters."""
-        frame = can_class.frame(can_class.heartbeat_request)
-        first, second = frame.field("first"), frame.field("second")
-        found = {
-            "message": frame.name,
-            "period": frame.period,
-            "value_max": can_class.settings["heartbeat_value_max"],
-            "first": {"offset": first.offset, "type": first.type},
-            "second": {"offset": second.offset, "type": second.type},
-            "while_type": -1,
-            "while_timeout": 0.0,
-        }
-        if can_class.heartbeat_while is not None:
-            stream = can_class.frame(can_class.heartbeat_while)
-            found["while_type"] = stream.type
-            found["while_timeout"] = stream.timeout
         return found
 
     @staticmethod
@@ -98,17 +77,14 @@ class CanParameters:
             "rx": [f.name for f in can_class.frames_to("rx")],
             "tx": [f.name for f in can_class.frames_to("tx")],
         }
-        if can_class.heartbeat is not None:
-            found["heartbeat"] = can_class.heartbeat
-        if can_class.heartbeat_request is not None:
-            found["heartbeat_request"] = can_class.heartbeat_request
         found["message"] = {f.name: {"type": f.type, "length": f.length} for f in can_class.frames}
         return found
 
 
 class SupervisorParameters:
     """Builds the can_supervisor parameters: the buses and boards of configs/can, the frame layouts
-    of every board class, and the names of each bus's manager from the names file.
+    of every board class, the topic patterns of the boards from boards.yaml, and the names of each
+    bus's manager from the names file.
 
     Example:
         >>> parameters = SupervisorParameters(ConfigLoader().load(), names)  # doctest: +SKIP
@@ -139,6 +115,7 @@ class SupervisorParameters:
             "device": {n.name: {"node_id": n.node_id, "class": n.class_name} for n in config.nodes},
             "classes": [c.name for c in config.classes],
             "class": {c.name: self._class(c) for c in config.classes},
+            **{f"{key}_topic": config.topic_pattern(key) for key in ("rx", "tx", "health")},
         }
 
     def _bus(self, bus):

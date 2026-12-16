@@ -4,7 +4,7 @@ How the debugging tools of [rover_can_bus](../../src/hardware/can_bus/rover_can_
 them. The commands are collected in the package README. Back to the [CAN overview](README.md).
 
 `can-utils` provides `candump`, `cansend` and `canbusload`. Interfaces are those of
-`configs/can/buses.yaml` (written `<interface>` below); names are those of `configs/can/names.yaml`.
+`configs/can/buses.yaml` (written `<interface>` below); names are those of `configs/can/names.yaml` and, for the topics of a board, of `defaults.topics` in `configs/can/boards.yaml`.
 
 ## Which tool answers which question
 
@@ -98,7 +98,7 @@ The status `can_bus_<bus>: <interface>` on `diagnostics`, at `diagnostics_rate`.
 |---|---|
 | `link.*` | `connected`, `bus_off`, `reconnects`, `kernel_dropped`, `adapter_lost` (what the interface lost before the socket since it came up), `error_frames` |
 | `rx.*` | `received`, `ignored_stopped`, `callback_errors`, `cpus`; with `rx_timing`: `publish_us_p50/p99/p999/max`, `gap_us_p99/max`, `backlog_max`, `batch_full`, `batches`, `batch_p50/p99` |
-| `tx.*` | `sent`, `send_failed`, `refused`, `replaced`, `events_refused`, `refused_stopped`, `heartbeats_sent`, `cpus`, `latency_us_p50/p99/max`, `queue_wait_us_p99` |
+| `tx.*` | `sent`, `send_failed`, `refused`, `replaced`, `events_refused`, `refused_stopped`, `cpus`, `latency_us_p50/p99/max`, `queue_wait_us_p99` |
 | `board.<name>.rate` | frames per second of each board |
 | `stopped`, `silent` | boards stopped by command, boards silent for `silent_after` |
 
@@ -130,7 +130,7 @@ frame in to the send thread taking it out.
 | `refused_queue_full` rising | one-off events are refused: the event queue is full or the bus was lost | `event_queue`, the bus state |
 | `replaced` rising | newer commands took the place of waiting ones | [latest command wins](driver.md#latest-command-wins) |
 | `safe_frames` rising | its command went silent for `command_timeout` | the node that commands it |
-| `heartbeats` not rising | no heartbeat reaches the board | [heartbeats](driver.md#heartbeats) |
+| no heartbeat on the bus | the board node does not run or has no parameters | `ros2 topic echo hw/<board>/health`, [heartbeats](driver.md#heartbeats) |
 | `rx_frames` not rising | the board is silent | `candump -td -ta <interface>` |
 
 ### dump
@@ -149,7 +149,7 @@ started or restarted, a safe frame fired, refusals, and parameter restarts.
 
 The driver logs under one child logger per part: `can_bus_<bus>.rx` (received frames, the trace, a restarted board),
 `.tx` (refusals, stopped and started boards), `.watchdog` (a safe frame fired, debug), `.link` (bus lost and reopened,
-thread warnings) and `.heartbeat` (each heartbeat sent, debug). Each level can be set alone, so tracing frames does not
+thread warnings). Each level can be set alone, so tracing frames does not
 raise the level of everything else.
 
 The trace logs the frames of the boards in `trace.boards` at the moment they pass, on the `rx` logger for frames from
@@ -157,6 +157,18 @@ the board and the `tx` logger for frames to it. `trace.direction` is `rx`, `tx` 
 per direction every `trace.throttle` s (0 logs every frame), and an empty `trace.boards` traces nothing. All three are
 live parameters. A line reads `b1 tx type 9 length 5 data 01 64 00 00 01`, with `type` as in
 [the id layout](frames.md#id-layout). A board name that is not on the bus is refused with its name.
+
+### Board nodes
+
+Each board node `<board>_board` has the same tools for its own board, so one board is debugged with its bus and its node
+running. Its diagnostics keys come in the groups `heartbeat.*`, `rx.*`, `tx.*` and `brake.*`. The service
+`/<board>_board/dump` answers with the settings, the heartbeat verdict and timings, the counters, the last refusal of each
+side and the recent events (`event_log_size` of them). The loggers are `<board>_board.rx`, `.tx`, `.heartbeat`, `.brake`
+and `.command`. The parameters `trace.direction` (`rx`, `tx`, `both`, `none`) and `trace.throttle` (seconds) log the
+frames of that board with their fields by name and unit, and are live, as are the rates and the heartbeat period and
+timeout; the other parameters restart the node's parts, which sends the board's stop and holds commands until a zero
+command arrives. See the
+[rover_can_boards README](../../src/hardware/can_bus/rover_can_boards/README.md#debugging).
 
 ### A walk through, for a board that does not react
 

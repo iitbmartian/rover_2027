@@ -1,15 +1,7 @@
-"""The feedback half of every drive adapter: measurements in, wheel feedback out.
+"""The feedback half of the drive adapter: measurements in, wheel feedback out.
 
-    the target's sensors  --ingest-->  mobility/wheel_feedback and mobility/joint_states
-
-A joint is mapped by the parameters joints.<joint>.*:
-    name      its name in the target's JointState
-    topic     the topic that carries it, default feedback_topic
-    sign, scale, offset    value = sign * scale * raw + offset (offset: steering only)
-    field     the JointState field with the main value
+the wheel boards' states  -->  mobility/wheel_feedback and mobility/joint_states
 """
-
-import math
 
 from rclpy.node import Node
 from rover_drive_joints.joint_names import JOINTS
@@ -23,8 +15,6 @@ from rover_node_kit.values.rover_values import RoverValues
 from rover_node_kit.values.wheels import WHEELS
 from sensor_msgs.msg import JointState
 
-from rover_drive_adapter_kit.feedback.joint_ingest import JointIngest
-from rover_drive_adapter_kit.feedback.joint_map import JointMap
 from rover_drive_adapter_kit.feedback.module_state import ModuleState
 
 
@@ -39,19 +29,16 @@ class FeedbackNode(Node):
 
     Example:
         node = FeedbackNode("sensor", parameter_overrides=settings)
-        node.start_joint_state_ingest()
+        node.pos["fl_steer"], node.vel["fl_drive"] = 0.1, 2.0
+        node.src_time["fl_steer"] = node.src_time["fl_drive"] = node.get_clock().now()
         node.create_timer(1.0 / node.rate, node.publish_feedback)
     """
 
     SOURCE = WheelFeedback.SOURCE_UNKNOWN
-    # keys of joints.<joint> that belong to the command half: kept in joint_extra for it
-    COMMAND_JOINT_KEYS = ()
     # where a missing value belongs, a target names its own file
     SETTINGS_FILE = "the settings file of this target"
-    # False: the target fills the feedback itself, so it needs no feedback_topic
-    INGESTS_JOINT_STATES = True
 
-    def __init__(self, name, joint_defaults=None, **node_kwargs):
+    def __init__(self, name, **node_kwargs):
         super().__init__(name, **OVERRIDABLE, **node_kwargs)
         limits = RoverValues.plausible_limits()  # rover_description/config/rover_motors.yaml
         self.max_angle, self.max_speed = limits["max_joint_angle"], limits["max_joint_speed"]
@@ -64,10 +51,8 @@ class FeedbackNode(Node):
             self,
             ["update_rate", "source_timeout"],
             positive=("update_rate", "source_timeout"),
-            fixed=("update_rate", "source_timeout"),
+            fixed=NodeParameters.at_start(self, ("update_rate", "source_timeout")),
         )
-        default_topic = required("feedback_topic") if self.INGESTS_JOINT_STATES else None
-        self._read_joint_maps(default_topic, joint_defaults or {})
         self.pos, self.vel, self.drive_pos = {}, {}, {}
         self.var, self.applied, self.src_time = {}, {}, {}
         self.new_joints = set()
@@ -79,31 +64,6 @@ class FeedbackNode(Node):
         self._silent = set()
         self.joint_pub = self.create_publisher(JointState, JOINT_STATES, 10)
         self.feedback_pub = self.create_publisher(WheelFeedback, WHEEL_FEEDBACK, 10)
-
-    def _read_joint_maps(self, default_topic, joint_defaults):
-        self.maps, self.joint_extra = {}, {}
-        for joint in JOINTS:
-            settings = {"name": joint, "topic": default_topic}
-            settings.update(joint_defaults.get(joint, {}))
-            settings.update(NodeParameters.group(self, f"joints.{joint}"))
-            self.joint_extra[joint] = {
-                k: settings.pop(k) for k in self.COMMAND_JOINT_KEYS if k in settings
-            }
-            for key in ("sign", "scale", "offset"):
-                if key in settings and not math.isfinite(float(settings[key])):
-                    raise ValueError(f"parameter joints.{joint}.{key} must be a finite number")
-            self.maps[joint] = JointMap(joint, **settings)
-
-    def start_joint_state_ingest(self, qos=10):
-        """Subscribe every topic the joint maps name."""
-        topics = sorted({m.topic for m in self.maps.values()})
-        for topic in topics:
-            self.create_subscription(JointState, topic, lambda m, t=topic: self.ingest(t, m), qos)
-        self.get_logger().info(f"feedback from {topics}")
-
-    def ingest(self, topic, msg):
-        """Take a source JointState received on topic."""
-        JointIngest(self).take(topic, msg)
 
     def mark_new(self, joints):
         """These joints have a new measurement."""

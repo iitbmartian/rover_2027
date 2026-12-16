@@ -9,8 +9,15 @@ pytestmark = pytest.mark.unit
 
 
 def test_the_health_states_are_stable():
-    states = (BoardHealth.UNKNOWN, BoardHealth.HEALTHY, BoardHealth.UNHEALTHY)
-    assert (*states, BoardHealth.LOST, BoardHealth.STOPPED) == (0, 1, 2, 3, 4)
+    states = (BoardHealth.UNKNOWN, BoardHealth.HEALTHY, BoardHealth.LOST, BoardHealth.STOPPED)
+    assert states == (0, 1, 3, 4)  # 2 was the heartbeat state, now BoardHeartbeat's
+    assert not hasattr(BoardHealth, "UNHEALTHY")
+
+
+def test_the_board_health_holds_no_heartbeat_fields():
+    fields = BoardHealth.get_fields_and_field_types()
+    assert "heartbeat_delay" not in fields
+    assert "wrong_heartbeats" not in fields
 
 
 def test_the_service_fields_are_stable():

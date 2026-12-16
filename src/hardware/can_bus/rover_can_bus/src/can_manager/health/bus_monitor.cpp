@@ -6,7 +6,6 @@
 
 #include "rover_can_bus/board_rules/value_checks.hpp"
 #include "rover_can_bus/can_manager/health/board_checks.hpp"
-#include "rover_can_bus/can_manager/health/heartbeat_check.hpp"
 
 namespace rover_can_bus
 {
@@ -54,7 +53,6 @@ BusMonitor::BusMonitor(
 void BusMonitor::set_timeouts(const std::vector<BoardSpec> & boards)
 {
   for (std::size_t i = 0; i < boards.size() && i < boards_.size(); ++i) {
-    boards_[i].spec.heartbeat_timeout = boards[i].heartbeat_timeout;
     boards_[i].spec.silent_after = boards[i].silent_after;
   }
 }
@@ -103,48 +101,20 @@ void BusMonitor::frame(const Frame & frame, double now)
 
   if (type.sent) {
     FrameTally::add(board.tx, frame.length, now);
-    if (right_length && type.name == board.spec.heartbeat_request) {
-      board.last_request = now;
-      HeartbeatCheck::note_request(board, frame);
-    }
   } else {
-    received(board, frame, type, right_length, now);
+    received(board, frame, now);
   }
 }
 
-void BusMonitor::received(
-  BoardState & board, const Frame & frame, const FrameType & type, bool right_length, double now)
+void BusMonitor::received(BoardState & board, const Frame & frame, double now)
 {
-  const BoardSpec & spec = board.spec;
   const bool heard = board.rx.last >= board.since;
-  const bool resumed = !heard || now - board.rx.last > spec.silent_after;
+  const bool resumed = !heard || now - board.rx.last > board.spec.silent_after;
   FrameTally::add(board.rx, frame.length, now);
   if (resumed) {
-    board.alive_since = now;
-  }
-  if (spec.heartbeat.empty()) {
-    if (resumed) {
-      board.streak = 0;
-    }
-    ++board.streak;
-    return;
-  }
-  if (type.name != spec.heartbeat) {
-    return;
-  }
-
-  const bool right = HeartbeatCheck::reply_right(board, frame, type, right_length);
-  board.wrong = !right;
-  if (!right) {
-    ++board.wrong_heartbeats;
-    board.streak = 0;
-    return;
-  }
-  if (board.last_good < board.since || now - board.last_good > spec.heartbeat_timeout) {
     board.streak = 0;
   }
   ++board.streak;
-  board.last_good = now;
 }
 
 void BusMonitor::set_stopped(std::size_t board, bool stopped)
@@ -190,7 +160,7 @@ void BusMonitor::reset_counts()
     for (auto & type : board.types) {
       FrameTally::reset(type.tally);
     }
-    board.unknown_types = board.wrong_lengths = board.wrong_heartbeats = 0;
+    board.unknown_types = board.wrong_lengths = 0;
   }
   const double load = bus_.load;
   bus_ = BusCounts{};

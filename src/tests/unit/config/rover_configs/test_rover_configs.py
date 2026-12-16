@@ -25,9 +25,6 @@ from rover_configs.loader import Section  # noqa: E402
 
 pytestmark = pytest.mark.unit
 ARM = ("wrist", "shoulder", "elbow", "base")
-WRIST_DUTY = (
-    "motor1.duty: {offset: 1, type: uint8, full: 255, unit: pwm, sign: {offset: 0}}   # full"
-)
 WHEELS = ("fr", "fl", "br", "bl")
 
 
@@ -168,31 +165,18 @@ def test_the_payload_bus_carries_the_arm_classes(config):
     assert odrive["estop"] == {"type": 2, "kind": "stop", "length": 0, "cancels": ["input_vel"]}
     assert odrive["input_vel"]["at_start"] is False
     manager = CanParameters(config).can_manager("can1")["class"]["odrive"]
-    assert "heartbeat_request" not in manager and manager["heartbeat"] == "heartbeat"
+    assert "heartbeat" not in manager and "heartbeat_request" not in manager
     assert manager["message"]["heartbeat"] == {"type": 1, "length": 6}
 
 
-def test_can_bus_sends_the_heartbeat_of_every_class_that_has_one(config):
+def test_can_bus_sends_no_heartbeat_but_its_frame_stays_a_tx_message(config):
     arm = CanParameters(config).can_bus("can1")["class"]
     drive = CanParameters(config).can_bus("can0")["class"]
-    for name, beat in (
-        ("wheel", drive["wheel"]["heartbeat"]),
-        *((c, arm[c]["heartbeat"]) for c in HEARTBEAT_ARM),
-    ):
+    for name, found in (("wheel", drive["wheel"]), *((c, arm[c]) for c in HEARTBEAT_ARM)):
         frame = config.can_class(name).frame("heartbeat")
-        assert beat["message"] == "heartbeat"
-        assert beat["period"] == frame.period == 0.1
-        assert beat["value_max"] == config.can_class(name).settings["heartbeat_value_max"]
-        assert beat["first"] == {"offset": 0, "type": "uint8"}
-        assert beat["second"]["offset"] == 1
-        assert beat["type"] == frame.type  # the frame's own entry is still there
-    assert "message" not in arm["odrive"].get("heartbeat", {})
-
-
-def test_every_heartbeat_is_sent_whatever_the_board_streams(config):
-    classes = CanParameters(config).can_bus("can1")["class"]
-    for name in ("wrist", "base"):
-        assert classes[name]["heartbeat"]["while_type"] == -1
+        assert found["heartbeat"] == {"type": frame.type, "kind": "command", "length": 2}
+    manager = CanParameters(config).can_manager("can0")["class"]["wheel"]
+    assert "heartbeat" not in manager and "heartbeat_request" not in manager
 
 
 def test_a_board_that_sends_events_has_its_own_tx_depth_and_the_wheels_use_the_default(config):
@@ -221,72 +205,18 @@ def test_each_bus_has_its_own_driver_and_manager(config):
     assert nodes["can_bus_can0"]["devices"] == list(WHEELS)
 
 
-def test_board_nodes_get_layouts_and_board_values(config):
-    nodes = NodeParameters(config).nodes()
-    wrist = nodes["wrist_actuator"]
-    assert wrist["node_id"] == 9 and wrist["command"]["pwm_max"] == 255
-    assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
-    assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
-    assert "heartbeat" not in wrist  # can_bus sends it
-    assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
-    assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
-    assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
-    assert "length" not in nodes["elbow_sensor"]["heartbeat"]
-
-
-def test_every_board_node_names_its_class(config):
+def test_every_board_has_its_board_node_and_no_other(config):
     nodes = NodeParameters(config).nodes()
     for board in config.nodes:
-        for side in ("sensor", "actuator"):
-            assert nodes[f"{board.name}_{side}"]["class"] == board.class_name
+        assert f"{board.name}_board" in nodes
+    assert not [n for n in nodes if n.endswith(("_sensor", "_actuator"))]
 
 
 def test_the_nodes_are_named_for_the_board(copy):
     edit(copy / "can" / "boards.yaml", "  wrist:\n    class: wrist", "  wrist2:\n    class: wrist")
     nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    assert "wrist_actuator" not in nodes and "wrist_sensor" not in nodes
-    assert nodes["wrist2_actuator"]["device"] == "wrist2"
-    assert nodes["wrist2_sensor"]["device"] == "wrist2"
-
-
-def test_whole_numbers_of_a_board_file_reach_the_node_as_floats(copy):
-    arm = copy / "arm" / "boards.yaml"
-    edit(arm, "gear_ratio: 100.0", "gear_ratio: 100")
-    edit(arm, "zero_offset_turns: 0.0", "zero_offset_turns: 2")
-    edit(copy / "can" / "boards.yaml", WRIST_DUTY, WRIST_DUTY.replace("full: 255", "full: 255.0"))
-    nodes = NodeParameters(ConfigLoader(copy).load()).nodes()
-    shoulder, elbow = nodes["shoulder_actuator"], nodes["elbow_actuator"]
-    ratios = [shoulder["gear_ratio"], elbow["gear_ratio"]]
-    offsets = [shoulder["zero_offset_turns"], elbow["zero_offset_turns"]]
-    assert ratios == [100.0, 50.0] and all(isinstance(r, float) for r in ratios)
-    assert offsets[0] == 2.0 and all(isinstance(o, float) for o in offsets)
-    command = nodes["wrist_actuator"]["command"]
-    assert command["pwm_max"] == 255 and isinstance(command["pwm_max"], int)
-
-
-@pytest.mark.parametrize(
-    "file,old,new,named",
-    [
-        (
-            "arm",
-            "gear_ratio: 100.0",
-            "gear_ratio: fast",
-            r"arm/boards\.yaml: .*shoulder\.gear_ratio",
-        ),
-        (
-            "can",
-            WRIST_DUTY,
-            WRIST_DUTY.replace("full: 255", "full: 25.5"),
-            r"boards\.yaml: .*wrist.*full",
-        ),
-    ],
-)
-def test_a_board_value_that_is_no_number_stops_the_build_and_names_the_file(
-    copy, file, old, new, named
-):
-    edit(copy / file / "boards.yaml", old, new)
-    with pytest.raises(ConfigError, match=named):
-        NodeParameters(ConfigLoader(copy).load()).nodes()
+    assert "wrist_board" not in nodes
+    assert "wrist2_board" in nodes
 
 
 def test_a_bus_without_boards_is_refused(config):

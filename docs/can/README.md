@@ -7,8 +7,8 @@ call and debug it; these pages say how each part works and why it is built that 
 |---|---|
 | [architecture](architecture.md) | which parts exist, how a frame travels, threads, the one launch |
 | [frames](frames.md) | how an id is built, what a frame class says, how to add a message |
-| [driver](driver.md) | queue order, latest command wins, safe frames, heartbeats, board gate, reconnect, lifecycle, live parameters |
-| [manager](manager.md) | how health is judged, heartbeats seen from the manager, control, log |
+| [driver](driver.md) | queue order, latest command wins, safe frames, board gate, reconnect, lifecycle, live parameters |
+| [manager](manager.md) | how health is judged from frames, control, log |
 | [supervisor](supervisor.md) | bring-up, recovery, `can/status`, collectors, snapshots, the doctor |
 | [setup](setup.md) | the Pi: overlay, interface values, real-time limits |
 | [debugging](debugging.md) | how the diagnostics, statistics, dump, trace and snapshots fit together |
@@ -27,7 +27,8 @@ write commands to `can/<board>/tx` and read frames from `can/<board>/rx`.
 
 Which buses, boards, classes and names exist is configuration, not library code. `configs/can/buses.yaml` lists the
 buses (interface, `bitrate`, `id_shift`), `configs/can/boards.yaml` the boards with node id, bus and class and the frames of each class,
-and `configs/can/names.yaml` the topic and service names. The pages
+and `configs/can/names.yaml` the topic and service names. The topics of a board (`can/<board>/rx`, `tx` and
+`hw/<board>/health`) are `defaults.topics` of `boards.yaml`. The pages
 write `<bus>`, `<board>` and `<class>` for these values.
 
 ## Commands and frames in general
@@ -57,4 +58,6 @@ registers, so the Pi and a board agree.
 Each board of `configs/can/boards.yaml` can have board nodes, one executable per side, that do what the board's class
 asks. `boards:=<board>` on a board launch file starts the node of that board only. The settings files keep one block
 per class: the launch gives each node the block of its class under its own name, and a block under the node's own name
-in a file of yours wins.
+in a file of yours wins. Every parameter of a board node changes while it runs: timings and the trace at once, ids,
+topics and frame rules by a restart that sends the board's stop and waits for a zero command
+([board node live parameters](../../src/hardware/can_bus/rover_can_boards/README.md#live-parameters)).

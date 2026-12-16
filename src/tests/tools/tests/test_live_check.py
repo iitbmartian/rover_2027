@@ -42,8 +42,8 @@ def test_a_healthy_graph_has_no_problems():
 
 def test_the_adapter_of_a_target_fills_the_placeholders():
     topics = {t.key: t for t in stack("real").topics}
-    assert topics["effort"].subscribers == ("drive_actuator",)
-    assert topics["feedback"].publishers == ("drive_sensor",)
+    assert topics["effort"].subscribers == ("wheel_boards",)
+    assert topics["feedback"].publishers == ("wheel_boards",)
 
 
 def test_an_unknown_target_is_refused():

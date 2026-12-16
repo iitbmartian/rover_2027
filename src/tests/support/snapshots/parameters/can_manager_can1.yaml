@@ -34,8 +34,6 @@ can_manager_can1:
         tx:
         - motors
         - heartbeat
-        heartbeat: heartbeat_reply
-        heartbeat_request: heartbeat
         message:
           feedback:
             type: 2
@@ -58,7 +56,6 @@ can_manager_can1:
         - controller_mode
         - input_pos
         - input_vel
-        heartbeat: heartbeat
         message:
           heartbeat:
             type: 1
@@ -86,8 +83,6 @@ can_manager_can1:
         tx:
         - motors
         - heartbeat
-        heartbeat: heartbeat_reply
-        heartbeat_request: heartbeat
         message:
           feedback:
             type: 2

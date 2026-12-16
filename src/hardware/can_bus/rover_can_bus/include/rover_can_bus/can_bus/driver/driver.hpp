@@ -77,8 +77,7 @@ public:
 
   DriverStats stats() const;
 
-  // The counts of one board, for what only the caller sees: refusals of the tx topic check and the
-  // heartbeats it takes in.
+  // The counts of one board, for what only the caller sees: refusals of the tx topic check.
   BoardCounters & board_counters(uint8_t node);
 
 private:

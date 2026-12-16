@@ -22,8 +22,8 @@ std::map<std::string, Row> known()
   const ParameterKind restart = ParameterKind::kRestart;
   std::map<std::string, Row> table;
   for (const char * name :
-    {"heartbeat_timeout", "silent_after", "publish_rate", "rate_period", "poll_period",
-      "driver_timeout", "log_warn_period", "warn_period", "restart_delay"})
+    {"silent_after", "publish_rate", "rate_period", "poll_period", "driver_timeout",
+      "log_warn_period", "warn_period", "restart_delay"})
   {
     table[name] = {live, Checks::above_zero(name)};
   }

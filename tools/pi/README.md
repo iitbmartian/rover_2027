@@ -93,7 +93,7 @@ The heartbeat reply is: sum (2 bytes), state, protocol version, config hash (2 b
 sequence, overflows. State bits: 1 restarted, 2 left limit, 4 right limit, 8 steer cut, 16 filter fault,
 32 motors timed out.
 
-Then move each wheel by hand and watch `/hw/drive/wheel_state` (section 5):
+Then move each wheel by hand and watch `/hw/<w>/state` (section 5):
 
 | Do | Expect |
 |---|---|
@@ -104,7 +104,7 @@ Then move each wheel by hand and watch `/hw/drive/wheel_state` (section 5):
 
 ## 5. Run the stack
 
-`rover stack` starts CAN, actuators, sensors and mobility for all four wheels. The brake node always starts
+`rover stack` starts CAN, the board nodes and mobility for all four wheels. The brake node always starts
 released, so the script engages the brake as soon as it answers. Start the stack on the Pi and the joystick on the
 operator computer (the same domain on both, `export ROS_DOMAIN_ID=10`):
 
@@ -121,14 +121,13 @@ Or one terminal each:
 
 ```bash
 rover launch can
-rover ros2 launch rover_actuators actuators.launch.py boards:=fr,fl,br,bl
-rover ros2 launch rover_sensors sensors.launch.py boards:=fr,fl,br,bl
+rover ros2 launch rover_bringup hardware.launch.py boards:=fr,fl,br,bl
 rover launch mobility domain:=real input:=joy
 rover ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: true}"   # it starts released
 ```
 
 ```bash
-ros2 topic echo /hw/drive/fl/wheel_state --qos-reliability best_effort   # one topic per wheel
+ros2 topic echo /hw/fl/state --qos-reliability best_effort   # one topic per wheel
 candump can0,029:7FF,049:7FF,069:7FF,089:7FF                          # drive, steer, sequence; 0 = stop
 ```
 
@@ -165,8 +164,8 @@ python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --wheels br,fl  
 
 | Mode | Start on the Pi | Per wheel |
 |---|---|---|
-| Duty | `~/rover.sh start boards`: CAN, actuators, sensors | drive, steer and seconds, then **Drive**, **Steer** or **Both** |
-| Angle and speed | `~/rover.sh start loops`: boards, adapter, `wheel_controller` | theta (deg, + left) and omega (wheel rad/s, + forward), then **Send** |
+| Duty | `~/rover.sh start boards`: CAN and the board nodes | drive, steer and seconds, then **Drive**, **Steer** or **Both** |
+| Angle and speed | `~/rover.sh start loops`: boards, `wheel_boards`, `wheel_controller` | theta (deg, + left) and omega (wheel rad/s, + forward), then **Send** |
 
 - Every panel shows the steering angle, wheel speed, both currents and the board flags. Below them are the heartbeat
   reply (config hash, state bits, last sequence, overflows), the limit switches and the motors frame to the board.
@@ -184,8 +183,8 @@ python3 tools/pi/bench_gui.py --pi <user>@<pi-address>        # --wheels br,fl  
   angle and speed mode). On a lost link the board stops its motors 200 ms after the last motors frame, and the
   loops hold the wheels still 0.3 s after the last setpoint.
 
-**Window with sensors** (CAN, actuators and sensors running, mobility stopped, because both publish
-`/hw/drive/<wheel>/duty`):
+**Window with sensors** (CAN and the board nodes running, mobility stopped, because both publish
+`/hw/<wheel>/command`):
 
 ```bash
 python3 ~/wheel_gui.py br
@@ -201,11 +200,11 @@ bash ~/rover.sh stop
 python3 ~/spin.py br 100       # 10 % forward for 2 s; -100 backward
 ```
 
-**Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no duty from its
-own wheel node and gives no feedback, and the other wheels still drive.
+**Drive with some boards missing:** needs no setting. A wheel whose board is silent or not healthy gets no command from
+`wheel_boards` and gives no feedback, and the other wheels still drive.
 
 To keep the brake from holding the wheels with the motors on the bench, set `brake_hold: false` under
-`drive_actuator` and `wheel_controller`.
+`wheel_boards` and `wheel_controller`.
 
 ## 8. Record and stop
 
@@ -225,11 +224,11 @@ index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack wit
 |---|---|
 | no sensor frames from a board | its power, CAN connector or firmware |
 | `ERROR-PASSIVE` on `can0` | nothing acknowledges: boards off, wiring or 120 ohm terminators |
-| `none is being sent to it` | the actuator node of that board is not running |
+| `none is being sent to it` | the board node (`<w>_board`) is not running, or its `accept_commands` is false |
 | `config_hash ..., the launch has ...` | set `CONFIG_HASH` and reflash |
 | all motor frames zero | brake on, or that board unhealthy or not ready |
 | steering angle unknown or wrong | AS5600 magnet or wiring; steering zero |
-| `mobility.launch.py can:=true` fails with `No such file or directory: ''` | known bug: start CAN, actuators and sensors separately, then `can:=false` |
+| `mobility.launch.py can:=true` fails with `No such file or directory: ''` | known bug: start CAN and the board nodes (`hardware.launch.py`) separately, then `can:=false` |
 | a launch ignores Ctrl+C when started in the background | `bash ~/rover.sh stop` |
 | Pi over 80 C or under-voltage | add cooling, use a 5 V 5 A supply |
 | Pi unreachable over SSH | `hostname -I` on the Pi; put both on the same network |

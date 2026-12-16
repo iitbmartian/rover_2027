@@ -10,7 +10,7 @@
 namespace rover_can_bus
 {
 
-// Live: heartbeat_timeout, silent_after, good_before_healthy, publish_rate, rate_period,
+// Live: silent_after, good_before_healthy, publish_rate, rate_period,
 // poll_period, driver_timeout, control_timeout, restart_pause, reapply_period, log_max_bytes,
 // log_files, log_warn_period, warn_period and restart_delay. Every other declared parameter
 // restarts the node: the channel, the topic and service names, the depths, the listen options
