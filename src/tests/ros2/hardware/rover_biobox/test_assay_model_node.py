@@ -5,9 +5,10 @@ import math
 import cv2
 import numpy as np
 import pytest
+import yaml
 from rclpy.parameter import Parameter
 from rover_biobox.assay.assay_model_node import AssayModelNode
-from rover_biobox.settings import PackageFiles
+from rover_biobox.settings import BoardFile, PackageFiles
 from rover_msgs.srv import EstimateConcentration
 from rover_test_utils import Probe, unknown_parameters, yaml_parameters
 from sensor_msgs.msg import CompressedImage
@@ -32,9 +33,9 @@ def request(box=1, data=None, width=800, height=600):
     return EstimateConcentration.Request(box=box, frame=frame)
 
 
-def ask(ros, req):
+def ask(ros, req, **params):
     probe = Probe("estimate_caller")
-    with ros.running(probe, build()):
+    with ros.running(probe, build(**params)):
         return probe.call(EstimateConcentration, SERVICE, req, timeout=10.0)
 
 
@@ -91,3 +92,19 @@ def test_a_value_cannot_change_after_the_start(ros):
         assert node.set_parameters([Parameter("use_sim_time", value=True)])[0].successful
     finally:
         node.destroy_node()
+
+
+def three_box_board(tmp_path):
+    values = dict(BoardFile.load().values)
+    values["box_addresses"] = list(values["box_addresses"])[:3]
+    path = tmp_path / "biobox.yaml"
+    path.write_text(yaml.safe_dump({"biobox": {"ros__parameters": values}}), encoding="utf-8")
+    return str(path)
+
+
+def test_the_boxes_are_those_of_the_board_file(ros, tmp_path):
+    board = three_box_board(tmp_path)
+    assert ask(ros, request(box=3), board_file=board).success
+    answer = ask(ros, request(box=4), board_file=board)
+    assert not answer.success
+    assert "box 4" in answer.message

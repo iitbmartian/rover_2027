@@ -13,18 +13,18 @@ import matplotlib
 matplotlib.use("Agg")  # never a GUI backend: the rover has no display
 from matplotlib.figure import Figure
 
-DPI = 100  # dots per inch: pixel size / DPI = figure size in inches
-
 
 class PlotRenderer:
     """Renders a ReadingHistory as a PNG of width_px by height_px.
 
     Example:
-        png = PlotRenderer(800, 450).render(history)
+        png = PlotRenderer(800, 450, 100).render(history)
     """
 
-    def __init__(self, width_px, height_px):
-        self._size = (width_px / DPI, height_px / DPI)  # inches
+    def __init__(self, width_px, height_px, dpi):
+        # dots per inch: the figure is pixels / dpi inches, so dpi sets the text size
+        self._dpi = dpi
+        self._size = (width_px / dpi, height_px / dpi)  # inches
 
     def message(self, history):
         """The placeholder text for a history with nothing to draw, or None."""
@@ -36,7 +36,7 @@ class PlotRenderer:
 
     def render(self, history):
         """PNG bytes of the plot, or of the placeholder text."""
-        figure = Figure(figsize=self._size, dpi=DPI)
+        figure = Figure(figsize=self._size, dpi=self._dpi)
         axes = figure.add_subplot()
         text = self.message(history)
         if text:
@@ -45,7 +45,7 @@ class PlotRenderer:
         else:
             self._draw(axes, history)
         buffer = io.BytesIO()
-        figure.savefig(buffer, format="png", dpi=DPI)
+        figure.savefig(buffer, format="png", dpi=self._dpi)
         return buffer.getvalue()
 
     @staticmethod

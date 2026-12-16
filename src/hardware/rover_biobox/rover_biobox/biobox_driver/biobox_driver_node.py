@@ -57,7 +57,7 @@ class BioboxDriverNode(Node):
         self._box = 0  # 0: no box
         self._generation = 0  # counts connects; callbacks of an older one are dropped
         self._links = ()
-        self._board_clock = BoardClock()
+        self._board_clock = BoardClock(self._layout.capture_wrap_ms)
         self._lost_frames = 0  # lost frames of the connected box, as last logged
         self._token = 0  # the last state_request token sent
         self._connect_topics(*depths)
@@ -112,7 +112,7 @@ class BioboxDriverNode(Node):
             links, self._links, self._box = self._links, (), 0
             self._generation += 1
             # fresh before the next box's link can deliver a frame
-            self._board_clock, self._lost_frames = BoardClock(), 0
+            self._board_clock, self._lost_frames = BoardClock(self._layout.capture_wrap_ms), 0
         for link in links:
             link.close()
 

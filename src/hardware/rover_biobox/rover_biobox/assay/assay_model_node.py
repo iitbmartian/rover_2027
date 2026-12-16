@@ -15,9 +15,7 @@ from rover_node_kit.node.runner import NodeProcess
 from rover_biobox.assay.cnn.cnn_model import CnnModel
 from rover_biobox.assay.tube_boxes import SIDES, TubeBoxError, TubeBoxes
 from rover_biobox.assay.tube_estimator import EstimateError, TubeEstimator
-from rover_biobox.settings import PACKAGE, PackageFiles
-
-BOXES = (1, 2, 3, 4)  # box numbers of EstimateConcentration
+from rover_biobox.settings import PACKAGE, BoardFile, PackageFiles
 
 
 class AssayModelNode(Node):
@@ -34,7 +32,9 @@ class AssayModelNode(Node):
         self._names = []  # every value read, only at start
         self._tubes = [str(t) for t in self._read("tubes")]
         width, height = int(self._read("image_width")), int(self._read("image_height"))
-        boxes = {box: self._tube_boxes(box, width, height) for box in BOXES}
+        board = BoardFile.load(self._read("board_file") or None)
+        count = len(board.require("box_addresses"))  # boxes 1 to count, as in box_supervisor
+        boxes = {box: self._tube_boxes(box, width, height) for box in range(1, count + 1)}
         self._estimator = TubeEstimator(boxes, self._model())
         NodeParameters.guard(self, (), fixed=tuple(self._names))
         self.create_service(EstimateConcentration, "estimate", self.on_estimate)

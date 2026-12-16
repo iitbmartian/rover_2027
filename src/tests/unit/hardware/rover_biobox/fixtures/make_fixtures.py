@@ -13,7 +13,7 @@ from torch import nn
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[5] / "src/hardware/rover_biobox/tools/cnn"))
-from export_onnx import CnnExporter  # noqa: E402
+from export_onnx import CnnExporter, input_size  # noqa: E402
 
 
 class TwoOutputs(nn.Module):
@@ -34,8 +34,8 @@ class FixtureMaker:
 
     def run(self):
         """Write random_cnn.onnx and two_outputs.onnx."""
-        print(CnnExporter.random().write(HERE, "random_cnn"))
-        print(CnnExporter(TwoOutputs()).write(HERE, "two_outputs"))
+        print(CnnExporter.random(input_size()).write(HERE, "random_cnn"))
+        print(CnnExporter(TwoOutputs(), input_size()).write(HERE, "two_outputs"))
 
 
 if __name__ == "__main__":
