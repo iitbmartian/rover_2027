@@ -73,6 +73,10 @@ These nodes take their live values at once and refuse the ones they use at start
 A change never makes a step in motion by itself: the wheel loops keep their integrators, a lower speed limit and a
 higher arm top are reached by the ramps, and a moved joystick control waits until the sticks are centred.
 
+The launches of the drive and arm nodes use `RestartableNode` (`rover_node_kit`): a node that ends after a SIGINT is
+started again and reads its files, which is how the Parameters screen restarts one. A node that crashes stays down.
+The screen takes the kinds from the tables above through `tools/params/page.yaml`: a new node gets a line there.
+
 `rover params watch` sends the values of a saved YAML file to these nodes; `rover up` does the same and copies the file
 to the Pi. Files that the boards are compiled from (`configs/can/boards.yaml`) are never sent.
 
