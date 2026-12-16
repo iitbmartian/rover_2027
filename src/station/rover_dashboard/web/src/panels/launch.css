@@ -1,0 +1,12 @@
+.notice { margin: 24px 12px; font-size: 16px; color: var(--warn); }
+button.big { height: 56px; font-size: 18px; font-weight: 700; }
+.job-output { flex: 1; min-height: 120px; margin: 0; overflow: auto; padding: 8px; background: var(--camera); border-radius: 4px; font: 12px var(--mono); white-space: pre-wrap; }
+.bench-banner { background: #b3141f; padding: 6px 10px; border-radius: 4px; font-weight: 700; }
+.bench-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; overflow: auto; }
+.bench-card { background: var(--bg); border: 2px solid transparent; display: flex; flex-direction: column; gap: 6px; padding-block: 6px; }
+.bench-card.active { border-color: var(--sel); }
+.bench-lines { margin: 0; font: 13px/1.3 monospace; white-space: pre-wrap; min-height: 11.7em; } /* the readings are lined up in columns */
+.bench-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bench-row[hidden] { display: none; }
+.bench-row label { color: var(--dim); }
+.bench-row input { width: 7ch; height: 28px; font: 12px var(--mono); color: var(--text); background: var(--camera); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }

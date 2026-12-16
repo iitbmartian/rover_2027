@@ -1,4 +1,5 @@
 // What every panel gets, and what a panel is.
+import type { Launcher } from "./data/launcher";
 import type { Navigation } from "./data/navigation";
 import type { DataSource } from "./data/source";
 import type { Store } from "./data/store";
@@ -15,6 +16,8 @@ export interface App {
   drive: DriveState;
   bindings: Bindings;
   navigation: Navigation;
+  /** The server of `rover up`; not available when the page was opened without it. */
+  launcher: Launcher;
   cameras: Set<CameraSlot>;
   /** Seconds without any message: the link is considered lost. */
   linkLost(): boolean;

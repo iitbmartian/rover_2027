@@ -1,10 +1,12 @@
 // Every panel an operator can put on a screen, and the layout each screen starts with.
 import type { App, CameraSlot, Panel } from "../app";
 import { config } from "../config";
+import { benchPanel } from "./bench";
 import { armCommandPanel, armStatusPanel } from "./arm";
 import { goalPanel, navigationPanel, positionPanel, waypointListPanel, waypointMapPanel } from "./autonomy";
 import { cameraListPanel, cameraPanel } from "./camera";
 import { eventsPanel, mapPanel, wheelsPanel } from "./drive";
+import { launchPanel } from "./launch";
 import { sciencePanel } from "./science";
 import { boardsPanel, busPanel, cameraStatusPanel, healthPanel, radioPanel } from "./systems";
 import { topicPanel } from "./topic";
@@ -58,6 +60,8 @@ export const PANELS: Record<string, { title: string; make: Make }> = {
   cameraStatus: { title: "Camera status", make: cameraStatusPanel },
   health: { title: "Bus, radio and cameras", make: healthPanel },
   science: { title: "Science", make: sciencePanel },
+  launch: { title: "Launch", make: launchPanel },
+  bench: { title: "Bench", make: benchPanel },
   topic: {
     title: "Topic",
     make: (app, { params, save, rename, close }) => {
@@ -130,4 +134,6 @@ export const SCREENS: Record<string, Place[]> = {
     { id: "radio", type: "radio", at: ["bus", "below"] },
     { id: "cameraStatus", type: "cameraStatus", at: ["radio", "below"], height: 290 },
   ],
+  Launch: [{ id: "launch", type: "launch" }],
+  Bench: [{ id: "bench", type: "bench" }],
 };

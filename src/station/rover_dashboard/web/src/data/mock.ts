@@ -11,7 +11,7 @@ const WHEEL_RADIUS = 0.15; // m, only to make up wheel speeds
 
 const BOARDS: [string, number][] = [
   ["fr", 1], ["fl", 2], ["br", 3], ["bl", 4], ["shoulder", 6],
-  ["elbow", 7], ["base", 8], ["wrist", 9], ["gripper", 10],
+  ["elbow", 7], ["base", 8], ["wrist", 9],
 ];
 
 export class MockSource implements DataSource {
@@ -21,7 +21,7 @@ export class MockSource implements DataSource {
   private command: Twist = { linear: { x: 0, y: 0 }, angular: { z: 0 } };
   private commandAge = Infinity;
   private pose = { x: 0, y: 0, yaw: 0.6 };
-  private stopped = new Set<string>(["gripper"]);
+  private stopped = new Set<string>();
   private time = 0;
   private aims: CameraAim[] = config.cameras
     .filter((c) => c.pan || c.tilt)
@@ -148,6 +148,5 @@ export class MockSource implements DataSource {
     this.emit(t.arm_command, { pos_vel: true, pos1: 0.42, pos2: 1.1, vel1: 0, vel2: 0 });
     this.emit(t.wrist, { quad_1: 10432, quad_2: 9981, current_1: 212, current_2: 208 });
     this.emit(t.base, { quad_1: 5120, quad_2: 2450, current: 190 });
-    if (!this.stopped.has("gripper")) this.emit(t.gripper, { quad_1: 84, quad_2: 17, current_1: 12, current_2: 11 });
   }
 }

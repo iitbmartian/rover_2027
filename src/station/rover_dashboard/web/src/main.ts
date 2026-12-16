@@ -7,6 +7,7 @@ import "./ui/style.css";
 import type { App } from "./app";
 import { config } from "./config";
 import { FoxgloveSource } from "./data/foxglove";
+import { Launcher, takeKey, withoutKey } from "./data/launcher";
 import { MockSource, type Scenario } from "./data/mock";
 import { Navigation } from "./data/navigation";
 import { Store } from "./data/store";
@@ -14,6 +15,7 @@ import { BOARD_STATES, type Bool, type LinkStats, type Text } from "./data/types
 import { CHOICES, PANELS, SCREENS } from "./panels";
 import { listenToArm } from "./panels/arm";
 import { mainCamera } from "./panels/camera";
+import { benchShown } from "./panels/bench";
 import { canBoards } from "./panels/systems";
 import { type Action, Bindings, keyName, normalise } from "./ui/bindings";
 import { controls } from "./ui/controls";
@@ -24,9 +26,11 @@ import { Countdown } from "./ui/timer";
 import { workspace } from "./ui/workspace";
 import "./panels/arm.css";
 import "./panels/autonomy.css";
+import "./panels/launch.css";
 import "./panels/systems.css";
 
 const t = config.topics;
+const LAUNCHER_SCREENS = ["Launch", "Bench"];
 const params = new URLSearchParams(location.search);
 // live data from the bridge; ?source=mock or ?scenario= shows the made up rover instead
 const mock = params.get("source") === "mock" || params.has("scenario")
@@ -66,8 +70,12 @@ const bindings = new Bindings([
     ["help", "Show these controls"]]),
 ], config.bindings, localStorage);
 
+// the server of `rover up` gives its port and token in the address once; the browser keeps them
+const launcher = new Launcher(takeKey(location.hash, localStorage));
+if (location.hash.includes("launcher=")) history.replaceState(null, "", location.pathname + location.search + withoutKey(location.hash));
 const app: App = {
   bindings,
+  launcher,
   navigation: new Navigation(source, store, () => performance.now()),
   source,
   store,
@@ -103,8 +111,16 @@ const screens = single
 let current = 0;
 let editing = false;
 // the brake node takes a request and reports the result on its latched topic
-const toggleBrake = () =>
-  app.request(config.services.brake_request, { data: !store.get<Bool>(t.brake)?.data });
+// with the launcher server the request goes through it, else through the bridge (mock mode too)
+async function toggleBrake() {
+  if (!launcher.available) return app.request(config.services.brake_request, { data: !store.get<Bool>(t.brake)?.data });
+  const now = launcher.state?.brake ?? store.get<Bool>(t.brake)?.data;
+  try {
+    store.log((await launcher.post<{ message: string }>("/api/brake", { engage: !now })).message);
+  } catch (error) {
+    store.log((error as Error).message, "warn");
+  }
+}
 const brake = button("", toggleBrake, "brake");
 const tabs = screens.map(({ name }, i) => {
   const tab = button(name, () => show(i));
@@ -199,6 +215,11 @@ addEventListener("keydown", (event) => {
   }
   const action = bindings.actionFor(normalise(event.key));
   const screen = /^screen_(\d)$/.exec(action ?? "");
+  // the bench panel has the keyboard: typing and Space are for it, only the screen keys still act
+  if (benchShown()) {
+    release();
+    if (!screen) return;
+  }
   // while typing or choosing from a list, only the screen keys and the brake act
   if ((event.target === minutes || event.target instanceof HTMLSelectElement) && !screen && action !== "brake") {
     if (event.key === "Enter" && event.target === minutes) {
@@ -246,6 +267,11 @@ addEventListener("keyup", (event) => {
 // a key released while the window has no focus is never reported
 addEventListener("blur", release);
 minutes.addEventListener("focus", release);
+
+if (launcher.available) {
+  launcher.refresh();
+  setInterval(() => document.hidden || launcher.refresh(), 1000);
+}
 
 // -- events the rover reports -------------------------------------------------
 let seen: { brake?: boolean; mode?: string; lost?: boolean; boards: Map<string, number> } = { boards: new Map() };
@@ -296,12 +322,13 @@ function frame() {
   const stopKey = keyName(bindings.get("brake"));
   text(brake, stopped ? `Brake on, release (${stopKey})` : `Brake (${stopKey})`);
   brake.classList.toggle("on", stopped);
-  banner.hidden = !lost;
+  // the screens that start the rover and test its wheels work without the stack's data: cover nothing there
+  banner.hidden = !lost || LAUNCHER_SCREENS.includes(screens[current].name);
   if (lost) {
     const never = store.silence() === Infinity;
     text(banner.firstElementChild!, never ? "No data yet" : `Link lost ${Math.round(store.silence())} s ago`);
     text(advice, never
-      ? "Start the simulator or the rover, and base_station.launch.py."
+      ? app.launcher.available ? "Press Full stack on the Launch screen." : "Start the simulator or the rover."
       : "The rover stops itself when the link drops. When it returns, release the brake, then drive.");
   }
   const stats = store.get<LinkStats>(t.link);

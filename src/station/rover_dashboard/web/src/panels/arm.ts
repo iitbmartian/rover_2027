@@ -1,8 +1,7 @@
 import type { App, Panel } from "../app";
 import { config } from "../config";
-import { BOARD_STATES, type ArmCommand, type BaseReadings, type GripperReadings, type OdriveStatus, type WristReadings } from "../data/types";
+import { type ArmCommand, type BaseReadings, type OdriveStatus, type WristReadings } from "../data/types";
 import { el, panel, readout, text } from "../ui/dom";
-import { canBoards } from "./systems";
 import "./arm.css";
 
 // one message per axis on one topic, and the store keeps only the last: keep one per axis here
@@ -60,20 +59,16 @@ export function armStatusPanel(app: App): Panel {
     };
     return { root: box.root, values, render };
   };
-  const pairs = {
+  const wrist = counts<WristReadings>("Wrist", t.wrist, {
     "Encoder 1 / 2": (m: WristReadings) => `${m.quad_1} / ${m.quad_2}`,
     "Current 1 / 2": (m: WristReadings) => `${m.current_1} / ${m.current_2}`,
-  };
-  const wrist = counts<WristReadings>("Wrist", t.wrist, pairs);
+  });
   const base = counts<BaseReadings>("Base", t.base, {
     "Encoder 1 / 2": (m) => `${m.quad_1} / ${m.quad_2}`,
     Current: (m) => String(m.current),
   });
-  const gripper = counts<GripperReadings>("Gripper", t.gripper, pairs);
-  const board = readout(["Board"]);
-  gripper.root.append(board.root);
 
-  const root = el("div", { class: "stack" }, odrive.root, wrist.root, base.root, gripper.root);
+  const root = el("div", { class: "stack" }, odrive.root, wrist.root, base.root);
 
   function render() {
     for (const { axis, state, values } of axes) {
@@ -89,9 +84,6 @@ export function armStatusPanel(app: App): Panel {
 
     wrist.render();
     base.render();
-    gripper.render();
-    const health = canBoards(store).find((b) => b.name === "gripper");
-    board.set("Board", health ? BOARD_STATES[health.state] : "—", health?.state === 1 ? "ok" : "dim");
   }
   return { root, render };
 }

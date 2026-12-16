@@ -7,12 +7,11 @@ topics:                      # relative ROS names
   wheel_odom: mobility/wheel_odom
   cmd_vel: cmd_vel
   can_health: can/health   # Pi on main still publishes the drive bus here
-  can_health_arm: can/can1/health   # arm bus: wrist, link base, ODrives, gripper
+  can_health_arm: can/can1/health   # arm bus: wrist, link base, ODrives
   odrive_status: odrive_status
   arm_command: arm_position_commands
   wrist: wrist_readings
   base: base_readings
-  gripper: gripper_readings
   keys: teleop/keys          # WASD as held, for a teleop_keys node: none on this branch
   mode_request: teleop/mode  # a steering mode asked for, the answer is steer_mode
   camera_aim: camera/aim     # where each movable camera points: no driver exists yet
@@ -72,6 +71,8 @@ bindings:
   screen_3: F3
   screen_4: F4
   screen_5: F5
+  screen_6: F6
+  screen_7: F7
   layout: l
   help: h
 speed_scale: 0.5             # part of full speed at start

@@ -52,7 +52,6 @@ export interface OdriveStatus {
 export interface ArmCommand { pos_vel: boolean; pos1: number; pos2: number; vel1: number; vel2: number }
 export interface WristReadings { quad_1: number; quad_2: number; current_1: number; current_2: number }
 export interface BaseReadings { quad_1: number; quad_2: number; current: number }
-export type GripperReadings = WristReadings;
 
 export interface ServiceReply { success: boolean; message: string }
 export interface CompressedImage { format: string; data: Uint8Array }
