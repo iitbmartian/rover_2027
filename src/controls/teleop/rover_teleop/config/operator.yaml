@@ -4,4 +4,6 @@
   ros__parameters:
     update_rate: 50.0          # Hz, commands are sent this often while the operator moves something
     idle_zeros: 5              # zeros sent before an idle teleop goes quiet, so a mux or a board can hand over
+    release_zeros: 0.5         # s after a brake release in which an operator at rest goes on sending zeros. The drive
+                               # waits for a zero later than release_settle (configs/mobility/nodes/steering.yaml)
     speed_scale_step: 0.1      # part of full speed that one press of the scale keys or buttons changes

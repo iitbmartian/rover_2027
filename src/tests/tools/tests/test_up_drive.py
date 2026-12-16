@@ -15,8 +15,6 @@ class FakeTeleop:
     def __init__(self):
         self.mode, self.brake = "ackermann", False
         self.speed = type("Scale", (), {"value": 1.0})()
-        self.idle = type("Gate", (), {"restarts": 0})()
-        self.idle.restart = lambda: setattr(self.idle, "restarts", self.idle.restarts + 1)
         self.commands, self.stops, self.modes, self.ended = [], 0, [], False
 
     def command(self, held, boost):
@@ -89,21 +87,6 @@ def test_the_keys_and_the_joystick_never_drive_together(page):
     page.joystick = True  # it was started meanwhile
     page.run(0.04)
     assert page.nodes[0].commands[-1][0] == "" and page.nodes[0].stops == 1
-
-
-def test_zeros_go_on_after_a_release_but_never_for_a_held_key(page):
-    page.run(5)
-    page.hold()
-    node = page.nodes[0]
-    for keys, zeros in (((), True), (("forward",), False)):
-        node.brake, node.idle.restarts = True, 0
-        page.hold(*keys)
-        page.run(0.1)
-        node.brake = False
-        for _ in range(10):
-            page.hold(*keys)
-            page.run(0.06)
-        assert (node.idle.restarts > 15) is zeros
 
 
 def test_the_sender_goes_after_a_while_and_comes_back(page):

@@ -50,7 +50,8 @@ class JoyParameterTable:
         rows["deadband"] = (LIVE, Checks.number("deadband", at_least=0.0, below=1.0))
         rows["expo"] = (LIVE, Checks.number("expo", at_least=0.0, at_most=1.0))
         rows["joy_timeout"] = (LIVE, Checks.number("joy_timeout", above=0.0))
-        rows["speed_scale_step"] = (LIVE, Checks.number("speed_scale_step", above=0.0))
+        for name in ("speed_scale_step", "release_zeros"):
+            rows[name] = (LIVE, Checks.number(name, above=0.0))
         for context in (DriveContext.make(), ArmContext.make()):
             rows.update({n: (LIVE, Checks.number(n, at_least=0.0)) for n in context.limits})
         for kind, keys in KINDS:

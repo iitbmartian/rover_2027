@@ -21,7 +21,6 @@ class DriveTimes:
     deadman: float = 0.3  # without a word of the page before every key counts as let go
     period: float = 0.02  # between two commands, as update_rate of the teleop
     forget: float = 30.0  # without a word before the node goes
-    rest: float = 0.5  # after a brake release in which zeros go on: longer than release_settle
 
 
 class DriveSession:
@@ -41,8 +40,7 @@ class DriveSession:
         self._lock = lock or threading.RLock()
         self._node = None
         self._held, self._boost = frozenset(), False
-        self._heard = self._next = self._released = 0.0
-        self._braked = False
+        self._heard = self._next = 0.0
 
     def _ready(self):
         if self._joystick():
@@ -85,20 +83,9 @@ class DriveSession:
             silent = now - self._heard
             if self._held and (silent > self._times.deadman or self._joystick()):
                 self._let_go()
-            self._rest_after_brake(now)
             self._node.command(self._held, self._boost)
             if silent > self._times.forget:
                 self._close()
-
-    def _rest_after_brake(self, now):
-        """The drive waits for a zero that comes release_settle after a release, and the teleop goes
-        quiet sooner: without this the first key after every release did nothing. Only an operator
-        who holds no key sends it, so a key held through the stop still moves nothing."""
-        if self._braked and not self._node.brake:
-            self._released = now
-        self._braked = self._node.brake
-        if not self._held and now - self._released < self._times.rest:
-            self._node.idle.restart()
 
     def _close(self):
         node, self._node = self._node, None
