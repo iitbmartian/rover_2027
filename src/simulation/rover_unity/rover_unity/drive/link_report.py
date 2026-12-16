@@ -12,10 +12,10 @@ class LinkReport:
         self._linked = False
 
     def update(self):
-        """Compare the age of Unity's joint samples with source_timeout, and log the state."""
+        """Compare the age of Unity's joint samples with link_timeout, and log the state."""
         node = self._node
         now = node.get_clock().now()
-        up = any(Freshness.fresh(now, t, node.source_timeout) for t in node.src_time.values())
+        up = any(Freshness.fresh(now, t, node.link_timeout) for t in node.src_time.values())
         if up != self._linked:
             self._linked = up
             node.get_logger().info("Unity connected" if up else "Unity joint states stopped")

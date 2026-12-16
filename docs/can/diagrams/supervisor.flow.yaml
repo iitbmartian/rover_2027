@@ -8,7 +8,7 @@ width: 860
 columns: [126, 430, 734]
 gap: 26
 nodes:
-  launch: {kind: trigger, col: 1, row: 0, width: 232, text: ros2 launch rover_can can.launch.py}
+  launch: {kind: trigger, col: 1, row: 0, width: 232, text: ros2 launch rover_can_bus can.launch.py}
   drv: {kind: step, col: 0, row: 1, width: 232, text: "can_bus, per bus", note: "autostart false"}
   sup: {kind: step, col: 1, row: 1, width: 232, text: can_supervisor, note: "one per rover, sends no frame"}
   mgr: {kind: step, col: 2, row: 1, width: 232, text: "can_manager, per bus", note: "judges the boards"}

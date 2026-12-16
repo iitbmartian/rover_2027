@@ -47,12 +47,12 @@ with Ctrl+C, and start the simulator with `--headless`.
 | `rover help [command]` | the full list |
 
 ```bash
-rover build rover_can                  # one package
-rover test rover_can                   # its tests
+rover build rover_can_bus                  # one package
+rover test rover_can_bus                   # its tests
 rover create hardware rover_lights     # a new package
 rover can stop                         # every bus
 rover can status --bus can1            # one bus
-rover --dry-run can stop fr fl         # prints: ros2 run rover_can can_control stop fr fl --service can/can0/control
+rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_control stop fr fl --service can/can0/control
 ```
 
 ## All commands and options
@@ -113,7 +113,7 @@ file. `test lint <package>` runs the hooks on that package, and the repository r
 
 `rover can` acts on every bus of [buses.yaml](../configs/can/buses.yaml), one after the other. A bus that fails or
 has no manager running is named, the others are still reached, and the exit code is not zero. A board name goes to
-the manager of its bus, from [nodes.yaml](../configs/can/nodes.yaml). `rover can status` with no board and no bus asks
+the manager of its bus, from [boards.yaml](../configs/can/boards.yaml). `rover can status` with no board and no bus asks
 `can_supervisor` first, which answers for every bus at once, and falls back to the managers when it is not running.
 `rover can doctor` reads `can/status` once, runs the machine checks itself when no supervisor answers, and prints one
 PASS, WARN or FAIL line with a fix each; the exit code is not zero on a FAIL ([debugging](../docs/can/debugging.md)).

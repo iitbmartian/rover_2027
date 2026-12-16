@@ -2,7 +2,8 @@
 
 Run: ros2 run rover_configs write_board_header fr <board folder> [--config-dir DIR]
 
-The values come from configs/ at the repository root (class wheel, nodes.yaml, boards/<wheel>.yaml).
+The values come from configs/ at the repository root: class wheel and boards.<wheel> of
+can/boards.yaml.
 
 The names follow the board test framework (src/tests/support/boards): NODE_ID, COMMAND_TIMEOUT_MS,
 <MESSAGE>_TYPE, _LENGTH and _<FIELD>_SCALE, and board.yaml lists every #define with its ROS place,
@@ -16,8 +17,8 @@ from pathlib import Path
 import yaml
 
 from rover_configs.wheel_boards.config_loader import (
-    CLASS_FILE,
-    NODES_FILE,
+    BOARDS_FILE,
+    CLASS_KEY,
     SECONDS,
     WHEELS,
     ConfigError,
@@ -27,7 +28,8 @@ from rover_configs.wheel_boards.parameter_composer import config_hash
 
 HEADER = "board_config.h"
 SOURCE = "configs"  # the YAML, from the repository root
-# header name -> its seconds value in classes/wheel.yaml; the framework requires COMMAND_TIMEOUT_MS
+# header name -> its seconds value in the wheel class of boards.yaml; the framework requires
+# COMMAND_TIMEOUT_MS
 MILLISECONDS = {"COMMAND_TIMEOUT_MS": "motor_timeout"} | {
     f"{n.upper()}_MS": n for n in SECONDS if n != "motor_timeout"
 }
@@ -75,16 +77,20 @@ class HeaderWriter:
 
     def manifest(self, wheel):
         """board.yaml of the board framework: every #define, with ROS places where they exist."""
-        frames, nodes = f"{self._source}/{CLASS_FILE}", f"{self._source}/{NODES_FILE}"
+        source = f"{self._source}/{BOARDS_FILE}"
         settings = {name: {"value": value} for name, value in self.settings(wheel).items()}
-        settings["NODE_ID"]["ros"] = {"file": nodes, "key": f"nodes.{wheel}.node_id"}
+        settings["NODE_ID"]["ros"] = {"file": source, "key": f"boards.{wheel}.node_id"}
         for name, key in MILLISECONDS.items():
-            settings[name]["ros"] = {"file": frames, "key": SECONDS[key], "factor": 1000}
+            settings[name]["ros"] = {
+                "file": source,
+                "key": f"{CLASS_KEY}.{SECONDS[key]}",
+                "factor": 1000,
+            }
         messages = {
             frame.name: {
                 "to": RECEIVER.get(frame.name, "board"),
-                "file": frames,
-                "key": f"frames.{frame.name}",
+                "file": source,
+                "key": f"{CLASS_KEY}.frames.{frame.name}",
             }
             for frame in self._config.frames
         }

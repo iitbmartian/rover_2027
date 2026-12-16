@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <cstdint>
 
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 namespace
 {

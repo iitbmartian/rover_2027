@@ -1,10 +1,10 @@
 # Debugging CAN
 
-How the debugging tools of [rover_can](../../src/hardware/can_bus/rover_can/README.md) fit together and how to read
+How the debugging tools of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) fit together and how to read
 them. The commands are collected in the package README. Back to the [CAN overview](README.md).
 
 `can-utils` provides `candump`, `cansend` and `canbusload`. Interfaces are those of
-`configs/can/buses.yaml` (written `<interface>` below); names are those of `configs/can/names.yaml`.
+`configs/can/buses.yaml` (written `<interface>` below); names are those of `configs/can/names.yaml` and, for the topics of a board, of `defaults.topics` in `configs/can/boards.yaml`.
 
 ## Which tool answers which question
 
@@ -64,7 +64,7 @@ interface, the controller and the supply itself.
 | `ctrl_irq_priority` differs from `irq_priority` | the interrupt thread runs at normal priority and the chip's two buffers overflow | activate the driver, it sets it; the `rtprio` limit ([setup](setup.md)) |
 | `power_under_voltage_now` true, or a board with `restarts` above 0 | a supply dip resets the boards | the supply and its cable first, the firmware second |
 | `heartbeat_delay` or `heartbeat_latency_ms` high | the board's reply is late | `canbusload`, the board's loop period |
-| `<frame>.rate` under its class's rate | frames are missing or the board loop is slow | `candump`, the period in `configs/can/classes/` |
+| `<frame>.rate` under its class's rate | frames are missing or the board loop is slow | `candump`, the period in `configs/can/boards.yaml` |
 | `heartbeat_reply.config_hash` differs from the launch's | the board runs another configuration than the nodes | restart the node, or reflash |
 | `sequence_lag` large | the board accepts fewer command frames than are sent | the bus load, `heartbeat_reply.overflows` |
 | `overall` names a `snapshot` folder | something went wrong and the last frames are saved | `report.txt`, then `frames.jsonl` |
@@ -98,7 +98,7 @@ The status `can_bus_<bus>: <interface>` on `diagnostics`, at `diagnostics_rate`.
 |---|---|
 | `link.*` | `connected`, `bus_off`, `reconnects`, `kernel_dropped`, `adapter_lost` (what the interface lost before the socket since it came up), `error_frames` |
 | `rx.*` | `received`, `ignored_stopped`, `callback_errors`, `cpus`; with `rx_timing`: `publish_us_p50/p99/p999/max`, `gap_us_p99/max`, `backlog_max`, `batch_full`, `batches`, `batch_p50/p99` |
-| `tx.*` | `sent`, `send_failed`, `refused`, `replaced`, `events_refused`, `refused_stopped`, `heartbeats_sent`, `cpus`, `latency_us_p50/p99/max`, `queue_wait_us_p99` |
+| `tx.*` | `sent`, `send_failed`, `refused`, `replaced`, `events_refused`, `refused_stopped`, `cpus`, `latency_us_p50/p99/max`, `queue_wait_us_p99` |
 | `board.<name>.rate` | frames per second of each board |
 | `stopped`, `silent` | boards stopped by command, boards silent for `silent_after` |
 
@@ -125,12 +125,12 @@ frame in to the send thread taking it out.
 | `tx_latency_us_p99` much above `queue_wait_us_p99` | frames wait in the node before the queue, or the socket write is slow | `canbusload`, the Pi's load |
 | `queue_wait_us_p99` large | the send thread is busy: many boards, retries on a full kernel queue | `txqueuelen`, `tx_priority`, `tx_cpus` |
 | `rx_publish_us_p99` or `rx_gap_us_p99` large | the receive thread is slow to publish or to come back | `rx_priority`, `rx_cpus` |
-| a board's `refused_wrong_node`, `refused_not_in_class`, `refused_wrong_length` rising | its tx topic gets frames that the class file does not allow | the sender of `can/<board>/tx`, `configs/can/classes/` |
+| a board's `refused_wrong_node`, `refused_not_in_class`, `refused_wrong_length` rising | its tx topic gets frames that the class file does not allow | the sender of `can/<board>/tx`, `configs/can/boards.yaml` |
 | `refused_stopped` rising | something sends to a stopped board | `rover can status`, `rover can start <board>` |
 | `refused_queue_full` rising | one-off events are refused: the event queue is full or the bus was lost | `event_queue`, the bus state |
 | `replaced` rising | newer commands took the place of waiting ones | [latest command wins](driver.md#latest-command-wins) |
 | `safe_frames` rising | its command went silent for `command_timeout` | the node that commands it |
-| `heartbeats` not rising | no heartbeat reaches the board | [heartbeats](driver.md#heartbeats) |
+| no heartbeat on the bus | the board node does not run or has no parameters | `ros2 topic echo hw/<board>/health`, [heartbeats](driver.md#heartbeats) |
 | `rx_frames` not rising | the board is silent | `candump -td -ta <interface>` |
 
 ### dump
@@ -149,7 +149,7 @@ started or restarted, a safe frame fired, refusals, and parameter restarts.
 
 The driver logs under one child logger per part: `can_bus_<bus>.rx` (received frames, the trace, a restarted board),
 `.tx` (refusals, stopped and started boards), `.watchdog` (a safe frame fired, debug), `.link` (bus lost and reopened,
-thread warnings) and `.heartbeat` (each heartbeat sent, debug). Each level can be set alone, so tracing frames does not
+thread warnings). Each level can be set alone, so tracing frames does not
 raise the level of everything else.
 
 The trace logs the frames of the boards in `trace.boards` at the moment they pass, on the `rx` logger for frames from
@@ -157,6 +157,18 @@ the board and the `tx` logger for frames to it. `trace.direction` is `rx`, `tx` 
 per direction every `trace.throttle` s (0 logs every frame), and an empty `trace.boards` traces nothing. All three are
 live parameters. A line reads `b1 tx type 9 length 5 data 01 64 00 00 01`, with `type` as in
 [the id layout](frames.md#id-layout). A board name that is not on the bus is refused with its name.
+
+### Board nodes
+
+Each board node `<board>_board` has the same tools for its own board, so one board is debugged with its bus and its node
+running. Its diagnostics keys come in the groups `heartbeat.*`, `rx.*`, `tx.*` and `brake.*`. The service
+`/<board>_board/dump` answers with the settings, the heartbeat verdict and timings, the counters, the last refusal of each
+side and the recent events (`event_log_size` of them). The loggers are `<board>_board.rx`, `.tx`, `.heartbeat`, `.brake`
+and `.command`. The parameters `trace.direction` (`rx`, `tx`, `both`, `none`) and `trace.throttle` (seconds) log the
+frames of that board with their fields by name and unit, and are live, as are the rates and the heartbeat period and
+timeout; the other parameters restart the node's parts, which sends the board's stop and holds commands until a zero
+command arrives. See the
+[rover_can_boards README](../../src/hardware/can_bus/rover_can_boards/README.md#debugging).
 
 ### A walk through, for a board that does not react
 
@@ -171,10 +183,10 @@ live parameters. A line reads `b1 tx type 9 length 5 data 01 64 00 00 01`, with 
 | Symptom | Likely cause | Check | Fix |
 |---|---|---|---|
 | no frames at all | interface down, wrong bit rate, no termination, boards unpowered | `ip -details link show <interface>`, `candump <interface>` | run `setup_can.sh`; fix wiring and power |
-| the Pi sends, no board answers | board off, wrong node id or bus, crystal or bit rate of the board differs | `candump -td -ta <interface>`: only request ids seen | compare `configs/can/nodes.yaml` with the firmware, set the same bit rate |
+| the Pi sends, no board answers | board off, wrong node id or bus, crystal or bit rate of the board differs | `candump -td -ta <interface>`: only request ids seen | compare `configs/can/boards.yaml` with the firmware, set the same bit rate |
 | a board restarts every second | the board resets on its own: power dip, or a watchdog fed too late | `heartbeat_reply.last_sequence` and `overflows`, supply voltage | fix the supply, check the firmware loop |
-| wrong values | a frame layout differs between firmware and `configs/can/classes/`, or `id_shift` differs | decode by hand; `config_hash` in `heartbeat_reply` against the launch's | change both sides together ([adding a message](frames.md#adding-or-changing-a-message)) |
-| one bus works, the other does not | the second MCP2515 is not set up in `config.txt`, `setup_can.sh` did not bring up its interface, or the board sits on the other bus | `ip -details link show <interface>` of that bus, `bus:` of the board in `nodes.yaml` | add its overlay ([setup](setup.md#configtxt)), set `bus:` |
+| wrong values | a frame layout differs between firmware and `configs/can/boards.yaml`, or `id_shift` differs | decode by hand; `config_hash` in `heartbeat_reply` against the launch's | change both sides together ([adding a message](frames.md#adding-or-changing-a-message)) |
+| one bus works, the other does not | the second MCP2515 is not set up in `config.txt`, `setup_can.sh` did not bring up its interface, or the board sits on the other bus | `ip -details link show <interface>` of that bus, `bus:` of the board in `boards.yaml` | add its overlay ([setup](setup.md#configtxt)), set `bus:` |
 | two boards collide | the same `node_id` on one bus | `candump` shows frames of one id from two sources | reflash one board, ids are unique per bus |
 | bit rate mismatch | `bitrate` differs from the board's | error counters of `ip -s link show` rise, state goes to `BUS-OFF` | set both to the value of `buses.yaml` |
 | silent bus | the driver is deactivated, or a board is stopped | `rover can status`, `ros2 lifecycle get /can_bus_<bus>` | `rover can start`, boards: `rover can restart <boards>` |

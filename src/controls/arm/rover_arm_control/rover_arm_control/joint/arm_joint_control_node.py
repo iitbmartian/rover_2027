@@ -1,8 +1,8 @@
-"""Joint mode of the arm: arm/jog to the four command topics of rover_actuators.
+"""Joint mode of the arm: arm/jog to arm/motor_command.
 
 Run with `ros2 launch rover_arm_control arm_nodes.launch.py`; values are in configs/arm/limits.yaml
 and configs/arm/nodes/joint.yaml. This node is the one
-publisher of the arm command topics. Safe state: every velocity zero, the gripper servo held.
+publisher of the arm command topics. Safe state: every velocity zero.
 """
 
 from rclpy.node import Node
@@ -25,16 +25,18 @@ from rover_arm_control.settings import JOINT_FILE, LIMITS_FILE
 JOINT_MODE = "joint"
 RATES = ("arm_speed_scale", "arm_ramp", "arm_stop_ramp", *(a.top for a in AXES))
 TIMING = ("update_rate", "jog_timeout", "idle_zeros")
-INVERTS = ("wrist_l", "wrist_r", "base_1", "base_2")
+STRAIGHT = MotorInverts(wrist_l=False, wrist_r=False, base_1=False, base_2=False)
 
 
 class ArmJointControlNode(Node):
     """Moves the arm from arm/jog in joint mode, and holds it still otherwise.
 
+    The motor values go out unsigned on arm/motor_command; arm_boards applies the signs.
+
     Holds still, with one zero on entering, in any mode but joint and before the mode is known,
     and while the brake is engaged; the jog is ignored then. A jog older than jog_timeout counts
     as let go and ramps down with the stop ramp. At the start, back in joint and after a release the
-    arm waits for a jog with no deflection: that one sends a zero, which unlocks the actuator
+    arm waits for a jog with no deflection: that one sends a zero, which unlocks the boards
     boards, and the jogs after it move the arm. A stick held through a stop moves nothing. A
     missing parameter stops the start, naming it and its file.
 
@@ -55,7 +57,7 @@ class ArmJointControlNode(Node):
         scale = float(values["arm_speed_scale"])
         self._tops = {a.name: float(values[a.top]) * scale for a in AXES}
         self._command = JointCommand(float(values["arm_ramp"]), float(values["arm_stop_ramp"]))
-        self._split = self._make_split(limits)
+        self._split = MotorSplit(WristMix(bool(limits("pitch_same_way"))), STRAIGHT)
         self._outputs = CommandOutputs(self, TOPICS, int(values["idle_zeros"]))
         self.mode = None  # the arm mode in use, None before arm/mode arrives
         self.brake = False
@@ -67,11 +69,6 @@ class ArmJointControlNode(Node):
         BrakeFollower(self, self.on_brake)
         self.create_timer(self.dt, self.step)
         self.get_logger().info("arm joint control up, waiting for arm/mode")
-
-    @staticmethod
-    def _make_split(limits):
-        inverts = MotorInverts(*(bool(limits(f"invert_{motor}")) for motor in INVERTS))
-        return MotorSplit(WristMix(bool(limits("pitch_same_way"))), inverts)
 
     @property
     def holding(self):
@@ -107,7 +104,7 @@ class ArmJointControlNode(Node):
             self.stop()
 
     def stop(self):
-        """Ramps to zero at once, one zero with the servo held, forget the jog, wait for rest."""
+        """Ramps to zero at once, one zero, forget the jog, wait for rest."""
         self._command.reset()
         self._gate.shut()
         self._outputs.stop()

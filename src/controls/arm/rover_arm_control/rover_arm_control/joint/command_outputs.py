@@ -1,22 +1,19 @@
-"""The four arm command topics of rover_actuators, from the eight motor values."""
+"""The arm command topics, from the six motor values."""
 
-from rover_msgs.msg import ArmCommand, BaseCommand, GripperCommand, WristCommand
+from sensor_msgs.msg import JointState
 
-# placeholder of each command topic, the same in config/names.yaml
-TOPICS = {
-    "wrist": "wrist_command",
-    "base": "base_command",
-    "gripper": "gripper_command",
-    "joint": "joint_command",
-}
+# placeholder of the command topic, the same in config/names.yaml
+TOPICS = {"motor": "motor_command"}
+# the motors of one arm/motor_command, in the order of its JointState
+MOTORS = ("wrist_l", "wrist_r", "base_1", "base_2", "shoulder", "elbow")
 
 
 class CommandOutputs:
     """Publishes the arm commands while the arm moves, then `idle_zeros` zeros, then nothing, so
     the boards' own timeouts take over.
 
-    A zero stops every velocity and keeps the gripper servo where it was last sent. Values are
-    sent as floats. Shoulder and elbow go out in velocity control.
+    The six motors go out as one JointState on arm/motor_command: wrist and base as -1 to 1 of full
+    PWM, shoulder and elbow in rad/s at the joint, all unsigned.
 
     Example:
         outputs = CommandOutputs(node, TOPICS, idle_zeros=5)
@@ -27,13 +24,9 @@ class CommandOutputs:
 
     def __init__(self, node, topics, idle_zeros):
         self._clock = node.get_clock()
-        self._wrist = node.create_publisher(WristCommand, topics["wrist"], 10)
-        self._base = node.create_publisher(BaseCommand, topics["base"], 10)
-        self._gripper = node.create_publisher(GripperCommand, topics["gripper"], 10)
-        self._joint = node.create_publisher(ArmCommand, topics["joint"], 10)
+        self._motors = node.create_publisher(JointState, topics["motor"], 10)
         self._idle_zeros = idle_zeros
         self._idle_sent = idle_zeros  # quiet until the arm first moves
-        self._servo = 0.0  # the servo position last sent
         self.used = False  # whether any command went out, so that a stop is needed
 
     def send(self, motors, active):
@@ -47,17 +40,17 @@ class CommandOutputs:
         self._publish(motors)
 
     def stop(self):
-        """One zero on every topic, the servo held, once anything was sent. Then quiet."""
+        """One zero on every topic, once anything was sent. Then quiet."""
         if self.used:
             self.zero()
         self._idle_sent = self._idle_zeros
 
     def zero(self):
-        """One zero on every topic, the servo held, even before anything was sent. Then quiet.
+        """One zero on every topic, even before anything was sent. Then quiet.
 
-        A zero is what unlocks the actuator boards after their start or a brake.
+        A zero is what unlocks the arm boards after their start or a brake.
         """
-        self._publish({"gripper_servo": self._servo})
+        self._publish({})
         self._idle_sent = self._idle_zeros
 
     def _publish(self, motors):
@@ -65,17 +58,7 @@ class CommandOutputs:
             return float(motors.get(name, 0.0))
 
         stamp = self._clock.now().to_msg()
-        self._servo = value("gripper_servo")
         self.used = True
-        wrist = WristCommand(vel_l=value("wrist_l"), vel_r=value("wrist_r"))
-        base = BaseCommand(velocity=value("base_1"), velocity_2=value("base_2"), position=0.0)
-        gripper = GripperCommand(motor=value("gripper"), servo=self._servo)
-        joint = ArmCommand(pos_vel=False, vel1=value("shoulder"), vel2=value("elbow"))
-        for publisher, msg in (
-            (self._wrist, wrist),
-            (self._base, base),
-            (self._gripper, gripper),
-            (self._joint, joint),
-        ):
-            msg.header.stamp = stamp
-            publisher.publish(msg)
+        state = JointState(name=list(MOTORS), velocity=[value(m) for m in MOTORS])
+        state.header.stamp = stamp
+        self._motors.publish(state)

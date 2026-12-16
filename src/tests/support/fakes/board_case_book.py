@@ -103,8 +103,9 @@ class BoardCaseBook:
     tx: tuple = field(default_factory=tuple)
 
     @classmethod
-    def of(cls, board):
-        """The book of a board of BOARDS. Raises FileNotFoundError for another name."""
+    def of(cls, board, inverted=True):
+        """The book of a board of BOARDS. Raises FileNotFoundError for another name. `inverted`
+        False gives the frames of the cases without the inversion of today's steering motors."""
         own = yaml.safe_load((FOLDER / f"{board}.yaml").read_text(encoding="utf-8"))
         board_class = own["class"]
         shared = {}
@@ -121,7 +122,7 @@ class BoardCaseBook:
             meta,
             views,
             tuple(cls._rx(c, board, meta) for c in rx),
-            tuple(cls._tx(c, meta) for c in tx),
+            tuple(cls._tx(c, meta, inverted) for c in tx),
         )
 
     @staticmethod
@@ -136,9 +137,9 @@ class BoardCaseBook:
         )
 
     @staticmethod
-    def _tx(case, meta):
-        inverted = meta.get("steer_invert") and "expect_inverted" in case
-        frames = case["expect_inverted"] if inverted else case["expect"]
+    def _tx(case, meta, inverted=True):
+        flipped = inverted and meta.get("steer_invert") and "expect_inverted" in case
+        frames = case["expect_inverted"] if flipped else case["expect"]
         return TxCase(
             case["id"],
             dict(case.get("command") or {}),

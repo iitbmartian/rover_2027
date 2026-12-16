@@ -10,7 +10,7 @@ For files, folders, scripts, documents, packages, nodes, classes, functions, var
 4. Keep it short, with one subject. A thing that needs "and" in its name may be two things.
 5. Read the whole path or call aloud: `rover_drive_control/brake_latch.py`. Each part adds information.
 
-Names follow the team's domain words (`brake`, `wheel`, `gripper`, `codec`). Standard short forms (`fl`, `can`,
+Names follow the team's domain words (`brake`, `wheel`, `wrist`, `codec`). Standard short forms (`fl`, `can`,
 `pwm`, `imu`, `odom`) stay. Give a value's unit in its name or a comment. Other words are spelled out.
 
 ## Case and pattern

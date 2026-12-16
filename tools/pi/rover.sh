@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start, check and stop the rover stack on the Pi. Needs no internet.
 #   ~/rover.sh start [full|boards|loops] | stop | status | watch | brake | log | record [name] | unrecord
-# start full (the default): the whole stack. boards: CAN, actuators and sensors only, for duty tests
+# start full (the default): the whole stack. boards: the CAN buses and the board nodes only, for duty tests
 # (bench_gui.py, wheel_gui.py). loops: boards plus the adapter and the wheel loops with no
 # swerve_kinematics, for wheel setpoints from bench_gui.py.
 # record: every topic but the raw CAN frame topics (rosbag), and every CAN frame of each bus that is up
@@ -21,16 +21,17 @@ source /opt/ros/jazzy/setup.bash
 # shellcheck source=/dev/null
 source install/setup.bash || exit 1
 
-running() { pgrep -f "[r]os2 launch $1 " >/dev/null; }
+running() { pgrep -f "[r]os2 launch $1 $2 " >/dev/null; } # package, launch file
 
-launch() { # package, launch file and arguments
-    if running "$1"; then
-        echo "$1: already running"
+launch() { # package, launch file and arguments; the log is ~/rover_<launch file>.log
+    local log="$HOME/rover_${2%.launch.py}.log"
+    if running "$1" "$2"; then
+        echo "$2: already running"
         return
     fi
     # setsid: the launch outlives the SSH session, and stop can end its whole process group
-    setsid nohup ros2 launch "$@" >"$HOME/$1.log" 2>&1 </dev/null &
-    echo "$1: started"
+    setsid nohup ros2 launch "$@" >"$log" 2>&1 </dev/null &
+    echo "$2: started"
     sleep 6
 }
 
@@ -44,12 +45,10 @@ start() { # full | boards | loops
         ;;
     esac
     if ! ip link show can0 | grep -q "state UP"; then
-        echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh"
+        echo "can0 is down. Run: sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh"
         exit 1
     fi
-    launch rover_can can.launch.py
-    launch rover_actuators actuators.launch.py boards:=$BOARDS
-    launch rover_sensors sensors.launch.py boards:=$BOARDS
+    launch rover_bringup hardware.launch.py boards:=$BOARDS
     case "$part" in
     full) launch rover_bringup mobility.launch.py domain:=real can:=false input:="$INPUT" ;;
     loops)
@@ -118,8 +117,13 @@ stop() {
 
 status() {
     local p
-    for p in rover_can rover_actuators rover_sensors rover_bringup; do
-        if running $p; then echo "$p: running"; else echo "$p: NOT running (see ~/$p.log)"; fi
+    local f
+    for f in hardware mobility; do
+        if running rover_bringup "$f.launch.py"; then
+            echo "$f: running"
+        else
+            echo "$f: NOT running (see ~/rover_$f.log)"
+        fi
     done
     echo "brake engaged: $(timeout 6 ros2 topic echo --once /safety/brake 2>/dev/null | awk '/data/ {print $2}')"
     tools/rover can doctor 2>&1 | grep -E "^(PASS|WARN|FAIL)" | grep -E "can0|board (fr|fl|br|bl)|power"

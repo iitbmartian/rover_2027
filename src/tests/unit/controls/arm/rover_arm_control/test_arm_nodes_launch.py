@@ -32,8 +32,8 @@ def started(monkeypatch, **given):
     return seen
 
 
-def test_by_default_it_starts_the_three_arm_nodes(monkeypatch):
-    assert sorted(started(monkeypatch)) == ["arm_ik", "arm_joint_control", "arm_mode"]
+def test_by_default_it_starts_the_four_arm_nodes(monkeypatch):
+    assert sorted(started(monkeypatch)) == ["arm_boards", "arm_ik", "arm_joint_control", "arm_mode"]
 
 
 def test_nodes_picks_what_starts_and_refuses_another_package_node(monkeypatch):
@@ -54,11 +54,20 @@ def test_the_placeholders_become_the_exact_names(monkeypatch):
     assert remaps == {
         "jog": "arm/jog",
         "mode_in_use": "arm/mode",
-        "wrist_command": "wrist_commands",
-        "base_command": "base_commands",
-        "gripper_command": "gripper_commands",
-        "joint_command": "arm_position_commands",
+        "motor_command": "arm/motor_command",
     }
+
+
+def test_arm_boards_loads_the_boards_file_and_names_every_board_topic(monkeypatch):
+    seen = started(monkeypatch)["arm_boards"]
+    assert [Path(p).name for p in seen["parameters"][:1]] == ["boards.yaml"]
+    remaps = dict(seen["remappings"])
+    assert remaps["motor_command"] == "arm/motor_command"
+    assert remaps["arm_state"] == "arm/state"
+    for board in ("wrist", "base", "shoulder", "elbow"):
+        assert remaps[f"{board}_command"] == f"hw/{board}/command"
+        assert remaps[f"{board}_health"] == f"hw/{board}/health"
+    assert remaps["shoulder_state"] == "hw/shoulder/state"
 
 
 def test_a_names_file_renames_an_exact_name_and_the_brake(monkeypatch, tmp_path):

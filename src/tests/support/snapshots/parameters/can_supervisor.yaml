@@ -33,7 +33,6 @@ can_supervisor:
         - shoulder
         - elbow
         - base
-        - gripper
         health_topic: can/can1/health
         get_state_service: can_bus_can1/get_state
         change_state_service: can_bus_can1/change_state
@@ -47,7 +46,6 @@ can_supervisor:
     - shoulder
     - elbow
     - base
-    - gripper
     device:
       fr:
         node_id: 1
@@ -73,12 +71,8 @@ can_supervisor:
       base:
         node_id: 8
         class: base
-      gripper:
-        node_id: 10
-        class: gripper
     classes:
     - base
-    - gripper
     - odrive
     - wheel
     - wrist
@@ -179,102 +173,6 @@ can_supervisor:
             field.second.type: uint8
             field.second.scale: 1.0
             field.second.unit: count
-      gripper:
-        heartbeat: heartbeat_reply
-        frames:
-        - feedback
-        - heartbeat_reply
-        - motors
-        - heartbeat
-        - start
-        - sensor_check
-        frame:
-          feedback:
-            direction: rx
-            type: 2
-            length: 5
-            period: 0.05
-            fields:
-            - quad_1
-            - quad_2
-            - acs_1
-            - acs_2
-            - status
-            field.quad_1.offset: 0
-            field.quad_1.type: uint8
-            field.quad_1.scale: 1.0
-            field.quad_1.unit: count
-            field.quad_2.offset: 1
-            field.quad_2.type: uint8
-            field.quad_2.scale: 1.0
-            field.quad_2.unit: count
-            field.acs_1.offset: 2
-            field.acs_1.type: uint8
-            field.acs_1.scale: 1.0
-            field.acs_1.unit: adc
-            field.acs_2.offset: 3
-            field.acs_2.type: uint8
-            field.acs_2.scale: 1.0
-            field.acs_2.unit: adc
-            field.status.offset: 4
-            field.status.type: uint8
-            field.status.scale: 1.0
-            field.status.unit: count
-          heartbeat_reply:
-            direction: rx
-            type: 1
-            length: 1
-            fields:
-            - sum
-            field.sum.offset: 0
-            field.sum.type: uint8
-            field.sum.scale: 1.0
-            field.sum.unit: count
-          motors:
-            direction: tx
-            type: 18
-            length: 3
-            fields:
-            - motor.pwm
-            - servo
-            - motor.direction
-            field.motor.pwm.offset: 0
-            field.motor.pwm.type: uint8
-            field.motor.pwm.scale: 1.0
-            field.motor.pwm.unit: pwm
-            field.servo.offset: 1
-            field.servo.type: uint8
-            field.servo.scale: 1.0
-            field.servo.unit: servo
-            field.motor.direction.offset: 2
-            field.motor.direction.type: uint8
-            field.motor.direction.scale: 1.0
-            field.motor.direction.unit: direction
-          heartbeat:
-            direction: tx
-            type: 0
-            length: 2
-            period: 0.1
-            fields:
-            - first
-            - second
-            field.first.offset: 0
-            field.first.type: uint8
-            field.first.scale: 1.0
-            field.first.unit: count
-            field.second.offset: 1
-            field.second.type: uint8
-            field.second.scale: 1.0
-            field.second.unit: count
-          start:
-            direction: tx
-            type: 20
-            length: 0
-            period: 0.1
-          sensor_check:
-            direction: tx
-            type: 31
-            length: 0
       odrive:
         heartbeat: heartbeat
         frames:
@@ -315,11 +213,11 @@ can_supervisor:
             type: 7
             length: 4
             fields:
-            - state
-            field.state.offset: 0
-            field.state.type: uint32
-            field.state.scale: 1.0
-            field.state.unit: state
+            - requested_state
+            field.requested_state.offset: 0
+            field.requested_state.type: uint32
+            field.requested_state.scale: 1.0
+            field.requested_state.unit: state
           controller_mode:
             direction: tx
             type: 11
@@ -340,26 +238,26 @@ can_supervisor:
             type: 12
             length: 8
             fields:
-            - position
-            - velocity_ff
-            field.position.offset: 0
-            field.position.type: float32
-            field.position.scale: 1.0
-            field.position.unit: turn
-            field.velocity_ff.offset: 4
-            field.velocity_ff.type: int16
-            field.velocity_ff.scale: 0.001
-            field.velocity_ff.unit: turn/s
+            - input_position
+            - velocity_feedforward
+            field.input_position.offset: 0
+            field.input_position.type: float32
+            field.input_position.scale: 1.0
+            field.input_position.unit: turn
+            field.velocity_feedforward.offset: 4
+            field.velocity_feedforward.type: int16
+            field.velocity_feedforward.scale: 0.001
+            field.velocity_feedforward.unit: turn/s
           input_vel:
             direction: tx
             type: 13
             length: 8
             fields:
-            - velocity
-            field.velocity.offset: 0
-            field.velocity.type: float32
-            field.velocity.scale: 1.0
-            field.velocity.unit: turn/s
+            - input_velocity
+            field.input_velocity.offset: 0
+            field.input_velocity.type: float32
+            field.input_velocity.scale: 1.0
+            field.input_velocity.unit: turn/s
       wheel:
         heartbeat: heartbeat_reply
         restarted_bit: 0
@@ -572,3 +470,6 @@ can_supervisor:
             field.second.type: uint8
             field.second.scale: 1.0
             field.second.unit: count
+    rx_topic: can/{device}/rx
+    tx_topic: can/{device}/tx
+    health_topic: hw/{device}/health

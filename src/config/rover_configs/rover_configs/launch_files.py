@@ -36,13 +36,18 @@ class LaunchFiles:
         >>> files = LaunchFiles()  # doctest: +SKIP
         >>> [b.driver for b in files.buses()]  # doctest: +SKIP
         ['can_bus_can0', 'can_bus_can1']
-        >>> files.node("wrist_actuator")  # doctest: +SKIP
-        '/opt/.../share/rover_configs/ros/wrist_actuator.yaml'
+        >>> files.node("shoulder_board")  # doctest: +SKIP
+        '/opt/.../share/rover_configs/ros/shoulder_board.yaml'
     """
 
     def __init__(self, config=None, folder=None):
         self._config = config or ConfigLoader().load()
         self._folder = Path(folder) if folder else self._installed()
+
+    @property
+    def config(self):
+        """The RoverConfig these files were built from."""
+        return self._config
 
     @staticmethod
     def can_file(argument):
@@ -76,7 +81,7 @@ class LaunchFiles:
         return [b for b in used if b.name in names]
 
     def boards(self):
-        """Every board of configs/can/nodes.yaml, with its class_name and bus."""
+        """Every board of configs/can/boards.yaml, with its class_name and bus."""
         return tuple(self._config.nodes)
 
     def nodes_on(self, bus):

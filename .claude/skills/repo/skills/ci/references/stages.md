@@ -15,7 +15,7 @@ Each job also checks out the repository.
 - Check the dependency graph prints `colcon graph` and fails on `rosdep check`.
 - Check the node graph prints warnings from the launch test graphs and passes.
 - Test the launched systems runs `src/tests/ros2/system` and blocks.
-- The sample board step runs when everything or `rover_can` is selected.
+- The sample board step runs when everything or `rover_can_bus` is selected.
 - A newer push cancels the older run of a pull request. Runs on `main` finish.
 - Simulator tests run on a developer machine ([git:pull-request](../../../../git/skills/pull-request/SKILL.md#simulator)).
 

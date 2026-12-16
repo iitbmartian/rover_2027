@@ -234,7 +234,7 @@ jobs:
           # shellcheck disable=SC2086
           python3 src/tests/tools/run/run_layer.py system --cov --packages $NAMES
       - name: Prove the firmware tests on the sample board
-        if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can')
+        if: needs.scope.outputs.names == '' || contains(needs.scope.outputs.names, 'rover_can_bus')
         shell: bash
         run: |
           source install/setup.bash

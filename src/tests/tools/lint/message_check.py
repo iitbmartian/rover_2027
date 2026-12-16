@@ -5,6 +5,10 @@ Fields and constants may only be added. A removed file, field or constant, a ren
 a new constant value, a changed, added or removed default of an old field, or a new order of the old
 fields fails. Without origin/main there is nothing to
 compare with: that passes with a note, and fails in CI.
+
+The branches listed under message_check.skip_branches in tools/config.yaml (a name prefix each) skip
+the check: the branch comes from GITHUB_HEAD_REF (pull requests), GITHUB_REF_NAME (pushes) or the
+current git branch (local runs).
 """
 
 import os
@@ -13,6 +17,8 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+import yaml
 
 REPO = Path(__file__).resolve().parents[4]
 BASE = "origin/main"
@@ -109,9 +115,36 @@ class MessageCheck:
                 yield f"constant {name} was {value}, is {new.constants[name]}"
 
 
+class SkippedBranches:
+    """The branches that skip the check, by name prefix.
+
+    Example:
+        >>> SkippedBranches(["boards-restructure/"]).matching("boards-restructure/3-x")
+        'boards-restructure/3-x'
+    """
+
+    def __init__(self, prefixes):
+        self._prefixes = tuple(prefixes)
+
+    @classmethod
+    def read(cls, root):
+        data = yaml.safe_load((Path(root) / "tools" / "config.yaml").read_text(encoding="utf-8"))
+        return cls(data.get("message_check", {}).get("skip_branches", []))
+
+    def matching(self, branch):
+        """The branch when it is listed, otherwise None."""
+        return branch if branch and branch.startswith(self._prefixes) else None
+
+
 class Repository:
     def __init__(self, root):
         self._root = root
+
+    def branch(self):
+        """The checked out branch, "" when HEAD is detached or there is no repository."""
+        found = self._git("rev-parse", "--abbrev-ref", "HEAD")
+        name = found.stdout.strip()
+        return "" if found.returncode or name == "HEAD" else name
 
     def _git(self, *words):
         return subprocess.run(
@@ -142,8 +175,17 @@ class Repository:
         }
 
 
-def main(root=REPO):
+def current_branch(repository, environ):
+    """The pull request branch, the pushed branch or the checked out one; "" when there is none."""
+    return environ.get("GITHUB_HEAD_REF") or environ.get("GITHUB_REF_NAME") or repository.branch()
+
+
+def main(root=REPO, environ=os.environ):
     repository = Repository(root)
+    branch = SkippedBranches.read(root).matching(current_branch(repository, environ))
+    if branch:
+        print(f"message_check: skipped on {branch} (tools/config.yaml)")
+        return 0
     old = repository.at(BASE)
     if old is None:
         required = os.environ.get("GITHUB_ACTIONS") == "true"

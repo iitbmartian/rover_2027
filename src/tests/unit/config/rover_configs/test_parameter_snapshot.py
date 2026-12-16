@@ -16,14 +16,12 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-GRIPPER = ("gripper_sensor.yaml", "gripper_actuator.yaml")  # leaves with the gripper, not pinned
-
 
 @pytest.fixture(scope="module")
 def written(tmp_path_factory):
     folder = tmp_path_factory.mktemp("parameters")
     ParameterWriter(ConfigLoader(CONFIGS).load(), CONFIGS).write(folder)
-    return {p.name: p.read_bytes() for p in folder.glob("*.yaml") if p.name not in GRIPPER}
+    return {p.name: p.read_bytes() for p in folder.glob("*.yaml")}
 
 
 def snapshots():
@@ -32,7 +30,7 @@ def snapshots():
 
 def test_the_same_nodes_get_a_file(written):
     assert sorted(written) == sorted(snapshots())
-    assert len(written) == 21
+    assert len(written) == 13
 
 
 @pytest.mark.parametrize("name", sorted(snapshots()))
@@ -45,4 +43,4 @@ def test_the_snapshot_covers_each_bus_the_supervisor_and_every_board():
     assert {"can_bus_can0.yaml", "can_bus_can1.yaml", "can_manager_can0.yaml"} <= names
     assert {"can_manager_can1.yaml", "can_supervisor.yaml"} <= names
     for board in ("fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"):
-        assert {f"{board}_sensor.yaml", f"{board}_actuator.yaml"} <= names
+        assert f"{board}_board.yaml" in names

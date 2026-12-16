@@ -1,0 +1,391 @@
+# Every board on the CAN buses, in three layers: defaults, classes, boards. A later layer wins key by key:
+# maps merge, a value or a list replaces. A key no earlier layer defines is refused (rover_configs
+# BoardLayers). Only board facts live here: bus, node id and class; the frame layouts with their decode
+# and encode rules; the firmware's own calibration. What a control package decides stays in its package.
+#
+# A class names its `messages` (stm32 or odrive). A frame field is keyed by the message field it fills
+# (rx) or reads (tx), such as motor2.velocity; a key without such a name belongs to the frame alone.
+#   offset, type   first byte and number type, little endian
+#   scale          value = raw * scale (default 1).  full: the raw value at 1.0, so raw = value * full
+#   invalid        the raw value that means unknown; it decodes to NaN
+#   unit           the unit as the board reports it; every rx field that fills a message has one
+#   sign           a separate direction byte for a value sent as magnitude: 1 for positive, 0 else
+#   range          a count wraps at this value; the type width is the default
+#   counter        [first, last]: counted per frame sent, wrapping
+#   constant       a raw value every frame carries
+#   send_when      a bool field that sends this frame, which then has no fields
+#   unless         fields whose being set holds this frame back
+# A tx frame also has kind (command: newest only, event: all in order, stop: goes first), safe (bytes
+# rover_can_bus sends when commands stop and on exit), at_start (false: safe bytes only after the command
+# was used) and cancels (frames of the same board whose safe bytes this one stops).
+#
+# The heartbeat block names the request frame (tx), the reply frame (rx), the period and the reply
+# timeout, and value_max: the request bytes count up to it. `ready` lists the conditions on reply fields
+# and `status` names the bits of one reply field.
+#
+# node_id is unique on its bus. chip and crystal_hz (of the board's CAN controller) are to_be_confirmed
+# until read from the hardware. Changing a board's `bus:` alone moves it: drivers, managers, board nodes,
+# rover can and setup_can.sh follow after a build. The buses themselves are in buses.yaml.
+#
+# Known contradiction: the link base firmware today uses node 9, the same as the wrist. Here the base is
+# node 8; one of the two boards has to be reflashed before both share can1.
+
+defaults:
+  topics:
+    rx: can/{board}/rx
+    tx: can/{board}/tx
+    state: hw/{board}/state
+    command: hw/{board}/command
+    health: hw/{board}/health
+    diagnostics: diagnostics
+    brake: safety/brake           # std_msgs/Bool; engaged: the node sends the class's safe frame
+    dump: "{board}_board/dump"    # std_srvs/Trigger: the node's state as text
+  node:
+    rx_depth: 1000                # nothing is thinned
+    state_depth: 10
+    command_depth: 1              # only the newest command
+    tx_depth: 1                   # also the driver's history of can/<board>/tx
+    diagnostics_rate: 2.0         # Hz
+    health_period: 0.5            # s between health reports when nothing changes
+    restart_delay: 0.5            # s from the first change of a restart parameter to the node rebuilding its parts
+    trace_direction: none         # rx, tx, both or none: frames logged under the node's rx and tx loggers
+    trace_throttle: 0.5           # s between two traced frames of one direction, 0 logs every frame
+    event_log_size: 50            # events the dump service keeps
+    accept_commands: false        # true: the node encodes hw/{board}/command
+
+# The classes are in name order: the supervisor lists them so.
+classes:
+  base:                           # link base board: today's frames
+    messages: stm32
+    node: {accept_commands: true} # arm_boards of rover_arm_control sends the base commands
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
+    frames:
+      feedback:
+        direction: rx
+        type: 2
+        length: 6
+        period: 0.01
+        fields:
+          motor1.angle: {offset: 0, type: uint16, unit: count}
+          motor2.angle: {offset: 2, type: uint16, unit: count, range: 5000}   # wraps at 5000 on the board
+          motor1.current: {offset: 4, type: uint16, unit: adc}                # raw, 12 bit ADC
+      limit:
+        direction: rx
+        type: 10
+        length: 2
+        fields:
+          motor1.limit1: {offset: 0, type: uint8, unit: pressed}   # blocks motor 1 in direction 0
+          motor2.limit2: {offset: 1, type: uint8, unit: pressed}   # blocks motor 2 in direction 1
+      heartbeat_reply:
+        direction: rx
+        type: 1
+        length: 1
+        fields:
+          sum: {offset: 0, type: uint8, unit: count}
+      motors:
+        direction: tx
+        type: 18
+        length: 4
+        kind: command
+        safe: [0, 0, 0, 0]
+        fields:
+          motor1.duty: {offset: 1, type: uint8, full: 255, unit: pwm, sign: {offset: 0}}
+          motor2.duty: {offset: 3, type: uint8, full: 255, unit: pwm, sign: {offset: 2}}
+      heartbeat:
+        direction: tx
+        type: 0
+        length: 2
+        kind: command
+        fields:
+          first: {offset: 0, type: uint8, unit: count}
+          second: {offset: 1, type: uint8, unit: count}
+
+  odrive:                         # ODrive CANSimple, one axis (shoulder and elbow)
+    messages: odrive
+    heartbeat: {reply: heartbeat, timeout: 0.5}   # sent unasked: every heartbeat of the right length counts;
+                                                  # an older one does not make an axis ready
+    node: {tx_depth: 4, accept_commands: true}   # arm_boards of rover_arm_control sends the axis commands; closed loop and control mode of an axis go out together; the driver's too
+    frames:
+      heartbeat:
+        direction: rx
+        type: 1
+        length: 6
+        period: 0.1
+        fields:
+          axis_error: {offset: 0, type: uint32, unit: bits}
+          axis_state: {offset: 4, type: uint8, unit: state}
+          procedure_result: {offset: 5, type: uint8, unit: state}
+      estop:
+        direction: tx
+        type: 2
+        length: 0
+        kind: stop
+        cancels: [input_vel]
+        send_when: estop
+        fields: {}
+      axis_state:
+        direction: tx
+        type: 7
+        length: 4
+        kind: event
+        fields:
+          requested_state: {offset: 0, type: uint32, unit: state}
+      controller_mode:
+        direction: tx
+        type: 11
+        length: 8
+        kind: event
+        cancels: [input_vel]
+        fields:
+          control_mode: {offset: 0, type: uint32, unit: state}
+          input_mode: {offset: 4, type: uint32, unit: state}
+      input_pos:
+        direction: tx
+        type: 12
+        length: 8
+        kind: command
+        cancels: [input_vel]
+        fields:                   # torque feed forward bytes stay zero
+          input_position: {offset: 0, type: float32, unit: turn}
+          velocity_feedforward: {offset: 4, type: int16, scale: 0.001, unit: turn/s}
+      input_vel:
+        direction: tx
+        type: 13
+        length: 8
+        kind: command
+        # zero velocity only after velocity was used: in position control it would act on the arm
+        safe: [0, 0, 0, 0, 0, 0, 0, 0]
+        at_start: false
+        unless: [input_position]
+        fields:
+          input_velocity: {offset: 0, type: float32, unit: turn/s}
+
+  wheel:                          # Blackpill_Wheel_Node_*_F401: the final wheel frames of docs/plans/2026-12-08-wheel-ros.md
+    messages: stm32               # motor1 TIM5 CH3 (steering), motor2 TIM5 CH4 (drive)
+    node: {accept_commands: true} # wheel_boards of rover_drive_control sends the wheel commands
+    heartbeat:
+      request: heartbeat
+      reply: heartbeat_reply
+      period: 0.1
+      timeout: 0.2                # latest reply after a request
+      value_max: 252              # random numbers up to this, plus 0..3 for the wheel
+    ready:                        # all hold; the first that fails is the reason
+      protocol: {field: heartbeat_reply.protocol_version, equals: 1, reason: "protocol version {value}"}
+      configuration: {field: heartbeat_reply.config_hash, equals: $config_hash, reason: flashed with another configuration}
+      fresh_start: {status: restarted, clear: true, reason: restarted}
+    status:
+      field: heartbeat_reply.state
+      bits: {restarted: 0, limit_left: 1, limit_right: 2, steer_cut: 3, filter_fault: 4, motors_timed_out: 5}
+    frames:
+      sensors:
+        direction: rx
+        type: 4
+        length: 8
+        period: 0.02
+        fields:
+          motor2.current: {offset: 0, type: int16, scale: 0.01, invalid: -32768, unit: A}
+          motor1.current: {offset: 2, type: int16, scale: 0.01, invalid: -32768, unit: A}
+          motor2.velocity: {offset: 4, type: int16, scale: 0.001, invalid: -32768, unit: rad/s}   # quadrature 2, at the wheel
+          motor1.angle: {offset: 6, type: int16, scale: 0.0001, invalid: -32768, unit: rad}       # fused angle
+      motors:
+        direction: tx
+        type: 9
+        length: 5
+        kind: command
+        safe: [0, 0, 0, 0, 0]
+        period: 0.01
+        timeout: 0.2              # s without motors before the board stops both motors
+        fields:
+          motor2.duty: {offset: 0, type: int16, full: 1000, unit: duty}                 # positive forward
+          motor1.duty: {offset: 2, type: int16, full: 1000, unit: duty}                 # positive left
+          sequence: {offset: 4, type: uint8, counter: [1, 255], unit: count}            # 0: the safe frame
+      heartbeat:
+        direction: tx
+        type: 2
+        length: 2
+        kind: command
+        fields:
+          first: {offset: 0, type: uint8, unit: count}
+          second: {offset: 1, type: uint8, unit: count}
+      heartbeat_reply:
+        direction: rx
+        type: 6
+        length: 8
+        fields:
+          sum: {offset: 0, type: uint16, unit: count}               # first + second of the request
+          state: {offset: 2, type: uint8, unit: bits}               # bits of status.bits
+          protocol_version: {offset: 3, type: uint8, unit: count}
+          config_hash: {offset: 4, type: uint16, unit: count}
+          last_sequence: {offset: 6, type: uint8, unit: count}      # of motors
+          overflows: {offset: 7, type: uint8, unit: count}          # receive overflows
+      limit:
+        direction: rx
+        type: 10
+        length: 2
+        fields:
+          motor1.limit1: {offset: 0, type: uint8, unit: pressed}   # PB2, stops the steering in direction 0; 1: pressed
+          motor1.limit2: {offset: 1, type: uint8, unit: pressed}   # PB10, direction 1
+    settings:                     # values the wheel firmware and the wheel nodes share
+      board_period: 0.02          # s, sensor frames and the velocity measurement
+      restarted_hold: 1.0         # s after the first reply during which restarted stays set
+      watchdog_timeout: 0.5       # s, the board's independent watchdog
+      motors_raw_max: 1000        # largest raw duty either way
+      # quad1 counts per motor turn. The fr firmware code uses 10562 counts per wheel turn and 16128 per
+      # steering turn (rover_description rover_motors.yaml encoders, the one home of those numbers;
+      # docs/plans/2026-12-09-fr-wheel-firmware-review.md), still to be confirmed by electronics.
+      drive_counts_per_motor_rev: to_be_confirmed
+      # <package>/<file in its config>/<dotted key>. The value there is a guess, to be confirmed.
+      gear_ratio_key: rover_description/rover_motors.yaml/rover_motors.drive_motor.gear_ratio
+
+  wrist:                          # Blackpill_Wrist_Node_F401: today's frames
+    messages: stm32
+    node: {accept_commands: true} # arm_boards of rover_arm_control sends the wrist commands
+    heartbeat: {request: heartbeat, reply: heartbeat_reply, period: 0.1, timeout: 0.2, value_max: 255}
+    frames:
+      feedback:
+        direction: rx
+        type: 2
+        length: 8
+        period: 0.2
+        fields:
+          motor1.angle: {offset: 0, type: uint16, unit: count}      # quadrature 1, TIM3
+          motor2.angle: {offset: 2, type: uint16, unit: count}      # quadrature 2, TIM2
+          motor1.current: {offset: 4, type: uint16, unit: adc}      # raw current, 12 bit ADC
+          motor2.current: {offset: 6, type: uint16, unit: adc}
+      heartbeat_reply:
+        direction: rx
+        type: 1
+        length: 2
+        fields:
+          sum: {offset: 0, type: uint16, unit: count}
+      motors:
+        direction: tx
+        type: 18
+        length: 4
+        kind: command
+        safe: [0, 0, 0, 0]
+        fields:
+          motor1.duty: {offset: 1, type: uint8, full: 255, unit: pwm, sign: {offset: 0}}   # full: the board's timer period
+          motor2.duty: {offset: 3, type: uint8, full: 255, unit: pwm, sign: {offset: 2}}
+      heartbeat:
+        direction: tx
+        type: 0
+        length: 2
+        kind: command
+        fields:
+          first: {offset: 0, type: uint8, unit: count}
+          second: {offset: 1, type: uint8, unit: count}
+
+boards:
+  # Wheel chip and crystal: MRT_STM32_26_27 wheel-f401-kf-update board_config.h, running at 500 kbit.
+  # The calibration is applied on the board, so a change needs a reflash: signs, steering zero, current
+  # calibration and the limit wiring are found on the bench.
+  fr:
+    class: wheel
+    node_id: 1
+    bus: can0
+    chip: stm32f401ccu
+    crystal_hz: 8000000
+    calibration:
+      invert:                       # true or false
+        drive_motor: to_be_confirmed
+        steer_motor: to_be_confirmed
+        drive_encoder: to_be_confirmed
+        steer_sensor: to_be_confirmed
+      steer_zero: to_be_confirmed     # rad, the angle read with the wheel straight
+      current:                        # A = (reading - offset) * scale. Sensor part unknown.
+        drive_offset: to_be_confirmed # raw ADC counts
+        drive_scale: to_be_confirmed  # A per count
+        steer_offset: to_be_confirmed # raw ADC counts
+        steer_scale: to_be_confirmed  # A per count
+      limit:                          # wiring unknown; a wrong mapping drives into the end stop
+        swap: to_be_confirmed         # true: the inputs are crossed
+        normally_closed: to_be_confirmed
+  fl:
+    class: wheel
+    node_id: 2
+    bus: can0
+    chip: stm32f401ccu
+    crystal_hz: 8000000
+    calibration:
+      invert:
+        drive_motor: to_be_confirmed
+        steer_motor: to_be_confirmed
+        drive_encoder: to_be_confirmed
+        steer_sensor: to_be_confirmed
+      steer_zero: to_be_confirmed
+      current:
+        drive_offset: to_be_confirmed
+        drive_scale: to_be_confirmed
+        steer_offset: to_be_confirmed
+        steer_scale: to_be_confirmed
+      limit:
+        swap: to_be_confirmed
+        normally_closed: to_be_confirmed
+  br:
+    class: wheel
+    node_id: 3
+    bus: can0
+    chip: stm32f401ccu
+    crystal_hz: 8000000
+    calibration:
+      invert:
+        drive_motor: to_be_confirmed
+        steer_motor: to_be_confirmed
+        drive_encoder: to_be_confirmed
+        steer_sensor: to_be_confirmed
+      steer_zero: to_be_confirmed
+      current:
+        drive_offset: to_be_confirmed
+        drive_scale: to_be_confirmed
+        steer_offset: to_be_confirmed
+        steer_scale: to_be_confirmed
+      limit:
+        swap: to_be_confirmed
+        normally_closed: to_be_confirmed
+  bl:
+    class: wheel
+    node_id: 4
+    bus: can0
+    chip: stm32f401ccu
+    crystal_hz: 8000000
+    calibration:
+      invert:
+        drive_motor: to_be_confirmed
+        steer_motor: to_be_confirmed
+        drive_encoder: to_be_confirmed
+        steer_sensor: to_be_confirmed
+      steer_zero: to_be_confirmed
+      current:
+        drive_offset: to_be_confirmed
+        drive_scale: to_be_confirmed
+        steer_offset: to_be_confirmed
+        steer_scale: to_be_confirmed
+      limit:
+        swap: to_be_confirmed
+        normally_closed: to_be_confirmed
+  wrist:
+    class: wrist
+    node_id: 9
+    bus: can1
+    chip: to_be_confirmed
+    crystal_hz: to_be_confirmed
+  # shoulder is axis 1 of the arm, elbow axis 2: the order of the ODrive boards
+  shoulder:
+    class: odrive
+    node_id: 6
+    bus: can1
+    chip: to_be_confirmed
+    crystal_hz: to_be_confirmed
+  elbow:
+    class: odrive
+    node_id: 7
+    bus: can1
+    chip: to_be_confirmed
+    crystal_hz: to_be_confirmed
+  base:
+    class: base
+    node_id: 8
+    bus: can1
+    chip: to_be_confirmed
+    crystal_hz: to_be_confirmed

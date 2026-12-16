@@ -6,7 +6,7 @@
 #   limit (type 10, 2 bytes): left, right; ls_base is [left, right], 1 pressed (no swap, a value
 #     but 0 is pressed)
 #   motors (type 18, 4 bytes): direction, pwm of motor 1, direction, pwm of motor 2
-# pwm = round(|command| x 255) (configs/boards/base.yaml), direction 1 for a positive command. The
+# pwm = round(|command| x 255) (`full: 255` in configs/can/boards.yaml), direction 1 for a positive command. The
 # position field of BaseCommand is not sent. After the start the node refuses commands until a zero.
 board: base
 class: base

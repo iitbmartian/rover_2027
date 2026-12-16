@@ -33,7 +33,9 @@ repository rules.
 
 The rules are listed under `check.rules` in [tools/config.yaml](../../tools/config.yaml), and
 [src/tests](../../src/tests/README.md#what-the-rules-require) says what each requires. `message_check` also fails
-when an old field of `rover_msgs` gains, loses or changes its default.
+when an old field of `rover_msgs` gains, loses or changes its default. It skips the branches whose name starts with an entry
+of `message_check.skip_branches` there (today `boards-restructure/`), judged from `GITHUB_HEAD_REF`, `GITHUB_REF_NAME` or the
+checked out branch; `main` keeps the rule.
 
 Each kind runs these linters. Report only means the findings appear in the job summary and the step passes:
 
@@ -68,10 +70,10 @@ skip check and the upload of results run always.
 
 ## 3 ros2
 
-<p align="center"><img src="diagrams/ros2-steps.svg" alt="Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can is selected, then report and keep results."></p>
+<p align="center"><img src="diagrams/ros2-steps.svg" alt="Steps of 3 ros2: set up, check the dependency graph, test nodes, launch files and launched systems, test the sample board when everything or rover_can_bus is selected, then report and keep results."></p>
 
 Steps: set up, check the dependency graph, test nodes, launch files and launched systems. The sample board runs
-when everything or `rover_can` is selected. The node graph report, CAN skip check and upload run always.
+when everything or `rover_can_bus` is selected. The node graph report, CAN skip check and upload run always.
 
 | Checks | Command | Fails when |
 |---|---|---|

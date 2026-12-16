@@ -1,0 +1,94 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+base_board:
+  ros__parameters:
+    board: base
+    node_id: 8
+    rx_topic: can/base/rx
+    tx_topic: can/base/tx
+    health_topic: hw/base/health
+    diagnostics_topic: diagnostics
+    rx_depth: 1000
+    tx_depth: 1
+    diagnostics_rate: 2.0
+    health_period: 0.5
+    restart_delay: 0.5
+    state_topic: hw/base/state
+    command_topic: hw/base/command
+    brake_topic: safety/brake
+    state_depth: 10
+    command_depth: 1
+    accept_commands: true
+    dump_service: base_board/dump
+    trace.direction: none
+    trace.throttle: 0.5
+    event_log_size: 50
+    heartbeat.reply: heartbeat_reply
+    heartbeat.timeout: 0.2
+    heartbeat.request: heartbeat
+    heartbeat.period: 0.1
+    heartbeat.value_max: 255
+    rx.heartbeat_reply.type: 1
+    rx.heartbeat_reply.length: 1
+    rx.heartbeat_reply.fields:
+    - sum
+    rx.heartbeat_reply.field.sum.offset: 0
+    rx.heartbeat_reply.field.sum.type: uint8
+    tx.heartbeat.type: 0
+    tx.heartbeat.length: 2
+    tx.heartbeat.field.first.offset: 0
+    tx.heartbeat.field.first.type: uint8
+    tx.heartbeat.field.second.offset: 1
+    tx.heartbeat.field.second.type: uint8
+    rx_frames:
+    - feedback
+    - limit
+    rx.feedback.type: 2
+    rx.feedback.length: 6
+    rx.feedback.fields:
+    - motor1.angle
+    - motor2.angle
+    - motor1.current
+    rx.feedback.field.motor1.angle.offset: 0
+    rx.feedback.field.motor1.angle.type: uint16
+    rx.feedback.field.motor1.angle.unit: count
+    rx.feedback.field.motor1.angle.range: 65536
+    rx.feedback.field.motor2.angle.offset: 2
+    rx.feedback.field.motor2.angle.type: uint16
+    rx.feedback.field.motor2.angle.unit: count
+    rx.feedback.field.motor2.angle.range: 5000
+    rx.feedback.field.motor1.current.offset: 4
+    rx.feedback.field.motor1.current.type: uint16
+    rx.feedback.field.motor1.current.unit: adc
+    rx.limit.type: 10
+    rx.limit.length: 2
+    rx.limit.fields:
+    - motor1.limit1
+    - motor2.limit2
+    rx.limit.field.motor1.limit1.offset: 0
+    rx.limit.field.motor1.limit1.type: uint8
+    rx.limit.field.motor1.limit1.unit: pressed
+    rx.limit.field.motor2.limit2.offset: 1
+    rx.limit.field.motor2.limit2.type: uint8
+    rx.limit.field.motor2.limit2.unit: pressed
+    tx_frames:
+    - motors
+    tx.motors.type: 18
+    tx.motors.length: 4
+    tx.motors.fields:
+    - motor1.duty
+    - motor2.duty
+    tx.motors.safe:
+    - 0
+    - 0
+    - 0
+    - 0
+    tx.motors.field.motor1.duty.offset: 1
+    tx.motors.field.motor1.duty.type: uint8
+    tx.motors.field.motor1.duty.full: 255.0
+    tx.motors.field.motor1.duty.sign_offset: 0
+    tx.motors.field.motor1.duty.unit: pwm
+    tx.motors.field.motor2.duty.offset: 3
+    tx.motors.field.motor2.duty.type: uint8
+    tx.motors.field.motor2.duty.full: 255.0
+    tx.motors.field.motor2.duty.sign_offset: 2
+    tx.motors.field.motor2.duty.unit: pwm

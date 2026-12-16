@@ -8,6 +8,7 @@ ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS
   scripts/arm_mode
   scripts/arm_joint_control
+  scripts/arm_boards
   scripts/arm_ik
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})

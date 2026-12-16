@@ -30,7 +30,7 @@ class DutySettings:
             node,
             ["max_duty", "deadband"],
             positive=("max_duty",),
-            fixed=("max_duty", "deadband"),
+            fixed=NodeParameters.at_start(node, ("max_duty", "deadband")),
         )
         if max_duty > 1.0:
             raise ValueError(f"parameter max_duty must not be above 1, got {max_duty}")
@@ -43,7 +43,9 @@ class DutySettings:
         start = float(required("start_effort"))
         stop = float(required("stop_effort"))
         NodeParameters.guard(
-            node, ["start_effort", "stop_effort"], fixed=("start_effort", "stop_effort")
+            node,
+            ["start_effort", "stop_effort"],
+            fixed=NodeParameters.at_start(node, ("start_effort", "stop_effort")),
         )
         if not 0.0 <= stop <= start < 1.0:
             raise ValueError(

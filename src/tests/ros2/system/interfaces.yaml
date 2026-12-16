@@ -8,7 +8,7 @@ prefixes: [mobility/, safety/, cmd_vel]
 internal: [cmd_vel_raw, cmd_vel_smoothed, cmd_vel_out]  # inside Nav2 and twist_mux
 
 # what the adapter of each target may be called
-adapters: [mock_adapter, gazebo_adapter, unity_adapter, drive_actuator, drive_sensor]
+adapters: [wheel_boards]
 teleops: [teleop_joy, teleop_rover, teleop_rover_gui]
 
 topics:
@@ -27,7 +27,6 @@ topics:
   mobility/controller_enable: {type: std_msgs/msg/Bool, publishers: [wheel_controller]}
   mobility/effort_cmd: {type: sensor_msgs/msg/JointState, publishers: [wheel_controller], required: [wheel_controller]}
   mobility/wheel_feedback: {type: rover_msgs/msg/WheelFeedback, publishers: [adapters]}
-  mobility/applied_effort: {type: sensor_msgs/msg/JointState, publishers: [adapters]}  # real rover
   mobility/joint_states: {type: sensor_msgs/msg/JointState, publishers: [adapters]}
   mobility/suspension_states: {type: sensor_msgs/msg/JointState, publishers: [gazebo_adapter]}
   mobility/wheel_odom: {type: nav_msgs/msg/Odometry, publishers: [wheel_odometry]}

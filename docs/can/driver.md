@@ -1,6 +1,6 @@
 # The CAN driver
 
-What `can_bus` of [rover_can](../../src/hardware/can_bus/rover_can/README.md) does with the frames it is given, and why.
+What `can_bus` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) does with the frames it is given, and why.
 Back to the [CAN overview](README.md).
 
 ## The transmit queue
@@ -30,7 +30,7 @@ The newest command is kept at every step of the path, so a stall anywhere ends w
 | Where | How |
 |---|---|
 | nodes of the application | history 1 on their command topics |
-| `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `nodes.yaml` (higher for a board that is sent one-off events) |
+| `can/<board>/tx` | `tx_depth` of `driver.yaml` (1), or the board's own in `boards.yaml` (higher for a board that is sent one-off events) |
 | node that commands a board | sends no command to its board while `can/<bus>/health` reports it `unhealthy`, `lost` or `stopped`, counts what it holds back, and sends the current command once the reply is right again. Heartbeats go on |
 | driver queue | one slot per board and type |
 | kernel queue | `txqueuelen` 4: about 1 ms of frames at 500 kbit/s |
@@ -69,15 +69,9 @@ boards need their own timeout** (F3). A `cancels` list of a message ends the saf
 
 ## Heartbeats
 
-Boards of a class with `heartbeat_request` answer a pair of random numbers with their sum. The driver sends the
-request, and the manager judges the reply ([manager](manager.md#heartbeats)).
-
-1. A timer of `heartbeat_tick` asks `Heartbeats` what is due; each board has its own `period` and `value_max` (live
-   parameters `class.<class>.heartbeat.*`).
-2. Each due board gets two fresh numbers from 0 to `value_max`, packed at the offsets of the class.
-3. The frame enters the queue as a command, so it keeps its own slot and counts in `tx.heartbeats_sent`.
-4. A board whose class has `heartbeat_while` is skipped until a frame of that message was heard within its
-   `timeout`. A stopped board is sent none.
+The heartbeat of a board belongs to its node in `rover_can_boards`, which sends the request on `can/<board>/tx`
+([rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md)). The driver passes that frame like any
+command and keeps no timer for it. A board that is stopped is sent none.
 
 ## Board gate
 

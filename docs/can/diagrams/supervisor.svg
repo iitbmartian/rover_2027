@@ -13,8 +13,8 @@
 <path d="M430 474.4 L430 500.4" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#head-main)"/>
 <path d="M430 564.4 L430 590.4" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#head-main)"/>
 <path d="M734 245 L734 271" fill="none" stroke="#3b82f6" stroke-width="2" marker-end="url(#head-main)"/>
-<rect x="269.8" y="20" width="320.4" height="45" rx="22.5" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
-<text x="430" y="48.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">ros2 launch rover_can can.launch.py</text>
+<rect x="251.1" y="20" width="357.8" height="45" rx="22.5" fill="#e1ecfb" stroke="#3b82f6" stroke-width="2"/>
+<text x="430" y="48.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">ros2 launch rover_can_bus can.launch.py</text>
 <rect x="10" y="91" width="232" height="64" rx="8" fill="#dbeeea" stroke="#059669" stroke-width="2"/>
 <text x="126" y="119.1" font-size="16" fill="#0f172a" text-anchor="middle" font-weight="700">can_bus, per bus</text>
 <text x="126" y="139.2" font-size="12" fill="#475569" text-anchor="middle">autostart false</text>

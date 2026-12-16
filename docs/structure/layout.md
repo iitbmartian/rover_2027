@@ -28,7 +28,7 @@ src/
   controls/     mobility/ (rover_drive_control  rover_drive_kinematics  rover_drive_joints  rover_drive_adapter_kit)
                 safety/ (rover_safety)  teleop/ (rover_teleop)  bio/
                 arm/ (rover_arm_control  rover_arm_kinematics)
-  hardware/     can_bus/ (rover_can)  rover_actuators  rover_sensors
+  hardware/     can_bus/ (rover_can_bus  rover_can_boards)
                 input/ (rover_joy)  cameras/  comms/
   autonomy/  simulation/  station/  bringup/  tests/
 configs/        CAN classes, node ids and board calibration (YAML), read by rover_configs and the firmware build

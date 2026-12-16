@@ -8,7 +8,7 @@ from rover_teleop.channels.arm_jog_channel import ArmJogChannel
 
 pytestmark = pytest.mark.unit
 
-AXES = ("base", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gripper", "gripper_servo")
+AXES = ("base", "shoulder", "elbow", "wrist_pitch", "wrist_roll")
 
 
 class FakeClock:
@@ -56,9 +56,9 @@ def test_a_deflection_goes_on_its_field_stamped_and_the_rest_stay_zero():
 
 def test_each_axis_is_kept_in_range_and_not_a_number_is_zero():
     node, jog = channel()
-    jog.send({"shoulder": 3.0, "elbow": -2.0, "gripper": math.nan}, engaged=True, brake=False)
+    jog.send({"shoulder": 3.0, "elbow": -2.0, "wrist_roll": math.nan}, engaged=True, brake=False)
     msg = node.published["arm/jog"][-1]
-    assert (msg.shoulder, msg.elbow, msg.gripper) == (1.0, -1.0, 0.0)
+    assert (msg.shoulder, msg.elbow, msg.wrist_roll) == (1.0, -1.0, 0.0)
 
 
 def test_an_integer_deflection_is_sent_as_a_float():

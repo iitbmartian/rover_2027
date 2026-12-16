@@ -17,7 +17,7 @@
 
 ## Decoupling by callbacks and data
 
-- A part reports what happens through a callback and its counters through a snapshot value. The `rover_can` driver
+- A part reports what happens through a callback and its counters through a snapshot value. The `rover_can_bus` driver
   posts events to an `EventHandler` (`DriverEvents`) and hands out a `DriverStats` snapshot, so it knows no logger,
   topic or message.
 - A part that only reads takes a `const` view or a callback in place of the node.

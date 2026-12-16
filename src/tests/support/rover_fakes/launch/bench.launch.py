@@ -3,7 +3,9 @@
 ros2 launch rover_fakes bench.launch.py input:=keyboard
 
 The arguments are those of rover_bringup mobility.launch.py, which builds the stack with
-domain:=real; fake_wheels stands in for the boards, the CAN driver and the board nodes.
+domain:=real (wheel_boards and the drive nodes). The real board nodes fr_board ... bl_board of
+rover_can_boards run beside it, and fake_wheels stands in for the CAN driver and the four boards
+on can/<w>/rx and tx.
 """
 
 import importlib.util
@@ -16,7 +18,7 @@ from launch.actions import OpaqueFunction
 
 
 class BenchStack:
-    """The mobility launch for the real rover, plus the fake wheel boards.
+    """The mobility launch for the real rover, the wheel board nodes and the fake wheel boards.
 
     BenchStack().description()
     """
@@ -32,8 +34,11 @@ class BenchStack:
     def description(self):
         arguments = self.mobility.declared_arguments(self.targets, default="real")
         setup = partial(self.mobility.setup, targets=self.targets)
-        boards = self.mobility.include("rover_fakes", "fakes.launch.py", node="fake_wheels")
-        return LaunchDescription([*arguments, OpaqueFunction(function=setup), boards])
+        nodes = self.mobility.include(
+            "rover_can_boards", "boards.launch.py", boards="fr,fl,br,bl", respawn="false"
+        )
+        fakes = self.mobility.include("rover_fakes", "fakes.launch.py", node="fake_wheels")
+        return LaunchDescription([*arguments, OpaqueFunction(function=setup), nodes, fakes])
 
 
 def generate_launch_description():

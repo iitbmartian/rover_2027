@@ -1,4 +1,5 @@
-"""The simulator adapter: joint mapping, torques, controller switch and how it leaves."""
+"""The Gazebo wheel board emulator: board commands to torques, joints to board states, the 200 ms
+timeout, the controller switch and how it leaves."""
 
 import math
 import signal
@@ -8,12 +9,11 @@ from pathlib import Path
 import pytest
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from controller_manager_msgs.srv import SwitchController
+from emulator_side import EmulatorSide
 from rclpy.node import Node
-from rover_drive_joints.messages.wheel_feedback_msg import WheelFeedbackMsg
 from rover_drive_kinematics.geometry.geometry_loader import GeometryLoader
 from rover_gazebo.drive.gazebo_drive_node import GazeboDriveNode
 from rover_gazebo.drive.joint_torques import JointTorques
-from rover_msgs.msg import WheelFeedback
 from rover_node_kit.node.parameters import OVERRIDABLE
 from rover_node_kit.values.wheels import WHEELS
 from rover_test_utils import (
@@ -38,7 +38,6 @@ STEER = "steer_pid_controller/commands"
 DRIVE = "wheel_pid_controller/commands"
 SIM_STEER = ["FLE_joint", "FRE_joint", "BLE_joint", "BRE_joint"]
 SIM_DRIVE = ["FLD_joint", "FRD_joint", "BLD_joint", "BRD_joint"]
-EFFORTS = [f"{w}_{k}" for k in ("steer", "drive") for w in WHEELS]
 
 
 SETTINGS = SHARE / "config" / "gazebo_drive.yaml"
@@ -60,58 +59,84 @@ def test_names_and_signs_come_from_the_geometry():
 def rig(ros, **overrides):
     values = {"switch_controllers": False, **overrides}
     node = GazeboDriveNode(parameter_overrides=parameters(**values))
-    probe = Probe("sim_side")
-    probe.listen(STEER, Float64MultiArray)
-    probe.listen(DRIVE, Float64MultiArray)
-    probe.listen("mobility/wheel_feedback", WheelFeedback)
-    joints = probe.create_publisher(JointState, "gz/joint_states", 10)
-    effort = probe.create_publisher(JointState, "mobility/effort_cmd", 10)
-    with ros.running(node, probe):
-        wait_for(
-            lambda: joints.get_subscription_count() and effort.get_subscription_count(), 10, "peers"
-        )
-        yield node, probe, joints, effort
+    side = EmulatorSide("sim_side")
+    side.probe.listen(STEER, Float64MultiArray)
+    side.probe.listen(DRIVE, Float64MultiArray)
+    joints = side.probe.create_publisher(JointState, "gz/joint_states", 10)
+    with ros.running(node, side.probe):
+        wait_for(lambda: joints.get_subscription_count() and side.peers(), 10, "peers")
+        yield node, side, joints
 
 
-def keep_sending(probe, joints, effort, u, angle=0.5, speed=0.0):
+def keep_sending(side, joints, duty, angle=0.5, speed=0.0):
     def send():
         state = JointState(name=SIM_STEER + SIM_DRIVE)
         state.position = [angle] * 4 + [0.0] * 4
         state.velocity = [0.0] * 4 + [speed] * 4
         joints.publish(state)
-        effort.publish(JointState(name=EFFORTS, effort=[u] * 8))
+        side.send(steer=duty, drive=duty)
 
-    probe.create_timer(0.02, send)
+    return side.probe.create_timer(0.02, send)
 
 
-def test_feedback_is_canonical_and_torques_follow_the_joint_signs(ros):
-    with rig(ros) as (_node, probe, joints, effort):
-        keep_sending(probe, joints, effort, 0.5, angle=0.5)
-        wait_for(lambda: any(probe.data(STEER) and any(r) for r in probe.data(STEER)), 10, "torque")
-        wait_for(lambda: probe.count("mobility/wheel_feedback") > 3, 10, "feedback")
-        steer, drive = probe.data(STEER)[-1], probe.data(DRIVE)[-1]
-        modules = probe.messages("mobility/wheel_feedback")[-1].modules
+def test_four_states_come_from_one_joint_message_in_the_boards_units(ros):
+    with rig(ros) as (_node, side, joints):
+        keep_sending(side, joints, 0.0, angle=0.5, speed=3.0)
+        wait_for(side.all_states, 10, "a state of every wheel")
+        wait_for(side.all_health, 10, "the health of every wheel")
+        states = {w: side.states(w)[-1] for w in WHEELS}
+        health = {w: side.health(w)[-1] for w in WHEELS}
+    # the steering joints of the geometry turn the other way, the wheel of br too
+    assert [states[w].motor1.angle for w in WHEELS] == pytest.approx([-0.5] * 4)
+    assert [states[w].motor2.velocity for w in WHEELS] == pytest.approx([3.0, 3.0, 3.0, -3.0])
+    assert all(s.board == w for w, s in states.items())
+    assert all(s.motor2.stamp.sec + s.motor2.stamp.nanosec > 0 for s in states.values())
+    assert all(math.isnan(s.motor1.current) and s.motor1.limit1 == 0 for s in states.values())
+    assert all(h.ready and h.board == w for w, h in health.items())
+
+
+def test_torques_follow_the_duties_of_the_boards_and_the_joint_signs(ros):
+    with rig(ros) as (_node, side, joints):
+        keep_sending(side, joints, 0.5, angle=0.5)
+        wait_for(
+            lambda: any(side.probe.data(STEER) and any(r) for r in side.probe.data(STEER)),
+            10,
+            "torque",
+        )
+        steer, drive = side.probe.data(STEER)[-1], side.probe.data(DRIVE)[-1]
     # half duty at standstill is half the stall torque, 44.53 N m steering and 123.89 N m drive
     assert steer == pytest.approx([-22.263916] * 4)
     assert drive == pytest.approx([61.943784, 61.943784, 61.943784, -61.943784])
-    assert [m.steer_position for m in modules] == pytest.approx([-0.5] * 4)
 
 
 @pytest.mark.parametrize("bad", [math.nan, math.inf, -math.inf])
-def test_an_effort_that_is_not_finite_gives_no_torque(ros, bad):
-    with rig(ros) as (_node, probe, joints, effort):
-        keep_sending(probe, joints, effort, bad)
-        wait_for(lambda: probe.count(DRIVE) > 20, 10, "commands")
-        rows = probe.data(STEER) + probe.data(DRIVE)
+def test_a_duty_that_is_not_finite_gives_no_torque(ros, bad):
+    with rig(ros) as (_node, side, joints):
+        keep_sending(side, joints, bad)
+        wait_for(lambda: side.probe.count(DRIVE) > 20, 10, "commands")
+        rows = side.probe.data(STEER) + side.probe.data(DRIVE)
     assert all(v == 0.0 for row in rows for v in row)
 
 
-def test_a_feedback_value_that_is_not_finite_is_not_fresh(ros):
-    with rig(ros) as (_node, probe, joints, effort):
-        keep_sending(probe, joints, effort, 0.0, angle=math.nan, speed=math.nan)
-        wait_for(lambda: probe.count(DRIVE) > 20, 10, "commands")
-        messages = probe.messages("mobility/wheel_feedback")
-    assert all(WheelFeedbackMsg.to_dicts(m)[2] == [] for m in messages)
+def test_a_command_older_than_the_timeout_gives_zero_torque(ros):
+    with rig(ros, command_timeout=0.2) as (_node, side, joints):
+        timer = keep_sending(side, joints, 0.5)
+        wait_for(lambda: side.probe.count(DRIVE) and any(side.probe.data(DRIVE)[-1]), 10, "torque")
+        side.probe.destroy_timer(timer)
+        wait_for(lambda: side.probe.data(DRIVE)[-1] == [0.0] * 4, 5, "zero torque")
+
+
+def test_a_joint_value_that_is_not_finite_gives_no_state(ros):
+    with rig(ros) as (_node, side, joints):
+        keep_sending(side, joints, 0.0, angle=math.nan, speed=math.nan)
+        wait_for(lambda: side.probe.count(DRIVE) > 20, 10, "commands")
+        assert not any(side.states(w) for w in WHEELS)
+
+
+@pytest.mark.parametrize("old", ["effort_timeout", "deadband", "max_duty", "source_timeout"])
+def test_a_setting_that_moved_to_wheel_boards_is_refused(ros, old):
+    with pytest.raises(ValueError, match=f"{old}.*wheel_boards"):
+        GazeboDriveNode(parameter_overrides=parameters(**{old: 0.1}))
 
 
 # its own name, the fake controller manager of conftest.py answers on the usual one
@@ -131,8 +156,9 @@ class SwitchRecorder(Node):
 
 
 def test_no_torque_until_the_effort_controllers_are_switched_on(ros):
-    with rig(ros, switch_controllers=True, switch_service=SERVICE) as (node, probe, joints, effort):
-        keep_sending(probe, joints, effort, 0.5)
+    with rig(ros, switch_controllers=True, switch_service=SERVICE) as (node, side, joints):
+        probe = side.probe
+        keep_sending(side, joints, 0.5)
         wait_for(lambda: probe.count(DRIVE) > 10, 10, "commands")
         assert all(v == 0.0 for row in probe.data(DRIVE) for v in row)
         manager = SwitchRecorder()
@@ -191,8 +217,8 @@ def test_the_program_sends_zero_torque_and_exits_cleanly(ros, sig):
     assert last == [0.0] * 4
 
 
-def test_a_new_effort_is_applied_without_waiting_for_the_tick(ros):
-    # a tick far too slow to explain the command: only the effort itself can trigger it
-    with rig(ros, update_rate=0.1) as (_, probe, _joints, effort):
-        effort.publish(JointState(name=EFFORTS, effort=[0.0] * 8))
-        wait_for(lambda: probe.count(DRIVE) >= 1, 5, "a command right after the effort")
+def test_a_new_board_command_is_applied_without_waiting_for_the_tick(ros):
+    # a tick far too slow to explain the command: only the board command itself can trigger it
+    with rig(ros, update_rate=0.1) as (_, side, _joints):
+        side.send(0.0, 0.0)
+        wait_for(lambda: side.probe.count(DRIVE) >= 1, 5, "a command right after the board command")

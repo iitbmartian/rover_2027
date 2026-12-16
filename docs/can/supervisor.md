@@ -1,6 +1,6 @@
 # The CAN supervisor
 
-`can_supervisor` of [rover_can](../../src/hardware/can_bus/rover_can/README.md): one node per system that brings the
+`can_supervisor` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md): one node per system that brings the
 drivers up, keeps them up and shows in one place which bus and which board is healthy. Back to the
 [CAN overview](README.md).
 
@@ -57,9 +57,15 @@ too. Nothing goes on `/diagnostics`.
 | Status | Level | Message |
 |---|---|---|
 | `bus <bus>` | ERROR: driver does not answer or is finalized, manager silent, bus off, not connected, driver sends no diagnostics. WARN: driver inactive or unconfigured, bus error warning or passive, a setting differs from `configs/`. OK: otherwise | the problems, or `ok` |
-| `board <board>` | ERROR: lost, unhealthy. WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
+| `board <board>` | ERROR: lost, unhealthy (frames arrive, the heartbeat of its board node is not ready or its reports stopped). WARN: unknown, or a rate, latency or `config_hash` problem. OK: healthy, stopped by command | `<state>: <reason>`, then the warnings |
 | `system` | ERROR: under-voltage now. WARN: under-voltage since boot, throttled, hot SoC | the findings, or `ok` |
 | `overall` | the worst level above | the reason in words, for example `<bus>: driver inactive (left inactive); board <board> lost for 3 s` |
+
+The heartbeat comes from the board nodes of `rover_can_boards`. The supervisor subscribes to `hw/<board>/health`
+(`defaults.topics.health` of `boards.yaml`, latched) and shows a board that the manager finds healthy as `unhealthy` with the
+node's reason while the node reports it not ready. A report older than `beat_timeout` counts as not ready, so a
+board node that died does not leave its last `ready` standing; a board that never reported keeps the manager's
+state. `heartbeat_delay` and `heartbeat_latency_ms` come from the same report.
 
 A manager not heard for `manager_timeout` makes its bus ERROR and its boards `unknown`. A driver without an answer for
 `state_timeout` is `no answer`. For the first seconds both are `waiting`, which is no error. A board that restarted
@@ -91,7 +97,7 @@ All read the machine and write nothing. Each runs every `collect_period` s in it
 | interface | `ip -json -details -statistics link show <iface>`, `tc -json -statistics qdisc show dev <iface>` | the interface is down, its bitrate, `txqueuelen` or `restart_ms` differs from `buses.yaml` (the message names the `setup_can.sh` line), the controller is error warning, passive or bus off, the bus-off count rose |
 | controller | `/proc/interrupts`, `ps -eo pid,cls,rtprio,comm`, with `kernel_log: true` `dmesg --since` | the mcp251x interrupt count stays flat for `flat_after` s while a board is silent, or the irq thread priority differs from `irq_priority` |
 | power | `vcgencmd get_throttled`, `vcgencmd measure_temp`, or the firmware file and the thermal zone | under-voltage, throttling, a capped frequency, the SoC above `temperature_warn` |
-| board | `can/<board>/rx` and `tx` (best effort, depth `frame_depth`), decoded with the layouts of `configs/can/classes` | a periodic frame arrives below `rate_fraction` of its period, the reply takes longer than `latency_warn`, or its `config_hash` is not the launch's |
+| board | `can/<board>/rx` and `tx` (best effort, depth `frame_depth`), decoded with the layouts of `configs/can/boards.yaml` | a periodic frame arrives below `rate_fraction` of its period, the reply takes longer than `latency_warn`, or its `config_hash` is not the launch's |
 | flight recorder | the same frames | writes a snapshot on a trigger |
 
 The board collector subscribes best effort, which loses frames on a busy machine, so only a board at half its rate
@@ -133,14 +139,14 @@ kept:
 ## Parameters
 
 The supervisor takes no value from code. Buses, boards and frame layouts come from `configs/can` through
-`share/rover_configs/ros/can_supervisor.yaml`, names from `names.yaml`, settings from `supervisor.yaml`, and the launch
+`share/rover_configs/ros/can_supervisor.yaml` (with the `rx`, `tx` and `health` topics of the boards from `boards.yaml`), names from `names.yaml`, settings from `supervisor.yaml`, and the launch
 adds `buses`, `manager_expected`, `irq_priority` and `board_hash` (the `config_hash` of each board). A missing
 parameter stops the node, naming it and its file.
 
 | Kind | Parameters | What happens |
 |---|---|---|
-| Live | `period`, `status_rate`, `manager_timeout`, `state_timeout`, `confirm_timeout`, `command_timeout`, `recover`, `recover_after`, `max_retries`, `collect_period`, `command_limit`, the collector switches and values (`interface_check`, `controller_check`, `power_check`, `setup_command`, `flat_after`, `kernel_log`, `log_lines`, `log_window`, `temperature_warn`), `rate_window`, `rate_fraction`, `latency_warn`, `restart_window`, `snapshot_frames`, `snapshot_window`, `snapshot_files`, `snapshot_holdoff`, `snapshot_notice`, `doctor_wait`, `control_wait`, `control_answer`, `restart_delay` | applies at once; timers restart at the new rate, a collector value rebuilds the collectors |
-| Restart | `buses`, `manager_expected`, `board_details`, `recorder`, `frame_depth`, `log_dir`, `irq_priority`, `ask_limit`, `change_limit`, `manager_wait`, names, buses, boards and layouts | the node rebuilds rules, links, subscriptions, services and timers after `restart_delay` |
+| Live | `period`, `status_rate`, `manager_timeout`, `state_timeout`, `confirm_timeout`, `command_timeout`, `recover`, `recover_after`, `max_retries`, `collect_period`, `command_limit`, the collector switches and values (`interface_check`, `controller_check`, `power_check`, `setup_command`, `flat_after`, `kernel_log`, `log_lines`, `log_window`, `temperature_warn`), `rate_window`, `rate_fraction`, `latency_warn`, `beat_timeout`, `restart_window`, `snapshot_frames`, `snapshot_window`, `snapshot_files`, `snapshot_holdoff`, `snapshot_notice`, `doctor_wait`, `control_wait`, `control_answer`, `restart_delay` | applies at once; timers restart at the new rate, a collector value rebuilds the collectors |
+| Restart | `buses`, `manager_expected`, `board_details`, `recorder`, `frame_depth`, `health_topic`, `log_dir`, `irq_priority`, `ask_limit`, `change_limit`, `manager_wait`, names, buses, boards and layouts | the node rebuilds rules, links, subscriptions, services and timers after `restart_delay` |
 
 After a rebuild every bus starts as waiting and the keepers count their tries from zero. When the new values do not
 build, the log says why and the node keeps the values it had.

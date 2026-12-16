@@ -45,7 +45,7 @@ On the Pi, after every boot:
 
 ```bash
 cd ~/rover_2027_main && source install/setup.bash
-sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh   # brings up can0, 500 kbit/s
+sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; starts with the brake engaged
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
 ```
@@ -61,7 +61,7 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Left stick | drive and steer |
 | Back | next steering mode |
 | Start | brake, and release |
-| Right stick, LT and RT, D-pad, X B Y A | arm joints and gripper |
+| Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
 One wheel on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
@@ -99,14 +99,14 @@ Everything else: `rover help`.
 | laptop and Pi do not see each other's topics | the same `ROS_DOMAIN_ID` on both, and the same network |
 | `can0` is down or `ERROR-PASSIVE` | run `setup_can.sh` again; `ERROR-PASSIVE` means no board answers: check power and wiring |
 | `rover can doctor` says a board is not ready | its firmware `CONFIG_HASH` differs from `configs/`: reflash it ([tools/pi](tools/pi/README.md#3-flash-the-boards)) |
-| a wheel steers away from its target | a motor or sensor direction is reversed: [directions.yaml](src/hardware/rover_actuators/config/directions.yaml) |
+| a wheel steers away from its target | a wheel direction is reversed: `cmd_sign` of the wheel in [real_drive.yaml](configs/mobility/targets/real_drive.yaml) |
 
 ## Repository layout
 
 | Folder | Holds |
 |---|---|
 | `src/controls/` | drive control and kinematics, the brake, teleop, arm control |
-| `src/hardware/` | `rover_can`, the actuator and sensor nodes of the CAN boards, `rover_health` (battery, power box and computer health), the joystick driver |
+| `src/hardware/` | `rover_can_bus`, `rover_can_boards` (the board nodes), `rover_health` (battery, power box and computer health), the joystick driver |
 | `src/autonomy/` | the localisation filters (`rover_localisation/`), SLAM (RTAB-Map), Nav2 |
 | `src/simulation/` | Gazebo, Unity, the motor models |
 | `src/bringup/` | launch files that start a whole target ([rover_bringup](src/bringup/rover_bringup/README.md)) |

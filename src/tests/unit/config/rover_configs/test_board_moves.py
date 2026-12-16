@@ -1,4 +1,4 @@
-"""Changing only `bus:` in can/nodes.yaml moves a board, in a copy of configs/."""
+"""Changing only `bus:` in can/boards.yaml moves a board, in a copy of configs/."""
 
 import re
 import shutil
@@ -21,8 +21,8 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 pytestmark = pytest.mark.unit
 
 TOPICS = REPO / "configs/can/names.yaml"
-SETUP = REPO / "src/hardware/can_bus/rover_can/scripts/setup_can.sh"
-BOARDS = tuple(yaml.safe_load((REPO / "configs/can/nodes.yaml").read_text())["nodes"])
+SETUP = REPO / "src/hardware/can_bus/rover_can_bus/scripts/setup_can.sh"
+BOARDS = tuple(yaml.safe_load((REPO / "configs/can/boards.yaml").read_text())["boards"])
 
 
 def rover_cli_buses():
@@ -43,10 +43,10 @@ class Moved:
     def __init__(self, folder, moves):
         self.root = folder / "configs"
         shutil.copytree(REPO / "configs", self.root)
-        file = self.root / "can" / "nodes.yaml"
+        file = self.root / "can" / "boards.yaml"
         text = file.read_text(encoding="utf-8")
         for board, bus in moves.items():
-            pattern = rf"(?m)^(  {board}: \{{node_id: \d+, bus: )\w+"
+            pattern = rf"(?m)(^  {board}:\n(?:    .*\n)*?    bus: )\w+"
             text, found = re.subn(pattern, rf"\g<1>{bus}", text)
             assert found == 1, board
         file.write_text(text, encoding="utf-8")
@@ -67,24 +67,20 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
     assert {board: where[board] for board in moves} == moves
     started = moved.files.buses()
     assert {bus.name for bus in started} == set(where.values())
-    health = [names(bus.manager)["health_topic"] for bus in started]
     for bus in started:
         on_bus = [board for board, name in where.items() if name == bus.name]
         for node in (bus.driver, bus.manager):
             given = yaml.safe_load(Path(moved.files.node(node)).read_text())
             assert given[node]["ros__parameters"]["devices"] == on_bus
         assert names(bus.manager)["control_service"]
-    # the wheel nodes hear every manager that runs, and every board node has its file
-    for consumer in ("drive_sensor", "wheel_actuator"):
-        assert set(health) <= set(names(consumer)["health_topics"])
+    # every board has its board node file
     for board in BOARDS:
-        for side in ("sensor", "actuator"):
-            assert moved.files.node(f"{board}_{side}")
+        assert moved.files.node(f"{board}_board")
 
-    rover_can = rover_cli_buses()(moved.root, TOPICS)
-    assert [r.bus for r in rover_can.requests([])] == [bus.name for bus in started]
+    rover_can_bus = rover_cli_buses()(moved.root, TOPICS)
+    assert [r.bus for r in rover_can_bus.requests([])] == [bus.name for bus in started]
     for board, bus in moves.items():
-        (request,) = rover_can.requests([board])
+        (request,) = rover_can_bus.requests([board])
         assert (request.bus, request.boards) == (bus, (board,))
 
 

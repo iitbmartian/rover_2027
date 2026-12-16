@@ -28,8 +28,6 @@ CLASSIC = {
     "axis_base": -1,
     "axis_shoulder": 1,
     "axis_elbow": 4,
-    "axis_gripper": 7,
-    "axis_gripper_servo": 6,
     "triggers_elbow": [-1, -1],
     "buttons_wrist_roll": [-1, -1],
     "buttons_wrist_pitch": [-1, -1],
