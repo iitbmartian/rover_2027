@@ -20,6 +20,10 @@ setup(
         ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
         ("share/" + package_name, ["package.xml", "contract.yaml"]),
         ("share/" + package_name + "/config", glob("config/*.yaml")),
+        *[
+            (f"share/{package_name}/config/{feature}", glob(f"config/{feature}/*.yaml"))
+            for feature in ("boxes", "assay", "panorama")
+        ],
         ("share/" + package_name + "/launch", glob("launch/*.py")),
     ],
     install_requires=["setuptools"],

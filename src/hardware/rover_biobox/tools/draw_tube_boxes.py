@@ -3,7 +3,7 @@
     python3 tools/draw_tube_boxes.py frame.jpg --box 2
 
 Ported from ABex calibrate_rois.py. Draw each box inside clear liquid: avoid sediment, the meniscus
-and glare stripes. Paste the printed block below tube_boxes: in config/assay_model.yaml. The
+and glare stripes. Paste the printed block below tube_boxes: in config/assay/assay_model.yaml. The
 frame must be a full size frame of that box's camera (image_width x image_height of that file).
 """
 
@@ -15,7 +15,7 @@ import cv2
 import yaml
 from rover_biobox.assay.tube_boxes import TubeBox, TubeBoxError, TubeBoxes
 
-CONFIG = Path(__file__).resolve().parents[1] / "config" / "assay_model.yaml"
+CONFIG = Path(__file__).resolve().parents[1] / "config" / "assay" / "assay_model.yaml"
 WINDOW = "Draw tube boxes"
 GREEN = (0, 255, 0)  # BGR
 INDENT = " " * 6  # below assay_model, ros__parameters, tube_boxes
@@ -34,13 +34,13 @@ class TubeBoxDrawer:
 
     @staticmethod
     def configured_tubes(path=CONFIG):
-        """The tubes of config/assay_model.yaml, in order."""
+        """The tubes of config/assay/assay_model.yaml, in order."""
         with open(path, encoding="utf-8") as file:
             return list(yaml.safe_load(file)["assay_model"]["ros__parameters"]["tubes"])
 
     @staticmethod
     def yaml_block(box, boxes):
-        """The box<N> block of tube_boxes, indented to paste into config/assay_model.yaml."""
+        """The box<N> block of tube_boxes, indented to paste into config/assay/assay_model.yaml."""
         lines = [f"{INDENT}box{box}:"]
         for b in boxes:
             lines.append(f"{INDENT}  {b.name}: {{x: {b.x}, y: {b.y}, w: {b.w}, h: {b.h}}}  # px")
