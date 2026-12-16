@@ -4,13 +4,13 @@ Per wheel the node publishes an Stm32BoardCommand on hw/<w>/command (motor dutie
 and signed, stamped like the effort they come from) and reads the Stm32BoardState on hw/<w>/state
 and the BoardHeartbeat on hw/<w>/health. The board is the real board node or, on a simulated target,
 the simulator's WheelBoardEmulator. mobility/effort_cmd becomes the duties: EffortIntake of the kit
-clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it. All
-eight duties are checked before any is sent (DutyCheck). With send_on_arrival a new effort is sent
-at once, two sends at least min_send_interval apart, and the last effort is repeated at update_rate
-once none arrived for repeat_after; zeros go out from the start and after effort_timeout of silence.
-A brake that engages is sent at once, as zero duty or, with brake_hold, as the controller's braking
-effort. A wheel whose board is not ready in a fresh health report gets no command and gives no
-feedback.
+clamps it, applies the deadband, max_duty and hysteresis, and cmd_sign of each joint flips it
+(read_sign flips what is read). All eight duties are checked before any is sent (DutyCheck). With
+send_on_arrival a new effort is sent at once, two sends at least min_send_interval apart, and the
+last effort is repeated at update_rate once none arrived for repeat_after; zeros go out from the
+start and after effort_timeout of silence. A brake that engages is sent at once, as zero duty or,
+with brake_hold, as the controller's braking effort. A wheel whose board is not ready in a fresh
+health report gets no command and gives no feedback.
 
 Every value changes while the node runs. A live one (the duty values, pacing, timeouts, windows,
 restart_delay) applies at once and keeps the brake, the hysteresis and the pacing state. A restart
@@ -71,6 +71,7 @@ class WheelBoardsNode(AdapterNode):
     """
 
     SETTINGS_FILE = "the wheel_boards block of the target's file"
+    JOINT_KEYS = (*AdapterNode.JOINT_KEYS, "read_sign")
     TAKES_CHANGES = True  # every parameter is live or restart, see WheelParameterTable
 
     def __init__(self, **node_kwargs):
@@ -121,6 +122,7 @@ class WheelBoardsNode(AdapterNode):
         self.brake_hold = settings.brake_hold
         self.publish_on_new_data = settings.publish_on_new_data
         self.cmd_sign = settings.cmd_sign
+        self.read_sign = settings.read_sign
         self.wheels = WheelMap(settings.steer_motor, settings.drive_motor)
 
     def _make_timers(self):
@@ -418,17 +420,17 @@ class WheelBoardsNode(AdapterNode):
             steer, drive = f"{wheel}_steer", f"{wheel}_drive"
             usable = self.gate.open(wheel, now)
             if usable and track.angle is not None:
-                self.pos[steer] = track.angle
-                self.vel[steer] = track.angle_rate
+                self.pos[steer] = self.read_sign[steer] * track.angle
+                self.vel[steer] = self.read_sign[steer] * track.angle_rate
             else:
                 self.pos.pop(steer, None)
                 self.vel.pop(steer, None)
             speed = track.speed
             if usable and speed is not None and abs(speed) <= self.max_speed:
-                self.vel[drive] = speed
+                self.vel[drive] = self.read_sign[drive] * speed
             else:
                 self.vel.pop(drive, None)  # never an old or implausible speed as fresh
-            self.drive_pos[drive] = track.position
+            self.drive_pos[drive] = self.read_sign[drive] * track.position
 
     def publish_feedback(self):
         """The usable wheels, with the effort last sent while it is still fresh."""
