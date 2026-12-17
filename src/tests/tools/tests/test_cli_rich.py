@@ -383,3 +383,27 @@ def test_a_dry_run_result_says_nothing_was_done(wide):
     out.dry_run = True
     out.result(True, "drive is up in 0.0 s")
     assert "dry run: nothing was started or stopped" in wide.export_text()
+
+
+def test_an_arrow_from_a_terminal_is_an_arrow_and_not_escape():
+    import os
+    import pty
+
+    from app.menu import DOWN_KEY as DOWN, ESCAPE, UP_KEY, KeyReader
+
+    leader, follower = pty.openpty()
+    try:
+        import termios
+        import tty
+
+        tty.setraw(follower, termios.TCSANOW)  # raw before typing, as a key press arrives
+        reader = KeyReader(follower)
+        os.write(leader, b"\x1b[A\x1b[B\x1bOB")
+        assert [reader.read(), reader.read(), reader.read()] == [UP_KEY, DOWN, DOWN]
+        os.write(leader, b"\x1b")
+        assert reader.read() == ESCAPE
+        os.write(leader, b"q")
+        assert reader.read() == "q"
+    finally:
+        os.close(leader)
+        os.close(follower)

@@ -28,30 +28,48 @@ SMALLEST_LIST = 5  # rows of the list kept on a short terminal
 
 
 class KeyReader:
-    """Reads one key from a posix terminal: up, down, enter, quit, escape, or the character."""
+    """Reads one key from a posix terminal: up, down, enter, quit, escape, or the character.
+
+    It reads bytes from the file descriptor itself: Python's text buffer would take the whole
+    arrow sequence (Esc [ A) at once and leave nothing for the wait, so an arrow read as Esc.
+    """
 
     ARROWS = {"A": UP_KEY, "B": DOWN_KEY}
     PLAIN = {"\r": ENTER, "\n": ENTER, "\x7f": BACKSPACE, "\x08": BACKSPACE}
 
+    def __init__(self, fd=None):
+        self._fd = sys.stdin.fileno() if fd is None else fd
+
     def read(self) -> str:
-        import select
         import termios
         import tty
 
-        fd = sys.stdin.fileno()
-        saved = termios.tcgetattr(fd)
+        saved = termios.tcgetattr(self._fd)
         try:
-            tty.setraw(fd)
-            key = sys.stdin.read(1)
+            tty.setraw(self._fd, termios.TCSANOW)  # TCSAFLUSH would drop keys typed ahead
+            key = self._byte()
             if key == "\x1b":
-                waiting = select.select([sys.stdin], [], [], 0.05)[0]
-                rest = sys.stdin.read(2) if waiting else ""
-                return self.ARROWS.get(rest[-1:], ESCAPE) if rest[:1] == "[" else ESCAPE
+                return self._escape()
         finally:
-            termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+            termios.tcsetattr(self._fd, termios.TCSADRAIN, saved)
         if key == "\x03":
             raise KeyboardInterrupt
         return self.PLAIN.get(key, key)
+
+    def _byte(self, wait=None) -> str:
+        """One byte as a character, or "" when none comes within wait seconds."""
+        import os
+        import select
+
+        if wait is not None and not select.select([self._fd], [], [], wait)[0]:
+            return ""
+        return os.read(self._fd, 1).decode("utf-8", "replace")
+
+    def _escape(self) -> str:
+        """An arrow (Esc [ A, or Esc O A in application mode) or Esc alone."""
+        if self._byte(0.05) not in ("[", "O"):
+            return ESCAPE
+        return self.ARROWS.get(self._byte(0.05), ESCAPE)
 
 
 @dataclass(frozen=True)
