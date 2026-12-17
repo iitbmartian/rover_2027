@@ -17,6 +17,21 @@ class UpCommand(Command):
     description = "the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench"
     LEVELS = "up <level ...> [name=value] [--sim gazebo|unity] [--here]"
     passthrough = True
+    see_also = ("down", "status", "logs")
+    summaries = {
+        usage: "the dashboard: the Pi's stack, joystick and bench",
+        LEVELS: "start levels and what they need",
+    }
+    form_examples = {
+        usage: ("rover up pi@192.168.1.5", "rover up --setup"),
+        LEVELS: ("rover up drive", "rover up drive --sim gazebo"),
+    }
+
+    def documented(self, parser):
+        from .levels import LevelArguments
+
+        parser.add_argument("levels", nargs="*", help="levels, and name=value for their launch")
+        LevelArguments.add(parser)
 
     @property
     def forms(self) -> tuple:

@@ -15,6 +15,8 @@ class SetupCommand(Command):
     group = "Workspace"
     usage = "setup [--ci]"
     description = "install what the repository needs (asks for sudo)"
+    summary = "install what the repository needs"
+    form_examples = {usage: ("rover setup",)}
 
     def arguments(self, parser):
         parser.add_argument("--ci", action="store_true", help="for the CI container: no git hooks")

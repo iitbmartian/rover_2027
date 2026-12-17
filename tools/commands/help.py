@@ -3,7 +3,9 @@
 import argparse
 import sys
 
+from app.errors import ErrorReport
 from app.output import rich_wanted
+from app.theme import Theme
 
 from .base import Command
 
@@ -14,6 +16,8 @@ class HelpCommand(Command):
     usage = "help [command]"
     description = "every command, or the arguments of one; `rover` alone lists them too"
     on_host = True
+    summary = "every command, or one in detail"
+    form_examples = {usage: ("rover help up",)}
 
     def __init__(self, context, index):
         super().__init__(context)
@@ -29,9 +33,11 @@ class HelpCommand(Command):
     def run(self, args) -> int:
         rich = None
         if rich_wanted():
+            from app.header import Header
             from app.rich_help import RichHelp
 
-            rich = RichHelp(self._index)
+            header = Header(self._context.repo, self._context.settings.levels).text()
+            rich = RichHelp(self._index, header=header)
         if not args.topic:
             if rich is None:
                 print(self._index.text())
@@ -39,6 +45,9 @@ class HelpCommand(Command):
                 rich.index()
             return 0
         command = self._index.commands.get(args.topic)
+        if command is None and rich is not None:
+            ErrorReport(Theme.console()).unknown(args.topic, list(self._index.commands))
+            return 1
         if command is None:
             sys.exit(f"unknown command: {args.topic}. `rover help` lists them")
         if rich is None:

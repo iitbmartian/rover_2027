@@ -16,6 +16,8 @@ class ParamsCommand(Command):
         "YAML values on the running nodes: at every save or once, compared, or written back"
     )
     passthrough = True
+    summary = "YAML values on the running nodes"
+    see_also = ("up", "status")
 
     def run(self, args) -> int:
         script = self._context.repo / self._context.settings.params.script

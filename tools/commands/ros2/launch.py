@@ -17,7 +17,7 @@ class LaunchCommand(Ros2Command):
         targets = self._context.settings.launch.targets
         if not args.words or args.words[0] not in targets:
             sys.exit(f"usage: rover launch <name>, names: {', '.join(targets)}")
-        return self.ros2(["launch", *targets[args.words[0]], *args.words[1:]])
+        return self.ros2(["launch", *targets[args.words[0]], *args.words[1:]], timed=True)
 
     @property
     def completions(self) -> list:
