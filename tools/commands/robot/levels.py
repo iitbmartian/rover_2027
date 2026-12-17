@@ -49,7 +49,8 @@ class LevelSession:
         if self.out.rich:
             self.out.header = Header(context.repo, settings, this, sim).text()
         shell = context.shell
-        fields = {"repo": context.repo, "computer": this or socket.gethostname()}
+        named = computers.sim_computer if sim else (this or socket.gethostname())
+        fields = {"repo": context.repo, "computer": named}
         parts = RunnerParts(
             levels,
             StateFolder(Path(settings.state).expanduser()),

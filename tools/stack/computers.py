@@ -41,11 +41,12 @@ class Computers:
         [Step('pi', ('can', 'boards')), Step('nuc', ('loops',))]
     """
 
-    def __init__(self, computers, domain, sim_domain, checkout):
+    def __init__(self, computers, domain, sim_domain, checkout, sim_computer="pi"):
         self._computers = {c.name: c for c in computers}
         self.domain = domain
         self.sim_domain = sim_domain
         self.checkout = checkout
+        self.sim_computer = sim_computer  # the computer this one stands for on a simulator
 
     @classmethod
     def load(cls, path: Path):
@@ -62,7 +63,11 @@ class Computers:
                 )
                 for name, body in data["computers"].items()
             ]
-            return cls(found, int(data["domain"]), int(data["sim_domain"]), data["checkout"])
+            stands_for = str(data.get("sim_computer", "pi"))
+            if stands_for not in {c.name for c in found}:
+                raise ComputersError(f"{path}: sim_computer {stands_for} is no computer of it")
+            domain, sim_domain = int(data["domain"]), int(data["sim_domain"])
+            return cls(found, domain, sim_domain, data["checkout"], stands_for)
         except (KeyError, TypeError, AttributeError, ValueError) as error:
             raise ComputersError(f"{path}: {error!r} is missing or of the wrong kind") from error
 

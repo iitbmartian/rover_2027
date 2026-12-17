@@ -137,3 +137,9 @@ def test_the_index_lists_the_level_commands(dry):
     text = "\n".join(dry("help")[1])
     for usage in ("up <level ...>", "down [level ...]", "restart <level ...>", "status [-v]"):
         assert usage in text
+
+
+def test_health_on_a_simulator_is_named_after_the_computer_the_laptop_stands_for(dry):
+    code, lines = dry("up", "health", "--sim", "gazebo", "--computer", "laptop", "--plain")
+    text = "\n".join(lines)
+    assert code == 0 and "computer:=pi" in text and "computer:=laptop" not in text

@@ -21,8 +21,10 @@ class Session:
         self._computers = computers
         self._this = this  # the name of this computer, or "" when it is not one of them
         self._simulator = simulator
-        # {computer} in a node name is each computer that runs the level, or this one on a simulator
-        self._levels = levels.placed(lambda name: (this,) if simulator else computers.runs(name))
+        # {computer} in a node name is each computer that runs the level; on a simulator, the
+        # computer the laptop stands for (sim_computer), a name the health configs know
+        stands_for = (computers.sim_computer,)
+        self._levels = levels.placed(lambda name: stands_for if simulator else computers.runs(name))
         self._runner = runner
         self._remote = remote
         self._graph = graph
