@@ -143,3 +143,13 @@ def test_health_on_a_simulator_is_named_after_the_computer_the_laptop_stands_for
     code, lines = dry("up", "health", "--sim", "gazebo", "--computer", "laptop", "--plain")
     text = "\n".join(lines)
     assert code == 0 and "computer:=pi" in text and "computer:=laptop" not in text
+
+
+def test_a_launch_argument_after_an_option_replaces_it_in_the_simulator_too(dry):
+    code, lines = dry(
+        "up", "drive", "--sim", "gazebo", "gui=false", "--computer", "laptop", "--plain"
+    )
+    text = "\n".join(lines)
+    assert code == 0 and "gui:=false" in text and "gui:=true" not in text
+    sim = next(line for line in lines if "sim.launch.py" in line)
+    assert sim.count(" gui:=") == 1  # teleop_gui is another argument

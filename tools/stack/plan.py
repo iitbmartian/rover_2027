@@ -40,6 +40,7 @@ class Launching:
     launch: object
     chosen: list = field(default_factory=list)  # the nodes the launch argument is asked for
     extra: list = field(default_factory=list)
+    overrides: list = field(default_factory=list)  # name:=value that replace an argument only
     joined: list = field(default_factory=list)  # nodes of the levels that share the launch
 
     @property
@@ -51,7 +52,13 @@ class Launching:
         """The words after `ros2 launch`."""
         value = ",".join(n.removesuffix(self.launch.suffix) for n in self.chosen)
         args = [a.format(**fields) for a in self.launch.with_argument(value)]
-        return [self.launch.package, self.launch.file, *args, *self.extra]
+        for given in [*self.overrides, *self.extra]:
+            key = given.split(":=", 1)[0] + ":="
+            if any(a.startswith(key) for a in args):
+                args = [given if a.startswith(key) else a for a in args]
+            elif given in self.extra:
+                args.append(given)
+        return [self.launch.package, self.launch.file, *args]
 
 
 @dataclass(frozen=True)
@@ -88,6 +95,10 @@ class Planner:
                     f"wait for it, or stop it: rover down {name}",
                 )
             steps += self._level(name, snapshot, pending, extra.get(name, ()))
+        overrides = list(extra.get("*", ()))
+        for step in steps:
+            if isinstance(step, Launching):
+                step.overrides = overrides
         return Plan(tuple(steps))
 
     def _level(self, name, snapshot, pending, extra):

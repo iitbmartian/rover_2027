@@ -106,10 +106,14 @@ class LevelArguments:
 
     @staticmethod
     def split(words):
-        """(level names, {level: launch arguments}) of words like boards wheels=fr."""
+        """(level names, {level: launch arguments}) of words like boards wheels=fr. The levels
+        named get each argument; under "*" it replaces the same argument of every other launch,
+        as gui=false does for the simulator that a level needs."""
         names = [w for w in words if "=" not in w]
         given = [f"{k}:={v}" for k, v in (w.split("=", 1) for w in words if "=" in w)]
-        return names, {name: tuple(given) for name in names} if given else {}
+        if not given:
+            return names, {}
+        return names, {**{name: tuple(given) for name in names}, "*": tuple(given)}
 
 
 class UpLevels:
@@ -127,7 +131,7 @@ class UpLevels:
         parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
         parser.add_argument("levels", nargs="*", help="levels, and name=value for their launch")
         LevelArguments.add(parser)
-        args = parser.parse_args(words)
+        args = parser.parse_intermixed_args(words)  # name=value may follow an option
         names, extra = LevelArguments.split(args.levels)
         built = LevelSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
