@@ -67,19 +67,18 @@ def test_the_board_follows_its_bus_line(tmp_path, moves):
     assert {board: where[board] for board in moves} == moves
     started = moved.files.buses()
     assert {bus.name for bus in started} == set(where.values())
-    health = [names(bus.manager)["health_topic"] for bus in started]
     for bus in started:
         on_bus = [board for board, name in where.items() if name == bus.name]
         for node in (bus.driver, bus.manager):
             given = yaml.safe_load(Path(moved.files.node(node)).read_text())
             assert given[node]["ros__parameters"]["devices"] == on_bus
         assert names(bus.manager)["control_service"]
-    # the wheel nodes hear every manager that runs, and every board node has its file
-    for consumer in ("drive_sensor", "wheel_actuator"):
-        assert set(health) <= set(names(consumer)["health_topics"])
+    # every board has its board node file, and the arm boards their sensor and actuator files
     for board in BOARDS:
-        for side in ("sensor", "actuator"):
-            assert moved.files.node(f"{board}_{side}")
+        assert moved.files.node(f"{board}_board")
+        if board not in ("fr", "fl", "br", "bl"):
+            for side in ("sensor", "actuator"):
+                assert moved.files.node(f"{board}_{side}")
 
     rover_can_bus = rover_cli_buses()(moved.root, TOPICS)
     assert [r.bus for r in rover_can_bus.requests([])] == [bus.name for bus in started]

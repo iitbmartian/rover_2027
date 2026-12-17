@@ -1,4 +1,4 @@
-"""Start the actuator nodes of the rover's boards: wheels, wrist, link base and ODrives.
+"""Start the actuator nodes of the boards not yet moved to a board node: wrist, link base, ODrives.
 
 ros2 launch rover_actuators actuators.launch.py
 ros2 launch rover_actuators actuators.launch.py boards:=wrist,base
@@ -18,14 +18,14 @@ from rover_node_kit.launch.settings_files import SettingsFiles
 
 PACKAGE = "rover_actuators"
 TOPICS = LaunchFiles.can_file("topics")
-SETTINGS = {"wheel_params": "wheels.yaml", "arm_params": "arm.yaml"}
+SETTINGS = {"arm_params": "arm.yaml"}
 
 
 class ActuatorsLaunch:
     """The launch description of the actuator nodes."""
 
     def description(self):
-        """Arguments boards, respawn, topics, wheel_params, arm_params and actuator_directions."""
+        """Arguments boards, respawn, topics, arm_params and actuator_directions."""
         return BoardLaunch(PACKAGE, "actuator", SETTINGS, TOPICS, self._check).description()
 
     @staticmethod

@@ -119,8 +119,7 @@ void boards_text(std::string & out, const DumpInput & in)
       std::to_string(c.refused_not_in_class) + " not in class, " +
       std::to_string(c.refused_wrong_length) + " wrong length, " +
       std::to_string(c.refused_stopped) + " stopped, " + std::to_string(c.refused_queue_full) +
-      " queue full, safe frames " + std::to_string(c.safe_frames) + ", heartbeats " +
-      std::to_string(c.heartbeats) + "\n";
+      " queue full, safe frames " + std::to_string(c.safe_frames) + "\n";
   }
 }
 

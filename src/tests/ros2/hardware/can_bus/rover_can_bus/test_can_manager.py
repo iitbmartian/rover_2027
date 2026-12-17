@@ -13,7 +13,7 @@ import pytest
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from can_boards import CHANNEL, NO_CHANNEL, Boards, can_id, require_bus
-from configs_values import DRIVER, DRIVER_FILE, MANAGER, MANAGER_FILE, NAMES_FILE, full, node_args
+from configs_values import DRIVER, DRIVER_FILE, MANAGER, MANAGER_FILE, full, node_args
 from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
 from lifecycle_msgs.msg import State, Transition
 from lifecycle_msgs.srv import ChangeState, GetState
@@ -69,13 +69,12 @@ def manager_argv(folder, channel=CHANNEL, **params):
 
 
 class FakeBoards:
-    """The three boards, and the heartbeats the host sends to the wheel and wrist, every 50 ms."""
+    """The three boards, and the heartbeat frames of the wheel and wrist, every 50 ms: the manager
+    counts them as frames, the heartbeat is the board node's."""
 
     def __init__(self, bus):
         self.bus = bus
         self.silent = set()  # boards that send nothing
-        self.no_reply = False
-        self.wrong_reply = False
         self.sent = []  # ids of every frame put on the bus
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -93,10 +92,8 @@ class FakeBoards:
             self.send(can_id(NODES["fr"], 2), bytes([a, b]))  # the host's
             if "fr" not in self.silent:
                 self.send(can_id(NODES["fr"], 4), bytes(8))  # sensors of the wheel class
-                if not self.no_reply:
-                    total = a + b + (1 if self.wrong_reply else 0)
-                    # heartbeat_reply of the wheel class: 8 bytes, the sum first, the rest zero
-                    self.send(can_id(NODES["fr"], 6), total.to_bytes(2, "little") + bytes(6))
+                # heartbeat_reply of the wheel class: 8 bytes, the sum first, the rest zero
+                self.send(can_id(NODES["fr"], 6), (a + b).to_bytes(2, "little") + bytes(6))
             self.send(can_id(NODES["wrist"], 0), bytes([a, b]))  # the host's
             if "wrist" not in self.silent:
                 self.send(can_id(NODES["wrist"], 2), bytes(8))
@@ -249,18 +246,6 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         for name in names:
             manager.wait_state(name, BoardHealth.HEALTHY)
 
-        fakes.no_reply = True  # frames go on, the heartbeat is gone
-        board = manager.wait_state("fr", BoardHealth.UNHEALTHY)
-        assert "no heartbeat" in board.reason
-        fakes.no_reply = False
-        manager.wait_state("fr", BoardHealth.HEALTHY)
-
-        fakes.wrong_reply = True
-        wait_for(lambda: "wrong heartbeat" in manager.board("fr").reason, 8.0, "a wrong heartbeat")
-        assert manager.board("fr").state == BoardHealth.UNHEALTHY
-        fakes.wrong_reply = False
-        manager.wait_state("fr", BoardHealth.HEALTHY)
-
         fakes.silent = {"fr", "wrist", "elbow"}
         for name in names:
             manager.wait_state(name, BoardHealth.LOST)
@@ -280,18 +265,23 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
         )
         health = manager.health()
         assert health.connected and health.bus_state == "ok" and health.bus_load > 0
-        # a whole rate window after the silence
-        wait_for(lambda: manager.board("fr").rx_rate > 10, 5.0, "the rate of fr")
-        fr = manager.board("fr")
-        assert fr.rx_frames > 20 and fr.tx_frames > 10
-        assert 0 <= fr.heartbeat_delay < 0.1 and fr.wrong_heartbeats > 0
+
+        # a whole rate window after the silence, and the counts it needs: the rate and the counts
+        # are taken at different moments, so the counts are waited for as well
+        def counted():
+            board = manager.board("fr")
+            types = {t.name: t for t in board.types}
+            enough = board.rx_frames > 20 and board.tx_frames > 10 and "sensors" in types
+            return board if board.rx_rate > 10 and enough and types["sensors"].frames > 10 else None
+
+        fr = wait_for(counted, 8.0, "the rate and the counts of fr")
         types = {t.name: t for t in fr.types}
-        assert types["sensors"].frames > 10 and types["heartbeat"].sent
+        assert types["heartbeat"].sent
         assert types["sensors"].longest_gap > 0.5  # the silence above
 
         reset = manager.probe.create_client(Trigger, "can/can0/health/reset")
         assert manager.call(reset, Trigger.Request()).success
-        wait_for(lambda: manager.board("fr").wrong_heartbeats == 0, 3.0, "counters reset")
+        wait_for(lambda: manager.board("fr").rx_frames < fr.rx_frames, 3.0, "counters reset")
         assert manager.board("fr").state == BoardHealth.HEALTHY
 
         status = manager.command("status", ["fr"])
@@ -309,12 +299,13 @@ def test_boards_stop_and_return(ros, bus, fakes, tmp_path):
     log = rows(tmp_path)
     assert {r["event"] for r in log} == {"health", "command", "counts"}
     changes = [r["state"] for r in log if r["event"] == "health" and r["board"] == "fr"]
-    assert {"healthy", "unhealthy", "lost"} <= set(changes)
+    assert {"healthy", "lost"} <= set(changes)
+    assert "unhealthy" not in set(changes)  # the heartbeat is the board node's
     assert any(r["board"] == "fr" and int(r["rx_frames"] or 0) > 0 for r in log)
 
 
 @pytest.mark.limit(60)
-def test_a_silent_or_wrong_board_is_an_error_in_diagnostics(ros, bus, fakes, tmp_path):
+def test_a_silent_board_is_an_error_in_diagnostics(ros, bus, fakes, tmp_path):
     probe = Probe()
     probe.listen("diagnostics", DiagnosticArray, 100)
 
@@ -334,13 +325,6 @@ def test_a_silent_or_wrong_board_is_an_error_in_diagnostics(ros, bus, fakes, tmp
 
     with running(ros, manager_argv(tmp_path), probe):
         wait_level("fr", DiagnosticStatus.OK, "healthy")
-        fakes.no_reply = True  # frames go on: unhealthy
-        wait_level("fr", DiagnosticStatus.ERROR, "unhealthy: no heartbeat")
-        fakes.no_reply = False
-        wait_level("fr", DiagnosticStatus.OK, "healthy")
-        fakes.wrong_reply = True
-        wait_level("fr", DiagnosticStatus.ERROR, "unhealthy: wrong heartbeat reply")
-        fakes.wrong_reply = False
         fakes.silent = {"fr"}  # nothing at all: lost
         wait_level("fr", DiagnosticStatus.ERROR, "lost")
         assert status("wrist")[0] == DiagnosticStatus.OK
@@ -487,11 +471,7 @@ def test_the_graph_and_the_file_match(ros, tmp_path):
             pattern = NamePattern(entry["name"])
             found = [t for name, t in services.items() if pattern.matches(name.lstrip("/"))]
             assert found and all(t == [entry["type"]] for t in found), entry["name"]
-        # the "/**" block of names.yaml holds the rx and tx topic names of the board nodes
-        shared = yaml_parameters(NAMES_FILE, "/**")
-        params = {
-            k: v for k, v in yaml_parameters(CONFIG, "can_manager_can0").items() if k not in shared
-        }
+        params = yaml_parameters(CONFIG, "can_manager_can0")
         assert unknown_parameters(Declared(declared_names(manager)), params) == []
 
 

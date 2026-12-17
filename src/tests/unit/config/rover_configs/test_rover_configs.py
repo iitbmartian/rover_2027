@@ -168,31 +168,18 @@ def test_the_payload_bus_carries_the_arm_classes(config):
     assert odrive["estop"] == {"type": 2, "kind": "stop", "length": 0, "cancels": ["input_vel"]}
     assert odrive["input_vel"]["at_start"] is False
     manager = CanParameters(config).can_manager("can1")["class"]["odrive"]
-    assert "heartbeat_request" not in manager and manager["heartbeat"] == "heartbeat"
+    assert "heartbeat" not in manager and "heartbeat_request" not in manager
     assert manager["message"]["heartbeat"] == {"type": 1, "length": 6}
 
 
-def test_can_bus_sends_the_heartbeat_of_every_class_that_has_one(config):
+def test_can_bus_sends_no_heartbeat_but_its_frame_stays_a_tx_message(config):
     arm = CanParameters(config).can_bus("can1")["class"]
     drive = CanParameters(config).can_bus("can0")["class"]
-    for name, beat in (
-        ("wheel", drive["wheel"]["heartbeat"]),
-        *((c, arm[c]["heartbeat"]) for c in HEARTBEAT_ARM),
-    ):
+    for name, found in (("wheel", drive["wheel"]), *((c, arm[c]) for c in HEARTBEAT_ARM)):
         frame = config.can_class(name).frame("heartbeat")
-        assert beat["message"] == "heartbeat"
-        assert beat["period"] == frame.period == 0.1
-        assert beat["value_max"] == config.can_class(name).settings["heartbeat_value_max"]
-        assert beat["first"] == {"offset": 0, "type": "uint8"}
-        assert beat["second"]["offset"] == 1
-        assert beat["type"] == frame.type  # the frame's own entry is still there
-    assert "message" not in arm["odrive"].get("heartbeat", {})
-
-
-def test_every_heartbeat_is_sent_whatever_the_board_streams(config):
-    classes = CanParameters(config).can_bus("can1")["class"]
-    for name in ("wrist", "base"):
-        assert classes[name]["heartbeat"]["while_type"] == -1
+        assert found["heartbeat"] == {"type": frame.type, "kind": "command", "length": 2}
+    manager = CanParameters(config).can_manager("can0")["class"]["wheel"]
+    assert "heartbeat" not in manager and "heartbeat_request" not in manager
 
 
 def test_a_board_that_sends_events_has_its_own_tx_depth_and_the_wheels_use_the_default(config):
@@ -228,7 +215,7 @@ def test_board_nodes_get_layouts_and_board_values(config):
     assert wrist["id_shift"] == 5 and wrist["class"] == "wrist"
     assert wrist["command"]["vel_r"]["pwm"] == {"offset": 3, "type": "uint8", "scale": 1.0}
     assert "heartbeat" not in wrist  # can_bus sends it
-    assert nodes["fl_sensor"]["sensors"]["steer_angle"]["offset"] == 6
+    assert nodes["wrist_sensor"]["feedback"]["quad_2"]["offset"] == 2
     assert nodes["shoulder_actuator"]["gear_ratio"] == 100.0
     assert nodes["elbow_actuator"]["gear_ratio"] == 50.0
     assert "length" not in nodes["elbow_sensor"]["heartbeat"]
@@ -237,6 +224,9 @@ def test_board_nodes_get_layouts_and_board_values(config):
 def test_every_board_node_names_its_class(config):
     nodes = NodeParameters(config).nodes()
     for board in config.nodes:
+        if board.class_name == "wheel":  # a wheel's class is in its board node's frames
+            assert f"{board.name}_sensor" not in nodes
+            continue
         for side in ("sensor", "actuator"):
             assert nodes[f"{board.name}_{side}"]["class"] == board.class_name
 

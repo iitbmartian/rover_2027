@@ -1,11 +1,12 @@
-"""The actuator and sensor nodes of the CAN boards and the parameter files of each.
+"""The actuator and sensor nodes of the CAN boards not yet moved to a board node, and the parameter
+files of each.
 
-Every board of configs/can/boards.yaml has one sensor node, <board>_sensor (rover_sensors, reads),
-and one actuator node, <board>_actuator (rover_actuators, sends). Both sides run one executable for
-every board; the class of the board, from configs/, picks what the node does. A board added, renamed
-or moved to another bus needs no edit here.
+Every wrist, base and ODrive board of configs/can/boards.yaml has one sensor node, <board>_sensor
+(rover_sensors, reads), and one actuator node, <board>_actuator (rover_actuators, sends). Both sides
+run one executable for every board; the class of the board, from configs/, picks what the node does.
+The wheel boards have only their board node, <board>_board (rover_can_boards).
 
-The settings files keep one block per class (wheel_sensor, odrive_actuator, ...): each node gets the
+The settings files keep one block per class (wrist_sensor, odrive_actuator, ...): each node gets the
 block of its class under its own name.
 """
 
@@ -21,11 +22,8 @@ PACKAGES = {"sensor": "rover_sensors", "actuator": "rover_actuators"}
 PLUGINS = {"sensor": "BoardSensorNode", "actuator": "BoardActuatorNode"}
 # class -> launch argument naming the settings file of its nodes, for each side
 SETTINGS = {
-    "wheel": {"sensor": "wheel_sensor_params", "actuator": "wheel_params"},
-    **{
-        kind: {"sensor": "arm_sensor_params", "actuator": "arm_params"}
-        for kind in ("wrist", "base", "odrive")
-    },
+    kind: {"sensor": "arm_sensor_params", "actuator": "arm_params"}
+    for kind in ("wrist", "base", "odrive")
 }
 
 
@@ -73,8 +71,6 @@ class BoardNodes:
 
     Args:
         files: a LaunchFiles; default: the installed one.
-        hashes: callable giving {wheel board: config_hash}; default: ParameterComposer of the
-            installed wheel configuration.
 
     Example:
         >>> nodes = BoardNodes()  # doctest: +SKIP
@@ -82,9 +78,8 @@ class BoardNodes:
         ['wrist_actuator']
     """
 
-    def __init__(self, files=None, hashes=None):
+    def __init__(self, files=None):
         self._files = files or LaunchFiles()
-        self._hashes = hashes or self._installed_hashes
 
     def all(self):
         """Every board node, board by board in the order of configs/can/boards.yaml, the sensor
@@ -114,15 +109,12 @@ class BoardNodes:
 
     def parameters(self, node, value):
         """The files of a BoardNode, in the order a later one wins. The names come first, so that
-        a node's own file may still set one. Then its settings file, its directions, its file of
-        configs/ and the config_hash of a wheel board. `value(argument)` gives the file of a launch
-        argument; each reaches the node with its class block renamed to the node."""
+        a node's own file may still set one. Then its settings file, its directions and its file of
+        configs/. `value(argument)` gives the file of a launch argument; each reaches the node with
+        its class block renamed to the node."""
         arguments = ["topics", node.params, f"{node.side}_directions"]
         parameters = [self.renamed(value(argument), node) for argument in arguments]
         parameters.append(self._files.node(node.name))
-        if node.block == "wheel_sensor":  # a board flashed with other values is not ready
-            hashed = {"config_hash": self._hashes()[node.device]}
-            parameters.append(self._files.override(node.name, hashed, "can"))
         return parameters
 
     @staticmethod
@@ -140,13 +132,6 @@ class BoardNodes:
         )
         content[node.name] = {"ros__parameters": merged}
         return LaunchFiles.temporary(node.name, content)
-
-    @staticmethod
-    def _installed_hashes():
-        # imported here: the composer imports rover_configs, which imports this module
-        from rover_configs.wheel_boards.parameter_composer import ParameterComposer
-
-        return ParameterComposer.installed().config_hashes()
 
 
 def _merged(base, over):

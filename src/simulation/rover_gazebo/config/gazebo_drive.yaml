@@ -15,11 +15,45 @@ wheel_controller:
     steer: {kp: 3.9, ki: 2.45, kd: 0.15, kr: 0.61, i_limit: 0.6, deadzone: 0.002}
     drive: {kp: 0.05, ki: 0.6, kd: 0.0, kv: 0.19, ks: 0.0, i_limit: 0.4, hold_i_limit: 0.3}
 
+# The wheel boards: the efforts of wheel_controller become duties for the adapter below, and the
+# states and health it publishes become the wheel feedback.
+wheel_boards:
+  ros__parameters:
+    feedback_source: gazebo
+    update_rate: 200.0
+    send_on_arrival: true
+    min_send_interval: 0.004
+    repeat_after: 0.005
+    effort_timeout: 0.25
+    brake_hold: false
+    max_duty: 1.0               # largest duty
+    deadband: 0.0               # effort needed to overcome static friction
+    start_effort: 0.001         # an effort from this size turns the duty on
+    stop_effort: 0.001          # and one below this turns it off, in between it holds (no chatter)
+    publish_on_new_data: false
+    feedback_on_complete: true
+    feedback_max_wait: 0.03
+    max_stamp_offset: 0.5
+    source_timeout: 0.15        # s, a wheel with no state this long is dropped
+    steer_rate_window: 0.02     # s over which the steering rate is taken from the angle
+    require_health: true
+    health_timeout: 2.0
+    state_depth: 5
+    command_depth: 1
+    topics:
+      command: hw/{w}/command
+      state: hw/{w}/state
+      health: hw/{w}/health
+    wheel:
+      steer_motor: motor1
+      drive_motor: motor2
+
+# Emulates the four wheel boards on the simulator's joints.
 gazebo_adapter:
   ros__parameters:
-    update_rate: 200.0
-    effort_timeout: 0.25
-    source_timeout: 0.15        # s, a joint with no joint_states sample this long is dropped
+    update_rate: 200.0          # Hz of the board states and the torque commands
+    command_timeout: 0.2        # s, an older board command counts as zero duty, as on the board
+    health_period: 0.5          # s between the boards' health reports
     feedback_topic: gz/joint_states     # joint_state_broadcaster, remapped by sim.launch.py
     suspension_joints: [FLS_joint, FRS_joint, BLS_joint, BRS_joint]   # read by gazebo_adapter itself (SuspensionRelay); model_joints has its own copy in model.yaml
     command_order: [fl, fr, bl, br]     # the joint order in controllers.yaml
@@ -28,12 +62,6 @@ gazebo_adapter:
     switch_controllers: false           # the effort controllers are spawned active
     activate_controllers: [steer_pid_controller, wheel_pid_controller]
     switch_service: controller_manager/switch_controller
-    publish_on_new_data: false
-    # how an effort of -1 to 1 becomes this target's actuator command
-    deadband: 0.0               # effort needed to overcome static friction
-    start_effort: 0.001          # an effort from this size turns the duty on
-    stop_effort: 0.001           # and one below this turns it off, in between it holds (no chatter)
-    max_duty: 1.0               # largest duty
     # true: the simulator model carries the back-EMF as joint damping (sim.launch.py), so it acts
     # without the delay of this node. Computed here it makes the wheels oscillate on a busy computer.
     back_emf_in_physics: true

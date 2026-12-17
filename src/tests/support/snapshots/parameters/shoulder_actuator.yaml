@@ -5,6 +5,7 @@ shoulder_actuator:
     device: shoulder
     node_id: 6
     id_shift: 5
+    tx_topic: can/shoulder/tx
     axis: 1
     heartbeat_timeout: 0.5
     gear_ratio: 100.0

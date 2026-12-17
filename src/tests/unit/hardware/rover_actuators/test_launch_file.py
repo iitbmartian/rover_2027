@@ -12,8 +12,8 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_actuators")) / "launch" / "actuators.launch.py"
-# the boards of configs/can/boards.yaml
-BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"]
+# the boards of configs/can/boards.yaml that still have an actuator node
+BOARDS = ["wrist", "base", "shoulder", "elbow"]
 
 
 def load():
@@ -55,9 +55,13 @@ def test_it_starts_every_actuator_node_by_default(monkeypatch):
     assert {n["executable"] for n in nodes.values()} == {"board_actuator_node"}
 
 
-def test_each_wheel_and_odrive_has_a_node_of_its_own(monkeypatch):
-    nodes = started(monkeypatch, boards="fr, elbow")
-    assert sorted(nodes) == ["elbow_actuator", "fr_actuator"]
+def test_each_odrive_has_a_node_of_its_own(monkeypatch):
+    nodes = started(monkeypatch, boards="shoulder, elbow")
+    assert sorted(nodes) == ["elbow_actuator", "shoulder_actuator"]
+
+
+def test_the_wheel_boards_get_no_actuator_node(monkeypatch):
+    assert started(monkeypatch, boards="fr, fl, br, bl") == {}
 
 
 def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):
@@ -79,7 +83,6 @@ def test_each_node_gets_the_names_its_file_and_its_configs_file(monkeypatch):
 @pytest.mark.parametrize(
     ("argument", "block", "new"),
     [
-        ("wheel_params", "wheel", "wheel_actuator or wheel_sensor"),
         ("arm_params", "odrive", "odrive_actuator or odrive_sensor"),
     ],
 )

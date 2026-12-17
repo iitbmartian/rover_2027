@@ -13,8 +13,8 @@ using CanFrame = rover_msgs::msg::CanFrame;
 BoardTopics::BoardTopics(
   rclcpp_lifecycle::LifecycleNode & node, const DriverSettings & settings,
   const std::vector<DeviceSpec> & devices, const std::vector<uint16_t> & node_ids,
-  Heartbeats * heartbeats, FrameTrace * trace, TxHandler on_tx)
-: id_shift_(static_cast<int>(settings.id_shift)), heartbeats_(heartbeats), trace_(trace)
+  FrameTrace * trace, TxHandler on_tx)
+: id_shift_(static_cast<int>(settings.id_shift)), trace_(trace)
 {
   const auto rx_qos = rclcpp::QoS(rclcpp::KeepLast(settings.rx_depth)).reliable();
   by_node_.fill(nullptr);
@@ -43,9 +43,6 @@ void BoardTopics::on_rx(const Frame & frame)
   const int64_t now_ns = steady_ns();
   board->count.fetch_add(1, std::memory_order_relaxed);
   board->last_ns.store(now_ns, std::memory_order_relaxed);
-  if (heartbeats_) {
-    heartbeats_->heard(board->node_id, id_type(frame.id, id_shift_), now_ns);
-  }
   if (trace_) {
     trace_->rx(board->name, frame, now_ns);
   }

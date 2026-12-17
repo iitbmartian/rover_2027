@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 from board_files import board_files
-from configs_values import DRIVER_FILE, MANAGER_FILE, every_bus, merged
+from configs_values import CONFIG, DRIVER_FILE, MANAGER_FILE, every_bus, merged, node_values
 
 pytestmark = pytest.mark.unit
 
@@ -39,10 +39,20 @@ BUS = merged(
 )
 # every board's settings, both halves, with what configs/ gives its two nodes
 BOARDS = {
-    name: values["ros__parameters"]
-    for file in ("wheels.yaml", "arm.yaml")
-    for name, values in board_files(folder, file).items()
+    name: values["ros__parameters"] for name, values in board_files(folder, "arm.yaml").items()
 }
+# a wheel board has no settings file: its frames are those of its class in configs/can/boards.yaml
+for _board in CONFIG.nodes_of("wheel"):
+    BOARDS[_board.name] = {
+        "device": _board.name,
+        "node_id": _board.node_id,
+        "class": "wheel",
+        **{
+            _frame.name: {"type": _frame.type, "length": _frame.length}
+            for _frame in CONFIG.can_class("wheel").frames
+            if not _frame.name.startswith("heartbeat")
+        },
+    }
 # a class's frames are the same for each of its boards: the first board of the class stands for it
 DECODERS = {}
 for _name in MANAGER["devices"]:
@@ -112,8 +122,8 @@ def test_what_is_sent_is_what_the_driver_sends(board_class):
 @pytest.mark.parametrize("board_class", NAMES)
 def test_the_messages_are_those_of_the_decoder(board_class):
     decoder, names = DECODERS[board_class], NAMES[board_class]
-    # can_bus sends the heartbeat and the manager alone judges the reply: a board's nodes read
-    # neither, so they leave the decoder's file
+    # the heartbeat is the board node's (<board>_board): the sensor and actuator nodes read neither,
+    # so they leave the decoder's file
     beat = {"heartbeat", "heartbeat_reply"}
     assert "heartbeat" not in decoder, board_class
     names = {
@@ -140,25 +150,35 @@ def test_the_odrive_heartbeat_is_the_one_its_decoder_reads():
             assert wire(spec) == wire(ODRIVE[name]), name
 
 
-def test_the_driver_sends_the_heartbeat_the_manager_judges():
+BOARD_OF = {"wheel": "fr", "wrist": "wrist", "base": "base", "odrive": "shoulder"}
+
+
+def test_the_board_node_asks_with_a_frame_the_driver_passes_and_reads_one_the_manager_counts():
     classes = MANAGER["class"]
     for name in NAMES:
-        spec = classes[name]
-        assert (spec["heartbeat"], spec["heartbeat_request"]) == ("heartbeat_reply", "heartbeat")
-        beat = BUS["class"][name]["heartbeat"]
-        assert wire(beat) == wire(spec["message"]["heartbeat"]), name
-        assert (
-            beat.get("timeout", MANAGER["heartbeat_timeout"]) == MANAGER["heartbeat_timeout"]
+        node = node_values(f"{BOARD_OF[name]}_board")
+        request, reply = node["heartbeat.request"], node["heartbeat.reply"]
+        assert request == "heartbeat" and reply == "heartbeat_reply", name
+        # the driver passes the request as a tx message of the class, the manager counts the reply
+        assert wire(BUS["class"][name][request]) == (
+            node[f"tx.{request}.type"],
+            node[f"tx.{request}.length"],
         ), name
-        assert beat["period"] < MANAGER["heartbeat_timeout"], name
-        # the reply is as wide as the sum the decoder reads
-        if name != "wheel" and "heartbeat_reply" in DECODERS[name]:
-            reply = DECODERS[name]["heartbeat_reply"]
-            assert SIZES[reply["sum"]["type"]] == spec["message"]["heartbeat_reply"]["length"], name
-    odrive = classes["odrive"]
-    assert odrive["heartbeat"] == "heartbeat"
-    assert "heartbeat_request" not in odrive  # an ODrive sends it unasked
-    assert MANAGER["heartbeat_timeout"] == ODRIVE["heartbeat_timeout"]
+        assert wire(classes[name]["message"][reply]) == (
+            node[f"rx.{reply}.type"],
+            node[f"rx.{reply}.length"],
+        ), name
+        assert node["heartbeat.period"] < node["heartbeat.timeout"], name
+        # the reply is as wide as the sum the node reads
+        assert SIZES[node[f"rx.{reply}.field.sum.type"]] <= node[f"rx.{reply}.length"], name
+    for name in classes:
+        assert "heartbeat" not in classes[name] and "heartbeat_request" not in classes[name]
+    odrive = node_values("shoulder_board")
+    assert odrive["heartbeat.reply"] == "heartbeat" and "heartbeat.request" not in odrive
+    assert wire(classes["odrive"]["message"]["heartbeat"]) == (
+        odrive["rx.heartbeat.type"],
+        odrive["rx.heartbeat.length"],
+    )
 
 
 def test_rover_can_runs_the_client():

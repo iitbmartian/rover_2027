@@ -31,8 +31,7 @@
 
 ## Timeouts
 
-Only a person engages the brake. `swerve_kinematics` and `wheel_controller` here, and `drive_actuator` in
-`rover_actuators`, keep the last `safety/brake` state they heard. A silent or dead `brake` node leaves that state as
+Only a person engages the brake. `swerve_kinematics`, `wheel_controller` and `wheel_boards` here keep the last `safety/brake` state they heard. A silent or dead `brake` node leaves that state as
 it is. Before the first message the brake counts as released. The stops on old input below end by themselves.
 
 A `cmd_vel` silent for `command_timeout` counts as zero. When its last command asked for motion, `mobility/cmd_vel` on

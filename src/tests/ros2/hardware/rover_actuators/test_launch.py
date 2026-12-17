@@ -1,6 +1,7 @@
-"""can.launch.py with actuators.launch.py and sensors.launch.py: every node starts, the supervisor
-activates the drivers, the board nodes match contract.yaml and the parameter files, and everything
-stops cleanly. It runs on vcan0, or without a bus where there is none."""
+"""can.launch.py with actuators.launch.py, sensors.launch.py and boards.launch.py: every node
+starts, the supervisor activates the drivers, the board nodes match contract.yaml and the
+parameter files, and everything stops cleanly. It runs on vcan0, or without a bus where there is
+none."""
 
 import time
 import unittest
@@ -34,12 +35,10 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the boards of configs/can/boards.yaml and the class block each board node is given
+# the wheel boards have a board node only; the arm boards also keep a sensor and an actuator node
+WHEELS = ("fr", "fl", "br", "bl")
+# the arm boards of configs/can/boards.yaml and the class block each of their nodes is given
 BOARDS = {
-    "fr": "wheel",
-    "fl": "wheel",
-    "br": "wheel",
-    "bl": "wheel",
     "wrist": "wrist",
     "base": "base",
     "shoulder": "odrive",
@@ -47,7 +46,7 @@ BOARDS = {
 }
 # node -> (board, class block, settings file)
 NODES = {
-    f"{board}_{side}": (board, f"{kind}_{side}", "wheels.yaml" if kind == "wheel" else "arm.yaml")
+    f"{board}_{side}": (board, f"{kind}_{side}", "arm.yaml")
     for board, kind in BOARDS.items()
     for side in ("sensor", "actuator")
 }
@@ -73,6 +72,7 @@ def generate_test_description():
             ("rover_can_bus", "can.launch.py", {"channel": channel}),
             ("rover_actuators", "actuators.launch.py", {}),
             ("rover_sensors", "sensors.launch.py", {}),
+            ("rover_can_boards", "boards.launch.py", {}),
         )
     ]
     return LaunchDescription([*includes, ReadyToTest()])
@@ -129,7 +129,7 @@ class TestCanSystem(unittest.TestCase):
             side: [e for e in readings[side] if e.get("by") != "adapter"]
             for side in ("subscribes", "publishes")
         }
-        # the drive adapter's entries are tested with the adapter
+        # the entries of wheel_boards and the other control packages are tested with them
         theirs = {
             side: [e for e in contract[side] if not e.get("by")] + readings[side]
             for side in ("subscribes", "publishes")
@@ -151,6 +151,20 @@ class TestCanSystem(unittest.TestCase):
             # node declares those of its own board
             others = {f"{b}." for b in BOARDS if b != board}
             params = {k: v for k, v in params.items() if not k.startswith(tuple(others))}
+            self.assertEqual(unknown_parameters(Declared(names), params), [], node)
+
+    def test_4_the_board_nodes_match_their_contract_and_declare_every_parameter(self):
+        contract = load_contract(
+            Path(get_package_share_directory("rover_can_boards")) / "contract.yaml"
+        )
+        nodes = [f"{board}_board" for board in (*WHEELS, *BOARDS)]
+        self.assertEqual(contract_problems(self.node, contract, nodes, 20.0), [])
+        for node in nodes:
+            names = self.call(
+                ListParameters, f"{node}/list_parameters", ListParameters.Request()
+            ).result.names
+            params = node_values(node)
+            self.assertTrue(params, node)
             self.assertEqual(unknown_parameters(Declared(names), params), [], node)
 
 

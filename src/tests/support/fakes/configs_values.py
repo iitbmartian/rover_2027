@@ -25,6 +25,8 @@ MANAGER_FILE = CONFIGS / "can" / "manager.yaml"
 NAMES_FILE = CONFIGS / "can" / "names.yaml"
 
 CONFIG = ConfigLoader(CONFIGS).load()
+# the boards that still have a sensor and an actuator node; the wheels have a board node only
+SENSOR_ACTUATOR_BOARDS = [n.name for n in CONFIG.nodes if n.class_name != "wheel"]
 
 
 def node_args(role):
@@ -59,9 +61,9 @@ def node_values(node):
 
 
 def board_nodes(block):
-    """The board nodes that take the settings block `block` of a class: wheel_actuator gives
-    [fr_actuator, fl_actuator, br_actuator, bl_actuator], wrist_actuator [wrist_actuator]; [] for a
-    block that is no class block (drive_actuator)."""
+    """The board nodes that take the settings block `block` of a class: odrive_actuator gives
+    [shoulder_actuator, elbow_actuator], wrist_actuator [wrist_actuator]; [] for a
+    block that is no class block (wheel_boards)."""
     board_class, _, side = block.rpartition("_")
     if side not in ("actuator", "sensor"):
         return []
@@ -123,7 +125,6 @@ def full(path, directions=False):
             values = merged(own, every_bus(node))
             named = names.get(NODE_NAMES[node], {}).get("ros__parameters", {})
             tree[NODE_NAMES[node]] = {"ros__parameters": merged(values, named)}
-            tree.setdefault("/**", names["/**"])  # rx_topic and tx_topic
             continue
         block["ros__parameters"] = merged(own, node_values(node))
         for name in board_nodes(node):

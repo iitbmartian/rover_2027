@@ -63,7 +63,6 @@ rover_msgs::msg::CanBusStats BusStatsMessage::build(
     row.refused_stopped = counts.refused_stopped;
     row.refused_queue_full = counts.refused_queue_full;
     row.safe_frames = counts.safe_frames;
-    row.heartbeats = counts.heartbeats;
     out.boards.push_back(row);
   }
   return out;

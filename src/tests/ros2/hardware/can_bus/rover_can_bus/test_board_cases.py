@@ -1,6 +1,7 @@
 """The board case books (support/board_cases) against today's nodes: frames in and values out
-(board_sensor_node), commands in and frame bytes out (board_actuator_node). Each board runs its
-cases in order on one node, and every case that differs lists its own mismatch."""
+(board_sensor_node), commands in and frame bytes out (board_actuator_node), for the arm boards
+(the wheel boards are the board nodes of rover_can_boards, tested in its own folder). Each board
+runs its cases in order on one node, and every case that differs lists its own mismatch."""
 
 import math
 
@@ -15,21 +16,16 @@ from rover_msgs.msg import (
     BaseReadings,
     CanFrame,
     OdriveStatus,
-    WheelBoardState,
-    WheelLimitEvent,
     WristCommand,
     WristReadings,
 )
 from rover_test_utils import NodeProcess, Probe, settle, wait_for
-from sensor_msgs.msg import JointState
 from std_msgs.msg import Int8MultiArray
 
 pytestmark = pytest.mark.ros
 
 # message name of a book -> (topic of a board, type)
 OUTPUTS = {
-    "WheelBoardState": ("hw/drive/{board}/wheel_state", WheelBoardState),
-    "WheelLimitEvent": ("hw/drive/{board}/limit", WheelLimitEvent),
     "WristReadings": ("wrist_readings", WristReadings),
     "BaseReadings": ("base_readings", BaseReadings),
     "ls_base": ("ls_base", Int8MultiArray),
@@ -37,13 +33,11 @@ OUTPUTS = {
 }
 # a frame of each class that gives one message of a known topic and changes no state of the node
 SENTINEL = {
-    "wheel": (4, bytes(8), "WheelBoardState"),
     "wrist": (2, bytes(8), "WristReadings"),
     "base": (2, bytes(6), "BaseReadings"),
     "odrive": (1, bytes([0, 0, 0, 0, 1, 0]), "OdriveStatus"),
 }
-SENSOR_BOARDS = BOARDS
-WHEELS = ("fr", "fl", "br", "bl")
+ARM_BOARDS = tuple(b for b in BOARDS if b not in ("fr", "fl", "br", "bl"))
 TWO_PI = 2 * math.pi
 
 
@@ -123,30 +117,17 @@ class Readings(Probe):
         return found
 
 
-def sensor_params(book):
-    return {"config_hash": book.meta["config_hash"]} if book.board_class == "wheel" else {}
-
-
-@pytest.mark.parametrize("board", SENSOR_BOARDS)
+@pytest.mark.parametrize("board", ARM_BOARDS)
 @pytest.mark.limit(120)
 def test_frames_give_the_values_of_the_book(ros, board):
     book = BoardCaseBook.of(board)
     bench = Readings(book)
-    with ros.running(bench), NodeProcess(sensor_argv(board, **sensor_params(book))) as node:
+    with ros.running(bench), NodeProcess(sensor_argv(board)) as node:
         wait_for(bench.ready, 20.0, f"the sensor node of {board}")
         bench.call(GetParameters, f"/{board}_sensor/get_parameters", GetParameters.Request(), 10.0)
         problems = [p for case in book.rx for p in bench.case(case)]
         assert node.alive(), node.output()
     assert not problems, "\n".join(problems)
-
-
-def wheel_command(board, command):
-    """The JointState of hw/drive/<board>/duty: both joints, or the joints the case names (a
-    name starting with other is taken as it is)."""
-    values = [command.get("drive", 0.0), command.get("steer", 0.0)]
-    names = command.get("joints", ["drive", "steer"])
-    names = [j if j.startswith("other") else f"{board}_{j}" for j in names]
-    return JointState(name=names, effort=[float(v) for v in values[: len(names)]])
 
 
 def arm_command(book, command):
@@ -172,7 +153,6 @@ class Actuation(Probe):
         board = book.board
         self.status = ""
         kinds = {
-            "wheel": (JointState, f"hw/drive/{board}/duty"),
             "wrist": (WristCommand, "wrist_commands"),
             "base": (BaseCommand, "base_commands"),
             "odrive": (ArmCommand, "arm_position_commands"),
@@ -201,8 +181,6 @@ class Actuation(Probe):
         )
 
     def message(self, command):
-        if self.book.board_class == "wheel":
-            return wheel_command(self.book.board, command)
         msg = arm_command(self.book, command)
         age = command.get("age", 0.0)
         if age:
@@ -248,7 +226,7 @@ def actuator_ready(bench, board):
     settle(0.3)
 
 
-@pytest.mark.parametrize("board", BOARDS)
+@pytest.mark.parametrize("board", ARM_BOARDS)
 @pytest.mark.limit(180)
 def test_commands_give_the_frames_of_the_book(ros, board):
     book = BoardCaseBook.of(board)

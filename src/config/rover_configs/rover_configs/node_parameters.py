@@ -1,16 +1,18 @@
 """The parameters of every ROS node that talks to a board, built from the configuration.
 
 One file per node, {node: {ros__parameters: ...}}: the driver and manager of each bus, the one
-can_supervisor, and the sensor and actuator node of every board, <board>_sensor and
-<board>_actuator. A board node gets class, device, node_id, id_shift and the frame layouts and
-values of its one board. A launch file gives a node its file from here after its own settings
-file, so the node's own file holds only behaviour settings.
+can_supervisor, the sensor and actuator node of every board, <board>_sensor and
+<board>_actuator, and the board node <board>_board (BoardNodeParameters). A sensor or actuator
+node gets class, device, node_id, id_shift, its rx or tx topic from boards.yaml and the frame
+layouts and values of its one board. A launch file gives a node its file from here after its own
+settings file, so the node's own file holds only behaviour settings.
 """
 
 from pathlib import Path
 
 import yaml
 
+from rover_configs.board_node_parameters import BoardNodeParameters
 from rover_configs.can_parameters import CanParameters, SupervisorParameters
 from rover_configs.loader import SOURCE_ROOT, ConfigError
 
@@ -84,16 +86,12 @@ class NodeParameters:
             found[bus.driver] = bus_parameters.can_bus(bus.name)
             found[bus.manager] = {**bus_parameters.can_manager(bus.name), "driver_node": bus.driver}
         found["can_supervisor"] = SupervisorParameters(self._config, self._names()).build()
-        builders = {
-            "wheel": self._wheel,
-            "wrist": self._wrist,
-            "base": self._base,
-            "odrive": self._odrive,
-        }
+        builders = {"wrist": self._wrist, "base": self._base, "odrive": self._odrive}
         for can_class in self._config.classes:
             if can_class.name in builders:
                 for node in self._config.nodes_of(can_class.name):
                     found.update(self._board(can_class, node, builders[can_class.name]))
+        found.update(BoardNodeParameters(self._config).nodes())
         return found
 
     def _names(self):
@@ -112,19 +110,11 @@ class NodeParameters:
             "node_id": node.node_id,
             "id_shift": self._config.id_shift,
         }
+        rx, tx = (self._config.topic(node.name, key) for key in ("rx", "tx"))
         return {
-            f"{node.name}_sensor": {**shared, **sensor},
-            f"{node.name}_actuator": {**shared, **actuator},
+            f"{node.name}_sensor": {**shared, "rx_topic": rx, **sensor},
+            f"{node.name}_actuator": {**shared, "tx_topic": tx, **actuator},
         }
-
-    def _wheel(self, wheel, node):
-        sensor = {
-            "protocol_version": wheel.settings["protocol_version"],
-            "state_bits": dict(wheel.settings["state_bits"]),
-            **{n: layout(wheel.frame(n)) for n in ("sensors", "limit", "heartbeat_reply")},
-        }
-        actuator = {"motors": layout(wheel.frame("motors"))}
-        return sensor, actuator
 
     def _motor_board(self, can_class, node, readings):
         pwm_max = number(
