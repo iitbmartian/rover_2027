@@ -5,7 +5,7 @@ import time
 from up.pi_link import LinkError
 
 NO_BRAKE = "could not engage the brake"  # of rover.sh
-MOBILITY = "rover_bringup"
+HARDWARE, MOBILITY = "hardware", "mobility"  # parts in tools/config.yaml
 
 
 class Controller:
@@ -114,10 +114,8 @@ class Controller:
             self._stop_pi(say)
             state = self._probe()
         self._bring_up_can(state, say)
-        boards = [part for part in state.parts if part != MOBILITY]
-        self._start_pi(
-            ["loops" if loops else "boards"], list(state.parts) if loops else boards, say
-        )
+        wanted = [HARDWARE, MOBILITY] if loops else [HARDWARE]
+        self._start_pi(["loops" if loops else "boards"], wanted, say)
         self._refresh()
         say("ready. Lift the wheels before the first run")
 
