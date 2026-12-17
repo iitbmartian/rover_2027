@@ -344,7 +344,9 @@ def test_escape_clears_the_filter_then_quits_and_q_is_a_letter_while_typing(wide
 
 def test_the_menu_screen_has_the_status_the_detail_the_examples_and_the_hint(wide, index):
     header = Text("rover · main · pi · ROS domain 10")
-    menu = Menu(index, None, Keys(QUIT), wide, status=lambda: ("levels", ROWS), header=header)
+    # the first row is the dashboard; one down is `up <level ...>`
+    keys = Keys(DOWN_KEY, QUIT)
+    menu = Menu(index, None, keys, wide, status=lambda: ("levels", ROWS), header=header)
     assert menu.run() == 0
     text = wide.export_text()
     assert "rover · main · pi" in text and "├── can" in text and "start levels" in text

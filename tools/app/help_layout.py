@@ -69,6 +69,14 @@ ORDER = (RUN, TOOLS, SIM, BUILD, ROS2, HELP, OLDER)
 FALLBACK = {"Workspace": BUILD, "Quality": BUILD, "Robot": TOOLS, "ROS 2": ROS2, "Help": HELP}
 
 PLACEMENTS = (
+    Placement(
+        RUN,
+        "up",
+        0,
+        "up [user@pi] [--setup] [--sim gazebo|unity]",
+        "open the dashboard: the rover from this laptop",
+        examples=("rover up pi@192.168.1.5", "rover up --setup"),
+    ),
     Placement(RUN, "up", 1, "up <level ...> [name=value] [--here]"),
     Placement(RUN, "down", 0, "down [level ...] [--here]"),
     Placement(RUN, "restart", 0, "restart <level ...> [--here]"),
@@ -131,7 +139,6 @@ PLACEMENTS = (
     Placement(OLDER, "stack", 0, replaced_by="rover up, status, logs"),
     Placement(OLDER, "can", 0, replaced_by="rover up can"),
     Placement(OLDER, "sim", 0, replaced_by="rover up drive --sim gazebo"),
-    Placement(OLDER, "up", 0, replaced_by="rover up <level ...>"),
 )
 
 

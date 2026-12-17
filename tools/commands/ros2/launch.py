@@ -12,6 +12,7 @@ class LaunchCommand(Ros2Command):
     group = "ROS 2"
     usage = "launch <name> [argument:=value ...]"
     description = "a launch file by its short name"
+    summary = description  # not the summary of `rover ros2`
 
     def run(self, args) -> int:
         targets = self._context.settings.launch.targets
