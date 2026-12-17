@@ -156,6 +156,16 @@ class Levels:
 
 
 @dataclass(frozen=True)
+class PanelSettings:
+    venv: str  # python environment of the panel, from the home folder; made by rover setup
+    packages: tuple  # what setup installs into it, versions pinned
+    theme: str  # the colours the panel starts with
+    dashboard: str  # the dashboard's settings: the panel reads the same topic names
+    sets: Mapping  # the levels each set of the Overview starts: full, bench
+    joystick: str  # the level that is the joystick
+
+
+@dataclass(frozen=True)
 class Settings:
     """Every value of the command.
 
@@ -181,6 +191,7 @@ class Settings:
     up: Up
     params: Params
     levels: Levels
+    panel: PanelSettings
 
     @classmethod
     def load(cls, path: Path):

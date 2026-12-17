@@ -29,6 +29,7 @@ class SetupCommand(Command):
             self._context.shell.run(["git", "lfs", "pull"])
         self._sources()
         if not args.ci:
+            self._panel_environment()
             self._developer_tools()
         return 0
 
@@ -67,6 +68,14 @@ class SetupCommand(Command):
                 )
                 context.shell.sudo(["apt-get", "update"])
         sys.exit(code)
+
+    def _panel_environment(self):
+        """The panel's environment: Textual from pip, the system packages (rclpy, rich) visible."""
+        shell, panel = self._context.shell, self._context.settings.panel
+        venv = Path(os.path.expanduser(panel.venv))
+        if not (venv / "bin" / "python").is_file():
+            shell.run(["python3", "-m", "venv", "--system-site-packages", venv])
+        shell.run([venv / "bin" / "python", "-m", "pip", "install", *panel.packages])
 
     def _developer_tools(self):
         shell = self._context.shell

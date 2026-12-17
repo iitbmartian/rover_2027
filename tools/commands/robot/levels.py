@@ -28,11 +28,13 @@ class LevelSession:
         >>> LevelSession(context, plain=True).session.status()
     """
 
-    def __init__(self, context, sim="", computer="", plain=False):
-        self.out = make_output(plain)
+    def __init__(self, context, sim="", computer="", plain=False, out=None):
+        """out: another Output, such as the events of the panel; plain and rich pick one without."""
+        self.out = out or make_output(plain)
         self.out.dry_run = context.shell.dry_run
         self.error = None
         self.session = None
+        self.this = ""  # the name of this computer, once the levels are read
         settings = context.settings.levels
         try:
             levels = Levels.load(context.repo / settings.levels)
@@ -45,6 +47,7 @@ class LevelSession:
             this = computers.this(computer)
         except ComputersError:
             this = ""
+        self.this = this
         domain = computers.domain_for(sim)
         if self.out.rich:
             self.out.header = Header(context.repo, settings, this, sim).text()

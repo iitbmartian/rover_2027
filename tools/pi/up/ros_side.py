@@ -90,6 +90,12 @@ class RosSide:
         self._thread = threading.Thread(target=self._loop, daemon=True)
         self._thread.start()
 
+    @property
+    def node(self):
+        """The rclpy node, for readers that add subscriptions: their callbacks run in this
+        thread, under bench.lock."""
+        return self._node
+
     def _on_brake(self, msg):
         self._brake = bool(msg.data)
 
