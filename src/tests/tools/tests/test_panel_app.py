@@ -95,7 +95,7 @@ def test_f_asks_first_and_starts_the_full_set_only_on_yes():
         await pilot.pause(0.1)
         assert hub.calls == [("set", "full")]
         await pilot.press("b", "y")
-        await pilot.press("S", "y")
+        await pilot.press("ctrl+x", "y")
         await pilot.pause(0.1)
         assert hub.calls == [("set", "full"), ("set", "bench"), ("set", "stop")]
 
@@ -213,3 +213,25 @@ def test_the_overview_fits_without_scrolling(size):
         assert app.screen.max_scroll_y == 0 and app.screen.max_scroll_x == 0
 
     run(check, size)
+
+
+def test_capital_and_small_letters_do_the_same():
+    async def check(app, pilot, hub, clock):
+        await pilot.press("W")
+        assert hub.calls[-1] == ("hold", ("forward",))
+        await pilot.press("F", "y")
+        await pilot.pause(0.1)
+        assert ("set", "full") in hub.calls
+        await pilot.press("X")
+        assert any(c[0] == "brake" for c in hub.calls)
+
+    run(check)
+
+
+def test_stop_all_works_on_every_screen():
+    async def check(app, pilot, hub, clock):
+        await pilot.press("f2", "ctrl+x", "y")
+        await pilot.pause(0.1)
+        assert ("set", "stop") in hub.calls
+
+    run(check)

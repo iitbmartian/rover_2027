@@ -120,9 +120,9 @@ file. `test lint <package>` runs the hooks on that package, and the repository r
 On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
 CAN buses and levels always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the
 levels (Enter starts or stops one), the four wheels with their graphs, the command and the battery; F full set,
-B bench set and capital S stop all ask first, W A S D drive while a key repeats and the rover stops 0.3 s after the last
+B bench set and Ctrl+X stop all (on every screen) ask first, W A S D drive while a key repeats and the rover stops 0.3 s after the last
 repeat, 1-4 choose the steering mode, + and - the speed scale, J keys or joystick. X is the brake and R the recording on every screen,
-T the next colours, ? the help and Q leaves the panel: quitting stops nothing on the rover. The panel needs Textual:
+T the next colours, ? the help and Q leaves the panel; capital and small letters do the same: quitting stops nothing on the rover. The panel needs Textual:
 `rover setup` makes `~/.rover/venv` (with the system packages, for ROS) and installs the versions pinned under
 `panel` in [config.yaml](config.yaml). Without it `rover panel` says so and names the fix. `rover panel --demo` shows
 moving sample data without a rover. The output and `rover help` use `rich` (`python3-rich`, installed by

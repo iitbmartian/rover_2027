@@ -76,9 +76,8 @@ class OverviewScreen(PanelScreen):
 
     can_focus = False
     BINDINGS = [
-        Binding("f", "ask('full')", "Full set"),
-        Binding("b", "ask('bench')", "Bench set"),
-        Binding("S", "ask('stop')", "Stop all"),
+        Binding("f,F", "ask('full')", "Full set"),
+        Binding("b,B", "ask('bench')", "Bench set"),
         Binding("enter", "toggle_level", "Level up/down", show=True),
     ]
     DEFAULT_CSS = """
@@ -198,7 +197,7 @@ class OverviewScreen(PanelScreen):
 
     def take_key(self, event) -> bool:
         """Drive keys, space, 1-4, + -, J. True when the key was one of them."""
-        key, char = event.key, event.character or ""
+        key, char = event.key.lower(), event.character or ""  # W drives as w does
         if key in ("w", "a", "s", "d"):
             self._keys.press(key)
         elif key == "space":

@@ -10,9 +10,11 @@ HELP = """\
   F1-F6   screens          X   brake on or off
   R       record on or off T   next theme
   ?       this help        Q   quit the panel
+  Ctrl+X  stop all (asks first)
+  Capital and small letters do the same.
 
 [b]Overview[/b]
-  Enter   level up or down F   full set      B   bench set      S   stop all (capital S)
+  Enter   level up or down F   full set      B   bench set
   W A S D drive while a key repeats, the rover stops 0.3 s after the last repeat
   1-4     steering mode    + -  speed scale   J   keys or joystick   Space  stop driving
 

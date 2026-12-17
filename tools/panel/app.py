@@ -8,11 +8,11 @@ from textual.widgets import ContentSwitcher, Footer, Tab, Tabs
 
 from .screens.bench import BenchScreen
 from .screens.hardware import HardwareScreen
-from .screens.overview import OverviewScreen
+from .screens.overview import ASK, OverviewScreen
 from .screens.params import ParamsScreen
 from .screens.run import RunScreen
 from .screens.topics import TopicsScreen
-from .widgets.modals import Help
+from .widgets.modals import Confirm, Help
 from .widgets.topbar import TopBar
 
 THEMES = (
@@ -61,11 +61,13 @@ class PanelApp(App):
         Binding("f4", "show('hardware')", "Hardware", show=False, priority=True),
         Binding("f5", "show('params')", "Params", show=False, priority=True),
         Binding("f6", "show('topics')", "Topics", show=False, priority=True),
-        Binding("x", "brake", "Brake"),
-        Binding("r", "record", "Record"),
-        Binding("t", "next_theme", "Theme"),
+        # capital and small letters do the same everywhere (Ram)
+        Binding("x,X", "brake", "Brake"),
+        Binding("ctrl+x", "ask('stop')", "Stop all"),
+        Binding("r,R", "record", "Record"),
+        Binding("t,T", "next_theme", "Theme"),
         Binding("question_mark", "help", "Help"),
-        Binding("q", "quit", "Quit"),
+        Binding("q,Q", "quit", "Quit"),
     ]
 
     def __init__(self, hub, theme="flexoki", clock=time.monotonic):
@@ -129,6 +131,15 @@ class PanelApp(App):
                 break
 
     # -- keys of every screen ------------------------------------------------------------------
+    def action_ask(self, name):
+        """Ctrl+X on any screen: stop all, asked first."""
+
+        def answer(yes):
+            if yes:
+                self.hub.run_set(name)
+
+        self.push_screen(Confirm(ASK[name]), answer)
+
     def action_brake(self):
         """X: brake on, or off when it is on. Only a person does this."""
         self.hub.request_brake(self._snapshot.brake is not True)
