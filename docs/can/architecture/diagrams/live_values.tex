@@ -3,7 +3,7 @@
 \input{canstyle.tex}
 \begin{document}
 \begin{tikzpicture}[every node/.append style={font=\footnotesize},
-  bx/.style={box=#1, minimum width=3.3cm, inner sep=2.5mm, text width=3.0cm, align=left}]
+  bx/.style={box=#1, minimum width=3.3cm, inner sep=2.0mm, text width=3.0cm, align=left}]
 \path[use as bounding box] (-0.05,-3.4) rectangle (15.95,3.05);
 \node[bx=mrtBlue] (set) at (1.65,0) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{1. A value is set}\\[1mm]\texttt{ros2 param set}, a tool or a dashboard}};
 \node[bx=mrtPurple] (chk) at (5.85,0) {\parbox[t][18mm][t]{3.0cm}{\raggedright\textbf{2. Checked first}\\[1mm]A bad value is refused, with the reason.}};

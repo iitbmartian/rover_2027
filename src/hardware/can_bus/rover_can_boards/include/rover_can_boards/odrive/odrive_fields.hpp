@@ -44,6 +44,10 @@ public:
 
   // The value of a command field; empty when it is NaN, -1 or false (not set), or no field.
   static std::optional<double> command_value(const Command & command, const std::string & name);
+
+  // True for a command that gives the axis no motion: no position is given and the velocity is 0,
+  // or the estop is set.
+  static bool is_zero(const Command & command);
 };
 
 }  // namespace rover_can_boards

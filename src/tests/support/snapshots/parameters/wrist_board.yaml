@@ -8,9 +8,10 @@ wrist_board:
     health_topic: hw/wrist/health
     diagnostics_topic: diagnostics
     rx_depth: 1000
-    tx_depth: 1
+    tx_depth: 4
     diagnostics_rate: 2.0
     health_period: 0.5
+    restart_delay: 0.5
     state_topic: hw/wrist/state
     command_topic: hw/wrist/command
     brake_topic: safety/brake

@@ -51,7 +51,7 @@ class FeedbackNode(Node):
             self,
             ["update_rate", "source_timeout"],
             positive=("update_rate", "source_timeout"),
-            fixed=("update_rate", "source_timeout"),
+            fixed=NodeParameters.at_start(self, ("update_rate", "source_timeout")),
         )
         self.pos, self.vel, self.drive_pos = {}, {}, {}
         self.var, self.applied, self.src_time = {}, {}, {}

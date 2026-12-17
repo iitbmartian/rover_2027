@@ -29,7 +29,7 @@ C++ headers and sources use the same feature names, as `codec/` does in `rover_c
 ### C++ nesting
 
 A feature that has several jobs nests its folders by role. `rover_can_bus` splits the bus node into
-`can_bus/{driver,queue,heartbeat,topics,report,live}`, and the header `include/rover_can_bus/can_bus/queue/tx_queue.hpp`
+`can_bus/{driver,queue,threads,topics,report,live}`, and the header `include/rover_can_bus/can_bus/queue/tx_queue.hpp`
 pairs with `src/can_bus/queue/tx_queue.cpp`.
 
 - One job per class, one class per file pair.

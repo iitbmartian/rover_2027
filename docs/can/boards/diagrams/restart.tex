@@ -1,0 +1,27 @@
+% Full text width (15.9 cm). A parameter change: live at once, or a restart of the node's parts.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  bx/.style={box=#1, minimum width=3.4cm, inner sep=2.0mm, text width=3.1cm, align=left}]
+\path[use as bounding box] (-0.05,-6.0) rectangle (15.95,2.9);
+\node[bx=mrtBlue] (set) at (1.75,0) {\parbox[t][17mm][t]{3.1cm}{\raggedright\textbf{1. A value is set}\\[1mm]\texttt{ros2 param set} or a parameter file}};
+\node[bx=mrtPurple] (chk) at (5.9,0) {\parbox[t][17mm][t]{3.1cm}{\raggedright\textbf{2. Checked first}\\[1mm]A bad value is refused with the reason; nothing changes.}};
+\node[bx=mrtGray] (live) at (10.05,1.75) {\parbox[t][17mm][t]{3.1cm}{\raggedright\textbf{3a. Live value}\\[1mm]Timers, timeout, trace, event ring: at once.}};
+\node[bx=mrtOrange] (wait) at (10.05,-1.75) {\parbox[t][17mm][t]{3.1cm}{\raggedright\textbf{3b. Restart value}\\[1mm]Waits \tp{restart_delay}; other changes join this restart.}};
+\node[bx=mrtRed] (stop) at (14.2,-1.75) {\parbox[t][17mm][t]{3.1cm}{\raggedright\textbf{4. Stop}\\[1mm]The safe frames of the class go out.}};
+\node[bx=mrtOrange] (build) at (14.2,-4.2) {\parbox[t][15mm][t]{3.1cm}{\raggedright\textbf{5. Rebuild}\\[1mm]Topics, service, timers, codec, heartbeat.}};
+\node[bx=mrtYellow] (hold) at (10.05,-4.2) {\parbox[t][15mm][t]{3.1cm}{\raggedright\textbf{6. Hold}\\[1mm]Not ready; every command gets the safe frames.}};
+\node[bx=mrtBlue] (zero) at (5.9,-4.2) {\parbox[t][15mm][t]{3.1cm}{\raggedright\textbf{7. A zero command}\\[1mm]Commands pass again.}};
+\node[bx=mrtGray] (fail) at (1.75,-4.2) {\parbox[t][15mm][t]{3.1cm}{\raggedright\textbf{A value it cannot use}\\[1mm]Logged; the old parts run on, held.}};
+\draw[flow,->] (set) -- (chk);
+\draw[flow] (chk.east) -- (8.0,0);
+\draw[flow,->] (8.0,0) |- (live.west);
+\draw[flow,->] (8.0,0) |- (wait.west);
+\draw[flow,->] (wait) -- (stop);
+\draw[flow,->] (stop) -- (build);
+\draw[flow,->] (build) -- (hold);
+\draw[flow,->] (hold) -- (zero);
+\draw[flow,->, dashed] (build.south) -- ++(0,-0.35) -| node[elab,below=1pt,pos=0.25]{rebuild fails} (fail.south);
+\end{tikzpicture}
+\end{document}

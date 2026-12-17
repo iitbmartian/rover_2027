@@ -4,6 +4,7 @@
 # They belong to the arm, not to a board: the board nodes only encode and decode.
 arm_boards:
   ros__parameters:
+    restart_delay: 0.5            # s from the first change of a restart parameter (motors, axis boards, gear ratios, offsets, inverts, odrive) to the restart; changes inside it share it
     motors:                       # arm motor -> board motor of that board, sign of its duty
       # sign -1.0 turns a motor that runs the wrong way for its axis; two swapped motors are two
       # swapped `motor` values. NOT VERIFIED on the rover: the bench check of the arm is still to do.

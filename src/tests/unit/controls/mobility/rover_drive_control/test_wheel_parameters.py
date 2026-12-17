@@ -1,0 +1,147 @@
+"""wheel_boards parameters: the kind of each, the checks, the pairs and the restart settings."""
+
+import math
+
+import pytest
+from rover_drive_control.boards.send_pacer import SendPacer
+from rover_drive_control.boards.wheel_parameters import WheelBoardSettings, WheelParameterTable
+from rover_node_kit.node.live_changes import LIVE, RESTART
+
+pytestmark = pytest.mark.unit
+
+CURRENT = {
+    "update_rate": 100.0,
+    "min_send_interval": 0.008,
+    "repeat_after": 0.02,
+    "effort_timeout": 0.25,
+    "max_duty": 0.9,
+    "deadband": 0.05,
+    "start_effort": 0.01,
+    "stop_effort": 0.005,
+    "wheel.steer_motor": "motor1",
+    "wheel.drive_motor": "motor2",
+}
+TABLE = WheelParameterTable.build()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "max_duty", "deadband", "start_effort", "stop_effort", "update_rate", "min_send_interval",
+        "repeat_after", "effort_timeout", "feedback_max_wait", "max_stamp_offset",
+        "steer_rate_window", "source_timeout", "health_timeout", "restart_delay",
+        "joints.fr_steer.deadband",
+    ],
+)  # fmt: skip
+def test_the_duty_pacing_window_and_timeout_values_are_live(name):
+    assert TABLE.rows[name][0] == LIVE
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "feedback_source", "send_on_arrival", "brake_hold", "require_health",
+        "feedback_on_complete",
+        "publish_on_new_data", "state_depth", "command_depth", "topics.command", "topics.state",
+        "topics.health", "wheel.steer_motor", "wheel.drive_motor", "joints.fl_drive.cmd_sign",
+    ],
+)  # fmt: skip
+def test_the_switches_depths_topics_wheel_map_and_signs_restart_the_node(name):
+    assert TABLE.rows[name][0] == RESTART
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, -0.1, 0.0])
+@pytest.mark.parametrize(
+    "name", ["effort_timeout", "source_timeout", "restart_delay", "update_rate"]
+)
+def test_a_time_or_rate_that_is_not_above_zero_is_refused(name, bad):
+    assert TABLE.refusal({name: bad}, CURRENT)
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"max_duty": 1.5},
+        {"max_duty": 0.04},  # below the deadband
+        {"deadband": 0.95},
+        {"deadband": -0.1},
+        {"start_effort": 0.001},  # below stop_effort
+        {"stop_effort": 0.02},  # above start_effort
+        {"start_effort": 0.001, "stop_effort": math.nan},
+        {"update_rate": 20.0},  # repeat_after is below the new period of 0.05 s
+        {"update_rate": 1000.0},  # the period 0.001 is below min_send_interval
+        {"repeat_after": 0.5},  # above effort_timeout
+        {"effort_timeout": 0.01},  # below repeat_after
+        {"joints.fl_drive.deadband": 0.95},
+        {"wheel.steer_motor": "motor2"},
+        {"wheel.steer_motor": "motor3"},
+        {"joints.fl_steer.cmd_sign": 2.0},
+        {"topics.command": "hw/command"},
+        {"state_depth": 0},
+        {"brake_hold": 1},
+        {"feedback_source": "other"},
+        {"no_such_name": 1.0},
+    ],
+)
+def test_a_bad_value_is_refused_with_its_reason(changed):
+    assert TABLE.refusal(changed, CURRENT)
+
+
+def test_values_that_fit_together_pass():
+    assert TABLE.refusal({"update_rate": 50.0}, CURRENT) == ""
+    assert TABLE.refusal({"start_effort": 0.03, "stop_effort": 0.02}, CURRENT) == ""
+    assert TABLE.refusal({"max_duty": 0.5, "deadband": 0.1}, CURRENT) == ""
+
+
+def test_a_joint_deadband_is_judged_against_max_duty():
+    assert TABLE.refusal({"joints.fl_drive.deadband": 0.3, "max_duty": 0.2}, CURRENT)
+    assert TABLE.refusal({"joints.fl_drive.deadband": 0.3}, CURRENT) == ""
+
+
+def read(**changes):
+    values = {
+        "feedback_source": "real",
+        "publish_on_new_data": False,
+        "feedback_on_complete": True,
+        "require_health": True,
+        "send_on_arrival": True,
+        "brake_hold": False,
+        "state_depth": 5,
+        "command_depth": 1,
+        "topics.command": "hw/{w}/command",
+        "topics.state": "hw/{w}/state",
+        "topics.health": "hw/{w}/health",
+        "wheel.steer_motor": "motor1",
+        "wheel.drive_motor": "motor2",
+        **changes,
+    }
+    return WheelBoardSettings.read(values.__getitem__, {"fr_steer.cmd_sign": -1.0})
+
+
+def test_the_restart_settings_are_read_with_the_signs_of_every_joint():
+    settings = read()
+    assert settings.cmd_sign["fr_steer"] == -1.0 and settings.cmd_sign["fl_drive"] == 1.0
+    assert settings.topics["command"] == "hw/{w}/command" and settings.state_depth == 5
+
+
+@pytest.mark.parametrize(
+    ("changes", "named"),
+    [
+        ({"feedback_source": "x"}, "feedback_source"),
+        ({"send_on_arrival": "yes"}, "send_on_arrival"),
+        ({"topics.state": "hw/state"}, "topics.state"),
+        ({"wheel.drive_motor": "motor1"}, "must differ"),
+        ({"command_depth": 0}, "command_depth"),
+    ],
+)
+def test_a_bad_restart_value_stops_the_rebuild_and_names_the_parameter(changes, named):
+    with pytest.raises(ValueError, match=named):
+        read(**changes)
+
+
+def test_the_pacer_takes_new_spacings_and_keeps_its_state():
+    pacer = SendPacer(0.008, 0.01, 0.02)
+    pacer.sent(1.0)
+    pacer.configure(0.004, 0.005, 0.01)
+    assert (pacer.min_interval, pacer.period, pacer.repeat_after) == (0.004, 0.005, 0.01)
+    assert pacer.last == 1.0

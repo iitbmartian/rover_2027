@@ -3,7 +3,7 @@
 \input{canstyle.tex}
 \begin{document}
 \begin{tikzpicture}[every node/.append style={font=\footnotesize},
-  sv/.style={box=mrtOrange, minimum width=3.6cm, inner sep=2.5mm, text width=3.3cm, align=left}]
+  sv/.style={box=mrtOrange, minimum width=3.6cm, inner sep=2.0mm, text width=3.3cm, align=left}]
 \path[use as bounding box] (-0.05,-1.6) rectangle (15.95,1.6);
 \node[sv] (a) at (1.8,0) {\parbox[t][26mm][t]{3.3cm}{\raggedright\textbf{1. Bring-up}\\[1mm]Bus after bus: configure, then activate each driver. The manager of the bus must answer first.}};
 \node[sv] (b) at (5.9,0) {\parbox[t][26mm][t]{3.3cm}{\raggedright\textbf{2. Keeping drivers up}\\[1mm]Poll each driver every 0.5 s. A driver that fell is brought back after 2 s, up to 5 tries, and never after a commanded stop.}};

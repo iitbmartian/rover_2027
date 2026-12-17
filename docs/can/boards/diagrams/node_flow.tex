@@ -1,0 +1,41 @@
+% Full text width (15.9 cm). The parts of a board node and the topics around them.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  nd/.style={part=#1, minimum width=3.4cm, text width=3.2cm, minimum height=14mm},
+  tp/.style={topic, minimum width=3.4cm, minimum height=9mm, text width=3.2cm}]
+\path[use as bounding box] (-0.05,-0.6) rectangle (15.95,9.6);
+% column 1: topics in
+\node[tp] (rx) at (1.7,7.3) {\tp{can/<board>/rx}\\frames of the board};
+\node[tp] (cmd) at (1.7,4.2) {\tp{hw/<board>/command}};
+\node[tp] (brk) at (1.7,2.0) {\tp{safety/brake}};
+% column 2
+\node[nd=mrtGray] (rt) at (5.65,7.3) {\textbf{Frame router}\\own node id only};
+\node[nd=mrtOrange] (gate) at (5.65,4.2) {\textbf{Command gate}\\brake, then wait for zero};
+% column 3
+\node[nd=mrtBlue] (dec) at (9.6,8.5) {\textbf{Frame decoder}\\raw $\to$ scale, NaN, range};
+\node[nd=mrtPurple] (hbc) at (9.6,6.1) {\textbf{Heartbeat check}\\sums, delay, ready rules};
+\node[nd=mrtBlue] (enc) at (9.6,4.2) {\textbf{Frame encoder}\\value $\to$ raw, sign, counter};
+\node[nd=mrtOrange] (safe) at (9.6,2.2) {\textbf{Safe frames}\\of the class};
+\node[nd=mrtPurple] (src) at (9.6,0.2) {\textbf{Heartbeat source}\\timer, two random numbers};
+% column 4: topics out
+\node[tp] (st) at (13.55,8.5) {\tp{hw/<board>/state}};
+\node[tp] (hl) at (13.55,6.1) {\tp{hw/<board>/health}\\latched};
+\node[topic, minimum width=3.4cm, minimum height=44mm, text width=3.2cm] (tx) at (13.55,2.2) {\tp{can/<board>/tx}\\to the driver};
+% edges
+\draw[flow,->] (rx) -- (rt);
+\draw[flow,->] (rt.east) -| ([xshift=-3mm]dec.west) -- (dec.west);
+\draw[flow,->] (rt.east) -| ([xshift=-3mm]hbc.west) -- (hbc.west);
+\draw[flow,->] (dec) -- (st);
+\draw[flow,->] (hbc) -- (hl);
+\draw[flow,->] (cmd) -- (gate);
+\draw[flow,->] (brk.east) -| ([xshift=-10mm]gate.south);
+\draw[flow,->] (gate) -- (enc);
+\draw[flow,->] ([xshift=10mm]gate.south) |- (safe.west);
+\draw[flow,->] (enc.east) -- (enc.east -| tx.west);
+\draw[flow,->] (safe.east) -- (safe.east -| tx.west);
+\draw[flow,->] (src.east) -- (src.east -| tx.west);
+\node[box=mrtGray, text width=6.6cm, minimum height=9mm, align=left] at (3.5,0.2) {All parts run in the one executor thread of the node, one callback at a time.};
+\end{tikzpicture}
+\end{document}

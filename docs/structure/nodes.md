@@ -55,10 +55,11 @@ Never call a service synchronously inside a callback.
 - Node and topic names are lowercase with underscores. Topics are relative (`cmd_vel`, `arm/joint_command`),
   prefixed with the subsystem when the name is not standard. A node writes a placeholder, and launch remaps
   it to the name in YAML ([names](../../.claude/skills/ros2/skills/nodes/references/names.md)).
-- Board data has the board in its name: `can/<board>/rx` and `tx` for raw frames, `hw/<subsystem>/<board>/<what>`
-  for what a board node decodes or is sent below the adapter (`hw/fr/state`, `hw/fr/command`,
-  `hw/elbow/state`). A board node is named `<board>_board`. `mobility/` and the
-  nodes above it never see `hw/`.
+- Board data has the board in its name: `can/<board>/rx` and `tx` for raw frames, `hw/<board>/<what>`
+  (`state`, `command`, `health`) for what its board node decodes, is sent or reports (`hw/fr/state`, `hw/fr/command`,
+  `hw/elbow/state`). A board node is named `<board>_board`. The names are `defaults.topics` of `configs/can/boards.yaml`,
+  their only home. `wheel_boards` and `arm_boards` are the control nodes that talk to `hw/`; `mobility/` and the
+  nodes above them never see it.
 - Every instance of a role follows one pattern, the first one included. Nodes are `<role>_<instance>`
   (`can_bus_can0`, `can_manager_can1`), topics `<area>/<instance>/<thing>` (`can/can0/health`), and a node's services
   live under its own name (`can_bus_can0/set_boards`). The executable keeps the role name (`can_bus`) and the launch

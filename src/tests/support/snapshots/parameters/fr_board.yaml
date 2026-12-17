@@ -8,9 +8,10 @@ fr_board:
     health_topic: hw/fr/health
     diagnostics_topic: diagnostics
     rx_depth: 1000
-    tx_depth: 1
+    tx_depth: 4
     diagnostics_rate: 2.0
     health_period: 0.5
+    restart_delay: 0.5
     state_topic: hw/fr/state
     command_topic: hw/fr/command
     brake_topic: safety/brake

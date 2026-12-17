@@ -11,8 +11,8 @@ nodes:
   rx1: {kind: step, col: 0, row: 1, width: 330, text: MCP2515 and kernel, note: "interrupt thread at irq_priority"}
   rx2: {kind: step, col: 0, row: 2, width: 330, text: Receive thread reads the socket, note: "up to rx_batch frames, stamped with kernel time"}
   rx3: {kind: step, col: 0, row: 3, width: 330, text: "Publish on can/<board>/rx", note: "frames of unlisted boards are ignored"}
-  rx4: {kind: step, col: 0, row: 4, width: 330, text: Application node decodes the bytes, note: "with rover_can_bus_codec"}
-  tx0: {kind: trigger, col: 1, row: 0, width: 330, text: Application node commands a board}
+  rx4: {kind: step, col: 0, row: 4, width: 330, text: Board node decodes the bytes, note: "with the protocol scaling of boards.yaml"}
+  tx0: {kind: trigger, col: 1, row: 0, width: 330, text: Board node sends a frame}
   tx1: {kind: step, col: 1, row: 1, width: 330, text: "Topic can/<board>/tx", note: "history tx_depth, 1 keeps the newest"}
   tx2: {kind: check, col: 1, row: 2, width: 330, text: Check the frame, note: "node_id, type and length of the board's class"}
   tx3: {kind: step, col: 1, row: 3, width: 330, text: Transmit queue, note: "one slot per board and type, see latest wins"}

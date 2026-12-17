@@ -74,4 +74,15 @@ TEST(BoardEvents, TheRingKeepsTheNewestAndShrinksWithItsCapacity)
   EXPECT_EQ(recent[0].text, "brake engaged");
 }
 
+TEST(BoardEvents, ARestartAndTheEndOfTheZeroWaitAreEvents)
+{
+  BoardEvents events(10);
+  events.restarted("stopped, rebuilt", 1);
+  events.commands_resumed(2);
+  const auto recent = events.recent();
+  ASSERT_EQ(recent.size(), 2u);
+  EXPECT_EQ(recent[0].text, "restart: stopped, rebuilt");
+  EXPECT_EQ(recent[1].text, "zero command received, commands pass again");
+}
+
 }  // namespace

@@ -3,7 +3,9 @@
 The code that reads [configs/](../../../configs/README.md): the loader, the node parameters built from it, the
 consistency check, and the wheel boards' loader, parameter composer and firmware header writer. The values
 themselves live in configs/ at the repository root: `can/boards.yaml` holds the frames of each class, and each
-board's node id, chip, crystal and calibration, in three layers (defaults, classes, boards).
+board's node id, chip, crystal and calibration, in three layers (defaults, classes, boards). That file holds board
+facts only and is the one place for each board's topic names; the values of the drive stack (`wheel_boards`) and of the
+arm (`arm/boards.yaml`) belong to their control packages, which read them through `ConfigFiles`.
 
 The package reads configs/ from the checkout (the source tree), and from `share/rover_configs` once installed.
 The build installs `can/`, `arm/`, `mobility/` and `safety/` from the root folder into that share folder and writes one parameter file

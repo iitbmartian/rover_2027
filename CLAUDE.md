@@ -152,6 +152,8 @@ trust the folder, so the categories load. Each category README summarises its sk
 | [verification](docs/verification/README.md) | check rungs, where they run and what stays unverified |
 | [CAN](docs/can/README.md) | bus architecture and the files that must match firmware |
 | [hardware](docs/hardware/README.md) | computers, boards, buses, sensors and actuators, with sources |
+| [boards](docs/hardware/boards.md) | each board class: peripherals, motors, frames, who owns what, adding a board |
+| [board firmware](docs/hardware/board-firmware.md) | rules the firmware follows, checks before a rover test, open questions |
 | [field](docs/field/README.md) | bench and field test records, and where the rover's facts are |
 | [porting](docs/porting/README.md) | porting phases and the plan template |
 | [autonomy port](docs/porting/autonomy.md) | plan for EKF, SLAM and Nav2 |

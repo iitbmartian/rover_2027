@@ -30,4 +30,14 @@ void BoardEvents::refusal(const std::string & side, const std::string & why, int
   log_.add(side + " refused: " + why, now_ns);
 }
 
+void BoardEvents::restarted(const std::string & detail, int64_t now_ns)
+{
+  log_.add("restart: " + detail, now_ns);
+}
+
+void BoardEvents::commands_resumed(int64_t now_ns)
+{
+  log_.add("zero command received, commands pass again", now_ns);
+}
+
 }  // namespace rover_can_boards

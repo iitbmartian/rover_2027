@@ -1,0 +1,26 @@
+% Full text width (15.9 cm). Where the board nodes sit: configuration, launch, bus driver, control packages.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  nd/.style={part=#1, minimum height=14mm}]
+\path[use as bounding box] (-0.05,-0.6) rectangle (15.95,8.4);
+\node[nd=mrtYellow, minimum width=4.0cm, text width=3.8cm] (yaml) at (2.0,7.3) {\tp{configs/can/boards.yaml}\\board facts: bus, node id, class, frame rules};
+\node[nd=mrtYellow, minimum width=4.0cm, text width=3.8cm] (cfg) at (2.0,4.6) {\textbf{rover\_configs}\\writes one \tp{<board>_board.yaml} per board};
+\node[nd=mrtYellow, minimum width=4.0cm, text width=3.8cm] (lnc) at (2.0,1.9) {\tp{boards.launch.py}\\one process per board, the program of its class};
+\draw[flow,->] (yaml) -- node[elab,right]{at build time} (cfg);
+\draw[flow,->] (cfg) -- node[elab,right]{parameter files} (lnc);
+\node[nd=mrtGray, minimum width=4.6cm, text width=4.4cm, minimum height=40mm] (bn) at (7.0,4.6) {\textbf{Board nodes}, \tp{<board>_board}\\[1mm]\tp{stm32_board_node}: the wheel, wrist and base classes\\[1mm]\tp{odrive_axis_node}: the odrive class\\[1mm]both are \tp{BoardNode<Fields>}};
+\draw[flow,->] (lnc.east) -| node[elab,below=2pt, pos=0.25]{starts, with parameters} ([xshift=-10mm]bn.south);
+\node[topic, minimum width=3.2cm] (brk) at (7.0,7.9) {\tp{safety/brake}};
+\draw[flow,->] (brk) -- (bn.north);
+\node[nd=mrtBlue, minimum width=3.6cm, text width=3.4cm, minimum height=16mm] (ctl) at (14.1,5.9) {\textbf{Control packages}\\physics and safety: signs, limits, pacing};
+\node[nd=mrtBlue, minimum width=3.6cm, text width=3.4cm, minimum height=16mm] (drv) at (14.1,3.3) {\textbf{rover\_can\_bus}\\driver, one per bus, the only writer};
+\node[part=mrtGray, minimum width=3.6cm, minimum height=8mm] (bus) at (14.1,0.9) {CAN boards};
+\draw[flow,<->] (drv) -- node[elab,right]{wire} (bus);
+\draw[flow,<-] ([yshift=3mm]ctl.west -| bn.east) -- node[elab,above=1pt]{\tp{hw/<board>/command}} ([yshift=3mm]ctl.west);
+\draw[flow,->] ([yshift=-3mm]ctl.west -| bn.east) -- node[elab,below=1pt]{\tp{hw/<board>/state}, \tp{health}} ([yshift=-3mm]ctl.west);
+\draw[flow,->] ([yshift=3mm]drv.west -| bn.east) -- node[elab,above=1pt]{\tp{can/<board>/tx}} ([yshift=3mm]drv.west);
+\draw[flow,<-] ([yshift=-3mm]drv.west -| bn.east) -- node[elab,below=1pt]{\tp{can/<board>/rx}} ([yshift=-3mm]drv.west);
+\end{tikzpicture}
+\end{document}

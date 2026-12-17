@@ -18,6 +18,17 @@ LiveParameters::LiveParameters(
 : base_(std::move(base)), timers_(std::move(timers)), apply_(std::move(apply)),
   restart_(std::move(restart)), delay_(restart_delay), parameters_(std::move(parameters))
 {
+  set_entries(std::move(entries));
+  validate_handle_ = parameters_->add_on_set_parameters_callback(
+    [this](const std::vector<rclcpp::Parameter> & changed) {return validate(changed);});
+  take_handle_ = parameters_->add_post_set_parameters_callback(
+    [this](const std::vector<rclcpp::Parameter> & changed) {take(changed);});
+}
+
+void LiveParameters::set_entries(std::vector<ParameterEntry> entries)
+{
+  entries_.clear();
+  known_.clear();
   for (auto & entry : entries) {
     const std::string name = entry.name;
     rclcpp::Parameter current;
@@ -26,10 +37,6 @@ LiveParameters::LiveParameters(
     }
     entries_.emplace(name, std::move(entry));
   }
-  validate_handle_ = parameters_->add_on_set_parameters_callback(
-    [this](const std::vector<rclcpp::Parameter> & changed) {return validate(changed);});
-  take_handle_ = parameters_->add_post_set_parameters_callback(
-    [this](const std::vector<rclcpp::Parameter> & changed) {take(changed);});
 }
 
 void LiveParameters::set_restart_delay(double seconds)

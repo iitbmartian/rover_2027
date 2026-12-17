@@ -227,8 +227,8 @@ class ConfigLoader:
                     class_name=class_name,
                     chip=board.hardware("chip", str),
                     crystal_hz=board.hardware("crystal_hz", int),
-                    # only a class or a board that sets its own history; else the driver's
-                    tx_depth=None if depth == layers.defaults["node"]["tx_depth"] else depth,
+                    # the history of its tx topic, the same in the board node and the driver
+                    tx_depth=depth,
                 )
             )
         return tuple(found)

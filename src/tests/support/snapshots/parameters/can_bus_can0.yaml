@@ -13,15 +13,19 @@ can_bus_can0:
       fr:
         node_id: 1
         class: wheel
+        tx_depth: 4
       fl:
         node_id: 2
         class: wheel
+        tx_depth: 4
       br:
         node_id: 3
         class: wheel
+        tx_depth: 4
       bl:
         node_id: 4
         class: wheel
+        tx_depth: 4
     classes:
     - wheel
     restart_ms: 100

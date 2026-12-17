@@ -46,6 +46,10 @@ public:
 
   // The value of a command field; empty when it is NaN, -1 or false (not set), or no field.
   static std::optional<double> command_value(const Command & command, const std::string & name);
+
+  // True for a command that gives the motors no motion: at least one duty is set, and every duty
+  // that is set is 0.
+  static bool is_zero(const Command & command);
 };
 
 }  // namespace rover_can_boards

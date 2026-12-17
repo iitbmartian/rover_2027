@@ -43,7 +43,10 @@ class EffortIntake:
         required = RequiredSettings(self, self.SETTINGS_FILE).read
         self.effort_timeout = float(required("effort_timeout"))
         NodeParameters.guard(
-            self, ["effort_timeout"], positive=("effort_timeout",), fixed=("effort_timeout",)
+            self,
+            ["effort_timeout"],
+            positive=("effort_timeout",),
+            fixed=NodeParameters.at_start(self, ("effort_timeout",)),
         )
         settings = DutySettings.read(self, required)
         self.max_duty = settings.max_duty

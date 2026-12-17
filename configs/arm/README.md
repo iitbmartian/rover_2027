@@ -24,5 +24,6 @@ it, mixes the wrist and link base axes into motors, and publishes the six motors
 
 ## Not confirmed yet
 
-The directions of each joint and the wrist mix (`pitch_same_way`, the motor signs and the axis inverts) come from a bench check of the arm,
-which is still to be done.
+The arm motor map and its signs (`motors:` of `boards.yaml`), the directions of each joint, the wrist mix
+(`pitch_same_way`) and the axis inverts, zero offsets and limits come from a bench check of the arm, which is still
+to be done. The link base is node 8 in `configs/can/boards.yaml` and node 9 in its firmware.

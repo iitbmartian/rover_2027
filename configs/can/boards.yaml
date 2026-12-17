@@ -44,10 +44,11 @@ defaults:
     rx_depth: 1000                # nothing is thinned
     state_depth: 10
     command_depth: 1              # only the newest command
-    tx_depth: 1                   # also the driver's history of can/<board>/tx
+    tx_depth: 4                   # also the driver's history of can/<board>/tx: a heartbeat request
+                                  # sent just before a command is not overwritten by it
     diagnostics_rate: 2.0         # Hz
     health_period: 0.5            # s between health reports when nothing changes
-    restart_delay: 0.5            # s
+    restart_delay: 0.5            # s from the first change of a restart parameter to the node rebuilding its parts
     trace_direction: none         # rx, tx, both or none: frames logged under the node's rx and tx loggers
     trace_throttle: 0.5           # s between two traced frames of one direction, 0 logs every frame
     event_log_size: 50            # events the dump service keeps
