@@ -264,8 +264,10 @@ class RunnerParts:
         clock=time.monotonic,
         sleep=time.sleep,
     ):
+        self.fields = fields or {}
+        if self.fields.get("computer"):  # {computer} in a node name is this computer
+            levels = levels.placed(lambda _: (self.fields["computer"],))
         self.levels, self.state, self.processes, self.graph = levels, state, processes, graph
         self.ros, self.shell, self.out = ros, shell, out
         self.domain, self.simulator = domain, simulator
-        self.fields = fields or {}
         self.clock, self.sleep = clock, sleep

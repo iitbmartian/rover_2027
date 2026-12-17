@@ -18,10 +18,11 @@ class Session:
     """
 
     def __init__(self, levels, computers, this, simulator, runner, remote, graph, out):
-        self._levels = levels
         self._computers = computers
         self._this = this  # the name of this computer, or "" when it is not one of them
         self._simulator = simulator
+        # {computer} in a node name is each computer that runs the level, or this one on a simulator
+        self._levels = levels.placed(lambda name: (this,) if simulator else computers.runs(name))
         self._runner = runner
         self._remote = remote
         self._graph = graph
@@ -113,7 +114,8 @@ class Session:
         return self._runner.pids.log(level)
 
     def rows(self) -> list:
-        """The LevelRow of each level, as a tree."""
+        """The LevelRow of each level, as a tree. A level whose nodes are named after their
+        computer (health) has a row for each computer that runs it."""
         snapshot = self._graph.snapshot()
         states = Classifier(self._levels, self._simulator).all(snapshot)
         # on a simulator the levels it stands in for are hidden; on the rover the simulator is
@@ -122,22 +124,27 @@ class Session:
         for name, depth in self._levels.tree():
             if name in hidden:
                 continue
-            state = states[name]
-            rows.append(
-                LevelRow(
-                    name,
-                    depth,
-                    state.state,
-                    self._where(name),
-                    state.detail,
-                    self._runner.pids.since(name),
-                    tuple(
-                        (n, n in state.running)
-                        for n in self._levels.get(name).nodes_for(self._simulator)
-                    ),
-                )
-            )
+            places = self._computers.runs(name)
+            if self._levels.get(name).per_computer and len(places) > 1 and not self._simulator:
+                for place in places:
+                    levels = self._levels.placed(lambda _, place=place: (place,))
+                    state = Classifier(levels, "").all(snapshot)[name]
+                    rows.append(self._row(levels, name, depth, state, place))
+            else:
+                rows.append(self._row(self._levels, name, depth, states[name], self._where(name)))
         return rows
+
+    def _row(self, levels, name, depth, state, where) -> LevelRow:
+        nodes = levels.get(name).nodes_for(self._simulator)
+        return LevelRow(
+            name,
+            depth,
+            state.state,
+            where,
+            state.detail,
+            self._runner.pids.since(name),
+            tuple((n, n in state.running) for n in nodes),
+        )
 
     def _where(self, name) -> str:
         if self._simulator:

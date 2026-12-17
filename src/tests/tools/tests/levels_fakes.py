@@ -126,8 +126,8 @@ class Records(PlainOutput):
 class Rig:
     """A Runner with its fakes, state in a temporary folder."""
 
-    def __init__(self, tmp_path, simulator="", dry_run=False):
-        self.levels = load_levels()
+    def __init__(self, tmp_path, simulator="", dry_run=False, computer="pi"):
+        self.levels = load_levels().placed(lambda _: (computer,))
         self.world = World(self.levels, simulator)
         self.out = Records()
         self.ros = FakeRos()
@@ -144,7 +144,7 @@ class Rig:
             self.out,
             10,
             simulator,
-            {"repo": REPO, "computer": "pi"},
+            {"repo": REPO, "computer": computer},
             clock=lambda: self.now[0],
             sleep=self.sleep,
         )

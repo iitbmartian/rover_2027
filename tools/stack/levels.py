@@ -1,11 +1,12 @@
 """The levels of configs/stack/levels.yaml: their launch files, nodes and what they need."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
 
 SIMULATORS = ("gazebo", "unity")
+HERE = "{computer}"  # in a node name: one node for each computer that runs the level
 
 
 class LevelsError(Exception):
@@ -32,6 +33,7 @@ class Launch:
     requires: str = ""  # a ROS package that has to be installed
     sim: dict = field(default_factory=dict)  # simulator -> {"args", "nodes", "also"}
     suffix: str = ""  # the ending of a node name that `argument` leaves out: fr_board -> fr
+    once_on: str = ""  # the computer of the nodes whose name has no {computer}; "" is any
 
     @property
     def key(self) -> tuple:
@@ -68,6 +70,37 @@ class Launch:
             self.requires,
             {},
             self.suffix,
+            self.once_on,
+        )
+
+    def placed(self, places, simulator="") -> "Launch | None":
+        """The launch for the computers `places`: a node named with {computer} becomes one node
+        for each of them, and the others stay only where `once_on` is (anywhere on a simulator).
+        None when no node is left.
+
+        Example:
+            >>> Launch("p", "f", nodes=("a", "m_{computer}"), once_on="pi").placed(("jetson",))
+            ... # its nodes are ("m_jetson",)
+        """
+        home = not self.once_on or bool(simulator) or self.once_on in places
+
+        def expand(names):
+            found = []
+            for name in names:
+                if HERE in name:
+                    found += [name.replace(HERE, place) for place in places]
+                elif home:
+                    found.append(name)
+            return tuple(found)
+
+        nodes = expand(self.nodes)
+        if not nodes:
+            return None
+        return replace(
+            self,
+            nodes=nodes,
+            selects=expand(self.selects),
+            also=expand(self.also) if home else (),
         )
 
     def with_argument(self, value) -> tuple:
@@ -83,18 +116,27 @@ class Level:
     needs: tuple
     launches: tuple
     stands_in_for: tuple = ()
+    places: "tuple | None" = None  # the computers {computer} stands for; None: not placed yet
 
     @property
     def nodes(self) -> tuple:
-        return tuple(n for launch in self.launches for n in launch.nodes)
+        return tuple(n for launch in self.launches_for("") for n in launch.nodes)
+
+    @property
+    def per_computer(self) -> bool:
+        """Whether a node of this level is named after the computer that runs it."""
+        return any(HERE in n for launch in self.launches for n in launch.nodes)
 
     def launches_for(self, simulator) -> tuple:
         """The launches that run against this simulator ("" for the rover)."""
-        return tuple(
+        found = (
             launch.for_simulator(simulator)
             for launch in self.launches
             if not launch.only or launch.only == simulator
         )
+        if self.places is None:
+            return tuple(found)
+        return tuple(p for p in (launch.placed(self.places, simulator) for launch in found) if p)
 
     def nodes_for(self, simulator) -> tuple:
         return tuple(n for launch in self.launches_for(simulator) for n in launch.nodes)
@@ -160,6 +202,7 @@ class Levels:
             entry.get("requires", ""),
             dict(entry.get("sim", {})),
             entry.get("suffix", ""),
+            entry.get("once_on", ""),
         )
 
     def _check(self):
@@ -189,6 +232,12 @@ class Levels:
 
         for name in self._levels:
             visit(name)
+
+    def placed(self, places_of):
+        """The levels with {computer} filled in: places_of(level) gives the computers the level
+        is read or started on, as `computers.runs` does."""
+        levels = [replace(lv, places=tuple(places_of(lv.name))) for lv in self._levels.values()]
+        return Levels(levels, self.timing, self.default)
 
     @property
     def names(self) -> tuple:
