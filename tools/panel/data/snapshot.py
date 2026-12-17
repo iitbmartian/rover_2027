@@ -14,6 +14,7 @@ class LevelView:
     computer: str = ""
     detail: str = ""
     since: str = ""
+    nodes: tuple = ()  # (name, running) pairs of the nodes it starts (run screen)
 
 
 @dataclass(frozen=True)

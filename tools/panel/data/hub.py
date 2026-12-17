@@ -1,8 +1,10 @@
 """What the screens may ask of the rover, and the sample rover behind `rover panel --demo`."""
 
 import math
+import tempfile
 import time
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 from .events import EventLog
 from .readings import WHEELS
@@ -64,6 +66,10 @@ class Hub(ABC):
         """Stop a level and start it again."""
 
     @abstractmethod
+    def log_path(self, name):  # run screen
+        """The log file of a level on this computer, or None when there is none here."""
+
+    @abstractmethod
     def run_set(self, name):
         """One of SETS: "full", "bench" or "stop"."""
 
@@ -104,8 +110,20 @@ class FakeHub(Hub):
 
     MODES = ("ackermann", "crab", "spot", "explicit")
 
-    def __init__(self, clock=time.monotonic):
+    NODES = {  # the nodes of a level, for the run screen
+        "can": ("can0_bridge", "can1_bridge"),
+        "boards": ("fl_board", "fr_board", "bl_board", "br_board"),
+        "loops": ("wheel_loops", "swerve_kinematics"),
+        "drive": ("drive_adapter",),
+        "teleop": ("teleop_keys", "joy_node"),
+        "arm": ("arm_driver",),
+        "health": ("health_monitor",),
+    }
+
+    def __init__(self, clock=time.monotonic, log_dir=None):
+        """log_dir: where the sample logs of log_path() live; a temporary folder when None."""
         self._clock = clock
+        self._log_dir = Path(log_dir) if log_dir else None
         self._began = clock()
         self.calls = []
         self.events = EventLog(now=lambda: 1_800_000_000 + clock())
@@ -141,7 +159,7 @@ class FakeHub(Hub):
             battery=self._battery(t, volts, amps),
             buses=(BusView("can0", "up"), BusView("can1", "down", "bus off")),
             levels=tuple(
-                LevelView(n, d, s, c, x, "3 min" if s == UP else "")
+                LevelView(n, d, s, c, x, "3 min" if s == UP else "", self._nodes(n, s))
                 for n, d, s, c, x in self.levels
             ),
             wheels=tuple(self._wheel(w, i, t) for i, w in enumerate(WHEELS)),
@@ -159,6 +177,13 @@ class FakeHub(Hub):
             events=self.events.view(),
             clock=time.strftime("%H:%M:%S", time.gmtime(1_800_000_000 + self._clock())),
             revision=int(t * 10),
+        )
+
+    def _nodes(self, name, state):  # run screen
+        names = self.NODES.get(name, ())
+        return tuple(
+            (node, state == UP or (state == PARTLY and index < len(names) - 1))
+            for index, node in enumerate(names)
         )
 
     def _battery(self, t, volts, amps) -> BatteryView:
@@ -240,6 +265,18 @@ class FakeHub(Hub):
             for n, d, s, c, x in self.levels
         ]
         self.events.add(f"{name} is {state}", OK)
+
+    def log_path(self, name):  # run screen
+        if self._log_dir is None:
+            self._log_dir = Path(tempfile.mkdtemp(prefix="rover-panel-logs-"))
+        path = self._log_dir / f"{name}.log"
+        if not path.exists():
+            path.write_text(
+                f"[INFO] {name} starting\n[WARN] {name}: waiting for the first message\n"
+                f"[INFO] {name} is up\n",
+                encoding="utf-8",
+            )
+        return path
 
     def run_set(self, name):
         self.calls.append(("set", name))

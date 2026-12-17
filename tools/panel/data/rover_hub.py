@@ -121,7 +121,10 @@ class RoverHub(Hub):
         since = self._recording_since
         source = "joystick" if self._joystick_on else "keys"
         levels = tuple(
-            LevelView(r.name, r.depth, r.state, r.computer, r.detail, r.since) for r in self._levels
+            LevelView(
+                r.name, r.depth, r.state, r.computer, r.detail, r.since, r.nodes
+            )  # run screen
+            for r in self._levels
         )
         return Snapshot(
             computer=self._built.this or os.uname().nodename,
@@ -175,6 +178,14 @@ class RoverHub(Hub):
 
     def level_restart(self, name):
         self._levels_action(f"restart {name}", "restart", [name])
+
+    def log_path(self, name):  # run screen
+        """The log file of a level on this computer, None when there is none here."""
+        session = self._built.session
+        if session is None:
+            return None
+        path = session.log_file(name)
+        return path if path.exists() else None
 
     def run_set(self, name):
         if name == "stop":
