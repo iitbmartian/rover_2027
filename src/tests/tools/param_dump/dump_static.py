@@ -24,9 +24,10 @@ class StaticDump:
 
     The mobility launch plan (rover_bringup mobility.launch.py, with the mock and bench wrappers of
     rover_fakes) runs with its launch arguments at their defaults and domain set to the target. Each
-    include it makes for rover_drive_control, rover_safety or rover_teleop, twist_mux and wheel_boards, is turned
-    into a node with the files NodeSettings, PackageFiles and TeleopFiles would give it. Adapters,
-    the simulator, robot_state_publisher and the state estimator are listed as `not_dumped`.
+    include it makes for rover_drive_control, rover_safety or rover_teleop, twist_mux and
+    wheel_boards, is turned into a node with the files NodeSettings, PackageFiles and
+    TeleopFiles would give it. Adapters, the simulator, robot_state_publisher and the state
+    estimator are listed as `not_dumped`.
 
     Example:
         >>> result = StaticDump(Path("E:/rover_2027")).dump("real")
