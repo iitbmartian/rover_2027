@@ -1,0 +1,138 @@
+"""rover up|down|restart|status|logs: the command line, placement and the dashboard route."""
+
+from pathlib import Path
+
+import pytest
+
+from app.main import App
+
+pytestmark = pytest.mark.unit
+
+REPO = Path(__file__).resolve().parents[4]
+DASHBOARD = f"python3 {REPO}/tools/pi/rover_up.py"
+
+
+@pytest.fixture
+def dry(capsys):
+    """(exit code, printed lines) of a dry run."""
+
+    def run(*argv):
+        try:
+            code = App(REPO, "posix").run(["--dry-run", *argv])
+        except SystemExit as stop:
+            code = stop.code
+        return code, capsys.readouterr().out.splitlines()
+
+    return run
+
+
+def commands(lines):
+    return [line[2:] for line in lines if line.startswith("$ ")]
+
+
+def test_up_without_a_level_is_the_dashboard(dry):
+    assert commands(dry("up")[1]) == [DASHBOARD]
+
+
+@pytest.mark.parametrize(
+    "words", [["pi@10.0.0.2"], ["--setup"], ["--sim"], ["--sim", "gazebo", "--world", "marsyard"]]
+)
+def test_up_with_a_pi_or_options_stays_the_dashboard(dry, words):
+    assert commands(dry("up", *words)[1]) == [f"{DASHBOARD} {' '.join(words)}"]
+
+
+def test_up_with_a_level_starts_levels_not_the_dashboard(dry):
+    code, lines = dry("up", "boards", "--computer", "pi")
+    assert code == 0
+    assert commands(lines) == [
+        "ros2 launch rover_can_bus can.launch.py",
+        "ros2 launch rover_can_boards boards.launch.py boards:=fr,fl,br,bl,wrist,shoulder,"
+        "elbow,base",
+    ]
+
+
+def test_up_from_the_laptop_goes_to_each_computer_over_ssh(dry):
+    code, lines = dry("up", "nav", "--computer", "laptop")
+    ssh = commands(lines)
+    assert code == 0 and len(ssh) == 2
+    assert ssh[0].endswith("cd ~/rover_2027_main && tools/rover up --here --plain can boards")
+    assert "<pi-address>" in ssh[0] and "<nuc-address>" in ssh[1]
+    assert ssh[1].endswith("tools/rover up --here --plain loops drive localization nav")
+
+
+def test_a_simulator_starts_every_level_here_and_ignores_the_computers(dry):
+    code, lines = dry("up", "drive", "--sim", "gazebo", "--computer", "pi")
+    assert code == 0
+    assert [c.split()[3] for c in commands(lines)] == ["sim.launch.py", "mobility.launch.py"]
+    assert not any(c.startswith("ssh") for c in commands(lines))
+
+
+def test_here_starts_only_the_levels_named(dry):
+    code, lines = dry("up", "drive", "--here", "--computer", "nuc")
+    assert code == 0 and len(commands(lines)) == 1
+    assert "drive_nodes:=swerve_kinematics,wheel_odometry" in commands(lines)[0]
+
+
+def test_an_unknown_level_is_refused_with_the_known_ones(dry):
+    code, lines = dry("up", "engine", "--computer", "pi")
+    assert code == 1 and "engine is not a level" in "\n".join(lines)
+
+
+def test_an_unnamed_computer_is_refused_with_the_fix(dry, monkeypatch):
+    monkeypatch.delenv("ROVER_COMPUTER", raising=False)
+    monkeypatch.setattr("socket.gethostname", lambda: "somebody")
+    code, lines = dry("up", "boards")
+    assert code == 1 and "--computer <name> or set ROVER_COMPUTER" in "\n".join(lines)
+
+
+def test_arguments_go_to_the_launch_of_the_level(dry):
+    code, lines = dry("up", "arm", "gain=2", "--here")
+    assert code == 0 and commands(lines)[0].endswith(
+        "nodes:=arm_mode,arm_joint_control,arm_ik,arm_boards gain:=2"
+    )
+
+
+def test_down_goes_to_the_computer_of_each_level_top_first(dry):
+    code, lines = dry("down", "boards", "drive", "--computer", "laptop")
+    ssh = commands(lines)
+    assert code == 0
+    assert ssh[0].endswith("tools/rover down --here --plain drive")
+    assert ssh[1].endswith("tools/rover down --here --plain boards")
+
+
+def test_down_here_stops_the_level_named_only(dry):
+    code, lines = dry("down", "drive", "--here", "--plain")
+    assert code == 0
+    assert any(line.startswith("$ stop drive") for line in lines)
+    assert not any("loops" in line for line in lines)
+
+
+def test_restart_stops_then_starts_the_named_levels(dry):
+    code, lines = dry("restart", "boards", "--here", "--plain")
+    assert code == 0
+    shown = commands(lines)
+    assert shown[0].startswith("stop boards") and "boards.launch.py" in shown[1]
+
+
+def test_status_lists_every_level_with_its_computer(dry):
+    code, lines = dry("status", "--plain", "--computer", "laptop")
+    text = "\n".join(lines)
+    assert code == 0 and text.startswith("Rover  laptop  domain 10")
+    for name in ("can", "boards", "loops", "drive", "teleop", "nav", "camera", "health", "sim"):
+        assert name in text
+    assert "jetson" in text and "wheel_controller" not in text
+
+
+def test_status_verbose_lists_the_nodes(dry):
+    assert "wheel_controller" in "\n".join(dry("status", "-v", "--plain")[1])
+
+
+def test_logs_of_a_remote_level_are_read_there(dry):
+    code, lines = dry("logs", "nav", "-f", "--computer", "laptop")
+    assert code == 0 and commands(lines)[0].endswith("tools/rover logs --here --plain -f nav")
+
+
+def test_the_index_lists_the_level_commands(dry):
+    text = "\n".join(dry("help")[1])
+    for usage in ("up <level ...>", "down [level ...]", "restart <level ...>", "status [-v]"):
+        assert usage in text

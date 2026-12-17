@@ -1,0 +1,279 @@
+"""The levels of configs/stack/levels.yaml: their launch files, nodes and what they need."""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+SIMULATORS = ("gazebo", "unity")
+
+
+class LevelsError(Exception):
+    """levels.yaml is wrong, or a level asked for does not exist."""
+
+
+@dataclass(frozen=True)
+class Launch:
+    """One ros2 launch file of a level.
+
+    Example:
+        Launch("rover_bringup", "mobility.launch.py", ("domain:=real",), ("wheel_controller",),
+               argument="drive_nodes")
+    """
+
+    package: str
+    file: str
+    args: tuple = ()
+    nodes: tuple = ()  # the nodes of this launch the level must have
+    argument: str = ""  # the launch argument that chooses the nodes, "" for none
+    selects: tuple = ()  # the nodes `argument` can choose
+    also: tuple = ()  # nodes the launch starts whatever `argument` says, of another level
+    only: str = ""  # gazebo or unity
+    requires: str = ""  # a ROS package that has to be installed
+    sim: dict = field(default_factory=dict)  # simulator -> {"args", "nodes", "also"}
+    suffix: str = ""  # the ending of a node name that `argument` leaves out: fr_board -> fr
+
+    @property
+    def key(self) -> tuple:
+        """What makes two launches one: the same file and the same arguments."""
+        return (self.package, self.file, tuple(sorted(self.args)))
+
+    @property
+    def always(self) -> tuple:
+        """The nodes this launch starts however it is asked."""
+        if not self.argument:
+            return self.also
+        return tuple(n for n in self.nodes if n not in self.selects) + self.also
+
+    def for_simulator(self, simulator) -> "Launch":
+        """The launch as it runs against a simulator."""
+        change = self.sim.get(simulator) if simulator else None
+        if not change:
+            return self
+        names = {a.split(":=")[0] for a in change.get("args", ())}
+        kept = tuple(a for a in self.args if a.split(":=")[0] not in names)
+        nodes = tuple(change.get("nodes", self.nodes))
+        selects = (
+            tuple(n for n in self.selects if n in nodes) if "nodes" in change else self.selects
+        )
+        return Launch(
+            self.package,
+            self.file,
+            kept + tuple(change.get("args", ())),
+            nodes,
+            self.argument,
+            selects,
+            tuple(change.get("also", self.also)),
+            self.only,
+            self.requires,
+            {},
+            self.suffix,
+        )
+
+    def with_argument(self, value) -> tuple:
+        """The launch arguments, with the node choice when there is one."""
+        extra = (f"{self.argument}:={value}",) if self.argument and value else ()
+        return self.args + extra
+
+
+@dataclass(frozen=True)
+class Level:
+    name: str
+    description: str
+    needs: tuple
+    launches: tuple
+    stands_in_for: tuple = ()
+
+    @property
+    def nodes(self) -> tuple:
+        return tuple(n for launch in self.launches for n in launch.nodes)
+
+    def launches_for(self, simulator) -> tuple:
+        """The launches that run against this simulator ("" for the rover)."""
+        return tuple(
+            launch.for_simulator(simulator)
+            for launch in self.launches
+            if not launch.only or launch.only == simulator
+        )
+
+    def nodes_for(self, simulator) -> tuple:
+        return tuple(n for launch in self.launches_for(simulator) for n in launch.nodes)
+
+
+@dataclass(frozen=True)
+class Timing:
+    start_wait: float
+    stop_wait: float
+    poll: float
+
+
+class Levels:
+    """Every level, checked: no unknown need, no cycle.
+
+    Example:
+        >>> levels = Levels.load(Path("configs/stack/levels.yaml"))
+        >>> levels.start_order(["boards"])
+        ['can', 'boards']
+    """
+
+    def __init__(self, levels, timing, default=()):
+        self._levels = {level.name: level for level in levels}
+        self.timing = timing
+        self.default = tuple(default)
+        self._check()
+
+    @classmethod
+    def load(cls, path: Path):
+        if not path.is_file():
+            raise LevelsError(f"{path} is missing")
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        try:
+            levels = [cls._level(name, body) for name, body in data["levels"].items()]
+            timing = Timing(*(float(data[k]) for k in ("start_wait", "stop_wait", "poll")))
+        except (KeyError, TypeError, AttributeError) as error:
+            raise LevelsError(f"{path}: {error!r} is missing or of the wrong kind") from error
+        return cls(levels, timing, data.get("default", ()))
+
+    @staticmethod
+    def _level(name, body):
+        launches = tuple(Levels._launch(entry) for entry in body["launch"])
+        return Level(
+            name,
+            body.get("description", name),
+            tuple(body["needs"]),
+            launches,
+            tuple(body.get("stands_in_for", ())),
+        )
+
+    @staticmethod
+    def _launch(entry):
+        nodes = tuple(entry["nodes"])
+        return Launch(
+            entry["package"],
+            entry["file"],
+            tuple(entry.get("args", ())),
+            nodes,
+            entry.get("argument", ""),
+            tuple(entry.get("selects", nodes)),
+            tuple(entry.get("also", ())),
+            entry.get("only", ""),
+            entry.get("requires", ""),
+            dict(entry.get("sim", {})),
+            entry.get("suffix", ""),
+        )
+
+    def _check(self):
+        for level in self._levels.values():
+            for need in level.needs:
+                if need not in self._levels:
+                    raise LevelsError(f"{level.name} needs {need}, which is not a level")
+        for stand in (s for level in self._levels.values() for s in level.stands_in_for):
+            if stand not in self._levels:
+                raise LevelsError(f"a level stands in for {stand}, which is not a level")
+        self._refuse_cycles()
+
+    def _refuse_cycles(self):
+        done, path = set(), []
+
+        def visit(name):
+            if name in path:
+                loop = " -> ".join([*path[path.index(name) :], name])
+                raise LevelsError(f"levels need each other in a circle: {loop}")
+            if name in done:
+                return
+            path.append(name)
+            for need in self._levels[name].needs:
+                visit(need)
+            path.pop()
+            done.add(name)
+
+        for name in self._levels:
+            visit(name)
+
+    @property
+    def names(self) -> tuple:
+        return tuple(self._levels)
+
+    def get(self, name) -> Level:
+        if name not in self._levels:
+            raise LevelsError(f"{name} is not a level; the levels are {', '.join(self._levels)}")
+        return self._levels[name]
+
+    def check_names(self, names):
+        for name in names:
+            self.get(name)
+
+    def needs_of(self, name, simulator="") -> tuple:
+        """The levels a level needs. On a simulator, the sim level takes the place of the levels
+        it stands in for."""
+        level = self.get(name)
+        if not simulator or level.name == "sim":
+            return level.needs
+        replaced = set(self.stand_ins())
+        needs = [self._replacement(n) if n in replaced else n for n in level.needs]
+        return tuple(dict.fromkeys(needs))
+
+    def stand_ins(self) -> dict:
+        """{level: the level that replaces it on a simulator}."""
+        return {s: lv.name for lv in self._levels.values() for s in lv.stands_in_for}
+
+    def _replacement(self, name):
+        return self.stand_ins()[name]
+
+    def start_order(self, names, simulator="") -> list:
+        """The levels named and what they need, bottom first; the file's order breaks ties.
+
+        On a simulator the levels it stands in for are left out and it comes first."""
+        self.check_names(names)
+        wanted = set()
+
+        def add(name):
+            if name in wanted:
+                return
+            if simulator and name in self.stand_ins():
+                add(self._replacement(name))
+                return
+            wanted.add(name)
+            for need in self.needs_of(name, simulator):
+                add(need)
+
+        for name in names:
+            add(name)
+        ordered, placed = [], set()
+        while len(ordered) < len(wanted):
+            ready = [
+                n
+                for n in self._levels
+                if n in wanted
+                and n not in placed
+                and all(m in placed for m in self.needs_of(n, simulator))
+            ]
+            ordered.append(ready[0])
+            placed.add(ready[0])
+        return ordered
+
+    def stop_order(self, names) -> list:
+        """Top first: the levels named only, never those they need or those that need them."""
+        self.check_names(names)
+        return list(reversed(self._in_file_order(names)))
+
+    def _in_file_order(self, names):
+        order = self.start_order(self.names)
+        return [n for n in order if n in set(names)]
+
+    def tree(self) -> list:
+        """[(level name, depth)], each level under the first level it needs."""
+        children = {name: [] for name in self._levels}
+        roots = []
+        for name, level in self._levels.items():
+            (children[level.needs[0]] if level.needs else roots).append(name)
+        rows = []
+
+        def walk(name, depth):
+            rows.append((name, depth))
+            for child in children[name]:
+                walk(child, depth + 1)
+
+        for root in roots:
+            walk(root, 0)
+        return rows

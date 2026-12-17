@@ -1,0 +1,223 @@
+"""rover up|down|restart|status|logs: the levels of the rover, each on its computer."""
+
+import argparse
+import socket
+import time
+from pathlib import Path
+
+from app.output import make_output
+from stack.computers import Computers, ComputersError
+from stack.graph import Graph
+from stack.levels import Levels, LevelsError
+from stack.remote import Remote
+from stack.runner import Runner, RunnerParts
+from stack.session import Session
+from stack.state import Processes, StateFolder
+
+from ..base import Command
+from .up import UpCommand
+
+SIMULATORS = ("gazebo", "unity")
+
+
+class LevelSession:
+    """Builds the Session of one command line from the context and the arguments.
+
+    Example:
+        >>> LevelSession(context, plain=True).session.status()
+    """
+
+    def __init__(self, context, sim="", computer="", plain=False):
+        self.out = make_output(plain)
+        self.error = None
+        self.session = None
+        settings = context.settings.levels
+        try:
+            levels = Levels.load(context.repo / settings.levels)
+            computers = Computers.load(context.repo / settings.computers)
+        except (LevelsError, ComputersError) as error:
+            self.error = str(error)
+            return
+        sim = sim or ""
+        try:
+            this = computers.this(computer)
+        except ComputersError:
+            this = ""
+        domain = computers.domain_for(sim)
+        shell = context.shell
+        fields = {"repo": context.repo, "computer": this or socket.gethostname()}
+        parts = RunnerParts(
+            levels,
+            StateFolder(Path(settings.state).expanduser()),
+            Processes(),
+            Graph(context.ros, domain),
+            context.ros,
+            shell,
+            self.out,
+            domain,
+            sim,
+            fields,
+        )
+        runner = Runner(parts)
+        self.session = Session(
+            levels,
+            computers,
+            this,
+            sim,
+            runner,
+            Remote(shell, computers),
+            parts.graph,
+            self.out,
+        )
+        self.levels, self.runner, self.parts = levels, runner, parts
+
+    def fail(self) -> int:
+        self.out.error(self.error, fix="check configs/stack and tools/config.yaml")
+        return 1
+
+
+class LevelArguments:
+    """The options the level commands share."""
+
+    @staticmethod
+    def add(parser, sim=True):
+        if sim:
+            parser.add_argument("--sim", nargs="?", const="gazebo", choices=SIMULATORS, default="")
+        parser.add_argument(
+            "--here", action="store_true", help="only these levels, on this computer"
+        )
+        parser.add_argument("--computer", default="", help="the name of this computer")
+        parser.add_argument("--plain", action="store_true", help="plain lines, for scripts")
+
+    @staticmethod
+    def split(words):
+        """(level names, {level: launch arguments}) of words like boards wheels=fr."""
+        names = [w for w in words if "=" not in w]
+        given = [f"{k}:={v}" for k, v in (w.split("=", 1) for w in words if "=" in w)]
+        return names, {name: tuple(given) for name in names} if given else {}
+
+
+class UpLevels:
+    """`rover up` with level names. Without a name, or with user@pi, it is the dashboard."""
+
+    @staticmethod
+    def wanted(words) -> bool:
+        """True when the words name levels: the first is not an option and holds no @."""
+        return bool(words) and not words[0].startswith("-") and "@" not in words[0]
+
+    def __init__(self, context):
+        self._context = context
+
+    def run(self, words) -> int:
+        parser = argparse.ArgumentParser(prog="rover up", description=UpCommand.__doc__)
+        parser.add_argument("levels", nargs="*", help="levels, and name=value for their launch")
+        LevelArguments.add(parser)
+        args = parser.parse_args(words)
+        names, extra = LevelArguments.split(args.levels)
+        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return built.session.up(names, extra, args.here)
+
+
+class DownCommand(Command):
+    """Stops the levels named, and only those. No name: every level."""
+
+    name = "down"
+    group = "Robot"
+    usage = "down [level ...] [--sim gazebo|unity] [--here]"
+    description = "stop levels; the levels above keep running and report it"
+
+    def arguments(self, parser):
+        parser.add_argument("levels", nargs="*", help="none: every level")
+        LevelArguments.add(parser)
+
+    def run(self, args) -> int:
+        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return built.session.down(args.levels, args.here)
+
+
+class RestartCommand(Command):
+    """Stops the levels named, then starts them again. Only those."""
+
+    name = "restart"
+    group = "Robot"
+    usage = "restart <level ...> [--sim gazebo|unity] [--here]"
+    description = "stop and start levels again"
+
+    def arguments(self, parser):
+        parser.add_argument("levels", nargs="+")
+        LevelArguments.add(parser)
+
+    def run(self, args) -> int:
+        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return built.session.restart(args.levels, args.here)
+
+
+class StatusCommand(Command):
+    """The levels as a tree: up, partly up, waiting for a lower level, or down."""
+
+    name = "status"
+    group = "Robot"
+    usage = "status [-v] [--watch] [--sim gazebo|unity]"
+    description = "the levels of the rover and their state; -v lists the nodes"
+
+    def arguments(self, parser):
+        parser.add_argument("-v", "--verbose", action="store_true", help="list the nodes")
+        parser.add_argument("--watch", action="store_true", help="look again every few seconds")
+        LevelArguments.add(parser)
+
+    def run(self, args) -> int:
+        built = LevelSession(self._context, args.sim, args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        while True:
+            built.session.status(args.verbose)
+            if not args.watch or self._context.shell.dry_run:
+                return 0
+            time.sleep(built.levels.timing.poll * 2)
+            built.out.line()
+
+
+class LogsCommand(Command):
+    """The log of a level started by rover: the last lines, or follow it."""
+
+    name = "logs"
+    group = "Robot"
+    usage = "logs <level> [-f]"
+    description = "the log of a level, on the computer that runs it"
+
+    def arguments(self, parser):
+        parser.add_argument("level")
+        parser.add_argument("-f", "--follow", action="store_true")
+        LevelArguments.add(parser, sim=False)
+
+    def run(self, args) -> int:
+        built = LevelSession(self._context, "", args.computer, args.plain)
+        if built.session is None:
+            return built.fail()
+        return self._show(built, args)
+
+    def _show(self, built, args) -> int:
+        session, out = built.session, built.out
+        try:
+            built.levels.get(args.level)
+        except LevelsError as error:
+            out.error(str(error))
+            return 1
+        code = session.logs_elsewhere(args.level, args.follow, args.here)
+        if code is not None:
+            return code
+        log = session.log_file(args.level)
+        if not log.exists() and not self._context.shell.dry_run:
+            out.error(
+                f"no log of {args.level} on this computer",
+                fix=f"rover up {args.level}, or look on the computer that runs it",
+            )
+            return 1
+        words = ["tail", "-n", "40", *(["-f"] if args.follow else []), str(log)]
+        return self._context.shell.run(words, check=False)

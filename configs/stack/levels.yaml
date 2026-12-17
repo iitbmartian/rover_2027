@@ -1,0 +1,193 @@
+# The levels of the rover, bottom first. `rover up <level>` starts the level and the levels it needs;
+# `rover down <level>` stops that level only. Read by tools/stack/levels.py; the code holds no list.
+#
+# Each level has:
+#   needs        levels that must be up before it starts
+#   launch       the ros2 launch files that start it (one entry each), with
+#     package, file   the launch file
+#     args            launch arguments that start this level only; {repo} is the checkout and
+#                     {computer} the computer that runs it
+#     nodes           the nodes the level must have on the ROS graph (names, no namespace)
+#     argument        the launch argument that chooses which nodes start, "" when there is none.
+#                     With it only the missing nodes start when part of the level runs
+#     selects         the nodes `argument` can choose (default: nodes)
+#     also            nodes the launch starts always, which belong to another level. When one of
+#                     them already runs, the launch cannot start again without a copy
+#     only            gazebo or unity: the entry is for that simulator only
+#     suffix          the ending of a node name that `argument` leaves out (fr_board: fr)
+#     requires        a ROS package that must be installed, else the level is refused
+#     sim             per simulator: args (replace an argument of the same name, add the others),
+#                     nodes and also (replace the lists)
+#   stands_in_for  (sim only) levels the simulator replaces when --sim is given
+
+start_wait: 40   # s a level has to show all its nodes on the graph after its launch starts
+stop_wait: 10    # s between SIGINT and SIGTERM when a level stops
+poll: 1.5        # s between two looks at the graph while waiting
+default: [drive, arm, teleop]   # what a plain `rover up` will start (used from phase C)
+
+levels:
+  can:  # CAN driver, manager and supervisor of each bus
+    description: CAN buses
+    needs: []
+    launch:
+      - package: rover_can_bus
+        file: can.launch.py
+        args: []
+        # CHECK: the driver nodes live in one component container (can_container) which is
+        # also a node; the names are those of configs/can/buses.yaml
+        nodes: [can_supervisor, can_manager_can0, can_manager_can1, can_bus_can0, can_bus_can1]
+        argument: ""   # buses:= would start a second supervisor, so no partial start
+
+  boards:  # one node per board of configs/can/boards.yaml
+    description: board nodes
+    needs: [can]
+    launch:
+      - package: rover_can_boards
+        file: boards.launch.py
+        args: []
+        # CHECK: all eight boards; rover.sh starts the four wheel boards only (the bench)
+        nodes: [fr_board, fl_board, br_board, bl_board, wrist_board, shoulder_board, elbow_board, base_board]
+        argument: boards
+        suffix: _board   # boards:=fr,fl names the boards without this ending
+
+  loops:  # angle and speed of each wheel: what rover.sh start loops runs
+    description: wheel loops
+    needs: [boards]
+    launch:
+      - package: rover_bringup
+        file: mobility.launch.py
+        args: [domain:=real, input:=none]
+        # CHECK: mobility.launch.py always starts the five nodes after the loops, so they are
+        # loops' own until the launch is split (phase B)
+        nodes: [wheel_controller, mobility_health, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+        argument: drive_nodes
+        selects: [wheel_controller, mobility_health]
+        sim:
+          gazebo:  # CHECK: sim.launch.py has robot_state_publisher; the adapter is gazebo_adapter
+            args: [domain:=gazebo]
+            nodes: [wheel_controller, mobility_health, gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
+          unity:  # CHECK: Unity runs its own wheel loops (unity_control:=setpoint)
+            args: [domain:=unity, start_endpoint:=false]
+            nodes: [wheel_controller, mobility_health, unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+
+  drive:  # a velocity command moves the rover
+    description: drive
+    needs: [loops]
+    launch:
+      - package: rover_bringup
+        file: mobility.launch.py
+        args: [domain:=real, input:=none]
+        nodes: [swerve_kinematics, wheel_odometry]
+        argument: drive_nodes
+        # started by this launch whatever drive_nodes says; loops own them
+        also: [wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+        sim:
+          gazebo:
+            args: [domain:=gazebo]
+            nodes: [swerve_kinematics]   # CHECK: no wheel_odometry on gazebo (publish_odom auto)
+            also: [gazebo_adapter, wheel_boards, twist_mux, brake, model_joints]
+          unity:
+            args: [domain:=unity, start_endpoint:=false]
+            also: [unity_adapter, wheel_boards, twist_mux, brake, robot_state_publisher, model_joints]
+
+  arm:  # arm joint control
+    description: arm control
+    needs: [boards]
+    launch:
+      - package: rover_arm_control
+        file: arm_nodes.launch.py
+        args: []
+        nodes: [arm_mode, arm_joint_control, arm_ik, arm_boards]
+        argument: nodes
+
+  teleop:  # joystick; runs on the laptop or the Pi
+    description: joystick
+    needs: [drive]
+    launch:
+      - package: rover_teleop
+        file: teleop.launch.py
+        args: [input:=joy, "params:={repo}/configs/mobility/targets/real_drive.yaml"]
+        nodes: [joy_node, teleop_joy]   # CHECK: teleop_joy is the node name of input:=joy
+        argument: ""
+        sim:
+          gazebo:
+            args: ["params:={repo}/src/simulation/rover_gazebo/config/gazebo_drive.yaml"]
+          unity:
+            args: ["params:={repo}/src/simulation/rover_unity/config/unity_drive.yaml"]
+
+  localization:  # EKF and SLAM
+    description: EKF and SLAM
+    needs: [drive]
+    launch:
+      - package: rover_ekf
+        file: ekf.launch.py
+        args: [use_imu:=false]   # CHECK: use_imu:=true once the IMU runs on the rover
+        # CHECK: the four wheel relays are named wheel_fl wheel_fr wheel_rl wheel_rr
+        nodes: [ekf_filter_node, covariance_relay, steer_wheel_splitter, wheel_body_velocity, wheel_fl, wheel_fr, wheel_rl, wheel_rr]
+        argument: ""
+        sim:
+          gazebo: {args: ["use_sim_time:=true", "use_imu:=true"]}
+          unity: {args: ["use_sim_time:=true"]}
+      - package: rover_slam
+        file: slam.launch.py
+        args: [odom_source:=ekf, viz:=false]
+        nodes: [rgbd_sync, rtabmap]   # CHECK: no name= in the launch file, so the executable names
+        argument: ""
+        sim:
+          gazebo: {args: ["use_sim_time:=true"]}
+          unity: {args: ["use_sim_time:=true"]}
+
+  nav:  # Nav2
+    description: Nav2
+    needs: [localization]
+    launch:
+      - package: rover_nav2
+        file: navigation.launch.py
+        args: []
+        nodes: [goal_cancel, controller_server, smoother_server, planner_server, route_server, behavior_server, velocity_smoother, collision_monitor, bt_navigator, waypoint_follower, lifecycle_manager_navigation]
+        argument: ""
+        sim:
+          gazebo: {args: ["sim:=true"]}
+          unity: {args: ["sim:=true"]}
+
+  camera:  # ZED 2i on the Jetson; the driver is Stereolabs' zed_wrapper, not in this repo
+    description: ZED 2i camera
+    needs: []
+    launch:
+      - package: zed_wrapper
+        file: zed_camera.launch.py
+        args: [camera_model:=zed2i]
+        nodes: [zed_node]   # CHECK: the node is /zed/zed_node; its name depends on the driver
+        argument: ""
+        requires: zed_wrapper
+
+  health:  # battery, power box and computer readings; only reads
+    description: health readings
+    needs: []
+    launch:
+      - package: rover_bringup
+        file: health.launch.py
+        args: ["computer:={computer}"]
+        # CHECK: the names are the same on every computer, so the graph shows a second computer's
+        # health as already up
+        nodes: [power_box_bridge, computer_monitor, power_health, computer_health, health_summary]
+        argument: nodes
+
+  sim:  # the simulator: stands in for can and boards (the adapter of loops emulates the boards)
+    description: simulator
+    needs: []
+    stands_in_for: [can, boards]
+    launch:
+      - package: rover_bringup
+        file: sim.launch.py
+        only: gazebo
+        # the drive stack and the teleop are the levels above, so the simulator starts neither
+        args: ["world:=flat.sdf", "gui:=true", "drive_stack:=false", "teleop:=false", "teleop_gui:=false"]
+        nodes: [robot_state_publisher, parameter_bridge]   # CHECK: more bridge nodes may exist
+        argument: ""
+      - package: rover_unity
+        file: endpoint.launch.py
+        only: unity
+        args: []
+        nodes: [ros_tcp_endpoint]   # CHECK: name of the endpoint node
+        argument: ""

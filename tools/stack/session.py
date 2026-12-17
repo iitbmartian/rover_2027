@@ -1,0 +1,135 @@
+"""One `rover up|down|restart|status|logs`: places the levels on their computers and runs them."""
+
+from app.output import LevelRow
+
+from .computers import ComputersError
+from .graph import Classifier
+from .levels import LevelsError
+
+
+class Session:
+    """The levels asked for, on this computer and on the others.
+
+    Example:
+        >>> Session(levels, computers, "laptop", "", runner, remote, graph, out).up(["nav"])
+        0
+    """
+
+    def __init__(self, levels, computers, this, simulator, runner, remote, graph, out):
+        self._levels = levels
+        self._computers = computers
+        self._this = this  # the name of this computer, or "" when it is not one of them
+        self._simulator = simulator
+        self._runner = runner
+        self._remote = remote
+        self._graph = graph
+        self._out = out
+
+    def up(self, names, extra=None, here=False) -> int:
+        """Start the levels and what they need, bottom first, each on its computer.
+
+        here: exactly the levels named, on this computer, nothing placed or added."""
+        try:
+            if here:
+                self._levels.check_names(names)
+                return self._runner.up(names, extra)
+            order = self._levels.start_order(names, self._simulator)
+            steps = self._computers.steps(order, self._this_name(), self._simulator)
+        except (LevelsError, ComputersError) as error:
+            self._out.error(str(error))
+            return 1
+        for step in steps:
+            code = self._on(step, "up", extra)
+            if code:
+                return code
+        return 0
+
+    def down(self, names, here=False) -> int:
+        """Stop the levels named only. No names: every level."""
+        names = list(names) or list(self._levels.names)
+        try:
+            if here:
+                self._levels.check_names(names)
+                return self._runner.down(names)
+            order = self._levels.stop_order(names)
+            steps = self._computers.steps(order, self._this_name(), self._simulator)
+        except (LevelsError, ComputersError) as error:
+            self._out.error(str(error))
+            return 1
+        failed = 0
+        for step in steps:
+            failed = self._on(step, "down", None) or failed  # the others still stop
+        return failed
+
+    def restart(self, names, here=False) -> int:
+        """Stop the levels named, then start them again."""
+        code = self.down(names, here)
+        return code or self.up(names, None, here)
+
+    def _on(self, step, action, extra) -> int:
+        if step.computer == self._this:
+            if action == "up":
+                return self._runner.up(list(step.levels), extra)
+            return self._runner.down(list(step.levels))
+        flags = ["--sim", self._simulator] if self._simulator else []
+        extras = [w for level in step.levels for w in (extra or {}).get(level, ())]
+        return self._remote.run(step.computer, action, step.levels, [*flags, *extras])
+
+    def _this_name(self):
+        """This computer's name; refused when levels run elsewhere and it is not known."""
+        if self._this or self._simulator:
+            return self._this
+        raise ComputersError(
+            "this computer is not named: use --computer <name> or set ROVER_COMPUTER "
+            f"({', '.join(self._computers.names)})"
+        )
+
+    def logs_elsewhere(self, level, follow, here):
+        """The exit code of showing the log on the computer that runs the level, None when this
+        computer runs it, or --here asks for it."""
+        places = self._computers.runs(level)
+        if here or self._simulator or not places or self._this in places:
+            return None
+        return self._remote.run(places[0], "logs", [level], ["-f"] if follow else [])
+
+    def log_file(self, level):
+        return self._runner.pids.log(level)
+
+    def rows(self) -> list:
+        """The LevelRow of each level, as a tree."""
+        snapshot = self._graph.snapshot()
+        states = Classifier(self._levels, self._simulator).all(snapshot)
+        hidden = set(self._levels.stand_ins()) if self._simulator else set()
+        rows = []
+        for name, depth in self._levels.tree():
+            if name in hidden:
+                continue
+            state = states[name]
+            rows.append(
+                LevelRow(
+                    name,
+                    depth,
+                    state.state,
+                    self._where(name),
+                    state.detail,
+                    self._runner.pids.since(name),
+                    tuple(
+                        (n, n in state.running)
+                        for n in self._levels.get(name).nodes_for(self._simulator)
+                    ),
+                )
+            )
+        return rows
+
+    def _where(self, name) -> str:
+        if self._simulator:
+            return self._this or "here"
+        return ",".join(self._computers.runs(name))
+
+    def status(self, verbose=False) -> int:
+        domain = self._computers.domain_for(self._simulator)
+        title = f"Rover  {self._this or 'unknown computer'}  domain {domain}"
+        if self._simulator:
+            title += f"  simulator {self._simulator}"
+        self._out.tree(title, self.rows(), verbose)
+        return 0

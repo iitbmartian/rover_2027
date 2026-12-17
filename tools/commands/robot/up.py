@@ -15,8 +15,20 @@ class UpCommand(Command):
     group = "Robot"
     usage = "up [user@pi] [--setup] [--sim [gazebo|unity]]"
     description = "the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench"
+    LEVELS = "up <level ...> [name=value] [--sim gazebo|unity] [--here]"
     passthrough = True
 
+    @property
+    def forms(self) -> tuple:
+        return (
+            (self.usage, self.description),
+            (self.LEVELS, "start levels, each only where nodes are missing, on their computers"),
+        )
+
     def run(self, args) -> int:
+        from .levels import UpLevels
+
+        if UpLevels.wanted(args.words):
+            return UpLevels(self._context).run(args.words)
         script = self._context.repo / self._context.settings.up.script
         return self._context.ros.run(["python3", script, *args.words])

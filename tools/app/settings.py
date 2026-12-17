@@ -149,6 +149,13 @@ class Up:
 
 
 @dataclass(frozen=True)
+class Levels:
+    levels: str  # the levels, their launch files and nodes
+    computers: str  # the computers and the levels each runs
+    state: str  # pid files, logs and the lock of the levels started here, from the home folder
+
+
+@dataclass(frozen=True)
 class Settings:
     """Every value of the command.
 
@@ -173,6 +180,7 @@ class Settings:
     stack: Stack
     up: Up
     params: Params
+    levels: Levels
 
     @classmethod
     def load(cls, path: Path):

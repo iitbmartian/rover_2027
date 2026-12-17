@@ -86,6 +86,11 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
 | `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
+| `up <level ...> [name=value] [--sim gazebo\|unity] [--here]` | start levels, each only where nodes are missing, on their computers |
+| `down [level ...] [--sim gazebo\|unity] [--here]` | stop levels; the levels above keep running and report it |
+| `restart <level ...> [--sim gazebo\|unity] [--here]` | stop and start levels again |
+| `status [-v] [--watch] [--sim gazebo\|unity]` | the levels of the rover and their state; -v lists the nodes |
+| `logs <level> [-f]` | the log of a level, on the computer that runs it |
 | `params watch\|apply\|diff\|save [--target real\|gazebo\|unity\|mock]` | YAML values on the running nodes: at every save or once, compared, or written back |
 
 ### ROS 2

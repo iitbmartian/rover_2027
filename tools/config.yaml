@@ -150,3 +150,8 @@ up:
       hardware: rover_bringup hardware.launch.py
       mobility: rover_bringup mobility.launch.py
       health: rover_bringup health.launch.py  # only reads: the stack counts as running without it
+
+levels:  # rover up|down|restart|status|logs
+  levels: configs/stack/levels.yaml
+  computers: configs/stack/computers.yaml
+  state: ~/.rover  # levels/<level>.pid, logs/<level>.log and lock
