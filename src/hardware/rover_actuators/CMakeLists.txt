@@ -14,7 +14,7 @@ find_package(ament_cmake_python REQUIRED)
 find_package(diagnostic_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
-find_package(rover_can REQUIRED)
+find_package(rover_can_bus REQUIRED)
 find_package(rover_msgs REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(std_msgs REQUIRED)
@@ -26,10 +26,10 @@ add_library(rover_actuators_core STATIC ${LOGIC})
 target_include_directories(rover_actuators_core PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 set_target_properties(rover_actuators_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(rover_actuators_core PUBLIC rover_can::rover_can_codec)
+target_link_libraries(rover_actuators_core PUBLIC rover_can_bus::rover_can_bus_codec)
 
 # The one node: plugin rover_actuators::BoardActuatorNode, executable board_actuator_node. It serves
-# every board of configs/can/nodes.yaml, one process per board, and picks what the board is sent by
+# every board of configs/can/boards.yaml, one process per board, and picks what the board is sent by
 # parameter class.
 add_library(board_actuator_component SHARED src/board_actuator_node.cpp)
 target_link_libraries(board_actuator_component PRIVATE
@@ -51,7 +51,7 @@ install(DIRECTORY include/ DESTINATION include/${PROJECT_NAME})
 install(TARGETS rover_actuators_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib INCLUDES DESTINATION include/${PROJECT_NAME})
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(rover_can)
+ament_export_dependencies(rover_can_bus)
 # drive_actuator (Python, rover_actuators/stm32_blackpill/)
 ament_python_install_package(${PROJECT_NAME})
 install(PROGRAMS

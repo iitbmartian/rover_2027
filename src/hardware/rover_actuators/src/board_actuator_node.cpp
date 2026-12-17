@@ -1,4 +1,4 @@
-// The actuator node of one board of configs/can/nodes.yaml: fr_actuator, wrist_actuator,
+// The actuator node of one board of configs/can/boards.yaml: fr_actuator, wrist_actuator,
 // shoulder_actuator and the others are this one executable, named by the launch. Parameter class
 // picks what the board is sent; parameter device names the board in its topics.
 #include <memory>
@@ -10,7 +10,6 @@
 #include "rover_actuators/odrive/odrive_actuator.hpp"
 #include "rover_actuators/shared/board_actuator.hpp"
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_actuators/stm32_blackpill/gripper/gripper_shape.hpp"
 #include "rover_actuators/stm32_blackpill/motor_pair/motor_pair_shape.hpp"
 #include "rover_actuators/stm32_blackpill/shape_actuator.hpp"
 #include "rover_actuators/stm32_blackpill/wheel/wheel_shape.hpp"
@@ -44,15 +43,12 @@ private:
     if (class_ == BaseMotors::kClass) {
       return std::make_unique<ShapeActuator<MotorPairShape<BaseMotors>>>(required_);
     }
-    if (class_ == GripperShape::kClass) {
-      return std::make_unique<ShapeActuator<GripperShape>>(required_);
-    }
     if (class_ == "odrive") {
       return std::make_unique<OdriveActuator>(required_);
     }
     throw std::invalid_argument(
             "parameter class is " + class_ +
-            ", which this node does not serve: one of wheel, wrist, base, gripper, odrive");
+            ", which this node does not serve: one of wheel, wrist, base, odrive");
   }
 
   const std::string class_;

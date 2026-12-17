@@ -28,7 +28,7 @@ ALIASES = {"can_bus_can1": "can_bus_can0", "can_manager_can1": "can_manager_can0
 NODES = [name for name in TOPICS if name != "/**" and name not in ALIASES]
 # node -> (package, executable, settings file, whether it reads the shared board patterns)
 CPP = {
-    "can_bus_can0": ("rover_can", "can_bus", DRIVER_FILE, True),
+    "can_bus_can0": ("rover_can_bus", "can_bus", DRIVER_FILE, True),
     "wheel_sensor": (
         "rover_sensors",
         "board_sensor_node",
@@ -65,18 +65,6 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "gripper_sensor": (
-        "rover_sensors",
-        "board_sensor_node",
-        SENSORS / "config" / "arm.yaml",
-        True,
-    ),
-    "gripper_actuator": (
-        "rover_actuators",
-        "board_actuator_node",
-        ACTUATION / "config" / "arm.yaml",
-        True,
-    ),
     "odrive_sensor": (
         "rover_sensors",
         "board_sensor_node",
@@ -89,7 +77,7 @@ CPP = {
         ACTUATION / "config" / "arm.yaml",
         True,
     ),
-    "can_manager_can0": ("rover_can", "can_manager", MANAGER_FILE, False),
+    "can_manager_can0": ("rover_can_bus", "can_manager", MANAGER_FILE, False),
 }
 SENSORS = Path(get_package_share_directory("rover_sensors"))
 
@@ -182,7 +170,6 @@ def test_the_two_ends_of_a_name_agree():
         assert state == pick("wheel_sensor", "state_topic")
     applied = "applied_effort_topic"
     assert pick("drive_sensor", applied) == pick("drive_actuator", applied)
-    assert pick("gripper_actuator", "readings_topic") == pick("gripper_sensor", "readings_topic")
     assert pick("odrive_actuator", "status_topic") == pick("odrive_sensor", "status_topic")
     for bus in ("can0", "can1"):
         manager, driver = f"can_manager_{bus}", f"can_bus_{bus}"

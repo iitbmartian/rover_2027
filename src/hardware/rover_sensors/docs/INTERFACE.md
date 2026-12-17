@@ -11,14 +11,13 @@ for a wheel.
 | STM32 Black Pill | `fr_sensor`, `fl_sensor`, `br_sensor`, `bl_sensor` | `can/<wheel>/rx` | `hw/drive/<wheel>/wheel_state`, `hw/drive/<wheel>/limit`, `diagnostics` | one wheel board each | `can0` |
 | STM32 Black Pill | `wrist_sensor` | `can/wrist/rx` | `wrist_readings`, `diagnostics` | wrist | `can1` |
 | STM32 Black Pill | `base_sensor` | `can/base/rx` | `base_readings`, `ls_base`, `diagnostics` | link base | `can1` |
-| STM32 Black Pill | `gripper_sensor` | `can/gripper/rx` | `gripper_readings`, `diagnostics` (ERROR while not streaming) | gripper | `can1` |
 | STM32 Black Pill | `drive_sensor` (Python) | `hw/drive/{fr,fl,br,bl}/wheel_state`, `can/<bus>/health`, `mobility/applied_effort` | `mobility/wheel_feedback`, `mobility/joint_states` | none, the drive adapter | none |
 | ODrive | `shoulder_sensor`, `elbow_sensor` | `can/<board>/rx` | `hw/arm/<board>/odrive_status` (per heartbeat, and once when a ready axis goes silent), `diagnostics` | one ODrive each | `can1` |
 
 Every board node is one class, `BoardSensorNode`, the one plugin `rover_sensors::BoardSensorNode` and program
-`board_sensor_node`. The launch starts it once per board of `configs/can/nodes.yaml` and names it `<board>_sensor`, the
+`board_sensor_node`. The launch starts it once per board of `configs/can/boards.yaml` and names it `<board>_sensor`, the
 name of the parameter file `rover_configs` writes for it. The board is the parameter `device`. Its class (`wheel`,
-`wrist`, `base`, `gripper`, `odrive`) is the parameter `class`, which selects the decoder. Any other class stops the
+`wrist`, `base`, `odrive`) is the parameter `class`, which selects the decoder. Any other class stops the
 node with a message that names it. A new class adds a decoder and a line in `BoardSensorNode::make_decoder`.
 
 Sensor nodes send nothing to a bus. The board nodes start with `sensors.launch.py` (or `mobility.launch.py domain:=real can:=true`),
@@ -40,14 +39,14 @@ diagnostics rates, the ODrive check period and the wiring in `config/directions.
 | topic names | `configs/can/names.yaml`, block of the class | yes |
 | behaviour | `config/wheels.yaml`, `config/arm.yaml`, block `<class>_sensor` | yes |
 
-The launch gives each node the block of its class (`wheel_sensor`, `wrist_sensor`, `base_sensor`, `gripper_sensor`,
+The launch gives each node the block of its class (`wheel_sensor`, `wrist_sensor`, `base_sensor`,
 `odrive_sensor`) under its own name. The settings `config_hash.<w>` and `active_axes` of the nodes that served
 several boards are refused by name: with one ODrive attached, the launch is given that board alone.
 
 ## Boards
 
 - Settings are in `config/wheels.yaml` and `config/arm.yaml`; the sending side's are in `rover_actuators`. The byte
-  codec is `rover_can`'s `rover_can_codec`.
+  codec is `rover_can_bus`'s `rover_can_bus_codec`.
 - `diagnostics` has one status `<board>_sensor: <board>`: `board`, `decoded`, `ignored` (short or unreadable
   frames, WARN while new ones come), `refused` (always 0). A board whose decoding throws is no longer read and
   reports ERROR; the other boards' nodes go on.
@@ -92,4 +91,4 @@ Every two way choice about what is read is in `config/directions.yaml` (what is 
 | `base_sensor` | `swap_limit_switches` | `true`: left and right exchanged in `ls_base` |
 | `base_sensor` | `limit_pressed_is_one` | `false`: a pressed switch reads 0 |
 
-Directions of the wheel motors and sensors are set in the wheel firmware (`configs/boards/`).
+Directions of the wheel motors and sensors are set in the wheel firmware (`configs/can/boards.yaml`).

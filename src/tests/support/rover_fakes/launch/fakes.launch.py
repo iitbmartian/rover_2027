@@ -4,7 +4,7 @@ ros2 launch rover_fakes fakes.launch.py                    # mock_adapter: the d
 ros2 launch rover_fakes fakes.launch.py node:=fake_wheels  # the wheel boards, for the real adapter
 
 mock_adapter stands in for the whole adapter of a target, with config/mock_drive.yaml. fake_wheels
-stands in for the wheel boards behind the CAN topics of rover_can. The stacks that use them are
+stands in for the wheel boards behind the CAN topics of rover_can_bus. The stacks that use them are
 rover_bringup mobility.launch.py (domain:=real, with fake_wheels) and mock.launch.py. The
 arguments params, late_params, names and use_sim_time are those of NodeSettings in rover_node_kit.
 """

@@ -1,7 +1,7 @@
-"""The parameters rover_can's can_bus and can_manager read, built for one bus.
+"""The parameters rover_can_bus's can_bus and can_manager read, built for one bus.
 
 Only the values that come from configs/ are built: the bus, the boards and their classes. The
-driver's and the manager's own settings (priorities, buffers, timeouts) stay in rover_can's
+driver's and the manager's own settings (priorities, buffers, timeouts) stay in rover_can_bus's
 settings files.
 """
 
@@ -40,7 +40,7 @@ class CanParameters:
     def _common(self, bus):
         nodes = self._config.nodes_on(bus)
         if not nodes:
-            raise ConfigError(f"can/nodes.yaml: no board is on bus {bus}")
+            raise ConfigError(f"can/boards.yaml: no board is on bus {bus}")
         return {
             "channel": self._config.bus(bus).interface,
             "bitrate": self._config.bus(bus).bitrate,

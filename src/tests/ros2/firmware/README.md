@@ -8,7 +8,7 @@ proven on a sample board in `src/tests/support/boards/sample`, which is test cod
 | File in `src/tests/ros2/firmware/<board>/` | Class | Proves |
 |---|---|---|
 | `test_settings.py` | `suites.SettingsSuite` | the configuration header, `board.yaml` and the ROS YAML agree |
-| `test_frames.py` | `suites.FramesSuite` | the board's encode and decode match `rover_can`'s codec both ways, edge values included |
+| `test_frames.py` | `suites.FramesSuite` | the board's encode and decode match `rover_can_bus`'s codec both ways, edge values included |
 | `test_talk.py` | `talk.TalkSuite` | the board's logic against the ROS driver: command, reply, silence, driver stopped and killed |
 | `test_build.py` | `suites.BuildSuite` | the STM32 or ESP32 project compiles |
 
@@ -38,7 +38,7 @@ required, as are `COMMAND_TIMEOUT_MS` and, on CAN, `NODE_ID`, the last two with 
 period or timeout its `ros:` place too. A message's `file` and `key` point at a ROS YAML block
 `{type, length, <field>: {offset, type, scale, mask}}`.
 
-A CAN board talks to `rover_can`'s `can_bus` node (`can: {device: ..., bus_file: ...}` when they differ from the
+A CAN board talks to `rover_can_bus`'s `can_bus` node (`can: {device: ..., bus_file: ...}` when they differ from the
 board's name and `configs/can/driver.yaml`). A Wi-Fi board, or a CAN board that should be driven through its own node,
 overrides `TalkSuite.make_driver` with a `RosDriver`, as the sample's `test_talk.py` does.
 

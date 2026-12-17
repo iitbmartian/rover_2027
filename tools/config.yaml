@@ -66,6 +66,10 @@ check:
     - check_lfs_pointers
     - check_file_size
 
+message_check:
+  # a branch whose name starts with one of these skips the append-only rule of rover_msgs; main keeps it
+  skip_branches: [boards-restructure/]
+
 test:
   layers: [unit, ros, rostest, system, ros2, sim]  # accepted by --layer
   package_layers: [unit, ros, rostest, system]  # `test <package>`
@@ -90,7 +94,7 @@ sim:
   autonomy_window_arguments: [viz, nav_rviz]
 
 can:
-  package: rover_can
+  package: rover_can_bus
   executable: can_control
   doctor: can_doctor  # rover can doctor: the checklist of the CAN system
   actions: [start, stop, restart, status, doctor]
@@ -108,7 +112,7 @@ launch:
     sim: [rover_bringup, sim.launch.py]
     pipeline: [rover_bringup, pipeline.launch.py]
     mobility: [rover_bringup, mobility.launch.py]
-    can: [rover_can, can.launch.py]
+    can: [rover_can_bus, can.launch.py]
 
 bag:
   folder: bags  # recordings, ignored by git

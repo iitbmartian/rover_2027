@@ -1,6 +1,6 @@
 """The actuator and sensor nodes of the CAN boards and the parameter files of each.
 
-Every board of configs/can/nodes.yaml has one sensor node, <board>_sensor (rover_sensors, reads),
+Every board of configs/can/boards.yaml has one sensor node, <board>_sensor (rover_sensors, reads),
 and one actuator node, <board>_actuator (rover_actuators, sends). Both sides run one executable for
 every board; the class of the board, from configs/, picks what the node does. A board added, renamed
 or moved to another bus needs no edit here.
@@ -24,7 +24,7 @@ SETTINGS = {
     "wheel": {"sensor": "wheel_sensor_params", "actuator": "wheel_params"},
     **{
         kind: {"sensor": "arm_sensor_params", "actuator": "arm_params"}
-        for kind in ("wrist", "base", "gripper", "odrive")
+        for kind in ("wrist", "base", "odrive")
     },
 }
 
@@ -43,7 +43,7 @@ class BoardNode:
     executable: str
     name: str
     params: str  # launch argument naming the settings file of the node
-    board_class: str  # class of the board, in configs/can/nodes.yaml
+    board_class: str  # class of the board, in configs/can/boards.yaml
     device: str  # the board it serves
 
     @property
@@ -58,7 +58,7 @@ class BoardNode:
 
     @classmethod
     def of(cls, board, side):
-        """The node of one side of a board, a Node of configs/can/nodes.yaml; KeyError for a class
+        """The node of one side of a board, a Node of configs/can/boards.yaml; KeyError for a class
         that has no board nodes."""
         package = PACKAGES[side]
         params = SETTINGS[board.class_name][side]
@@ -87,7 +87,7 @@ class BoardNodes:
         self._hashes = hashes or self._installed_hashes
 
     def all(self):
-        """Every board node, board by board in the order of configs/can/nodes.yaml, the sensor
+        """Every board node, board by board in the order of configs/can/boards.yaml, the sensor
         before the actuator."""
         return [
             BoardNode.of(board, side)
@@ -103,7 +103,7 @@ class BoardNodes:
         unknown = set(boards) - known
         if unknown:
             raise ValueError(
-                f"not a board of configs/can/nodes.yaml: {', '.join(sorted(unknown))}; "
+                f"not a board of configs/can/boards.yaml: {', '.join(sorted(unknown))}; "
                 f"boards are {', '.join(sorted(known))}"
             )
         return [

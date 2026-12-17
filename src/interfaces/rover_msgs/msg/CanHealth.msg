@@ -1,4 +1,4 @@
-# The CAN bus as rover_can's can_manager sees it.
+# The CAN bus as rover_can_bus's can_manager sees it.
 
 std_msgs/Header header
 bool connected                  # the manager is listening on the interface

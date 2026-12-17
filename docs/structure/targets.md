@@ -43,7 +43,7 @@ An adapter rescales the effort with `deadband` and `max_duty` (one joint: `joint
 hysteresis (`start_effort` on, `stop_effort` off, held per joint) so a small noisy effort does not chatter, then turns
 it into its own command: a motor model to joint torque in a simulator, direction and PWM on the rover. Encoder
 counts, offsets and directions are applied below the effort too (simulators: `joints.<joint>.sign` and `cmd_sign` in
-the adapter; the rover's wheels: `invert` in `configs/boards/<wheel>.yaml`, on the board), so nothing above the
+the adapter; the rover's wheels: `calibration.invert` of the board in `configs/can/boards.yaml`, on the board), so nothing above the
 adapter depends on the target.
 
 ## Unity

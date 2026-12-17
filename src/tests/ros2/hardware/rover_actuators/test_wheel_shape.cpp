@@ -28,7 +28,7 @@ using sensor_msgs::msg::JointState;
 namespace
 {
 
-// The wheel settings that configs/can/classes/wheel.yaml, configs/can/nodes.yaml and wheels.yaml
+// The wheel settings that configs/can/boards.yaml (class wheel) and wheels.yaml
 // give. `without` leaves one of the settings out, as a file that lacks it does.
 rclcpp::NodeOptions options(const std::string & without = "")
 {

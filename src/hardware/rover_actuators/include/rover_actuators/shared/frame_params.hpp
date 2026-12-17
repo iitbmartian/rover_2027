@@ -12,7 +12,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rover_actuators/shared/motor_command.hpp"
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_can/codec/board_params.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
 namespace rover_actuators

@@ -11,19 +11,19 @@
 
 using rover_actuators::AxisTarget;
 using rover_actuators::Change;
-using rover_can::codec::Data;
+using rover_can_bus::codec::Data;
 using rover_actuators::OdriveAxis;
 using rover_actuators::OdriveConfig;
 using rover_actuators::OutFrame;
 using rover_actuators::Refusal;
-using rover_can::codec::Type;
+using rover_can_bus::codec::Type;
 
 namespace
 {
 
 constexpr double kPi = 3.14159265358979323846;
 
-// The values of configs/can/classes/odrive.yaml, nodes.yaml and boards/ for the shoulder (node 6)
+// The values of configs/can/boards.yaml and configs/arm/boards.yaml for the shoulder (node 6)
 // or the elbow (node 7): the config has no default.
 OdriveConfig config(uint8_t node_id = 6, double gear_ratio = 100.0)
 {

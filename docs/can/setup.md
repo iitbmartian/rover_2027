@@ -1,6 +1,6 @@
 # Setting up CAN on the Pi
 
-Values and checks behind the short steps in the [package README](../../src/hardware/can_bus/rover_can/README.md#set-up-the-pi-once).
+Values and checks behind the short steps in the [package README](../../src/hardware/can_bus/rover_can_bus/README.md#set-up-the-pi-once).
 Back to the [CAN overview](README.md).
 
 ## config.txt

@@ -1,5 +1,5 @@
 # Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
-title: How a CAN frame travels through rover_can
+title: How a CAN frame travels through rover_can_bus
 description: >-
   Frames from a board pass the kernel and the receive thread to the topic can/board/rx. Commands pass the topic
   can/board/tx, a check, a slot of the transmit queue, the send thread and the kernel queue to the wire.
@@ -11,7 +11,7 @@ nodes:
   rx1: {kind: step, col: 0, row: 1, width: 330, text: MCP2515 and kernel, note: "interrupt thread at irq_priority"}
   rx2: {kind: step, col: 0, row: 2, width: 330, text: Receive thread reads the socket, note: "up to rx_batch frames, stamped with kernel time"}
   rx3: {kind: step, col: 0, row: 3, width: 330, text: "Publish on can/<board>/rx", note: "frames of unlisted boards are ignored"}
-  rx4: {kind: step, col: 0, row: 4, width: 330, text: Application node decodes the bytes, note: "with rover_can_codec"}
+  rx4: {kind: step, col: 0, row: 4, width: 330, text: Application node decodes the bytes, note: "with rover_can_bus_codec"}
   tx0: {kind: trigger, col: 1, row: 0, width: 330, text: Application node commands a board}
   tx1: {kind: step, col: 1, row: 1, width: 330, text: "Topic can/<board>/tx", note: "history tx_depth, 1 keeps the newest"}
   tx2: {kind: check, col: 1, row: 2, width: 330, text: Check the frame, note: "node_id, type and length of the board's class"}

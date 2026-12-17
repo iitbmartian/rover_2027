@@ -1,5 +1,6 @@
 """rover_msgs may only grow against main."""
 
+import message_check
 import pytest
 from message_check import Interface, MessageCheck
 
@@ -79,3 +80,50 @@ def test_new_fields_with_defaults_and_comments_pass(new):
 
 def test_a_changed_string_constant_fails():
     assert "constant C" in problems('string C="a # c"\n', 'string C="a # b"\n')
+
+
+CONFIG = "message_check:\n  skip_branches: [boards-restructure/]\n"
+IN_CI = {"GITHUB_ACTIONS": "true"}  # without origin/main the check fails in CI and passes locally
+
+
+@pytest.fixture
+def root(tmp_path):
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "config.yaml").write_text(CONFIG, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [
+        {"GITHUB_HEAD_REF": "boards-restructure/3-demo"},
+        {"GITHUB_REF_NAME": "boards-restructure/3-demo"},
+        # a pull request run names its merge ref in GITHUB_REF_NAME; the head branch decides
+        {"GITHUB_HEAD_REF": "boards-restructure/3-x", "GITHUB_REF_NAME": "12/merge"},
+    ],
+)
+def test_a_listed_branch_skips_the_check(root, capsys, environ):
+    assert message_check.main(root, {**IN_CI, **environ}) == 0
+    assert "skipped on boards-restructure/" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [{"GITHUB_REF_NAME": "main"}, {"GITHUB_HEAD_REF": "feature/x", "GITHUB_REF_NAME": "1/merge"}],
+)
+def test_main_and_other_branches_keep_the_check(root, capsys, environ):
+    assert message_check.main(root, {**IN_CI, **environ}) == 1
+    assert "skipped" not in capsys.readouterr().out
+
+
+def test_no_branch_keeps_the_check(root, capsys):
+    # tmp_path is no git repository, so there is no current branch either
+    assert message_check.main(root, IN_CI) == 1
+    assert "skipped" not in capsys.readouterr().out
+
+
+def test_the_listed_prefixes_are_read_from_the_tool_config(root):
+    skipped = message_check.SkippedBranches.read(root)
+    assert skipped.matching("boards-restructure/1-x") == "boards-restructure/1-x"
+    assert skipped.matching("main") is None
+    assert skipped.matching("") is None

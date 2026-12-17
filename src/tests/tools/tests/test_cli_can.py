@@ -9,7 +9,7 @@ from app.main import App
 pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[4]
-RUN = "ros2 run rover_can can_control"
+RUN = "ros2 run rover_can_bus can_control"
 DRIVE = "--service can/can0/control"
 PAYLOAD = "--service can/can1/control"
 SUPERVISOR = "can/supervisor/control"
@@ -44,8 +44,8 @@ def test_status_of_a_bus_or_boards_asks_the_managers(dry):
     assert dry("status", "wrist") == (0, [f"{RUN} status wrist {PAYLOAD}"])
 
 
-def test_doctor_runs_the_checklist_of_rover_can(dry):
-    assert dry("doctor") == (0, ["ros2 run rover_can can_doctor"])
+def test_doctor_runs_the_checklist_of_rover_can_bus(dry):
+    assert dry("doctor") == (0, ["ros2 run rover_can_bus can_doctor"])
 
 
 @pytest.mark.parametrize(

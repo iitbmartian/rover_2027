@@ -20,7 +20,7 @@ values to registers. A decision (`if` on a command, a limit or a time) belongs i
 
 - A decode function returns the value on the wire and refuses a wrong length. Limits are applied afterwards, because
   the frames check sends every edge value of each field and expects to read it back.
-- An encode function rounds to the nearest raw step, as `rover_can`'s codec does, and its caller keeps the value in
+- An encode function rounds to the nearest raw step, as `rover_can_bus`'s codec does, and its caller keeps the value in
   range.
 
 ## Example board

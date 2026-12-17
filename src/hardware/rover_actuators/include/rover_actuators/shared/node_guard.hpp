@@ -10,7 +10,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rover_actuators/shared/command_guard.hpp"
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_can/codec/board_params.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
 #include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/header.hpp"
 
@@ -65,7 +65,7 @@ public:
       age = (node_.now() - rclcpp::Time(header.stamp,
           node_.get_clock()->get_clock_type())).seconds();
     }
-    switch (guard_.check(zero, age, rover_can::codec::steady_seconds())) {
+    switch (guard_.check(zero, age, rover_can_bus::codec::steady_seconds())) {
       case Verdict::kSend:
         return true;
       case Verdict::kStop:

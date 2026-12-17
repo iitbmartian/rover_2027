@@ -1,17 +1,17 @@
 # Source of the .svg beside it. Redraw: python3 .claude/skills/write/skills/flowchart/scripts/draw.py
 title: From a CAN frame to a reading topic in rover_sensors
 description: >-
-  rover_can puts each frame of a board on can/<board>/rx. Every board has its own sensor node, <board>_sensor, all
+  rover_can_bus puts each frame of a board on can/<board>/rx. Every board has its own sensor node, <board>_sensor, all
   of them the one program board_sensor_node. The node hands the frame to the decoder of its board class (wheel,
-  wrist, base, gripper or odrive), chosen by the class that rover_configs gives it. A frame of a type the decoder
+  wrist, base or odrive), chosen by the class that rover_configs gives it. A frame of a type the decoder
   does not read is not counted. A short or unreadable frame is counted as ignored and shows as a warning in
   diagnostics. A good frame becomes hw/drive/<board>/wheel_state or limit, wrist_readings, base_readings with
-  ls_base, gripper_readings, or hw/arm/<board>/odrive_status. An ODrive node also checks on a timer and publishes
+  ls_base, or hw/arm/<board>/odrive_status. An ODrive node also checks on a timer and publishes
   its status once more when a ready axis has gone silent.
 width: 860
 columns: [140, 410, 710]
 nodes:
-  rx:      {kind: trigger, col: 1, row: 0, width: 260, text: "can/<board>/rx", note: "frames from rover_can"}
+  rx:      {kind: trigger, col: 1, row: 0, width: 260, text: "can/<board>/rx", note: "frames from rover_can_bus"}
   decoder: {kind: step, col: 1, row: 1, width: 260, text: "<board>_sensor", note: "decoder of the board class"}
   known:   {kind: decision, col: 1, row: 2, text: "Type the\ndecoder reads?"}
   skipped: {kind: skipped, col: 2, row: 2, width: 200, text: Not counted}

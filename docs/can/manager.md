@@ -1,6 +1,6 @@
 # The CAN manager
 
-`can_manager` of [rover_can](../../src/hardware/can_bus/rover_can/README.md): health and traffic of the boards of one
+`can_manager` of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md): health and traffic of the boards of one
 bus. Back to the [CAN overview](README.md). Settings are in `configs/can/manager.yaml`.
 
 One manager runs per bus, in its own process, with its own raw socket ([why](architecture.md#why-the-manager-listens-on-its-own-socket)).

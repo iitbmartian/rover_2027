@@ -18,7 +18,7 @@
 #include "rover_actuators/shared/frame_params.hpp"
 #include "rover_actuators/shared/node_guard.hpp"
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can_bus/codec/decoder_diagnostics.hpp"
 #include "rover_msgs/msg/arm_command.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/odrive_status.hpp"

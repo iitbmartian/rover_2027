@@ -1,18 +1,18 @@
 # rover_actuators
 
-Everything the rover moves: wheels, steering, the arm joints (wrist, shoulder, elbow, link base) and the gripper.
+Everything the rover moves: wheels, steering, the arm joints (wrist, shoulder, elbow, link base).
 Each node takes a command topic and writes the CAN frames of its board to `can/<board>/tx`. The package reads
 nothing from a bus: what the boards say is read by [`rover_sensors`](../rover_sensors/README.md), and `can_manager`
-of `rover_can`, which owns the bus, sends the heartbeats and judges their replies.
+of `rover_can_bus`, which owns the bus, sends the heartbeats and judges their replies.
 
-Every board of `configs/can/nodes.yaml` has its own process, `<board>_actuator`, and all of them are one program,
+Every board of `configs/can/boards.yaml` has its own process, `<board>_actuator`, and all of them are one program,
 `board_actuator_node` (plugin `rover_actuators::BoardActuatorNode`), which picks what the board is sent by parameter
-`class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wheel, wrist, base,
-gripper), with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
+`class`. The STM32 Black Pill boards share `ShapeActuator` and a small shape for each class (wheel, wrist, base),
+with a tx topic for the board. An ODrive node serves one axis, `OdriveActuator`, in its own
 folder; the stop guard and frame settings are shared. Ids, frame layouts and gear ratios are not in the C++:
 `rover_configs` writes them from `configs/` and the launch file gives each node its file.
 
-<p align="center"><img src="diagrams/actuator_path.svg" alt="A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can writes the bus, can0 for the wheels and can1 for the arm boards."></p>
+<p align="center"><img src="diagrams/actuator_path.svg" alt="A command goes through the guard and the range check into a frame on can/board/tx; a stopped guard sends a stop frame, a bad value is refused and counted. rover_can_bus writes the bus, can0 for the wheels and can1 for the arm boards."></p>
 
 ## Boards and nodes
 
@@ -22,28 +22,26 @@ folder; the stop guard and frame settings are shared. Ids, frame layouts and gea
 | none, the drive adapter | none | `drive_actuator` (Python) | `mobility/effort_cmd`, `safety/brake`, `can/<bus>/health` | `hw/drive/{fr,fl,br,bl}/duty`, `mobility/applied_effort` | none |
 | wrist | STM32 Black Pill | `wrist_actuator` | `wrist_commands` | `can/wrist/tx`, `diagnostics` | `can1` |
 | link base | STM32 Black Pill | `base_actuator` | `base_commands` | `can/base/tx`, `diagnostics` | `can1` |
-| gripper | STM32 Black Pill | `gripper_actuator` | `gripper_commands`, `gripper_readings` | `can/gripper/tx`, `diagnostics` | `can1` |
 | shoulder, elbow | ODrive | `shoulder_actuator`, `elbow_actuator` | `arm_position_commands` (its own axis), `hw/arm/<b>/odrive_status` | `can/<b>/tx`, `diagnostics` | `can1` |
 
-Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board is `configs/can/nodes.yaml`.
+Types and QoS are in [`contract.yaml`](contract.yaml). Which bus carries a board is `configs/can/boards.yaml`.
 
 ## Where things are
 
 | To change | Look in |
 |---|---|
 | what a wrist or link base command becomes (two motors) | `stm32_blackpill/motor_pair/` |
-| the gripper frame, the servo hold, the start message | `stm32_blackpill/gripper/` |
 | how a wheel duty becomes a motors frame, a board held back | `stm32_blackpill/wheel/` |
 | which class gets which shape, the one node | `src/board_actuator_node.cpp` |
 | what every STM32 board node does (guard, tx topic, refusals) | `stm32_blackpill/shape_actuator.hpp` |
 | how an effort becomes duty, the four duty topics, pacing, the wheel health stop | `rover_actuators/stm32_blackpill/` (Python) |
 | the ODrive start sequence, readiness, position and velocity frames of one axis | `odrive/` |
 | brake, zero first, stale commands; frame settings | `shared/` |
-| frame layouts and node ids | `configs/can/classes/`, `configs/can/nodes.yaml` |
+| frame layouts and node ids | `configs/can/boards.yaml`, `configs/can/boards.yaml` |
 | behaviour settings of a node | `config/wheels.yaml`, `arm.yaml`, `directions.yaml`; the drive settings are in `configs/mobility/targets/real_drive.yaml` |
 
 ```text
-include/rover_actuators/  stm32_blackpill/ (shape_actuator.hpp, wheel/, motor_pair/, gripper/)  odrive/  shared/
+include/rover_actuators/  stm32_blackpill/ (shape_actuator.hpp, wheel/, motor_pair/)  odrive/  shared/
 src/                      board_actuator_node.cpp  stm32_blackpill/ (class folders)  odrive/  shared/
 rover_actuators/          stm32_blackpill/  Python: drive_actuator_node.py, wheel_duties.py, send_pacer.py
 ```
@@ -56,7 +54,7 @@ core library. File names stay unique in the package.
 ```bash
 rover build rover_actuators
 ros2 launch rover_actuators actuators.launch.py          # one node per board, boards:=fr,wrist for some
-ros2 launch rover_can can.launch.py                      # the drivers, managers and the supervisor, the other half
+ros2 launch rover_can_bus can.launch.py                      # the drivers, managers and the supervisor, the other half
 ```
 
 Launch arguments: `boards` (empty starts every board), `respawn` (`true`), `topics` (`configs/can/names.yaml`),
@@ -69,7 +67,7 @@ command comes: `pause_as_zero` is `0` in `config/arm.yaml`, so a pause in the co
 The wheel nodes hear no brake (`obey_brake: false` in `config/wheels.yaml`): the wheels hold still by braking with
 the motors, and each wheel node sends the braking effort that `drive_actuator` passes. See [actuator settings](../../../docs/hardware/actuator_settings.md).
 
-The CAN interface has to be up first, see `rover_can`. Do not start `rover_can`'s own launch file as well, and do
+The CAN interface has to be up first, see `rover_can_bus`. Do not start `rover_can_bus`'s own launch file as well, and do
 not run it next to the electronics `can_controller` and `mobility_can` nodes. A restarted driver sends zero to the
 motors and waits for a new command. Every node reports in `diagnostics`, one status `<node>: <board>` per board
 with `board`, `refused` (commands not sent because a value was not finite or out of range) and what else it counts.
@@ -78,7 +76,7 @@ with `board`, `refused` (commands not sent because a value was not finite or out
 
 Every command path keeps the newest command only. The `hw/drive/<w>/duty` topics (`duty_depth` in `configs/mobility/targets/real_drive.yaml`), the command
 topics of the actuator nodes (`command_depth`) and the `can/<board>/tx` publishers (`tx_depth`) have a history of 1,
-and the ODrives and the gripper, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
+and the ODrives, which are sent one-off events, 4. A duty command becomes one frame for its board, so a
 board is never queued more than its newest `motors` frame. `drive_actuator` checks all eight duties before it sends
 any of the four topics, so no wheel is driven while another one's duty is refused. `drive_actuator` holds back at most one effort (`SendPacer`)
 and sends the newest. `drive_actuator` does not wait for the wheel boards: a wheel node sends its board no duty while `can/<bus>/health`
@@ -98,7 +96,7 @@ and `zero_offset_turns`, and reads `<board>.invert` (`directions.yaml`) and the 
 
 ## Add an actuator kind
 
-A board of an existing class is an entry in `configs/can/nodes.yaml`, with no code. A new class is a shape, one line
+A board of an existing class is an entry in `configs/can/boards.yaml`, with no code. A new class is a shape, one line
 in `src/board_actuator_node.cpp` and its settings: [steps](../../../docs/hardware/actuators.md#add-a-board-or-a-board-class).
 
 ## Detail

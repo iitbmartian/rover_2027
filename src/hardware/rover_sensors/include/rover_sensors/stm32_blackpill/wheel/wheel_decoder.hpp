@@ -1,6 +1,6 @@
 // A wheel board, what it says: one WheelBoardState per sensors frame and one WheelLimitEvent per
 // limit frame. Every frame is published as it arrives: nothing is stored, repeated or thinned.
-// Layouts, state bits and protocol version come from configs/can/classes/wheel.yaml.
+// Layouts, state bits and protocol version come from configs/can/boards.yaml (class wheel).
 #pragma once
 
 #include <cstddef>
@@ -13,8 +13,8 @@
 
 #include "diagnostic_msgs/msg/diagnostic_status.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
-#include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
+#include "rover_can_bus/codec/decoder_diagnostics.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/wheel_board_state.hpp"
 #include "rover_msgs/msg/wheel_limit_event.hpp"

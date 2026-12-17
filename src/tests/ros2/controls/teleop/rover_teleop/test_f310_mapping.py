@@ -91,8 +91,6 @@ def test_start_is_the_brake_and_b_no_longer_is(node):
         (pad({RX: 1.0}), {"base": 1.0}),
         (pad({RT: -1.0}), {"elbow": 1.0}),
         (pad({LT: -1.0}), {"elbow": -1.0}),
-        (pad({DX: 1.0}), {"gripper": 1.0}),
-        (pad({DY: -1.0}), {"gripper_servo": -1.0}),
         (pad(pressed=(X,)), {"wrist_roll": 1.0}),
         (pad(pressed=(B,)), {"wrist_roll": -1.0}),
         (pad(pressed=(Y,)), {"wrist_pitch": 1.0}),
@@ -148,7 +146,6 @@ LOGO = 8
 OLD_ARM_TOPICS = {
     "/wrist_commands",
     "/base_commands",
-    "/gripper_commands",
     "/arm_position_commands",
     "/teleop/arm_mode",
 }

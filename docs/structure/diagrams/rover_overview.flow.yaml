@@ -4,7 +4,7 @@ description: >-
   A joystick feeds rover_joy and rover_teleop, which publish cmd_vel_teleop into twist_mux. rover_nav2 publishes
   cmd_vel_nav into the same mux, and rover_safety locks it with safety/brake. twist_mux publishes cmd_vel to
   rover_drive_control, which sends mobility/effort_cmd through the drive adapter to one target: the real rover
-  (rover_actuators, rover_can, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards, read back by
+  (rover_actuators, rover_can_bus, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards, read back by
   rover_sensors), Gazebo, Unity or the mock. The adapter returns mobility/wheel_feedback and mobility/joint_states
   to the controller and to rover_ekf, whose odometry/filtered feeds rover_nav2. Packages that are not built yet are
   dashed. Shared packages sit in the bottom rows.
@@ -31,11 +31,11 @@ nodes:
   act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "drive_actuator,\n<board>_actuator"}
   gzsim:   {kind: test, col: 1, row: 7, width: 138, text: Gazebo, note: "gz sim, physics"}
   unisim:  {kind: test, col: 2, row: 7, width: 138, text: Unity, note: "Unity simulator"}
-  can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can, note: "SocketCAN drivers,\ncan_manager"}
+  can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can_bus, note: "SocketCAN drivers,\ncan_manager"}
   sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "<board>_sensor,\ndrive_sensor"}
   pi:      {kind: trigger, col: 3, row: 8, width: 138, text: Raspberry Pi, note: "can0 drive,\ncan1 payload"}
   wheels:  {kind: trigger, col: 3, row: 9, width: 138, text: Wheel boards, note: "fr fl br bl"}
-  armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase gripper"}
+  armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase"}
   msgs:    {kind: step, col: 0.5, row: 10, width: 200, text: rover_msgs, note: "messages and services"}
   desc:    {kind: step, col: 2, row: 10, width: 200, text: rover_description, note: "robot model"}
   kit:     {kind: step, col: 3.5, row: 10, width: 200, text: rover_node_kit, note: "helpers shared by nodes"}

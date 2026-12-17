@@ -1,12 +1,12 @@
-# Wrist, link base, gripper and arm: how the nodes behave. Topic names are in
+# Wrist, link base and arm: how the nodes behave. Topic names are in
 # configs/can/names.yaml. Node ids, boards, frame layouts, PWM range,
-# servo bytes, gear ratios, zero offsets and the ODrive states come from configs/ at the repository
+# gear ratios, zero offsets and the ODrive states come from configs/ at the repository
 # root (rover_configs), given to each node after this file.
 #
-# Wrist, base and gripper commands are -1 to 1: PWM = |command| * pwm_max, and the direction byte says
-# the sign, 0 with no PWM. Which way each motor and the servo turn is set in directions.yaml.
+# Wrist and base commands are -1 to 1: PWM = |command| * pwm_max, and the direction byte says
+# the sign, 0 with no PWM. Which way each motor turns is set in directions.yaml.
 #
-# The heartbeat is not sent here: can_bus of rover_can sends it and can_manager judges the reply.
+# The heartbeat is not sent here: can_bus of rover_can_bus sends it and can_manager judges the reply.
 wrist_actuator:
   ros__parameters:
     obey_brake: true              # safety/brake stops this board: motor power zero. false: it is not heard
@@ -28,23 +28,6 @@ base_actuator:
     command_depth: 1              # history of the command topic: only the newest is kept, no replay after a stall
     tx_depth: 1                   # history of can/<device>/tx: only the newest frame waits
     diagnostics_rate: 2.0         # Hz, one status with the refused commands
-
-gripper_actuator:
-  ros__parameters:
-    hold:                         # when gripper_commands stop: motor stopped, servo kept where it was
-      after: 0.15                 # s without a command, below can_bus command_timeout
-      period: 0.1                 # s between those stops, 0: send none (the driver's safe frame then
-                                  # moves the servo to its middle)
-      tick: 0.01                  # s between checks; after + tick stays below command_timeout, period too
-    obey_brake: true              # safety/brake stops this board: motor power zero, the servo stays. false: it is not heard
-    brake_topic: safety/brake     # the brake state, from the brake node of rover_safety
-    require_zero_after_stop: true # after the start, a brake or a lost ODrive, commands are refused until a zero command comes (arm_joint_control sends one once the arm stick is neutral); false: sent at once
-    pause_as_zero: 0.0            # s between two commands that count as a zero, 0: off, so a pause never unlocks the arm
-    max_command_age: 0.5          # s, a non zero command stamped longer ago is refused, 0: off; no stamp is accepted
-    command_depth: 1              # history of the command topic: only the newest is kept, no replay after a stall
-    tx_depth: 4                   # history of can/<device>/tx: start and motors go out together
-    state_depth: 100              # history of its subscription to the readings topic
-    diagnostics_rate: 2.0         # Hz, one status with the command counts
 
 odrive_actuator:                  # shoulder_actuator and elbow_actuator, one axis each
   ros__parameters:

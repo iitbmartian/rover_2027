@@ -8,7 +8,7 @@ Launch files. Per machine profiles for the Jetson, the NUC and laptops will join
 | `pipeline.launch.py` | the simulator, state estimation, SLAM and navigation |
 | `mobility.launch.py` | the drive stack for `domain:=gazebo`, `unity` or `real`, as includes of the package launch files below, plus `twist_mux` and the real adapter; with `domain:=real can:=true` also the CAN system (`can.launch.py`, `actuators.launch.py`, `sensors.launch.py`); the mock has `rover_fakes` `mock.launch.py` |
 
-Each package with nodes has its own launch file that starts only its own nodes: `rover_can` `can.launch.py`, `rover_actuators` `actuators.launch.py`, `rover_sensors` `sensors.launch.py`, `rover_safety` `safety.launch.py`, `rover_teleop` `teleop.launch.py`, `rover_description` `description.launch.py`, `rover_drive_control` `mobility_nodes.launch.py`, `rover_joy` `joy.launch.py`, `rover_gazebo` and `rover_unity` `adapter.launch.py`, `rover_unity` `endpoint.launch.py`, `rover_fakes` `fakes.launch.py`, `rover_ekf`, `rover_slam` and `rover_nav2` their own. The launch files here only compose them: `mobility.launch.py` decides the files, names and clock of each part and includes the launch file of safety, drive control, teleop, description and the target's adapter, with the arguments `params`, `late_params`, `names` and `use_sim_time` (`NodeSettings` in `rover_node_kit`). The CAN system has no launch file here: `rover_can` `can.launch.py` starts the drivers, managers and the supervisor, and the board nodes come from their own launch files, which `mobility.launch.py domain:=real can:=true` includes side by side.
+Each package with nodes has its own launch file that starts only its own nodes: `rover_can_bus` `can.launch.py`, `rover_actuators` `actuators.launch.py`, `rover_sensors` `sensors.launch.py`, `rover_safety` `safety.launch.py`, `rover_teleop` `teleop.launch.py`, `rover_description` `description.launch.py`, `rover_drive_control` `mobility_nodes.launch.py`, `rover_joy` `joy.launch.py`, `rover_gazebo` and `rover_unity` `adapter.launch.py`, `rover_unity` `endpoint.launch.py`, `rover_fakes` `fakes.launch.py`, `rover_ekf`, `rover_slam` and `rover_nav2` their own. The launch files here only compose them: `mobility.launch.py` decides the files, names and clock of each part and includes the launch file of safety, drive control, teleop, description and the target's adapter, with the arguments `params`, `late_params`, `names` and `use_sim_time` (`NodeSettings` in `rover_node_kit`). The CAN system has no launch file here: `rover_can_bus` `can.launch.py` starts the drivers, managers and the supervisor, and the board nodes come from their own launch files, which `mobility.launch.py domain:=real can:=true` includes side by side.
 
 `pipeline.launch.py` sets the steering mode to `ackermann` when navigation starts. The SLAM database is deleted at every start unless
 `delete_db_on_start:=false`.
@@ -74,17 +74,17 @@ ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy  
 ros2 launch rover_bringup mobility.launch.py domain:=real can:=true can_channel:=can0=vcan0,can1=vcan0
 ```
 
-`can:=true` includes three launch files side by side, in this order: `rover_can` `can.launch.py` (the driver and manager
+`can:=true` includes three launch files side by side, in this order: `rover_can_bus` `can.launch.py` (the driver and manager
 of every bus and the supervisor), `rover_actuators` `actuators.launch.py` and `rover_sensors` `sensors.launch.py` (a node
 of each kind for every board). `can_channel` is the `channel` argument of `can.launch.py`, empty for the interfaces of
 `configs/can`, and the two directions files of `mobility.launch.py` go to the board nodes as well. The CAN interface has
-to be up first, see `rover_can`. The arm nodes stop while the brake is engaged, and
+to be up first, see `rover_can_bus`. The arm nodes stop while the brake is engaged, and
 move while the `brake` node is down. The board nodes talk to the drivers over the topics `can/<board>/rx` and `tx`; they no longer share a
 component container with them. Every other argument of the three launch files is documented in
 [CAN](../../../docs/can/README.md#canlaunchpy-arguments); start them by hand when you need one of them.
 
 `mobility.launch.py` and the board launch files refuse a parameter file with a block of an old node
-(`can_adapter`, `wheel`, `wrist`, `base`, `gripper`, `odrive`) and name the nodes that replace it, and a
+(`can_adapter`, `wheel`, `wrist`, `base`, `odrive`) and name the nodes that replace it, and a
 directions file that sets anything the shipped `directions.yaml` of its side does not list. Nodes started by
 hand with `ros2 run` are not checked this way.
 

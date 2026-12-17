@@ -1,0 +1,76 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+fr_sensor:
+  ros__parameters:
+    class: wheel
+    device: fr
+    node_id: 1
+    id_shift: 5
+    protocol_version: 1
+    state_bits:
+      restarted: 0
+      limit_left: 1
+      limit_right: 2
+      steer_cut: 3
+      filter_fault: 4
+      motors_timed_out: 5
+    sensors:
+      type: 4
+      length: 8
+      drive_current:
+        offset: 0
+        type: int16
+        scale: 0.01
+        invalid: -32768
+      steer_current:
+        offset: 2
+        type: int16
+        scale: 0.01
+        invalid: -32768
+      drive_velocity:
+        offset: 4
+        type: int16
+        scale: 0.001
+        invalid: -32768
+      steer_angle:
+        offset: 6
+        type: int16
+        scale: 0.0001
+        invalid: -32768
+    limit:
+      type: 10
+      length: 2
+      left:
+        offset: 0
+        type: uint8
+        scale: 1.0
+      right:
+        offset: 1
+        type: uint8
+        scale: 1.0
+    heartbeat_reply:
+      type: 6
+      length: 8
+      sum:
+        offset: 0
+        type: uint16
+        scale: 1.0
+      state:
+        offset: 2
+        type: uint8
+        scale: 1.0
+      protocol_version:
+        offset: 3
+        type: uint8
+        scale: 1.0
+      config_hash:
+        offset: 4
+        type: uint16
+        scale: 1.0
+      last_sequence:
+        offset: 6
+        type: uint8
+        scale: 1.0
+      overflows:
+        offset: 7
+        type: uint8
+        scale: 1.0

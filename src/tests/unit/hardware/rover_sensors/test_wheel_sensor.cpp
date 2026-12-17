@@ -6,14 +6,14 @@
 #include "rover_sensors/stm32_blackpill/wheel/board_state.hpp"
 #include "rover_sensors/stm32_blackpill/wheel/wheel_frame_codec.hpp"
 
-using rover_can::codec::Data;
-using rover_can::codec::Message;
-using rover_can::codec::Type;
+using rover_can_bus::codec::Data;
+using rover_can_bus::codec::Message;
+using rover_can_bus::codec::Type;
 using rover_sensors::BoardState;
 using rover_sensors::StateBits;
 using rover_sensors::WheelFrameCodec;
 
-// the bit numbers of configs/can/classes/wheel.yaml settings.state_bits
+// the bit numbers of configs/can/boards.yaml (class wheel) settings.state_bits
 constexpr StateBits kBits{0, 1, 2, 3, 4};
 
 TEST(WheelFrame, ValuesAndUnknownMarkers)

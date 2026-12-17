@@ -22,7 +22,7 @@ from rover_configs.write_parameters import ParameterWriter  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base", "gripper")
+BOARDS = ("fr", "fl", "br", "bl", "wrist", "shoulder", "elbow", "base")
 TOPICS = REPO / "configs/can/names.yaml"
 HASHES = {"fr": 11, "fl": 22, "br": 33, "bl": 44}
 
@@ -55,7 +55,7 @@ def block(path, name):
 def test_every_board_has_one_sensor_and_one_actuator_node(nodes):
     names = [n.name for n in nodes.all()]
     assert names == [f"{b}_{side}" for b in BOARDS for side in ("sensor", "actuator")]
-    assert len(names) == 18
+    assert len(names) == 2 * len(BOARDS)
 
 
 def test_both_sides_run_one_executable_for_every_board(nodes):
@@ -90,9 +90,9 @@ def test_a_board_selects_its_own_nodes_only(nodes):
         "shoulder_sensor",
         "shoulder_actuator",
     ]
-    assert [n.name for n in nodes.select("actuator", ["gripper", "wrist"])] == [
+    assert [n.name for n in nodes.select("actuator", ["base", "wrist"])] == [
         "wrist_actuator",
-        "gripper_actuator",
+        "base_actuator",
     ]
 
 
@@ -104,20 +104,20 @@ def test_an_unknown_board_is_refused_by_name(nodes):
 
 
 def test_a_board_moved_to_another_bus_keeps_its_nodes(copy, tmp_path):
-    file = copy / "can" / "nodes.yaml"
-    old = "fr: {node_id: 1, bus: can0"
+    file = copy / "can" / "boards.yaml"
+    old = "    node_id: 1\n    bus: can0"
     file.write_text(file.read_text().replace(old, old.replace("can0", "can1")))
     moved = board_nodes(copy, tmp_path / "ros")
     assert [n.name for n in moved.select(None, ["fr"])] == ["fr_sensor", "fr_actuator"]
-    assert len(moved.all()) == 18
+    assert len(moved.all()) == 2 * len(BOARDS)
 
 
 def test_a_board_added_gets_its_two_nodes(copy, tmp_path):
-    file = copy / "can" / "nodes.yaml"
-    line = "  wrist2: {node_id: 11, bus: can1, class: wrist, chip: to_be_confirmed, "
-    file.write_text(file.read_text() + line + "crystal_hz: to_be_confirmed}\n")
-    wrist = (copy / "boards" / "wrist.yaml").read_text()
-    (copy / "boards" / "wrist2.yaml").write_text(wrist.replace("board: wrist", "board: wrist2"))
+    file = copy / "can" / "boards.yaml"
+    lines = "  wrist2:\n    class: wrist\n    node_id: 11\n    bus: can1\n"
+    file.write_text(
+        file.read_text() + lines + "    chip: to_be_confirmed\n    crystal_hz: to_be_confirmed\n"
+    )
     added = board_nodes(copy, tmp_path / "ros")
     assert [n.name for n in added.all()][-2:] == ["wrist2_sensor", "wrist2_actuator"]
     assert [n.name for n in added.select("sensor", ["wrist2"])] == ["wrist2_sensor"]
@@ -173,8 +173,8 @@ def test_only_wheel_sensors_get_a_config_hash(nodes, tmp_path):
 def test_a_configuration_that_is_not_consistent_writes_no_file(tmp_path):
     configs = tmp_path / "configs"
     shutil.copytree(REPO / "configs", configs)
-    nodes = configs / "can" / "nodes.yaml"
-    nodes.write_text(nodes.read_text().replace("node_id: 8", "node_id: 9", 1))  # the wrist's id
+    boards = configs / "can" / "boards.yaml"
+    boards.write_text(boards.read_text().replace("node_id: 8", "node_id: 9", 1))  # the wrist's id
     with pytest.raises(ConfigError, match="node_id 9"):
         ParameterWriter(ConfigLoader(configs).load()).write(tmp_path / "ros")
     assert not (tmp_path / "ros").exists()

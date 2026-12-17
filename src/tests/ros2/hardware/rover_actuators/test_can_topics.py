@@ -20,7 +20,6 @@ from rover_fakes.wheels.fake_wheels_node import FakeWheelsNode
 from rover_msgs.msg import (
     BaseReadings,
     CanHealth,
-    GripperReadings,
     OdriveStatus,
     WheelBoardState,
     WristReadings,
@@ -83,7 +82,8 @@ def actuator(block, node):
     return ("rover_actuators", "board_actuator_node", file, True, node)
 
 
-# The driver and the manager of rover_can hold no names in code; their tests start them without one.
+# The driver and the manager of rover_can_bus hold no names in code; their tests start them without
+# one.
 # block of names.yaml -> (package, executable, settings file, whether it reads the shared board
 # patterns, the node that stands for the block: one board of the class)
 CPP = {
@@ -93,8 +93,6 @@ CPP = {
     "wrist_actuator": actuator("wrist_actuator", "wrist_actuator"),
     "base_sensor": sensor("base_sensor", "base_sensor"),
     "base_actuator": actuator("base_actuator", "base_actuator"),
-    "gripper_sensor": sensor("gripper_sensor", "gripper_sensor"),
-    "gripper_actuator": actuator("gripper_actuator", "gripper_actuator"),
     "odrive_sensor": sensor("odrive_sensor", "shoulder_sensor"),
     "odrive_actuator": actuator("odrive_actuator", "shoulder_actuator"),
 }
@@ -235,7 +233,6 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
         probe.listen(f"moved/hw/drive/{wheel}/wheel_state", WheelBoardState, 100)
     probe.listen("moved/wrist_readings", WristReadings, 100)
     probe.listen("moved/base_readings", BaseReadings, 100)
-    probe.listen("moved/gripper_readings", GripperReadings, 100)
     for odrive in ("shoulder", "elbow"):
         probe.listen(f"moved/hw/arm/{odrive}/odrive_status", OdriveStatus, 100)
     probe.listen("moved/can/can0/health", CanHealth, 10)
@@ -248,7 +245,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
             with NodeProcess(actuator) as drive, NodeProcess(sensor) as feedback:
                 for wheel in WHEELS:
                     probe.wait_for_messages(f"moved/hw/drive/{wheel}/wheel_state", timeout=30.0)
-                for board in ("wrist", "base", "gripper"):
+                for board in ("wrist", "base"):
                     probe.wait_for_messages(f"moved/{board}_readings", timeout=20.0)
 
                 # healthy needs the heartbeat replies to reach the manager on the moved rx topics
@@ -257,7 +254,7 @@ def test_renaming_in_this_file_alone_moves_the_whole_chain(ros, tmp_path):
                     for topic in ("moved/can/can0/health", "moved/can/can1/health"):
                         messages = probe.messages(topic, 1)
                         states |= {b.name: b.state for b in messages[0].boards} if messages else {}
-                    wanted = (*WHEELS, "wrist", "base", "gripper")
+                    wanted = (*WHEELS, "wrist", "base")
                     return all(states.get(n) == 1 for n in wanted)
 
                 wait_for(healthy, 20.0, "every fake board healthy")

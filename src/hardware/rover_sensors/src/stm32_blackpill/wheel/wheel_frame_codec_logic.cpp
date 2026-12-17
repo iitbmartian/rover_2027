@@ -7,11 +7,11 @@ namespace rover_sensors
 {
 
 WheelFrameCodec::WheelFrameCodec(
-  rover_can::codec::Message message, std::vector<std::optional<int64_t>> invalid)
+  rover_can_bus::codec::Message message, std::vector<std::optional<int64_t>> invalid)
 : message_(std::move(message)), invalid_(std::move(invalid)) {}
 
 std::optional<std::vector<double>> WheelFrameCodec::read(
-  const rover_can::codec::Data & data, int length) const
+  const rover_can_bus::codec::Data & data, int length) const
 {
   if (length < message_.length) {
     return std::nullopt;
@@ -19,7 +19,7 @@ std::optional<std::vector<double>> WheelFrameCodec::read(
   std::vector<double> values;
   for (std::size_t i = 0; i < message_.fields.size(); ++i) {
     const auto & field = message_.fields[i];
-    const auto value = rover_can::codec::decode(data, length, field);
+    const auto value = rover_can_bus::codec::decode(data, length, field);
     if (!value) {
       return std::nullopt;
     }

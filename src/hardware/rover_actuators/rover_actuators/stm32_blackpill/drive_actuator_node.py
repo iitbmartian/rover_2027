@@ -40,7 +40,7 @@ class DriveActuatorNode(EffortIntake, Node):
         rclpy.spin(node)
     """
 
-    # keys of joints.<joint>: which way a motor turns is set on its board (configs/boards)
+    # keys of joints.<joint>: which way a motor turns is set on its board (configs/can/boards.yaml)
     JOINT_KEYS = ("deadband",)
     SETTINGS_FILE = "configs/mobility/targets/real_drive.yaml"
 

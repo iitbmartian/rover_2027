@@ -1,6 +1,6 @@
 // The sending side of the boards of one node: a tx topic and a diagnostics entry for each board,
 // and the count of refused commands. The heartbeat is not sent here, nor are the replies read:
-// can_bus of rover_can sends it, and can_manager judges the replies and reports each board's
+// can_bus of rover_can_bus sends it, and can_manager judges the replies and reports each board's
 // health.
 #pragma once
 
@@ -16,7 +16,7 @@
 
 #include "rover_actuators/shared/frame_params.hpp"
 #include "rover_actuators/shared/required_params.hpp"
-#include "rover_can/codec/decoder_diagnostics.hpp"
+#include "rover_can_bus/codec/decoder_diagnostics.hpp"
 
 namespace rover_actuators
 {
@@ -46,7 +46,7 @@ inline std::optional<Frames> alone(const std::optional<OutFrame> & frame)
   return Frames{{0, *frame}};
 }
 
-// The one board of a node of class wrist, base or gripper: parameters device and node_id (0 to the
+// The one board of a node of class wrist or base: parameters device and node_id (0 to the
 // largest id of the bus).
 inline std::vector<Board> single_board(const RequiredParams & required)
 {

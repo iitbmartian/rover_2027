@@ -15,7 +15,7 @@ pytestmark = pytest.mark.ros
 DEADMAN = [0, 0, 0, 0, 1, 0, 0, 0]
 CONTEXT_BUTTON = [0, 0, 0, 0, 0, 0, 0, 1]  # button_context of the classic layout
 NONE_DOWN = [0] * 8
-AXES = ("base", "shoulder", "elbow", "wrist_pitch", "wrist_roll", "gripper", "gripper_servo")
+AXES = ("base", "shoulder", "elbow", "wrist_pitch", "wrist_roll")
 
 
 def listener():
@@ -91,10 +91,6 @@ def test_a_key_moves_the_shoulder_at_full_intent_and_the_drive_stays_quiet(ros):
         ("f", {"shoulder": -1.0}),
         ("t", {"elbow": 1.0}),
         ("g", {"elbow": -1.0}),
-        ("z", {"gripper": 1.0}),
-        ("v", {"gripper": -1.0}),
-        ("b", {"gripper_servo": 1.0}),
-        ("n", {"gripper_servo": -1.0}),
         ("o", {}),
         ("l", {}),
     ],

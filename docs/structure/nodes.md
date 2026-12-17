@@ -99,7 +99,7 @@ input is detected by receipt time on the node's clock. A hardware node that fail
 
 - Each package has one launch file that starts every part of the package, each part with its values from `configs/`
   (`can.launch.py` starts the driver and manager of every bus and the supervisor). Board and device nodes that belong
-  to other packages stay in their own launch files, as the board nodes of `rover_can` do in `actuators.launch.py` and
+  to other packages stay in their own launch files, as the board nodes of `rover_can_bus` do in `actuators.launch.py` and
   `sensors.launch.py`. The launch is for development and its launch test.
 - `rover_bringup` includes those and adds the cross-group wiring, one top-level file per machine and one for
   simulation. Shared pieces are included, not copied.

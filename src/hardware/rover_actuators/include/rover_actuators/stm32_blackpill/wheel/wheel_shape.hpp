@@ -46,7 +46,7 @@ public:
   // The one board: parameters device and node_id.
   static std::vector<Board> boards(const RequiredParams & required) {return single_board(required);}
 
-  // types, lengths, offsets and scales of the motors frame: configs/can/classes/wheel.yaml
+  // types, lengths, offsets and scales of the motors frame: configs/can/boards.yaml (class wheel)
   WheelShape(const RequiredParams & required, BoardSender & link)
   : node_(required.node()), link_(link), wheel_(link.name()),
     codec_(required.message("motors", {"drive", "steer", "sequence"})),
@@ -79,7 +79,7 @@ public:
   WheelShape & operator=(const WheelShape &) = delete;
 
   // The first command starts the clock of command_timeout; refused ones count too.
-  void received(const Command &) {command_time_ = rover_can::codec::steady_seconds();}
+  void received(const Command &) {command_time_ = rover_can_bus::codec::steady_seconds();}
 
   // Both duties of the board are there and zero.
   bool zero(const Command & msg) const
@@ -97,7 +97,7 @@ public:
     if (!codec_.read(msg.name, msg.effort, wheel_, duty).empty()) {
       return std::nullopt;
     }
-    if (silent_.held(0, rover_can::codec::steady_seconds())) {
+    if (silent_.held(0, rover_can_bus::codec::steady_seconds())) {
       ++link_.counts().refused;  // a board that is restarting or does not answer is sent no duty
       return Frames{};           // until can_manager sees its heartbeat reply again (HEALTHY)
     }
@@ -136,7 +136,7 @@ private:
 
   void on_health(const CanHealth & msg)
   {
-    silent_.heard(rover_can::codec::steady_seconds());
+    silent_.heard(rover_can_bus::codec::steady_seconds());
     for (const auto & board : msg.boards) {  // a report lists the boards of its bus only
       if (board.name == wheel_) {
         silent_.set(
@@ -149,7 +149,9 @@ private:
   // only after a first command: a stack that nothing drives yet is quiet
   void report(DiagnosticStatus & status)
   {
-    if (command_time_ && rover_can::codec::steady_seconds() - *command_time_ > command_timeout_) {
+    if (command_time_ &&
+      rover_can_bus::codec::steady_seconds() - *command_time_ > command_timeout_)
+    {
       status.level = DiagnosticStatus::WARN;
       status.message = "duty command silent";
     }

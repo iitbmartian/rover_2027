@@ -45,7 +45,7 @@ On the Pi, after every boot:
 
 ```bash
 cd ~/rover_2027_main && source install/setup.bash
-sudo $(ros2 pkg prefix rover_can)/lib/rover_can/setup_can.sh   # brings up can0, 500 kbit/s
+sudo $(ros2 pkg prefix rover_can_bus)/lib/rover_can_bus/setup_can.sh   # brings up can0, 500 kbit/s
 rover stack start input=none   # CAN, boards and drive stack; starts with the brake engaged
 rover can doctor               # PASS, WARN or FAIL for every bus and board, with the fix
 ```
@@ -61,7 +61,7 @@ rover stack joy                # the Logitech F310: Start releases and engages t
 | Left stick | drive and steer |
 | Back | next steering mode |
 | Start | brake, and release |
-| Right stick, LT and RT, D-pad, X B Y A | arm joints and gripper |
+| Right stick, LT and RT, D-pad, X B Y A | arm joints |
 
 Stop with `rover stack stop`. Record with `rover stack record <name>`; the bags stay on the Pi.
 One wheel on the bench, without the drive stack: `rover stack start boards` and `tools/pi/bench_gui.py`
@@ -106,7 +106,7 @@ Everything else: `rover help`.
 | Folder | Holds |
 |---|---|
 | `src/controls/` | drive control and kinematics, the brake, teleop, arm control |
-| `src/hardware/` | `rover_can`, the actuator and sensor nodes of the CAN boards, `rover_health` (battery, power box and computer health), the joystick driver |
+| `src/hardware/` | `rover_can_bus`, the actuator and sensor nodes of the CAN boards, `rover_health` (battery, power box and computer health), the joystick driver |
 | `src/autonomy/` | EKF, SLAM (RTAB-Map), Nav2 |
 | `src/simulation/` | Gazebo, Unity, the motor models |
 | `src/bringup/` | launch files that start a whole target ([rover_bringup](src/bringup/rover_bringup/README.md)) |

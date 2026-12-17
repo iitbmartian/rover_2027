@@ -1,5 +1,5 @@
 // The link base board's readings: its feedback frames to base_readings and its limit frames, read
-// as directions.yaml says, to ls_base. The layouts come from configs/can/classes/base.yaml.
+// as directions.yaml says, to ls_base. The layouts come from configs/can/boards.yaml (class base).
 #pragma once
 
 #include <cstddef>
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
 #include "rover_msgs/msg/base_readings.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_sensors/shared/frame_params.hpp"

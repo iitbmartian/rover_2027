@@ -16,7 +16,7 @@
   <depend>rover_drive_adapter_kit</depend>
   <depend>rover_node_kit</depend>
   <exec_depend>sensor_msgs</exec_depend>
-  <depend>rover_can</depend>
+  <depend>rover_can_bus</depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>

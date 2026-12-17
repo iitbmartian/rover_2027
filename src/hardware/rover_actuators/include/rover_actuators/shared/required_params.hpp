@@ -14,23 +14,23 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
 namespace rover_actuators
 {
 
-namespace codec = rover_can::codec;
+namespace codec = rover_can_bus::codec;
 
 // Example: in a node constructor, for the boards of class wrist:
 //   const RequiredParams required(*this, "wrist");
 //   const auto id = required.integer("node_id", 0, required.node_id_max());
 //   const auto motors = required.message("motors", {"vel_l", "vel_r"});
 // With no motors.type set, the constructor throws std::invalid_argument:
-//   parameter motors.type is unset: it comes from configs/can/classes/wrist.yaml, ...
+//   parameter motors.type is unset: it comes from configs/can/boards.yaml (class wrist), ...
 class RequiredParams
 {
 public:
-  // can_class: the class of the boards the node serves, a file name in configs/can/classes/.
+  // can_class: the class of the boards the node serves, a class name in configs/can/boards.yaml.
   // Empty for a node that has not read its class yet.
   RequiredParams(rclcpp::Node & node, std::string can_class)
   : node_(node), can_class_(std::move(can_class)) {}
@@ -47,8 +47,8 @@ public:
     } catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException &) {
       const std::string file = can_class_.empty() ? "<class>" : can_class_;
       throw std::invalid_argument(
-              "parameter " + name + " is unset: it comes from configs/can/classes/" + file +
-              ".yaml, configs/can/nodes.yaml, configs/boards/ or the settings files of the "
+              "parameter " + name + " is unset: it comes from configs/can/boards.yaml (class " +
+              file + "), configs/arm/boards.yaml or the settings files of the "
               "package (config/), and is written to share/rover_configs/ros/" + node_.get_name() +
               ".yaml: start the node with those files");
     }

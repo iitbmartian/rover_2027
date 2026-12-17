@@ -1,0 +1,33 @@
+# Written by rover_configs from configs/: edit those files, not this one.
+base_sensor:
+  ros__parameters:
+    class: base
+    device: base
+    node_id: 8
+    id_shift: 5
+    feedback:
+      type: 2
+      length: 6
+      quad_1:
+        offset: 0
+        type: uint16
+        scale: 1.0
+      quad_2:
+        offset: 2
+        type: uint16
+        scale: 1.0
+      current:
+        offset: 4
+        type: uint16
+        scale: 1.0
+    limit:
+      type: 10
+      length: 2
+      left:
+        offset: 0
+        type: uint8
+        scale: 1.0
+      right:
+        offset: 1
+        type: uint8
+        scale: 1.0

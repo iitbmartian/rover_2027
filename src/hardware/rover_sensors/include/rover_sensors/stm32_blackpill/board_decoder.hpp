@@ -1,6 +1,6 @@
 // What differs between the board classes: how a frame of the board becomes readings.
-// BoardSensorNode picks one decoder by the board class that nodes.yaml gives the board. A new class
-// adds a decoder, a branch in make_decoder of board_sensor_node.hpp, and in rover_configs its
+// BoardSensorNode picks one decoder by the board class that boards.yaml gives the board. A new
+// class adds a decoder, a branch in make_decoder of board_sensor_node.hpp, and in rover_configs its
 // classes in board_nodes.py and a builder in node_parameters.py. The entry file
 // src/board_sensor_node.cpp serves every class as it is.
 #pragma once
@@ -13,7 +13,7 @@
 
 #include "diagnostic_msgs/msg/diagnostic_status.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 
 namespace rover_sensors
@@ -54,7 +54,7 @@ public:
 
 protected:
   explicit OneBoardDecoder(rclcpp::Node & node)
-  : boards_{rover_can::codec::device_param(node)} {}
+  : boards_{rover_can_bus::codec::device_param(node)} {}
 
 private:
   std::vector<std::string> boards_;

@@ -1,4 +1,4 @@
-"""Which CAN managers a rover can request goes to, from configs/can and rover_can's topic names."""
+"""Which CAN managers a rover can request goes to, from configs/can and the rover_can_bus topics."""
 
 import sys
 from dataclasses import dataclass

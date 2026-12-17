@@ -8,12 +8,10 @@ import struct
 
 import pytest
 from rclpy.duration import Duration
-from rover_msgs.msg import ArmCommand, GripperCommand, OdriveStatus, WristCommand
+from rover_msgs.msg import ArmCommand, OdriveStatus, WristCommand
 from rover_node_kit.node.topic_names import BRAKE
 from rover_test_utils import Probe, assert_clean_exit, settle, wait_for
 from std_msgs.msg import Bool
-from test_gripper_node import Board as GripperBoard
-from test_gripper_node import node as gripper_node
 from test_odrive_node import Arm
 from test_odrive_node import node as odrive_node
 from test_wrist_node import COMMAND, Orders, node
@@ -85,28 +83,6 @@ def test_obey_brake_false_leaves_the_wrist_alone(ros):
         settle(0.3)
         # the zero of connect, then the command
         assert [bytes(m.data[:4]) for m in probe.sent(COMMAND)] == [STOPPED, MOVING]
-
-
-@pytest.mark.limit(60)
-def test_a_brake_stops_the_gripper_motor_and_keeps_the_servo(ros):
-    probe = GripperBoard()
-    brake = probe.create_publisher(Bool, BRAKE, 10)
-    with ros.running(probe), gripper_node():
-        probe.connect()
-        wait_for(brake.get_subscription_count, 10.0, "a reader of the brake")
-        probe.commands.publish(GripperCommand(motor=0.0, servo=0.5))  # a zero command unlocks
-        wait_for(lambda: probe.sent(COMMAND), 10.0, "the zero")
-        probe.commands.publish(GripperCommand(motor=-1.0, servo=1.0))
-        moving = bytes([255, 255, 1])
-        wait_for(lambda: moving in [bytes(m.data[:3]) for m in probe.sent(COMMAND)], 10.0, "motion")
-        brake.publish(Bool(data=True))
-        wait_for(
-            lambda: bytes(probe.sent(COMMAND)[-1].data[:3]) == bytes([0, 255, 0]), 10.0, "stop"
-        )
-        count = len(probe.sent(COMMAND))
-        probe.commands.publish(GripperCommand(motor=1.0, servo=-1.0))
-        wait_for(lambda: len(probe.sent(COMMAND)) > count, 10.0, "an answer")
-        assert {bytes(m.data[:3]) for m in probe.sent(COMMAND)[count:]} == {bytes([0, 255, 0])}
 
 
 @pytest.mark.limit(90)

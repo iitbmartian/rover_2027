@@ -34,7 +34,7 @@ isolate_domain()
 
 SHARE = Path(get_package_share_directory("rover_actuators"))
 SENSORS = Path(get_package_share_directory("rover_sensors"))
-# the boards of configs/can/nodes.yaml and the class block each board node is given
+# the boards of configs/can/boards.yaml and the class block each board node is given
 BOARDS = {
     "fr": "wheel",
     "fl": "wheel",
@@ -42,7 +42,6 @@ BOARDS = {
     "bl": "wheel",
     "wrist": "wrist",
     "base": "base",
-    "gripper": "gripper",
     "shoulder": "odrive",
     "elbow": "odrive",
 }
@@ -71,7 +70,7 @@ def generate_test_description():
             launch_arguments={**arguments, "respawn": "false"}.items(),
         )
         for package, file, arguments in (
-            ("rover_can", "can.launch.py", {"channel": channel}),
+            ("rover_can_bus", "can.launch.py", {"channel": channel}),
             ("rover_actuators", "actuators.launch.py", {}),
             ("rover_sensors", "sensors.launch.py", {}),
         )

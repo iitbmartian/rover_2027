@@ -1,6 +1,6 @@
 # CAN architecture
 
-How the parts of [rover_can](../../src/hardware/can_bus/rover_can/README.md) fit together, how a frame travels, and why
+How the parts of [rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md) fit together, how a frame travels, and why
 each part is separate. Commands are in the package README.
 
 ## Parts
@@ -14,7 +14,7 @@ each part is separate. Commands are in the package README.
 | tools `can_doctor`, `can_control` | on demand | read `can/status` once, or send one control request |
 
 Each bus has its own MCP2515, interface, driver and manager. Which buses exist is `configs/can/buses.yaml`, and which
-board sits on which bus is the `bus:` of that board in `configs/can/nodes.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
+board sits on which bus is the `bus:` of that board in `configs/can/boards.yaml`. The driver is a lifecycle component and runs in one container `can_container` (or a process
 each, `composed:=false`). The nodes of an application reach the drivers over the topics `can/<board>/rx` and `can/<board>/tx`.
 
 ## Data path
@@ -25,13 +25,13 @@ Receive, step by step:
 
 1. A board sends a frame. The MCP2515 holds two received frames, and the kernel interrupt thread (`irq_priority`)
    moves them to the socket.
-2. A socket filter lets through the ids of the nodes listed in `configs/can/nodes.yaml` for this bus. Other ids stay
+2. A socket filter lets through the ids of the nodes listed in `configs/can/boards.yaml` for this bus. Other ids stay
    with the kernel, so a foreign node cannot load the driver.
 3. The receive thread reads up to `rx_batch` frames, each with the kernel's timestamp, and hands them to the
    publisher.
 4. The driver publishes the frame on `can/<board>/rx` with a reliable history of `rx_depth`, nothing is thinned. A
    stopped board's frames are counted in `rx.ignored_stopped` and not published.
-5. A node of the application decodes the data bytes with `rover_can_codec`.
+5. A node of the application decodes the data bytes with `rover_can_bus_codec`.
 
 Send, step by step:
 
@@ -86,7 +86,7 @@ never answered.
 
 `can_bus` is a lifecycle node. With the supervisor, launch leaves it unconfigured, and
 [the supervisor](supervisor.md#bring-up) configures and activates the buses one after another, each only when the bus
-before is settled. Without it (`supervisor:=false`, or `ros2 run rover_can can_bus`) the node configures and activates
+before is settled. Without it (`supervisor:=false`, or `ros2 run rover_can_bus can_bus`) the node configures and activates
 itself (`autostart` true). A missing or down interface is no startup failure: the node is active, reports
 disconnected and retries every `reconnect_period`. The lifecycle in detail: [driver](driver.md#lifecycle).
 

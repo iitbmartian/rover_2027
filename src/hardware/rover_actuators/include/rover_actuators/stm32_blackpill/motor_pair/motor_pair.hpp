@@ -12,7 +12,7 @@ struct MotorPairLayout
 {
   FrameSpec frame;
   MotorFields first, second;
-  int pwm_max = 0;  // the PWM of a command of 1, from configs/boards/
+  int pwm_max = 0;  // the PWM of a command of 1, from configs/can/boards.yaml
 };
 
 // The frame for two commands of -1 to 1. nullopt when put_motor refuses one of them: nothing must

@@ -1,4 +1,4 @@
-"""Message layouts from the ROS YAML, and the ROS codec itself (rover_can) called from Python."""
+"""Message layouts from the ROS YAML, and the ROS codec of rover_can_bus called from Python."""
 
 import ctypes
 from dataclasses import dataclass
@@ -9,8 +9,8 @@ import yaml
 from board_tests.compiler import HERE, shared_library
 
 REPO = Path(__file__).resolve().parents[5]
-CODEC = REPO / "src" / "hardware" / "can_bus" / "rover_can"
-# in the order of rover_can::codec::Type: name -> (bytes, signed)
+CODEC = REPO / "src" / "hardware" / "can_bus" / "rover_can_bus"
+# in the order of rover_can_bus::codec::Type: name -> (bytes, signed)
 TYPES = {
     "uint8": (1, False),
     "int8": (1, True),
@@ -59,20 +59,31 @@ class Layout:
         for part in ref["key"].split("."):
             block = block[part]
         # keys a codec does not use, such as a field's unknown marker, are left out. A frame of
-        # configs/can/classes holds its fields under fields:, a ROS parameter block beside type.
+        # configs/can/boards.yaml holds its fields under fields:, a ROS parameter block beside type.
         known = set(Field.__dataclass_fields__) - {"name"}
         items = block["fields"].items() if isinstance(block.get("fields"), dict) else block.items()
+        legacy = cls._legacy_names(ref["key"].split("."))
         fields = [
-            Field(n, **{k: x for k, x in v.items() if k in known})
+            Field(legacy.get(n, n), **{k: x for k, x in v.items() if k in known})
             for n, v in items
             if isinstance(v, dict)
         ]
         fields.sort(key=lambda f: f.offset)
         return cls(name, ref["to"], block["type"], block["length"], tuple(fields))
 
+    @staticmethod
+    def _legacy_names(key):
+        """The firmware's names of a boards.yaml frame's fields (motor2.velocity -> drive_velocity),
+        empty for a block that is no class frame."""
+        if len(key) < 4 or key[0] != "classes" or key[2] != "frames":
+            return {}
+        from rover_configs.class_frames import LEGACY_NAMES
+
+        return LEGACY_NAMES.get(key[1], {}).get(key[3], {})
+
 
 class RosCodec:
-    """rover_can's codec.cpp built for the PC: RosCodec().encode(layout, [1.0]) -> bytes."""
+    """rover_can_bus's codec.cpp built for the PC: RosCodec().encode(layout, [1.0]) -> bytes."""
 
     def __init__(self):
         sources = [CODEC / "src" / "codec" / "codec.cpp", HERE / "ros_codec_bridge.cpp"]

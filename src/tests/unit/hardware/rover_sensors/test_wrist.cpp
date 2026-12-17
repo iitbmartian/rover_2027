@@ -3,9 +3,9 @@
 
 #include <cstdint>
 
-#include "rover_can/codec/codec.hpp"
+#include "rover_can_bus/codec/codec.hpp"
 
-using namespace rover_can::codec;  // NOLINT
+using namespace rover_can_bus::codec;  // NOLINT
 
 namespace
 {

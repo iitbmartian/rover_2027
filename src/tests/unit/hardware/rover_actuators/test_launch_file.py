@@ -12,8 +12,8 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 pytestmark = pytest.mark.unit
 
 PATH = Path(get_package_share_directory("rover_actuators")) / "launch" / "actuators.launch.py"
-# the boards of configs/can/nodes.yaml
-BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "gripper", "shoulder", "elbow"]
+# the boards of configs/can/boards.yaml
+BOARDS = ["fr", "fl", "br", "bl", "wrist", "base", "shoulder", "elbow"]
 
 
 def load():
@@ -61,8 +61,8 @@ def test_each_wheel_and_odrive_has_a_node_of_its_own(monkeypatch):
 
 
 def test_boards_picks_only_the_nodes_that_serve_them(monkeypatch):
-    nodes = started(monkeypatch, boards="wrist, gripper")
-    assert sorted(nodes) == ["gripper_actuator", "wrist_actuator"]
+    nodes = started(monkeypatch, boards="wrist, base")
+    assert sorted(nodes) == ["base_actuator", "wrist_actuator"]
 
 
 def test_an_unknown_board_stops_the_launch(monkeypatch):

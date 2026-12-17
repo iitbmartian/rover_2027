@@ -1,6 +1,6 @@
 // One ODrive (shoulder or elbow), the reading side: each heartbeat to its odrive_status topic with
 // whether the axis is ready, and once more when a ready axis has gone silent. The heartbeat layout,
-// the ready state and the timeout come from configs/can/classes/odrive.yaml.
+// the ready state and the timeout come from configs/can/boards.yaml (class odrive).
 #pragma once
 
 #include <chrono>
@@ -13,8 +13,8 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
-#include "rover_can/codec/odrive.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
+#include "rover_can_bus/codec/odrive.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/odrive_status.hpp"
 #include "rover_sensors/odrive/odrive_logic.hpp"

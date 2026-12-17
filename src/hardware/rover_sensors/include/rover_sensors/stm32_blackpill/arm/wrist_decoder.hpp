@@ -1,5 +1,5 @@
 // The wrist board's readings: its feedback frames to wrist_readings. The layout comes from
-// configs/can/classes/wrist.yaml.
+// configs/can/boards.yaml (class wrist).
 #pragma once
 
 #include <cstddef>
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rover_can/codec/board_params.hpp"
+#include "rover_can_bus/codec/board_params.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "rover_msgs/msg/wrist_readings.hpp"
 #include "rover_sensors/shared/frame_params.hpp"
