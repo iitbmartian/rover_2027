@@ -193,6 +193,11 @@ class OverviewScreen(PanelScreen):
 
     # -- keys ----------------------------------------------------------------------------------
     def on_key(self, event):
+        if self.take_key(event):
+            event.stop()
+
+    def take_key(self, event) -> bool:
+        """Drive keys, space, 1-4, + -, J. True when the key was one of them."""
         key, char = event.key, event.character or ""
         if key in ("w", "a", "s", "d"):
             self._keys.press(key)
@@ -209,8 +214,8 @@ class OverviewScreen(PanelScreen):
             self._keys.stop()
             self.hub.toggle_joystick()
         else:
-            return
-        event.stop()
+            return False
+        return True
 
     def on_descendant_blur(self, event):
         """The focus left this screen: the rover stops."""

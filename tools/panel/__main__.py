@@ -5,6 +5,10 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+# the folders the panel imports from, added to the ROS paths instead of replacing them
+for folder in (REPO / "tools", REPO / "tools" / "pi"):
+    if str(folder) not in sys.path:
+        sys.path.insert(0, str(folder))
 
 
 class PanelMain:

@@ -57,8 +57,10 @@ class PanelCommand(Command):
             )
             return 1
         tools = context.repo / "tools"
-        words = ["env", f"PYTHONPATH={tools}:{tools / 'pi'}", self.python(), "-m", "panel"]
+        # no PYTHONPATH here: it would hide the ROS paths that the sourced setup gives. `-m panel`
+        # from tools finds the package, and the panel adds tools/pi itself.
+        words = [self.python(), "-m", "panel"]
         words += ["--demo"] if args.demo else []
         words += ["--sim", args.sim] if args.sim else []
         words += ["--computer", args.computer] if args.computer else []
-        return context.ros.run(words, check=False)
+        return context.ros.run(words, check=False, cwd=tools)

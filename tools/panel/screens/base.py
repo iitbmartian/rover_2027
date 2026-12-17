@@ -21,3 +21,8 @@ class PanelScreen(Container):
 
     def on_leave(self):
         """Another screen shows now. Does nothing here."""
+
+    def take_key(self, event) -> bool:
+        """A key that no widget of the screen had: True when the screen used it. The app gives
+        it here wherever the focus is, the tab bar too."""
+        return False

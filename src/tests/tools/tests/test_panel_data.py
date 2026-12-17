@@ -182,3 +182,15 @@ def test_a_spark_line_and_a_clock():
     assert Spark.line([1, 2, 3, 4], 4) == "▁▃▆█"
     assert Spark.line([], 4) == ""
     assert Clock.text(75) == "1:15" and Clock.text(3725) == "1:02:05"
+
+
+def test_the_top_bar_says_no_ros_when_there_is_none():
+    pytest.importorskip("rich")
+    from dataclasses import replace
+
+    from panel.data.hub import FakeHub
+    from panel.widgets.words import TopBarText
+
+    snap = FakeHub().snapshot()
+    assert "NO ROS" not in TopBarText.line(snap).plain
+    assert "NO ROS" in TopBarText.line(replace(snap, problem="no ROS readings: rclpy")).plain

@@ -130,6 +130,20 @@ def test_drive_keys_reach_the_hub_and_stop_0_3_s_after_the_last_repeat():
     run(check)
 
 
+def test_drive_keys_drive_when_the_tab_bar_has_the_focus():
+    """In a terminal the focus can sit on the tab bar; W must still drive the rover."""
+
+    async def check(app, pilot, hub, clock):
+        from textual.widgets import Tabs
+
+        app.query_one(Tabs).focus()
+        await pilot.pause(0.05)
+        await pilot.press("w")
+        assert hub.calls[-1] == ("hold", ("forward",))
+
+    run(check)
+
+
 def test_leaving_the_overview_stops_driving_and_other_screens_do_not_drive():
     async def check(app, pilot, hub, clock):
         await pilot.press("w")

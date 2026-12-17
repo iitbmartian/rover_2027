@@ -92,6 +92,12 @@ class PanelApp(App):
         self.set_interval(REFRESH, self.refresh_screen)
         self.refresh_screen()
 
+    def on_key(self, event):
+        """A key that the focused widget left: the screen that shows may use it. In a terminal the
+        focus can sit on the tab bar, and the drive keys must still drive."""
+        if self.screen_now.take_key(event):
+            event.stop()
+
     @property
     def screen_now(self):
         return self.query_one(f"#screen-{self._current}")

@@ -59,6 +59,9 @@ class TopBarText:
         where = "·".join(w for w in (snap.computer or "rover", snap.simulator, snap.domain) if w)
         text.append(where, "bold")
         text.append("  ")
+        if snap.problem:  # no ROS at all: nothing below is true, say it first
+            text.append(" ✗ NO ROS ", "bold white on red")
+            text.append("  ")
         text.append_text(cls.brake(snap.brake))
         text.append("  ")
         text.append_text(cls.battery(snap))
