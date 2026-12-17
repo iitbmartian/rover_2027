@@ -28,10 +28,13 @@ class RosShell:
         sourced = f"source {self._settings.setup_script}; [ -f {workspace} ] && source {workspace}"
         return ["bash", "-c", f'{sourced}; exec "$@"', "rover", *[str(c) for c in command]]
 
-    def run(self, command, check=True, cwd=None) -> int:
-        """cwd: where relative paths in the command start, the repository by default."""
+    def run(self, command, check=True, cwd=None, timed=False) -> int:
+        """cwd: where relative paths in the command start, the repository by default.
+        timed: a long command that says on a terminal how it ended and how long it took."""
         self.require()
         self._shell.show(" ".join(str(c) for c in command))
+        if timed:
+            return self._shell.execute(self.words(command), check=check, cwd=cwd, timed=True)
         return self._shell.execute(self.words(command), check=check, cwd=cwd)
 
     def output(self, command, domain=None, timeout=15.0):
