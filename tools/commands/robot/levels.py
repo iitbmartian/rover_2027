@@ -5,6 +5,7 @@ import socket
 import time
 from pathlib import Path
 
+from app.header import Header
 from app.output import make_output
 from stack.computers import Computers, ComputersError
 from stack.graph import Graph
@@ -29,6 +30,7 @@ class LevelSession:
 
     def __init__(self, context, sim="", computer="", plain=False):
         self.out = make_output(plain)
+        self.out.dry_run = context.shell.dry_run
         self.error = None
         self.session = None
         settings = context.settings.levels
@@ -44,6 +46,8 @@ class LevelSession:
         except ComputersError:
             this = ""
         domain = computers.domain_for(sim)
+        if self.out.rich:
+            self.out.header = Header(context.repo, settings, this, sim).text()
         shell = context.shell
         fields = {"repo": context.repo, "computer": this or socket.gethostname()}
         parts = RunnerParts(
@@ -82,7 +86,14 @@ class LevelArguments:
     @staticmethod
     def add(parser, sim=True):
         if sim:
-            parser.add_argument("--sim", nargs="?", const="gazebo", choices=SIMULATORS, default="")
+            parser.add_argument(
+                "--sim",
+                nargs="?",
+                const="gazebo",
+                choices=SIMULATORS,
+                default="",
+                help="run in a simulator instead of on the rover; gazebo when none is named",
+            )
         parser.add_argument(
             "--here", action="store_true", help="only these levels, on this computer"
         )
@@ -127,6 +138,9 @@ class DownCommand(Command):
     group = "Robot"
     usage = "down [level ...] [--sim gazebo|unity] [--here]"
     description = "stop levels; the levels above keep running and report it"
+    summary = "stop levels; none named: every level"
+    see_also = ("up", "restart", "status")
+    form_examples = {usage: ("rover down drive", "rover down")}
 
     def arguments(self, parser):
         parser.add_argument("levels", nargs="*", help="none: every level")
@@ -146,6 +160,8 @@ class RestartCommand(Command):
     group = "Robot"
     usage = "restart <level ...> [--sim gazebo|unity] [--here]"
     description = "stop and start levels again"
+    see_also = ("up", "down", "status")
+    form_examples = {usage: ("rover restart drive",)}
 
     def arguments(self, parser):
         parser.add_argument("levels", nargs="+")
@@ -165,6 +181,9 @@ class StatusCommand(Command):
     group = "Robot"
     usage = "status [-v] [--watch] [--sim gazebo|unity]"
     description = "the levels of the rover and their state; -v lists the nodes"
+    summary = "the levels and their state"
+    see_also = ("up", "down", "logs")
+    form_examples = {usage: ("rover status -v", "rover status --watch")}
 
     def arguments(self, parser):
         parser.add_argument("-v", "--verbose", action="store_true", help="list the nodes")
@@ -175,12 +194,17 @@ class StatusCommand(Command):
         built = LevelSession(self._context, args.sim, args.computer, args.plain)
         if built.session is None:
             return built.fail()
-        while True:
-            built.session.status(args.verbose)
-            if not args.watch or self._context.shell.dry_run:
-                return 0
-            time.sleep(built.levels.timing.poll * 2)
-            built.out.line()
+        watch = args.watch and not self._context.shell.dry_run
+        try:
+            with built.out.watching(watch):
+                while True:
+                    built.session.status(args.verbose)
+                    if not watch:
+                        return 0
+                    time.sleep(built.levels.timing.poll * 2)
+                    built.out.again()
+        except KeyboardInterrupt:
+            return 0  # Ctrl+C is how --watch ends
 
 
 class LogsCommand(Command):
@@ -190,6 +214,9 @@ class LogsCommand(Command):
     group = "Robot"
     usage = "logs <level> [-f]"
     description = "the log of a level, on the computer that runs it"
+    summary = "the log of a level"
+    see_also = ("status", "up")
+    form_examples = {usage: ("rover logs boards", "rover logs boards -f")}
 
     def arguments(self, parser):
         parser.add_argument("level")

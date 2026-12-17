@@ -1,6 +1,7 @@
-"""The rich form of Output: the same calls as PlainOutput, with colour for state only.
+"""The rich form of Output: the same calls as PlainOutput, laid out with rich.
 
-Green is up or done, yellow partly or starting, red failed, grey down, skipped or waiting.
+Green is up or done, yellow partly or starting, red failed, grey down, skipped or waiting. Text is
+always placed in Text objects, so [brackets] in a message are never read as markup.
 
 Example:
     >>> out = RichOutput()
@@ -8,58 +9,116 @@ Example:
     ✓ boards   6 of 6 boards answer  3.1 s
 """
 
+import time
 from contextlib import contextmanager
 
-from rich.console import Console
+from rich.console import Group
 from rich.live import Live
-from rich.panel import Panel
+from rich.spinner import Spinner
+from rich.table import Table
 from rich.text import Text
-from rich.tree import Tree
 
-from .output import DONE, DOWN, FAILED, PARTLY, SKIPPED, STARTING, UP, WAITING
-
-MARKS = {DONE: "✓", SKIPPED: "·", WAITING: "·", STARTING: "…", FAILED: "✗"}
-MARKS |= {UP: "●", PARTLY: "◐", DOWN: "○"}
-STYLES = {DONE: "green", UP: "green", PARTLY: "yellow", STARTING: "yellow", FAILED: "red"}
-GREY = "grey50"
+from .output import DONE, STARTING, WAITING
+from .rich_error import ErrorPanel
+from .rich_status import StatusTable
+from .theme import Theme
 
 
-def style(state) -> str:
-    return STYLES.get(state, GREY)
+class Entry:
+    """What one row of the progress table shows."""
+
+    def __init__(self, state=WAITING):
+        self.state, self.note, self.seconds = state, "", None
+        self.began = time.monotonic()
+        self.commands = []
+
+
+class ProgressTable:
+    """One row per level: a spinner while it starts, then a mark, a note and the seconds.
+
+    It is drawn again on each refresh, so the seconds of a level that starts keep counting.
+    """
+
+    def __init__(self, names, clock=time.monotonic):
+        self._clock = clock
+        self._entries = {name: Entry() for name in names}
+
+    def set(self, name, state, note="", seconds=None):
+        entry = self._entries.setdefault(name, Entry())
+        if state == STARTING and entry.state != STARTING:
+            entry.began = self._clock()
+        entry.state, entry.note, entry.seconds = state, note, seconds
+
+    def command(self, name, text):
+        self._entries.setdefault(name, Entry()).commands.append(text)
+
+    def __rich_console__(self, console, options):
+        table = Table.grid(padding=(0, 2))
+        table.add_column(width=1)
+        table.add_column(no_wrap=True)
+        table.add_column(ratio=1)
+        table.add_column(justify="right", no_wrap=True)
+        for name, entry in self._entries.items():
+            mark = self._mark(entry)
+            style = Theme.style(entry.state) if entry.state != DONE else ""
+            took = self._seconds(entry)
+            table.add_row(mark, Text(name, style or Theme.TITLE), Text(entry.note), took)
+            for command in entry.commands:
+                table.add_row("", "", Theme.example(command), "")
+        yield table
+
+    @staticmethod
+    def _mark(entry):
+        if entry.state == STARTING:
+            return Spinner("dots", style=Theme.style(STARTING))
+        return Text(Theme.MARKS[entry.state], Theme.style(entry.state))
+
+    def _seconds(self, entry) -> Text:
+        if entry.seconds is not None:
+            return Text(f"{entry.seconds:.1f} s", Theme.DIM)
+        if entry.state == STARTING:
+            return Text(f"{self._clock() - entry.began:.1f} s", Theme.DIM)
+        return Text("")
 
 
 class RichProgress:
-    """One line per name, updated in place while the work goes on."""
+    """What `progress(names)` hands out: set(), and command() for what a dry run would run."""
 
-    def __init__(self, output, names, live):
-        self._output, self._live = output, live
-        self._lines = {name: output.step_text(name, WAITING) for name in names}
-        self._live.update(self._render())
+    def __init__(self, table, live):
+        self._table, self._live = table, live
 
     def set(self, name, state, note="", seconds=None):
-        self._lines[name] = self._output.step_text(name, state, note, seconds)
-        self._live.update(self._render())
+        self._table.set(name, state, note, seconds)
+        self._live.refresh()
 
-    def _render(self):
-        return Text("\n").join(self._lines.values())
+    def command(self, name, text) -> bool:
+        """Shown dim under its level. True: the caller need not print it."""
+        self._table.command(name, text)
+        self._live.refresh()
+        return True
 
 
 class RichOutput:
-    """Output on rich. console is injectable for tests."""
+    """Output on rich. console is injectable for tests; header is the line above a status."""
 
-    def __init__(self, console=None):
-        self.console = console or Console()
+    dry_run = False
+    rich = True
+
+    def __init__(self, console=None, header=None):
+        self.console = console or Theme.console()
+        self.header = header
+        self._live = None
 
     def line(self, text=""):
         self.console.print(Text(text))
 
     @staticmethod
     def step_text(name, state, note="", seconds=None) -> Text:
-        text = Text(f"{MARKS[state]} ", style=style(state))
-        text.append(f"{name:<8} ", style=style(state) if state != DONE else "")
+        text = Text(f"{Theme.MARKS[state]} ", style=Theme.style(state))
+        text.append(f"{name:<8} ", style=Theme.style(state) if state != DONE else "")
         text.append(note)
         if seconds is not None:
-            text.append(f"  {seconds:.1f} s", style=GREY)
+            text.append(f"  {seconds:.1f} s", style=Theme.DIM)
         return text
 
     def step(self, name, state, note="", seconds=None):
@@ -68,41 +127,47 @@ class RichOutput:
 
     @contextmanager
     def progress(self, names):
-        """One line per name, updated in place: progress.set(name, state, note)."""
-        with Live(console=self.console, refresh_per_second=8) as live:
-            yield RichProgress(self, names, live)
+        """One row per name, updated in place: progress.set(name, state, note)."""
+        table = ProgressTable(names)
+        with Live(table, console=self.console, refresh_per_second=10) as live:
+            yield RichProgress(table, live)
+
+    def result(self, ok, text):
+        """The last line of up, down and restart: what happened, in one line."""
+        if self.dry_run:
+            text = f"{text} (dry run: nothing was started or stopped)"
+        mark = "✓" if ok else "✗"
+        self.console.print(Text(f"{mark} {text}", "green" if ok else "red"))
 
     def error(self, title, lines=(), fix="", log=""):
         """What failed, why, and what to do, in one red panel."""
-        body = [Text(text) for text in lines]
-        if fix:
-            body.append(Text(f"check: {fix}"))
-        if log:
-            body.append(Text(f"log: {log}", style=GREY))
-        content = Text("\n").join(body)
-        self.console.print(Panel(content, title=Text(f"✗ {title}"), border_style="red"))
+        panel = ErrorPanel(title, lines, fix, log)
+        self.console.print(panel.render(self.console.width))
 
-    def tree(self, title, rows, verbose=False):
-        """The levels as a tree: title, then one row per LevelRow, nodes under it when verbose."""
-        root = Tree(Text(title, style="bold"))
-        branches = [root]
-        for row in rows:
-            parent = branches[min(row.depth, len(branches) - 1)]
-            branch = parent.add(self._row_text(row))
-            del branches[row.depth + 1 :]
-            branches.append(branch)
-            for node, running in row.nodes if verbose else ():
-                mark, colour = ("●", "green") if running else ("○", GREY)
-                branch.add(Text(f"{mark} {node}", style=colour))
-        self.console.print(root)
+    def tree(self, title, rows, verbose=False, simulator=""):
+        """The levels as a table with tree guides, a summary and the next command."""
+        table = StatusTable(rows, verbose, simulator, Theme.narrow(self.console))
+        head = self.header if self.header is not None else Text(title, Theme.TITLE)
+        parts = [head, Text(""), table.render()]
+        if self._live is None:
+            self.console.print(Group(*parts))
+            return
+        stamp = time.strftime("%H:%M:%S")
+        parts.append(Text(f"updated {stamp} · Ctrl+C to stop", Theme.DIM))
+        self._live.update(Group(*parts), refresh=True)
 
-    @staticmethod
-    def _row_text(row) -> Text:
-        colour = style(row.state)
-        text = Text(f"{MARKS[row.state]} ", style=colour)
-        text.append(f"{row.name:<12}", style="bold")
-        text.append(f"  {row.state}", style=colour)
-        for part in (row.computer, row.detail, row.since):
-            if part:
-                text.append(f"  {part}", style=GREY if part == row.since else "")
-        return text
+    @contextmanager
+    def watching(self, active=True):
+        """Draw each tree in the same place instead of below the last one."""
+        if not active:
+            yield
+            return
+        with Live(console=self.console, auto_refresh=False, transient=False) as live:
+            self._live = live
+            try:
+                yield
+            finally:
+                self._live = None
+
+    def again(self):
+        """Between two looks of --watch. The plain form prints a blank line here."""

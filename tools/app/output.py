@@ -40,10 +40,17 @@ class PlainProgress:
     def set(self, name, state, note="", seconds=None):
         self._output.step(name, state, note, seconds)
 
+    def command(self, name, text) -> bool:
+        """False: the caller prints the command, as a dry run always did."""
+        return False
+
 
 class PlainOutput:
     """Plain lines, no colour."""
 
+    dry_run = False
+    header = None
+    rich = False
     MARKS = {DONE: "ok", SKIPPED: "--", STARTING: "..", WAITING: " .", FAILED: "!!"}
     MARKS |= {UP: "up", PARTLY: "~~", DOWN: "  "}
 
@@ -70,7 +77,18 @@ class PlainOutput:
         if log:
             print(f"  log: {log}")
 
-    def tree(self, title, rows, verbose=False):
+    def result(self, ok, text):
+        """The last line of up and down. The plain form has none: the steps said it."""
+
+    @contextmanager
+    def watching(self, active=True):
+        """The plain form of --watch prints each look below the last."""
+        yield
+
+    def again(self):
+        print()
+
+    def tree(self, title, rows, verbose=False, simulator=""):
         """The levels as a tree: title, then one line per LevelRow."""
         print(title)
         for row in rows:

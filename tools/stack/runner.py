@@ -98,7 +98,7 @@ class Runner:
         for level in step.levels:
             progress.set(level, STARTING, "starting" if level == first else f"with {first}")
         if p.shell.dry_run:
-            p.shell.show(" ".join(command))
+            self._show(progress, first, " ".join(command))
             for level in step.levels:
                 progress.set(level, DONE, "dry run")
             return True
@@ -120,6 +120,11 @@ class Runner:
         for level in step.levels:
             progress.set(level, DONE, "up", took)
         return True
+
+    def _show(self, progress, level, text):
+        """A dry run's command: under its level when the output can, else printed."""
+        if not progress.command(level, text):
+            self._p.shell.show(text)
 
     def _wait(self, nodes, pid) -> str:
         """ "" when every node is on the graph, else what went wrong."""
@@ -175,9 +180,8 @@ class Runner:
         p = self._p
         found = self._pids.read(level)
         if p.shell.dry_run:
-            p.shell.show(
-                f"stop {level}: SIGINT, then SIGTERM after {p.levels.timing.stop_wait:g} s"
-            )
+            text = f"stop {level}: SIGINT, then SIGTERM after {p.levels.timing.stop_wait:g} s"
+            self._show(progress, level, text)
             progress.set(level, DONE, "dry run")
             return True
         if not found or not p.processes.alive(found[0]):

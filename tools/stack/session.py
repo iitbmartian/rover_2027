@@ -1,5 +1,7 @@
 """One `rover up|down|restart|status|logs`: places the levels on their computers and runs them."""
 
+import time
+
 from app.output import LevelRow
 
 from .computers import ComputersError
@@ -29,20 +31,34 @@ class Session:
         """Start the levels and what they need, bottom first, each on its computer.
 
         here: exactly the levels named, on this computer, nothing placed or added."""
+        began = time.monotonic()
         try:
             if here:
                 self._levels.check_names(names)
-                return self._runner.up(names, extra)
+                return self._finish(self._runner.up(names, extra), names, "up", began)
             order = self._levels.start_order(names, self._simulator)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
         except (LevelsError, ComputersError) as error:
             self._out.error(str(error))
             return 1
+        code = 0
         for step in steps:
             code = self._on(step, "up", extra)
             if code:
-                return code
-        return 0
+                break
+        return self._finish(code, names, "up", began)
+
+    def _finish(self, code, names, state, began) -> int:
+        """The one-line result of up and down, then the code unchanged."""
+        what = ", ".join(names) or "every level"
+        if not code:
+            took = time.monotonic() - began
+            verb = "are" if len(names) > 1 or not names else "is"
+            self._out.result(True, f"{what} {verb} {state} in {took:.1f} s")
+        else:
+            failed = "come up" if state == "up" else "stop"
+            self._out.result(False, f"{what} did not {failed}")
+        return code
 
     def down(self, names, here=False) -> int:
         """Stop the levels named only. No names: every level."""
@@ -50,16 +66,17 @@ class Session:
         try:
             if here:
                 self._levels.check_names(names)
-                return self._runner.down(names)
+                began = time.monotonic()
+                return self._finish(self._runner.down(names), names, "down", began)
             order = self._levels.stop_order(names)
             steps = self._computers.steps(order, self._this_name(), self._simulator)
         except (LevelsError, ComputersError) as error:
             self._out.error(str(error))
             return 1
-        failed = 0
+        began, failed = time.monotonic(), 0
         for step in steps:
             failed = self._on(step, "down", None) or failed  # the others still stop
-        return failed
+        return self._finish(failed, names, "down", began)
 
     def restart(self, names, here=False) -> int:
         """Stop the levels named, then start them again."""
@@ -131,5 +148,5 @@ class Session:
         title = f"Rover  {self._this or 'unknown computer'}  domain {domain}"
         if self._simulator:
             title += f"  simulator {self._simulator}"
-        self._out.tree(title, self.rows(), verbose)
+        self._out.tree(title, self.rows(), verbose, self._simulator)
         return 0
