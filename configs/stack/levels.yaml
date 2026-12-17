@@ -7,7 +7,10 @@
 #     package, file   the launch file
 #     args            launch arguments that start this level only; {repo} is the checkout and
 #                     {computer} the computer that runs it
-#     nodes           the nodes the level must have on the ROS graph (names, no namespace)
+#     nodes           the nodes the level must have on the ROS graph (names, no namespace). A name
+#                     with {computer} is one node for each computer that runs the level
+#     once_on         the computer that runs the nodes without {computer} in their name (any when
+#                     empty; on a simulator the one computer runs them all)
 #     argument        the launch argument that chooses which nodes start, "" when there is none.
 #                     With it only the missing nodes start when part of the level runs
 #     selects         the nodes `argument` can choose (default: nodes)
@@ -167,10 +170,11 @@ levels:
       - package: rover_bringup
         file: health.launch.py
         args: ["computer:={computer}"]
-        # the names are the same on every computer, so the graph shows a second computer's health
-        # as already up
-        nodes: [power_box_bridge, computer_monitor, power_health, computer_health, health_summary]
+        # computer_monitor is named after its computer (computer_monitor_pi ...), so the three
+        # live on one domain; the other four exist once, on once_on
+        nodes: [power_box_bridge, "computer_monitor_{computer}", power_health, computer_health, health_summary]
         argument: nodes
+        once_on: pi
 
   sim:  # the simulator: stands in for can and boards (the adapter of loops emulates the boards)
     description: simulator

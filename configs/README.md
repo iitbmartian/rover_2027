@@ -123,8 +123,8 @@ parameter files. Like `arm/`, they are not CAN data. Every value has its unit an
 |---|---|---|
 | `health/power_box.yaml` | the UDP port, the packet layout (`field_names`, `field_kinds`, `field_scales`), the rails, `zero_volts` and `sensitivity` of the current sensor | `power_box_bridge`, `fake_power_box` |
 | `health/nodes/power_box_bridge.yaml` | poll rate, loss and rate windows, QoS | `power_box_bridge` |
-| `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor` |
-| `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor` |
+| `health/computers.yaml` | the computers and the CPU sensor pattern of each, the command timeout | `computer_monitor_<computer>` (key `/**`) |
+| `health/nodes/computer_monitor.yaml` | rate, log period, QoS | `computer_monitor_<computer>` (key `/**`) |
 | `health/limits.yaml` | warn, error and margin of every limit, and the timeouts of the verdicts (all placeholders until the bench test) | `power_health`, `computer_health`, `health_summary` |
 | `health/nodes/power_health.yaml`, `computer_health.yaml`, `health_summary.yaml` | rate, QoS, the watched computers | the manager of that name |
 

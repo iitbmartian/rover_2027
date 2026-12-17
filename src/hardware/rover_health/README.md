@@ -10,11 +10,17 @@ them. The states and their rules are in [HEALTH.md](docs/HEALTH.md). The ESP32 s
 | Node | Runs on | Reads | Publishes |
 |---|---|---|---|
 | `power_box_bridge` | the Pi | UDP packets of the power box ESP32, [described here](../../../docs/hardware/power_box_packet.md) | `health/battery` ([BatteryReadings](../../interfaces/rover_msgs/msg/BatteryReadings.msg)), `health/power_box` ([PowerBoxReadings](../../interfaces/rover_msgs/msg/PowerBoxReadings.msg)) |
-| `computer_monitor` | each computer to watch | `/sys`, `/proc`, `vcgencmd` where there is one | `health/computers/<computer>` ([ComputerReadings](../../interfaces/rover_msgs/msg/ComputerReadings.msg)), and a log line every `log_period` |
+| `computer_monitor_<computer>` | each computer to watch, named after it: `computer_monitor_pi`, `computer_monitor_jetson`, `computer_monitor_nuc` | `/sys`, `/proc`, `vcgencmd` where there is one | `health/computers/<computer>` ([ComputerReadings](../../interfaces/rover_msgs/msg/ComputerReadings.msg)), and a log line every `log_period` |
+| `power_health` | the Pi, once | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
+| `computer_health` | the Pi, once | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
+| `health_summary` | the Pi, once | `health/power`, `health/computers`, `mobility/health`, `can/can0/health`, `can/can1/health` | `health/summary` (DiagnosticArray) |
 
-| `power_health` | any computer | `health/battery`, `health/power_box` | `health/power` (DiagnosticArray) |
-| `computer_health` | any computer | `health/computers/<name>` of each watched computer | `health/computers` (DiagnosticArray) |
-| `health_summary` | any computer | `health/power`, `health/computers`, `mobility/health`, `can/can0/health`, `can/can1/health` | `health/summary` (DiagnosticArray) |
+The monitor is the only node that runs on several computers, so only it gets the computer in its name: three nodes
+of one name on one ROS domain would collide, and `rover status` could not tell them apart. The other four exist once
+for the rover and keep their names. The executable and the `nodes` argument stay `computer_monitor`
+(`computer_monitor_jetson` is accepted too); the node name is `computer_monitor_<computer>` from the `computer`
+argument. Its topic carries the computer as well, so `computer_health` finds it whatever the node is called. Its
+parameter files use the `/**` key, which reaches the node under any of these names.
 
 Topic names are relative and listed in [contract.yaml](contract.yaml); [config/names.yaml](config/names.yaml) holds
 the exact name behind each placeholder.

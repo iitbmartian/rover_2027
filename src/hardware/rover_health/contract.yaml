@@ -1,4 +1,5 @@
-# Each entry says which node (`by`) owns it, so a test checks one node at a time.
+# Each entry says which node (`by`) owns it, so a test checks one node at a time. `computer_monitor` is the
+# executable; the node is named computer_monitor_<computer> (computer_monitor_pi ...) by health.launch.py.
 package: rover_health
 status: active
 subscribes:
@@ -13,7 +14,7 @@ subscribes:
 publishes:
   - {topic: health/battery, type: rover_msgs/msg/BatteryReadings, by: power_box_bridge, qos: "best effort, volatile, depth 5", note: "the Daly BMS in physical units, once per packet of the power box (1 Hz)"}
   - {topic: health/power_box, type: rover_msgs/msg/PowerBoxReadings, by: power_box_bridge, qos: "best effort, volatile, depth 5", note: "rails, current, temperature, humidity, buzzer state and link loss, once per packet"}
-  - {topic: health/computers/pi, type: rover_msgs/msg/ComputerReadings, by: computer_monitor, qos: "best effort, volatile, depth 5", note: "one topic for each computer, named by the computer argument of the launch file"}
+  - {topic: health/computers/pi, type: rover_msgs/msg/ComputerReadings, by: computer_monitor, qos: "best effort, volatile, depth 5", note: "one topic for each computer, named by the computer argument of the launch file; the node is computer_monitor_<computer>"}
   - {topic: health/power, type: diagnostic_msgs/msg/DiagnosticArray, by: power_health, qos: "reliable, volatile, depth 1", note: "the power verdict at 1 Hz: the domain first (state, reason), then battery, power_box and link"}
   - {topic: health/computers, type: diagnostic_msgs/msg/DiagnosticArray, by: computer_health, qos: "reliable, volatile, depth 1", note: "the computers verdict at 1 Hz: the domain first, then one status for each watched computer"}
   - {topic: health/summary, type: diagnostic_msgs/msg/DiagnosticArray, by: health_summary, qos: "reliable, volatile, depth 1", note: "one verdict for the rover at 1 Hz: the worst state first, then one status for each domain"}

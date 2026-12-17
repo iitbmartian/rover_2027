@@ -14,7 +14,7 @@ pytestmark = pytest.mark.rostest
 SHARE = Path(get_package_share_directory("rover_health"))
 FAKE_FILE = Path(get_package_share_directory("rover_fakes")) / "config" / "fake_power_box.yaml"
 NODES = [
-    "power_box_bridge", "computer_monitor", "power_health", "computer_health", "health_summary",
+    "power_box_bridge", "computer_monitor_pi", "power_health", "computer_health", "health_summary",
 ]  # fmt: skip
 
 

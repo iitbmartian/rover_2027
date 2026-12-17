@@ -1,6 +1,7 @@
 # What each computer is called and which sensor is its CPU. computer_monitor reads the entry named
-# by its `computer` parameter, so one file serves the Pi, the Jetson and the NUC.
-computer_monitor:
+# by its `computer` parameter, so one file serves the Pi, the Jetson and the NUC. `/**` gives it to
+# computer_monitor_pi, computer_monitor_jetson and computer_monitor_nuc, whatever its name.
+/**:
   ros__parameters:
     computer: pi                # which of the entries below this process monitors; set at launch
     command_timeout: 2.0        # s a command such as vcgencmd may take before it counts as missing

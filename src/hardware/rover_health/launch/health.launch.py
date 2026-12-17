@@ -5,12 +5,16 @@ ros2 launch rover_health health.launch.py nodes:=power_box_bridge
 ros2 launch rover_health health.launch.py nodes:=computer_monitor computer:=jetson
 
 nodes      the nodes to start, separated by commas: power_box_bridge, computer_monitor,
-           power_health, computer_health, health_summary (all five)
+           power_health, computer_health, health_summary (all five). computer_monitor may also be
+           written as it is named, computer_monitor_<computer>
 computer   which computer of configs/health/computers.yaml this one is: pi, jetson or nuc (pi)
 
 The power box bridge runs on the Pi, which the ESP32 reaches by Wi-Fi. A computer monitor runs on
-each computer that is to be watched, with its own `computer`. The arguments params, late_params,
-names and use_sim_time are those of NodeSettings in rover_node_kit.
+each computer that is to be watched, with its own `computer`, and is named after it:
+computer_monitor_pi, computer_monitor_jetson, computer_monitor_nuc, so that the three live on one
+ROS domain. The other four nodes exist once for the rover and keep their names: start them on one
+computer only (the Pi). The arguments params, late_params, names and use_sim_time are those of
+NodeSettings in rover_node_kit.
 """
 
 from launch import LaunchDescription
@@ -27,6 +31,7 @@ NODES = (
     "computer_health",
     "health_summary",
 )
+PER_COMPUTER = ("computer_monitor",)  # one for each computer: the node name ends with _<computer>
 DEFAULT_COMPUTER_TOPIC = "health/computers/pi"  # the name in config/names.yaml
 
 
@@ -46,14 +51,21 @@ class HealthLaunch:
     @staticmethod
     def _start(context):
         settings = NodeSettings.read(context)
-        wanted = NodeSettings.split(LaunchConfiguration("nodes").perform(context))
+        computer = LaunchConfiguration("computer").perform(context)
+        # a per computer node may be asked for by its name on the graph: computer_monitor_jetson
+        wanted = [
+            name.removesuffix(f"_{computer}")
+            if name.removesuffix(f"_{computer}") in PER_COMPUTER
+            else name
+            for name in NodeSettings.split(LaunchConfiguration("nodes").perform(context))
+        ]
         unknown = [name for name in wanted if name not in NODES]
         if unknown:
             raise RuntimeError(f"unknown nodes {unknown}: the nodes are {list(NODES)}")
-        computer = LaunchConfiguration("computer").perform(context)
         files = PackageFiles()
         started = []
         for name in wanted:
+            node_name = f"{name}_{computer}" if name in PER_COMPUTER else name
             own = files.parameters(name)
             renames = list(settings.renames)
             if name == "computer_monitor":
@@ -63,7 +75,7 @@ class HealthLaunch:
                 Node(
                     package=PACKAGE,
                     executable=name,
-                    name=name,
+                    name=node_name,
                     output="screen",
                     parameters=settings.parameters(own),
                     remappings=files.remappings(name, renames),
