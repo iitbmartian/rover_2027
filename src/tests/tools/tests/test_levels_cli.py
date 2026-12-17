@@ -8,6 +8,14 @@ from app.main import App
 
 pytestmark = pytest.mark.unit
 
+
+@pytest.fixture(autouse=True)
+def own_home(tmp_path, monkeypatch):
+    """The levels keep pid files, logs and a lock under ~/.rover: a running rover on this
+    computer must not change what these tests see."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+
 REPO = Path(__file__).resolve().parents[4]
 DASHBOARD = f"python3 {REPO}/tools/pi/rover_up.py"
 
