@@ -43,7 +43,7 @@ cd "$HERE/web"
 start_bridge() {
   # the program itself, not `ros2 run`: killing that would leave the bridge behind on its port
   "$(ros2 pkg prefix foxglove_bridge)/lib/foxglove_bridge/foxglove_bridge" --ros-args \
-    -p address:="$ADDRESS" -p port:=$BRIDGE_PORT \
+    -p address:="$ADDRESS" -p port:="$BRIDGE_PORT" \
     -p "client_topic_whitelist:=['^$']" -p "service_whitelist:=['^$']" \
     -p "capabilities:=['connectionGraph']" &
   BRIDGE=$!
