@@ -118,8 +118,9 @@ def test_status_lists_every_level_with_its_computer(dry):
     code, lines = dry("status", "--plain", "--computer", "laptop")
     text = "\n".join(lines)
     assert code == 0 and text.startswith("Rover  laptop  domain 10")
-    for name in ("can", "boards", "loops", "drive", "teleop", "nav", "camera", "health", "sim"):
+    for name in ("can", "boards", "loops", "drive", "teleop", "nav", "camera", "health"):
         assert name in text
+    assert "sim " not in text  # the simulator is no level of the rover
     assert "jetson" in text and "wheel_controller" not in text
 
 

@@ -116,7 +116,8 @@ class Session:
         """The LevelRow of each level, as a tree."""
         snapshot = self._graph.snapshot()
         states = Classifier(self._levels, self._simulator).all(snapshot)
-        hidden = set(self._levels.stand_ins()) if self._simulator else set()
+        # on a simulator the levels it stands in for are hidden; on the rover the simulator is
+        hidden = set(self._levels.stand_ins()) if self._simulator else {"sim"}
         rows = []
         for name, depth in self._levels.tree():
             if name in hidden:
