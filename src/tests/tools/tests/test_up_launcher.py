@@ -151,7 +151,7 @@ def test_bench_does_not_start_beside_a_stack_that_would_not_stop():
 
 
 def test_bench_loops_after_the_boards_adds_the_loops():
-    pi = FakePi(running=PARTS[:3])
+    pi = FakePi(running=PARTS[:1])
     press(pi, "bench_loops")
     assert pi.asked == ["start loops"] and pi.loops
 
