@@ -1,0 +1,78 @@
+"""Questions and help that stand over a screen."""
+
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.screen import ModalScreen
+from textual.widgets import Button, Label, Static
+
+HELP = """\
+[b]Keys on every screen[/b]
+  F1-F6   screens          X   brake on or off
+  R       record on or off T   next theme
+  ?       this help        Q   quit the panel
+
+[b]Overview[/b]
+  Enter   level up or down F   full set      B   bench set      S   stop all (capital S)
+  W A S D drive while a key repeats, the rover stops 0.3 s after the last repeat
+  1-4     steering mode    + -  speed scale   J   keys or joystick   Space  stop driving
+
+Nothing engages the brake by itself: only you, with X.
+[b]Quitting the panel stops nothing on the rover[/b]: levels, brake and recording stay."""
+
+
+class Confirm(ModalScreen):
+    """A question with Yes and No. Dismisses with True or False."""
+
+    DEFAULT_CSS = """
+    Confirm { align: center middle; }
+    Confirm > Vertical {
+        width: 64; height: auto; padding: 1 2; border: thick $accent; background: $surface;
+    }
+    Confirm Label { width: 100%; }
+    Confirm Horizontal { height: 3; margin-top: 1; align-horizontal: center; }
+    Confirm Button { margin: 0 2; }
+    """
+    BINDINGS = [
+        ("y", "answer(True)", "Yes"),
+        ("n", "answer(False)", "No"),
+        ("escape", "answer(False)", "No"),
+    ]
+
+    def __init__(self, question):
+        super().__init__()
+        self._question = question
+
+    def compose(self) -> ComposeResult:
+        with Vertical():
+            yield Label(self._question)
+            with Horizontal():
+                yield Button("Yes (y)", id="yes", variant="warning")
+                yield Button("No (n)", id="no", variant="primary")
+
+    def on_mount(self):
+        self.query_one("#no", Button).focus()
+
+    def on_button_pressed(self, event):
+        self.dismiss(event.button.id == "yes")
+
+    def action_answer(self, yes: bool):
+        self.dismiss(yes)
+
+
+class Help(ModalScreen):
+    """The keys, and what quitting does."""
+
+    DEFAULT_CSS = """
+    Help { align: center middle; }
+    Help > Static {
+        width: 90; height: auto; padding: 1 2; border: thick $accent; background: $surface;
+    }
+    """
+    BINDINGS = [
+        ("escape", "app.pop_screen", "Close"),
+        ("question_mark", "app.pop_screen", "Close"),
+        ("q", "app.pop_screen", "Close"),
+    ]
+
+    def compose(self) -> ComposeResult:
+        yield Static(HELP + "\n\n[dim]Esc closes this[/dim]")
