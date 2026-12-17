@@ -85,6 +85,7 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 | `can start\|stop\|restart\|status [board ...] [--bus <bus>]` | every CAN bus, one bus or single boards |
 | `can doctor` | checklist of the CAN system: PASS, WARN or FAIL, each with a fix |
 | `stack start\|stop\|status\|watch\|record\|unrecord\|log\|joy [name]` | the whole rover stack, its recording, or the joystick of another computer |
+| `panel [--sim gazebo\|unity] [--computer <name>] [--demo]` | the rover in one terminal screen: levels, wheels, battery, brake, driving |
 | `up [user@pi] [--setup] [--sim [gazebo\|unity]]` | the whole rover from the laptop: dashboard, the Pi's stack, joystick and bench |
 | `up <level ...> [name=value] [--sim gazebo\|unity] [--here]` | start levels, each only where nodes are missing, on their computers |
 | `down [level ...] [--sim gazebo\|unity] [--here]` | stop levels; the levels above keep running and report it |
@@ -116,8 +117,15 @@ rover --dry-run can stop fr fl         # prints: ros2 run rover_can_bus can_cont
 `--dry-run` before the command prints what would run. Words after `--` go to colcon, or for `sim` to the launch
 file. `test lint <package>` runs the hooks on that package, and the repository rules on everything.
 
-On a terminal `rover` alone opens a menu: pick a command with the arrow keys or its number, type its
-arguments, and it runs (`/` filters by typing, q quits). The output and `rover help` use `rich` (`python3-rich`, installed by
+On a terminal `rover` alone opens the panel (`rover panel`): one full-screen view of the rover with the brake, battery,
+CAN buses and levels always at the top, tabs F1 to F6, and the keys of each screen in the footer. F1 Overview shows the
+levels (Enter starts or stops one), the four wheels with their graphs, the command and the battery; F full set,
+B bench set and capital S stop all ask first, W A S D drive while a key repeats and the rover stops 0.3 s after the last
+repeat, 1-4 choose the steering mode, + and - the speed scale, J keys or joystick. X is the brake and R the recording on every screen,
+T the next colours, ? the help and Q leaves the panel: quitting stops nothing on the rover. The panel needs Textual:
+`rover setup` makes `~/.rover/venv` (with the system packages, for ROS) and installs the versions pinned under
+`panel` in [config.yaml](config.yaml). Without it `rover panel` says so and names the fix. `rover panel --demo` shows
+moving sample data without a rover. The output and `rover help` use `rich` (`python3-rich`, installed by
 `rover setup`) for panels and colour; in a pipe, in CI or without `rich` they print plain text.
 
 ## CAN buses

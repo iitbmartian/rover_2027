@@ -1,4 +1,4 @@
-"""The rich output, the rich help and the menu, without a terminal."""
+"""The rich output and the rich help, without a terminal."""
 
 from pathlib import Path
 
@@ -10,7 +10,6 @@ from app.command_index import CommandIndex
 from app.errors import ErrorReport, RoverParser
 from app.help_layout import ORDER, HelpLayout
 from app.main import App
-from app.menu import BACKSPACE, DOWN_KEY, ENTER, ESCAPE, QUIT, Menu
 from app.output import (
     DONE,
     DOWN,
@@ -46,14 +45,6 @@ def wide():
 @pytest.fixture
 def index():
     return CommandIndex(App(REPO, "posix")._context(dry_run=True))
-
-
-class Keys:
-    def __init__(self, *keys):
-        self._keys = iter(keys)
-
-    def read(self):
-        return next(self._keys)
 
 
 def lines_of(console):
@@ -148,7 +139,7 @@ def test_the_help_has_three_hints_and_the_header(wide, index):
     RichHelp(index, wide, header).index()
     text = wide.export_text()
     assert text.startswith("rover · main · laptop · ROS domain 10")
-    for hint in ("rover <command> --help", "the menu", "rover --dry-run <command>"):
+    for hint in ("rover <command> --help", "the panel", "rover --dry-run <command>"):
         assert hint in text
 
 
@@ -310,64 +301,6 @@ def test_examples_come_from_the_docstring_for_a_command_with_one_form(index):
     assert "rover up pi@192.168.1.5" in up[0].examples and "rover up drive" in up[1].examples
 
 
-def test_the_menu_moves_with_the_arrow_keys_and_runs_the_choice(wide, index, monkeypatch):
-    ran = []
-    monkeypatch.setattr("app.menu.Prompt.ask", lambda *a, **k: "--headless")
-    menu = Menu(index, lambda words: ran.append(words) or 7, Keys(DOWN_KEY, ENTER), wide)
-    first, second = menu.visible[:2]
-    assert menu.run() == 7
-    assert ran == [[*second.words, "--headless"]] and first != second
-
-
-def test_the_menu_jumps_to_a_number_and_quits(wide, index):
-    menu = Menu(index, lambda words: 1 / 0, Keys("2", QUIT), wide)
-    assert menu.run() == 0
-    assert menu._at == 1
-
-
-def test_the_menu_filters_by_typing_after_a_slash(wide, index, monkeypatch):
-    ran = []
-    monkeypatch.setattr("app.menu.Prompt.ask", lambda *a, **k: "")
-    keys = Keys("/", "d", "o", "c", "t", "x", BACKSPACE, ENTER)
-    menu = Menu(index, lambda words: ran.append(words) or 0, keys, wide)
-    assert menu.run() == 0
-    assert ran == [["can", "doctor"]]
-    assert [a.usage for a in menu.visible] == ["can doctor"]
-
-
-def test_escape_clears_the_filter_then_quits_and_q_is_a_letter_while_typing(wide, index):
-    menu = Menu(index, None, Keys("/", "q", ESCAPE, ESCAPE), wide)
-    assert menu.run() == 0
-    assert menu._filter == "" and not menu._typing
-    assert len(menu.visible) == len(menu._actions)
-
-
-def test_the_menu_screen_has_the_status_the_detail_the_examples_and_the_hint(wide, index):
-    header = Text("rover · main · pi · ROS domain 10")
-    # the first row is the dashboard; one down is `up <level ...>`
-    keys = Keys(DOWN_KEY, QUIT)
-    menu = Menu(index, None, keys, wide, status=lambda: ("levels", ROWS), header=header)
-    assert menu.run() == 0
-    text = wide.export_text()
-    assert "rover · main · pi" in text and "├── can" in text and "start levels" in text
-    assert "$ rover up drive" in text and "↑↓ move · Enter run · / filter · q quit" in text
-
-
-def test_the_menu_list_stays_inside_a_short_terminal(index):
-    short = Console(record=True, width=100, height=20, force_terminal=True)
-    menu = Menu(index, None, Keys(*([DOWN_KEY] * 30), QUIT), short)
-    assert menu.run() == 0
-    last = [line for line in short.export_text().split("rover")[-1].splitlines() if line.strip()]
-    assert len(last) <= 20
-
-
-def test_the_menu_status_is_read_once(wide, index):
-    reads = []
-    menu = Menu(index, None, Keys(DOWN_KEY, QUIT), wide, status=lambda: reads.append(1))
-    menu.run()
-    assert reads == [1]
-
-
 def test_the_seconds_of_a_level_that_starts_keep_counting(wide):
     now = [10.0]
     table = ProgressTable(["can"], clock=lambda: now[0])
@@ -383,28 +316,3 @@ def test_a_dry_run_result_says_nothing_was_done(wide):
     out.dry_run = True
     out.result(True, "drive is up in 0.0 s")
     assert "dry run: nothing was started or stopped" in wide.export_text()
-
-
-def test_an_arrow_from_a_terminal_is_an_arrow_and_not_escape():
-    import os
-    import pty
-
-    from app.menu import DOWN_KEY as DOWN
-    from app.menu import ESCAPE, UP_KEY, KeyReader
-
-    leader, follower = pty.openpty()
-    try:
-        import termios
-        import tty
-
-        tty.setraw(follower, termios.TCSANOW)  # raw before typing, as a key press arrives
-        reader = KeyReader(follower)
-        os.write(leader, b"\x1b[A\x1b[B\x1bOB")
-        assert [reader.read(), reader.read(), reader.read()] == [UP_KEY, DOWN, DOWN]
-        os.write(leader, b"\x1b")
-        assert reader.read() == ESCAPE
-        os.write(leader, b"q")
-        assert reader.read() == "q"
-    finally:
-        os.close(leader)
-        os.close(follower)

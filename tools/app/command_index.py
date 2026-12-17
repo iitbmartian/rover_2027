@@ -7,6 +7,7 @@ from commands.quality.check import CheckCommand
 from commands.quality.test import TestCommand
 from commands.robot.can import CanCommand
 from commands.robot.levels import DownCommand, LogsCommand, RestartCommand, StatusCommand
+from commands.robot.panel import PanelCommand
 from commands.robot.params import ParamsCommand
 from commands.robot.sim import SimCommand
 from commands.robot.stack import StackCommand
@@ -29,6 +30,7 @@ COMMANDS = (
     SimCommand,
     CanCommand,
     StackCommand,
+    PanelCommand,
     UpCommand,
     DownCommand,
     RestartCommand,

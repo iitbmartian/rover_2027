@@ -24,7 +24,7 @@ INDENT = 2
 USAGE_WIDTH = 50  # the widest the usage column gets on a wide terminal
 HINTS = (
     ("rover <command> --help", "every option of one command"),
-    ("rover", "the menu: pick a command with the keys"),
+    ("rover", "the panel: the whole rover in one terminal screen"),
     ("rover --dry-run <command>", "print what would run, change nothing"),
 )
 

@@ -1,4 +1,4 @@
-"""The one line at the top of help, status and the menu: rover · branch · computer · domain."""
+"""The one line at the top of help and status: rover · branch · computer · domain."""
 
 import subprocess
 from pathlib import Path

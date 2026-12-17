@@ -1,4 +1,4 @@
-"""How `rover help` and the menu group the commands: by what a person wants to do.
+"""How `rover help` groups the commands: by what a person wants to do.
 
 The index of command_index.py keeps the groups of the code; this is the view for a person. The
 commands the levels replace sit in a last group, each with what to use now.
@@ -28,7 +28,7 @@ class Placement:
 
 @dataclass(frozen=True)
 class Row:
-    """One line of the rich help or the menu."""
+    """One line of the rich help."""
 
     command: str
     usage: str
@@ -69,6 +69,7 @@ ORDER = (RUN, TOOLS, SIM, BUILD, ROS2, HELP, OLDER)
 FALLBACK = {"Workspace": BUILD, "Quality": BUILD, "Robot": TOOLS, "ROS 2": ROS2, "Help": HELP}
 
 PLACEMENTS = (
+    Placement(RUN, "panel"),
     Placement(
         RUN,
         "up",

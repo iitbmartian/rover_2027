@@ -15,7 +15,6 @@ from shell.ros import RosShell
 
 from .command_index import CommandIndex
 from .errors import ErrorReport, RoverParser
-from .output import rich_wanted
 from .settings import Settings, SettingsError
 
 
@@ -37,8 +36,8 @@ class App:
         context = self._context(self._dry_run(argv))
         index = CommandIndex(context)
         commands = index.commands
-        if not argv and self._menu_wanted():
-            return self._menu(index)
+        if not argv and self._panel_wanted():
+            return commands["panel"].run(self._parse(commands, ["panel"]))
         if all(word in ("--dry-run", "-h", "--help") for word in argv):
             argv = ["help"]
         args = self._parse(commands, argv)
@@ -48,32 +47,9 @@ class App:
             return self._docker(context).forward(words)
         return command.run(args)
 
-    def _menu_wanted(self):
-        """The menu opens on a posix terminal with rich; elsewhere `rover` prints the help."""
-        return self._platform == "posix" and sys.stdin.isatty() and rich_wanted()
-
-    def _menu(self, index):
-        from .header import Header
-        from .menu import KeyReader, Menu
-
-        context = index.context
-        header = Header(self._repo, context.settings.levels).text()
-        return Menu(index, self.run, KeyReader(), status=self._status(context), header=header).run()
-
-    @staticmethod
-    def _status(context):
-        """The rows of the level tree for the top of the menu, or None when they are not there."""
-
-        def read():
-            from commands.robot.levels import LevelSession
-
-            try:
-                built = LevelSession(context, plain=True)
-                return ("", built.session.rows()) if built.session else None
-            except (Exception, SystemExit):
-                return None
-
-        return read
+    def _panel_wanted(self):
+        """The panel opens on a posix terminal; elsewhere `rover` prints the help."""
+        return self._platform == "posix" and sys.stdin.isatty() and sys.stdout.isatty()
 
     def _docker(self, context):
         settings = self._settings
