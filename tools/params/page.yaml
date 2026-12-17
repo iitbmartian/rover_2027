@@ -24,6 +24,9 @@ places:
   - {file: configs/health/limits.yaml, place: Power and computers / Limits}
   - {node: power_box_bridge, place: Power and computers / Power box}
   - {node: computer_monitor, place: Power and computers / Computers}
+  - {node: computer_monitor_pi, place: Power and computers / Computers}
+  - {node: computer_monitor_jetson, place: Power and computers / Computers}
+  - {node: computer_monitor_nuc, place: Power and computers / Computers}
   - {node: power_health, place: Power and computers / Verdicts}
   - {node: computer_health, place: Power and computers / Verdicts}
   - {node: health_summary, place: Power and computers / Verdicts}

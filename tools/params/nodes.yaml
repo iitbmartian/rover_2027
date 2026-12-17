@@ -11,4 +11,9 @@ more_nodes:
   health_summary: [configs/health/limits.yaml, configs/health/nodes/health_summary.yaml]
 
 # Nodes of no launch that take the values of another: the keys of the dashboard drive as the keyboard window does.
-same_as: {teleop_dashboard: teleop_rover_gui}
+# The health monitor runs on each computer, named after it, with the files of computer_monitor.
+same_as:
+  teleop_dashboard: teleop_rover_gui
+  computer_monitor_pi: computer_monitor
+  computer_monitor_jetson: computer_monitor
+  computer_monitor_nuc: computer_monitor
