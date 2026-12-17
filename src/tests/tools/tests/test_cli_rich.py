@@ -389,7 +389,8 @@ def test_an_arrow_from_a_terminal_is_an_arrow_and_not_escape():
     import os
     import pty
 
-    from app.menu import DOWN_KEY as DOWN, ESCAPE, UP_KEY, KeyReader
+    from app.menu import DOWN_KEY as DOWN
+    from app.menu import ESCAPE, UP_KEY, KeyReader
 
     leader, follower = pty.openpty()
     try:
