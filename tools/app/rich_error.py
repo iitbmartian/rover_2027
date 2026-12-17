@@ -43,7 +43,7 @@ class ErrorPanel:
         reasons = [line for line in self._lines if line.strip() not in tail]
         body = [Text(line) for line in reasons]
         if tail:
-            body += [Text(f"│ {line}", Theme.DIM) for line in tail]
+            body += [Text(f"  {line}", Theme.DIM) for line in tail]
         if self._fix or self._log:
             body.append(Text(""))
         if self._fix:

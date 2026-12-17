@@ -49,6 +49,7 @@ class CommandIndex:
     """
 
     def __init__(self, context):
+        self.context = context
         self._commands = {}
         for kind in COMMANDS:
             self._add(kind(context))

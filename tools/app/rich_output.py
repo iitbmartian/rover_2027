@@ -135,7 +135,8 @@ class RichOutput:
     def result(self, ok, text):
         """The last line of up, down and restart: what happened, in one line."""
         if self.dry_run:
-            text = f"{text} (dry run: nothing was started or stopped)"
+            self.console.print(Text("· dry run: nothing was started or stopped", Theme.DIM))
+            return
         mark = "✓" if ok else "✗"
         self.console.print(Text(f"{mark} {text}", "green" if ok else "red"))
 

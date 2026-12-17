@@ -14,6 +14,7 @@ from shell.host import Shell
 from shell.ros import RosShell
 
 from .command_index import CommandIndex
+from .errors import ErrorReport, RoverParser
 from .output import rich_wanted
 from .settings import Settings, SettingsError
 
@@ -52,9 +53,27 @@ class App:
         return self._platform == "posix" and sys.stdin.isatty() and rich_wanted()
 
     def _menu(self, index):
+        from .header import Header
         from .menu import KeyReader, Menu
 
-        return Menu(index, self.run, KeyReader()).run()
+        context = index.context
+        header = Header(self._repo, context.settings.levels).text()
+        return Menu(index, self.run, KeyReader(), status=self._status(context), header=header).run()
+
+    @staticmethod
+    def _status(context):
+        """The rows of the level tree for the top of the menu, or None when they are not there."""
+
+        def read():
+            from commands.robot.levels import LevelSession
+
+            try:
+                built = LevelSession(context, plain=True)
+                return ("", built.session.rows()) if built.session else None
+            except (Exception, SystemExit):
+                return None
+
+        return read
 
     def _docker(self, context):
         settings = self._settings
@@ -77,7 +96,7 @@ class App:
 
     @staticmethod
     def _parse(commands, argv):
-        parser = argparse.ArgumentParser(
+        parser = RoverParser(
             prog="rover", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
         )
         parser.add_argument("--dry-run", action="store_true", help="print the commands only")
@@ -112,3 +131,8 @@ def main(repo) -> int:
         sys.exit(str(error))
     except KeyboardInterrupt:
         return 130
+    except SystemExit as stop:
+        if not isinstance(stop.code, str) or not ErrorReport.wanted():
+            raise
+        ErrorReport().message(stop.code)
+        return 1
