@@ -13,6 +13,7 @@ from commands.base import Context
 from commands.robot.levels import LevelSession
 from shell.ros import RosShell
 
+from .bench_data import BenchView
 from .events import EventLog
 from .hub import SETS, Hub
 from .quiet import EventOutput, QuietShell
@@ -188,6 +189,7 @@ class RoverHub(Hub):
         return path if path.exists() else None
 
     def run_set(self, name):
+        self.bench_leave()  # a set takes the wheels over: the bench goes first, as in Controller
         if name == "stop":
             self._levels_action("stop all", "down", [])
         else:
@@ -248,6 +250,39 @@ class RoverHub(Hub):
         except ValueError as error:
             self.events.add(str(error), WARN)
 
+    # -- BENCH: the bench of rover_up, BenchSession through RosSide.bench ----------------------
+    def _bench(self):
+        """The BenchSession, or ValueError with why there is none: real rover only, and ROS."""
+        if self._simulator:
+            from up.sim_side import REAL_ONLY
+
+            raise ValueError(REAL_ONLY)
+        if self._ros is None:
+            raise ValueError(self._problem or "no ROS")
+        return self._ros.bench
+
+    def bench_poll(self, mode) -> BenchView:
+        try:
+            return BenchView.from_poll(mode, self._bench().poll(mode))
+        except ValueError as error:
+            return BenchView.closed(str(error), mode)
+
+    def bench_duty(self, wheel, drive, steer, seconds):
+        self._bench().start_duty(wheel, drive, steer, seconds)
+
+    def bench_setpoint(self, wheel, theta_deg, omega):
+        self._bench().set_point(wheel, theta_deg, omega)
+
+    def bench_stop(self, wheel=None):
+        bench = self._bench()
+        bench.stop_all() if wheel is None else bench.stop(wheel)
+
+    def bench_leave(self):
+        """Stop every wheel and drop the node. Nothing to do without a bench."""
+        if self._ros is not None and not self._simulator:
+            self._ros.bench.shut()
+
+    # -- end of BENCH ---------------------------------------------------------------------------
     def close(self):
         """End the readings and the keys. Levels, brake and recording stay as they are."""
         self._ended.set()

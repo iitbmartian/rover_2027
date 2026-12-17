@@ -6,6 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from .bench_data import BenchView, FakeBench
 from .events import EventLog
 from .readings import WHEELS
 from .series import Series
@@ -93,6 +94,29 @@ class Hub(ABC):
     def toggle_joystick(self):
         """Drive with the joystick instead of the keys, or back."""
 
+    # -- BENCH: the Bench screen's calls, all answered by BenchSession (the dashboard's bench) ---
+    @abstractmethod
+    def bench_poll(self, mode) -> BenchView:
+        """The bench now, and the sign that its screen is still open: BenchSession stops every
+        wheel one second after the polls stop. mode is "duty" or "loops"."""
+
+    @abstractmethod
+    def bench_duty(self, wheel, drive, steer, seconds):
+        """Run one wheel on a duty for some seconds. ValueError with the reason when refused."""
+
+    @abstractmethod
+    def bench_setpoint(self, wheel, theta_deg, omega):
+        """Ask the loops of one wheel for an angle, a speed (None: not asked) or both."""
+
+    @abstractmethod
+    def bench_stop(self, wheel=None):
+        """Stop one wheel, or every wheel when wheel is None. Never engages the brake."""
+
+    @abstractmethod
+    def bench_leave(self):
+        """The Bench screen closes: stop every wheel and drop the bench's node."""
+
+    # -- end of BENCH ---------------------------------------------------------------------------
     @abstractmethod
     def close(self):
         """End the panel's own work. Nothing that runs on the rover stops."""
@@ -131,6 +155,7 @@ class FakeHub(Hub):
         self.recording_since = None
         self.closed = False
         self.scale, self.mode, self.joystick = 0.5, 0, False
+        self.bench = FakeBench(clock, lambda: self.brake, lambda: self._level_state("loops") == UP)
         self.held = ()
         self.levels = [
             ("can", 0, UP, "pi", "2 buses"),
@@ -278,8 +303,12 @@ class FakeHub(Hub):
             )
         return path
 
+    def _level_state(self, name):
+        return next((s for n, _, s, _, _ in self.levels if n == name), DOWN)
+
     def run_set(self, name):
         self.calls.append(("set", name))
+        self.bench.session.shut()  # a set takes the wheels over: the bench goes first
         self.events.add(SETS[name], OK)
 
     def hold(self, keys):
@@ -302,6 +331,31 @@ class FakeHub(Hub):
         self.calls.append(("joystick",))
         self.joystick = not self.joystick
 
+    # -- BENCH ---------------------------------------------------------------------------------
+    def bench_poll(self, mode) -> BenchView:
+        return self.bench.poll(mode)
+
+    def bench_duty(self, wheel, drive, steer, seconds):
+        self.calls.append(("bench_duty", wheel, drive, steer, seconds))
+        self.bench.session.start_duty(wheel, drive, steer, seconds)
+
+    def bench_setpoint(self, wheel, theta_deg, omega):
+        self.calls.append(("bench_setpoint", wheel, theta_deg, omega))
+        self.bench.session.set_point(wheel, theta_deg, omega)
+
+    def bench_stop(self, wheel=None):
+        self.calls.append(("bench_stop", wheel))
+        if wheel is None:
+            self.bench.session.stop_all()
+        else:
+            self.bench.session.stop(wheel)
+
+    def bench_leave(self):
+        self.calls.append(("bench_leave",))
+        self.bench.session.shut()
+
+    # -- end of BENCH ---------------------------------------------------------------------------
     def close(self):
         self.calls.append(("close",))
+        self.bench.session.shut()
         self.closed = True
