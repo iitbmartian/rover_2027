@@ -1,0 +1,77 @@
+"""What the rover commands print: steps, the level tree, errors and plain lines.
+
+Every command prints through Output, so all of them look the same. This is the plain form, for
+CI, Windows and a pipe. A form on `rich` takes the same calls.
+
+Example:
+    >>> out = PlainOutput()
+    >>> out.step("boards", DONE, "6 of 6 boards answer", 3.1)
+     ok  boards   6 of 6 boards answer  3.1 s
+"""
+
+from dataclasses import dataclass, field
+
+# the states of a step and of a level; each form gives each its own mark and colour
+DONE, SKIPPED, STARTING, WAITING, FAILED = "done", "skipped", "starting", "waiting", "failed"
+UP, PARTLY, DOWN = "up", "partly", "down"
+
+
+@dataclass(frozen=True)
+class LevelRow:
+    """One line of the status tree."""
+
+    name: str
+    depth: int  # 0 for a level that needs nothing, +1 below the level it needs
+    state: str  # UP, PARTLY, WAITING or DOWN
+    computer: str = ""
+    detail: str = ""  # "6 of 6", "swerve_kinematics missing", "waits for loops"
+    since: str = ""  # "12 min"
+    nodes: tuple = field(default=())  # (name, running) pairs, shown with verbose
+
+
+class PlainOutput:
+    """Plain lines, no colour."""
+
+    MARKS = {DONE: "ok", SKIPPED: "--", STARTING: "..", WAITING: " .", FAILED: "!!"}
+    MARKS |= {UP: "up", PARTLY: "~~", DOWN: "  "}
+
+    def line(self, text=""):
+        print(text)
+
+    def step(self, name, state, note="", seconds=None):
+        """One level or task: started, done, skipped, waiting or failed."""
+        took = f"  {seconds:.1f} s" if seconds is not None else ""
+        print(f" {self.MARKS[state]}  {name:<8} {note}{took}".rstrip())
+
+    def error(self, title, lines=(), fix="", log=""):
+        """What failed, why, and what to do."""
+        print(f"error: {title}")
+        for text in lines:
+            print(f"  {text}")
+        if fix:
+            print(f"  fix: {fix}")
+        if log:
+            print(f"  log: {log}")
+
+    def tree(self, title, rows, verbose=False):
+        """The levels as a tree: title, then one line per LevelRow."""
+        print(title)
+        for row in rows:
+            parts = [row.state, row.computer, row.detail, row.since]
+            text = "  ".join(p for p in parts if p)
+            print(f"{'  ' * row.depth}{self.MARKS[row.state]} {row.name:<14} {text}".rstrip())
+            for node, running in row.nodes if verbose else ():
+                print(f"{'  ' * (row.depth + 2)}{'up' if running else '--'} {node}")
+
+
+def make_output(plain=False):
+    """The rich form on a terminal with rich installed, the plain form otherwise."""
+    import sys
+
+    if plain or not sys.stdout.isatty():
+        return PlainOutput()
+    try:
+        from app.rich_output import RichOutput
+    except ImportError:
+        return PlainOutput()
+    return RichOutput()
