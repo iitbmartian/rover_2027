@@ -714,10 +714,10 @@ def test_the_tx_topic_of_a_board_keeps_the_newest_frame_unless_the_board_takes_e
             own = parameter(f"device.{board}.tx_depth")
             return own if own else parameter("tx_depth")
 
-        # tx_depth of configs/can/driver.yaml, and of boards.yaml for the boards that name their own
+        # tx_depth of the boards: the default of configs/can/boards.yaml, 4, and the ODrive class's
         assert {name: depth(name) for name in ("fr", "wrist", "shoulder")} == {
-            "fr": 1,
-            "wrist": 1,
+            "fr": 4,
+            "wrist": 4,
             "shoulder": 4,
         }
 

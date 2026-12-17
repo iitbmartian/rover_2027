@@ -136,10 +136,11 @@ std::map<std::string, Row> named_rows()
   rows["node_id"] = restart(Checks::whole_number("node_id", 0, 255));
   for (const char * name :
     {"rx_topic", "tx_topic", "health_topic", "diagnostics_topic", "state_topic", "command_topic",
-      "brake_topic", "dump_service", "heartbeat.reply"})
+      "brake_topic", "dump_service"})
   {
     rows[name] = restart(topic_name(name));
   }
+  rows["heartbeat.reply"] = restart(Checks::text("heartbeat.reply"));
   for (const char * name : {"rx_depth", "tx_depth", "state_depth", "command_depth"}) {
     rows[name] = restart(Checks::whole_number(name, 1, kMaxInt));
   }

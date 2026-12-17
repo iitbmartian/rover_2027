@@ -50,9 +50,9 @@ start() { # full | boards | loops
     fi
     launch rover_bringup hardware.launch.py boards:=$BOARDS
     case "$part" in
-    full) launch rover_bringup mobility.launch.py domain:=real can:=false input:="$INPUT" ;;
+    full) launch rover_bringup mobility.launch.py domain:=real input:="$INPUT" ;;
     loops)
-        launch rover_bringup mobility.launch.py domain:=real can:=false input:=none \
+        launch rover_bringup mobility.launch.py domain:=real input:=none \
             drive_nodes:=wheel_controller,mobility_health
         ;;
     esac

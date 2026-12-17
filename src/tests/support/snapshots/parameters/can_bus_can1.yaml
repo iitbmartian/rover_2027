@@ -13,6 +13,7 @@ can_bus_can1:
       wrist:
         node_id: 9
         class: wrist
+        tx_depth: 4
       shoulder:
         node_id: 6
         class: odrive
@@ -24,6 +25,7 @@ can_bus_can1:
       base:
         node_id: 8
         class: base
+        tx_depth: 4
     classes:
     - wrist
     - odrive

@@ -228,7 +228,6 @@ index on a computer with `ros2 bag reindex <folder> sqlite3`. Stop the stack wit
 | `config_hash ..., the launch has ...` | set `CONFIG_HASH` and reflash |
 | all motor frames zero | brake on, or that board unhealthy or not ready |
 | steering angle unknown or wrong | AS5600 magnet or wiring; steering zero |
-| `mobility.launch.py can:=true` fails with `No such file or directory: ''` | known bug: start CAN and the board nodes (`hardware.launch.py`) separately, then `can:=false` |
 | a launch ignores Ctrl+C when started in the background | `bash ~/rover.sh stop` |
 | Pi over 80 C or under-voltage | add cooling, use a 5 V 5 A supply |
 | Pi unreachable over SSH | `hostname -I` on the Pi; put both on the same network |

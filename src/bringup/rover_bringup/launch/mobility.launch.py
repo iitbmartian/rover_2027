@@ -1,26 +1,25 @@
 """Start the drive stack for one target: the real rover, the Gazebo simulator or Unity.
 
-ros2 launch rover_bringup mobility.launch.py domain:=real
-ros2 launch rover_bringup mobility.launch.py domain:=real can:=true
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy   # beside hardware.launch.py
 ros2 launch rover_bringup mobility.launch.py domain:=gazebo include_sim:=true input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity input:=keyboard
 ros2 launch rover_bringup mobility.launch.py domain:=unity estimation:=true
-ros2 launch rover_bringup mobility.launch.py domain:=real can:=true input:=joy arm:=true
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy arm:=true
 ros2 launch rover_bringup mobility.launch.py domain:=unity unity_control:=effort \\
     lockstep:=true link:=rover
 
 The drive nodes and wheel_boards are the same everywhere. Only the board side changes: the real
-rover has the board nodes of rover_can_boards, a simulator has its adapter, which emulates the wheel
-boards on the same topics (hw/<w>/command in, hw/<w>/state and hw/<w>/health out). The adapter and
-its settings file are in the target's package: rover_gazebo or rover_unity. The mock target has its
-own launch, rover_fakes mock.launch.py.
+rover has the board nodes of rover_can_boards, which hardware.launch.py starts (run it beside
+this launch: ros2 launch rover_bringup hardware.launch.py), a simulator has its adapter, which
+emulates the wheel boards on the same topics (hw/<w>/command in, hw/<w>/state and hw/<w>/health
+out). The adapter and its settings file are in the target's package: rover_gazebo or rover_unity.
+The mock target has its own launch, rover_fakes mock.launch.py.
 
 This file only composes: it decides the files, names and clock of each part, and includes the launch
 file of the package that owns the nodes (rover_safety safety.launch.py, rover_drive_control
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
-with arm:=true rover_arm_control arm_nodes.launch.py, and the simulator's adapter launch), and with
-domain:=real can:=true the hardware: hardware.launch.py (rover_can_bus can.launch.py for the
-buses and rover_can_boards boards.launch.py for each board node). The arguments each of them
+with arm:=true rover_arm_control arm_nodes.launch.py, and the simulator's adapter launch). It starts
+no hardware: the CAN buses and the board nodes are hardware.launch.py's. The arguments each of them
 takes are those of NodeSettings in rover_node_kit. twist_mux (configs/mobility/mux.yaml) and
 wheel_boards are started here. The wrist, the link base, the shoulder and the elbow are commanded
 by arm_boards of rover_arm_control, which arm:=true starts, through their board nodes.
@@ -62,9 +61,6 @@ from rover_drive_control.settings import NODE_FILES, PackageFiles
 from rover_node_kit.launch.settings_files import SettingsFiles
 from rover_teleop.launching.teleop_files import TeleopFiles
 
-# the boards hardware.launch.py starts: the wheels, and with arm:=true the arm's
-WHEEL_BOARDS = ("fr", "fl", "br", "bl")
-ARM_BOARDS = ("wrist", "base", "shoulder", "elbow")
 MUX_RESPAWN_DELAY = 1.0  # s
 
 
@@ -138,24 +134,6 @@ ARGUMENTS = [  # name, default, choices, description
         None,
         "one more parameter file, loaded after the target's files; the clock and the files this "
         "launch writes (remote, publish_tf false, lockstep) follow it",
-    ),
-    (
-        "can",
-        "false",
-        FLAG,
-        "real: also start the hardware, as hardware.launch.py (the CAN buses and the board nodes)",
-    ),
-    (
-        "can_channel",
-        "",
-        None,
-        "real with can: the channel argument of hardware.launch.py, empty: configs/can",
-    ),
-    (
-        "board_params",
-        "",
-        None,
-        "real with can: the parameter files of the board nodes, comma separated",
     ),
     ("names", "", None, "a file renaming some topics of configs/mobility/names.yaml"),
     (
@@ -360,21 +338,6 @@ def simulation(plan):
     return []
 
 
-def can_system(plan):
-    """The hardware of the real rover: hardware.launch.py (the drivers, managers and supervisor
-    of the buses, and the board nodes of the boards that the stack drives)."""
-    if not plan.on("can"):
-        return []
-    if plan.domain != "real":
-        raise RuntimeError("can:=true starts the CAN system of the real rover: use domain:=real")
-    boards = (*WHEEL_BOARDS, *(ARM_BOARDS if plan.on("arm") else ()))
-    hardware = {"boards": ",".join(boards), "channel": plan.value("can_channel")}
-    hardware["params"] = plan.value("board_params")
-    return [
-        include("rover_bringup", "hardware.launch.py", **{k: v for k, v in hardware.items() if v})
-    ]
-
-
 def adapter(plan):
     """wheel_boards, and the board emulator of a simulator: its package's launch file."""
     boards = wheel_boards(params_of(plan), plan.remaps)
@@ -507,7 +470,6 @@ def setup(context, targets=DOMAINS):
     estimate = estimation(plan.on("estimation"), plan.domain, plan.sim_time, plan.remaps)
     return [
         *simulation(plan),
-        *can_system(plan),
         *estimate,
         mux(plan.remaps),
         *model(plan),

@@ -1,0 +1,377 @@
+% !TEX program = xelatex
+% Board node architecture report (rover_can_boards). Compile with XeLaTeX (see README.md).
+\documentclass[10pt,a4paper]{article}
+\input{preamble}
+\hypersetup{pdftitle={CAN Board Node Architecture}}
+\begin{document}
+\pagestyle{mrt}
+
+\begin{center}
+{\fontsize{16}{19}\selectfont\bfseries CAN Board Node Architecture}\\[3pt]
+{\small How one node per board turns CAN frames into values and values into frames, and judges the board's heartbeat}\\[2pt]
+\end{center}
+\vspace{2pt}
+
+\section{Overview}
+Every CAN board on the rover has one board node, \tp{<board>_board}, in its own process. The node sits between the
+CAN bus driver of \tp{rover_can_bus} and the control packages (Figure~\ref{fig:context}). It does three things:
+\begin{itemize}
+\item it decodes the data frames of its board into a state message, with the scaling of the frame protocol;
+\item it encodes command messages into the frames of its board, with the same scaling;
+\item it asks its board for a heartbeat, judges the replies and publishes whether the board is ready.
+\end{itemize}
+This report explains how each of these parts works, step by step, and how data moves through the node.
+
+\diagram{H}{context}{Where the board nodes sit: their configuration, their launch, the bus driver and the control packages.}
+
+\noindent\textbf{One template, two programs:} The node is one C++ class template, \tp{BoardNode<Fields>}. The
+template argument is the field table of a message pair, which maps a field name such as \tp{motor1.duty} to the
+message field it names. Two programs build it:
+\begin{itemize}
+\item \tp{stm32_board_node}, with \tp{Stm32Fields}, for the STM32 classes (wheel, wrist and base). It speaks
+\tp{Stm32BoardState} and \tp{Stm32BoardCommand}.
+\item \tp{odrive_axis_node}, with \tp{OdriveFields}, for the odrive class. It speaks \tp{OdriveAxisState} and
+\tp{OdriveAxisCommand}.
+\end{itemize}
+Everything else, from the node id to the layout of every frame, comes from parameters. A new STM32 class therefore
+needs a new entry in \tp{configs/can/boards.yaml} and no new code.
+
+\noindent\textbf{The ownership rule:} A board node only decodes and encodes, with the scaling that the frame protocol
+defines. The control packages own the physics and the safety of the motors: signs, deadband, limits, start and stop
+effort, send pacing, command timeouts, the health gate, gear ratios and joint names. A control package sends each
+board its values already signed and scaled, and the board node puts them into the frame as they are. The one
+exception is the brake: while it is engaged, the board node sends the safe frames of its class
+(Section~\ref{sec:safe}). Table~\ref{tab:owners} lists who owns what.
+
+\begin{mrttable}{Who owns what.}{tab:owners}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{40mm}L}
+\toprule
+\thead Part & Owns\\
+\midrule
+board node & decoding and encoding with the protocol's scaling; the heartbeat and its verdict; the safe frames while the brake is engaged and at a restart\\
+control package of the wheels & deadband, maximum duty, start and stop effort, send pacing, the effort timeout, the health gate, which motor steers and which drives, the sign of each duty\\
+control package of the arm & the map from arm motors to board motors and its signs, the zero lock, the command age, the ODrive start sequence, turns from gear ratio and offset, limits\\
+\tp{configs/can/boards.yaml} & board facts only: bus, node id, class, frame layouts with their decode and encode rules, and the firmware's own calibration, which is flashed onto the board and never applied by the node\\
+\tp{rover_can_bus} & the bus: one driver and one manager per bus, the transmit queue, the command watchdog, the health of the bus from its frames\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\section{From boards.yaml to the parameters of a node}
+\noindent\textbf{Three layers:} \tp{configs/can/boards.yaml} has three layers: \tp{defaults}, \tp{classes} and
+\tp{boards}. A later layer wins key by key. The defaults hold the topic names and the node settings. A class holds its
+message pair, its heartbeat, its ready rules, its status bits and its frames. A board holds its class, bus and node id.
+
+\noindent\textbf{Written at build time:} \tp{rover_configs} reads the three layers and writes one parameter file per
+board, \tp{<board>_board.yaml}, as flat dotted keys such as \tp{tx.motors.field.motor1.duty.full}. The topic names
+come from \tp{defaults.topics} with \tp{{board}} filled in, so the drivers, the supervisor and the board nodes all
+use the same names. The message pair of the class picks the program.
+
+\noindent\textbf{The launch:} \tp{boards.launch.py} starts one process per board, every board or those of
+\tp{boards:=}. Each process loads its own file, then the files of \tp{params:=}, then the file of \tp{overrides:=},
+so a later file wins. For a class whose ready rule compares the reply with \tp{$config_hash}, the launch computes the
+board's configuration hash and passes it. A rule whose value could not be computed is not checked. A process that dies
+is started again after 2~s.
+
+\noindent\textbf{Declared by type:} Every parameter is declared by type only and has no default in the code. A value
+that is missing stops the node with the name of the parameter. A field name that is no field of the message pair, a
+\tp{send_when} or \tp{unless} name that is no command field, and a field outside its frame stop the node too.
+Table~\ref{tab:params} sums up the groups.
+
+\begin{mrttable}{The parameters of a board node, by group.}{tab:params}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{30mm}P{58mm}L}
+\toprule
+\thead Group & Parameters & Meaning\\
+\midrule
+Identity & \tp{board}, \tp{node_id} & the board's name and its node id on the bus\\
+Topics & \tp{rx_topic}, \tp{tx_topic}, \tp{state_topic}, \tp{command_topic}, \tp{health_topic}, \tp{brake_topic}, \tp{diagnostics_topic}, \tp{dump_service} & names from \tp{defaults.topics}\\
+Depths & \tp{rx_depth}, \tp{tx_depth}, \tp{state_depth}, \tp{command_depth} & queue depths of the topics\\
+Timing & \tp{diagnostics_rate}, \tp{health_period}, \tp{restart_delay} & Hz of the diagnostics, seconds between health reports, seconds from a change to its restart\\
+Commands & \tp{accept_commands} & whether the node reads the command topic\\
+Frames & \tp{rx_frames}, \tp{tx_frames}, \tp{rx.<frame>.*}, \tp{tx.<frame>.*} & the data frames and their rules (Section~\ref{sec:rules})\\
+Heartbeat & \tp{heartbeat.request}, \tp{.reply}, \tp{.period}, \tp{.timeout}, \tp{.value_max} & the request and reply frames, the period, the timeout and the largest number\\
+Readiness & \tp{status.field}, \tp{status.names}, \tp{ready.conditions}, \tp{ready.<name>.*} & the status bits of the reply and the ready rules\\
+Debugging & \tp{trace.direction}, \tp{trace.throttle}, \tp{event_log_size} & the frame trace and the size of the event ring\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\section{Inside a board node}
+Figure~\ref{fig:node_flow} shows the parts of one node and the topics around them.
+
+\diagram{H}{node_flow}{The parts of a board node and the topics around them.}
+
+\noindent\textbf{Frame router:} Every frame on \tp{can/<board>/rx} is checked for the node id of the board, and a frame
+of another node is dropped. A frame of the reply type goes to the heartbeat check. Every frame also goes to the frame
+decoder, so one frame can be both: the ODrive heartbeat is the reply and also fills the axis state.
+
+\noindent\textbf{Frame decoder:} It finds the rule of the frame by its type, reads each field and publishes the
+newest state (Section~\ref{sec:codec}). A frame of a type without a rule is passed over.
+
+\noindent\textbf{Command gate:} It decides what a command becomes. While the brake is engaged, the command becomes the
+safe frames. After a restart, every command becomes the safe frames until a zero command arrives. Otherwise the
+command goes to the frame encoder.
+
+\noindent\textbf{Frame encoder and safe frames:} The encoder turns a command into the frames of the board. The safe
+frames hold the zero bytes of each frame that has them, and know which of them are due.
+
+\noindent\textbf{Heartbeat source and check:} The source sends a request with two random numbers at the period of the
+class. The check judges the replies and gives the verdict that goes out on \tp{hw/<board>/health}.
+
+\section{Callbacks, executor and timers}
+A board node runs in its own process with one single-threaded executor. All work happens in callbacks, one at a time,
+in the order they become ready (Figure~\ref{fig:executor}). No part needs a lock, and no part waits for another. The
+real-time work on the bus is done by the driver of \tp{rover_can_bus}, so a slow board node delays only its own board.
+
+\noindent\textbf{Timers:} The node keeps three timers on the wall clock:
+\begin{itemize}
+\item the heartbeat timer, every \tp{heartbeat.period}, only for a board that is asked;
+\item the report timer, every \tp{health_period}, which publishes the health even when nothing changes;
+\item the diagnostics timer, at \tp{diagnostics_rate}.
+\end{itemize}
+A restart timer of \tp{restart_delay} runs only after a restart value has changed. Each timer is replaced when its
+period changes. Times inside the heartbeat check come from the steady clock, so a change of the system clock never
+makes a board look late.
+
+\diagram{H}{executor}{The callbacks of a board node, all in its one executor thread.}
+
+\noindent\textbf{Topics and QoS:} Table~\ref{tab:topics} lists every topic and service with its type and QoS. All topics
+are reliable. The health is latched, so a node that starts late gets the newest verdict at once. The brake has two
+subscriptions, one latched and one not: the latched one hears a brake set before the node started, and the other hears
+a publisher that is not latched.
+
+\begin{mrttable}{Topics and services of one board node.}{tab:topics}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{36mm}P{43mm}P{27mm}L}
+\toprule
+\thead Topic & Type & QoS & Holds\\
+\midrule
+\tp{can/<board>/rx} in & \tp{rover_msgs/CanFrame} & reliable, depth 1000 & the frames of the board, from the driver\\
+\tp{can/<board>/tx} out & \tp{rover_msgs/CanFrame} & reliable, \tp{tx_depth} & the heartbeat requests, the frames of a command, the safe frames\\
+\tp{hw/<board>/state} out & \tp{Stm32BoardState} or \tp{OdriveAxisState} & reliable, depth 10 & the newest value of every field, once per data frame\\
+\tp{hw/<board>/command} in & \tp{Stm32BoardCommand} or \tp{OdriveAxisCommand} & reliable, depth 1 & what the board is to do; read with \tp{accept_commands} only\\
+\tp{hw/<board>/health} out & \tp{rover_msgs/BoardHeartbeat} & reliable, latched, depth 1 & ready and the reason, delay, age, wrong replies, status bits\\
+\tp{safety/brake} in & \tp{std_msgs/Bool} & reliable, latched and live & engaged or released\\
+\tp{diagnostics} out & \tp{DiagnosticArray} & reliable, depth 10 & one status per node\\
+\tp{<board>_board/dump} & \tp{std_srvs/Trigger} & service & the node's state as text\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\noindent The depths in the table are those of \tp{boards.yaml}. An ODrive axis has a send depth of 4, because the closed
+loop request and the control mode of an axis go out together.
+
+\section{Frame rules}\label{sec:rules}
+The node holds the frames of its class as rules, one \tp{FrameRule} per frame with one \tp{FieldRule} per field. Both are
+plain data, filled from the parameters. A field is keyed by the message field it fills (receive) or reads (send), so
+\tp{motor2.velocity} of a frame fills \tp{motor2.velocity} of the state. A field with a counter or a constant belongs to
+the frame alone. Table~\ref{tab:rules} lists the keys.
+
+\begin{mrttable}{The keys of a frame rule and of its fields.}{tab:rules}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{24mm}P{14mm}L}
+\toprule
+\thead Key & Side & Meaning\\
+\midrule
+\tp{type}, \tp{length} & both & the message type in the id, and the number of data bytes\\
+\tp{offset}, \tp{type} & both & of a field: its first byte and its number type, little endian\\
+\tp{scale} & both & receive: value = raw $\times$ scale; send: raw = value / scale. The default is 1\\
+\tp{invalid} & receive & the raw value that means unknown; it decodes to NaN\\
+\tp{range} & receive & the value wraps at this number; the state gets it as \tp{<field>_range}\\
+\tp{unit} & both & the unit as the board reports it, for the trace and the diagnostics\\
+\tp{full} & send & raw = value $\times$ full, so 1.0 is the full raw value; replaces scale\\
+\tp{sign_offset} & send & the byte of the direction of a value sent as magnitude: 1 positive, 0 otherwise\\
+\tp{counter} & send & first and last: counted per frame sent, wrapping from last to first\\
+\tp{constant} & send & a raw value every frame carries\\
+\tp{send_when} & send & a true/false command field that sends this frame, which has no fields\\
+\tp{unless} & send & command fields whose being set holds this frame back\\
+\tp{safe} & send & the bytes of the safe frame; empty: the frame has none\\
+\tp{at_start} & send & false: the safe frame is due only after the frame was sent once\\
+\tp{cancels} & send & frames whose safe frame stops being due when this one is sent\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\section{Decoding and encoding one frame}\label{sec:codec}
+Figure~\ref{fig:codec} follows one received frame and one command of a wheel through the codec.
+
+\noindent\textbf{Decoding, step by step:}
+\begin{enumerate}
+\item The rule is found by the frame type. A frame shorter than its rule's length is refused whole, with a reason such
+as \emph{frame sensors has 6 bytes, needs 8}.
+\item Each field is read at its offset with its type, little endian, as a raw number. A field that cannot be read
+refuses the whole frame.
+\item A raw value equal to the field's \tp{invalid} marker becomes NaN. Any other raw value is multiplied by the scale.
+\item A field with a \tp{range} also gives \tp{<field>_range}, so a reader knows where a counter wraps.
+\item The values go into the newest state, each with the time stamp of the frame from the kernel. The state names the
+board and the frame that caused it, and one message goes out on \tp{hw/<board>/state}.
+\end{enumerate}
+A value that the board has not sent yet stays NaN, or $-1$ for an integer. A refused frame changes nothing in the
+state; it is counted, kept as the last refusal and logged at most every 5~s.
+
+\diagram{H}{codec}{Decoding the sensor frame of a wheel and encoding a command into its motor frame.}
+
+\noindent\textbf{Encoding, step by step:} A command message reaches the encoder, which goes through the send frames of
+the class in order. A field counts as set when it is not NaN, not $-1$ and, for a true/false field, true.
+\begin{enumerate}
+\item A frame with an \tp{unless} field that is set is held back. An ODrive velocity frame is held back while a
+position is given, for example.
+\item A frame with \tp{send_when} has no fields. It goes out when its flag is set, as the ODrive estop does.
+\item A frame whose command fields are all unset is left out. A frame with some fields set and others unset refuses the
+whole command, with a reason such as \emph{motors: motor1.duty is not set, 1 of 2 values are}. A board therefore never
+gets half a command.
+\item Each value becomes raw: times \tp{full} where the field has it, otherwise divided by \tp{scale}. A counter field
+takes its next count, and a constant field its raw value.
+\item A field with \tp{sign_offset} is written as its magnitude, and the direction byte gets 1 for a positive value
+and 0 otherwise.
+\item The raw value must fit the type of its field. A value that does not fit refuses the whole command; it is never
+wrapped or clipped.
+\end{enumerate}
+When every frame is encoded, the frames go out on \tp{can/<board>/tx} at once and the counters move on. A refused
+command sends nothing and leaves the counters where they were. The driver's watchdog then sends the safe frame if no
+command follows.
+
+\section{The heartbeat}
+\noindent\textbf{Request numbers:} For a board that is asked, the heartbeat timer draws two random whole numbers from
+0 to \tp{heartbeat.value_max} and sends them in the request frame. The node keeps the sums of its two newest requests,
+each with the time it was sent (Figure~\ref{fig:heartbeat}).
+
+\diagram{H}{heartbeat}{The heartbeat exchange of a board node.}
+
+\noindent\textbf{The sum:} The board answers with the sum of the two numbers in the \tp{sum} field of its reply. An
+unsigned field keeps the low bytes of the sum, as the firmware's own sum does, so the node cuts its kept sums to the
+width of the field before it compares them.
+
+\noindent\textbf{Right and wrong replies:} A reply is right when it is at least as long as its rule and its sum equals
+one of the two kept sums. A reply may thus be late by one request. The delay is the time from that request to the reply.
+Any other reply is wrong: it is counted in \tp{wrong_replies} and never counts as a sign of life.
+
+\noindent\textbf{A board that sends unasked:} A class without a request, such as the ODrive, has no heartbeat timer.
+Every reply of the right length is right, and the delay stays unknown.
+
+\noindent\textbf{Ready rules:} A board is ready when its newest right reply is younger than \tp{heartbeat.timeout} and
+every ready rule holds on that reply. The rules are checked in order, and the first that fails gives the reason. A rule
+is one of two kinds:
+\begin{itemize}
+\item a field rule: a reply field equals a value, for example the protocol version or the configuration hash;
+\item a status rule: a named status bit of the reply is clear, or set.
+\end{itemize}
+The wheel class, for example, needs protocol version 1, its own configuration hash and a clear \tp{restarted} bit.
+Figure~\ref{fig:readiness} shows the verdicts and the reasons.
+
+\diagram{H}{readiness}{The verdicts of the heartbeat check and how a board moves between them.}
+
+\noindent\textbf{Status bits:} \tp{status.field} names the reply field that holds the bits and \tp{status.names} names
+each bit. The health message lists the bits that are set by name, and carries the \tp{restarted} bit, the protocol
+version and the configuration hash when the reply has them.
+
+\noindent\textbf{Health publishing:} The verdict goes out on \tp{hw/<board>/health}:
+\begin{itemize}
+\item at each reply;
+\item at each request, when the verdict has changed, so a timeout shows within one period;
+\item every \tp{health_period}, even when nothing changes;
+\item at start and after each restart.
+\end{itemize}
+Each change of the verdict is logged once, under the \tp{heartbeat} logger, and kept in the event ring.
+
+\section{Brake, safe frames and accepting commands}\label{sec:safe}
+\noindent\textbf{Safe frames:} A send frame with \tp{safe} bytes has a safe frame: the zero command of the class, such as
+all duties at zero. A safe frame is due when its frame has \tp{at_start} true, or when the frame has been sent since the
+node started. Sending a frame with \tp{cancels} makes the safe frames of the frames it names no longer due. The ODrive
+velocity frame shows why: a zero velocity in position control would move the arm, so the velocity safe frame is due only
+after a velocity was sent, and a position or a mode frame cancels it again.
+
+\noindent\textbf{The brake:} The node reads \tp{safety/brake}. When the brake engages, the node sends every due safe
+frame once. While it stays engaged, every command is answered with the due safe frames and nothing of the command goes
+out. When the brake is released, commands go out again. The brake holds through a restart.
+
+\noindent\textbf{accept\_commands:} With \tp{accept_commands} false, the node does not subscribe to the command topic.
+It still sends the heartbeat and the safe frames of the brake. With true, it encodes every command.
+
+\noindent\textbf{The driver's own safe frames:} The driver of \tp{rover_can_bus} also sends safe frames: at its start,
+when commands go silent, after a reconnect and at exit. The two work together: the board node stops the board on the
+brake and at a restart, and the driver stops it when the node or its control package goes quiet.
+
+\section{Live and restart parameters}
+Every parameter of a board node can change while it runs, with \tp{ros2 param set}. Each parameter has one kind, live
+or restart, given in one table, \tp{BoardParameterTable} (Table~\ref{tab:kinds}). A new value is checked first: a NaN, a
+number out of its range, a wrong type, a word that is not allowed, a name that is not a valid topic name, or a parameter
+the node does not have is refused with the reason, and nothing changes. A value equal to the current one starts nothing.
+
+\begin{mrttable}{The kinds of parameters.}{tab:kinds}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{16mm}P{70mm}L}
+\toprule
+\thead Kind & Parameters & What happens\\
+\midrule
+Live & \tp{diagnostics_rate}, \tp{health_period}, \tp{heartbeat.period}, \tp{heartbeat.timeout}, \tp{restart_delay}, \tp{trace.direction}, \tp{trace.throttle}, \tp{event_log_size} & applies at once; a timer is replaced with its new period\\
+Restart & \tp{board}, \tp{node_id}, every topic and service name, every depth, \tp{accept_commands}, \tp{heartbeat.reply}, \tp{.request}, \tp{.value_max}, \tp{status.*}, \tp{ready.*}, \tp{rx_frames}, \tp{tx_frames}, every \tp{rx.*} and \tp{tx.*} rule & the node stops the board, rebuilds its parts and waits for a zero command\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\noindent\textbf{The restart, step by step} (Figure~\ref{fig:restart}):
+\begin{enumerate}
+\item The first change of a restart value starts a timer of \tp{restart_delay}. Changes made in that time join the same
+restart, so a set of changes rebuilds once.
+\item The node sends the due safe frames of its class, the stop, as the brake does.
+\item It reads every parameter again and rebuilds its subscriptions, publishers, service, timers, decoder, encoder,
+safe frames and heartbeat check and source. The verdict starts again at not ready.
+\item It answers every command with the safe frames, and counts it as refused, until a zero command arrives. A zero
+command for an STM32 board sets at least one duty and every set duty is 0. For an ODrive axis it is the estop, or a
+velocity of 0 with no position. A parameter change thus never moves a board on its own: the control package moves it
+again with intent.
+\item It logs the restart on its logger and in the event ring. The dump shows the number of restarts and whether
+commands wait for a zero command.
+\end{enumerate}
+A value that the rebuild cannot use, such as a field outside its frame, is logged and the old parts keep running.
+Commands still wait for a zero command.
+
+\diagram{H}{restart}{A parameter change: a live value at once, or a restart of the node's parts.}
+
+\section{Seeing what it does}
+Table~\ref{tab:seeing} lists how a running board node reports itself.
+
+\begin{mrttable}[H]{Ways to see what a board node does.}{tab:seeing}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{24mm}L}
+\toprule
+\thead Tool & Content\\
+\midrule
+Diagnostics & one status \tp{<board>_board: <board>} at \tp{diagnostics_rate}: OK and \emph{ready}, or a warning with the reason. Keys \tp{heartbeat.*} (requests, replies, wrong replies, delay, age), \tp{rx.*} (frames seen, decoded, refused, last refusal), \tp{tx.*} (frames and commands sent, commands refused, last refusal), \tp{brake.*} (engaged, frames sent) and the unit of every field\\
+Health & \tp{hw/<board>/health}: the verdict with its reason, the delay and age of the reply, the wrong replies and the status bits\\
+Dump & \tp{<board>_board/dump}: the settings, the verdict with its timings, the counters, the brake, the restarts, whether commands wait for a zero command, the last refusal of each side and the recent events, newest last, with repeats shown as (x3)\\
+Event ring & the last \tp{event_log_size} events: changes of the verdict, of the brake, refusals and restarts\\
+Frame trace & \tp{trace.direction} (rx, tx, both or none) and \tp{trace.throttle} (seconds between two lines of one side, 0 for every frame). A line holds the frame's name, its bytes and each field by name and unit\\
+Loggers & one child logger per part: \tp{rx}, \tp{tx}, \tp{heartbeat}, \tp{brake}, \tp{command}, each with its own level\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\noindent A trace line reads, for example, \tp{fr rx sensors type 4 length 8 data 32 00 ... | motor2.current 0.5 A, ...}.
+Repeated warnings, such as a refused frame, are logged at most every 5~s, and the counters keep the full count.
+
+\clearpage
+\section{When something fails}
+Table~\ref{tab:failures} gives the response of a board node to each failure, and what the rest of the system does.
+
+\begin{mrttable}[H]{Failures and responses.}{tab:failures}
+\begin{tabularx}{\linewidth}{>{\bfseries}P{40mm}L}
+\toprule
+\thead Event & Response\\
+\midrule
+The board is silent & no right reply: not ready, \emph{no heartbeat reply yet} or \emph{no heartbeat for more than} the timeout. The state stops changing. The control package holds its commands, and the manager of \tp{rover_can_bus} marks the board lost after 1~s without a frame\\
+Wrong replies & each is counted and never counts as life; after the timeout the reason is \emph{wrong heartbeat reply for more than} the timeout. A reply late by one request is still right\\
+The board restarted & with a \emph{fresh start} rule, the \tp{restarted} bit makes the board not ready with the reason \emph{restarted} until the board clears the bit\\
+Other firmware & a ready rule on the protocol version or the configuration hash fails, with \emph{protocol version N} or \emph{flashed with another configuration}\\
+The brake engages & the due safe frames go out once, and each command is answered with them\\
+A command partly set & refused whole, with the field that is not set; nothing is sent and the counters stay\\
+A value out of its field & refused whole, never wrapped; nothing is sent\\
+Commands after a restart & each non-zero command is refused and answered with the safe frames, until a zero command\\
+A short or unreadable frame & refused whole and counted; the state keeps its older values\\
+A frame of another type & passed over\\
+A bad parameter value & refused with the reason; nothing changes\\
+A rebuild that fails & logged; the old parts keep running and commands wait for a zero command\\
+A missing parameter at start & the node stops with the parameter's name, and the launch starts it again after 2~s\\
+The node process dies & the launch starts it again after 2~s; meanwhile the driver sends the safe frame of a silent command\\
+\bottomrule
+\end{tabularx}
+\end{mrttable}
+
+\end{document}

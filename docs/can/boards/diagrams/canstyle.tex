@@ -1,0 +1,11 @@
+% Styles shared by the CAN architecture diagrams, on top of hwstyle.tex.
+\input{hwstyle.tex}
+\newcommand{\tp}[1]{{\ttfamily\fontsize{6.2}{7}\selectfont\detokenize{#1}}}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\tikzset{
+  flow/.style={line width=0.8pt, draw=ink!85, >={Stealth[length=1.8mm,width=1.4mm]}},
+  elab/.style={lab, fill=white, inner sep=1.2pt},
+  topic/.style={draw=mrtdark, fill=white, rounded corners=3pt, line width=0.6pt, align=center, inner sep=2pt, minimum height=5mm},
+  part/.style={box=#1, minimum height=9mm, align=center},
+  note/.style={lab, font=\tiny},
+}

@@ -38,7 +38,12 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 | `hw/<board>/command` | `Stm32BoardCommand` or `OdriveAxisCommand` | in | read only while `accept_commands` is true; each command is encoded and sent at once; a value that is NaN or -1 is not set |
 | `safety/brake` | `std_msgs/Bool` | in | engaged: the node sends the safe frames of its class, once on engaging and for each command; released: commands go out again |
 | `hw/<board>/health` | `rover_msgs/BoardHeartbeat` | out | latched; ready and why not, delay, wrong replies, status bits; at each reply, at each change and every `health_period` |
-| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | out | one status `<board>_board: <board>` at `diagnostics_rate`; keys `heartbeat.*`, `rx.*`, `tx.*`, `brake.*` |
+| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | out | one status `<board>_board: <board>` at `diagnostics_rate`; keys `heartbeat.*`, `rx.*`, `tx.*`, `brake.*` and the units, listed below |
+
+The diagnostics keys: `heartbeat.*` holds the verdict, its reason, the status bits set, the protocol version, the
+config hash, the requests, replies, wrong replies, delay and age; `rx.*` the frames seen, decoded and refused; `tx.*`
+the frames and commands sent and refused, the stop frames, the restarts and whether commands wait for a zero command;
+`brake.*` whether it is engaged and the safe frames sent; `<side>.unit.<frame>.<field>` the unit of each field.
 
 | Service | Type | Holds |
 |---|---|---|
@@ -91,7 +96,11 @@ equal to the current one starts nothing. The node then:
 4. logs the restart on the node's logger and in the event ring; the dump shows `restarts` and
    `waiting_for_zero`.
 
-The heartbeat verdict starts again as not ready. A value the rebuild cannot use (a field outside its frame, a
+The heartbeat verdict starts again as not ready. The rebuild reads the parameters again, and the names it read become
+the table of settable names, so a frame dropped from `rx_frames` takes its rules with it. ROS declares a parameter
+only with a value, so a change that needs names the start file left out goes into the parameter file, followed by a
+start of the node: a new frame, a `heartbeat.request` for a board that sends its heartbeat unasked, a first
+`status.field`. Set live, such a change stops the rebuild at the first missing name, which it logs. A value the rebuild cannot use (a field outside its frame, a
 missing rule) is logged, the old parts keep running, and commands still wait for a zero command. A brake that is
 engaged stays engaged through a restart.
 

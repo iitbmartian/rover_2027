@@ -43,8 +43,10 @@ class ArmBoardsRig:
         self.jogs = self.probe.create_publisher(ArmJog, "arm/jog", 10)
         self.modes = self.probe.create_publisher(String, "arm/mode", LATCHED)
         self.brakes = self.probe.create_publisher(Bool, "safety/brake", LATCHED)
+        # latched, as a board node publishes its verdict: arm_boards hears it after its start too
         self.health = {
-            b: self.probe.create_publisher(BoardHeartbeat, f"hw/{b}/health", 10) for b in BOARDS
+            b: self.probe.create_publisher(BoardHeartbeat, f"hw/{b}/health", LATCHED)
+            for b in BOARDS
         }
         self.states = {
             b: self.probe.create_publisher(OdriveAxisState, f"hw/{b}/state", 10) for b in ODRIVES

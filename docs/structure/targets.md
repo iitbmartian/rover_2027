@@ -11,6 +11,15 @@ included. The target is what answers on the board topics: `hw/<w>/command` (`Stm
 | Unity | `unity_adapter`, a board emulator | `rover_unity` |
 | mock | `mock_adapter`, a board emulator, with its own launch | `rover_fakes` |
 
+On the real rover the hardware and the controls are two launches, run in two terminals (hardware first):
+
+```
+ros2 launch rover_bringup hardware.launch.py                          # buses, supervisor, board nodes
+ros2 launch rover_bringup mobility.launch.py domain:=real input:=joy  # controls; arm:=true adds the arm
+```
+
+`mobility.launch.py` starts no hardware on any target; a simulator target needs no `hardware.launch.py`.
+
 ```
 teleop, navigation -> twist_mux -> cmd_vel -> swerve_kinematics -> wheel_controller -> effort_cmd -> wheel_boards
                                           ^                    ^                                        |

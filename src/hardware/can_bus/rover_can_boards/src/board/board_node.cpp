@@ -385,7 +385,7 @@ void BoardNode<Fields>::on_diagnostics()
   array.status.push_back(
     BoardDiagnostics::status(
       get_name(), settings_.board, Fields::kKind, counts_,
-      check_.report(rover_can_bus::steady_now()), brake_, units_));
+      check_.report(rover_can_bus::steady_now()), brake_, waiting_for_zero_, units_));
   diagnostics_->publish(array);
 }
 
@@ -472,6 +472,7 @@ void BoardNode<Fields>::restart()
     const BoardParameters fresh(*this);
     check_names(fresh.settings());
     HeartbeatCheck check(fresh.settings().rules);
+    auto entries = BoardParameterTable::build(fresh.names());
     settings_ = fresh.settings();
     check_ = std::move(check);
     decoder_ = FrameDecoder(settings_.rx_frames);
@@ -483,8 +484,10 @@ void BoardNode<Fields>::restart()
       safe_.sent(frame.name);
     }
     source_ = HeartbeatSource(static_cast<int>(settings_.value_max), std::random_device{}());
+    trace_ = BoardTrace(settings_.board);
     trace_.set(settings_.trace_direction, settings_.trace_throttle);
     events_.set_capacity(static_cast<std::size_t>(settings_.event_log_size));
+    live_->set_entries(std::move(entries));
     live_->set_restart_delay(settings_.restart_delay);
     create_parts();
     published_any_ = false;

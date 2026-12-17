@@ -1,0 +1,77 @@
+% Packages, page layout, heading styles, colours and helper commands (adapted from the IRC 2027 report).
+\usepackage{mathptmx}% Times-style maths; the text font is set below
+\usepackage[no-math]{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+% Uniform spacing around every list: the same small gap above and below.
+\makeatletter
+\def\@listi{\leftmargin\leftmargini \parsep\z@ \topsep 1\p@ \itemsep\z@ \partopsep\z@}
+\let\@listI\@listi
+\@listi
+\g@addto@macro\normalsize{\let\@listi\@listI}
+\makeatother
+\AtBeginDocument{\setlength{\partopsep}{0pt}}
+\usepackage[a4paper,top=34.925mm,bottom=28.575mm,left=25.4mm,right=25.4mm,
+  footskip=10mm,columnsep=6mm]{geometry}
+\usepackage{graphicx,xcolor,caption,fancyhdr,titlesec,tikz,amsmath,array,tabularx,booktabs,colortbl,stfloats}
+\usetikzlibrary{arrows.meta,shapes.geometric}
+\usepackage[colorlinks,linkcolor=blue,urlcolor=blue]{hyperref}
+\makeatletter\providecommand\do@row@strut{}\providecommand\insert@pcolumn{\insert@column}\makeatother
+
+% URC SAR page style: no running header, centred page number.
+\fancypagestyle{mrt}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\footnotesize\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+% Heading style of the 2024 report ("1.Introduction", "1.1 Motivation") at the IRC sizes.
+% Headings run on without a page break.
+\titleformat{\section}[hang]{\normalfont\fontsize{12}{14}\selectfont\bfseries\raggedright}{\thesection.}{0.3em}{}
+\titlespacing*{\section}{0pt}{11pt plus 3pt minus 2pt}{5pt}
+\titleformat{\subsection}{\normalfont\fontsize{11}{13}\selectfont\bfseries\raggedright}{\thesubsection}{0.7em}{}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 1pt}{3pt}
+\renewcommand{\sectionmark}[1]{\markboth{Section \thesection.\ \ #1}{Section \thesection.\ \ #1}}
+\titleformat{\subsubsection}{\normalfont\fontsize{10}{12}\selectfont\bfseries\raggedright}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\subsubsection}{0pt}{6pt plus 2pt minus 1pt}{2pt}
+\renewcommand{\subsectionmark}[1]{}
+\numberwithin{figure}{section}\numberwithin{table}{section}\numberwithin{equation}{section}
+\captionsetup{font=small,skip=4pt}
+\setlength{\parindent}{1.2em}
+\raggedbottom
+\emergencystretch=2em
+\clubpenalty=1000 \widowpenalty=1000
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.8}
+\renewcommand{\dbltopfraction}{0.95}
+\renewcommand{\dblfloatpagefraction}{0.8}
+\setcounter{topnumber}{4}\setcounter{bottomnumber}{3}\setcounter{totalnumber}{6}\setcounter{dbltopnumber}{3}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{8pt plus 2pt minus 2pt}
+
+% Red palette for the graphics.
+\definecolor{mrt}{HTML}{B5451B}
+\definecolor{mrtdark}{HTML}{6E2A12}
+\definecolor{mrtmid}{HTML}{DAA28D}
+\definecolor{mrtlight}{HTML}{F6E3DA}
+\definecolor{greyline}{HTML}{8A8A8A}
+\definecolor{greyfill}{HTML}{F1F1F1}
+\definecolor{greymid}{HTML}{CBCBCB}
+\tikzset{chart/.style={font=\fontsize{8}{9.4}\selectfont},
+  box/.style={rounded corners=1.5pt,align=center,line width=0.6pt,inner sep=0.8mm}}
+
+\newenvironment{mrttable}[3][htbp]{\begin{table}[#1]\centering
+  \caption{#2}\label{#3}\small\renewcommand{\arraystretch}{1.1}\arrayrulecolor{mrtdark}\setlength{\tabcolsep}{3pt}}{\end{table}}
+\newcommand{\thead}{\rowcolor{mrtlight}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\usepackage{adjustbox,url,cite,amssymb,float}
+\IfFontExistsTF{Courier New}{\setmonofont[Scale=0.88]{Courier New}}{\setmonofont[Scale=0.88]{TeX Gyre Cursor}}
+\usepackage{url}
+\newcommand{\tp}[1]{\texttt{\detokenize{#1}}}
+% Figure placed at text width, from the compiled diagram PDF.
+\newcommand{\diagram}[3]{\begin{figure}[H]\centering\includegraphics[width=\linewidth]{diagrams/#2.pdf}\caption{#3}\label{fig:#2}\end{figure}}

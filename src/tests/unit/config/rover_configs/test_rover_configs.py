@@ -150,7 +150,7 @@ def test_the_drive_bus_carries_the_wheel_frames(config):
         "id_shift": 5,
     }
     assert driver["devices"] == list(WHEELS)
-    assert driver["device"]["bl"] == {"node_id": 4, "class": "wheel"}
+    assert driver["device"]["bl"] == {"node_id": 4, "class": "wheel", "tx_depth": 4}
     wheel = driver["class"]["wheel"]
     assert wheel["tx"] == ["motors", "heartbeat"]
     assert wheel["motors"] == {"type": 9, "kind": "command", "length": 5, "safe": [0] * 5}
@@ -179,16 +179,13 @@ def test_can_bus_sends_no_heartbeat_but_its_frame_stays_a_tx_message(config):
     assert "heartbeat" not in manager and "heartbeat_request" not in manager
 
 
-def test_a_board_that_sends_events_has_its_own_tx_depth_and_the_wheels_use_the_default(config):
+def test_the_driver_keeps_the_tx_history_each_board_node_publishes_with(config):
     parameters = CanParameters(config)
-    arm = parameters.can_bus("can1")["device"]
-    assert {name: arm[name].get("tx_depth") for name in ARM} == {
-        "wrist": None,
-        "shoulder": 4,
-        "elbow": 4,
-        "base": None,
-    }
-    assert all("tx_depth" not in d for d in parameters.can_bus("can0")["device"].values())
+    for bus in ("can0", "can1"):
+        for name, device in parameters.can_bus(bus)["device"].items():
+            assert device["tx_depth"] == config.node(name).tx_depth
+    # a heartbeat request sent just before a command is not overwritten by it
+    assert all(node.tx_depth >= 2 for node in config.nodes)
     # only the driver has a tx topic per board
     assert all("tx_depth" not in d for d in parameters.can_manager("can1")["device"].values())
 

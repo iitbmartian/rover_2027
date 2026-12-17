@@ -47,6 +47,11 @@ public:
     rclcpp::node_interfaces::NodeTimersInterface::SharedPtr timers,
     std::vector<ParameterEntry> entries, double restart_delay, Apply apply, Restart restart);
 
+  // Replaces the table and the values a change is compared with, for a node that read its
+  // parameters again in restart(): a name left out is refused from then on. Called from the
+  // restart callback, on the executor that runs the parameter callbacks.
+  void set_entries(std::vector<ParameterEntry> entries);
+
   // The delay of the next restart request. A request that is armed keeps its delay.
   void set_restart_delay(double seconds);
 

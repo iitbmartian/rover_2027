@@ -1,0 +1,45 @@
+% Full text width (15.9 cm). Decoding one received frame and encoding one command, byte by byte.
+\documentclass[tikz,border=1pt]{standalone}
+\input{canstyle.tex}
+\begin{document}
+\begin{tikzpicture}[every node/.append style={font=\footnotesize},
+  byte/.style={draw=mrtdark, fill=white, minimum width=1.1cm, minimum height=6mm, inner sep=0pt, font=\ttfamily\footnotesize},
+  fld/.style={box=#1, minimum width=2.1cm, text width=2.0cm, minimum height=7mm, inner sep=1pt},
+  stp/.style={lab, text width=3.0cm, align=right, anchor=east},
+  hd/.style={lab, font=\footnotesize\bfseries, anchor=west}]
+\path[use as bounding box] (-0.05,-11.3) rectangle (15.95,0.6);
+% ---------- decode ----------
+\node[hd] at (0,0.2) {Decode: the \tp{sensors} frame of a wheel, type 4, length 8};
+\foreach \b [count=\i from 0] in {32,00,00,80,E8,03,10,27}{\node[byte] (d\i) at (4.0+1.1*\i,-0.7) {\b};}
+\node[stp] at (3.3,-0.7) {1. bytes; length 8 $\geq$ 8};
+\foreach \i/\n/\t [count=\k from 0] in {0/motor2.current/int16, 2/motor1.current/int16, 4/motor2.velocity/int16, 6/motor1.angle/int16}{
+  \node[fld=mrtGray] (f\k) at (4.55+1.1*\i,-1.75) {{\ttfamily\fontsize{6.2}{7}\selectfont\n}\\\t, offset \i};}
+\node[stp] at (3.3,-1.75) {2. each field: offset, type};
+\foreach \k/\v in {0/50, 1/-32768, 2/1000, 3/10000}{\node[fld=mrtYellow] (r\k) at (f\k |- 0,-2.85) {\v};}
+\node[stp] at (3.3,-2.85) {3. raw, little endian};
+\foreach \k/\v in {0/$\times$ 0.01, 1/invalid: NaN, 2/$\times$ 0.001, 3/$\times$ 0.0001}{\node[fld=mrtOrange] (s\k) at (f\k |- 0,-3.85) {\v};}
+\node[stp] at (3.3,-3.85) {4. invalid marker, scale};
+\foreach \k/\v in {0/0.50 A, 1/NaN, 2/{1.000 rad/s}, 3/1.0000 rad}{\node[fld=mrtBlue] (v\k) at (f\k |- 0,-4.85) {\v};}
+\node[stp] at (3.3,-4.85) {5. into the state, then one message on \tp{hw/<board>/state}};
+\foreach \k in {0,...,3}{\draw[flow,->] (f\k) -- (r\k); \draw[flow,->] (r\k) -- (s\k); \draw[flow,->] (s\k) -- (v\k);}
+\foreach \k/\a/\b in {0/0/1,1/2/3,2/4/5,3/6/7}{\draw[mrtdark, line width=0.5pt] ([yshift=-0.5mm]d\a.south west) -- ([yshift=-0.5mm]d\b.south east);}
+% ---------- encode ----------
+\draw[greyline, line width=0.5pt] (0,-5.65) -- (15.9,-5.65);
+\node[hd] at (0,-6.1) {Encode: a command to a wheel, into the \tp{motors} frame, type 9, length 5};
+\foreach \k/\n/\v/\x in {0/motor2.duty/0.5/5.1, 1/motor1.duty/-0.25/7.9, 2/sequence/counter/10.0}{\node[fld=mrtBlue, minimum width=1.9cm, text width=1.8cm] (c\k) at (\x,-7.0) {{\ttfamily\fontsize{6.2}{7}\selectfont\n}\\\v};}
+\node[stp] at (3.3,-7.0) {1. every field the frame reads is set};
+\foreach \k/\v in {0/$\times$ full 1000, 1/$\times$ full 1000, 2/{1 to 255: 17}}{\node[fld=mrtOrange, minimum width=1.9cm, text width=1.8cm] (e\k) at (c\k |- 0,-8.05) {\v};}
+\node[stp] at (3.3,-8.05) {2. full or scale; counter};
+\foreach \k/\v in {0/500, 1/-250, 2/17}{\node[fld=mrtYellow, minimum width=1.9cm, text width=1.8cm] (w\k) at (c\k |- 0,-9.05) {\v};}
+\node[stp] at (3.3,-9.05) {3. raw; it must fit its type};
+\foreach \b [count=\i from 0] in {F4,01,06,FF,11}{\node[byte, minimum width=1.4cm] (t\i) at (4.4+1.4*\i,-10.1) {\b};}
+\node[stp] at (3.3,-10.1) {4. bytes, little endian};
+\draw[flow,->] (w0.south) -- ([xshift=7mm]t0.north);
+\draw[flow,->] (w1.south) -- ([xshift=7mm]t2.north);
+\draw[flow,->] (w2.south) -- (t4.north);
+\foreach \k in {0,...,2}{\draw[flow,->] (c\k) -- (e\k); \draw[flow,->] (e\k) -- (w\k);}
+\node[topic, minimum width=3.2cm] (tx) at (13.9,-10.1) {\tp{can/<board>/tx}};
+\draw[flow,->] (t4.east) -- (tx.west);
+\node[lab, text width=6.0cm, align=left, anchor=west] at (4.0,-10.95) {A command that sets one duty and not the other is refused whole.};
+\end{tikzpicture}
+\end{document}

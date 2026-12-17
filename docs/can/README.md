@@ -18,6 +18,11 @@ system overview figure as [rover_can_architecture.png](rover_can_architecture.pn
 [architecture](architecture/README.md) (build steps there). It draws every thread and worker of the driver, manager
 and supervisor and the data flow between them.
 
+Board node architecture: [rover_can_boards_architecture.pdf](rover_can_boards_architecture.pdf) (10 pages), its
+overview figure as [rover_can_boards_architecture.png](rover_can_boards_architecture.png), and the sources in
+[boards](boards/README.md) (build steps there). It explains one node per board: the frame rules, decoding and
+encoding, the heartbeat and readiness, the brake and safe frames, live and restart parameters, and failures.
+
 ## The system in one picture
 
 <p align="center"><img src="diagrams/supervisor.svg" alt="can.launch.py starts a driver and a manager per bus and one supervisor; the supervisor activates the drivers bus after bus, polls their state, brings back a driver that fell, forwards commands to the managers and publishes can/status."></p>

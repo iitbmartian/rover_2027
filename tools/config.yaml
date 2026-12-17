@@ -112,6 +112,7 @@ launch:
     sim: [rover_bringup, sim.launch.py]
     pipeline: [rover_bringup, pipeline.launch.py]
     mobility: [rover_bringup, mobility.launch.py]
+    hardware: [rover_bringup, hardware.launch.py]
     can: [rover_can_bus, can.launch.py]
 
 bag:
