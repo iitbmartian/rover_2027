@@ -43,7 +43,6 @@ from up.sim_side import JOYSTICK, REAL_ONLY, SimController, SimRig
 from params.file_values import FileValues
 from params.file_watch import FileWatch
 from params.live_params import LiveParams
-from params.param_page import CONFIG as PAGE
 from params.param_page import ParamPage
 
 REPO = Path(__file__).resolve().parents[2]
@@ -317,7 +316,7 @@ class UpApp:
     def _live_params(link, ros, target):
         if ros.params is None:
             return None
-        files = FileValues(REPO, target, yaml.safe_load(PAGE.read_text(encoding="utf-8")))
+        files = FileValues(REPO, target)
         return LiveParams(REPO, files, FileWatch(REPO), ros.params, link.store)
 
     @staticmethod

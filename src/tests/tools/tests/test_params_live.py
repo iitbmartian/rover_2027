@@ -4,14 +4,16 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "tools"))
-from params.file_values import FilesError, FileValue, FileValues
+from params.file_values import NODES, FilesError, FileValue, FileValues
 from params.file_watch import FileWatch
 from params.live_params import ABSENT, APPLIED, NOTE, REFUSED, Answer, LiveParams
 from params.yaml_edit import EditError, YamlEdit
 
 pytestmark = pytest.mark.unit
+REPO = Path(__file__).resolve().parents[4]
 FILE = "configs/loops.yaml"
 
 
@@ -163,3 +165,18 @@ def test_a_saved_value_changes_its_place_and_nothing_else(name, value, line):
 def test_what_cannot_be_written_safely_is_refused(name):
     with pytest.raises(EditError):
         YamlEdit.replace(TEXT, "loops", name, [2])
+
+
+def test_the_files_of_the_other_nodes_are_those_of_their_packages():
+    from rover_arm_control.settings import NODE_FILES as ARM
+
+    health = (REPO / "src/hardware/rover_health/rover_health/settings.py").read_text()
+    start = health.index("NODE_FILES = {") + len("NODE_FILES = ")
+    wanted = {
+        **ARM,
+        **yaml.safe_load(
+            health[start : health.index("\n}", start) + 2].replace("(", "[").replace(")", "]")
+        ),
+    }
+    given = yaml.safe_load(NODES.read_text())["more_nodes"]
+    assert given == {n: [f"configs/{f}" for f in files] for n, files in wanted.items() if files}

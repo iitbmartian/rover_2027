@@ -12,6 +12,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src/tests/tools/param_dump"))
 from dump_merge import ParamMerger
 
+NODES = Path(__file__).with_name("nodes.yaml")
 DUMP = "src/tests/tools/param_dump/param_dump.py"
 # values compiled into the boards or used while a bus starts: no node takes them from a file save
 NOT_LIVE = (
@@ -48,11 +49,11 @@ class FileValues:
         FileValues(repo, "real").read()["wheel_controller"]["steer.kp"].value  # 2.5
     """
 
-    def __init__(self, repo, target, page=None, run=subprocess.run):
-        """page: page.yaml, for the nodes that the dump of the drive stack leaves out."""
+    def __init__(self, repo, target, nodes=None, run=subprocess.run):
+        """nodes: what nodes.yaml holds, the nodes that the dump of the drive stack leaves out."""
         self._repo, self._target, self._run = Path(repo), target, run
-        page = page or {}
-        self._more_nodes, self._same_as = page.get("more_nodes", {}), page.get("same_as", {})
+        nodes = nodes or yaml.safe_load(NODES.read_text(encoding="utf-8"))
+        self._more_nodes, self._same_as = nodes["more_nodes"], nodes["same_as"]
         self.files = {}  # node -> its files in the order they load, once read
 
     def read(self):

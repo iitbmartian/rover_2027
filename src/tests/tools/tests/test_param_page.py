@@ -190,21 +190,6 @@ def test_a_wrong_type_or_value_changes_nothing(rig, values):
     assert rig.ended == [] and rig.text("loops") == LOOPS and rig.text("boards") == BOARDS
 
 
-def test_the_files_of_the_other_nodes_are_those_of_their_packages():
-    from rover_arm_control.settings import NODE_FILES as ARM
-
-    health = (REPO / "src/hardware/rover_health/rover_health/settings.py").read_text()
-    start = health.index("NODE_FILES = {") + len("NODE_FILES = ")
-    wanted = {
-        **ARM,
-        **yaml.safe_load(
-            health[start : health.index("\n}", start) + 2].replace("(", "[").replace(")", "]")
-        ),
-    }
-    given = yaml.safe_load(CONFIG.read_text())["more_nodes"]
-    assert given == {n: [f"configs/{f}" for f in files] for n, files in wanted.items() if files}
-
-
 def test_every_table_of_the_page_exists_and_knows_its_node():
     from params.param_page import Tables
 
