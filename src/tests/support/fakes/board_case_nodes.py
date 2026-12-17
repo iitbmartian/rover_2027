@@ -1,51 +1,10 @@
-"""The arm boards' sensor and actuator nodes as processes for the case books: board_sensor_node of
-rover_sensors and board_actuator_node of rover_actuators, each with arm.yaml, the values configs/
-gives it and the directions file of the package.
+"""The CanFrame of the board case books: a frame as the driver publishes it on can/<board>/rx.
 
 Example:
-    with NodeProcess(sensor_argv("wrist")):
-        ...                                    # wrist_sensor reads can/wrist/rx
+    side.feed.publish(can_frame(node_id, 1, bytes(6), stamp=(7, 0)))
 """
 
-from pathlib import Path
-
-from ament_index_python.packages import get_package_prefix, get_package_share_directory
-from configs_values import full
 from rover_msgs.msg import CanFrame
-
-
-def _file(package):
-    share = Path(get_package_share_directory(package)) / "config"
-    return full(share / "arm.yaml", directions=True)
-
-
-def _argv(package, program, name, files, params):
-    exe = Path(get_package_prefix(package)) / "lib" / package / program
-    out = [str(exe), "--ros-args", "-r", f"__node:={name}"]
-    for path in files:
-        out += ["--params-file", str(path)]
-    for key, value in params.items():
-        text = str(value).lower() if isinstance(value, bool) else value
-        out += ["-p", f"{key}:={text}"]
-    return out
-
-
-def sensor_argv(board, **params):
-    """The command line of <board>_sensor. params: -p values."""
-    return _argv(
-        "rover_sensors", "board_sensor_node", f"{board}_sensor", [_file("rover_sensors")], params
-    )
-
-
-def actuator_argv(board, **params):
-    """The command line of <board>_actuator."""
-    return _argv(
-        "rover_actuators",
-        "board_actuator_node",
-        f"{board}_actuator",
-        [_file("rover_actuators")],
-        params,
-    )
 
 
 def can_frame(node_id, kind, data, stamp=(0, 0)):

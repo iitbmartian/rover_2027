@@ -14,6 +14,7 @@
 //   ready.conditions and, for each, ready.<name>.field and .equals (unset: not checked), or
 //   .status and .clear, and .reason
 //   state_topic, command_topic, brake_topic, state_depth, command_depth, accept_commands
+//   dump_service, trace.direction, trace.throttle, event_log_size
 //   rx_frames and tx_frames, the data frames; for each, <side>.<frame>.type, .length, .fields and
 //   .field.<name>.offset and .type, and where the frame or field has it: .field.<name>.scale,
 //   .full, .invalid, .range, .sign_offset, .counter (first, last), .constant, .unit; tx frames
@@ -68,6 +69,10 @@ struct BoardSettings
   double health_period = 0.0;     // s between two health reports when nothing changes
   int64_t state_depth = 0;
   int64_t command_depth = 0;
+  std::string dump_service;       // std_srvs/Trigger that answers with the node's state as text
+  std::string trace_direction;    // rx, tx, both or none: the frames logged under the rx/tx loggers
+  double trace_throttle = 0.0;    // s between two traced frames of one direction
+  int64_t event_log_size = 0;     // events the dump keeps
   bool accept_commands = false;   // true: the node encodes hw/<board>/command
   std::vector<FrameRule> rx_frames;  // the data frames the board sends
   std::vector<FrameRule> tx_frames;  // the data frames the board is sent
@@ -89,6 +94,9 @@ public:
   explicit BoardParameters(rclcpp::Node & node);
 
   const BoardSettings & settings() const {return settings_;}
+
+  // Every parameter name the node asked for, for the table of LiveParameters.
+  const std::vector<std::string> & names() const {return reader_.names();}
 
 private:
   template<typename T>

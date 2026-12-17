@@ -28,11 +28,10 @@ class ParameterComposer:
 
     Example:
         >>> composer = ParameterComposer(ConfigLoader().load())  # doctest: +SKIP
-        >>> composer.for_node("fr_actuator")["motors"]["type"]  # doctest: +SKIP
+        >>> composer.for_node("can_bus")["class"]["wheel"]["motors"]["type"]  # doctest: +SKIP
         9
-        >>> hashes = composer.config_hashes()  # doctest: +SKIP
-        >>> hashes["fr"] == composer.for_node("fr_sensor")["config_hash"]  # doctest: +SKIP
-        True
+        >>> composer.config_hashes()["fr"]  # doctest: +SKIP
+        ...
     """
 
     def __init__(self, config):
@@ -44,7 +43,7 @@ class ParameterComposer:
         return cls(ConfigLoader().load())
 
     def for_node(self, node):
-        """Parameters of <wheel>_actuator, <wheel>_sensor (fr_sensor, ...), can_bus or can_manager.
+        """Parameters of can_bus or can_manager.
 
         can_bus and can_manager stand for the driver and the manager of any bus: their wheel class
         entries are the same on every bus.
@@ -55,53 +54,11 @@ class ParameterComposer:
         shared = {"can_bus": self._can_bus, "can_manager": self._can_manager}
         if node in shared:
             return shared[node]()
-        wheel, _, side = node.rpartition("_")
-        if wheel not in self._node_ids() or side not in ("actuator", "sensor"):
-            raise KeyError(node)
-        return self._actuator(wheel) if side == "actuator" else self._sensor(wheel)
+        raise KeyError(node)
 
     def config_hashes(self):
         """{wheel: config_hash} of every wheel board, as the launch gives it to <wheel>_board."""
         return {b.wheel: config_hash(self._config, b.wheel) for b in self._config.boards}
-
-    def _node_ids(self):
-        return {b.wheel: b.node_id for b in self._config.boards}
-
-    def _layout(self, name):
-        frame = self._config.frame(name)
-        layout = {"type": frame.type, "length": frame.length}
-        for field in frame.fields:
-            entry = {"offset": field.offset, "type": field.type, "scale": field.scale}
-            if field.invalid is not None:
-                entry["invalid"] = field.invalid
-            layout[field.name] = entry
-        return layout
-
-    def _actuator(self, wheel):
-        c = self._config
-        motors = {**self._layout("motors"), "period": c.motors_period, "raw_max": c.motors_raw_max}
-        heartbeat = {
-            **self._layout("heartbeat"),
-            "period": c.heartbeat_period,
-            "value_max": c.heartbeat_value_max,
-        }
-        return {
-            "device": wheel,
-            "node_id": self._node_ids()[wheel],
-            "motors": motors,
-            "heartbeat": heartbeat,
-        }
-
-    def _sensor(self, wheel):
-        c = self._config
-        return {
-            "device": wheel,
-            "node_id": self._node_ids()[wheel],
-            "protocol_version": c.protocol_version,
-            "config_hash": config_hash(c, wheel),
-            "state_bits": dict(c.state_bits),
-            **{name: self._layout(name) for name in RECEIVED},
-        }
 
     def _size(self, name):
         frame = self._config.frame(name)

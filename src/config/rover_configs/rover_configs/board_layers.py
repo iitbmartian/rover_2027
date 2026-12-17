@@ -44,7 +44,9 @@ FRAME = {
     "unless": None,
     "fields": Each(FIELD),
 }
-TOPICS = {k: None for k in ("rx", "tx", "state", "command", "health", "diagnostics", "brake")}
+TOPICS = {
+    k: None for k in ("rx", "tx", "state", "command", "health", "diagnostics", "brake", "dump")
+}
 NODE = {
     k: None
     for k in (
@@ -55,6 +57,9 @@ NODE = {
         "diagnostics_rate",
         "health_period",
         "restart_delay",
+        "trace_direction",
+        "trace_throttle",
+        "event_log_size",
         "accept_commands",
     )
 }

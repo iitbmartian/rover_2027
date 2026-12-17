@@ -44,6 +44,14 @@ def test_a_node_names_its_board_topics_and_depths(nodes, board):
     assert (found["diagnostics_rate"], found["health_period"]) == (2.0, 0.5)
 
 
+@pytest.mark.parametrize("board", (*WHEELS, *ARM))
+def test_a_node_gets_its_dump_service_and_the_trace_defaults(nodes, board):
+    found = nodes[f"{board}_board"]
+    assert found["dump_service"] == f"{board}_board/dump"
+    assert (found["trace.direction"], found["trace.throttle"]) == ("none", 0.5)
+    assert found["event_log_size"] == 50
+
+
 def test_a_wheel_is_asked_and_judged_by_its_reply_status_and_ready_rules(nodes, config):
     found = nodes["fr_board"]
     assert found["node_id"] == config.node("fr").node_id == 1
@@ -86,15 +94,14 @@ def test_an_odrive_sends_its_heartbeat_unasked(nodes):
     assert found["rx.heartbeat.fields"] == ["axis_error", "axis_state", "procedure_result"]
 
 
-def test_a_node_names_its_state_command_and_brake_topics_and_a_wheel_takes_commands(nodes):
+def test_a_node_names_its_state_command_and_brake_topics_and_takes_commands(nodes):
     for board in (*WHEELS, *ARM):
         found = nodes[f"{board}_board"]
         assert found["state_topic"] == f"hw/{board}/state"
         assert found["command_topic"] == f"hw/{board}/command"
         assert found["brake_topic"] == "safety/brake"
         assert (found["state_depth"], found["command_depth"]) == (10, 1)
-        # wheel_boards commands the wheels; older nodes still command the arm boards
-        assert found["accept_commands"] is (board in WHEELS)
+        assert found["accept_commands"] is True
 
 
 def test_a_wheel_decodes_its_sensor_and_limit_frames_and_leaves_the_heartbeat_reply(nodes):

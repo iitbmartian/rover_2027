@@ -73,7 +73,7 @@ wheel_boards:
       steer_motor: motor1      # its duty, its angle (rad) and its limit switches
       drive_motor: motor2      # its duty and its velocity (rad/s at the wheel)
     joints:
-      fr_steer: {cmd_sign: -1.0}   # was rover_actuators directions.yaml steer invert, set on the rover 2026-12-12
+      fr_steer: {cmd_sign: -1.0}   # steer invert, set on the rover 2026-12-12
       fl_steer: {cmd_sign: -1.0}
       bl_steer: {cmd_sign: -1.0}
 

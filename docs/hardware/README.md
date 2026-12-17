@@ -40,8 +40,8 @@ board with either chip needs an external CAN controller to join the bus.
 | Node on the bus | Controller | Crystal | Stated in |
 |---|---|---|---|
 | Raspberry Pi 5 | MCP2515 on SPI | unknown, read it off the chip's board | [configs/can](../../configs/README.md) |
-| wheel boards | MCP2515 | the firmware assumes 8 MHz | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| wrist, link base | MCP2515 | the firmware's bit timing assumes 16 MHz | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| wheel boards | MCP2515 | the firmware assumes 8 MHz | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
+| wrist, link base | MCP2515 | the firmware's bit timing assumes 16 MHz | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
 | shoulder and elbow ODrives | unknown | unknown | |
 
 CAN transceivers and bus termination: unknown.
@@ -50,10 +50,10 @@ CAN transceivers and bus termination: unknown.
 
 | Bus | Fact | Stated in |
 |---|---|---|
-| CAN `can0` | by default the drive bus (wheel boards), SocketCAN, 11 bit ids | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| CAN `can0` | by default the drive bus (wheel boards), SocketCAN, 11 bit ids | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
 | CAN bit rate | 250 kbit/s today, 500 kbit/s target | [CAN](../can/README.md) |
 | CAN `can1` | second MCP2515 on the Pi, by default the arm boards; `bus:` of a board moves it | [boards.yaml](../../configs/can/boards.yaml) |
-| I2C | read errors counted by the wheel boards, with AS5600 and BNO055 status | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| I2C | read errors counted by the wheel boards, with AS5600 and BNO055 status | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
 | Radio link to the base station | planned, with Zenoh transport; radio hardware unknown | [comms](../../src/hardware/comms/README.md) |
 
 Node ids are in [configs/can](../../configs/README.md).
@@ -63,13 +63,13 @@ Node ids are in [configs/can](../../configs/README.md).
 | Sensor | Where | Stated in |
 |---|---|---|
 | AS5600, 12 bit absolute angle | steering, wheel boards | [rover_motors.yaml](../../src/description/rover_description/config/rover_motors.yaml) |
-| BNO055 gyro | steering rate, wheel boards | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| Quadrature counters (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| BNO055 gyro | steering rate, wheel boards | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
+| Quadrature counters (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
 | Counters and current readings (parts unknown) | wrist, link base | [configs](../../configs/README.md) |
-| Motor current (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| Limit switches | wheels and link base | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
-| Chassis IMU | model unknown, driver planned | [rover_sensors](../../src/hardware/rover_sensors/README.md) |
-| GPS | model unknown, driver planned | [rover_sensors](../../src/hardware/rover_sensors/README.md) |
+| Motor current (part unknown) | steering and drive, wheel boards | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
+| Limit switches | wheels and link base | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
+| Chassis IMU | model unknown, driver planned | none yet |
+| GPS | model unknown, driver planned | none yet |
 | Cameras | models unknown, drivers planned | [cameras](../../src/hardware/cameras/README.md) |
 | Lidar | model unknown | |
 
@@ -97,7 +97,7 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 | Item | Fact | Stated in |
 |---|---|---|
 | Joystick | Logitech F310, switch on X (XInput, read as an Xbox 360 pad) | [xbox.yaml](../../src/controls/teleop/rover_teleop/config/devices/xbox.yaml) |
-| Hardware e-stop | unknown; the software has its own brake | [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md) |
+| Hardware e-stop | unknown; the software has its own brake | [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md) |
 | Battery and power distribution | unknown | |
 
 ## Where the sources disagree
@@ -107,4 +107,4 @@ fitted to the makers' data: [motors](motors.md) shows the working and what is st
 | Onboard computer | Jetson and Intel NUC ([README](../../README.md)) | Raspberry Pi 5 ([rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md)) |
 | MCP2515 testing | measured on a test bus on the Pi 5 ([architecture overview](../can/rover_can_architecture.pdf)) | the chip is not yet measured ([rover_can_bus](../../src/hardware/can_bus/rover_can_bus/README.md)) |
 | Link base node id | the firmware uses 9, the wrist's id | the configuration expects 8 ([configs/can](../../configs/README.md)) |
-| Board crystals | wheel code: 8 MHz | other boards: 16 MHz ([INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md)) |
+| Board crystals | wheel code: 8 MHz | other boards: 16 MHz ([INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md)) |

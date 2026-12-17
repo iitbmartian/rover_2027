@@ -20,10 +20,10 @@ file of the package that owns the nodes (rover_safety safety.launch.py, rover_dr
 mobility_nodes.launch.py, rover_teleop teleop.launch.py, rover_description description.launch.py,
 with arm:=true rover_arm_control arm_nodes.launch.py, and the simulator's adapter launch), and with
 domain:=real can:=true the hardware: hardware.launch.py (rover_can_bus can.launch.py for the
-buses and rover_can_boards boards.launch.py for each board node), and with arm:=true also
-rover_actuators actuators.launch.py and rover_sensors sensors.launch.py for the arm boards. The
-arguments each of them takes are those of NodeSettings in rover_node_kit. twist_mux
-(configs/mobility/mux.yaml) and wheel_boards are started here.
+buses and rover_can_boards boards.launch.py for each board node). The arguments each of them
+takes are those of NodeSettings in rover_node_kit. twist_mux (configs/mobility/mux.yaml) and
+wheel_boards are started here. The wrist, the link base, the shoulder and the elbow are commanded
+by arm_boards of rover_arm_control, which arm:=true starts, through their board nodes.
 
 Every target also runs the brake (rover_safety), twist_mux (configs/mobility/mux.yaml:
 cmd_vel_teleop and cmd_vel_nav into cmd_vel) and model_joints (joint_states of the model).
@@ -140,23 +140,10 @@ ARGUMENTS = [  # name, default, choices, description
         "launch writes (remote, publish_tf false, lockstep) follow it",
     ),
     (
-        "actuator_directions",
-        "",
-        None,
-        "real with arm and can: in place of rover_actuators config/directions.yaml",
-    ),
-    (
-        "sensor_directions",
-        "",
-        None,
-        "real with arm and can: in place of rover_sensors config/directions.yaml",
-    ),
-    (
         "can",
         "false",
         FLAG,
-        "real: also start the hardware, as hardware.launch.py (the CAN buses and the board nodes), "
-        "with the arm: also rover_actuators and rover_sensors for the arm boards",
+        "real: also start the hardware, as hardware.launch.py (the CAN buses and the board nodes)",
     ),
     (
         "can_channel",
@@ -316,9 +303,7 @@ def clock(value, target, stepped):
 
 def check_files(value, params):
     """RuntimeError for a file with a block of a node that is gone or that loosens a limit."""
-    SettingsFiles.refuse_renamed_nodes(
-        value(name) for name in ("extra_params", "actuator_directions", "sensor_directions")
-    )
+    SettingsFiles.refuse_renamed_nodes([value("extra_params")])
     files = PackageFiles()
     drive_files = [files.node_file(name) for name in NODE_FILES]
     raised = raised_limits(params[0], drive_files + params[1:])
@@ -377,8 +362,7 @@ def simulation(plan):
 
 def can_system(plan):
     """The hardware of the real rover: hardware.launch.py (the drivers, managers and supervisor
-    of the buses, and the board nodes of the boards that the stack drives). With arm:=true the
-    actuator and sensor launch files follow for the arm boards, with the directions files."""
+    of the buses, and the board nodes of the boards that the stack drives)."""
     if not plan.on("can"):
         return []
     if plan.domain != "real":
@@ -386,24 +370,9 @@ def can_system(plan):
     boards = (*WHEEL_BOARDS, *(ARM_BOARDS if plan.on("arm") else ()))
     hardware = {"boards": ",".join(boards), "channel": plan.value("can_channel")}
     hardware["params"] = plan.value("board_params")
-    found = [
+    return [
         include("rover_bringup", "hardware.launch.py", **{k: v for k, v in hardware.items() if v})
     ]
-    if plan.on("arm"):
-        arm_boards = ",".join(ARM_BOARDS)
-        actuators = {"boards": arm_boards, "actuator_directions": plan.value("actuator_directions")}
-        sensors = {"boards": arm_boards, "sensor_directions": plan.value("sensor_directions")}
-        found += [
-            include(
-                "rover_actuators",
-                "actuators.launch.py",
-                **{k: v for k, v in actuators.items() if v},
-            ),
-            include(
-                "rover_sensors", "sensors.launch.py", **{k: v for k, v in sensors.items() if v}
-            ),
-        ]
-    return found
 
 
 def adapter(plan):

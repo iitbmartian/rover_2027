@@ -1,24 +1,22 @@
-# Actuators: how rover_actuators drives each board
+# Actuators: how each board is driven
 
-Detail behind the [package README](../../src/hardware/rover_actuators/README.md). Frames and the electronics side
-are in [INTERFACE](../../src/hardware/rover_actuators/docs/INTERFACE.md); ids and layouts are in
+Detail behind the [package README](../../src/hardware/can_bus/rover_can_boards/README.md). Frames and the electronics
+side are in [INTERFACE](../../src/hardware/can_bus/rover_can_boards/docs/INTERFACE.md); ids and layouts are in
 [configs](../../configs/README.md). The controller of each board is the one in
 [hardware](README.md#microcontroller-boards): wheels, wrist and link base are STM32 Black Pill boards, the
-shoulder and elbow are ODrives. The wheel boards run through the board nodes of
-[rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md); `rover_actuators` serves the arm boards.
+shoulder and elbow are ODrives. Every board runs through its board node in
+[rover_can_boards](../../src/hardware/can_bus/rover_can_boards/README.md).
 
 ## Controller of each board
 
-| Board | Class | Controller | Node | Source folder |
-|---|---|---|---|---|
-| wrist | `wrist` | STM32 Black Pill | `wrist_actuator` | `stm32_blackpill/motor_pair/` |
-| base (link base) | `base` | STM32 Black Pill | `base_actuator` | `stm32_blackpill/motor_pair/` |
-| shoulder, elbow | `odrive` | ODrive (CANSimple), not an STM32 Black Pill board | `shoulder_actuator` (axis 1), `elbow_actuator` (axis 2) | `odrive/` |
+| Board | Class | Controller | Node |
+|---|---|---|---|
+| wrist | `wrist` | STM32 Black Pill | `wrist_board` (`rover_can_boards`) |
+| base (link base) | `base` | STM32 Black Pill | `base_board` (`rover_can_boards`) |
+| shoulder, elbow | `odrive` | ODrive (CANSimple), not an STM32 Black Pill board | `shoulder_board`, `elbow_board` (`rover_can_boards`, program `odrive_axis_node`) |
 
-The classes are those of [boards.yaml](../../configs/can/boards.yaml); no board there is an ESP32. Every board has
-its own process of one executable, `board_actuator_node`, named `<board>_actuator`; the class of the board picks
-what it does. Its settings are the block of its class (`wrist_actuator`, `odrive_actuator`, ...) in `config/`, which
-the launch gives it under its own name.
+The classes are those of [boards.yaml](../../configs/can/boards.yaml); no board there is an ESP32. Every board has its
+own process, `<board>_board`; the message pair of its class (`stm32` or `odrive`) picks the program.
 
 ## Wheels
 
@@ -61,48 +59,35 @@ ros2 service call /safety/brake_request std_srvs/srv/SetBool "{data: false}"   #
 
 ## Arm boards
 
-- Wrist and link base (`stm32_blackpill/motor_pair/`): a command of -1 to 1 becomes direction and PWM,
-  `|command| * command.pwm_max`, and the direction byte says the sign. A command outside -1..1 or not finite sends
-  nothing and counts as `refused`.
-- Shoulder and elbow ODrives (`odrive/`): the start sequence (closed loop, then position control) is sent until a
-  status confirms it; positions go through gear ratio, offset and direction, with the velocity feed forward. A
-  status counts from its `header.stamp`. Each ODrive has its own node: `shoulder_actuator` and `elbow_actuator` both
-  read `arm_position_commands` and take their own axis (`axis`, 1 or 2, from the order of `boards.yaml`), and each
-  reads the status of its own board on `hw/arm/<board>/odrive_status`. Each axis is judged alone: one not ready or
-  out of limit leaves the other moving.
-- The heartbeat is sent by `can_bus`, not by these nodes, and only `can_manager` judges the replies.
+- Wrist and link base: `arm_boards` of [rover_arm_control](../../src/controls/arm/rover_arm_control/README.md) maps
+  each arm motor to a board motor with its sign (`configs/arm/boards.yaml`), holds the zero lock and the command age,
+  and sends `hw/wrist/command` and `hw/base/command` (`Stm32BoardCommand`). The board node encodes a duty of -1 to 1
+  as direction byte and PWM (`full: 255` in `configs/can/boards.yaml`) and sends the safe frame (both PWM zero) while
+  `safety/brake` is engaged.
+- Shoulder and elbow ODrives: `arm_boards` sends each axis the start sequence (closed loop, then position control)
+  until its `hw/<board>/state` confirms it, then velocities through the gear ratio, offset and direction of
+  `configs/arm/boards.yaml`, as `OdriveAxisCommand` on `hw/<board>/command`. A state counts from its stamp. Each axis
+  is judged alone: one not ready or out of limit leaves the other moving. The board node only encodes the command
+  into CANSimple frames and decodes the heartbeat.
+- The heartbeat is sent by the board nodes of `rover_can_boards`.
 
 ## Values from configs, none in the code
 
-Node ids, frame types, lengths, offsets, scales, `pwm_max`, servo bytes, ODrive node ids, gear ratios,
-zero offsets, states and `heartbeat_timeout` have no default in the C++. `rover_configs` writes them from
-`configs/can/boards.yaml` and `configs/arm/boards.yaml` into
-`share/rover_configs/ros/<node>.yaml`, which the launch file gives each node. A node started without one stops at
-once with `parameter <name> is unset: it comes from configs/can/boards.yaml ...`. Tests set them or use
-the generated files. Behaviour settings (timeouts, depths, directions) keep their defaults in `config/`.
+Node ids, frame types, lengths, offsets and scales have no default in the C++. `rover_configs` writes them from
+`configs/can/boards.yaml` into `share/rover_configs/ros/<node>.yaml`, which the launch file gives each board node. A
+node started without one stops at once, naming the parameter and its file. The arm's gear ratios, zero offsets,
+limits and ODrive numbers are in `configs/arm/boards.yaml`, read by `arm_boards`.
 
 ## Changing a frame layout
 
 Edit the class in `configs/can/boards.yaml`, build `rover_configs` and restart: the launch file gives each node
-its layouts. A bad value stops the node with the parameter's name. Settings are read at start only.
+its layouts. A bad value stops the node with the parameter's name.
 
 ## Add a board or a board class
 
-A new board of a known class is an entry in `configs/can/boards.yaml`: no code.
-The arm launch starts its two nodes, `<board>_sensor` and `<board>_actuator`. For a new class, for example a drill on an STM32 Black Pill, in the order of `code:characterize` and
-`test:write`:
-
-1. Add the board (`bus: can1`) and its class with its frames to `configs/can/boards.yaml`.
-2. Write the failing tests: logic in `src/tests/unit/hardware/rover_actuators/test_<class>.cpp`, the node in
-   `src/tests/ros2/hardware/rover_actuators/test_<class>_node.py`.
-3. Add a shape under `include/rover_actuators/stm32_blackpill/<class>/<class>_shape.hpp`: a class that says which
-   message it takes and which boards it serves, and turns a command into `Frames` (a frame and its board index)
-   with `put_motor` or `FrameSpec` of `shared/motor_command.hpp`, refusing what is not finite or out of range.
-   One board: `single_board` and `alone`. Its contract is at the top of
-   `stm32_blackpill/board_actuator_node.hpp`.
-4. Add `src/stm32_blackpill/<class>_actuator_node.cpp`: a class of a few lines derived from
-   `BoardActuatorNode<YourShape>`. The CMake globs build `<class>_actuator_node` with no list to edit.
-5. Add the node's section to `config/arm.yaml` (and `directions.yaml`), the topics to `contract.yaml`, a row to the
-   README and the frames to `docs/INTERFACE.md`; add the class to `SETTINGS` of `rover_configs` `board_nodes.py` and
-   its parameters to `NodeParameters`.
-6. The reading side goes to `rover_sensors` the same way.
+A new board of a known class is an entry in `configs/can/boards.yaml`: no code. The board node of
+`rover_can_boards` starts with `hardware.launch.py`, and the arm's `arm_boards` takes the board's motors in
+`configs/arm/boards.yaml`. A new STM32 class, for example a drill, is a class with its frames in
+`configs/can/boards.yaml` (messages `stm32`) and a control node that sends `Stm32BoardCommand`: no new board node is
+needed. A new ODrive board is an entry of class `odrive` there plus its
+axis in `configs/arm/boards.yaml`.

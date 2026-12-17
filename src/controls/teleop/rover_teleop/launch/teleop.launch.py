@@ -11,8 +11,9 @@ rover_joy with the same params, late_params, names and use_sim_time, and then st
 The nodes send cmd_vel_teleop and arm/jog, and call safety/brake_request, mobility/set_steer_mode
 and arm/set_mode.
 They need twist_mux, swerve_kinematics and the brake node of rover_safety running to have an effect
-on the drive, and the arm actuator nodes of rover_actuators for the arm: the launch of the whole
-stack is rover_bringup mobility.launch.py. The nodes run on wall time unless use_sim_time:=true.
+on the drive, and arm_joint_control and arm_boards of rover_arm_control for the arm: the launch of
+the whole stack is rover_bringup mobility.launch.py. The nodes run on wall time unless
+use_sim_time:=true.
 The arguments params, late_params, names and use_sim_time are those of NodeSettings in
 rover_node_kit.
 """

@@ -1,15 +1,14 @@
 title: Who reads configs
 description: >-
-  buses.yaml, boards.yaml and the arm's boards.yaml are loaded by rover_configs into one frozen RoverConfig.
+  buses.yaml and boards.yaml are loaded by rover_configs into one frozen RoverConfig.
   The consistency check runs on it in lint. CanParameters builds the parameters of can_bus and
-  can_manager for each bus; the wheel nodes and the STM32 firmware build read frames and board values.
+  can_manager for each bus; the board nodes and the STM32 firmware build read frames and board values.
   ConfigFiles finds the ROS parameter files of mobility/ and safety/ by path, with no loading step.
 width: 860
 columns: [150, 430, 710]
 nodes:
   buses: {kind: trigger, col: 0, row: 0, width: 230, text: can/buses.yaml, note: "can0 drive, can1 payload"}
   nodes: {kind: trigger, col: 1, row: 0, width: 230, text: can/boards.yaml, note: "boards, classes, frames, calibration"}
-  classes: {kind: trigger, col: 2, row: 0, width: 230, text: arm/boards.yaml, note: "ODrive axes, gear ratio"}
   load: {kind: step, col: 1, row: 1, width: 260, text: Load with ConfigLoader, note: "fails on a missing or repeated value"}
   check: {kind: check, col: 0, row: 2, width: 230, text: Run configs_check, note: "lint rule"}
   params: {kind: step, col: 1, row: 2, width: 230, text: Build CanParameters, note: "one set per bus"}
@@ -21,7 +20,6 @@ nodes:
 edges:
   - {from: buses, to: load, route: join}
   - {from: nodes, to: load}
-  - {from: classes, to: load, route: join}
   - {from: load, to: check, route: fan}
   - {from: load, to: params}
   - {from: load, to: firmware, route: fan}

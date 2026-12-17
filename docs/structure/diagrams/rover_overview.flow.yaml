@@ -4,8 +4,7 @@ description: >-
   A joystick feeds rover_joy and rover_teleop, which publish cmd_vel_teleop into twist_mux. rover_nav2 publishes
   cmd_vel_nav into the same mux, and rover_safety locks it with safety/brake. twist_mux publishes cmd_vel to
   rover_drive_control, which sends mobility/effort_cmd through the drive adapter to one target: the real rover
-  (rover_can_bus with the board nodes, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards, which
-  rover_actuators and rover_sensors serve), Gazebo, Unity or the mock. The adapter returns mobility/wheel_feedback and mobility/joint_states
+  (rover_can_bus and the board nodes of rover_can_boards, the Raspberry Pi buses can0 and can1, the wheel boards and the arm boards), Gazebo, Unity or the mock. The adapter returns mobility/wheel_feedback and mobility/joint_states
   to the controller and to rover_ekf, whose odometry/filtered feeds rover_nav2. Packages that are not built yet are
   dashed. Shared packages sit in the bottom rows.
 width: 860
@@ -28,11 +27,9 @@ nodes:
   mock:    {kind: test, col: 0, row: 6, width: 138, text: rover_fakes, note: "mock_adapter,\nno hardware"}
   gazebo:  {kind: test, col: 1, row: 6, width: 138, text: rover_gazebo, note: "gazebo_adapter"}
   unity:   {kind: test, col: 2, row: 6, width: 138, text: rover_unity, note: "unity_adapter"}
-  act:     {kind: trigger, col: 3, row: 6, width: 138, text: rover_actuators, note: "arm <board>_actuator"}
   gzsim:   {kind: test, col: 1, row: 7, width: 138, text: Gazebo, note: "gz sim, physics"}
   unisim:  {kind: test, col: 2, row: 7, width: 138, text: Unity, note: "Unity simulator"}
-  can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can_bus, note: "SocketCAN drivers,\nboard nodes"}
-  sens:    {kind: trigger, col: 4, row: 7, width: 138, text: rover_sensors, note: "arm <board>_sensor"}
+  can:     {kind: trigger, col: 3, row: 7, width: 138, text: rover_can_bus, note: "SocketCAN drivers,\nrover_can_boards"}
   pi:      {kind: trigger, col: 3, row: 8, width: 138, text: Raspberry Pi, note: "can0 drive,\ncan1 payload"}
   wheels:  {kind: trigger, col: 3, row: 9, width: 138, text: Wheel boards, note: "fr fl br bl"}
   armb:    {kind: trigger, col: 2, row: 9, width: 138, text: Arm boards, note: "wrist shoulder elbow\nbase"}
@@ -64,12 +61,10 @@ edges:
   - {from: adapter, to: mock, route: fan}
   - {from: adapter, to: gazebo, route: fan}
   - {from: adapter, to: unity}
-  - {from: adapter, to: act, route: fan}
-  - {from: arm, to: act, label: "wrist_commands", route: side-down}
+  - {from: adapter, to: can, route: side-down}
+  - {from: arm, to: can, route: side-down}
   - {from: gazebo, to: gzsim}
   - {from: unity, to: unisim}
-  - {from: act, to: can, label: "can/<board>/tx"}
-  - {from: can, to: sens}
   - {from: can, to: pi, label: "can0, can1"}
   - {from: pi, to: wheels, label: "can0"}
   - {from: pi, to: armb, label: "can1", route: fan}

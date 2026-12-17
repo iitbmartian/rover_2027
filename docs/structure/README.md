@@ -22,10 +22,9 @@ these launch files and composes them per target. A planned package is a folder w
 | `rover_msgs` | interfaces | none | [README](../../src/interfaces/rover_msgs/README.md) |
 | `rover_description` | description | `description.launch.py` | [README](../../src/description/rover_description/README.md) |
 | `rover_node_kit` | common | none, a library | [README](../../src/common/rover_node_kit/README.md) |
-| `rover_configs` | config | none, `BoardLaunch` serves the board launch files | [README](../../src/config/rover_configs/README.md) |
+| `rover_configs` | config | none, a library | [README](../../src/config/rover_configs/README.md) |
 | `rover_can_bus` | hardware/can_bus | `can.launch.py`: drivers, managers and `can_supervisor` of every bus | [README](../../src/hardware/can_bus/rover_can_bus/README.md) |
-| `rover_actuators` | hardware | `actuators.launch.py` | [README](../../src/hardware/rover_actuators/README.md) |
-| `rover_sensors` | hardware | `sensors.launch.py` | [README](../../src/hardware/rover_sensors/README.md) |
+| `rover_can_boards` | hardware/can_bus | `boards.launch.py`: one board node per board | [README](../../src/hardware/can_bus/rover_can_boards/README.md) |
 | `rover_health` | hardware | `health.launch.py`: the readers, the managers and the summary | [README](../../src/hardware/rover_health/README.md) |
 | `rover_joy` | hardware/input | `joy.launch.py` | [README](../../src/hardware/input/rover_joy/README.md) |
 | `cameras`, `comms` | hardware | planned | [cameras](../../src/hardware/cameras/README.md), [comms](../../src/hardware/comms/README.md) |

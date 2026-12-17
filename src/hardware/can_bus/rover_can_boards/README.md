@@ -28,19 +28,25 @@ One template, `BoardNode<Fields>`, two programs: `stm32_board_node` and `odrive_
 | Topic | Type | Direction | Holds |
 |---|---|---|---|
 | `can/<board>/rx` | `rover_msgs/CanFrame` | in | the frames of the board; the node reads its heartbeat reply |
-| `can/<board>/tx` | `rover_msgs/CanFrame` | out | the heartbeat request, every `heartbeat.period`; the frames of a command and the safe frames, for a board that takes commands (until a board moves here its commands have other publishers) |
+| `can/<board>/tx` | `rover_msgs/CanFrame` | out | the heartbeat request, every `heartbeat.period`; the frames of a command and the safe frames, for a board that takes commands |
 | `hw/<board>/state` | `Stm32BoardState` or `OdriveAxisState` | out | the newest value of every field, once per data frame received; a value the board does not send is NaN or -1 |
 | `hw/<board>/command` | `Stm32BoardCommand` or `OdriveAxisCommand` | in | read only while `accept_commands` is true; each command is encoded and sent at once; a value that is NaN or -1 is not set |
 | `safety/brake` | `std_msgs/Bool` | in | engaged: the node sends the safe frames of its class, once on engaging and for each command; released: commands go out again |
 | `hw/<board>/health` | `rover_msgs/BoardHeartbeat` | out | latched; ready and why not, delay, wrong replies, status bits; at each reply, at each change and every `health_period` |
-| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | out | one status `<board>_board: <board>` at `diagnostics_rate` |
+| `diagnostics` | `diagnostic_msgs/DiagnosticArray` | out | one status `<board>_board: <board>` at `diagnostics_rate`; keys `heartbeat.*`, `rx.*`, `tx.*`, `brake.*` |
+
+| Service | Type | Holds |
+|---|---|---|
+| `<board>_board/dump` | `std_srvs/Trigger` | the node's settings, heartbeat verdict and timings, counters, brake, last refusals and recent events as text; answers in any state |
 
 | Parameters | Meaning |
 |---|---|
 | `board`, `node_id`, `rx_topic`, `tx_topic`, `health_topic`, `diagnostics_topic` | who the node is and its topics (`defaults.topics` of `configs/can/boards.yaml`, the same names the drivers, the supervisor and the old board nodes get) |
 | `state_topic`, `command_topic`, `brake_topic` | the topics of the state, the command and the brake |
 | `rx_depth`, `tx_depth`, `state_depth`, `command_depth`, `diagnostics_rate`, `health_period` | queue depths, diagnostics rate in Hz, seconds between two health reports |
-| `accept_commands` | false: the node does not read the command topic (an older node still commands the board); true: it encodes every command. The brake's safe frame goes out either way |
+| `dump_service`, `event_log_size` | the name of the dump service and how many events it keeps (live: `event_log_size`) |
+| `trace.direction`, `trace.throttle` | `rx`, `tx`, `both` or `none`: the frames logged with their fields under the node's `rx` and `tx` loggers; seconds between two lines of one direction, 0 logs every frame. Both change while the node runs; every other parameter is read at the start, and a change is refused with that reason |
+| `accept_commands` | false: the node does not read the command topic; true: it encodes every command. The brake's safe frame goes out either way |
 | `rx_frames`, `tx_frames` | the names of the data frames: those the board sends and those it is sent, the heartbeat frames of a board that is asked left out |
 | `rx.<frame>.fields`, `.field.<name>.offset`, `.type`, `.scale`, `.invalid`, `.range`, `.unit` | a data frame the board sends: `<name>` is a field of the state message; value = raw * scale, the raw `invalid` gives NaN, `range` gives `<name>_range` |
 | `tx.<frame>.fields`, `.field.<name>.offset`, `.type`, `.scale`, `.full`, `.sign_offset`, `.counter`, `.constant`, `.unit` | a data frame the board is sent: `<name>` is a field of the command message; raw = value * `full` (or value / `scale`), `sign_offset` is the byte of the direction, `counter` is `[first, last]` per frame sent |
@@ -59,6 +65,23 @@ never wrapped.
 
 ## Debugging
 
+A board is debugged with its bus and its own node running. Each part of the node logs under a child logger:
+`<board>_board.rx`, `.tx`, `.heartbeat`, `.brake` and `.command`.
+
+    ros2 service call /fr_board/dump std_srvs/srv/Trigger | sed 's/\\n/\n/g'     # the node's state as text
+    ros2 param set /fr_board trace.direction both                                # log rx and tx frames
+    ros2 param set /fr_board trace.throttle 0.2                                  # at most one line per 0.2 s and direction
+    ros2 param set /fr_board trace.direction none                                # trace off
+    ros2 run rover_can_boards stm32_board_node --ros-args -r __node:=fr_board \
+      --params-file <file> --log-level fr_board.command:=debug                   # one part more talkative
+    ros2 topic echo diagnostics --field status                                   # heartbeat.*, rx.*, tx.*, brake.*
+
+A trace line reads `fr rx motor_state type 4 length 8 data 01 02 ... | motor1.current 0.5 A, ...`: the frame's
+name, its bytes, then each decoded (rx) or commanded (tx) field by name and unit. The dump lists the settings,
+the heartbeat verdict with its delay and age, the counters (decoded, refused, commands sent and refused,
+brake frames), the last refusal of each side and the recent events (verdict changes, brake changes, refusals;
+a repeat shows `(x3)`), newest last.
+
 | Symptom | Look at |
 |---|---|
 | node stops with `parameter ... is not set` | the parameter file of the node: `ros2 launch ... params:=<file>` |
@@ -66,6 +89,9 @@ never wrapped.
 | reason `wrong heartbeat reply` | `candump <interface>,<request id>:7FF,<reply id>:7FF`: compare the reply sum with the request's two numbers; a late reply of more than one request is wrong |
 | reason `restarted`, `protocol version N`, `flashed with another configuration` | the status bits and the config hash of the reply, and the board's firmware |
 | the supervisor shows a board unhealthy | `hw/<board>/health` carries the reason |
+| `rx.refused` rises | `last refusals` in the dump names the frame; trace `rx` to see its bytes |
+| `tx.commands_refused` rises | the dump's `tx` refusal names the command field; trace `tx` shows what was sent |
+| frames go out while the brake is engaged | `brake.engaged` and `brake.frames_sent`: these are the safe frames |
 
 The theory is in [docs/can](../../../../docs/can/README.md).
 
@@ -77,6 +103,7 @@ The theory is in [docs/can](../../../../docs/can/README.md).
 | frame decoding and encoding, safe frames, no ROS | `include/rover_can_boards/codec/`, `src/codec/` |
 | the fields of the two message pairs by name | `include/rover_can_boards/stm32/`, `include/rover_can_boards/odrive/` |
 | node, parameters, diagnostics | `include/rover_can_boards/board/`, `src/board/` |
+| trace, dump text, event ring, no ROS | `include/rover_can_boards/debug/`, `src/debug/` |
 | the two programs | `src/stm32/stm32_board_node.cpp`, `src/odrive/odrive_axis_node.cpp` |
 | launch | `launch/boards.launch.py` |
 | topics | `contract.yaml` |
@@ -87,5 +114,7 @@ The theory is in [docs/can](../../../../docs/can/README.md).
 |---|---|
 | `src/tests/unit/hardware/can_bus/rover_can_boards/` | the numbers of a request, the sum and its width, the verdicts on recorded requests and replies, late by one, ready and status |
 | `src/tests/unit/hardware/can_bus/rover_can_boards/` (`test_frame_decoder.cpp`, `test_frame_encoder.cpp`, `test_fields.cpp`) | scale, invalid marker, low byte, float32, range; `full` rounding, the sign byte, the counter wrap, `send_when`, `unless`, a frame partly set, safe frames; every message field by name and an unknown name refused |
+| `src/tests/unit/hardware/can_bus/rover_can_boards/` (`test_board_events.cpp`, `test_board_dump.cpp`, `test_board_trace.cpp`) | the event ring (changes only, repeats, capacity), the dump text, the trace sides, throttle and line |
+| `src/tests/ros2/hardware/can_bus/rover_can_boards/test_board_debug.py` | the dump service on a running node, the trace set live and logged under `rx` and `tx`, wrong settings refused |
 | `src/tests/ros2/hardware/can_bus/rover_can_boards/` | a node against the cases of `support/board_cases/heartbeats.yaml`: requests on vcan0 through the driver, verdicts on replies, the launch and the contract; `test_board_cases.py`: the frames of each book to the state its views name, commands to bytes with `accept_commands`, the brake |
 | `src/tests/ros2/bringup/rover_bringup/test_hardware_launch.py` | `hardware.launch.py`: one board starts its own bus only |

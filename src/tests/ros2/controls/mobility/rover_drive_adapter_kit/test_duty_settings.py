@@ -1,7 +1,6 @@
 """Duty settings and the feedback subscription read and check a node's parameters."""
 
 import pytest
-import rclpy
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rover_drive_adapter_kit.command.duty_settings import DutySettings
@@ -10,13 +9,6 @@ from rover_drive_joints.messages.feedback_subscription import FeedbackSubscripti
 from rover_node_kit.node.parameters import RequiredSettings
 
 pytestmark = pytest.mark.ros
-
-
-@pytest.fixture
-def ros():
-    rclpy.init()
-    yield
-    rclpy.shutdown()
 
 
 def node_with(**values):

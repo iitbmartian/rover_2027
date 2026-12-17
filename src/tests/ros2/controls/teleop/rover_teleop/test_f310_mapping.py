@@ -146,7 +146,6 @@ LOGO = 8
 OLD_ARM_TOPICS = {
     "/wrist_commands",
     "/base_commands",
-    "/arm_position_commands",
     "/teleop/arm_mode",
 }
 

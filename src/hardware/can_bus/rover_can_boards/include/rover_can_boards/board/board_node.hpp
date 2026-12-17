@@ -13,6 +13,12 @@
 // Command: with accept_commands, hw/<board>/command is encoded into the frames of tx_frames and
 // sent at once. While safety/brake is engaged the node sends the class's safe frames instead, once
 // when the brake engages and for each command.
+//
+// Debugging: each part logs under a child logger (`<node>.rx`, `.tx`, `.heartbeat`, `.brake`,
+// `.command`); the service dump_service answers with the node's state as text (BoardDump); the
+// parameters trace.direction and trace.throttle log the frames with their fields (BoardTrace) and
+// event_log_size sizes the ring of recent events (BoardEvents). These three change while the node
+// runs; any other parameter is refused with the reason that it is set in configs/can.
 #pragma once
 
 #include <memory>
@@ -26,11 +32,15 @@
 #include "rover_can_boards/codec/frame_decoder.hpp"
 #include "rover_can_boards/codec/frame_encoder.hpp"
 #include "rover_can_boards/codec/safe_frames.hpp"
+#include "rover_can_boards/debug/board_events.hpp"
+#include "rover_can_boards/debug/board_trace.hpp"
 #include "rover_can_boards/heartbeat/heartbeat_check.hpp"
 #include "rover_can_boards/heartbeat/heartbeat_source.hpp"
+#include "rover_can_bus/parameters/live_parameters.hpp"
 #include "rover_msgs/msg/board_heartbeat.hpp"
 #include "rover_msgs/msg/can_frame.hpp"
 #include "std_msgs/msg/bool.hpp"
+#include "std_srvs/srv/trigger.hpp"
 
 namespace rover_can_boards
 {
@@ -57,14 +67,33 @@ private:
   void on_heartbeat();
   void on_report();
   void on_diagnostics();
-  void send(const EncodedFrame & frame);
+  void send(const EncodedFrame & frame, const Command * command);
   void send_safe_frames();
   void publish_health(bool always);
   void check_names() const;
   rover_msgs::msg::BoardHeartbeat health_message(const HeartbeatReport & report) const;
 
+  std::vector<rover_can_bus::ParameterEntry> live_entries() const;
+  void apply_live(const std::string & name, const rclcpp::ParameterValue & value);
+  void trace_rx(const rover_msgs::msg::CanFrame & frame);
+  void trace_tx(
+    const std::string & name, uint8_t type, uint8_t length, const rover_can_bus::codec::Data & data,
+    const Command * command);
+  std::string unit_of(
+    const std::vector<FrameRule> & rules, const std::string & frame, const std::string & field)
+  const;
+  std::string dump_text() const;
+
   BoardParameters parameters_;
   const BoardSettings & settings_;
+  rclcpp::Logger rx_log_;
+  rclcpp::Logger tx_log_;
+  rclcpp::Logger heartbeat_log_;
+  rclcpp::Logger brake_log_;
+  rclcpp::Logger command_log_;
+  BoardTrace trace_;
+  BoardEvents events_;
+  std::unique_ptr<rover_can_bus::LiveParameters> live_;
   HeartbeatCheck check_;
   HeartbeatSource source_;
   FrameDecoder decoder_;
@@ -86,6 +115,7 @@ private:
   typename rclcpp::Publisher<State>::SharedPtr state_pub_;
   rclcpp::Publisher<rover_msgs::msg::BoardHeartbeat>::SharedPtr health_;
   rclcpp::Publisher<diagnostic_msgs::msg::DiagnosticArray>::SharedPtr diagnostics_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr dump_;
   rclcpp::TimerBase::SharedPtr heartbeat_timer_;
   rclcpp::TimerBase::SharedPtr report_timer_;
   rclcpp::TimerBase::SharedPtr diagnostics_timer_;
