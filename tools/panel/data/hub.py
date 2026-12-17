@@ -1,0 +1,270 @@
+"""What the screens may ask of the rover, and the sample rover behind `rover panel --demo`."""
+
+import math
+import time
+from abc import ABC, abstractmethod
+
+from .events import EventLog
+from .readings import WHEELS
+from .series import Series
+from .snapshot import (
+    BAD,
+    DOWN,
+    OK,
+    PARTLY,
+    UP,
+    WAITING,
+    WARN,
+    BatteryView,
+    BusView,
+    CommandView,
+    LevelView,
+    RecordingView,
+    Snapshot,
+    Trace,
+    WheelView,
+)
+
+SETS = {
+    "full": "the full set: CAN, boards, wheel loops, drive, arm and the joystick",
+    "bench": "the bench set: CAN and the boards, nothing that drives",
+    "stop": "stop all: every level goes down",
+}
+
+
+class Hub(ABC):
+    """The one object the screens know. Every action returns at once: its words and its end
+    come back as events, and `busy` names the level action that still runs.
+
+    A screen reads snapshot() at most 10 times a second and never keeps a reference to ROS.
+    """
+
+    @abstractmethod
+    def snapshot(self) -> Snapshot:
+        """The state now."""
+
+    @abstractmethod
+    def request_brake(self, engage):
+        """Ask the brake node to engage (True) or release (False). Only a person calls this."""
+
+    @abstractmethod
+    def set_recording(self, on):
+        """Start or stop the recording of the rover computer."""
+
+    @abstractmethod
+    def level_up(self, name):
+        """Start a level, and the levels it needs."""
+
+    @abstractmethod
+    def level_down(self, name):
+        """Stop a level only."""
+
+    @abstractmethod
+    def level_restart(self, name):
+        """Stop a level and start it again."""
+
+    @abstractmethod
+    def run_set(self, name):
+        """One of SETS: "full", "bench" or "stop"."""
+
+    @abstractmethod
+    def hold(self, keys):
+        """The drive keys held now: some of forward, back, left, right. [] lets go."""
+
+    @abstractmethod
+    def stop_driving(self):
+        """Stop at once, as the space bar does."""
+
+    @abstractmethod
+    def choose_mode(self, number):
+        """The steering mode 1 to 4."""
+
+    @abstractmethod
+    def change_scale(self, steps):
+        """The speed scale up (+1) or down (-1) by one step."""
+
+    @abstractmethod
+    def toggle_joystick(self):
+        """Drive with the joystick instead of the keys, or back."""
+
+    @abstractmethod
+    def close(self):
+        """End the panel's own work. Nothing that runs on the rover stops."""
+
+
+class FakeHub(Hub):
+    """A rover that moves by itself, for tests and `rover panel --demo`. Calls are kept in `calls`.
+
+    Example:
+        >>> hub = FakeHub(clock=lambda: 100.0)
+        >>> hub.request_brake(False)
+        >>> hub.calls
+        [('brake', False)]
+    """
+
+    MODES = ("ackermann", "crab", "spot", "explicit")
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock
+        self._began = clock()
+        self.calls = []
+        self.events = EventLog(now=lambda: 1_800_000_000 + clock())
+        self.brake = True
+        self.recording_since = None
+        self.closed = False
+        self.scale, self.mode, self.joystick = 0.5, 0, False
+        self.held = ()
+        self.levels = [
+            ("can", 0, UP, "pi", "2 buses"),
+            ("boards", 1, UP, "pi", "8 of 8"),
+            ("loops", 2, PARTLY, "nuc", "swerve_kinematics missing"),
+            ("drive", 3, WAITING, "nuc", "waits for loops"),
+            ("teleop", 4, DOWN, "laptop", ""),
+            ("arm", 2, DOWN, "nuc", ""),
+            ("health", 0, UP, "pi,jetson,nuc", "3 of 3"),
+        ]
+        self.events.add("boards up in 3.1 s", OK)
+        self.events.add("loops: swerve_kinematics missing", WARN)
+        self.events.add("fr_board: heartbeat late", BAD)
+
+    def _t(self):
+        return self._clock() - self._began
+
+    def snapshot(self) -> Snapshot:
+        t = self._t()
+        volts = 24.6 - 0.002 * t + 0.05 * math.sin(t)
+        amps = 6.0 + 3.0 * math.sin(t / 2)
+        return Snapshot(
+            computer="laptop",
+            domain="10",
+            brake=self.brake,
+            battery=self._battery(t, volts, amps),
+            buses=(BusView("can0", "up"), BusView("can1", "down", "bus off")),
+            levels=tuple(
+                LevelView(n, d, s, c, x, "3 min" if s == UP else "")
+                for n, d, s, c, x in self.levels
+            ),
+            wheels=tuple(self._wheel(w, i, t) for i, w in enumerate(WHEELS)),
+            command=CommandView(
+                self.MODES[self.mode],
+                self.MODES,
+                self.scale,
+                "joystick" if self.joystick else "keys",
+                0.4 * self.scale if self.held else 0.0,
+                0.0,
+                0.2 if "left" in self.held else 0.0,
+                self.held,
+            ),
+            recording=self._recording(),
+            events=self.events.view(),
+            clock=time.strftime("%H:%M:%S", time.gmtime(1_800_000_000 + self._clock())),
+            revision=int(t * 10),
+        )
+
+    def _battery(self, t, volts, amps) -> BatteryView:
+        volts_series, amps_series = Series(300, 0), Series(300, 0)
+        for age in range(120, -1, -3):
+            volts_series.add(t - age, 24.6 - 0.002 * (t - age) + 0.05 * math.sin(t - age))
+            amps_series.add(t - age, 6.0 + 3.0 * math.sin((t - age) / 2))
+        return BatteryView(
+            True,
+            volts,
+            amps,
+            max(0.0, min(100.0, (volts - 21.0) / 4.2 * 100.0)),
+            Trace(volts_series.ages(t), volts_series.values()),
+            Trace(amps_series.ages(t), amps_series.values()),
+        )
+
+    @staticmethod
+    def _wheel(name, index, t) -> WheelView:
+        def line(f):
+            ages = tuple(a / 10 for a in range(100, -1, -2))
+            return Trace(ages, tuple(f(t - a) for a in ages))
+
+        def angle(x):
+            return 20 * math.sin(x / 2 + index * 0.3)
+
+        def speed(x):
+            return 0.4 + 0.05 * math.sin(x * 3 + index * 0.3)
+
+        def target_angle(x):
+            return 20 * math.sin(x / 2 + index * 0.3 + 0.2)
+
+        def target_speed(x):
+            return 0.4 + 0.02 * math.sin(x + index)
+
+        return WheelView(
+            name,
+            True,
+            angle(t),
+            speed(t),
+            target_angle(t),
+            target_speed(t),
+            line(angle),
+            line(target_angle),
+            line(speed),
+            line(target_speed),
+        )
+
+    def _recording(self) -> RecordingView:
+        if self.recording_since is None:
+            return RecordingView()
+        return RecordingView(True, self._clock() - self.recording_since)
+
+    # -- actions -------------------------------------------------------------------------------
+    def request_brake(self, engage):
+        self.calls.append(("brake", engage))
+        self.brake = engage
+        self.events.add("brake engaged" if engage else "brake released", WARN if engage else OK)
+
+    def set_recording(self, on):
+        self.calls.append(("record", on))
+        self.recording_since = self._clock() if on else None
+        self.events.add("recording started" if on else "recording closed", OK)
+
+    def level_up(self, name):
+        self.calls.append(("up", name))
+        self._set(name, UP)
+
+    def level_down(self, name):
+        self.calls.append(("down", name))
+        self._set(name, DOWN)
+
+    def level_restart(self, name):
+        self.calls.append(("restart", name))
+        self.events.add(f"{name} restarted", OK)
+
+    def _set(self, name, state):
+        self.levels = [
+            (n, d, state if n == name else s, c, "" if n == name else x)
+            for n, d, s, c, x in self.levels
+        ]
+        self.events.add(f"{name} is {state}", OK)
+
+    def run_set(self, name):
+        self.calls.append(("set", name))
+        self.events.add(SETS[name], OK)
+
+    def hold(self, keys):
+        self.calls.append(("hold", tuple(keys)))
+        self.held = tuple(keys)
+
+    def stop_driving(self):
+        self.calls.append(("stop_driving",))
+        self.held = ()
+
+    def choose_mode(self, number):
+        self.calls.append(("mode", number))
+        self.mode = number - 1
+
+    def change_scale(self, steps):
+        self.calls.append(("scale", steps))
+        self.scale = max(0.1, min(1.0, round(self.scale + 0.1 * steps, 2)))
+
+    def toggle_joystick(self):
+        self.calls.append(("joystick",))
+        self.joystick = not self.joystick
+
+    def close(self):
+        self.calls.append(("close",))
+        self.closed = True
