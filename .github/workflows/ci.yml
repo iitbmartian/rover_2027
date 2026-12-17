@@ -110,7 +110,7 @@ jobs:
     timeout-minutes: 45
     container:
       image: ${{ needs.scope.outputs.image }}
-      options: --cap-add NET_ADMIN
+      options: --cap-add NET_ADMIN --shm-size=1g
     env:
       NAMES: ${{ needs.scope.outputs.names }}
       BUILD: ${{ needs.scope.outputs.build }}
@@ -179,7 +179,7 @@ jobs:
     timeout-minutes: 60
     container:
       image: ${{ needs.scope.outputs.image }}
-      options: --cap-add NET_ADMIN
+      options: --cap-add NET_ADMIN --shm-size=1g
     env:
       NAMES: ${{ needs.scope.outputs.names }}
       BUILD: ${{ needs.scope.outputs.build }}
@@ -275,7 +275,7 @@ jobs:
     timeout-minutes: 60
     container:
       image: ${{ needs.scope.outputs.image }}
-      options: --cap-add NET_ADMIN
+      options: --cap-add NET_ADMIN --shm-size=1g
     env:
       BOARDS: ${{ needs.scope.outputs.boards }}
       BOARD_BUILD_REQUIRED: "1"
